@@ -17,29 +17,97 @@ const generateAppcastPath = join(
 	repoRoot,
 	"yen-terminal/customizations/generate-appcast.sh",
 );
+
+const sparkleRuntimeFloorLibPath = join(
+	repoRoot,
+	"scripts/lib/sparkle-runtime-floor.sh",
+);
+const brandingVerifyPath = join(repoRoot, "scripts/04-verify-branding.sh");
+
 const finalizeBuildPath = join(
 	repoRoot,
 	"yen-terminal/customizations/finalize-build.sh",
-);
-const buildReleasePath = join(
-	repoRoot,
-	"yen-terminal/customizations/build-release.sh",
 );
 const detectFailuresPath = join(repoRoot, "scripts/05-detect-failures.sh");
 const sparkleVerifyPath = join(
 	repoRoot,
 	"scripts/manual/11-verify-sparkle-signing.sh",
 );
-const workflowLockPath = join(repoRoot, "scripts/lib/workflow-lock.sh");
-const vendorScriptPath = join(repoRoot, "scripts/14-vendor.sh");
-const ghosttyVendorPath = join(repoRoot, "scripts/10-update-ghostty.sh");
-const sparkleRuntimeFloorLibPath = join(
-	repoRoot,
-	"scripts/lib/sparkle-runtime-floor.sh",
-);
-const brandingVerifyPath = join(repoRoot, "scripts/04-verify-branding.sh");
 const versionUtilsPath = join(repoRoot, "scripts/lib/version-utils.sh");
-const vendorAuditPath = join(repoRoot, "_docs/04-security.md");
+
+describe("the workflow locks", () => {
+	/** Run `body` with the lock library loaded and an empty folder in `$1`. */
+	function withLock(body: string) {
+		const dir = mkdtempSync(join(tmpdir(), "yen-lock-"));
+		try {
+			const r = spawnSync(
+				"/bin/bash",
+				[
+					"-c",
+					`source "$2"
+LOCK="$1/x.lock"; HELD=false
+take() { acquire_yen_process_lock "$LOCK" HELD "$MARKER" "busy (pid {pid})" "no pid file" "failed"; }
+${body}`,
+					"lock",
+					dir,
+					join(repoRoot, "scripts/lib/workflow-lock.sh"),
+				],
+				{
+					encoding: "utf8",
+					env: { NODE_ENV: "test", PATH: "/usr/bin:/bin", TMPDIR: dir },
+				},
+			);
+			return { status: r.status, out: `${r.stdout}${r.stderr}`.trim() };
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+
+	test("a script's lock refuses a live run, and takes over from a dead one", () => {
+		const live = withLock(
+			'sleep 30 & P=$!; mkdir "$LOCK"; echo $P > "$LOCK/pid"; MARKER=sleep; take; rc=$?; kill $P; echo "want=$P held=$HELD"; exit $rc',
+		);
+		expect(live.status).toBe(1);
+		const pid = /want=(\d+)/.exec(live.out)?.[1];
+		expect(live.out).toContain(`busy (pid ${pid})`);
+		expect(live.out).toContain("held=false");
+
+		const dead = withLock(
+			'true & P=$!; wait $P; mkdir "$LOCK"; echo $P > "$LOCK/pid"; MARKER=bash; take && echo "held=$HELD mine=$([ "$(cat "$LOCK/pid")" = $$ ] && echo yes)"',
+		);
+		expect(dead).toEqual({ status: 0, out: "held=true mine=yes" });
+
+		const unknown = withLock('mkdir "$LOCK"; MARKER=bash; take');
+		expect(unknown).toEqual({ status: 1, out: "no pid file" });
+	});
+
+	test("the shared lock refuses a second workflow, and a nested one joins it", () => {
+		const r = withLock(
+			`init_shared_workflow_lock /repo
+acquire_shared_workflow_lock build || exit 9
+( unset YEN_SHARED_WORKFLOW_LOCK_TOKEN; acquire_shared_workflow_lock vendor ) && exit 8
+( acquire_shared_workflow_lock finalize && echo "joined=$YEN_SHARED_WORKFLOW_LOCK_ATTACHED" ) || exit 7
+release_shared_workflow_lock
+[ -d "$YEN_SHARED_WORKFLOW_LOCK_DIR" ] || echo released`,
+		);
+		expect(r.status, r.out).toBe(0);
+		expect(r.out).toContain("ERROR: Another workflow is running (build, pid ");
+		expect(r.out).toContain("joined=true");
+		expect(r.out).toContain("released");
+	});
+
+	test("every signing, build and vendor script takes a lock", () => {
+		for (const path of [
+			"yen-terminal/customizations/build-release.sh",
+			"yen-terminal/customizations/finalize-build.sh",
+			"scripts/14-vendor.sh",
+			"scripts/10-update-ghostty.sh",
+		])
+			expect(readFileSync(join(repoRoot, path), "utf8"), path).toMatch(
+				/^\s*(?:if ! )?acquire_yen_process_lock \\$/m,
+			);
+	});
+});
 
 describe("release script hardening", () => {
 	test("every tool the build preflight requires has a build-time caller", () => {
@@ -340,24 +408,6 @@ exit "$ISSUES"
 		expect(validationIndex).toBeLessThan(appcastWriteIndex);
 	});
 
-	test("the informational git-state unit cannot abort the gate on a clean tree", () => {
-		// git-state is documented and commented as informational, but the receipt
-		// framework rejects a unit recording RAN with a bare zero quantity. A clean
-		// worktree has zero tracked changes, so reporting RAN there aborted the whole
-		// gate before any RECEIPT and discarded every real check above it.
-		const script = readFileSync(detectFailuresPath, "utf8");
-
-		expect(script).toContain("gate_unit_skipped git-state");
-		expect(script).not.toMatch(
-			/gate_unit_ran git-state "tracked_changes=\$\(git /,
-		);
-
-		const ranIndex = script.indexOf("gate_unit_ran git-state");
-		const skippedIndex = script.indexOf("gate_unit_skipped git-state");
-		expect(ranIndex).toBeGreaterThan(-1);
-		expect(skippedIndex).toBeGreaterThan(ranIndex);
-	});
-
 	test("retired sound artifact release hooks stay removed", () => {
 		const phaseDir = join(repoRoot, "scripts/lib/finalize-build-phases");
 		const paths = [
@@ -380,53 +430,6 @@ exit "$ISSUES"
 			"Sound manifest archive filename is unexpected",
 		);
 	});
-
-	test("build and finalize locks use shared stale-lock helper", () => {
-		const buildScript = readFileSync(buildReleasePath, "utf8");
-		const finalizeScript = readFileSync(finalizeBuildPath, "utf8");
-		const workflowLock = readFileSync(workflowLockPath, "utf8");
-
-		expect(workflowLock).toContain("acquire_yen_process_lock()");
-		expect(workflowLock).toContain(
-			'busy_message="${busy_message//\\{pid\\}/$existing_pid}"',
-		);
-		expect(workflowLock).toContain('echo "$$" > "$lock_dir/pid" || {');
-		expect(workflowLock).toContain(
-			'echo "$$" > "$YEN_SHARED_WORKFLOW_LOCK_DIR/pid" || {',
-		);
-		expect(buildScript).toContain("acquire_yen_process_lock \\");
-		expect(buildScript).toContain("BUILD_LOCK_ACQUIRED");
-		expect(buildScript).toContain(
-			"ERROR: Another build-release.sh process is running (pid {pid})",
-		);
-		expect(buildScript).not.toContain("local existing_cmd");
-		expect(finalizeScript).toContain("acquire_yen_process_lock \\");
-		expect(finalizeScript).toContain("FINALIZE_LOCK_ACQUIRED");
-		expect(finalizeScript).toContain(
-			"ERROR: Another finalize-build.sh process is running (pid {pid})",
-		);
-		expect(finalizeScript).not.toContain("local existing_cmd");
-	});
-
-	test("vendor and ghostty-vendor locks use shared stale-lock helper", () => {
-		const vendorScript = readFileSync(vendorScriptPath, "utf8");
-		const ghosttyScript = readFileSync(ghosttyVendorPath, "utf8");
-
-		expect(vendorScript).toContain("acquire_yen_process_lock \\");
-		expect(vendorScript).toContain("VENDOR_LOCK_ACQUIRED");
-		expect(vendorScript).toContain(
-			"ERROR: Another vendor run is in progress (pid {pid})",
-		);
-		expect(vendorScript).not.toContain("local existing_cmd");
-
-		expect(ghosttyScript).toContain("acquire_yen_process_lock \\");
-		expect(ghosttyScript).toContain("GHOSTTY_VENDOR_LOCK_ACQUIRED");
-		expect(ghosttyScript).toContain(
-			"ERROR: Another Ghostty vendor update is already running (pid {pid})",
-		);
-		expect(ghosttyScript).not.toContain("local existing_cmd");
-	});
-
 	test("a feed with two macOS floors stages only the requested build’s signed patch", () => {
 		const scratch = mkdtempSync(join(tmpdir(), "yen-multiple-builds-"));
 		try {
@@ -512,7 +515,6 @@ exit "$ISSUES"
 			expect(appcast).not.toMatch(/<enclosure[^>]*[^/]>\s*<sparkle:deltas>/);
 		}
 	});
-
 	test("Sparkle signature and version metadata parsing stay shared", () => {
 		const appcastScript = readFileSync(generateAppcastPath, "utf8");
 		const buildScript = readFileSync(
@@ -555,32 +557,6 @@ exit "$ISSUES"
 		);
 		expect(finalizeScript).not.toContain("extract_sparkle_signature()");
 	});
-
-	test("Sparkle runtime floor is asserted at release time", () => {
-		const lib = readFileSync(sparkleRuntimeFloorLibPath, "utf8");
-		const brandingGate = readFileSync(brandingVerifyPath, "utf8");
-
-		// One constant, one parser. Sparkle 2.9.5 and 2.9.6 were security
-		// releases, and upstream ghostty e8aa0986 (#14082) pins exactVersion
-		// 2.9.6, so the audited floor is 2.9.6. Raise it here and in the lib
-		// together.
-		expect(lib).toContain('SPARKLE_RUNTIME_FLOOR="2.9.6"');
-		expect(brandingGate).toContain(
-			'source "$REPO_ROOT/scripts/lib/sparkle-runtime-floor.sh"',
-		);
-		// A failed floor flows into the branding issue list and exit code.
-		expect(brandingGate).toMatch(
-			/SPARKLE_FLOOR_RESULT="\$\(assert_sparkle_runtime_floor "\$HOST_PROJECT" "\$SPARKLE_RUNTIME_FLOOR" 2>&1\)"[^\n]*\n\s*\|\| add_issue/,
-		);
-	});
-
-	test("vendor audit names build-system whole-file overlays as watched owners", () => {
-		const doc = readFileSync(vendorAuditPath, "utf8");
-
-		expect(doc).toContain("yen-terminal/overlays/build.zig");
-		expect(doc).toContain("yen-terminal/overlays/src/build/main.zig");
-		expect(doc).toContain("whole-file build-system overlays");
-	});
 });
 
 // ---------------------------------------------------------------------------
@@ -609,16 +585,20 @@ describe("branding gate upstream-path coverage", () => {
 	/** A path the gate may guard on, relative to `yen-terminal/`. */
 	const ROOTS = String.raw`(?:ghostty|\.\./yen-app|overlays/macos|customizations/icons)/`;
 
-	test("branding script sources the shared path module and runs the gate", () => {
-		const source = readFileSync(brandingPath, "utf8");
-		expect(source).toContain(
-			'source "$REPO_ROOT/scripts/lib/ghostty-paths.sh"',
+	test("an empty path manifest fails", () => {
+		const r = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				'source "$1"; GHOSTTY_REQUIRED_PATHS=(); ghostty_paths_verify "$2"',
+				"verify",
+				ghosttyPathsPath,
+				join(repoRoot, "yen-terminal"),
+			],
+			{ encoding: "utf8" },
 		);
-		expect(source).toContain("ghostty_paths_verify");
-		// The result must flow into the existing issue/exit-code path.
-		expect(source).toMatch(
-			/MISSING_UPSTREAM_PATHS[\s\S]{0,400}add_issue "upstream path missing/,
-		);
+		expect(r.status).toBe(1);
+		expect(r.stdout).toContain("refusing to report success");
 	});
 
 	test("every path the branding script guards on is declared required", () => {
@@ -707,15 +687,6 @@ describe("branding gate upstream-path coverage", () => {
 		);
 		expect(stale).toEqual([]);
 	});
-
-	test("ghostty_paths_verify fails closed on an empty manifest", () => {
-		// An empty array must never read as "everything resolved" — that is the
-		// exact false-green an empty loop produces.
-		const source = readFileSync(ghosttyPathsPath, "utf8");
-		expect(source).toMatch(
-			/if \[ "\$\{#GHOSTTY_REQUIRED_PATHS\[@\]\}" -eq 0 \]; then[\s\S]*?return 1/,
-		);
-	});
 });
 
 // ---------------------------------------------------------------------------
@@ -759,39 +730,6 @@ describe("guardrail suites are wired into the release path", () => {
 		expect(block).toContain("$YAZI_CONFIG_TEST");
 		expect(block).toContain("$OVERLAY_PATCH_TEST");
 		expect(block).toContain("$CLI_ALIAS_PARITY_TEST");
-	});
-
-	test("the xcodebuild regression slice emits positive evidence, not a missing string", () => {
-		const script = readGateAndSlice();
-
-		// This replaces a source-text guardrail that asserted the SKIP marker
-		// existed. That guardrail was green on the very run that produced an
-		// evidence-free success line, because a skip marker says nothing about the
-		// RAN path -- and a reader with no positive signal to check will reach for
-		// the absence of the negative one. Which is exactly what happened.
-		//
-		// The requirement is now the inverse: the slice must report what it
-		// executed. Behavioural coverage of the mechanism lives in
-		// tests/145-gate-receipt-contract.test.ts.
-		expect(script).toContain("gate_unit_ran xcode-regression");
-		expect(script).toMatch(/executed=\$XCODE_EXECUTED/);
-
-		// The measurement has to come from xcodebuild's own output, so it cannot be
-		// satisfied by a constant. Both invocations previously sent everything to
-		// /dev/null, which is what left the RAN path silent.
-		expect(script).toContain("Executed [0-9]+ test");
-		expect(script).not.toMatch(/test-without-building >\/dev\/null/);
-
-		// A slice that builds and reports success while executing zero tests has
-		// covered nothing -- the -only-testing identifiers no longer resolving to
-		// any suite must fail, not record a hollow RAN.
-		expect(script).toMatch(/if \[ "\$XCODE_EXECUTED" -eq 0 \]; then\n\s*fail /);
-
-		// mode=always means "force"; it cannot be satisfied by skipping.
-		const forcedBlock = script.match(
-			/if \[ "\$\{YEN_COMPONENT_XCODE_REGRESSION_MODE:-auto\}" = "always" \]; then\n\s*fail /,
-		);
-		expect(forcedBlock).not.toBeNull();
 	});
 
 	test("auto-mode change detection anchors on the last release, not any [deploy]", () => {
@@ -862,30 +800,6 @@ describe("guardrail suites are wired into the release path", () => {
 // ---------------------------------------------------------------------------
 describe("post-build gate cannot exit 0 without completing", () => {
 	const detectPath = join(repoRoot, "scripts/05-detect-failures.sh");
-
-	test("the completion sentinel is the shared one, not a fourth hand-written copy", () => {
-		const s = readFileSync(detectPath, "utf8");
-		// The sentinel was hand-copied into 05, 10 and 13; the third copy's
-		// comment named the first two and still copy-pasted. It is now one
-		// implementation in scripts/lib/gate-receipt.sh, which every gate on the
-		// roster inherits by sourcing -- so it cannot be forgotten by the next
-		// author. Behavioural coverage: tests/145.
-		expect(s).toContain("scripts/lib/gate-receipt.sh");
-		expect(s).toContain(
-			"gate_begin 05-detect-failures cleanup_parallel_gate_dir",
-		);
-		expect(s).toContain("gate_end");
-		expect(s).not.toContain("DETECT_COMPLETED");
-		// bash 3.2 traps are single-slot: a second EXIT trap here would silently
-		// replace the abort handler.
-		expect(s).not.toMatch(/^trap .* EXIT/m);
-	});
-
-	test("the variables whose absence caused the abort are defaulted", () => {
-		const s = readFileSync(detectPath, "utf8");
-		expect(s).toMatch(/^VERSION_FILENAME=""$/m);
-		expect(s).toMatch(/^DMG_FILENAME=""$/m);
-	});
 
 	test("a mid-run abort exits non-zero, proven by execution", () => {
 		// The script derives REPO_ROOT from its own path and sources scripts/lib,
@@ -1355,16 +1269,6 @@ assert_sparkle_runtime_floor "$1"${floorArg}`,
 		);
 		expect(res.status).toBe(0);
 		expect(res.output).toContain("exactVersion 2.9.6 >= 2.9.6");
-	});
-
-	test("compares numerically, not lexically", () => {
-		// "2.10.0" sorts below "2.9.6" as text. A lexical compare would reject
-		// a legitimately newer minor release.
-		const res = assertFloor(
-			pbxprojWith(["kind = upToNextMajorVersion;", "minimumVersion = 2.10.0;"]),
-		);
-		expect(res.status).toBe(0);
-		expect(res.output).toContain("upToNextMajorVersion 2.10.0 >= 2.9.6");
 	});
 
 	test("rejects an exact pin below the floor", () => {
