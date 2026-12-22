@@ -354,4 +354,23 @@ describe("a guest run always removes its clone", () => {
 			"null no answer in 1 s\n",
 		);
 	}, 30_000);
+
+	// The runtime capture took a file that an earlier run had left at the same
+	// place for its own when the pull failed.
+	test("and a file that could not be pulled is an error, not an older file", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-208-ssh-"));
+		scratch.push(dir);
+		const runner = join(import.meta.dir, "../scripts/rebuild/28-guest-run.ts");
+		const child = Bun.spawn(
+			[
+				process.execPath,
+				"-e",
+				`const { pullScratch } = await import(${JSON.stringify(runner)}); pullScratch("dev@build-host", "yen-run-t1", "capture.json", ${JSON.stringify(join(dir, "capture.json"))});`,
+			],
+			{ env: stubSsh(dir, "pull"), stderr: "pipe" },
+		);
+		const error = await new Response(child.stderr).text();
+		expect(error).toContain("pull of capture.json exited 1");
+		expect(await child.exited).toBe(1);
+	}, 30_000);
 });
