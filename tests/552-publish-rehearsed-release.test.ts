@@ -105,6 +105,10 @@ describe("finalize-build.sh --publish", () => {
 		expect(contents("public/stable")).toEqual(made);
 		expect(contents(OUT)).toEqual(made);
 		expect(r.out).toContain("RAN|finalize-build|uploaded=yes files=6 ");
+		// The release is public by now, so a stalled answer must not hold the run.
+		const probes = lines.filter((line) => line.startsWith("curl "));
+		expect(probes.length).toBeGreaterThan(2);
+		for (const probe of probes) expect(probe).toMatch(/--max-time \d/);
 	});
 
 	test("publishes nothing that the gate refuses", () => {
