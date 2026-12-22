@@ -35,6 +35,7 @@ import {
 	buildFixture,
 	FIXTURE_PANE,
 } from "../scripts/rebuild/lib/upgrade-fixture";
+import { stubSsh } from "./fixtures/stub-ssh";
 
 // The guest run harness (_docs/16-rebuild.md → Reference runs in the guest).
 // Its command builders place names on a remote command line, and its parsers
@@ -230,42 +231,12 @@ describe("the error of a failed guest script", () => {
 	});
 });
 
-// `executeIn` against a stand-in `ssh` on the PATH: no connection is made. The
-// stand-in writes each remote command to a log and answers it as the guest host
-// would; `STUB_FAIL` names the commands that fail.
-const STUB_SSH = `#!/bin/sh
-for remote; do :; done
-printf '%s\\n' "$remote" >> "$STUB_DIR/log"
-fails() { case " $STUB_FAIL " in *" $1 "*) return 0 ;; esac; return 1; }
-case "$remote" in
-*" clone "*)
-	if fails exists; then echo 'level=fatal msg="instance \\"yen-run-t1\\" already exists"' >&2; exit 1; fi
-	touch "$STUB_DIR/clone"
-	if fails clone; then exit 1; fi ;;
-*" stop "*) exit 0 ;;
-*" delete "*)
-	if fails delete-once && [ ! -e "$STUB_DIR/asked" ]; then touch "$STUB_DIR/asked"; exit 255; fi
-	/bin/rm -f "$STUB_DIR/clone" ;;
-*" list "*) if [ -e "$STUB_DIR/clone" ]; then echo "yen-run-t1 Running"; fi ;;
-*memory_pressure*)
-	if fails measure; then exit 1; fi
-	printf 'disk_free_gib=90\\npressure_level=1\\nmemory_free_percent=70\\n' ;;
-*"/bin/sh -s")
-	script=$(cat)
-	case "$script" in
-	*console_user=self*) printf 'console_user=self\\ngui_session=yes\\nfinder=yes\\nlocked=no\\ncaffeinate=yes\\n' ;;
-	*stub-hang*) touch "$STUB_DIR/hangs"; exec /bin/sleep 30 ;;
-	*stub-refused*) echo "dev@build-host: Permission denied (publickey)." >&2; echo "home=/Users/dev/x"; exit 255 ;;
-	*) echo "marker=work" ;;
-	esac ;;
-esac
-`;
-
+// `executeIn` against a stand-in `ssh` on the PATH: no connection is made.
 const DRIVER = `
 const { executeIn, step } = await import(process.env.RUNNER);
 const target = "dev@build-host", clone = "yen-run-t1";
 const ran = executeIn(target, "yen-ref-base", clone, "t1", (steps) => {
-	step(steps, target, clone, "work", process.env.STUB_PART);
+	step(steps, target, clone, "work", process.env.STUB_PART + '\\necho "marker=work"');
 	return "kept";
 });
 console.log(JSON.stringify({ result: ran.result, after: ran.after }));
@@ -284,17 +255,13 @@ describe("a guest run always removes its clone", () => {
 	) {
 		const dir = mkdtempSync(join(tmpdir(), "yen-208-ssh-"));
 		scratch.push(dir);
-		writeFileSync(join(dir, "ssh"), STUB_SSH, { mode: 0o755 });
 		writeFileSync(join(dir, "driver.ts"), DRIVER);
 		const child = spawn(process.execPath, [join(dir, "driver.ts")], {
 			// Its own process group, as a command in a terminal has.
 			detached: true,
 			env: {
-				...process.env,
-				PATH: `${dir}:${process.env.PATH}`,
+				...stubSsh(dir, fail),
 				RUNNER: join(import.meta.dir, "../scripts/rebuild/28-guest-run.ts"),
-				STUB_DIR: dir,
-				STUB_FAIL: fail,
 				STUB_PART: part,
 			},
 		});
