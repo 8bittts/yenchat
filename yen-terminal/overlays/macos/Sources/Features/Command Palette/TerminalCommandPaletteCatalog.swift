@@ -283,7 +283,7 @@ extension TerminalCommandPaletteView {
                     controller.commandPaletteIsShowing = true
                 }
             },
-            insert: { insertHistoryCommand($0) }
+            insert: { Self.insertCommand($0, into: surfaceView) }
         ))
     }
 
