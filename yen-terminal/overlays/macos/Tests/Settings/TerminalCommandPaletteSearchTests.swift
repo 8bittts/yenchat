@@ -37,75 +37,44 @@ struct TerminalCommandPaletteSearchTests {
             descriptor(id: "a:none", title: "Four", subtitle: "Nothing here", searchTags: ["other"]),
         ]
 
-        let results = TerminalCommandPaletteSearchEngine.immediateResults(query: "  Verify ", actions: actions)
-
         // An exact match ranks above a prefix match, and a prefix match above a
         // contained match; equal scores order by title.
-        #expect(results.compactMap(actionID) == ["a:tag", "a:subtitle", "a:title", "a:description"])
-        #expect(results.allSatisfy { $0.source == .action })
+        #expect(matches("  Verify ", actions) == ["a:tag", "a:subtitle", "a:title", "a:description"])
     }
 
-    @Test func emptyQueryHasNoSearchResults() {
-        let actions = [descriptor(id: "settings:open", title: "Settings")]
-
-        #expect(TerminalCommandPaletteSearchEngine.immediateResults(query: "", actions: actions).isEmpty)
-        #expect(TerminalCommandPaletteSearchEngine.immediateResults(query: "   ", actions: actions).isEmpty)
-    }
-
-    @MainActor
-    @Test func searchModelReturnsOnlyActionMatches() async throws {
-        let model = TerminalCommandPaletteSearchModel()
-        model.refreshContext(actions: [
+    @Test func aPaneQueryFindsThePaneRename() {
+        #expect(matches("split", [
             descriptor(
                 id: "workspace:rename-split-label",
                 title: "Rename Pane…",
                 subtitle: "Name the focused pane in its header",
                 searchTags: ["split", "label", "rename"]
             ),
-        ])
-
-        model.queryDidChange(to: "split")
-
-        #expect(model.results.compactMap(actionID) == ["workspace:rename-split-label"])
-
-        // Nothing arrives later: the palette starts no background search.
-        try await Task.sleep(nanoseconds: 400_000_000)
-
-        #expect(model.results.map(\.source) == [.action])
-        #expect(model.results.compactMap(actionID) == ["workspace:rename-split-label"])
+        ]) == ["workspace:rename-split-label"])
     }
 
-    @MainActor
-    @Test func searchModelFindsTitleRenameActionsImmediately() {
-        let model = TerminalCommandPaletteSearchModel()
-        model.refreshContext(actions: [
-            descriptor(
-                id: "terminal:rename-terminal-title",
-                title: "Change Terminal Title…",
-                subtitle: "Set the title the focused terminal shows in its tab",
-                searchTags: ["terminal", "title", "rename"]
-            ),
-            descriptor(
-                id: "terminal:rename-tab-title",
-                title: "Rename Tab…",
-                subtitle: "Set the selected tab's title",
-                searchTags: TerminalCommandPaletteView.renameTabSearchTags
-            ),
-        ])
-
-        model.queryDidChange(to: "tab title")
-
-        let renameTabTitle = model.results.first { result in
-            result.source == TerminalCommandPaletteResultSource.action &&
-                result.title == "Rename Tab…"
-        }
-        #expect(renameTabTitle != nil)
+    @Test func aTabTitleQueryFindsTheTabRename() {
+        #expect(matches("tab title", titleRenames).contains("terminal:rename-tab-title"))
     }
 
-    @MainActor
-    @Test func searchModelRoutesWindowTitleQueriesToTabRenameAction() {
-        let model = TerminalCommandPaletteSearchModel()
-        model.refreshContext(actions: [
+    @Test func aWindowTitleQueryFindsTheTabRenameOnly() {
+        #expect(matches("window title", titleRenames) == ["terminal:rename-tab-title"])
+    }
+
+    @Test func singleCharacterQueryMatchesActions() {
+        #expect(matches("s", [
+            descriptor(id: "settings:open", title: "Settings", subtitle: "Open Settings", searchTags: ["settings", "preferences"]),
+        ]) == ["settings:open"])
+    }
+
+    @Test func aQueryFindsAnActionThatJoinsTheCatalogLater() {
+        let settings = descriptor(id: "settings:open", title: "Settings")
+        #expect(matches("hosts", [settings]).isEmpty)
+        #expect(matches("hosts", [settings, descriptor(id: "hosts:show", title: "Hosts", searchTags: ["hosts"])]) == ["hosts:show"])
+    }
+
+    private var titleRenames: [TerminalCommandPaletteView.PaletteActionDescriptor] {
+        [
             descriptor(
                 id: "terminal:rename-terminal-title",
                 title: "Change Terminal Title…",
@@ -118,73 +87,13 @@ struct TerminalCommandPaletteSearchTests {
                 subtitle: "Set the selected tab's title",
                 searchTags: TerminalCommandPaletteView.renameTabSearchTags
             ),
-        ])
-
-        model.queryDidChange(to: "window title")
-
-        #expect(model.results.first?.title == "Rename Tab…")
-        let renameTerminalTitle = model.results.first { result in
-            result.source == TerminalCommandPaletteResultSource.action &&
-                result.title == "Change Terminal Title…"
-        }
-        #expect(renameTerminalTitle == nil)
+        ]
     }
 
-    @MainActor
-    @Test func singleCharacterQueryMatchesActions() {
-        let model = TerminalCommandPaletteSearchModel()
-        model.refreshContext(actions: [
-            descriptor(id: "settings:open", title: "Settings", subtitle: "Open Settings", searchTags: ["settings", "preferences"]),
-        ])
-
-        model.queryDidChange(to: "s")
-
-        #expect(model.results.compactMap(actionID) == ["settings:open"])
-    }
-
-    @MainActor
-    @Test func searchModelRerunsTheQueryWhenTheCatalogChanges() {
-        let model = TerminalCommandPaletteSearchModel()
-        model.refreshContext(actions: [descriptor(id: "settings:open", title: "Settings")])
-        model.queryDidChange(to: "hosts")
-        #expect(model.results.isEmpty)
-
-        model.refreshContext(actions: [
-            descriptor(id: "settings:open", title: "Settings"),
-            descriptor(id: "hosts:show", title: "Hosts", searchTags: ["hosts"]),
-        ])
-
-        #expect(model.results.compactMap(actionID) == ["hosts:show"])
-    }
-
-    @MainActor
-    @Test func searchModelClearsResultsForEmptyQuery() {
-        let model = TerminalCommandPaletteSearchModel()
-        model.refreshContext(actions: [
-            descriptor(id: "action:verify", title: "Verify Project", searchTags: ["verify"]),
-        ])
-
-        model.queryDidChange(to: "verify")
-        #expect(!model.results.isEmpty)
-
-        model.queryDidChange(to: "")
-
-        #expect(model.results.isEmpty)
-    }
-
-    @MainActor
-    @Test func searchModelResetSessionClearsQueryAndResults() {
-        let model = TerminalCommandPaletteSearchModel()
-        model.refreshContext(actions: [
-            descriptor(id: "action:verify", title: "Verify Project", searchTags: ["verify"]),
-        ])
-        model.queryDidChange(to: "verify")
-        #expect(!model.results.isEmpty)
-
-        model.resetSession()
-
-        #expect(model.query.isEmpty)
-        #expect(model.results.isEmpty)
+    /// The ids of the actions the palette shows for a query, best first.
+    private func matches(_ query: String, _ actions: [TerminalCommandPaletteView.PaletteActionDescriptor]) -> [String] {
+        TerminalCommandPaletteView.rows(query: query, actions: actions)
+            .map { TerminalCommandPaletteView.canonicalActionID(for: $0.id) }
     }
 
     private func descriptor(
@@ -193,21 +102,20 @@ struct TerminalCommandPaletteSearchTests {
         subtitle: String? = nil,
         description: String? = nil,
         searchTags: [String] = []
-    ) -> TerminalCommandPaletteActionSearchDescriptor {
-        TerminalCommandPaletteActionSearchDescriptor(
+    ) -> TerminalCommandPaletteView.PaletteActionDescriptor {
+        TerminalCommandPaletteView.PaletteActionDescriptor(
             id: id,
             title: title,
             subtitle: subtitle,
             description: description,
+            symbols: nil,
+            leadingIcon: nil,
+            leadingColor: nil,
+            badge: nil,
+            emphasis: false,
+            sortKey: nil,
             searchTags: searchTags
-        )
-    }
-
-    private func actionID(_ result: TerminalCommandPaletteSearchResult) -> String? {
-        switch result.execution {
-        case .action(let id):
-            return id
-        }
+        ) {}
     }
 
     private func makeTemporaryDirectory(prefix: String) throws -> URL {

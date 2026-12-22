@@ -56,7 +56,8 @@ struct CommandPaletteViewTests {
                     get: { state.isPresented },
                     set: { state.isPresented = $0 }
                 ),
-                options: [option(id: "action:test", title: "Test")],
+                query: .constant(""),
+                options: [CommandOption(id: "action:test", title: "Test") {}],
                 onDismiss: { state.dismissCount += 1 }
             )
         )
@@ -81,9 +82,9 @@ struct CommandPaletteViewTests {
         #expect(state.dismissCount == 1)
     }
 
-    /// The palette's search publishes a query's rows after the keystroke that
-    /// changed it. Measured in the app: "hosts" plus Return ran the top row
-    /// for "host", another action, while Hosts rows were on screen.
+    /// Rows can follow the keystroke that asked for them. Measured in the app:
+    /// "hosts" plus Return ran the top row for "host", another action, while
+    /// Hosts rows were on screen.
     @MainActor
     @Test func returnRunsTheTopRowOfTheTypedQuery() throws {
         var ran: [String] = []
@@ -163,18 +164,6 @@ struct CommandPaletteViewTests {
 
         #expect(ran == ["hosts:c"])
     }
-
-    private func option(
-        id: String,
-        title: String,
-        badge: String? = nil
-    ) -> CommandOption {
-        CommandOption(
-            id: id,
-            title: title,
-            badge: badge
-        ) {}
-    }
 }
 
 @MainActor
@@ -183,9 +172,9 @@ private final class CommandPalettePresentationState {
     var dismissCount = 0
 }
 
-/// Stands in for TerminalCommandPaletteView and its search model: the query
-/// and the rows are published separately, and a query's rows are published
-/// from the query-change callback, after the keystroke's own update.
+/// Stands in for TerminalCommandPaletteView: the query and the rows are
+/// published separately, and a query's rows are published after the
+/// keystroke's own update, as the rows of a Hosts answer are.
 @MainActor
 private final class CommandPaletteFeed: ObservableObject {
     @Published var query = ""
@@ -215,11 +204,10 @@ private struct CommandPaletteFeedView: View {
     var body: some View {
         CommandPaletteView(
             isPresented: .constant(true),
-            options: [],
-            externalQuery: $feed.query,
-            displayedOptions: feed.displayed,
-            onQueryChange: { feed.queryDidChange($0) }
+            query: $feed.query,
+            options: feed.displayed
         )
+        .onChange(of: feed.query) { feed.queryDidChange(feed.query) }
     }
 }
 

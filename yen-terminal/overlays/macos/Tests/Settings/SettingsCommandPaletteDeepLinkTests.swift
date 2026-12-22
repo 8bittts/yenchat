@@ -126,7 +126,7 @@ struct SettingsCommandPaletteDeepLinkTests {
     }
 
     @Test func windowBorderCommandPaletteActionsRemainStable() {
-        let actions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
+        let actions = TerminalCommandPaletteView.buildWindowBorderActionSnapshots(
             borderEnabled: false,
             scope: .window,
             colorMode: .manual,
@@ -157,7 +157,7 @@ struct SettingsCommandPaletteDeepLinkTests {
     }
 
     @Test func windowBorderCommandPaletteDescriptionsTrackThemeAndAccessibilityState() {
-        let manualActions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
+        let manualActions = TerminalCommandPaletteView.buildWindowBorderActionSnapshots(
             borderEnabled: true,
             scope: .window,
             colorMode: .manual,
@@ -174,7 +174,7 @@ struct SettingsCommandPaletteDeepLinkTests {
             manualLookup["window-border:scope"]?.description
                 == "Outline the focused pane instead of the whole window"
         )
-        let splitActions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
+        let splitActions = TerminalCommandPaletteView.buildWindowBorderActionSnapshots(
             borderEnabled: true,
             scope: .focusedSplit,
             colorMode: .manual,
@@ -202,7 +202,7 @@ struct SettingsCommandPaletteDeepLinkTests {
                 == "Reduce Motion is on, so the border does not animate. Differentiate Without Color is on, so unfocused borders are dashed. Open macOS Accessibility > Display."
         )
 
-        let themedActions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
+        let themedActions = TerminalCommandPaletteView.buildWindowBorderActionSnapshots(
             borderEnabled: true,
             scope: .window,
             colorMode: .matchTheme,
@@ -233,7 +233,7 @@ struct SettingsCommandPaletteDeepLinkTests {
     }
 
     @Test func windowBorderMatchThemeCommandUsesResolvedThemeNameWhenAvailable() {
-        let actions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
+        let actions = TerminalCommandPaletteView.buildWindowBorderActionSnapshots(
             borderEnabled: true,
             scope: .window,
             colorMode: .matchTheme,
@@ -257,7 +257,7 @@ struct SettingsCommandPaletteDeepLinkTests {
     }
 
     @Test func windowBorderCommandPaletteSearchTagsIncludeModeAndPaletteLabels() {
-        let actions = TerminalCommandPaletteView.windowBorderActionSnapshotsForTesting(
+        let actions = TerminalCommandPaletteView.buildWindowBorderActionSnapshots(
             borderEnabled: true,
             scope: .window,
             colorMode: .manual,

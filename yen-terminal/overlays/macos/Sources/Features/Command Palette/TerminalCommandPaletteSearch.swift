@@ -1,90 +1,37 @@
 import Foundation
 
-/// Where a palette search result comes from. The palette searches its action
-/// catalog only, so every result is an action.
-enum TerminalCommandPaletteResultSource: String, Sendable {
-    case action
-
-    var rank: Int {
-        switch self {
-        case .action: 1
-        }
-    }
-
-    var weight: Int {
-        switch self {
-        case .action: 80
-        }
-    }
-}
-
-struct TerminalCommandPaletteActionSearchDescriptor: Sendable {
-    let id: String
-    let title: String
-    let subtitle: String?
-    let description: String?
-    let searchTags: [String]
-    /// Breaks score ties in place of the title. Only the Hosts rows set it,
-    /// to keep their shared order (`RemoteHostsPaletteRows.orderKey`).
-    var orderKey: String? = nil
-}
-
-enum TerminalCommandPaletteExecutionTarget: Sendable {
-    case action(id: String)
-}
-
-struct TerminalCommandPaletteSearchResult: Sendable {
-    let source: TerminalCommandPaletteResultSource
-    let score: Int
-    let targetKey: String
-    let previewKey: String
-    let title: String
-    let subtitle: String?
-    let execution: TerminalCommandPaletteExecutionTarget
-}
-
+/// Ranks the palette's actions for a query. The palette searches its action
+/// catalog only, in memory: it reads no file and starts no background search.
 enum TerminalCommandPaletteSearchEngine {
-    static func immediateResults(
-        query: String,
-        actions: [TerminalCommandPaletteActionSearchDescriptor]
-    ) -> [TerminalCommandPaletteSearchResult] {
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty else { return [] }
-        return sortResults(
-            TerminalCommandPaletteActionResults.actionResults(query: trimmedQuery.lowercased(), actions: actions)
+    typealias Action = TerminalCommandPaletteView.PaletteActionDescriptor
+
+    /// The actions that match a lowercased query, best first.
+    static func matches(query: String, actions: [Action]) -> [Action] {
+        actions
+            .map { (action: $0, score: score(query: query, action: $0)) }
+            .filter { $0.score > 0 }
+            .sorted { lhs, rhs in
+                if lhs.score != rhs.score { return lhs.score > rhs.score }
+                return sortKey(lhs.action) < sortKey(rhs.action)
+            }
+            .map(\.action)
+    }
+
+    /// An exact match in any text beats a prefix, and a prefix beats a contained match.
+    private static func score(query: String, action: Action) -> Int {
+        let texts = [action.title, action.subtitle, action.description].compactMap { $0 } + action.searchTags
+        return texts.map { text in
+            let text = text.lowercased()
+            if text == query { return 3 }
+            if text.hasPrefix(query) { return 2 }
+            return text.contains(query) ? 1 : 0
+        }.max() ?? 0
+    }
+
+    private static func sortKey(_ action: Action) -> (String, String) {
+        (
+            action.orderKey ?? action.title,
+            action.subtitle ?? action.description ?? action.searchTags.joined(separator: ",")
         )
-    }
-
-    static func matchScore(query: String, text: String) -> Int {
-        matchScore(query: query, normalizedText: text.lowercased())
-    }
-
-    static func matchScore(query: String, normalizedText normalized: String) -> Int {
-        guard !normalized.isEmpty else { return 0 }
-        if normalized == query {
-            return 220
-        }
-        if normalized.hasPrefix(query) {
-            return 170
-        }
-        if normalized.contains(query) {
-            return 110
-        }
-        return 0
-    }
-
-    private static func sortResults(_ results: [TerminalCommandPaletteSearchResult]) -> [TerminalCommandPaletteSearchResult] {
-        results.sorted { lhs, rhs in
-            if lhs.score != rhs.score {
-                return lhs.score > rhs.score
-            }
-            if lhs.source.rank != rhs.source.rank {
-                return lhs.source.rank < rhs.source.rank
-            }
-            if lhs.targetKey != rhs.targetKey {
-                return lhs.targetKey < rhs.targetKey
-            }
-            return lhs.previewKey < rhs.previewKey
-        }
     }
 }

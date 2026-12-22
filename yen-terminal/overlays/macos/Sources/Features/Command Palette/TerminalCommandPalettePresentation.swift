@@ -1,162 +1,10 @@
-// YEN Overlay: command palette search-result presentation mapping.
+// YEN Overlay: command palette rows, update copy and configured commands.
 
 import AppKit
 import SwiftUI
 import YENKit
 
 extension TerminalCommandPaletteView {
-#if DEBUG
-    static func presentationStateForTesting(
-        query: String,
-        paletteActions: [PaletteActionDescriptor],
-        searchResults: [TerminalCommandPaletteSearchResult]
-    ) -> PalettePresentationState {
-        presentationState(
-            query: query,
-            paletteActions: paletteActions,
-            searchResults: searchResults
-        )
-    }
-
-    static func actionCatalogInvalidationKeyForTesting(
-        isPresented: Bool,
-        workingDirectory: String?,
-        jumpTargets: [ActionCatalogJumpTargetKey],
-        updateAction: ActionCatalogUpdateKey?,
-        tabSidebarEnabled: Bool,
-        splitPaneLabelsEnabled: Bool,
-        hasActiveTerminalController: Bool,
-        hasMultiplePanes: Bool,
-        scratchpadEnabled: Bool,
-        windowBorderEnabled: Bool,
-        windowBorderScope: WindowBorderScope,
-        windowBorderColorMode: WindowBorderColorMode,
-        windowBorderFocusedPalette: WindowBorderPalette,
-        windowBorderUnfocusedPalette: WindowBorderPalette,
-        windowBorderMatchThemeUsesManualFallback: Bool,
-        windowBorderResolvedThemeName: String?,
-        reduceMotion: Bool,
-        differentiateWithoutColor: Bool,
-        customCommands: [ActionCatalogCustomCommandKey],
-        hosts: [RemoteHostsPaletteEntry] = []
-    ) -> ActionCatalogInvalidationKey {
-        actionCatalogInvalidationKey(
-            isPresented: isPresented,
-            workingDirectory: workingDirectory,
-            jumpTargets: jumpTargets,
-            updateAction: updateAction,
-            tabSidebarEnabled: tabSidebarEnabled,
-            splitPaneLabelsEnabled: splitPaneLabelsEnabled,
-            hasActiveTerminalController: hasActiveTerminalController,
-            hasMultiplePanes: hasMultiplePanes,
-            scratchpadEnabled: scratchpadEnabled,
-            windowBorderEnabled: windowBorderEnabled,
-            windowBorderScope: windowBorderScope,
-            windowBorderColorMode: windowBorderColorMode,
-            windowBorderFocusedPalette: windowBorderFocusedPalette,
-            windowBorderUnfocusedPalette: windowBorderUnfocusedPalette,
-            windowBorderMatchThemeUsesManualFallback: windowBorderMatchThemeUsesManualFallback,
-            windowBorderResolvedThemeName: windowBorderResolvedThemeName,
-            reduceMotion: reduceMotion,
-            differentiateWithoutColor: differentiateWithoutColor,
-            customCommands: customCommands,
-            hosts: hosts
-        )
-    }
-
-    static func windowBorderActionSnapshotsForTesting(
-        borderEnabled: Bool,
-        scope: WindowBorderScope,
-        colorMode: WindowBorderColorMode,
-        focusedPalette: WindowBorderPalette,
-        unfocusedPalette: WindowBorderPalette,
-        matchThemeUsesManualFallback: Bool,
-        resolvedThemeName: String?,
-        reduceMotion: Bool,
-        differentiateWithoutColor: Bool
-    ) -> [WindowBorderActionSnapshot] {
-        buildWindowBorderActionSnapshots(
-            borderEnabled: borderEnabled,
-            scope: scope,
-            colorMode: colorMode,
-            focusedPalette: focusedPalette,
-            unfocusedPalette: unfocusedPalette,
-            matchThemeUsesManualFallback: matchThemeUsesManualFallback,
-            resolvedThemeName: resolvedThemeName,
-            reduceMotion: reduceMotion,
-            differentiateWithoutColor: differentiateWithoutColor
-        )
-    }
-#endif
-
-    static func actionCatalogInvalidationKey(
-        isPresented: Bool,
-        workingDirectory: String?,
-        jumpTargets: [ActionCatalogJumpTargetKey],
-        updateAction: ActionCatalogUpdateKey?,
-        tabSidebarEnabled: Bool,
-        splitPaneLabelsEnabled: Bool,
-        hasActiveTerminalController: Bool,
-        hasMultiplePanes: Bool,
-        scratchpadEnabled: Bool,
-        windowBorderEnabled: Bool,
-        windowBorderScope: WindowBorderScope,
-        windowBorderColorMode: WindowBorderColorMode,
-        windowBorderFocusedPalette: WindowBorderPalette,
-        windowBorderUnfocusedPalette: WindowBorderPalette,
-        windowBorderMatchThemeUsesManualFallback: Bool,
-        windowBorderResolvedThemeName: String?,
-        reduceMotion: Bool,
-        differentiateWithoutColor: Bool,
-        customCommands: [ActionCatalogCustomCommandKey],
-        hosts: [RemoteHostsPaletteEntry] = []
-    ) -> ActionCatalogInvalidationKey {
-        ActionCatalogInvalidationKey(
-            isPresented: isPresented,
-            workingDirectory: workingDirectory,
-            jumpTargets: jumpTargets,
-            availability: ActionCatalogAvailabilityKey(
-                updateAction: updateAction,
-                tabSidebarEnabled: tabSidebarEnabled,
-                splitPaneLabelsEnabled: splitPaneLabelsEnabled,
-                hasActiveTerminalController: hasActiveTerminalController,
-                hasMultiplePanes: hasMultiplePanes,
-                scratchpadEnabled: scratchpadEnabled,
-                windowBorder: ActionCatalogWindowBorderKey(
-                    enabled: windowBorderEnabled,
-                    scope: windowBorderScope,
-                    colorMode: windowBorderColorMode,
-                    focusedPalette: windowBorderFocusedPalette,
-                    unfocusedPalette: windowBorderUnfocusedPalette,
-                    matchThemeUsesManualFallback: windowBorderMatchThemeUsesManualFallback,
-                    resolvedThemeName: windowBorderResolvedThemeName,
-                    reduceMotion: reduceMotion,
-                    differentiateWithoutColor: differentiateWithoutColor
-                ),
-                customCommands: customCommands
-            ),
-            hosts: hosts
-        )
-    }
-
-    static func updateActionInvalidationKey(
-        from updateViewModel: UpdateViewModel?
-    ) -> ActionCatalogUpdateKey? {
-        guard let updateViewModel else { return nil }
-
-        let copy = updateActionCopy(for: updateViewModel.state)
-        let isCancellable = offersCancel(for: updateViewModel.state)
-        guard copy != nil || isCancellable else { return nil }
-
-        return ActionCatalogUpdateKey(
-            title: copy?.title,
-            description: copy?.description,
-            iconName: copy?.iconName,
-            badge: copy == nil ? nil : updateViewModel.badge,
-            isCancellable: isCancellable
-        )
-    }
-
     /// The notice that no update was found, a failure and the later steps have nothing to cancel.
     static func offersCancel(for state: UpdateState) -> Bool {
         switch state {
@@ -197,15 +45,15 @@ extension TerminalCommandPaletteView {
         "prompt_surface_title": "Change Terminal Title…",
     ]
 
-    static func customCommandInvalidationKeys(
+    static func customCommands(
         entries: [YEN.Command],
         keyboardShortcutSymbols: (String) -> [String]?
-    ) -> [ActionCatalogCustomCommandKey] {
+    ) -> [CustomCommand] {
         entries
             .filter { $0.isSupported && engineRowTitlesYENProvides[$0.action] != $0.title }
             .enumerated()
             .map { index, entry in
-                ActionCatalogCustomCommandKey(
+                CustomCommand(
                     index: index,
                     action: entry.action,
                     title: entry.title,
@@ -215,67 +63,10 @@ extension TerminalCommandPaletteView {
             }
     }
 
-    static func presentationState(
-        query: String,
-        paletteActions: [PaletteActionDescriptor],
-        searchResults: [TerminalCommandPaletteSearchResult]
-    ) -> PalettePresentationState {
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let actionLookup = Dictionary(paletteActions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let displayedOptions = displayedOptions(
-            trimmedQuery: trimmedQuery,
-            paletteActions: paletteActions,
-            actionLookup: actionLookup,
-            searchResults: searchResults
-        )
-        return PalettePresentationState(
-            displayedOptions: displayedOptions,
-            emptyStateText: "No matches"
-        )
+    /// Every action for an empty query, otherwise the actions that match, best first.
+    static func rows(query: String, actions: [PaletteActionDescriptor]) -> [CommandOption] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return actions.map(\.commandOption) }
+        return TerminalCommandPaletteSearchEngine.matches(query: query, actions: actions).map(\.searchOption)
     }
-
-    private static func displayedOptions(
-        trimmedQuery: String,
-        paletteActions: [PaletteActionDescriptor],
-        actionLookup: [String: PaletteActionDescriptor],
-        searchResults: [TerminalCommandPaletteSearchResult]
-    ) -> [CommandOption] {
-        if trimmedQuery.isEmpty {
-            return paletteActions.map(\.commandOption)
-        }
-
-        return searchResults.compactMap { result in
-            commandOption(for: result, actionLookup: actionLookup)
-        }
-    }
-
-    private static func commandOption(
-        for result: TerminalCommandPaletteSearchResult,
-        actionLookup: [String: PaletteActionDescriptor]
-    ) -> CommandOption? {
-        switch result.execution {
-        case .action(let id):
-            guard let action = actionLookup[id] else { return nil }
-            return CommandOption(
-                id: "search:action:\(id)",
-                title: result.title,
-                subtitle: result.subtitle,
-                description: action.description,
-                symbols: action.symbols,
-                leadingIcon: action.leadingIcon ?? sourceIcon(for: result.source),
-                leadingColor: action.leadingColor,
-                badge: result.source.rawValue,
-                emphasis: action.emphasis,
-                action: action.execute
-            )
-        }
-    }
-
-    private static func sourceIcon(for source: TerminalCommandPaletteResultSource) -> String {
-        switch source {
-        case .action:
-            return "command"
-        }
-    }
-
 }

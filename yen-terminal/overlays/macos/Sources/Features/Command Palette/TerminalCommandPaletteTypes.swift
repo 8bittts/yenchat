@@ -1,4 +1,4 @@
-// YEN Overlay: command palette descriptor and invalidation-key types.
+// YEN Overlay: command palette descriptors and their static rules.
 
 import AppKit
 import SwiftUI
@@ -21,34 +21,6 @@ extension TerminalCommandPaletteView {
         let searchTags: [String]
     }
 
-    struct ActionCatalogJumpTargetKey: Equatable {
-        let objectID: ObjectIdentifier
-        let title: String
-        let subtitle: String?
-        let tabColor: TerminalTabColor
-
-        init(
-            objectID: ObjectIdentifier,
-            title: String,
-            subtitle: String?,
-            tabColor: TerminalTabColor
-        ) {
-            self.objectID = objectID
-            self.title = title
-            self.subtitle = subtitle
-            self.tabColor = tabColor
-        }
-
-        init(snapshot: TerminalCommandPaletteJumpTargetSnapshot) {
-            self.init(
-                objectID: snapshot.objectID,
-                title: snapshot.title,
-                subtitle: snapshot.subtitle,
-                tabColor: snapshot.tabColor
-            )
-        }
-    }
-
     struct UpdateActionCopy: Equatable {
         let action: UpdateAction
         let title: String
@@ -56,53 +28,13 @@ extension TerminalCommandPaletteView {
         let iconName: String
     }
 
-    struct ActionCatalogUpdateKey: Equatable {
-        /// Nil when a press cannot move the state on; the catalog then only
-        /// offers the cancel command (upstream ccb08f35).
-        let title: String?
-        let description: String?
-        let iconName: String?
-        let badge: String?
-        let isCancellable: Bool
-    }
-
-    struct ActionCatalogCustomCommandKey: Equatable {
+    /// A command-palette-entry of the configuration.
+    struct CustomCommand {
         let index: Int
         let action: String
         let title: String
         let description: String
         let symbols: [String]?
-    }
-
-    struct ActionCatalogWindowBorderKey: Equatable {
-        let enabled: Bool
-        let scope: WindowBorderScope
-        let colorMode: WindowBorderColorMode
-        let focusedPalette: WindowBorderPalette
-        let unfocusedPalette: WindowBorderPalette
-        let matchThemeUsesManualFallback: Bool
-        let resolvedThemeName: String?
-        let reduceMotion: Bool
-        let differentiateWithoutColor: Bool
-    }
-
-    struct ActionCatalogAvailabilityKey: Equatable {
-        let updateAction: ActionCatalogUpdateKey?
-        let tabSidebarEnabled: Bool
-        let splitPaneLabelsEnabled: Bool
-        let hasActiveTerminalController: Bool
-        let hasMultiplePanes: Bool
-        let scratchpadEnabled: Bool
-        let windowBorder: ActionCatalogWindowBorderKey
-        let customCommands: [ActionCatalogCustomCommandKey]
-    }
-
-    struct ActionCatalogInvalidationKey: Equatable {
-        let isPresented: Bool
-        let workingDirectory: String?
-        let jumpTargets: [ActionCatalogJumpTargetKey]
-        let availability: ActionCatalogAvailabilityKey
-        let hosts: [RemoteHostsPaletteEntry]
     }
 
     struct PaletteActionDescriptor {
@@ -117,20 +49,12 @@ extension TerminalCommandPaletteView {
         let emphasis: Bool
         let sortKey: ObjectIdentifier?
         let searchTags: [String]
+        /// Breaks score ties in place of the title. Only the Hosts rows set it,
+        /// to keep their shared order (`RemoteHostsPaletteRows.orderKey`).
         var orderKey: String? = nil
         let execute: () -> Void
 
-        var searchDescriptor: TerminalCommandPaletteActionSearchDescriptor {
-            TerminalCommandPaletteActionSearchDescriptor(
-                id: id,
-                title: title,
-                subtitle: subtitle,
-                description: description,
-                searchTags: searchTags,
-                orderKey: orderKey
-            )
-        }
-
+        /// The row for an empty query.
         var commandOption: CommandOption {
             CommandOption(
                 id: id,
@@ -146,11 +70,22 @@ extension TerminalCommandPaletteView {
                 action: execute
             )
         }
-    }
 
-    struct PalettePresentationState {
-        let displayedOptions: [CommandOption]
-        let emptyStateText: String
+        /// The row for a query this action matches.
+        var searchOption: CommandOption {
+            CommandOption(
+                id: "search:action:\(id)",
+                title: title,
+                subtitle: subtitle ?? description,
+                description: description,
+                symbols: symbols,
+                leadingIcon: leadingIcon ?? "command",
+                leadingColor: leadingColor,
+                badge: "action",
+                emphasis: emphasis,
+                action: execute
+            )
+        }
     }
 
     struct TerminalCommandBlueprint: Equatable {

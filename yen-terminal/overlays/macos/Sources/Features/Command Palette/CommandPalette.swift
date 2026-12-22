@@ -1,10 +1,8 @@
 // YEN Overlay: replaces upstream macos/Sources/Features/Command Palette/CommandPalette.swift
 //
 // Divergence from upstream:
-//   - stable CommandOption IDs so provider-backed result sets do not thrash row identity
-//   - optional external query/results hooks so overlays can augment the palette without
-//     pushing YEN-specific search logic into vendor-owned code
-//   - configurable empty-state copy for async provider search
+//   - stable CommandOption IDs, so a new list keeps the identity of its rows
+//   - the caller owns the query and ranks the rows (TerminalCommandPaletteView.rows)
 //
 // Upstream structure preserved: palette query field, keyboard handling, command table,
 // and row rendering remain generic UI concerns.
@@ -77,42 +75,15 @@ struct CommandOption: Identifiable, Hashable {
 struct CommandPaletteView: View {
     @Binding var isPresented: Bool
     var backgroundColor: Color = Color(nsColor: .windowBackgroundColor)
+    @Binding var query: String
+    /// The rows for `query`, in the order to show them.
     var options: [CommandOption]
-    var externalQuery: Binding<String>? = nil
-    var displayedOptions: [CommandOption]? = nil
-    var emptyStateText: String = "No matches"
-    var onQueryChange: ((String) -> Void)? = nil
     var onWillSelectOption: ((CommandOption) -> Void)? = nil
     var onDismiss: (() -> Void)? = nil
-    @State private var query = ""
     @State private var selectedIndex: UInt?
     @State private var hoveredOptionID: String?
     @State private var shownRows = CommandPaletteShownRows()
     @FocusState private var isTextFieldFocused: Bool
-
-    private var queryBinding: Binding<String> {
-        externalQuery ?? $query
-    }
-
-    private var currentQuery: String {
-        externalQuery?.wrappedValue ?? query
-    }
-
-    private var filteredOptionIDs: [String] {
-        filteredOptions.map(\.id)
-    }
-
-#if DEBUG
-    static func filteredOptionsForTesting(
-        options: [CommandOption],
-        displayedOptions: [CommandOption]? = nil
-    ) -> [CommandOption] {
-        resolveFilteredOptions(
-            options: options,
-            displayedOptions: displayedOptions
-        )
-    }
-#endif
 
     nonisolated static func shouldDismissForKeyDown(keyCode: UInt16) -> Bool {
         keyCode == 0x35 // Escape
@@ -133,19 +104,6 @@ struct CommandPaletteView: View {
         }
     }
 
-    // The options to show: the externally-supplied displayedOptions when present
-    // (already filtered upstream), otherwise the unfiltered options.
-    var filteredOptions: [CommandOption] {
-        Self.resolveFilteredOptions(
-            options: options,
-            displayedOptions: displayedOptions
-        )
-    }
-
-    var selectedOption: CommandOption? {
-        Self.option(at: selectedIndex, in: filteredOptions)
-    }
-
     private static func option(at index: UInt?, in options: [CommandOption]) -> CommandOption? {
         guard let index else { return nil }
         return index < options.count ? options[Int(index)] : options.last
@@ -158,12 +116,12 @@ struct CommandPaletteView: View {
     }
 
     var body: some View {
-        let _ = shownRows.show(filteredOptions)
+        let _ = shownRows.show(options)
 
         VStack(alignment: .leading, spacing: 0) {
-            CommandPaletteQuery(query: queryBinding, isTextFieldFocused: _isTextFieldFocused) { event in
+            CommandPaletteQuery(query: $query, isTextFieldFocused: _isTextFieldFocused) { event in
                 // SwiftUI keeps this handler from the update that last changed
-                // the field's text, so `filteredOptions` here can be an earlier
+                // the field's text, so `options` here can be an earlier
                 // list; read the rows on screen from `shownRows` instead.
                 let rows = shownRows.options
                 switch event {
@@ -198,8 +156,7 @@ struct CommandPaletteView: View {
                     break
                 }
             }
-            .onChange(of: currentQuery) { _, newValue in
-                onQueryChange?(newValue)
+            .onChange(of: query) { _, newValue in
                 if !newValue.isEmpty {
                     if selectedIndex == nil {
                         selectedIndex = 0
@@ -212,8 +169,7 @@ struct CommandPaletteView: View {
             Divider()
 
             CommandTable(
-                options: filteredOptions,
-                emptyStateText: emptyStateText,
+                options: options,
                 selectedIndex: $selectedIndex,
                 hoveredOptionID: $hoveredOptionID
             ) { option in
@@ -247,24 +203,23 @@ struct CommandPaletteView: View {
         .shadow(radius: 32, x: 0, y: 12)
         .padding()
         .environment(\.colorScheme, ColorScheme(on: backgroundColor))
-        .onChange(of: filteredOptionIDs) { _, ids in
+        .onChange(of: options.map(\.id)) { _, ids in
             if ids.isEmpty {
                 selectedIndex = nil
             } else if let selectedIndex {
                 if selectedIndex >= ids.count {
                     self.selectedIndex = UInt(ids.count - 1)
                 }
-            } else if !currentQuery.isEmpty {
+            } else if !query.isEmpty {
                 // Rows that arrive after an empty list, with no keystroke
-                // (search results, Hosts answers), get the first row as a
-                // keystroke would.
+                // (Hosts answers), get the first row as a keystroke would.
                 selectedIndex = 0
             }
         }
         .onChange(of: isPresented) { _, newValue in
             isTextFieldFocused = newValue
             if !isPresented {
-                queryBinding.wrappedValue = ""
+                query = ""
             }
         }
         .onAppear {
@@ -280,24 +235,13 @@ struct CommandPaletteView: View {
             dismiss()
         }
     }
-
-    /// Production always supplies `displayedOptions` (already filtered upstream by the query in
-    /// TerminalCommandPalette), so return those when present and otherwise fall back to the
-    /// unfiltered options. The old client-side scoring path for nil displayedOptions was
-    /// unreachable in production and has been removed.
-    private static func resolveFilteredOptions(
-        options: [CommandOption],
-        displayedOptions: [CommandOption]?
-    ) -> [CommandOption] {
-        displayedOptions ?? options
-    }
 }
 
 /// The rows the palette shows, refreshed by every update of the palette view.
-/// YEN publishes a query's rows after the keystroke that changed it (search,
-/// then Hosts rows as answers arrive), and SwiftUI does not rebuild the query
-/// field for that later update. Its handlers read the rows here, so Return
-/// runs the highlighted row on screen, not a row from the previous list.
+/// Rows also change with no keystroke, as Hosts answers arrive, and SwiftUI
+/// does not rebuild the query field for that update. Its handlers read the
+/// rows here, so Return runs the highlighted row on screen, not a row from
+/// the previous list.
 /// Not observed: setting it never asks SwiftUI to update the view.
 @MainActor
 private final class CommandPaletteShownRows {
@@ -451,14 +395,13 @@ private struct CommandPaletteQuery: View {
 
 private struct CommandTable: View {
     var options: [CommandOption]
-    var emptyStateText: String
     @Binding var selectedIndex: UInt?
     @Binding var hoveredOptionID: String?
     var action: (CommandOption) -> Void
 
     var body: some View {
         if options.isEmpty {
-            Text(emptyStateText)
+            Text("No matches")
                 .foregroundStyle(.secondary)
                 .padding()
         } else {
@@ -644,7 +587,7 @@ extension String {
 
 // MARK: - Match score
 
-// YEN filters and ranks palette options through TerminalCommandPaletteSearch, so
+// YEN ranks palette rows through TerminalCommandPaletteSearchEngine, so
 // this upstream matcher is not on YEN's presentation path. It is retained
 // verbatim because it is part of the Ghostty module's public surface and backs
 // upstream's CommandPaletteTests; dropping it breaks the test target build.

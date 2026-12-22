@@ -1,13 +1,11 @@
 // YEN Overlay: replaces upstream macos/Sources/Features/Command Palette/TerminalCommandPalette.swift
 //
 // Divergence from upstream:
-//   - descriptor-backed action catalog so empty-query command launching and non-empty
-//     action search results share one action source of truth
+//   - one action catalog, built again for each update of the view, is the source of
+//     the launcher rows and of the search rows, so a query never ranks an older catalog
 //   - overlay-owned palette search over the action catalog (title, subtitle,
 //     description and tags; deterministic ordering)
-//   - search execution targets stay value-oriented; row actions resolve through the
-//     current palette session instead of retaining terminal objects in search state
-//   - clipboard-backed command insertion for terminal-safe prompt recall
+//   - a command typed at the prompt goes through the clipboard, without running
 //
 // Upstream sections preserved conceptually: update actions, terminal actions, jump actions,
 // layout options, window-border actions, and ResponderChainInjector remain palette semantics.
@@ -19,10 +17,8 @@ import SwiftUI
 import YENKit
 
 /// Shared title/sort-key order for terminal palette rows.
-/// Upstream 5c952ac/#13872 extracted this so CommandPaletteTests can exercise
-/// equal-title ObjectIdentifier tie-breaks. YEN's catalog is descriptor-backed
-/// and does not call this on the render path, but the TEST target does — keep
-/// it verbatim even though it is dead code for the app.
+/// `actionCatalog` sorts with it, and upstream's CommandPaletteTests pins its
+/// ObjectIdentifier tie-break for equal titles.
 func sortedTerminalPaletteOptions(_ options: [CommandOption]) -> [CommandOption] {
     options.sorted { lhs, rhs in
         let lhsTitle = lhs.title.replacingOccurrences(of: ":", with: "\t")
@@ -60,7 +56,7 @@ struct TerminalCommandPaletteView: View {
     var onAction: ((String) -> Void)
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) var differentiateWithoutColor
-    @StateObject private var searchModel: TerminalCommandPaletteSearchModel
+    @State private var query = ""
     @StateObject var jumpTargetsModel: TerminalCommandPaletteJumpTargetsModel
     /// Hosts discovery runs only while a palette is visible (RemoteHostsStore).
     @ObservedObject var hostsStore: RemoteHostsStore
@@ -83,7 +79,6 @@ struct TerminalCommandPaletteView: View {
         self.updateViewModel = updateViewModel
         self.onAction = onAction
         self.hostsStore = hostsStore ?? .shared
-        _searchModel = StateObject(wrappedValue: TerminalCommandPaletteSearchModel())
         _jumpTargetsModel = StateObject(
             wrappedValue: TerminalCommandPaletteJumpTargetsModel()
         )
@@ -95,12 +90,7 @@ struct TerminalCommandPaletteView: View {
                 isPresented: isPresented,
                 build: { actionCatalog }
             ) {
-                let actionCatalogInvalidationKey = actionCatalogInvalidationKey
-                let presentationState = Self.presentationState(
-                    query: searchModel.query,
-                    paletteActions: paletteActions,
-                    searchResults: searchModel.results
-                )
+                let rows = Self.rows(query: query, actions: paletteActions)
 
                 GeometryReader { geometry in
                     VStack {
@@ -112,11 +102,8 @@ struct TerminalCommandPaletteView: View {
                         CommandPaletteView(
                             isPresented: $isPresented,
                             backgroundColor: yenConfig.backgroundColor,
-                            options: paletteActions.map(\.commandOption),
-                            externalQuery: $searchModel.query,
-                            displayedOptions: presentationState.displayedOptions,
-                            emptyStateText: presentationState.emptyStateText,
-                            onQueryChange: { searchModel.queryDidChange(to: $0) },
+                            query: $query,
+                            options: rows,
                             onWillSelectOption: { prepareForOptionSelection(id: $0.id) },
                             onDismiss: { handleDismissal() }
                         )
@@ -130,10 +117,9 @@ struct TerminalCommandPaletteView: View {
                     dismissalHandled = false
                     jumpTargetsModel.start()
                     if let seed = RemoteHostsPaletteSeed.take() {
-                        searchModel.query = seed
+                        query = seed
                     }
                     syncHostsDiscovery()
-                    syncSearchCatalog(with: paletteActions)
                 }
                 .onDisappear {
                     jumpTargetsModel.stop()
@@ -141,11 +127,6 @@ struct TerminalCommandPaletteView: View {
                 }
                 .onChange(of: hostsIntent) {
                     syncHostsDiscovery()
-                }
-                .onChange(of: actionCatalogInvalidationKey) {
-                    // Rebuild from the models, so search never depends on which
-                    // render this closure came from (Hosts rows arrive after open).
-                    syncSearchCatalog(with: actionCatalog)
                 }
             }
         }
@@ -163,7 +144,7 @@ struct TerminalCommandPaletteView: View {
         dismissalHandled = true
         jumpTargetsModel.stop()
         hostsStore.surfaceDidDisappear(surfaceView)
-        searchModel.resetSession()
+        query = ""
         let shouldRestoreSurfaceFocus = Self.shouldRestoreSurfaceFocusOnDismiss(
             suppressSurfaceRefocusOnDismiss: suppressSurfaceRefocusOnDismiss,
             surfaceWindowIsKey: surfaceView.window?.isKeyWindow == true
@@ -179,10 +160,6 @@ struct TerminalCommandPaletteView: View {
                 window.makeFirstResponder(surfaceView)
             }
         }
-    }
-
-    private func syncSearchCatalog(with actions: [PaletteActionDescriptor]) {
-        searchModel.refreshContext(actions: actions.map(\.searchDescriptor))
     }
 
     private func prepareForOptionSelection(id: String) {
@@ -225,14 +202,14 @@ struct TerminalCommandPaletteView: View {
         // Resolve through split-tree ownership, not the view's `window`: while
         // AppKit attaches or moves a native tab, a surface's window is briefly
         // nil or still points at its previous one, which would drop the palette's
-        // controller and invalidate its action catalog mid-move.
+        // controller and the rows that need it mid-move.
         BaseTerminalController.controller(owning: surfaceView)
     }
 
     /// The settings the action catalog depends on. The palette body reads the
     /// controller only through this value, so a change to any other setting
     /// does not redraw the palette.
-    struct SettingsInputs: Equatable {
+    struct SettingsInputs {
         let tabSidebarEnabled: Bool
         let splitPaneLabelsEnabled: Bool
         let scratchpadEnabled: Bool
@@ -259,39 +236,12 @@ struct TerminalCommandPaletteView: View {
         }
     }
 
-    private var actionCatalogInvalidationKey: ActionCatalogInvalidationKey {
-        let activeTerminalController = activeTerminalController
-        let settings = SettingsInputs(settingsController)
-        return Self.actionCatalogInvalidationKey(
-            isPresented: isPresented,
-            workingDirectory: surfaceView.pwd,
-            jumpTargets: jumpTargetsModel.snapshots.map(ActionCatalogJumpTargetKey.init(snapshot:)),
-            updateAction: Self.updateActionInvalidationKey(from: updateViewModel),
-            tabSidebarEnabled: settings.tabSidebarEnabled,
-            splitPaneLabelsEnabled: settings.splitPaneLabelsEnabled,
-            hasActiveTerminalController: activeTerminalController != nil,
-            hasMultiplePanes: activeTerminalController?.surfaceTree.isSplit ?? false,
-            scratchpadEnabled: settings.scratchpadEnabled,
-            windowBorderEnabled: settings.windowBorderEnabled,
-            windowBorderScope: settings.windowBorderScope,
-            windowBorderColorMode: settings.windowBorderColorMode,
-            windowBorderFocusedPalette: settings.windowBorderFocusedPalette,
-            windowBorderUnfocusedPalette: settings.windowBorderUnfocusedPalette,
-            windowBorderMatchThemeUsesManualFallback: settings.windowBorderMatchThemeUsesManualFallback,
-            windowBorderResolvedThemeName: settings.windowBorderResolvedThemeName,
-            reduceMotion: reduceMotion,
-            differentiateWithoutColor: differentiateWithoutColor,
-            customCommands: customCommandInvalidationKeys,
-            hosts: hostsEntries
-        )
-    }
-
     /// The Hosts rows for the query and the store's last state. A session that
     /// a pane here is attached to reads "Open in YEN" and focuses that pane.
     var hostsEntries: [RemoteHostsPaletteEntry] {
         let open = RemoteHostsPaletteActions.openHere(jumpTargetsModel.snapshots.map(\.surface))
         return RemoteHostsPaletteRows.catalogEntries(
-            query: searchModel.query,
+            query: query,
             snapshot: hostsStore.snapshot,
             isOpenHere: { identity in open.contains { $0.isSameSession(as: identity) } }
         )
@@ -299,7 +249,7 @@ struct TerminalCommandPaletteView: View {
 
     /// Hosts intent in the query (RemoteHostsIntent).
     var hostsIntent: Bool {
-        RemoteHostsIntent.matches(searchModel.query)
+        RemoteHostsIntent.matches(query)
     }
 
     /// Discovery and its timer run only while the palette is open with Hosts intent.
@@ -311,17 +261,15 @@ struct TerminalCommandPaletteView: View {
         }
     }
 
-    var customCommandInvalidationKeys: [ActionCatalogCustomCommandKey] {
+    var customCommands: [CustomCommand] {
         guard let appDelegate = AppDelegate.shared else { return [] }
-        return Self.customCommandInvalidationKeys(
+        return Self.customCommands(
             entries: appDelegate.yen.config.commandPaletteEntries,
             keyboardShortcutSymbols: {
                 appDelegate.yen.config.keyboardShortcut(for: $0)?.keyList
             }
         )
     }
-
-
 }
 
 extension LayoutTemplate {

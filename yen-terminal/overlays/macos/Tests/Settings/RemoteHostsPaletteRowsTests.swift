@@ -121,22 +121,6 @@ struct RemoteHostsPaletteRowsTests {
         #expect(RemoteHostsPaletteRows.displayDirectory("/Users/dev/a") == "~/a")
     }
 
-    @Test func hostsRowsInvalidateTheActionCatalog() {
-        func key(_ hosts: [RemoteHostsPaletteEntry]) -> TerminalCommandPaletteView.ActionCatalogInvalidationKey {
-            TerminalCommandPaletteView.actionCatalogInvalidationKey(
-                isPresented: true, workingDirectory: nil, jumpTargets: [],
-                updateAction: nil, tabSidebarEnabled: false, splitPaneLabelsEnabled: false,
-                hasActiveTerminalController: true, hasMultiplePanes: false, scratchpadEnabled: false,
-                windowBorderEnabled: false, windowBorderScope: .window, windowBorderColorMode: .manual,
-                windowBorderFocusedPalette: .aurora, windowBorderUnfocusedPalette: .aurora,
-                windowBorderMatchThemeUsesManualFallback: false, windowBorderResolvedThemeName: nil,
-                reduceMotion: false, differentiateWithoutColor: false, customCommands: [], hosts: hosts
-            )
-        }
-        #expect(key(rows(nil)) != key(rows(.running(peers: [mini]), [mini.id: .offline])))
-        #expect(key(rows(.stopped)) == key(rows(.stopped)))
-    }
-
     // MARK: Hosts intent
 
     @Test func theHostsIntentRuleNeedsAHostsWordOfThreeLetters() {
@@ -250,25 +234,26 @@ struct RemoteHostsPaletteRowsTests {
         let air = peer("Air"), mac = peer("Mac")
         let one = session("A0000000-0000-4000-8000-000000000000", minutesAgo: 10, directory: "/Users/dev/one")
         let hosts = rows(.running(peers: [air, mac]), [air.id: .listed(.unreachable), mac.id: .listed(.sessions([one], complete: true))])
-        let others = [
-            TerminalCommandPaletteActionSearchDescriptor(id: "a", title: "Aardvark", subtitle: nil, description: nil, searchTags: ["hosts"]),
-            TerminalCommandPaletteActionSearchDescriptor(id: "h", title: "Hosts Map", subtitle: nil, description: nil, searchTags: ["hosts"]),
-            TerminalCommandPaletteActionSearchDescriptor(id: "z", title: "Zebra", subtitle: nil, description: nil, searchTags: ["hosts"]),
-        ]
-        let hostsDescriptors = TerminalCommandPaletteView.hostsSearchDescriptors(hosts)
-        let ranked = TerminalCommandPaletteSearchEngine.immediateResults(query: "hosts", actions: others + hostsDescriptors)
-        let ids = ranked.compactMap { result -> String? in
-            if case .action(let id) = result.execution { return id }
-            return nil
+        func other(_ id: String, _ title: String) -> TerminalCommandPaletteView.PaletteActionDescriptor {
+            .init(
+                id: id, title: title, subtitle: nil, description: nil, symbols: nil, leadingIcon: nil,
+                leadingColor: nil, badge: nil, emphasis: false, sortKey: nil, searchTags: ["hosts"]
+            ) {}
         }
+        func ranked(_ actions: [TerminalCommandPaletteView.PaletteActionDescriptor]) -> [String] {
+            TerminalCommandPaletteView.rows(query: "hosts", actions: actions)
+                .map { TerminalCommandPaletteView.canonicalActionID(for: $0.id) }
+        }
+        let others = [
+            other("a", "Aardvark"),
+            other("h", "Hosts Map"),
+            other("z", "Zebra"),
+        ]
+        let ids = ranked(others + TerminalCommandPaletteView.hostsActionDescriptors(hosts) { _ in })
         // The Hosts rows keep the shared order: sessions, problems, Refresh.
         #expect(ids.filter { $0.hasPrefix("hosts:") } == hosts.map(\.id))
         // Every other row ranks where it would without any Hosts row.
-        let alone = TerminalCommandPaletteSearchEngine.immediateResults(query: "hosts", actions: others)
-        #expect(ids.filter { !$0.hasPrefix("hosts:") } == alone.compactMap { result -> String? in
-            if case .action(let id) = result.execution { return id }
-            return nil
-        })
+        #expect(ids.filter { !$0.hasPrefix("hosts:") } == ranked(others))
         // And relative to the Hosts block it stays where its title puts it.
         #expect(ids.first == "a")
         #expect(ids.last == "z")

@@ -12,21 +12,15 @@ extension TerminalCommandPaletteView {
         var actions: [PaletteActionDescriptor] = []
         actions.append(contentsOf: updateActionDescriptors)
 
-        // Decorate-sort-undecorate. The comparator used to rebuild the tab-substituted
-        // title for BOTH sides of every comparison, and this whole catalog is rebuilt on
-        // each body pass — `query` and `results` are two separate @Published
-        // properties on the same observed model, so one keystroke triggers
-        // several passes. Computing the key once per descriptor leaves only the
-        // locale-aware compare, and ordering is unchanged.
         let unsorted = yenActionDescriptors + jumpActionDescriptors + hostsActionDescriptors + terminalActionDescriptors
         let byID = Dictionary(unsorted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // Same comparator as sortedTerminalPaletteOptions (upstream 5c952ac/#13872).
         actions.append(contentsOf: sortedTerminalPaletteOptions(unsorted.map(\.commandOption)).compactMap { byID[$0.id] })
         return actions
     }
 
     /// Built-in YEN feature actions that should be discoverable from Cmd + Shift + P.
     private var yenActionDescriptors: [PaletteActionDescriptor] {
+        let settings = SettingsInputs(settingsController)
         var actions: [PaletteActionDescriptor] = [
             actionDescriptor(
                 id: "settings:open",
@@ -74,7 +68,7 @@ extension TerminalCommandPaletteView {
             },
         ])
 
-        if Self.shouldShowTabSidebarCommand(tabSidebarEnabled: settingsController.tabSidebarEnabled) {
+        if Self.shouldShowTabSidebarCommand(tabSidebarEnabled: settings.tabSidebarEnabled) {
             actions.append(
                 actionDescriptor(
                     id: "workspace:toggle-tab-sidebar",
@@ -104,7 +98,7 @@ extension TerminalCommandPaletteView {
         }
 
         if Self.shouldShowSplitLabelCommand(
-            splitPaneLabelsEnabled: settingsController.splitPaneLabelsEnabled,
+            splitPaneLabelsEnabled: settings.splitPaneLabelsEnabled,
             hasMultiplePanes: activeTerminalController?.surfaceTree.isSplit ?? false
         ) {
             actions.append(
@@ -120,7 +114,7 @@ extension TerminalCommandPaletteView {
             )
         }
 
-        if Self.shouldShowScratchpadCommand(scratchpadEnabled: settingsController.scratchpadEnabled) {
+        if Self.shouldShowScratchpadCommand(scratchpadEnabled: settings.scratchpadEnabled) {
             actions.append(
                 actionDescriptor(
                     id: "workspace:toggle-scratchpad",
@@ -149,7 +143,7 @@ extension TerminalCommandPaletteView {
             }
         )
 
-        actions.append(contentsOf: windowBorderActionDescriptors)
+        actions.append(contentsOf: windowBorderActionDescriptors(settings))
         actions.append(contentsOf: layoutActionDescriptors)
         return actions
     }
@@ -194,7 +188,7 @@ extension TerminalCommandPaletteView {
 
     /// Custom commands from the command-palette-entry configuration.
     private var terminalActionDescriptors: [PaletteActionDescriptor] {
-        customCommandInvalidationKeys
+        customCommands
             .map { entry in
                 let searchTags = actionTokenTags(entry.action)
                 return actionDescriptor(
@@ -260,13 +254,6 @@ extension TerminalCommandPaletteView {
         }
     }
 
-#if DEBUG
-    /// What the palette's search ranks for the Hosts rows.
-    static func hostsSearchDescriptors(_ entries: [RemoteHostsPaletteEntry]) -> [TerminalCommandPaletteActionSearchDescriptor] {
-        hostsActionDescriptors(entries) { _ in }.map(\.searchDescriptor)
-    }
-#endif
-
     private func performHostsAction(_ action: RemoteHostsPaletteAction) {
         let window = surfaceView.window
         let store = hostsStore
@@ -307,15 +294,15 @@ extension TerminalCommandPaletteView {
         }
     }
 
-    private var windowBorderActionDescriptors: [PaletteActionDescriptor] {
+    private func windowBorderActionDescriptors(_ settings: SettingsInputs) -> [PaletteActionDescriptor] {
         Self.buildWindowBorderActionSnapshots(
-            borderEnabled: settingsController.windowBorderEnabled,
-            scope: settingsController.windowBorderScope,
-            colorMode: settingsController.windowBorderColorMode,
-            focusedPalette: settingsController.windowBorderFocusedPalette,
-            unfocusedPalette: settingsController.windowBorderUnfocusedPalette,
-            matchThemeUsesManualFallback: settingsController.windowBorderMatchThemeUsesManualFallback,
-            resolvedThemeName: settingsController.windowBorderResolvedThemeName,
+            borderEnabled: settings.windowBorderEnabled,
+            scope: settings.windowBorderScope,
+            colorMode: settings.windowBorderColorMode,
+            focusedPalette: settings.windowBorderFocusedPalette,
+            unfocusedPalette: settings.windowBorderUnfocusedPalette,
+            matchThemeUsesManualFallback: settings.windowBorderMatchThemeUsesManualFallback,
+            resolvedThemeName: settings.windowBorderResolvedThemeName,
             reduceMotion: reduceMotion,
             differentiateWithoutColor: differentiateWithoutColor
         ).map { snapshot in

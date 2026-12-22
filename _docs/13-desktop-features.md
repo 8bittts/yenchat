@@ -173,7 +173,7 @@ Correctness is proven by `SettingsWindowLifecycleTests` and `UtilityWindowLifecy
   One `SMAppService` status read measures about 160 ms, and a toggle bound to a getter that makes it stalls the General pane for about one second.
   The model keeps `loginItemStatus` and `refreshLoginItemStatus` is the only system read: when General comes on screen, when the app becomes active with it showing, and after a write.
   `SettingsGeneralStateTests` counts the reads.
-- A view outside Settings reads only the settings it uses through one `Equatable` value, as the command palette does with `SettingsInputs`.
+- A view outside Settings reads only the settings it uses through one value, as the command palette does with `SettingsInputs`.
 - Permission state is stored on the model; polling runs only while Settings is visible on Notifications, every 4s with 0.6s `Timer.tolerance`, owned by `SettingsPermissionPollingController`, and an unchanged value redraws nothing.
 - Conflict-scan results are cached per session and invalidated on app install changes and on close.
 - With Settings hidden, a config reload rescans the theme catalog only for Match Theme.
@@ -519,14 +519,13 @@ Focused Pane falls back to the window outline while no visible pane has the focu
 
 ## Command Palette
 
-`Cmd + Shift + P`: an empty query lists actions; a query searches the action catalog only, and every result is an action (`TerminalCommandPaletteResultSource`).
+`Cmd + Shift + P`: an empty query lists actions; a query searches the action catalog only, and every result is an action.
 `TerminalCommandPaletteSearchEngine` ranks the action matches.
 The field focuses on open; submit, Escape, an outside click or an app switch dismisses it, and in-window dismissal restores terminal focus.
 Visible jump targets observe surface titles, working directories, and window titles, coalescing metadata bursts on the main run loop.
 A five-second fallback catches missed topology changes; stopping removes observers and rejects queued work from earlier sessions.
-Build executable catalog actions from the current view state.
-The invalidation key tracks search descriptions, not execution callback or update-model identity, so it must not cache executable closures.
-A key change re-syncs search from the current models, not from the `paletteActions` a closure captured, which can lag one update.
+Each update of the palette builds the catalog from the current models and ranks it for the query in the same pass (`TerminalCommandPaletteView.rows`).
+Keep no copy of the catalog or of its matches: a stored copy lags one update, and Return would run a row that is not on screen.
 
 **Hosts.** The palette lists the user's other Macs on Tailscale and their sessions as `Hosts: ...` rows among the other actions, searchable by host name, `hosts`, `remote`, `ssh` and `tailscale`.
 Without Hosts intent the palette shows one row, `Hosts: Show Sessions on Your Other Macs`, which reopens the palette on the query `hosts`; nothing is discovered until the query has Hosts intent ([01-architecture.md](01-architecture.md) → Hosts store), and the rows then fill in as answers arrive.
