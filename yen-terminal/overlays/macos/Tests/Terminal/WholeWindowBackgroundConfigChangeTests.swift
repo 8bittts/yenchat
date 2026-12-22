@@ -7,54 +7,28 @@ import Testing
 struct WholeWindowBackgroundConfigChangeTests {
     private typealias Change = WholeWindowBackgroundConfigChange
 
-    private let appConfig = Change.SurfaceBackground(backgroundOpacity: 1, backgroundImageOpacity: 1)
-    private let override = Change.SurfaceBackground(backgroundOpacity: 0, backgroundImageOpacity: 0)
-
-    @Test func anAppConfigChangeSyncsTheWindow() {
-        #expect(Change.action(scope: .app, overrideActive: true, applied: appConfig) == .syncWindow)
-        #expect(Change.action(scope: .app, overrideActive: false, applied: appConfig) == .syncWindow)
-    }
-
-    @Test func aSurfaceReloadedFromTheAppConfigGetsTheOverrideAgain() {
-        #expect(
-            Change.action(scope: .surface(inWindow: true), overrideActive: true, applied: appConfig)
-                == .reapplyOverride
-        )
-    }
-
-    @Test func aSurfaceThatKeepsOnlyOneOfTheTwoValuesGetsTheOverrideAgain() {
-        let opaqueSurface = Change.SurfaceBackground(backgroundOpacity: 0.8, backgroundImageOpacity: 0)
-        let visibleImage = Change.SurfaceBackground(backgroundOpacity: 0, backgroundImageOpacity: 1)
-
-        for applied in [opaqueSurface, visibleImage] {
+    @Test func onlyASurfaceThatLostTheTransparencyGetsItAgain() {
+        let config = Change.SurfaceBackground(backgroundOpacity: 1, backgroundImageOpacity: 1)
+        let transparent = Change.SurfaceBackground(backgroundOpacity: 0, backgroundImageOpacity: 0)
+        let opaque = Change.SurfaceBackground(backgroundOpacity: 0.8, backgroundImageOpacity: 0)
+        let withImage = Change.SurfaceBackground(backgroundOpacity: 0, backgroundImageOpacity: 1)
+        let cases: [(scope: Change.Scope, active: Bool, applied: Change.SurfaceBackground?, action: Change)] = [
+            (.app, true, config, .syncWindow),
+            (.app, false, config, .syncWindow),
+            (.surface(inWindow: true), true, config, .reapplyOverride),
+            (.surface(inWindow: true), true, opaque, .reapplyOverride),
+            (.surface(inWindow: true), true, withImage, .reapplyOverride),
+            // YEN's own update posts this change. To apply it again would never stop.
+            (.surface(inWindow: true), true, transparent, .ignore),
+            (.surface(inWindow: true), true, nil, .ignore),
+            (.surface(inWindow: true), false, config, .ignore),
+            (.surface(inWindow: false), true, config, .ignore),
+        ]
+        for change in cases {
             #expect(
-                Change.action(scope: .surface(inWindow: true), overrideActive: true, applied: applied)
-                    == .reapplyOverride
+                Change.action(scope: change.scope, overrideActive: change.active, applied: change.applied) == change.action,
+                "\(change)"
             )
         }
-    }
-
-    @Test func theAnswerToOurOwnUpdateIsIgnored() {
-        // Applying the runtime config posts a change for that surface. Asking for the
-        // override again there would never stop.
-        #expect(
-            Change.action(scope: .surface(inWindow: true), overrideActive: true, applied: override) == .ignore
-        )
-    }
-
-    @Test func aSurfaceOfAnotherWindowIsIgnored() {
-        #expect(
-            Change.action(scope: .surface(inWindow: false), overrideActive: true, applied: appConfig) == .ignore
-        )
-    }
-
-    @Test func aSurfaceChangeIsIgnoredWhileTheOverrideIsOff() {
-        #expect(
-            Change.action(scope: .surface(inWindow: true), overrideActive: false, applied: appConfig) == .ignore
-        )
-    }
-
-    @Test func aSurfaceChangeWithNoConfigIsIgnored() {
-        #expect(Change.action(scope: .surface(inWindow: true), overrideActive: true, applied: nil) == .ignore)
     }
 }
