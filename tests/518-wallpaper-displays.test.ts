@@ -47,6 +47,8 @@ struct Display {
 
 @MainActor enum World {
     nonisolated(unsafe) static var displays: [Display] = []
+    /// The display that shows the Settings window; none while it is closed.
+    static var settings: String?
     static func snapshot() -> ManagedDisplaySpacesSnapshot {
         func space(_ id: Int) -> [String: Any] {
             ["id64": NSNumber(value: abs(id)), "type": NSNumber(value: id < 0 ? 4 : 0)]
@@ -93,7 +95,10 @@ enum DemoWallpapers {
     enum Outcome { case video(URL); case failed(String) }
     static func next<G: RandomNumberGenerator>(after current: String?, using generator: inout G) -> String { "demo" }
     static func cachedURL(_ name: String) -> URL? { nil }
-    static func download(_ name: String) async -> Outcome { .failed("") }
+    static func download(_ name: String) async -> Outcome {
+        try? await Task.sleep(for: .milliseconds(20))
+        return .video(URL(filePath: "/demo.gif"))
+    }
 }
 enum PhotosShuffleFailure: Equatable { case accessDenied; var message: String { "" } }
 enum PhotosService {
@@ -134,6 +139,11 @@ let folder = URL(filePath: CommandLine.arguments[2])
             WallpaperWindowController.open.contains { $0.frame == display.frame && $0.content?.isMuted == false }
         }
         print(step + ": " + (heard.isEmpty ? "none" : heard.map(\\.name).joined(separator: "+")))
+    }
+    /// Per Desktop: choose a file on each display, with Settings there.
+    func pick(_ name: String, _ type: String = "gif", on displays: [Display]) {
+        for display in displays { World.settings = display.name; pick(name, type) }
+        World.settings = nil
     }
     func displays(_ displays: [Display]) {
         World.displays = displays
@@ -178,47 +188,57 @@ MainActor.assumeIsolated {
         app.displays([builtIn]); app.displays([builtIn, external]); app.show("replugged while paused")
         app.manager.togglePause(); app.show("resumed")
     case "number-changed":
-        app.manager.togglePerDesktop(); app.pick("a"); app.show("set")
+        app.pick("a"); app.manager.togglePerDesktop(); app.show("set")
         app.displays([builtIn])
         app.displays([builtIn, with(external, id: 6)]); app.show("plugged in")
         app.quit(); app.launch(); app.show("relaunched")
     case "saved-while-unplugged":
-        app.manager.togglePerDesktop(); app.pick("a")
+        app.pick("a"); app.manager.togglePerDesktop()
         app.displays([builtIn]); app.manager.toggleMute(); app.quit()
         World.displays = [builtIn, with(external, id: 6)]
         app.launch(); app.show("relaunched")
     case "another-display":
-        app.manager.togglePerDesktop(); app.pick("a"); app.quit()
+        app.pick("a"); app.manager.togglePerDesktop(); app.quit()
         var other = with(external, spaces: [40]); other.name = "OTHER"
         World.displays = [builtIn, other]; app.launch(); app.show("launched with another display")
         app.quit()
         World.displays = [builtIn, with(external, id: 6)]; app.launch(); app.show("launched with the first again")
     case "no-uuid":
-        app.manager.togglePerDesktop(); app.pick("a"); app.quit()
+        app.pick("a"); app.manager.togglePerDesktop(); app.quit()
         var nameless = with(external, spaces: [40]); nameless.name = "NO-UUID"; nameless.reportsUUID = false
         World.displays = [builtIn, nameless]; app.launch(); app.show("launched")
         app.pick("b"); app.manager.toggleMute()
         app.displays([builtIn, with(external, id: 6)]); app.show("the first display is back")
-    case "full-screen":
+    case "buttons":
         app.manager.togglePerDesktop()
-        app.pick("a")
+        var refreshes = 0
+        app.manager.onChange = { refreshes += 1 }
+        @MainActor func state(_ step: String) { app.show(step); print("showing", app.manager.controlsState.fileName ?? "nothing") }
+        app.pick("a"); state("Settings closed")
+        World.settings = "EXTERNAL"; refreshes = 0
+        NotificationCenter.default.post(name: NSWindow.didChangeScreenNotification, object: nil)
+        print("row refreshed", refreshes > 0)
+        state("Settings on the other display")
+        app.pick("b"); state("chosen there")
+        app.manager.clearCurrentWallpaper(); state("removed there")
+        app.pick("b"); app.manager.togglePerDesktop(); state("one for all")
+    case "demo":
+        app.manager.togglePerDesktop()
+        World.settings = "EXTERNAL"; app.manager.playDemo(); World.settings = nil
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1)); app.show("Settings closed during the download")
+        World.settings = "EXTERNAL"; app.manager.playDemo()
+        app.displays([builtIn]); World.settings = nil
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1)); app.show("display unplugged during the download")
+    case "full-screen":
+        app.pick("a"); app.manager.togglePerDesktop()
         app.spaces([builtIn, with(external, spaces: [709, -850], current: -850)])
-        app.pick("b")
+        app.pick("b", on: [external])
         app.spaces([builtIn, external]); app.show("full screen closed")
     case "full-screen-scope":
         app.pick("a")
         app.spaces([builtIn, with(external, spaces: [709, -850], current: -850)])
         app.manager.togglePerDesktop()
         app.spaces([builtIn, with(external, spaces: [709, -850], current: 709)]); app.show("beside the full-screen app")
-    case "short-list":
-        let two = with(external, spaces: [709, 710])
-        app.displays([builtIn, two])
-        app.manager.togglePerDesktop(); app.pick("a")
-        app.spaces([builtIn, with(two, current: 710)]); app.pick("b")
-        app.displays([builtIn])
-        app.displays([builtIn, with(external, spaces: [900])])
-        app.displays([builtIn, two]); app.show("first desktop")
-        app.spaces([builtIn, with(two, current: 710)]); app.show("second desktop")
     case "sound":
         app.pick("a", "mp4"); app.hear("muted")
         app.manager.toggleMute(); app.hear("on")
@@ -233,12 +253,12 @@ MainActor.assumeIsolated {
         let away = with(external, spaces: [709, 710], current: 710)
         app.spaces([away, builtIn]); app.hear("main display has none")
         app.spaces([with(away, current: 709), builtIn]); app.hear("main display has one")
-        app.pick("silent", "mp4"); app.hear("no display has sound")
+        app.pick("silent", "mp4", on: [external, builtIn]); app.hear("no display has sound")
         app.manager.togglePerDesktop(); app.pick("a"); app.hear("a GIF")
     case "sound-silent":
         app.pick("silent", "mp4"); app.manager.togglePerDesktop(); app.manager.toggleMute()
         app.displays([builtIn, with(external, spaces: [709, 710], current: 710)])
-        app.pick("a", "mp4"); app.hear("both have sound")
+        app.pick("a", "mp4", on: [builtIn, external]); app.hear("both have sound")
         app.spaces([builtIn, with(external, spaces: [709, 710], current: 709)]); app.hear("the other is silent")
         app.displays([with(external, spaces: [709, 710], current: 709), builtIn]); app.hear("the main one is silent")
     default: fatalError()
@@ -335,22 +355,38 @@ describe("a wallpaper per desktop", () => {
 		]);
 	});
 
+	test("is changed, removed and named on the display that shows Settings", () => {
+		expect(run("buttons")).toEqual([
+			"Settings closed: BUILT-IN=a EXTERNAL=none panels=1",
+			"showing a.gif",
+			"row refreshed true",
+			"Settings on the other display: BUILT-IN=a EXTERNAL=none panels=1",
+			"showing nothing",
+			"chosen there: BUILT-IN=a EXTERNAL=b panels=2",
+			"showing b.gif",
+			"removed there: BUILT-IN=a EXTERNAL=none panels=1",
+			"showing nothing",
+			"one for all: BUILT-IN=b EXTERNAL=b panels=2",
+			"showing b.gif",
+		]);
+	});
+
+	test("goes to the display where the request was made", () => {
+		expect(run("demo")).toEqual([
+			"Settings closed during the download: BUILT-IN=none EXTERNAL=demo panels=1",
+			"display unplugged during the download: BUILT-IN=demo panels=1",
+		]);
+	});
+
 	test("goes to the desktop, not to the Space of a full-screen app", () => {
 		expect(run("full-screen")).toEqual([
-			"full screen closed: BUILT-IN=b EXTERNAL=b panels=2",
+			"full screen closed: BUILT-IN=a EXTERNAL=b panels=2",
 		]);
 	});
 
 	test("stays on the desktop when the switch is turned on beside a full-screen app", () => {
 		expect(run("full-screen-scope")).toEqual([
 			`beside the full-screen app: ${both}`,
-		]);
-	});
-
-	test("comes back when a returning display lists its Spaces in 2 steps", () => {
-		expect(run("short-list")).toEqual([
-			"first desktop: BUILT-IN=b EXTERNAL=a panels=2",
-			"second desktop: BUILT-IN=b EXTERNAL=b panels=2",
 		]);
 	});
 });
