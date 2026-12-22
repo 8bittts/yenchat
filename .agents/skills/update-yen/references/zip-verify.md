@@ -4,7 +4,7 @@
 
 ### 6a. Native Regression Slice, Only If Step 4 Did Not Run It (REQUIRED Decision)
 
-A Ghostty vendor bump cleans `YENKit.xcframework`, so Step 4 cannot run the native `xcodebuild` slice and records `SKIP|xcode-regression|xcframework missing/incomplete`. Step 5 rebuilds it, so this is the only point in such a release where the slice can run at all; skipping it ships the command-palette, Settings and utility-window suites unexecuted. When Step 4 did run the slice, forcing it again repeats Step 4 for no added coverage.
+Without `YENKit.xcframework`, Step 4 cannot run the native `xcodebuild` slice and records `SKIP|xcode-regression|xcframework missing/incomplete`. Step V4 builds the library after a Ghostty bump, so this happens only in a checkout that did not build the engine. Step 5 builds it there, so this is then the only point in the release where the slice can run; skipping it ships the command-palette, Settings and utility-window suites unexecuted. When Step 4 did run the slice, forcing it again repeats Step 4 for no added coverage.
 
 Run Step 6a only through VF-04, which makes the decision from Step 4's saved receipt (`tmp/skill-telemetry/update-yen-components.out`, written by BD-02's `tee`):
 

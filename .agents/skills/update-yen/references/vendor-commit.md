@@ -1,6 +1,6 @@
 # Vendor Commit (Step V4)
 
-Commit after Step V3 passed: VA-01 to VA-04. The vendor phase runs no app build and no project gates of its own. Release Step 5 compiles this commit minutes later, and Step 8 runs the `AGENTS.md` Required Gates on the tree that holds it before anything ships. The commit must exist and be pushed first, because Step 1's release window accepts a Ghostty baseline behind upstream only from a clean, pushed `vendor:` commit.
+Commit after Step V3 passed: VA-01 to VA-04. The vendor phase runs no app build and no project gates of its own, so nothing has compiled an adopted Swift change yet. Release Step 4's native slice and Step 5's build compile this commit minutes later, and Step 8 runs the `AGENTS.md` Required Gates on the tree that holds it before anything ships. The commit must exist and be pushed first, because Step 1's release window accepts a Ghostty baseline behind upstream only from a clean, pushed `vendor:` commit.
 
 ## Record the Engine
 
@@ -13,6 +13,11 @@ bun scripts/rebuild/53-tracked-host.ts --write
 bun scripts/rebuild/86-candidate-root.ts --engine-structure
 bun scripts/rebuild/53-tracked-host.ts --check
 ```
+
+Require these lines: `RAN|candidate-engine-build|version=<n> library=<digest>`, `RAN|tracked-host|write … engine=written`, `RAN|candidate-engine-structure|members=<n> symbols=<n>`, and a `RAN|tracked-host|check` line that ends in `findings=0`.
+`engine=absent` in the last line means that the library was not judged.
+The library holds the version of `public/stable/version.json` as code.
+Release Step 5 builds it again after the version bump and admits it by its archive members and symbols, so the bump alone needs no new record.
 
 ## Stage Explicitly
 

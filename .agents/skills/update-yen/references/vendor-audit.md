@@ -79,6 +79,9 @@ A new engine action appears in the command palette by itself; `YEN.Command.unsup
 Ghostty is YEN's feature baseline: YEN keeps every user-facing Ghostty feature on macOS unless `_docs/04-security.md` → Ghostty Feature Baseline records an opt-out.
 An upstream addition is never informational. Give each one exactly one disposition before the layer closes.
 
+The recorded comparison of `22-baseline-compare.ts` holds Ghostty's side at the engine pin of `rebuild/reference.json`, which no vendor bump moves, so it never shows an addition of this range.
+The compare range and `36-upstream-surface.ts --to` do.
+
 Read both projects:
 
 ```bash

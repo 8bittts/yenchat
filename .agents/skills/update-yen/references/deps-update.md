@@ -43,6 +43,7 @@ gh api repos/sparkle-project/Sparkle/releases/latest --jq '.tag_name'
 ```
 
 - `packageManager` in `package.json` must equal `bun@<bun --version>`. Drift counts as an update; fix it with the Edit tool.
+- This phase does not upgrade Bun itself: `/update-projs` owns the global tools of the machine, and this step only follows the installed version.
 - Ignore the `bun` row in the ncu output; it is the `packageManager` field.
 - `ncu` reads only declared dependencies, so `bun audit` is the receipt for the whole tree. Any finding counts as an update.
 - A `FetchError`, `ECONNRESET` or `ConnectionRefused` line makes that output incomplete even at exit 0. Re-run it before calling the result current.
