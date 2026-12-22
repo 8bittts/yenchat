@@ -26,17 +26,19 @@ get_version() {
 get_version_json_string() {
     local version_json="$1"
     local key="$2"
+    local value
 
     if [ ! -f "$version_json" ]; then
         echo "ERROR: version.json not found: $version_json" >&2
         return 1
     fi
 
-    if command -v jq >/dev/null 2>&1; then
-        command jq -r ".$key" "$version_json" 2>/dev/null
-    else
-        command grep "\"$key\"" "$version_json" | command sed 's/.*: *"\([^"]*\)".*/\1/'
+    # plutil prints its error on stdout.
+    if ! value=$(/usr/bin/plutil -extract "$key" raw "$version_json"); then
+        echo "ERROR: $version_json holds no text for $key" >&2
+        return 1
     fi
+    printf '%s\n' "$value"
 }
 
 extract_sparkle_ed_signature() {

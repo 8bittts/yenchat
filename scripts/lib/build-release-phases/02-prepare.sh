@@ -42,12 +42,9 @@ echo "[4/9] Verifying prerequisites..."
 VERSION_JSON="$REPO_ROOT/public/stable/version.json"
 VERSION_SEMVER=""
 if [ -f "$VERSION_JSON" ]; then
-    VERSION=$(get_version "$VERSION_JSON")
+    VERSION=$(get_version "$VERSION_JSON") || exit 1
 
-    if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
-        echo "  ERROR: Could not extract version from version.json"
-        exit 1
-    elif ! is_valid_release_version "$VERSION"; then
+    if ! is_valid_release_version "$VERSION"; then
         echo "  ERROR: Invalid version format: $VERSION (expected X.XXX)"
         exit 1
     else
