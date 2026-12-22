@@ -34,16 +34,22 @@ third_party_notice_name() {
     esac
 }
 
+# Prints the name of each component that has a vendor baseline.
+third_party_baseline_components() {
+    local baseline component
+    for baseline in "$1"/yen-terminal/.*-baseline; do
+        [ -f "$baseline" ] || continue
+        component="$(basename "$baseline" -baseline)"
+        echo "${component#.}"
+    done
+}
+
 # Prints the notice file name each vendor baseline requires.
 third_party_expected_notices() {
-    local repo_root="$1" baseline component
-    for baseline in "$repo_root"/yen-terminal/.*-baseline; do
-        [ -f "$baseline" ] || continue
-        component="$(basename "$baseline")"
-        component="${component#.}"
-        component="${component%-baseline}"
+    local component
+    while IFS= read -r component; do
         third_party_notice_name "$component"
-    done
+    done < <(third_party_baseline_components "$1")
 }
 
 # Source check: every vendored component has a non-empty notice.
@@ -97,14 +103,7 @@ THIRD_PARTY_TOOL_LIBRARIES="$THIRD_PARTY_NOTICES_SUBDIR/ToolLibraries.txt"
 # Prints the name of each vendored tool. The engine is not one: its libraries
 # are in ThirdPartyComponents.txt.
 third_party_vendored_tools() {
-    local repo_root="$1" baseline tool
-    for baseline in "$repo_root"/yen-terminal/.*-baseline; do
-        [ -f "$baseline" ] || continue
-        tool="$(basename "$baseline")"
-        tool="${tool#.}"
-        tool="${tool%-baseline}"
-        [ "$tool" = "ghostty" ] || echo "$tool"
-    done
+    third_party_baseline_components "$1" | sed '/^ghostty$/d'
 }
 
 # Prints the issues of one tool's section. $3 holds the baseline pins it must state.
