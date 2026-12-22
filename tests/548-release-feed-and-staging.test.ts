@@ -1,0 +1,223 @@
+// The last steps of a release: the feed, its deltas, and the staged commit.
+// They run after the image is public, so an optional part must not stop them,
+// and the commit must carry every file the version sync wrote.
+
+import {
+	afterAll,
+	beforeEach,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	chmodSync,
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+setDefaultTimeout(60_000);
+
+const repoRoot = join(import.meta.dir, "..");
+const VERSION_FILES = [
+	"package.json",
+	"rebuild/tracked/project-model.json",
+	"yen-app/YEN.xcodeproj/project.pbxproj",
+];
+
+const temps: string[] = [];
+afterAll(() => {
+	for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+});
+let root = "";
+const at = (path: string) => join(root, path);
+function put(path: string, text: string, mode = 0o644) {
+	mkdirSync(dirname(at(path)), { recursive: true });
+	writeFileSync(at(path), text);
+	chmodSync(at(path), mode);
+}
+function copy(...paths: string[]) {
+	for (const path of paths) {
+		mkdirSync(dirname(at(path)), { recursive: true });
+		cpSync(join(repoRoot, path), at(path), { recursive: true });
+	}
+}
+function run(script: string, ...args: string[]) {
+	const r = spawnSync("/bin/bash", [at(script), ...args], {
+		cwd: root,
+		encoding: "utf8",
+		env: {
+			...process.env,
+			HOME: at("home"),
+			TMPDIR: `${root}/tmp`,
+			PATH: `${at("bin")}:${process.env.PATH}`,
+		},
+	});
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+const versionJson = (version: string, date = "") =>
+	put(
+		"public/stable/version.json",
+		`${JSON.stringify({ version, notes: "Short line", minOS: "27.0", releaseDate: date }, null, 2)}\n`,
+	);
+
+beforeEach(() => {
+	root = mkdtempSync(join(tmpdir(), "yen-release-feed-"));
+	temps.push(root);
+	mkdirSync(at("tmp"));
+	mkdirSync(at("home"));
+});
+
+describe("the feed", () => {
+	const DELTA = "YEN9001-9000.delta";
+
+	/** A generator run on a stand-in image; `length` is what the tool claims for its delta. */
+	function generate(length: number, date = "") {
+		copy(
+			"scripts/lib",
+			"lib/release-notes",
+			"yen-cli/lib",
+			"yen-terminal/customizations/generate-appcast.sh",
+		);
+		put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
+		versionJson("9.001", date);
+		put("public/stable/yen-9001.dmg", "image\n");
+		put(
+			"volume/YEN/YEN.app/Contents/Info.plist",
+			'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>9.001</string><key>CFBundleVersion</key><string>9001</string></dict></plist>\n',
+		);
+		// The mounted image is a folder of this fixture.
+		const generator = "yen-terminal/customizations/generate-appcast.sh";
+		const text = readFileSync(at(generator), "utf8");
+		put(generator, text.replaceAll("/Volumes/YEN", at("volume/YEN")), 0o755);
+		put(
+			"bin/hdiutil",
+			`#!/bin/bash\n[ "$1" = attach ] && printf '/dev/disk9s1\\tApple_HFS\\t%s\\n' '${at("volume/YEN")}'\nexit 0\n`,
+			0o755,
+		);
+		put(
+			"bin/gh",
+			'#!/bin/bash\nif [ "$2" = list ]; then echo v9.000; exit 0; fi\nwhile [ $# -gt 0 ]; do [ "$1" = --dir ] && echo old > "$2/yen-9000.dmg"; shift; done\n',
+			0o755,
+		);
+		put("tools/sparkle/bin/generate_keys", "#!/bin/bash\necho key\n", 0o755);
+		put(
+			"tools/sparkle/bin/sign_update",
+			'#!/bin/bash\necho \'sparkle:edSignature="c2ln" length="6"\'\n',
+			0o755,
+		);
+		put(
+			"tools/sparkle/bin/generate_appcast",
+			`#!/bin/bash
+while [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done
+printf 'delta' > "$1/${DELTA}"
+cat > "$out" <<'XML'
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>9001</sparkle:version><sparkle:deltas><enclosure url="https://example.test/${DELTA}" sparkle:deltaFrom="9000" length="${length}" sparkle:edSignature="ZGVsdGE=" /></sparkle:deltas></item></channel></rss>
+XML
+`,
+			0o755,
+		);
+		const r = run(generator);
+		return {
+			...r,
+			feed:
+				r.status === 0
+					? readFileSync(at("public/stable/appcast.xml"), "utf8")
+					: "",
+			deltas: readdirSync(at("public/stable")).filter((f) =>
+				f.endsWith(".delta"),
+			),
+		};
+	}
+
+	test("carries a delta that the tool made", () => {
+		const r = generate("delta".length);
+		expect(r.status, r.out).toBe(0);
+		expect(r.feed).toContain('sparkle:deltaFrom="9000"');
+		expect(r.deltas).toEqual([DELTA]);
+	});
+
+	test("ships the whole image alone when the delta record is wrong", () => {
+		const r = generate(999);
+		expect(r.status, r.out).toBe(0);
+		expect(r.out).toContain("WARNING: delta selection failed");
+		expect(r.out).toContain("Duplicate patch or incorrect size");
+		expect(r.feed).toContain("yen-9001.dmg");
+		expect(r.feed).not.toContain("sparkle:deltas");
+		expect(r.deltas).toEqual([]);
+	});
+
+	test.each(["", "2026-12-21", "21 December"])(
+		"has a publication date when version.json holds %p",
+		(date) => {
+			expect(generate("delta".length, date).feed).toMatch(
+				/<pubDate>\w{3}, \d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}<\/pubDate>/,
+			);
+		},
+	);
+});
+
+describe("the release commit", () => {
+	const VERIFY = ".agents/skills/update-yen/scripts/verify-agent-work.sh";
+	const git = (...args: string[]) => {
+		const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+		expect(r.status, r.stderr).toBe(0);
+		return r.stdout.trim().split("\n");
+	};
+	const releaseFiles = () => {
+		for (const name of ["version.sig", "yen-9001.dmg.sha256"])
+			put(`public/stable/${name}`, "x\n");
+		put("public/stable/appcast.xml", "yen-9001.dmg\n");
+	};
+
+	beforeEach(() => {
+		copy(
+			"scripts/lib",
+			"scripts/02-sync-versions.sh",
+			"scripts/07-stage-release.sh",
+			VERIFY,
+			...VERSION_FILES,
+		);
+		git("init", "-q");
+		git("add", ...VERSION_FILES);
+		git("commit", "-qm", "before");
+		versionJson("9.001");
+		expect(run("scripts/02-sync-versions.sh").status).toBe(0);
+	});
+
+	test("holds every file the version sync wrote", () => {
+		const written = git("diff", "--name-only");
+		expect(written.sort()).toEqual([...VERSION_FILES].sort());
+		releaseFiles();
+		const r = run("scripts/07-stage-release.sh");
+		expect(r.status, r.out).toBe(0);
+		const staged = git("diff", "--cached", "--name-only");
+		for (const path of written) expect(staged).toContain(path);
+		expect(run(VERIFY, "verify").status).toBe(0);
+	});
+
+	test("needs no version file that an earlier commit holds", () => {
+		git("commit", "-qam", "version");
+		releaseFiles();
+		expect(run("scripts/07-stage-release.sh").status).toBe(0);
+		const r = run(VERIFY, "verify");
+		expect(r.status, r.out).toBe(0);
+	});
+
+	test.each(VERSION_FILES)("is refused without the new %s", (path) => {
+		releaseFiles();
+		expect(run("scripts/07-stage-release.sh").status).toBe(0);
+		git("reset", "-q", "--", path);
+		const r = run(VERIFY, "verify");
+		expect(r.out).toContain(`[FAIL] not staged: ${path}`);
+		expect(r.status).toBe(1);
+	});
+});
