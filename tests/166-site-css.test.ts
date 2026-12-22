@@ -117,6 +117,22 @@ describe("split preview size", () => {
 	});
 });
 
+// The app draws the aura behind the focused outline, so the outline keeps its
+// own color. The slot's glow lies over the pane: an inset shadow there would
+// tint the outline, and an orange aura turned it from green to yellow.
+describe("split preview outline", () => {
+	test("the glow over the pane falls outside it, and the inner glow lies under the outline", () => {
+		expect(ruleBody(".ph-pane-slot.ph-aura::after")).toMatch(/box-shadow:/);
+		expect(ruleBody(".ph-pane-slot.ph-aura::after")).not.toMatch(
+			/\binset\s+0 0/,
+		);
+		const inner = ruleBody(".ph-aura .ph-pane::before");
+		expect(inner).toMatch(/box-shadow:\s*inset 0 0/);
+		expect(declaration(inner, "z-index")).toBe("-1");
+		expect(declaration(ruleBody(".ph-pane"), "isolation")).toBe("isolate");
+	});
+});
+
 // `overflow-x: hidden` on body, beside the same rule on html, makes body a
 // scroll container that never scrolls, and a sticky child then never sticks.
 describe("sticky guide heading", () => {
