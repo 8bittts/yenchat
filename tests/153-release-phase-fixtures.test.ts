@@ -222,6 +222,40 @@ describe("release build phases", () => {
 				/^TIMING\|build-release\|01-preflight=\d+s 02-prepare=\d+s total=\d+s$/m,
 			);
 		}));
+	// The build phase of a run whose lock refuses the second one.
+	test.each([
+		["-u YEN_SHARED_WORKFLOW_LOCK_TOKEN", "Another workflow is running"],
+		["", "Another build-release.sh process is running"],
+	])(
+		"a build that a lock refuses leaves the running build its SDK folders (env %s)",
+		(env, refusal) =>
+			fixture((root) => {
+				installOrchestrator(root);
+				copy(root, "scripts/lib/workflow-lock.sh");
+				const phase = join(
+					root,
+					"scripts/lib/build-release-phases/04-build.sh",
+				);
+				write(
+					phase,
+					`${readFileSync(phase, "utf8")}
+mkdir "$TMPDIR/yen-zig-sysroot" "$TMPDIR/yen-zig-xcrun-wrapper"
+env ${env} bash customizations/build-release.sh --local && exit 9
+echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
+`,
+				);
+				const result = shell(
+					root,
+					"bash yen-terminal/customizations/build-release.sh --local",
+				);
+				expect(result.stdout).toContain(refusal);
+				expect(result.stdout).toContain("left=2\n");
+				expect(result.status, result.stderr).toBe(0);
+				expect(
+					readdirSync(root).filter((name) => name.startsWith("yen-")),
+				).toEqual(["yen-terminal"]);
+			}),
+	);
 	test("missing phase fails and still releases the workflow lock", () =>
 		fixture((root) => {
 			installOrchestrator(root);
