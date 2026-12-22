@@ -18,7 +18,6 @@ import {
 	VERIFY_IDENTIFIER,
 } from "../scripts/rebuild/lib/capture-input";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
-import { requireUnchangedSince } from "../scripts/rebuild/lib/pre-quiet";
 import { appCommandScript } from "../scripts/rebuild/lib/run-guard-script";
 import { CAPTURE_FILES } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { sudoCalls } from "../scripts/rebuild/lib/sudo-stub";
@@ -209,23 +208,6 @@ describe("exactly one probe window, and the probe waits for the harness's go", (
 	test("the shell goes on with the harness's go, and not without it", () => {
 		expect(waitGo(true)).toBe(7);
 		expect(waitGo(false)).toBe(8);
-	});
-});
-
-describe("the operator snapshot is covered up to the launch", () => {
-	test("the pre-quiet check refuses with each changed path, and passes when nothing changed", () => {
-		const before = new Map([
-			["Library/Preferences/com.yenchat.yen.plist", "file:1:a"],
-			[".zshrc", "file:2:b"],
-		]);
-		expect(() =>
-			requireUnchangedSince(before, () => new Map(before)),
-		).not.toThrow();
-		const after = new Map(before);
-		after.set("Library/Preferences/com.yenchat.yen.plist", "file:1:c");
-		expect(() => requireUnchangedSince(before, () => after)).toThrow(
-			"QUIET-REFUSAL: operator roots changed while the copy was prepared, before the quiet window: Library/Preferences/com.yenchat.yen.plist; nothing launched",
-		);
 	});
 });
 

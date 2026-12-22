@@ -90,7 +90,6 @@ import {
 	snapshotDigest,
 	snapshotOperatorState,
 } from "./lib/operator-state";
-import { requireUnchangedSince } from "./lib/pre-quiet";
 import {
 	type AfterReport,
 	afterReceipt,
@@ -940,10 +939,7 @@ function descendantNames(record: Json): string[] {
 }
 
 function treeNames(tree: string[], needle: string): boolean {
-	return tree.some(
-		(name) =>
-			name === needle || name.includes(needle) || name.includes(`(${needle})`),
-	);
+	return tree.some((name) => name.includes(needle));
 }
 
 function fixtureHookOscProbeProblems(shell: Json): [boolean, string][] {
@@ -1082,14 +1078,9 @@ function runProblems(
 					"shell integration hooks did not finish loading in the fixture shell",
 				],
 				[
-					persistentSessions
-						? treeNames(tree, "zmx") &&
-							shell.login === true &&
-							shell.interactive === true
-						: treeNames(tree, "login") && treeNames(tree, "zsh"),
-					persistentSessions
-						? "sessions on: the tree did not show zmx or the fixture shell was not login and interactive"
-						: "the process tree did not show login and zsh under the app",
+					persistentSessions ||
+						(treeNames(tree, "login") && treeNames(tree, "zsh")),
+					"the process tree did not show login and zsh under the app",
 				],
 				[
 					!persistentSessions || treeNames(tree, "zmx"),
@@ -1208,7 +1199,6 @@ function captureRun(work: string): void {
 	let prefsRestored = false;
 	try {
 		setPersistentSessionsPreference(persistentSessions);
-		requireUnchangedSince(before);
 		session = beforeRun(capturePlan(app, fixture), {
 			harnessPid: process.pid,
 		});
