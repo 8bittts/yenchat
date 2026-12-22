@@ -301,6 +301,7 @@ bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313>
   `83` and `84` wait up to 2 minutes for a quiet Mac before each run, then fail.
 - `83` measures a YEN app as its signed verify copy with the release's defaults, sessions on and Comfortable panes, and stock Ghostty as an unchanged copy.
   Every number without a suffix has those settings.
+- The CPU, wakeup and memory numbers are of the app's own process; a session's `zmx` is apart, in the `cores` of each run and in `memory-sessions-10-panes`.
 - A print ends when the terminal answers a query sent after it, so output that sessions still hold counts as time.
 - The keys arrive through the app's scripting dictionary, so the key number leaves out the HID path, the window server and drawing.
   No runner measures key to screen.

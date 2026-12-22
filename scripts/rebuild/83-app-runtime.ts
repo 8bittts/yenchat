@@ -29,8 +29,8 @@
 //   [--runs 5] [--smoke] [--max-busy 2]
 // Writes <scratch>/runtime.json. Prints a VALUE line per number, a VERDICT line
 // per comparison and RAN|app-runtime|label=<measured|not a measurement>
-// apps=<n> runs=<n> launches=<n> operator_changed=0 stranded=0, or FAIL and
-// exit 1 (128 and the signal's number after a signal).
+// apps=<n> runs=<n> launches=<n>, or FAIL and exit 1 (128 and the signal's
+// number after a signal).
 
 import { type ChildProcess, spawn } from "node:child_process";
 import {
@@ -747,6 +747,7 @@ async function idleStep(step: Step, seen: Observed): Promise<void> {
 	const cores = stepCores(step, first, last, seconds);
 	const own = Object.values(cores).reduce((sum, n) => sum + n, 0);
 	seen.busy.push(Math.max(0, mac() - own));
+	seen.cores["idle-cpu"] = cores;
 	seen.values["idle-cpu"] = (cores[step.ctx.target.process] as number) * 100;
 	seen.values["idle-wakeups"] = wakeupRate(
 		first.app.wakeups,
@@ -1282,6 +1283,7 @@ async function main(): Promise<void> {
 		],
 		notes: [
 			"A YEN app is measured as its signed verify copy with the release's defaults: sessions on, Comfortable panes. A stock Ghostty is an unchanged copy.",
+			"CPU, wakeups and memory are of the app's own process. The session processes are apart: their CPU is in cores, their memory is memory-sessions-10-panes.",
 			"Each launch has a new home, so the first pane also makes the app's copy of zmx.",
 			"The key proxy leaves out the HID path, the window server, the NSEvent route and drawing the echo.",
 			"A print ends when the terminal has read it, not when it is drawn.",
@@ -1295,7 +1297,7 @@ async function main(): Promise<void> {
 	for (const line of lines) console.log(line);
 	const label = lines.at(-1)?.split("|")[1];
 	console.log(
-		`RAN|app-runtime|label=${label} apps=${contexts.length} runs=${opts.runs} launches=${contexts.reduce((n, c) => n + c.launches, 0)} operator_changed=0 stranded=0 out=<work>/runtime.json`,
+		`RAN|app-runtime|label=${label} apps=${contexts.length} runs=${opts.runs} launches=${contexts.reduce((n, c) => n + c.launches, 0)} out=<work>/runtime.json`,
 	);
 }
 
