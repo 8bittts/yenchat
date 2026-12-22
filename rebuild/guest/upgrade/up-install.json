@@ -1,0 +1,293 @@
+{
+	"boot": {
+		"kickstart": true,
+		"ready_seconds": 122,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 1,
+		"start_seconds": 120
+	},
+	"cleanup": {
+		"deleted": true,
+		"host_after": {
+			"disk_free_gib": 76,
+			"memory_free_percent": 79,
+			"pressure_level": 1
+		},
+		"stop_seconds": 9
+	},
+	"crash_records": {
+		"after": 1,
+		"before": 1
+	},
+	"evidence": "executed",
+	"generator": "scripts/rebuild/103-guest-upgrade.ts --run",
+	"home": "current",
+	"host_before": {
+		"disk_free_gib": 76,
+		"memory_free_percent": 81,
+		"pressure_level": 1
+	},
+	"idle_wait_seconds": 0,
+	"installed": {
+		"codesign": "verified",
+		"exe_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9"
+	},
+	"kind": "upgrade-install",
+	"launches": {
+		"candidate": {
+			"app_before": "no",
+			"app_count": "1",
+			"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+			"ended_by": "quit",
+			"open_exit": "0",
+			"prompts_after": 2,
+			"prompts_before": 1,
+			"term": "xterm-yen"
+		},
+		"release": {
+			"app_before": "no",
+			"app_count": "1",
+			"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+			"ended_by": "quit",
+			"open_exit": "0",
+			"prompts_after": 1,
+			"prompts_before": 0,
+			"term": "xterm-yen"
+		}
+	},
+	"pins": {
+		"candidate": {
+			"commit": "e96bf38581a37a9f3b980c0f7996ee2ef5b88b9d",
+			"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+			"manifest_sha256": "67e3350d20b2a8338b78442c981cfb0eb14e1a2cd4d43b53110eb9ccfcf7dc28",
+			"tar_sha256": "29bee0825d6b684382406b4829527a6fa2bf1de7f1fa09a1f8f38572aada2a8e"
+		},
+		"release": {
+			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+			"executable_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+			"version": "1.313"
+		}
+	},
+	"show_config_exit": "0",
+	"steps": [
+		{
+			"markers": {},
+			"name": "clone",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"build": "26B123",
+				"macos": "27.2",
+				"marker": "identify"
+			},
+			"name": "identify",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "tools"
+			},
+			"name": "tools",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "sv-tools"
+			},
+			"name": "sv-tools",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"fixture_build_path_left": "0",
+				"fixture_tar": "verified",
+				"marker": "fixture",
+				"overlay_lines": "2",
+				"prefs_imported": "65"
+			},
+			"name": "fixture",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "up-home"
+			},
+			"name": "up-home",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"dmg_sha256": "verified",
+				"gatekeeper": "accepted",
+				"marker": "install",
+				"quarantine": "0",
+				"version": "1.313"
+			},
+			"name": "install",
+			"seconds": 8
+		},
+		{
+			"markers": {
+				"codesign": "verified",
+				"executable_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"marker": "sv-stage-release"
+			},
+			"name": "sv-stage-release",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"app_quarantine": "0",
+				"archive_quarantine": "0",
+				"archive_sha256": "verified",
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"commit": "e96bf38",
+				"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+				"gatekeeper": "accepted",
+				"marker": "sv-stage-candidate",
+				"signature": "other",
+				"version": "2.000"
+			},
+			"name": "sv-stage-candidate",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"marker": "sessions",
+				"sessions_type": "boolean",
+				"sessions_value": "0"
+			},
+			"name": "sessions",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"crash_records": "1",
+				"marker": "up-crash-before"
+			},
+			"name": "up-crash-before",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"app_before": "no",
+				"app_count": "1",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"app_pid": "1323",
+				"marker": "sv-launch-1",
+				"open_exit": "0"
+			},
+			"name": "sv-launch-1",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"last_term": "xterm-yen",
+				"marker": "up-prompt-release",
+				"prompt_lines": "1",
+				"prompt_wait_seconds": "3"
+			},
+			"name": "up-prompt-release",
+			"seconds": 4
+		},
+		{
+			"markers": {
+				"marker": "sv-dwell-release"
+			},
+			"name": "sv-dwell-release",
+			"seconds": 40
+		},
+		{
+			"markers": {
+				"ended_by": "quit",
+				"marker": "up-quit-release",
+				"quit_request": "sent",
+				"quit_seconds": "0"
+			},
+			"name": "up-quit-release",
+			"seconds": 4
+		},
+		{
+			"markers": {
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"installed_exe_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+				"marker": "sv-replace-candidate",
+				"version": "2.000"
+			},
+			"name": "sv-replace-candidate",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"app_before": "no",
+				"app_count": "1",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"app_pid": "1620",
+				"marker": "sv-launch-2",
+				"open_exit": "0"
+			},
+			"name": "sv-launch-2",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"last_term": "xterm-yen",
+				"marker": "up-prompt-candidate",
+				"prompt_lines": "2",
+				"prompt_wait_seconds": "1"
+			},
+			"name": "up-prompt-candidate",
+			"seconds": 2
+		},
+		{
+			"markers": {
+				"marker": "sv-dwell-candidate"
+			},
+			"name": "sv-dwell-candidate",
+			"seconds": 40
+		},
+		{
+			"markers": {
+				"ended_by": "quit",
+				"marker": "up-quit-candidate",
+				"quit_request": "sent",
+				"quit_seconds": "1"
+			},
+			"name": "up-quit-candidate",
+			"seconds": 5
+		},
+		{
+			"markers": {
+				"marker": "up-show-config",
+				"show_config_exit": "0",
+				"show_config_lines": "375"
+			},
+			"name": "up-show-config",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"crash_records": "1",
+				"marker": "up-crash-after"
+			},
+			"name": "up-crash-after",
+			"seconds": 0
+		}
+	],
+	"transition": {
+		"end": "handled quit: NSRunningApplication.terminate on the recorded pid",
+		"launch": "open -a /Applications/YEN.app (launch by path)",
+		"replace": "ditto of the staged signed bundle over /Applications/YEN.app"
+	}
+}

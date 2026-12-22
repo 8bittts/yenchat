@@ -1,0 +1,1011 @@
+{
+	"bun": {
+		"sha256": "1a41a4c12c8d5ea97ae760da50fdd914a8c912214ac12581026530f75f3a3a00",
+		"version": "1.5.0"
+	},
+	"candidate": {
+		"archive_sha256": "09396bd9ad8dba95c265e0898de405a54e7db3b490b924c98c3bd98e535c567b",
+		"commit": "e96bf38581a37a9f3b980c0f7996ee2ef5b88b9d",
+		"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+		"manifest_sha256": "67e3350d20b2a8338b78442c981cfb0eb14e1a2cd4d43b53110eb9ccfcf7dc28",
+		"tar_sha256": "29bee0825d6b684382406b4829527a6fa2bf1de7f1fa09a1f8f38572aada2a8e"
+	},
+	"control": true,
+	"files": [
+		{
+			"exit": 0,
+			"file": "tests/172-cli-sessions-remote.test.ts",
+			"product_sha256": "1007f59329fac4b02608a57a2d641494d8e2cfd45095aa006c2eedbe310bcdd4",
+			"seconds": 19,
+			"tests": [
+				{
+					"name": "yen sessions --host: the ssh command > list runs a fixed remote command after --, with keepalives and BatchMode",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > attach asks for a tty, marks the connection, and is not BatchMode",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"-oProxyCommand=touch /tmp/yen-pwned\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"-oProxyCommand=sh\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"-p\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"mini -oProxyCommand=sh\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"mini;id\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"$(id)\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"`id`\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"mini\\nother\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"<user>@<host>=sh\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"<user>@<host>\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"mini.\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"mini..ts.net\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"mini_host\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"ünicode\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the target \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the non-ASCII target \"é\" under a UTF-8 locale",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the non-ASCII target \"mïni\" under a UTF-8 locale",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the non-ASCII target \"ｍｉｎｉ\" under a UTF-8 locale",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the non-ASCII target \"mini‮txt\" under a UTF-8 locale",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the non-ASCII target \"miní\" under a UTF-8 locale",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the non-ASCII target \"dé<user>@<host>\" under a UTF-8 locale",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > accepts the target \"mini\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > accepts the target \"<host>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > accepts the target \"<user>@<host>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > accepts the target \"<user>@<host>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > accepts the target \"<address>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > accepts the target \"<address>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the session id \"scratch\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the session id \"../6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the session id \"6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C;id\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the session id \"6F1D2C3B 0A4E 4F5A 9B8C 1D2E3F4A5B6C\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > refuses the session id \"-oProxyCommand=sh\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the ssh command > kill takes no --host",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > an unknown host key and a missing key sign-in say what to do",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > the usage text lists exit 17 for a pending Tailscale SSH check",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"Host key verification failed.\" exits 11",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"<user>@<host>: Permission denied (password).\" exits 16",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"<user>@<host>: Permission denied (publickey).\" exits 16",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"Received disconnect from <address> port 22:2: Too many authentication failures\" exits 16",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"<user>@<host>: No more authentication methods to try.\" exits 16",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"ssh: connect to host mini port 22: Connection refused\" exits 10",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"ssh: connect to host mini port 22: Operation timed out\" exits 10",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"ssh: Could not resolve hostname mini: nodename nor servname provided, or not known\" exits 10",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > ssh failing with \"Host key for mini has changed and you have requested strict checking.\" exits 15",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > a peer without YEN exits 12",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > a peer whose YEN predates --porcelain exits 13",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > a peer whose YEN predates yen sessions exits 13",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > a peer that fails before its header is a listing failure, not too old",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > lines a login shell prints before the header are skipped",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: failure classes > attaching to a session the peer does not have exits 14",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions: the app bundle > the CLI resources phase ships the remote helper and the bundled CLI uses it",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: listing > passes well-formed rows through and drops the rest",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: listing > renders the human table with remote paths kept absolute",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: listing > an empty peer lists no sessions",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: listing > the remote command finds the peer's YEN from the login shell /bin/zsh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: listing > the remote command finds the peer's YEN from the login shell /bin/bash",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: listing > the remote command finds the peer's YEN from the login shell /bin/sh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > reconnects after a dropped link until the remote exits normally",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > stops when the session is gone after a reconnect",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > a first attempt that never connects is not retried",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > --retry-unreachable retries a first attempt that cannot reach the peer",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > --retry-unreachable still stops at once on every other first-attempt failure",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > --retry-unreachable belongs to attach --host and is in the usage text",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > a normal remote exit ends attach without reconnecting",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: reconnect > leaves no temporary directory behind",
+					"result": "passed"
+				}
+			]
+		},
+		{
+			"exit": 1,
+			"file": "tests/176-cli-sessions-remote-contract.test.ts",
+			"product_sha256": "ee06434aed7423e42ff109e29f7a982b510a3e453e400b635e97fc31def137c1",
+			"seconds": 5,
+			"tests": [
+				{
+					"name": "yen sessions --host: every connection's ssh options > list passes the fixed options with their values and no host key override",
+					"result": "failed"
+				},
+				{
+					"name": "yen sessions --host: every connection's ssh options > attach passes the fixed options with their values and no host key override",
+					"result": "failed"
+				},
+				{
+					"name": "yen sessions --host: every connection's ssh options > a listing hands ssh no stdin, and an attach hands it the terminal's",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > list: OpenSSH's full changed-key report is 15, not an untrusted key",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > attach: OpenSSH's full changed-key report is 15, not an untrusted key",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > the changed-key banner alone is 15",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > a reconnect that meets a changed key stops with 15",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > a peer that lists in another format version says so",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > list replays ssh's stderr without control characters",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > attach replays ssh's stderr without control characters",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: ssh failure text > a peer's stderr before its header is replayed without control characters",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the remote command on the peer > attach runs the peer's YEN with only the attach words under /bin/zsh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the remote command on the peer > attach runs the peer's YEN with only the attach words under /bin/bash",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the remote command on the peer > attach runs the peer's YEN with only the attach words under /bin/sh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the remote command on the peer > variables the peer's startup files export never reach its YEN",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the remote command on the peer > YEN_REMOTE_APP \"relative/YEN.app\" is refused before ssh runs",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the remote command on the peer > YEN_REMOTE_APP \"/Users/dev/YEN copy.app\" is refused before ssh runs",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: the remote command on the peer > YEN_REMOTE_APP \"/x;id/YEN.app\" is refused before ssh runs",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"@mini\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"<address>;id\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"<address>\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"<address>\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"<user>@<host>\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"<host>\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"mini-\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > refuses \"mini:22\" before running ssh",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > accepts \"<address>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > accepts \"<user>@<host>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > accepts \"<host>\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: targets the app also refuses > accepts \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"",
+					"result": "passed"
+				}
+			]
+		},
+		{
+			"exit": 0,
+			"file": "tests/177-cli-sessions-remote-listing-attach.test.ts",
+			"product_sha256": "ee06434aed7423e42ff109e29f7a982b510a3e453e400b635e97fc31def137c1",
+			"seconds": 8,
+			"tests": [
+				{
+					"name": "yen sessions list --host: rows > keeps every valid state and a 12-digit start, and drops an empty directory or a 13-digit start",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: rows > replaces C1 control characters in a directory",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: rows > keeps a last row that has no newline",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: rows > a peer that lists and then fails still shows its rows and exits 1 (porcelain)",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: rows > a peer that lists and then fails still shows its rows and exits 1 (table)",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > a remote status 2 that no class covers is passed through",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > a remote status 7 that no class covers is passed through",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > the backoff doubles from 1 second to the 30-second cap and resets after each connection",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > an unset cap is 30 seconds and a lower cap holds",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > YEN_SSH_RETRY_MAX_DELAY \"x\" is refused before ssh runs",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > YEN_SSH_RETRY_MAX_DELAY \"-1\" is refused before ssh runs",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > YEN_SSH_RETRY_MAX_DELAY \"1.5\" is refused before ssh runs",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: statuses and backoff > an unusable temporary directory stops before ssh and leaves nothing behind",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > list on SIGINT exits 130 while ssh runs, ends ssh and removes the scratch directory",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > attach on SIGINT exits 130 while ssh runs, ends ssh and removes the scratch directory",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > list on SIGHUP exits 129 while ssh runs, ends ssh and removes the scratch directory",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > attach on SIGHUP exits 129 while ssh runs, ends ssh and removes the scratch directory",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > list on SIGTERM exits 143 while ssh runs, ends ssh and removes the scratch directory",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > attach on SIGTERM exits 143 while ssh runs, ends ssh and removes the scratch directory",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > SIGINT during the reconnect wait exits 130 at once",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > SIGHUP during the reconnect wait exits 129 at once",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host: stopping on a signal > SIGTERM during the reconnect wait exits 143 at once",
+					"result": "passed"
+				}
+			]
+		},
+		{
+			"exit": 0,
+			"file": "tests/180-cli-sessions-subshell-exits.test.ts",
+			"product_sha256": "ee06434aed7423e42ff109e29f7a982b510a3e453e400b635e97fc31def137c1",
+			"seconds": 2,
+			"tests": [
+				{
+					"name": "yen sessions --host never hands ssh an empty command > list with YEN_REMOTE_APP=\"\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host never hands ssh an empty command > list with YEN_REMOTE_APP=\"/Users/dev/Applications/YEN.app\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host never hands ssh an empty command > list with YEN_REMOTE_APP=\"relative/YEN.app\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host never hands ssh an empty command > list with YEN_REMOTE_APP=\"/x;id\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host never hands ssh an empty command > attach with YEN_REMOTE_APP=\"\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host never hands ssh an empty command > attach with YEN_REMOTE_APP=\"/Users/dev/Applications/YEN.app\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host never hands ssh an empty command > attach with YEN_REMOTE_APP=\"relative/YEN.app\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions --host never hands ssh an empty command > attach with YEN_REMOTE_APP=\"/x;id\"",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list without zmx > list --porcelain stops with status 1 and says why, without claiming there are none",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list without zmx > list  stops with status 1 and says why, without claiming there are none",
+					"result": "passed"
+				}
+			]
+		},
+		{
+			"exit": 0,
+			"file": "tests/182-cli-sessions-status-dropping-transport.test.ts",
+			"product_sha256": "ee06434aed7423e42ff109e29f7a982b510a3e453e400b635e97fc31def137c1",
+			"seconds": 7,
+			"tests": [
+				{
+					"name": "yen sessions list --host through sshd > a peer YEN from before sessions is 13, update YEN there",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through sshd > a peer YEN without --porcelain is 13",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through sshd > no YEN on the peer is 12",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through sshd > rows from a peer whose listing failed are printed, then exit 1",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through sshd > a complete listing is 0 and its stderr is not shown",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through sshd > a damaged peer is 1 and its own errors are replayed without the status line",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through sshd > a peer that prints a status line of its own cannot override the real one",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through Tailscale SSH on a Mac > a peer YEN from before sessions is 13, update YEN there",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through Tailscale SSH on a Mac > a peer YEN without --porcelain is 13",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through Tailscale SSH on a Mac > no YEN on the peer is 12",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through Tailscale SSH on a Mac > rows from a peer whose listing failed are printed, then exit 1",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through Tailscale SSH on a Mac > a complete listing is 0 and its stderr is not shown",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through Tailscale SSH on a Mac > a damaged peer is 1 and its own errors are replayed without the status line",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host through Tailscale SSH on a Mac > a peer that prints a status line of its own cannot override the real one",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: what a status line can claim > a status of 255 from the peer is not an ssh failure",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through sshd > an unknown session is 14 and the peer does not hold the pane",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through sshd > no YEN on the peer is 12 and the peer does not hold the pane",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through Tailscale SSH on a Mac > an unknown session keeps the peer's message on screen until Return",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through Tailscale SSH on a Mac > the pane stays open until Return, then closes",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through Tailscale SSH on a Mac > no YEN on the peer is said on screen until Return",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through Tailscale SSH on a Mac > a peer YEN from before sessions is shown until Return",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through Tailscale SSH on a Mac > a detach or the session ending closes without a hold",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through Tailscale SSH on a Mac > Ctrl-C closes without a hold",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host through Tailscale SSH on a Mac > a reconnect that finds the session gone holds once and ends the loop",
+					"result": "passed"
+				}
+			]
+		},
+		{
+			"exit": 0,
+			"file": "tests/183-cli-sessions-reconnect-mark.test.ts",
+			"product_sha256": "ee06434aed7423e42ff109e29f7a982b510a3e453e400b635e97fc31def137c1",
+			"seconds": 7,
+			"tests": [
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > a drop marks the pane until the connection is back, and every exit clears it",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > the mark is written again while it waits, so the pane never loses it",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > --retry-unreachable marks the wait for a peer that never answered yet",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > a stop on an unconfirmed host key after a drop leaves no mark",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > a stop on a password prompt after a drop leaves no mark",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > a stop on an ended session after a drop leaves no mark",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > without the app's flag nothing is written, whatever happens",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the reconnecting mark > with the flag the sign-in clear runs from the LocalCommand, with a strict path",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a signal during the wait clears the mark > SIGINT exits 130 and the last report clears the mark",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a signal during the wait clears the mark > SIGHUP exits 129 and the last report clears the mark",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a signal during the wait clears the mark > SIGTERM exits 143 and the last report clears the mark",
+					"result": "passed"
+				}
+			]
+		},
+		{
+			"exit": 0,
+			"file": "tests/184-cli-sessions-tailscale-check.test.ts",
+			"product_sha256": "ee06434aed7423e42ff109e29f7a982b510a3e453e400b635e97fc31def137c1",
+			"seconds": 68,
+			"tests": [
+				{
+					"name": "yen sessions list --host: a pending Tailscale SSH check > stops at once with 17 and the step, without the link",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: a pending Tailscale SSH check > a denied or expired check is 17, not a key sign-in problem",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: a pending Tailscale SSH check > a listing that ends normally is unchanged",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions list --host: a pending Tailscale SSH check > a deadline that ends the CLI still ends ssh and removes its files",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > the pane shows the link while ssh waits for the approval",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > after the approval the attach goes on, and the link is shown once",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > a reconnect that meets the check waits for it instead of looping",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > after approving and losing the link, the pane reconnects and shows a newly due check",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > a check that outlasts ssh's sign-in timeout reconnects and goes on after the approval",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > an approval that lets the next connection in at once still shows the link once",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > a check denied after ssh's sign-in timeout ends the attach with 17",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > the wait limit starts at the first banner even when ssh keeps waiting",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > a check still pending past the wait limit ends the attach with 17",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending Tailscale SSH check > a denied check ends the attach with 17 and the step",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending check and the reconnecting mark > a check during a reconnect keeps the mark up past the engine's 15 seconds, then clears it on sign-in",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending check and the reconnecting mark > a busy Mac, where each look at ssh takes longer, renews the mark as often",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending check and the reconnecting mark > a denied check after a drop clears the mark and exits 17",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: a pending check and the reconnecting mark > a check on the first attempt is not a reconnect and writes no mark",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the watcher after sign-in > a plain attach's watcher ends at sign-in while ssh stays (without the mark)",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the watcher after sign-in > a plain attach's watcher ends at sign-in while ssh stays (with the reconnecting mark)",
+					"result": "passed"
+				},
+				{
+					"name": "yen sessions attach --host: the watcher after sign-in > the scan sees a watcher that is still waiting for sign-in",
+					"result": "passed"
+				}
+			]
+		},
+		{
+			"exit": 0,
+			"file": "tests/258-cli-command-contracts.test.ts",
+			"product_sha256": "eba5acd11bdcc9a3efdbd6e8624382b3fb0621b56fa77b47e89db349e1e96701",
+			"seconds": 1,
+			"tests": [
+				{
+					"name": "version, help and unknown commands > version, --version and -v print the version of the bundled version.json",
+					"result": "passed"
+				},
+				{
+					"name": "version, help and unknown commands > help <command> prints that command's own usage, and names an unknown one",
+					"result": "passed"
+				},
+				{
+					"name": "version, help and unknown commands > an entry script that finds no resources fails with three solutions",
+					"result": "passed"
+				},
+				{
+					"name": "yen init > fish gets a PATH line and no wrapper, and another shell is refused",
+					"result": "passed"
+				},
+				{
+					"name": "yen init > for zsh defines only yen, browse and the not-found handler",
+					"result": "passed"
+				},
+				{
+					"name": "yen init > for bash defines only yen, browse and the not-found handler",
+					"result": "passed"
+				},
+				{
+					"name": "yen suggest > completes the start or a part of a command name and nothing else",
+					"result": "passed"
+				},
+				{
+					"name": "yen suggest > is not in the help",
+					"result": "passed"
+				},
+				{
+					"name": "yen suggest > knows every builtin of the release surface baseline",
+					"result": "passed"
+				},
+				{
+					"name": "yen config > and its aliases print the Settings shortcut and the file",
+					"result": "passed"
+				},
+				{
+					"name": "yen config > reset keeps the file on any answer but yes",
+					"result": "passed"
+				},
+				{
+					"name": "yen config > reset on yes removes that file only, reloads, and touches no preference",
+					"result": "passed"
+				},
+				{
+					"name": "yen config > a copy's reset and guidance use its own bundle's folder, never the release folder or YEN_CONFIG_PATH",
+					"result": "passed"
+				},
+				{
+					"name": "yen config > an identifier that is not a plain bundle identifier names the release folder",
+					"result": "passed"
+				},
+				{
+					"name": "yen config > reset with no file says that the defaults are in use",
+					"result": "passed"
+				},
+				{
+					"name": "yen usage > prints each tool's tokens, its plan reading and the top folders",
+					"result": "passed"
+				},
+				{
+					"name": "yen usage > --json prints the report byte for byte",
+					"result": "passed"
+				},
+				{
+					"name": "yen usage > --here counts the current folder and the folders inside it, not a name that starts the same",
+					"result": "passed"
+				},
+				{
+					"name": "yen usage > without a report names the switch and fails, and a bad option is a usage error",
+					"result": "passed"
+				},
+				{
+					"name": "yen browse > runs the bundled browse with the arguments and returns its status",
+					"result": "passed"
+				},
+				{
+					"name": "yen browse > is unknown when the bundle has no browse",
+					"result": "passed"
+				}
+			]
+		}
+	],
+	"guest": {
+		"baseline": "yen-ref-base",
+		"cleanup": {
+			"deleted": true,
+			"host_after": {
+				"disk_free_gib": 76,
+				"memory_free_percent": 78,
+				"pressure_level": 1
+			},
+			"stop_seconds": 9
+		},
+		"generator": "scripts/rebuild/119-guest-tests.ts --run"
+	},
+	"id": "gt-control",
+	"product": {
+		"public/stable/version.json": "ff7cb5ff34f366c326a6bbc5ff9834924dde3693262039c86134bed0393771b4",
+		"yen-cli/bin/yen": "26345590e5bc78ef005e5d9d1f49c2adb1ff28aa6e2aeb989e802ccdb79f9643",
+		"yen-cli/commands/core/config": "d1750ceddd9755cbe79146ee6a14647c9fb316d3bb07cce5c2a43db52d3316b9",
+		"yen-cli/commands/core/pane": "89aea746cc69861d40350053254225135862d506df7a9b9afad64dbba2440561",
+		"yen-cli/commands/core/reload": "6c537eb3097e2dad3b6afff180a07f759bd24d273be0234dc3a789a4ff3ed5d9",
+		"yen-cli/commands/core/sessions": "261a8b9f983732e4e0401c6bc829aa8fd29de82abfec1b61882c77c400e83674",
+		"yen-cli/commands/core/usage": "e2a5393d8d970954e142a3e6f720506c25de34aed2f99698f238512d606ee0ac",
+		"yen-cli/lib/common.sh": "5ec54086d6c88bcc61f722d6b473a422742639efd2d67a81c309f33da846a6ad",
+		"yen-cli/lib/editor-handoff.sh": "bff486b44ba53526df4b6fbe94407f51458b1e4b807f2580d815976fb5d778fc",
+		"yen-cli/lib/init.sh": "1837e1b97144a0b4ed85747abddee9957ed4ac7c4fcec528cc834a849999709a",
+		"yen-cli/lib/list-pane-sessions.sh": "56cd69c804efff53ea0c4cb7b9703cf6f6907b80c01e9bc6a1a6df321248bb2e",
+		"yen-cli/lib/sessions-remote-watch.sh": "b0eb708837ff08bf018b98afbfaf9b4bdcb2a2b1479c83a517a93f3185bdb7b3",
+		"yen-cli/lib/sessions-remote.sh": "cf0e28087ef4ed587ca597a766ef4e3705f654033bd2241f4f1d091ac14f5eb4",
+		"yen-terminal/customizations/icons/YENMenuMark.svg": "32755ff9e678c8cf3ef1eb1332693e1306970cb2dc4bca73ba5c9f309200c969",
+		"yen-terminal/customizations/notices/MovingPaper.txt": "eda47d4d36ff603690d405a36b121b77dcae305b0b590e088959fc334e06dc72",
+		"yen-terminal/customizations/notices/TerminalEngine.txt": "faba127adab276413434ee0023cf6f7a72f133d227d1d033330c05e1cdd63377",
+		"yen-terminal/customizations/notices/ThirdPartyComponents.txt": "0583d621dd114bcf83a6dd3f7afced8cb58b17892de116a1f802d76742c7de39",
+		"yen-terminal/customizations/notices/ToolLibraries.txt": "cad6bfa6ef4c4d63c9b9da1342d31bcea1f6614e8de9746d0503e9be179b2b7b",
+		"yen-terminal/customizations/notices/yazi.txt": "ada0cbcb8813267dcea10fdc10f44f88b02ae35708dc394dd9dfed7ed4a7a325",
+		"yen-terminal/customizations/notices/zmx.txt": "d9ef02c74b69e7fc062d78604f0d67615f4590330db8307a7e18b11c0212fd11"
+	},
+	"product_after_sha256": "207c29b185426c58573497eb9fadfda26c6009050dd4513788fd305792931fbc",
+	"steps": {
+		"gt-after": {
+			"developer_dir_after": "absent",
+			"install_flag_after": "absent",
+			"installer_after": "0",
+			"marker": "gt-after",
+			"product_after_sha256": "207c29b185426c58573497eb9fadfda26c6009050dd4513788fd305792931fbc",
+			"yen_after": "absent"
+		},
+		"gt-collect": {
+			"log.1.bytes": "8194",
+			"log.2.bytes": "5609",
+			"log.3.bytes": "3001",
+			"log.4.bytes": "1322",
+			"log.5.bytes": "3146",
+			"log.6.bytes": "1666",
+			"log.7.bytes": "3266",
+			"log.8.bytes": "2163",
+			"marker": "gt-collect"
+		},
+		"gt-control-copy": {
+			"control_file": "Contents/Resources/lib/sessions-remote.sh",
+			"control_sha256": "cf0e28087ef4ed587ca597a766ef4e3705f654033bd2241f4f1d091ac14f5eb4",
+			"marker": "gt-control-copy"
+		},
+		"gt-devtools": {
+			"developer_dir": "absent",
+			"installer_before": "0",
+			"marker": "gt-devtools"
+		},
+		"gt-stage": {
+			"app_quarantine": "0",
+			"archive_quarantine": "0",
+			"archive_sha256": "verified",
+			"bundle_id": "com.yenchat.yen",
+			"codesign": "verified",
+			"commit": "e96bf38",
+			"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+			"marker": "gt-stage",
+			"version": "2.000"
+		},
+		"gt-tests": {
+			"install_flag_seen": "0",
+			"installer_seen": "0",
+			"marker": "gt-tests",
+			"samples": "108"
+		},
+		"gt-tools": {
+			"bun_sha256": "1a41a4c12c8d5ea97ae760da50fdd914a8c912214ac12581026530f75f3a3a00",
+			"bun_version": "1.5.0",
+			"manifest": "verified",
+			"manifest_files": "18",
+			"marker": "gt-tools",
+			"yen_before": "absent"
+		},
+		"gt-tree": {
+			"marker": "gt-tree",
+			"product_files": "20"
+		}
+	},
+	"tools": {
+		"bun_sha256": "1a41a4c12c8d5ea97ae760da50fdd914a8c912214ac12581026530f75f3a3a00",
+		"files": 18,
+		"manifest_sha256": "2b362c9a0451d6c2db0e44ba382443bb18687baa3e960a828028d67cebf2ba0e",
+		"sha256": "9d374f668136b8873bbf851883200487f3d984d7793024da57ec2c5995540ceb"
+	}
+}

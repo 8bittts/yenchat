@@ -1,20 +1,20 @@
 {
 	"control": true,
 	"copy": {
-		"commit": "89092a0",
-		"exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
-		"version": "1.313"
+		"commit": "e96bf38",
+		"exe_sha256": "ca6d970c802569a92645666822dca17bac3ab5a1f5d927dbc824854f9af066cd",
+		"version": "2.000"
 	},
 	"guest": {
 		"baseline": "yen-ref-base",
 		"cleanup": {
 			"deleted": true,
 			"host_after": {
-				"disk_free_gib": 75,
-				"memory_free_percent": 76,
+				"disk_free_gib": 76,
+				"memory_free_percent": 74,
 				"pressure_level": 1
 			},
-			"stop_seconds": 8
+			"stop_seconds": 7
 		},
 		"generator": "scripts/rebuild/105-guest-telemetry-watch.ts --run"
 	},
@@ -22,10 +22,10 @@
 	"steps": {
 		"tw-app": {
 			"marker": "tw-app",
-			"verify_commit": "89092a0",
-			"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
+			"verify_commit": "e96bf38",
+			"verify_exe_sha256": "ca6d970c802569a92645666822dca17bac3ab5a1f5d927dbc824854f9af066cd",
 			"verify_id": "com.yenchat.yenverify",
-			"verify_version": "1.313"
+			"verify_version": "2.000"
 		},
 		"tw-end": {
 			"ended": "yes",
@@ -45,12 +45,12 @@
 		},
 		"tw-watch": {
 			"marker": "tw-watch",
-			"reading_1": "1797868577|0|0|yes|49",
-			"reading_2": "1797868637|0|0|yes|53",
-			"reading_3": "1797868697|0|0|yes|54",
-			"reading_4": "1797868757|0|0|yes|55",
-			"reading_5": "1797868818|0|0|yes|56",
-			"watch_start": "1797868517"
+			"reading_1": "1797938172|0|0|yes|52",
+			"reading_2": "1797938232|0|0|yes|51",
+			"reading_3": "1797938292|0|0|yes|53",
+			"reading_4": "1797938352|0|0|yes|53",
+			"reading_5": "1797938413|0|0|yes|56",
+			"watch_start": "1797938112"
 		}
 	},
 	"watch": {
@@ -59,38 +59,38 @@
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
-				"samples": 49,
-				"t": 1797868577
+				"samples": 52,
+				"t": 1797938172
+			},
+			{
+				"alive": "yes",
+				"broken": "0",
+				"listeners": "0",
+				"samples": 51,
+				"t": 1797938232
 			},
 			{
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
 				"samples": 53,
-				"t": 1797868637
+				"t": 1797938292
 			},
 			{
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
-				"samples": 54,
-				"t": 1797868697
-			},
-			{
-				"alive": "yes",
-				"broken": "0",
-				"listeners": "0",
-				"samples": 55,
-				"t": 1797868757
+				"samples": 53,
+				"t": 1797938352
 			},
 			{
 				"alive": "yes",
 				"broken": "0",
 				"listeners": "0",
 				"samples": 56,
-				"t": 1797868818
+				"t": 1797938413
 			}
 		],
-		"start": 1797868517
+		"start": 1797938112
 	}
 }

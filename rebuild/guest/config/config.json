@@ -1,0 +1,854 @@
+{
+	"boot": {
+		"kickstart": false,
+		"ready_seconds": 44,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 0,
+		"start_seconds": 43
+	},
+	"candidate": {
+		"commit": "e96bf38581a37a9f3b980c0f7996ee2ef5b88b9d",
+		"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+		"manifest_sha256": "67e3350d20b2a8338b78442c981cfb0eb14e1a2cd4d43b53110eb9ccfcf7dc28",
+		"tar_sha256": "29bee0825d6b684382406b4829527a6fa2bf1de7f1fa09a1f8f38572aada2a8e"
+	},
+	"cleanup": {
+		"deleted": true,
+		"host_after": {
+			"disk_free_gib": 76,
+			"memory_free_percent": 78,
+			"pressure_level": 1
+		},
+		"stop_seconds": 8
+	},
+	"evidence": "executed",
+	"finished": true,
+	"generator": "scripts/rebuild/98-guest-config.ts --run",
+	"host_before": {
+		"disk_free_gib": 76,
+		"memory_free_percent": 80,
+		"pressure_level": 1
+	},
+	"id": "config",
+	"idle_wait_seconds": 0,
+	"kind": "guest-config",
+	"launches": {
+		"bad-action": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"custom-theme": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": true,
+				"same_mtime": true
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"cut-line": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"empty": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"include-missing": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"invalid-utf8": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": true,
+				"same_mtime": true
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 0
+		},
+		"long-line": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"missing-theme": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"nan-size": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"no-equals": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"nul-byte": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"older-file-name": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": true,
+				"same_mtime": true
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"older-keys": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"prefs-older": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": null,
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"settings-1313": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": true,
+				"same_mtime": true
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"unknown-key": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"unreadable": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": true,
+				"same_mtime": true
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"valid": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": true,
+				"same_mtime": true
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		},
+		"wrong-type": {
+			"alive_at_end": true,
+			"alive_seconds": 20,
+			"config": {
+				"lines_kept": true,
+				"same_bytes": false,
+				"same_mtime": false
+			},
+			"crash_new": 0,
+			"ended_by": "term",
+			"from_installed": true,
+			"installer_new": 0,
+			"panes": 1
+		}
+	},
+	"plan_sha256": "cc82861b2a74b60764aaf7052ca627811e20bb9c45e85682ccdc60788038f1bd",
+	"reads": {
+		"bad-action": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"custom-theme": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 0
+		},
+		"cut-line": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"empty": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"include-missing": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"invalid-utf8": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 0
+		},
+		"long-line": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 0
+		},
+		"missing-theme": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"nan-size": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 0
+		},
+		"no-equals": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"nul-byte": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 0
+		},
+		"older-file-name": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 0
+		},
+		"older-keys": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"settings-1313": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"unknown-key": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"unreadable": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		},
+		"valid": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 0
+		},
+		"wrong-type": {
+			"missing": [],
+			"named": true,
+			"show_exit": 0,
+			"validate_exit": 1
+		}
+	},
+	"steps": [
+		{
+			"markers": {},
+			"name": "clone",
+			"seconds": 0
+		},
+		{
+			"markers": {
+				"build": "26B123",
+				"macos": "27.2",
+				"marker": "identify"
+			},
+			"name": "identify",
+			"seconds": 2
+		},
+		{
+			"markers": {
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"dmg_sha256": "verified",
+				"gatekeeper": "accepted",
+				"marker": "install",
+				"quarantine": "0",
+				"version": "1.313"
+			},
+			"name": "install",
+			"seconds": 28
+		},
+		{
+			"markers": {
+				"codesign": "verified",
+				"executable_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+				"marker": "sv-stage-release"
+			},
+			"name": "sv-stage-release",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"app_quarantine": "0",
+				"archive_quarantine": "0",
+				"archive_sha256": "verified",
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"commit": "e96bf38",
+				"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+				"gatekeeper": "accepted",
+				"marker": "sv-stage-candidate",
+				"signature": "other",
+				"version": "2.000"
+			},
+			"name": "sv-stage-candidate",
+			"seconds": 2
+		},
+		{
+			"markers": {
+				"bundle_id": "com.yenchat.yen",
+				"codesign": "verified",
+				"installed_exe_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+				"marker": "sv-replace-candidate",
+				"version": "2.000"
+			},
+			"name": "sv-replace-candidate",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"files_checked": "21",
+				"marker": "cf-fixtures"
+			},
+			"name": "cf-fixtures",
+			"seconds": 1
+		},
+		{
+			"markers": {
+				"installed_exe_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+				"marker": "cf-read",
+				"s_bad_action": "0|",
+				"s_custom_theme": "0|",
+				"s_cut_line": "0|",
+				"s_empty": "0|",
+				"s_include_missing": "0|",
+				"s_invalid_utf8": "0|",
+				"s_long_line": "0|",
+				"s_missing_theme": "0|",
+				"s_nan_size": "0|",
+				"s_no_equals": "0|",
+				"s_nul_byte": "0|",
+				"s_older_file_name": "0|",
+				"s_older_keys": "0|",
+				"s_settings_1313": "0|",
+				"s_unknown_key": "0|",
+				"s_unreadable": "0|",
+				"s_valid": "0|",
+				"s_wrong_type": "0|",
+				"v_bad_action": "1|yes",
+				"v_custom_theme": "0|yes",
+				"v_cut_line": "1|yes",
+				"v_empty": "1|yes",
+				"v_include_missing": "1|yes",
+				"v_invalid_utf8": "0|yes",
+				"v_long_line": "0|yes",
+				"v_missing_theme": "1|yes",
+				"v_nan_size": "0|yes",
+				"v_no_equals": "1|yes",
+				"v_nul_byte": "0|yes",
+				"v_older_file_name": "0|yes",
+				"v_older_keys": "1|yes",
+				"v_settings_1313": "1|yes",
+				"v_unknown_key": "1|yes",
+				"v_unreadable": "1|yes",
+				"v_valid": "0|yes",
+				"v_wrong_type": "1|yes"
+			},
+			"name": "cf-read",
+			"seconds": 3
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-settings-1313",
+				"panes": "1",
+				"same_bytes": "yes",
+				"same_mtime": "yes"
+			},
+			"name": "cf-launch-settings-1313",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-valid",
+				"panes": "1",
+				"same_bytes": "yes",
+				"same_mtime": "yes"
+			},
+			"name": "cf-launch-valid",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-custom-theme",
+				"panes": "1",
+				"same_bytes": "yes",
+				"same_mtime": "yes"
+			},
+			"name": "cf-launch-custom-theme",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-missing-theme",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-missing-theme",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-unknown-key",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-unknown-key",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-wrong-type",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-wrong-type",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-nan-size",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-nan-size",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-bad-action",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-bad-action",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-no-equals",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-no-equals",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-invalid-utf8",
+				"panes": "0",
+				"same_bytes": "yes",
+				"same_mtime": "yes"
+			},
+			"name": "cf-launch-invalid-utf8",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-nul-byte",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-nul-byte",
+			"seconds": 25
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-long-line",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-long-line",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-cut-line",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-cut-line",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-empty",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-empty",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-include-missing",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-include-missing",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-unreadable",
+				"panes": "1",
+				"same_bytes": "yes",
+				"same_mtime": "yes"
+			},
+			"name": "cf-launch-unreadable",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-older-keys",
+				"panes": "1",
+				"same_bytes": "no",
+				"same_mtime": "no"
+			},
+			"name": "cf-launch-older-keys",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"lines_kept": "yes",
+				"marker": "cf-launch-older-file-name",
+				"panes": "1",
+				"same_bytes": "yes",
+				"same_mtime": "yes"
+			},
+			"name": "cf-launch-older-file-name",
+			"seconds": 26
+		},
+		{
+			"markers": {
+				"alive_at_end": "yes",
+				"alive_seconds": "20",
+				"app_executable": "/Applications/YEN.app/Contents/MacOS/yen",
+				"crash_new": "0",
+				"ended_by": "term",
+				"installer_new": "0",
+				"marker": "cf-launch-prefs-older",
+				"panes": "1"
+			},
+			"name": "cf-launch-prefs-older",
+			"seconds": 25
+		}
+	]
+}

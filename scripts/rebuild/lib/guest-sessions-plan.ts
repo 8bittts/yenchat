@@ -625,21 +625,7 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
  */
 export const CODED =
 	"coded and tested in the desk slice; waits for its first guest run";
-export const AWAITING: Record<string, string> = Object.fromEntries(
-	[
-		[
-			"se-cli-contracts",
-			"the command set of 2.000 replaced the one its earlier record judged; waits for a run of the new signed candidate",
-		],
-		[
-			"se-cli-loopback",
-			"the rule of 2.000 for a dead session's socket replaced the comparison its earlier record judged; waits for a run of the new signed candidate",
-		],
-	].flatMap(([run, reason]) => [
-		[run, reason],
-		[`${run}-control`, reason],
-	]),
-);
+export const AWAITING: Record<string, string> = {};
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
 export const planDigest = (plan: SessionPlan): string =>

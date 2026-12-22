@@ -1,17 +1,17 @@
 {
 	"control": true,
 	"copy": {
-		"commit": "89092a0",
-		"exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
-		"version": "1.313"
+		"commit": "e96bf38",
+		"exe_sha256": "ca6d970c802569a92645666822dca17bac3ab5a1f5d927dbc824854f9af066cd",
+		"version": "2.000"
 	},
 	"guest": {
 		"baseline": "yen-ref-base",
 		"cleanup": {
 			"deleted": true,
 			"host_after": {
-				"disk_free_gib": 74,
-				"memory_free_percent": 73,
+				"disk_free_gib": 76,
+				"memory_free_percent": 79,
 				"pressure_level": 1
 			},
 			"stop_seconds": 9
@@ -22,10 +22,10 @@
 	"steps": {
 		"sd-app": {
 			"marker": "sd-app",
-			"verify_commit": "89092a0",
-			"verify_exe_sha256": "d2c6e3c5492e74bbda313865a00ebb38418d9bb08340bb6099ab886f5c8fc86d",
+			"verify_commit": "e96bf38",
+			"verify_exe_sha256": "ca6d970c802569a92645666822dca17bac3ab5a1f5d927dbc824854f9af066cd",
 			"verify_id": "com.yenchat.yenverify",
-			"verify_version": "1.313"
+			"verify_version": "2.000"
 		},
 		"sd-end": {
 			"ended": "yes",

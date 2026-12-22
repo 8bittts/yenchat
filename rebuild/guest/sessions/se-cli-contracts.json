@@ -1,0 +1,340 @@
+{
+	"answers": {},
+	"apple_events": {
+		"prompts": 0,
+		"requests": 36
+	},
+	"apps": {
+		"candidate": {
+			"commit": "e96bf38581a37a9f3b980c0f7996ee2ef5b88b9d",
+			"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+			"manifest_sha256": "67e3350d20b2a8338b78442c981cfb0eb14e1a2cd4d43b53110eb9ccfcf7dc28",
+			"tar_sha256": "29bee0825d6b684382406b4829527a6fa2bf1de7f1fa09a1f8f38572aada2a8e",
+			"version": "2.000"
+		},
+		"release": {
+			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
+			"executable_sha256": "996375c36f9e03d0124769258026223994f473c1b8e2f613e88eb4a1df60243a",
+			"version": "1.313"
+		}
+	},
+	"boot": {
+		"kickstart": true,
+		"ready_seconds": 122,
+		"session": {
+			"caffeinate": "yes",
+			"console_user": "self",
+			"finder": "yes",
+			"gui_session": "yes",
+			"locked": "no"
+		},
+		"start_exit": 1,
+		"start_seconds": 120
+	},
+	"builds": {},
+	"cleanup": {
+		"deleted": true,
+		"host_after": {
+			"disk_free_gib": 75,
+			"memory_free_percent": 78,
+			"pressure_level": 1
+		},
+		"stop_seconds": 9
+	},
+	"cli": {
+		"checks": {
+			"bash-init.calls": "yes",
+			"bash-integration.calls": "yes",
+			"bash-resdir.calls": "yes",
+			"bash-unset.exit": "127",
+			"bash-unset.text": "yes",
+			"browse.launched": "yes",
+			"builtins.same": "yes",
+			"config-bogus.exit": "1",
+			"config-bogus.text": "yes",
+			"config.forms": "6",
+			"digest.exit": "2",
+			"digest.listed": "MissingBuild",
+			"digest.ran": "no",
+			"dirmode.attach": "0700",
+			"dirmode.kill": "0700",
+			"dirmode.list": "0700",
+			"fake.never": "yes",
+			"fish.exit": "0",
+			"fish.only-path-line": "yes",
+			"help-commands.exit": "0",
+			"help-help.exit": "0",
+			"help-long.exit": "0",
+			"help-nope.text": "yes",
+			"help-sessions.exit": "0",
+			"help-sessions.text": "yes",
+			"help-short.exit": "0",
+			"help-yen.exit": "0",
+			"help.listed": "yes",
+			"help.no-suggest": "yes",
+			"help.same": "yes",
+			"init-bare.same": "yes",
+			"init-bash.exit": "0",
+			"init-bash.handler": "yes",
+			"init-bash.no-y": "yes",
+			"init-bash.same-wrappers": "yes",
+			"init-bash.sourced.exit": "0",
+			"init-zsh.exit": "0",
+			"init-zsh.handler": "yes",
+			"init-zsh.no-y": "yes",
+			"init-zsh.path-line": "yes",
+			"init-zsh.wrappers": "1",
+			"init-zsh.yen-function": "yes",
+			"init-zsh.zshrc-unchanged": "yes",
+			"pane-clear.exit": "0",
+			"pane-clear.report": "yes",
+			"pane-cwd.exit": "0",
+			"pane-cwd.report": "yes",
+			"pane-help.exit": "0",
+			"pane-missing.exit": "1",
+			"pane-missing.text": "yes",
+			"pane-mixed.exit": "2",
+			"pane-mixed.text": "yes",
+			"pane-unknown.exit": "2",
+			"pane-unknown.text": "yes",
+			"pw-attach.exit": "16",
+			"pw-attach.prompted": "yes",
+			"pw-attach.read": "yes",
+			"pw-list.exit": "16",
+			"pw-list.prompted": "no",
+			"pw-list.read": "none",
+			"pw.stored": "no",
+			"reset-n.kept": "yes",
+			"reset-n.text": "yes",
+			"reset-none.exit": "0",
+			"reset-none.text": "yes",
+			"reset-y.defaults-kept": "yes",
+			"reset-y.reload-tried": "yes",
+			"reset-y.removed": "yes",
+			"set.bash-init": "yes",
+			"set.bash-integration": "yes",
+			"set.zsh-init": "yes",
+			"set.zsh-integration": "yes",
+			"ssh-attach.exit": "0",
+			"ssh-attach.options": "yes",
+			"ssh-attach.stdin": "yes",
+			"ssh-list.exit": "0",
+			"ssh-list.options": "yes",
+			"ssh-list.stdin": "empty",
+			"suggest-other.silent": "4",
+			"suggest-sess.exit": "0",
+			"suggest-sess.out": "sessions",
+			"tcsh.exit": "1",
+			"tcsh.text": "yes",
+			"unknown.exit": "1",
+			"unknown.text": "yes",
+			"usage-bad.exit": "2",
+			"usage-here.exit": "0",
+			"usage-here.text": "yes",
+			"usage-json.exit": "0",
+			"usage-json.same": "yes",
+			"usage-missing.exit": "1",
+			"usage-missing.text": "yes",
+			"usage.exit": "0",
+			"usage.text": "yes",
+			"zsh-init.calls": "yes",
+			"zsh-integration.calls": "yes",
+			"zsh-resdir.calls": "yes",
+			"zsh-unset.exit": "127",
+			"zsh-unset.text": "yes"
+		},
+		"installed_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+		"running_pid": null
+	},
+	"commands": [],
+	"copies": {},
+	"counters": {},
+	"ends": [],
+	"environment": {},
+	"ephemeral": null,
+	"evidence": "executed",
+	"facts": [
+		{
+			"fact": "init-zsh",
+			"holds": true,
+			"observed": "init-zsh.exit 0, init-zsh.path-line yes, init-zsh.yen-function yes, init-zsh.wrappers 1, init-zsh.handler yes, init-zsh.no-y yes, init-zsh.zshrc-unchanged yes, init-bare.same yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "init-bash",
+			"holds": true,
+			"observed": "init-bash.exit 0, init-bash.same-wrappers yes, init-bash.handler yes, init-bash.no-y yes, init-bash.sourced.exit 0",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "init-fish",
+			"holds": true,
+			"observed": "fish.exit 0, fish.only-path-line yes, tcsh.exit 1, tcsh.text yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "wrapper-browse",
+			"holds": true,
+			"observed": "zsh-integration.calls yes, bash-integration.calls yes, zsh-init.calls yes, bash-init.calls yes, fake.never yes, zsh-unset.exit 127, zsh-unset.text yes, bash-unset.exit 127, bash-unset.text yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "resources-dir-only",
+			"holds": true,
+			"observed": "zsh-resdir.calls yes, bash-resdir.calls yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "init-wrapper-set",
+			"holds": true,
+			"observed": "set.zsh-integration yes, set.bash-integration yes, set.zsh-init yes, set.bash-init yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "browse-without-integration",
+			"holds": true,
+			"observed": "browse.launched yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "unknown-command",
+			"holds": true,
+			"observed": "unknown.exit 1, unknown.text yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "help-per-command",
+			"holds": true,
+			"observed": "help-sessions.exit 0, help-sessions.text yes, help-nope.text yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "config-guidance",
+			"holds": true,
+			"observed": "config.forms 6, config-bogus.exit 1, config-bogus.text yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "config-reset",
+			"holds": true,
+			"observed": "reset-n.text yes, reset-n.kept yes, reset-y.removed yes, reset-y.defaults-kept yes, reset-y.reload-tried yes, reset-none.exit 0, reset-none.text yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "suggest-hidden-builtin",
+			"holds": true,
+			"observed": "suggest-sess.out sessions, suggest-sess.exit 0, suggest-other.silent 4, help.no-suggest yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "suggest-list-baseline",
+			"holds": true,
+			"observed": "builtins.same yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "pane-cwd",
+			"holds": true,
+			"observed": "pane-cwd.exit 0, pane-cwd.report yes, pane-missing.exit 1, pane-missing.text yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "pane-clear-and-usage",
+			"holds": true,
+			"observed": "pane-clear.exit 0, pane-clear.report yes, pane-mixed.exit 2, pane-mixed.text yes, pane-unknown.exit 2, pane-unknown.text yes, pane-help.exit 0",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "help-and-usage",
+			"holds": true,
+			"observed": "help-yen.exit 0, help-help.exit 0, help-long.exit 0, help-short.exit 0, help-commands.exit 0, help.same yes, help.listed yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "usage-report",
+			"holds": true,
+			"observed": "usage.exit 0, usage.text yes, usage-json.exit 0, usage-json.same yes, usage-here.exit 0, usage-here.text yes, usage-missing.exit 1, usage-missing.text yes, usage-bad.exit 2",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "privacy-ssh-options",
+			"holds": true,
+			"observed": "ssh-list.exit 0, ssh-list.options yes, ssh-list.stdin empty, ssh-attach.exit 0, ssh-attach.options yes, ssh-attach.stdin yes",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "privacy-remote-password",
+			"holds": true,
+			"observed": "pw-list.exit 16, pw-list.prompted no, pw-list.read none, pw-attach.exit 16, pw-attach.prompted yes, pw-attach.read yes, pw.stored no",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "privacy-listing-digest",
+			"holds": true,
+			"observed": "digest.exit 2, digest.listed MissingBuild, digest.ran no",
+			"session": "run",
+			"stage": "cli"
+		},
+		{
+			"fact": "session-dir-modes",
+			"holds": true,
+			"observed": "dirmode.list 0700, dirmode.attach 0700, dirmode.kill 0700",
+			"session": "run",
+			"stage": "cli"
+		}
+	],
+	"faults": [],
+	"finished": true,
+	"found": {},
+	"generator": "scripts/rebuild/99-guest-sessions.ts --run",
+	"host_before": {
+		"disk_free_gib": 76,
+		"memory_free_percent": 80,
+		"pressure_level": 1
+	},
+	"id": "se-cli-contracts",
+	"idle_wait_seconds": 0,
+	"kind": "session-cases",
+	"launches": [],
+	"layouts": {},
+	"looks": {},
+	"loopback": null,
+	"panes": [],
+	"plan_sha256": "0d5128e1e5d138033fbdee61c9582d4b073c24c9b0cdeead953ef9bbeec0ca12",
+	"stamps": {},
+	"steps": [
+		"clone 0",
+		"identify 1",
+		"sv-tools 0",
+		"install 8",
+		"sv-stage-release 1",
+		"sv-stage-candidate 1",
+		"se-tools 0",
+		"se-scripts 0",
+		"se-home 0",
+		"sessions 0",
+		"sv-replace-candidate 1",
+		"se-cli-contracts 5",
+		"se-apple-events 4"
+	],
+	"watches": {}
+}

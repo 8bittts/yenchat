@@ -6,10 +6,11 @@
 	},
 	"apps": {
 		"candidate": {
-			"commit": "89092a06114aab6269ec1fc1fb72efe8d3c35c51",
-			"executable_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
-			"manifest_sha256": "80d55df58feed44b66ee10956c61c68dea77379a64a7d3233ee3a5adf3599e31",
-			"tar_sha256": "9e8b011e100ffeeb22d9cbc64526f9e4aff0cec30880d43b8d28e68898d8505b"
+			"commit": "e96bf38581a37a9f3b980c0f7996ee2ef5b88b9d",
+			"executable_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+			"manifest_sha256": "67e3350d20b2a8338b78442c981cfb0eb14e1a2cd4d43b53110eb9ccfcf7dc28",
+			"tar_sha256": "29bee0825d6b684382406b4829527a6fa2bf1de7f1fa09a1f8f38572aada2a8e",
+			"version": "2.000"
 		},
 		"release": {
 			"dmg_sha256": "627e3351782f578600d6b271aefb09f2cdbae4ba2963a684d156c260d65be443",
@@ -19,7 +20,7 @@
 	},
 	"boot": {
 		"kickstart": true,
-		"ready_seconds": 122,
+		"ready_seconds": 123,
 		"session": {
 			"caffeinate": "yes",
 			"console_user": "self",
@@ -34,11 +35,11 @@
 	"cleanup": {
 		"deleted": true,
 		"host_after": {
-			"disk_free_gib": 74,
-			"memory_free_percent": 74,
+			"disk_free_gib": 75,
+			"memory_free_percent": 78,
 			"pressure_level": 1
 		},
-		"stop_seconds": 9
+		"stop_seconds": 8
 	},
 	"cli": null,
 	"commands": [],
@@ -47,14 +48,14 @@
 		"o": {
 			"breaks": 0,
 			"n": 1,
-			"t": -3.45,
-			"ticks": "101 100 101 101 113 137 102 100 101 100 101 101 100 100 101 101 100 101 100 101 101 100 101 100 101 101 100 100 100 101 100 101 101 124 100 101 100 101 101 100 100 100 101 100 101 100 100 101 101 100 101 100 101 101 100 101 102 100 101 101 101 101 100 101 100 101 101 100 101 100 101 100 101 100 101 100 101 100 100 101 100 101 100 101 100 101 100 101 100 101 100 100 101 100 101 101 100 100 101 101 100 100 101 101 100 101 101 100 101 100 101 101 101 100 101 100 101 100 101 101 101 100 101 100 101 100 101 101 100 101 100 101 100 101 101 100 101 101 100 101 100 101 100 101 100 101 100 101 101 100 100 101 101 101 101 101 100 100 101 100 101 101 100 101 101 101 100 100 101 100 100 101 100 101 101 100 101 100 101 100 101 101 101 100 101"
+			"t": -4.19,
+			"ticks": "101 101 100 101 110 100 101 100 100 101 100 101 101 100 101 100 100 101 101 100 101 100 101 101 100 101 100 101 100 101 100 101 108 101 101 100 100 101 100 101 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 100 100 101 100 100 101 100 101 100 101 101 100 101 101 101 100 100 101 100 101 100 100 101 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 101 100 100 101 101 100 101 100 101 101 100 101 101 101 100 101 100 101 101 101 100 101 100 101 100 101 101 100 101 100 101 101 100 101 100 101 101 101 100 101 100 101 101 100 101 101 100 101 100 101 100 101 100 101 100 101 101 100 101 100 101 100 101 100 100 101 100 101 101 100 101 100"
 		},
 		"x": {
 			"breaks": 0,
 			"n": 1,
-			"t": -0.9,
-			"ticks": "100 101 113 148 102 100 100 101 100 101 100 101 100 101 100 100 101 100 101 100 101 100 101 101 100 101 100 100 101 100 67 101 100 101 100 101 101 100 101 100 101 100 101 100 101 100 101 100 101 101 100 101 101 100 101 100 101 100 101 101 100 101 100 101 100 101 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 100 101 101 100 100 101 100 101 100 101 100 101 100 101 100 101 100 100 101 101 100 100 101 100 102 100 100 101 100 101 100 101 101 100 100 101 100 101 101 101 100 101 100 101 100 101 101 100 101 100 100 101 101 100 101 100 101 100 101 101 100 100 101 101 100 101 100 101 101 101 101 100 101 100 101 100 101 100 102 100 101 101 101 101 100 100 100 101 100 101 100 101 100 101 101 101 101 101 101 100 101 102"
+			"t": -1.59,
+			"ticks": "101 100 108 104 101 100 101 100 101 100 101 100 100 101 100 101 101 100 101 100 101 100 101 100 100 101 101 100 101 54 101 100 101 100 100 101 100 101 101 100 100 101 100 101 100 101 100 100 101 100 101 101 100 101 101 100 100 100 101 100 101 100 101 100 101 100 100 100 100 101 100 101 100 101 101 100 100 101 100 101 100 101 101 100 101 101 100 101 101 100 101 100 101 100 101 101 100 101 101 100 100 101 100 101 100 101 100 101 100 101 101 100 100 101 100 101 101 101 100 101 100 101 100 101 100 101 100 100 101 101 101 100 101 100 100 101 100 101 101 100 101 100 101 101 100 101 101 100 100 101 101 100 100 100 101 101 100 101 101 100 101 100 100 101 101"
 		}
 	},
 	"ends": [
@@ -88,7 +89,7 @@
 		{
 			"fact": "restarted",
 			"holds": true,
-			"observed": "lived through the first launch, ended 104 s after the relaunch, of 79 to 125 s",
+			"observed": "lived through the first launch, ended 87 s after the relaunch, of 79 to 125 s",
 			"session": "o",
 			"stage": "t2"
 		}
@@ -104,8 +105,8 @@
 	"found": {},
 	"generator": "scripts/rebuild/99-guest-sessions.ts --run",
 	"host_before": {
-		"disk_free_gib": 73,
-		"memory_free_percent": 78,
+		"disk_free_gib": 75,
+		"memory_free_percent": 79,
 		"pressure_level": 1
 	},
 	"id": "se-reaper-restart",
@@ -114,15 +115,15 @@
 	"launches": [
 		{
 			"app": "candidate",
-			"pid": 1574,
+			"pid": 1376,
 			"restored_state": false,
-			"t": 1.16
+			"t": 0.42
 		},
 		{
 			"app": "candidate",
-			"pid": 2026,
+			"pid": 1841,
 			"restored_state": false,
-			"t": 80.96
+			"t": 78.55
 		}
 	],
 	"layouts": {},
@@ -130,15 +131,15 @@
 		"t1": {
 			"app": {
 				"alive": true,
-				"exe_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
-				"pid": 1574,
-				"start": 1
+				"exe_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+				"pid": 1376,
+				"start": 0
 			},
 			"crashes": {
 				"ips": 0,
 				"yencrash": 0
 			},
-			"installed_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+			"installed_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
 			"modes": {
 				"bin": "700",
 				"dir": "700",
@@ -152,14 +153,14 @@
 						"under_app": 0
 					},
 					"counter": {
-						"n": 34,
-						"t": 30.24
+						"n": 33,
+						"t": 28.08
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx",
-						"pid": 1449,
-						"start": -5
+						"pid": 1252,
+						"start": -6
 					},
 					"owner": {
 						"id": false,
@@ -174,17 +175,17 @@
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1450,
-						"ppid": 1449,
-						"start": -5
+						"pid": 1253,
+						"ppid": 1252,
+						"start": -6
 					},
 					"socket": "socket",
-					"t": 30.49,
+					"t": 28.18,
 					"trap": {
 						"answered": true,
-						"digest": "d13d1853fe08c3fc9a96ad9c6a564fdff037eb7140e65d9de7e95736b3711538",
-						"pid": 1450,
-						"t": 30.47
+						"digest": "0cb9df49f2266cbaf8dbdb10614aeafd9a4f69b8ba352f5ae49cdced238c19d4",
+						"pid": 1253,
+						"t": 28.16
 					},
 					"tty_path": "/dev/ttys000",
 					"zmx_copy": null
@@ -196,14 +197,14 @@
 						"under_app": 0
 					},
 					"counter": {
-						"n": 32,
-						"t": 30.52
+						"n": 31,
+						"t": 28.21
 					},
 					"daemon": {
 						"alive": true,
 						"name": "zmx",
-						"pid": 1509,
-						"start": -2
+						"pid": 1308,
+						"start": -3
 					},
 					"owner": {
 						"id": true,
@@ -218,37 +219,37 @@
 					"shell": {
 						"alive": true,
 						"name": "zsh",
-						"pid": 1510,
-						"ppid": 1509,
-						"start": -2
+						"pid": 1309,
+						"ppid": 1308,
+						"start": -3
 					},
 					"socket": "socket",
-					"t": 30.54,
+					"t": 28.23,
 					"trap": {
 						"answered": true,
-						"digest": "01301ec0a70709f252a7596b7d54c76129c2c5694725832988844baaa477b5c5",
-						"pid": 1510,
-						"t": 30.52
+						"digest": "ed51807c57fa4f518dbbf4afef7499269aa0315a41a2a10c3b607d9b9331b305",
+						"pid": 1309,
+						"t": 28.21
 					},
 					"tty_path": "/dev/ttys001",
 					"zmx_copy": null
 				}
 			},
 			"sockets": 3,
-			"t": 30.16
+			"t": 27.87
 		},
 		"t2": {
 			"app": {
 				"alive": true,
-				"exe_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
-				"pid": 2026,
-				"start": 80
+				"exe_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
+				"pid": 1841,
+				"start": 78
 			},
 			"crashes": {
 				"ips": 0,
 				"yencrash": 0
 			},
-			"installed_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+			"installed_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
 			"modes": {
 				"bin": "700",
 				"dir": "700",
@@ -262,13 +263,13 @@
 						"under_app": 0
 					},
 					"counter": {
-						"n": 186,
-						"t": 183.34
+						"n": 168,
+						"t": 163.9
 					},
 					"daemon": {
 						"alive": false,
 						"name": null,
-						"pid": 1449,
+						"pid": 1252,
 						"start": null
 					},
 					"owner": {
@@ -284,12 +285,12 @@
 					"shell": {
 						"alive": false,
 						"name": null,
-						"pid": 1450,
+						"pid": 1253,
 						"ppid": null,
 						"start": null
 					},
 					"socket": "absent",
-					"t": 223.6,
+					"t": 220.77,
 					"trap": {
 						"answered": false,
 						"digest": null,
@@ -306,13 +307,13 @@
 						"under_app": 0
 					},
 					"counter": {
-						"n": 184,
-						"t": 183.4
+						"n": 166,
+						"t": 163.91
 					},
 					"daemon": {
 						"alive": false,
 						"name": null,
-						"pid": 1509,
+						"pid": 1308,
 						"start": null
 					},
 					"owner": {
@@ -328,12 +329,12 @@
 					"shell": {
 						"alive": false,
 						"name": null,
-						"pid": 1510,
+						"pid": 1309,
 						"ppid": null,
 						"start": null
 					},
 					"socket": "absent",
-					"t": 223.65,
+					"t": 220.83,
 					"trap": {
 						"answered": false,
 						"digest": null,
@@ -345,50 +346,49 @@
 				}
 			},
 			"sockets": 2,
-			"t": 223.28
+			"t": 220.44
 		}
 	},
 	"loopback": null,
 	"panes": [
 		{
-			"daemon_pid": 1449,
-			"digest": "d13d1853fe08c3fc9a96ad9c6a564fdff037eb7140e65d9de7e95736b3711538",
+			"daemon_pid": 1252,
+			"digest": "0cb9df49f2266cbaf8dbdb10614aeafd9a4f69b8ba352f5ae49cdced238c19d4",
 			"label": "o",
 			"nonce_type": "scalar",
-			"pid": 1450,
-			"session": "24061206-9D15-4399-8BB5-A518E415ECE9"
+			"pid": 1253,
+			"session": "0C2C1503-7ECE-43EF-8BA8-E6A03F87FFFC"
 		},
 		{
-			"daemon_pid": 1509,
-			"digest": "01301ec0a70709f252a7596b7d54c76129c2c5694725832988844baaa477b5c5",
+			"daemon_pid": 1308,
+			"digest": "ed51807c57fa4f518dbbf4afef7499269aa0315a41a2a10c3b607d9b9331b305",
 			"label": "x",
 			"nonce_type": "scalar",
-			"pid": 1510,
-			"session": "1C9D3A1C-90E4-4196-BBEE-75ADA383577C"
+			"pid": 1309,
+			"session": "AB7B317A-1C8C-433B-80E2-001AE14F3366"
 		}
 	],
 	"plan_sha256": "14d10fe0afd6f68272bf57e01100d0b8cbec0f2a14af6869b092a2e40844dfca",
 	"stamps": {},
 	"steps": [
 		"clone 0",
-		"identify 1",
-		"sv-tools 1",
-		"install 8",
+		"identify 0",
+		"sv-tools 0",
+		"install 6",
 		"sv-stage-release 1",
-		"sv-stage-candidate 2",
-		"cli 1",
+		"sv-stage-candidate 1",
 		"se-tools 0",
 		"se-scripts 0",
 		"se-home 0",
 		"sessions 0",
 		"sv-replace-candidate 1",
-		"se-orphan-o 2",
+		"se-orphan-o 1",
 		"se-open-o 2",
 		"se-orphan-x 0",
 		"se-open-x 2",
 		"se-fault-x 0",
 		"se-launch-1 1",
-		"se-watch-t1 29",
+		"se-watch-t1 27",
 		"se-sample-t1 1",
 		"sv-end-n1 4",
 		"se-wait-45 45",
@@ -401,30 +401,30 @@
 	"watches": {
 		"t1": {
 			"events": [
-				"begin 4.15",
-				"4.23 app 1",
-				"4.23 o daemon=1 client=0",
-				"4.23 x daemon=1 client=0",
-				"end 29.66"
+				"begin 2.12",
+				"2.23 app 1",
+				"2.23 o daemon=1 client=0",
+				"2.23 x daemon=1 client=0",
+				"end 27.29"
 			],
-			"installed_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+			"installed_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
 			"mode": "watch",
-			"running_pid": 1574,
+			"running_pid": 1376,
 			"seconds": 25
 		},
 		"t2": {
 			"events": [
-				"begin 81.96",
-				"82.03 app 1",
-				"82.03 o daemon=1 client=0",
-				"82.03 x daemon=1 client=0",
-				"184.65 o daemon=0 client=0",
-				"184.65 x daemon=0 client=0",
-				"end 222.36"
+				"begin 79.58",
+				"79.64 app 1",
+				"79.64 o daemon=1 client=0",
+				"79.64 x daemon=1 client=0",
+				"165.42 o daemon=0 client=0",
+				"165.42 x daemon=0 client=0",
+				"end 219.74"
 			],
-			"installed_sha256": "d2aebd745b9a02c958f3dc2ed878336933e77144d4e7b6beed5b09f07c63105b",
+			"installed_sha256": "253f7a4baf2beee8b1566b5767c763c8122c84b4bd0645ddca5defe85d51b0c9",
 			"mode": "watch",
-			"running_pid": 2026,
+			"running_pid": 1841,
 			"seconds": 140
 		}
 	}
