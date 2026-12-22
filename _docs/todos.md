@@ -75,7 +75,6 @@ Use only the tokens and shared components of the [design system](02-design-syste
 
 This work makes YEN worse if a retired row hides a defect in a feature that ships, or if a kept row forces code for a promise the reset dropped.
 
-- [ ] `signed` Run both native lanes on the build that ships, and give `124` the captures ([16-rebuild.md](16-rebuild.md#what-a-row-waits-for)).
 - [ ] `signed` Do each step that a pending row leaves to a person: the rows whose `waits_for` in `rebuild/rows/` names `person` or a script.
 
 #### The build that ships
