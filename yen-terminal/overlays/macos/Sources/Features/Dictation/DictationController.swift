@@ -1426,12 +1426,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         text?.trimmedOrNil
     }
 
-    nonisolated static func shouldAllowFallbackTranscript(
-        for stopCause: StopCause
-    ) -> Bool {
-        stopCause.allowsFallbackTranscript
-    }
-
     static func hotkeyEligibility(
         localServiceIssue: LocalServiceIssue?
     ) -> HotkeyEligibility {
@@ -1477,7 +1471,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 source: .final
             )
         }
-        let allowFallback = shouldAllowFallbackTranscript(for: stopCause) || stopResult.stopMarkedAsFailure
+        let allowFallback = stopCause.allowsFallbackTranscript || stopResult.stopMarkedAsFailure
         guard allowFallback else {
             return nil
         }
