@@ -318,6 +318,22 @@ struct UpdateControllerTests {
         #expect(f.updater.checks == 1)
     }
 
+    /// Check Now in Settings, then Check for Updates… in the menu, both while a background check
+    /// runs. The menu's check must keep its answer: a found update opens the Updates section.
+    @Test func theLastPressDuringABackgroundCheckDecidesHowItsResultShows() async throws {
+        let f = try fixture()
+        f.updater.setSession(true)
+        f.controller.settingsModel.run(.checkNow)
+        f.controller.checkForUpdates()
+        f.updater.setSession(false)
+        try await settle()
+        #expect(f.updater.checks == 1, "2 presses start 1 check")
+        #expect(f.driver.announcesCurrentVersion, "A menu check that finds nothing shows the titlebar notice")
+        let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
+        f.controller.viewModel.state = .updateAvailable(.init(appcastItem: item, reply: { _ in }))
+        #expect(f.opened() == 1)
+    }
+
     @Test func aFoundUpdateFeedsTheUpdatesSection() throws {
         let controller = UpdateController()
         let item = try #require(UpdateStateTests.foundItem(version: "2.001"))
