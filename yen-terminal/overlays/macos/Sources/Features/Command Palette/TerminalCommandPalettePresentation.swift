@@ -173,12 +173,14 @@ extension TerminalCommandPaletteView {
         switch state {
         case .updateAvailable:
             return UpdateActionCopy(
+                action: .download,
                 title: "Download Update",
                 description: "Restart to Update installs it when the download is ready",
                 iconName: "shippingbox.fill"
             )
         case let .installing(installing) where installing.appcastItem != nil:
             return UpdateActionCopy(
+                action: .restart,
                 title: UpdateAction.restart.title,
                 description: "The update is ready to install",
                 iconName: "power.circle"

@@ -315,6 +315,13 @@ struct UpdateStateTests {
 
         #expect(titles == ["Download Update", nil, nil, "Restart to Update"])
     }
+
+    @MainActor @Test func thePaletteRowsAreTheSectionsActions() {
+        #expect(TerminalCommandPaletteView.updateActionCopy(
+            for: .updateAvailable(.init(appcastItem: .empty(), reply: { _ in })))?.action == .download)
+        #expect(TerminalCommandPaletteView.updateActionCopy(
+            for: .installing(.init(appcastItem: .empty(), retryTerminatingApplication: {})))?.action == .restart)
+    }
 }
 
 struct UpdateCapsuleWidthTests {

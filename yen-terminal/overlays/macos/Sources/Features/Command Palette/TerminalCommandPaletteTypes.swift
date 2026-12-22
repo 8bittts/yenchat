@@ -50,6 +50,7 @@ extension TerminalCommandPaletteView {
     }
 
     struct UpdateActionCopy: Equatable {
+        let action: UpdateAction
         let title: String
         let description: String
         let iconName: String

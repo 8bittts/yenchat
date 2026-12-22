@@ -204,6 +204,7 @@ struct UpdateSettingsPresentation: Equatable, Sendable {
 
 /// Release notes from the appcast `<description>`, shown as plain text only.
 enum UpdateNotes {
+    /// In Unicode scalars: one letter can carry any number of marks and still count as 1 character.
     static let maximumLength = 1_200
 
     /// The text to show, or nil. Only a `plain-text` description is shown, because
@@ -211,7 +212,8 @@ enum UpdateNotes {
     static func plainText(description: String?, format: String?) -> String? {
         guard let description,
               format?.trimmingCharacters(in: .whitespaces).lowercased() == "plain-text" else { return nil }
-        let unified = description
+        // Feed indentation is dropped below, so read more than the shown part, but never all of it.
+        let unified = String(description.unicodeScalars.prefix(maximumLength * 4))
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
         var scalars = String.UnicodeScalarView()
@@ -240,8 +242,8 @@ enum UpdateNotes {
         if !current.isEmpty { paragraphs.append(current.joined(separator: " ")) }
         let text = paragraphs.joined(separator: "\n\n")
         guard !text.isEmpty else { return nil }
-        guard text.count > maximumLength else { return text }
-        let cut = text.prefix(maximumLength)
+        guard text.unicodeScalars.count > maximumLength else { return text }
+        let cut = String(text.unicodeScalars.prefix(maximumLength))
         let end = cut.lastIndex(where: { $0 == " " || $0 == "\n" }) ?? cut.endIndex
         return cut[..<end].trimmingCharacters(in: .whitespacesAndNewlines) + "…"
     }

@@ -171,7 +171,7 @@ extension TerminalCommandPaletteView {
                     emphasis: true,
                     searchTags: ["update", "download", "install", "restart", "version"]
                 ) {
-                    updateViewModel.state.confirm()
+                    AppDelegate.shared?.updateController.settingsModel.run(copy.action)
                 }
             )
         }
@@ -184,7 +184,7 @@ extension TerminalCommandPaletteView {
                     description: "Dismiss the current update process",
                     searchTags: ["update", "cancel"]
                 ) {
-                    updateViewModel.state.cancel()
+                    AppDelegate.shared?.updateController.settingsModel.run(.cancel)
                 }
             )
         }

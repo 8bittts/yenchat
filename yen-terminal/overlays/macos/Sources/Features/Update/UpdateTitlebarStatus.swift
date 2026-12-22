@@ -99,6 +99,7 @@ struct UpdateTab: View {
 
     /// The tab title font, so the status reads at the same size as the tabs.
     static let titleFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+    static let maximumTextWidth: CGFloat = 240
 
     var body: some View {
         if settings.signalVisible {
@@ -136,10 +137,11 @@ struct UpdateTab: View {
     }
 
     /// A fixed width for the longest text of the current state, so progress
-    /// updates do not resize the item.
+    /// updates do not resize the item. A failure's text has no limit of its own, and the
+    /// tabs start after the capsule, so a long one ends in an ellipsis.
     static func textWidth(for text: String) -> CGFloat {
         let size = (text as NSString).size(withAttributes: [.font: titleFont])
-        return ceil(size.width)
+        return min(ceil(size.width), maximumTextWidth)
     }
 }
 

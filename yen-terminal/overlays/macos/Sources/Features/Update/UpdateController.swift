@@ -119,7 +119,10 @@ class UpdateController {
         settingsModel.show(.current, item: nil)
     }
 
+    /// Every caller is a press by the user, and Try Again passes through idle, which ends the last one.
     private func startCheck(fromMenu: Bool) {
+        settingsModel.userActed()
+        awaitingManualResult = fromMenu
         if updater.sessionInProgress {
             // Sparkle may still be acknowledging an error or finishing a background check.
             guard sessionObservation == nil else { return }
@@ -133,7 +136,6 @@ class UpdateController {
             return
         }
         userDriver.announcesCurrentVersion = fromMenu
-        awaitingManualResult = fromMenu
         updater.checkForUpdates()
     }
 
@@ -160,6 +162,8 @@ class UpdateController {
 
     private func stateChanged(_ state: UpdateState) {
         guard !fixtureActive else { return }
+        // The running session has a result, so it answers a check that waited for its end.
+        if state != .idle { sessionObservation = nil }
         switch state {
         case .idle, .notFound, .permissionRequest:
             break

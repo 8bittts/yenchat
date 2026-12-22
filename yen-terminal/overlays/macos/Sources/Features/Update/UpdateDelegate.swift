@@ -62,10 +62,10 @@ final class YENUpdateDriver: UpdateDriver {
             reason == SPUNoUpdateFoundReason.onNewerThanLatestVersion.rawValue
     }
 
-    /// Sparkle offers an update it downloaded in an earlier session with a later stage;
-    /// replying install to it installs at once, so it opens as ready.
+    /// Sparkle can offer an update from an earlier session. Only one that waits for YEN to quit
+    /// installs at once on the reply; one that is downloaded but not extracted takes the usual steps.
     static func opensReady(_ stage: SPUUserUpdateStage) -> Bool {
-        stage != .notDownloaded
+        stage == .installing
     }
 
     func rememberFoundItem(_ item: SUAppcastItem) {
