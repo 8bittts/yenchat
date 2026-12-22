@@ -1660,6 +1660,24 @@ struct DictationPermissionStateTests {
         #expect(fingerprintReads == 0)
     }
 
+    /// Dictation refuses to start in a locale that this check rejects. macOS serves a
+    /// language in every region, so English in Germany is not a missing language.
+    @Test(
+        .enabled("This Mac recognizes no speech") { await !DictationTranscriber.supportedLocales.isEmpty },
+        arguments: ["en_US", "en_DE", "en_KR", "de_US", "ja_US", "fr_US"]
+    )
+    func aLanguageThatMacOSServesIsAvailableInEveryRegion(identifier: String) async {
+        let recognizer = SpeechAnalyzerRecognizer(currentLocale: { Locale(identifier: identifier) })
+        await recognizer.localeCheck?.value
+        #expect(recognizer.isCurrentLocaleSupported() == true)
+    }
+
+    @Test func aLanguageWithoutAModelIsNotAvailable() async {
+        let recognizer = SpeechAnalyzerRecognizer(currentLocale: { Locale(identifier: "vo_001") })
+        await recognizer.localeCheck?.value
+        #expect(recognizer.isCurrentLocaleSupported() == false)
+    }
+
     @Test func speechAnalyzerResultErrorsAreSuppressedOnlyForStopOrCancellation() {
         #expect(
             SpeechAnalyzerRecognizer.shouldSurfaceResultStreamError(
