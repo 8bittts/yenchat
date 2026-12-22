@@ -18,7 +18,6 @@ import { APP_PATH, RUN_DIR } from "./guest-run";
 
 export const SV_DIR = `${RUN_DIR}/sv`;
 export const STAGE_DIR = `${RUN_DIR}/stage`;
-export const SV_CLI_WRAPPER_DIR = `${RUN_DIR}/clibin`;
 export const APP_EXECUTABLE = `${APP_PATH}/Contents/MacOS/yen`;
 /** The longest the first launch may take to run the fragment. */
 export const READY_WAIT_SECONDS = 120;

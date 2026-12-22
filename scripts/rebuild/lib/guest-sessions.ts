@@ -12,12 +12,7 @@
 
 import { paneWake } from "./guest-pane-wake";
 import { APP_PATH, BUNDLED_CLI, RUN_DIR } from "./guest-run";
-import {
-	APP_EXECUTABLE,
-	STAGE_DIR,
-	SV_CLI_WRAPPER_DIR,
-	SV_DIR,
-} from "./guest-survival";
+import { APP_EXECUTABLE, STAGE_DIR, SV_DIR } from "./guest-survival";
 
 export const SE_DIR = `${RUN_DIR}/se`;
 /** The session directory the app uses, relative to the home (`PersistentSessions.socketDirectory`). */
@@ -286,11 +281,7 @@ const PREF_KEYS = {
 	grace: "com.yenchat.yen.persistentSessionOrphanGraceSeconds",
 } as const;
 
-/**
- * Prepare the home: the CLI wrapper that keeps the first-prompt detect on the
- * checkout's CLI, the config lines, the reaper's preference keys and the
- * fragment in `.zshrc`.
- */
+/** Prepare the home: the config lines, the reaper's preference keys and the fragment in `.zshrc`. */
 export function sessionHomeScript(
 	config: string[],
 	prefs: { interval?: number | undefined; grace?: number | undefined },
@@ -305,20 +296,12 @@ export function sessionHomeScript(
 echo "pref_${k}=$(defaults read ${DOMAIN} ${PREF_KEYS[k]})"`;
 	});
 	return `set -e
-test -x "${RUN_DIR}/cli/yen-cli/bin/yen"
-mkdir -p "${SV_CLI_WRAPPER_DIR}"
-cat > "${SV_CLI_WRAPPER_DIR}/yen" <<'YEN_WRAP'
-#!/bin/sh
-exec "${RUN_DIR}/cli/yen-cli/bin/yen" "$@"
-YEN_WRAP
-chmod 755 "${SV_CLI_WRAPPER_DIR}/yen"
 C="$HOME/Library/Application Support/${DOMAIN}"
 mkdir -p "$C"
 ${config.map((l) => `printf '%s\\n' '${l}' >> "$C/config.yen"`).join("\n")}
 echo "config_lines=${config.length}"
 ${set.join("\n")}
 cat >> "$HOME/.zshrc" <<'YEN_RC'
-export YEN_BIN_DIR="${SV_CLI_WRAPPER_DIR}"
 ${sessionsRcFragment()}YEN_RC
 echo "marker=se-home"
 `;

@@ -121,39 +121,3 @@ echo "sessions_value=$(defaults read com.yenchat.yen com.yenchat.yen.persistentS
 echo "marker=sessions"
 `;
 }
-
-/**
- * Unpack the pushed CLI archive (`cli.tgz`: the checkout's `yen-cli/bin/yen`,
- * `lib` and `commands`) after checking its digest, prove every unpacked file
- * by digest, and prove the installed bundle still verifies.
- */
-export function cliExtractScript(
-	archiveSha256: string,
-	fileSha256: Record<string, string>,
-): string {
-	if (!/^[0-9a-f]{64}$/.test(archiveSha256))
-		throw new Error("bad CLI archive digest");
-	const entries = Object.entries(fileSha256);
-	if (entries.length === 0) throw new Error("no CLI file digests to check");
-	const checks = entries.map(([path, digest]) => {
-		if (!/^(bin\/yen|(lib|commands)\/[A-Za-z0-9_./-]+)$/.test(path))
-			throw new Error(`unsafe CLI path ${path}`);
-		if (!/^[0-9a-f]{64}$/.test(digest))
-			throw new Error(`bad digest for ${path}`);
-		return `test "$(shasum -a 256 "$R/${path}" | cut -d' ' -f1)" = "${digest}"`;
-	});
-	return `set -e
-test "$(shasum -a 256 "${RUN_DIR}/cli.tgz" | cut -d' ' -f1)" = "${archiveSha256}"
-echo "cli_archive=verified"
-mkdir "${RUN_DIR}/cli"
-tar -xzf "${RUN_DIR}/cli.tgz" -C "${RUN_DIR}/cli"
-R="${RUN_DIR}/cli/yen-cli"
-test -x "$R/bin/yen"
-${checks.join("\n")}
-echo "cli_files_checked=${entries.length}"
-echo "cli_archive_files=$(find "$R" -type f | wc -l | tr -d ' ')"
-codesign --verify --deep --strict "${APP_PATH}"
-echo "installed_codesign=verified"
-echo "marker=cli"
-`;
-}

@@ -28,7 +28,6 @@ import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	type Context,
-	checkoutCli,
 	cloneName,
 	executeIn,
 	install,
@@ -42,11 +41,7 @@ import {
 import { writeChecked } from "./lib/checked-write";
 import { builtFromTar, checkBuiltInstall } from "./lib/guest-built";
 import { LIMACTL, requireSafe, sshBytes } from "./lib/guest-remote";
-import {
-	cliExtractScript,
-	identifyScript,
-	sessionsScript,
-} from "./lib/guest-run";
+import { identifyScript, sessionsScript } from "./lib/guest-run";
 import {
 	actionFileScript,
 	actionStep,
@@ -577,7 +572,6 @@ function guestPart(
 	ctx: Context,
 	plan: SessionPlan,
 	built: Built | null,
-	cli: ReturnType<typeof checkoutCli>,
 	pins: Pins,
 	scratch: string,
 ): { user: string; host: string; seen: Observed } {
@@ -586,8 +580,6 @@ function guestPart(
 		const id = run.g("identify", identifyScript());
 		run.g("sv-tools", survivalToolsScript());
 		stageApps(run, ctx, built, pins);
-		push(ctx.target, ctx.clone, cli.archive, "cli.tgz");
-		run.g("cli", cliExtractScript(cli.record.archive_sha256, cli.record.files));
 		const labels = [
 			...plan.panes.map((p) => p.label),
 			"e",
@@ -700,7 +692,6 @@ function runCase(forbid: string[]): void {
 	const built =
 		needs && tar ? builtFromTar(REPO_ROOT, tar, join(scratch, "built")) : null;
 	const pins = readPins(REPO_ROOT);
-	const cli = checkoutCli();
 	const params = parseParams(
 		(flag) =>
 			({ "--run-id": name, "--fixture": "fresh", "--sessions": "on" })[flag],
@@ -718,7 +709,6 @@ function runCase(forbid: string[]): void {
 				{ target, clone, params, work: scratch, steps: s },
 				plan,
 				built,
-				cli,
 				pins,
 				scratch,
 			),
