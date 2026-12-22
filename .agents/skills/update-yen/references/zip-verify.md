@@ -4,13 +4,15 @@
 
 ### 6a. Conditional AppleScript / Workspace Verifier
 
-Run the conditional AppleScript/workspace verifier:
+Run the conditional AppleScript/workspace verifier through VF-01, on a copy of the app.
+Never open the signed app itself before Step 6b published it: macOS can add `com.apple.macl` to an app that is opened, and Step 6b refuses that attribute.
 
 ```bash
-set -o pipefail; bash $HOME/Documents/yenchat/scripts/manual/16-verify-applescript-if-needed.sh 2>&1 | tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out
+set -o pipefail; cd $HOME/Documents/yenchat && REPO_ROOT=$PWD && source scripts/lib/host-app.sh && C=$(mktemp -d)/YEN.app && cp -cRp "$YEN_HOST_APP" "$C" && bash $HOME/Documents/yenchat/scripts/manual/16-verify-applescript-if-needed.sh --app "$C" 2>&1 | tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out
 ```
 
 The wrapper triggers on AppleScript/workspace contract paths changed in the worktree OR committed since the verified commit stamped in `yen-terminal/.applescript-verified`, and runs the verifier when that stamp is missing or unresolvable. It emits `RECEIPT gate=16-verify-applescript-if-needed`; read `SKIP|verifier|` versus `RAN|verifier|` in the saved `update-yen-applescript.out` to tell a skip from a pass, never the exit code alone, because `eval-phase.sh` deletes a passing check's own log. When it must run, follow `_docs/05-infrastructure.md` -> "Validating the local build without quitting your own YEN.app": the verifier writes a temporary config override and fails closed if another YEN process is using an older config, so ask the operator to quit `YEN.app` or use the re-identified scratch bundle, never kill `/Applications/YEN.app`, and never launch the host app by hand, because it shares `com.yenchat.yen` and LaunchServices activates the installed instance instead. Use `--keep-open` when AppleScript or workspace-shortcut handling changed and the final physical `Cmd + Option + 2` spot-check is wanted; AppleScript key injection bypasses the app-wide local key monitor, so it is not authoritative for that layout check.
+When the verifier ran, quit the copy, remove its LaunchServices record with `lsregister -u <copy>`, and move the copy to the Trash.
 
 ### 6b. Failure Detection (7 categories) and Publish
 
@@ -75,7 +77,7 @@ Run it AFTER Step 7a — it is not a mid-phase probe.
 
 | Check ID | Description | Command |
 |----------|-------------|---------|
-| VF-01 | AppleScript verifier passes when its contract paths changed, receipt saved | `set -o pipefail; bash $HOME/Documents/yenchat/scripts/manual/16-verify-applescript-if-needed.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out` |
+| VF-01 | AppleScript verifier passes when its contract paths changed, receipt saved | `set -o pipefail; cd $HOME/Documents/yenchat && REPO_ROOT=$PWD && source scripts/lib/host-app.sh && C=$(mktemp -d)/YEN.app && cp -cRp "$YEN_HOST_APP" "$C" && bash $HOME/Documents/yenchat/scripts/manual/16-verify-applescript-if-needed.sh --app "$C" 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out` |
 | VF-02 | Failure detection passes on the release files, which are then published | `set -o pipefail; cd $HOME/Documents/yenchat && REPO_ROOT=$PWD && source scripts/lib/host-app.sh && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --app "$YEN_HOST_APP" --commit "$(git rev-parse HEAD)" --publish "/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)" 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-publish.out` |
 | VF-03 | Release staging passes | `bash $HOME/Documents/yenchat/scripts/07-stage-release.sh` |
 

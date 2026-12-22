@@ -113,7 +113,7 @@ Local mode still runs the same source/build verification path; it only skips cle
 
 **CWD:** Use absolute-path invocations for repo-root scripts, git commands, and the build command itself. Do not rely on `cd yen-terminal`.
 
-**Test locally:** `REPO_ROOT=$HOME/Documents/yenchat; source "$REPO_ROOT/scripts/lib/host-app.sh"; open "$YEN_HOST_APP"`. Always test the host app, never `/Applications/YEN.app`; if the two conflict, run `bash $HOME/Documents/yenchat/yen-terminal/customizations/clear-app-cache.sh`.
+**Test locally (local mode):** `REPO_ROOT=$HOME/Documents/yenchat; source "$REPO_ROOT/scripts/lib/host-app.sh"; open "$YEN_HOST_APP"`. In a release, open only a copy of the host app until Step 6b published it, for the reason in Step 6a. Never test `/Applications/YEN.app`; if the two conflict, run `bash $HOME/Documents/yenchat/yen-terminal/customizations/clear-app-cache.sh`.
 
 ### Record the Built App
 

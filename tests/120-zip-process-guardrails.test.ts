@@ -102,14 +102,17 @@ describe("zip process guardrails", () => {
 		);
 	});
 
-	test("VF-01 saves the AppleScript receipt it tells the agent to read", () => {
-		// Same eval-phase.sh log deletion as Step 4: without the tee there is no
-		// RAN|verifier| or SKIP|verifier| line left to judge after a pass.
-		const verifyRef = readFileSync(zipVerifyRefPath, "utf8");
-		expect(verifyRef).toContain(
-			"16-verify-applescript-if-needed.sh 2>&1 \\| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out",
+	test("VF-01 launches a copy of the app and saves its receipt", () => {
+		// The release publishes the signed app after this check, and a launch can
+		// put an attribute on it that verify_bundle_modes refuses. eval-phase.sh
+		// deletes a passing check's log, so the receipt needs its own file.
+		const row = readFileSync(zipVerifyRefPath, "utf8")
+			.split("\n")
+			.find((line) => line.startsWith("| VF-01 |"));
+		expect(row).toContain('cp -cRp "$YEN_HOST_APP" "$C"');
+		expect(row).toContain(
+			'16-verify-applescript-if-needed.sh --app "$C" 2>&1 \\| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out',
 		);
-		expect(verifyRef).toContain("in the saved `update-yen-applescript.out`");
 	});
 
 	test("build-release vendor-gate guidance uses absolute script paths", () => {
