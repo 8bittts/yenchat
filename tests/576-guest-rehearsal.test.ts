@@ -4,6 +4,7 @@
 
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	chmodSync,
 	existsSync,
@@ -15,6 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { step } from "../scripts/rebuild/28-guest-run";
 import { checkFindings } from "../scripts/rebuild/125-guest-rehearsal";
 import { SNAPSHOT_PL } from "../scripts/rebuild/lib/guest-collect";
 import {
@@ -34,6 +36,7 @@ import {
 	rehearsalFindings,
 	rehearsalHomeScript,
 	rehearsalSteps,
+	serverScript,
 	windowsScript,
 } from "../scripts/rebuild/lib/guest-rehearsal";
 
@@ -77,7 +80,8 @@ function clone(programs: Record<string, string> = {}) {
 	const moved = (script: string) =>
 		script
 			.replaceAll("/Users/Shared/yen-run", join(dir, "run"))
-			.replaceAll("/Applications/YEN.app", join(dir, "YEN.app"));
+			.replaceAll("/Applications/YEN.app", join(dir, "YEN.app"))
+			.replaceAll("/etc/hosts", join(dir, "hosts"));
 	return {
 		dir,
 		moved,
@@ -353,6 +357,47 @@ describe("the player", () => {
 		const d = drive("ur-click", "");
 		expect(d.go()).toEqual([]);
 		expect(d.said.filter((l) => l.startsWith("PERSON|"))).toHaveLength(1);
+	});
+});
+
+describe("a step that fails", () => {
+	test("names itself and the last lines the guest wrote", () => {
+		const c = clone({
+			ssh: "cat > /dev/null; echo last=1; echo refused >&2; exit 255",
+		});
+		const path = process.env.PATH;
+		process.env.PATH = `${join(c.dir, "bin")}:${path}`;
+		try {
+			expect(() =>
+				step([], "guest-host", "yen-x", "rh-x", "exit 255", 20),
+			).toThrow("step rh-x: guest script exited 255: refused | output: last=1");
+		} finally {
+			process.env.PATH = path;
+		}
+	});
+
+	test("the server step says what it was doing and what the tool answered", () => {
+		const c = clone({
+			sudo: `case "$1" in -S) cat > /dev/null ;; -k) ;; security) shift; exec security "$@" ;; *) exit 99 ;; esac`,
+			security: `echo "NO (-60005)" >&2; exit 255`,
+		});
+		writeFileSync(join(c.dir, "home/password"), "stand-in\n");
+		mkdirSync(join(c.dir, "tools"));
+		spawnSync("/usr/bin/tar", [
+			"-czf",
+			join(c.dir, "run/tools.tgz"),
+			"-C",
+			join(c.dir, "tools"),
+			".",
+		]);
+		const digest = createHash("sha256")
+			.update(readFileSync(join(c.dir, "run/tools.tgz")))
+			.digest("hex");
+		const r = c.sh(serverScript(digest, 100));
+		expect([r.status, r.markers.server_step]).toEqual([255, "allow-trust"]);
+		expect(r.stderr).toContain("NO (-60005)");
+		expect(r.markers.marker).toBeUndefined();
+		expect(existsSync(join(c.dir, "hosts"))).toBe(false);
 	});
 });
 
