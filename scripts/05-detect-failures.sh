@@ -515,9 +515,8 @@ else
             esac
         done
 
-        # NSScreenCaptureUsageDescription must stay absent: own-window screenshot
-        # capture does not require Screen Recording permission and the key widens
-        # prompt surface.
+        # NSScreenCaptureUsageDescription must stay absent: YEN records no screen,
+        # so the app must not be able to ask for it.
         SCREEN_DESC=$(/usr/libexec/PlistBuddy -c "Print :NSScreenCaptureUsageDescription" "$INFO_PLIST" 2>/dev/null || true)
         [ -n "$SCREEN_DESC" ] && fail "NSScreenCaptureUsageDescription should be absent (prompt-surface minimization)"
 

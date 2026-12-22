@@ -79,7 +79,7 @@ Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layo
 - [ ] **Vendor `zmx` once.** The browser and session patches and the one-step preparation changed its input id, so vendor `zmx` again from the merged tree after the last engine input change and renew its build input id.
 - [ ] **Rows, documentation and public pages.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to each affected row.
   Keep the public pages on the rebuild branch until the release.
-  The `pending` entries in `tests/fixtures/removed-names.ts` name the lines that change with the release gates and the engine preparation; correct each line and delete its entry.
+  The `pending` entries in `tests/fixtures/removed-names.ts` name the lines that change with the engine preparation; correct each line and delete its entry.
   Set `LEGAL_LAST_UPDATED` when the privacy change ships.
   The release note names: Dictation must be turned on once and runs on the Mac only; the file browser's Trash view offers no Restore or Empty and refuses encrypted archives; alerts use one sound; the custom Dock icon is gone; a YouTube wallpaper is dropped; the Quick Terminal shortcut is local until the user makes it global; and updates never download without a press.
 - [ ] **Exit.** Every declared gate passes, the merged tree compiles, and the native lanes pass on the main Mac.

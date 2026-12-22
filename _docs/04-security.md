@@ -212,15 +212,13 @@ Internal engineering documentation and required artifact provenance are outside 
 
 `scripts/13-scan-artifact-fingerprints.sh` runs in `enforce` mode from the signing phase, before anything is uploaded, and again from `scripts/05-detect-failures.sh`.
 Any non-allowlisted `ghostty`, `com.mitchellh.ghostty`, upstream URL or provenance residue fails the release.
-In YEN's five own executables the scan also reads the symbol table, and fails on such a name there, on a home folder or build root path anywhere in the file, and on an absolute path in the table.
+In YEN's 4 own executables, `yen` and the 3 thumbnail helpers (`scripts/lib/build-paths.sh`), the scan also reads the symbol table, and fails on such a name there, on a home folder or build root path anywhere in the file, and on an absolute path in the table.
 Those findings name the file and a count, never the path ([Signing and Notarization](05-infrastructure.md#signing-and-notarization)).
 Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so vendor bumps do not need edits.
 
 | Path | Category | Why allowed |
 |------|----------|-------------|
-| `Resources/bin/lazygit` | `binary:ghostty` | `tcell` terminfo tables |
 | `Resources/bin/yazi` | `binary:ghostty` | Terminal-brand detection table |
-| `Resources/bin/fastfetch` | `binary:ghostty`, `binary:com_mitchellh_ghostty` | Terminal and font detection; the config path never resolves for YEN |
 | `MacOS/yen` | `binary:ghostty` | Terminfo detection table |
 | `MacOS/yen` | `binary:zig_global_cache` | Zig embeds cache paths |
 
@@ -366,7 +364,7 @@ Bundle one of them only with a caller inside YEN that fails without it.
 
 Every Mach-O file in `YEN.app`, not only those in `Resources/bin`, is arm64-only, with one exemption.
 `scripts/lib/bundle-arch-policy.sh` holds the policy and the exemption list; `verify_bundle_arm64_only` applies it in `scripts/05-detect-failures.sh`.
-The gate requires `Contents/MacOS/yen` and `Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin` to exist and to be Mach-O files, and it fails on any Mach-O file in the bundle that is not arm64-only.
+The gate requires `Contents/MacOS/yen` to exist and to be a Mach-O file, and it fails on any Mach-O file in the bundle that is not arm64-only.
 A passing run reports its counts as `macho_arm64_only` and `macho_exempt` in the `build-artifacts` receipt.
 
 The exemption is Sparkle's five universal files (x86_64 and arm64).

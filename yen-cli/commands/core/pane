@@ -21,8 +21,8 @@ Options:
   --dry-run   Print the report as JSON instead of sending it
 
 Notes:
-  The split label, tab sidebar, and git drawer follow a report while the process that was in
-  front of the pane when it arrived keeps running. New splits keep the shell's directory.
+  The split label and the tab sidebar follow a report while the process that was in front of
+  the pane when it arrived keeps running. New splits keep the shell's directory.
   Run it from the agent (a hook or the agent's shell tool), not at a prompt: the shell's next
   prompt drops the report.
   Outside a YEN pane, --hook exits 0 without doing anything, so one shared hook stays quiet in
