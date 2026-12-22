@@ -130,9 +130,6 @@ for nested in "$SPARKLE"/Versions/B/XPCServices/*.xpc "$SPARKLE/Versions/B/Updat
     if [ -e "$nested" ]; then sign "$nested"; fi
 done
 sign "$SPARKLE"
-for plugin in "$DEST_APP"/Contents/PlugIns/*.plugin; do
-	if [ -d "$plugin" ]; then sign "$plugin"; fi
-done
 sign --identifier "$VERIFY_ID" --entitlements "$ENTITLEMENTS" "$DEST_APP"
 
 bash "$REPO_ROOT/scripts/lib/verify-check-only-copy.sh" "$DEST_APP"
