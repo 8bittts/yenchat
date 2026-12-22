@@ -110,9 +110,7 @@ describe("overlay recurrence gates", () => {
 		expect(source).toContain(
 			"settingsController.writeSurfaceBackgroundRuntimeConfig",
 		);
-		expect(source).toContain(
-			"let runtimeConfig = YEN.Config(at: runtimeConfigPath)",
-		);
+		expect(source).toContain("YEN.Config(at: runtimeConfigPath)");
 		expect(source).toContain("yen_surface_update_config(surface, config)");
 		expect(source).toContain("yen.reloadConfig(surface: surface, soft: true)");
 		expect(source).toContain(

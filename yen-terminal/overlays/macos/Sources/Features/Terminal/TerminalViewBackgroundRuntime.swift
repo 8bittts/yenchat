@@ -64,13 +64,7 @@ extension TerminalView {
             scope = .app
         } else {
             changedSurface = notification.object as? YEN.SurfaceView
-            var inWindow = false
-            if let changedSurface {
-                for surfaceView in viewModel.surfaceTree where surfaceView === changedSurface {
-                    inWindow = true
-                }
-            }
-            scope = .surface(inWindow: inWindow)
+            scope = .surface(inWindow: changedSurface.map { viewModel.surfaceTree.contains($0) } ?? false)
         }
 
         let applied = config.map {
@@ -110,16 +104,12 @@ extension TerminalView {
 
         let sourceConfig = sourceConfig ?? yen.config
         if shouldRenderWholeWindowBackgroundImage {
-            applyWholeWindowBackgroundRuntime(sourceConfig: sourceConfig)
+            applySurfaceBackgroundRuntime(useWholeWindowOverride: true, sourceConfig: sourceConfig)
         } else if wholeWindowBackgroundRuntimeActive {
             restoreWholeWindowBackgroundRuntime(sourceConfig: sourceConfig)
         } else {
             settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
         }
-    }
-
-    private func applyWholeWindowBackgroundRuntime(sourceConfig: YEN.Config) {
-        applySurfaceBackgroundRuntime(useWholeWindowOverride: true, sourceConfig: sourceConfig)
     }
 
     /// `only` limits the update to one surface of this window; every surface gets it otherwise.
@@ -128,64 +118,55 @@ extension TerminalView {
         sourceConfig: YEN.Config,
         only target: YEN.SurfaceView? = nil
     ) {
+        let runtimeConfigPath = settingsController.wholeWindowBackgroundRuntimeConfigPath
+        var runtimeConfig: YEN.Config?
         do {
-            let runtimeConfigPath = settingsController.wholeWindowBackgroundRuntimeConfigPath
-            let runtimeConfig = try TerminalBackgroundRuntimeConfigCache.shared.resolve(
+            runtimeConfig = try TerminalBackgroundRuntimeConfigCache.shared.resolve(
                 sourceConfig: sourceConfig, snapshot: settingsSnapshot, runtimePath: runtimeConfigPath,
                 useWholeWindowOverride: useWholeWindowOverride
             ) {
                 try settingsController.writeSurfaceBackgroundRuntimeConfig(
                     useWholeWindowOverride: useWholeWindowOverride
                 )
-                let runtimeConfig = YEN.Config(at: runtimeConfigPath)
-                return runtimeConfig
-            }
-            guard runtimeConfig.loaded, let config = runtimeConfig.config else {
-                YEN.logger.warning(
-                    "whole-window background: runtime config failed to load path=\(runtimeConfigPath)"
-                )
-                if useWholeWindowOverride {
-                    restoreWholeWindowBackgroundRuntime(sourceConfig: sourceConfig)
-                } else {
-                    reloadSurfaceConfigsFromCurrentAppConfig()
-                    settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
-                    wholeWindowBackgroundRuntimeActive = false
-                }
-                return
-            }
-
-            if target != nil {
-                // The surface answers this update with another change notification. Unless the
-                // runtime config really zeroes both values, that answer would ask for the
-                // override again without end.
-                let runtimeBackground = WholeWindowBackgroundConfigChange.SurfaceBackground(
-                    backgroundOpacity: runtimeConfig.backgroundOpacity,
-                    backgroundImageOpacity: runtimeConfig.backgroundImageOpacity
-                )
-                guard runtimeBackground.carriesOverride else { return }
-            }
-
-            for surfaceView in viewModel.surfaceTree {
-                if let target, surfaceView !== target { continue }
-                guard let surface = surfaceView.surface else { continue }
-                yen_surface_update_config(surface, config)
-            }
-
-            wholeWindowBackgroundRuntimeActive = useWholeWindowOverride
-            if !useWholeWindowOverride {
-                settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
+                return YEN.Config(at: runtimeConfigPath)
             }
         } catch {
             YEN.logger.warning(
                 "whole-window background: runtime config write failed error=\(error.localizedDescription)"
             )
+        }
+        guard let runtimeConfig, runtimeConfig.loaded, let config = runtimeConfig.config else {
+            YEN.logger.warning(
+                "whole-window background: runtime config failed to load path=\(runtimeConfigPath)"
+            )
             if useWholeWindowOverride {
                 restoreWholeWindowBackgroundRuntime(sourceConfig: sourceConfig)
             } else {
-                reloadSurfaceConfigsFromCurrentAppConfig()
-                settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
-                wholeWindowBackgroundRuntimeActive = false
+                endWholeWindowBackgroundRuntime()
             }
+            return
+        }
+
+        if target != nil {
+            // The surface answers this update with another change notification. Unless the
+            // runtime config really zeroes both values, that answer would ask for the
+            // override again without end.
+            let runtimeBackground = WholeWindowBackgroundConfigChange.SurfaceBackground(
+                backgroundOpacity: runtimeConfig.backgroundOpacity,
+                backgroundImageOpacity: runtimeConfig.backgroundImageOpacity
+            )
+            guard runtimeBackground.carriesOverride else { return }
+        }
+
+        for surfaceView in viewModel.surfaceTree {
+            if let target, surfaceView !== target { continue }
+            guard let surface = surfaceView.surface else { continue }
+            yen_surface_update_config(surface, config)
+        }
+
+        wholeWindowBackgroundRuntimeActive = useWholeWindowOverride
+        if !useWholeWindowOverride {
+            settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
         }
     }
 
@@ -194,15 +175,16 @@ extension TerminalView {
             applySurfaceBackgroundRuntime(useWholeWindowOverride: false, sourceConfig: sourceConfig)
             return
         }
-        reloadSurfaceConfigsFromCurrentAppConfig()
-        settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
-        wholeWindowBackgroundRuntimeActive = false
+        endWholeWindowBackgroundRuntime()
     }
 
-    private func reloadSurfaceConfigsFromCurrentAppConfig() {
+    /// Every surface takes the app's own config again.
+    private func endWholeWindowBackgroundRuntime() {
         for surfaceView in viewModel.surfaceTree {
             guard let surface = surfaceView.surface else { continue }
             yen.reloadConfig(surface: surface, soft: true)
         }
+        settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
+        wholeWindowBackgroundRuntimeActive = false
     }
 }
