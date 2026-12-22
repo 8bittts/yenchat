@@ -50,28 +50,6 @@ struct SettingsWindowLifecycleTests {
         #expect(window.contentView == nil)
     }
 
-    @Test func showRecreatesWindowWhenReusableInstanceLostContentView() throws {
-        let settings = try SettingsSandbox()
-        defer { settings.end() }
-        let controller = settings.controller
-
-        controller.show(pane: .general)
-        let originalWindow = try #require(controller.window)
-        let expectedFrame = NSRect(x: 88, y: 96, width: 1020, height: 680)
-        originalWindow.setFrame(expectedFrame, display: false)
-        originalWindow.contentView = nil
-
-        controller.show(pane: .notifications)
-        drainMainRunLoop()
-
-        let recreatedWindow = try #require(controller.window)
-        #expect(recreatedWindow !== originalWindow)
-        #expect(recreatedWindow.contentView != nil)
-        #expect(recreatedWindow.frame == expectedFrame)
-        #expect(recreatedWindow.isVisible)
-        #expect(controller.selectedSettingsPane == .notifications)
-    }
-
     @Test func aWindowSessionRefreshesOnceWhateverPanesItShows() throws {
         let settings = try SettingsSandbox()
         defer { settings.end() }

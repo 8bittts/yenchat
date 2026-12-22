@@ -26,24 +26,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// Makes a window when there is none, or when its content was released.
-    /// Returns true when it made one.
+    /// Makes a window when there is none. Returns true when it made one.
     func ensureWindow() -> Bool {
-        guard let existingWindow = window else {
-            createWindow()
-            return true
-        }
-
-        guard existingWindow.contentView != nil else {
-            storedFrame = existingWindow.frame
-            existingWindow.orderOut(nil)
-            SettingsWindowFactory.releaseWindowGraph(existingWindow)
-            window = nil
-            createWindow()
-            return true
-        }
-
-        return false
+        guard window == nil else { return false }
+        createWindow()
+        return true
     }
 
     /// Brings the window forward and activates the app.
