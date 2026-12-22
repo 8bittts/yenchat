@@ -103,10 +103,11 @@ function run(
 	shipped: string[],
 	main: string,
 	globals = "",
+	base = displays,
 ): string[] {
 	const folder = mkdtempSync(join(root, `${name}-`));
 	const files = [
-		["displays.swift", displays + globals],
+		["displays.swift", base + globals],
 		["shipped.swift", `import AppKit\n${shipped.join("\n")}`],
 		["main.swift", `import AppKit\n${main}`],
 	].map(([file, text]) => {
@@ -603,5 +604,111 @@ placed("larger", 0, 0, 2100, 1300)
 		"past-the-corner-by-size 1000,0,800,600",
 		"larger 0,-170,2100,1300",
 		"larger-by-size 0,-170,2100,1300",
+	]);
+}, 300_000);
+
+/** The other types the sidebar container names. None of them runs here. */
+const sidebarNeighbors = `
+import AppKit
+import SwiftUI
+
+extension Notification.Name {
+    static let yenTabSidebarStateDidChange = Notification.Name("sidebar")
+    static let yenNativeFullscreenTransitionDidChange = Notification.Name("full-screen")
+}
+extension NSWindow {
+    var yenIsEffectivelyFullscreen: Bool { false }
+    func constrainToScreen() {}
+}
+class BaseTerminalController: NSWindowController {}
+final class TerminalController: BaseTerminalController {}
+@MainActor final class DockedTabSidebarModel: ObservableObject {
+    nonisolated init() {}
+    func attach(to window: NSWindow?) {}
+    func setVisible(_ visible: Bool) {}
+}
+final class TabSidebarController {
+    static let shared = TabSidebarController()
+    static let panelWidth: CGFloat = 300
+    static func shouldShowDockedSidebar(in window: NSWindow?) -> Bool { false }
+    func clearFullscreenSidebar(for window: NSWindow?) {}
+}
+enum TabSidebarHostingViewFactory {
+    enum Style { case docked }
+    static func make(model: DockedTabSidebarModel, style: Style) -> NSView { NSView() }
+}
+final class FullscreenWorkspaceControls: NSTitlebarAccessoryViewController { weak var terminalWindow: NSWindow? }
+final class UpdateTitlebarStatus {
+    init(window: NSWindow?, controller: AppDelegate.Updates?) {}
+    func attach() {}
+    func detach() {}
+}
+final class AppDelegate {
+    static let shared: AppDelegate? = nil
+    struct Model { func windowOrTabOpened() {} }
+    struct Updates { let settingsModel = Model() }
+    let updateController: Updates? = nil
+}
+enum YEN {
+    struct Config {
+        enum Blur { case macosGlassRegular, macosGlassClear, disabled }
+        let backgroundBlur = Blur.disabled, backgroundColor = Color.black, backgroundOpacity = 1.0
+    }
+}
+/// Reports itself shown at the frame it was last given; it never is.
+final class Window: NSWindow {
+    var placed: NSRect?
+    override var isVisible: Bool { true }
+    override var frame: NSRect { placed ?? super.frame }
+    override func setFrame(_ frame: NSRect, display: Bool) { placed = frame }
+}
+`;
+
+test("the tab sidebar moves its window only when it opens and closes", () => {
+	const output = run(
+		"sidebar",
+		[read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`)],
+		`
+_ = NSApplication.shared
+var open = false
+func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+func toggle() {
+    open.toggle()
+    NotificationCenter.default.post(name: .yenTabSidebarStateDidChange, object: nil)
+    turn()
+}
+let edge = NSScreen.main!.visibleFrame.minX
+let window = Window(contentRect: NSRect(x: edge + 200, y: 200, width: 700, height: 500), styleMask: [.borderless, .resizable], backing: .buffered, defer: true)
+window.isReleasedWhenClosed = false
+window.contentView = TerminalViewContainer(
+    terminalContentView: NSView(), dockedSidebarVisibility: { _ in open }, dockedSidebarHostingViewFactory: { _ in NSView() })
+func say(_ name: String) { print(name, Int(window.frame.minX - edge), Int(window.frame.width)) }
+func drag(to x: CGFloat, width: CGFloat) {
+    window.setFrame(NSRect(x: edge + x, y: 200, width: width, height: 500), display: false)
+    for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification, NSWindow.didBecomeKeyNotification] {
+        NotificationCenter.default.post(name: name, object: window)
+    }
+    turn()
+}
+turn()
+say("closed")
+toggle()
+say("open")
+drag(to: -100, width: 1000)
+say("dragged")
+drag(to: 100, width: 800)
+say("resized")
+toggle()
+say("closed-again")
+`,
+		"",
+		sidebarNeighbors,
+	);
+	expect(output).toEqual([
+		"closed 200 700",
+		"open 0 1000",
+		"dragged -100 1000",
+		"resized 100 800",
+		"closed-again 300 500",
 	]);
 }, 300_000);
