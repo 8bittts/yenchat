@@ -225,7 +225,6 @@ describe("matrix rows and the VT backend", () => {
 	});
 
 	test("engine-produced rows depend on the VT backend and app rows do not", () => {
-		expect(vtReason("upstream-vt", row("UPS-x"))).not.toBeNull();
 		expect(
 			vtReason("ghostty-baseline", row("GFB-a", { surface: "theme" })),
 		).not.toBeNull();
@@ -239,7 +238,6 @@ describe("matrix rows and the VT backend", () => {
 
 	test("a rule naming a row that does not exist fails", () => {
 		const sets = new Map<string, MatrixRow[]>([
-			["upstream-vt", [row("UPS-a")]],
 			["ghostty-baseline", [row("GFB-a", { surface: "theme" })]],
 			["entry-identity", [row("EID-da1")]],
 			["inventory-acceptance", [row("IAC-renderer-text")]],
@@ -247,9 +245,9 @@ describe("matrix rows and the VT backend", () => {
 		expect(vtRuleFindings(sets)).toContain(
 			"VT rule for entry-identity: EID-xtversion names no row",
 		);
-		sets.delete("upstream-vt");
+		sets.delete("entry-identity");
 		expect(vtRuleFindings(sets)).toContain(
-			"VT rule for upstream-vt: no such matrix set",
+			"VT rule for entry-identity: no such matrix set",
 		);
 	});
 

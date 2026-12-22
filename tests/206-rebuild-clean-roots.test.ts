@@ -17,15 +17,8 @@ import {
 	canonicalJson,
 	machinePrivacyContext,
 	privacyFindings,
-	type Row,
 	sha256,
 } from "../scripts/lib/rebuild-data";
-import {
-	ofdRows,
-	offlineSummary,
-} from "../scripts/rebuild/10-official-artifact";
-import { OFFLINE_RECORD } from "../scripts/rebuild/27-offline-rebuild";
-import { versionDifference } from "../scripts/rebuild/32-vt-build-info";
 import {
 	absolutePathFindings,
 	buildDescriptions,
@@ -74,7 +67,6 @@ import {
 	zigGlobalCache,
 } from "../scripts/rebuild/lib/build-root";
 import { gitShow, REPO_ROOT } from "../scripts/rebuild/lib/host";
-import { OFFICIAL_RECORD } from "../scripts/rebuild/lib/official-release";
 
 // Clean-root builds and maps (_docs/16-rebuild.md → Clean-root builds and
 // maps): the committed records match what their generators derive, the audit
@@ -680,25 +672,6 @@ describe("the build audit on synthetic roots", () => {
 		expect(() => machoFacts(dir, "no-uuid")).toThrow(/no UUID/);
 	});
 
-	test("a header version that differs from the library's fails", () => {
-		const same = {
-			HEADER_GHOSTTY_VT_VERSION: { value: "1.0.2" },
-			ghostty_version: { value: "1.0.2" },
-		};
-		expect(versionDifference(same)).toBeNull();
-		expect(
-			versionDifference({
-				...same,
-				HEADER_GHOSTTY_VT_VERSION: { value: "1.0.1" },
-			}),
-		).toBe(
-			"header version 1.0.1 differs from the version the linked library reports, 1.0.2",
-		);
-		expect(versionDifference({})).toBe(
-			"the probe printed no header or library version",
-		);
-	});
-
 	test("path arguments are read in joined, separate, named and wrapped forms", () => {
 		expect(
 			pathArgs([
@@ -1005,31 +978,6 @@ function committed<T>(path: string): T {
 }
 
 describe("the committed records", () => {
-	test("the official record carries the offline rebuild summary with that record's digest", () => {
-		const offline = readFileSync(join(REPO_ROOT, OFFLINE_RECORD), "utf8");
-		const official = committed<Row>(OFFICIAL_RECORD);
-		expect(official.offline_rebuild).toEqual(offlineSummary(offline));
-		expect((official.offline_rebuild as Row).sha256).toBe(sha256(offline));
-	});
-
-	test("deps.offline-rebuild fails without the summary or when the network was not denied", () => {
-		const official = committed<Row>(OFFICIAL_RECORD);
-		const { offline_rebuild: _summary, ...without } = official;
-		expect(() => ofdRows(without)).toThrow(
-			"OFD-deps.offline-rebuild: the record does not show it",
-		);
-		const open = {
-			...official,
-			offline_rebuild: {
-				...(official.offline_rebuild as Row),
-				network_denied: false,
-			},
-		};
-		expect(() => ofdRows(open)).toThrow(
-			"OFD-deps.offline-rebuild: the record does not show it",
-		);
-	});
-
 	test("no committed file of the slice holds a private path or name", () => {
 		const ctx = machinePrivacyContext();
 		const files = [

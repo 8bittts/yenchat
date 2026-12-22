@@ -3,7 +3,7 @@
 //
 // Without --from and --to: extract the surface at the engine pin, write one
 // `USF` row per item and rebuild/host/surface.json, which also reports every
-// disagreement with the Ghostty baseline and engine-surface sets.
+// disagreement with the Ghostty baseline.
 //
 // With --to (and --from, which defaults to the engine pin of
 // rebuild/reference.json): extract both revisions, print ADDED, REMOVED and
@@ -109,62 +109,27 @@ function compareSets(
 	};
 }
 
-/** Every disagreement between the pinned list and the baseline and engine-surface sets. */
+/** Every disagreement between the pinned list and the Ghostty baseline. */
 export function comparisons(items: SurfaceItem[]): Record<string, unknown> {
-	const ghb = setRows("rows/baseline-ghostty.jsonl");
-	const esu = setRows("rows/engine-used.jsonl");
-	const esr = setRows("rows/vt-release.jsonl");
-	const pick = (
-		rows: Row[],
-		field: string,
-		value: string,
-		map = (n: string) => n,
-	) =>
+	const baseline = setRows("rows/baseline-ghostty.jsonl");
+	const pick = (surface: string) =>
 		new Set(
-			rows.filter((r) => r[field] === value).map((r) => map(String(r.name))),
-		);
-	const engineOnly = (kind: string, origin: string) =>
-		new Set(
-			esu
-				.filter((r) => r.kind === kind && r.origin === origin)
-				.map((r) => String(r.name)),
+			baseline
+				.filter((r) => r.surface === surface)
+				.map((r) => String(r.name).replace(/^\+/, "")),
 		);
 	return {
-		"action-tag vs engine-used action-tag": compareSets(
-			names(items, "action-tag"),
-			pick(esu, "kind", "action-tag"),
-		),
-		"app-function vs engine-used function": compareSets(
-			names(items, "app-function"),
-			pick(esu, "kind", "function"),
-		),
 		"cli-action vs baseline-ghostty cli": compareSets(
 			names(items, "cli-action"),
-			pick(ghb, "surface", "cli", (n) => n.replace(/^\+/, "")),
-		),
-		"cli-action vs engine-used cli-action": compareSets(
-			names(items, "cli-action"),
-			pick(esu, "kind", "cli-action", (n) => n.replace(/^\+/, "")),
+			pick("cli"),
 		),
 		"config-key vs baseline-ghostty config": compareSets(
 			names(items, "config-key"),
-			pick(ghb, "surface", "config"),
-		),
-		"config-key vs engine-used config-key": compareSets(
-			names(items, "config-key"),
-			pick(esu, "kind", "config-key"),
+			pick("config"),
 		),
 		"keybind-action vs baseline-ghostty keybind-action": compareSets(
 			names(items, "keybind-action"),
-			pick(ghb, "surface", "keybind-action"),
-		),
-		"keybind-action vs engine-used engine binding-action": compareSets(
-			names(items, "keybind-action"),
-			engineOnly("binding-action", "engine-binding"),
-		),
-		"vt-function vs vt-release function": compareSets(
-			names(items, "vt-function"),
-			pick(esr, "kind", "function"),
+			pick("keybind-action"),
 		),
 	};
 }

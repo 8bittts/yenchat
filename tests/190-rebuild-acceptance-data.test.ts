@@ -25,7 +25,6 @@ import {
 import {
 	parseBaselineText,
 	referenceDriftFindings,
-	upstreamCoverageFindings,
 } from "../scripts/lib/rebuild-reference";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
@@ -578,42 +577,6 @@ describe("rebuild reference record", () => {
 			String((vt.signature as Record<string, unknown>).status),
 		);
 		expect(vt.tag).toBe(`vt-${vt.version}`);
-	});
-});
-
-describe("upstream VT commit rows", () => {
-	const list = readJson("rebuild/upstream-vt-commits.json");
-	const rows = readFileSync(
-		join(repoRoot, "rebuild/rows/upstream-vt.jsonl"),
-		"utf8",
-	)
-		.split("\n")
-		.filter(Boolean)
-		.map((line) => JSON.parse(line) as Row);
-
-	test("the list's endpoints are the reference's pins", () => {
-		const record = readJson("rebuild/reference.json");
-		const endpoints = list.endpoints as Record<string, string>;
-		expect(endpoints.pin).toBe(
-			(record.engine as Record<string, string>).commit,
-		);
-		expect(endpoints.release_commit).toBe(
-			(record.libghostty_vt as Record<string, string>).commit,
-		);
-		expect(endpoints.release_tag).toBe(
-			(record.libghostty_vt as Record<string, string>).tag,
-		);
-	});
-
-	test("every listed commit has exactly one row", () => {
-		expect(rows.length).toBeGreaterThan(0);
-		expect(upstreamCoverageFindings(list, rows)).toEqual([]);
-	});
-
-	test("a listed commit without a row is reported", () => {
-		const missing = rows.slice(1);
-		const findings = upstreamCoverageFindings(list, missing);
-		expect(findings.map((f) => f.where)).toContain(String(rows[0]?.commit));
 	});
 });
 

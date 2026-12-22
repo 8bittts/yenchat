@@ -26,23 +26,9 @@ import { join, relative } from "node:path";
 import { type Row, sha256 } from "../../lib/rebuild-data";
 import { freshDir, mustRun, REPO_ROOT, run } from "./host";
 
-export const OFFICIAL_RECORD = "rebuild/artifact/official-distribution.json";
-export const OFD_ROWS = "rebuild/rows/official-distribution.jsonl";
-export const OWNER_DOC = "_docs/16-rebuild.md";
-
 /** The key upstream signs every libghostty-vt and Ghostty release with. */
 export const UPSTREAM_PUBLIC_KEY =
 	"RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV";
-
-/**
- * Independent official pages that publish the key. `10-official-artifact.ts`
- * fetches each and requires the key in it. `{v}` is the pinned version.
- */
-export const KEY_SOURCES = [
-	"https://lib.ghostty.org/vt/{v}/installing.html",
-	"https://raw.githubusercontent.com/ghostty-org/ghostty/vt-{v}/PACKAGING-LIBGHOSTTY.md",
-	"https://ghostty.org/docs/install/build",
-] as const;
 
 export interface ReleasePin {
 	version: string;

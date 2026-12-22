@@ -12,26 +12,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	canonicalJsonl,
-	readRegistry,
-	sha256,
-} from "../scripts/lib/rebuild-data";
-import {
-	archivesWithoutLicense,
-	ofdRows,
-	versionProbe,
-} from "../scripts/rebuild/10-official-artifact";
+import { sha256 } from "../scripts/lib/rebuild-data";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { mustRun } from "../scripts/rebuild/lib/host";
 import {
 	checkEmptyWork,
-	licenseKinds,
-	OFD_ROWS,
-	OFFICIAL_RECORD,
 	type ReleasePin,
-	releasePin,
-	UPSTREAM_PUBLIC_KEY,
 	verifyRelease,
 } from "../scripts/rebuild/lib/official-release";
 
@@ -263,9 +249,9 @@ beforeAll(() => {
 });
 
 describe("official distribution: the fixture release passes", () => {
-	test("every check passes and the header and library versions agree", () => {
+	test("every check passes", () => {
 		const { dir, pin } = release();
-		const { facts, xcframework } = verify(dir, pin);
+		const { facts } = verify(dir, pin);
 		expect(facts.version).toBe(V);
 		expect((facts.files as unknown[]).length).toBe(8);
 		expect(facts.source_tarball).toMatchObject({
@@ -275,20 +261,6 @@ describe("official distribution: the fixture release passes", () => {
 		expect(
 			(facts.dependency_tarball as { packages: unknown[] }).packages,
 		).toEqual([{ hash: DEP_HASH, url: DEP_URL }]);
-		const probe = versionProbe(
-			xcframework,
-			[
-				{
-					identifier: "macos-arm64",
-					binary: "macos-arm64/libghostty-vt.a",
-					platform: "macos",
-					variant: null,
-				},
-			],
-			V,
-			tmp("probe"),
-		);
-		expect(probe).toMatchObject({ header_version: V, library_version: V });
 	});
 });
 
@@ -385,34 +357,10 @@ describe("official distribution: each negative control fails for its reason", ()
 		);
 	});
 
-	test("a changed header version fails the release check and the version probe", () => {
+	test("a changed header version fails the release check", () => {
 		const { dir, pin } = release({ headerVersion: "1.0.3" });
 		expect(() => verify(dir, pin)).toThrow(
 			`macos-arm64 header GHOSTTY_VT_VERSION 1.0.3 differs from the pinned version ${V}`,
-		);
-		const xc = join(tmp("xc"), "x");
-		mustRun("unzip", [
-			"-q",
-			join(dir, `ghostty-vt-${V}.xcframework.zip`),
-			"-d",
-			xc,
-		]);
-		expect(() =>
-			versionProbe(
-				join(xc, "ghostty-vt.xcframework"),
-				[
-					{
-						identifier: "macos-arm64",
-						binary: "macos-arm64/libghostty-vt.a",
-						platform: "macos",
-						variant: null,
-					},
-				],
-				V,
-				tmp("probe"),
-			),
-		).toThrow(
-			`header version 1.0.3 differs from the version the linked library reports, ${V}`,
 		);
 	});
 
@@ -437,58 +385,6 @@ describe("official distribution: each negative control fails for its reason", ()
 		expect(() => checkEmptyWork(join(root, "rebuild"))).toThrow(
 			"--work must be outside the repository",
 		);
-	});
-});
-
-describe("official distribution: the committed record", () => {
-	const record = JSON.parse(readFileSync(join(root, OFFICIAL_RECORD), "utf8"));
-	const pin = releasePin(root);
-
-	test("pins the files, digests and key of rebuild/reference.json", () => {
-		expect(pin.public_key).toBe(UPSTREAM_PUBLIC_KEY);
-		expect(record.version).toBe(pin.version);
-		expect(record.sha256sums.sha256).toBe(pin.sha256sums_sha256);
-		expect(record.key.public_key).toBe(pin.public_key);
-		expect(record.key.sources.length).toBeGreaterThanOrEqual(2);
-		const files = record.files.map((f: { name: string; sha256: string }) => ({
-			name: f.name,
-			sha256: f.sha256,
-		}));
-		expect(files).toEqual(pin.artifacts);
-		expect(record.version_probe.header_version).toBe(
-			record.version_probe.library_version,
-		);
-	});
-
-	test("its rows are the bytes the generator derives from it", () => {
-		expect(canonicalJsonl(ofdRows(record))).toBe(
-			readFileSync(join(root, OFD_ROWS), "utf8"),
-		);
-		expect(record.archives_without_license).toEqual(
-			archivesWithoutLicense(record),
-		);
-		const spec = readRegistry(root).sets.find((s) => s.id_prefix === "OFD");
-		expect(spec?.file).toBe("rows/official-distribution.jsonl");
-	});
-
-	test("a requirement the record does not show fails row generation", () => {
-		const broken = {
-			...record,
-			version_probe: { ...record.version_probe, library_version: "1.0.3" },
-		};
-		expect(() => ofdRows(broken)).toThrow(
-			"OFD-release.no-tip: the record does not show it",
-		);
-	});
-
-	test("license kinds come from the license text", () => {
-		expect(licenseKinds(MIT)).toEqual(["MIT"]);
-		expect(
-			licenseKinds(
-				"UNICODE LICENSE V3\nPermission is hereby granted, free of charge",
-			),
-		).toEqual(["Unicode-3.0"]);
-		expect(licenseKinds("All rights reserved.")).toEqual(["unclassified"]);
 	});
 });
 

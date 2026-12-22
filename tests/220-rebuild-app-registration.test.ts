@@ -30,19 +30,6 @@ const call = (mod: Record<string, unknown>, name: string) => {
 
 const SCRIPTS: Script[] = [
 	{
-		file: "27-offline-rebuild",
-		seam: (mod) => (dir, steps, unregister) =>
-			call(mod, "buildOffline")(
-				dir,
-				`${dir}/deny-network.sb`,
-				{},
-				"0.0.0",
-				steps,
-				unregister,
-			),
-		wiring: { seam: "buildOffline", steps: ["build"] },
-	},
-	{
 		file: "82-budget-build",
 		seam: (mod) => (dir, steps, unregister) =>
 			call(mod, "measure")({ root: dir }, true, 0, steps, unregister),

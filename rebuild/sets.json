@@ -1,28 +1,6 @@
 {
 	"sets": [
 		{
-			"description": "One row per upstream commit between the latest libghostty-vt release tag and the engine pin that touches the VT library paths (rebuild/upstream-vt-commits.json).",
-			"enums": {
-				"side": [
-					"pin-only",
-					"release-only"
-				]
-			},
-			"fields": [
-				"classification",
-				"commit",
-				"effect",
-				"landing",
-				"paths",
-				"side",
-				"subject"
-			],
-			"file": "rows/upstream-vt.jsonl",
-			"id_prefix": "VTC",
-			"kind": "acceptance",
-			"name": "upstream-vt"
-		},
-		{
 			"description": "One row per generated-tree file the reference build compiled or read as a project input, per non-inherited file, per upstream file the pipeline removed, per thumbnailer source, and per zmx source file the vendor patch changes (scripts/rebuild/05-source-inventory.ts).",
 			"enums": {
 				"origin": [
@@ -178,86 +156,6 @@
 			"id_prefix": "ENT",
 			"kind": "record",
 			"name": "bundle-entitlements"
-		},
-		{
-			"description": "The engine surface the app uses today, extracted from the generated mirror: every embedder function, action tag and runtime callback of include/yen.h with Swift sites by file owner, every binding action, config key and engine CLI action (scripts/rebuild/30-engine-used-surface.ts).",
-			"enums": {
-				"kind": [
-					"action-tag",
-					"binding-action",
-					"callback",
-					"cli-action",
-					"config-key",
-					"function"
-				]
-			},
-			"fields": [
-				"files",
-				"kind",
-				"mirror_name",
-				"name",
-				"origin",
-				"sites_inherited",
-				"sites_patched",
-				"sites_yen",
-				"tier",
-				"used"
-			],
-			"file": "rows/engine-used.jsonl",
-			"id_prefix": "ESU",
-			"kind": "record",
-			"name": "engine-used"
-		},
-		{
-			"description": "The released libghostty-vt surface: every public function, type, callback, option, data key and enum constant of the pinned XCFramework headers, and every optional feature (scripts/rebuild/31-vt-release-surface.ts).",
-			"enums": {
-				"kind": [
-					"callback",
-					"constant",
-					"data",
-					"feature",
-					"function",
-					"option",
-					"type"
-				]
-			},
-			"fields": [
-				"deprecated",
-				"enum",
-				"features",
-				"header",
-				"kind",
-				"name",
-				"value_type"
-			],
-			"file": "rows/vt-release.jsonl",
-			"id_prefix": "ESR",
-			"kind": "record",
-			"name": "vt-release"
-		},
-		{
-			"description": "One provider per used engine item: library, host-callback or host-owned with its capability (scripts/rebuild/33-engine-classification.ts).",
-			"enums": {
-				"provider": [
-					"host-callback",
-					"host-owned",
-					"library"
-				]
-			},
-			"fields": [
-				"basis",
-				"capability",
-				"features",
-				"kind",
-				"name",
-				"provider",
-				"replacement",
-				"uses"
-			],
-			"file": "rows/engine-classification.jsonl",
-			"id_prefix": "ESC",
-			"kind": "record",
-			"name": "engine-classification"
 		},
 		{
 			"description": "One row per user-facing item of pristine Ghostty built at the engine pin: config keys, keybind actions and default keybinds, menu and palette items, App Intents, AppleScript, CLI actions and themes (scripts/rebuild/20-baseline-capture.ts).",
@@ -720,55 +618,6 @@
 			"name": "upgrade-state"
 		},
 		{
-			"description": "One row per capability a terminal pane needs, from the throwaway pane on the released libghostty-vt (rebuild/pane): what provides it (library functions by ESR ID, a host callback or host code with its line count), its state, the proof in the committed headless report, the guide it follows and what the full app still owns (scripts/rebuild/92-pane-capabilities.ts).",
-			"enums": {
-				"area": [
-					"clipboard",
-					"configuration",
-					"diagnostics",
-					"effects",
-					"font",
-					"images",
-					"input",
-					"keybinding",
-					"pty-process",
-					"renderer",
-					"scrollback",
-					"search",
-					"selection",
-					"terminal-core",
-					"windowing"
-				],
-				"provider": [
-					"host-callback",
-					"host-owned",
-					"library"
-				],
-				"state": [
-					"missing",
-					"not-attempted",
-					"partial",
-					"works"
-				]
-			},
-			"fields": [
-				"area",
-				"capability",
-				"doc",
-				"esr",
-				"full_app_owns",
-				"host_code",
-				"host_lines",
-				"proof",
-				"provider",
-				"state"
-			],
-			"file": "rows/pane-capabilities.jsonl",
-			"id_prefix": "PAN",
-			"kind": "record",
-			"name": "pane-capabilities"
-		},
-		{
 			"description": "One row per upgrade-state row, per other state class the Phase 2 plan names, and per harness rule: how a macOS guest, a second macOS user and the operator's own account each isolate it, with the override and its cited source (scripts/rebuild/14-state-isolation.ts).",
 			"enums": {
 				"class": [
@@ -816,17 +665,6 @@
 			"id_prefix": "ISO",
 			"kind": "acceptance",
 			"name": "state-isolation"
-		},
-		{
-			"description": "One row per requirement of the official libghostty-vt distribution pin: the pinned files, the minisign and SHA256SUMS checks, the release tarballs, the dependency tarball and the header and library version check (scripts/rebuild/10-official-artifact.ts).",
-			"enums": {},
-			"fields": [
-				"requirement"
-			],
-			"file": "rows/official-distribution.jsonl",
-			"id_prefix": "OFD",
-			"kind": "acceptance",
-			"name": "official-distribution"
 		},
 		{
 			"description": "One row per capability the disposable macOS system must provide, with what a Lima macOS guest on the second Mac did (scripts/rebuild/17-guest-evaluation.ts from rebuild/guest/evaluation.json).",
@@ -1027,96 +865,6 @@
 			"name": "run-guards"
 		},
 		{
-			"description": "One row per terminal adapter operation, grouping every used engine item (ESU) under the Phase 3 areas with callers, threads, ownership, ordering and the released symbols or host capability that replace it, and one row per unused engine item with the reason it is out (scripts/rebuild/42-adapter-operations.ts).",
-			"enums": {
-				"area": [
-					"callbacks",
-					"configuration",
-					"events",
-					"input",
-					"lifecycle",
-					"none",
-					"process-state",
-					"rendering",
-					"surface-creation"
-				],
-				"row_kind": [
-					"excluded",
-					"operation"
-				]
-			},
-			"fields": [
-				"area",
-				"items",
-				"row_kind"
-			],
-			"file": "rows/adapter-operations.jsonl",
-			"id_prefix": "ADP",
-			"kind": "record",
-			"name": "adapter-operations"
-		},
-		{
-			"description": "One row per host-owned capability of the engine classification, per configuration facet the direct backend plan names and for accessibility: the options with license, update path and whether their upstream files import engine internals, the recommended direct VT implementation, the extracted-host fallback, the measured upstream comparator, the pane rows, budgets, the workloads of the direct backend plan and the owner role, all proposed (scripts/rebuild/43-capability-assignments.ts).",
-			"enums": {
-				"kind": [
-					"capability",
-					"config-facet",
-					"plan-named"
-				],
-				"status": [
-					"proposed"
-				]
-			},
-			"fields": [
-				"comparator_lines",
-				"fallback",
-				"kind",
-				"options",
-				"owner_role",
-				"recommended",
-				"status"
-			],
-			"file": "rows/capability-assignments.jsonl",
-			"id_prefix": "CAP",
-			"kind": "record",
-			"name": "capability-assignments"
-		},
-		{
-			"description": "One row per throwaway-pane measurement and per acceptance budget: whether the two measure the same workload in the same unit by the same method, the pane value, the reference value, the stop threshold and the verdict (scripts/rebuild/74-pane-budget-comparison.ts).",
-			"enums": {
-				"subject": [
-					"budget",
-					"pane-measurement"
-				],
-				"verdict": [
-					"fails",
-					"inconclusive",
-					"not-comparable",
-					"pending-operator",
-					"within"
-				]
-			},
-			"fields": [
-				"budget",
-				"comparable",
-				"direction",
-				"missing",
-				"operator_command",
-				"pane_measurement",
-				"pane_value",
-				"reason",
-				"reference_status",
-				"reference_value",
-				"stop_threshold",
-				"subject",
-				"verdict"
-			],
-			"file": "rows/pane-budget-comparison.jsonl",
-			"id_prefix": "PXD",
-			"kind": "record",
-			"name": "pane-budget-comparison"
-		},
-		{
 			"description": "One row per step of the shipped zmx build: the pinned archive, each source edit of scripts/48-vendor-zmx.sh, the engine module, the engine input id and each file it hashes, the toolchain, the build flags, the vendored binary, its bundle row and each gate that checks it (scripts/rebuild/65-zmx-trace.ts).",
 			"enums": {
 				"step": [
@@ -1162,74 +910,6 @@
 			"id_prefix": "LNK",
 			"kind": "record",
 			"name": "linked-engines"
-		},
-		{
-			"description": "One row per engine dependency zmx could use once the generated app tree is gone: the promise that covers it, the zmx call sites it changes, which YEN source edits still apply, the cost of a library update and an owner (scripts/rebuild/66-zmx-options.ts).",
-			"enums": {
-				"recommended": [
-					"no",
-					"yes"
-				]
-			},
-			"fields": [
-				"call_sites_changed",
-				"edits",
-				"owner_role",
-				"promise",
-				"recommended",
-				"update_cost"
-			],
-			"file": "rows/zmx-options.jsonl",
-			"id_prefix": "ZDP",
-			"kind": "record",
-			"name": "zmx-options"
-		},
-		{
-			"description": "One row per synthetic byte stream replayed through the reference terminal core and the candidate libghostty-vt release at every chunking: the comparison within each core, the comparison between the cores, and the cause of each difference (scripts/rebuild/76-vt-replay.ts).",
-			"enums": {
-				"cross_core": [
-					"differs",
-					"equal"
-				]
-			},
-			"fields": [
-				"candidate_digest",
-				"causes",
-				"chunkings",
-				"covers",
-				"cross_core",
-				"cuts_inside_escape",
-				"cuts_inside_utf8",
-				"differences",
-				"reference_digest",
-				"size",
-				"stream",
-				"unexplained",
-				"within_core"
-			],
-			"file": "rows/vt-replay.jsonl",
-			"id_prefix": "VRP",
-			"kind": "record",
-			"name": "vt-replay"
-		},
-		{
-			"description": "One row per comparison of the direct backend plan that byte replay cannot settle: settled at library level by the replay run where the library alone can, or open with the run it needs (scripts/rebuild/76-vt-replay.ts).",
-			"enums": {
-				"level": [
-					"host",
-					"library"
-				]
-			},
-			"fields": [
-				"comparison",
-				"level",
-				"needs",
-				"result"
-			],
-			"file": "rows/vt-replay-open.jsonl",
-			"id_prefix": "VRO",
-			"kind": "acceptance",
-			"name": "vt-replay-open"
 		},
 		{
 			"description": "One row per terminal query of the app-reply comparison: the 1.313 release's reply with sessions off and with sessions on, and each difference's cause (scripts/rebuild/96-app-replies.ts).",

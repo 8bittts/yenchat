@@ -24,8 +24,6 @@ export interface VerifiedRelease {
 
 export const sourceName = (v: string) => `libghostty-vt-${v}.tar.gz`;
 export const depsName = (v: string) => `libghostty-vt-${v}-deps.tar.gz`;
-export const docsName = (v: string) => `libghostty-vt-${v}-docs.zip`;
-
 /**
  * Download SHA256SUMS and the named release files with their signatures, and
  * verify each against SHA256SUMS, the pin and the pinned key.

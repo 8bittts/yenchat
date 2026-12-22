@@ -2,10 +2,8 @@
 // whole output in a log, and passes only on exit 0 plus its positive marker.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { sha256 } from "../../lib/rebuild-data";
-
 /** Other agents on this Mac need 10 GiB free at all times. */
 export const DISK_FLOOR_KB = 10 * 1024 * 1024;
 
@@ -97,8 +95,4 @@ export function guardedStep(
 		return m[0];
 	}
 	return `exit=0`;
-}
-
-export function fileSha(path: string): string {
-	return sha256(readFileSync(path));
 }

@@ -3,9 +3,8 @@
 // summary record of member counts.
 //
 // Every row of the six fact sets must belong to exactly one group; every group
-// must match at least one row; every cited acceptance, classification and
-// release ID must exist; a `retire` names one allowed reason and a `replace`
-// names the documented library pattern. The summary record must equal the
+// must match at least one row; every cited acceptance ID must exist; a
+// `retire` names one allowed reason. The summary record must equal the
 // counts computed from the rules. The check fails closed: an empty fact set,
 // an empty group set or a missing summary is a finding, not a pass.
 // `tests/197-rebuild-inventory.test.ts` runs the same check.
@@ -47,11 +46,8 @@ export const ACCEPTANCE_SETS = [
 	"entry-privacy",
 	"entry-identity",
 	"ghostty-baseline",
-	"upstream-vt",
 	INVENTORY_ACCEPTANCE_SET,
 ];
-export const CLASSIFICATION_SET = "engine-classification";
-export const RELEASE_SET = "vt-release";
 
 /** The only reasons the plan allows for retiring an item. */
 export const RETIRE_REASONS = [
@@ -64,15 +60,10 @@ export const RETIRE_REASONS = [
 	GROUP_RETIRE_REASON,
 ];
 
-/** A classification row names a library pattern only when the library provides it. */
-const PATTERN_PROVIDERS = new Set(["library", "host-callback"]);
-
 export interface InventoryData {
 	facts: Map<string, Row[]>;
 	groups: Row[];
 	acceptance: Map<string, Row>;
-	classification: Map<string, Row>;
-	release: Set<string>;
 }
 
 type Pattern = string | boolean | null | { empty: true };
@@ -298,35 +289,6 @@ function retireFindings(group: Row): Finding[] {
 	return findings;
 }
 
-function patternIdFinding(id: string, data: InventoryData): string | null {
-	if (id.startsWith("ESR-")) {
-		return data.release.has(id) ? null : `cites unknown release item ${id}`;
-	}
-	const row = data.classification.get(id);
-	if (!row) return `cites unknown pattern ${id}`;
-	if (!PATTERN_PROVIDERS.has(String(row.provider))) {
-		return `cites ${id}, which the library does not provide (${row.provider})`;
-	}
-	return null;
-}
-
-function replaceFindings(group: Row, data: InventoryData): Finding[] {
-	const where = String(group.id);
-	const pattern = Array.isArray(group.pattern) ? group.pattern : [];
-	if (group.disposition !== "replace") {
-		return group.pattern === undefined
-			? []
-			: [{ where, problem: "pattern on a group that is not replace" }];
-	}
-	if (pattern.length === 0) {
-		return [{ where, problem: "replace without a library pattern" }];
-	}
-	return pattern
-		.map((id) => patternIdFinding(String(id), data))
-		.filter((problem): problem is string => problem !== null)
-		.map((problem) => ({ where, problem }));
-}
-
 function unusedAcceptanceFindings(data: InventoryData): Finding[] {
 	const cited = new Set(
 		data.groups.flatMap((group) =>
@@ -363,7 +325,6 @@ export function coverageFindings(data: InventoryData): Finding[] {
 			...textFindings(group),
 			...acceptanceFindings(group, data),
 			...retireFindings(group),
-			...replaceFindings(group, data),
 		);
 	}
 	findings.push(...partitionFindings(data, memberships(data)));
@@ -472,8 +433,6 @@ export function readInventoryData(root: string): InventoryData {
 		facts: new Map(FACT_SETS.map((set) => [set, setRows(root, set)])),
 		groups: setRows(root, GROUP_SET),
 		acceptance: byId(ACCEPTANCE_SETS.flatMap((set) => setRows(root, set))),
-		classification: byId(setRows(root, CLASSIFICATION_SET)),
-		release: new Set(setRows(root, RELEASE_SET).map((row) => String(row.id))),
 	};
 }
 

@@ -13,7 +13,6 @@ export const MATRIX_SETS = [
 	"entry-workspace",
 	"ghostty-baseline",
 	"inventory-acceptance",
-	"upstream-vt",
 ];
 
 /**
@@ -24,19 +23,13 @@ export const MATRIX_SETS = [
  */
 export interface VtRule {
 	set: string;
-	/** Every row of the set, rows of these surfaces, or these row IDs. */
-	all?: true | undefined;
+	/** Rows of these surfaces, or these row IDs. */
 	surfaces?: string[] | undefined;
 	ids?: string[] | undefined;
 	reason: string;
 }
 
 export const VT_RULES: VtRule[] = [
-	{
-		set: "upstream-vt",
-		all: true,
-		reason: "An upstream libghostty-vt commit: the VT library's own behavior.",
-	},
 	{
 		set: "ghostty-baseline",
 		surfaces: ["config", "config-value", "default-keybind", "theme"],
@@ -77,7 +70,6 @@ export const VT_RULES: VtRule[] = [
 ];
 
 function ruleMatches(rule: VtRule, row: MatrixRow): boolean {
-	if (rule.all) return true;
 	if (rule.surfaces) return rule.surfaces.includes(String(row.surface));
 	return rule.ids?.includes(row.id) ?? false;
 }

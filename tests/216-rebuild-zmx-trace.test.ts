@@ -15,6 +15,7 @@ import {
 	sha256,
 } from "../scripts/lib/rebuild-data";
 import { failureLine } from "../scripts/rebuild/67-zmx-experiment";
+import { surfaces } from "../scripts/rebuild/68-linked-engines";
 import {
 	classify,
 	ENGINE_MARKERS,
@@ -28,13 +29,6 @@ import {
 	type Surfaces,
 } from "../scripts/rebuild/lib/linked-engines";
 import { accessProof, zonDeps } from "../scripts/rebuild/lib/zmx-build";
-import {
-	engineSites,
-	needFacts,
-	pageText,
-	quote,
-	testRanges,
-} from "../scripts/rebuild/lib/zmx-options";
 import {
 	changeOneByte,
 	compareReplay,
@@ -69,15 +63,9 @@ const jsonl = (rel: string) =>
 		.map((l) => JSON.parse(l) as Record<string, unknown>);
 
 describe("committed records match their generators", () => {
-	test("each record's set digest is the digest of its rows file", () => {
-		for (const [rows, record] of [
-			["rebuild/rows/zmx-trace.jsonl", "rebuild/zmx/trace.json"],
-			["rebuild/rows/zmx-options.jsonl", "rebuild/zmx/options.json"],
-		] as const) {
-			const digest = (JSON.parse(read(record)) as { set_digest: string })
-				.set_digest;
-			expect(`${rows} ${sha256(read(rows))}`).toBe(`${rows} ${digest}`);
-		}
+	test("the trace record's set digest is the digest of its rows file", () => {
+		const trace = JSON.parse(read("rebuild/zmx/trace.json"));
+		expect(sha256(read("rebuild/rows/zmx-trace.jsonl"))).toBe(trace.set_digest);
 	});
 
 	test("the trace records every recipe edit and the pinned input id", () => {
@@ -112,18 +100,6 @@ describe("committed records match their generators", () => {
 		for (const a of NEXT_RELEASE_ACCEPTS)
 			for (const id of a.because)
 				expect(`${id} ${known.has(id)}`).toBe(`${id} true`);
-	});
-
-	test("exactly one option is recommended, and the options record agrees", () => {
-		const rows = jsonl("rebuild/rows/zmx-options.jsonl");
-		const picked = rows.filter((r) => r.recommended === "yes");
-		const record = JSON.parse(read("rebuild/zmx/options.json")) as {
-			recommended: string;
-			sites: unknown[];
-		};
-		expect(picked.map((r) => r.option)).toEqual([record.recommended]);
-		const cAbi = rows.find((r) => r.option === "release-c-abi");
-		expect(cAbi?.call_sites_changed).toBe(record.sites.length);
 	});
 
 	test("the experiment read nothing outside its roots and its replay matched", () => {
@@ -230,6 +206,14 @@ const problems = (
 	);
 
 describe("linked-engine verifier", () => {
+	test("the upstream surface at the pin gives both function sets", () => {
+		const { embedder, released } = surfaces();
+		for (const name of ["ghostty_app_new", "yen_app_new"])
+			expect(`${name} ${embedder.has(name)}`).toBe(`${name} true`);
+		expect(released.has("ghostty_terminal_new")).toBe(true);
+		expect([...embedder].filter((n) => released.has(n))).toEqual([]);
+	});
+
 	test("the parsers read nm and otool output", () => {
 		const nm = parseNm(NM_EMBEDDER);
 		expect([...nm.defined].sort()).toEqual(["main", "yen_surface_new"]);
@@ -403,69 +387,6 @@ describe("replay comparison", () => {
 	});
 });
 
-const ZIG_FIXTURE = `const std = @import("std");
-pub const ghostty_vt = @import("ghostty-vt");
-pub fn make(io: std.Io, alloc: std.mem.Allocator) !ghostty_vt.Terminal {
-    var term = try ghostty_vt.Terminal.init(io, alloc, .{ .cols = 80, .rows = 24 });
-    term.resize(alloc, .{ .cols = 81, .rows = 24 }) catch {};
-    return term;
-}
-pub fn run(io: std.Io, alloc: std.mem.Allocator) !void {
-    _ = try make(io, alloc);
-}
-fn helperForTests(term: *ghostty_vt.Terminal) void {
-    term.flags.shell_redraws_prompt = .false; // only tests call this
-}
-test "make works" {
-    var term = try make(std.testing.io, std.testing.allocator);
-    helperForTests(&term);
-    term.deinit(std.testing.allocator);
-}
-`;
-
-describe("zmx call-site scan", () => {
-	test("sites outside test code are found and test-only helpers are skipped", () => {
-		const files = [{ path: "src/x.zig", text: ZIG_FIXTURE }];
-		expect(testRanges(files).get("src/x.zig")).toEqual([
-			[11, 13],
-			[14, 18],
-		]);
-		const sites = engineSites(files);
-		expect(sites.map((s) => `${s.line} ${s.need}`)).toEqual([
-			"3 terminal-type",
-			"4 terminal-create",
-			"5 resize",
-		]);
-		expect(
-			needFacts(sites, "GhosttyTerminal ghostty_terminal_new").map(
-				(n) => `${n.need} ${n.in_headers}`,
-			),
-		).toEqual(["terminal-create true", "terminal-type true", "resize false"]);
-	});
-
-	test("an engine use no need explains fails", () => {
-		const files = [
-			{
-				path: "src/y.zig",
-				text: "pub fn f() void {\n    _ = ghostty_vt.Unknown.thing;\n}\n",
-			},
-		];
-		expect(() => engineSites(files)).toThrow("has no need");
-	});
-
-	test("promises are quoted from the page text, and a missing sentence fails", () => {
-		const text = pageText(
-			"<p>ABI</p><p>The C ABI is stable. A program keeps working.</p>",
-		);
-		expect(quote(text, "The C ABI is stable", "p.html")).toBe(
-			"The C ABI is stable.",
-		);
-		expect(() => quote(text, "Zig module is stable", "p.html")).toThrow(
-			"no longer says",
-		);
-	});
-});
-
 describe("recipe and build helpers", () => {
 	test("the name check is read only from the counting gate and its call in build_zmx", () => {
 		// A quiet `strings | grep -q` under pipefail reads a match as a pass, so
@@ -548,7 +469,6 @@ describe("privacy", () => {
 		const context = machinePrivacyContext();
 		const files = [
 			"rebuild/rows/zmx-trace.jsonl",
-			"rebuild/rows/zmx-options.jsonl",
 			"rebuild/rows/linked-engines.jsonl",
 			...readdirSync(join(root, "rebuild/zmx"), { recursive: true })
 				.map(String)

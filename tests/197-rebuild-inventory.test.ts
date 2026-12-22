@@ -18,8 +18,7 @@ import {
 // Phase 1 of the rebuild plan (_docs/todos.md, "Build YEN directly on
 // libghostty") inventories every compiled source file, Info.plist key,
 // entitlement, bundle path and pipeline input, and maps each to a behavior,
-// caller, owner, disposition (keep, replace with the documented library
-// pattern, or retire) and acceptance case. Retire is allowed only for a build
+// caller, owner, disposition (keep, replace or retire) and acceptance case. Retire is allowed only for a build
 // workaround, a brand rewrite, a compatibility path below the upgrade floor,
 // archived code or a duplicate path. _docs/16-rebuild.md → Authored inventory
 // owns the rule syntax. Each negative control below must fail for its own
@@ -262,34 +261,12 @@ describe("authored inventory negative controls", () => {
 		]);
 	});
 
-	test("a cited acceptance or pattern ID that does not exist is reported", () => {
+	test("a cited acceptance ID that does not exist is reported", () => {
 		const data = copy(readInventoryData(repoRoot));
 		const keep = group(data, "INV-macos-scratchpad");
 		keep.acceptance = [...(keep.acceptance as string[]), "ESS-no-such-row"];
-		const replace = group(data, "INV-vt-library-source");
-		replace.pattern = [
-			...(replace.pattern as string[]),
-			"ESR-function.no-such-symbol",
-			"ESC-function.no-such-item",
-		];
 		expect(problems(data)).toEqual([
 			"INV-macos-scratchpad: cites unknown acceptance ESS-no-such-row",
-			"INV-vt-library-source: cites unknown release item ESR-function.no-such-symbol",
-			"INV-vt-library-source: cites unknown pattern ESC-function.no-such-item",
-		]);
-	});
-
-	test("a replace without a library pattern, or citing a host-owned item, is reported", () => {
-		const data = copy(readInventoryData(repoRoot));
-		const hostOwned = [...data.classification.values()].find(
-			(row) => row.provider === "host-owned",
-		);
-		if (!hostOwned) throw new Error("no host-owned classification row");
-		group(data, "INV-embedder-runtime").pattern = [];
-		group(data, "INV-vt-library-source").pattern = [String(hostOwned.id)];
-		expect(problems(data)).toEqual([
-			"INV-embedder-runtime: replace without a library pattern",
-			`INV-vt-library-source: cites ${hostOwned.id}, which the library does not provide (host-owned)`,
 		]);
 	});
 

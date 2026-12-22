@@ -19,6 +19,7 @@ import {
 	sha256,
 } from "../scripts/lib/rebuild-data";
 import { inventoryLabels } from "../scripts/rebuild/34-inherited-manifest";
+import { comparisons } from "../scripts/rebuild/36-upstream-surface";
 import {
 	admission,
 	readText,
@@ -754,7 +755,7 @@ describe("upstream surface list (36)", () => {
 			set_sha256: string;
 			counts: Record<string, number>;
 			sources: Record<string, { sha256: string }>;
-			comparisons: Record<string, { both: number }>;
+			comparisons: Record<string, unknown>;
 		};
 		expect(record.revision).toBe(pin);
 		expect(sha256(canonicalJsonl(set))).toBe(record.set_sha256);
@@ -776,7 +777,7 @@ describe("upstream surface list (36)", () => {
 			matched++;
 		}
 		expect(matched).toBeGreaterThanOrEqual(4);
-		expect(Object.keys(record.comparisons).length).toBe(9);
+		expect(record.comparisons).toEqual(comparisons(set as never[]));
 		expect(
 			parseSurfaceLines(text(SURFACE_DISPOSITIONS)),
 		).toBeGreaterThanOrEqual(0);

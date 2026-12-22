@@ -2,7 +2,7 @@
 // of truth at the reference commits, and that every listed upstream VT commit
 // has a matrix row. `_docs/16-rebuild.md` owns the contract; tests/190 runs it.
 
-import { type Finding, type Row, sortKeys } from "./rebuild-data";
+import { type Finding, sortKeys } from "./rebuild-data";
 
 /** Reads a file as it is at a commit (`git show <commit>:<path>`). */
 export type ShowAtCommit = (commit: string, path: string) => string;
@@ -101,59 +101,4 @@ export function referenceDriftFindings(
 		...releaseDrift(record, show),
 		...vendorDrift(record, show, baselinePaths),
 	];
-}
-
-const ROW_FACTS = ["subject", "paths", "side", "landing"];
-
-function rowsByCommit(rows: Row[]): Map<string, Row[]> {
-	const byCommit = new Map<string, Row[]>();
-	for (const row of rows) {
-		const key = String(row.commit);
-		byCommit.set(key, [...(byCommit.get(key) ?? []), row]);
-	}
-	return byCommit;
-}
-
-function entryFindings(entry: Json, matches: Row[]): Finding[] {
-	const findings: Finding[] = [];
-	const row = matches[0];
-	if (matches.length !== 1 || !row) {
-		return [
-			{
-				where: String(entry.commit),
-				problem: `${matches.length} rows, expected 1`,
-			},
-		];
-	}
-	for (const fact of ROW_FACTS.filter((name) => name in entry)) {
-		compare(findings, `${entry.commit}.${fact}`, row[fact], entry[fact]);
-	}
-	return findings;
-}
-
-/** Every listed upstream commit has exactly one row, and no row names an unlisted commit. */
-export function upstreamCoverageFindings(list: Json, rows: Row[]): Finding[] {
-	const findings: Finding[] = [];
-	const commits = (list.commits ?? []) as Json[];
-	const listed = [...commits, ...((list.merge_resolutions ?? []) as Json[])];
-	if (list.count !== commits.length || commits.length === 0) {
-		findings.push({
-			where: "list",
-			problem: `count ${list.count} with ${commits.length} commits`,
-		});
-	}
-	const byCommit = rowsByCommit(rows);
-	for (const entry of listed) {
-		findings.push(
-			...entryFindings(entry, byCommit.get(String(entry.commit)) ?? []),
-		);
-	}
-	const known = new Set(listed.map((entry) => String(entry.commit)));
-	for (const row of rows.filter((r) => !known.has(String(r.commit)))) {
-		findings.push({
-			where: String(row.id),
-			problem: "row names a commit the list does not have",
-		});
-	}
-	return findings;
 }

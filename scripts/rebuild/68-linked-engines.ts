@@ -55,24 +55,21 @@ const CAPTURE = "rebuild/captures/reference-artifact.json";
 const MANIFEST = "rebuild/captures/reference-artifact-files.jsonl";
 const MACHO_MAGIC = new Set(["feedfacf", "cffaedfe", "cafebabe", "bebafeca"]);
 
-/** The released functions and the embedder functions, from the committed sets. */
+/** The released functions and the embedder functions, from upstream's headers at the pin (`host-surface`). */
 export function surfaces(root: string = REPO_ROOT): Surfaces {
-	const released = new Set(
-		setRows(root, "vt-release")
-			.filter((r) => r.kind === "function")
-			.map((r) => String(r.name)),
-	);
+	const rows = setRows(root, "host-surface");
+	const names = (kind: string) =>
+		rows.filter((r) => r.kind === kind).map((r) => String(r.name));
+	const released = new Set(names("vt-function"));
 	const embedder = embedderNames(
-		setRows(root, "engine-used")
-			.filter((r) => r.kind === "function" && r.mirror_name)
-			.map((r) => ({
-				name: String(r.name),
-				mirror_name: String(r.mirror_name),
-			})),
+		names("app-function").map((name) => ({
+			name,
+			mirror_name: name.replace(/^ghostty_/, "yen_"),
+		})),
 		released,
 	);
 	if (released.size === 0 || embedder.size === 0)
-		throw new Error("vt-release or engine-used has no functions");
+		throw new Error("host-surface has no functions");
 	return { embedder, released };
 }
 
