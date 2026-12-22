@@ -24,10 +24,11 @@
 # connection made while the check is pending gets the same link. In every
 # attach, OpenSSH's own sign-in timeout line is not copied: the CLI connects
 # again into the pending check (sessions-remote.sh, check_still_pending).
-child=$1 scratch=$2 mode=$3 text=$4 marked=${5:-0} banner_shown=${6:-0} shown=0 seen=0 ticks=0
+child=$1 scratch=$2 mode=$3 text=$4 marked=${5:-0} banner_shown=${6:-0} shown=0 seen=0
 # Share the attaching shell's clock across watcher processes. The deadline
 # survives SSH retries and is cleared only after sign-in.
 SECONDS=${7:-0}
+renew=$((SECONDS + 10))
 deadline=""
 [ -f "$scratch/check-deadline" ] && read -r deadline < "$scratch/check-deadline"
 drop=(-e '/^Connection to .* timed out$/d' -e '/^Timeout, server .* not responding/d')
@@ -78,9 +79,8 @@ while [ -d "$scratch" ]; do
         exit 0
     fi
     if [ "$mode" = attach ] && [ "$marked" = 1 ]; then
-        ticks=$((ticks + 1))
-        if [ "$ticks" -ge 50 ]; then
-            ticks=0
+        if [ "$SECONDS" -ge "$renew" ]; then
+            renew=$((SECONDS + 10))
             printf '\033]9;4;4;0\007'
             [ -e "$scratch/connected" ] && printf '\033]9;4;0\007'
         fi
