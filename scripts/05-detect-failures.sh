@@ -869,6 +869,15 @@ NESTED_IDS
         BUNDLE_ENTRIES_RECEIPT=$(printf '%s\n' "$BUNDLE_ENTRIES_OUT" | sed -n 's/^Verified bundle entries: \([0-9][0-9]*\) top-level entries and [0-9][0-9]* executable files\.$/bundle_entries=\1/p')
         [ -n "$BUNDLE_ENTRIES_RECEIPT" ] || fail "Bundle entry check passed but printed no count"
     fi
+    if ! BUNDLE_MODES_OUT=$(verify_bundle_modes "$BUILT_APP" 2>&1); then
+        fail "Bundle mode check failed"
+        while IFS= read -r mode_line; do
+            fail "${mode_line#ERROR: }"
+        done <<< "$BUNDLE_MODES_OUT"
+    else
+        BUNDLE_MODES_RECEIPT=$(sed -n 's/^Verified bundle modes: \([0-9][0-9]*\) files\.$/bundle_modes=\1/p' <<< "$BUNDLE_MODES_OUT")
+        [ -n "$BUNDLE_MODES_RECEIPT" ] || fail "Bundle mode check passed but printed no count"
+    fi
     # Shell integration: zsh and bash are the engine build's scripts for this
     # brand, byte for byte, beside YEN's addenda; fish, elvish and nushell are
     # the engine's under YEN names.
@@ -1094,7 +1103,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================

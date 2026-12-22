@@ -52,3 +52,34 @@ verify_bundle_entries() {
     fi
     echo "Verified bundle entries: $entries top-level entries and $executables executable files."
 }
+
+# verify_bundle_modes <app>
+# The signature covers no file mode, access list or extended attribute. Fails on
+# a set-user-id or set-group-id file, on a path that group or others can write,
+# on an access list, and on every attribute except the mark that macOS itself
+# puts on files.
+verify_bundle_modes() {
+    local app="${1%/}" files writable attributes line errors=0
+
+    if ! files=$(/usr/bin/find "$app" -type f) || [ -z "$files" ] ||
+        ! writable=$(/usr/bin/find "$app" ! -type l \( -perm +6022 -o -acl \)) ||
+        ! attributes=$(/usr/bin/xattr -rs "$app"); then
+        echo "ERROR: bundle mode check could not read the files of $app"
+        return 1
+    fi
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        echo "ERROR: mode or access list: ${line#"$app"/}"
+        errors=$((errors + 1))
+    done <<< "$writable"
+    while IFS= read -r line; do
+        case "$line" in "" | *": com.apple.provenance") continue ;; esac
+        echo "ERROR: extended attribute: ${line#"$app"/}"
+        errors=$((errors + 1))
+    done <<< "$attributes"
+    if [ "$errors" -gt 0 ]; then
+        echo "ERROR: $errors bundle mode checks failed"
+        return 1
+    fi
+    echo "Verified bundle modes: $(grep -c . <<< "$files") files."
+}

@@ -172,6 +172,15 @@ describe("verify_bundle_modes", () => {
 			expect(modes(listedAccess).status).toBe(1);
 
 			const quarantined = plainApp("xattr");
+			const mark = "01 02 00 00 00 00 00 00 00 00 00";
+			run(
+				"/usr/bin/xattr",
+				"-wx",
+				"com.apple.provenance",
+				mark,
+				join(quarantined, PLAIN),
+			);
+			expect(modes(quarantined).status).toBe(0);
 			run(
 				"/usr/bin/xattr",
 				"-w",

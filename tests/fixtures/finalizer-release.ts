@@ -173,7 +173,12 @@ export function makeRelease() {
 		"scripts/lib/bundle-required-resources.sh",
 		"verify_bundle_required_resources() { :; }\n",
 	);
-	put("scripts/lib/bundle-entries.sh", "verify_bundle_entries() { :; }\n");
+	put(
+		"scripts/lib/bundle-entries.sh",
+		`${readFileSync(join(repoRoot, "scripts/lib/bundle-entries.sh"), "utf8")}
+verify_bundle_entries() { :; }
+`,
+	);
 	put(`${PHASES}/03-sign.sh`, ":\n");
 	put(
 		`${PHASES}/04-dmg.sh`,

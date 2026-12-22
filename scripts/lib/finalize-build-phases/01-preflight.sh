@@ -95,6 +95,7 @@ verify_bundle_required_resources "$BUILD_PATH" || exit 1
 require_finalize_source "$REPO_ROOT/scripts/lib/bundle-entries.sh"
 source "$REPO_ROOT/scripts/lib/bundle-entries.sh"
 verify_bundle_entries "$BUILD_PATH" || exit 1
+verify_bundle_modes "$BUILD_PATH" || exit 1
 # build-release.sh runs this audit too, but an app given with --app skips that.
 bash "$REPO_ROOT/scripts/12-verify-vendor-audit.sh" --app "$BUILD_PATH" || exit 1
 
