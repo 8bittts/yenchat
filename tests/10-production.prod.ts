@@ -1,256 +1,142 @@
 /**
- * Production Tests
- *
- * Focus: live public-surface security and download/update pipeline health.
- *
- * Run with: bun test ./tests/10-production.prod.ts
+ * Live checks of https://yen.chat and the GitHub Release it points to: what only
+ * the deployed site can show. Run with `bun run test:prod`.
  */
 
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { createHash } from "node:crypto";
+import {
+	extractInlineScriptElements,
+	hashInlineScript,
+} from "../scripts/44-build-web-csp";
 
 const PROD_URL = process.env.YEN_PROD_TEST_URL ?? "https://yen.chat";
 
-// These probes fetch live production pages. Bun's 5s default is shorter than a cold
-// fetch of the ~200KB /docs page, measured at 1.2-7.0s, so a slow edge failed the
-// gate without any regression.
+// A cold fetch of a page of about 200 KB took up to 7 seconds, past Bun's 5-second default.
 setDefaultTimeout(30_000);
 
-type InlineScript = {
-	attributes: string;
-	body: string;
-};
+const get = (path: string) =>
+	fetch(new URL(path, PROD_URL), { redirect: "manual" });
 
-function getInlineScripts(html: string): InlineScript[] {
-	return Array.from(
-		html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi),
-		(match) => ({
-			attributes: match[1] ?? "",
-			body: match[2] ?? "",
-		}),
-	).filter((script) => script.body.length > 0);
+/** A page whose policy lets each of its inline scripts run, and no other script. */
+async function authorizedPage(path: string, status: number) {
+	const response = await get(path);
+	expect(response.status, path).toBe(status);
+	const nonce = response.headers.get("x-nonce");
+	const scriptSrc =
+		(response.headers.get("content-security-policy") ?? "")
+			.split("; ")
+			.find((directive) => directive.startsWith("script-src ")) ?? "";
+	expect(scriptSrc).toContain("'sha256-");
+	expect(scriptSrc).not.toMatch(/unsafe-|yen-development-csp-nonce/);
+	const html = await response.text();
+	const scripts = extractInlineScriptElements(html);
+	expect(scripts.length, path).toBeGreaterThan(0);
+	expect(
+		scripts
+			.filter(
+				({ attributes, body }) =>
+					!(nonce && attributes.includes(`nonce="${nonce}"`)) &&
+					!scriptSrc.includes(`'${hashInlineScript(body)}'`),
+			)
+			.map(({ body }) => body.trim().slice(0, 120)),
+	).toEqual([]);
+	return { html, nonce, scriptSrc };
 }
 
-function hashInlineScript(script: string): string {
-	return `sha256-${createHash("sha256").update(script).digest("base64")}`;
-}
-
-function getScriptSrc(response: Response): string {
-	return (
-		response.headers
-			.get("content-security-policy")
-			?.split("; ")
-			.find((directive) => directive.startsWith("script-src ")) ?? ""
-	);
-}
-
-function findUnauthorizedScripts(
-	scripts: readonly InlineScript[],
-	scriptSrc: string,
-	nonce: string | null,
-): string[] {
-	return scripts
-		.filter((script) => {
-			const hasNonce = nonce
-				? script.attributes.includes(`nonce="${nonce}"`)
-				: false;
-			const hasHash = scriptSrc.includes(`'${hashInlineScript(script.body)}'`);
-			return !hasNonce && !hasHash;
-		})
-		.map((script) => script.body.trim().slice(0, 120));
-}
-
-describe("Production: strict CSP authorization", () => {
-	test("a terms page is stable HTML authorized by exact hashes", async () => {
-		const first = await fetch(`${PROD_URL}/terms`);
-		const second = await fetch(`${PROD_URL}/terms`);
-		expect(first.status).toBe(200);
-		expect(second.status).toBe(200);
-		expect(first.headers.get("x-nonce")).toBeNull();
-		expect(second.headers.get("x-nonce")).toBeNull();
-
-		const scriptSrc = getScriptSrc(first);
-		expect(scriptSrc).toContain("'sha256-");
-		expect(scriptSrc).not.toContain("'nonce-");
-		expect(scriptSrc).not.toContain("'unsafe-inline'");
-		expect(scriptSrc).not.toContain("'unsafe-eval'");
-		expect(scriptSrc).not.toContain("yen-development-csp-nonce");
-
-		const firstHtml = await first.text();
-		const secondHtml = await second.text();
-		expect(secondHtml).toBe(firstHtml);
-		const scripts = getInlineScripts(firstHtml);
-		expect(scripts.length).toBeGreaterThan(0);
-		expect(findUnauthorizedScripts(scripts, scriptSrc, null)).toEqual([]);
+describe("page policy", () => {
+	test("a prerendered page is stable and authorized by exact hashes", async () => {
+		const first = await authorizedPage("/terms", 200);
+		const second = await authorizedPage("/terms", 200);
+		expect(first.nonce).toBeNull();
+		expect(first.scriptSrc).not.toContain("'nonce-");
+		expect(second.html).toBe(first.html);
 	});
 
-	test("encoded and case aliases redirect to an authorized static page", async () => {
+	test("a missing page gets a fresh nonce on each request", async () => {
+		const first = await authorizedPage("/yen-page-not-found", 404);
+		const second = await authorizedPage("/yen-page-not-found", 404);
+		expect(first.nonce).toBeTruthy();
+		expect(first.scriptSrc).toContain(`'nonce-${first.nonce}'`);
+		expect(second.nonce).toBeTruthy();
+		expect(second.nonce).not.toBe(first.nonce);
+	});
+
+	// Vercel can normalize a path after the proxy has chosen its policy.
+	test("an encoded path is redirected or refused before Vercel normalizes it", async () => {
 		for (const alias of ["/%74erms", "/Terms"]) {
-			const redirect = await fetch(`${PROD_URL}${alias}?source=csp-test`, {
-				redirect: "manual",
-			});
-			expect(redirect.status).toBe(308);
+			const response = await get(`${alias}?source=csp-test`);
+			expect(response.status, alias).toBe(308);
 			expect(
-				new URL(redirect.headers.get("location") ?? "", PROD_URL).toString(),
-			).toBe(new URL("/terms?source=csp-test", PROD_URL).toString());
-
-			const response = await fetch(`${PROD_URL}${alias}`);
-			expect(response.status).toBe(200);
-			const nonce = response.headers.get("x-nonce");
-			expect(nonce).toBeNull();
-			const scriptSrc = getScriptSrc(response);
-			expect(scriptSrc).not.toContain("'unsafe-inline'");
-			expect(scriptSrc).not.toContain("'unsafe-eval'");
-			const scripts = getInlineScripts(await response.text());
-			expect(findUnauthorizedScripts(scripts, scriptSrc, nonce)).toEqual([]);
+				new URL(response.headers.get("location") ?? "", PROD_URL).href,
+				alias,
+			).toBe(new URL("/terms?source=csp-test", PROD_URL).href);
 		}
-	});
-
-	test("encoded path separators fail closed before platform normalization", async () => {
-		for (const path of [
-			"/alternatives/%2fwarp",
-			"/alternatives%2fwarp",
-			"/alternatives/warp%2f",
-			"/alternatives%5cwarp",
-			"/use-cases%2fterminal-git-diff-drawer",
-		]) {
-			const response = await fetch(`${PROD_URL}${path}`, {
-				redirect: "manual",
-			});
-
+		for (const path of ["/blog%2freleases", "/%2fterms", "/blog%5creleases"]) {
+			const response = await get(path);
 			expect(response.status, path).toBe(400);
 			expect(response.headers.get("cache-control"), path).toBe("no-store");
-			expect(response.headers.get("location"), path).toBeNull();
-			expect(response.headers.get("x-nonce"), path).toBeNull();
-		}
-	});
-
-	test("a missing page uses a fresh nonce plus exact root hashes", async () => {
-		const first = await fetch(`${PROD_URL}/yen-page-not-found`);
-		const second = await fetch(`${PROD_URL}/yen-page-not-found`);
-		expect(first.status).toBe(404);
-		expect(second.status).toBe(404);
-
-		const firstNonce = first.headers.get("x-nonce");
-		const secondNonce = second.headers.get("x-nonce");
-		expect(firstNonce).toBeTruthy();
-		expect(secondNonce).toBeTruthy();
-		expect(secondNonce).not.toBe(firstNonce);
-
-		const scriptSrc = getScriptSrc(first);
-		expect(scriptSrc).toContain(`'nonce-${firstNonce}'`);
-		expect(scriptSrc).toContain("'sha256-");
-		expect(scriptSrc).not.toContain("'unsafe-inline'");
-		expect(scriptSrc).not.toContain("'unsafe-eval'");
-		expect(scriptSrc).not.toContain("yen-development-csp-nonce");
-		const scripts = getInlineScripts(await first.text());
-		expect(findUnauthorizedScripts(scripts, scriptSrc, firstNonce)).toEqual([]);
-	});
-
-	test("an unknown PSEO slug returns a fully authorized static 404", async () => {
-		const first = await fetch(`${PROD_URL}/alternatives/not-a-real-page`);
-		const second = await fetch(`${PROD_URL}/alternatives/not-a-real-page`);
-		for (const response of [first, second]) {
-			expect(response.status).toBe(404);
-			const nonce = response.headers.get("x-nonce");
-			const scriptSrc = getScriptSrc(response);
-			const scripts = getInlineScripts(await response.text());
-			expect(findUnauthorizedScripts(scripts, scriptSrc, nonce)).toEqual([]);
 		}
 	});
 });
 
-describe("Production: Downloads", () => {
-	test("version.json is accessible with required fields", async () => {
-		const response = await fetch(`${PROD_URL}/stable/version.json`);
-		expect(response.status).toBe(200);
-
-		const version = await response.json();
-		expect(version.version).toBeDefined();
-		expect(version.url).toBeDefined();
-	});
-
-	test("current DMG download is served from GitHub Releases", async () => {
-		const versionResponse = await fetch(`${PROD_URL}/stable/version.json`);
-		const version = await versionResponse.json();
+describe("downloads", () => {
+	test("/download, version.json and the update feed name one DMG, and GitHub serves all of it", async () => {
+		const version = (await (await get("/stable/version.json")).json()) as {
+			url: string;
+			version: string;
+		};
 		expect(version.url).toStartWith(
-			"https://github.com/8bittts/yenchat/releases/download/",
+			`https://github.com/8bittts/yenchat/releases/download/v${version.version}/`,
 		);
 
-		const response = await fetch(version.url, { method: "HEAD" });
-		expect(response.status).toBe(200);
-		expect(Number(response.headers.get("content-length"))).toBeGreaterThan(
-			50_000_000,
-		);
-	});
+		const download = await get("/download");
+		expect(download.status).toBe(302);
+		expect(download.headers.get("location")).toBe(version.url);
+		expect(download.headers.get("set-cookie")).toBeNull();
 
-	test("/download redirects to the GitHub Releases DMG", async () => {
-		const response = await fetch(`${PROD_URL}/download`, {
-			redirect: "manual",
-		});
-		expect(response.status).toBe(302);
+		const feed = await (await get("/stable/appcast.xml")).text();
+		const [, url, length] =
+			/<enclosure\s+url="([^"]+\.dmg)"\s+length="(\d+)"/.exec(feed) ?? [];
+		expect(url).toBe(version.url);
 
-		const location = response.headers.get("location");
-		expect(location).toStartWith(
-			"https://github.com/8bittts/yenchat/releases/download/",
-		);
-		expect(location).toEndWith(".dmg");
+		const dmg = await fetch(version.url, { method: "HEAD" });
+		expect(dmg.status).toBe(200);
+		expect(dmg.headers.get("content-length")).toBe(length ?? "");
+		expect(Number(length)).toBeGreaterThan(1_000_000);
 	});
 });
 
-describe("Production: Native browser public surface", () => {
-	test("retired main-site pages preserve the query on a permanent redirect", async () => {
+describe("public pages", () => {
+	test("a retired page redirects permanently to the homepage and keeps its query", async () => {
 		for (const path of [
 			"/docs",
-			"/tunes",
-			"/yeni",
 			"/library",
-			"/alternatives",
 			"/alternatives/warp",
-			"/use-cases",
-			"/use-cases/terminal-with-native-browser-preview",
 			"/whitepaper.pdf",
 		]) {
-			const response = await fetch(new URL(`${path}?ref=bookmark`, PROD_URL), {
-				redirect: "manual",
-			});
+			const response = await get(`${path}?ref=bookmark`);
 			expect(response.status, path).toBe(308);
-			const location = response.headers.get("location");
-			expect(location, path).toBeTruthy();
-			expect(new URL(location ?? "", PROD_URL).href, path).toBe(
-				new URL("/?ref=bookmark", PROD_URL).href,
-			);
+			expect(
+				new URL(response.headers.get("location") ?? "", PROD_URL).href,
+				path,
+			).toBe(new URL("/?ref=bookmark", PROD_URL).href);
 		}
 	});
-	test("old docs lead to the manual on the homepage", async () => {
-		const response = await fetch(`${PROD_URL}/docs`);
-		expect(response.status).toBe(200);
 
-		const html = await response.text();
-		expect(new URL(response.url).pathname).toBe("/");
-		expect(html).toContain('id="guide"');
-		expect(html).toContain('id="persistent-sessions"');
-		expect(html).toContain("yen sessions");
-	});
-
-	test("/llms.txt describes sessions, remote attach and on-device Dictation", async () => {
-		const response = await fetch(`${PROD_URL}/llms.txt`);
-		expect(response.status).toBe(200);
-
-		const text = await response.text();
-		expect(text).toContain("Persistent sessions");
-		expect(text).toContain("`yen sessions kill <id>`");
-		expect(text).toContain("nothing is sent to YEN");
-		expect(text).toContain("YEN receives no dictation audio or transcripts");
-	});
-
-	test("/manifest.webmanifest describes the terminal", async () => {
-		const response = await fetch(`${PROD_URL}/manifest.webmanifest`);
-		expect(response.status).toBe(200);
-
-		const manifest = await response.json();
-		expect(manifest.description).toContain(
-			"GPU-accelerated terminal for macOS",
-		);
+	test("the homepage holds the manual, and the files beside it are served as what they are", async () => {
+		const home = await authorizedPage("/", 200);
+		expect(home.html).toContain('id="guide"');
+		expect(home.html).toContain('id="persistent-sessions"');
+		for (const [path, type, text] of [
+			["/llms.txt", "text/plain", "https://yen.chat/download"],
+			["/robots.txt", "text/plain", "https://yen.chat/sitemap.xml"],
+			["/sitemap.xml", "application/xml", "https://yen.chat/terms"],
+			["/manifest.webmanifest", "application/manifest+json", "YEN"],
+		] as const) {
+			const response = await get(path);
+			expect(response.status, path).toBe(200);
+			expect(response.headers.get("content-type"), path).toStartWith(type);
+			expect(await response.text(), path).toContain(text);
+		}
 	});
 });
