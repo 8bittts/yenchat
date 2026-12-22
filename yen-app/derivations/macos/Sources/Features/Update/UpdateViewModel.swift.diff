@@ -1,5 +1,8 @@
 --- a/macos/Sources/Features/Update/UpdateViewModel.swift
 +++ b/macos/Sources/Features/Update/UpdateViewModel.swift
+@@ -34 +34 @@
+-            return install.appcastItem != nil ? "Restart to Complete Update" : "Installing…"
++            return install.appcastItem != nil ? "Restart to Update" : "Installing…"
 @@ -211,19 +210,0 @@
 -    /// This is true if we're in a state that can be force installed. 
 -    var isInstallable: Bool {

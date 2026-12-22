@@ -188,12 +188,19 @@ extension TerminalCommandPaletteView {
         }
     }
 
+    /// Engine rows, by action, whose title YEN's own rows already cover. A row
+    /// the user adds for the same action has another title and stays.
+    private static let engineRowTitlesYENProvides = [
+        "prompt_tab_title": "Change Tab Title…",
+        "prompt_surface_title": "Change Terminal Title…",
+    ]
+
     static func customCommandInvalidationKeys(
         entries: [YEN.Command],
         keyboardShortcutSymbols: (String) -> [String]?
     ) -> [ActionCatalogCustomCommandKey] {
         entries
-            .filter(\.isSupported)
+            .filter { $0.isSupported && engineRowTitlesYENProvides[$0.action] != $0.title }
             .enumerated()
             .map { index, entry in
                 ActionCatalogCustomCommandKey(

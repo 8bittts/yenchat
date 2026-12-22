@@ -151,7 +151,7 @@ struct UpdateSettingsPresentation: Equatable, Sendable {
             result.title = "\(found) Is Ready"
             result.hint = sessionsReattach ? reattachHint : programsEndHint
             result.action = .restart
-            result.capsuleText = "Restart to Complete Update"
+            result.capsuleText = "Restart to Update"
         case .installing:
             result.title = "Installing \(found)…"
         case .failed(let message):

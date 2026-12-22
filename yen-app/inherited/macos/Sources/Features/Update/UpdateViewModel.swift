@@ -31,7 +31,7 @@ class UpdateViewModel: ObservableObject {
         case .extracting(let extracting):
             return String(format: "Preparing: %.0f%%", extracting.progress * 100)
         case let .installing(install):
-            return install.appcastItem != nil ? "Restart to Complete Update" : "Installing…"
+            return install.appcastItem != nil ? "Restart to Update" : "Installing…"
         case .notFound:
             return "No Updates Available"
         case .error(let err):
