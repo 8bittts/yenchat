@@ -1,0 +1,9 @@
+--- a/macos/Sources/Helpers/ExpiringUndoManager.swift
++++ b/macos/Sources/Helpers/ExpiringUndoManager.swift
+@@ -58,0 +59,4 @@
++
++        // A target takes itself out of the set as it goes, so release them after
++        // the set is empty.
++        let targets = expiringTargets
+@@ -59,0 +64 @@
++        withExtendedLifetime(targets) {}

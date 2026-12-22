@@ -56,7 +56,12 @@ class ExpiringUndoManager: UndoManager {
     /// the undo manager is reset.
     override func removeAllActions() {
         super.removeAllActions()
+
+        // A target takes itself out of the set as it goes, so release them after
+        // the set is empty.
+        let targets = expiringTargets
         expiringTargets = []
+        withExtendedLifetime(targets) {}
     }
 
     /// Removes all undo and redo operations involving the specified target.
