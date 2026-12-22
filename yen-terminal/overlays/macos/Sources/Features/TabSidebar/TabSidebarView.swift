@@ -76,6 +76,8 @@ struct TabSidebarColorControlAccessibilityDescriptor: Equatable {
 struct TabSidebarView<Model: TabSidebarDataSource>: View {
 	@ObservedObject var model: Model
 	let style: TabSidebarStyle
+	/// Not observed here: a theme change must not redraw every row.
+	var chrome = TerminalChromeAppearance.shared
 
 	// Match the terminal-facing edge of a Comfortable pane.
 	private var cornerRadius: CGFloat { YENDesignTokens.terminalFacingCornerRadius }
@@ -109,7 +111,7 @@ struct TabSidebarView<Model: TabSidebarDataSource>: View {
 			footer
 		}
 		.frame(width: TabSidebarController.panelWidth)
-		.background(SidebarBackgroundView(style: style))
+		.background(SidebarBackgroundView(chrome: chrome, style: style))
 		.modifier(SidebarClipModifier(cornerRadius: cornerRadius))
 	}
 
@@ -227,7 +229,7 @@ private struct SidebarFooterView: View {
 /// Scoped view that follows the terminal's resolved background color.
 /// Theme updates stay localized here instead of invalidating the full sidebar tree.
 private struct SidebarBackgroundView: View {
-	@ObservedObject private var chrome = TerminalChromeAppearance.shared
+	@ObservedObject var chrome: TerminalChromeAppearance
 	let style: TabSidebarStyle
 
 	var body: some View {

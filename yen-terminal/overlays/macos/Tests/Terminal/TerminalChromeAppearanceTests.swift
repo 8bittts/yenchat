@@ -284,6 +284,59 @@ struct TerminalChromeAppearanceTests {
         #expect(appearance.backgroundColor == Color(NSColor.windowBackgroundColor))
     }
 
+    /// The rail draws the theme's background, and its panel or window can have the
+    /// other appearance: `window-theme = system`, or OSC 11 in a docked window.
+    /// Its text must read on the color the rail draws.
+    @Test(arguments: [("#fdf6e3", NSAppearance.Name.darkAqua), ("#1e2029", .aqua)])
+    func sidebarTextReadsOnTheThemeInTheOtherAppearance(background: String, appearance: NSAppearance.Name) throws {
+        let chrome = TerminalChromeAppearance(
+            config: try TemporaryConfig("background = \(background)\n"),
+            notificationCenter: NotificationCenter()
+        )
+        for style in [TabSidebarStyle.floating, .docked] {
+            let rail = TabSidebarView(model: TabSidebarDataSource(), style: style, chrome: chrome)
+                .frame(height: 140)
+            let levels = try lightness(of: rail, appearance: appearance)
+            let range = try #require(levels.max()) - #require(levels.min())
+            #expect(range > 0.5, "\(style) rail on \(background): text differs from the background by \(range)")
+        }
+    }
+
+    /// The badge sits on a pane header that draws the pane's own background, so it
+    /// must not paint a system window color there.
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func activityBadgeShowsTheHeaderBehindIt(appearance: NSAppearance.Name) throws {
+        let image = try bitmap(
+            of: PaneActivityIcon(activity: .terminal).background(Color(red: 0, green: 1, blue: 0)),
+            appearance: appearance
+        )
+        let pixels = colors(in: image)
+        let header = pixels.filter { $0.greenComponent > 0.9 && $0.redComponent < 0.1 && $0.blueComponent < 0.1 }
+        #expect(Double(header.count) / Double(pixels.count) > 0.5, "\(header.count) of \(pixels.count) pixels")
+    }
+
+    private func bitmap(of view: some View, appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
+        let host = NSHostingView(rootView: view)
+        host.appearance = NSAppearance(named: appearance)
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+        let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: image)
+        return image
+    }
+
+    private func colors(in image: NSBitmapImageRep) -> [NSColor] {
+        (0..<image.pixelsHigh).flatMap { y in
+            (0..<image.pixelsWide).compactMap { x in
+                image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)
+            }
+        }
+    }
+
+    private func lightness(of view: some View, appearance: NSAppearance.Name) throws -> [Double] {
+        colors(in: try bitmap(of: view, appearance: appearance)).filter { $0.alphaComponent > 0.99 }.map(\.luminance)
+    }
+
     private struct RGB: Equatable {
         let red: Int
         let green: Int
