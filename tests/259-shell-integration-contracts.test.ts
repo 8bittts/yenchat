@@ -30,7 +30,7 @@ beforeEach(() => {
 	app = new CliBundle();
 	installShellIntegration(join(app.resources, "yen/shell-integration"));
 	mkdirSync(join(app.root, "tmp"));
-});
+}, 30_000);
 afterEach(() => app.remove());
 
 /** Run lines in an interactive shell that has loaded the integration; `before` runs first. */
