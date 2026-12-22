@@ -46,22 +46,6 @@ struct LayoutPresetTests {
         #expect(LayoutTemplate.threeColumnBottom.nodeSpecSignature == "V0.5000(F,H0.3333(N0,H0.5000(N1,N2)))")
     }
 
-    @Test(arguments: [
-        (UInt16(18), 0),
-        (UInt16(19), 1),
-        (UInt16(20), 2),
-        (UInt16(21), 3),
-        (UInt16(23), 4),
-        (UInt16(22), 5),
-        (UInt16(26), 6),
-        (UInt16(28), 7),
-        (UInt16(25), 8),
-        (UInt16(29), 9),
-    ])
-    func layoutShortcutMapsPhysicalDigitKeyCodes(_ keyCode: UInt16, _ expectedIndex: Int) {
-        #expect(LayoutShortcutController.layoutIndex(forKeyCode: keyCode) == expectedIndex)
-    }
-
     @Test func layoutShortcutMappingUsesSharedPhysicalDigitRowSource() {
         let expectedPairs: [(keyCode: UInt16, index: Int)] = [
             (18, 0),

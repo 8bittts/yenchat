@@ -3,108 +3,40 @@ import Testing
 @testable import YEN
 
 struct TerminalSplitDropZoneTests {
-    private let standardSize = CGSize(width: 100, height: 100)
+    private static let square = CGSize(width: 100, height: 100)
+    private static let wide = CGSize(width: 200, height: 100)
+    private static let tall = CGSize(width: 100, height: 200)
 
-    @Test func topEdge() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 50, y: 5), in: standardSize)
-        #expect(zone == .top)
-    }
+    private static let points: [(CGPoint, CGSize, TerminalSplitDropZone)] = [
+        // Near each edge, in a square, a wide and a tall view.
+        (CGPoint(x: 50, y: 5), square, .top),
+        (CGPoint(x: 50, y: 95), square, .bottom),
+        (CGPoint(x: 5, y: 50), square, .left),
+        (CGPoint(x: 95, y: 50), square, .right),
+        (CGPoint(x: 100, y: 10), wide, .top),
+        (CGPoint(x: 10, y: 50), wide, .left),
+        (CGPoint(x: 50, y: 10), tall, .top),
+        // Each triangle, away from its edge.
+        (CGPoint(x: 20, y: 30), square, .left),
+        (CGPoint(x: 80, y: 30), square, .right),
+        (CGPoint(x: 20, y: 70), square, .left),
+        (CGPoint(x: 80, y: 70), square, .right),
+        // The corners and the center are ties.
+        (CGPoint(x: 0, y: 0), square, .left),
+        (CGPoint(x: 100, y: 0), square, .right),
+        (CGPoint(x: 0, y: 100), square, .left),
+        (CGPoint(x: 100, y: 100), square, .right),
+        (CGPoint(x: 50, y: 50), square, .left),
+        // Outside the view.
+        (CGPoint(x: -10, y: 50), square, .left),
+        (CGPoint(x: 50, y: -10), square, .top),
+        (CGPoint(x: 110, y: 50), square, .right),
+        (CGPoint(x: 50, y: 110), square, .bottom),
+    ]
 
-    @Test func bottomEdge() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 50, y: 95), in: standardSize)
-        #expect(zone == .bottom)
-    }
-
-    @Test func leftEdge() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 5, y: 50), in: standardSize)
-        #expect(zone == .left)
-    }
-
-    @Test func rightEdge() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 95, y: 50), in: standardSize)
-        #expect(zone == .right)
-    }
-
-    @Test func topLeftCornerSelectsLeft() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 0, y: 0), in: standardSize)
-        #expect(zone == .left)
-    }
-
-    @Test func topRightCornerSelectsRight() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 100, y: 0), in: standardSize)
-        #expect(zone == .right)
-    }
-
-    @Test func bottomLeftCornerSelectsLeft() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 0, y: 100), in: standardSize)
-        #expect(zone == .left)
-    }
-
-    @Test func bottomRightCornerSelectsRight() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 100, y: 100), in: standardSize)
-        #expect(zone == .right)
-    }
-
-    @Test func centerSelectsLeft() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 50, y: 50), in: standardSize)
-        #expect(zone == .left)
-    }
-
-    @Test func rectangularViewTopEdge() {
-        let size = CGSize(width: 200, height: 100)
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 100, y: 10), in: size)
-        #expect(zone == .top)
-    }
-
-    @Test func rectangularViewLeftEdge() {
-        let size = CGSize(width: 200, height: 100)
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 10, y: 50), in: size)
-        #expect(zone == .left)
-    }
-
-    @Test func tallRectangleTopEdge() {
-        let size = CGSize(width: 100, height: 200)
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 50, y: 10), in: size)
-        #expect(zone == .top)
-    }
-
-    @Test func pointLeftOfViewSelectsLeft() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: -10, y: 50), in: standardSize)
-        #expect(zone == .left)
-    }
-
-    @Test func pointAboveViewSelectsTop() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 50, y: -10), in: standardSize)
-        #expect(zone == .top)
-    }
-
-    @Test func pointRightOfViewSelectsRight() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 110, y: 50), in: standardSize)
-        #expect(zone == .right)
-    }
-
-    @Test func pointBelowViewSelectsBottom() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 50, y: 110), in: standardSize)
-        #expect(zone == .bottom)
-    }
-
-    @Test func upperLeftTriangleSelectsLeft() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 20, y: 30), in: standardSize)
-        #expect(zone == .left)
-    }
-
-    @Test func upperRightTriangleSelectsRight() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 80, y: 30), in: standardSize)
-        #expect(zone == .right)
-    }
-
-    @Test func lowerLeftTriangleSelectsLeft() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 20, y: 70), in: standardSize)
-        #expect(zone == .left)
-    }
-
-    @Test func lowerRightTriangleSelectsRight() {
-        let zone = TerminalSplitDropZone.calculate(at: CGPoint(x: 80, y: 70), in: standardSize)
-        #expect(zone == .right)
+    /// The nearest edge wins. A tie goes to the left edge, then to the right edge.
+    @Test(arguments: points)
+    func nearestEdgeIsTheDropZone(point: CGPoint, size: CGSize, expected: TerminalSplitDropZone) {
+        #expect(TerminalSplitDropZone.calculate(at: point, in: size) == expected)
     }
 }

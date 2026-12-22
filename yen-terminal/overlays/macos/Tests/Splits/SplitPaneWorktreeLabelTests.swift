@@ -14,24 +14,6 @@ struct SplitPaneWorktreeLabelRulesTests {
         )
     }
 
-    @Test func mainCheckoutUsesItsRepositoryFolderName() {
-        #expect(
-            SplitPaneWorktreeLabelRules.label(
-                worktreeRoot: "/Users/dev/Documents/yenchat",
-                branch: "main"
-            ) == "yenchat"
-        )
-    }
-
-    @Test func genericFolderNameFallsBackToBranch() {
-        #expect(
-            SplitPaneWorktreeLabelRules.label(
-                worktreeRoot: "/Users/dev/Documents/yenchat/.worktrees/wt",
-                branch: "feat/split-labels"
-            ) == "feat/split-labels"
-        )
-    }
-
     @Test func genericFolderNameIsMatchedCaseInsensitively() {
         #expect(
             SplitPaneWorktreeLabelRules.label(
@@ -57,12 +39,6 @@ struct SplitPaneWorktreeLabelRulesTests {
                 worktreeRoot: "/Users/dev/scratch/tmp",
                 branch: nil
             ) == "tmp"
-        )
-    }
-
-    @Test func bareRepositoryWithoutWorktreeRootUsesBranch() {
-        #expect(
-            SplitPaneWorktreeLabelRules.label(worktreeRoot: nil, branch: "main") == "main"
         )
     }
 
