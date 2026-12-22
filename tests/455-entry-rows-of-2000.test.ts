@@ -21,11 +21,17 @@ import { REMOVED } from "./fixtures/removed-names";
 const root = join(import.meta.dir, "..");
 const registry = readRegistry(root).sets;
 
-/** Live entries whose own name holds a removed name, each with its reason. */
+/** Text a row may hold although it matches a removed name, with its reason. */
 const ALLOWED = new Map([
 	[
-		"ENS-WallpaperRetiredYouTubeTests",
+		"WallpaperRetiredYouTubeTests",
 		"the native suite that proves a saved 1.313 wallpaper of the removed source loads as none",
+	],
+	["Cannot locate YEN resources", "the CLI's error, not a command"],
+	["bundle's yen resources folder", "a folder of the bundle, not a command"],
+	[
+		"YEN_VERSION, YEN_WELCOME_SHOWN, not",
+		"what the earlier candidate's capture shows; the next signed capture ends it",
 	],
 ]);
 
@@ -44,11 +50,10 @@ const ENTRY_SETS = [
 	EXEMPTION_SET,
 ];
 
-/** The removed names a row's text holds, outside an allowed id. */
+/** The removed names a row's text holds, outside the allowed texts. */
 function removedNames(row: Record<string, unknown>): string[] {
 	let text = JSON.stringify(row);
-	for (const id of ALLOWED.keys())
-		text = text.replaceAll(id, "").replaceAll(id.slice("ENS-".length), "");
+	for (const allowed of ALLOWED.keys()) text = text.replaceAll(allowed, "");
 	return REMOVED.filter(([, pattern]) => text.match(pattern) !== null).map(
 		([name]) => name,
 	);

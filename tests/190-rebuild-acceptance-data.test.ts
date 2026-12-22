@@ -74,7 +74,6 @@ function validRow(id: string): Row {
 		id,
 		owner: "_docs/16-rebuild.md",
 		evidence: "executed",
-		disposition: "keep",
 		topic: "alpha",
 		fixture: "Synthetic byte stream",
 		expected: "The screen matches the reference",
@@ -156,13 +155,6 @@ describe("rebuild data validator", () => {
 		expect(problems(validateRebuildData(root, NO_NAMES).findings)).toContain(
 			"duplicate id SMP-0001",
 		);
-	});
-
-	test("an unknown disposition fails", () => {
-		const row = { ...validRow("SMP-0001"), disposition: "maybe" };
-		expect(
-			problems(validateRebuildData(fixtureRepo([row]), NO_NAMES).findings),
-		).toContain('unknown disposition "maybe"');
 	});
 
 	test("an unknown evidence label fails", () => {

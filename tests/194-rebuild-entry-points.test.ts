@@ -21,13 +21,11 @@ import {
 	universeTexts,
 } from "../scripts/rebuild/40-entry-universe";
 import {
-	coverageCounts,
 	coverageFindings,
 	type EntryData,
 	EXEMPTION_SET,
 	evidenceFindings,
 	readEntryData,
-	referenceLiteralFindings,
 } from "../scripts/rebuild/41-entry-coverage";
 
 // Phase 1 of the rebuild plan (_docs/todos.md, "Build YEN directly on
@@ -104,51 +102,45 @@ describe("entry-point universe", () => {
 		);
 	});
 
-	test("the universe names the documented public commands and the capture's variables", () => {
-		const ids = new Set(universeRows(gitTree(repoRoot)).map((r) => r.id));
-		// 12-commands → Terminal Commands lists these public commands.
-		for (const command of [
-			"help",
-			"version",
-			"init",
-			"web",
-			"pane",
-			"usage",
-			"sessions",
+	test("the universe holds the public commands of 2.000 and no other", () => {
+		const commands = universeRows(gitTree(repoRoot))
+			.filter((row) => row.kind === "command")
+			.map((row) => String(row.name));
+		// 12-commands → Terminal Commands lists the public ones; `commands` is
+		// an alias of help, `preferences`, `prefs` and `settings` are aliases of
+		// config, and `suggest` is the not-found handler's.
+		expect(commands.sort()).toEqual([
 			"browse",
-			"btop",
-			"fastfetch",
-			"bios",
-			"yengit",
+			"commands",
 			"config",
+			"help",
+			"init",
+			"pane",
+			"preferences",
+			"prefs",
 			"reload",
-			"update",
-		]) {
-			expect(ids.has(`ECL-${command}`)).toBe(true);
-		}
+			"sessions",
+			"settings",
+			"suggest",
+			"usage",
+			"version",
+		]);
+		const ids = new Set(universeRows(gitTree(repoRoot)).map((r) => r.id));
 		expect(ids.has("ECL-sessions.--porcelain")).toBe(true);
-		expect(ids.has("ESH-function.y")).toBe(true);
-		expect(ids.has("ESH-variable.YEN.WELCOME.SHOWN")).toBe(true);
 	});
 
-	test("a subcommand that a command dispatches with an if-test is an item, as yengit's review is", () => {
-		const ids = universeRows(gitTree(repoRoot)).map((r) => String(r.id));
-		expect(ids).toContain("ECL-yengit.review");
-		const review = readEntryData(repoRoot).acceptance.find(
-			(r) => r.id === "ECA-yengit-review",
-		);
-		expect(review?.cites).toContain("ECL-yengit.review");
-		// The same command with the test gone has no review item.
+	test("a subcommand that a command dispatches with an if-test is an item", () => {
 		const tree = cliFixtureTree((dir) => {
-			const path = join(dir, "yen-cli/commands/core/yengit");
-			const text = readFileSync(path, "utf8");
-			const test = 'if [[ "${1:-}" == "review" ]]; then';
-			expect(text).toContain(test);
-			writeFileSync(path, text.replace(test, "if false; then"));
+			const path = join(dir, "yen-cli/commands/core/sessions");
+			writeFileSync(
+				path,
+				`${readFileSync(path, "utf8")}\nif [[ "\${1:-}" == "prune" ]]; then usage; fi\n`,
+			);
 		});
-		expect(universeRows(tree).map((r) => String(r.id))).not.toContain(
-			"ECL-yengit.review",
-		);
+		const ids = (from: SourceTree) =>
+			universeRows(from).map((r) => String(r.id));
+		expect(ids(tree)).toContain("ECL-sessions.prune");
+		expect(ids(gitTree(repoRoot))).not.toContain("ECL-sessions.prune");
 	});
 });
 
@@ -169,17 +161,7 @@ describe("entry-point acceptance coverage", () => {
 		}
 	});
 
-	test("terminal identity has a row for each captured value, citing the guest 1.313 record", () => {
-		const capture = JSON.parse(
-			readFileSync(
-				join(repoRoot, "rebuild/captures/guest/reference-runtime.json"),
-				"utf8",
-			),
-		) as {
-			capture: { provisional: boolean };
-			shell: { yen_variables: Record<string, string> };
-		};
-		expect(capture.capture.provisional).toBe(false);
+	test("terminal identity has a row for each value of 2.000, citing the guest capture", () => {
 		const identity = readEntryData(repoRoot).acceptance.filter((r) =>
 			String(r.id).startsWith("EID-"),
 		);
@@ -195,7 +177,11 @@ describe("entry-point acceptance coverage", () => {
 			"XTVERSION",
 			"DA1",
 			"DA2",
-			...Object.keys(capture.shell.yen_variables),
+			"YEN_BIN_DIR",
+			"YEN_RESOURCES_DIR",
+			"YEN_SHELL_FEATURES",
+			"YEN_SURFACE_ID",
+			"YEN_VERSION",
 		];
 		for (const word of required) {
 			expect(named(word).length).toBeGreaterThan(0);
@@ -209,143 +195,7 @@ describe("entry-point acceptance coverage", () => {
 	});
 });
 
-describe("yen ide flag and word coverage", () => {
-	// The `yen ide` flags and enum words were entry points until the IDE
-	// removal (`rebuild/decisions.json` → ide-removal); their items and the
-	// EIF rows that covered them stay, retired, and no live row cites them.
-	test("no universe item is left uncovered and no exemption uses a removed category", () => {
-		const data = readEntryData(repoRoot);
-		expect(data.exemptions.length).toBeGreaterThan(0);
-		expect(coverageCounts(data).uncovered).toBe(0);
-		expect(
-			data.exemptions.filter((row) => row.exemption !== "no-contract"),
-		).toEqual([]);
-	});
-
-	test("every yen ide flag and word and every EIF row is retired by the IDE removal", () => {
-		const data = readEntryData(repoRoot);
-		const items = data.universe.filter(
-			(row) =>
-				String(row.id).startsWith("ECL-ide.") &&
-				(row.kind === "flag" || row.kind === "word"),
-		);
-		const rows = data.acceptance.filter((row) =>
-			String(row.id).startsWith("EIF-"),
-		);
-		expect(items.length).toBeGreaterThan(0);
-		expect(rows.length).toBe(72);
-		for (const row of [...items, ...rows]) {
-			expect(row.status).toBe("not-applicable");
-			expect(row.retirement).toBe("ide-removal");
-		}
-		expect(coverageCounts(data).ide_flag_rows).toBe(0);
-		expect(referenceLiteralFindings(repoRoot, data)).toEqual([]);
-	});
-});
-
-/** A checkout root holding one test file, for the literal check. */
-function literalRoot(text: string): string {
-	const dir = mkdtempSync(join(tmpdir(), "yen-entry-literal-"));
-	temps.push(dir);
-	mkdirSync(join(dir, "tests"));
-	writeFileSync(join(dir, "tests/fake.test.ts"), text);
-	return dir;
-}
-
-function literalData(names: string[]): EntryData {
-	return {
-		universe: names.map((name) => ({
-			id: `ECL-ide.${name}`,
-			kind: "flag",
-			name,
-		})),
-		acceptance: [
-			{
-				id: "EIF-fake",
-				cites: names.map((name) => `ECL-ide.${name}`),
-				reference_evidence: "tests/fake.test.ts",
-			},
-		],
-		exemptions: [],
-	};
-}
-
 describe("entry-point coverage negative controls", () => {
-	test("an EIF row citing a flag its test file never names is a finding", () => {
-		const root = literalRoot('run(["ide", "ports", "--passed"]);\n');
-		const data = literalData(["--passed", "--no-such-flag-for-this-test"]);
-		expect(referenceLiteralFindings(root, data)).toEqual([
-			{
-				where: "EIF-fake",
-				problem:
-					"cites ECL-ide.--no-such-flag-for-this-test but tests/fake.test.ts never names --no-such-flag-for-this-test",
-			},
-		]);
-	});
-
-	test("a cited word in a comment, a test title, a regular expression, a path or an escape does not count", () => {
-		const root = literalRoot(
-			[
-				"// --in-comment",
-				'test("--in-title", () => {',
-				"\texpect(out).toMatch(/--in-regex/);",
-				'\texpect(out).toContain("src/a.ts");',
-				"\tconst script = \"printf '%s\\\\n' x\";",
-				'\trun(["ide", "ports", "--passed"]);',
-				'\texpect(out).toContain("usage: --asserted <path>");',
-				"});",
-			].join("\n"),
-		);
-		const names = [
-			"--in-comment",
-			"--in-title",
-			"--in-regex",
-			"a",
-			"n",
-			"--passed",
-			"--asserted",
-		];
-		const problems = referenceLiteralFindings(root, literalData(names)).map(
-			(f) => f.problem,
-		);
-		expect(problems).toEqual(
-			["--in-comment", "--in-title", "--in-regex", "a", "n"].map(
-				(name) =>
-					`cites ECL-ide.${name} but tests/fake.test.ts never names ${name}`,
-			),
-		);
-	});
-
-	test("an EIF row with no reference test and no reason, or a reference outside tests/, is a finding", () => {
-		const root = literalRoot('run(["--flag"]);\n');
-		const data = literalData(["--flag"]);
-		const [row] = data.acceptance;
-		if (!row) throw new Error("no fixture row");
-		expect(
-			referenceLiteralFindings(root, {
-				...data,
-				acceptance: [{ ...row, reference_evidence: null }],
-			}),
-		).toEqual([
-			{
-				where: "EIF-fake",
-				problem: "names no reference test and gives no reason in notes",
-			},
-		]);
-		writeFileSync(join(root, "fake.ts"), 'run(["--flag"]);\n');
-		expect(
-			referenceLiteralFindings(root, {
-				...data,
-				acceptance: [{ ...row, reference_evidence: "fake.ts" }],
-			}),
-		).toEqual([
-			{
-				where: "EIF-fake",
-				problem: "reference evidence fake.ts is not under tests/",
-			},
-		]);
-	});
-
 	test("an exemption with the removed uncovered category fails the coverage check and the registry enum", () => {
 		const data = readEntryData(repoRoot);
 		const exemption = first(data.exemptions);

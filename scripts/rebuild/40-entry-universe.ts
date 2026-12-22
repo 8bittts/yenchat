@@ -20,11 +20,6 @@ import {
 	privacyFindings,
 	type Row,
 } from "../lib/rebuild-data";
-import {
-	carryRetiredRows,
-	DECISIONS_PATH,
-	type Decision,
-} from "../lib/rebuild-decisions";
 
 /** Reads the files the extractors use, from a checkout or a fixture copy. */
 /** A capture group of a regex match, or "" when it did not take part. */
@@ -49,6 +44,14 @@ export interface UniverseSet {
 const CLI_ENTRY = "yen-cli/bin/yen";
 const CLI_COMMANDS = "yen-cli/commands/core";
 const SHELL_DIR = "yen-terminal/customizations/shell-integration";
+/**
+ * The engine's zsh and bash files at the pin, which the bundle ships under
+ * YEN's names; `tests/434-engine-shell-integration-files.test.ts` holds them
+ * to the digests of `yen-app/engine-share.json`.
+ */
+const ENGINE_SHELL_DIR = "tests/fixtures/engine-shell-integration";
+/** A third-party library the engine's bash file loads; it states no YEN item. */
+const ENGINE_SHELL_LIBRARY = `${ENGINE_SHELL_DIR}/bash/bash-preexec.sh`;
 const SWIFT_SOURCES = "yen-terminal/overlays/macos/Sources";
 const SWIFT_TESTS = "yen-terminal/overlays/macos/Tests";
 const SETTINGS_DIR = `${SWIFT_SOURCES}/Features/Settings`;
@@ -75,6 +78,7 @@ export const SOURCE_DIRS = [
 	CLI_COMMANDS,
 	"yen-cli/lib",
 	SHELL_DIR,
+	ENGINE_SHELL_DIR,
 	SWIFT_SOURCES,
 	SWIFT_TESTS,
 	...MANUAL_DIRS,
@@ -338,10 +342,11 @@ function shellItems(text: string): [string, string][] {
 	for (const match of text.matchAll(/^\s*alias\s+'?([^'=\s]+)'?=/gm)) {
 		items.push(["alias", group(match, 1)]);
 	}
+	// A name that ends in "-" tests a prefix (`ssh-`), not a feature.
 	for (const match of text.matchAll(
-		/YEN_SHELL_FEATURES"?\s*==\s*\*"?([a-z-]+?)\*?"?\*/g,
+		/YEN_SHELL_FEATURES"?\s*[!=]=\s*\*"?([a-z-]*[a-z])"?\*/g,
 	)) {
-		items.push(["feature", group(match, 1).replace(/-$/, "")]);
+		items.push(["feature", group(match, 1)]);
 	}
 	for (const match of text.matchAll(/\bYEN_[A-Z0-9_]+/g)) {
 		items.push(["variable", group(match, 0)]);
@@ -352,8 +357,17 @@ function shellItems(text: string): [string, string][] {
 
 function extractShell(tree: SourceTree): Row[] {
 	const bag = new ItemBag();
-	for (const path of tree.list(SHELL_DIR)) {
-		for (const [kind, name] of shellItems(tree.read(path))) {
+	const engine = tree
+		.list(ENGINE_SHELL_DIR)
+		.filter((path) => path !== ENGINE_SHELL_LIBRARY);
+	if (engine.length === 0) throw new Error("no engine shell file found");
+	for (const path of [...tree.list(SHELL_DIR), ...engine]) {
+		// The bundle's names, as `engine_shell_branded` writes them.
+		const text = tree
+			.read(path)
+			.replace(/GHOSTTY|Ghostty/g, "YEN")
+			.replace(/ghostty/g, "yen");
+		for (const [kind, name] of shellItems(text)) {
 			bag.add(`ESH-${kind}.${idKey(name)}`, { kind, name }, path);
 		}
 	}
@@ -623,45 +637,13 @@ export const UNIVERSE_SETS: UniverseSet[] = [
 	},
 ];
 
-function committedRows(tree: SourceTree, path: string): Row[] {
-	if (!tree.exists(path)) return [];
-	return tree
-		.read(path)
-		.split("\n")
-		.filter((line) => line.length > 0)
-		.map((line) => JSON.parse(line) as Row);
-}
-
-function treeDecisions(tree: SourceTree): Decision[] {
-	if (!tree.exists(DECISIONS_PATH)) return [];
-	return (JSON.parse(tree.read(DECISIONS_PATH)) as { decisions: Decision[] })
-		.decisions;
-}
-
-/**
- * The canonical text of every generated set, keyed by its `rebuild/` path.
- * A committed row whose item left the tree stays, retired, when a decision in
- * `rebuild/decisions.json` lists it; an item a decision lists that the tree
- * still has fails the extraction.
- */
+/** The canonical text of every generated set, keyed by its `rebuild/` path. */
 export function universeTexts(tree: SourceTree): Map<string, string> {
 	const out = new Map<string, string>();
-	const decisions = treeDecisions(tree);
 	for (const set of UNIVERSE_SETS) {
 		const fresh = set.extract(tree);
 		if (fresh.length === 0) throw new Error(`${set.name} extracted no items`);
-		const path = `rebuild/${set.file}`;
-		const { rows, findings } = carryRetiredRows({
-			committed: committedRows(tree, path),
-			decisions,
-			fresh,
-			kind: "record",
-			set: set.name,
-		});
-		if (findings.length > 0) {
-			throw new Error(findings.map((f) => f.problem).join("; "));
-		}
-		out.set(path, canonicalJsonl(rows));
+		out.set(`rebuild/${set.file}`, canonicalJsonl(fresh));
 	}
 	return out;
 }

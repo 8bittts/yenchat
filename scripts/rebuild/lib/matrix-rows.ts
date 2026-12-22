@@ -6,7 +6,6 @@
 /** The acceptance sets of the matrix, each row with a `check` and a `reference_evidence`. */
 export const MATRIX_SETS = [
 	"entry-identity",
-	"entry-ide-flags",
 	"entry-privacy",
 	"entry-sessions",
 	"entry-shell-cli",

@@ -11,6 +11,7 @@
 {"doc":"_docs/01-architecture.md","evidence":"source-inspected","heading":"Remote attach","id":"EDH-01-architecture.remote-attach","kind":"h3","owner":"_docs/01-architecture.md"}
 {"doc":"_docs/01-architecture.md","evidence":"source-inspected","heading":"Remote panes","id":"EDH-01-architecture.remote-panes","kind":"lead","owner":"_docs/01-architecture.md"}
 {"doc":"_docs/01-architecture.md","evidence":"source-inspected","heading":"Scrollable Text Surface Alignment","id":"EDH-01-architecture.scrollable-text-surface-alignment","kind":"h3","owner":"_docs/01-architecture.md"}
+{"doc":"_docs/01-architecture.md","evidence":"source-inspected","heading":"Shell integration","id":"EDH-01-architecture.shell-integration","kind":"h3","owner":"_docs/01-architecture.md"}
 {"doc":"_docs/01-architecture.md","evidence":"source-inspected","heading":"Terminal Input Patterns","id":"EDH-01-architecture.terminal-input-patterns","kind":"h3","owner":"_docs/01-architecture.md"}
 {"doc":"_docs/01-architecture.md","evidence":"source-inspected","heading":"Testing","id":"EDH-01-architecture.testing","kind":"h2","owner":"_docs/01-architecture.md"}
 {"doc":"_docs/01-architecture.md","evidence":"source-inspected","heading":"Vendor-Don't-Fork","id":"EDH-01-architecture.vendor-don-t-fork","kind":"h3","owner":"_docs/01-architecture.md"}
@@ -20,25 +21,26 @@
 {"doc":"_docs/02-design-system.md","evidence":"source-inspected","heading":"Maintaining","id":"EDH-02-design-system.maintaining","kind":"h2","owner":"_docs/02-design-system.md"}
 {"doc":"_docs/02-design-system.md","evidence":"source-inspected","heading":"Master Theme Catalog","id":"EDH-02-design-system.master-theme-catalog","kind":"h2","owner":"_docs/02-design-system.md"}
 {"doc":"_docs/02-design-system.md","evidence":"source-inspected","heading":"Master Theme Catalog (Generated)","id":"EDH-02-design-system.master-theme-catalog-generated","kind":"h3","owner":"_docs/02-design-system.md"}
+{"doc":"_docs/02-design-system.md","evidence":"source-inspected","heading":"Native Accent","id":"EDH-02-design-system.native-accent","kind":"h2","owner":"_docs/02-design-system.md"}
 {"doc":"_docs/02-design-system.md","evidence":"source-inspected","heading":"Runtime","id":"EDH-02-design-system.runtime","kind":"h2","owner":"_docs/02-design-system.md"}
 {"doc":"_docs/02-design-system.md","evidence":"source-inspected","heading":"Sources of truth","id":"EDH-02-design-system.sources-of-truth","kind":"h2","owner":"_docs/02-design-system.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"App Changes to Upstream Files","id":"EDH-04-security.app-changes-to-upstream-files","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"AppleScript Vendor Posture","id":"EDH-04-security.applescript-vendor-posture","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Artifact Fingerprint Allowlist (Release Gate)","id":"EDH-04-security.artifact-fingerprint-allowlist-release-gate","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Bundled Binary Inventory (Resources/bin/)","id":"EDH-04-security.bundled-binary-inventory-resources-bin","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Config Default Overrides","id":"EDH-04-security.config-default-overrides","kind":"h3","owner":"_docs/04-security.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Engine Patches","id":"EDH-04-security.engine-patches","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Fail-Closed Gate Contracts (Do Not Regress)","id":"EDH-04-security.fail-closed-gate-contracts-do-not-regress","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Ghostty Feature Baseline","id":"EDH-04-security.ghostty-feature-baseline","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Ghostty Rollback History","id":"EDH-04-security.ghostty-rollback-history","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"High-Priority Watch Items","id":"EDH-04-security.high-priority-watch-items","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"How Tailscale gates it","id":"EDH-04-security.how-tailscale-gates-it","kind":"h3","owner":"_docs/04-security.md"}
-{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"IDE Lifecycle Vendor Posture","id":"EDH-04-security.ide-lifecycle-vendor-posture","kind":"h2","owner":"_docs/04-security.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Optional local usage and wallpaper sources","id":"EDH-04-security.optional-local-usage-and-wallpaper-sources","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Persistent Memory-Leak Hardening (Vendor-Adjacent)","id":"EDH-04-security.persistent-memory-leak-hardening-vendor-adjacent","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Public Documentation Branding","id":"EDH-04-security.public-documentation-branding","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Remote Attach Threat Model","id":"EDH-04-security.remote-attach-threat-model","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Residual risks and non-goals","id":"EDH-04-security.residual-risks-and-non-goals","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Snapshot Metadata (Script-Validated)","id":"EDH-04-security.snapshot-metadata-script-validated","kind":"h2","owner":"_docs/04-security.md"}
-{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Source Patches (apply-overlays.sh anchors)","id":"EDH-04-security.source-patches-apply-overlays-sh-anchors","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Sources of truth","id":"EDH-04-security.sources-of-truth","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Sparkle Executable Pins","id":"EDH-04-security.sparkle-executable-pins","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Swift Overlay Features vs Upstream","id":"EDH-04-security.swift-overlay-features-vs-upstream","kind":"h3","owner":"_docs/04-security.md"}
@@ -57,9 +59,9 @@
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Build Ownership and Toolchain Guardrails","id":"EDH-05-infrastructure.build-ownership-and-toolchain-guardrails","kind":"h2","owner":"_docs/05-infrastructure.md"}
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Bundle Secret Scan","id":"EDH-05-infrastructure.bundle-secret-scan","kind":"h3","owner":"_docs/05-infrastructure.md"}
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"DMG","id":"EDH-05-infrastructure.dmg","kind":"h2","owner":"_docs/05-infrastructure.md"}
+{"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Engine Preparation and Overlay Rules","id":"EDH-05-infrastructure.engine-preparation-and-overlay-rules","kind":"h2","owner":"_docs/05-infrastructure.md"}
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Environment Variables","id":"EDH-05-infrastructure.environment-variables","kind":"h2","owner":"_docs/05-infrastructure.md"}
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Local Build Loops","id":"EDH-05-infrastructure.local-build-loops","kind":"h2","owner":"_docs/05-infrastructure.md"}
-{"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Overlay Rules","id":"EDH-05-infrastructure.overlay-rules","kind":"h2","owner":"_docs/05-infrastructure.md"}
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Public Media Retention","id":"EDH-05-infrastructure.public-media-retention","kind":"h2","owner":"_docs/05-infrastructure.md"}
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Public Web Release Practice","id":"EDH-05-infrastructure.public-web-release-practice","kind":"h2","owner":"_docs/05-infrastructure.md"}
 {"doc":"_docs/05-infrastructure.md","evidence":"source-inspected","heading":"Release Hosting","id":"EDH-05-infrastructure.release-hosting","kind":"h2","owner":"_docs/05-infrastructure.md"}
@@ -80,6 +82,7 @@
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Case 4 — Forced stop failure / watchdog (failure-sensitive)","id":"EDH-09-quality.case-4-forced-stop-failure-watchdog-failure-sensitive","kind":"h4","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Case 5 — Permission revocation while capture/finalization active","id":"EDH-09-quality.case-5-permission-revocation-while-capture-finalization-active","kind":"h4","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Case 6 — Permission change while idle / during insertion drain","id":"EDH-09-quality.case-6-permission-change-while-idle-during-insertion-drain","kind":"h4","owner":"_docs/09-quality.md"}
+{"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Case 7 — Language with no on-device model","id":"EDH-09-quality.case-7-language-with-no-on-device-model","kind":"h4","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Dictation Live Manual Matrix — Runbook + Evidence Template","id":"EDH-09-quality.dictation-live-manual-matrix-runbook-evidence-template","kind":"h2","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Environment prep","id":"EDH-09-quality.environment-prep","kind":"h3","owner":"_docs/09-quality.md"}
 {"doc":"_docs/09-quality.md","evidence":"source-inspected","heading":"Gates","id":"EDH-09-quality.gates","kind":"h2","owner":"_docs/09-quality.md"}
@@ -95,17 +98,18 @@
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Design Decisions","id":"EDH-11-speech-to-text.design-decisions","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Hotkey, Overlay and Menu","id":"EDH-11-speech-to-text.hotkey-overlay-and-menu","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Insertion","id":"EDH-11-speech-to-text.insertion","kind":"h2","owner":"_docs/11-speech-to-text.md"}
-{"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Legacy recognizer","id":"EDH-11-speech-to-text.legacy-recognizer","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Measured, left alone","id":"EDH-11-speech-to-text.measured-left-alone","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Microphone Selection","id":"EDH-11-speech-to-text.microphone-selection","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Permissions","id":"EDH-11-speech-to-text.permissions","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Platform Policy","id":"EDH-11-speech-to-text.platform-policy","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Public claims","id":"EDH-11-speech-to-text.public-claims","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Session Contract","id":"EDH-11-speech-to-text.session-contract","kind":"h2","owner":"_docs/11-speech-to-text.md"}
+{"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Speech Recognition permission","id":"EDH-11-speech-to-text.speech-recognition-permission","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"`SpeechAnalyzer` finalization","id":"EDH-11-speech-to-text.speechanalyzer-finalization","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Startup guards","id":"EDH-11-speech-to-text.startup-guards","kind":"lead","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Translate-on-Dictate","id":"EDH-11-speech-to-text.translate-on-dictate","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Troubleshooting","id":"EDH-11-speech-to-text.troubleshooting","kind":"h2","owner":"_docs/11-speech-to-text.md"}
+{"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Turning It On","id":"EDH-11-speech-to-text.turning-it-on","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/11-speech-to-text.md","evidence":"source-inspected","heading":"Verification","id":"EDH-11-speech-to-text.verification","kind":"h2","owner":"_docs/11-speech-to-text.md"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"`+action` tiers","id":"EDH-12-commands.action-tiers","kind":"lead","owner":"_docs/12-commands.md"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Adding New Commands","id":"EDH-12-commands.adding-new-commands","kind":"h2","owner":"_docs/12-commands.md"}
@@ -113,18 +117,16 @@
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Automation","id":"EDH-12-commands.automation","kind":"h2","owner":"_docs/12-commands.md"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Command Palette Actions","id":"EDH-12-commands.command-palette-actions","kind":"h2","owner":"_docs/12-commands.md"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Keyboard Shortcuts","id":"EDH-12-commands.keyboard-shortcuts","kind":"h2","owner":"_docs/12-commands.md"}
-{"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Remote targets","id":"EDH-12-commands.remote-targets","kind":"lead","owner":"_docs/12-commands.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Shell Integration","id":"EDH-12-commands.shell-integration","kind":"h2","owner":"_docs/12-commands.md"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Shortcuts (`macos-shortcuts`)","id":"EDH-12-commands.shortcuts-macos-shortcuts","kind":"lead","owner":"_docs/12-commands.md"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Sources of truth","id":"EDH-12-commands.sources-of-truth","kind":"h2","owner":"_docs/12-commands.md"}
-{"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"State and trust","id":"EDH-12-commands.state-and-trust","kind":"lead","owner":"_docs/12-commands.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Sync rule","id":"EDH-12-commands.sync-rule","kind":"lead","owner":"_docs/12-commands.md"}
 {"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"Terminal Commands","id":"EDH-12-commands.terminal-commands","kind":"h2","owner":"_docs/12-commands.md"}
-{"doc":"_docs/12-commands.md","evidence":"source-inspected","heading":"`yen ide`","id":"EDH-12-commands.yen-ide","kind":"h2","owner":"_docs/12-commands.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"About","id":"EDH-13-desktop-features.about","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Agent worktrees","id":"EDH-13-desktop-features.agent-worktrees","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Applying changes","id":"EDH-13-desktop-features.applying-changes","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Background image scope","id":"EDH-13-desktop-features.background-image-scope","kind":"lead","owner":"_docs/13-desktop-features.md"}
+{"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Build Notification Stream","id":"EDH-13-desktop-features.build-notification-stream","kind":"h2","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Chromatic window border","id":"EDH-13-desktop-features.chromatic-window-border","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Closing a remote pane","id":"EDH-13-desktop-features.closing-a-remote-pane","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Cmd + V","id":"EDH-13-desktop-features.cmd-v","kind":"lead","owner":"_docs/13-desktop-features.md"}
@@ -142,13 +144,11 @@
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Lifetime and memory","id":"EDH-13-desktop-features.lifetime-and-memory","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Optional menu and desktop features","id":"EDH-13-desktop-features.optional-menu-and-desktop-features","kind":"h3","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Performance guardrails","id":"EDH-13-desktop-features.performance-guardrails","kind":"lead","owner":"_docs/13-desktop-features.md"}
-{"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Permission onboarding","id":"EDH-13-desktop-features.permission-onboarding","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Quick Terminal","id":"EDH-13-desktop-features.quick-terminal","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Remote pane labels","id":"EDH-13-desktop-features.remote-pane-labels","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Reset","id":"EDH-13-desktop-features.reset","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Restoration","id":"EDH-13-desktop-features.restoration","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Scratchpad","id":"EDH-13-desktop-features.scratchpad","kind":"lead","owner":"_docs/13-desktop-features.md"}
-{"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Screenshot","id":"EDH-13-desktop-features.screenshot","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Session state in tabs","id":"EDH-13-desktop-features.session-state-in-tabs","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Settings","id":"EDH-13-desktop-features.settings","kind":"h2","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Settings hitch benchmark","id":"EDH-13-desktop-features.settings-hitch-benchmark","kind":"h3","owner":"_docs/13-desktop-features.md"}
@@ -159,7 +159,7 @@
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Status","id":"EDH-13-desktop-features.status","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Tab Sidebar","id":"EDH-13-desktop-features.tab-sidebar","kind":"lead","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Terminal Behavior","id":"EDH-13-desktop-features.terminal-behavior","kind":"h2","owner":"_docs/13-desktop-features.md"}
-{"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Welcome banner","id":"EDH-13-desktop-features.welcome-banner","kind":"lead","owner":"_docs/13-desktop-features.md"}
+{"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Updates","id":"EDH-13-desktop-features.updates","kind":"h3","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Window Rules","id":"EDH-13-desktop-features.window-rules","kind":"h2","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/13-desktop-features.md","evidence":"source-inspected","heading":"Workspace Panels","id":"EDH-13-desktop-features.workspace-panels","kind":"h2","owner":"_docs/13-desktop-features.md"}
 {"doc":"_docs/14-file-browser.md","evidence":"source-inspected","heading":"Configuration","id":"EDH-14-file-browser.configuration","kind":"h2","owner":"_docs/14-file-browser.md"}
@@ -187,7 +187,6 @@
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Agent token usage","id":"EDH-manual.agent-token-usage","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Attach to a session on another Mac","id":"EDH-manual.attach-to-a-session-on-another-mac","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Back up config.yen before resetting terminal settings:","id":"EDH-manual.back-up-config-yen-before-resetting-terminal-settings","kind":"manual-heading","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Before you start","id":"EDH-manual.before-you-start","kind":"manual-heading","owner":"_docs/12-commands.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Browse files","id":"EDH-manual.browse-files","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Change a setting","id":"EDH-manual.change-a-setting","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"CLI commands:","id":"EDH-manual.cli-commands","kind":"manual-heading","owner":"_docs/12-commands.md"}
@@ -198,14 +197,11 @@
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Experimental moving wallpaper","id":"EDH-manual.experimental-moving-wallpaper","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"File Browser","id":"EDH-manual.file-browser","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Get Started","id":"EDH-manual.get-started","kind":"manual-section","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"IDE Workflows","id":"EDH-manual.ide-workflows","kind":"manual-section","owner":"_docs/12-commands.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Install YEN","id":"EDH-manual.install-yen","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Keep notes in the scratchpad","id":"EDH-manual.keep-notes-in-the-scratchpad","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Keyboard shortcuts:","id":"EDH-manual.keyboard-shortcuts","kind":"manual-heading","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Local Git changes","id":"EDH-manual.local-git-changes","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"macOS Automation","id":"EDH-manual.macos-automation","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Manage running sessions","id":"EDH-manual.manage-running-sessions","kind":"manual-steps","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Native and isolated","id":"EDH-manual.native-and-isolated","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Persistent Sessions","id":"EDH-manual.persistent-sessions","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Remote sessions","id":"EDH-manual.remote-sessions","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"See today's token usage","id":"EDH-manual.see-today-s-token-usage","kind":"manual-steps","owner":"_docs/12-commands.md"}
@@ -214,7 +210,6 @@
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Speech-to-Text","id":"EDH-manual.speech-to-text","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Split Pane Labels","id":"EDH-manual.split-pane-labels","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Split the window","id":"EDH-manual.split-the-window","kind":"manual-steps","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Start with project status:","id":"EDH-manual.start-with-project-status","kind":"manual-heading","owner":"_docs/12-commands.md","reason":"2.000 ships without the IDE features, so this surface is gone and has no contract left to test (_docs/00-foundation.md#decisions).","retirement":"ide-removal","status":"not-applicable"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Tab Sidebar","id":"EDH-manual.tab-sidebar","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Troubleshooting","id":"EDH-manual.troubleshooting","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Use the tab sidebar","id":"EDH-manual.use-the-tab-sidebar","kind":"manual-steps","owner":"_docs/12-commands.md"}

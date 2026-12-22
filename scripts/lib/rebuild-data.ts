@@ -13,18 +13,11 @@ import {
 } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
 import { join, relative } from "node:path";
-import {
-	type Decision,
-	decisionTableFindings,
-	readDecisions,
-	retirementFindings,
-} from "./rebuild-decisions";
 
 export const REBUILD_DIR = "rebuild";
 export const REGISTRY_PATH = "rebuild/sets.json";
 
 export const EVIDENCE = ["executed", "source-inspected", "unverified"] as const;
-export const DISPOSITIONS = ["keep", "replace", "retire"] as const;
 export const CHECKS = ["automated", "signed-app", "hardware", "human"] as const;
 export const STATUSES = [
 	"pending",
@@ -33,7 +26,7 @@ export const STATUSES = [
 	"blocked",
 	"not-applicable",
 ] as const;
-export const KINDS = ["acceptance", "inventory", "record"] as const;
+export const KINDS = ["acceptance", "record"] as const;
 
 const COMMON_FIELDS = ["id", "owner", "evidence"];
 const ACCEPTANCE_FIELDS = [
@@ -339,9 +332,6 @@ function checkCommon(
 	if ("evidence" in row) {
 		findings.push(...checkEnum(row, "evidence", EVIDENCE, where));
 	}
-	if ("disposition" in row || spec.kind === "inventory") {
-		findings.push(...checkEnum(row, "disposition", DISPOSITIONS, where));
-	}
 	return findings;
 }
 
@@ -393,12 +383,10 @@ export function validateRow(
 	spec: RowSetSpec,
 	where: string,
 	repoRoot: string,
-	decisions: Decision[] = [],
 ): Finding[] {
 	const findings = checkCommon(row, spec, where, repoRoot);
 	if (spec.kind === "acceptance") findings.push(...checkAcceptance(row, where));
 	findings.push(...checkDeclared(row, spec, where));
-	findings.push(...retirementFindings(row, spec, where, decisions));
 	return findings;
 }
 
@@ -448,7 +436,6 @@ function checkOrder(rows: Row[], where: string): Finding[] {
 export function validateRowSetFile(
 	repoRoot: string,
 	spec: RowSetSpec,
-	decisions: Decision[] = readDecisions(repoRoot),
 ): { rows: Row[]; findings: Finding[] } {
 	const path = join(repoRoot, REBUILD_DIR, spec.file);
 	const where = `${REBUILD_DIR}/${spec.file}`;
@@ -459,9 +446,7 @@ export function validateRowSetFile(
 	if (rows.length === 0) findings.push({ where, problem: "empty row set" });
 	findings.push(...checkOrder(rows, where));
 	rows.forEach((row, index) => {
-		findings.push(
-			...validateRow(row, spec, `${where}:${index + 1}`, repoRoot, decisions),
-		);
+		findings.push(...validateRow(row, spec, `${where}:${index + 1}`, repoRoot));
 	});
 	return { rows, findings };
 }
@@ -573,12 +558,8 @@ export function validateRebuildData(
 	}
 	const registry = readRegistry(repoRoot);
 	const findings = checkRegistry(repoRoot, registry);
-	const decisions = readDecisions(repoRoot);
-	findings.push(
-		...decisionTableFindings(repoRoot, decisions, registry.sets ?? []),
-	);
 	for (const spec of registry.sets ?? []) {
-		const result = validateRowSetFile(repoRoot, spec, decisions);
+		const result = validateRowSetFile(repoRoot, spec);
 		sets.set(spec.name, result.rows);
 		findings.push(...result.findings);
 	}
