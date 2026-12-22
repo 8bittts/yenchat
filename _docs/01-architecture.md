@@ -225,7 +225,7 @@ YEN never runs the Tailscale CLI or ssh for discovery at launch or in the backgr
   In the command palette that is Hosts intent, not the palette itself: the palette is a Hosts surface only while its query passes `RemoteHostsIntent` (a word that starts `hosts` with at least three characters, or the whole word `remote`, `ssh` or `tailscale`; `rem` or `tail` on the way to `remove` or another command does not count).
   Opening the palette for anything else starts nothing.
 - The first visible surface refreshes when the last refresh started 30 seconds ago or more, then a 30-second timer refreshes while any surface stays visible.
-  The last surface to hide invalidates the timer, so with no surface visible the store holds no timer and starts no process (`RemoteHostsStoreTests`).
+  The last surface to hide invalidates the timer, so with no surface visible the store holds no timer and starts no refresh (`RemoteHostsStoreTests`).
 - An explicit refresh (the palette's Hosts rows) runs at once.
   A refresh in flight is reused, never stacked; one that is running when the surface hides finishes, because each process has its own deadline.
 - Offline peers are never contacted.

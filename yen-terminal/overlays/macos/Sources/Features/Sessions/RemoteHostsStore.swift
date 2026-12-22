@@ -9,14 +9,14 @@ protocol RemoteHostsTimer: AnyObject {
 extension Timer: RemoteHostsTimer {}
 
 /// The Tailscale status, the user's other Macs, and each Mac's sessions, for
-/// the Hosts surfaces (the command palette now, the tab sidebar later).
+/// the Hosts surfaces, the command palette and the tab sidebar.
 ///
 /// Privacy and cost rule (_docs/01-architecture.md -> Persistent sessions ->
 /// Hosts store): YEN never runs the Tailscale CLI or ssh at launch or in the
 /// background. Discovery runs only while a Hosts surface is visible (when it
 /// appears and data is older than `freshness`, then every `interval`) and on
 /// an explicit refresh. With no surface visible the store holds no timer and
-/// starts no process.
+/// starts no refresh; one that already runs still lists the Macs it found.
 @MainActor
 final class RemoteHostsStore: ObservableObject {
     static let shared = RemoteHostsStore()
@@ -114,7 +114,7 @@ final class RemoteHostsStore: ObservableObject {
     }
 
     /// A Hosts surface closed. The last one stops the timer; a refresh already
-    /// running finishes, because its processes have their own deadlines.
+    /// running finishes, because each of its processes has its own deadline.
     func surfaceDidDisappear(_ surface: AnyObject) {
         surfaceDidDisappear(id: ObjectIdentifier(surface))
     }
