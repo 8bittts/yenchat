@@ -7,9 +7,9 @@ import { swiftBlock } from "./fixtures/swift-block";
 // The build notification stream (`com.yenchat.yen.buildNotification`) has one
 // machine-wide observer. Its delivery feeds both the managed notification
 // (banner, the one alert sound, the click that focuses `surface_id`) and the
-// Tab Sidebar's 120-second build status, which does no work until the sidebar
-// has been shown. These are source contracts, read from the overlay because
-// nothing compiles here.
+// Tab Sidebar's 120-second build status. The senders are shell scripts, so only
+// a text check proves that both sides use one name. TabSidebarMetadataTests
+// proves the store.
 
 const repoRoot = process.cwd();
 const macos = join(repoRoot, "yen-terminal/overlays/macos");
@@ -55,34 +55,16 @@ describe("one observer for the build notification stream", () => {
 		);
 	});
 
-	test("the sidebar status does no work before the sidebar first reads it", () => {
-		const record = swiftBlock(
-			store,
-			"func record(_ notification: Notification)",
+	test("each tool that posts the stream uses the name the app observes", () => {
+		const name = "com.yenchat.yen.buildNotification";
+		expect(read("Sources/YEN/YENCustomNotifications.swift")).toContain(
+			`static let build = "${name}"`,
 		);
-		expect(record.indexOf("guard isReading else { return }")).toBeGreaterThan(
-			0,
-		);
-		expect(record.indexOf("guard isReading")).toBeLessThan(
-			record.indexOf("ServiceNotificationEnvelope.decode"),
-		);
-		const signal = swiftBlock(store, "func signal(for surfaceID: UUID?)");
-		expect(signal).toContain("isReading = true");
-		expect(store).toContain(
-			"private static let signalExpiry: TimeInterval = 120",
-		);
-		expect(
-			read("Sources/Features/TabSidebar/TabSidebarController.swift"),
-		).not.toContain("TabSidebarBuildStatusStore.shared.setup()");
-	});
-
-	test("native tests feed the store directly", () => {
-		const tests = read("Tests/Settings/TabSidebarMetadataTests.swift");
-		expect(tests).not.toContain("registerObserver:");
-		expect(tests).toContain(
-			"buildStatusStoreIgnoresBuildsUntilTheSidebarFirstReads",
-		);
-		expect(tests).toContain(".record(");
+		for (const rel of [
+			".claude/hooks/notify-complete.sh",
+			"scripts/lib/zip-notify.sh",
+		])
+			expect(readFileSync(join(repoRoot, rel), "utf8"), rel).toContain(name);
 	});
 
 	test("the owner doc states the stream's contract", () => {
