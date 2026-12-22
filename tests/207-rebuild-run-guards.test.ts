@@ -28,6 +28,7 @@ import {
 	SHARED_MAC_ENV,
 } from "../scripts/rebuild/lib/isolated-launch";
 import { OPERATOR_ROOTS } from "../scripts/rebuild/lib/operator-state";
+import { singleBackendPlan } from "../scripts/rebuild/lib/run-guard";
 import {
 	leftovers,
 	TOKEN_VARIABLE,
@@ -792,6 +793,46 @@ describe("the plan guard refuses a plan before anything starts", () => {
 		]);
 	});
 
+	test("a file the fixture config includes cannot turn the update feed on", () => {
+		const p = plan("p-include-feed");
+		const { config, fixture_home } = at(p, reference);
+		const extra = join(fixture_home, "extra");
+		writeFileSync(
+			config,
+			`${readFileSync(config, "utf8")}config-file = ${extra}\n`,
+		);
+		writeFileSync(extra, "auto-update = download\n");
+		expect(planProblems(p, needs)).toEqual([
+			`reference: config-file ${extra} does not keep auto-update = off`,
+		]);
+		writeFileSync(extra, "auto-update = off\nfont-size = 17\n");
+		expect(planProblems(p, needs)).toEqual([]);
+	});
+
+	test("a fixture home that holds the operator's home is refused", () => {
+		const p = plan("p-parent");
+		const ref = at(p, reference);
+		p.operator_home = folder("p-parent", "reference", "operator");
+		expect(planProblems(p, needs)).toEqual([
+			`reference: fixture home ${ref.fixture_home} and the operator's home overlap`,
+		]);
+	});
+
+	test("a link to the installed app is refused", () => {
+		const p = plan("p-installed");
+		const installed = folder(
+			"p-installed",
+			"operator-home",
+			"Applications/YEN.app",
+		);
+		const link = join(base, "p-installed", "Copy.app");
+		symlinkSync(installed, link);
+		at(p, candidate).bundle = link;
+		expect(planProblems(p, needs)).toEqual([
+			`candidate: bundle ${link} is the installed app`,
+		]);
+	});
+
 	test("an environment missing a shared-Mac variable is refused", () => {
 		const p = plan("p-env");
 		const { XDG_STATE_HOME: _, ...rest } = at(p, reference).env;
@@ -922,6 +963,60 @@ describe("one entry point runs every guard", () => {
 		expect(
 			runCli(["after", "--state", join(base, "c-bad", "none.json")]).stderr,
 		).toContain("no state file");
+	});
+});
+
+describe("the options of the guard's entry point", () => {
+	const cli = join(root, "scripts/rebuild/15-run-guard.ts");
+
+	/** `before` on a clean plan, with TMPDIR at a folder of its own. */
+	function before(dir: string, ...options: string[]) {
+		const plan = singleBackendPlan(
+			"candidate",
+			join(base, dir, "Candidate.app"),
+			folder(dir, "fx"),
+			folder(dir, "home"),
+		);
+		const planFile = join(base, dir, "plan.json");
+		const state = join(base, dir, "state.json");
+		writeFileSync(planFile, JSON.stringify(plan));
+		const args = ["before", "--plan", planFile, "--state", state, ...options];
+		const result = spawnSync(process.execPath, [cli, ...args], {
+			cwd: root,
+			encoding: "utf8",
+			env: {
+				PATH: process.env.PATH ?? "/usr/bin:/bin",
+				NODE_ENV: "test",
+				TMPDIR: folder(dir, "moved"),
+			},
+		});
+		return { state, status: result.status, stderr: result.stderr };
+	}
+
+	test("the canary stands in Foundation's temporary folder, which TMPDIR does not move", () => {
+		const temporary = folder("e-canary", "T");
+		const { state, stderr } = before("e-canary", "--temporary-dir", temporary);
+		expect(stderr).toBe("");
+		const { writes } = JSON.parse(readFileSync(state, "utf8")) as {
+			writes: WriteState;
+		};
+		const canary = writes.canaries.find((c) => c.label === "temporary-files");
+		expect(dirname(String(canary?.path))).toBe(realpathSync(temporary));
+		removeWatched(writes);
+	});
+
+	test("a quiet window that is no number of seconds is refused, not skipped", () => {
+		const temporary = folder("e-quiet", "T");
+		const run = before(
+			"e-quiet",
+			"--temporary-dir",
+			temporary,
+			"--quiet",
+			"1m",
+		);
+		expect(run.status).toBe(1);
+		expect(run.stderr).toContain("--quiet needs a number of seconds");
+		expect(existsSync(run.state)).toBe(false);
 	});
 });
 
