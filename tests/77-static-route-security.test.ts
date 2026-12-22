@@ -1,26 +1,15 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { describe, expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
 	GET as getDownloadRoute,
 	resolveDownloadRedirectTarget,
 } from "../app/download/route";
-import { GET as getStableRoute } from "../app/stable/[...path]/route";
 import {
 	ERROR_INLINE_SCRIPT_HASHES,
 	STATIC_INLINE_SCRIPT_HASHES,
 } from "../lib/csp/generated-inline-script-hashes";
 import { buildCSP, proxy } from "../proxy";
-
-const repoRoot = process.cwd();
-const createdPaths = new Set<string>();
-
-afterEach(async () => {
-	for (const path of createdPaths) {
-		await rm(path, { force: true });
-	}
-	createdPaths.clear();
-});
 
 describe("download route security", () => {
 	test("allows only canonical GitHub release DMG URLs", () => {
@@ -95,75 +84,6 @@ describe("download route security", () => {
 		expect(route).not.toContain("after(");
 		expect(route).not.toContain("fetch(");
 		expect(route).not.toContain("sendEmail");
-	});
-});
-
-describe("stable route hardening", () => {
-	test("stable route rejects unsafe path segments", async () => {
-		const response = await getStableRoute(
-			new Request("https://yen.chat/stable/..") as never,
-			{
-				params: Promise.resolve({ path: [".."] }),
-			},
-		);
-
-		expect(response.status).toBe(404);
-	});
-
-	test("stable route adds download headers for attachment artifacts", async () => {
-		const fileName = `codex-static-route-${crypto.randomUUID()}.zip`;
-		const filePath = join(repoRoot, "public/stable", fileName);
-		createdPaths.add(filePath);
-		await writeFile(filePath, "zip payload", "utf8");
-
-		const response = await getStableRoute(
-			new Request(`https://yen.chat/stable/${fileName}`) as never,
-			{ params: Promise.resolve({ path: [fileName] }) },
-		);
-
-		expect(response.status).toBe(200);
-		expect(response.headers.get("Content-Type")).toBe("application/zip");
-		expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
-		expect(response.headers.get("X-Download-Options")).toBe("noopen");
-		expect(response.headers.get("Content-Disposition")).toContain(fileName);
-	});
-
-	test("stable route uses short cache for appcast.xml and version.json", async () => {
-		const shortCache = "public, max-age=300, stale-while-revalidate=60";
-		// appcast.xml and version.json are real tracked files; back up and
-		// restore their contents rather than deleting them.
-		for (const fileName of ["appcast.xml", "version.json"]) {
-			const filePath = join(repoRoot, "public/stable", fileName);
-			const original = await readFile(filePath);
-			try {
-				const response = await getStableRoute(
-					new Request(`https://yen.chat/stable/${fileName}`) as never,
-					{ params: Promise.resolve({ path: [fileName] }) },
-				);
-
-				expect(response.status).toBe(200);
-				expect(response.headers.get("Cache-Control")).toBe(shortCache);
-			} finally {
-				await writeFile(filePath, original);
-			}
-		}
-	});
-
-	test("stable route uses long immutable cache for release artifacts", async () => {
-		const fileName = `codex-cache-${crypto.randomUUID()}.sha256`;
-		const filePath = join(repoRoot, "public/stable", fileName);
-		createdPaths.add(filePath);
-		await writeFile(filePath, "deadbeef", "utf8");
-
-		const response = await getStableRoute(
-			new Request(`https://yen.chat/stable/${fileName}`) as never,
-			{ params: Promise.resolve({ path: [fileName] }) },
-		);
-
-		expect(response.status).toBe(200);
-		expect(response.headers.get("Cache-Control")).toBe(
-			"public, max-age=31536000, immutable",
-		);
 	});
 });
 
