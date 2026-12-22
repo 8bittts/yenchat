@@ -118,12 +118,16 @@ echo ""
 echo "[5/5] Applying safe fixes..."
 if [[ -n "$invalid_cli_entries" ]]; then
     backup_file="${config_file}.backup.$(date +%Y%m%d-%H%M%S)"
-    cp "$config_file" "$backup_file"
-    sed -i '' '/^cli:/d' "$config_file"
-    echo "  ✓ Removed invalid 'cli:' entries from config.yen"
-    echo "  ✓ Backup created: $backup_file"
-    applied_fix=1
-    needs_reload=1
+    if ! cp "$config_file" "$backup_file"; then
+        echo "  ✗ Could not back up config.yen, so nothing was changed"
+    elif ! sed -i '' '/^cli:/d' "$config_file"; then
+        echo "  ✗ Could not edit $config_file; remove its 'cli:' lines by hand"
+    else
+        echo "  ✓ Removed invalid 'cli:' entries from config.yen"
+        echo "  ✓ Backup created: $backup_file"
+        applied_fix=1
+        needs_reload=1
+    fi
 else
     echo "  i No safe automatic file fixes were needed"
     echo "  i Shell wrapper/path changes remain opt-in because they depend on whether you want YEN in external shells"
