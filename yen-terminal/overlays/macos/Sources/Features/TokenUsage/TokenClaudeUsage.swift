@@ -1,14 +1,15 @@
 import Foundation
 
-/// Claude Code keeps its per-model weekly limits, such as Fable, only in its usage cache
-/// (`~/.claude.json` `cachedUsageUtilization`) and writes that cache only when it fetches usage; its
-/// statusline carries the plan-wide windows alone. While Claude Plan Limits is on, YEN asks the
-/// installed Claude Code for usage, then reads the cache as before (`TokenLocalPlans.claude`).
+/// Claude Code keeps its limits in its usage cache (`~/.claude.json` `cachedUsageUtilization`) and
+/// writes that cache only when it fetches usage. While Claude Plan Limits is on, YEN asks the
+/// installed Claude Code for usage, then reads the cache again (`TokenLocalPlans.claude`).
 /// It asks with a control request on standard input and passes no prompt, so no version of Claude
 /// Code can turn the run into a model request; one that does not know the request answers with an
 /// error. Claude Code signs in and makes the request itself: YEN reads no credential, opens no
 /// connection and keeps nothing of the answer but whether it succeeded.
 enum TokenClaudeUsage {
+    /// The Claude Plan Limits switch in Settings, off until the user turns it on.
+    static let enabledKey = "com.yenchat.yen.tokenUsage.claudeLimits"
     /// The shortest time between two runs the menu starts by itself, and the newest cache it refreshes.
     static let interval: TimeInterval = 900
     /// The same floor when the user asks with Refresh.
@@ -40,7 +41,7 @@ enum TokenClaudeUsage {
     }
 
     enum Outcome: Equatable, Sendable {
-        /// Plan Limits is off, no limits were ever saved, or the last fetch is recent enough.
+        /// The last run or the last fetch is recent enough.
         case notDue
         /// No Claude Code CLI was found.
         case unavailable
@@ -66,12 +67,8 @@ enum TokenClaudeUsage {
         return candidatePaths(home: home).first(where: isExecutable)
     }
 
-    /// A run is due when Claude Plan Limits is on, the statusline block has saved limits at least
-    /// once (so the account has plan limits), and neither the last run nor Claude Code's own last
-    /// fetch is newer than `minimum`.
+    /// A run is due when neither the last run nor Claude Code's own last fetch is newer than `minimum`.
     static func isDue(home: URL, now: Date, lastRun: Date?, minimum: TimeInterval) -> Bool {
-        guard TokenClaudeLimits.state(home: home) == .active,
-              FileManager.default.fileExists(atPath: TokenClaudeLimits.capture(home: home).path) else { return false }
         for stamp in [lastRun, TokenLocalPlans.claude(home: home)?.date] {
             if let stamp, (0..<minimum).contains(now.timeIntervalSince(stamp)) { return false }
         }
@@ -88,7 +85,9 @@ enum TokenClaudeUsage {
 
     /// Starts Claude Code in YEN's own state folder, so the run loads no project's instructions.
     static let run: Runner = { executable, home in
-        let folder = TokenClaudeLimits.capture(home: home).deletingLastPathComponent()
+        let folder = TokenUsageReport.url(home: home).deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
         let outcome = await HelperProcess.run(executable, arguments, environment: HelperProcess.environment(),
                                                 directory: folder, input: Data(request.utf8), timeout: timeout)
         return outcome.status == 0 && answered(outcome.stdout)

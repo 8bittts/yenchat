@@ -26,6 +26,8 @@ final class TokenUsageMenu: NSObject {
     private var poll: Task<Void, Never>?
     /// Asks Claude Code to fetch usage; the test host passes none, so a suite never starts the CLI.
     private let fetchUsage: TokenClaudeUsage.Runner?
+    /// Whether Claude Plan Limits is on, asked before each fetch.
+    private let claudeLimitsOn: () -> Bool
     private var usageRun: Task<Void, Never>?
     private var lastUsageRun: Date?
     /// Claude Code wrote records since its usage was last fetched, so its plan percentages moved.
@@ -53,12 +55,14 @@ final class TokenUsageMenu: NSObject {
          alert: (@MainActor ([TokenLimitAlerts.Alert]) -> Void)? = TokenUsageMenu.liveAlert,
          report: URL? = TokenUsageMenu.liveReport,
          connection: TokenPlanConnection? = nil,
-         fetchUsage: TokenClaudeUsage.Runner? = TokenUsageMenu.liveUsage) {
+         fetchUsage: TokenClaudeUsage.Runner? = TokenUsageMenu.liveUsage,
+         claudeLimitsOn: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: TokenClaudeUsage.enabledKey) }) {
         self.index = index
         self.alert = alert
         self.report = report
         self.connection = connection ?? TokenPlanConnection()
         self.fetchUsage = fetchUsage
+        self.claudeLimitsOn = claudeLimitsOn
         super.init()
         item.autosaveName = "YENTokenUsage"
         item.isVisible = true
@@ -285,7 +289,7 @@ final class TokenUsageMenu: NSObject {
     /// Asks Claude Code to fetch usage when its cache is old (`TokenClaudeUsage`), then reads
     /// Claude's plan readings again. Without Refresh it runs only after Claude Code wrote records.
     private func refreshClaudeUsage(manual: Bool) {
-        guard active, usageRun == nil, let fetchUsage, manual || claudeChanged else { return }
+        guard active, usageRun == nil, let fetchUsage, claudeLimitsOn(), manual || claudeChanged else { return }
         let home = index.home, last = lastUsageRun
         let minimum = manual ? TokenClaudeUsage.manualInterval : TokenClaudeUsage.interval
         let run = Task.detached(priority: .utility) {
@@ -348,7 +352,7 @@ final class TokenUsageMenu: NSObject {
             var plans: [TokenTool: [TokenPlanMeter]] = [:]
             for tool in tools {
                 switch tool {
-                case .claude: plans[tool] = TokenClaudeLimits.meters(home: index.home, now: Date())
+                case .claude: plans[tool] = TokenLocalPlans.claude(home: index.home)?.meters ?? []
                 case .codex: plans[tool] = (try? index.latestCodexPlan()) ?? []
                 case .grok: plans[tool] = TokenLocalPlans.grok(home: index.home, now: Date())
                 case .openCode: break

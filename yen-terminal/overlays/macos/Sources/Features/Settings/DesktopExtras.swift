@@ -101,46 +101,15 @@ struct LimitAlertsPreference: View {
     }
 }
 
-/// Claude Code shows its live plan limits only to its statusline command, so this adds or
-/// removes YEN's marked block in that script (`TokenClaudeLimits`). The script is the state.
-/// While the block is there, the token menu also asks Claude Code for usage (`TokenClaudeUsage`).
+/// Lets the token menu ask Claude Code for usage in the background (`TokenClaudeUsage`).
 struct ClaudePlanLimitsPreference: View {
-    /// The home folder whose script the row changes. A test host starts with none,
-    /// so a suite never edits the script of the person who runs it.
-    static var scriptHome: URL? = isRunningUnderXCTest() ? nil : FileManager.default.homeDirectoryForCurrentUser
-
-    /// Reset All Settings takes YEN's block out of the script.
-    static func reset() {
-        if let scriptHome { try? TokenClaudeLimits.uninstall(home: scriptHome) }
-    }
-
-    private let home = FileManager.default.homeDirectoryForCurrentUser
-    @State private var state = TokenClaudeLimits.State.unavailable
-    @State private var failed = false
-
+    @AppStorage(TokenClaudeUsage.enabledKey) private var enabled = false
     var body: some View {
-        Toggle(isOn: Binding(get: { state == .active }, set: change)) {
-            SettingsStudioLabel(title: "Claude Plan Limits", hint: hint)
+        Toggle(isOn: $enabled) {
+            SettingsStudioLabel(title: "Claude Plan Limits",
+                                hint: "Ask Claude Code for your limits in the background.")
         }
-        .disabled(state == .unavailable)
         .accessibilityLabel("Claude Plan Limits")
-        .onAppear { state = TokenClaudeLimits.state(home: home) }
-    }
-
-    private var hint: String {
-        if failed { return "YEN could not change your Claude Code statusline script." }
-        if state == .unavailable {
-            return "Needs a Claude Code statusline script that reads its input, such as input=$(cat)."
-        }
-        return "Adds a marked block to your Claude Code statusline script that saves Claude’s live limits, and asks Claude Code in the background for per-model limits such as Fable."
-    }
-
-    private func change(_ on: Bool) {
-        do {
-            if on { try TokenClaudeLimits.install(home: home) } else { try TokenClaudeLimits.uninstall(home: home) }
-            failed = false
-        } catch { failed = true }
-        state = TokenClaudeLimits.state(home: home)
     }
 }
 

@@ -55,27 +55,15 @@ struct SettingsShellControlsTests {
         }
     }
 
-    @Test func resetAllSettingsTakesTheBlockOutOfTheClaudeStatusLine() throws {
+    @Test func resetAllSettingsTurnsClaudePlanLimitsOff() throws {
         try withIsolatedShellControlsContext { controller, _ in
-            let home = FileManager.default.temporaryDirectory.appendingPathComponent("reset-" + UUID().uuidString)
-            let claude = home.appendingPathComponent(".claude")
-            try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
-            ClaudePlanLimitsPreference.scriptHome = home
-            defer {
-                ClaudePlanLimitsPreference.scriptHome = nil
-                try? FileManager.default.removeItem(at: home)
-            }
-            let settings = #"{"statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh"}}"#
-            try settings.write(to: claude.appendingPathComponent("settings.json"), atomically: true, encoding: .utf8)
-            let script = claude.appendingPathComponent("statusline.sh")
-            let original = "input=$(cat)\nprintf '%s' \"$input\"\n"
-            try original.write(to: script, atomically: true, encoding: .utf8)
-            try TokenClaudeLimits.install(home: home)
-            #expect(TokenClaudeLimits.state(home: home) == .active)
+            let defaults = UserDefaults.standard, saved = defaults.object(forKey: TokenClaudeUsage.enabledKey)
+            defer { defaults.set(saved, forKey: TokenClaudeUsage.enabledKey) }
+            defaults.set(true, forKey: TokenClaudeUsage.enabledKey)
 
             controller.resetAllSettingsToDefaultsForTesting()
 
-            #expect(try String(contentsOf: script, encoding: .utf8) == original)
+            #expect(!defaults.bool(forKey: TokenClaudeUsage.enabledKey))
         }
     }
 

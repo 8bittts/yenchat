@@ -1533,7 +1533,7 @@ final class SettingsController {
                 DesktopExtras.shared.setUsage(false)
                 TokenMenuDisplay.reset()
                 TokenPlanConnection.reset()
-                ClaudePlanLimitsPreference.reset()
+                UserDefaults.standard.removeObject(forKey: TokenClaudeUsage.enabledKey)
                 TokenLimitAlerts.reset()
                 DesktopExtras.shared.setWallpaper(false)
                 try? TerminalBackgroundImageStore.cleanupManagedImages()
