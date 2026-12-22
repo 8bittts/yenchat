@@ -52,7 +52,7 @@ const { HomeClient } = await import("@/app/home-client");
 const { ManualChapters } = await import("@/app/docs/docs-client");
 const { OperatorGuide } = await import("@/components/home/operator-guide");
 const { TermsPageClient } = await import("@/app/terms/terms-client");
-const { NotFoundClient } = await import("@/app/not-found-client");
+const { default: NotFound } = await import("@/app/not-found");
 const { default: ReleaseNotesPage } = await import("@/app/blog/releases/page");
 const { default: BlogIndexPage } = await import("@/app/blog/page");
 const { getBlogWeeks } = await import("@/lib/blog-weeks");
@@ -592,7 +592,7 @@ describe("public web surface render smoke", () => {
 	});
 
 	test("not-found page renders without throwing", async () => {
-		await render(<NotFoundClient />);
+		await render(<NotFound />);
 		expect(document.querySelector("h1")).toBeTruthy();
 	});
 
