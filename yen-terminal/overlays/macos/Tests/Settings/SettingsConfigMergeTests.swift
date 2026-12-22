@@ -1948,14 +1948,9 @@ struct SettingsConfigMergeTests {
     /// Settings is closed.
     @Test func aReloadWhileSettingsIsClosedReadsTheConfigValues() throws {
         let controller = SettingsController.shared
-        let originalHook = controller.testThemeNameOnConfigReload
         controller.hide()
         let fixture = try makeRawPreservationFixture(controller, contents: "copy-on-select = both\n")
-        defer {
-            controller.testThemeNameOnConfigReload = originalHook
-            fixture.restore()
-        }
-        controller.testThemeNameOnConfigReload = nil
+        defer { fixture.restore() }
         #expect(controller.copyOnSelect)
 
         let edited = "copy-on-select = false\nbackground-opacity = 0.5\n"

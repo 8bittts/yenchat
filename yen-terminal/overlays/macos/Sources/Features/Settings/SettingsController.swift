@@ -927,18 +927,6 @@ final class SettingsController: PermissionRefreshing {
     /// Re-reads system-owned state when YEN becomes active again, so a Login Items
     /// approval made in System Settings shows without another edit in the panel.
     @ObservationIgnored private var appActivationObserver: NSObjectProtocol?
-#if DEBUG
-    /// Test hook used by unit tests to simulate external theme reloads without touching disk.
-    @ObservationIgnored var testThemeNameOnConfigReload: (() -> String?)?
-#endif
-    /// False while a test supplies the theme name a config reload reads.
-    private var configReloadReadsThemeFromDisk: Bool {
-#if DEBUG
-        testThemeNameOnConfigReload == nil
-#else
-        true
-#endif
-    }
     /// Single in-flight refresh task for translation language options.
     @ObservationIgnored private var dictationLanguageRefreshTask: Task<Void, Never>?
     /// Single in-flight asset preparation task for the selected translation pair.
@@ -1273,12 +1261,8 @@ final class SettingsController: PermissionRefreshing {
     /// The live preview shows the theme in every pane, so the catalog and the
     /// resolved theme stay current whichever pane is selected.
     private func refreshThemeDependentPresentationState() {
-        scheduleThemeReloadIfNeeded()
+        themeCatalog.scheduleReloadIfNeeded()
         refreshResolvedActiveThemeInfo()
-    }
-
-    private func scheduleThemeReloadIfNeeded(force: Bool = false) {
-        themeCatalog.scheduleReloadIfNeeded(force: force)
     }
 
     private func scheduleFontCatalogLoadIfNeeded() {
@@ -1985,16 +1969,14 @@ final class SettingsController: PermissionRefreshing {
 
     func loadConfig() {
         withCoalescedSettingsNotifications {
-            resetManagedConfigState()
-            applyConfigContents(loadedConfigContents, resetManagedState: false)
+            applyConfigContents(loadedConfigContents)
             savedManagedValues = managedValues()
         }
     }
 
-    private func applyConfigContents(_ contents: String, resetManagedState: Bool = true) {
-        if resetManagedState {
-            resetManagedConfigState()
-        }
+    private func applyConfigContents(_ contents: String) {
+        resetManagedConfigSettings()
+        selectedTheme = ""
 
         var seenKeys: Set<String> = []
         for line in ManagedConfigDocument.lines(of: contents) {
@@ -2020,11 +2002,6 @@ final class SettingsController: PermissionRefreshing {
         for setting in Self.managedConfigSettings {
             setting.reset(self)
         }
-    }
-
-    private func resetManagedConfigState() {
-        resetManagedConfigSettings()
-        selectedTheme = ""
     }
 
     private func refreshBackgroundImagePresentationState() {
@@ -2096,35 +2073,22 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func handleExternalConfigReload() {
-        guard window?.isVisible == true else {
+        if window?.isVisible == true {
+            // A Settings edit waits out a short debounce before it is written. Write
+            // it now: the re-read below would replace it with the value on disk, and
+            // the debounced write would then store that old value. The write changes
+            // only the settings edited in the panel, so an external change stays.
+            flushPendingRealTimeConfigSyncIfNeeded()
+
+            suppressRealTimeConfigSync = true
+            loadConfig()
+            suppressRealTimeConfigSync = false
+        } else {
             // The Scratchpad and the whole-window background read these values.
-            if configReloadReadsThemeFromDisk { loadConfigWhileHidden() }
-            refreshThemeContextFromDisk(
-                reloadThemeCatalog: windowBorderColorMode == .matchTheme
-                    && configReloadReadsThemeFromDisk
-            )
-            return
+            loadConfigWhileHidden()
         }
-
-        // A Settings edit waits out a short debounce before it is written. Write
-        // it now: the re-read below would replace it with the value on disk, and
-        // the debounced write would then store that old value. The write changes
-        // only the settings edited in the panel, so an external change stays.
-        flushPendingRealTimeConfigSyncIfNeeded()
-
-        suppressRealTimeConfigSync = true
-        defer { suppressRealTimeConfigSync = false }
-        loadConfig()
-        // Re-read the active theme from disk even when the Settings window is
-        // open so config reload notifications keep Match Theme state in sync.
-        refreshSelectedThemeFromConfig()
-
-        // The live preview shows the theme in every pane, so the resolved theme
-        // and the catalog both follow an external edit.
-        refreshResolvedActiveThemeInfo(forceRefreshSnapshot: configReloadReadsThemeFromDisk)
-        if configReloadReadsThemeFromDisk {
-            scheduleThemeReloadIfNeeded(force: true)
-        }
+        // An edited theme file can keep its name, so the catalog is read again.
+        if themeCatalogIsNeeded { loadThemes() }
     }
 
     /// Reads the config without a write back: with no window, each changed value
@@ -2135,30 +2099,6 @@ final class SettingsController: PermissionRefreshing {
         loadConfig()
         skipsBackgroundImagePreview = false
         suppressRealTimeConfigSync = false
-    }
-
-    private func refreshThemeContextFromDisk(reloadThemeCatalog: Bool = true) {
-#if DEBUG
-        if let testThemeNameOnConfigReload {
-            selectedTheme = testThemeNameOnConfigReload() ?? ""
-            return
-        }
-#endif
-
-        if reloadThemeCatalog {
-            loadThemes()
-        }
-        refreshSelectedThemeFromConfig()
-    }
-
-    private func refreshSelectedThemeFromConfig() {
-#if DEBUG
-        if let testThemeNameOnConfigReload {
-            selectedTheme = testThemeNameOnConfigReload() ?? ""
-            return
-        }
-#endif
-        selectedTheme = Self.extractThemeName(from: loadedConfigContents)
     }
 
     func loadWorkspacePreferences() {
@@ -2583,9 +2523,9 @@ final class SettingsController: PermissionRefreshing {
         window?.isVisible == true || windowBorderColorMode == .matchTheme
     }
 
-    private func refreshResolvedActiveThemeInfo(forceRefreshSnapshot: Bool = false) {
+    private func refreshResolvedActiveThemeInfo() {
         guard themeCatalogIsNeeded else { return }
-        themeCatalog.refreshResolvedActiveThemeInfo(forceRefreshSnapshot: forceRefreshSnapshot)
+        themeCatalog.refreshResolvedActiveThemeInfo()
     }
 
     func applyTheme(_ theme: ThemeInfo) {
@@ -2825,7 +2765,7 @@ extension SettingsController: ThemePreviewHost {
     }
 
     func themePreviewDidFail(_ error: Error) {
-        refreshSelectedThemeFromConfig()
+        selectedTheme = Self.extractThemeName(from: loadedConfigContents)
         showStatus("Apply failed: \(error.localizedDescription)", severity: .error, duration: 4)
     }
 }

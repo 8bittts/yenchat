@@ -408,129 +408,63 @@ struct WindowBorderPreferencesTests {
         #expect(rgbaTuple(controller.windowBorderFocusedGradient.startColor) == rgbaTuple(theme.cursorColor))
     }
 
-    @Test func windowBorderMatchThemeRespondsToConfigReloadNotificationWhileSettingsIsClosed() {
+    @Test(arguments: [false, true])
+    func aReloadThatNamesAnotherThemeRecolorsTheBorder(settingsIsVisible: Bool) throws {
         let controller = SettingsController.shared
-
         let originalMode = controller.windowBorderColorMode
-        let originalThemes = controller.availableThemes
         let originalSelectedTheme = controller.selectedTheme
         let originalSelectedTab = controller.selectedSettingsPane
-        let originalThemeReloadHook = controller.testThemeNameOnConfigReload
+        let fixture = try makeThemeCatalogFixture()
+        let configURL = fixture.root.appendingPathComponent("config.yen", isDirectory: false)
 
         defer {
             controller.windowBorderColorMode = originalMode
-            controller.availableThemes = originalThemes
             controller.selectedTheme = originalSelectedTheme
             controller.selectedSettingsPane = originalSelectedTab
-            controller.testThemeNameOnConfigReload = originalThemeReloadHook
             controller.hide()
+            controller._testClearThemeCatalogPaths()
+            SettingsController._testSetConfigPathOverride(nil)
+            try? FileManager.default.removeItem(at: fixture.root)
         }
 
-        guard let themeAPath = try? makeTempThemeFile(contents: """
-        background = #0B132B
-        foreground = #F7FFF7
-        cursor-color = #5BC0EB
-        """),
-        let themeBPath = try? makeTempThemeFile(contents: """
-        background = #201A23
-        foreground = #F4EDEA
-        cursor-color = #FF6A3D
-        """) else {
-            Issue.record("Failed to create temp theme files for config reload test")
-            return
-        }
-        defer {
-            try? FileManager.default.removeItem(atPath: themeAPath)
-            try? FileManager.default.removeItem(atPath: themeBPath)
-        }
-
-        let themeA = ThemeInfo(
-            name: "unit-reload-theme-a-\(UUID().uuidString)",
-            path: themeAPath
+        let firstCursor = "#5BC0EB"
+        let secondCursor = "#FF6A3D"
+        try writeTheme(
+            named: "First", contents: defaultThemeContents(cursor: firstCursor), to: fixture.userDirectory
         )
-        let themeB = ThemeInfo(
-            name: "unit-reload-theme-b-\(UUID().uuidString)",
-            path: themeBPath
+        try writeTheme(
+            named: "Second", contents: defaultThemeContents(cursor: secondCursor), to: fixture.userDirectory
         )
+        try "theme = First\n".write(to: configURL, atomically: true, encoding: .utf8)
 
-        controller.availableThemes = [themeA, themeB]
-        controller.selectedTheme = themeA.name
-        controller.windowBorderColorMode = .matchTheme
-        controller.testThemeNameOnConfigReload = { themeB.name }
-        controller.hide()
-
-        let focusedBeforeReload = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-        NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        let focusedAfterReload = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
-
-        #expect(controller.selectedTheme == themeB.name)
-        #expect(focusedAfterReload == rgbaTuple(themeB.cursorColor))
-        #expect(focusedBeforeReload != focusedAfterReload)
-    }
-
-    @Test func windowBorderMatchThemeRespondsToConfigReloadNotificationWhileSettingsIsVisible() {
-        let controller = SettingsController.shared
-
-        let originalMode = controller.windowBorderColorMode
-        let originalThemes = controller.availableThemes
-        let originalSelectedTheme = controller.selectedTheme
-        let originalSelectedTab = controller.selectedSettingsPane
-        let originalThemeReloadHook = controller.testThemeNameOnConfigReload
-
-        defer {
-            controller.windowBorderColorMode = originalMode
-            controller.availableThemes = originalThemes
-            controller.selectedTheme = originalSelectedTheme
-            controller.selectedSettingsPane = originalSelectedTab
-            controller.testThemeNameOnConfigReload = originalThemeReloadHook
+        controller._testSetThemeCatalogPaths(
+            userThemesDirectory: fixture.userDirectory.path,
+            themesDirectory: fixture.bundledDirectory.path,
+            bundledThemeManifestPath: fixture.manifestPath.path,
+            bundledThemeTagsPath: fixture.tagsPath.path
+        )
+        SettingsController._testSetConfigPathOverride(configURL.path)
+        controller.loadThemes()
+        if settingsIsVisible {
+            controller.show(pane: .general)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        } else {
             controller.hide()
+            controller.selectedTheme = "First"
         }
-
-        guard let themeAPath = try? makeTempThemeFile(contents: """
-        background = #102542
-        foreground = #F7FFF7
-        cursor-color = #7CC6FE
-        """),
-        let themeBPath = try? makeTempThemeFile(contents: """
-        background = #1B1B1E
-        foreground = #FBFFFE
-        cursor-color = #F65A83
-        """) else {
-            Issue.record("Failed to create temp theme files for visible config reload test")
-            return
-        }
-        defer {
-            try? FileManager.default.removeItem(atPath: themeAPath)
-            try? FileManager.default.removeItem(atPath: themeBPath)
-        }
-
-        let themeA = ThemeInfo(
-            name: "unit-visible-reload-theme-a-\(UUID().uuidString)",
-            path: themeAPath
-        )
-        let themeB = ThemeInfo(
-            name: "unit-visible-reload-theme-b-\(UUID().uuidString)",
-            path: themeBPath
-        )
-
-        controller.show(pane: .general)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-
-        controller.availableThemes = [themeA, themeB]
-        controller.selectedTheme = themeA.name
         controller.windowBorderColorMode = .matchTheme
-        controller.testThemeNameOnConfigReload = { themeB.name }
+        #expect(controller.selectedTheme == "First")
+        let before = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
 
-        let focusedBeforeReload = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
+        try "theme = Second\n".write(to: configURL, atomically: true, encoding: .utf8)
         NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        let focusedAfterReload = rgbaTuple(controller.windowBorderFocusedGradient.startColor)
 
-        #expect(controller.window?.isVisible == true)
-        #expect(controller.selectedTheme == themeB.name)
-        #expect(focusedAfterReload == rgbaTuple(themeB.cursorColor))
-        #expect(focusedBeforeReload != focusedAfterReload)
+        #expect(controller.selectedTheme == "Second")
+        #expect(before == rgbaTuple(Color(hex: firstCursor) ?? .clear))
+        #expect(
+            rgbaTuple(controller.windowBorderFocusedGradient.startColor)
+                == rgbaTuple(Color(hex: secondCursor) ?? .clear)
+        )
     }
 
     @Test func windowBorderMatchThemeReloadsUpdatedThemeContentsWhileSettingsIsClosed() throws {

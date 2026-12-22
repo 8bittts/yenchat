@@ -934,7 +934,6 @@ struct SettingsWindowLifecycleTests {
         // stored the old value and the edit was lost.
         let controller = SettingsController.shared
         let originalCopyOnSelect = controller.copyOnSelect
-        let originalThemeReloadHook = controller.testThemeNameOnConfigReload
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
@@ -942,7 +941,6 @@ struct SettingsWindowLifecycleTests {
         SettingsController._testSetConfigPathOverride(configURL.path)
         reset(controller)
         defer {
-            controller.testThemeNameOnConfigReload = originalThemeReloadHook
             controller.copyOnSelect = originalCopyOnSelect
             SettingsController._testSetConfigPathOverride(nil)
             try? FileManager.default.removeItem(at: tempRoot)
@@ -953,8 +951,6 @@ struct SettingsWindowLifecycleTests {
         let baselineConfig = "copy-on-select = \(originalCopyOnSelect ? "both" : "false")\n"
         try baselineConfig.write(to: configURL, atomically: true, encoding: .utf8)
         controller.applyConfigContentsForTesting(baselineConfig)
-        let selectedTheme = controller.selectedTheme
-        controller.testThemeNameOnConfigReload = { selectedTheme }
 
         controller.show(pane: .general)
         waitForSettingsBootstrapToFinish(controller)

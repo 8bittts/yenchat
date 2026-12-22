@@ -78,14 +78,10 @@ final class SettingsThemeCatalogStore {
         }
     }
 
-    func scheduleReloadIfNeeded(force: Bool = false) {
-        if !force, loadTask != nil { return }
-        if force || availableThemes.isEmpty {
-            scheduleReload()
-            return
-        }
-        let now = CFAbsoluteTimeGetCurrent()
-        if (now - lastReloadAt) >= Self.reloadMinimumIntervalSeconds {
+    func scheduleReloadIfNeeded() {
+        guard loadTask == nil else { return }
+        if availableThemes.isEmpty
+            || CFAbsoluteTimeGetCurrent() - lastReloadAt >= Self.reloadMinimumIntervalSeconds {
             scheduleReload()
         }
     }
@@ -188,17 +184,13 @@ final class SettingsThemeCatalogStore {
         }
     }
 
-    func currentSnapshot(forceRefresh: Bool = false) -> ThemeCatalogSnapshot {
+    func currentSnapshot() -> ThemeCatalogSnapshot {
         let paths = paths
         let directoryState = SettingsThemeCatalog.directoryState(
             userThemesDirectory: paths.userThemesDirectory,
             themesDirectory: paths.themesDirectory
         )
-        if !forceRefresh,
-           SettingsThemeCatalog.isSnapshot(
-            snapshot,
-            validFor: directoryState
-           ) {
+        if SettingsThemeCatalog.isSnapshot(snapshot, validFor: directoryState) {
             return snapshot
         }
 
@@ -215,24 +207,14 @@ final class SettingsThemeCatalogStore {
 
     // MARK: - Resolved Theme
 
-    func refreshResolvedActiveThemeInfo(forceRefreshSnapshot: Bool = false) {
-        let previousResolvedThemeInfo = resolvedActiveThemeInfo
+    func refreshResolvedActiveThemeInfo() {
+        if !hasSnapshot, loadTask != nil { return }
+        let previousThemeInfo = resolvedActiveThemeInfo
         let selectedThemeName = SettingsController.normalizedThemeName(host?.themeCatalogSelectedTheme ?? "")
-        guard !selectedThemeName.isEmpty else {
-            resolvedActiveThemeInfo = nil
-            if forceRefreshSnapshot || previousResolvedThemeInfo != nil {
-                host?.themeCatalogDidChangePresentation()
-            }
-            return
-        }
-        if !hasSnapshot, loadTask != nil, !forceRefreshSnapshot { return }
-
-        let current = currentSnapshot(forceRefresh: forceRefreshSnapshot)
-        resolvedActiveThemeInfo = SettingsThemeCatalog.resolveThemeInfo(
-            named: selectedThemeName,
-            in: current
-        )
-        if forceRefreshSnapshot || resolvedActiveThemeInfo != previousResolvedThemeInfo {
+        resolvedActiveThemeInfo = selectedThemeName.isEmpty
+            ? nil
+            : SettingsThemeCatalog.resolveThemeInfo(named: selectedThemeName, in: currentSnapshot())
+        if resolvedActiveThemeInfo != previousThemeInfo {
             host?.themeCatalogDidChangePresentation()
         }
     }

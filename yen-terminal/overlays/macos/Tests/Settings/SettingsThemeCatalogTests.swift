@@ -250,12 +250,10 @@ struct SettingsThemeCatalogTests {
         // so the write became a no-op and the click was dropped.
         let controller = SettingsController.shared
         let originalSelectedTheme = controller.selectedTheme
-        let originalThemeReloadHook = controller.testThemeNameOnConfigReload
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("yen-theme-reload-race-\(UUID().uuidString)", isDirectory: true)
         let configURL = tempRoot.appendingPathComponent("config.yen", isDirectory: false)
         defer {
-            controller.testThemeNameOnConfigReload = originalThemeReloadHook
             controller.selectedTheme = originalSelectedTheme
             controller._testResetStatusState()
             SettingsController._testSetConfigPathOverride(nil)
@@ -266,7 +264,6 @@ struct SettingsThemeCatalogTests {
         try "theme = Baseline\n".write(to: configURL, atomically: true, encoding: .utf8)
 
         SettingsController._testSetConfigPathOverride(configURL.path)
-        controller.testThemeNameOnConfigReload = nil
         controller._testResetStatusState()
         controller._testClearThemeCatalogPaths()
         controller.loadThemes()
