@@ -62,6 +62,7 @@ import {
 import { RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import { SE_DIR } from "../scripts/rebuild/lib/guest-sessions";
 import { simulatedRun } from "./fixtures/automation-sim";
+import { REMOVED } from "./fixtures/removed-names";
 import { copyPins, putPins } from "./fixtures/signed-copy";
 
 // Shells, AppleScript and cycles in the guest (`_docs/16-rebuild.md`): the
@@ -151,6 +152,34 @@ describe("the committed records", () => {
 		const report = checkAuto(ROOT, []);
 		expect(report.errors).toEqual([]);
 		expect(report.status).toBe(0);
+	});
+});
+
+describe("what the runs are about", () => {
+	test("each declared run is one of the candidate, and no cause speaks of 1.313", () => {
+		expect(Object.keys(RECORDS)).toEqual([
+			"au-shell-candidate-1",
+			"au-shell-candidate-2",
+			"au-shell-candidate-3",
+			"au-script-candidate",
+		]);
+		expect(CAUSES.filter((c) => c.text.includes("1.313"))).toEqual([]);
+	});
+
+	test("no guest program names a command or tool that YEN no longer has", () => {
+		const programs = (["shell", "script"] as const).flatMap((family) => [
+			...Object.values(filesOf(family)),
+			...STEPS[family].map((s) => s.script),
+		]);
+		expect(programs.length).toBeGreaterThan(50);
+		const named = [
+			...REMOVED,
+			["IDE settings", /\bYEN_IDE/] as const,
+			["retired commands", /\b(?:mail|email|calendar)\b/] as const,
+		].filter(([, pattern]) =>
+			programs.some((text) => text.search(pattern) >= 0),
+		);
+		expect(named.map(([name]) => name)).toEqual([]);
 	});
 });
 
