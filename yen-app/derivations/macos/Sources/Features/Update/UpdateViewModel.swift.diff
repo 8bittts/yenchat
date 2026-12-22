@@ -1,6 +1,6 @@
 --- a/macos/Sources/Features/Update/UpdateViewModel.swift
 +++ b/macos/Sources/Features/Update/UpdateViewModel.swift
-@@ -211,15 +210,0 @@
+@@ -211,19 +210,0 @@
 -    /// This is true if we're in a state that can be force installed. 
 -    var isInstallable: Bool {
 -        switch self {
@@ -16,18 +16,22 @@
 -        }
 -    }
 -
-@@ -319 +304 @@
+-    var isCancellable: Bool {
+-        cancelAction != nil
+-    }
+-
+@@ -319 +300 @@
 -            let currentCommit = Bundle.main.infoDictionary?["GhosttyCommit"] as? String
 +            let currentCommit = Bundle.main.infoDictionary?["YENCommit"] as? String
-@@ -335 +320 @@
+@@ -335 +316 @@
 -                if let url = URL(string: "https://ghostty.org/docs/install/release-notes/\(slug)") {
 +                if let url = URL(string: "https://yen.chat/docs/install/release-notes/\(slug)") {
-@@ -347 +332 @@
+@@ -347 +328 @@
 -               let url = URL(string: "https://github.com/ghostty-org/ghostty/compare/\(currentHash)...\(newHash)") {
 +               let url = URL(string: "https://github.com/yen-org/yen/compare/\(currentHash)...\(newHash)") {
-@@ -349 +334 @@
+@@ -349 +330 @@
 -            } else if let url = URL(string: "https://github.com/ghostty-org/ghostty/commit/\(newHash)") {
 +            } else if let url = URL(string: "https://github.com/yen-org/yen/commit/\(newHash)") {
-@@ -412 +397 @@
+@@ -412 +393 @@
 -            let currentCommit = Bundle.main.infoDictionary?["GhosttyCommit"] as? String
 +            let currentCommit = Bundle.main.infoDictionary?["YENCommit"] as? String
