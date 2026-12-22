@@ -222,4 +222,43 @@ describe("CLI diagnostics contract", () => {
 			}
 		},
 	);
+
+	testOnDarwin(
+		"fix changes nothing and says so when it cannot keep a backup",
+		() => {
+			const sandbox = createSandbox();
+			const configDir = join(
+				sandbox.homeDir,
+				"Library/Application Support/com.yenchat.yen",
+			);
+			const configFile = join(configDir, "config.yen");
+			const text = "font-size = 14\ncli: stale-wrapper\n";
+			mkdirSync(configDir, { recursive: true });
+			writeFileSync(configFile, text, "utf8");
+			// `cp` stands first on the PATH and fails, as on a full disk.
+			const tools = join(sandbox.root, "tools");
+			writeExecutable(join(tools, "cp"), "#!/bin/bash\nexit 1\n");
+
+			try {
+				const res = spawnSync("bash", [sandbox.fixPath], {
+					cwd: sandbox.root,
+					encoding: "utf8",
+					env: makeEnv({
+						HOME: sandbox.homeDir,
+						YEN_HOST_WORK: sandbox.hostWork,
+						PATH: `${tools}:/usr/bin:/bin:/usr/sbin:/sbin`,
+						SHELL: "/bin/zsh",
+					}),
+				});
+
+				expect(readFileSync(configFile, "utf8")).toBe(text);
+				expect(res.stdout).not.toContain("Removed invalid");
+				expect(res.stdout).not.toContain("Backup created");
+				expect(res.stdout).toContain("Could not back up");
+			} finally {
+				rmSync(sandbox.root, { force: true, recursive: true });
+			}
+		},
+		15_000,
+	);
 });
