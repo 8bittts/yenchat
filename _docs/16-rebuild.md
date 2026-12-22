@@ -803,6 +803,7 @@ It reads each fixture of `lib/guest-config.ts` with `+validate-config` and `+sho
 One more launch starts on the preferences of an older version, with no config file.
 Each fixture has its own expected result.
 A run fails when a reader dies, a bad line is not named, a good line is lost, or a launch crashes, opens no pane, asks to install developer tools or changes a line other than a theme that does not load.
+`NO_PANE` in `lib/guest-config-check.ts` names the one fixture that opens no pane: with invalid UTF-8 in a font name the app must live, show its error page and leave the file as it is.
 
 ```bash
 bun scripts/rebuild/98-guest-config.ts --run <guest arguments> --tar <dir>/YEN-signed.tar
@@ -813,7 +814,10 @@ bun scripts/rebuild/98-guest-config.ts --check
 
 `99` runs one plan of `lib/guest-sessions-plan.ts` per clone, and `SESSION_RUNS` there names them all.
 The families are `contracts`, `relaunch`, `faults`, `interrupt`, `limit`, `ops`, `loopback`, `reaper`, `build` and `cli`.
-The expected values come from [01-architecture.md](01-architecture.md), never from the candidate.
+The expected values come from [01-architecture.md](01-architecture.md), never from the candidate and never from 1.313.
+1.313 runs only as the app an upgrade starts from and as the broken app of a control.
+`lib/guest-sessions-own.ts` holds the rules beside the facts: the variables a pane must and must not have, and the grid, the window restore, the files, the terminal's replies and the first client over a relaunch.
+Each rule names the control that must break it, and reads only what the record already holds, so a new rule needs no new run.
 `AWAITING` names each declared run that has no record, with its reason, and any other missing record fails.
 A time in a record is an observation of one run, not a budget.
 

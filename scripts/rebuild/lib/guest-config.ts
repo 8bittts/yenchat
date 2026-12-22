@@ -169,7 +169,8 @@ export const CONFIG_FIXTURES: ConfigFixture[] = [
 		],
 		why: "a 1.313 file: every Settings-managed key, a theme, keybindings, an include and one invalid line",
 		validate: "rejects",
-		names: ":no-such-setting: unknown field",
+		// With a theme that loads, the engine replays the file's values over the theme's and names no file or line.
+		names: "no-such-setting: unknown field",
 		shown: [
 			...GOOD_LINES,
 			"keybind = ctrl+a>c=new_window",

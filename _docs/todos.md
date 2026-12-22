@@ -169,6 +169,11 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
 
 - **End the error of a refused `+action` with a line break.** `cli-yen-run-policy.new` writes a backslash and an `n`, so the shell prompt follows on the same line; build this after `2.000` ships, with the next zmx build, because it changes the engine input id.
 
+### Invalid UTF-8 in a font name
+
+- **Open a pane when a font name holds invalid UTF-8.** `pkg/macos/foundation/string.zig` (`createWithBytes`) reports Core Foundation's refusal of the bytes as `error.OutOfMemory`, so each pane shows the engine's error page; the app lives and the file is kept.
+  Fall back to the default font and name the line in the config errors; build this after `2.000` ships, because it changes the engine input id, then remove `invalid-utf8` from `NO_PANE` in `scripts/rebuild/lib/guest-config-check.ts`.
+
 ### Direct `libghostty-vt` backend
 
 This version ships on the extracted host: the tracked app on the pinned engine.

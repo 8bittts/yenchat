@@ -2,8 +2,8 @@
 // contracts and faults in the guest). The check replays each plan's steps to
 // learn which looks, watches and commands a record must hold and which bundle
 // and launch each must come from, judges the facts again from the recorded
-// observations, and compares 1.313 with the candidate. A failing fact or a
-// difference stands only when a cause states the run, the name and the values.
+// observations, and applies 2.000's own rules (`guest-sessions-own.ts`). A
+// failing fact stands only when a cause states the run, the name and the value.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,21 +22,17 @@ import {
 	type InPlace,
 	judge,
 	killedOf,
-	layoutShape,
 	type SessionCaseRecord,
-	type SessionLook,
-	versionAt,
 	type Watch,
 	watched,
 } from "./guest-sessions-judge";
+import { ownFindings } from "./guest-sessions-own";
 import {
 	AWAITING,
 	CAUSES,
 	type Cause,
 	CONTROL_FAILS,
 	KILLED_CAUSE,
-	LAUNCH_SETTLE_SECONDS,
-	PAIRS,
 	type Pane,
 	planDigest,
 	ROW_PREFIX,
@@ -46,7 +42,6 @@ import {
 	SESSIONS_ROWS,
 	type SessionPlan,
 	SURVIVE,
-	xtversionHex,
 } from "./guest-sessions-plan";
 import type { AppKind, EndMethod } from "./guest-survival";
 import {
@@ -651,36 +646,13 @@ class CauseTable {
 		return null;
 	}
 
-	differing(
-		run: string,
-		trait: string,
-		values: { release: string; candidate: string },
-	): string | null {
-		for (const c of this.causes)
-			for (const e of c.differs)
-				if (
-					e.run === run &&
-					e.trait === trait &&
-					e.release === values.release &&
-					e.candidate === values.candidate
-				) {
-					this.used.add(e);
-					return c.id;
-				}
-		return null;
-	}
-
 	unused(): string[] {
 		return this.causes.flatMap((c) => {
-			const names = [
-				...c.fails.map((e) => [e, `${e.run} ${e.fact}`] as const),
-				...c.differs.map((e) => [e, `${e.run} ${e.trait}`] as const),
-			];
-			if (names.length === 0)
+			if (c.fails.length === 0)
 				return [`cause ${c.id} is unused: it names no result`];
-			return names
-				.filter(([e]) => !this.used.has(e))
-				.map(([, name]) => `cause ${c.id} is unused: ${name}`);
+			return c.fails
+				.filter((e) => !this.used.has(e))
+				.map((e) => `cause ${c.id} is unused: ${e.run} ${e.fact}`);
 		});
 	}
 }
@@ -708,6 +680,7 @@ function recordFindings(
 		...eventFindings(r, plan),
 		...(claim === said ? [] : ["the facts are not those of the observations"]),
 		...controlFindings(plan, facts),
+		...ownFindings(r, plan),
 		...killedFindings(plan, facts),
 		...failuresOf(r, plan, want, facts)
 			.filter((f) => causes.failing(r.id, f) === null)
@@ -715,185 +688,29 @@ function recordFindings(
 	];
 }
 
-// ---- the two apps ----
-
-const filesText = (s: SessionLook) =>
-	`${s.socket} ${s.records.zmx} ${s.records.owner} ${s.records.tty}`;
-
-/** Whether a watch saw the first client before the reaper's first sweep, which only a window restore explains. */
-function attachedText(
-	client: number | null,
-	launched: number,
-	plan: SessionPlan,
-): string {
-	if (client === null) return "never";
-	const sweep = Math.min(
-		LAUNCH_SETTLE_SECONDS,
-		plan.interval ?? LAUNCH_SETTLE_SECONDS,
-	);
-	return client - launched < sweep - 1
-		? "before the first sweep"
-		: "from the first sweep";
-}
-
-/**
- * The name under which a watch's session is compared. The reaper brings the
- * sessions back by UUID, and a UUID is random, so the interrupted runs compare
- * the first of one run with the first of the other and not label with label.
- */
-function watchedAs(r: SessionCaseRecord, plan: SessionPlan) {
-	if (plan.family !== "interrupt") return (label: string) => label;
-	const order = [...r.panes]
-		.sort((a, b) => ((a.session ?? "") < (b.session ?? "") ? -1 : 1))
-		.map((p) => p.label);
-	return (label: string) => `uuid-${order.indexOf(label) + 1}`;
-}
-
-/** What the two apps are compared by: no PID, time, UUID or build name. */
-export function traits(
-	r: SessionCaseRecord,
-	plan: SessionPlan,
-): Record<string, string> {
-	const lists = new Map<string, string[]>();
-	const add = (name: string, value: string) =>
-		lists.set(name, [...(lists.get(name) ?? []), value]);
-	// The limit picks sessions by UUID, so its sessions are compared as a group.
-	const who = (label: string) =>
-		plan.family === "limit" && label !== "run" ? "*" : label;
-	const want = new Replay(plan, r);
-	const inWatch = watchedAs(r, plan);
-	for (const f of judge(r, plan))
-		add(
-			`fact.${who(f.session)}.${f.stage}.${f.fact}`,
-			f.holds ? "holds" : "fails",
-		);
-	for (const [label, env] of Object.entries(r.environment))
-		for (const [name, digest] of Object.entries(env))
-			add(`env.${label}.${name}`, digest);
-	r.launches.forEach((l, i) => {
-		add(`restored.${i + 1}`, String(l.restored_state));
-	});
-	addLooks(r, add, who);
-	for (const [stage, windows] of Object.entries(r.layouts))
-		add(`layout.${stage}`, layoutShape(windows));
-	addAnswers(r, add);
-	addFound(r, add);
-	for (const w of want.watches) {
-		const launched = r.launches[(w.launch ?? 0) - 1]?.t ?? Number.NaN;
-		const events = watched(r.watches[w.stage]?.events ?? []);
-		for (const [label, s] of Object.entries(events))
-			add(
-				`attached.${w.stage}.${who(inWatch(label))}`,
-				attachedText(s.client, launched, plan),
-			);
-	}
-	return Object.fromEntries(
-		[...lists].map(([name, values]) => [name, values.sort().join(", ")]),
-	);
-}
-
-function addLooks(
-	r: SessionCaseRecord,
-	add: (name: string, value: string) => void,
-	who: (label: string) => string,
-): void {
-	for (const [stage, look] of Object.entries(r.looks)) {
-		add(`modes.${stage}`, Object.values(look.modes).join(" "));
-		for (const [label, s] of Object.entries(look.sessions))
-			add(`files.${stage}.${who(label)}`, filesText(s));
-	}
-}
-
-/** What each found shell was: never its PID, UUID or path length. */
-function addFound(
-	r: SessionCaseRecord,
-	add: (name: string, value: string) => void,
-): void {
-	for (const [key, f] of Object.entries(r.found ?? {}))
-		add(
-			`found.${key}`,
-			`${f.found} ${f.folder} ${f.session ? "session" : "none"} zmx ${f.under_zmx} app ${f.under_app} ${f.socket}`,
-		);
-}
-
-/** A terminal's version reply, or that it is the version of the app that ran. */
-function versionReply(r: SessionCaseRecord, stage: string, hex: string) {
-	const k = /^t(\d+)$/.exec(stage)?.[1];
-	return k && hex === xtversionHex(versionAt(r, Number(k)))
-		? "the app's own version"
-		: hex;
-}
-
-function addAnswers(
-	r: SessionCaseRecord,
-	add: (name: string, value: string) => void,
-): void {
-	for (const [stage, answers] of Object.entries(r.answers))
-		for (const [label, { info, screen }] of Object.entries(answers)) {
-			if (info) add(`size.${stage}.${label}`, `${info.cols}x${info.rows}`);
-			if (screen)
-				add(
-					`reply.${stage}.${label}`,
-					`${screen.alt} ${versionReply(r, stage, screen.xtversion)}`,
-				);
-		}
-}
-
-function pairFindings(
-	records: Map<string, SessionCaseRecord>,
-	causes: CauseTable,
-): string[] {
-	return PAIRS.flatMap(([release, candidate]) => {
-		const [a, b] = [records.get(release), records.get(candidate)];
-		if (!a || !b) return [];
-		const was = traits(a, SESSION_RUNS[release] as SessionPlan);
-		const now = traits(b, SESSION_RUNS[candidate] as SessionPlan);
-		const names = [...new Set([...Object.keys(was), ...Object.keys(now)])];
-		return names.sort().flatMap((name) => {
-			const [x, y] = [was[name] ?? "absent", now[name] ?? "absent"];
-			if (
-				x === y ||
-				causes.differing(candidate, name, { release: x, candidate: y }) !== null
-			)
-				return [];
-			return [
-				`${candidate}: ${name} differs with no cause: ${x} in ${release}, ${y} here`,
-			];
-		});
-	});
-}
-
 // ---- the tree ----
 
 const parse = (f: CaseFile) => JSON.parse(f.text) as SessionCaseRecord;
 
-/** The findings of one file, and its record when it can be judged. */
+/** The findings of one file. */
 function fileFindings(
 	f: CaseFile,
 	pins: Pins,
 	forbid: string[],
 	causes: CauseTable,
-): { found: string[]; record: SessionCaseRecord | null } {
+): string[] {
 	const tokens = privateTokenFindings(f.text, {
 		privacy: machinePrivacyContext(),
 		forbid,
 	}).map((p) => p.problem);
 	const r = parse(f);
 	const plan = SESSION_RUNS[r.id];
-	if (!plan)
-		return {
-			found: [...tokens, `${r.id} is not a declared run`],
-			record: null,
-		};
+	if (!plan) return [...tokens, `${r.id} is not a declared run`];
 	try {
-		const found = [...tokens, ...recordFindings(r, plan, pins, causes)];
-		return { found, record: r };
+		return [...tokens, ...recordFindings(r, plan, pins, causes)];
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
-		return {
-			found: [...tokens, `the record cannot be judged: ${why}`],
-			record: null,
-		};
+		return [...tokens, `the record cannot be judged: ${why}`];
 	}
 }
 
@@ -907,7 +724,6 @@ export function caseFindings(
 	awaiting: Record<string, string> = AWAITING,
 ): string[] {
 	const table = new CauseTable(causes);
-	const records = new Map<string, SessionCaseRecord>();
 	const ids = files.map((f) => parse(f).id);
 	const out = Object.entries(awaiting).flatMap(([id, reason]) => {
 		if (!SESSION_RUNS[id])
@@ -924,11 +740,10 @@ export function caseFindings(
 		out.push(`${id}: ${n} committed records, not 1`);
 	}
 	for (const f of files) {
-		const { found, record } = fileFindings(f, pins, forbid, table);
+		const found = fileFindings(f, pins, forbid, table);
 		out.push(...found.map((x) => `${f.path}: ${x}`));
-		if (record) records.set(record.id, record);
 	}
-	out.push(...pairFindings(records, table), ...table.unused());
+	out.push(...table.unused());
 	if (rows !== caseRows(files, causes)) out.push(`${SESSIONS_ROWS} is stale`);
 	return out;
 }

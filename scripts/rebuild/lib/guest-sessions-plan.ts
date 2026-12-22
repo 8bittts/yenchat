@@ -1,8 +1,9 @@
 // The session cases as data (`_docs/16-rebuild.md` → Session contracts and
 // faults in the guest): each run's app, panes, faults and relaunches, the
 // facts it is judged by, the fixture text, and the causes that may explain a
-// difference. The expected values come from `_docs/01-architecture.md` →
-// Persistent sessions, or from what 1.313 does, never from the candidate.
+// failing fact. The expected values come from `_docs/01-architecture.md` →
+// Persistent sessions, never from what an app does. 1.313 runs only as the
+// app an upgrade starts from and as the broken app of a control.
 
 import { canonicalLine, sha256 } from "../../lib/rebuild-data";
 import { engineVersion } from "./engine-version";
@@ -590,26 +591,20 @@ export const LOOPBACK_FACTS: Record<
 
 /** One clone per run, one guest at a time; the record is `rebuild/guest/sessions/<run>.json`. */
 export const SESSION_RUNS: Record<string, SessionPlan> = {
-	"se-contracts-release": contracts("release"),
 	"se-contracts-candidate": contracts("candidate"),
 	"se-contracts-control": contracts("release", true),
-	"se-relaunch-release": relaunch("release", ["release"]),
 	"se-relaunch-candidate": relaunch("candidate", ["candidate"]),
 	"se-relaunch-control": relaunch("release", ["release"], true),
 	"se-upgrade-killone": killone(),
-	"se-faults-release": faults("release", "release"),
 	"se-faults-candidate": faults("candidate", "candidate"),
 	"se-faults-upgrade": faults("release", "candidate"),
 	"se-faults-control": faults("release", "release", true),
-	"se-interrupt-release": interrupt("release", "release"),
 	"se-interrupt-candidate": interrupt("candidate", "candidate"),
 	"se-interrupt-upgrade": interrupt("release", "candidate"),
 	"se-interrupt-control": interrupt("release", "release", true),
-	"se-limit-release": limit("release", "release"),
 	"se-limit-candidate": limit("candidate", "candidate"),
 	"se-limit-upgrade": limit("release", "candidate"),
 	"se-limit-control": limit("release", "release", true),
-	"se-ops-release": ops("release"),
 	"se-ops-candidate": ops("candidate"),
 	"se-ops-control": ops("release", true),
 	"se-cli-loopback": loopback(),
@@ -649,16 +644,6 @@ export const AWAITING: Record<string, string> = Object.fromEntries(
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
 export const planDigest = (plan: SessionPlan): string =>
 	sha256(canonicalLine({ plan, fixture: FIXTURE_TEXT }));
-
-/** The runs whose results must agree, 1.313 first. */
-export const PAIRS: [string, string][] = [
-	["se-contracts-release", "se-contracts-candidate"],
-	["se-relaunch-release", "se-relaunch-candidate"],
-	["se-faults-release", "se-faults-candidate"],
-	["se-interrupt-release", "se-interrupt-candidate"],
-	["se-limit-release", "se-limit-candidate"],
-	["se-ops-release", "se-ops-candidate"],
-];
 
 // ---- the fixture text ----
 
@@ -918,7 +903,7 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	cli: Object.keys(CLI_FACTS).map((f) => ["run", f] as [string, string]),
 };
 
-/** Why a fact of a run may fail, or a result may differ between the apps; each one must be used. */
+/** Why a fact of a run may fail; each one must be used. */
 export interface Cause {
 	id: string;
 	text: string;
@@ -928,33 +913,6 @@ export interface Cause {
 		fact: string;
 		observed: string;
 	}[];
-	/** Each difference it explains: the candidate run of the pair, the trait and both apps' values. */
-	differs: {
-		run: string;
-		trait: string;
-		release: string;
-		candidate: string;
-	}[];
 }
 
-export const CAUSES: Cause[] = [
-	{
-		id: "inherited-marker",
-		text: "1.313 removes a session marker from a pane's own variables and not from the app's process environment, so a pane with an explicit command runs in the session that the launch planted and outlives the app. The candidate removes the marker before main (YENMinimumSystemVersion.m, tests/250-inherited-session-marker.test.ts) and keeps the fact.",
-		fails: [
-			{
-				run: "se-contracts-release",
-				fact: "e.gone.ephemeral-command",
-				observed: `session ${PLANTED_SESSION}, socket absent, under the app true, after the app alive`,
-			},
-		],
-		differs: [
-			{
-				run: "se-contracts-candidate",
-				trait: "fact.e.gone.ephemeral-command",
-				release: "fails",
-				candidate: "holds",
-			},
-		],
-	},
-];
+export const CAUSES: Cause[] = [];

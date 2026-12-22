@@ -6,6 +6,7 @@
 // exactly that. Each script runs inside the guest through
 // `limactl shell ... /bin/sh -s` and prints `key=value` step markers.
 
+import { canonicalLine } from "../../lib/rebuild-data";
 import { RUN_DIR } from "./guest-run";
 import { SV_DIR } from "./guest-survival";
 import type { Pins } from "./guest-survival-check";
@@ -173,8 +174,7 @@ function launchFindings(build: string, l: LaunchFacts): string[] {
 export function upgradeFindings(r: UpgradeRecord | null, pins: Pins): string[] {
 	if (!r) return ["no upgrade record: run 103-guest-upgrade.ts --run"];
 	const out: string[] = [];
-	const same = (a: unknown, b: unknown) =>
-		JSON.stringify(a) === JSON.stringify(b);
+	const same = (a: object, b: object) => canonicalLine(a) === canonicalLine(b);
 	if (!same(r.pins.candidate, pins.candidate))
 		out.push("the record is of another candidate; run again");
 	if (!same(r.pins.release, pins.release))

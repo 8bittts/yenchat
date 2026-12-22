@@ -1,5 +1,5 @@
-// Session contracts, faults and recovery of 1.313 and the candidate, in
-// disposable clones of the guest baseline (`_docs/16-rebuild.md` → Session
+// Session contracts, faults and recovery of the candidate, in disposable
+// clones of the guest baseline (`_docs/16-rebuild.md` → Session
 // contracts and faults in the guest).
 //
 // One run is one clone and one plan of `lib/guest-sessions-plan.ts`: it

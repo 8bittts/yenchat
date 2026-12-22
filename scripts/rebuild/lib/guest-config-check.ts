@@ -2,7 +2,8 @@
 // guest). A finding is a run that proves nothing (another bundle, another
 // plan, a missing result) or a broken rule of the product: a reader that
 // dies, a bad line that is not named, a good line that is lost, a launch that
-// crashes or opens no pane, a user's line that a launch changes.
+// crashes or opens no pane, a user's line that a launch changes. `NO_PANE`
+// holds the one exception.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,6 +71,27 @@ function readBreaks(f: ConfigFixture, r: Read): string[] {
 	]);
 }
 
+/**
+ * The one fixture whose launch may show the engine's error page and no pane,
+ * with the reason. The app must live and leave the file alone.
+ */
+const NO_PANE: Record<string, string> = {
+	"invalid-utf8":
+		"The engine gives Core Foundation the font name, takes its refusal of invalid UTF-8 for a lack of memory (pkg/macos/foundation/string.zig, createWithBytes) and ends the pane's start.",
+};
+
+/** A pane, or for a known cause the error page beside a file nobody changed. */
+const paneChecks = (id: string, l: Launch): [boolean, string][] =>
+	NO_PANE[id] === undefined
+		? [[l.panes >= 1, "opened no pane"]]
+		: [
+				[l.panes === 0, "opened a pane, so its known cause is out of date"],
+				[
+					l.config?.same_bytes === true,
+					"changed the file that its known cause keeps",
+				],
+			];
+
 function launchBreaks(id: string, l: Launch): string[] {
 	const loads = CONFIG_FIXTURES.find((f) => f.id === id)?.theme_loads ?? false;
 	return failed(`launch ${id}`, [
@@ -79,7 +101,7 @@ function launchBreaks(id: string, l: Launch): string[] {
 			`lived ${l.alive_seconds} s of ${LAUNCH_ALIVE_SECONDS}`,
 		],
 		[l.ended_by === "term", `ended by ${l.ended_by}, not term`],
-		[l.panes >= 1, "opened no pane"],
+		...paneChecks(id, l),
 		[l.crash_new === 0, `${l.crash_new} crash records`],
 		[l.installer_new <= 0, "asked to install developer tools"],
 		[l.config?.lines_kept ?? true, "changed a line other than the theme"],

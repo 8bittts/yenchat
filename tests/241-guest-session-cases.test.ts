@@ -354,7 +354,7 @@ describe("what the plan did", () => {
 		const change: Change = (r) => {
 			must(r.faults[0]).state = "present";
 		};
-		expect(broken("se-faults-release", change)).toEqual([
+		expect(broken("se-faults-candidate", change)).toEqual([
 			"the faults are not the plan's",
 		]);
 	});
@@ -377,7 +377,7 @@ describe("an observation shorter than declared", () => {
 			w.events = w.events.filter((e) => !e.startsWith("killed"));
 		};
 		expect(
-			broken("se-interrupt-release", change).some((f) =>
+			broken("se-interrupt-candidate", change).some((f) =>
 				f.startsWith("watch interrupt lasted"),
 			),
 		).toBe(true);
@@ -526,7 +526,7 @@ describe("what needs a cause", () => {
 			"run.g1.crashes fails with no cause: 0 system reports, 2 YEN records",
 		],
 		[
-			["answers.t1.b.screen", { alt: "none", xtversion: "none" }],
+			["answers.t1.b.screen.xtversion", "none"],
 			"b.t1.xtversion fails with no cause: none",
 		],
 	];
@@ -567,7 +567,7 @@ describe("what needs a cause", () => {
 		const wrong = broken("se-relaunch-candidate", answers("1.0.313"));
 		expect(wrong.length).toBeGreaterThan(0);
 		expect(wrong.some((f) => f.includes(".t1.xtversion"))).toBe(true);
-		expect(wrong.some((f) => f.includes("reply.t0."))).toBe(true);
+		expect(wrong.some((f) => f.includes(".t0.reply: "))).toBe(true);
 	});
 
 	test("a control command that failed", () => {
@@ -831,8 +831,7 @@ describe("2.000's own rules", () => {
 	});
 });
 
-describe("the marker 1.313 leaves in its process environment", () => {
-	/** What the guest run of 1.313 saw of the pane with an explicit command. */
+test("a pane with an explicit command that takes the launch's session is a finding", () => {
 	const inherited: Change = (r) => {
 		Object.assign(must(r.ephemeral), {
 			session: PLANTED_SESSION,
@@ -840,26 +839,16 @@ describe("the marker 1.313 leaves in its process environment", () => {
 			alive_after_app: true,
 		});
 	};
-	const MARKER = CAUSES.filter((c) => c.id === "inherited-marker");
-	const judged = (run: string, change: Change) =>
-		findings(changed(run, change), MARKER);
-	const fact = "e.gone.ephemeral-command";
-
-	test("is a named cause, and 1.313's result and the candidate's stand with it", () => {
-		expect(CAUSES.map((c) => c.id)).toEqual(["inherited-marker"]);
-		expect(judged("se-contracts-release", inherited)).toEqual([]);
-	});
-
-	test("does not excuse the candidate", () => {
-		expect(judged("se-contracts-candidate", inherited)).toContain(
-			`${SESSIONS_DIR}/se-contracts-candidate.json: ${fact} fails with no cause: session ${PLANTED_SESSION}, socket absent, under the app true, after the app alive`,
-		);
-	});
+	expect(
+		findings(changed("se-contracts-candidate", inherited), CAUSES),
+	).toContain(
+		`${SESSIONS_DIR}/se-contracts-candidate.json: e.gone.ephemeral-command fails with no cause: session ${PLANTED_SESSION}, socket absent, under the app true, after the app alive`,
+	);
 });
 
 describe("causes", () => {
 	const noReply: Change = (r) => {
-		answer(r, "t1", "b").screen = { alt: "none", xtversion: "none" };
+		must(answer(r, "t1", "b").screen).xtversion = "none";
 	};
 	const fails = (over: object = {}): Cause => ({
 		id: "no-reply",
@@ -872,7 +861,6 @@ describe("causes", () => {
 				...over,
 			},
 		],
-		differs: [],
 	});
 	const files = changed("se-upgrade-killone", noReply);
 
@@ -881,7 +869,7 @@ describe("causes", () => {
 	});
 
 	for (const over of [
-		{ run: "se-relaunch-release" },
+		{ run: "se-relaunch-candidate" },
 		{ fact: "a.t1.xtversion" },
 		{ observed: "another" },
 	])
@@ -895,34 +883,8 @@ describe("causes", () => {
 			);
 		});
 
-	const wider: Change = (r) => {
-		must(answer(r, "open", "a").info).rows = 30;
-	};
-	const differs: Cause = {
-		id: "size",
-		text: "A reason.",
-		fails: [],
-		differs: [
-			{
-				run: "se-contracts-candidate",
-				trait: "size.open.a",
-				release: "80x24",
-				candidate: "80x30",
-			},
-		],
-	};
-	const sized = changed("se-contracts-candidate", wider);
-	const unnamed =
-		"se-contracts-candidate: size.open.a differs with no cause: 80x24 in se-contracts-release, 80x30 here";
-
-	test("an unnamed difference", () => {
-		expect(findings(sized)).toEqual([unnamed]);
-	});
-	test("a named difference stands", () => {
-		expect(findings(sized, [differs])).toEqual([]);
-	});
 	test("a cause that names nothing", () => {
-		const empty: Cause = { id: "empty", text: "A.", fails: [], differs: [] };
+		const empty: Cause = { id: "empty", text: "A.", fails: [] };
 		expect(
 			findings(
 				changed("", () => undefined),
@@ -1021,7 +983,7 @@ describe("each condition of each fact", () => {
 
 	/** By run and fact, the changes that must each make that fact fail. */
 	const conditions: Record<string, Record<string, Edit[]>> = {
-		"se-relaunch-release": {
+		"se-relaunch-candidate": {
 			"a.t1.daemon": [
 				["looks.g1.sessions.a.daemon.alive", false],
 				["looks.t1.sessions.a.daemon.pid", 1],
@@ -1162,7 +1124,7 @@ describe("each condition of each fact", () => {
 				],
 			],
 		},
-		"se-contracts-release": {
+		"se-contracts-candidate": {
 			"a.open.login-shell": [
 				["answers.open.a.info.login", false],
 				["answers.open.a.info.interactive", false],
@@ -1255,7 +1217,7 @@ describe("each condition of each fact", () => {
 				],
 			],
 		},
-		"se-faults-release": {
+		"se-faults-candidate": {
 			"unreadable.t2.daemon": [
 				["looks.g2.sessions.unreadable.daemon.alive", false],
 			],
@@ -1276,7 +1238,7 @@ describe("each condition of each fact", () => {
 				["looks.t1.app.alive", false],
 			],
 		},
-		"se-interrupt-release": {
+		"se-interrupt-candidate": {
 			"r1.t1.client": [
 				["looks.t1.sessions.r1.client.under_app", 0],
 				["looks.t1.sessions.r1.daemon.alive", false],
@@ -1299,7 +1261,7 @@ describe("each condition of each fact", () => {
 				["looks.g2.app.alive", true],
 			],
 		},
-		"se-limit-release": {
+		"se-limit-candidate": {
 			"run.t1.split-windows": [
 				[
 					"one window",
@@ -1345,7 +1307,7 @@ describe("the interrupted recovery", () => {
 	// With `window-save-state = never` the interrupted launch opens a window of
 	// its own, and that session is an orphan of the next launch too. One session
 	// past the limit waits by design, so the plan stays below it.
-	test.each(["release", "candidate", "upgrade", "control"])(
+	test.each(["candidate", "upgrade", "control"])(
 		"se-interrupt-%s leaves room for the session of the interrupted launch",
 		(name) => {
 			const plan = planOf(`se-interrupt-${name}`);
