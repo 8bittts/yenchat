@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 // An app launched from inside a persistent pane inherits that pane's
-// ZMX_SESSION, and PersistentSessionReaper passes its whole environment to
-// list-pane-sessions.sh and `zmx kill`. zmx refuses an attach under it as
-// nested; listing and ending must still work. Measured with the vendored zmx:
+// ZMX_SESSION and passes it to `zmx kill` when a pane closes, and a shell in a
+// pane passes it to `yen sessions`. zmx refuses an attach under it as nested;
+// listing and ending must still work. Measured with the vendored zmx:
 // `ls` marks the row of the session it names with a leading arrow instead of
 // two spaces, which both readers skip (the CLI's `list_sessions` and
 // `PersistentSessionReaper.parseList` both start at `name=`).
@@ -58,7 +58,7 @@ describe("an inherited ZMX_SESSION", () => {
 			expect(zmxRun(["run", paneID, "-d", "/bin/sleep", "120"]).status).toBe(0);
 			await Bun.sleep(300);
 			for (const inherited of [otherID, paneID]) {
-				// What PersistentSessionReaper runs, with the app's environment.
+				// What the CLI and PersistentSessionReaper run.
 				const listed = spawnSync("/bin/bash", [helper, directory, zmx], {
 					encoding: "utf8",
 					env: environment({

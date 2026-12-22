@@ -172,10 +172,8 @@ enum PersistentSessionReaper {
         Task.detached(priority: .utility) {
             PersistentSessions.secureSocketDirectory(directory)
             cleanRecoveryFiles(in: directory, bundled: zmx)
-            guard let resources = Bundle.main.resourceURL else { return }
-            let helper = resources.appendingPathComponent("lib/list-pane-sessions.sh").path
-            guard let listing = run("/bin/bash", [helper, directory, zmx], directory, accepting: [0, 2]) else { return }
-            let sessions = parseList(listing)
+            guard let helper = Bundle.main.path(forResource: "list-pane-sessions", ofType: "sh", inDirectory: "lib"),
+                  let sessions = await listSessions(in: directory, helper: helper, zmx: zmx) else { return }
             let owners = PersistentSessions.owners(socketDirectory: directory)
             let kill: [String] = await MainActor.run {
                 guard !PersistentSessions.isTerminating else { return [] }
@@ -213,9 +211,25 @@ enum PersistentSessionReaper {
                 let binary = UUID(uuidString: name).flatMap {
                     PersistentSessions.recordedBinary(for: $0, socketDirectory: directory)
                 } ?? zmx
-                run(binary, ["kill", name], directory)
+                _ = await run(binary, ["kill", name], in: directory)
             }
         }
+    }
+
+    /// Nil when the listing failed; status 2 means only some builds answered.
+    nonisolated static func listSessions(in directory: String, helper: String, zmx: String) async -> [Session]? {
+        let listing = await run("/bin/bash", [helper, directory, zmx], in: directory)
+        guard listing.status == 0 || listing.status == 2 else { return nil }
+        return parseList(String(decoding: listing.stdout, as: UTF8.self))
+    }
+
+    /// `zmx kill` waits for its daemon without a limit, so each helper has a deadline.
+    nonisolated private static func run(_ path: String, _ arguments: [String], in directory: String) async -> SessionsProcess.Outcome {
+        await SessionsProcess.run(
+            path, arguments,
+            environment: SessionsProcess.helperEnvironment(adding: PersistentSessions.zmxEnvironment(socketDirectory: directory)),
+            timeout: .seconds(30)
+        )
     }
 
     /// A new pane writes its binary record before the daemon binds its socket.
@@ -267,27 +281,5 @@ enum PersistentSessionReaper {
 
     nonisolated private static func positive(_ value: Double) -> TimeInterval? {
         value > 0 ? value : nil
-    }
-
-    @discardableResult
-    nonisolated private static func run(_ path: String, _ arguments: [String], _ directory: String, accepting statuses: Set<Int32> = [0]) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        process.environment = ProcessInfo.processInfo.environment.merging(
-            PersistentSessions.zmxEnvironment(socketDirectory: directory)
-        ) { _, new in new }
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationReason == .exit, statuses.contains(process.terminationStatus) else { return nil }
-        return String(decoding: data, as: UTF8.self)
     }
 }
