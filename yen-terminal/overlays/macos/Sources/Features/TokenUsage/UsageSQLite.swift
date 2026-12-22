@@ -110,7 +110,7 @@ public final class SQLiteStatement {
 		switch sqlite3_step(stmt) {
 		case SQLITE_ROW: return true
 		case SQLITE_DONE: return false
-		default: throw SQLiteError.step(String(cString: sqlite3_errmsg(db.dbHandle)))
+		default: throw SQLiteError.step(String(cString: sqlite3_errmsg(db.handle)))
 		}
 	}
 
@@ -125,8 +125,4 @@ public final class SQLiteStatement {
 		guard let c = sqlite3_column_text(stmt, column) else { return nil }
 		return String(cString: c)
 	}
-}
-
-extension SQLiteDatabase {
-	fileprivate var dbHandle: OpaquePointer? { handle }
 }
