@@ -24,7 +24,7 @@ import { readWindowFacts } from "../scripts/rebuild/lib/window-checks";
 
 const ROOT = join(import.meta.dir, "..");
 const facts = readWindowFacts(ROOT);
-const UUID = "0943A1B5-BF5A-4151-9CCC-8A60414484DA";
+const UUID = "00000000-0000-4000-8000-000000000003";
 const LAYOUT =
 	"2 windows: 1 tab of 2 @10,40,800,600; 2 tabs of 1,1 @60,90,700,500";
 
