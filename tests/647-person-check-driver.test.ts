@@ -15,7 +15,9 @@ import {
 import {
 	APP_MENU,
 	Copy,
+	endOwn,
 	type LaunchOptions,
+	stillRuns,
 	zshrc,
 } from "../scripts/rebuild/lib/person-copy";
 import {
@@ -30,7 +32,7 @@ import {
 	tailscaleStatus,
 } from "../scripts/rebuild/lib/person-peer";
 import { Notes } from "../scripts/rebuild/lib/person-run";
-import { procInfo } from "../scripts/rebuild/lib/run-guard-proc";
+import { procInfo, userProcesses } from "../scripts/rebuild/lib/run-guard-proc";
 import { lintScript } from "../scripts/rebuild/lib/run-guard-script";
 import { readWindowFacts } from "../scripts/rebuild/lib/window-checks";
 
@@ -351,6 +353,55 @@ test("the usage of today is 1,500 tokens of 2 tools", () => {
 	expect(claude.timestamp).toBe("2026-12-22T10:00:00.000Z");
 });
 
+test("a pid that now runs another process is left alone", () => {
+	const other = Bun.spawn(["/bin/sleep", "60"]);
+	try {
+		const now = procInfo(other.pid);
+		if (!now) throw new Error("sleep does not run");
+		const recorded = [
+			{ ...now, start: "1.000000" },
+			{ ...now, executable: "/usr/sbin/sshd" },
+		];
+		for (const old of recorded) {
+			expect(stillRuns(old)).toBe(false);
+			expect(endOwn([old], 1000)).toEqual([]);
+		}
+		expect(stillRuns(now)).toBe(true);
+		expect(endOwn([now], 5000)).toEqual([]);
+		expect(procInfo(other.pid)).toBeNull();
+	} finally {
+		other.kill();
+	}
+});
+
+test("a link that is cut ends the sshd and what it serves, once", async () => {
+	const home = mkdtempSync(join(scratch, "peer-"));
+	let sshd = 0;
+	const keep = (pid: number) => {
+		sshd = pid;
+	};
+	const peer = new Peer({ home, bundle: "", keep } as unknown as Copy);
+	await peer.make("loop");
+	await peer.up();
+	const port = readFileSync(join(home, "p/sshd_config"), "utf8").match(
+		/^Port (\d+)$/m,
+	)?.[1];
+	const link = Bun.spawn(["/usr/bin/nc", "127.0.0.1", port ?? ""], {
+		stdin: "pipe",
+	});
+	const { value } = await link.stdout.getReader().read();
+	expect(new TextDecoder().decode(value)).toStartWith("SSH-2.0");
+	const serving = userProcesses().filter((p) => p.ppid === sshd);
+	expect(serving.length).toBeGreaterThan(0);
+	peer.down();
+	expect([sshd, ...serving.map((p) => p.pid)].map(procInfo)).toEqual(
+		[sshd, ...serving].map(() => null),
+	);
+	await link.exited;
+	// The pid is free now, so a second call may not look at it.
+	expect(() => peer.down()).not.toThrow();
+}, 30_000);
+
 test("the end of a group stops its sshd, which has another name by then", async () => {
 	const home = mkdtempSync(join(scratch, "peer-"));
 	const own: unknown[] = [];
@@ -360,6 +411,7 @@ test("the end of a group stops its sshd, which has another name by then", async 
 		own,
 		build: { domain: "none" },
 		ssh: new Map(),
+		user: home,
 		guard: null,
 		keep: (pid: number) => Copy.prototype.keep.call(copy, pid),
 	};

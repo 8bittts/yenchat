@@ -17,8 +17,8 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { mustRun, run } from "./host";
 import { waitFor } from "./interrupt";
-import type { Copy } from "./person-copy";
-import { userProcesses } from "./run-guard-proc";
+import { type Copy, endOwn, stillRuns } from "./person-copy";
+import { type ProcInfo, procInfo, userProcesses } from "./run-guard-proc";
 
 /** Addresses of a network that never exists (RFC 5737); ssh maps the first to 127.0.0.1. */
 export const MACS = {
@@ -76,7 +76,7 @@ export class Peer {
 	readonly dir: string;
 	readonly session = randomUUID().toUpperCase();
 	private port = 0;
-	private sshd = 0;
+	private sshd: ProcInfo | null = null;
 
 	constructor(private readonly copy: Copy) {
 		this.dir = join(copy.home, "p");
@@ -207,7 +207,7 @@ exec /usr/bin/ssh -F ${this.at("ssh_config")} "$@"`,
 			],
 			{ stdin: "ignore", stdout: "ignore", stderr: "ignore" },
 		);
-		this.sshd = child.pid;
+		this.sshd = procInfo(child.pid);
 		this.copy.keep(child.pid);
 		const answers = () =>
 			run("/usr/bin/nc", ["-z", "127.0.0.1", String(this.port)]).status === 0;
@@ -216,25 +216,20 @@ exec /usr/bin/ssh -F ${this.at("ssh_config")} "$@"`,
 	}
 
 	/** Stop the sshd and each connection it holds. */
-	async down(): Promise<void> {
+	down(): void {
 		const { sshd } = this;
 		if (!sshd) return;
+		this.sshd = null;
+		// The children of its pid are its own only while it runs.
+		if (!stillRuns(sshd)) throw new Error("the private sshd ended by itself");
 		const table = userProcesses();
-		const links = table.filter((p) => p.ppid === sshd).map((p) => p.pid);
-		const below = table.filter((p) => links.includes(p.ppid));
+		const links = table.filter((p) => p.ppid === sshd.pid);
 		// The session of the other Mac goes on: only sshd's own processes end.
-		const own = below
-			.filter((p) => p.executable?.includes("sshd"))
-			.map((p) => p.pid);
-		for (const pid of [sshd, ...links, ...own])
-			try {
-				process.kill(pid, "SIGTERM");
-			} catch {
-				// It ended with its parent.
-			}
-		this.sshd = 0;
-		const gone = () => !userProcesses().some((p) => p.pid === sshd);
-		if (!(await waitFor(gone, 5000)))
+		const own = table.filter(
+			(p) =>
+				p.executable?.includes("sshd") && links.some((l) => l.pid === p.ppid),
+		);
+		if (endOwn([sshd, ...links, ...own], 5000).length > 0)
 			throw new Error("the private sshd did not stop");
 	}
 

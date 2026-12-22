@@ -34,6 +34,8 @@ export interface Group {
 	rows: Record<string, Fact[]>;
 	/** Why the group does not run without a word from the lead. */
 	asks?: string;
+	/** The group starts only in a virtual Mac, whatever it is allowed. */
+	guest?: true;
 }
 
 const f = (key: string, want: Fact["want"], says: string): Fact => ({
@@ -540,6 +542,7 @@ export const GROUPS: Record<string, Group> = {
 		title: "Hosts: the rows that only type a command",
 		seconds: 60,
 		app: "verify",
+		guest: true,
 		asks: "never on the operator's Mac, because the app puts each command on the clipboard for a moment and a restore can lose what was there; a person does this row in the guest sitting",
 		rows: {
 			"ESS-hosts-action-rows-type-only": [
@@ -722,7 +725,8 @@ export function rowReasons(
 	];
 }
 
-const QUIT = ["no app", "apple-event-quit-by-pid", "quit by the test"];
+/** The ends that count: a run whose copy ended in another way proves nothing. */
+export const QUIT = ["no app", "apple-event-quit-by-pid", "quit by the test"];
 
 /** Why a whole run proves nothing: another build, or an end that was not clean. */
 export function runReasons(

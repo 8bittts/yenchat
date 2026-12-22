@@ -21,6 +21,7 @@ const AWAY: Here = {
 	prompt: "",
 	trusted: true,
 	clipboard: 7,
+	virtual: false,
 };
 
 class FakeMac implements Host {

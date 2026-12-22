@@ -155,13 +155,18 @@ func prompt() -> String? {
 func mainDisplay() -> String {
     CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID()).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String } ?? ""
 }
+/// Whether the kernel runs in a virtual machine; a Mac that does not say so is a real one.
+func virtual() -> Bool {
+    var value: Int32 = 0, size = MemoryLayout<Int32>.size
+    return sysctlbyname("kern.hv_vmm_present", &value, &size, nil, 0) == 0 && value == 1
+}
 let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
 
 if args.first == "image" { pictures(Array(args.dropFirst())); exit(0) }
 if args.first == "here" {
     // Before a launch, when there is no pid yet.
     out(["idle": Int(idle()), "locked": session["CGSSessionScreenIsLocked"] as? Bool ?? false, "prompt": prompt() ?? "",
-         "trusted": AXIsProcessTrusted(), "clipboard": NSPasteboard.general.changeCount])
+         "trusted": AXIsProcessTrusted(), "clipboard": NSPasteboard.general.changeCount, "virtual": virtual()])
     exit(0)
 }
 

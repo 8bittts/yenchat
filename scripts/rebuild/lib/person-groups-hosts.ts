@@ -187,7 +187,7 @@ async function reconnects(notes: Notes, copy: Copy, peer: Peer): Promise<void> {
 		return mark();
 	};
 	notes.see("mark.before", await until("Remote session"));
-	await peer.down();
+	peer.down();
 	notes.see("mark.lost", await until("Reconnecting"));
 	notes.see("mark.bar", copy.tree("AXProgressIndicator").length);
 	await peer.up();
@@ -196,7 +196,7 @@ async function reconnects(notes: Notes, copy: Copy, peer: Peer): Promise<void> {
 	copy.config("progress-style = false");
 	await open(copy, peer);
 	await attach(copy, peer);
-	await peer.down();
+	peer.down();
 	await pause(8000);
 	if (peer.state() === "attached") throw new Error("the link was not cut");
 	const text = mark();
@@ -294,7 +294,7 @@ const quitAndRestore: Steps = async (notes) => {
 	});
 	if (copy.pid) await copy.close();
 	await notes.row("ESS-remote-pane-restore", async () => {
-		await peer.down();
+		peer.down();
 		const from = Date.now();
 		await open(copy, peer, { restore: true });
 		const retries = () => attachCommand(copy).includes("--retry-unreachable");
@@ -365,6 +365,8 @@ const typedRows: Steps = async (notes) => {
 /** The folder of this run on the second Mac; only a name of this form is ever removed. */
 const STAGE = /^\/tmp\/yen-person\.[A-Za-z0-9]{8}$/;
 const SAFE_TARGET = /^[A-Za-z0-9._@:-]+$/;
+/** Ask nothing, and add no key of the second Mac to the operator's known hosts. */
+const QUIET = ["-o", "BatchMode=yes", "-o", "UpdateHostKeys=no"];
 const PIECES = ["bin/yen", "bin/zmx", "lib", "commands", "yen"];
 
 const secondMac: Steps = async (notes) => {
@@ -373,7 +375,7 @@ const secondMac: Steps = async (notes) => {
 	if (!SAFE_TARGET.test(address) || address.startsWith("-"))
 		throw new Error("YEN_PERSON_PEER names no second Mac");
 	const ssh = (command: string): string =>
-		mustRun("/usr/bin/ssh", ["-o", "BatchMode=yes", address, command]).trim();
+		mustRun("/usr/bin/ssh", [...QUIET, address, command]).trim();
 	const stage = ssh("mktemp -d /tmp/yen-person.XXXXXXXX");
 	if (!STAGE.test(stage)) throw new Error("the second Mac made no folder");
 	const app = `${stage}/YEN.app`;
@@ -393,13 +395,7 @@ const secondMac: Steps = async (notes) => {
 				"Info.plist",
 				...parts,
 			]);
-			mustRun("/usr/bin/scp", [
-				"-q",
-				"-o",
-				"BatchMode=yes",
-				tar,
-				`${address}:${stage}/`,
-			]);
+			mustRun("/usr/bin/scp", ["-q", ...QUIET, tar, `${address}:${stage}/`]);
 			// The staged CLI keeps its sessions in the staged folder, not in that user's.
 			const bin = `${app}/Contents/Resources/bin`;
 			ssh(
@@ -428,9 +424,16 @@ const secondMac: Steps = async (notes) => {
 			writeFileSync(command, `#!/bin/bash\nexec /bin/cat ${status}\n`, {
 				mode: 0o755,
 			});
+			const client = join(dir, "ssh");
+			writeFileSync(
+				client,
+				`#!/bin/bash\nexec /usr/bin/ssh ${QUIET.join(" ")} "$@"\n`,
+				{ mode: 0o755 },
+			);
 			await copy.launch({
 				env: {
 					YEN_TAILSCALE_BIN: command,
+					YEN_SSH_BIN: client,
 					YEN_REMOTE_APP: `${stage}/Wrap.app`,
 				},
 			});
@@ -457,12 +460,7 @@ const secondMac: Steps = async (notes) => {
 			);
 		} finally {
 			if (copy.pid) await copy.close();
-			run("/usr/bin/ssh", [
-				"-o",
-				"BatchMode=yes",
-				address,
-				`${zmx} kill ${session}`,
-			]);
+			run("/usr/bin/ssh", [...QUIET, address, `${zmx} kill ${session}`]);
 			ssh(`rm -r ${stage}`);
 			const left = ssh(`test -e ${stage} && echo left || echo removed`);
 			notes.see("peer.removed", left);

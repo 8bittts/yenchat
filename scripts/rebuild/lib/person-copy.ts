@@ -20,10 +20,10 @@ import { homedir, userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../../lib/rebuild-data";
 import { unregisterUnder } from "./app-registration";
-import { endLeftovers, type RecordedProc, recordProc } from "./capture-cleanup";
 import { plistValue } from "./capture-input";
 import {
 	exportDomainState,
+	onlyCopyRefusal,
 	restoreVerifyDomain,
 	VERIFY_DOMAIN,
 } from "./capture-safety";
@@ -36,7 +36,7 @@ import {
 	SHARED_MAC_ENV,
 } from "./isolated-launch";
 import { diffSnapshots, snapshotOperatorState } from "./operator-state";
-import { IDLE_SECONDS } from "./person-checks";
+import { IDLE_SECONDS, QUIT } from "./person-checks";
 import { type Here, type Host, Stop, stillIdle } from "./person-run";
 import {
 	afterRun,
@@ -47,7 +47,12 @@ import {
 } from "./run-guard";
 import { pidsWithToken, TOKEN_VARIABLE } from "./run-guard-leftover";
 import { configValues, configWithRequiredKeys } from "./run-guard-plan";
-import { userProcesses } from "./run-guard-proc";
+import {
+	type ProcInfo,
+	pidPath,
+	procInfo,
+	userProcesses,
+} from "./run-guard-proc";
 import { jxaQuitScript, lintScript } from "./run-guard-script";
 import {
 	guardTarget,
@@ -214,6 +219,25 @@ export function helperFailure(status: number | null, text: string): Error {
 	return status === 1 || status === 2 ? new Error(why) : new Stop(why);
 }
 
+/** Whether the pid still runs this process, by the kernel: `ps` shows the name that a process gives itself, and sshd changes its own. */
+export function stillRuns(process: ProcInfo): boolean {
+	const now = procInfo(process.pid);
+	return now?.start === process.start && now.executable === process.executable;
+}
+
+/** End processes of the test, each only while its pid still runs it; returns those that stay. */
+export function endOwn(own: ProcInfo[], ms: number): ProcInfo[] {
+	for (const entry of own.filter(stillRuns))
+		try {
+			process.kill(entry.pid, "SIGTERM");
+		} catch {
+			// It ended since the look.
+		}
+	const until = Date.now() + ms;
+	while (own.some(stillRuns) && Date.now() < until) Bun.sleepSync(100);
+	return own.filter(stillRuns);
+}
+
 export class Copy implements Host {
 	home = "";
 	pid = 0;
@@ -224,9 +248,11 @@ export class Copy implements Host {
 	private readonly helper: string;
 	private target: TargetIdentity | null = null;
 	private guard: GuardSession | null = null;
-	private own: RecordedProc[] = [];
+	private readonly own: ProcInfo[] = [];
 	private domain: "present" | "absent" | "failed" = "failed";
 	private ssh = new Map<string, string>();
+	/** The operator's home, whose ssh files a run compares. */
+	private readonly user = homedir();
 	private asked = 0;
 	private readonly backup: string;
 	/** The copy keeps its windows between launches here; the run puts back what it found. */
@@ -323,7 +349,7 @@ export class Copy implements Host {
 		const copies = realpathSync(mkdtempSync(join(this.work, "copy-")));
 		this.bundle = join(copies, basename(this.build.path));
 		mustRun("/usr/bin/ditto", [this.build.path, this.bundle]);
-		this.ssh = snapshotOperatorState(homedir(), SSH_FILES);
+		this.ssh = snapshotOperatorState(this.user, SSH_FILES);
 		this.guard = beforeRun(
 			singleBackendPlan("person", this.bundle, this.home, homedir()),
 			{ harnessPid: process.pid, quietSeconds: 3 },
@@ -336,21 +362,19 @@ export class Copy implements Host {
 		const left = [
 			...this.own,
 			...(token ? pidsWithToken(token) : [])
-				.map(recordProc)
-				.filter((p): p is RecordedProc => p !== null),
+				.map(procInfo)
+				.filter((p) => p !== null),
 		];
-		const { stillRunning } = endLeftovers(left, 0, 10_000);
-		if (stillRunning.length > 0)
-			problems.push(
-				`still running: ${stillRunning.map((p) => p.pid).join(", ")}`,
-			);
+		const stay = endOwn(left, 10_000);
+		if (stay.length > 0)
+			problems.push(`still running: ${stay.map((p) => p.pid).join(", ")}`);
 		// The Debug build's own preferences are one of the operator's files; restorePrefs compares them.
 		const own = `operator root changed: $HOME/Library/Preferences/${this.build.domain}.plist`;
 		if (this.guard)
 			problems.push(...afterRun(this.guard).problems.filter((p) => p !== own));
 		const ssh = diffSnapshots(
 			this.ssh,
-			snapshotOperatorState(homedir(), SSH_FILES),
+			snapshotOperatorState(this.user, SSH_FILES),
 		);
 		if (ssh.length > 0) problems.push(`changed: ${ssh.join(", ")}`);
 		if (this.bundle) unregisterUnder(dirname(this.bundle));
@@ -446,7 +470,7 @@ export class Copy implements Host {
 		const gone = () => !this.running().includes(pid);
 		if (gone()) {
 			this.pid = 0;
-			return "quit by the test";
+			return "itself";
 		}
 		guardTarget(target, this.bundle, TARGET);
 		const script = jxaQuitScript({ pid, bundle: target.bundle });
@@ -503,13 +527,12 @@ export class Copy implements Host {
 	/** Quit between 2 launches of a group. */
 	async close(): Promise<void> {
 		const by = await this.quit();
-		if (by === "still-running" || by === "sigterm")
-			throw new Error(`the copy did not quit: ${by}`);
+		if (!QUIT.includes(by)) throw new Error(`the copy ended by ${by}`);
 	}
 
 	/** A process of the test itself, ended with the group. */
 	keep(pid: number): void {
-		const entry = recordProc(pid);
+		const entry = procInfo(pid);
 		if (!entry) throw new Error(`pid ${pid} does not run`);
 		this.own.push(entry);
 	}
@@ -667,6 +690,13 @@ export class Copy implements Host {
 	tell(statement: string): string {
 		if (!this.target) throw new Error("the copy does not run");
 		this.status();
+		// A command of the copy's own shell runs the same file and takes no Apple event.
+		const file = join(this.bundle, "Contents/MacOS", this.build.process);
+		const refused = onlyCopyRefusal(
+			this.pid,
+			this.running().filter((p) => p === this.pid || pidPath(p) !== file),
+		);
+		if (refused) throw new Stop(refused);
 		guardTarget(this.target, this.bundle, TARGET);
 		const target = { pid: this.pid, bundle: this.bundle };
 		const text = `tell application "${this.bundle}" to if it is running then ${statement}`;

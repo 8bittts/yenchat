@@ -20,6 +20,8 @@ export interface Here {
 	trusted: boolean;
 	/** How often the clipboard changed since login; its content is never read. */
 	clipboard: number;
+	/** Whether this is a virtual Mac, which holds nothing of the operator. */
+	virtual: boolean;
 }
 
 export interface Host {
@@ -41,7 +43,13 @@ export interface Host {
 }
 
 /** Why a group may not start now, or "". */
-export function startRefusal(here: Here, running: number[]): string {
+export function startRefusal(
+	here: Here,
+	running: number[],
+	guest = false,
+): string {
+	if (guest && !here.virtual)
+		return "it uses the clipboard, so it starts only in a virtual Mac";
 	if (here.locked) return "the screen is locked, so no window would open";
 	if (here.idle < IDLE_SECONDS)
 		return `somebody used the Mac ${here.idle} s ago; it must be idle for ${IDLE_SECONDS} s`;
@@ -97,7 +105,7 @@ export async function runGroup(
 	if (!group) throw new Error(`no group ${id}`);
 	const { commit, code } = host.identify();
 	const here = host.here();
-	const refusal = startRefusal(here, host.running());
+	const refusal = startRefusal(here, host.running(), group.guest);
 	if (refusal) throw new Error(refusal);
 	const notes = new Notes();
 	const problems: string[] = [];
