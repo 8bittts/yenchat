@@ -296,9 +296,10 @@ class BaseTerminalController: NSWindowController,
                 direction: direction)
         } catch {
             // If splitting fails for any reason (it should not), then we just log
-            // and return. The new view we created will be deinitialized and its
-            // no big deal.
+            // and return. The new view we created will be deinitialized, which
+            // does not end its session.
             YEN.logger.warning("failed to insert split: \(error, privacy: .public)")
+            PersistentSessions.paneLeftTree(newView.id, undoExpiration: .zero)
             return nil
         }
 

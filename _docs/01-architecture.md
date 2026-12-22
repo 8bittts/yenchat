@@ -78,7 +78,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   An existing directory loses group and other access when the app claims a pane or sweeps, and when `yen sessions` runs; each of the three is changed only when it is a real directory the user owns, never through a symlink, nothing is ever made more open, and a failed repair never stops a session.
 - Closing a pane ends its session: `paneLeftTree` checks once undo can no longer bring the pane back and kills the session unless a terminal window holds it again.
   Each close replaces the one before, so a pane closed, undone and closed again keeps its session for the whole undo time of its last close (`tests/650-pane-departures.test.ts`).
-  Ghostty can keep a closed pane alive long after that, so `SurfaceView.deinit` is only the fast path.
+  The release of a pane's view ends nothing, because a window restore that fails releases panes nobody closed; the first sweep of that launch reopens their sessions in windows (`tests/651-failed-restore-reopens-its-sessions.test.ts`).
   A pane that closes because its zmx client ended alone (a crash or a stray kill) keeps its session, because nobody closed it and nobody was asked (`tests/649-session-outlives-its-client.test.ts`).
   `yen sessions` lists that session, the next launch reopens it, and the reaper treats it as an orphan until then.
 - Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes whose session answers (`quitKillsProcess`, `tests/497-quit-asks-about-a-dead-session.test.ts`).
@@ -110,6 +110,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
 - After a crash, a session survives but macOS may have saved no window to restore.
   On the first sweep after launch, `PersistentSessionReaper` reopens each orphan this copy was showing (at most 8) in a new window under its own UUID, so it reattaches.
   An orphan qualifies only when its owner record names the same bundle identifier and bundle path and a process that is no longer running.
+  An orphan of this same process qualifies too when nobody closed its pane, which is what a failed window restore leaves.
   A session that another copy started, such as a local build or a verification copy sharing the socket directory, opens no window; `yen sessions` lists it and the sweep below ends it.
 - `PersistentSessionReaper` ends orphans: UUID-named sessions with no client that no terminal window holds.
   It runs only in an app whose preference is on, so a Debug build or test host sharing the socket directory never ends the release app's sessions.

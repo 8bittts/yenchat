@@ -231,9 +231,7 @@ describe("the host's own copies of upstream app files", () => {
 		expect(route).toBeGreaterThan(0);
 		expect(prepare).toBeGreaterThan(route);
 		expect(pane.indexOf("surface_cfg.withCValue")).toBeGreaterThan(prepare);
-		expect(pane).toContain(
-			"if !processExited { PersistentSessions.paneDidClose(self.id) }",
-		);
+		expect(pane).not.toContain("PersistentSessions.paneDidClose");
 	});
 
 	test("a closed pane or window releases its sessions after the undo time", () => {

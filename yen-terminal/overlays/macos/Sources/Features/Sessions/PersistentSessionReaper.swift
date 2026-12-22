@@ -115,9 +115,10 @@ enum PersistentSessionReaper {
     /// Orphans to reopen in windows on the first sweep after launch. A crash or
     /// lost restore state leaves live sessions with no pane; reopening each in
     /// a window under its own UUID reattaches it instead of letting it age out.
-    /// Only the sessions an earlier run of this copy (`app`) was showing
-    /// qualify. A session another copy of the app started, or one a second
-    /// running instance still owns, is not this process's to open.
+    /// Only the sessions this copy (`app`) was showing qualify: in an earlier
+    /// run, or in this one when a window restore failed. A session another copy
+    /// of the app started, or one a second running instance still owns, is not
+    /// this process's to open.
     nonisolated static func adoptionCandidates(
         sessions: [Session],
         heldPaneIDs: Set<String>,
@@ -180,13 +181,16 @@ enum PersistentSessionReaper {
                 guard !PersistentSessions.isTerminating else { return [] }
                 if !adoptedThisLaunch {
                     adoptedThisLaunch = true
-                    let held = Set(heldPaneIDs().map(\.uuidString))
+                    let ownProcess = getpid()
+                    let closed = owners.filter { name, owner in
+                        owner.processID == ownProcess && UUID(uuidString: name).map(PersistentSessions.isOpen) != true
+                    }.keys
                     let stranded = adoptionCandidates(
                         sessions: sessions,
-                        heldPaneIDs: held,
+                        heldPaneIDs: Set(heldPaneIDs().map(\.uuidString)).union(closed),
                         owners: owners,
                         app: .current,
-                        ownerIsRunning: PersistentSessions.ownerIsRunning
+                        ownerIsRunning: { $0.processID != ownProcess && PersistentSessions.ownerIsRunning($0) }
                     )
                     for paneID in stranded {
                         reopen(paneID)

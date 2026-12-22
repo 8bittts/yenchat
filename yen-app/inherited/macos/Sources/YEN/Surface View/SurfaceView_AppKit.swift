@@ -413,10 +413,6 @@ extension YEN {
         }
 
         deinit {
-            // A pane the user closed ends its persistent session; an app quit only
-            // detaches, and a session that outlived its client keeps running.
-            if !processExited { PersistentSessions.paneDidClose(self.id) }
-
             // Resolve clipboard callback state while surfaceModel is still
             // alive. The request's weak SurfaceView reference is already nil
             // during deinit, so didSet passes this instance explicitly.

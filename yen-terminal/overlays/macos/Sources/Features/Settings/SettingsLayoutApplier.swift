@@ -121,6 +121,7 @@ final class SettingsLayoutApplier {
         // Build the layout subtree
         guard let layoutRoot = layout.buildTree(focused: focusedSurface, newViews: newViews) else {
             YEN.logger.warning("layout: buildTree returned nil for \(layout.rawValue)")
+            for view in newViews { PersistentSessions.paneLeftTree(view.id, undoExpiration: .zero) }
             showLayoutStatus("Layout failed", severity: .error, duration: 3, targetWindow: controller.window)
             return
         }
@@ -130,6 +131,7 @@ final class SettingsLayoutApplier {
             newRoot = try currentRoot.replacingNode(at: path, with: layoutRoot)
         } catch {
             YEN.logger.warning("layout: tree construction failed: \(error)")
+            for view in newViews { PersistentSessions.paneLeftTree(view.id, undoExpiration: .zero) }
             showLayoutStatus("Layout failed", severity: .error, duration: 3, targetWindow: controller.window)
             return
         }

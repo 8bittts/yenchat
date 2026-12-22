@@ -15,11 +15,12 @@ import Foundation
 /// Lifecycle: closing a pane ends its session; quitting, crashing or updating
 /// the app only detaches. A pane that leaves its split tree or window
 /// (`paneLeftTree`) is checked once the undo-close window has expired, and its
-/// session ends if no terminal window holds it any more. Ghostty can keep a
-/// closed pane alive long after that, so `SurfaceView.deinit` is only the fast
-/// path (`paneDidClose`). Both are ignored after `applicationWillTerminate`, and
-/// a crash runs neither. A quit inside the undo window ends the panes that
-/// already left (`endDepartedPanes`), because the delayed check would never run.
+/// session ends if no terminal window holds it any more. The release of a
+/// pane's view ends nothing: a window restore that fails releases panes nobody
+/// closed, and the reaper reopens those. The check is ignored after
+/// `applicationWillTerminate`, and a crash never runs it. A quit inside the undo
+/// window ends the panes that already left (`endDepartedPanes`), because the
+/// delayed check would never run.
 ///
 /// Ownership: `prepare` records the copy of the app that shows a pane in
 /// `<UUID>.owner`. The reaper reopens a detached session in a window only for
@@ -559,6 +560,11 @@ enum PersistentSessions {
             RemotePanes.forget(paneID)
             if departure.endsSession { close(paneID) }
         }
+    }
+
+    /// True when this process created the pane and nobody closed it since.
+    static func isOpen(_ paneID: UUID) -> Bool {
+        PaneSessionRecords.isLive(paneID) && departedLock.withLock { departed[paneID] == nil }
     }
 
     /// Called when the app quits, before `markTerminating`: end the sessions of
