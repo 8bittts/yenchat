@@ -111,6 +111,95 @@ describe("verify_bundle_entries", () => {
 	});
 });
 
+describe("verify_bundle_modes", () => {
+	const PLAIN = "Contents/Resources/commands/core/two words.txt";
+	const plainApp = (name: string) => {
+		const root = app(name);
+		put(root, PLAIN, 0o644);
+		return root;
+	};
+	const modes = (root: string) => {
+		const r = spawnSync(
+			"/bin/bash",
+			["-c", `source "$1" && verify_bundle_modes "$2"`, "_", LIB, root],
+			{ encoding: "utf8" },
+		);
+		return { status: r.status, out: `${r.stdout}${r.stderr}` };
+	};
+	const run = (...args: string[]) =>
+		expect(spawnSync(args[0] as string, args.slice(1)).status).toBe(0);
+
+	test("an app with plain modes passes, with the count of its files", () => {
+		const r = modes(plainApp("modes"));
+		expect(r.out).toMatch(/^Verified bundle modes: [1-9]\d* files\.\n$/);
+		expect(r.status).toBe(0);
+	});
+
+	test.each([
+		["set-user-id", 0o4755],
+		["set-group-id", 0o2755],
+		["group-writable", 0o664],
+		["world-writable", 0o646],
+	])("a %s file fails, named", (_, mode) => {
+		const root = plainApp(`mode-${mode}`);
+		chmodSync(join(root, PLAIN), mode);
+		const r = modes(root);
+		expect(r.out).toContain(`mode or access list: ${PLAIN}\n`);
+		expect(r.status).toBe(1);
+	});
+
+	test("a folder that others can write fails, the app's own folder too", () => {
+		for (const path of ["Contents/Resources", ""]) {
+			const root = plainApp(`folder-${path.length}`);
+			chmodSync(join(root, path), 0o777);
+			const r = modes(root);
+			expect(r.out).toContain("ERROR: mode or access list: ");
+			expect(r.status).toBe(1);
+		}
+	});
+
+	test.skipIf(process.platform !== "darwin")(
+		"an access list and an unexpected attribute fail, and the system's own mark passes",
+		() => {
+			const listedAccess = plainApp("acl");
+			run(
+				"/bin/chmod",
+				"+a",
+				"everyone allow write",
+				join(listedAccess, PLAIN),
+			);
+			expect(modes(listedAccess).out).toContain(PLAIN);
+			expect(modes(listedAccess).status).toBe(1);
+
+			const quarantined = plainApp("xattr");
+			run(
+				"/usr/bin/xattr",
+				"-w",
+				"com.apple.quarantine",
+				"x",
+				join(quarantined, PLAIN),
+			);
+			const r = modes(quarantined);
+			expect(r.out).toContain("ERROR: extended attribute: ");
+			expect(r.out).toContain(`${PLAIN}: com.apple.quarantine`);
+			expect(r.status).toBe(1);
+		},
+	);
+
+	test("an absent app, an app with no file and an unreadable folder fail", () => {
+		expect(modes(join(scratch, "none.app")).status).toBe(1);
+		const bare = join(scratch, "bare-modes.app");
+		mkdirSync(join(bare, "Contents"), { recursive: true });
+		expect(modes(bare).status).toBe(1);
+		const closed = plainApp("unreadable");
+		const folder = join(closed, "Contents/Resources/commands");
+		chmodSync(folder, 0o000);
+		const r = modes(closed);
+		chmodSync(folder, 0o755);
+		expect(r.status).toBe(1);
+	});
+});
+
 describe("the list", () => {
 	test("names each resource the project declares and each executable of the shell CLI", () => {
 		const model = JSON.parse(
@@ -149,6 +238,17 @@ describe("the release gate runs the check", () => {
 		expect(call).toBeLessThan(s.indexOf("# Release artifacts"));
 		expect(s).toMatch(
 			/\[ -n "\$BUNDLE_ENTRIES_RECEIPT" \] \|\| fail "Bundle entry check passed but printed no count"/,
+		);
+		const modes = s.search(
+			/if ! BUNDLE_MODES_OUT=\$\(verify_bundle_modes "\$BUILT_APP" 2>&1\); then\n\s*fail /,
+		);
+		expect(modes).toBeGreaterThan(call);
+		expect(modes).toBeLessThan(s.indexOf("# Release artifacts"));
+		expect(s).toMatch(
+			/\[ -n "\$BUNDLE_MODES_RECEIPT" \] \|\| fail "Bundle mode check passed but printed no count"/,
+		);
+		expect(s).toMatch(
+			/^gate_unit_ran build-artifacts ".*\$\{BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked\}.*"$/m,
 		);
 		expect(s).toMatch(
 			/^gate_unit_ran build-artifacts ".*\$\{BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked\}.*"$/m,

@@ -200,6 +200,11 @@ describe("the first finalize phase", () => {
 		refused("unlisted executable: Contents/Resources/lib/tool");
 	});
 
+	test("refuses an app with a set-user-id file", () => {
+		put(`${APP}/Contents/Resources/lib/data`, "x\n", 0o4644);
+		refused("mode or access list: Contents/Resources/lib/data");
+	});
+
 	test("refuses an app of another version", () => {
 		plist({ CFBundleShortVersionString: "1.313" });
 		refused("is version 1.313 (2000), not 2.000 (2000)");
