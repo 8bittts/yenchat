@@ -140,6 +140,32 @@ struct SettingsGeneralStateTests {
         #expect(!controller.launchAtLogin)
     }
 
+    /// Each message names the switch as its label does.
+    @Test func theLoginItemMessagesNameTheSwitch() {
+        let controller = SettingsController.shared
+        let originalLoginItem = controller.loginItemService
+        let loginItem = FakeLoginItemService(status: .notRegistered)
+        defer {
+            controller.loginItemService = originalLoginItem
+            controller.dismissStatus()
+        }
+        controller.loginItemService = loginItem
+
+        let refusal = CocoaError(.featureUnsupported)
+        loginItem.registerError = refusal
+        controller.launchAtLogin = true
+        #expect(controller.statusMessage == "Open YEN at Login failed: \(refusal.localizedDescription)")
+
+        loginItem.registerError = nil
+        loginItem.statusAfterRegister = .requiresApproval
+        controller.launchAtLogin = true
+        #expect(controller.statusMessage == "Open YEN at Login needs approval in System Settings")
+
+        loginItem.statusAfterUnregister = .enabled
+        controller.launchAtLogin = false
+        #expect(controller.statusMessage == "Open YEN at Login is still active in System Settings")
+    }
+
     @Test func keepSessionsRunningTellsItsReadersWhenThePreferenceChanges() {
         let controller = SettingsController.shared
         let defaults = UserDefaults.standard

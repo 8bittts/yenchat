@@ -333,7 +333,8 @@ struct DictationPermissionStateTests {
             launchNeedsApproval: true
         )
 
-        #expect(state.summaryTitle == DictationCopy.launchAtLoginPendingSummary)
+        #expect(state.summaryTitle == "Open YEN at Login is pending approval")
+        #expect(state.toolTip == "YEN — Open YEN at Login pending approval in System Settings")
         #expect(state.openPrimaryEnabled == false)
         #expect(state.toolTip == DictationCopy.enabledToolTip(launchNeedsApproval: true))
     }
@@ -350,7 +351,7 @@ struct DictationPermissionStateTests {
         #expect(state.openPrimaryTitle == "Open Accessibility Settings")
         #expect(state.openPrimaryEnabled == true)
         #expect(state.openPrimaryAction == .openMissingPermission)
-        #expect(state.toolTip == "YEN — Dictation blocked (Accessibility, Microphone; Launch at Login pending approval)")
+        #expect(state.toolTip == "YEN — Dictation blocked (Accessibility, Microphone; Open YEN at Login pending approval)")
     }
 
     @Test func missingPermissionOverridesLocalServiceIssue() {

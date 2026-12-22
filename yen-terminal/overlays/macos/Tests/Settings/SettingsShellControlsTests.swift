@@ -335,15 +335,17 @@ final class FakeLoginItemService: LoginItemService {
 
     /// When set, `register` throws it and the status stays as it was.
     var registerError: Error?
+    var statusAfterRegister = SMAppService.Status.enabled
+    var statusAfterUnregister = SMAppService.Status.notRegistered
 
     func register() throws {
         registerCount += 1
         if let registerError { throw registerError }
-        storedStatus = .enabled
+        storedStatus = statusAfterRegister
     }
 
     func unregister() throws {
         unregisterCount += 1
-        storedStatus = .notRegistered
+        storedStatus = statusAfterUnregister
     }
 }
