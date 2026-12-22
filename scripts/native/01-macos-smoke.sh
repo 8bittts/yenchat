@@ -154,7 +154,6 @@ case "$MODE" in
                 -only-testing:YENTests/WallpaperToggleTests
                 -only-testing:YENTests/WallpaperDisplayReplugTests
                 -only-testing:YENTests/WallpaperControlsTests
-                -only-testing:YENTests/WallpaperRetiredYouTubeTests
                 -only-testing:YENTests/SettingsKeyboardStateTests
                 -only-testing:YENTests/SettingsSoundsStateTests
                 -only-testing:YENTests/SettingsThemeStateTests
@@ -187,11 +186,9 @@ case "$MODE" in
                 -only-testing:YENTests/KeyRecorderBehaviorTests
                 -only-testing:YENTests/LaunchWindowLifecycleTests
                 -only-testing:YENTests/LayoutPresetTests
-                -only-testing:YENTests/MenuShortcutManagerTests
                 -only-testing:YENTests/NSPasteboardTypeExtensionTests
                 -only-testing:YENTests/NSScreenExtensionTests
                 -only-testing:YENTests/NativeFullscreenTransitionTests
-                -only-testing:YENTests/NormalizedMenuShortcutKeyTests
                 -only-testing:YENTests/NotificationSoundImportTests
                 -only-testing:YENTests/ServiceNotificationPayloadTests
                 -only-testing:YENTests/SettingsAppearanceControlsTests
@@ -247,7 +244,6 @@ case "$MODE" in
                 -only-testing:YENTests/TransferablePasteboardTests
                 -only-testing:YENTests/UpdateStateTests
                 -only-testing:YENTests/UpdateControllerTests
-                -only-testing:YENTests/UpdateViewModelTests
                 -only-testing:YENTests/UpdateSettingsPresentationTests
                 -only-testing:YENTests/UpdateSettingsModelTests
                 -only-testing:YENTests/UpdateNotesTests
