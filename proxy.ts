@@ -21,7 +21,6 @@ const retired: ReadonlySet<string> = new Set(RETIRED_PAGES);
 export { buildCSP } from "@/lib/csp/policy";
 
 const HEADER_BYPASS_PREFIXES = [
-	"/api",
 	"/_next/static",
 	"/_next/image",
 	"/favicons",

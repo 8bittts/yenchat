@@ -84,7 +84,6 @@ describe("blog.yen.chat host routing", () => {
 		for (const path of [
 			"/_next/static/chunks/app.js",
 			"/_vercel/insights/view",
-			"/api/x",
 			"/favicon.ico",
 			"/og-image.png",
 		]) {

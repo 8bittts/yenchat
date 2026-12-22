@@ -201,7 +201,7 @@ Check every changed public page at about 390x844 for the last-section-to-footer 
 - `https://yen.chat` is canonical; `www` redirects permanently, and every canonical, sitemap, OpenGraph and Twitter URL uses the apex host.
 - The main site indexes the homepage and Terms.
   Both carry canonical, Open Graph, Twitter, and robots metadata.
-- Noindex: `/api/*`, `/download`, `/stable/*`, `/cookies`, and 404, with route-level `X-Robots-Tag` where it applies.
+- Noindex: `/download`, `/stable/*`, `/cookies`, and 404, with route-level `X-Robots-Tag` where it applies.
 - `robots.txt` comes only from `app/robots.ts`: it disallows `/api` and `/stable`, leaves `/download` and `/cookies` crawlable so crawlers see the header or redirect, and allows the major search and AI crawlers.
 - `app/manifest.ts` is the only manifest; a static `public/manifest.webmanifest` collides with the route and returns 500 in development.
 - `app/sitemap.ts` is deterministic: exact membership, apex host, unique URLs, no `lastModified`, and no deploy-time `new Date()`; `tests/121-seo-guardrails.test.ts` guards it.

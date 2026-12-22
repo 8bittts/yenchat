@@ -44,7 +44,7 @@ const SUBSTACK_PAGE_PATTERN =
 
 /** Shared assets and infrastructure paths the blog pages load from their own host. */
 const ASSET_PATH_PATTERN =
-	/^\/(?:_next|_vercel|api|blog-media|favicons|doc-images|mascot|stable)(?:\/|$)|\/[^/]+\.[a-z0-9]+$/i;
+	/^\/(?:_next|_vercel|blog-media|favicons|doc-images|mascot|stable)(?:\/|$)|\/[^/]+\.[a-z0-9]+$/i;
 
 export type BlogHostRoute =
 	| { kind: "page"; pathname: string }
