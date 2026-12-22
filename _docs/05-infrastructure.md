@@ -54,6 +54,7 @@ The only Quick Terminal suite is `QuickTerminalScreenStateCacheTests`, so open a
 Missing build phases fail before sourcing, and exit traps preserve build failures and interrupt status.
 The host build keeps its DerivedData in its own work folder (`YEN_HOST_WORK` in `scripts/lib/host-app.sh`).
 `finalize-build.sh` sources seven ordered phases from `scripts/lib/finalize-build-phases/`, retaining signing, notarization, upload, and appcast checks.
+With `--publish` it sources only the publish, services and upload phases.
 Its staging cleanup preserves failure and interrupt status while releasing the workflow lock.
 `bundle-yen-resources.sh` sources six ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi, shell integration, and locale verification.
 Missing bundling phases fail before sourcing, including after theme cleanup installs its exit trap.
@@ -287,6 +288,7 @@ Packaging rules:
 It mounts the image and requires the app inside to be the app that it checked, by code hash (`image_app` in the `security` receipt).
 It runs the layout verifier as the authoritative gate; `YEN_DMG_LAYOUT_GATE_MODE` is `enforce` by default, and any other mode also needs `YEN_ALLOW_GATE_DOWNGRADE=1`.
 `YEN_DMG_LAYOUT_SKIP_FINDER_CHECK=1` is an emergency structure-only override for when Finder readback is unavailable.
+The `build-artifacts` receipt then says `dmg_layout=structure-only` in place of `full`.
 Before shipping, open the DMG on Retina and non-Retina displays, check both labels, drag-install once, and reopen to confirm the layout holds.
 
 ## Branding and Automation Gates
