@@ -2,12 +2,11 @@
 // (`_docs/16-rebuild.md` → Session contracts and faults in the guest, the ECA
 // rows that need a pane of a running app): one clone per run, a verify copy
 // (com.yenchat.yenverify) pushed as in 102-guest-runtime-capture.ts, persistent
-// sessions off, and five launches (`LAUNCHES`): three that differ only in
-// `shell-integration-features`, the privacy launch, and the resources launch,
-// whose config sets the pane's environment. Each pane is opened through LaunchServices in
-// its own folder; its `.zshrc` feeds the folder's lines to the line editor one
-// prompt at a time (`zle-line-init`), so each line runs as a typed command with
-// a real prompt between lines. No key, mouse or clipboard event is sent, no
+// sessions off, and four launches (`LAUNCHES`): three that differ only in
+// `shell-integration-features`, and the privacy launch. Each pane is opened
+// through LaunchServices in its own folder; its `.zshrc` feeds the folder's
+// lines to the line editor one prompt at a time (`zle-line-init`), so each line
+// runs as a typed command with a real prompt between lines. No key, mouse or clipboard event is sent, no
 // dialog is answered, and the copy ends by SIGTERM to its recorded pid.
 //
 // Each check prints one `p_<label>=<value>` marker; `PANE_FACTS` holds the
@@ -30,9 +29,6 @@ export const PC_RUNS: Record<string, { control: boolean }> = {
 
 /** The run's own judgment of the hook's directory: the path the shell gave, or its resolved form, and nothing else. */
 export const HOOK_DIRS = ["/tmp", "/private/tmp"] as const;
-export const RETIRED_TEXT =
-	"retired YEN companion command; use the dedicated app or current workflow instead";
-
 export interface Expect {
 	label: string;
 	expect: string | readonly string[];
@@ -56,17 +52,6 @@ export const PANE_FACTS: Record<string, Expect[]> = {
 		exit("hook-outside", 0),
 		yes("hook-outside.quiet"),
 	],
-	"wrapper-bios": [
-		yes("bios.function"),
-		yes("bios.calls"),
-		yes("bios.fake-unused"),
-	],
-	"retired-commands": [
-		eq("retired.zsh", "4"),
-		yes("system.zsh"),
-		eq("retired.bash", "4"),
-		yes("system.bash"),
-	],
 	"feature-ssh-env": [
 		eq("main.ssh-function", "no"),
 		yes("sshenv.argv"),
@@ -76,13 +61,12 @@ export const PANE_FACTS: Record<string, Expect[]> = {
 		eq("ti-miss.installs", "1"),
 		eq("ti-miss.term", "xterm-yen"),
 		yes("ti-miss.cached"),
-		yes("ti-miss.cleaned"),
 		eq("ti-hit.installs", "0"),
 		eq("ti-hit.term", "xterm-yen"),
 		yes("ti-notic.warning"),
 		eq("ti-notic.term", "xterm-256color"),
+		yes("ti-notic.not-cached"),
 	],
-	"resources-dir-only": [yes("res.synthetic"), yes("res.path-unused")],
 	"resources-missing": [
 		yes("res-missing.no-app"),
 		exit("res-missing", 1),
@@ -115,24 +99,19 @@ export const PANE_LABELS = new Set(
 );
 
 /**
- * The five launches: the panes each opens, in order, its shell features (none
- * keeps the copy's default), whether it is the privacy launch, which turns
- * Show Token Usage on with synthetic records and sets `clipboard-read`, and
- * whether it is the resources launch, whose config sets YEN_RESOURCES_DIR and
- * PATH for every pane before the shell starts. The resources launch comes
- * last, so the numbers of the others stay as they were.
+ * The four launches: the panes each opens, in order, its shell features (none
+ * keeps the copy's default), and whether it is the privacy launch, which turns
+ * Show Token Usage on with synthetic records and sets `clipboard-read`.
  */
 export const LAUNCHES: {
 	panes: string[];
 	features: string | null;
 	privacy?: boolean;
-	resources?: boolean;
 }[] = [
 	{ panes: ["main"], features: null },
 	{ panes: ["sshenv"], features: "ssh-env" },
 	{ panes: ["sshti"], features: "ssh-terminfo" },
 	{ panes: ["clip"], features: null, privacy: true },
-	{ panes: ["res"], features: null, resources: true },
 ];
 
 /** The text of the synthetic record that the token report must never hold; the control puts it in the record's folder. */
@@ -216,26 +195,6 @@ typeset -ga precmd_functions
 precmd_functions+=(_pc_precmd)
 `;
 
-/** The retirement check, in the syntax zsh and bash share: the four stubs' text and status, and the system \`cal\` and \`top\`. */
-export const RETIRED_SH = `_pc_retired() {
-  n=0
-  for c in chat mail email calendar; do
-    e=$($c 2>&1 > /dev/null); r=$?
-    if [ "$e" = "$c: ${RETIRED_TEXT}" ] && [ "$r" = 127 ]; then n=$((n+1)); fi
-  done
-  s=yes
-  case "$(type cal 2>&1)" in */usr/bin/cal*) ;; *) s=no ;; esac
-  case "$(type top 2>&1)" in */usr/bin/top*) ;; *) s=no ;; esac
-  echo "p_retired.$1=$n" >> "$PC/out/main.txt"
-  echo "p_system.$1=$s" >> "$PC/out/main.txt"
-}
-`;
-
-/** The bash rcfile of the bash half: the bundled integration, sourced as YEN documents for bash, and the check. */
-export const BASHRC = `. "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"
-. "$PC/bin/retired.sh"
-`;
-
 /** Records each agentWorkingDirectory report as \`<surface> <directory>\` while its run loop runs. */
 export const LISTEN_JS = `ObjC.import("Foundation");
 function run(argv) {
@@ -266,24 +225,6 @@ function run(argv) {
 }
 `;
 
-/**
- * The stand-in \`yen\`: records each call as one line in one write, and keeps
- * the ssh host cache.
- */
-export const STUB_YEN = `#!/bin/sh
-l=""; for a in "$@"; do l="$l$a|"; done
-printf '%s\\n' "$l" >> "\${YEN_STUB_LOG:-/dev/null}"
-c="${P}/out/ssh-cache"
-case "$1" in
-  +ssh-cache)
-    case "$2" in
-      --host=*) grep -qxF "\${2#--host=}" "$c" 2> /dev/null; exit $? ;;
-      --add=*) echo "\${2#--add=}" >> "$c"; exit 0 ;;
-    esac ;;
-esac
-exit 0
-`;
-
 /** The stand-in \`ssh\`: answers \`-G\`, takes the terminfo install (failing while the tic-missing mark exists), and records each call with TERM. */
 export const STUB_SSH = `#!/bin/sh
 if [ "$1" = -G ]; then echo "user pc"; echo "hostname $2"; exit 0; fi
@@ -294,14 +235,13 @@ echo "run|TERM=$TERM|$*" >> "$PC_SSH_LOG"
 exit 0
 `;
 
-const marker = (name: string) => `#!/bin/sh\n: > "${P}/out/${name}"\n`;
-
+/** What the engine's `+ssh` adds to every call when `ssh-env` is on (`src/cli/ssh.zig`). */
+const SEND_ENV =
+	"-o SendEnv=COLORTERM -o SendEnv=TERM_PROGRAM -o SendEnv=TERM_PROGRAM_VERSION";
 const lastTerm = (log: string) =>
 	`"$(sed -n 's/^run|TERM=\\([^|]*\\)|.*/\\1/p' "$PC/out/${log}" | tail -1)"`;
 const hook = (payload: string, out: string, env = "") =>
 	`printf '${payload}' | ${env}"$YEN_BIN_DIR/yen" pane cwd --hook > "$PC/out/${out}.out" 2>&1; _pc_put ${out}.exit $?`;
-const toStub = (log: string) =>
-	`export _pc_bin=$YEN_BIN_DIR YEN_BIN_DIR="$PC/stub" YEN_STUB_LOG="$PC/out/${log}"`;
 const done = (label: string) => `: > "$PC/out/${label}.done"`;
 
 /** The lines each pane's shell runs, one prompt each; the control changes one input of each fact. */
@@ -314,16 +254,6 @@ export function paneLines(label: string, control: boolean): string[] {
 				'_pc_put clip.data "$(perl "$PC/bin/osc52-data.pl" "$PC/out/clip.reply")"',
 				done("clip"),
 			];
-		case "res":
-			// The resources launch's only pane. With YEN_RESOURCES_DIR=$PC/res the
-			// bundled .zshenv reads $PC/res/version.json, finds no $PC/res/bin and puts
-			// $PC/bin first on PATH, which holds no command these lines run; the
-			// integration still loads from the engine's own ZDOTDIR.
-			return [
-				"sleep 3",
-				'_pc_ok res.synthetic test -e "$PC/out/welcome-synthetic"; _pc_ok res.path-unused test ! -e "$PC/out/welcome-path"',
-				done("res"),
-			];
 		case "main":
 			return [
 				control
@@ -332,12 +262,6 @@ export function paneLines(label: string, control: boolean): string[] {
 				// The CLI prints `yen <version>`, a blank line and two more lines; the row reads the first.
 				'n=0; for a in version --version -v; do o=$("$YEN_BIN_DIR/yen" $a 2>&1) && [[ "${o%%$\'\\n\'*}" == "yen $V" ]] && n=$((n+1)); done; _pc_put version.cli $n',
 				'_pc_ok version.env test "$YEN_VERSION" = "$V"; _pc_ok version.term test "$TERM_PROGRAM_VERSION" = "$V"',
-				control ? "unfunction bios chat mail email calendar 2> /dev/null" : ":",
-				'_pc_ok bios.function test "$(whence -w bios)" = "bios: function"',
-				'PATH="$PC/fake:$PATH"; ( setopt xtrace; bios --version ) > "$PC/out/bios.out" 2> "$PC/out/bios.trace"; PATH="${PATH#$PC/fake:}"',
-				'_pc_ok bios.calls grep -qF -- "$YEN_BIN_DIR/yen bios --version" "$PC/out/bios.trace"; _pc_ok bios.fake-unused test ! -e "$PC/out/fake-bios"',
-				'. "$PC/bin/retired.sh"; _pc_retired zsh',
-				'/bin/bash --noprofile --rcfile "$PC/bin/bashrc" -i -c "_pc_retired bash" > "$PC/out/bash-retired.out" 2>&1',
 				'[[ "$(whence -w ssh)" == "ssh: function" ]] && _pc_put main.ssh-function yes || _pc_put main.ssh-function no',
 				'osascript -l JavaScript "$PC/bin/listen.js" "$PC/out/reports.txt" 15 > /dev/null 2>&1 &!',
 				'_pc_l=$!; while [[ ! -e "$PC/out/reports.txt" ]]; do sleep 0.2; done',
@@ -355,22 +279,25 @@ export function paneLines(label: string, control: boolean): string[] {
 			return [
 				'export PATH="$PC/stub:$PATH" PC_SSH_LOG="$PC/out/sshenv.log"',
 				"ssh host-a true",
-				'_pc_ok sshenv.argv grep -qF -- "-o SetEnv COLORTERM=truecolor -o SendEnv TERM_PROGRAM TERM_PROGRAM_VERSION host-a true" "$PC/out/sshenv.log"',
+				`_pc_ok sshenv.argv grep -qxF "run|TERM=xterm-256color|${SEND_ENV} host-a true" "$PC/out/sshenv.log"`,
 				`_pc_put sshenv.term ${lastTerm("sshenv.log")}`,
 				done("sshenv"),
 			];
 		case "sshti": {
 			const installs = `$(grep -c '^install|' "$PC/out/sshti.log")`;
+			// `+ssh` installs only for a connection that opens a terminal, so no call names a remote command.
 			return [
-				`${toStub("sshti-yen.log")} PATH="$PC/stub:$PATH" PC_SSH_LOG="$PC/out/sshti.log"`,
-				"ssh host-a true",
+				'export PATH="$PC/stub:$PATH" PC_SSH_LOG="$PC/out/sshti.log"',
+				'pc_c="${XDG_STATE_HOME:-$HOME/.local/state}/yen/ssh_cache"',
+				"ssh host-a",
 				`_pc_put ti-miss.installs ${installs}; _pc_put ti-miss.term ${lastTerm("sshti.log")}`,
-				`_pc_ok ti-miss.cached grep -qxF pc@host-a "$PC/out/ssh-cache"; _pc_ok ti-miss.cleaned test -z "$(print -l /tmp/yen-ssh-pc.*(N))"`,
-				"ssh host-a true",
+				'_pc_ok ti-miss.cached grep -q "^pc@host-a|" "$pc_c"',
+				"ssh host-a",
 				`_pc_put ti-hit.installs $(( ${installs} - 1 )); _pc_put ti-hit.term ${lastTerm("sshti.log")}`,
 				': > "$PC/out/tic-missing"',
-				'ssh host-b true 2> "$PC/out/notic.err"',
-				`_pc_ok ti-notic.warning grep -qxF "Warning: Failed to install terminfo." "$PC/out/notic.err"; _pc_put ti-notic.term ${lastTerm("sshti.log")}`,
+				'ssh host-b 2> "$PC/out/notic.err"',
+				`_pc_ok ti-notic.warning grep -qxF "Warning: failed to install terminfo: InstallFailed" "$PC/out/notic.err"; _pc_put ti-notic.term ${lastTerm("sshti.log")}`,
+				'grep -q "^pc@host-b|" "$pc_c" && _pc_put ti-notic.not-cached no || _pc_put ti-notic.not-cached yes',
 				done("sshti"),
 			];
 		}
@@ -385,15 +312,10 @@ export function filesOf(control: boolean): Record<string, string> {
 	return {
 		"$HOME/.zshenv": ZSHENV,
 		"$HOME/.zshrc": ZSHRC,
-		[`${P}/bin/retired.sh`]: RETIRED_SH,
-		[`${P}/bin/bashrc`]: BASHRC,
 		[`${P}/bin/listen.js`]: LISTEN_JS,
 		[`${P}/bin/osc52.pl`]: OSC52_PL,
 		[`${P}/bin/osc52-data.pl`]: OSC52_DATA_PL,
-		[`${P}/stub/yen`]: STUB_YEN,
 		[`${P}/stub/ssh`]: STUB_SSH,
-		[`${P}/fake/bios`]: marker("fake-bios"),
-		[`${P}/pathres/yen-welcome.sh`]: marker("welcome-path"),
 		...Object.fromEntries(
 			panes.map((l) => [
 				`${P}/job/${l}.lines`,
@@ -417,12 +339,11 @@ export function toolsScript(control: boolean): string {
 	return `set -e
 test ! -e "$HOME/.zshrc"; test ! -e "$HOME/.zshenv"
 if ls "$HOME/Library/Preferences" | grep -q '^com\\.yenchat\\.'; then echo "yen_before=present"; else echo "yen_before=absent"; fi
-mkdir -p "${P}/bin" "${P}/job" "${P}/out" "${P}/stub" "${P}/fake" "${P}/pathres" "${P}/apps"
+mkdir -p "${P}/bin" "${P}/job" "${P}/out" "${P}/stub" "${P}/apps"
 for l in ${folders.join(" ")}; do mkdir -p "${P}/work/$l"; done
 ${writes.join("\n")}
-chmod 755 "${P}"/stub/* "${P}"/fake/* "${P}"/pathres/*
-for f in "${P}"/stub/* "${P}"/fake/* "${P}"/pathres/* "${P}/bin/retired.sh"; do /bin/sh -n "$f"; done
-/bin/bash -n "${P}/bin/bashrc"
+chmod 755 "${P}/stub/ssh"
+/bin/sh -n "${P}/stub/ssh"
 /bin/zsh -n "$HOME/.zshrc"; /bin/zsh -n "$HOME/.zshenv"
 for f in "${P}"/job/*.lines; do /bin/zsh -n "$f"; done
 osacompile -l JavaScript -o "${P}/out/listen.scpt" "${P}/bin/listen.js"
@@ -432,7 +353,7 @@ echo "marker=pc-tools"
 `;
 }
 
-/** Unpack the verify copy, check its signature, and make the synthetic resources folder with a marker welcome script. */
+/** Unpack the verify copy, and check its signature. */
 export function appScript(sha: string): string {
 	need(/^[0-9a-f]{64}$/.test(sha), "digest");
 	return `set -e
@@ -444,9 +365,6 @@ echo "verify_id=$(defaults read "${PC_APP}/Contents/Info" CFBundleIdentifier)"
 echo "verify_commit=$(defaults read "${PC_APP}/Contents/Info" YENCommit)"
 echo "verify_version=$(defaults read "${PC_APP}/Contents/Info" CFBundleShortVersionString)"
 echo "verify_exe_sha256=$(shasum -a 256 "${PC_APP}/Contents/MacOS/yenverify" | cut -d' ' -f1)"
-ditto "${PC_APP}/Contents/Resources/yen" "${P}/res"
-test -f "${P}/res/shell-integration/yen-welcome.sh"
-printf '#!/bin/sh\\n: > "%s/out/welcome-synthetic"\\n' "${P}" > "${P}/res/shell-integration/yen-welcome.sh"
 echo "marker=pc-app"
 `;
 }
@@ -464,15 +382,6 @@ export function configLines(n: number, control: boolean): string[] {
 			: []),
 		...(launch.privacy
 			? [`clipboard-read = ${control ? "allow" : "deny"}`]
-			: []),
-		// The bundled .zshenv sources the welcome before the user's .zshenv, so
-		// only the engine's environment reaches it; the engine applies config
-		// `env` after its own variables. The control keeps the bundle's folder.
-		...(launch.resources
-			? [
-					...(control ? [] : [`env = YEN_RESOURCES_DIR=${P}/res`]),
-					`env = PATH=${P}/pathres:/usr/bin:/bin:/usr/sbin:/sbin`,
-				]
 			: []),
 	];
 }
@@ -518,7 +427,7 @@ echo "marker=pc-token"
 export function launchScript(n: number, control: boolean): string {
 	const lines = configLines(n, control);
 	for (const l of lines)
-		need(/^[a-z-]+ = (?:[A-Z_]+=)?[A-Za-z0-9:/._-]+$/.test(l), "config line");
+		need(/^[a-z-]+ = [A-Za-z0-9:/._-]+$/.test(l), "config line");
 	const first = LAUNCHES[n - 1]?.panes[0] ?? "";
 	return `set -e
 if pgrep -x yenverify > /dev/null; then echo "app_before=yes"; exit 1; fi

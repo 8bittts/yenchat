@@ -39,29 +39,11 @@ export const ECA_REMARKS: Record<string, string> = {
 		"12-commands says `bun test` does not check it; only 03-verify-components.sh does at release.",
 };
 
-/**
- * Rows whose contract a decision changed after the committed record ran: the
- * record proves the earlier contract, so the row waits for a run of a
- * candidate built after the decision.
- */
-export const ECA_WAITS: Record<string, EssJudge> = {
-	"ECA-init-wrapper-set": {
-		by: [],
-		waits: {
-			for: "the candidate build that carries 2.000",
-			reason:
-				"The ide-removal decision turned yenide and yenwhy into retired-command stubs; the committed se-cli-contracts record checked the earlier set, in which they passed `ide`.",
-		},
-	},
-};
-
 export const ECA_JUDGES: Record<string, EssJudge> = Object.fromEntries(
 	Object.keys(CLI_FACTS)
 		.filter((fact) => !(fact in CLI_PRIVACY_ROWS) && !(fact in CLI_JOINT_ROWS))
 		.map((fact) => {
 			const id = `ECA-${fact}`;
-			const waiting = ECA_WAITS[id];
-			if (waiting) return [id, waiting];
 			const remark = ECA_REMARKS[id];
 			const judge: EssJudge = {
 				by: [

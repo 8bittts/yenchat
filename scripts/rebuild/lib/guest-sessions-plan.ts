@@ -443,23 +443,9 @@ const rollback = (control = false): SessionPlan => ({
 	...(control ? { lateConfig: BAD_CONFIG } : {}),
 });
 
-/** The app wrappers `yen init` defines, from the CLI universe (`ECL-init.wrapper.*`), not from the CLI. */
-export const CLI_WRAPPERS = [
-	"bios",
-	"browse",
-	"btop",
-	"fast",
-	"fastfetch",
-	"fetch",
-	"files",
-	"fm",
-	"gitlazy",
-	"gityen",
-	"lazygit",
-	"monitor",
-	"resources",
-	"yengit",
-] as const;
+/** The functions a YEN shell and `yen init` define, by the Terminal Commands section of `_docs/12-commands.md`. */
+export const SHELL_FUNCTIONS = ["browse", "y"] as const;
+export const INIT_WRAPPERS = ["browse"] as const;
 
 const yes = (label: string) => ({ label, expect: "yes" });
 const exit = (label: string, code: number) => ({
@@ -467,42 +453,17 @@ const exit = (label: string, code: number) => ({
 	expect: String(code),
 });
 
-/** The wrapper groups of ruling Q2: each name passes itself to the CLI, which routes the aliases to the primary command and its bundled binary. */
-export const WRAPPER_GROUPS = {
-	btop: { names: ["btop", "monitor", "resources"], bin: "btop" },
-	fastfetch: { names: ["fastfetch", "fetch", "fast"], bin: "fastfetch" },
-	yengit: { names: ["yengit", "lazygit", "gitlazy", "gityen"], bin: "lazygit" },
-} as const;
-export type WrapperGroup = keyof typeof WRAPPER_GROUPS;
-
-/** The calls of one group from the in-app integration and the `yen init` wrappers in both shells, and the refusals with neither folder set. */
-const groupCalls = (g: WrapperGroup) => [
-	yes(`zsh-integration-${g}.calls`),
-	yes(`bash-integration-${g}.calls`),
-	yes(`zsh-init-${g}.calls`),
-	yes(`bash-init-${g}.calls`),
-	{
-		label: `zsh-unset-${g}.refused`,
-		expect: String(WRAPPER_GROUPS[g].names.length),
-	},
-	{
-		label: `bash-unset-${g}.refused`,
-		expect: String(WRAPPER_GROUPS[g].names.length),
-	},
-];
-
 /**
  * The checks of the CLI contract script that each fact reads, one fact per
  * ECA row, with the value each must give. The texts and exit codes come from
- * the row's expected text and the reference test it cites (tests/258, 51 and
- * 150).
+ * the row's expected text and the reference test it cites.
  */
 export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 	"init-zsh": [
 		exit("init-zsh", 0),
 		yes("init-zsh.path-line"),
 		yes("init-zsh.yen-function"),
-		{ label: "init-zsh.wrappers", expect: String(CLI_WRAPPERS.length) },
+		{ label: "init-zsh.wrappers", expect: String(INIT_WRAPPERS.length) },
 		yes("init-zsh.handler"),
 		yes("init-zsh.no-y"),
 		yes("init-zsh.zshrc-unchanged"),
@@ -532,65 +493,18 @@ export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 		exit("bash-unset", 127),
 		yes("bash-unset.text"),
 	],
-	"wrapper-btop": [
-		...groupCalls("btop"),
-		exit("monitor", 0),
-		yes("monitor.bundled"),
-		exit("resources", 0),
-		yes("resources.bundled"),
-	],
-	"wrapper-fastfetch": [
-		...groupCalls("fastfetch"),
-		exit("fetch", 0),
-		yes("fetch.bundled"),
-		exit("fast", 0),
-		yes("fast.bundled"),
-	],
-	"wrapper-yengit": [
-		...groupCalls("yengit"),
-		exit("lazygit-route", 0),
-		yes("lazygit-route.bundled"),
-		exit("gitlazy-route", 0),
-		yes("gitlazy-route.bundled"),
-		exit("gityen-route", 0),
-		yes("gityen-route.bundled"),
-	],
+	"resources-dir-only": [yes("zsh-resdir.calls"), yes("bash-resdir.calls")],
 	"init-wrapper-set": [
 		yes("set.zsh-integration"),
 		yes("set.bash-integration"),
 		yes("set.zsh-init"),
 		yes("set.bash-init"),
 	],
-	"btop-fastfetch-run": [
-		exit("fastfetch", 0),
-		yes("fastfetch.bundled"),
-		exit("btop", 0),
-		yes("btop.bundled"),
-		yes("path-copy.never"),
-	],
-	"bios-logo": [
-		exit("bios-plain", 0),
-		yes("bios-plain.logo"),
-		{ label: "bios-layout.forms", expect: "6" },
-	],
-	"bios-logo-passthrough": [{ label: "bios-pass.exact", expect: "26" }],
-	"yengit-launch": [
-		exit("yengit", 0),
-		yes("yengit.bundled"),
-		yes("yengit.path-unused"),
-		exit("yengit-refused", 1),
-		yes("yengit-refused.text"),
-		exit("yengit-fallback", 0),
-		yes("yengit-fallback.path"),
-	],
-	"browse-without-integration": [{ label: "browse.routes", expect: "3" }],
-	"macos-floor": [exit("floor", 1), yes("floor.text")],
+	"browse-without-integration": [yes("browse.launched")],
 	"unknown-command": [exit("unknown", 1), yes("unknown.text")],
 	"help-per-command": [
 		exit("help-sessions", 0),
 		yes("help-sessions.text"),
-		exit("help-web", 0),
-		yes("help-web.text"),
 		yes("help-nope.text"),
 	],
 	"config-guidance": [
@@ -648,15 +562,6 @@ export const CLI_FACTS: Record<string, { label: string; expect: string }[]> = {
 		exit("usage-missing", 1),
 		yes("usage-missing.text"),
 		exit("usage-bad", 2),
-	],
-	"web-fail-closed": [
-		{ label: "web-down.count", expect: "5" },
-		exit("web-script", 1),
-		{ label: "web-bad.count", expect: "6" },
-		exit("web-help", 0),
-		yes("web-help.text"),
-		{ label: "web.posted", expect: "0" },
-		{ label: "web.sentinel", expect: "1" },
 	],
 	"privacy-ssh-options": [
 		exit("ssh-list", 0),
@@ -788,7 +693,12 @@ export const SESSION_RUNS: Record<string, SessionPlan> = {
  */
 export const CODED =
 	"coded and tested in the desk slice; waits for its first guest run";
-export const AWAITING: Record<string, string> = {};
+export const AWAITING: Record<string, string> = Object.fromEntries(
+	["se-cli-contracts", "se-cli-contracts-control"].map((run) => [
+		run,
+		"the command set of 2.000 replaced the one its earlier record judged; waits for a run of the new signed candidate",
+	]),
+);
 
 /** The digest of a plan with the fixture text, so a record of another plan fails. */
 export const planDigest = (plan: SessionPlan): string =>
@@ -1041,22 +951,18 @@ export const CONTROL_FAILS: Record<Family, [string, string][]> = {
 	// Fixed before the first run: `init bash` is asked where `init zsh` is,
 	// and the other way round, `init zsh` for fish and `init bash` for tcsh;
 	// the shells source neither the integration nor the `yen init` output, so
-	// the fake on PATH answers; the wrapper sets are compared with each other's
-	// list, and the yengit aliases ask `yen help`; `YEN_LIB` names a copy of the CLI whose `bin`
-	// holds stand-ins; the macOS stand-in prints 27.0; `yen bios` gets a logo
-	// source of the user's, then `--pipe` alone, and the passthrough cases a
-	// flag that is not a logo source; the bundled lazygit stays for the refused
-	// and fallback cases; `browse` runs from that copy, which has no launcher;
-	// `yen help` is asked for the unknown command and `yen help nope` for each
-	// command's help; each config form gets an unknown word and the unknown
-	// word none; the reset answers `y` before `n`; `frobnicate` is suggested for `sess`; the
-	// baseline loses its last builtin; the report and the missing-directory
-	// check swap their directories; `yen pane --help` replaces both usage
-	// errors; each help form gets `frobnicate`; the usage report the first
-	// three usage checks name does not exist; the listener's sentinel is
-	// posted under the web command's own name; the ssh stand-in records the
-	// argv without ForwardAgent=no; the password-only peer accepts the key
-	// instead; and the named zmx copy keeps the bytes its name was taken from.
+	// the fake on PATH answers; the function sets are compared with each
+	// other's list; `yen browse` runs from a copy of the CLI that has no
+	// launcher; `yen help` is asked for the unknown command and `yen help nope`
+	// for the command's help; each config form gets an unknown word and the
+	// unknown word none; the reset answers `y` before `n`; `frobnicate` is
+	// suggested for `sess`; the baseline loses its last builtin; the report and
+	// the missing-directory check swap their directories; `yen pane --help`
+	// replaces both usage errors; each help form gets `frobnicate`; the usage
+	// report the first three usage checks name does not exist; the ssh
+	// stand-in records the argv without ForwardAgent=no; the password-only
+	// peer accepts the key instead; and the named zmx copy keeps the bytes its
+	// name was taken from.
 	cli: Object.keys(CLI_FACTS).map((f) => ["run", f] as [string, string]),
 	// The probe judges no fact.
 	names: [],

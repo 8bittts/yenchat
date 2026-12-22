@@ -631,9 +631,10 @@ export const PARITY_PLAN: CliPlan = {
 };
 
 /**
- * The keys of the Settings table that reads and writes config.yen
- * (`managedConfigSettings` in SettingsController.swift), the same in 1.313
- * and in the candidate (`tests/333-guest-cli-compat.test.ts`).
+ * The keys 1.313's Settings writes to config.yen (`managedConfigSettings` in
+ * SettingsController.swift), so a 1.313 file can hold each one. Settings in
+ * the candidate manages the same keys except `shell-integration-features`,
+ * which it leaves as the file has it (`tests/333-guest-cli-compat.test.ts`).
  */
 export const COMPAT_MANAGED_KEYS = [
 	"background-image",

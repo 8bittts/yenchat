@@ -5,8 +5,8 @@
 // 18-make-verify-copy.sh pushed into it, and persistent sessions off. The
 // guest steps are `lib/guest-pane-contracts.ts`; the record goes to
 // `rebuild/guest/pane-contracts/<run>.json`. Without `--run`, the generator
-// writes the ECA rows its table names (`PANE_JUDGES`): the 9 rows that need a
-// pane of a running app, version, pane-hook and resources-missing, and the
+// writes the ECA rows its table names (`PANE_JUDGES`): the two ssh rows,
+// version, pane-hook and resources-missing, and the
 // EPV row of the token fact (`PANE_EPV_JUDGES`); the clipboard fact has no
 // row. A row passes only when its fact holds in `pc-candidate` and both
 // records stand; a failing fact keeps the row pending, because a fail goes to
