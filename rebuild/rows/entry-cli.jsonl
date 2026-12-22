@@ -4,8 +4,10 @@
 {"command":"config","evidence":"source-inspected","id":"ECL-config.--help","kind":"flag","name":"--help","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/config"]}
 {"command":"config","evidence":"source-inspected","id":"ECL-config.-h","kind":"flag","name":"-h","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/config"]}
 {"command":"config","evidence":"source-inspected","id":"ECL-config.reset","kind":"word","name":"reset","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/config"]}
-{"command":"help","evidence":"source-inspected","id":"ECL-help","kind":"command","name":"help","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen","yen-cli/commands/core/help"]}
+{"command":"help","evidence":"source-inspected","id":"ECL-help","kind":"command","name":"help","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"init","evidence":"source-inspected","id":"ECL-init","kind":"command","name":"init","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
+{"command":"init","evidence":"source-inspected","id":"ECL-init.--help","kind":"flag","name":"--help","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
+{"command":"init","evidence":"source-inspected","id":"ECL-init.-h","kind":"flag","name":"-h","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"init","evidence":"source-inspected","id":"ECL-init.bash","kind":"word","name":"bash","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"init","evidence":"source-inspected","id":"ECL-init.fish","kind":"word","name":"fish","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"init","evidence":"source-inspected","id":"ECL-init.wrapper.browse","kind":"wrapper","name":"browse","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
@@ -24,6 +26,8 @@
 {"command":"preferences","evidence":"source-inspected","id":"ECL-preferences","kind":"command","name":"preferences","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"prefs","evidence":"source-inspected","id":"ECL-prefs","kind":"command","name":"prefs","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen"]}
 {"command":"reload","evidence":"source-inspected","id":"ECL-reload","kind":"command","name":"reload","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen","yen-cli/commands/core/reload"]}
+{"command":"reload","evidence":"source-inspected","id":"ECL-reload.--help","kind":"flag","name":"--help","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/reload"]}
+{"command":"reload","evidence":"source-inspected","id":"ECL-reload.-h","kind":"flag","name":"-h","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/reload"]}
 {"command":"sessions","evidence":"source-inspected","id":"ECL-sessions","kind":"command","name":"sessions","owner":"_docs/12-commands.md","sources":["yen-cli/bin/yen","yen-cli/commands/core/sessions"]}
 {"command":"sessions","evidence":"source-inspected","id":"ECL-sessions.--help","kind":"flag","name":"--help","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/sessions"]}
 {"command":"sessions","evidence":"source-inspected","id":"ECL-sessions.--host","kind":"flag","name":"--host","owner":"_docs/12-commands.md","sources":["yen-cli/commands/core/sessions"]}
