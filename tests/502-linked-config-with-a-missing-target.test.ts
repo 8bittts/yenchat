@@ -49,7 +49,6 @@ struct Rollback { let configExisted: Bool; let configContents: String? }
 func failedReset(_ configPath: String) {
     ${captured}
     let rollback = Rollback(configExisted: fileExists, configContents: try? ManagedConfigFile.read(configPath))
-    let writeConfigFile: (String) throws -> Void = { try ManagedConfigFile.write($0, to: configPath) }
 ${restored}
 }
 

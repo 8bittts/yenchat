@@ -1243,10 +1243,7 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func performVisibleSessionRefresh() {
-        suppressRealTimeConfigSync = true
-        defer { suppressRealTimeConfigSync = false }
-
-        loadConfig()
+        withoutRealTimeConfigSync { loadConfig() }
         loadWorkspacePreferences()
         loadWindowBorderPreferences()
         refreshThemeDependentPresentationState()
@@ -1654,149 +1651,107 @@ final class SettingsController: PermissionRefreshing {
     }
 
     private func restoreDefaultShortcuts() {
-        withCoalescedSettingsNotifications {
-            restoreDefaultShortcutsTransaction()
-        }
-    }
-
-    private func restoreDefaultShortcutsTransaction() {
-        performManagedConfigResetTransaction(successMessage: "Default shortcuts restored") {
+        performConfigurationReset(successMessage: "Default shortcuts restored") {
             keybinds.restoreDefaults()
         }
     }
 
     private func resetAllSettingsToDefaults() {
-        withCoalescedSettingsNotifications {
-            performConfigurationResetTransaction(
-                successMessage: "All settings reset to defaults",
-                postSuccess: {
-                    DesktopExtras.shared.setUsage(false)
-                    TokenMenuDisplay.reset()
-                    TokenPlanConnection.reset()
-                    ClaudePlanLimitsPreference.reset()
-                    TokenLimitAlerts.reset()
-                    DesktopExtras.shared.setWallpaper(false)
-                    try? TerminalBackgroundImageStore.cleanupManagedImages()
-                    // The login item is system state, so it changes only after
-                    // the save succeeded and is not part of the rollback.
-                    self.refreshLoginItemStatus()
-                    if self.launchAtLogin {
-                        self.launchAtLogin = false
-                    }
-                    self.resetDictationChoice()
-                    self.automaticUpdateChecks = true
+        performConfigurationReset(
+            successMessage: "All settings reset to defaults",
+            postSuccess: {
+                DesktopExtras.shared.setUsage(false)
+                TokenMenuDisplay.reset()
+                TokenPlanConnection.reset()
+                ClaudePlanLimitsPreference.reset()
+                TokenLimitAlerts.reset()
+                DesktopExtras.shared.setWallpaper(false)
+                try? TerminalBackgroundImageStore.cleanupManagedImages()
+                // The login item is system state, so it changes only after
+                // the save succeeded and is not part of the rollback.
+                self.refreshLoginItemStatus()
+                if self.launchAtLogin {
+                    self.launchAtLogin = false
                 }
-            ) {
-                suppressRealTimeConfigSync = true
-                resetManagedConfigSettings()
-                backgroundImageScope = BackgroundImageScopePreferences.defaultScope
-                selectedTheme = defaultThemeSelection
-                keybinds.restoreDefaults()
-                suppressRealTimeConfigSync = false
-
-                applyWindowBorderDefaults()
-                applyWorkspacePreferenceState(WorkspacePreferences.defaultState, persist: true)
-                setPersistentSessionsPreference(nil)
-                dictationLiveTranscriptPreviewEnabled = false
-                translateOnDictateEnabled = false
-                dictationTranslateTargetLanguageIdentifier = Self.normalizeDictationTranslationIdentifier(
-                    DictationTranslationPreferences.preferredTargetLanguageIdentifier
-                )
-                dictationSelectedInputDeviceIdentifier = ""
-                notificationSoundSelection = NotificationSoundManager.silentSelectionID
-                soundWhenFocused = true
-                bannerWhenFocused = false
+                self.resetDictationChoice()
+                self.automaticUpdateChecks = true
             }
+        ) {
+            resetManagedConfigSettings()
+            selectedTheme = defaultThemeSelection
+            keybinds.restoreDefaults()
+
+            WindowBorderPreferences.store(WindowBorderPreferences.defaultState)
+            loadWindowBorderPreferences()
+            applyWorkspacePreferenceState(WorkspacePreferences.defaultState, persist: true)
+            setPersistentSessionsPreference(nil)
+            dictationLiveTranscriptPreviewEnabled = false
+            translateOnDictateEnabled = false
+            dictationTranslateTargetLanguageIdentifier = Self.normalizeDictationTranslationIdentifier(
+                DictationTranslationPreferences.preferredTargetLanguageIdentifier
+            )
+            dictationSelectedInputDeviceIdentifier = ""
+            notificationSoundSelection = NotificationSoundManager.silentSelectionID
+            soundWhenFocused = true
+            bannerWhenFocused = false
         }
     }
 
-    private func performManagedConfigResetTransaction(
+    /// Changes settings, saves them, and puts every one back when the save fails.
+    private func performConfigurationReset(
         successMessage: String,
-        postSuccess: (() -> Void)? = nil,
+        postSuccess: () -> Void = {},
         mutation: () -> Void
     ) {
-        performConfigurationResetTransaction(successMessage: successMessage, postSuccess: postSuccess) {
-            suppressRealTimeConfigSync = true
-            mutation()
-            suppressRealTimeConfigSync = false
+        withCoalescedSettingsNotifications {
+            let rollback = captureConfigurationRollbackState()
+            withoutRealTimeConfigSync(mutation)
+            guard persistConfig(
+                postReloadNotification: true,
+                successMessage: successMessage,
+                failurePrefix: "Reset failed"
+            ) else {
+                restoreConfigurationRollbackState(rollback)
+                showStatus("Reset failed: restored previous settings.", severity: .error)
+                return
+            }
+            postSuccess()
         }
-    }
-
-    private func performConfigurationResetTransaction(
-        successMessage: String,
-        postSuccess: (() -> Void)? = nil,
-        mutation: () -> Void
-    ) {
-        guard SettingsConfigurationReset.reset(
-            captureRollback: captureConfigurationRollbackState,
-            mutate: mutation,
-            persist: {
-                persistConfig(
-                    postReloadNotification: true,
-                    successMessage: successMessage,
-                    failurePrefix: "Reset failed"
-                )
-            },
-            restore: restoreConfigurationRollbackState
-        ) else {
-            showStatus("Reset failed: restored previous settings.", severity: .error, duration: 4)
-            return
-        }
-        postSuccess?()
-    }
-
-    private func applyWindowBorderDefaults() {
-        WindowBorderPreferences.store(WindowBorderPreferences.defaultState)
-        loadWindowBorderPreferences()
-    }
-
-    private var rollbackDictationState: SettingsConfigurationRollbackState.DictationState {
-        .init(
-            liveTranscriptPreviewEnabled: dictationLiveTranscriptPreviewEnabled,
-            translateOnDictateEnabled: translateOnDictateEnabled,
-            targetLanguageIdentifier: dictationTranslateTargetLanguageIdentifier,
-            inputDeviceIdentifier: dictationSelectedInputDeviceIdentifier
-        )
     }
 
     private func captureConfigurationRollbackState() -> SettingsConfigurationRollbackState {
         SettingsConfigurationReset.captureRollbackState(
             configPath: configPath,
             workspace: captureWorkspacePreferenceState(),
-            dictation: rollbackDictationState
+            dictation: .init(
+                liveTranscriptPreviewEnabled: dictationLiveTranscriptPreviewEnabled,
+                translateOnDictateEnabled: translateOnDictateEnabled,
+                targetLanguageIdentifier: dictationTranslateTargetLanguageIdentifier,
+                inputDeviceIdentifier: dictationSelectedInputDeviceIdentifier
+            )
         )
     }
 
     private func restoreConfigurationRollbackState(_ rollback: SettingsConfigurationRollbackState) {
-        SettingsConfigurationReset.restoreRollbackState(
-            rollback,
-            configPath: configPath,
-            writeConfigFile: { try ManagedConfigFile.write($0, to: configPath) },
-            restoreWorkspacePreferenceState: restoreWorkspacePreferenceState,
-            restoreDictation: { dictation in
-                dictationLiveTranscriptPreviewEnabled = dictation.liveTranscriptPreviewEnabled
-                translateOnDictateEnabled = dictation.translateOnDictateEnabled
-                dictationTranslateTargetLanguageIdentifier = dictation.targetLanguageIdentifier
-                dictationSelectedInputDeviceIdentifier = dictation.inputDeviceIdentifier
-            }
-        )
+        SettingsConfigurationReset.restoreStoredState(rollback, configPath: configPath)
+        restoreWorkspacePreferenceState(rollback.workspaceState)
+        dictationLiveTranscriptPreviewEnabled = rollback.dictation.liveTranscriptPreviewEnabled
+        translateOnDictateEnabled = rollback.dictation.translateOnDictateEnabled
+        dictationTranslateTargetLanguageIdentifier = rollback.dictation.targetLanguageIdentifier
+        dictationSelectedInputDeviceIdentifier = rollback.dictation.inputDeviceIdentifier
         notificationSoundSelection = rollback.notificationSoundSelectionID
         soundWhenFocused = rollback.soundWhenFocused
         bannerWhenFocused = rollback.bannerWhenFocused
-        suppressRealTimeConfigSync = true
-        reloadSettingsAfterRollback()
-        suppressRealTimeConfigSync = false
+        withoutRealTimeConfigSync {
+            loadConfig()
+            loadThemes()
+            loadWindowBorderPreferences()
+            keybinds.load()
+            keybinds.isRecording = false
+        }
         // Keep Sessions Running is read from the preference, so say it changed.
         withMutation(keyPath: \.persistentSessionsEnabled) {}
         reloadTerminalConfigSilently()
-    }
-
-    private func reloadSettingsAfterRollback() {
-        loadConfig()
-        loadThemes()
-        loadWindowBorderPreferences()
-        keybinds.load()
-        keybinds.isRecording = false
     }
 
     /// Every `config.yen` key Settings manages, declared once, in the order the
@@ -2080,9 +2035,7 @@ final class SettingsController: PermissionRefreshing {
             // only the settings edited in the panel, so an external change stays.
             flushPendingRealTimeConfigSyncIfNeeded()
 
-            suppressRealTimeConfigSync = true
-            loadConfig()
-            suppressRealTimeConfigSync = false
+            withoutRealTimeConfigSync { loadConfig() }
         } else {
             // The Scratchpad and the whole-window background read these values.
             loadConfigWhileHidden()
@@ -2094,11 +2047,9 @@ final class SettingsController: PermissionRefreshing {
     /// Reads the config without a write back: with no window, each changed value
     /// would otherwise run a full parse, merge and write on the main thread.
     private func loadConfigWhileHidden() {
-        suppressRealTimeConfigSync = true
         skipsBackgroundImagePreview = true
-        loadConfig()
+        withoutRealTimeConfigSync { loadConfig() }
         skipsBackgroundImagePreview = false
-        suppressRealTimeConfigSync = false
     }
 
     func loadWorkspacePreferences() {
@@ -2237,6 +2188,14 @@ final class SettingsController: PermissionRefreshing {
     }
 
     // MARK: - Config Helpers
+
+    /// Runs a change that must not write itself to the config file.
+    private func withoutRealTimeConfigSync(_ change: () -> Void) {
+        let previous = suppressRealTimeConfigSync
+        suppressRealTimeConfigSync = true
+        change()
+        suppressRealTimeConfigSync = previous
+    }
 
     private func scheduleRealTimeConfigSyncIfNeeded<T: Equatable>(oldValue: T, newValue: T) {
         guard oldValue != newValue else { return }
@@ -2592,14 +2551,14 @@ final class SettingsController: PermissionRefreshing {
                 fileManager: fileManager,
                 appSupportRootOverride: appSupportRootOverride
             )
-            setBackgroundImagePathWithoutRealTimeSync(importedURL.path)
+            withoutRealTimeConfigSync { backgroundImagePath = importedURL.path }
 
             guard persistConfig(
                 postReloadNotification: true,
                 successMessage: "Imported background image",
                 failurePrefix: "Import failed"
             ) else {
-                setBackgroundImagePathWithoutRealTimeSync(previousPath)
+                withoutRealTimeConfigSync { backgroundImagePath = previousPath }
                 cleanupManagedBackgroundImages(
                     fileManager: fileManager,
                     appSupportRootOverride: appSupportRootOverride,
@@ -2628,14 +2587,14 @@ final class SettingsController: PermissionRefreshing {
         guard hasBackgroundImage else { return false }
 
         let previousPath = backgroundImagePath
-        setBackgroundImagePathWithoutRealTimeSync("")
+        withoutRealTimeConfigSync { backgroundImagePath = "" }
 
         guard persistConfig(
             postReloadNotification: true,
             successMessage: "Removed background image",
             failurePrefix: "Remove failed"
         ) else {
-            setBackgroundImagePathWithoutRealTimeSync(previousPath)
+            withoutRealTimeConfigSync { backgroundImagePath = previousPath }
             return false
         }
 
@@ -2644,13 +2603,6 @@ final class SettingsController: PermissionRefreshing {
             appSupportRootOverride: appSupportRootOverride
         )
         return true
-    }
-
-    private func setBackgroundImagePathWithoutRealTimeSync(_ path: String) {
-        let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
-        suppressRealTimeConfigSync = true
-        backgroundImagePath = path
-        suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync
     }
 
     private func cleanupManagedBackgroundImages(
@@ -2918,18 +2870,12 @@ extension SettingsController {
 
     func applyConfigContentsForTesting(_ contents: String) {
         realTimeConfigSync.cancel()
-        let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
-        suppressRealTimeConfigSync = true
-        defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }
-        applyConfigContents(contents)
+        withoutRealTimeConfigSync { applyConfigContents(contents) }
     }
 
     func loadConfigForTesting() {
         realTimeConfigSync.cancel()
-        let previousSuppressRealTimeConfigSync = suppressRealTimeConfigSync
-        suppressRealTimeConfigSync = true
-        defer { suppressRealTimeConfigSync = previousSuppressRealTimeConfigSync }
-        loadConfig()
+        withoutRealTimeConfigSync { loadConfig() }
     }
 
     func managedSettingsListForTesting() -> [(String, String)] {

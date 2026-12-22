@@ -144,7 +144,7 @@ That launch read goes through `loadConfigWhileHidden()`, which sets `suppressRea
 Cursor style and blink apply live but show only when the terminal is focused; `background-opacity` needs an app restart; `Cmd + Option + 1-0` is ignored while Settings is key.
 
 **Reset.** Reset All Settings (General) and Restore Default Shortcuts (Shortcuts) each confirm in a sheet that names what they remove and that they cannot be undone.
-`SettingsConfigurationReset` runs both as one transaction: capture a rollback snapshot (config file, workspace and window border preferences, the Keep Sessions Running choice, dictation state with the microphone, notification choices), change, save, and restore the snapshot when the save fails.
+`SettingsController.performConfigurationReset` runs both as one transaction: capture a rollback snapshot (config file, workspace and window border preferences, the Keep Sessions Running choice, dictation state with the microphone, notification choices), change, save, and restore the snapshot when the save fails.
 Reset All Settings covers every control in the panel, including those kept outside `config.yen`: it removes the stored Keep Sessions Running choice so the build default applies, returns the dictation microphone to System Default, and switches Open YEN at Login off.
 The login item is system state, so it changes only after the save succeeds and is not part of the rollback; `LoginItemService` is the seam a test replaces so it never registers the test host.
 Restore Default Shortcuts changes only keybinds.

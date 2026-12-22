@@ -23,24 +23,8 @@ struct SettingsConfigurationRollbackState {
     let notificationSoundSelectionID: String
 }
 
-/// The reset transaction: capture, change, save, and restore when the save fails.
 @MainActor
 enum SettingsConfigurationReset {
-    static func reset(
-        captureRollback: () -> SettingsConfigurationRollbackState,
-        mutate: () -> Void,
-        persist: () -> Bool,
-        restore: (SettingsConfigurationRollbackState) -> Void
-    ) -> Bool {
-        let rollback = captureRollback()
-        mutate()
-        guard persist() else {
-            restore(rollback)
-            return false
-        }
-        return true
-    }
-
     static func captureRollbackState(
         configPath: String,
         workspace: WorkspacePreferenceState,
@@ -66,26 +50,19 @@ enum SettingsConfigurationReset {
         )
     }
 
-    static func restoreRollbackState(
-        _ rollback: SettingsConfigurationRollbackState,
-        configPath: String,
-        writeConfigFile: (String) throws -> Void,
-        restoreWorkspacePreferenceState: (WorkspacePreferenceState) -> Void,
-        restoreDictation: (SettingsConfigurationRollbackState.DictationState) -> Void
-    ) {
+    /// Puts back what no `SettingsController` property writes: the config file,
+    /// the border settings and the Keep Sessions Running choice.
+    static func restoreStoredState(_ rollback: SettingsConfigurationRollbackState, configPath: String) {
         if rollback.configExisted {
             if let contents = rollback.configContents {
-                try? writeConfigFile(contents)
+                try? ManagedConfigFile.write(contents, to: configPath)
             }
         } else {
             try? FileManager.default.removeItem(atPath: configPath)
         }
 
-        restoreWorkspacePreferenceState(rollback.workspaceState)
         WindowBorderPreferences.store(rollback.windowBorderState)
         storePersistentSessionsPreference(rollback.persistentSessionsPreference)
-
-        restoreDictation(rollback.dictation)
     }
 
     /// The stored Keep Sessions Running choice, or nil when none is stored and
