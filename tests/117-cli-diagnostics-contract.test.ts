@@ -49,6 +49,7 @@ function createSandbox() {
 	const customizationsDir = join(root, "yen-terminal", "customizations");
 	const libDir = join(root, "scripts", "lib");
 	const libPath = join(libDir, "yen-cli-resolve.sh");
+	const hostWork = join(root, "host-build");
 	const homeDir = join(root, "home");
 	const diagnosePath = join(customizationsDir, "diagnose-yen-cli.sh");
 	const fixPath = join(customizationsDir, "fix-yen-cli.sh");
@@ -59,11 +60,15 @@ function createSandbox() {
 	copyFileSync(sourceDiagnosePath, diagnosePath);
 	copyFileSync(sourceFixPath, fixPath);
 	copyFileSync(sourceLibPath, libPath);
+	copyFileSync(
+		join(repoRoot, "scripts/lib/host-app.sh"),
+		join(libDir, "host-app.sh"),
+	);
 	chmodSync(diagnosePath, 0o755);
 	chmodSync(fixPath, 0o755);
 	chmodSync(libPath, 0o755);
 
-	return { customizationsDir, diagnosePath, fixPath, homeDir, root };
+	return { customizationsDir, diagnosePath, fixPath, homeDir, hostWork, root };
 }
 
 function createFakeCli(path: string) {
@@ -100,6 +105,7 @@ describe("CLI diagnostics contract", () => {
 					encoding: "utf8",
 					env: makeEnv({
 						HOME: sandbox.homeDir,
+						YEN_HOST_WORK: sandbox.hostWork,
 						PATH: `${bundledBinDir}:/usr/bin:/bin:/usr/sbin:/sbin`,
 						SHELL: "/bin/zsh",
 						TERM_PROGRAM: "yen",
@@ -129,9 +135,8 @@ describe("CLI diagnostics contract", () => {
 			const sandbox = createSandbox();
 			const shellConfig = join(sandbox.homeDir, ".zshrc");
 			const localBuildCliPath = join(
-				sandbox.root,
-				"yen-terminal",
-				"ghostty/zig-out/YEN.app/Contents/Resources/bin/yen",
+				sandbox.hostWork,
+				"dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/bin/yen",
 			);
 
 			writeFileSync(shellConfig, "", "utf8");
@@ -143,6 +148,7 @@ describe("CLI diagnostics contract", () => {
 					encoding: "utf8",
 					env: makeEnv({
 						HOME: sandbox.homeDir,
+						YEN_HOST_WORK: sandbox.hostWork,
 						PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
 						SHELL: "/bin/zsh",
 					}),
@@ -166,9 +172,8 @@ describe("CLI diagnostics contract", () => {
 			const sandbox = createSandbox();
 			const shellConfig = join(sandbox.homeDir, ".zshrc");
 			const localBuildCliPath = join(
-				sandbox.root,
-				"yen-terminal",
-				"ghostty/zig-out/YEN.app/Contents/Resources/bin/yen",
+				sandbox.hostWork,
+				"dd/Build/Products/ReleaseLocal/YEN.app/Contents/Resources/bin/yen",
 			);
 			const configDir = join(
 				sandbox.homeDir,
@@ -191,6 +196,7 @@ describe("CLI diagnostics contract", () => {
 					encoding: "utf8",
 					env: makeEnv({
 						HOME: sandbox.homeDir,
+						YEN_HOST_WORK: sandbox.hostWork,
 						PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
 						SHELL: "/bin/zsh",
 					}),

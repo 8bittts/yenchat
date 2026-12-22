@@ -20,7 +20,7 @@ describe("Settings hitch doc parity (policy)", () => {
 			"tests/fixtures/settings-hitches/2026-03-05-summary.csv",
 			"tmp/perf/settings-hitches/2026-03-05/summary.csv",
 			"scripts/manual/29-run-settings-hitch-benchmark.sh",
-			"yen-terminal/ghostty/zig-out/YEN.app",
+			"`YEN_HOST_APP`",
 			"YEN_SETTINGS_HITCH_SCENARIO",
 			"YEN_SETTINGS_HITCH_START_FILE",
 			"start-file release point",

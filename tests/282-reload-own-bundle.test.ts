@@ -288,26 +288,9 @@ describe("yen reload signals its own bundle's app only", () => {
 		expect(out(r)).toContain("YEN Terminal is not running");
 	});
 
-	test("from a development checkout it signals the checkout's zig-out build, and with no build nothing", async () => {
+	test("outside an app bundle it names no app: a checkout signals nothing, also beside an app built in it", async () => {
 		const repo = join(dir, "repo");
 		cpSync(join(ROOT, "yen-cli"), join(repo, "yen-cli"), { recursive: true });
-		const yen = join(repo, "yen-cli/bin/yen");
-		const run = () =>
-			spawnSync(yen, ["reload"], {
-				cwd: copy.home,
-				encoding: "utf8",
-				env: { ...env, HOME: copy.home, NODE_ENV: "test", TMPDIR: dir },
-				timeout: 30_000,
-			});
-		const decoy = await start(decoyExe);
-		decoyPgrep(decoy);
-		const none = run();
-		expect({
-			status: none.status,
-			lines: out(none).split("\n").length,
-			decoy: await outcome(decoy, 500),
-		}).toEqual({ status: 1, lines: 1, decoy: "running" });
-
 		const build = join(
 			repo,
 			"yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen",
@@ -315,13 +298,23 @@ describe("yen reload signals its own bundle's app only", () => {
 		mkdirSync(join(build, ".."), { recursive: true });
 		copyFileSync(sleeper, build);
 		chmodSync(build, 0o755);
-		const own = await start(build);
-		const r = run();
+		const built = await start(build);
+		const decoy = await start(decoyExe);
+		decoyPgrep(decoy);
+		const r = spawnSync(join(repo, "yen-cli/bin/yen"), ["reload"], {
+			cwd: copy.home,
+			encoding: "utf8",
+			env: { ...env, HOME: copy.home, NODE_ENV: "test", TMPDIR: dir },
+			timeout: 30_000,
+		});
 		expect({
 			status: r.status,
-			own: await outcome(own, 5000),
+			built: await outcome(built, 500),
 			decoy: await outcome(decoy, 500),
-		}).toEqual({ status: 0, own: "SIGUSR2", decoy: "running" });
+		}).toEqual({ status: 1, built: "running", decoy: "running" });
+		expect(out(r)).toContain(
+			"this CLI is not inside an app bundle, so no signal was sent",
+		);
 	});
 
 	test("a CLI action of the copy's executable is not the app: it gets no signal", async () => {

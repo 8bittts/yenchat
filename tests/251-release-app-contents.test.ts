@@ -76,8 +76,6 @@ function textApp(): string {
 	const app = join(tempDir(), "YEN.app");
 	addOwnExecutables(app);
 	put(join(app, RES, "locale/de/LC_MESSAGES/com.yenchat.yen.mo"), "YEN");
-	// A library that no allowance names: an allowance holds its texts in
-	// the real lib/common.sh, which this stand-in would not.
 	put(join(app, RES, "lib/init.sh"), "#!/bin/bash\n# YEN\n");
 	return app;
 }
@@ -171,8 +169,8 @@ describe.skipIf(process.platform !== "darwin")("the text scan", () => {
 		);
 	});
 
-	const HELD = `${RES}/lib/common.sh`;
-	const HELD_TEXT = '/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen"';
+	const HELD = `${RES}/yen/shell-integration/bash/bash-preexec.sh`;
+	const HELD_TEXT = `# ${NAME.toUpperCase()}: Don't modify HISTCONTROL (#2269).`;
 
 	test("fails on the name beside an allowed text", () => {
 		const app = textApp();
@@ -181,7 +179,7 @@ describe.skipIf(process.platform !== "darwin")("the text scan", () => {
 		const r = scan(app);
 		expect(r.found).toEqual([
 			expect.stringMatching(
-				/^text:ghostty\|app:.*\/common\.sh:\d+\|# Ghostty$/,
+				/^text:ghostty\|app:.*\/bash-preexec\.sh:\d+\|# Ghostty$/,
 			),
 		]);
 		expect(r.status).toBe(2);

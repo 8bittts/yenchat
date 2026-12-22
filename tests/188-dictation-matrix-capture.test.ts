@@ -74,6 +74,11 @@ beforeAll(() => {
 		join(repoRoot, harnessRelativePath),
 		join(root, harnessRelativePath),
 	);
+	mkdirSync(join(root, "scripts/lib"), { recursive: true });
+	copyFileSync(
+		join(repoRoot, "scripts/lib/host-app.sh"),
+		join(root, "scripts/lib/host-app.sh"),
+	);
 	mkdirSync(join(root, "yen-cli/lib"), { recursive: true });
 	copyFileSync(
 		join(repoRoot, "yen-cli/lib/macos-version.sh"),
@@ -84,7 +89,7 @@ beforeAll(() => {
 	// dictation line and exits, which ends the capture.
 	const testBuildDir = join(
 		root,
-		"yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS",
+		"host-build/dd/Build/Products/ReleaseLocal/YEN.app/Contents/MacOS",
 	);
 	mkdirSync(testBuildDir, { recursive: true });
 	writeFileSync(
@@ -141,6 +146,7 @@ function capture(name: string, rows: string[]) {
 				PATH: `${join(root, "bin")}:/usr/bin:/bin`,
 				HOME: root,
 				PS_TABLE: table,
+				YEN_HOST_WORK: join(root, "host-build"),
 			},
 		},
 	);
