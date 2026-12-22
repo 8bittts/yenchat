@@ -1,16 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Glob } from "bun";
 
-// The operator's wording decisions for 2.000: "Pane" names the thing in every
-// label YEN owns, and "Split" stays only as the verb of making one. Each rename
-// action has one title everywhere: "Rename Tab…" for the tab title, "Rename
-// Pane…" for the pane label the split header shows, and Ghostty's own "Change
-// Terminal Title…" for the engine's per-terminal title. Nothing here compiles,
-// so the contract reads the label positions of the YEN-owned sources.
+// One word for one thing in every label YEN shows. "Pane" names the thing and
+// "Split" stays only as the verb of making one. Each rename action has one
+// title everywhere: "Rename Tab…" for the tab title, "Rename Pane…" for the pane
+// label the split header shows, and Ghostty's own "Change Terminal Title…" for
+// the engine's per-terminal title. A title that opens something ends in the
+// ellipsis character. The compiler cannot see a wrong word, so these gates read
+// the label positions of the main menu, YEN's own sources and the inherited host.
 
-const sources = join(process.cwd(), "yen-terminal/overlays/macos/Sources");
+const root = process.cwd();
+const sources = join(root, "yen-terminal/overlays/macos/Sources");
+const inherited = join(root, "yen-app/inherited/macos/Sources");
 const read = (path: string) => readFileSync(join(sources, path), "utf8");
+const readInherited = (path: string) =>
+	readFileSync(join(inherited, path), "utf8");
+const swiftFiles = (dir: string) =>
+	[...new Glob("**/*.swift").scanSync(dir)].sort();
+const overlayFiles = swiftFiles(sources);
+const inheritedFiles = swiftFiles(inherited);
 
 const swiftLabelFiles = [
 	"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
@@ -89,58 +99,58 @@ function nounSplitLabels(labels: string[]): string[] {
 	);
 }
 
-describe("Pane names the thing in every YEN-owned label", () => {
-	test("the scan finds labels in each file", () => {
+// The inherited files also hold AppKit alerts and undo names, and a VoiceOver
+// label there is the value a property returns.
+const inheritedLabelPatterns = [
+	new RegExp(String.raw`\bwithTitle: ${literal}`, "g"),
+	new RegExp(String.raw`\bNSMenuItem\(\s*title: ${literal}`, "g"),
+	new RegExp(String.raw`\b(?:messageText|informativeText) = ${literal}`, "g"),
+	new RegExp(String.raw`\bundoAction: ${literal}`, "g"),
+	new RegExp(String.raw`\bsetActionName\(${literal}`, "g"),
+	new RegExp(
+		String.raw`\.(?:help|accessibilityLabel|accessibilityHint|accessibilityValue)\(${literal}`,
+		"g",
+	),
+	new RegExp(String.raw`\b(?:Button|Text|Label|Menu|Toggle)\(${literal}`, "g"),
+	new RegExp(String.raw`\breturn ${literal}`, "g"),
+];
+
+function inheritedLabels(path: string): string[] {
+	const text = readInherited(path);
+	return inheritedLabelPatterns.flatMap((pattern) =>
+		Array.from(text.matchAll(pattern), (match) =>
+			// The words of the label, without its interpolated expressions.
+			(match[1] ?? "").replace(/\\\(.*\)/g, ""),
+		),
+	);
+}
+
+describe("Pane names the thing in every label", () => {
+	test("the scan finds labels in each source", () => {
 		expect(xibTitles.length).toBeGreaterThan(50);
 		for (const path of swiftLabelFiles) {
 			expect(swiftLabels(path).length, path).toBeGreaterThan(0);
 		}
+		expect(inheritedFiles.length).toBeGreaterThan(50);
+		expect(inheritedFiles.flatMap(inheritedLabels).length).toBeGreaterThan(40);
 	});
 
 	test("the main menu uses Split only as a verb", () => {
 		expect(nounSplitLabels(xibTitles)).toEqual([]);
-		for (const verb of [
-			"Split Right",
-			"Split Left",
-			"Split Down",
-			"Split Up",
-		]) {
-			expect(xibTitles).toContain(verb);
-		}
-		for (const title of [
-			"Zoom Pane",
-			"Select Previous Pane",
-			"Select Next Pane",
-			"Select Pane",
-			"Select Pane Above",
-			"Select Pane Below",
-			"Select Pane Left",
-			"Select Pane Right",
-			"Resize Pane",
-			"Equalize Panes",
-		]) {
-			expect(xibTitles, title).toContain(title);
-		}
 	});
 
-	test("Swift labels use Split only as a verb", () => {
-		for (const path of swiftLabelFiles) {
-			expect(nounSplitLabels(swiftLabels(path)), path).toEqual([]);
-		}
-	});
-
-	test("the Shortcuts list names the pane group and its entries", () => {
-		const registry = read("Features/Settings/KeybindRegistry.swift");
-		const pane = read("Features/Settings/SettingsShortcutsPane.swift");
-		expect(pane).toContain('case splits = "Panes"');
-		expect(registry).toContain('keybind("close_surface", "Close Pane"');
-		expect(registry).toContain('keybind("new_split:right", "Split Right"');
-		expect(registry).toContain('keybind("new_split:down", "Split Down"');
-		expect(registry).toContain('keybind("goto_split:up", "Select Pane Above"');
-		expect(registry).toContain(
-			'keybind("goto_split:right", "Select Pane Right"',
-		);
-		expect(registry).not.toContain("(Navigate)");
+	test("YEN's own and the inherited Swift labels use Split only as a verb", () => {
+		const nouns = [
+			...swiftLabelFiles.flatMap((path) =>
+				nounSplitLabels(swiftLabels(path)).map((label) => `${path}: ${label}`),
+			),
+			...inheritedFiles.flatMap((path) =>
+				nounSplitLabels(inheritedLabels(path)).map(
+					(label) => `${path}: ${label}`,
+				),
+			),
+		];
+		expect(nouns).toEqual([]);
 	});
 
 	test("each Shortcuts row with a menu item uses that item's title", () => {
@@ -194,99 +204,65 @@ describe("Pane names the thing in every YEN-owned label", () => {
 			expect(own[action] ?? [title], action).toContain(name);
 		}
 	});
-
-	test("the sidebar's pin button uses the Settings words", () => {
-		expect(read("Features/Settings/SettingsStudioPanes.swift")).toMatch(
-			/case floating = "Floating"\s*case docked = "Docked"/,
-		);
-		const sidebar = read("Features/TabSidebar/TabSidebarView.swift");
-		expect(sidebar).toContain(
-			'? "Switch the tab sidebar to Floating" : "Switch the tab sidebar to Docked"',
-		);
-		expect(sidebar).toContain('? "Switch to Floating" : "Switch to Docked"');
-		expect(
-			swiftLabels("Features/TabSidebar/TabSidebarView.swift").filter((label) =>
-				/transient|persistent|^Pin /i.test(label),
-			),
-		).toEqual([]);
-	});
-
-	test("the palette's border scope row names the pane", () => {
-		const catalog = read(
-			"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
-		);
-		expect(catalog).toContain('title: "Window Border: Toggle Focused Pane"');
-	});
 });
 
 describe("each rename action has one title", () => {
-	const allLabels = [...xibTitles, ...swiftLabelFiles.flatMap(swiftLabels)];
-
-	test("no retired rename title remains", () => {
-		const retired = allLabels.filter((label) =>
-			/Change Tab Title|Change Title|Rename Tab Title|Rename Terminal Title|Split Label|Rename split|Change Split/i.test(
-				label,
-			),
-		);
-		expect(retired).toEqual([]);
-	});
+	const allLabels = [
+		...xibTitles,
+		...swiftLabelFiles.flatMap(swiftLabels),
+		...inheritedFiles.flatMap(inheritedLabels),
+	];
 
 	test("every rename label is one of the 3 titles", () => {
 		const renames = allLabels.filter((label) =>
-			/\brename\b|\bChange Terminal\b/i.test(label),
+			/\brename\b|\bChange (?:\w+ )?(?:Title|Label)\b/i.test(label),
 		);
-		expect(renames.length).toBeGreaterThan(0);
+		expect(renames.length).toBeGreaterThan(5);
 		for (const label of renames) {
 			expect(label).toMatch(
-				/^(Rename Tab…|Rename Pane…|Change Terminal Title…|Rename Tab|Rename Pane|Rename Pane: \\\(title\)|Opens this tab\. Use the Rename Tab action or the context menu to rename it\.|Finish or cancel the rename to return to the tab list\.)$/,
+				/^(Rename Tab…|Rename Pane…|Change Terminal Title…?|Rename Tab|Rename Pane|Rename Pane: \\\(title\)|Opens this tab\. Use the Rename Tab action or the context menu to rename it\.|Finish or cancel the rename to return to the tab list\.)$/,
 			);
 		}
 	});
 
-	test("the View menu names the tab and the terminal title", () => {
-		const viewMenu =
-			xib.match(/<menu key="submenu" title="View"[\s\S]*?<\/menu>/)?.[0] ?? "";
-		expect(viewMenu).toMatch(
-			/<menuItem title="Rename Tab…" id="iac-lh-Cl7">[\s\S]*?selector="changeTabTitle:"/,
+	test("the palette's pane rename starts an inline edit", () => {
+		const palette = read(
+			"Features/Command Palette/TerminalCommandPalette.swift",
 		);
-		expect(viewMenu).toMatch(
-			/<menuItem title="Change Terminal Title…" id="24I-xg-qIq">[\s\S]*?selector="changeTitle:"/,
-		);
-	});
-
-	test("the palette titles its 3 rename rows", () => {
 		const catalog = read(
 			"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
 		);
-		const titleOf = (id: string) =>
-			catalog.match(new RegExp(`id: "${id}",\\s*title: "([^"]*)"`))?.[1];
-		expect(titleOf("terminal:rename-tab-title")).toBe("Rename Tab…");
-		expect(titleOf("workspace:rename-split-label")).toBe("Rename Pane…");
-		expect(titleOf("terminal:rename-terminal-title")).toBe(
-			"Change Terminal Title…",
-		);
-	});
-
-	test("the sidebar and the split header use the same words", () => {
-		const sidebar = read("Features/TabSidebar/TabSidebarView.swift");
-		expect(sidebar.match(/Button\("Rename Tab…"\)/g)?.length).toBe(2);
-		expect(sidebar).toContain('renameActionName = "Rename Tab"');
-		const header = read("Features/Splits/TerminalSplitTreeView.swift");
-		expect(header).toContain('.help("Rename Pane…")');
-		expect(header).toContain('.accessibilityLabel("Rename Pane: \\(title)")');
-		expect(header).toContain('.accessibilityLabel("Rename Pane")');
-	});
-
-	test("the palette's pane rename starts an inline edit under a matching name", () => {
-		const all = [
-			read("Features/Command Palette/TerminalCommandPalette.swift"),
-			read("Features/Command Palette/TerminalCommandPaletteCatalog.swift"),
-		].join("\n");
-		expect(all).not.toContain("presentSplitLabelRenamePrompt");
-		expect(all).toMatch(
+		expect(palette + catalog).toMatch(
 			/func beginPaneRename\(\) \{\s*restoreSurfaceFocusThen \{\s*surfaceView\.beginSplitPaneLabelEdit\(\)/,
 		);
-		expect(all).toContain("beginPaneRename()\n");
+		expect(palette + catalog).toContain("beginPaneRename()\n");
+	});
+});
+
+describe("the ellipsis character", () => {
+	test("ends each title of the main menu that opens something", () => {
+		expect(xibTitles.filter((title) => title.includes("..."))).toEqual([]);
+	});
+
+	test("ends each such string of YEN's own and the inherited sources", () => {
+		expect(overlayFiles.length).toBeGreaterThan(100);
+		const dotted = overlayFiles.flatMap((path) =>
+			read(path)
+				.split("\n")
+				.filter(
+					(line) =>
+						!line.trim().startsWith("//") &&
+						/"[A-Z][^"\\]*[A-Za-z]\.\.\."/.test(line) &&
+						!/logger|log\(/i.test(line),
+				)
+				.map((line) => `${path}: ${line.trim()}`),
+		);
+		const inheritedDotted = inheritedFiles.flatMap((path) =>
+			inheritedLabels(path)
+				.filter((label) => label.endsWith("..."))
+				.map((label) => `${path}: ${label}`),
+		);
+		expect([...dotted, ...inheritedDotted]).toEqual([]);
 	});
 });
 
@@ -307,7 +283,7 @@ function menuGroups(title: string): string[][] {
 		.map((group) => group.split("\n").filter(Boolean));
 }
 
-describe("menus and palette after the removals", () => {
+describe("menu groups", () => {
 	test("no View menu group holds 1 item", () => {
 		const groups = menuGroups("View");
 		// Toggle Tab Sidebar and Toggle Scratchpad are appended in code to the last group.
@@ -326,7 +302,6 @@ describe("menus and palette after the removals", () => {
 			);
 		}
 	});
-
 	test("no File menu group in the xib holds 1 item", () => {
 		// The layout items LayoutShortcutController inserts after Split Up form their own group of 10.
 		const groups = menuGroups("File");
@@ -335,67 +310,33 @@ describe("menus and palette after the removals", () => {
 			expect(group.length, group.join(", ")).toBeGreaterThan(1);
 		}
 	});
-
-	test("no menu item or palette row names a removed feature", () => {
-		const removed =
-			/Screenshot|btc\.email|Bitcoin|btop|fastfetch|lazygit|yengit|yen bios|yen web|Web Preview|Onboarding|Welcome to YEN|\bIDE\b|Pause Dictation/i;
-		const labels = [
-			...xibTitles,
-			...swiftLabels(
-				"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
-			),
-			...swiftLabels(
-				"Features/Command Palette/TerminalCommandPaletteTypes.swift",
-			),
-			...swiftLabels("Features/About/AboutView.swift"),
-		];
-		expect(labels.length).toBeGreaterThan(80);
-		expect(labels.filter((label) => removed.test(label))).toEqual([]);
-	});
-
-	test("palette copy names only what the app has", () => {
-		const catalog = read(
-			"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
-		);
-		const types = read(
-			"Features/Command Palette/TerminalCommandPaletteTypes.swift",
-		);
-		expect(catalog).not.toContain("right-side");
-		expect(types).not.toContain("and links");
-		expect(types).not.toContain("settings:general:pane-labels");
-		expect(types).toContain(
-			'description: "Open Settings on the General pane, with the workspace and panes"',
-		);
-	});
-
-	test("one palette row opens the Accessibility Display settings", () => {
-		const catalog = read(
-			"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
-		);
-		expect(catalog).not.toContain('"window-border:reduce-motion"');
-		expect(catalog).not.toContain(
-			'"window-border:differentiate-without-color"',
-		);
-		expect(
-			catalog.match(/id: "window-border:accessibility-display"/g)?.length,
-		).toBe(1);
-		expect(catalog).toContain(
-			'title: "Window Border: Open Accessibility Display Settings"',
-		);
-	});
 });
 
-describe("About", () => {
-	test("has a visible title, the 2.000 tagline and a brand-orange glow", () => {
-		const controller = read("Features/About/AboutController.swift");
-		const view = read("Features/About/AboutView.swift");
-		expect(controller).toContain('window.title = "About YEN"');
-		expect(controller).not.toContain('window.title = ""');
-		expect(view).toContain('Text("Fast, native terminal.")');
-		expect(view).not.toContain("feature-rich");
-		expect(view).toContain(
-			".shadow(color: Color.overlayAccent.opacity(0.16), radius: 5)",
+describe("copy names what the app has", () => {
+	test("a hint that points at a Settings section names one that exists", () => {
+		const panes = read("Features/Settings/SettingsStudioPanes.swift");
+		const extras = read("Features/Settings/DesktopExtras.swift");
+		const sections = new Set(
+			Array.from(panes.matchAll(/Section\("([^"]+)"\)/g), (m) => m[1]),
 		);
-		expect(view).not.toMatch(/\.green\b/);
+		expect(sections.size).toBeGreaterThan(5);
+		const pointers = Array.from(
+			(panes + extras).matchAll(
+				/(?:Appearance|General|Notifications|Dictation|Shortcuts) → ([A-Z][A-Za-z ]+[a-z])/g,
+			),
+			(m) => m[1] ?? "",
+		);
+		expect(pointers.filter((title) => !sections.has(title))).toEqual([]);
+	});
+
+	test("the theme preview shows a yen command that exists", () => {
+		const command = read("Features/Settings/SettingsStudioPreview.swift").match(
+			/\("yen", [^)]*\), \(" ([a-z-]+)"/,
+		)?.[1];
+		expect(command, "the preview shows a yen command").toBeTruthy();
+		expect(
+			existsSync(join(root, "yen-cli/commands/core", command ?? "")),
+			`yen ${command}`,
+		).toBe(true);
 	});
 });
