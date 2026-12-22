@@ -20,6 +20,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -112,9 +113,9 @@ esac`,
 	tool(
 		"bin/hdiutil",
 		`case "$*" in
-	attach*-mountpoint*) while [ "$1" != -mountpoint ]; do shift; done; cp -R '${at("volume/YEN/YEN.app")}' "$2/" ;;
+	attach*-mountpoint*) while [ "$1" != -mountpoint ]; do shift; done; cp -R '${at("volume/YEN")}/.' "$2/" ;;
 	attach*) printf '/dev/disk9s1\\tApple_HFS\\t%s\\n' '${at("volume/YEN")}' ;;
-	detach*/yen-release-image.*) rm -r "$2/YEN.app" ;;
+	detach*/yen-release-image.*) find "$2" -mindepth 1 -delete ;;
 esac
 exit 0`,
 	);
@@ -202,6 +203,14 @@ printf '${IMAGE.trim()}\\n' > "$DMG_PATH"
 	put(`${APP}/Contents/Resources/bin/yen`, "#!/bin/bash\n", 0o755);
 	put(`${APP}/Contents/Info.plist`, infoPlist());
 	put("volume/YEN/YEN.app/Contents/Info.plist", infoPlist());
+	// What 04-dmg.sh puts beside the app.
+	for (const name of [
+		".DS_Store",
+		".background/background.png",
+		".background/background@2x.png",
+	])
+		put(`volume/YEN/${name}`, "x\n");
+	symlinkSync("/Applications", at("volume/YEN/Applications"));
 	// The records of the guest rehearsals; tests/552 has some that do not stand.
 	put(
 		"scripts/rebuild/125-guest-rehearsal.ts",

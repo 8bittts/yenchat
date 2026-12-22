@@ -190,8 +190,13 @@ describe("a script that does not parse stops the run", () => {
 	});
 });
 
-test("a judge of the feed that does nothing stops the run", () => {
+test("a judge of the feed that does nothing, or judged another build, stops the run", () => {
 	put("scripts/release/check-feed.ts", "");
+	stops("left no receipt");
+	put(
+		"scripts/release/check-feed.ts",
+		'console.log("RAN|release-feed|build=9000 files=2");\n',
+	);
 	stops("left no receipt");
 });
 

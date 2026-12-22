@@ -12,6 +12,7 @@ import {
 } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	chmodSync,
 	cpSync,
 	mkdirSync,
 	readFileSync,
@@ -19,6 +20,7 @@ import {
 	rmSync,
 	symlinkSync,
 } from "node:fs";
+import { dirname } from "node:path";
 import {
 	APP,
 	at,
@@ -210,6 +212,11 @@ describe("finalize-build.sh --publish", () => {
 		expect(contents("public/stable")).toEqual(live);
 	});
 
+	test("creates no release without a version", () => {
+		put("scripts/lib/finalize-build-phases/01-publish.sh", "return 0\n");
+		refuses("is no release version", "--publish", at(OUT));
+	});
+
 	test("does not run with --no-upload", () => {
 		refuses(
 			"--publish and --no-upload",
@@ -395,6 +402,19 @@ describe("the version of the candidate pack", () => {
 		refuses(`${OTHER}: not in the tested app`, "--publish", at(OUT));
 	});
 
+	test.each([
+		"A/YEN.app/Contents/Info.plist",
+		".background/YEN.app/Contents/Info.plist",
+		"notes.txt",
+	])("is not published with %s in the image", (path) => {
+		put(`volume/YEN/${path}`, "x\n");
+		refuses(
+			"holds other files than 04-dmg.sh puts there",
+			"--publish",
+			at(OUT),
+		);
+	});
+
 	test("is not published when nothing compared the app", () => {
 		put("scripts/rebuild/09-signed-candidate.ts", "");
 		refuses("is not the app of the pack", "--publish", at(OUT));
@@ -427,6 +447,12 @@ describe("the version of the candidate pack", () => {
 		rmSync(at(PACK));
 		const reason = "does not say which version is the candidate";
 		refuses(reason, "--publish", at(OUT));
+		symlinkSync("nothing", at(PACK));
+		refuses(reason, "--publish", at(OUT));
+		rmSync(at(PACK));
+		chmodSync(dirname(at(PACK)), 0o000);
+		refuses(reason, "--publish", at(OUT));
+		chmodSync(dirname(at(PACK)), 0o755);
 		const host = "host/dd/Build/Products/ReleaseLocal/YEN.app";
 		cpSync(at(APP), at(host), { recursive: true });
 		for (const args of [[], ["--no-upload", at("../made")]]) {
@@ -436,6 +462,30 @@ describe("the version of the candidate pack", () => {
 			expect(calls()).not.toMatch(/^(release|sign_update)/m);
 		}
 	});
+
+	test.each(['"9.1"', '"9.0010"', '"v9.001"', '"9.001 "', "9", '""'])(
+		"stays unknown when the pack's commit writes the version as %s",
+		(version) => {
+			const git = (...args: string[]) =>
+				spawnSync("git", ["-C", at("."), ...args], {
+					encoding: "utf8",
+				}).stdout.trim();
+			const live = readFileSync(at("public/stable/version.json"), "utf8");
+			put("public/stable/version.json", `{ "version": ${version} }\n`);
+			git("commit", "-qam", "another form");
+			put("public/stable/version.json", live);
+			const record = JSON.parse(readFileSync(at(PACK), "utf8"));
+			put(
+				PACK,
+				JSON.stringify({ ...record, commit: git("rev-parse", "HEAD") }),
+			);
+			refuses(
+				"does not say which version is the candidate",
+				"--publish",
+				at(OUT),
+			);
+		},
+	);
 
 	test.each([
 		["unreadable", "{"],
