@@ -25,6 +25,7 @@ import {
 	type Inputs,
 	installedScript,
 	killInstallerScript,
+	logsScript,
 	OLD_RELEASE,
 	outcomeScript,
 	paneScript,
@@ -64,8 +65,10 @@ function clone(programs: Record<string, string> = {}) {
 	for (const d of ["bin", "home", "run/rh/work", "run/sv"])
 		mkdirSync(join(dir, d), { recursive: true });
 	writeFileSync(join(dir, "run/snap.pl"), SNAPSHOT_PL);
+	writeFileSync(join(dir, "clock"), "1000\n");
 	const all = {
-		sleep: "exit 0",
+		sleep: `t=$(cat "@ROOT/clock"); echo $((t + \${1%.*})) > "@ROOT/clock"`,
+		date: `[ "$1" = +%s ] && exec cat "@ROOT/clock"; exec /bin/date "$@"`,
 		pgrep: "exit 1",
 		defaults: "echo 1.313",
 		...programs,
@@ -159,8 +162,9 @@ function goodMarkers(name: string): Record<string, string> {
 		"rh-devtools": { developer_tools: "absent" },
 		"rh-server": { trust_exit: "0", resolves: "1", feed_read: "whole" },
 		"rh-windows-before": { system_dialogs: "0" },
+		"rh-windows-old": { system_dialogs: "2", other_dialogs: "0" },
 		"rh-windows-new": {
-			system_dialogs: "0",
+			new_dialogs: "0",
 			app_windows: "1",
 			app_dialogs: "0",
 		},
@@ -229,6 +233,23 @@ describe("the steps", () => {
 		);
 	});
 
+	test("the old app's dialogs are listed after its last quit, before the new app runs", () => {
+		for (const run of RUNS.filter((r) => r !== "ur-fresh")) {
+			const names = rehearsalSteps(run, INPUTS).map((s) => s.name);
+			const old = names.indexOf("rh-windows-old");
+			const starts =
+				run === "ur-click"
+					? ["rh-person"]
+					: names.filter((n) => n.startsWith("sv-launch-")).slice(-1);
+			expect(old).toBeGreaterThan(
+				names.findLastIndex(
+					(n) => n.startsWith("rh-pane-") && n !== "rh-pane-new",
+				),
+			);
+			expect(names.indexOf(starts[0] ?? "")).toBeGreaterThan(old);
+		}
+	});
+
 	test("only the person's run needs a person", () => {
 		const who = RUNS.filter((r) =>
 			rehearsalSteps(r, INPUTS).some((s) => s.person),
@@ -270,7 +291,9 @@ describe("the judge", () => {
 		["ur-update", "rh-pane-new", "pane_version", "1.313"],
 		["ur-update", "rh-pane-new", "pane_command", "none"],
 		["ur-update", "rh-windows-new", "app_dialogs", "1"],
-		["ur-update", "rh-windows-new", "system_dialogs", "1"],
+		["ur-update", "rh-windows-new", "new_dialogs", "1"],
+		["ur-update", "rh-windows-old", "other_dialogs", "1"],
+		["ur-fresh", "rh-windows-new", "new_dialogs", "1"],
 		["ur-update", "rh-windows-new", "app_windows", "0"],
 		["ur-update", "sv-trap-after", "trap_answered", "no"],
 		["ur-update", "up-quit-new", "ended_by", "quit-timeout-kill"],
@@ -351,6 +374,26 @@ describe("the player", () => {
 		expect(d.go()).toContain("rh-pane-new pane_command=none");
 		expect(d.ran.at(-1)).toBe("up-crash-after");
 		expect(d.said).toContain("picture rh-pane-new");
+	});
+
+	test("reports the real cause when the logs or a picture cannot be kept", () => {
+		const said: string[] = [];
+		const lost = () => {
+			throw new Error("ssh timed out");
+		};
+		const go = (broken: string) =>
+			play(rehearsalSteps("ur-update", INPUTS), {
+				run: (name) => (name === broken ? {} : goodMarkers(name)),
+				keep: lost,
+				picture: lost,
+				say: (line) => said.push(line),
+			});
+		expect(() => go("rh-server")).toThrow("rh-server trust_exit=none");
+		expect(go("rh-pane-new")).toContain("rh-pane-new pane_command=none");
+		expect(said).toContain("LOST|guest-rehearsal|logs: ssh timed out");
+		expect(said).toContain(
+			"LOST|guest-rehearsal|picture rh-pane-new: ssh timed out",
+		);
 	});
 
 	test("tells the person what to do before the wait", () => {
@@ -470,6 +513,35 @@ describe("the guest scripts against stand-ins", () => {
 		});
 	});
 
+	test("the wait ends by the clock, however slow the log is", () => {
+		const c = clone({
+			log: `t=$(cat "@ROOT/clock"); echo $((t + 40)) > "@ROOT/clock"`,
+		});
+		c.write("rh/requests.txt", "");
+		c.sh(feedScript("x", "full"));
+		const seconds = Number(
+			c.sh(outcomeScript("x", 60, 90)).markers.outcome_seconds,
+		);
+		expect(seconds).toBeGreaterThanOrEqual(90);
+		expect(seconds).toBeLessThan(140);
+	});
+
+	test("the logs of the server and of each launch leave the clone", () => {
+		const c = clone();
+		c.write("rh/server.txt", "port is taken\n");
+		c.write("rh/key.pem", "key\n");
+		c.write("sv/open-stderr-1.txt", "");
+		const tar = spawnSync("/bin/sh", ["-s"], { input: c.moved(logsScript()) });
+		const names = spawnSync("/usr/bin/tar", ["-tzf", "-"], {
+			input: tar.stdout,
+			encoding: "utf8",
+		});
+		expect(names.stdout.trim().split("\n").sort()).toEqual([
+			"rh/server.txt",
+			"sv/open-stderr-1.txt",
+		]);
+	});
+
 	test("the feed changes only while no app runs", () => {
 		const c = clone({ pgrep: "exit 0" });
 		const r = c.sh(feedScript("x", "full"));
@@ -528,7 +600,8 @@ describe("the guest scripts against stand-ins", () => {
 			"installer_ended=yes",
 		);
 		expect(await ended).toBe("SIGKILL");
-		expect(clone().sh(killInstallerScript()).status).not.toBe(0);
+		const none = clone().sh(killInstallerScript());
+		expect([none.status, none.markers.stopped]).toEqual([1, "no installer"]);
 	});
 
 	test("the person's step ends when the new app runs from the new bundle", () => {
@@ -553,25 +626,47 @@ describe("the guest scripts against stand-ins", () => {
 		expect(old.sh(personScript("2.000", 20)).markers.marker).toBeUndefined();
 	});
 
-	test("dialogs of the system and of YEN are counted apart from its windows", () => {
-		const w = (owner: string, pid: number, layer: number) =>
-			JSON.stringify({ owner, pid, layer, name: "", width: 9, height: 9 });
-		const list = [
-			w("YEN", 77, 0),
-			w("YEN", 77, 8),
-			w("Dock", 5, 20),
-			w("CoreServicesUIAgent", 6, 8),
-			'{"end":true,"windows":4}',
+	test("a dialog the old app left open is not the new app's, and a new one is", () => {
+		const w = (owner: string, pid: number, layer: number, height = 9) =>
+			JSON.stringify({ owner, pid, layer, name: "", width: 90, height });
+		const CLT = "Install Command Line Developer Tools";
+		const left = [
+			w(CLT, 5, 0),
+			w("universalAccessAuthWarn", 6, 8),
+			w("Dock", 7, 20),
 		];
 		const c = clone({ osascript: `cat "@ROOT/list.txt"`, pgrep: "echo 77" });
-		writeFileSync(join(c.dir, "list.txt"), `${list.join("\n")}\n`);
-		expect(c.sh(windowsScript("x")).markers).toMatchObject({
-			system_dialogs: "1",
-			app_windows: "1",
+		const seen = (label: string, windows: string[], since?: string) => {
+			const end = JSON.stringify({ end: true, windows: windows.length });
+			writeFileSync(
+				join(c.dir, "list.txt"),
+				`${[...windows, end].join("\n")}\n`,
+			);
+			return c.sh(windowsScript(label, since)).markers;
+		};
+		expect(seen("old", left)).toMatchObject({
+			system_dialogs: "2",
+			other_dialogs: "0",
+		});
+		expect(
+			seen("asked", [...left, w("SecurityAgent", 8, 0)]).other_dialogs,
+		).toBe("1");
+		const app = [w("YEN", 77, 0, 600), w("YEN", 77, 0, 180), w("YEN", 77, 8)];
+		expect(seen("new", [...left.toReversed(), ...app], "old")).toMatchObject({
+			new_dialogs: "0",
+			app_windows: "2",
+			app_window_sizes: "90x600,90x180",
 			app_dialogs: "1",
 		});
+		for (const added of [
+			w("universalAccessAuthWarn", 61, 8),
+			w(CLT, 51, 0),
+			w("CoreServicesUIAgent", 9, 8),
+		])
+			expect(seen("new", [...left, added], "old").new_dialogs).toBe("1");
 		writeFileSync(join(c.dir, "list.txt"), "");
 		expect(c.sh(windowsScript("x")).status).not.toBe(0);
+		expect(c.sh(windowsScript("x", "none")).status).not.toBe(0);
 	});
 
 	test("refuse an unsafe label, digest or name", () => {

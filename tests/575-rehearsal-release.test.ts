@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -142,6 +143,16 @@ describe("the release reader", () => {
 		expect(() => read(folder(feed))).toThrow(text);
 	});
 
+	test("takes only the archive that version.json names, once it names one", () => {
+		const { sha256 } = read(folder()).archive;
+		const of = (named: string) =>
+			readRelease(folder(), "2.000", KEY, "27.0", named).archive.sha256;
+		expect([of(""), of(sha256)]).toEqual([sha256, sha256]);
+		expect(() => of("0".repeat(64))).toThrow(
+			"yen-2000.dmg is not the archive of version.json",
+		);
+	});
+
 	test("refuses a changed archive of the same size", () => {
 		const changed = Buffer.from(DMG);
 		changed[500] = 0;
@@ -245,6 +256,21 @@ describe("the staging server", () => {
 		expect((await get("cut", "/stable/appcast.xml")).body.toString()).toBe(
 			FEED,
 		);
+	});
+
+	test("a server that has no port writes no pid", async () => {
+		const p = Bun.spawn(
+			[
+				process.execPath,
+				"scripts/rebuild/lib/rehearsal-server.ts",
+				dir,
+				String(port),
+			],
+			{ stderr: "pipe" },
+		);
+		expect(await new Response(p.stderr).text()).toContain("EADDRINUSE");
+		expect(await p.exited).not.toBe(0);
+		expect(existsSync(join(dir, "server.pid"))).toBe(false);
 	});
 
 	test("serves nothing else of its folder", async () => {
