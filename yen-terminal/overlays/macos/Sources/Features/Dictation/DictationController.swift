@@ -722,6 +722,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         refreshPermissionState(showRevocationNotice: showRevocationNotice)
     }
 
+    var testingRecheckItem: NSMenuItem { recheckPermissionsItem }
+
     func permissionMonitorTickForTesting() {
         permissionMonitorTick()
     }
@@ -2002,12 +2004,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
         cachedStartupLocalServiceIssue = startupLocalServiceIssue()
         startupIssueLastRefreshedAt = now
-    }
-
-    func recheckLocalSpeechService() {
-        refreshStartupLocalServiceIssueIfNeeded(force: true)
-        localServiceIssue = cachedStartupLocalServiceIssue
-        updateMenuState(missing: missingPrivacyDestinations())
     }
 
 #if DEBUG

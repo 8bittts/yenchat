@@ -3332,6 +3332,34 @@ struct DictationPermissionStateTests {
         #expect(controller.currentLocalServiceIssue == nil)
     }
 
+    /// Chosen as the menu chooses it, through the item's own target and action.
+    @Test func theRecheckCommandUnblocksDictationAtOnce() throws {
+        let recognizer = FakeDictationRecognizer(startupIssueValue: .noAudioInput)
+        let controller = makeHeadlessDictationController(
+            recognizer: recognizer,
+            backgroundRecoveryReporter: { _, _ in },
+            foregroundRecoveryReporter: { _ in }
+        )
+        // The blocked press keeps the issue until something checks again.
+        controller.handleHotkeyDown()
+        controller.handleHotkeyUp()
+        let item = controller.testingRecheckItem
+        #expect(controller.currentLocalServiceIssue == .noAudioInput)
+        #expect(item.title == DictationCopy.recheckLocalServiceTitle)
+
+        // Opening the menu inside the 8 s throttle does not see the new microphone.
+        recognizer.startupIssueValue = nil
+        controller.refreshPermissionStateForTesting()
+        #expect(controller.currentLocalServiceIssue == .noAudioInput)
+
+        let action = try #require(item.action)
+        #expect(NSApplication.shared.sendAction(action, to: item.target, from: item))
+
+        #expect(controller.currentLocalServiceIssue == nil)
+        #expect(item.title == DictationCopy.recheckPermissionsTitle)
+        #expect(recognizer.startCallCount == 0)
+    }
+
     @Test func connectingAMicrophoneUnblocksTheNextPressWithoutRecheck() {
         var notices: [(String, String)] = []
         var controllerBox: DictationController?
