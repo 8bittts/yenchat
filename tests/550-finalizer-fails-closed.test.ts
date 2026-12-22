@@ -200,6 +200,18 @@ test("a judge of the feed that does nothing, or judged another build, stops the 
 	stops("left no receipt");
 });
 
+test("a release without its delta says why", () => {
+	tool(
+		"tools/sparkle/bin/generate_appcast",
+		"echo 'no past version is readable' >&2; exit 1",
+	);
+	const r = finalize("--no-upload", at(OUT));
+	expect(r.status, r.out).toBe(0);
+	expect(Object.keys(contents(OUT))).not.toContain(DELTA);
+	expect(r.out).toContain("WARNING: delta generation failed");
+	expect(r.out).toContain("no past version is readable");
+});
+
 describe("a phase that returns early", () => {
 	test.each([
 		["05-metadata.sh", "ERROR: Appcast generation failed"],
