@@ -609,6 +609,7 @@ class SidebarCopy {
 	private minimized = false;
 	private hidden = false;
 	private second: "none" | "open" | "full" = "none";
+	private pane = "";
 
 	constructor(
 		private readonly floating: boolean,
@@ -619,7 +620,8 @@ class SidebarCopy {
 	private get onScreen(): boolean {
 		if (this.floating) {
 			if (!this.shown || this.hidden) return false;
-			return !this.follows || !(this.minimized || this.second === "full");
+			const away = this.minimized || this.pane || this.second === "full";
+			return !this.follows || !away;
 		}
 		return this.tab === 1 && !this.minimized && this.second !== "full";
 	}
@@ -667,7 +669,19 @@ class SidebarCopy {
 		return { title: this.second === "none" ? "first" : "second" };
 	}
 	windows() {
-		return [{ title: "second", full: this.second === "full" }];
+		return [
+			{ title: "second", main: !this.pane, full: this.second === "full" },
+			{ title: this.pane, main: this.pane !== "", full: false },
+		];
+	}
+	/** Settings opens as the key window, so the floating panel goes. */
+	async settings(pane = "Appearance"): Promise<void> {
+		this.change(() => {
+			this.pane = pane;
+		});
+	}
+	settingsTitle(): string {
+		return this.pane;
 	}
 	tree(role: string, text: string) {
 		if (role !== "AXButton" || text !== "=Hosts") throw new Error(text);
@@ -690,6 +704,8 @@ class SidebarCopy {
 			if (command === "minimize") this.minimized = on;
 			else if (command === "hide") this.hidden = on;
 			else if (command === "full") this.second = on ? "full" : "open";
+			else if (command === "close" && this.pane && args[0] === this.pane)
+				this.pane = "";
 			else throw new Error(command);
 		});
 	}
@@ -721,6 +737,11 @@ describe("the Hosts section of each sidebar", () => {
 		expect(open("5e", await looks(false))).toEqual([]);
 		const floating = await looks(true);
 		expect(open("5f", floating)).toEqual([]);
+		// The data is old by then, so the section looks at once when it is back.
+		for (const way of ["background", "minimized", "settings", "space"])
+			expect(floating.values[`floating.${way}`]).toBe(
+				"0 runs in 35 s, then 1 run",
+			);
 		// The one panel goes with the front tab, so it goes on there.
 		expect(floating.values["floating.tab"]).toBe("1 section, 1 run in 35 s");
 	});
@@ -729,6 +750,7 @@ describe("the Hosts section of each sidebar", () => {
 		const why = open("5f", await looks(true, false));
 		expect(why.map((w) => w.match(/floating\.\w+/)?.[0])).toEqual([
 			"floating.minimized",
+			"floating.settings",
 			"floating.space",
 		]);
 	});

@@ -29,6 +29,9 @@ const UUID = "00000000-0000-4000-8000-000000000003";
 const LAYOUT =
 	"2 windows: 1 tab of 2 @10,40,800,600; 2 tabs of 1,1 @60,90,700,500";
 
+/** No look while the floating sidebar is out of sight, and one once it is back. */
+const AWAY = "0 runs in 35 s, then 1 run";
+
 /** Per key: the value that the row asks for, then one that a fault would give. */
 const READ: Record<string, [good: string, bad: string]> = {
 	"undo.default": ["undo-timeout = 5s", "undo-timeout = 0"],
@@ -185,10 +188,10 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"floating.new": ["Collapsed, 0 runs", "Collapsed, 1 run"],
 	"floating.expanded": ["Expanded, 1 run", "Collapsed, 0 runs"],
 	"floating.tab": ["1 section, 1 run in 35 s", "2 sections, 1 run in 35 s"],
-	"floating.background": ["0 runs in 35 s", "1 run in 35 s"],
-	"floating.minimized": ["0 runs in 35 s", "1 run in 35 s"],
-	"floating.space": ["0 runs in 35 s", "1 run in 35 s"],
-	"floating.back": ["1", "0"],
+	"floating.background": [AWAY, "1 run in 35 s, then 0 runs"],
+	"floating.minimized": [AWAY, "1 run in 35 s, then 1 run"],
+	"floating.settings": [AWAY, "1 run in 35 s, then 0 runs"],
+	"floating.space": [AWAY, "0 runs in 35 s, then 0 runs"],
 	"attach.first": ["1 tab > 2 tabs", "1 tab > 1 tab"],
 	"attach.command": [
 		`/bin/bash yen sessions attach --host 192.0.2.10 ${UUID}`,
