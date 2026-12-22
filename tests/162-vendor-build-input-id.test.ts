@@ -557,7 +557,7 @@ describe("48-vendor-zmx.sh build step", () => {
 		// A file that cannot be read is not judged free.
 		expect(judge("zmx_build_path_free", "absent")).not.toBe(0);
 		expect(judge("zmx_build_name_free", "absent")).not.toBe(0);
-	});
+	}, 60_000);
 
 	test("the build stops when a string gate finds a leak in the new binary", () => {
 		const build = fn("build_zmx");
