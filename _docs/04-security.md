@@ -29,11 +29,6 @@ ghostty_commit=9564c9eda70cfff47542c78a53f4cfaeff635c49
 ghostty_version=9564c9eda70cfff47542c78a53f4cfaeff635c49
 ghostty_upstream_repo=https://github.com/ghostty-org/ghostty.git
 yazi_version=v26.9.1
-fd_version=v10.5.2
-ripgrep_version=16.0.0
-lazygit_version=v0.67.0
-btop_version=v1.4.8
-fastfetch_version=2.72.0
 zmx_version=v1.0.2
 ```
 
@@ -70,9 +65,10 @@ Per-bump assessments live in the vendor commit messages, not here.
 | `window-save-state` | `always` | `default` | [SAFE] Idempotent patch |
 | `copy-on-select` (macOS) | `both`; Settings can write `false`; the legacy value `true` also resolves to `both` | `primary`, and `true` resolves to `primary` | [SAFE] `05-detect-failures.sh` asks the built binary what `true` resolves to |
 | `scrollbar` (macOS) | `system`; Settings can write `never` | `system` | [SAFE] Visibility policy only, never a scroller-style control |
-| `macos-titlebar-style` (macOS 14 and later) | `tabs` | `transparent` | [SAFE] Idempotent patch (`workspace-titlebar-default`); an explicit value overrides it |
+| `macos-titlebar-style` | `tabs` | `transparent` | [SAFE] Idempotent patch (`workspace-titlebar-default`); an explicit value overrides it |
 | `notify-on-command-finish` | `never`; Settings can write `unfocused` or `always` | `never` | [WATCH] `.claude/hooks/notify-complete.sh` self-suppresses only on `always` above threshold, so `unfocused` needs physical smoke for build-like workflows |
-| Quick Terminal keybind | `Ctrl + Backtick` (global) | none | [WATCH] Conflicts if upstream adds a default `toggle_quick_terminal` bind |
+| `shell-integration-features` | `cursor` off, so the prompt keeps `cursor-style` | `cursor` on | [WATCH] Idempotent patch (`shell-integration-cursor-default`); an explicit value overrides it |
+| Quick Terminal keybind | `Ctrl + Backtick`, only while YEN is active | none | [WATCH] Conflicts if upstream adds a default `toggle_quick_terminal` bind |
 | Shift + Enter | sends `\r` | raw escape sequence | [WATCH] Remove the injection if upstream adds first-class behavior |
 
 ### Engine Patches
@@ -132,7 +128,7 @@ Overlays call these upstream interfaces directly; a signature change breaks the 
 
 ### Swift Overlay Features vs Upstream
 
-Pure YEN additions, no upstream counterpart: Dictation, Tab Sidebar, Screenshot, Onboarding, Layout Shortcuts, message toasts, Chromatic Window Border.
+Pure YEN additions, no upstream counterpart: Dictation, Tab Sidebar, Layout Shortcuts, message toasts, Chromatic Window Border.
 Upstream's only border behavior is per-surface `bell-features = border`, so the border remains overlay-only.
 
 | Feature | Upstream | Watch |
@@ -167,16 +163,17 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | `window-save-state = default` as the default | Opted out | Persistent sessions depend on restored windows |
 | `term = xterm-ghostty` as the default | Opted out | `xterm-yen` works on the Mac and neither ncurses nor macOS has an `xterm-ghostty` entry; the case for a later switch is in [todos.md](todos.md#xterm-ghostty-as-term) |
 | `auto-update-channel` | Opted out | YEN publishes one signed stable feed and no tip channel |
-| Option + Space unbound | Opted out | It is the push-to-talk dictation shortcut |
-| Control + Backtick unbound | Opted out | It toggles the Quick Terminal from any app |
+| Option + Space unbound | Opted out | It is the push-to-talk shortcut while Dictation is on; Dictation is off by default |
+| Control + Backtick unbound | Opted out | It toggles the Quick Terminal while YEN is active; Settings can make it work from any app |
+| `cursor` in `shell-integration-features` as the default | Opted out | The prompt keeps the cursor style chosen in Settings; the engine's bar stays one config line away |
 | Encoded Shift + Return | Opted out | Agent CLIs rely on the carriage return YEN sends |
 | Command + Option + digit unbound | Opted out | The keys apply YEN layouts |
 | Write Screen File on Command + Shift + J | Opted out | J opens the Scratchpad; the action keeps its three modes on U |
 | Command + Comma opens the config file | Opted out | It opens Settings, as macOS apps do; the menu still opens the config file |
-| Command + Shift + B, O and S unbound | Opted out | They open the tab sidebar and the file browser and take a screenshot |
+| Command + Shift + B and O unbound | Opted out | They open the tab sidebar and the file browser |
 | Preferences… menu label | Opted out | Settings and Open Configuration File name the two paths |
 | Custom app icon (`macos-icon` and its frame, colors and file keys) | Opted out | YEN ships one icon; the engine still accepts the keys, and no YEN code reads them |
-| Change Terminal Title and Quick Terminal menu labels | Opted out | The labels differ and the actions are the same |
+| Change Terminal Title, Rename Tab, Quick Terminal and "Pane" menu labels | Opted out | The labels differ and the actions are the same |
 | Use as Default menu label | Opted out | Always Float on Top says what the action does |
 | AppKit's handler for Bring All to Front | Opted out | YEN's handler has the same intent; the signed-app check is in [todos.md](todos.md) |
 
@@ -195,8 +192,6 @@ Keep `yen-terminal/overlays/macos/YEN.sdef` identical to the branded build-tree 
 
 Re-check each of these when the owning file is re-synced:
 
-- Bash shell integration deduplicates hooks with `__yen_append_unique_hook`.
-- Bash and zsh shell integration delete the per-invocation SSH `ControlPath` temp directory.
 - `pdf-native.yazi` and `video-native.yazi` bound their metadata caches to 512 entries.
 - `code-guard.yazi` downgrades very large or minified files to plain wrapped preview.
 
@@ -205,8 +200,7 @@ Re-check each of these when the owning file is re-synced:
 | Residue | Location | Why accepted |
 |---------|----------|--------------|
 | `Ghostty*.swift` filenames | `macos/Sources/YEN/` (count with `find ... -name 'Ghostty*.swift'`) | Content is branded; names keep pbxproj compatibility |
-| `CustomIconGhost` asset | `Assets.xcassets/Custom Icon/` | Shown only with `macos-icon = custom-style` |
-| `macos-icon-ghost-color` key, `ghostColor` property, "The color of the ghost" doc | `Config.zig`, icon Swift files | Renaming breaks config compatibility; not in normal UI |
+| `macos-icon-ghost-color` key, "The color of the ghost" doc | `Config.zig` | Renaming breaks config compatibility; not in normal UI |
 
 ### Public Documentation Branding
 
@@ -276,7 +270,7 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 ### High-Priority Watch Items
 
 - **Targets.** YEN is macOS-only; upstream deleted the iOS target.
-  DockTilePlugin is the only embedded target; a new upstream target needs signing in `finalize-build.sh`.
+  YEN ships no plug-in or embedded target; a new one needs signing in `finalize-build.sh`.
 - **Anchor discipline.** Keep each payload in `scripts/lib/engine-prep/patches/` on the canonical upstream shape; never add compatibility branches for older shapes.
 - **Whole-file overlays.** They are the most fragile overlays.
   The pairs tripwire catches upstream edits; port drift from the forge compare range, never from a local diff.
@@ -309,7 +303,6 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 - **arm64-only vendors.** YEN requires macOS 27, which runs only on Apple silicon, so every vendored binary and thumbnail helper holds the arm64 slice and nothing else.
   A baseline records `architecture=arm64`, and an output pin binds only a baseline with that value, so a baseline from the universal era does not fail a correct reinstall.
   `14-vendor.sh` still fails closed on a digest mismatch at the same version, so after a pull that changes a pin, reinstall with the vendor script and `--force`; the reinstall must reproduce the pinned digest.
-  `fastfetch` ships one universal asset; `vendor_install_arm64` keeps its arm64 slice, which carries its own signature.
 
 ### Fail-Closed Gate Contracts (Do Not Regress)
 
@@ -355,29 +348,20 @@ One row per binary, name unquoted: `12-verify-vendor-audit.sh` matches `| <name>
 
 | Binary | Purpose | Why not native |
 |--------|---------|----------------|
-| lazygit | Git TUI | Interactive UX; about 19 MiB in the bundle, the largest binary with `yazi` (18 MiB), kept deliberately |
 | yazi | File browser | Interactive UX |
-| ya | Yazi companion | Paired with yazi |
-| rg | Content search | Yazi runs it for content search; `.gitignore`-aware regex |
-| fd | File finder | Yazi runs it for name search; `.gitignore`-aware search |
-| btop | System monitor | Interactive UX |
-| fastfetch | System info | Output parity |
 | zmx | Session persistence | No macOS framework keeps a PTY and its screen state alive after the app exits; built against the vendored engine |
 | yen-svgthumb | SVG thumbnails, including gzip-compressed `.svgz` | Native (AppKit, Compression) |
 | yen-vidthumb | Video thumbnails | Native (AVFoundation) |
 | yen-pdfthumb | PDF thumbnails | Native (PDFKit) |
 
-Wrapper scripts `browse`, `yen`, `yen-quicklook` and `yen-yazi-edit` also ship here.
+Wrapper scripts `browse`, `yen`, `yen-quicklook`, `yen-yazi-edit` and `yen-yazi-extract` also ship here.
 The artifact fingerprint gate force-scans the bundled shell CLI at `Contents/Resources/bin/yen` even though it is not Mach-O.
-`lazygit` ships unmodified; YEN behavior comes from `yen-terminal/customizations/lazygit/config.yml` and the `yengit`, `gitlazy` and `gityen` wrappers, and bundling fails if the retired in-binary patch marker reappears.
-That config sets `update.method: never`, because lazygit 0.67+ otherwise prompts at startup to install a release over its own executable, which would break the signature of the bundled copy; lazygit has no setting that stops its daily GitHub release check, and the privacy page discloses it.
-`lazygit` resolves the bundled binary and falls back to the system copy only with `YEN_ALLOW_SYSTEM_BIN_FALLBACK=1`.
 
-`Resources/bin` holds about 57 MiB: eight arm64-only vendored binaries and three native helpers.
+`Resources/bin` holds 2 vendored binaries, `yazi` and `zmx`, and 3 native helpers, all arm64-only.
 
-Deliberately not bundled: `bat`, `delta`, `fzf`, `jq`, `resvg` and `zoxide`, because nothing in YEN fails without them.
-Text files open in the system `less`, diffs render as plain or natively colored text, and `yen-svgthumb` inflates `.svgz` itself.
-Yazi runs `fzf` and `zoxide` for `z` and `Z` only when the user has them on `PATH`; YEN does not feed the `zoxide` database, so a bundled copy finds no history on a clean Mac.
+Deliberately not bundled: `bat`, `delta`, `fd`, `fzf`, `jq`, `resvg`, `rg` and `zoxide`, because nothing in YEN fails without them.
+Text files open in the system `less`, and `yen-svgthumb` inflates `.svgz` itself.
+Yazi runs `fd`, `rg`, `fzf` and `zoxide` for `s`, `S`, `z` and `Z` only when the user has them on `PATH`; YEN does not feed the `zoxide` database, so a bundled copy finds no history on a clean Mac.
 Bundle one of them only with a caller inside YEN that fails without it.
 
 Every Mach-O file in `YEN.app`, not only those in `Resources/bin`, is arm64-only, with one exemption.
@@ -543,7 +527,4 @@ Record text never enters it.
 The Photos picker shares the selected video with YEN.
 Shuffle Photos requests library access, and Photos can fetch the selected media from iCloud.
 Demo fetches an uncached sample from `https://yen.chat/videos/` and reuses the local file on later selections.
-YouTube playback fetches its downloader from a pinned GitHub release and verifies its SHA-256 before execution.
-Choosing a YouTube link starts its download if needed.
-Restoring that assignment can download the video again if its cached file is missing.
 The app bundles the MovingPaper engine's MIT notice, beside the notices that Third-Party License Notices describes; the token readers and the JP the Cat sound are the operator's own work and need none.

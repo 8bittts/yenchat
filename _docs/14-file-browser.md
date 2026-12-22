@@ -49,7 +49,7 @@ For `micro` it adds `-ruler false -softwrap true -wordwrap true` so copy-on-sele
 | `video-native.yazi`, `pdf-native.yazi` | Thumbnails through `yen-vidthumb` and `yen-pdfthumb` | 512-entry metadata caches, preload-owned rendering, honors `image_delay` and preview bounds; a helper failure never breaks the session |
 | `svg-native.yazi` | SVG thumbnails through `yen-svgthumb`, which inflates `.svgz` itself (64 MB cap) | A failed render logs `ya.err` and shows an error widget |
 
-Extraction is not a plugin: the `extract` opener runs the bundled `yen-yazi-extract`, because an opener runs only a shell command and YEN ships no `ya` client.
+Extraction is not a plugin: Yazi runs an opener only as a shell command, so the `extract` opener runs the bundled `yen-yazi-extract`.
 It extracts beside the archive with macOS `bsdtar` in a temporary folder, drops `__MACOSX`, never overwrites a name in use, and fails on an encrypted archive instead of waiting for a passphrase.
 
 Each plugin keeps upstream's `peek`/`preload`/`seek` shape and changes only its backend; `image_quality` is unapplied because the helpers emit PNG.

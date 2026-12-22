@@ -100,9 +100,15 @@ describe("names YEN 2.000 removed", () => {
 		).toEqual([]);
 	});
 
+	test("a public page has no pending use", () => {
+		const pending = ALLOWED.filter((entry) => entry.pending);
+		for (const { path } of pending) expect(PUBLIC_PAGES).not.toContain(path);
+	});
+
 	test("each allowed text still holds a name, and says why it may", () => {
 		for (const entry of ALLOWED) {
 			expect(entry.reason, entry.path).not.toBe("");
+			if (entry.pending) continue;
 			expect(
 				hits.some((hit) => hit.allowed === entry),
 				`${entry.path}: ${entry.text}`,

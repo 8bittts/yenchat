@@ -11,7 +11,7 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - Also in scope: the always-on sessions feature (persistent panes, Tailscale remote attach, and its window-chrome and split design pass).
 - The opt-in token menu, the built-in experimental moving wallpaper and the window border effects (Spark and Aura) are also operator-approved; see `_docs/13-desktop-features.md`.
 - Also in scope: the rebuild of the native app on libghostty (`_docs/todos.md`), and adopting a Ghostty feature YEN lacks, because Ghostty is the feature baseline ([_docs/04-security.md](_docs/04-security.md) → Ghostty Feature Baseline).
-- Also in scope: the removal of the IDE features and the `2.000` trim (`_docs/todos.md` → IDE removal, 2.000 trim); add no feature to a removed surface and repair none on the rebuild branch.
+- Also in scope: the `2.000` trim (`_docs/todos.md` → 2.000 trim); a name listed in `tests/fixtures/removed-names.ts` stays out of the app, the CLI and the docs, with no stub and no retirement message.
 - Out of scope unless the operator asks: other new features, redesigns, refactors, performance work, and growth or SEO work.
 - `_docs/todos.md` holds only in-scope work; record an out-of-scope finding in the final report, not the backlog.
 - Maintenance mode covers the desktop app and the yen.chat website.
@@ -23,6 +23,8 @@ YEN is in maintenance mode; `_docs/00-foundation.md` → Decisions owns the deci
 - The desktop app requires no YEN account and sends no terminal content or desktop usage telemetry to YEN.
 - Remote sessions run the system `ssh` from the user's Mac to the user's other Macs and nothing else: YEN opens no listener, runs no relay, never relaxes host-key checking, and looks for Macs only while the user has asked for hosts ([_docs/04-security.md](_docs/04-security.md) → Remote Attach Threat Model).
 - Dictation uses only Apple's on-device `SpeechAnalyzer`; YEN operates no speech-recognition service.
+- Dictation is off until the user turns it on, and while it is off YEN starts no hotkey tap and asks for no permission ([_docs/11-speech-to-text.md](_docs/11-speech-to-text.md)).
+- Updates never download before the user chooses Download ([_docs/13-desktop-features.md](_docs/13-desktop-features.md#updates)).
 - `/download` redirects to the current DMG and records nothing; the site measures only through Vercel Web Analytics ([_docs/08-growth.md](_docs/08-growth.md)).
 
 ## Public Repository
@@ -54,7 +56,6 @@ Then read the affected surface owner from `_docs/00-docs-map.md`, with `_docs/02
 - Every Mach-O file in the bundle is arm64-only, because YEN requires macOS 27; the one exemption is Sparkle's five universal files, which YEN does not rebuild or thin ([_docs/04-security.md](_docs/04-security.md) → Bundled Binary Inventory).
 - Vendor only what a caller inside YEN fails without ([_docs/04-security.md](_docs/04-security.md) → Bundled Binary Inventory).
 - Every vendored component needs its license notice in `yen-terminal/customizations/notices/`; the engine's is `TerminalEngine.txt`, because a bundle path must not carry the upstream name, and the libraries and fonts the engine links, each third-party file the engine's resources bundle, plus Sparkle, are in the generated `ThirdPartyComponents.txt` ([_docs/04-security.md](_docs/04-security.md) → Third-Party License Notices).
-- Keep browser preview state isolated and non-persistent.
 
 ## Web
 
@@ -131,12 +132,13 @@ Infisical `prod` and `dev` hold no web key today; a future key lives in `prod` a
 | Remote sessions use only the system `ssh`, with fixed options and no relaxed host-key check, and discover Macs only on request | `tests/176-cli-sessions-remote-contract.test.ts` (ssh options), `RemoteHostsPaletteContractTests` and `TabSidebarHostsSectionTests` (discovery), `tests/154-documentation-contracts.policy.ts` (public statements) |
 | Give every upstream Ghostty and `libghostty-vt` addition a disposition in the vendor audit | `.agents/skills/update-yen/scripts/verify-audit-layers.sh` (the Layer 4 `baseline:` receipt, and the receipts of `scripts/rebuild/35-inherited-bump.ts` and `36-upstream-surface.ts` for each changed inherited file and each surface addition), proven by `tests/119-vendor-process-guardrails.test.ts` and `tests/209-rebuild-upstream-tracking.test.ts`. Whether the list of additions is complete is a manual review. |
 | Serve the current GitHub DMG from the download route | `tests/10-production.prod.ts` |
-| Keep owner documents current, use one backlog, and align public documentation and legal copy | `tests/154-documentation-contracts.policy.ts` covers named public contracts, and `tests/343-internal-docs-ide-removal.test.ts` keeps the retired IDE surfaces out of the internal docs. Other changes require manual review. |
+| Keep owner documents current, use one backlog, and align public documentation and legal copy | `tests/154-documentation-contracts.policy.ts` covers named public contracts, and `tests/485-removed-names.policy.ts` keeps each command, tool and feature that `2.000` removed out of the public pages and the internal docs. Other changes require manual review. |
 | Ship a license notice for the engine, each vendored tool, each library or font the engine links, and each third-party file the engine's resources bundle | `scripts/lib/third-party-notices.sh` in `scripts/03-verify-components.sh` and `scripts/05-detect-failures.sh`; `tests/171-third-party-notices.test.ts` proves both and fails when an engine dependency or a third-party resource file is unlisted or its pin drifts from `ThirdPartyComponents.txt` |
 | Bundled Mach-O files are arm64-only, except Sparkle's five universal files | `verify_bundle_arm64_only` (`scripts/lib/bundle-arch-policy.sh`, which holds the exemption list) over the whole bundle in `scripts/05-detect-failures.sh`, and `assert_arm64_only_binary` for the `Resources/bin` tools in `05`, `scripts/12-verify-vendor-audit.sh` and `scripts/lib/vendor-binary.sh`; proven by `tests/123-release-script-hardening.test.ts` and `tests/162-vendor-build-input-id.test.ts` |
 | Scan the bundled shell CLI before release | `scripts/13-scan-artifact-fingerprints.sh`, proven by `tests/46-artifact-fingerprint-gate.test.ts` |
 | Ship no build path in YEN's own executables, and archive each release's dSYMs privately | `scripts/lib/finalize-build-phases/03-sign.sh` and `scripts/13-scan-artifact-fingerprints.sh`, proven by `tests/248-release-build-paths.test.ts` |
-| Isolate browser preview state | `yen-terminal/overlays/macos/Tests/Browser/WebPreviewRepresentableTests.swift`, run alone by `01-macos-smoke.sh --browser` and the component native slice; `tests/139-swift-suite-allowlist.test.ts` keeps it in both |
+| Dictation starts nothing until the user turns it on | `tests/357-dictation-opt-in.test.ts` |
+| Updates never download before the user chooses Download | `tests/409-update-plist-keys.test.ts`, `tests/407-update-settings-contract.test.ts` |
 | Use the shared web design system and verify layouts at desktop and mobile widths | `tests/55-web-ui-dom.test.tsx` checks shared shell behavior. Visual verification requires a browser. |
 | Regenerate public release notes when they change | `scripts/gen-release-notes.ts` generates the public data. Invocation is manual. |
 | Run the declared gates before commit with the vendored zmx and the required Zig toolchain | `package.json` defines the lanes and `scripts/lib/zig-toolchain.sh` checks the compiler. Precommit invocation is manual. |

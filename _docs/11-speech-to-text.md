@@ -1,7 +1,15 @@
 # Speech-to-Text
 
 Owns dictation: hold `Option + Space` in any app, release to insert the transcript.
+Dictation is off until the user turns on Settings > Dictation > Dictation.
 Code is in `yen-terminal/overlays/macos/Sources/Features/Dictation/`; `DictationController` orchestrates, `DictationCaptureSessionCoordinator` owns session lifecycle, and `DictationInsertionCoordinator` owns target capture, validation, and delivery.
+
+## Turning It On
+
+`DictationEnablement` holds the choice in one preference, `com.yenchat.yen.dictationEnabled`; absent or false is off.
+While it is off, YEN starts no event tap, timer or menu bar item, asks for no permission, and leaves `Option + Space` to other apps and to the user's own shortcuts.
+While it is on, launch starts the hotkey and the menu bar item, and Settings shows the permission rows.
+Turn Off Dictation in the menu, the Settings switch and Reset All Settings turn it off again.
 
 ## Platform Policy
 
@@ -73,7 +81,7 @@ macOS delivers no key event to the tap while Secure Input is on, so the hotkey s
 The Secure Input rule in Insertion therefore runs only when Secure Input turns on after the session starts.
 
 The overlay is a non-activating, click-through `NSPanel` at `.statusBar` level that joins all spaces, centered on the display under the pointer.
-It shows `Listening...` with a live waveform (amplitude at most 15 Hz, redraw at most 30 fps, phase frozen under Reduce Motion), then `Processing...` from the moment stop begins until insertion ends.
+It shows `Listening…` with a live waveform (amplitude at most 15 Hz, redraw at most 30 fps, phase frozen under Reduce Motion), then `Processing…` from the moment stop begins until insertion ends.
 Optional Live Transcript Preview shows the newest 280 characters, drops whitespace and duplicate frames, coalesces repaints to one per 0.12s, and is never insertion-authoritative.
 `DictationLivePreviewController` owns the normalized display cache, throttling, and pending-frame cancellation.
 The session controller keeps the raw partial for finalization; each deferred frame rechecks the current preview preference and stopping state.
@@ -90,7 +98,7 @@ Its menu shows the state (`enabled`, `blocked`, pending login approval), the fix
 Accessibility (hotkey), Microphone and Speech Recognition are required.
 `DictationPermissionController` owns authorization, permission snapshots, polling, and background recovery delivery.
 `DictationController` retains session teardown and foreground recovery presentation.
-Onboarding and Settings > Dictation > Permissions show live status; Microphone and Speech trigger the native prompt first, and Accessibility is requested only from an explicit Grant.
+Settings > Dictation > Permissions shows live status while Dictation is on; Microphone and Speech trigger the native prompt first, and Accessibility is requested only from an explicit Grant.
 A hotkey press never raises a permission prompt or an alert.
 While YEN is active, a missing or revoked permission and a blocked start show the existing Open Settings toast in the visible terminal window, and its action opens Settings > Dictation; with no visible terminal window nothing shows, and the Settings rows and the menu keep the state.
 In the background the same states post a system notification.
@@ -133,13 +141,13 @@ Left empty for the row's `.onAppear` to fill, the Microphone row never renders.
 
 Automated coverage drives the coordinator and controller headlessly: short utterances, re-press during finalization, insertion ordering, final-only versus fallback insertion, the watchdog, revocation at each phase, a language with no on-device model, and the recovery toast.
 Real TCC timing and live target apps need the manual matrix: `scripts/native/02-dictation-live-matrix.sh capture`, the runbook `_docs/09-quality.md`, then `... report`.
-Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because two instances fight for the always-on hotkey tap.
+Run it from Terminal.app or iTerm2 with `/Applications/YEN.app` quit, because two instances with Dictation on fight for the hotkey tap.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
-| Option + Space does nothing | Check the blocked state in the menu bar item, grant Accessibility, and look for a conflict in Settings > Shortcuts |
+| Option + Space does nothing | Turn on Settings > Dictation > Dictation, then check the blocked state in the menu bar item, grant Accessibility, and look for a conflict in Settings > Shortcuts |
 | No microphone or speech prompt, or YEN missing from the list | Use Grant to trigger the native prompt; in a release build verify entitlements with `codesign -d --entitlements -` |
 | Dictation shows a local speech warning | Follow the detail under Settings > Dictation > Permissions; the status refreshes every few seconds while the pane is open |
 | Launch at Login stays pending | Approve YEN in System Settings > General > Login Items |

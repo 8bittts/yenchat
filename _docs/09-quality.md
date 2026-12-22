@@ -14,7 +14,7 @@ The required gates before a commit and the vendor-tree preflight are in [AGENTS.
 The provider comparison covers streamed Claude snapshots, Codex counter resets, per-model Grok replay and legacy OpenCode log identities.
 The OpenCode database tests distinguish empty message history from a day without usage.
 The same suite covers records that cross the reader's buffer, the record limit of each tool, the record projection against whole-record parsing, and the marker search.
-`TokenProjectUsageTests` covers each tool's working folder, today's hours, Grok turns still running (finished requests minus completed turns), the finished-day hours behind the weekday chart, the sidebar's folder match and the `yen usage` report; `TokenLimitAlertsTests` covers the once-per-window alerts and the JP the Cat sound.
+`TokenProjectUsageTests` covers each tool's working folder, today's hours, Grok turns still running (finished requests minus completed turns), the finished-day hours behind the weekday chart, the sidebar's folder match and the `yen usage` report; `TokenLimitAlertsTests` covers the once-per-window alerts.
 `TokenPlanUsageTests` switches the menu on and off 12 times and requires each menu to be released, some while their first read runs.
 A release build is checked without focus in the verify copy: launch it in the background with a scratch home of fixture records and read the status item's accessibility text, which states the exact total and how many of the four sources were read.
 - Concurrent writes: append records the way the tool does, open, write and close for each one; the total rises in whole records and ends exact.
@@ -34,11 +34,10 @@ Capture a frame during the turn without the window shadow and confirm that no op
 `tests/415-selection-accent-contrast.test.ts` holds `Color.selectionAccentText`, the hovered label's tint, at 4.5:1 on both panels for every system accent; confirm a hovered label in a light and a dark capture as well.
 For native acceptance, check that an appended record changes the menu without opening it.
 `WallpaperToggleTests` drives the Moving Wallpaper switch with its own preferences and fails when a panel outlives the switch.
-`YouTubeDownloaderTests` runs the real downloader against a script in yt-dlp's place, so the stream merge and the single-file fallback are tested without the network.
 For native acceptance, click the switch in a verify copy and count that process's windows one level above `CGWindowLevelForKey(.desktopWindow)`: one per display when on, none when off.
 With Wallpaper per Desktop on and a clip showing, start an uncached Demo and press Remove while it downloads.
 The panel must close and stay closed, and pressing Demo again must show a new panel.
-`YouTubeDownloaderTests.removeDuringADownloadKeepsTheCurrentDesktopClear` waits for the request to finish and checks both the saved assignments and the visible panels.
+`WallpaperControlsTests` checks the saved assignments that Remove leaves in both wallpaper modes.
 From Photos… opens the “Choose a Video from Photos” panel.
 Switching Moving Wallpaper off must close the picker.
 With the feature on, closing the picker without a selection must preserve the current assignment.
@@ -72,6 +71,7 @@ Never `pkill` YEN to relaunch it.
 In the signed copy, run `bash scripts/manual/38-check-update-menu.sh <pid>` using its recorded PID.
 For this probe, use a build that matches the public feed.
 The probe checks the installer guard, runs two manual checks, and verifies that the notice shares the window buttons’ row, preserves keyboard focus and dismisses itself.
+With `found` as its second argument and a copy older than the feed, it verifies that the check opens Settings on General and no sheet.
 Run it with no windows open to check the macOS menu bar fallback.
 Use the [Sparkle verification procedure](05-infrastructure.md#sparkle-updates) for delta application and recovery after an unexpected relaunch.
 Quit a verify copy by the pid recorded when it launched, never by a name pattern: the verify identity is shared between concurrent native lanes, so a pattern can quit another lane's copy.
@@ -87,13 +87,13 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
 **Capture tests never request permissions.** A prompt is modal and steals focus from every suite.
 - Engine-bound dictation tests use `.enabled(if: DictationTestPermissions.microphoneGranted)`; never `Issue.record`, which marks the test failed.
 - `YEN.xctestplan` sets `YEN_CONFIG_PATH=/tmp/YEN/testing_config.yen` with `working-directory = /tmp/YEN`, so terminal startup does not open a working directory under `~/Documents`; create that file before `xcodebuild test`.
-- Onboarding and the upstream window preferences read `UserDefaults.yen`, which honors `YEN_USER_DEFAULTS_SUITE` in Debug builds only, so a suite keeps onboarding off in the test host.
+- Dictation's switch and the upstream window preferences read `UserDefaults.yen`, which honors `YEN_USER_DEFAULTS_SUITE` in Debug builds only.
   The session, tab sidebar, token, wallpaper and notification preferences read `UserDefaults.standard`; no suite isolates them, in any build.
   Two worktrees that run the native lane at the same time therefore write the same `com.yenchat.yen.debug` values, and a test can read back the other host's write (`SettingsWindowLifecycleTests` once read another run's `tabSidebarPresentationMode`); rerun the lane alone before debugging such a read.
 - A `quit` that another session sends by bundle identifier ends the `--fast` test host, which shares `com.yenchat.yen.debug`.
   The run then prints `Restarting after unexpected exit` and fails the tests that were running.
   The unified log of the host shows `RECEIVED:(aevt,quit)`; rerun the gate instead of debugging those tests.
-- `AppDelegate` installs the `yen web`, `yen pane` and build-notification observers only outside XCTest; tests drive those receivers directly.
+- `AppDelegate` installs the `yen pane` and build-notification observers only outside XCTest; tests drive those receivers directly.
 - Source-scanning suites use the prepared fixture snapshot rather than opening the Documents checkout.
   A host blocked on a checkout read indicates a missing fixture conversion; inspect its stack and source path before requesting access.
 - The test host is the Debug bundle `com.yenchat.yen.debug` and shares TCC state with a Debug app launched for E2E work.
@@ -121,7 +121,7 @@ A test passes its own client, saved key, connection state, key remover and runne
 **Live terminal windows.** Suites that create real `TerminalController` windows spawn login shells.
 Close them through the real AppKit close path so `windowWillClose` runs; `orderOut(nil)` leaves `/usr/bin/login` children alive and later runs look frozen.
 For docked-sidebar coverage inject plain `NSView` stubs through `TerminalViewContainer(terminalContentView:dockedSidebarHostingViewFactory:)` and keep frame math in `DockedSidebarGeometry` assertions.
-XCTest suppresses onboarding and the first terminal window; host detection accepts `XCTestConfigurationFilePath` or `XCTestBundlePath`.
+XCTest suppresses the first terminal window; host detection accepts `XCTestConfigurationFilePath` or `XCTestBundlePath`.
 Async settle paths use `Task.sleep`, `Task.yield` and actor gates, never `RunLoop.main.run(until:)` or semaphores.
 Singleton- and `UserDefaults`-backed Settings suites run serially.
 
@@ -306,10 +306,10 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
    - Confirm none remain: `pgrep -fl 'YEN.app/Contents/MacOS/yen'` prints nothing.
 4. Confirm platform: `sw_vers -productVersion` -> `27.x` or later.
    Dictation uses only `SpeechAnalyzer`, on this Mac, with no YEN timer.
-5. Permissions must already be granted (Accessibility, Microphone, Speech
+5. Turn on Settings > Dictation > Dictation; it is off by default.
+6. Permissions must already be granted (Accessibility, Microphone, Speech
    Recognition).
-   If prompted on first capture, that is itself a valid onboarding
-   observation.
+   If prompted on first capture, record that as an observation.
 
 ---
 
@@ -368,7 +368,7 @@ That flag is not logged, so a normal stop showing `fallback_used=true` is only a
 
 #### Case 1 — Short utterance
 Steps: hold Option+Space, say a brief phrase, keep holding a beat after speech ends, release.
-Expected: the layered rainbow waveform responds to speech and stays optically centered beside `Listening...`; the overlay then changes to `Processing...`; final text inserts once; no 5-second hang; no preview-only text on the normal stop.
+Expected: the layered rainbow waveform responds to speech and stays optically centered beside `Listening…`; the overlay then changes to `Processing…`; final text inserts once; no 5-second hang; no preview-only text on the normal stop.
 Expected log: states `starting -> listening -> stopping -> inserting`; `stop_cause=hotkeyRelease`; `fallback_used=false`; `transcript_source=final`; `event=insert_completed`; `key_up_to_insert_ms` present.
 - Observed: `________`  key_up_to_insert_ms: `____`  Verdict: `____`
 
@@ -380,7 +380,7 @@ Expected: no forced timeout, no mid-session auto-paste, menu-bar indicator stays
 
 #### Case 3 — Stop/re-press during finalization
 Steps: release, then immediately press+hold again while the first session is still finalizing.
-Expected: first session completes once; second session starts cleanly (new session UUID); no stale transcript bleed; no stuck `Processing...`.
+Expected: first session completes once; second session starts cleanly (new session UUID); no stale transcript bleed; no stuck `Processing…`.
 Expected log: two distinct `session=` UUIDs; first reaches `insert_completed`; second shows `start_requested` / `listening_started`; may show `stop_completion_ignored` or `start_cancelled_on_stop_request` on the race.
 - Observed session UUIDs: `________`  bleed?
   `____`  Verdict: `____`

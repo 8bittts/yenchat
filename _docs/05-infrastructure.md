@@ -46,7 +46,6 @@ Quick Terminal has no suite, so open and close it by hand.
 | Command | Use |
 |---------|-----|
 | `scripts/native/01-macos-smoke.sh` (`--fast`, default) | Reapplies overlays, then runs the targeted `xcodebuild` regression slice; needs a complete `YENKit.xcframework` |
-| `scripts/native/01-macos-smoke.sh --browser` | Focused browser command and settings suites, then `WebPreviewRepresentableTests` alone |
 | `scripts/native/01-macos-smoke.sh --local` | `build-release.sh --local --skip-vendor` |
 | `scripts/native/01-macos-smoke.sh --build-only` | `build-release.sh --build-only --skip-vendor` |
 | `build-release.sh` | Full release: clean, build, sign, notarize, DMG, upload |
@@ -116,10 +115,7 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
   The probe imports no `std`, so it cannot fail at compile time and be misread as a linker failure (`tests/138-zig-sdk-probe.test.ts`).
   Bypass: `YEN_SKIP_ZIG_SDK_WORKAROUND=1`.
 - `overlays/src/build/LibtoolStep.zig` extracts `.o` members from input archives before `libtool -static`; passing archives directly drops `vt.o`, `zig_macos.o` and `spirv_cross_c.o`.
-- `WebPreviewCommandTests` runs as its own single `xcodebuild` invocation after the combined suites.
-  Re-merging it causes an order-dependent host crash; never add a retry, because the past launch crash was a deterministic over-release fixed in `BrowserTestSupport`.
-- `WebPreviewRepresentableTests`, the browser preview isolation guard, runs alone after it in the slice and in `--browser`, because in a batched run the WebKit networking process can fail to start (`tests/139-swift-suite-allowlist.test.ts`).
-  The slice fails when that invocation executes zero tests, because `xcodebuild` reports success for a suite name that resolves to nothing.
+- The native slice fails when a run executes zero tests, because `xcodebuild` reports success for a suite name that resolves to nothing.
 - `build-release.sh`, `finalize-build.sh` and `14-vendor.sh` share `$TMPDIR/yen-workflow-<cksum>.lock` plus a per-script lock.
   Remove a lock only when it is stale and no workflow PID is alive.
 - Xcode records each built app in the LaunchServices database, a scratch `HOME` does not move that record, and the record outlives the build folder, so an open by bundle identifier can reach a scratch copy.
@@ -168,10 +164,11 @@ No file carries another `personal-information.*` entitlement; upstream's do, so 
 | `SUFeedURL` | `https://yen.chat/stable/appcast.xml` |
 | `SUPublicEDKey` | EdDSA public key; updates fail without it |
 | `SUEnableInstallerLauncherService` | `true`; installs fail silently without it |
-| `SUEnableAutomaticChecks` | Deleted, so Sparkle asks on first launch; `false` would silently disable checks |
+| `SUEnableAutomaticChecks` | `true`, so the daily check is on and Sparkle asks no question at launch |
+| `SUAllowsAutomaticUpdates` | `false`, so nothing downloads before the user chooses Download; `SUAutomaticallyUpdate` stays absent (`scripts/lib/sparkle-update-keys.sh`) |
 | `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` | Required for dictation prompts |
 | `NSPhotoLibraryUsageDescription` | Required for the Shuffle from Photos prompt |
-| `NSScreenCaptureUsageDescription` | Must stay absent; screenshots capture only YEN's own window and need no Screen Recording grant |
+| `NSScreenCaptureUsageDescription` | Must stay absent; YEN records no screen |
 
 `YEN-Info.plist` owns the three usage strings above.
 `plist_set_usage_description` writes each one and deletes the matching `INFOPLIST_KEY_*` build setting, because a build setting overrides the file and ships upstream's generic prompt text.
@@ -180,13 +177,13 @@ No file carries another `personal-information.*` entitlement; upstream's do, so 
 
 **New machine.** Import Apple's `DeveloperIDG2CA.cer` into the login keychain, then `xcrun notarytool store-credentials "YEN-Notarization" --apple-id <id> --team-id GRNGR33Z8A --password <app-specific>`.
 
-**Build paths and symbol archive.** Xcode links the app and the Dock tile plug-in with a debug map, which names a folder of the build machine for each source and object file.
+**Build paths and symbol archive.** Xcode links the app with a debug map, which names a folder of the build machine for each source and object file.
 A release ships no such path, and keeps the dSYMs of each build in a private archive.
 `scripts/lib/build-paths.sh` holds the one implementation, and it takes any app with its folder of dSYMs, so the tracked host's release uses it too.
 
 `finalize-build-phases/03-sign.sh` runs these steps, and each failure stops the release:
 1. Archive the dSYMs of the build, which lie in `ghostty/macos/build/ReleaseLocal`.
-2. Strip the app and the plug-in, and check every own executable for a build path.
+2. Strip the app, and check every own executable for a build path.
 3. Check that no path name in the app is composed (`scripts/lib/verify-decomposed-paths.py`).
 4. Sign, from the tools to the app, and verify the signatures.
 5. Run `13-scan-artifact-fingerprints.sh` on the signed app.
@@ -364,25 +361,20 @@ A private repository would make every download and update fail, so the release-t
 
 ## Sparkle Updates
 
-YEN uses `SPUUpdater` with one public feed, `/stable/appcast.xml`.
-Explicit `auto-update = check|download|off` overrides Sparkle's stored choice in `AppDelegate.yenConfigDidChange`.
-With a terminal open, Check for Updates shows progress in the existing update status.
-When YEN is current, a brief notice appears beside the terminal window buttons.
-If no terminal title bar is visible, the notice appears in the macOS menu bar.
-An available update or a failed manual check opens a Software Update sheet on the front terminal.
-A manual install ends that sheet and asks Sparkle to quit again, because AppKit refuses `NSApp.terminate` while a sheet is attached and the installer otherwise waits on "Installing…" forever (`UpdateController.quitForManualInstall`).
-Retry acknowledges a failed session before another check starts.
-Without a terminal window, Sparkle supplies its standard interface for actionable results.
+YEN uses `SPUUpdater` with one public feed, `/stable/appcast.xml`, and its own user driver (`YENUpdateDriver`).
+The user-visible flow is in [13-desktop-features.md](13-desktop-features.md#updates): one Updates section in Settings > General, and no update window or sheet.
+Explicit `auto-update = check|download|off` overrides Sparkle's stored choice in `AppDelegate.yenConfigDidChange`, and `download` acts as `check`.
+Try Again waits until Sparkle has acknowledged a failed session before another check starts.
+In a copy built for verification, `YEN_UPDATE_FIXTURE` (`available`, `downloading`, `preparing`, `ready`, `error`, `current`) shows one state of the flow without a feed.
 YENVerify can check the public feed; its update delegate refuses the production build.
 The [verify-copy builder](../scripts/manual/18-make-verify-copy.sh) also removes Sparkle’s installer before signing, including when copying a build that predates the delegate guard.
 Rebuild historical QA copies with that helper before opening them.
 An install in an old, unprotected copy can relaunch a second production identity and restore the installed app’s windows, even with a scratch home.
 If panes look wrong after a test relaunch, compare both PIDs and executable paths, bring the installed instance forward, and confirm its layout before touching saved state.
 Quit only the identified test process after confirming its sessions can close.
-With the default `tabs` titlebar style, the update status leads the titlebar beside the window buttons as a glass capsule in the row of workspace tabs (`UpdateTitlebarStatus`), and the tabs start after it.
+With the default `tabs` titlebar style, a known update leads the titlebar beside the window buttons as a capsule in the row of workspace tabs (`UpdateTitlebarStatus`), and the tabs start after it.
 It is placed in the toolbar's view like the tab bar, not added as a toolbar item, because NSToolbar moves its items into the overflow menu once the tab bar fills the toolbar.
-An explicit `native` or `transparent` style keeps Ghostty's titlebar status at the right edge.
-Native full screen and a hidden titlebar have no titlebar row to hold it, so the same item draws over the top-left corner of the terminal instead.
+A window without titlebar tabs, or in full screen, shows no capsule; the badge on Check for Updates… is its signal.
 
 Delta updates: `generate-appcast.sh` downloads the DMGs of up to five prior GitHub Releases, runs the vendored `generate_appcast` in a scratch directory, and splices only `<sparkle:deltas>` into YEN's hand-built appcast item.
 Every delta step is non-fatal and falls back to a full-DMG update.
@@ -400,8 +392,9 @@ Release notes are a required release step owned by `_docs/10-gtm.md` → Release
 `scripts/lib/version-utils.sh` alone derives `CFBundleVersion`, `sparkle:version`, the DMG and checksum file names; never strip dots by hand.
 Non-shell mirrors such as `lib/version.ts` must fail closed on an invalid version and stay under runtime parity tests.
 `02-sync-versions.sh` writes `package.json`, the Xcode project and `YEN-Info.plist`; it must accept any numeric shape, because a vendor bump resets the pbxproj to upstream values.
-`finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` that `yen update` verifies with the bundled `SUPublicEDKey`.
-The homepage, `yen version`, the welcome banner and the shell's `TERM_PROGRAM_VERSION` read `version.json` at build or run time and need no sync.
+`finalize-build.sh` writes `version.sig`, an Ed25519 signature over `version.json` made with the Sparkle key.
+The homepage and `yen version` read `version.json` at build or run time and need no sync.
+The shell's `TERM_PROGRAM_VERSION` and `YEN_VERSION` come from the engine's build version ([12-commands.md](12-commands.md#shell-integration)).
 
 ## Troubleshooting
 
@@ -409,7 +402,7 @@ The homepage, `yen version`, the welcome banner and the shell's `TERM_PROGRAM_VE
 |---------|-----|
 | Wrong version or old UI | Confirm the running bundle (`09-quality.md` → Native Test Suite), then `clear-app-cache.sh` |
 | `ProcessInfoPlistFile` fails or "Update Error!" | `INFOPLIST_PREPROCESS` was re-enabled or `SUFeedURL` is wrong |
-| Repeated update checks after a timeout | Inspect the running process’s Sparkle log for a feed timeout and an active session. Retry in Software Update. If an older app cannot retry, use the signed DMG from `/download` when ready to quit. |
+| Repeated update checks after a timeout | Inspect the running process’s Sparkle log for a feed timeout and an active session. Choose Try Again in Settings > General > Updates. If an older app cannot retry, use the signed DMG from `/download` when ready to quit. |
 | Zig dependency fetch fails (`HttpConnectionClosing`, `TlsInitializationFailed`, transient `FileNotFound`) | `build-release.sh` retries three times with cache cleanup; then check `deps.files.ghostty.org` |
 | Undefined `vt.o`, `zig_macos.o` or `spirv_cross_c.o` symbols | `LibtoolStep.zig` stopped flattening archives; reapply overlays and use `build-release.sh` |
 | Build fails with a fingerprint | Copy the fingerprint from the error into `build.zig.zon` |
@@ -420,7 +413,7 @@ The homepage, `yen version`, the welcome banner and the shell's `TERM_PROGRAM_VE
 | Vendor check shows UNKNOWN (403) | Rate limit; retry, or `14-vendor.sh <vendor> --force` for an urgent local build |
 | Swift concurrency error after a vendor bump | Fix the overlay source, not the build tree: mark helpers `nonisolated static`, read `UserDefaults` directly, and keep `.main` observers synchronous with `MainActor.assumeIsolated {}` instead of a `Task { @MainActor }` hop |
 | `covariant 'Self' type cannot be referenced from a stored property initializer` | Use the explicit type name, or set the value in `init` |
-| SourceKit "Cannot find type" in an overlay file | IDE noise; overlays sit outside the Xcode project until applied |
+| SourceKit "Cannot find type" in an overlay file | Editor noise; overlays sit outside the Xcode project until applied |
 
 The Release build compiles arm64 only.
 Patterns it has rejected:

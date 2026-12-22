@@ -67,7 +67,6 @@ export const HEADING_DOCS: [string, boolean][] = [
 	["_docs/12-commands.md", true],
 	["_docs/13-desktop-features.md", true],
 	["_docs/14-file-browser.md", true],
-	["_docs/15-browser.md", true],
 ];
 
 /** Every path the extractors read, for building a fixture copy. */

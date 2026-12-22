@@ -28,8 +28,8 @@ Closing that remote pane detaches and leaves the shell running on its original M
 
 ### Speech-to-text in any app
 
-Press `Option + Space`, talk, and your words land in the terminal or in any other macOS app.
-Dictation runs on Apple's on-device `SpeechAnalyzer` after language assets install.
+Turn on Settings > Dictation, hold `Option + Space`, talk, and your words land in the terminal or in any other macOS app.
+Dictation is off until you turn it on, and it runs only on your Mac, through Apple's on-device `SpeechAnalyzer`.
 YEN never receives your audio or transcripts.
 
 ### Paste anything
@@ -40,7 +40,6 @@ Paste a screenshot or a copied picture and YEN saves it to a private, auto-prune
 ### Built-in tools
 
 - A native file browser, command palette, tab sidebar and scratchpad, all one shortcut away.
-- A built-in WebKit browser for docs and local dev servers, in a window or a split.
 - 20 curated themes, previewed live in Settings.
 - A focused outline around the pane that receives the next keystroke, with a choice of comfortable gutters or compact dividers.
 
@@ -51,8 +50,8 @@ The breakdown follows your Mac’s local day, including activity outside YEN.
 
 ### A moving desktop
 
-On macOS 27 or later, Experimental > Moving Wallpaper plays video behind your desktop icons.
-Choose a local clip, a GIF, YouTube, or Photos, and assign a different selection to each desktop.
+Experimental > Moving Wallpaper plays video behind your desktop icons.
+Choose a local clip, a GIF, or a video from Photos, and assign a different selection to each desktop.
 Token counting and wallpaper both start switched off.
 
 ### Private by default
@@ -63,9 +62,9 @@ No terminal content is sent to YEN.
 
 ## Requirements
 
-- YEN 1.284 requires macOS 27.0 or later on Apple silicon.
+- macOS 27.0 or later on Apple silicon.
 - For Intel Macs or macOS 13 through 26, download [YEN 1.283](https://github.com/8bittts/yenchat/releases/tag/v1.283).
-- Accessibility, Microphone, and Speech Recognition permissions for dictation.
+- Accessibility, Microphone, and Speech Recognition permissions, only if you turn on Dictation.
 
 Dictation uses Apple's on-device SpeechAnalyzer, so audio never leaves your Mac.
 
@@ -75,7 +74,7 @@ Dictation uses Apple's on-device SpeechAnalyzer, so audio never leaves your Mac.
 2. Open the DMG and drag YEN to Applications.
 3. Open YEN from Applications.
 
-YEN updates itself.
+YEN checks for a new version once a day and downloads it only when you choose Download in Settings > General.
 See the [public documentation](https://yen.chat/#guide) for every feature and command.
 
 ## Development

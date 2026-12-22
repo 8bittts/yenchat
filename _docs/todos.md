@@ -59,8 +59,8 @@ Do not build a new check for a row this removal retires.
 - [ ] **Retire the rows.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to every row, script and test that names an IDE surface, in the generator that owns the row and never by hand in a row file; never reuse a retired id.
   `40-entry-universe.ts` reads the universe from the checkout, so retire the rows that cite a vanished item in the same change, or `41-entry-coverage.ts` fails.
   Rerun `validate.ts`, every `--check` and the source reconciliation, and require zero uncovered rows.
-- [ ] **Finish the documents.** [12-commands.md](12-commands.md), [16-rebuild.md](16-rebuild.md) and [00-foundation.md](00-foundation.md) still name `yen ide` outside the decision record; remove each statement about a removed surface.
-  Label the blog posts `ide`, `ide2` and `ide3` as history and change no claim in them; keep `/use-cases/terminal-ide-local-workflows` in the retired pages.
+- [ ] **Finish the documents.** [16-rebuild.md](16-rebuild.md) still names `yen ide` outside the decision record; remove each statement about a removed surface.
+  Keep `/use-cases/terminal-ide-local-workflows` in the retired pages.
   Name the removal in the `2.000` release entry in `lib/release-notes/release-notes-copy.ts`.
   At the release, remove `public/whitepaper.pdf`, redirect its URL to the homepage and give `scripts/manual/28` another fixture.
   The hero and taglines stay locked: propose wording for each one the removal makes inaccurate, and change one only after the operator picks.
@@ -76,24 +76,10 @@ Dictation is off until the user turns it on, and it runs on the Mac only.
 `yazi` and `zmx` are the only vendored tools, and no bundled script starts `python3`, `perl`, `ruby`, `ya`, `fd` or `rg`; the release checks fail on each.
 Sessions with `zmx`, the split outline with Spark and Aura, the token menu, layouts, the tab sidebar, the Scratchpad, image paste, Settings, the bundled themes and the Build notification stream stay.
 
-- [ ] **Simplify the shell integration.** Load the engine's zsh and bash scripts unchanged and keep YEN's additions in one addendum file each, after a line-by-line account of what the forks changed.
-  The account classes each fork hunk as a brand rename, a YEN feature, a fix YEN made, an engine change the fork never took, or dead code; a fix stays only when the bug reproduces against the unmodified engine script in a real shell.
-  The fork misses the engine's strip of control characters from the working-directory report, so a directory name can carry an escape sequence to the terminal; take that fix first.
-  The fork's `ssh` wrapper calls `yen +ssh-cache`, which the CLI never handled, so the terminfo cache never hits; let `yen +ssh` and `yen +ssh-cache` reach the app executable, as the engine's scripts expect.
-  A new pane starts no process at shell start or on `cd`, prints nothing, and leaves a user's own functions, aliases and `ZDOTDIR` intact.
-  The engine's script sets a blinking bar cursor at the prompt when the config has no `shell-integration-features` line, which is every config that Settings never saved; the fork kept the default cursor, so decide the default before the fork goes.
-  `scripts/rebuild/lib/duty-ledger.ts`, `host-inherited.ts`, `isolation-data.ts` and `upgrade-inventory.ts` cite the fork's `.zshenv` and move with it.
-- [ ] **Record the custom app icon opt-out.** Add the `macos-icon` row to the [baseline decisions](#ghostty-feature-baseline-decisions) and to [04-security.md](04-security.md#ghostty-feature-baseline).
-  No code resets an old record: a custom icon that a build before `1.271` stored can stay on the Dock tile until the next login, and the release note says so.
-- [ ] **Edit the inherited files the removals left.** An inherited file is now edited in place (`53-tracked-host.ts --write`, then `--check`).
-  The focus-follows-mouse guard in `SurfaceView_AppKit.swift` ends an inline rename when the pointer moves; add the one condition that leaves a field editor alone.
-  The inherited context menu, titlebar, undo names and VoiceOver labels still say "Split" for the thing and carry the old rename titles.
-  Delete `NSApplicationActivationCompat.swift` once its last 2 Dictation callers call `NSApp.activate()`.
-- [ ] **Remove the code below the macOS 27 floor from the inherited host.** The Ventura titlebar window style, `Backport.swift` and the other paths below the floor under `yen-app/inherited/`, with the overlay casts that exist only for them.
-  Then remove the `#if os(macOS)` wrapper from the 52 overlay files that still carry one.
 - [ ] **Vendor `zmx` once.** The browser and session patches and the one-step preparation changed its input id, so vendor `zmx` again from the merged tree after the last engine input change and renew its build input id.
 - [ ] **Rows, documentation and public pages.** Apply the [matrix ruling](#acceptance-matrix--prove-what-2000-ships) to each affected row.
-  [04-security.md](04-security.md), [12-commands.md](12-commands.md), [13-desktop-features.md](13-desktop-features.md), `AGENTS.md`, the manual and `public/llms.txt` still describe the browser preview, `yen web` and the removed tools; align them in one pass and keep the public pages on the rebuild branch until the release.
+  Keep the public pages on the rebuild branch until the release.
+  The `pending` entries in `tests/fixtures/removed-names.ts` name the lines that change with the release gates and the engine preparation; correct each line and delete its entry.
   Set `LEGAL_LAST_UPDATED` when the privacy change ships.
   The release note names: Dictation must be turned on once and runs on the Mac only; the file browser's Trash view offers no Restore or Empty and refuses encrypted archives; alerts use one sound; the custom Dock icon is gone; a YouTube wallpaper is dropped; the Quick Terminal shortcut is local until the user makes it global; and updates never download without a press.
 - [ ] **Exit.** Every declared gate passes, the merged tree compiles, and the native lanes pass on the main Mac.
@@ -110,8 +96,6 @@ On the rebuild branch, in code that no running app has shown yet: the Dictation 
   Confirm that a window with native tabs shows one capsule, that a failed scheduled check stays quiet, and that a quit after "Download" installs the update.
   The real install path needs one run on the second Mac with a signed build below the released version.
   The manual, the terms and `public/llms.txt` say that a new install asks yen.chat for the newest version at first launch, with no question first.
-  The palette's update badge text uses the contrast-safe text accent.
-- [ ] **Fold the 3 inherited "cannot create tab" alerts** into a toast with an action, with a failing contract first.
 - [ ] **Settle the Speech Recognition row.** Revoke that permission for the verify copy and dictate: if on-device recognition works without it, remove the row, its authorization calls, the entitlement and the usage string.
 - [ ] **Review every surface the removals touched.** Read each Settings pane, each menu, the command palette, the Shortcuts list, the tab sidebar and About for an empty group, an orphaned row, a lone separator, a label that names a removed feature, and a pane that no longer earns its own entry.
 - [ ] **Review the running app.** In the signed verify copy, on the main Mac's screen: walk every pane, menu and palette group at the default and the smallest window size, in light and dark, with reduced motion and increased contrast, and with the keyboard alone.
@@ -145,8 +129,6 @@ On the rebuild branch, by code reading and contract tests only: a default instal
 No speed claim is made before the measurement. [Decisions](00-foundation.md#decisions)
 
 - [ ] **Confirm the kept session tty in the guest.** The session patch holds the inner tty descriptor between ticks; prove in the guest session runs on the new build that a session's end is still detected at once.
-- [ ] **The titlebar status finds its view once.** `UpdateTitlebarStatus.attach()` searches the titlebar by class name on every layout pass; keep the found view and search again only when the titlebar moves.
-- [ ] **`Yen.icns` carries the stock sizes.** `yen-terminal/customizations/icons/Yen.icns` is 836,551 bytes against the stock file's 96,373.
 - [ ] **Measure.** On the signed build, against stock Ghostty and `1.313`, with the `/benchmark` rules: launch to first prompt, idle wakeups and CPU, memory with 1 and 10 panes, key to screen, scroll throughput with sessions on and off and with both pane styles, and the app and DMG sizes.
   `80-app-size.ts` and `83-app-runtime.ts` give all of these except scroll throughput with sessions on and with each pane style ([16-rebuild.md](16-rebuild.md#acceptance-budgets)).
   Confirm that the main executable links neither WebKit nor ScreenCaptureKit.
