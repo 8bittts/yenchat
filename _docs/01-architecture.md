@@ -62,7 +62,7 @@ Never copy an engine script into `customizations/`; report an engine defect upst
 
 A persistent pane runs inside the bundled zmx (`Contents/Resources/bin/zmx`, vendored by `scripts/48-vendor-zmx.sh`), so its shell keeps running when the app quits, crashes or updates.
 Settings > General > Keep Sessions Running stores `com.yenchat.yen.persistentSessions`.
-It is on by default only in the release app (`com.yenchat.yen`), so the Debug build, its test host and the verify copy never start sessions in the user's state directory unless the preference is set.
+It is on by default only in the release app (`com.yenchat.yen`), so the Debug build and the verify copy never start sessions in the user's state directory unless the preference is set, and a test host never starts one.
 - The app only marks a pane.
   `PersistentSessions.prepare` sets `YEN_PERSISTENT_SESSION=<pane UUID>`, `ZMX_DIR=~/.local/state/yen/zmx` and `ZMX_DIR_MODE=0700`, and always overwrites or removes a marker in the pane's own variables, because a split or tab inherits its parent's.
   The engine starts each pane from the app's process environment, so the app removes `YEN_PERSISTENT_SESSION` and `YEN_PERSISTENT_SESSION_ZMX` from it before `main` (`YENMinimumSystemVersion.m`), and a marker the app was started with reaches no pane.
