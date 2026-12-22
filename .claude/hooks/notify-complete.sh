@@ -1,11 +1,20 @@
 #!/bin/bash
-# Post-tool hook: macOS notification when build-like commands complete.
+# Post-tool hook: macOS notification when a build-like command finishes or fails.
+# Wired to PostToolUse and PostToolUseFailure, because a command that exits non-zero raises only the second.
 # Sends a DistributedNotification that YEN.app observes and forwards to
 # UNUserNotificationCenter — shows the YEN app icon, not Script Editor.
 # Notification name must match the centralized Swift definition in
 # yen-terminal/overlays/macos/Sources/YEN/YENCustomNotifications.swift.
 HOOK_JSON=$(cat)
 COMMAND=$(printf "%s" "$HOOK_JSON" | jq -r '.tool_input.command // empty')
+
+# A command that only started in the background, or that the operator stopped, has no result to report.
+if printf "%s" "$HOOK_JSON" | jq -e '
+  .is_interrupt == true or .tool_input.run_in_background == true
+  or (.tool_response | type == "object" and has("backgroundTaskId"))
+' >/dev/null; then
+  exit 0
+fi
 
 parse_duration_ms() {
   local raw="$1"
@@ -57,8 +66,10 @@ parse_duration_ms() {
 }
 
 if echo "$COMMAND" | grep -qEi '\b(build|compile|zip|zig|notarize|vendor|install|test|lint|check|tsc)\b'; then
-  EXIT_CODE=$(printf "%s" "$HOOK_JSON" | jq -r '.tool_response.exit_code // .tool_output.exit_code // .tool_result.exit_code // empty')
-  DURATION_MS=$(printf "%s" "$HOOK_JSON" | jq -r '.tool_response.duration_ms // .tool_output.duration_ms // .tool_result.duration_ms // empty')
+  STATUS_LABEL=$(printf "%s" "$HOOK_JSON" | jq -r '
+    if .hook_event_name != "PostToolUseFailure" then "completed"
+    else "failed" + ((.error // "" | capture("^Exit code (?<n>[0-9]+)") | " (exit \(.n))") // "") end')
+  DURATION_MS=$(printf "%s" "$HOOK_JSON" | jq -r '.duration_ms // empty')
 
   CONFIG_PATH="$HOME/Library/Application Support/com.yenchat.yen/config.yen"
   if [ -f "$CONFIG_PATH" ]; then
@@ -97,11 +108,6 @@ if echo "$COMMAND" | grep -qEi '\b(build|compile|zip|zig|notarize|vendor|install
     TASK_LABEL="Code Check"
   elif echo "$NORMALIZED_COMMAND" | grep -qEi '\b(build|compile|zig|install)\b'; then
     TASK_LABEL="Build"
-  fi
-
-  STATUS_LABEL="completed"
-  if [ -n "$EXIT_CODE" ] && [ "$EXIT_CODE" != "0" ] && [ "$EXIT_CODE" != "null" ]; then
-    STATUS_LABEL="failed (exit $EXIT_CODE)"
   fi
 
   DURATION_LABEL=""

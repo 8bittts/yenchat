@@ -324,6 +324,7 @@ Routing:
 - Command-finish notifications use the same managed delivery path as service notifications.
 - A notification a pane sends leaves Notification Center when that pane gains focus or closes, as in Ghostty.
 - Build, check and test notifications from `.claude/hooks/notify-complete.sh` carry task type, command summary and exit status.
+  A command that only started in the background, or that the operator stopped, posts nothing.
 - A bell bounces the Dock icon only while YEN is inactive, sets a badge only when badges are authorized, clears it on activation, and follows the managed delivery policy for sound.
   `bell-features = system` in `config.yen` also plays the macOS alert sound, and `bell-features = audio` plays the file `bell-audio-path` names at `bell-audio-volume` (0 to 1, default 0.5).
   Both play whether or not YEN is active, has notification access or plays a managed sound.
@@ -335,7 +336,7 @@ Routing:
 Repository tools report build, check, test and release milestones to the running YEN on one distributed notification, `com.yenchat.yen.buildNotification` (`YENDistributedNotificationIdentifier.build`).
 It works without a terminal, so it reaches the operator from a command an agent runs.
 
-- Senders: `.claude/hooks/notify-complete.sh` (a Claude Code `PostToolUse` hook) and `scripts/lib/zip-notify.sh` (release milestones; `YEN_ZIP_NOTIFY=off` silences it).
+- Senders: `.claude/hooks/notify-complete.sh` (a Claude Code `PostToolUse` and `PostToolUseFailure` hook) and `scripts/lib/zip-notify.sh` (release milestones; `YEN_ZIP_NOTIFY=off` silences it).
   Both post with deliver-immediately and ignore a failure.
 - `object`: a string whose first line is the title and whose remaining lines are the body; an empty title becomes `YEN Terminal`.
 - `userInfo`: `schema_version` (`"1"`), `service` (`"build"`) and `surface_id` (the sender's `YEN_SURFACE_ID`); each is optional, and a `surface_id` that is not a UUID is dropped.
