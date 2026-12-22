@@ -66,6 +66,8 @@ afterAll(() => {
 
 function runVendor(env: Record<string, string>, force = false) {
 	const script = [
+		// As scripts/48-vendor-zmx.sh runs it.
+		"set -euo pipefail",
 		`source ${JSON.stringify(helper)}`,
 		'vendor_resolve_tag_commit() { echo "0123456789abcdef0123456789abcdef01234567"; }',
 		'vendor_release_published_date() { echo "2026-01-01"; }',
@@ -174,7 +176,19 @@ describe.skipIf(!hasClang)("vendor_source_build build-input identity", () => {
 		const drifted = runVendor({ BUILD_SALT: "-drift" }, true);
 		expect(drifted.status).not.toBe(0);
 		expect(drifted.out).toContain("output digest mismatch vs baseline pin");
+		// The refused build did not replace the binary that the pin describes.
+		expect(sha256(demoBinary())).toBe(baseline().output_sha256 ?? "");
 	});
+
+	test("a release lookup that fails ends the run with its reason", () => {
+		resetDemo();
+		// The curl stub answers no request without -o, so GitHub is out of reach.
+		const offline = runVendor({ VENDOR_LATEST_TAG: "" });
+		expect(offline.status).not.toBe(0);
+		expect(offline.out).toContain("Could not reach GitHub API");
+		expect(offline.out).not.toContain("Latest release:");
+	});
+
 	test("installs only the arm64 slice when the build hands back a fat binary", () => {
 		resetDemo();
 		const built = runVendor({ BUILD_ARCHS: "arm64 x86_64" });
@@ -394,6 +408,10 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 		const swapped = runBinaryVendor(true);
 		expect(swapped.status).not.toBe(0);
 		expect(swapped.out).toContain("output digest mismatch vs baseline pin");
+		// The refused binary did not replace the one that the pin describes.
+		expect(sha256(join(toolDir(), "tool"))).toBe(
+			toolBaseline().output_sha256 ?? "",
+		);
 	});
 });
 
