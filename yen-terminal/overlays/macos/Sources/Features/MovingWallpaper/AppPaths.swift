@@ -19,6 +19,9 @@ enum MovingWallpaperPaths {
         applicationSupport.appending(path: "PhotosShuffle", directoryHint: .isDirectory)
     }
 
+    /// The caches that keep a file only while a wallpaper uses it.
+    static var photosCaches: [URL] { [photosPickerCache, photosShuffleCache] }
+
     /// Cache directory for the demo clips downloaded from yen.chat.
     static var demoCache: URL {
         applicationSupport.appending(path: "Demo", directoryHint: .isDirectory)

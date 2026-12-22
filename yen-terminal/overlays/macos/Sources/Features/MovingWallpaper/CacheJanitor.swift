@@ -41,11 +41,4 @@ enum CacheJanitor {
     private static func resolvedPath(_ url: URL) -> String {
         url.resolvingSymlinksInPath().path(percentEncoded: false)
     }
-
-    /// Prune orphaned Photos picker/shuffle cache files not referenced by a live
-    /// wallpaper. Safe to call from any actor.
-    static func pruneUnreferencedPhotosCaches(referencedPaths: Set<String>, modifiedBefore cutoff: Date) {
-        pruneUnreferenced(directory: MovingWallpaperPaths.photosPickerCache, referencedPaths: referencedPaths, modifiedBefore: cutoff)
-        pruneUnreferenced(directory: MovingWallpaperPaths.photosShuffleCache, referencedPaths: referencedPaths, modifiedBefore: cutoff)
-    }
 }

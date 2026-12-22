@@ -17,24 +17,28 @@ struct WallpaperToggleTests {
         NSApp.windows.filter { $0 is WallpaperPanel && $0.isVisible }.count
     }
 
+    private func desktopExtras() -> DesktopExtras {
+        DesktopExtras(defaults: fixture.defaults, photosCaches: [])
+    }
+
     @Test func theSwitchShowsAndRemovesTheWallpaperNowAndAfterARelaunch() throws {
         let display = try #require(NSScreen.screens.first?.displayUUID)
         fixture.save([DesktopKey(display: display): fixture.wallpaper])
 
-        let extras = DesktopExtras(defaults: fixture.defaults)
+        let extras = desktopExtras()
         extras.setWallpaper(true)
         #expect(visiblePanels > 0)
         extras.stop()
         #expect(visiblePanels == 0, "a quit removes every panel")
 
-        let relaunched = DesktopExtras(defaults: fixture.defaults)
+        let relaunched = desktopExtras()
         defer { relaunched.stop() }
         relaunched.restore()
         #expect(visiblePanels > 0, "the switch is still on after a relaunch")
         relaunched.setWallpaper(false)
         #expect(visiblePanels == 0, "off removes every panel")
 
-        let last = DesktopExtras(defaults: fixture.defaults)
+        let last = desktopExtras()
         defer { last.stop() }
         last.restore()
         #expect(!last.showsWallpaper)

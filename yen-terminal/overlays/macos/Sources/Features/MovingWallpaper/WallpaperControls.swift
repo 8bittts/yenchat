@@ -7,7 +7,7 @@ final class WallpaperControls {
     private var active = true
     private var cleanup: Task<Void, Never>?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults, photosCaches: [URL]) {
         wallpaperManager = WallpaperManager(
             persistenceStore: WallpaperPersistenceStore(userDefaults: defaults),
             settingsScreen: { NSApp.windows.first { $0 is SettingsWindow && $0.isVisible }?.screen }
@@ -15,8 +15,9 @@ final class WallpaperControls {
         let protected = wallpaperManager.referencedLocalPaths
         let start = Date()
         cleanup = Task.detached(priority: .background) {
-            guard !Task.isCancelled else { return }
-            CacheJanitor.pruneUnreferencedPhotosCaches(referencedPaths: protected, modifiedBefore: start)
+            for cache in photosCaches where !Task.isCancelled {
+                CacheJanitor.pruneUnreferenced(directory: cache, referencedPaths: protected, modifiedBefore: start)
+            }
         }
     }
 

@@ -12,9 +12,12 @@ final class DesktopExtras: ObservableObject {
     private var menu: TokenUsageMenu?
     private var wallpaper: WallpaperControls?
     private let defaults: UserDefaults
+    private let photosCaches: [URL]
 
-    init(defaults: UserDefaults = .standard) {
+    /// Starting the wallpaper removes the unused files of `photosCaches`.
+    init(defaults: UserDefaults = .standard, photosCaches: [URL] = MovingWallpaperPaths.photosCaches) {
         self.defaults = defaults
+        self.photosCaches = photosCaches
     }
 
     func restore() {
@@ -42,7 +45,7 @@ final class DesktopExtras: ObservableObject {
 
     private func startWallpaper() {
         guard wallpaper == nil else { return }
-        let controls = WallpaperControls(defaults: defaults)
+        let controls = WallpaperControls(defaults: defaults, photosCaches: photosCaches)
         controls.onChange = { [weak self] in self?.refreshWallpaperState() }
         wallpaper = controls
         refreshWallpaperState()
