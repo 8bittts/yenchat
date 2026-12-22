@@ -5,6 +5,7 @@
 // Persistent sessions, or from what 1.313 does, never from the candidate.
 
 import { canonicalLine, sha256 } from "../../lib/rebuild-data";
+import { engineVersion } from "./engine-version";
 import { type Fault, SE_DIR } from "./guest-sessions";
 import type { AppKind, EndMethod } from "./guest-survival";
 
@@ -791,8 +792,12 @@ function rowFacts(rows: string[]): HistoryFacts {
 export const expectedHistory = (cols: number): HistoryFacts =>
 	rowFacts(fixtureRows(cols));
 
-/** XTVERSION of 1.313 in a persistent pane (`AQR-xtversion`), as hex. */
-export const XTVERSION_HEX = "1b503e7c79656e20312e302e3331331b5c";
+/** The XTVERSION reply of an app version in a persistent pane, as hex; null when it is no release version. */
+export function xtversionHex(version: string): string | null {
+	const engine = engineVersion(version);
+	if (!engine) return null;
+	return Buffer.from(`\x1bP>|yen ${engine}\x1b\\`).toString("hex");
+}
 
 // ---- the facts ----
 

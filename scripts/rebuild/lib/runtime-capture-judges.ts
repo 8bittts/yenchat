@@ -4,6 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { engineVersion } from "./engine-version";
 import { RELEASE_DOMAIN_PLIST, type ReleaseDomainFacts } from "./guest-capture";
 
 export interface RuntimeCapture {
@@ -382,10 +383,10 @@ function marketingVersion(value: string | undefined): string[] {
 	return [];
 }
 
-/** The engine's reply for an app version: X.0.<track>, as get_version_semver in scripts/lib/version-utils.sh. */
+/** The engine's reply for an app version. */
 function xtversionReply(version: string | undefined): string | null {
-	const m = /^([1-9]\d*)\.(\d{3})$/.exec(version ?? "");
-	return m ? `\\x1bP>|yen ${m[1]}.0.${Number(m[2])}\\x1b\\` : null;
+	const engine = engineVersion(version);
+	return engine && `\\x1bP>|yen ${engine}\\x1b\\`;
 }
 
 function judgeHookOsc133(shell: RuntimeCapture["shell"]): string[] {

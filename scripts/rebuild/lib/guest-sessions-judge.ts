@@ -20,7 +20,7 @@ import {
 	POP_UP_MENU_LEVEL,
 	REAPER_QUIT,
 	type SessionPlan,
-	XTVERSION_HEX,
+	xtversionHex,
 } from "./guest-sessions-plan";
 import type { AppKind, ProcessFact } from "./guest-survival";
 import { COUNTER_GAP_SECONDS } from "./guest-survival-check";
@@ -259,6 +259,8 @@ export interface SessionCaseRecord {
 			manifest_sha256: string;
 			commit: string;
 			executable_sha256: string;
+			/** Absent in the records of the candidates before 2.000, which all said 1.313. */
+			version?: string;
 		} | null;
 	};
 	panes: PaneRecord[];
@@ -606,6 +608,13 @@ function textFacts(
 	];
 }
 
+/** The version of the app of launch `k`. */
+export function versionAt(r: SessionCaseRecord, k: number): string {
+	return r.launches[k]?.app === "candidate"
+		? (r.apps.candidate?.version ?? "1.313")
+		: r.apps.release.version;
+}
+
 function relaunchSessionFacts(
 	r: SessionCaseRecord,
 	label: string,
@@ -643,7 +652,7 @@ function relaunchSessionFacts(
 		...textFacts(answer, fact),
 		fact(
 			"xtversion",
-			answer?.screen?.xtversion === XTVERSION_HEX,
+			answer?.screen?.xtversion === xtversionHex(versionAt(r, k)),
 			answer?.screen?.xtversion ?? "no answer",
 		),
 	];

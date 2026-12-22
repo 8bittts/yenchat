@@ -125,6 +125,9 @@ const answer = (r: SessionCaseRecord, stage: string, label: string) =>
 	must(r.answers[stage]?.[label]);
 const watch = (r: SessionCaseRecord, stage: string) => must(r.watches[stage]);
 const other = "cd".repeat(32);
+/** What a pane answers to XTVERSION for an engine version. */
+const versionReply = (version: string) =>
+	Buffer.from(`\x1bP>|yen ${version}\x1b\\`).toString("hex");
 
 describe("records that keep the contract", () => {
 	test("have no finding", () => {
@@ -216,7 +219,12 @@ describe("which records stand", () => {
 		[
 			"another release version",
 			(r) => {
-				r.apps.release.version = "1.0.1";
+				// The whole record is of that release, its replies too.
+				r.apps.release.version = "1.312";
+				for (const pane of ["t0", "t2"].flatMap((t) =>
+					Object.values(r.answers[t] ?? {}),
+				))
+					if (pane.screen) pane.screen.xtversion = versionReply("1.0.312");
 			},
 			"not the pinned release",
 		],
@@ -668,22 +676,18 @@ describe("what needs a cause", () => {
 
 	test("an XTVERSION reply that is not the running app's version", () => {
 		// 2.000 answers with the engine's three-part form, 2.0.0.
-		const reply = (version: string) =>
-			Buffer.from(`\x1bP>|yen ${version}\x1b\\`).toString("hex");
 		const answers =
 			(version: string): Change =>
 			(r) => {
-				const candidate = must(r.apps.candidate);
-				candidate.version = "2.000";
-				for (const [stage, panes] of Object.entries(r.answers))
-					for (const pane of Object.values(panes))
-						if (stage !== "t0" && pane.screen)
-							pane.screen.xtversion = reply(version);
+				must(r.apps.candidate).version = "2.000";
+				for (const pane of Object.values(r.answers).flatMap(Object.values))
+					if (pane.screen) pane.screen.xtversion = versionReply(version);
 			};
 		expect(broken("se-relaunch-candidate", answers("2.0.0"))).toEqual([]);
 		const wrong = broken("se-relaunch-candidate", answers("1.0.313"));
 		expect(wrong.length).toBeGreaterThan(0);
-		for (const finding of wrong) expect(finding).toContain(".t1.xtversion");
+		expect(wrong.some((f) => f.includes(".t1.xtversion"))).toBe(true);
+		expect(wrong.some((f) => f.includes("reply.t0."))).toBe(true);
 	});
 
 	test("a control command that failed", () => {

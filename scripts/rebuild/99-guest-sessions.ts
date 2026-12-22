@@ -691,6 +691,7 @@ const builtPins = (built: Built | null) =>
 		commit: built.record.candidate?.commit ?? "",
 		manifest_sha256: built.record.candidate?.manifest_sha256 ?? "",
 		tar_sha256: built.record.candidate?.tar_sha256 ?? "",
+		version: built.record.version,
 	};
 
 /** One run's record, with its facts judged from what it saw. */
@@ -698,7 +699,9 @@ export function buildRecord(
 	name: string,
 	plan: SessionPlan,
 	seen: Observed,
-	candidate: Omit<Pins["candidate"], "executable_sha256"> | null,
+	candidate:
+		| (Omit<Pins["candidate"], "executable_sha256"> & { version?: string })
+		| null,
 	pins: Pins,
 	meta: Record<string, unknown> & { steps: Step[] },
 ): string {
@@ -713,6 +716,7 @@ export function buildRecord(
 				executable_sha256: pins.candidate.executable_sha256,
 				manifest_sha256: candidate.manifest_sha256,
 				tar_sha256: candidate.tar_sha256,
+				...(candidate.version ? { version: candidate.version } : {}),
 			},
 		},
 		evidence: "executed",

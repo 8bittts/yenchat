@@ -25,6 +25,7 @@ import {
 	layoutShape,
 	type SessionCaseRecord,
 	type SessionLook,
+	versionAt,
 	type Watch,
 	watched,
 } from "./guest-sessions-judge";
@@ -45,6 +46,7 @@ import {
 	SESSIONS_ROWS,
 	type SessionPlan,
 	SURVIVE,
+	xtversionHex,
 } from "./guest-sessions-plan";
 import type { AppKind, EndMethod } from "./guest-survival";
 import {
@@ -844,6 +846,14 @@ function addFound(
 		);
 }
 
+/** A terminal's version reply, or that it is the version of the app that ran. */
+function versionReply(r: SessionCaseRecord, stage: string, hex: string) {
+	const k = /^t(\d+)$/.exec(stage)?.[1];
+	return k && hex === xtversionHex(versionAt(r, Number(k)))
+		? "the app's own version"
+		: hex;
+}
+
 function addAnswers(
 	r: SessionCaseRecord,
 	add: (name: string, value: string) => void,
@@ -852,7 +862,10 @@ function addAnswers(
 		for (const [label, { info, screen }] of Object.entries(answers)) {
 			if (info) add(`size.${stage}.${label}`, `${info.cols}x${info.rows}`);
 			if (screen)
-				add(`reply.${stage}.${label}`, `${screen.alt} ${screen.xtversion}`);
+				add(
+					`reply.${stage}.${label}`,
+					`${screen.alt} ${versionReply(r, stage, screen.xtversion)}`,
+				);
 		}
 }
 

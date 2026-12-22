@@ -30,7 +30,7 @@ import {
 	type Pane,
 	SESSION_RUNS,
 	type SessionPlan,
-	XTVERSION_HEX,
+	xtversionHex,
 } from "../../scripts/rebuild/lib/guest-sessions-plan";
 import type {
 	AppKind,
@@ -444,7 +444,10 @@ class SimulatedClone implements Steps {
 		const answer = this.answer(stage, label);
 		if (!this.command(stage, label, "screen")) return;
 		answer.screen = this.at(label).client
-			? { alt: "1b5b3f313034393b312479", xtversion: XTVERSION_HEX }
+			? {
+					alt: "1b5b3f313034393b312479",
+					xtversion: xtversionHex("1.313") ?? "",
+				}
 			: { alt: "none", xtversion: "none" };
 	}
 
