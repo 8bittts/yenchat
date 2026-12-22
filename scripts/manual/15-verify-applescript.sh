@@ -49,10 +49,11 @@ APP_PLIST_PATH=""
 APP_EXECUTABLE_NAME=""
 APP_BUNDLE_IDENTIFIER=""
 
-XDG_CONFIG_PATH="$HOME/.config/yen/config.yen"
-APP_SUPPORT_CONFIG_PATH="$HOME/Library/Application Support/com.yenchat.yen/config.yen"
-XDG_BACKUP_PATH=""
-APP_SUPPORT_BACKUP_PATH=""
+CONFIG_PATHS=(
+    "$HOME/.config/yen/config.yen"
+    "$HOME/Library/Application Support/com.yenchat.yen/config.yen"
+)
+CONFIGS_SAVED=0
 
 usage() {
     cat <<EOF
@@ -122,40 +123,48 @@ EOF
     exit 1
 }
 
-backup_config_if_present() {
-    local source_path="$1"
-    local backup_path="$2"
-
-    if [ -f "$source_path" ]; then
-        mkdir -p "$(dirname "$backup_path")"
-        cp "$source_path" "$backup_path"
-    fi
+# A copy that fails ends the script here, before anything is written over.
+save_configs() {
+    local i
+    for i in "${!CONFIG_PATHS[@]}"; do
+        if [ -e "${CONFIG_PATHS[$i]}" ] || [ -L "${CONFIG_PATHS[$i]}" ]; then
+            cp "${CONFIG_PATHS[$i]}" "$TMP_DIR/config-$i.backup"
+        fi
+    done
+    CONFIGS_SAVED=1
 }
 
-restore_config_path() {
-    local target_path="$1"
-    local backup_path="$2"
-
-    if [ -n "$backup_path" ] && [ -f "$backup_path" ]; then
-        mkdir -p "$(dirname "$target_path")"
-        cp "$backup_path" "$target_path"
-    else
-        rm -f "$target_path"
-    fi
+restore_configs() {
+    local i status=0
+    for i in "${!CONFIG_PATHS[@]}"; do
+        if [ -f "$TMP_DIR/config-$i.backup" ]; then
+            cp "$TMP_DIR/config-$i.backup" "${CONFIG_PATHS[$i]}" || status=1
+        else
+            rm -f "${CONFIG_PATHS[$i]}" || status=1
+        fi
+    done
+    return "$status"
 }
 
 cleanup() {
+    trap '' INT TERM HUP
+
     if [ "$APP_LAUNCHED" -eq 1 ] && [ "$KEEP_OPEN" -eq 0 ] && [ -d "$APP_PATH" ]; then
         /usr/bin/osascript -e "tell application \"$APP_PATH\" to quit" >/dev/null 2>&1 || true
     fi
 
+    if [ "$CONFIGS_SAVED" -eq 1 ] && ! restore_configs; then
+        echo "ERROR: Your settings were not put back. The copies are in $TMP_DIR"
+        exit 1
+    fi
     if [ -n "$TMP_DIR" ]; then
-        restore_config_path "$XDG_CONFIG_PATH" "$XDG_BACKUP_PATH"
-        restore_config_path "$APP_SUPPORT_CONFIG_PATH" "$APP_SUPPORT_BACKUP_PATH"
         rm -rf "$TMP_DIR"
     fi
 }
-trap cleanup EXIT INT TERM HUP
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -210,8 +219,6 @@ fi
 require_no_running_yen_instances
 
 TMP_DIR=$(mktemp -d)
-XDG_BACKUP_PATH="$TMP_DIR/xdg-config.backup"
-APP_SUPPORT_BACKUP_PATH="$TMP_DIR/app-support-config.backup"
 
 WINDOW_DIR="$TMP_DIR/window"
 TAB_DIR="$TMP_DIR/tab"
@@ -233,16 +240,16 @@ echo "App: $APP_PATH"
 echo ""
 
 echo "[1/5] Preparing reversible AppleScript config override..."
-backup_config_if_present "$XDG_CONFIG_PATH" "$XDG_BACKUP_PATH"
-backup_config_if_present "$APP_SUPPORT_CONFIG_PATH" "$APP_SUPPORT_BACKUP_PATH"
-mkdir -p "$(dirname "$XDG_CONFIG_PATH")" "$(dirname "$APP_SUPPORT_CONFIG_PATH")"
-cat > "$APP_SUPPORT_CONFIG_PATH" <<'EOF'
+save_configs
+for CONFIG_PATH in "${CONFIG_PATHS[@]}"; do
+    mkdir -p "$(dirname "$CONFIG_PATH")"
+    cat > "$CONFIG_PATH" <<'EOF'
 macos-applescript = true
 window-save-state = never
 quit-after-last-window-closed = false
 initial-window = false
 EOF
-cp "$APP_SUPPORT_CONFIG_PATH" "$XDG_CONFIG_PATH"
+done
 pass "Temporary config pins macos-applescript on and disables restore noise"
 
 echo ""
