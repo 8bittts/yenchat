@@ -76,6 +76,14 @@ struct TerminalEntity: AppEntity {
         }
     }
 
+    /// Only what Shortcuts needs to name and choose a terminal.
+    @MainActor
+    init(withoutDetailsOf view: YEN.SurfaceView) {
+        self.id = view.id
+        self.title = view.title
+        self.kind = view.window?.windowController is QuickTerminalController ? .quick : .normal
+    }
+
     /// Wait for the surface to be updated then create an entity
     ///
     /// The PTY/Config sets the title and pwd asynchronously shortly after the
@@ -152,25 +160,17 @@ extension TerminalEntity {
 struct TerminalQuery: EntityStringQuery, EnumerableEntityQuery {
     @MainActor
     func entities(for identifiers: [TerminalEntity.ID]) async throws -> [TerminalEntity] {
-        return all.filter {
-            identifiers.contains($0.id)
-        }.map {
-            TerminalEntity($0)
-        }
+        return entities(of: all.filter { identifiers.contains($0.id) })
     }
 
     @MainActor
     func entities(matching string: String) async throws -> [TerminalEntity] {
-        return all.filter {
-            $0.title.localizedCaseInsensitiveContains(string)
-        }.map {
-            TerminalEntity($0)
-        }
+        return entities(of: all.filter { $0.title.localizedCaseInsensitiveContains(string) })
     }
 
     @MainActor
     func allEntities() async throws -> [TerminalEntity] {
-        return all.map { TerminalEntity($0) }
+        return entities(of: all)
     }
 
     @MainActor
@@ -178,6 +178,16 @@ struct TerminalQuery: EntityStringQuery, EnumerableEntityQuery {
         return try await allEntities()
     }
 
+    @MainActor
+    private func entities(of views: [YEN.SurfaceView]) -> [TerminalEntity] {
+        switch currentTerminalQueryAccess() {
+        case .none: []
+        case .title: views.map { TerminalEntity(withoutDetailsOf: $0) }
+        case .details: views.map { TerminalEntity($0) }
+        }
+    }
+
+    /// Not filtered by permission: answer Shortcuts only through `entities(of:)`.
     @MainActor
     var all: [YEN.SurfaceView] {
         // Find all of our terminal windows. This will include the quick terminal

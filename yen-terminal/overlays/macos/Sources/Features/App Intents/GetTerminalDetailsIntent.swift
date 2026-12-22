@@ -30,8 +30,9 @@ struct GetTerminalDetailsIntent: AppIntent {
         }
 
         switch detail {
-        case .title: return .result(value: terminal.title)
-        case .workingDirectory: return .result(value: terminal.workingDirectory)
+        // The entity can date from before the permission, and then it has no details.
+        case .title: return .result(value: try terminal.requireSurfaceView().title)
+        case .workingDirectory: return .result(value: try terminal.requireSurfaceView().pwd)
         case .allContents:
             let view = try terminal.requireSurfaceView()
             return .result(value: view.cachedScreenContents.get())

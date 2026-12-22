@@ -119,6 +119,7 @@ Internal, blocked unless `YEN_CLI_INTERNAL_ACTIONS=1`: `+boo`.
 
 **Shortcuts (`macos-shortcuts`).** `ask` prompts once per scope, `allow` skips prompts, `deny` refuses every intent.
 Allow grants last 10 minutes for `control`, 5 for `input`, 3 for `read`.
+The queries behind the Find action and the terminal picker never prompt; [04-security.md](04-security.md) → AppleScript Vendor Posture lists what each value gives them.
 `KeybindIntent` and `CommandPaletteIntent` accept only allowlisted `CommandEntity` values that persist canonical action identities (older family tokens still resolve); denials raise intent errors and are logged.
 A request with no window foregrounds YEN and falls back to an app-modal prompt.
 Source: `yen-terminal/overlays/macos/Sources/Features/App Intents/`.

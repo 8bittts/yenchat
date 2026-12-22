@@ -190,6 +190,24 @@ The supported command set is the compatibility boundary for bumps; it is listed 
 `perform action` uses the same allowlist as App Intents, so layout presets, scratchpad and tab sidebar are not AppleScript API.
 `yen-terminal/overlays/macos/YEN.sdef` is the one dictionary the app bundles; port an upstream change to `macos/Ghostty.sdef` into it at each bump.
 
+Shortcuts terminal queries are stricter than upstream's.
+The terminal picker, the Find action and the terminal lookup of every intent in Shortcuts run entity queries (`TerminalQuery`).
+macOS runs a query before an intent can ask for permission, so a query never prompts, and `macos-shortcuts` alone decides its answer (`currentTerminalQueryAccess`):
+
+| `macos-shortcuts` | What a query gives for each open terminal |
+|------|-------------|
+| `allow` | Title, working directory, foreground process id, TTY, kind (normal or quick) and a picture of its screen |
+| `ask` (default) with a current `read` grant | The same as `allow`, until the grant ends |
+| `ask` without a `read` grant | Title and kind only |
+| `deny`, or no readable configuration | Nothing: no terminal is listed |
+
+Titles under `ask` are a decision, not a leak: without them the picker shows rows that cannot be told apart.
+A title can hold a folder or a command name, and any shortcut the user runs can read it without a question; `deny` is the setting that hides it.
+Upstream returns everything under all three values.
+Get Details of Terminal still asks for `read` before it returns the title or the folder, and reads both from the terminal at that moment.
+New Terminal and Quick Terminal return the full details of the terminal they open after the `control` permission alone.
+`IntentPermissionTests` holds these rules.
+
 ### Persistent Memory-Leak Hardening (Vendor-Adjacent)
 
 Re-check each of these when the owning file is re-synced:

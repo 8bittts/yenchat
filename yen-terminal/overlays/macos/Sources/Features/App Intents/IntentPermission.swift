@@ -302,6 +302,28 @@ func requestIntentPermission(
     }
 }
 
+enum TerminalQueryAccess {
+    case none
+    case title
+    case details
+}
+
+/// What an entity query may tell Shortcuts now. Shortcuts runs queries while the user edits a
+/// shortcut and before an intent can ask, so a query never asks: without a current `read`
+/// permission it still gives titles, or nobody could choose the terminal for an intent.
+@MainActor
+func currentTerminalQueryAccess() -> TerminalQueryAccess {
+    switch resolveMacOSShortcutsConfig() {
+    case .allow:
+        return .details
+    case .ask:
+        let key = IntentPermissionScope.read.permissionKey
+        return PermissionRequest.getStoredResult(for: key) == true ? .details : .title
+    case .deny, nil:
+        return .none
+    }
+}
+
 /// Shared body for the allowlisted control-action App Intents (`CommandPaletteIntent`,
 /// `KeybindIntent`), whose `perform()` bodies were byte-identical. Returns whether the
 /// resolved action was performed; throws `YENIntentError` on permission, surface, or
