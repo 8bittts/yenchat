@@ -28,9 +28,6 @@ final class TokenUsageMenu: NSObject {
     private let fetchUsage: TokenClaudeUsage.Runner?
     private var usageRun: Task<Void, Never>?
     private var lastUsageRun: Date?
-    /// When Claude's readings were last taken after a usage fetch. A read of the local records
-    /// that began earlier must not put its older Claude readings back.
-    private var claudePlansDate = Date.distantPast
     /// Claude Code wrote records since its usage was last fetched, so its plan percentages moved.
     private var claudeChanged = true
     private var meterIndex = 0
@@ -79,11 +76,9 @@ final class TokenUsageMenu: NSObject {
         updateTitle()
         watcher = TokenSourceWatcher(home: index.home) { [weak self] tool, paths in
             guard let self else { return }
-            if let paths, !self.pending.contains(tool) || self.changes[tool] != nil {
-                self.changes[tool, default: []].formUnion(paths)
-            } else { self.changes[tool] = nil }
+            self.note(tool, changed: paths)
             if tool == .claude { self.claudeChanged = true }
-            self.schedule([tool])
+            self.schedule()
         }
         self.connection.changed = { [weak self] in self?.applyPlans() }
         poll = Task { [weak self] in
@@ -304,15 +299,9 @@ final class TokenUsageMenu: NSObject {
             self.lastUsageRun = Date()
             guard outcome == .fetched else { return }
             self.claudeChanged = false
-            let plans = Task.detached(priority: .utility) { () -> (date: Date, meters: [TokenPlanMeter]) in
-                let now = Date()
-                return (now, TokenClaudeLimits.meters(home: home, now: now))
-            }
-            let reading = await plans.value
-            guard self.active else { return }
-            self.claudePlansDate = reading.date
-            self.localPlans[.claude] = reading.meters
-            self.applyPlans()
+            // The fetch changed Claude Code's cache, not its records.
+            self.note(.claude, changed: [])
+            self.start()
         }
     }
 
@@ -329,10 +318,16 @@ final class TokenUsageMenu: NSObject {
         updateTitle()
     }
 
-    private func schedule(_ tools: Set<TokenTool>) {
-        guard active else { return }
-        pending.formUnion(tools)
-        guard delay == nil else { return }
+    /// Marks a tool for the next read: the files that changed, or nil to look through its folder.
+    private func note(_ tool: TokenTool, changed paths: Set<URL>?) {
+        if let paths, !pending.contains(tool) || changes[tool] != nil {
+            changes[tool, default: []].formUnion(paths)
+        } else { changes[tool] = nil }
+        pending.insert(tool)
+    }
+
+    private func schedule() {
+        guard active, delay == nil else { return }
         delay = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8), tolerance: .seconds(1))
             guard !Task.isCancelled, let self else { return }
@@ -350,13 +345,18 @@ final class TokenUsageMenu: NSObject {
         pending.removeAll()
         let task = Task.detached(priority: .utility) { [index] in
             let counts = (try? index.read(tools: tools, changes: paths)) ?? [:]
-            let now = Date()
-            return TokenMenuReading(counts: counts, date: now,
-                                    workspace: tools.contains(.openCode) ? TokenLocalPlans.openCodeWorkspace(home: index.home) : nil, plans: [
-                .claude: TokenClaudeLimits.meters(home: index.home, now: now),
-                .codex: (try? index.latestCodexPlan()) ?? [],
-                .grok: TokenLocalPlans.grok(home: index.home, now: now)
-            ], projects: (try? index.projects()) ?? [:])
+            var plans: [TokenTool: [TokenPlanMeter]] = [:]
+            for tool in tools {
+                switch tool {
+                case .claude: plans[tool] = TokenClaudeLimits.meters(home: index.home, now: Date())
+                case .codex: plans[tool] = (try? index.latestCodexPlan()) ?? []
+                case .grok: plans[tool] = TokenLocalPlans.grok(home: index.home, now: Date())
+                case .openCode: break
+                }
+            }
+            return TokenMenuReading(counts: counts,
+                                    workspace: tools.contains(.openCode) ? TokenLocalPlans.openCodeWorkspace(home: index.home) : nil,
+                                    plans: plans, projects: (try? index.projects()) ?? [:])
         }
         worker = task
         Task { [weak self] in
@@ -369,17 +369,17 @@ final class TokenUsageMenu: NSObject {
                 // store in the middle of a write clears by itself, and no file event announces that.
                 // A second failure waits for the next change, so an absent source costs no wakeups.
                 let lost = tools.filter { counts[$0] != nil && result.counts[$0] == nil }
-                if !lost.isEmpty { self.schedule(lost) }
+                for tool in lost { self.note(tool, changed: nil) }
+                if !lost.isEmpty { self.schedule() }
                 for tool in tools { counts[tool] = result.counts[tool] }
                 if tools.contains(.openCode) { self.snapshot.workspace = result.workspace }
-                var plans = result.plans
-                if result.date < self.claudePlansDate { plans[.claude] = self.localPlans[.claude] }
-                self.localPlans = plans
+                self.localPlans.merge(result.plans) { $1 }
                 self.snapshot.counts = counts
                 self.snapshot.projects = result.projects
                 self.applyPlans()
             }
-            if !self.pending.isEmpty && self.delay == nil { self.schedule([]) }
+            // Changes that arrived during the read already waited for it.
+            if self.delay == nil { self.start() }
         }
     }
 
@@ -438,10 +438,12 @@ final class TokenUsageMenu: NSObject {
         }
     }
 
+    /// Runs after every read and every 5 seconds in the rotating view, mostly with the same text,
+    /// which AppKit would still lay out and announce again.
     private func updateTitle() {
+        guard let button = item.button else { return }
         let counts = snapshot.counts
         let sum = counts?.values.reduce(0, +) ?? 0
-        guard let button = item.button else { return }
         let caption = snapshot.display.caption(counts: counts, plans: snapshot.plans, step: meterIndex, now: Date())
         // The mark comes first, so the space separates the two.
         let text = caption.isEmpty ? "" : " " + caption
@@ -485,9 +487,8 @@ private final class TokenPanel: NSPanel {
 
 private struct TokenMenuReading: Sendable {
     let counts: TokenUsageIndex.Counts
-    /// When the plan readings were taken.
-    let date: Date
     let workspace: String?
+    /// For the tools this read covered.
     let plans: [TokenTool: [TokenPlanMeter]]
     let projects: [String: TokenUsageIndex.Counts]
 }
