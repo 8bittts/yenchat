@@ -57,6 +57,25 @@ describe("notes about features of an earlier version", () => {
 		}
 	});
 
+	test("a note whose instructions no longer work has a label", () => {
+		for (const [slug, missing] of [
+			["450-themes-for-your-terminal", "theme"],
+			["an-easily-customizable-terminal-yes", "theme"],
+			["a-terminal-that-remembers-your-layout", "Save Layout as Default"],
+			["context-rich-notifications-for-your", "chat"],
+			["platform", "60-second"],
+			["quiet", "volume"],
+			["room-for-the-terminal", "pane icons"],
+			["talk-to-your-terminal-without-ai", "Apple's servers"],
+			["wallpaper", "tab"],
+			["your-terminals-settings-got-a-quiet", "search"],
+		] as const) {
+			const post = posts.find((other) => other.slug === slug);
+			expect(post, slug).toBeDefined();
+			expect(post && getHistoryLabel(post), slug).toContain(missing);
+		}
+	});
+
 	test("the issue and the feed show each label once, above the note", async () => {
 		const feed = await GET().text();
 		const labelled = posts.filter((post) => getHistoryLabel(post));
