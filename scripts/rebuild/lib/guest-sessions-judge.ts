@@ -488,6 +488,7 @@ const judgeContracts: Judge = (r) => {
 			holds:
 				e?.found === true &&
 				e.session === null &&
+				e.surface !== null &&
 				e.socket === "absent" &&
 				e.under_app &&
 				!e.under_zmx &&

@@ -40,6 +40,13 @@ const word = (v: string | undefined): string =>
 const named = (v: string | undefined): string | null =>
 	word(v) === "none" ? null : word(v);
 
+/** Whether a marker with only two values says `yes`; throws when the guest printed neither, so silence is never a no. */
+function says(kv: Markers, key: string, yes = "yes", no = "no"): boolean {
+	const v = kv.get(key);
+	if (v !== yes && v !== no) throw new Error(`no ${key} marker`);
+	return v === yes;
+}
+
 /** The bundle and app a step ran beside. */
 export const inPlace = (kv: Markers): InPlace => ({
 	installed_sha256: digest(kv.get("installed_sha256")),
@@ -89,7 +96,13 @@ function proc(at: (k: string) => string | undefined, key: string): ProcessFact {
 
 function sessionLook(kv: Markers, pane: PaneRecord): SessionLook {
 	const at = (k: string) => kv.get(`${pane.label}.${k}`);
-	for (const k of ["shell_alive", "daemon_alive", "client_count", "socket"])
+	for (const k of [
+		"shell_alive",
+		"daemon_alive",
+		"client_count",
+		"clients_under_app",
+		"socket",
+	])
 		if (at(k) === undefined) throw new Error(`no ${pane.label}.${k} marker`);
 	const [n, t] = (at("counter_last") ?? "").split("|");
 	const tty = at("tty_path");
@@ -119,7 +132,7 @@ function sessionLook(kv: Markers, pane: PaneRecord): SessionLook {
 		},
 		tty_path: tty && /^\/dev\/tty[a-z0-9]+$/.test(tty) ? tty : null,
 		trap: {
-			answered: at("trap_answered") === "yes",
+			answered: says(kv, `${pane.label}.trap_answered`),
 			digest: digest(at("trap_digest")),
 			pid: num(at("trap_pid")),
 			t: num(at("trap_t")),
@@ -137,7 +150,7 @@ export function lookOf(kv: Markers, panes: PaneRecord[]): Look {
 		t,
 		app: {
 			pid: num(kv.get("app_pid")),
-			alive: kv.get("app_alive") === "yes",
+			alive: says(kv, "app_alive"),
 			start: num(kv.get("app_start")),
 			exe_sha256: digest(kv.get("app_exe_sha256")),
 		},
@@ -273,21 +286,22 @@ export function environmentOf(text: string): Record<string, string> {
 
 /** The explicit-command pane while the app ran and after it ended. */
 export function ephemeralOf(live: Markers, gone: Markers): Ephemeral {
+	const found = says(live, "eph_found");
 	return {
-		found: live.get("eph_found") === "yes",
+		found,
 		session: uuid(live.get("eph_session")),
 		surface: uuid(live.get("eph_surface")),
 		socket: word(live.get("eph_socket")),
-		under_app: live.get("eph_under_app") === "yes",
-		under_zmx: live.get("eph_under_zmx") === "yes",
-		alive_after_app: gone.get("eph_alive") !== "no",
+		under_app: found && says(live, "eph_under_app"),
+		under_zmx: found && says(live, "eph_under_zmx"),
+		alive_after_app: says(gone, "eph_alive"),
 	};
 }
 
 /** A shell no step recorded, as the find step saw it; `found` is false when none or several appeared. */
 export function foundOf(kv: Markers): FoundShell {
 	const at = (k: string) => kv.get(k);
-	const yes = at("found") === "yes";
+	const yes = says(kv, "found");
 	return {
 		...inPlace(kv),
 		found: yes,
@@ -295,8 +309,8 @@ export function foundOf(kv: Markers): FoundShell {
 		folder: yes ? folderOf(at("out_pwd") ?? "") : "none",
 		session: uuid(at("out_session")),
 		surface: uuid(at("out_surface")),
-		under_app: at("under_app") === "yes",
-		under_zmx: at("under_zmx") === "yes",
+		under_app: yes && says(kv, "under_app"),
+		under_zmx: yes && says(kv, "under_zmx"),
 		socket: yes ? word(at("socket")) : "none",
 		path_bytes: num(at("path_bytes")),
 	};
@@ -340,7 +354,7 @@ function checkLine(
 	return null;
 }
 
-/** The loopback script's exit status and its planned checks; a later line of a label wins. */
+/** The loopback script's exit status and its planned checks; a later line of a label wins, and only the status shows the earlier one. */
 export function loopbackOf(kv: Markers): LoopbackSeen {
 	const checks: Record<string, LoopbackCheck> = {};
 	for (const [key, line] of kv) {
@@ -369,16 +383,16 @@ export function buildUseOf(kv: Markers): BuildUse {
 	return {
 		...inPlace(kv),
 		copy: zmxName(kv.get("copy")),
-		same_as_current: kv.get("same_as_current") === "yes",
+		same_as_current: says(kv, "same_as_current"),
 		list_exit: num(kv.get("list_exit")),
 		listed: word(kv.get("list_state")),
 		attach_client: zmxName(kv.get("attach_client")),
 		attached_state: word(kv.get("attached_state")),
-		daemon_after_attach: kv.get("daemon_after_attach") === "alive",
+		daemon_after_attach: says(kv, "daemon_after_attach", "alive", "gone"),
 		kill_exit: num(kv.get("kill_exit")),
-		said_ended: kv.get("said_ended") === "yes",
+		said_ended: says(kv, "said_ended"),
 		kill_ran: zmxName(kv.get("kill_ran")),
-		daemon_after_kill: kv.get("daemon_after_kill") === "alive",
+		daemon_after_kill: says(kv, "daemon_after_kill", "alive", "gone"),
 	};
 }
 

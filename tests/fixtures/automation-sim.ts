@@ -119,6 +119,7 @@ const pane = (label: string) => {
 function sample(restart: number): Markers {
 	const out: Markers = {
 		sample_t: String(restart * 30),
+		app_alive: "yes",
 		app_pid: String(900 + restart),
 	};
 	for (const p of KEPT.map(pane)) {

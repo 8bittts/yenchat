@@ -568,7 +568,7 @@ export function judgePane(r: PaneRecord): PaneFact[] {
 	}));
 }
 
-/** Why a record does not stand: a wrong run, a candidate whose copy is not the signed one, or a control fact that holds. */
+/** Why a record does not stand: a wrong run, a candidate whose copy is not the signed one, or a control fact that holds or has no value. */
 export function paneFindings(r: PaneRecord, commit: string): string[] {
 	const out: string[] = [];
 	const plan = PC_RUNS[r.id];
@@ -582,8 +582,12 @@ export function paneFindings(r: PaneRecord, commit: string): string[] {
 	for (const n of LAUNCHES.map((_, i) => i + 1))
 		if (r.steps[`pc-end-${n}`]?.[`ended_${n}`] !== "yes")
 			out.push(`${r.id}: launch ${n} did not end by SIGTERM`);
-	if (plan.control)
+	if (plan.control) {
 		for (const f of judgePane(r).filter((x) => x.holds))
 			out.push(`${r.id}: the control does not fail ${f.fact}`);
+		for (const label of PANE_LABELS)
+			if (r.checks[label] === undefined)
+				out.push(`${r.id}: the control has no ${label}`);
+	}
 	return out;
 }

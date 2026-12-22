@@ -696,7 +696,6 @@ describe("the markers of the steps", () => {
 			daemon_after_kill: "gone",
 		};
 		const sample = {
-			sample_t: "1",
 			app_alive: "no",
 			"a.shell_alive": "no",
 			"a.daemon_alive": "no",
@@ -714,7 +713,7 @@ describe("the markers of the steps", () => {
 			[live, (m) => ephemeralOf(m, kv({ eph_alive: "no" }))],
 			[{ eph_alive: "no" }, (m) => ephemeralOf(kv(live), m)],
 			[used, buildUseOf],
-			[sample, (m) => lookOf(m, [pane])],
+			[sample, (m) => lookOf(m.set("sample_t", "1"), [pane])],
 		];
 		for (const [markers, read] of reads) {
 			expect(() => read(kv(markers))).not.toThrow();

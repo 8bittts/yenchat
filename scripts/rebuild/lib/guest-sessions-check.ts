@@ -588,6 +588,17 @@ function appFailures(r: SessionCaseRecord, want: Replay): Failure[] {
 	return [...looks, ...watches];
 }
 
+/** The loopback script failed: a check that no fact reads, or one that failed before a later one of its name passed. */
+function loopbackFailures(r: SessionCaseRecord, plan: SessionPlan): Failure[] {
+	if (plan.control || !r.loopback || r.loopback.exit === 0) return [];
+	return [
+		{
+			name: "run.loopback.exit",
+			observed: `exit ${r.loopback.exit ?? "none"}`,
+		},
+	];
+}
+
 /** A survival fact of the session the plan kills before the relaunch, which fails on purpose. */
 const isKilled = (plan: SessionPlan, f: FactResult): boolean =>
 	plan.killed !== undefined &&
@@ -604,6 +615,7 @@ function failuresOf(
 	return [
 		...appFailures(r, want),
 		...commandFailures(r, plan, want),
+		...loopbackFailures(r, plan),
 		...(plan.control ? [] : facts)
 			.filter((f) => !f.holds && !isKilled(plan, f))
 			.map((f) => ({ name: factName(f), observed: f.observed })),

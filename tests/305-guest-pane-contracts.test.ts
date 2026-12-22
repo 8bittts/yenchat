@@ -75,6 +75,11 @@ const goodChecks = (): Record<string, string> =>
 		),
 	);
 
+const brokenChecks = (): Record<string, string> =>
+	Object.fromEntries(
+		Object.keys(goodChecks()).map((label) => [label, "broken"]),
+	);
+
 const factHolds = (checks: Record<string, string>, fact: string) =>
 	judgePane(record("pc-candidate", checks)).find((f) => f.fact === fact)?.holds;
 
@@ -131,9 +136,7 @@ describe("the pane contract runs", () => {
 	});
 
 	test("a control fails a fact by the value it broke, not by a check that never ran", () => {
-		const wrong = Object.fromEntries(
-			Object.keys(goodChecks()).map((label) => [label, "wrong"]),
-		);
+		const wrong = brokenChecks();
 		expect(paneFindings(record("pc-control", wrong), COMMIT)).toEqual([]);
 		const { "clip.data": _, ...rest } = wrong;
 		expect(paneFindings(record("pc-control", rest), COMMIT)).toEqual([
@@ -258,7 +261,7 @@ describe("the ECA rows of the pane runs", () => {
 
 	test("pass a row only when its fact holds and the control stands", () => {
 		const good = record("pc-candidate", goodChecks());
-		const control = record("pc-control", {});
+		const control = record("pc-control", brokenChecks());
 		const text = readFileSync(join(ROOT, ECA_PATH), "utf8");
 		const rows = paneRowsText(text, [good, control], COMMIT)
 			.trim()
