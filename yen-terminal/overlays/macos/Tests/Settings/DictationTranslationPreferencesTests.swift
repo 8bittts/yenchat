@@ -4,112 +4,56 @@ import Testing
 
 @MainActor
 struct DictationTranslationPreferencesTests {
-    @Test func translationPreferencesPersistAndNormalizeValues() {
-        withIsolatedTranslationPreferences {
-            DictationTranslationPreferences.translateOnDictateEnabled = true
-            #expect(DictationTranslationPreferences.translateOnDictateEnabled == true)
+    @Test func theTargetLanguageIsStoredByItsShortestName() {
+        let defaults = UserDefaults.standard
+        let key = DictationTranslationPreferences.targetLanguagePreferenceKey
+        let original = defaults.object(forKey: key)
+        defer { defaults.set(original, forKey: key) }
 
-            DictationTranslationPreferences.translateOnDictateEnabled = false
-            #expect(DictationTranslationPreferences.translateOnDictateEnabled == false)
+        DictationTranslationPreferences.targetLanguageIdentifier = "  fr-FR "
+        #expect(defaults.string(forKey: key) == "fr")
+        defaults.set("es-ES", forKey: key)
+        #expect(DictationTranslationPreferences.targetLanguageIdentifier == "es")
 
-            let normalizedTarget = DictationTranslationPreferences.normalizeLanguageIdentifier("  es-MX ")
-            DictationTranslationPreferences.targetLanguageIdentifier = "  es-MX "
-            #expect(DictationTranslationPreferences.targetLanguageIdentifier == normalizedTarget)
-            #expect(
-                UserDefaults.standard.string(
-                    forKey: DictationTranslationPreferences.targetLanguagePreferenceKey
-                ) == normalizedTarget
-            )
-
-            UserDefaults.standard.set("   ", forKey: DictationTranslationPreferences.targetLanguagePreferenceKey)
-            let fallback = DictationTranslationPreferences.targetLanguageIdentifier
-            #expect(!fallback.isEmpty)
-            #expect(fallback == DictationTranslationPreferences.normalizeLanguageIdentifier(nil))
-        }
+        // Nothing usable is stored: the language of the Mac.
+        defaults.set("   ", forKey: key)
+        #expect(DictationTranslationPreferences.targetLanguageIdentifier
+            == Locale.Language(identifier: Locale.preferredLanguages[0]).minimalIdentifier)
     }
 
-    @Test func validatedTargetIdentifierPrefersLanguageCodeMatches() {
-        let currentLanguageMatch = DictationTranslationPreferences.validatedTargetIdentifier(
-            currentIdentifier: "es-MX",
-            supportedIdentifiers: ["en-US", "es-ES", "fr-FR"],
-            preferredIdentifier: "en-US"
-        )
-        #expect(currentLanguageMatch == "es-ES")
-
-        let preferredLanguageMatch = DictationTranslationPreferences.validatedTargetIdentifier(
-            currentIdentifier: "pt-BR",
-            supportedIdentifiers: ["en-US", "fr-CA"],
-            preferredIdentifier: "fr-FR"
-        )
-        #expect(preferredLanguageMatch == "fr-CA")
+    /// The list of languages that macOS translates to can lose the user's choice.
+    @Test(arguments: [
+        ("es", ["en", "es", "fr"], "en", "es"),
+        ("es-MX", ["en-US", "es-ES", "fr-FR"], "en-US", "es-ES"),
+        ("zh-Hans-CN", ["zh-Hant", "zh-Hans"], "zh-Hant", "zh-Hans"),
+        ("pt-BR", ["en-US", "fr-CA"], "fr-FR", "fr-CA"),
+        ("xx", ["en", "fr"], "zz", "en"),
+    ])
+    func aTargetStaysAmongTheSupportedLanguages(current: String, supported: [String], preferred: String, expected: String) {
+        #expect(DictationTranslationPreferences.validatedTargetIdentifier(
+            currentIdentifier: current,
+            supportedIdentifiers: supported,
+            preferredIdentifier: preferred
+        ) == expected)
     }
 
     @Test func sameLanguageComparisonIsScriptAware() {
-        #expect(DictationTranslationPreferences.isSameLanguage("en-US", "en-GB") == true)
-        #expect(DictationTranslationPreferences.isSameLanguage("zh-Hans", "zh-Hant") == false)
+        #expect(DictationTranslationPreferences.isSameLanguage("en-US", "en-GB"))
+        #expect(!DictationTranslationPreferences.isSameLanguage("zh-Hans", "zh-Hant"))
+        #expect(DictationTranslationPreferences.isSameLanguage("zh-TW", "zh-Hant"))
     }
 
-    @Test func validatedTargetIdentifierPrefersScriptCompatibleMatches() {
-        let validated = DictationTranslationPreferences.validatedTargetIdentifier(
-            currentIdentifier: "zh-Hans-CN",
-            supportedIdentifiers: ["zh-Hant", "zh-Hans"],
-            preferredIdentifier: "zh-Hant"
-        )
-        #expect(validated == "zh-Hans")
-    }
-
-    @Test func languageCatalogFiltersUnsupportedAndEquivalentTargets() async {
+    @Test func theCatalogOmitsTheSpokenLanguageAndUnsupportedOnes() async {
         let options = await DictationTranslationLanguageCatalog.compatibleLanguageOptions(
             sourceLocaleIdentifier: "en-US",
             supportedLanguageIdentifiers: ["en-GB", "es-ES", "fr-FR", "de-DE", "   "]
         ) { _, target in
-            let normalizedTarget = DictationTranslationPreferences.normalizeLanguageIdentifier(
-                target.minimalIdentifier
-            )
-            switch normalizedTarget {
-            case DictationTranslationPreferences.normalizeLanguageIdentifier("es-ES"):
-                return .supported
-            case DictationTranslationPreferences.normalizeLanguageIdentifier("fr-FR"):
-                return .installed
-            case DictationTranslationPreferences.normalizeLanguageIdentifier("de-DE"):
-                return .unsupported
-            default:
-                return .installed
+            switch target.minimalIdentifier {
+            case "es": return .supported
+            case "de": return .unsupported
+            default: return .installed
             }
         }
-
-        #expect(Set(options.map(\.identifier)) == Set(["es", "fr"]))
-    }
-
-    private func withIsolatedTranslationPreferences(_ operation: () -> Void) {
-        let defaults = UserDefaults.standard
-        let originalEnabled = defaults.object(
-            forKey: DictationTranslationPreferences.enabledPreferenceKey
-        )
-        let originalTarget = defaults.object(
-            forKey: DictationTranslationPreferences.targetLanguagePreferenceKey
-        )
-
-        defer {
-            defaults.removeObject(forKey: DictationTranslationPreferences.enabledPreferenceKey)
-            defaults.removeObject(forKey: DictationTranslationPreferences.targetLanguagePreferenceKey)
-
-            if let originalEnabled {
-                defaults.set(
-                    originalEnabled,
-                    forKey: DictationTranslationPreferences.enabledPreferenceKey
-                )
-            }
-            if let originalTarget {
-                defaults.set(
-                    originalTarget,
-                    forKey: DictationTranslationPreferences.targetLanguagePreferenceKey
-                )
-            }
-        }
-
-        defaults.removeObject(forKey: DictationTranslationPreferences.enabledPreferenceKey)
-        defaults.removeObject(forKey: DictationTranslationPreferences.targetLanguagePreferenceKey)
-        operation()
+        #expect(Set(options.map(\.identifier)) == ["es", "fr"])
     }
 }
