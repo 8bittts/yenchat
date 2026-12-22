@@ -47,6 +47,7 @@ import {
 	baseScript,
 	desktopScript,
 } from "../scripts/rebuild/lib/rehearsal-base";
+import { stubSsh } from "./fixtures/stub-ssh";
 
 // A script here starts some hundred short processes, and the host can be busy.
 setDefaultTimeout(60_000);
@@ -437,6 +438,93 @@ test("a run says when no digest is there to compare the archive with", () => {
 	const line =
 		"SKIP|guest-rehearsal|version.json names no sha256, so the archive is not compared with it";
 	expect(r.stdout.includes(line)).toBe(sha256 === "");
+});
+
+// A person trusted the base's certificate once, so no run may delete the base or
+// clone over it. A base that still runs makes each later guest run wait.
+describe("the base of the rehearsal", () => {
+	const BASE = "yen-rh-base";
+
+	async function base(action: string, fail = "", has?: "Running" | "Stopped") {
+		const dir = mkdtempSync(join(tmpdir(), "yen-rehearsal-base-"));
+		roots.push(dir);
+		const env = stubSsh(dir, fail);
+		if (has) writeFileSync(join(dir, "clone"), BASE);
+		if (has === "Running") writeFileSync(join(dir, "running"), "");
+		const child = spawn(
+			process.execPath,
+			[
+				join(import.meta.dir, "../scripts/rebuild/125-guest-rehearsal.ts"),
+				...["--base", action, "--ssh", "dev@build-host"],
+			],
+			// Its own process group, as a command in a terminal has.
+			{ detached: true, env },
+		);
+		let output = "";
+		for (const stream of [child.stdout, child.stderr])
+			stream.on("data", (d) => {
+				output += d;
+			});
+		const ended = new Promise<number | null>((done) => {
+			child.on("close", done);
+		});
+		if (fail.includes("hang-")) {
+			while (!existsSync(join(dir, "hangs")) && child.exitCode === null)
+				await Bun.sleep(50);
+			process.kill(-(child.pid as number), "SIGINT");
+		}
+		const code = await ended;
+		const asked = readFileSync(join(dir, "log"), "utf8");
+		return {
+			code,
+			output,
+			changed: [...asked.matchAll(/limactl (clone|start|stop|delete) /g)].map(
+				(m) => m[1],
+			),
+			kept: existsSync(join(dir, "clone")),
+			runs: existsSync(join(dir, "running")),
+		};
+	}
+	const STOPPED = { kept: true, runs: false };
+
+	test("is made, started again for a look and left stopped", async () => {
+		const r = await base("prepare");
+		expect(r.output).toContain(`RAN|guest-rehearsal|base=${BASE}`);
+		expect(r).toMatchObject({ code: 0, ...STOPPED });
+		expect(r.changed).toEqual(["clone", "start", "stop", "start", "stop"]);
+	});
+
+	const STEPS = [
+		["prepare", "rh-base", undefined],
+		["prepare", "rh-base-desktop", undefined],
+		["finish", "rh-base-check", "Running"],
+		["finish", "rh-base-check", "Stopped"],
+	] as const;
+	for (const [action, name, has] of STEPS)
+		for (const [how, fail] of [
+			["a failed", name],
+			["Control-C in", `hang-${name}`],
+		])
+			test(`is stopped after ${how} ${name}, ${has ?? "made"} before ${action}`, async () => {
+				const r = await base(action, fail, has);
+				expect(r.output).toContain(`step ${name}: `);
+				expect(r).toMatchObject({ code: 1, ...STOPPED });
+				expect(r.changed.at(-1)).toBe("stop");
+				expect(r.changed).not.toContain("delete");
+			});
+
+	test("that cannot be stopped is an error beside the one that ended the step", async () => {
+		const r = await base("finish", "rh-base-check stop", "Running");
+		expect(r.output).toContain("step rh-base-check: ");
+		expect(r.output).toContain("limactl stop exited 1");
+		expect(r).toMatchObject({ code: 1, kept: true, runs: true });
+	});
+
+	test("is not touched when it is there already", async () => {
+		const r = await base("prepare", "", "Stopped");
+		expect(r.output).toContain(`clone ${BASE} already exists`);
+		expect(r).toMatchObject({ code: 1, changed: [], ...STOPPED });
+	});
 });
 
 describe("the player", () => {
