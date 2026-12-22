@@ -4,7 +4,7 @@ Recovery patterns for the `/update-yen` vendor phase. Each entry names the sympt
 
 **Upstream status UNKNOWN or rate limited** — `14-vendor.sh` counts it as its own outcome and exits non-zero in update mode. Authenticate (`GITHUB_TOKEN=$(gh auth token)`) and rerun; do not set `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` to make it green.
 
-**`apply-overlays.sh` anchor not found** — upstream rewrote the block a `patch_file` call anchors on. `10-update-ghostty.sh` restores the previous tree. Read upstream's change from the forge compare range, then re-anchor or retire per `vendor-audit.md` Layer 1, and rerun only the update phase.
+**`prepare-engine.sh` reports an engine patch problem** — upstream rewrote the block an edit of `patch-plan.json` anchors on. The run lists every problem and patches no file. `10-update-ghostty.sh` restores the previous tree. Read upstream's change from the forge compare range, then re-anchor or retire per `vendor-audit.md` Layer 1, and rerun only the update phase.
 
 **`[3a/5]` pair tripwire fired** — upstream edited a file a whole-file overlay replaces. Port the change into `yen-terminal/overlays/` (including symbols upstream's tests need), rerun with `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` so the manifest re-pins, and confirm the port survived with `git status --porcelain -- yen-terminal/overlays` before the build. A missing overlay or counterpart is structural and not waivable.
 

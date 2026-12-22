@@ -24,7 +24,7 @@ Install the reported Zig version before retrying.
 2. Downloads the exact-commit tarball with `--retry 3` and verifies it against the integrity pin.
 3. Neutralizes upstream agent-instruction files (`[2b/5]`).
 4. Runs the pre-overlay structural diff and pair tripwire (`[3a/5]`) on the pristine tree.
-5. Replaces `yen-terminal/ghostty/` and runs `apply-overlays.sh` (branding, patches, renames, assertions).
+5. Replaces `yen-terminal/ghostty/` and runs `prepare-engine.sh` (branding, renames, Zig sources, patches).
 6. Runs `04-verify-branding.sh` BEFORE writing `.ghostty-baseline` and `VENDOR_INFO.txt`; any failure restores `ghostty.backup` and writes nothing.
 
 Skipped download when already at the upstream commit (`SKIP_DOWNLOAD=1`); there is no tarball cache beyond that.
@@ -40,15 +40,15 @@ Each manifest record names a thin wrapper in `scripts/` over `scripts/lib/vendor
 
 ## When the Update Fails
 
-- `apply-overlays.sh` anchor drift → `10-update-ghostty.sh` restores the previous tree and exits 1. Repair per `references/vendor-audit.md` Layer 1 (minimal repair), then re-run only the update phase.
+- `prepare-engine.sh` anchor drift → `10-update-ghostty.sh` restores the previous tree and exits 1. Repair per `references/vendor-audit.md` Layer 1 (minimal repair), then re-run only the update phase.
 - Because the rollback restores `.ghostty-baseline`, the retried fetch of the same commit is pinned again as a first fetch. Before trusting the retry, confirm both `pin-on-first-fetch` lines for that commit in `tmp/vendor-integrity-audit.log` carry the same digest.
 - Integrity gate on a commit that already matches the baseline but with a different digest: treat as corrupt or tampered; do not bypass.
 
 ### Repair Loop
 
-A fresh-tree failure stops at the first problem, so expect one round per layer: `[3a/5]` `build.zig` drift, then `apply-overlays.sh` anchor drift. Each failed run restores the previous tree.
+A fresh-tree failure stops at the first problem, so expect one round per layer: `[3a/5]` `build.zig` drift, then the drift that `prepare-engine.sh` reports, with every moved anchor in one run. Each failed run restores the previous tree.
 - `build.zig` content drift: port upstream's hunks from the forge compare range into `yen-terminal/overlays/build.zig`, then re-run with `YEN_VENDOR_ACCEPT_OVERLAY_CONTENT_DRIFT=1` to re-pin. Port before the first run when the compare range lists `build.zig`.
-- Anchor drift: repair per `references/vendor-audit.md` Layer 1; to retire a patch, follow its Overlay Retirement Checklist so the call and the plan entry both go.
+- Anchor drift: repair per `references/vendor-audit.md` Layer 1; to retire a patch, follow its Overlay Retirement Checklist so the plan entry and the payloads both go.
 - Call every script by absolute path; a hook refuses a relative `bash scripts/...` line.
 
 ## Integrity Bypass

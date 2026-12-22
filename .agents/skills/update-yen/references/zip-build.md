@@ -55,11 +55,11 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 13. Weather removal regression guard
 14. Curated theme manifest gate
 15. SwiftUI view-modifier hygiene (`scripts/41-lint-swift-view-modifiers.sh`)
-16. Overlay recurrence gates for non-DEBUG prints, timer tolerance, warning-only god-file line counts, and `apply-overlays.sh` Python heredoc inventory (`scripts/42-lint-overlay-recurrence-gates.sh`)
+16. Overlay recurrence gates for non-DEBUG prints, timer tolerance, warning-only god-file line counts, and the preparation script's Python heredoc inventory (`scripts/42-lint-overlay-recurrence-gates.sh`)
 
 Exit 0 required to proceed.
 
-Two skip states are expected. `SKIP|xcode-regression|xcframework missing/incomplete` means `yen-terminal/ghostty/macos/YENKit.xcframework` has not been rebuilt yet (every Ghostty vendor bump removes it). `SKIP|xcode-regression|no native macOS changes since latest [deploy]` means `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` found no tracked native path (`yen-terminal/overlays/**`, `apply-overlays.sh`, `.ghostty-baseline`, `VENDOR_INFO.txt`) changed since the latest `[deploy]` release commit, which is normal for release, docs, and test-lane work; set `always` to force it. In either skip state Step 5 is the compile gate, and Step 6a (`references/zip-verify.md`) runs the slice exactly once by reading this saved receipt, so never force it here by hand. Build-path mechanics live in `_docs/05-infrastructure.md` -> `Build Ownership and Toolchain Guardrails`.
+Two skip states are expected. `SKIP|xcode-regression|xcframework missing/incomplete` means `yen-terminal/ghostty/macos/YENKit.xcframework` has not been rebuilt yet (every Ghostty vendor bump removes it). `SKIP|xcode-regression|no native macOS changes since latest [deploy]` means `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` found no tracked native path (`yen-terminal/overlays/**`, `prepare-engine.sh`, `.ghostty-baseline`, `VENDOR_INFO.txt`) changed since the latest `[deploy]` release commit, which is normal for release, docs, and test-lane work; set `always` to force it. In either skip state Step 5 is the compile gate, and Step 6a (`references/zip-verify.md`) runs the slice exactly once by reading this saved receipt, so never force it here by hand. Build-path mechanics live in `_docs/05-infrastructure.md` -> `Build Ownership and Toolchain Guardrails`.
 
 ## Step 5: Build
 

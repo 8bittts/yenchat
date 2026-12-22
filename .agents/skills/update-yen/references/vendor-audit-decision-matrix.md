@@ -8,13 +8,13 @@ Conflict resolution patterns for vendor update audits. Default to the smallest c
 
 | Conflict Type | Resolution | Priority |
 |--------------|------------|----------|
-| Upstream renamed or moved a file we overlay or patch | Update the overlay path or `patch_file` target in `apply-overlays.sh` | P0 — blocks build |
+| Upstream renamed or moved a file we overlay or patch | Update the overlay path, the rename in `yen-terminal/prepare-engine.sh` or the `target` in `scripts/lib/engine-prep/patch-plan.json` | P0 — blocks build |
 | Upstream changed a function signature in patched code | Re-anchor the `.old`/`.new` pair to the new signature | P0 — blocks build |
 | Upstream split a file we overlay | Decide which fragment carries the overlay; update references | P0 — blocks build |
 | Upstream rewrote a patch's anchor block (drift) | Re-anchor with the minimum edit; do not widen the patch | P1 — blocks vendor run |
 | Upstream adopted an equivalent (or stricter) of an existing patch | Retire it via the Overlay Retirement Checklist in `vendor-audit.md` Layer 6 | P1 — blocks vendor run |
 | Upstream changed hit-testing / responder-chain / event monitor code | Audit coordinate spaces and pane ownership; add or update targeted regression coverage before shipping | P1 — blocks functionality |
-| Upstream added new "Ghostty" references | Add a branding rule or exclusion in `apply-overlays.sh` | P1 — blocks branding check |
+| Upstream added new "Ghostty" references | Add a branding rule or exclusion in `yen-terminal/prepare-engine.sh` | P1 — blocks branding check |
 | Upstream changed a config default we override | Confirm the override still applies; update `config.yen` mapping if needed | P2 — may affect UX |
 | Upstream added a user-facing feature | Give it one disposition in the Layer 4 baseline review: inherited, adopted, pending, opted out or not applicable. Ask the operator before an adoption or an opt-out, and port it when an overlay, patch or default override hides it | P1 — blocks the audit until it has a disposition |
 | `libghostty-vt` released a new version | Read its release notes and changed guides in Layer 4; list new API, deprecations and changed practice | P1 — blocks the audit until reviewed |

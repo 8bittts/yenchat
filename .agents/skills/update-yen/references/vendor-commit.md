@@ -9,7 +9,7 @@ Stage what changed, by name. Baselines are the run's output; overlays, the pair 
 ```bash
 git -C $HOME/Documents/yenchat status --porcelain
 git -C $HOME/Documents/yenchat add -- ':(glob)yen-terminal/.*-baseline' yen-terminal/VENDOR_INFO.txt yen-terminal/.overlay-upstream-pairs.txt yen-terminal/overlays yen-terminal/customizations/notices/ThirdPartyComponents.txt _docs/04-security.md
-# plus every file a repair touched (apply-overlays.sh, scripts/lib/patches/, tests/, docs)
+# plus every file a repair touched (yen-terminal/prepare-engine.sh, scripts/lib/engine-prep/, tests/, docs)
 git -C $HOME/Documents/yenchat diff --cached --name-status
 ```
 

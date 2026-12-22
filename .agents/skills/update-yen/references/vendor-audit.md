@@ -4,21 +4,21 @@ The audit decides whether upstream changes break YEN's customizations. Record on
 
 ## Layer 1: Overlay Health (Ghostty only)
 
-**Question:** did every `apply-overlays.sh` patch apply, and does the script re-apply idempotently?
+**Question:** did every engine patch apply, and does a second run of `prepare-engine.sh` change nothing?
 
-The update run already applied overlays once. Re-run it to prove idempotency (VA-01), then run the vendor-output suites (VA-02), the tests that read what a vendor run writes:
+The update run already prepared the engine once. Re-run the script; the tally must say `0 applied` (VA-01), then run the vendor-output suites (VA-02), the tests that read what a vendor run writes:
 
 ```bash
-bash $HOME/Documents/yenchat/yen-terminal/apply-overlays.sh
-cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts
+bash $HOME/Documents/yenchat/yen-terminal/prepare-engine.sh
+cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts
 ```
 
-`tests/45` covers the overlays and patches, `tests/119` the baselines, manifest and recorded build inputs, and `tests/171` the license notice against the engine's pinned dependencies. They are the vendor commit's only tests, because the release runs the full component gate and the full suite on the tree that contains it.
-`tests/45` proves apply/idempotence/fail-closed behavior. It does not replace semantic review when upstream touches AppKit hit testing, coordinate conversion, responder-chain focus, or local event monitors.
+`tests/475` covers the preparation script and the patch plan, `tests/45` what the patches do, `tests/119` the baselines, manifest and recorded build inputs, and `tests/171` the license notice against the engine's pinned dependencies. They are the vendor commit's only tests, because the release runs the full component gate and the full suite on the tree that contains it.
+`tests/475` proves apply, second-run and fail-closed behavior. It does not replace semantic review when upstream touches AppKit hit testing, coordinate conversion, responder-chain focus, or local event monitors.
 
 **If a patch failed (anchor drift):** repair with the smallest change that restores the gate, then re-run only Step V2.
 - Read upstream's change from the forge compare range (`<baseline>...<new>`), not from the local tree.
-- Anchor still exists in a new shape → update the `.old`/`.new` pair in `scripts/lib/patches/` and the `--marker`.
+- Anchor still exists in a new shape → update the `.old`/`.new` pair in `scripts/lib/engine-prep/patches/`, and the number of places in `patch-plan.json` when it changed. `.new` holds the end state.
 - Upstream now does what the patch did → retire it (checklist in Layer 6). If the retired patch protected an invariant, keep the invariant as a fail-closed assertion only when the gate needs it.
 - Hardening beyond that (shared libraries, extra release gates, broader suites, tool refreshes) is not part of the vendor phase; name it in the run summary, because maintenance mode keeps it out of `_docs/todos.md`.
 
@@ -26,23 +26,22 @@ cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/1
 
 **Question:** did upstream rename, split, or move files our overlays depend on?
 
-After overlays are applied, `ghostty/` equals `overlays/` for every overlaid file, so a post-overlay diff is always empty and proves nothing. Read the pre-overlay gate receipts from the update output instead:
+After the preparation, `ghostty/` equals `overlays/` for every overlaid engine file, so a post-overlay diff is always empty and proves nothing. Read the pre-overlay gate receipts from the update output instead:
 
 ```bash
 OUT=$HOME/Documents/yenchat/tmp/skill-telemetry/yen-vendor-update.out
 /usr/bin/grep -E 'Overlay pairs: [0-9]+ tracked|build.zig: only YEN customization diverges|RAN\|structural-diff' "$OUT"
 ```
 
-Then inventory targets, feature directories, and pbxproj membership (use `/usr/bin/...` paths — the operator shell aliases `sed`, `grep`, `find`, and `ls`):
+The mirror's `macos/` folder is upstream's own app, which YEN does not build. Compare its targets and feature directories with the host's (use `/usr/bin/...` paths — the operator shell aliases `sed`, `grep`, `find`, and `ls`):
 
 ```bash
-xcodebuild -project $HOME/Documents/yenchat/yen-terminal/ghostty/macos/YEN.xcodeproj -list 2>/dev/null | /usr/bin/grep -A8 'Targets:'
+xcodebuild -project $HOME/Documents/yenchat/yen-terminal/ghostty/macos/Ghostty.xcodeproj -list 2>/dev/null | /usr/bin/grep -A8 'Targets:'
 /bin/ls $HOME/Documents/yenchat/yen-terminal/ghostty/macos/Sources/Features/
-/usr/bin/grep -c 'PBXFileSystemSynchronizedBuildFileExceptionSet' $HOME/Documents/yenchat/yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj
-/usr/bin/grep -E '^\t+[A-Za-z].*\.swift' $HOME/Documents/yenchat/yen-terminal/ghostty/macos/YEN.xcodeproj/project.pbxproj | /usr/bin/sed 's/[\",;]//g; s/^[[:space:]]*//' | sort -u | while read -r p; do [ -f "$HOME/Documents/yenchat/yen-terminal/ghostty/macos/Sources/$p" ] || echo "MISSING: Sources/$p"; done
+xcodebuild -project $HOME/Documents/yenchat/yen-app/YEN.xcodeproj -list 2>/dev/null | /usr/bin/grep -A8 'Targets:'
 ```
 
-New targets need signing in `finalize-build.sh`, branding validation, and overlay handling if they import types YEN defines. Fragile overlays to check by name: `TerminalCommandPaletteCatalog.swift` (action catalog), `AppDelegate.swift` (whole file), `YENCustomResources.zig`, `YENCustomNotifications.swift`, and every `patch_file` target in `apply-overlays.sh`.
+`scripts/rebuild/35-inherited-bump.ts` lists each upstream app file that changed, moved, went away or is new, and fails until each has a disposition. A new target needs a place in the host project and signing in `finalize-build.sh`. Fragile overlays to check by name: `TerminalCommandPaletteCatalog.swift` (action catalog), `AppDelegate.swift` (whole file), `YENCustomNotifications.swift`, and every `target` in `scripts/lib/engine-prep/patch-plan.json`.
 
 ## Layer 3: Branding Residue
 
@@ -167,7 +166,7 @@ The vendor phase runs no build. Release Step 5's clean build is the one compile 
 
 ## Layer 6: Decision and Documentation
 
-1. `_docs/04-security.md` — `14-vendor.sh` already synced the snapshot metadata and overlap header via `11-sync-vendor-audit.sh`; run `bash $HOME/Documents/yenchat/scripts/12-verify-vendor-audit.sh` to confirm. Hand-edit the Source Patches table and overlap notes only when a patch, risk, or watch item changed. In Ghostty Feature Baseline, add a row for each opt-out the operator decided and update the `libghostty-vt` release reviewed.
+1. `_docs/04-security.md` — `14-vendor.sh` already synced the snapshot metadata and overlap header via `11-sync-vendor-audit.sh`; run `bash $HOME/Documents/yenchat/scripts/12-verify-vendor-audit.sh` to confirm. Hand-edit the Engine Patches table and overlap notes only when a patch, risk, or watch item changed. In Ghostty Feature Baseline, add a row for each opt-out the operator decided and update the `libghostty-vt` release reviewed.
 2. Skill docs — if upstream-source, forge-adapter, parity-harness, or vendor-gate behavior changed, update the `/update-yen` `SKILL.md` and the affected `references/vendor-*.md` in the same commit.
 3. Memory — a new pattern (anchor shape, API shift, retirement) goes into the `vendor-workflow` memory file, not the `MEMORY.md` index.
 4. Baselines — already written by the vendor scripts.
@@ -179,14 +178,13 @@ When upstream adopts a patch's behavior (or a stricter equivalent), update these
 
 | # | File | Change |
 |---|------|--------|
-| 1 | `yen-terminal/apply-overlays.sh` and `scripts/lib/overlay-phases/*.sh` | Replace the `apply_overlay_patch <name>` call (find it with `command grep -rn '<name>' scripts yen-terminal/*.sh`) with a `RETIRED:` comment naming the upstream commit and reason. Keep a fail-closed assertion only if the gate needs the invariant. |
-| 1b | `scripts/lib/overlay-patch-plan.json` | Delete the operation entry. Removing only this entry fails the run with `unknown patch operation` while the call in row 1 remains. |
-| 2 | `scripts/lib/patches/<name>.{old,new}` | Delete the payloads so a reintroduced label cannot resolve against a leftover block. |
+| 1 | `scripts/lib/engine-prep/patch-plan.json` | Delete the patch's entry, or the one edit upstream took. Name the upstream commit and the reason in the commit message. Keep a fail-closed check in `prepare-engine.sh` only if the gate needs the invariant. |
+| 2 | `scripts/lib/engine-prep/patches/<edit>.{old,new}` | Delete the payloads; `tests/475` fails on a payload that no edit names. |
 | 3 | `scripts/04-verify-branding.sh` | If a check guarded the patch, retarget it to upstream's new shape instead of deleting it. If none existed, add one only when the invariant must hold at release time. |
-| 4 | `_docs/04-security.md` | Remove or rewrite the row in the Source Patches table. |
-| 5 | `tests/45-overlay-patching.test.ts` | Replace the wired/idempotent tests with one retirement-marker test asserting the label, anchors, and payloads are gone. Behavioral coverage of any replacement assertion goes in `tests/123`. |
+| 4 | `_docs/04-security.md` | Remove or rewrite the row in the Engine Patches table. |
+| 5 | `tests/45-overlay-patching.test.ts` | Delete the test of what the patch did, or point it at upstream's new behavior. Coverage of any replacement assertion goes in `tests/123`. |
 
-Re-run `bun test tests/45-overlay-patching.test.ts` afterwards, and run `bun run check` before the commit: a hand-edited test file can fail Biome formatting, and `bunx biome format --write <file>` fixes it.
+Re-run `bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts` afterwards, and run `bun run check` before the commit: a hand-edited test file can fail Biome formatting, and `bunx biome format --write <file>` fixes it.
 
 ## Binary and Source-Built Vendors (Layers 3-6)
 
@@ -198,7 +196,7 @@ Re-run `bun test tests/45-overlay-patching.test.ts` afterwards, and run `bun run
 
 | Check ID | Description | Command |
 |----------|-------------|---------|
-| VA-01 | Overlays re-apply idempotently | `bash $HOME/Documents/yenchat/yen-terminal/apply-overlays.sh` |
-| VA-02 | Vendor-output suites pass: overlays, baselines and build inputs, license notice | `cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts` |
+| VA-01 | A second preparation changes nothing (`0 applied`) | `bash $HOME/Documents/yenchat/yen-terminal/prepare-engine.sh` |
+| VA-02 | Vendor-output suites pass: engine preparation, baselines and build inputs, license notice | `cd $HOME/Documents/yenchat && bun test tests/45-overlay-patching.test.ts tests/475-engine-preparation.test.ts tests/119-vendor-process-guardrails.test.ts tests/171-third-party-notices.test.ts` |
 | VA-03 | Branding clean, with a `result=PASS` receipt | `bash $HOME/Documents/yenchat/scripts/04-verify-branding.sh` |
 | VA-04 | Every required layer has a recorded finding | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/verify-audit-layers.sh <vendor> "$AUDIT_LOG"` |

@@ -268,7 +268,7 @@ describe("vendor process guardrails", () => {
 			"yen_vendor_accept_overlay_content_drift=1",
 			"yen-terminal/.overlay-upstream-pairs.txt",
 			"src/build/libtoolstep.zig",
-			"ghostty_patch_targets",
+			"scripts/lib/engine-prep/patch-plan.json",
 		]) {
 			expect(skill).toContain(needle);
 		}
