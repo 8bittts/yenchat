@@ -43,12 +43,16 @@ struct DictationAudioEngineTapConfigurationTests {
     /// An engine that renders in memory and opens no device. Its microphone runs at
     /// `hardwareRate` while its node still hands out `nodeRate`, the state a real
     /// engine is in after it moves from the default microphone to a chosen one.
-    private func engineWithoutHardware(hardwareRate: Double, nodeRate: Double) throws -> AVAudioEngine {
+    private func engineWithoutHardware(
+        hardwareRate: Double,
+        nodeRate: Double,
+        input: AVAudioPCMBuffer? = nil
+    ) throws -> AVAudioEngine {
         let hardware = try #require(AVAudioFormat(standardFormatWithSampleRate: hardwareRate, channels: 1))
         let node = try #require(AVAudioFormat(standardFormatWithSampleRate: nodeRate, channels: 1))
         let engine = AVAudioEngine()
         try engine.enableManualRenderingMode(.offline, format: node, maximumFrameCount: 1024)
-        #expect(engine.inputNode.setManualRenderingInputPCMFormat(hardware) { _ in nil })
+        #expect(engine.inputNode.setManualRenderingInputPCMFormat(hardware) { _ in input?.audioBufferList })
         try engine.connectNode(engine.inputNode, to: engine.mainMixerNode, format: node)
         return engine
     }
@@ -72,51 +76,27 @@ struct DictationAudioEngineTapConfigurationTests {
         #expect(served)
     }
 
-    @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; engine binding needs it and prompting would block the run"))
-    func configurationObserverIsRemovedOnTeardown() async throws {
-        let tap = DictationAudioEngineTap()
-        let engine = AVAudioEngine()
-        let format = engine.inputNode.outputFormat(forBus: 0)
-        try #require(format.sampleRate > 0, "No usable input device on this machine")
-
-        try tap.install(engine: engine, bufferSize: 1024, format: format) { _, _ in }
-
-        var fired = 0
-        tap.observeConfigurationChanges { fired += 1 }
-        tap.teardown()
-
-        // After teardown the observer must be gone. Posting the notification the
-        // engine itself would post is the only way to prove removal actually
-        // happened rather than assuming `teardown()` reached that branch.
-        NotificationCenter.default.post(
-            name: .AVAudioEngineConfigurationChange,
-            object: engine
-        )
-        try await settle()
-        #expect(fired == 0)
-    }
-
     /// A new engine on the default headset has already put it in call mode. Moving
     /// that engine to the same headset ends call mode, the headset changes its rate,
     /// and AVFAudio stops the engine. The engine here has no device to move to, so a
-    /// move reports a fallback.
-    @Test func aChosenMicrophoneThatIsTheDefaultIsNotBoundAgain() throws {
+    /// move reports a fallback, and any other answer proves that nothing was moved.
+    @Test func onlyAChosenMicrophoneThatIsNotTheDefaultIsBound() throws {
         let (defaults, chosen) = try defaultsWithAChosenMicrophone()
         let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+        func binding(recordingFrom current: AudioObjectID) -> DictationInputDeviceBinding {
+            DictationInputDeviceBinder.apply(to: engine, alreadyRecordingFrom: current, defaults: defaults)
+        }
 
-        let kept = DictationInputDeviceBinder.apply(
-            to: engine,
-            alreadyRecordingFrom: chosen.objectID,
-            defaults: defaults
-        )
-        #expect(kept == DictationInputDeviceBinding(deviceName: chosen.name, fallbackReason: nil))
+        #expect(binding(recordingFrom: chosen.objectID) == DictationInputDeviceBinding(deviceName: chosen.name, fallbackReason: nil))
+        #expect(binding(recordingFrom: chosen.objectID + 1).fallbackReason?.contains(chosen.name) == true)
 
-        let moved = DictationInputDeviceBinder.apply(
-            to: engine,
-            alreadyRecordingFrom: chosen.objectID + 1,
-            defaults: defaults
-        )
-        #expect(moved.fallbackReason != nil)
+        DictationAudioDeviceStore.setSelectedUID("com.yenchat.yen.tests.unplugged", defaults: defaults)
+        let unplugged = binding(recordingFrom: chosen.objectID)
+        #expect(unplugged.deviceName == nil)
+        #expect(unplugged.fallbackReason?.contains("not connected") == true)
+
+        DictationAudioDeviceStore.setSelectedUID(nil, defaults: defaults)
+        #expect(binding(recordingFrom: chosen.objectID) == .systemDefault)
     }
 
     /// The press ended while an earlier start still waited for the headset.
@@ -136,7 +116,7 @@ struct DictationAudioEngineTapConfigurationTests {
     /// AVFAudio posts the change that YEN made itself, a bind to the chosen
     /// microphone, when the session can already record. It posts a real change only
     /// after it stopped the engine.
-    @Test func onlyAStoppedEngineReportsADeviceChange() async throws {
+    @Test func onlyAStoppedEngineReportsADeviceChangeUntilTeardown() async throws {
         let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
         let tap = DictationAudioEngineTap()
         try tap.install(
@@ -154,6 +134,11 @@ struct DictationAudioEngineTapConfigurationTests {
         #expect(changes == 0)
 
         engine.stop()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+        try await settle()
+        #expect(changes == 1)
+
+        tap.teardown()
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
         try await settle()
         #expect(changes == 1)
@@ -288,37 +273,40 @@ struct DictationAudioEngineTapConfigurationTests {
         for _ in 0..<10 { await Task.yield() }
     }
 
-    /// The tap is the only audio source for both recognizers, so prove buffers
-    /// arrive, in the format the tap was installed with.
-    @Test(.enabled(if: DictationTestPermissions.microphoneGranted, "Microphone not granted; a running tap needs it and prompting would block the run"))
-    func installedTapDeliversBuffersInTheInstalledFormat() async throws {
+    /// The tap is the only audio source for both recognizers and for the level meter.
+    @Test func aRunningTapDeliversTheMicrophoneInItsFormat() async throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1))
+        let voice = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024))
+        voice.frameLength = 1024
+        let samples = try #require(voice.floatChannelData)
+        for frame in 0..<1024 { samples[0][frame] = 0.5 }
+        let engine = try engineWithoutHardware(hardwareRate: 24000, nodeRate: 24000, input: voice)
+        let (heard, delivered) = AsyncStream<(rate: Double, sample: Float)>.makeStream()
+        let (levels, metered) = AsyncStream<Float>.makeStream()
         let tap = DictationAudioEngineTap()
-        let engine = AVAudioEngine()
-        let format = engine.inputNode.outputFormat(forBus: 0)
-        try #require(format.sampleRate > 0, "No usable input device on this machine")
-
-        let (buffers, continuation) = AsyncStream<(sampleRate: Double, frames: AVAudioFrameCount)>.makeStream()
-        try tap.install(engine: engine, bufferSize: 1024, format: format) { buffer, _ in
-            continuation.yield((buffer.format.sampleRate, buffer.frameLength))
+        try tap.install(
+            engine: engine,
+            bufferSize: 1024,
+            format: format,
+            onAudioLevel: { metered.yield($0) }
+        ) { buffer, _ in
+            delivered.yield((buffer.format.sampleRate, buffer.floatChannelData?[0][Int(buffer.frameLength) - 1] ?? 0))
         }
         defer { tap.teardown() }
-        engine.prepare()
         try engine.start()
 
+        let output = try #require(AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 1024))
+        for _ in 0..<24 { _ = try engine.renderOffline(1024, to: output) }
         let timeout = Task {
             try? await Task.sleep(for: .seconds(5))
-            continuation.finish()
+            delivered.finish()
+            metered.finish()
         }
         defer { timeout.cancel() }
-        var first: (sampleRate: Double, frames: AVAudioFrameCount)?
-        for await buffer in buffers {
-            first = buffer
-            break
-        }
 
-        let delivered = try #require(first, "The tap delivered no buffer within 5 seconds")
-        #expect(delivered.sampleRate == format.sampleRate)
-        #expect(delivered.frames > 0)
+        let first = try #require(await heard.first { _ in true }, "The tap delivered no buffer within 5 seconds")
+        #expect(first == (24000, 0.5))
+        #expect(await levels.first { _ in true } == DictationAudioEngineTap.normalizedAudioLevel(buffer: voice))
     }
 
     /// What the recognizer hears of one second of a tone on the first input of a
@@ -370,17 +358,5 @@ struct DictationAudioEngineTapConfigurationTests {
     @Test func theEndOfAPhraseReachesTheRecognizer() async throws {
         let heard = try await recognizerInput(channels: 1).reduce(0) { $0 + $1.bufferDuration.seconds }
         #expect(heard > 0.995)
-    }
-
-    @Test func observingWithoutAnInstalledEngineIsANoOp() {
-        let tap = DictationAudioEngineTap()
-        var fired = 0
-        tap.observeConfigurationChanges { fired += 1 }
-
-        NotificationCenter.default.post(
-            name: .AVAudioEngineConfigurationChange,
-            object: nil
-        )
-        #expect(fired == 0)
     }
 }

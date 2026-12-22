@@ -128,7 +128,7 @@ If `build-for-testing` reports a missing file that the checkout has, use a fresh
 **Every native test has a lane.** `tests/139-swift-suite-allowlist.test.ts` fails on a suite that no script runs, and `tests/566-native-tests-have-a-lane.test.ts` on a disabled target or a skip condition other than the microphone grant.
 The host drops Ghostty's UI test target and its Profile-only benchmark: the first takes the desktop, the second needs a capture file, and neither can gate.
 Both lanes pass `-parallel-testing-enabled NO`, which also runs Swift Testing one test at a time, so suites that share `UserDefaults.standard` or the pasteboard need no lane of their own.
-The cases of `DictationAudioDeviceTests`, `DictationTwoDeviceSwitchTests` and `DictationAudioEngineTapConfigurationTests` that open the input device skip until a person grants `com.yenchat.yen.debug` the microphone; `50-native-lanes.ts` names each skipped case.
+`DictationTwoDeviceSwitchTests` opens the input device, so it skips until a person grants `com.yenchat.yen.debug` the microphone; `50-native-lanes.ts` names each skipped case.
 
 **Known-warning baseline: 0.** A clean native run records no test warning, so any warning is a signal.
 Build warnings outside `appintentsmetadataprocessor` extraction, the `YENKit` umbrella header, the arm64 `ext.o` ImGui symbols, and upstream's `@Test` macro warning on the non-Sendable `Any?` parameter in `ScriptKeyEventCommandTests` require investigation.

@@ -1,118 +1,42 @@
 import CoreAudio
-import Foundation
 import Testing
 @testable import YEN
 
 struct DictationInputDeviceOptionsTests {
-    private func device(_ uid: String, _ name: String, _ objectID: AudioObjectID = 1) -> DictationAudioDevice {
-        DictationAudioDevice(uid: uid, name: name, objectID: objectID)
+    private let builtIn = DictationAudioDevice(uid: "BuiltInMicrophoneDevice", name: "MacBook Pro Microphone", objectID: 71)
+    private let external = DictationAudioDevice(uid: "usb-mic-01", name: "Shure MV7", objectID: 42)
+
+    private func rows(
+        _ devices: [DictationAudioDevice],
+        selected: String? = nil,
+        defaultName: String? = nil
+    ) -> [DictationInputDeviceOption] {
+        DictationInputDeviceOptionsBuilder.makeOptions(devices: devices, selectedUID: selected, defaultDeviceName: defaultName)
     }
 
-    private let builtIn = DictationAudioDevice(
-        uid: "BuiltInMicrophoneDevice", name: "MacBook Pro Microphone", objectID: 71
-    )
-    private let external = DictationAudioDevice(
-        uid: "usb-mic-01", name: "Shure MV7", objectID: 42
-    )
-
-    // MARK: - Ordering and contents
-
-    @Test func connectedDevicesKeepHALOrder() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [external, builtIn],
-            selectedUID: nil,
-            defaultDeviceName: nil
-        )
-        #expect(options.map(\.identifier) == ["", "usb-mic-01", "BuiltInMicrophoneDevice"])
+    private func row(_ uid: String, _ name: String, missing: Bool = false) -> DictationInputDeviceOption {
+        DictationInputDeviceOption(identifier: uid, displayName: name, isDisconnected: missing)
     }
 
-    @Test func emptyDeviceListStillOffersSystemDefault() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [],
-            selectedUID: nil,
-            defaultDeviceName: nil
-        )
-        #expect(options.count == 1)
-        #expect(options[0].identifier == DictationInputDeviceOption.systemDefaultIdentifier)
+    @Test func theDefaultComesFirstAndNamesTheMicrophoneItMeans() {
+        let connected = [row("usb-mic-01", "Shure MV7"), row("BuiltInMicrophoneDevice", "MacBook Pro Microphone")]
+        #expect(rows([external, builtIn]) == [row("", "System Default")] + connected)
+        #expect(rows([external, builtIn], defaultName: "MacBook Pro Microphone")
+            == [row("", "System Default (MacBook Pro Microphone)")] + connected)
+        #expect(rows([], defaultName: "") == [row("", "System Default")])
     }
 
-    // MARK: - System Default labelling
-
-    @Test func systemDefaultLabelNamesTheResolvedDevice() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [builtIn],
-            selectedUID: nil,
-            defaultDeviceName: "MacBook Pro Microphone"
-        )
-        // Naming the resolved device is the point: the original report was a user who
-        // could not tell which microphone "default" meant.
-        #expect(options[0].displayName == "System Default (MacBook Pro Microphone)")
+    /// Without its own row, a microphone that is unplugged would show as System Default.
+    @Test func onlyAMissingChoiceGetsARowOfItsOwn() {
+        #expect(rows([builtIn], selected: "usb-mic-01")
+            == rows([builtIn]) + [row("usb-mic-01", "usb-mic-01 (not connected)", missing: true)])
+        #expect(rows([builtIn, external], selected: "usb-mic-01") == rows([builtIn, external]))
+        #expect(rows([builtIn], selected: "") == rows([builtIn]))
     }
 
-    @Test func systemDefaultLabelStaysPlainWithoutAResolvedName() {
-        #expect(DictationInputDeviceOptionsBuilder.systemDefaultLabel(resolvingTo: nil)
-            == "System Default")
-        #expect(DictationInputDeviceOptionsBuilder.systemDefaultLabel(resolvingTo: "")
-            == "System Default")
-    }
-
-    // MARK: - Disconnected saved device
-
-    @Test func savedButMissingDeviceGetsItsOwnRow() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [builtIn],
-            selectedUID: "usb-mic-01",
-            defaultDeviceName: nil
-        )
-        #expect(options.count == 3)
-        #expect(options.last?.identifier == "usb-mic-01")
-        #expect(options.last?.isDisconnected == true)
-        #expect(options.last?.displayName.contains("not connected") == true)
-    }
-
-    @Test func savedAndPresentDeviceIsNotDuplicated() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [builtIn, external],
-            selectedUID: "usb-mic-01",
-            defaultDeviceName: nil
-        )
-        #expect(options.count == 3)
-        #expect(options.filter { $0.identifier == "usb-mic-01" }.count == 1)
-        #expect(options.allSatisfy { !$0.isDisconnected })
-    }
-
-    @Test func emptySelectionDoesNotCreateAPhantomDisconnectedRow() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [builtIn],
-            selectedUID: "",
-            defaultDeviceName: nil
-        )
-        #expect(options.count == 2)
-        #expect(options.allSatisfy { !$0.isDisconnected })
-    }
-
-    // MARK: - Selection round-trip
-
-    @Test func selectedIdentifierMapsAbsentPreferenceToSystemDefault() {
-        #expect(DictationInputDeviceOptionsBuilder.selectedIdentifier(for: nil)
-            == DictationInputDeviceOption.systemDefaultIdentifier)
-        #expect(DictationInputDeviceOptionsBuilder.selectedIdentifier(for: "")
-            == DictationInputDeviceOption.systemDefaultIdentifier)
-    }
-
-    @Test func selectedIdentifierPassesThroughARealUID() {
-        #expect(DictationInputDeviceOptionsBuilder.selectedIdentifier(for: "usb-mic-01")
-            == "usb-mic-01")
-    }
-
-    @Test func everyOptionIdentifierIsUnique() {
-        let options = DictationInputDeviceOptionsBuilder.makeOptions(
-            devices: [builtIn, external],
-            selectedUID: "missing-mic",
-            defaultDeviceName: "MacBook Pro Microphone"
-        )
-        // SwiftUI Picker tags and ForEach ids must be unique or rows silently collapse.
-        let ids = options.map(\.id)
-        #expect(Set(ids).count == ids.count)
+    @Test func thePickerSelectsTheSavedChoice() {
+        #expect(DictationInputDeviceOptionsBuilder.selectedIdentifier(for: nil) == "")
+        #expect(DictationInputDeviceOptionsBuilder.selectedIdentifier(for: "") == "")
+        #expect(DictationInputDeviceOptionsBuilder.selectedIdentifier(for: "usb-mic-01") == "usb-mic-01")
     }
 }
