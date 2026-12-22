@@ -44,6 +44,7 @@ struct ClosedPaneReleaseTests {
         try #require(panes[0].focused)
 
         controller.closeSurface(panes[0], withConfirmation: false)
+        RemoteContractFixtures.waitUntil { !panes[0].focused }
 
         #expect(!panes[0].focused)
     }

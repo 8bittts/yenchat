@@ -343,8 +343,11 @@ class BaseTerminalController: NSWindowController,
             PersistentSessions.paneLeftTree(surfaceView.id, undoExpiration: undoExpiration)
 
             // Focus syncs only over the tree, so a closed pane would keep its
-            // secure input. A pane another window already took keeps its focus.
-            if Self.surfaceControllers.object(forKey: surfaceView) == nil {
+            // secure input. The engine can be inside a key callback of this
+            // pane now, and it closes an exited pane again on a key release.
+            DispatchQueue.main.async {
+                guard Self.surfaceControllers.object(forKey: surfaceView) == nil,
+                      !surfaceView.processExited else { return }
                 surfaceView.focusDidChange(false)
             }
         }
