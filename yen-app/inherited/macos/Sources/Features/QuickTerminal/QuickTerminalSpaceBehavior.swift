@@ -18,6 +18,17 @@ enum QuickTerminalSpaceBehavior {
         }
     }
 
+    /// Whether the display shows another space than before. The active space alone
+    /// can't tell: it also changes when the keyboard goes to another display.
+    static func changedSpace(
+        on display: CGDirectDisplayID?,
+        from old: [CGDirectDisplayID: UInt64],
+        to new: [CGDirectDisplayID: UInt64]
+    ) -> Bool {
+        guard let display, let before = old[display], let now = new[display] else { return false }
+        return before != now
+    }
+
     var collectionBehavior: NSWindow.CollectionBehavior {
         let commonBehavior: [NSWindow.CollectionBehavior] = [
             .ignoresCycle,

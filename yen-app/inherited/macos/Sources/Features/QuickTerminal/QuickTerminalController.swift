@@ -18,8 +18,8 @@ class QuickTerminalController: BaseTerminalController {
     /// application to the front.
     private var previousApp: NSRunningApplication?
 
-    // The active space when the quick terminal was last shown.
-    private var previousActiveSpace: CGSSpace?
+    // The current space of each display when the quick terminal was last shown.
+    private var previousSpaces: [CGDirectDisplayID: UInt64] = [:]
 
     /// Cache for per-screen window state.
     let screenStateCache: QuickTerminalScreenStateCache
@@ -194,10 +194,11 @@ class QuickTerminalController: BaseTerminalController {
                 animateOut()
 
             case .move:
-                let currentActiveSpace = CGSSpace.active()
-                if previousActiveSpace == currentActiveSpace {
+                let currentSpaces = ManagedDisplaySpacesSnapshot.current().activeSpaceByDisplayID
+                if !QuickTerminalSpaceBehavior.changedSpace(
+                    on: window?.screen?.displayID, from: previousSpaces, to: currentSpaces) {
                     // We haven't moved spaces. We lost focus to another app on the
-                    // current space. Animate out.
+                    // current space or on another display. Animate out.
                     animateOut()
                 } else {
                     // We've moved to a different space.
@@ -216,7 +217,7 @@ class QuickTerminalController: BaseTerminalController {
                         self.window?.makeKeyAndOrderFront(nil)
                     }
 
-                    self.previousActiveSpace = currentActiveSpace
+                    self.previousSpaces = currentSpaces
                 }
             }
         }
@@ -380,8 +381,8 @@ class QuickTerminalController: BaseTerminalController {
             }
         }
 
-        // Set previous active space
-        self.previousActiveSpace = CGSSpace.active()
+        // Set previous spaces
+        self.previousSpaces = ManagedDisplaySpacesSnapshot.current().activeSpaceByDisplayID
 
         // If our surface tree is empty then we initialize a new terminal. The surface
         // tree can be empty if for example we run "exit" in the terminal and force

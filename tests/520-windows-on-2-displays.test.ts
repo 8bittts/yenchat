@@ -248,13 +248,15 @@ test("Quick Terminal counts as shown only with a display to show it on", () => {
 			placement(),
 			read(`${quickTerminal}/QuickTerminalScreen.swift`),
 			`extension Notification.Name { static let quickTerminalDidChangeVisibility = Notification.Name("visibility") }
-enum CGSSpace { static func active() -> Int { 1 } }
+enum ManagedDisplaySpacesSnapshot {
+    static func current() -> (activeSpaceByDisplayID: [CGDirectDisplayID: UInt64], Int) { ([:], 0) }
+}
 final class Controller {
     struct Config { let quickTerminalScreen = QuickTerminalScreen.mouse }
     let derivedConfig = Config(), position = "top"
     let window: NSWindow? = NSWindow(laptop.frame)
     var visible = false, animated = 0
-    var previousApp: NSRunningApplication?, previousActiveSpace: Int?
+    var previousApp: NSRunningApplication?, previousSpaces: [CGDirectDisplayID: UInt64] = [:]
     func animateWindowIn(window: NSWindow, from: String, on: NSScreen) { animated += 1 }
     func animateWindowIn(window: NSWindow, from: String) {
         if derivedConfig.quickTerminalScreen.screen != nil { animated += 1 }
