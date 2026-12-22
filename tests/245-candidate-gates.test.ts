@@ -27,9 +27,10 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import { unpack } from "../scripts/rebuild/08-candidate-gates";
+import { commitVendorPins } from "../scripts/rebuild/lib/build-root";
 import {
 	type CandidateArchive,
 	type ControlRun,
@@ -76,6 +77,8 @@ import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 // One audit starts lipo for every file, which takes seconds on a busy Mac.
 setDefaultTimeout(30_000);
 
+const NOTICES = "yen-terminal/customizations/notices";
+const VENDOR = "yen-terminal/customizations/vendor";
 const temps: string[] = [];
 afterAll(() => {
 	for (const t of temps) rmSync(t, { recursive: true, force: true });
@@ -753,6 +756,25 @@ describe("the authored tables", () => {
 		expect(read).toBeGreaterThan(8);
 		expect(missing).toEqual([]);
 	});
+
+	test("change only files that ship, or add one", () => {
+		const read = (p: string) => readFileSync(join(REPO_ROOT, p), "utf8");
+		const shipped = read("scripts/lib/bundle-entries.txt").split("\n");
+		const absent = CONTROLS.flatMap((c) => c.paths)
+			.filter((p) => !p.endsWith("/extra-tool"))
+			.filter((p) => {
+				if (p.startsWith("Contents/Resources/bin/"))
+					return !shipped.includes(p);
+				if (p.startsWith("Contents/Resources/Notices/"))
+					return !existsSync(join(REPO_ROOT, NOTICES, basename(p)));
+				if (p.startsWith(`${VENDOR}/`))
+					return !commitVendorPins(REPO_ROOT, "HEAD").some(
+						([tool]) => p === `${VENDOR}/${tool}`,
+					);
+				return p.startsWith(NOTICES) && !existsSync(join(REPO_ROOT, p));
+			});
+		expect(absent).toEqual([]);
+	});
 });
 
 // -------------------------------------------------------------- the record
@@ -980,7 +1002,7 @@ describe("the record check", () => {
 		"scripts/release/scan-text.py",
 		"scripts/release/sparkle-pins.json",
 		"scripts/release/text-allowances.json",
-		"yen-terminal/.fd-baseline",
+		"yen-terminal/.zmx-baseline",
 		"scripts/rebuild/lib/candidate-gates-controls.ts",
 	])("is stale once %s changes", (path) => {
 		expect(

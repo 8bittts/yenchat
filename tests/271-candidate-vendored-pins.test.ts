@@ -1,144 +1,121 @@
-// A candidate root is checked against candidate pins, a reference root against
-// reference pins (`_docs/16-rebuild.md` → Candidate root): the candidate's
-// vendored binaries must carry the digests the built commit's
-// `yen-terminal/.<tool>-baseline` files pin, through the same mapping
-// (`pinnedVendorDigests`) the reference root uses with rebuild/reference.json.
+// The vendored binaries a candidate must carry (`_docs/16-rebuild.md` →
+// Candidate root). The roster in `scripts/lib/vendor-manifest.sh` names each
+// tool and its binary, and the tool's `yen-terminal/.<tool>-baseline` pins the
+// bytes. Both are read at the commit the candidate was built from, so a tool
+// that leaves the roster leaves this check with it.
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
 import {
-	baselineVendors,
-	type DeclaredFile,
-	pinnedVendorDigests,
-	pinnedVendoredFiles,
+	commitVendorPins,
+	VENDOR_ROSTER,
 	vendoredPinFindings,
 	vendoredPinsSha256,
+	vendorPins,
 } from "../scripts/rebuild/lib/build-root";
 import { mustRun } from "../scripts/rebuild/lib/host";
 
 const repoRoot = join(import.meta.dir, "..");
-const reference = JSON.parse(
-	readFileSync(join(repoRoot, "rebuild/reference.json"), "utf8"),
-) as { vendors: Record<string, Record<string, string>> };
+const A = "a".repeat(64);
+const B = "b".repeat(64);
 
-/** A baseline file's text from the fields a vendor's pin reads. */
-const baselineText = (fields: Record<string, string>) =>
-	`# fixture\n${Object.entries(fields)
-		.map(([k, v]) => `${k}=${v}`)
-		.join("\n")}\n`;
-
-const fromVendors =
-	(vendors: Record<string, Record<string, string>>) => (tool: string) =>
-		vendors[tool] ? baselineText(vendors[tool]) : null;
+const ROSTER = `YEN_VENDOR_MANIFEST=(
+    "engine|source|Engine|Terminal Engine|||"
+    "files|binary|Files|File Manager|owner/files|fm|15-files.sh"
+    "keeper|source-built|Keeper|Sessions|owner/keeper|keeper|48-keeper.sh"
+)
+`;
+const TREE: Record<string, string> = {
+	[VENDOR_ROSTER]: ROSTER,
+	"yen-terminal/.files-baseline": `# fixture\noutput_sha256=${A}\n`,
+	"yen-terminal/.keeper-baseline": `# fixture\noutput_sha256=${B}\n`,
+};
+const pinsOf = (change: Record<string, string | null> = {}) =>
+	vendorPins((path) => ({ ...TREE, ...change })[path] ?? null);
 
 describe("the candidate's vendored pins", () => {
-	test("baseline files with the reference's fields give the reference's pins", () => {
-		const vendors = baselineVendors(fromVendors(reference.vendors));
-		expect(pinnedVendorDigests({ vendors })).toEqual(
-			pinnedVendorDigests(reference),
-		);
+	test("each rostered binary takes the digest its baseline pins; the engine source has none", () => {
+		expect(pinsOf()).toEqual([
+			["files/fm", A],
+			["keeper/keeper", B],
+		]);
 	});
 
-	test("a missing baseline file fails before any build", () => {
-		const { zmx: _gone, ...rest } = reference.vendors;
-		expect(() => baselineVendors(fromVendors(rest))).toThrow(
-			"yen-terminal/.zmx-baseline",
+	test("a missing baseline, a baseline without a digest and an unreadable roster fail", () => {
+		expect(() => pinsOf({ "yen-terminal/.keeper-baseline": null })).toThrow(
+			"the commit has no yen-terminal/.keeper-baseline",
 		);
+		expect(() =>
+			pinsOf({ "yen-terminal/.files-baseline": "source_commit=x\n" }),
+		).toThrow("yen-terminal/.files-baseline pins no digest for files/fm");
+		expect(() => pinsOf({ [VENDOR_ROSTER]: null })).toThrow(VENDOR_ROSTER);
+		expect(() =>
+			pinsOf({ [VENDOR_ROSTER]: "YEN_VENDOR_MANIFEST=()\n" }),
+		).toThrow("names no vendored binary");
 	});
 
-	test("a baseline without the pinned field fails", () => {
-		const vendors = baselineVendors(
-			fromVendors({
-				...reference.vendors,
-				zmx: { source_commit: "x" },
-			}),
-		);
-		expect(() => pinnedVendorDigests({ vendors })).toThrow("zmx/zmx");
-	});
-
-	test("the pins at the commit this checkout builds name every pinned binary", () => {
-		const head = mustRun("git", ["rev-parse", "HEAD"], {
-			cwd: repoRoot,
-		}).trim();
-		const vendors = baselineVendors((tool) => {
-			const r = Bun.spawnSync([
-				"git",
-				"-C",
-				repoRoot,
-				"show",
-				`${head}:yen-terminal/.${tool}-baseline`,
-			]);
-			return r.exitCode === 0 ? r.stdout.toString() : null;
-		});
-		const pins = pinnedVendorDigests({ vendors });
-		expect(pins.map(([p]) => p)).toEqual(
-			pinnedVendorDigests(reference).map(([p]) => p),
-		);
+	test("the pins at this checkout's commit are the digests its baseline files hold", () => {
+		const head = mustRun("git", ["rev-parse", "HEAD"], { cwd: repoRoot });
+		const pins = commitVendorPins(repoRoot, head.trim());
+		const digests = readdirSync(join(repoRoot, "yen-terminal"))
+			.filter((name) => /^\..+-baseline$/.test(name))
+			.flatMap(
+				(name) =>
+					/^output_sha256=([0-9a-f]{64})$/m.exec(
+						readFileSync(join(repoRoot, "yen-terminal", name), "utf8"),
+					)?.[1] ?? [],
+			);
+		expect(digests.length).toBeGreaterThan(0);
+		expect(pins.map(([, digest]) => digest).sort()).toEqual(digests.sort());
 	});
 });
 
 describe("the vendored folder against its pins", () => {
-	const pins = pinnedVendorDigests(reference);
+	const pins = pinsOf();
 	const provided = () => [
-		...pins.map(([path, digest]) => ({ name: path, sha256: digest })),
-		{ name: "zmx/.version", sha256: "1".repeat(64) },
+		...pins.map(([name, digest]) => ({ name, sha256: digest })),
+		{ name: "keeper/.version", sha256: "1".repeat(64) },
 	];
 
-	test("a folder that carries every pin passes, whatever unpinned files it holds", () => {
+	test("a folder that carries every pin passes, with the version file a tool keeps", () => {
 		expect(vendoredPinFindings(pins, provided())).toEqual([]);
 	});
 
-	test("a changed digest, a missing binary or an unknown tool fails", () => {
+	test("a changed digest and a missing binary fail", () => {
 		const changed = provided().map((p) =>
-			p.name === "zmx/zmx" ? { ...p, sha256: "0".repeat(64) } : p,
+			p.name === "keeper/keeper" ? { ...p, sha256: "0".repeat(64) } : p,
 		);
 		expect(vendoredPinFindings(pins, changed)).toEqual([
-			`vendored zmx/zmx has digest ${"0".repeat(64)}, its pin is ${pins.find(([p]) => p === "zmx/zmx")?.[1]}`,
+			`vendored keeper/keeper has digest ${"0".repeat(64)}, its pin is ${B}`,
 		]);
-		const missing = provided().filter((p) => p.name !== "fd/fd");
+		const missing = provided().filter((p) => p.name !== "files/fm");
 		expect(vendoredPinFindings(pins, missing)).toEqual([
-			"vendored fd/fd is missing",
+			"vendored files/fm is missing",
 		]);
-		const unknown = [...provided(), { name: "jq/jq", sha256: "2".repeat(64) }];
-		expect(vendoredPinFindings(pins, unknown)).toEqual([
-			"vendored tool jq has no pin",
+	});
+
+	test("a tool off the roster and an unpinned file of a rostered tool fail", () => {
+		expect(
+			vendoredPinFindings(pins, [
+				...provided(),
+				{ name: "gone/gone", sha256: "2".repeat(64) },
+				{ name: "gone/.version", sha256: "2".repeat(64) },
+				{ name: "files/helper", sha256: "2".repeat(64) },
+			]),
+		).toEqual([
+			"vendored files/helper has no pin",
+			"vendored gone/.version has no pin",
+			"vendored gone/gone has no pin",
 		]);
-		expect(vendoredPinFindings(pins, [])).toContain(
-			"vendored btop/btop is missing",
-		);
 	});
 
 	test("the pins' digest is of the path-to-digest pairs only", () => {
 		expect(vendoredPinsSha256(pins)).toBe(
 			sha256(canonicalJson(Object.fromEntries(pins))),
 		);
-		const other = pins.map(([p, d]): [string, string] =>
-			p === "zmx/zmx" ? [p, "0".repeat(64)] : [p, d],
-		);
+		const other = pins.map(([p]): [string, string] => [p, "0".repeat(64)]);
 		expect(vendoredPinsSha256(other)).not.toBe(vendoredPinsSha256(pins));
-	});
-});
-
-describe("the vendored-inputs gate judges a candidate against its commit's pins", () => {
-	const files = [
-		{ name: "vendor/zmx/zmx", role: "vendored", sha256: "5".repeat(64) },
-		{ name: "vendor/zmx/.version", role: "vendored", sha256: "9".repeat(64) },
-		{ name: "engine.tar.gz", role: "engine-archive", sha256: "e".repeat(64) },
-	] satisfies DeclaredFile[];
-	const pins: [string, string][] = [["zmx/zmx", "2".repeat(64)]];
-
-	test("each pinned binary takes its commit pin; every other file keeps its declared digest", () => {
-		expect(pinnedVendoredFiles(files, pins)).toEqual([
-			{ name: "vendor/zmx/zmx", role: "vendored", sha256: "2".repeat(64) },
-			{ name: "vendor/zmx/.version", role: "vendored", sha256: "9".repeat(64) },
-		]);
-	});
-
-	test("a pin the manifest does not declare fails closed", () => {
-		expect(() =>
-			pinnedVendoredFiles(files, [...pins, ["fd/fd", "1".repeat(64)]]),
-		).toThrow("the manifest declares no vendored vendor/fd/fd");
 	});
 });
