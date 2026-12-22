@@ -207,7 +207,7 @@ function fixtureApp(dir: string, extra: string[] = []): string {
 	put("Contents/Info.plist", plist("com.example.copy", "yen"));
 	put("Contents/MacOS/yen", null);
 	put("Contents/Resources/bin/zmx", null);
-	put("Contents/Resources/bin/fd", null);
+	put("Contents/Resources/bin/yazi", null);
 	put("Contents/Resources/bin/yen", "#!/bin/sh\n");
 	bundle(PLUGIN, "com.example.dock", "DockTilePlugin");
 	const b = `${SPARKLE}/Versions/B`;
@@ -235,7 +235,7 @@ function fixtureApp(dir: string, extra: string[] = []): string {
 
 /** The order of 03-sign.sh: the tools by name, Sparkle from the inside out, the plug-in, the app. */
 const ORDER = [
-	"Contents/Resources/bin/fd",
+	"Contents/Resources/bin/yazi",
 	"Contents/Resources/bin/zmx",
 	`${SPARKLE}/Versions/B/XPCServices/Installer.xpc`,
 	`${SPARKLE}/Versions/B/Autoupdate`,
@@ -543,7 +543,7 @@ const change = (r: SignedReceipt, path: string) =>
 const item = (r: SignedReceipt, path: string) =>
 	must(r.items.find((i) => i.path === path));
 const D = "d".repeat(64);
-const FD = "Contents/Resources/bin/fd";
+const TOOL = "Contents/Resources/bin/yazi";
 const YEN = "Contents/MacOS/yen";
 const RECORD = "Contents/_CodeSignature/CodeResources";
 const OUTSIDE = "a path outside the changed files differs";
@@ -588,32 +588,32 @@ describe("a receipt stands only when each of its facts does", () => {
 		],
 	];
 	const files: [string, Edit, string[]][] = [
-		["a changed size", (r) => (change(r, FD).size += 1), [OUTSIDE]],
+		["a changed size", (r) => (change(r, TOOL).size += 1), [OUTSIDE]],
 		["a changed digest", (r) => (change(r, RECORD).sha256 = D), [OUTSIDE]],
 		[
 			"a file that differs without its signature",
-			(r) => (change(r, FD).unsigned_masked_sha256 = D),
-			[`${FD}: differs without its signature`],
+			(r) => (change(r, TOOL).unsigned_masked_sha256 = D),
+			[`${TOOL}: differs without its signature`],
 		],
 		[
 			"a file with no digest without its signature",
-			(r) => (change(r, FD).unsigned_masked_sha256 = undefined),
-			[`${FD}: differs without its signature`],
+			(r) => (change(r, TOOL).unsigned_masked_sha256 = undefined),
+			[`${TOOL}: differs without its signature`],
 		],
 		[
 			"a Mach-O file called a signature record",
-			(r) => (change(r, FD).kind = "signature"),
-			[`${FD}: a changed file of no admitted kind`],
+			(r) => (change(r, TOOL).kind = "signature"),
+			[`${TOOL}: a changed file of no admitted kind`],
 		],
 		[
 			"a file listed twice",
-			(r) => r.changed.push({ ...change(r, FD) }),
-			[`${FD}: listed twice`],
+			(r) => r.changed.push({ ...change(r, TOOL) }),
+			[`${TOOL}: listed twice`],
 		],
 		[
 			"a tool that kept its signature",
-			(r) => (r.changed = r.changed.filter((c) => c.path !== FD)),
-			[OUTSIDE, `${FD}: not signed again`],
+			(r) => (r.changed = r.changed.filter((c) => c.path !== TOOL)),
+			[OUTSIDE, `${TOOL}: not signed again`],
 		],
 		[
 			"a changed resource",
@@ -679,10 +679,10 @@ describe("a receipt stands only when each of its facts does", () => {
 		],
 		[
 			"an item that was not read",
-			(r) => (r.items = r.items.filter((i) => i.path !== FD)),
+			(r) => (r.items = r.items.filter((i) => i.path !== TOOL)),
 			[
 				"the read items are not the bundle's code items, each once",
-				`unexplained signature difference item:${FD} (host null, reference present)`,
+				`unexplained signature difference item:${TOOL} (host null, reference present)`,
 			],
 		],
 		["no time limit", (r) => (r.codesign.limit_seconds = 0), [CALLS]],
@@ -750,18 +750,18 @@ describe("a receipt stands only when each of its facts does", () => {
 		],
 		[
 			"one ad hoc item",
-			(r) => (item(r, FD).signature = "adhoc"),
+			(r) => (item(r, TOOL).signature = "adhoc"),
 			[
-				`${FD}: not signed by the release's team`,
-				sig(FD, "signature", "adhoc", "developer-id"),
+				`${TOOL}: not signed by the release's team`,
+				sig(TOOL, "signature", "adhoc", "developer-id"),
 			],
 		],
 		[
 			"another team",
-			(r) => (item(r, FD).team = "other"),
+			(r) => (item(r, TOOL).team = "other"),
 			[
-				`${FD}: not signed by the release's team`,
-				sig(FD, "team", "other", "release"),
+				`${TOOL}: not signed by the release's team`,
+				sig(TOOL, "team", "other", "release"),
 			],
 		],
 		[
@@ -774,13 +774,13 @@ describe("a receipt stands only when each of its facts does", () => {
 		],
 		[
 			"another requirement",
-			(r) => (item(r, FD).requirement = "other"),
-			[sig(FD, "requirement", "other", "release")],
+			(r) => (item(r, TOOL).requirement = "other"),
+			[sig(TOOL, "requirement", "other", "release")],
 		],
 		[
 			"another identifier",
-			(r) => (item(r, FD).identifier = "fd2"),
-			[sig(FD, "identifier", "fd2", "fd")],
+			(r) => (item(r, TOOL).identifier = "yazi2"),
+			[sig(TOOL, "identifier", "yazi2", "yazi")],
 		],
 		[
 			"an entitlement the release lacks",
@@ -876,7 +876,7 @@ describe("a rehearsal", () => {
 				team: "none",
 				requirement: "other",
 			});
-		item(r, FD).identifier = `fd-${hash}`;
+		item(r, TOOL).identifier = `yazi-${hash}`;
 	};
 	const rehearsed = (edit: Edit = () => undefined) =>
 		rehearsalFindings(
@@ -891,14 +891,14 @@ describe("a rehearsal", () => {
 		expect(rehearsed()).toEqual([]);
 	});
 	test("fails on any other difference, as the signed copy would", () => {
-		expect(rehearsed((r) => (item(r, FD).flags = "adhoc"))).toEqual([
-			`unexpected signature difference sig:${FD}#flags (adhoc, release runtime)`,
+		expect(rehearsed((r) => (item(r, TOOL).flags = "adhoc"))).toEqual([
+			`unexpected signature difference sig:${TOOL}#flags (adhoc, release runtime)`,
 		]);
 		expect(rehearsed((r) => (item(r, "").entitlements.x = "y"))).toEqual([
 			"unexpected signature difference ent:#x (present, release absent)",
 		]);
-		expect(rehearsed((r) => (item(r, FD).identifier = "a.out"))).toEqual([
-			`unexpected signature difference sig:${FD}#identifier (a.out, release fd)`,
+		expect(rehearsed((r) => (item(r, TOOL).identifier = "a.out"))).toEqual([
+			`unexpected signature difference sig:${TOOL}#identifier (a.out, release yazi)`,
 		]);
 		expect(rehearsed((r) => (r.modes.archive = D))).toEqual([
 			"a file mode changed",
