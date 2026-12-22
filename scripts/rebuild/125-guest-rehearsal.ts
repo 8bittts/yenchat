@@ -208,6 +208,10 @@ function runRehearsal(run: string, folder: string, forbid: string[]): void {
 	if (!spec) throw new Error(`--run ${Object.keys(REHEARSALS).join("|")}`);
 	if (forbid.length === 0)
 		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
+	if (published().sha256 === "")
+		console.log(
+			"SKIP|guest-rehearsal|version.json names no sha256, so the archive is not compared with it",
+		);
 	const target = argValue("--ssh") ?? "";
 	const baseline =
 		argValue("--baseline") ?? (spec.from ? REHEARSAL_BASE : DEFAULT_BASELINE);

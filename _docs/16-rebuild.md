@@ -473,7 +473,10 @@ Use the base for nothing else, and delete it after the release; the certificate 
 | `ur-fresh` | No YEN and no developer tools | The shipped image installs and the app runs |
 
 - A script cannot press the button without an Accessibility grant, so the runs without a person set `auto-update = download` in the config, and the update installs at the next quit.
-- 1.313 opens the Accessibility prompt and the developer tools installer in a clean guest, and nothing answers them, so a run lists the dialogs after the old app's last quit and refuses only another owner or a new one after the update.
+- 1.313 opens the Accessibility prompt and the developer tools installer in a clean guest, and nothing answers them.
+  A run records the dialogs after the old app's last quit and fails there only on `SecurityAgent`, `CoreServicesUIAgent` and `Problem Reporter`, which an update can cause; after the update, any dialog of a new process fails.
+- After the update, a YEN window at layers 1 to 23 or 101 fails, because an alert has layer 8 and the Configuration Errors window has 101; the record names the owner, layer and size of each.
+- The delta or the full image may deliver the update, and `delivered` says which; `delta-then-full` fails, because then the delta did not apply and each 1.313 user downloads the whole app.
 - A sheet is a plain window to macOS, so the record names the size of each YEN window and the `--work` folder keeps a picture for a person to read; in a clone of `yen-ref-base`, Setup Assistant covers that picture.
 - `ur-click` prints what the person must do and waits 25 minutes: finish Setup Assistant, choose Check for Updates… and press Install and Relaunch.
 - `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.

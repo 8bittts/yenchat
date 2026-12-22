@@ -209,6 +209,10 @@ echo "marker=rh-pane-${label}"
 `;
 }
 
+/** Shell functions over what the server sent to Sparkle since the step's feed was set. */
+const SERVED = `served() { tail -n +$(( $(cat "${RH_DIR}/base.txt") + 1 )) "${RH_DIR}/requests.txt" | grep ' sparkle$' || true; }
+delivered() { served | awk '$2 ~ /[.]delta$/ {d=1} $2 ~ /[.]dmg$/ {f=1} END {print d && f ? "delta-then-full" : d ? "delta" : f ? "full" : "none"}'; }`;
+
 /**
  * Watch the app's updater until it has the update staged for the next quit,
  * until `seconds` passed since it asked for a file, or for `limit` seconds.
@@ -224,7 +228,8 @@ export function outcomeScript(
 	const log = `${RH_DIR}/sparkle-${label}.txt`;
 	return `set -e
 said() { grep -c "$1" "${log}" || true; }
-asked() { tail -n +$(( $(cat "${RH_DIR}/base.txt") + 1 )) "${RH_DIR}/requests.txt" | grep ' sparkle$' | grep -Ec "$1" || true; }
+${SERVED}
+asked() { served | grep -Ec "$1" || true; }
 staged=no
 start=$(date +%s)
 first=""
@@ -242,6 +247,7 @@ echo "outcome_seconds=$(( $(date +%s) - start ))"
 echo "feed_requests=$(asked ' feed 200 ')"
 echo "archive_requests=$(asked '\\.dmg 200 ')"
 echo "delta_requests=$(asked '\\.delta 200 ')"
+echo "delivered=$(delivered)"
 echo "signature_accepted=$(said 'EdDSA signature is correct')"
 echo "signature_refused=$(said 'EdDSA signature does not match')"
 echo "marker=rh-outcome-${label}"
@@ -273,6 +279,7 @@ export function personScript(
 ): string {
 	const build = buildOf(version);
 	return `set -e
+${SERVED}
 old=$(cat "${SV_DIR}/app-pid.txt")
 new=""
 start=$(date +%s)
@@ -287,24 +294,25 @@ echo "relaunched=$([ -n "$new" ] && echo yes || echo no)"
 test -n "$new"
 echo "app_count=$(pgrep -x yen | wc -l | tr -d ' ')"
 echo "app_executable=$(ps -o comm= -p "$new")"
+echo "delivered=$(delivered)"
 echo "$new" > "${SV_DIR}/app-pid.txt"
 echo "marker=rh-person"
 `;
 }
 
-/** What 1.313 opens at its first launch in a Mac with no developer tools and no Accessibility grant. */
-const OLD_APP_DIALOGS =
-	'universalAccessAuthWarn|Install Command Line Developer[^"]*';
-const SYSTEM_DIALOGS = `UserNotificationCenter|CoreServicesUIAgent|Problem Reporter|SecurityAgent|${OLD_APP_DIALOGS}`;
+/** Dialogs that a broken or refused update opens. */
+const UPDATE_DIALOGS = "SecurityAgent|CoreServicesUIAgent|Problem Reporter";
+/** macOS gives an owner's name in 30 characters, which cuts the installer's. */
+const SYSTEM_DIALOGS = `${UPDATE_DIALOGS}|UserNotificationCenter|universalAccessAuthWarn|Install Command Line Developer[^"]*`;
 
-/** The window layers from a floating panel to a modal alert, below the menu bar's. */
-const ABOVE = "[1-9]|1[0-9]|2[0-3]";
+/** The layers from a floating panel to a modal alert, and the one of the Configuration Errors window. */
+const ABOVE = "[1-9]|1[0-9]|2[0-3]|101";
 
 /**
  * List the windows on the screen. Counts the dialogs of the system, those
- * that are not the old app's known ones and, against the list of an earlier
- * step, those of a process that had none then. Counts YEN's windows too; a
- * sheet is one of them, so their sizes are printed.
+ * that an update can cause and, against the list of an earlier step, those of
+ * a process that had none then. Counts YEN's windows too; a sheet is one of
+ * them, so their sizes are printed.
  */
 export function windowsScript(label: string, since?: string): string {
 	need(LABEL.test(label), "label");
@@ -323,13 +331,14 @@ osascript -l JavaScript "${RUN_DIR}/windows.js" > "${list}"
 test "$(grep -c '"end":true' "${list}")" = 1
 app=$(pgrep -x yen | head -1 || true)
 own() { grep -E '"pid":'"\${app:-0}"',"layer":('"$1"'),' "${list}" || true; }
-sizes() { sed -E 's/.*"width":([0-9]+),"height":([0-9]+).*/\\1x\\2/' | paste -sd, -; }
+facts() { sed -E 's/.*"owner":"([^"]*)".*"layer":(-?[0-9]+),.*"width":([0-9]+),"height":([0-9]+).*/\\1:\\2:\\3x\\4/' | paste -sd, -; }
 echo "system_dialogs=$(${owners} "${list}" | wc -l | tr -d ' ')"
-echo "other_dialogs=$(${owners} "${list}" | grep -Evc ' (${OLD_APP_DIALOGS})$' || true)"
+echo "update_dialogs=$(${owners} "${list}" | grep -Ec ' (${UPDATE_DIALOGS})$' || true)"
+echo "dialogs=$(grep -E '"owner":"(${SYSTEM_DIALOGS})",' "${list}" | facts)"
 ${news}echo "app_windows=$(own 0 | grep -c . || true)"
-echo "app_window_sizes=$(own 0 | sizes)"
+echo "app_window_sizes=$(own 0 | facts | sed 's/[^,]*:0://g')"
 echo "app_dialogs=$(own "${ABOVE}" | grep -c . || true)"
-echo "app_dialog_sizes=$(own "${ABOVE}" | sizes)"
+echo "app_dialog_windows=$(own "${ABOVE}" | facts)"
 echo "marker=rh-windows-${label}"
 `;
 }
@@ -479,7 +488,7 @@ function afterwards(
 		name: "rh-windows-old",
 		script: windowsScript("old"),
 		seconds: 60,
-		want: { other_dialogs: "0" },
+		want: { update_dialogs: "0" },
 	};
 	return [
 		...(since === "old" ? [old] : []),
@@ -639,9 +648,8 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 	];
 	const session = spec.from !== OLD_RELEASE.version;
 	const patched = i.deltas.includes(buildOf(spec.from));
-	const viaFeed = patched
-		? { delta_requests: some }
-		: { archive_requests: some };
+	// A full image after a delta means that the delta did not apply.
+	const delivered = (v: string) => v === "full" || (patched && v === "delta");
 	const shipped = installed("new", "rh-archive");
 	if (run === "ur-click") {
 		return [
@@ -655,7 +663,12 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 						name: "rh-person",
 						script: personScript(i.version),
 						seconds: PERSON_SECONDS + 120,
-						want: { relaunched: "yes", app_count: "1", app_executable: EXE },
+						want: {
+							relaunched: "yes",
+							app_count: "1",
+							app_executable: EXE,
+							delivered,
+						},
 						person: CLICKS,
 					},
 					shipped,
@@ -701,7 +714,7 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 			1,
 			"shipped",
 			"shipped",
-			{ ...STAGED, ...viaFeed },
+			{ ...STAGED, delivered },
 			session ? live : [],
 		),
 		shipped,

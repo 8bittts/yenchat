@@ -121,6 +121,20 @@ function clone(programs: Record<string, string> = {}) {
 	};
 }
 
+/** What the updater did when the step's feed did what it is for. */
+function goodOutcome(name: string): Record<string, string> {
+	const refused = /wrongkey|short|cut/.test(name);
+	return {
+		staged: refused ? "no" : "yes",
+		feed_requests: "1",
+		archive_requests: "1",
+		delta_requests: "1",
+		delivered: name === "rh-outcome-shipped" ? "delta" : "full",
+		signature_accepted: refused ? "0" : "1",
+		signature_refused: "1",
+	};
+}
+
 /** What a run in which everything held prints. */
 function goodMarkers(name: string): Record<string, string> {
 	const bundle = {
@@ -154,21 +168,7 @@ function goodMarkers(name: string): Record<string, string> {
 			pane_version: "2.000",
 		};
 	if (name.startsWith("up-quit-")) return { ended_by: "quit" };
-	if (name.startsWith("rh-outcome-")) {
-		const refused = /wrongkey|short|cut/.test(name);
-		return {
-			staged: refused ? "no" : "yes",
-			feed_requests: "1",
-			archive_requests: "1",
-			delta_requests: "1",
-			delivered:
-				refused || name.endsWith("-full") || name.endsWith("-killed")
-					? "full"
-					: "delta",
-			signature_accepted: refused ? "0" : "1",
-			signature_refused: "1",
-		};
-	}
+	if (name.startsWith("rh-outcome-")) return goodOutcome(name);
 	const fixed: Record<string, Record<string, string>> = {
 		"rh-devtools": { developer_tools: "absent" },
 		"rh-server": { trusted: "yes", resolves: "1", feed_read: "whole" },
@@ -203,10 +203,13 @@ function record(
 		name: s.name,
 		markers: goodMarkers(s.name),
 	}));
-	if (run === "ur-old")
+	if (run === "ur-old") {
 		for (const s of steps)
 			if (s.name === "rh-installed-old")
 				s.markers.version = OLD_RELEASE.version;
+		for (const s of steps)
+			if (s.name === "rh-outcome-shipped") s.markers.delivered = "full";
+	}
 	change?.((step) => {
 		const found = steps.find((s) => s.name === step);
 		if (!found) throw new Error(`no ${step}`);
@@ -318,7 +321,7 @@ describe("the judge", () => {
 		["ur-controls", "rh-installed-killed", "manifest", "new"],
 		["ur-controls", "rh-installed-new", "manifest", "old"],
 		["ur-click", "rh-person", "app_count", "2"],
-		["ur-old", "rh-outcome-shipped", "archive_requests", "0"],
+		["ur-old", "rh-outcome-shipped", "delivered", "none"],
 		["ur-fresh", "rh-devtools", "developer_tools", "present"],
 	])("%s: %s %s=%s is a finding", (run, step, key, value) => {
 		const r = record(run, (at) => {
