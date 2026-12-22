@@ -134,6 +134,42 @@
 			"option-ext 0.2.0": {
 				"license": "MPL-2.0",
 				"note": "Project: https://github.com/soc/option-ext. The source code of this exact version, which yazi uses unchanged, is at https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate (SHA-256 04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d)."
+			},
+			"fortran syntax definition dcf4f24f1cec": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"fsharp syntax definition 9e4645c60858": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"ini syntax definition 8dd3e316ada5": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"jinja2 syntax definition 45355633d17e": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"less syntax definition d076a4dd416b": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"racket syntax definition 7df4479c0797": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"ssh-config syntax definition e1012e9f13c6": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"todo-txt syntax definition 071a004217f9": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
+			},
+			"verilog syntax definition c808811be7a9": {
+				"license": "none stated",
+				"statement": "The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list."
 			}
 		}
 	},

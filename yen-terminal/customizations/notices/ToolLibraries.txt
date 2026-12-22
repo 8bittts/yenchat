@@ -148,378 +148,378 @@ Components: 430
 - fnv 1.0.7; Apache-2.0 / MIT; text 88
 - foldhash 0.2.0; Zlib; text 89
 - form_urlencoded 1.2.2; MIT OR Apache-2.0; text 90
-- fortran syntax definition dcf4f24f1cec; none stated; no text
+- fortran syntax definition dcf4f24f1cec; none stated; text 91
   Source: https://github.com/315234/SublimeFortran
-- fsevent-sys 4.1.0; MIT; text 91
-- fsharp syntax definition 9e4645c60858; none stated; no text
+- fsevent-sys 4.1.0; MIT; text 92
+- fsharp syntax definition 9e4645c60858; none stated; text 91
   Source: https://github.com/hoest/sublimetext-fsharp
-- funty 2.0.0; MIT; text 92
-- futures 0.3.34; MIT OR Apache-2.0; text 93
-- futures-channel 0.3.34; MIT OR Apache-2.0; text 93
-- futures-core 0.3.34; MIT OR Apache-2.0; text 93
-- futures-executor 0.3.34; MIT OR Apache-2.0; text 93
-- futures-io 0.3.34; MIT OR Apache-2.0; text 93
-- futures-sink 0.3.34; MIT OR Apache-2.0; text 93
-- futures-task 0.3.34; MIT OR Apache-2.0; text 93
-- futures-util 0.3.34; MIT OR Apache-2.0; text 93
-- generic-array 0.14.9; MIT; text 94
-- generic-array 1.4.5; MIT; text 94
-- getrandom 0.2.17; MIT OR Apache-2.0; text 95
-- getrandom 0.4.3; MIT OR Apache-2.0; text 96
+- funty 2.0.0; MIT; text 93
+- futures 0.3.34; MIT OR Apache-2.0; text 94
+- futures-channel 0.3.34; MIT OR Apache-2.0; text 94
+- futures-core 0.3.34; MIT OR Apache-2.0; text 94
+- futures-executor 0.3.34; MIT OR Apache-2.0; text 94
+- futures-io 0.3.34; MIT OR Apache-2.0; text 94
+- futures-sink 0.3.34; MIT OR Apache-2.0; text 94
+- futures-task 0.3.34; MIT OR Apache-2.0; text 94
+- futures-util 0.3.34; MIT OR Apache-2.0; text 94
+- generic-array 0.14.9; MIT; text 95
+- generic-array 1.4.5; MIT; text 95
+- getrandom 0.2.17; MIT OR Apache-2.0; text 96
+- getrandom 0.4.3; MIT OR Apache-2.0; text 97
 - ghash 0.6.0; Apache-2.0 OR MIT; text 6
-- gif 0.14.2; MIT OR Apache-2.0; text 97
-- gimli 0.32.3; MIT OR Apache-2.0; text 98
+- gif 0.14.2; MIT OR Apache-2.0; text 98
+- gimli 0.32.3; MIT OR Apache-2.0; text 99
 - globset 0.4.20; Unlicense OR MIT; text 7, 8
-- glsl syntax definition 59a5f8a31203; Unlicense; text 99
+- glsl syntax definition 59a5f8a31203; Unlicense; text 100
   Source: https://github.com/euler0/sublime-glsl
-- gnuplot syntax definition 04743470ff90; MIT; text 100
+- gnuplot syntax definition 04743470ff90; MIT; text 101
   Source: https://github.com/hesstobi/sublime_gnuplot
-- graphql syntax definition 9b6f6d0a86d7; WTFPL; text 101
+- graphql syntax definition 9b6f6d0a86d7; WTFPL; text 102
   Source: https://github.com/dncrews/GraphQL-SublimeText3
-- groff syntax definition 651091c7e266; MIT; text 102
+- groff syntax definition 651091c7e266; MIT; text 103
   Source: https://github.com/carsonoid/sublime_man_page_support
-- group 0.14.0; MIT/Apache-2.0; text 103, 3
+- group 0.14.0; MIT/Apache-2.0; text 104, 3
 - half 2.7.1; MIT OR Apache-2.0; text 84
-- hashbrown 0.16.1; MIT OR Apache-2.0; text 104
-- hashbrown 0.17.1; MIT OR Apache-2.0; text 104
-- hex 0.4.3; MIT OR Apache-2.0; text 105
-- hex-literal 1.1.0; MIT OR Apache-2.0; text 106
-- hkdf 0.13.0; MIT OR Apache-2.0; text 107
-- hmac 0.13.0; MIT OR Apache-2.0; text 108
-- hosts syntax definition 21250a711765; MIT; text 109
+- hashbrown 0.16.1; MIT OR Apache-2.0; text 105
+- hashbrown 0.17.1; MIT OR Apache-2.0; text 105
+- hex 0.4.3; MIT OR Apache-2.0; text 106
+- hex-literal 1.1.0; MIT OR Apache-2.0; text 107
+- hkdf 0.13.0; MIT OR Apache-2.0; text 108
+- hmac 0.13.0; MIT OR Apache-2.0; text 109
+- hosts syntax definition 21250a711765; MIT; text 110
   Source: https://github.com/StormeHawke/sublime-hosts
-- http 1.5.0; MIT OR Apache-2.0; text 110
-- http-body 1.1.0; MIT; text 111
-- http-body-util 0.1.5; MIT; text 111
-- http-request-response syntax definition 93b93261bcd8; MIT; text 112
+- http 1.5.0; MIT OR Apache-2.0; text 111
+- http-body 1.1.0; MIT; text 112
+- http-body-util 0.1.5; MIT; text 112
+- http-request-response syntax definition 93b93261bcd8; MIT; text 113
   Source: https://github.com/keith-hall/http-request-response-syntax
-- httparse 1.10.1; MIT OR Apache-2.0; text 113
+- httparse 1.10.1; MIT OR Apache-2.0; text 114
 - hybrid-array 0.4.14; MIT OR Apache-2.0; text 45
-- hyper 1.11.1; MIT; text 114
-- hyper-rustls 0.27.9; Apache-2.0 OR ISC OR MIT; text 115
-- hyper-util 0.1.20; MIT; text 116
-- iana-time-zone 0.1.65; MIT OR Apache-2.0; text 117
-- icu_collections 2.3.0; Unicode-3.0; text 118
-- icu_locale_core 2.3.0; Unicode-3.0; text 118
-- icu_normalizer 2.3.0; Unicode-3.0; text 118
-- icu_normalizer_data 2.3.0; Unicode-3.0; text 118
-- icu_properties 2.3.0; Unicode-3.0; text 118
-- icu_properties_data 2.3.0; Unicode-3.0; text 118
-- icu_provider 2.3.1; Unicode-3.0; text 118
-- idna 1.1.0; MIT OR Apache-2.0; text 119
-- idna_adapter 1.2.2; Apache-2.0 OR MIT; text 120
+- hyper 1.11.1; MIT; text 115
+- hyper-rustls 0.27.9; Apache-2.0 OR ISC OR MIT; text 116
+- hyper-util 0.1.20; MIT; text 117
+- iana-time-zone 0.1.65; MIT OR Apache-2.0; text 118
+- icu_collections 2.3.0; Unicode-3.0; text 119
+- icu_locale_core 2.3.0; Unicode-3.0; text 119
+- icu_normalizer 2.3.0; Unicode-3.0; text 119
+- icu_normalizer_data 2.3.0; Unicode-3.0; text 119
+- icu_properties 2.3.0; Unicode-3.0; text 119
+- icu_properties_data 2.3.0; Unicode-3.0; text 119
+- icu_provider 2.3.1; Unicode-3.0; text 119
+- idna 1.1.0; MIT OR Apache-2.0; text 120
+- idna_adapter 1.2.2; Apache-2.0 OR MIT; text 121
 - image 0.25.10; MIT OR Apache-2.0; text 84
 - image-webp 0.2.4; MIT OR Apache-2.0; text 84
-- indexmap 2.14.1; Apache-2.0 OR MIT; text 121
-- ini syntax definition 8dd3e316ada5; none stated; no text
+- indexmap 2.14.1; Apache-2.0 OR MIT; text 122
+- ini syntax definition 8dd3e316ada5; none stated; text 91
   Source: https://github.com/clintberry/sublime-text-2-ini
-- inout 0.2.2; MIT OR Apache-2.0; text 122
+- inout 0.2.2; MIT OR Apache-2.0; text 123
 - internal-russh-num-bigint 0.5.0; MIT OR Apache-2.0; text 29
 - inventory 0.3.24; MIT OR Apache-2.0; text 3
-- ipnet 2.12.1; MIT OR Apache-2.0; text 123
+- ipnet 2.12.1; MIT OR Apache-2.0; text 124
 - is_terminal_polyfill 1.70.2; MIT OR Apache-2.0; text 11
 - itertools 0.14.0; MIT OR Apache-2.0; text 74
 - itertools 0.15.0; MIT OR Apache-2.0; text 74
 - itoa 1.0.18; MIT OR Apache-2.0; text 3
-- javascript syntax definition 2b3608cd8b55; MIT; text 124
+- javascript syntax definition 2b3608cd8b55; MIT; text 125
   Source: https://github.com/babel/babel-sublime
-- jinja2 syntax definition 45355633d17e; none stated; no text
+- jinja2 syntax definition 45355633d17e; none stated; text 91
   Source: https://github.com/Martin819/sublime-jinja2
-- jq syntax definition 687058289c1a; MIT; text 125
+- jq syntax definition 687058289c1a; MIT; text 126
   Source: https://github.com/zogwarg/SublimeJQ
-- jsonnet syntax definition e2c917ed7d60; Apache-2.0; text 126
+- jsonnet syntax definition e2c917ed7d60; Apache-2.0; text 127
   Source: https://github.com/gburiola/sublime-jsonnet-syntax
-- julia syntax definition 98233f96d482; MIT; text 127
+- julia syntax definition 98233f96d482; MIT; text 128
   Source: https://github.com/JuliaEditorSupport/Julia-sublime
-- kasuari 0.4.12; MIT OR Apache-2.0; text 128
-- keccak 0.2.2; Apache-2.0 OR MIT; text 129
-- kem 0.3.0; Apache-2.0 OR MIT; text 130, 58
-- kotlin syntax definition aeeed2780b04; Apache-2.0; text 131
+- kasuari 0.4.12; MIT OR Apache-2.0; text 129
+- keccak 0.2.2; Apache-2.0 OR MIT; text 130
+- kem 0.3.0; Apache-2.0 OR MIT; text 131, 58
+- kotlin syntax definition aeeed2780b04; Apache-2.0; text 132
   Source: https://github.com/vkostyukov/kotlin-sublime-package
-- lazy_static 1.5.0; MIT OR Apache-2.0; text 132
-- lean syntax definition 0696b292855c; Apache-2.0; text 133
+- lazy_static 1.5.0; MIT OR Apache-2.0; text 133
+- lean syntax definition 0696b292855c; Apache-2.0; text 134
   Source: https://github.com/leanprover/vscode-lean
-- lebe 0.5.3; BSD-3-Clause; text 134
-- less syntax definition d076a4dd416b; none stated; no text
+- lebe 0.5.3; BSD-3-Clause; text 135
+- less syntax definition d076a4dd416b; none stated; text 91
   Source: https://github.com/danro/LESS-sublime
-- libc 0.2.185; MIT OR Apache-2.0; text 135
-- libc 0.2.189; MIT OR Apache-2.0; text 135
-- libm 0.2.16; MIT; text 136
-- line-clipping 0.3.8; MIT OR Apache-2.0; text 137
-- litemap 0.8.3; Unicode-3.0; text 118
-- livescript syntax definition d82aeb737d48; MIT; text 138
+- libc 0.2.185; MIT OR Apache-2.0; text 136
+- libc 0.2.189; MIT OR Apache-2.0; text 136
+- libm 0.2.16; MIT; text 137
+- line-clipping 0.3.8; MIT OR Apache-2.0; text 138
+- litemap 0.8.3; Unicode-3.0; text 119
+- livescript syntax definition d82aeb737d48; MIT; text 139
   Source: https://github.com/ymeine/LiveScript.tmbundle
-- llvm syntax definition 274126faa9fe; MIT; text 139
+- llvm syntax definition 274126faa9fe; MIT; text 140
   Source: https://github.com/ioncodes/LLVM.tmBundle
-- lock_api 0.4.14; MIT OR Apache-2.0; text 140
+- lock_api 0.4.14; MIT OR Apache-2.0; text 141
 - log 0.4.34; MIT OR Apache-2.0; text 29
-- lru 0.18.3; MIT; text 141
-- Lua 5.5.1; MIT; text 142
-- matchers 0.2.0; MIT; text 143
-- md5 0.8.1; Apache-2.0 OR MIT; text 144
-- media-Wiki syntax definition 89c25d4fa6c6; MIT; text 145
+- lru 0.18.3; MIT; text 142
+- Lua 5.5.1; MIT; text 143
+- matchers 0.2.0; MIT; text 144
+- md5 0.8.1; Apache-2.0 OR MIT; text 145
+- media-Wiki syntax definition 89c25d4fa6c6; MIT; text 146
   Source: https://github.com/tosher/Mediawiker
 - memchr 2.7.6; Unlicense OR MIT; text 7, 8
 - memchr 2.8.3; Unlicense OR MIT; text 7, 8
-- miniz_oxide 0.8.9; MIT OR Zlib OR Apache-2.0; text 146
-- miniz_oxide 0.9.1; MIT OR Zlib OR Apache-2.0; text 146
-- mio 1.2.2; MIT; text 147
-- ml-kem 0.3.2; Apache-2.0 OR MIT; text 148
-- mlua 0.12.1; MIT; text 149
-- mlua-sys 0.12.0; MIT; text 149
-- module-lattice 0.2.3; Apache-2.0 OR MIT; text 148
-- moxcms 0.8.1; BSD-3-Clause OR Apache-2.0; text 150, 151
-- moxcms 0.9.0; BSD-3-Clause OR Apache-2.0; text 150, 151
-- nginx syntax definition f7a08a8c40ca; MIT; text 152
+- miniz_oxide 0.8.9; MIT OR Zlib OR Apache-2.0; text 147
+- miniz_oxide 0.9.1; MIT OR Zlib OR Apache-2.0; text 147
+- mio 1.2.2; MIT; text 148
+- ml-kem 0.3.2; Apache-2.0 OR MIT; text 149
+- mlua 0.12.1; MIT; text 150
+- mlua-sys 0.12.0; MIT; text 150
+- module-lattice 0.2.3; Apache-2.0 OR MIT; text 149
+- moxcms 0.8.1; BSD-3-Clause OR Apache-2.0; text 151, 152
+- moxcms 0.9.0; BSD-3-Clause OR Apache-2.0; text 151, 152
+- nginx syntax definition f7a08a8c40ca; MIT; text 153
   Source: https://github.com/heartshare/sublime-nginx
-- ninja syntax definition 25830aaec931; MIT; text 153
+- ninja syntax definition 25830aaec931; MIT; text 154
   Source: https://github.com/pope/SublimeNinja
-- nix 0.31.3; MIT; text 154
-- nix syntax definition 9032bd613746; MIT; text 155
+- nix 0.31.3; MIT; text 155
+- nix syntax definition 9032bd613746; MIT; text 156
   Source: https://github.com/wmertens/sublime-nix
-- nom 8.0.0; MIT; text 156
-- notify 8.2.0; CC0-1.0; text 157
-- notify-types 2.1.0; MIT OR Apache-2.0; text 158
-- nu-ansi-term 0.50.3; MIT; text 159
+- nom 8.0.0; MIT; text 157
+- notify 8.2.0; CC0-1.0; text 158
+- notify-types 2.1.0; MIT OR Apache-2.0; text 159
+- nu-ansi-term 0.50.3; MIT; text 160
 - num-bigint 0.4.8; MIT OR Apache-2.0; text 29
 - num-complex 0.4.6; MIT OR Apache-2.0; text 29
-- num-conv 0.2.2; MIT OR Apache-2.0; text 160
+- num-conv 0.2.2; MIT OR Apache-2.0; text 161
 - num-integer 0.1.47; MIT OR Apache-2.0; text 29
 - num-traits 0.2.19; MIT OR Apache-2.0; text 29
-- nvim-web-devicons icon table; MIT; text 161
-- objc2 0.6.4; MIT; text 162, 84
+- nvim-web-devicons icon table; MIT; text 162
+- objc2 0.6.4; MIT; text 163, 84
   The project names the MIT license and publishes no copyright line; the second text is the standard one.
-- objc2-encode 4.1.0; MIT; text 162, 84
+- objc2-encode 4.1.0; MIT; text 163, 84
   The project names the MIT license and publishes no copyright line; the second text is the standard one.
-- objc2-foundation 0.3.2; MIT; text 162, 84
+- objc2-foundation 0.3.2; MIT; text 163, 84
   The project names the MIT license and publishes no copyright line; the second text is the standard one.
-- object 0.37.3; Apache-2.0 OR MIT; text 163
-- official syntax definition 0a97be539c27; LicenseRef-Sublime-Packages; text 164, 3, 165, 166
+- object 0.37.3; Apache-2.0 OR MIT; text 164
+- official syntax definition 0a97be539c27; LicenseRef-Sublime-Packages; text 165, 3, 166, 167
   Source: https://github.com/sublimehq/Packages
 - once_cell 1.21.4; MIT OR Apache-2.0; text 3
-- onig 6.5.3; MIT; text 167
-- onig_sys 69.9.3; MIT; text 168, 169
-- option-ext 0.2.0; MPL-2.0; text 170
+- onig 6.5.3; MIT; text 168
+- onig_sys 69.9.3; MIT; text 169, 170
+- option-ext 0.2.0; MPL-2.0; text 171
   Project: https://github.com/soc/option-ext. The source code of this exact version, which yazi uses unchanged, is at https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate (SHA-256 04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d).
-- ordered-float 2.10.1; MIT; text 171
-- ordered-float 5.5.0; MIT; text 171
-- org-mode syntax definition bb6e5d848151; BSD-2-Clause; text 172
+- ordered-float 2.10.1; MIT; text 172
+- ordered-float 5.5.0; MIT; text 172
+- org-mode syntax definition bb6e5d848151; BSD-2-Clause; text 173
   Source: https://github.com/jezcope/Org.tmbundle
 - p256 0.14.0; Apache-2.0 OR MIT; text 76
-- p384 0.14.0; Apache-2.0 OR MIT; text 173
+- p384 0.14.0; Apache-2.0 OR MIT; text 174
 - p521 0.14.0; Apache-2.0 OR MIT; text 76
-- palette 0.7.7; MIT OR Apache-2.0; text 174
-- palette_math 0.7.7; MIT OR Apache-2.0; text 174
-- parking 2.2.1; Apache-2.0 OR MIT; text 3, 175
-- parking_lot 0.12.5; MIT OR Apache-2.0; text 140
-- parking_lot_core 0.9.12; MIT OR Apache-2.0; text 140
-- pbkdf2 0.13.0; MIT OR Apache-2.0; text 176
-- pem-rfc7468 1.0.0; Apache-2.0 OR MIT; text 177
-- percent-encoding 2.3.2; MIT OR Apache-2.0; text 119
+- palette 0.7.7; MIT OR Apache-2.0; text 175
+- palette_math 0.7.7; MIT OR Apache-2.0; text 175
+- parking 2.2.1; Apache-2.0 OR MIT; text 3, 176
+- parking_lot 0.12.5; MIT OR Apache-2.0; text 141
+- parking_lot_core 0.9.12; MIT OR Apache-2.0; text 141
+- pbkdf2 0.13.0; MIT OR Apache-2.0; text 177
+- pem-rfc7468 1.0.0; Apache-2.0 OR MIT; text 178
+- percent-encoding 2.3.2; MIT OR Apache-2.0; text 120
 - pin-project-lite 0.2.17; Apache-2.0 OR MIT; text 3
-- pkcs1 0.8.0-rc.4; Apache-2.0 OR MIT; text 177
+- pkcs1 0.8.0-rc.4; Apache-2.0 OR MIT; text 178
 - pkcs5 0.8.1; Apache-2.0 OR MIT; text 14
 - pkcs8 0.11.0; Apache-2.0 OR MIT; text 49
-- plist 1.10.0; MIT; text 178
-- png 0.18.1; MIT OR Apache-2.0; text 179
-- poly1305 0.9.1; Apache-2.0 OR MIT; text 180
+- plist 1.10.0; MIT; text 179
+- png 0.18.1; MIT OR Apache-2.0; text 180
+- poly1305 0.9.1; Apache-2.0 OR MIT; text 181
 - polyval 0.7.3; Apache-2.0 OR MIT; text 6
-- potential_utf 0.1.6; Unicode-3.0; text 118
-- powerfmt 0.2.0; MIT OR Apache-2.0; text 181
-- powershell syntax definition c0372a1d2df1; MIT; text 182, 183
+- potential_utf 0.1.6; Unicode-3.0; text 119
+- powerfmt 0.2.0; MIT OR Apache-2.0; text 182
+- powershell syntax definition c0372a1d2df1; MIT; text 183, 184
   Source: https://github.com/PowerShell/EditorSyntax
-- primefield 0.14.0; Apache-2.0 OR MIT; text 148
-- primeorder 0.14.0; Apache-2.0 OR MIT; text 184
-- protobuf syntax definition fb556884b671; MIT; text 185
+- primefield 0.14.0; Apache-2.0 OR MIT; text 149
+- primeorder 0.14.0; Apache-2.0 OR MIT; text 185
+- protobuf syntax definition fb556884b671; MIT; text 186
   Source: https://github.com/VcamX/protobuf-syntax-highlighting
-- pulp 0.22.3; MIT; text 186
-- pulp-wasm-simd-flag 0.1.1; MIT; text 186
-- puppet syntax definition 2a224343d215; MIT; text 187
+- pulp 0.22.3; MIT; text 187
+- pulp-wasm-simd-flag 0.1.1; MIT; text 187
+- puppet syntax definition 2a224343d215; MIT; text 188
   Source: https://github.com/russCloak/SublimePuppet
-- purescript syntax definition 5acebc185036; Unlicense; text 188, 189
+- purescript syntax definition 5acebc185036; Unlicense; text 189, 190
   Source: https://github.com/tellnobody1/sublime-purescript-syntax
-- pxfm 0.1.30; BSD-3-Clause OR Apache-2.0; text 150, 151
-- qml syntax definition fdef17dbf8ef; MIT; text 190
+- pxfm 0.1.30; BSD-3-Clause OR Apache-2.0; text 151, 152
+- qml syntax definition fdef17dbf8ef; MIT; text 191
   Source: https://github.com/skozlovf/Sublime-QML
-- qoi 0.4.1; MIT/Apache-2.0; text 191
-- quantette 0.6.0; MIT OR Apache-2.0; text 192
-- quick-error 2.0.1; MIT/Apache-2.0; text 193
-- quick-xml 0.41.0; MIT; text 194
-- racket syntax definition 7df4479c0797; none stated; no text
+- qoi 0.4.1; MIT/Apache-2.0; text 192
+- quantette 0.6.0; MIT OR Apache-2.0; text 193
+- quick-error 2.0.1; MIT/Apache-2.0; text 194
+- quick-xml 0.41.0; MIT; text 195
+- racket syntax definition 7df4479c0797; none stated; text 91
   Source: https://github.com/follesoe/sublime-racket
-- radium 0.7.0; MIT; text 195
-- rand 0.10.2; MIT OR Apache-2.0; text 196, 197
-- rand_core 0.10.1; MIT OR Apache-2.0; text 198, 199
-- ratatui-core 0.1.2; MIT; text 200
-- ratatui-widgets 0.3.2; MIT; text 200
-- reborrow 0.5.5; MIT; text 201
+- radium 0.7.0; MIT; text 196
+- rand 0.10.2; MIT OR Apache-2.0; text 197, 198
+- rand_core 0.10.1; MIT OR Apache-2.0; text 199, 200
+- ratatui-core 0.1.2; MIT; text 201
+- ratatui-widgets 0.3.2; MIT; text 201
+- reborrow 0.5.5; MIT; text 202
 - ref-cast 1.0.27; MIT OR Apache-2.0; text 3
 - regex 1.13.1; MIT OR Apache-2.0; text 29
 - regex-automata 0.4.18; MIT OR Apache-2.0; text 29
-- regex-syntax 0.8.11; MIT OR Apache-2.0; text 29, 202
-- reqwest 0.13.4; MIT OR Apache-2.0; text 203
+- regex-syntax 0.8.11; MIT OR Apache-2.0; text 29, 203
+- reqwest 0.13.4; MIT OR Apache-2.0; text 204
 - rfc6979 0.6.0; Apache-2.0 OR MIT; text 72
-- ring 0.17.14; Apache-2.0 AND ISC; text 204, 205, 206, 61, 207, 208
-- robot syntax definition fcd3323b5631; MIT; text 209
+- ring 0.17.14; Apache-2.0 AND ISC; text 205, 206, 207, 61, 208, 209
+- robot syntax definition fcd3323b5631; MIT; text 210
   Source: https://github.com/andriyko/sublime-robot-framework-assistant
 - rsa 0.10.0-rc.18; MIT OR Apache-2.0; text 3
 - russh 0.63.1; Apache-2.0; text 61
 - russh-cryptovec 0.62.0; Apache-2.0; text 61
 - russh-util 0.52.0; Apache-2.0; text 61
-- Rust compiler-builtins 1.98.0; MIT AND Apache-2.0 WITH LLVM-exception; text 210
-- Rust standard library 1.98.0; MIT OR Apache-2.0; text 211, 212
+- Rust compiler-builtins 1.98.0; MIT AND Apache-2.0 WITH LLVM-exception; text 211
+- Rust standard library 1.98.0; MIT OR Apache-2.0; text 212, 213
 - rustc-demangle 0.1.27; MIT/Apache-2.0; text 40
 - rustc-hash 2.1.3; Apache-2.0 OR MIT; text 3
-- rustix 1.1.4; Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; text 213, 3
-- rustls 0.23.43; Apache-2.0 OR ISC OR MIT; text 115
-- rustls-pki-types 1.15.1; MIT OR Apache-2.0; text 214
-- rustls-platform-verifier 0.7.0; MIT OR Apache-2.0; text 215
-- rustls-webpki 0.103.15; ISC; text 216
-- salsa20 0.11.0; MIT OR Apache-2.0; text 217
-- same-file 1.0.6; Unlicense/MIT; text 7, 218
-- sass syntax definition 3553dedfcf86; MIT; text 219
+- rustix 1.1.4; Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; text 214, 3
+- rustls 0.23.43; Apache-2.0 OR ISC OR MIT; text 116
+- rustls-pki-types 1.15.1; MIT OR Apache-2.0; text 215
+- rustls-platform-verifier 0.7.0; MIT OR Apache-2.0; text 216
+- rustls-webpki 0.103.15; ISC; text 217
+- salsa20 0.11.0; MIT OR Apache-2.0; text 218
+- same-file 1.0.6; Unlicense/MIT; text 7, 219
+- sass syntax definition 3553dedfcf86; MIT; text 220
   Source: https://github.com/braver/SublimeSass
-- scopeguard 1.2.0; MIT OR Apache-2.0; text 220
+- scopeguard 1.2.0; MIT OR Apache-2.0; text 221
 - scrypt 0.12.0; MIT OR Apache-2.0; text 14
 - sec1 0.8.1; Apache-2.0 OR MIT; text 14
-- security-framework 3.7.0; MIT OR Apache-2.0; text 221
-- security-framework-sys 2.17.0; MIT OR Apache-2.0; text 221
+- security-framework 3.7.0; MIT OR Apache-2.0; text 222
+- security-framework-sys 2.17.0; MIT OR Apache-2.0; text 222
 - serde 1.0.229; MIT OR Apache-2.0; text 3
 - serde_core 1.0.229; MIT OR Apache-2.0; text 3
 - serde_json 1.0.151; MIT OR Apache-2.0; text 3
 - serde_spanned 1.1.1; MIT OR Apache-2.0; text 11
 - serde_with 3.22.0; MIT OR Apache-2.0; text 74
-- serde-value 0.7.0; MIT; text 222
-- sha1 0.11.0; MIT OR Apache-2.0; text 223
-- sha2 0.11.0; MIT OR Apache-2.0; text 223
-- sha3 0.11.0; MIT OR Apache-2.0; text 224
-- sha3 0.12.0; MIT OR Apache-2.0; text 224
-- sharded-slab 0.1.7; MIT; text 143
-- signal-hook 0.4.4; MIT OR Apache-2.0; text 225
-- signal-hook-registry 1.4.8; MIT OR Apache-2.0; text 225
-- signal-hook-tokio 0.4.0; MIT OR Apache-2.0; text 225
+- serde-value 0.7.0; MIT; text 223
+- sha1 0.11.0; MIT OR Apache-2.0; text 224
+- sha2 0.11.0; MIT OR Apache-2.0; text 224
+- sha3 0.11.0; MIT OR Apache-2.0; text 225
+- sha3 0.12.0; MIT OR Apache-2.0; text 225
+- sharded-slab 0.1.7; MIT; text 144
+- signal-hook 0.4.4; MIT OR Apache-2.0; text 226
+- signal-hook-registry 1.4.8; MIT OR Apache-2.0; text 226
+- signal-hook-tokio 0.4.0; MIT OR Apache-2.0; text 226
 - signature 3.0.0; Apache-2.0 OR MIT; text 72
-- simd-adler32 0.3.10; MIT; text 226
+- simd-adler32 0.3.10; MIT; text 227
 - simdutf8 0.1.5; MIT OR Apache-2.0; text 84
-- slab 0.4.12; MIT; text 227
-- slim syntax definition 3b1441f89fde; MIT; text 228
+- slab 0.4.12; MIT; text 228
+- slim syntax definition 3b1441f89fde; MIT; text 229
   Source: https://github.com/slim-template/ruby-slim.tmbundle
-- sls syntax definition f8a8cf90b118; Apache-2.0; text 229, 61
+- sls syntax definition f8a8cf90b118; Apache-2.0; text 230, 61
   Source: https://github.com/saltstack/sublime-text
-- smallvec 1.15.2; MIT OR Apache-2.0; text 230
+- smallvec 1.15.2; MIT OR Apache-2.0; text 231
 - socket2 0.6.5; MIT OR Apache-2.0; text 40
 - spki 0.8.0; Apache-2.0 OR MIT; text 14
-- sponge-cursor 0.1.0; MIT OR Apache-2.0; text 231
+- sponge-cursor 0.1.0; MIT OR Apache-2.0; text 232
 - ssh-cipher 0.3.0; Apache-2.0 OR MIT; text 51
-- ssh-config syntax definition e1012e9f13c6; none stated; no text
+- ssh-config syntax definition e1012e9f13c6; none stated; text 91
   Source: https://github.com/robballou/sublimetext-sshconfig
 - ssh-encoding 0.3.0; Apache-2.0 OR MIT; text 14
 - ssh-key 0.7.0-rc.11; Apache-2.0 OR MIT; text 14
-- stable_deref_trait 1.2.1; MIT OR Apache-2.0; text 232
-- static_assertions 1.1.0; MIT OR Apache-2.0; text 233
-- strace syntax definition 3ec51e0bca39; MIT; text 234
+- stable_deref_trait 1.2.1; MIT OR Apache-2.0; text 233
+- static_assertions 1.1.0; MIT OR Apache-2.0; text 234
+- strace syntax definition 3ec51e0bca39; MIT; text 235
   Source: https://github.com/djuretic/SublimeStrace
-- strsim 0.11.1; MIT; text 235
-- strum 0.27.2; MIT; text 236
-- strum 0.28.0; MIT; text 236
-- stylus syntax definition 30908e3b5757; MIT; text 237
+- strsim 0.11.1; MIT; text 236
+- strum 0.27.2; MIT; text 237
+- strum 0.28.0; MIT; text 237
+- stylus syntax definition 30908e3b5757; MIT; text 238
   Source: https://github.com/billymoon/Stylus
-- subtle 2.6.1; BSD-3-Clause; text 238
-- svelte syntax definition 16808be787bb; MIT; text 239
+- subtle 2.6.1; BSD-3-Clause; text 239
+- svelte syntax definition 16808be787bb; MIT; text 240
   Source: https://github.com/corneliusio/svelte-sublime
-- swift syntax definition fef17119ceef; MIT; text 240
+- swift syntax definition fef17119ceef; MIT; text 241
   Source: https://github.com/quiqueg/Swift-Sublime-Package
-- symlink 0.1.0; MIT/Apache-2.0; text 241, 242
-- sync_wrapper 1.0.2; Apache-2.0; text 133
-- syntect 5.3.0; MIT; text 243
-- systemveri-log syntax definition 7eca705e87f8; Apache-2.0; text 244
+- symlink 0.1.0; MIT/Apache-2.0; text 242, 243
+- sync_wrapper 1.0.2; Apache-2.0; text 134
+- syntect 5.3.0; MIT; text 244
+- systemveri-log syntax definition 7eca705e87f8; Apache-2.0; text 245
   Source: https://github.com/TheClams/SystemVerilog
-- tap 1.0.1; MIT; text 245
-- terraform syntax definition 7faec10b4057; MIT; text 246
+- tap 1.0.1; MIT; text 246
+- terraform syntax definition 7faec10b4057; MIT; text 247
   Source: https://github.com/alexlouden/Terraform.tmLanguage
 - thiserror 1.0.69; MIT OR Apache-2.0; text 3
 - thiserror 2.0.20; MIT OR Apache-2.0; text 3
-- thread_local 1.1.10; MIT OR Apache-2.0; text 140
-- tiff 0.11.3; MIT; text 247
-- time 0.3.55; MIT OR Apache-2.0; text 248
-- time-core 0.1.9; MIT OR Apache-2.0; text 248
-- tinystr 0.8.4; Unicode-3.0; text 118
+- thread_local 1.1.10; MIT OR Apache-2.0; text 141
+- tiff 0.11.3; MIT; text 248
+- time 0.3.55; MIT OR Apache-2.0; text 249
+- time-core 0.1.9; MIT OR Apache-2.0; text 249
+- tinystr 0.8.4; Unicode-3.0; text 119
 - tinyvec 1.12.0; Zlib OR Apache-2.0 OR MIT; text 3
-- tinyvec_macros 0.1.1; MIT OR Apache-2.0 OR Zlib; text 249
-- todo-txt syntax definition 071a004217f9; none stated; no text
+- tinyvec_macros 0.1.1; MIT OR Apache-2.0 OR Zlib; text 250
+- todo-txt syntax definition 071a004217f9; none stated; text 91
   Source: https://github.com/dertuxmalwieder/SublimeTodoTxt
-- tokio 1.53.1; MIT; text 250
-- tokio-rustls 0.26.4; MIT OR Apache-2.0; text 251
-- tokio-stream 0.1.19; MIT; text 250
-- tokio-util 0.7.19; MIT; text 250
+- tokio 1.53.1; MIT; text 251
+- tokio-rustls 0.26.4; MIT OR Apache-2.0; text 252
+- tokio-stream 0.1.19; MIT; text 251
+- tokio-util 0.7.19; MIT; text 251
 - toml 1.1.4+spec-1.1.0; MIT OR Apache-2.0; text 11
-- toml syntax definition fd0bf3e5d6c9; MIT; text 252
+- toml syntax definition fd0bf3e5d6c9; MIT; text 253
   Source: https://github.com/jasonwilliams/sublime_toml_highlighting
 - toml_datetime 1.1.1+spec-1.1.0; MIT OR Apache-2.0; text 11
 - toml_parser 1.1.3+spec-1.1.0; MIT OR Apache-2.0; text 11
 - toml_writer 1.1.2+spec-1.1.0; MIT OR Apache-2.0; text 11
-- tower 0.5.3; MIT; text 253
-- tower-http 0.6.11; MIT; text 254
-- tower-layer 0.3.3; MIT; text 253
-- tower-service 0.3.3; MIT; text 253
-- tracing 0.1.44; MIT; text 255
-- tracing-appender 0.2.5; MIT; text 255
-- tracing-core 0.1.36; MIT; text 255, 256
-- tracing-log 0.2.0; MIT; text 255
-- tracing-subscriber 0.3.23; MIT; text 255
-- trash 5.2.6; MIT; text 257
-- try-lock 0.2.5; MIT; text 258
-- twig syntax definition aedf955eba97; BSD-3-Clause; text 259
+- tower 0.5.3; MIT; text 254
+- tower-http 0.6.11; MIT; text 255
+- tower-layer 0.3.3; MIT; text 254
+- tower-service 0.3.3; MIT; text 254
+- tracing 0.1.44; MIT; text 256
+- tracing-appender 0.2.5; MIT; text 256
+- tracing-core 0.1.36; MIT; text 256, 257
+- tracing-log 0.2.0; MIT; text 256
+- tracing-subscriber 0.3.23; MIT; text 256
+- trash 5.2.6; MIT; text 258
+- try-lock 0.2.5; MIT; text 259
+- twig syntax definition aedf955eba97; BSD-3-Clause; text 260
   Source: https://github.com/Anomareh/PHP-Twig.tmbundle
-- twox-hash 2.1.4; MIT; text 260
+- twox-hash 2.1.4; MIT; text 261
 - typed-builder 0.23.2; MIT OR Apache-2.0; text 3
 - typed-path 0.12.3; MIT OR Apache-2.0; text 3
 - typeid 1.0.3; MIT OR Apache-2.0; text 3
-- typenum 1.20.1; MIT OR Apache-2.0; text 261, 262
-- typescript syntax definition 90441845a32e; Apache-2.0; text 126
+- typenum 1.20.1; MIT OR Apache-2.0; text 262, 263
+- typescript syntax definition 90441845a32e; Apache-2.0; text 127
   Source: https://github.com/Microsoft/TypeScript-Sublime-Plugin
-- unicode-normalization 0.1.25; MIT OR Apache-2.0; text 263, 98
-- unicode-segmentation 1.13.3; MIT OR Apache-2.0; text 263, 98
-- unicode-truncate 2.0.1; MIT OR Apache-2.0; text 263, 264
-- unicode-width 0.2.2; MIT OR Apache-2.0; text 263, 98
-- universal-hash 0.6.1; MIT OR Apache-2.0; text 265
-- untrusted 0.9.0; ISC; text 266
-- url 2.5.8; MIT OR Apache-2.0; text 119
-- utf8_iter 1.0.4; Apache-2.0 OR MIT; text 267, 268
-- utf8parse 0.2.2; Apache-2.0 OR MIT; text 269
-- uzers 0.12.2; MIT; text 270
-- varlink syntax definition 04f30d4b8312; MIT; text 271
+- unicode-normalization 0.1.25; MIT OR Apache-2.0; text 264, 99
+- unicode-segmentation 1.13.3; MIT OR Apache-2.0; text 264, 99
+- unicode-truncate 2.0.1; MIT OR Apache-2.0; text 264, 265
+- unicode-width 0.2.2; MIT OR Apache-2.0; text 264, 99
+- universal-hash 0.6.1; MIT OR Apache-2.0; text 266
+- untrusted 0.9.0; ISC; text 267
+- url 2.5.8; MIT OR Apache-2.0; text 120
+- utf8_iter 1.0.4; Apache-2.0 OR MIT; text 268, 269
+- utf8parse 0.2.2; Apache-2.0 OR MIT; text 270
+- uzers 0.12.2; MIT; text 271
+- varlink syntax definition 04f30d4b8312; MIT; text 272
   Source: https://github.com/varlink/syntax-highlight-varlink
-- verilog syntax definition c808811be7a9; none stated; no text
+- verilog syntax definition c808811be7a9; none stated; text 91
   Source: https://github.com/pro711/sublime-verilog
-- viml syntax definition ee85822cbed1; MIT; text 272
+- viml syntax definition ee85822cbed1; MIT; text 273
   Source: https://github.com/SalGnt/Sublime-VimL
-- vue syntax definition 6eb71bc6bba5; MIT; text 273
+- vue syntax definition 6eb71bc6bba5; MIT; text 274
   Source: https://github.com/vuejs/vue-syntax-highlight
 - walkdir 2.5.0; Unlicense/MIT; text 7, 8
-- want 0.3.1; MIT; text 274
-- weezl 0.1.12; MIT OR Apache-2.0; text 275
-- wide 1.7.0; Zlib OR Apache-2.0 OR MIT; text 276
+- want 0.3.1; MIT; text 275
+- weezl 0.1.12; MIT OR Apache-2.0; text 276
+- wide 1.7.0; Zlib OR Apache-2.0 OR MIT; text 277
 - winnow 1.0.4; MIT; text 3
-- wnaf 0.14.0; Apache-2.0 OR MIT; text 277
-- writeable 0.6.4; Unicode-3.0; text 118
+- wnaf 0.14.0; Apache-2.0 OR MIT; text 278
+- writeable 0.6.4; Unicode-3.0; text 119
 - wyz 0.5.1; MIT; text 30
-- yazi-prebuilt 0.1.0; MIT; text 278
+- yazi-prebuilt 0.1.0; MIT; text 279
   The crate names the MIT license and carries no text; the text is the one its author ships with yazi.
 - yazi-sftp, from russh-sftp; Apache-2.0; text 61
-- yazi-term, from termina; MIT; text 279
-- yoke 0.8.3; Unicode-3.0; text 118
-- zerocopy 0.8.56; BSD-2-Clause OR Apache-2.0 OR MIT; text 280, 281
-- zerofrom 0.1.8; Unicode-3.0; text 118
-- zeroize 1.9.0; Apache-2.0 OR MIT; text 129
-- zerotrie 0.2.5; Unicode-3.0; text 118
-- zerovec 0.11.8; Unicode-3.0; text 118
-- zig syntax definition 1a4a38445fec; MIT; text 282
+- yazi-term, from termina; MIT; text 280
+- yoke 0.8.3; Unicode-3.0; text 119
+- zerocopy 0.8.56; BSD-2-Clause OR Apache-2.0 OR MIT; text 281, 282
+- zerofrom 0.1.8; Unicode-3.0; text 119
+- zeroize 1.9.0; Apache-2.0 OR MIT; text 130
+- zerotrie 0.2.5; Unicode-3.0; text 119
+- zerovec 0.11.8; Unicode-3.0; text 119
+- zig syntax definition 1a4a38445fec; MIT; text 283
   Source: https://github.com/ziglang/sublime-zig-language
 - zmij 1.0.23; MIT; text 3
-- zune-core 0.5.3; MIT OR Apache-2.0 OR Zlib; text 283
-- zune-inflate 0.2.54; MIT OR Apache-2.0 OR Zlib; text 284
-- zune-jpeg 0.5.15; MIT OR Apache-2.0 OR Zlib; text 283
+- zune-core 0.5.3; MIT OR Apache-2.0 OR Zlib; text 284
+- zune-inflate 0.2.54; MIT OR Apache-2.0 OR Zlib; text 285
+- zune-jpeg 0.5.15; MIT OR Apache-2.0 OR Zlib; text 284
 
 === zmx
 Pinned: upstream_version=v1.0.2
@@ -529,10 +529,10 @@ Components: 6
 
 - Highway; Apache-2.0; ThirdPartyComponents.txt: Highway
 - simdutf; MIT; ThirdPartyComponents.txt: simdutf
-- translate-c helpers 2.0.2; MIT; text 285
+- translate-c helpers 2.0.2; MIT; text 286
 - uucode; MIT AND Unicode-3.0; ThirdPartyComponents.txt: uucode
 - Wuffs; Apache-2.0 OR MIT; ThirdPartyComponents.txt: Wuffs
-- Zig standard library and compiler runtime 0.17.0; MIT; text 285
+- Zig standard library and compiler runtime 0.17.0; MIT; text 286
 
 === Text 1
 
@@ -3778,6 +3778,10 @@ DEALINGS IN THE SOFTWARE.
 
 === Text 91
 
+The project states no license at this revision. YEN does not change the definition; it is part of the yazi release, and its source address is in the list.
+
+=== Text 92
+
 The MIT License (MIT)
 
 Copyright (c) 2015 Pierre Baillet
@@ -3800,7 +3804,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 92
+=== Text 93
 
 MIT License
 
@@ -3824,7 +3828,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 93
+=== Text 94
 
 Copyright (c) 2016 Alex Crichton
 Copyright (c) 2017 The Tokio Authors
@@ -3853,7 +3857,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 94
+=== Text 95
 
 The MIT License (MIT)
 
@@ -3877,7 +3881,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 95
+=== Text 96
 
 Copyright (c) 2018-2024 The rust-random Project Developers
 Copyright (c) 2014 The Rust Project Developers
@@ -3906,7 +3910,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 96
+=== Text 97
 
 Copyright (c) 2018-2026 The rust-random Project Developers
 Copyright (c) 2014 The Rust Project Developers
@@ -3935,7 +3939,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 97
+=== Text 98
 
 The MIT License (MIT)
 
@@ -3959,7 +3963,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 98
+=== Text 99
 
 Copyright (c) 2015 The Rust Project Developers
 
@@ -3987,7 +3991,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 99
+=== Text 100
 
 This is free and unencumbered software released into the public domain.
 
@@ -4014,7 +4018,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org/>
 
-=== Text 100
+=== Text 101
 
 The MIT License (MIT)
 
@@ -4038,7 +4042,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 101
+=== Text 102
 
 DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
                     Version 2, December 2004
@@ -4054,7 +4058,7 @@ DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
 
   0. You just DO WHAT THE FUCK YOU WANT TO.
 
-=== Text 102
+=== Text 103
 
 The MIT License (MIT)
 
@@ -4077,7 +4081,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 103
+=== Text 104
 
 Copyrights in the "group" library are retained by their contributors. No
 copyright assignment is required to contribute to the "group" library.
@@ -4094,7 +4098,7 @@ submitted for inclusion in the work by you, as defined in the Apache-2.0
 license, shall be dual licensed as above, without any additional terms or
 conditions.
 
-=== Text 104
+=== Text 105
 
 Copyright (c) 2016 Amanieu d'Antras
 
@@ -4122,7 +4126,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 105
+=== Text 106
 
 Copyright (c) 2013-2014 The Rust Project Developers.
 Copyright (c) 2015-2020 The rust-hex Developers
@@ -4145,7 +4149,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 106
+=== Text 107
 
 Copyright (c) 2018-2025 The RustCrypto Project Developers
 Copyright (c) 2018 Artyom Pavlov
@@ -4174,7 +4178,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 107
+=== Text 108
 
 Copyright (c) 2015-2018 Vlad Filippov
 Copyright (c) 2018-2021 RustCrypto Developers
@@ -4203,7 +4207,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 108
+=== Text 109
 
 Copyright (c) 2017 Artyom Pavlov
 
@@ -4231,7 +4235,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 109
+=== Text 110
 
 MIT License (MIT)
 =====================
@@ -4258,7 +4262,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 110
+=== Text 111
 
 Copyright (c) 2017 http-rs authors
 
@@ -4286,7 +4290,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 111
+=== Text 112
 
 Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors
 
@@ -4314,7 +4318,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 112
+=== Text 113
 
 MIT License
 
@@ -4338,7 +4342,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 113
+=== Text 114
 
 Copyright (c) 2015-2025 Sean McArthur
 
@@ -4360,7 +4364,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 114
+=== Text 115
 
 Copyright (c) 2014-2026 Sean McArthur
 
@@ -4382,7 +4386,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 115
+=== Text 116
 
 Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
 
@@ -4410,7 +4414,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 116
+=== Text 117
 
 Copyright (c) 2023-2025 Sean McArthur
 
@@ -4432,7 +4436,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 117
+=== Text 118
 
 Copyright (c) 2020 Andrew D. Straw
 
@@ -4460,7 +4464,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 118
+=== Text 119
 
 UNICODE LICENSE V3
 
@@ -4509,7 +4513,7 @@ SPDX-License-Identifier: Unicode-3.0
 Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
-=== Text 119
+=== Text 120
 
 Copyright (c) 2013-2025 The rust-url developers
 
@@ -4537,7 +4541,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 120
+=== Text 121
 
 Copyright (c) The rust-url developers
 
@@ -4565,7 +4569,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 121
+=== Text 122
 
 Copyright (c) 2016--2017
 
@@ -4593,7 +4597,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 122
+=== Text 123
 
 Copyright (c) 2022-2025 The RustCrypto Project Developers
 Copyright (c) 2022 Artyom Pavlov
@@ -4622,7 +4626,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 123
+=== Text 124
 
 Copyright 2017 Juniper Networks, Inc.
 
@@ -4632,7 +4636,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 124
+=== Text 125
 
 Copyright (c) 2015 Andres Suarez
 
@@ -4657,7 +4661,7 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 125
+=== Text 126
 
 MIT License
 
@@ -4681,7 +4685,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 126
+=== Text 127
 
 Apache License
                            Version 2.0, January 2004
@@ -4885,7 +4889,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
-=== Text 127
+=== Text 128
 
 MIT License
 
@@ -4910,7 +4914,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 128
+=== Text 129
 
 The MIT License (MIT)
 
@@ -4935,7 +4939,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 129
+=== Text 130
 
 Copyright (c) 2018-2026 The RustCrypto Project Developers
 
@@ -4963,7 +4967,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 130
+=== Text 131
 
 Copyright 2021 RustCrypto Developers
 
@@ -4979,7 +4983,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-=== Text 131
+=== Text 132
 
 Apache License
                            Version 2.0, January 2004
@@ -5183,7 +5187,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
-=== Text 132
+=== Text 133
 
 Copyright (c) 2010 The Rust Project Developers
 
@@ -5211,7 +5215,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 133
+=== Text 134
 
 Apache License
                            Version 2.0, January 2004
@@ -5390,7 +5394,7 @@ Apache License
 
    END OF TERMS AND CONDITIONS
 
-=== Text 134
+=== Text 135
 
 Copyright (c) 2022 Contributors to the lebe Project. All rights reserved.
 
@@ -5419,7 +5423,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== Text 135
+=== Text 136
 
 Copyright (c) The Rust Project Developers
 
@@ -5447,7 +5451,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 136
+=== Text 137
 
 rust-lang/libm as a whole is available for use under the MIT license:
 
@@ -5708,7 +5712,7 @@ have been licensed under extremely permissive terms.
 
 Copyright notices are retained in src/* files where relevant.
 
-=== Text 137
+=== Text 138
 
 MIT License
 
@@ -5732,7 +5736,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 138
+=== Text 139
 
 The MIT License (MIT)
 
@@ -5756,7 +5760,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 139
+=== Text 140
 
 Copyright (c) 2013 Peter Zotov  <whitequark@whitequark.org>
 
@@ -5781,7 +5785,7 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 140
+=== Text 141
 
 Copyright (c) 2016 The Rust Project Developers
 
@@ -5809,7 +5813,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 141
+=== Text 142
 
 MIT License
 
@@ -5833,7 +5837,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 142
+=== Text 143
 
 Copyright (C) 1994-2026 Lua.org, PUC-Rio.
 
@@ -5856,7 +5860,7 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 143
+=== Text 144
 
 Copyright (c) 2019 Eliza Weisman
 
@@ -5878,7 +5882,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 144
+=== Text 145
 
 # License
 
@@ -5930,7 +5934,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-=== Text 145
+=== Text 146
 
 ## License:
 Copyright (c) 2012 Anton S. Gnidenko (aka tosher)
@@ -5952,7 +5956,7 @@ DEALINGS IN THE SOFTWARE.
 ## External licenses
 This project uses code from other open source projects which may include licenses of their own.
 
-=== Text 146
+=== Text 147
 
 MIT License
 
@@ -5980,7 +5984,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 147
+=== Text 148
 
 Copyright (c) 2014 Carl Lerche and other MIO contributors
 
@@ -6002,7 +6006,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 148
+=== Text 149
 
 Copyright (c) 2024-2026 RustCrypto Developers
 
@@ -6024,7 +6028,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 149
+=== Text 150
 
 Both mlua and rlua are distributed under the MIT license, which is reproduced
 below:
@@ -6052,7 +6056,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 150
+=== Text 151
 
 Apache License
                            Version 2.0, January 2004
@@ -6256,7 +6260,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
-=== Text 151
+=== Text 152
 
 Copyright (c) Radzivon Bartoshyk. All rights reserved.
 
@@ -6285,7 +6289,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== Text 152
+=== Text 153
 
 The MIT License (MIT)
 =====================
@@ -6312,7 +6316,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 153
+=== Text 154
 
 The MIT License (MIT)
 
@@ -6336,7 +6340,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 154
+=== Text 155
 
 The MIT License (MIT)
 
@@ -6360,7 +6364,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 155
+=== Text 156
 
 The MIT License (MIT)
 Copyright (c) 2016 Wout Mertens
@@ -6371,7 +6375,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 156
+=== Text 157
 
 Copyright (c) 2014-2019 Geoffroy Couprie
 
@@ -6394,7 +6398,7 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 157
+=== Text 158
 
 Creative Commons CC0 1.0 Universal
 
@@ -6438,7 +6442,7 @@ For these and/or other purposes and motivations, and without any expectation of 
 
      d. Affirmer understands and acknowledges that Creative Commons is not a party to this document and has no duty or obligation with respect to this CC0 or use of the Work.
 
-=== Text 158
+=== Text 159
 
 Copyright (c) 2023 Notify Contributors
 
@@ -6466,7 +6470,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 159
+=== Text 160
 
 The MIT License (MIT)
 
@@ -6491,7 +6495,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 160
+=== Text 161
 
 Copyright (c) Jacob Pratt
 
@@ -6513,7 +6517,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 161
+=== Text 162
 
 MIT License
 
@@ -6537,7 +6541,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 162
+=== Text 163
 
 # License
 
@@ -6574,7 +6578,7 @@ required `.tbd` files, which is why we choose to still use the normal SPDX
 identifiers in the crates (Xcode is required to use the crates, and when using
 Xcode you have already agreed to the Xcode license).
 
-=== Text 163
+=== Text 164
 
 Copyright (c) 2015 The Gimli Developers
 
@@ -6602,7 +6606,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 164
+=== Text 165
 
 If not otherwise specified (see below), files in this repository fall under the following license:
 
@@ -6613,14 +6617,14 @@ If not otherwise specified (see below), files in this repository fall under the 
 
 An exception is made for files in readable text which contain their own license information, or files where an accompanying file exists (in the same directory) with a “-license” suffix added to the base-name name of the original file, and an extension of txt, html, or similar. For example “tidy” is accompanied by “tidy-license.txt”.
 
-=== Text 165
+=== Text 166
 
 http://www.sublimetext.com/docs/3/syntax.html
 Copyright (c) 2016 Sublime Text HQ Pty, @gwenzek,
     Matthew Winter @wintermi, Adam Lickel @lickel
 MIT license: https://opensource.org/licenses/mit-license.php
 
-=== Text 166
+=== Text 167
 
 The MIT License (MIT)
 
@@ -6658,7 +6662,7 @@ Acknowledgements:
 - Properties are sometimes incorrectly highlighted
   for nested block collections (`- !!seq -`).
 
-=== Text 167
+=== Text 168
 
 # Rust-Onig is Open Source!
 
@@ -6690,7 +6694,7 @@ under the original license.
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-=== Text 168
+=== Text 169
 
 # Rust-Onig is Open Source!
 
@@ -6723,7 +6727,7 @@ information.
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-=== Text 169
+=== Text 170
 
 Oniguruma LICENSE
 -----------------
@@ -6752,7 +6756,7 @@ LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 
-=== Text 170
+=== Text 171
 
 Mozilla Public License Version 2.0
 ==================================
@@ -7128,7 +7132,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
 
-=== Text 171
+=== Text 172
 
 Copyright (c) 2015 Jonathan Reem
 
@@ -7156,7 +7160,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 172
+=== Text 173
 
 Copyright (c) 2014, Jez Cope
 All rights reserved.
@@ -7182,7 +7186,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== Text 173
+=== Text 174
 
 Copyright (c) 2020-2021 RustCrypto Developers
 
@@ -7210,7 +7214,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 174
+=== Text 175
 
 The MIT License (MIT)
 
@@ -7234,7 +7238,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 175
+=== Text 176
 
 ===============================================================================
 
@@ -7246,7 +7250,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 
-=== Text 176
+=== Text 177
 
 Copyright (c) 2017 Artyom Pavlov
 Copyright (c) 2018-2023 The RustCrypto Project Developers
@@ -7275,7 +7279,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 177
+=== Text 178
 
 Copyright (c) 2021-2025 The RustCrypto Project Developers
 
@@ -7303,7 +7307,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 178
+=== Text 179
 
 Copyright (c) 2015 Edward Barnard
 
@@ -7325,7 +7329,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 179
+=== Text 180
 
 Copyright (c) 2015 nwin
 
@@ -7353,7 +7357,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 180
+=== Text 181
 
 Copyright (c) 2015-2026 The RustCrypto Project Developers
 
@@ -7381,7 +7385,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 181
+=== Text 182
 
 Copyright (c) 2023 Jacob Pratt et al.
 
@@ -7403,7 +7407,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 182
+=== Text 183
 
 Copyright (c) Microsoft Corporation
 
@@ -7429,7 +7433,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 183
+=== Text 184
 
 Third Party Notices for PowerShell Editor Syntax
 
@@ -7443,7 +7447,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 184
+=== Text 185
 
 Copyright (c) 2020-2023 RustCrypto Developers
 
@@ -7471,7 +7475,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 185
+=== Text 186
 
 The MIT License (MIT)
 
@@ -7495,7 +7499,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 186
+=== Text 187
 
 MIT License
 
@@ -7519,7 +7523,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 187
+=== Text 188
 
 The MIT License (MIT)
 
@@ -7543,7 +7547,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 188
+=== Text 189
 
 This is free and unencumbered software released into the public domain.
 
@@ -7570,7 +7574,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org>
 
-=== Text 189
+=== Text 190
 
 Copyright (c) 2017 b123400
 
@@ -7592,7 +7596,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 190
+=== Text 191
 
 The MIT License (MIT)
 
@@ -7616,7 +7620,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 191
+=== Text 192
 
 Copyright (c) 2022 Ivan Smirnov
 
@@ -7644,7 +7648,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 192
+=== Text 193
 
 MIT License
 
@@ -7668,7 +7672,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 193
+=== Text 194
 
 Copyright (c) 2015 The quick-error Developers
 
@@ -7690,7 +7694,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 194
+=== Text 195
 
 The MIT License (MIT)
 
@@ -7716,7 +7720,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 195
+=== Text 196
 
 MIT License
 
@@ -7740,7 +7744,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 196
+=== Text 197
 
 Copyrights in the Rand project are retained by their contributors. No
 copyright assignment is required to contribute to the Rand project.
@@ -7755,7 +7759,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 The Rand project includes code from the Rust project
 published under these same licenses.
 
-=== Text 197
+=== Text 198
 
 Copyright 2018 Developers of the Rand project
 Copyright (c) 2014 The Rust Project Developers
@@ -7784,7 +7788,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 198
+=== Text 199
 
 Copyrights in the Rand project are retained by their contributors. No
 copyright assignment is required to contribute to the Rand project.
@@ -7796,7 +7800,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
-=== Text 199
+=== Text 200
 
 Copyright (c) 2018-2026 The Rand Project Developers
 
@@ -7824,7 +7828,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 200
+=== Text 201
 
 The MIT License (MIT)
 
@@ -7849,7 +7853,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 201
+=== Text 202
 
 MIT License
 
@@ -7873,7 +7877,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 202
+=== Text 203
 
 UNICODE, INC. LICENSE AGREEMENT - DATA FILES AND SOFTWARE
 
@@ -7933,7 +7937,7 @@ shall not be used in advertising or otherwise to promote the sale,
 use or other dealings in these Data Files or Software without prior
 written authorization of the copyright holder.
 
-=== Text 203
+=== Text 204
 
 Copyright (c) 2016-2026 Sean McArthur
 
@@ -7955,7 +7959,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 204
+=== Text 205
 
 *ring* uses an "ISC" license, like BoringSSL used to use, for new code
 files. See LICENSE-other-bits for the text of that license.
@@ -7967,7 +7971,7 @@ license. In each case, the license info is at the top of the file.
 See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 
-=== Text 205
+=== Text 206
 
 Apache License
                            Version 2.0, January 2004
@@ -8241,7 +8245,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== Text 206
+=== Text 207
 
 Copyright 2015-2025 Brian Smith.
 
@@ -8257,7 +8261,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
 OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-=== Text 207
+=== Text 208
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -8283,7 +8287,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 208
+=== Text 209
 
 The Apache License, Version 2.0 (Apache-2.0)
 
@@ -8301,7 +8305,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-=== Text 209
+=== Text 210
 
 The MIT License (MIT)
 
@@ -8324,7 +8328,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 210
+=== Text 211
 
 The compiler-builtins crate is available for use under both the MIT license
 and the Apache-2.0 license with the LLVM exception (MIT AND Apache-2.0 WITH
@@ -8602,7 +8606,7 @@ license:
 Additionally, some source files may contain comments with specific copyrights
 or licenses.
 
-=== Text 211
+=== Text 212
 
 Copyright (c) The Rust Project Contributors
 
@@ -8630,7 +8634,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 212
+=== Text 213
 
 Short version for non-lawyers:
 
@@ -8667,7 +8671,7 @@ any given Rust release. We also produce a `COPYRIGHT-library.html` file which on
 covers the subset of source code used in the Rust Standard Library, as opposed
 to the toolchain as a whole.
 
-=== Text 213
+=== Text 214
 
 Short version for non-lawyers:
 
@@ -8699,7 +8703,7 @@ is licensed under:
 
 at your option.
 
-=== Text 214
+=== Text 215
 
 Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>
 
@@ -8727,7 +8731,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 215
+=== Text 216
 
 MIT License
 
@@ -8751,7 +8755,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 216
+=== Text 217
 
 Except as otherwise noted, this project is licensed under the following
 (ISC-style) terms:
@@ -8773,7 +8777,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 
-=== Text 217
+=== Text 218
 
 Copyright (c) 2019-2026 The RustCrypto Project Developers
 Copyright (c) 2019 Eric McCorkle
@@ -8802,7 +8806,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 218
+=== Text 219
 
 The MIT License (MIT)
 
@@ -8826,7 +8830,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 219
+=== Text 220
 
 MIT License
 
@@ -8850,7 +8854,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 220
+=== Text 221
 
 Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers
 
@@ -8878,7 +8882,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 221
+=== Text 222
 
 The MIT License (MIT)
 
@@ -8901,7 +8905,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 222
+=== Text 223
 
 Copyright (c) 2016 arcnmx
 
@@ -8923,7 +8927,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 223
+=== Text 224
 
 Copyright (c) 2016-2026 The RustCrypto Project Developers
 Copyright (c) 2016 Artyom Pavlov
@@ -8954,7 +8958,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 224
+=== Text 225
 
 Copyright (c) 2020-2026 The RustCrypto Project Developers
 Copyright (c) 2016-2023 Artyom Pavlov, Marek Kotewicz
@@ -8986,7 +8990,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 225
+=== Text 226
 
 Copyright (c) 2017 tokio-jsonrpc developers
 
@@ -9014,7 +9018,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 226
+=== Text 227
 
 MIT License
 
@@ -9038,7 +9042,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 227
+=== Text 228
 
 Copyright (c) 2019 Carl Lerche
 
@@ -9066,7 +9070,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 228
+=== Text 229
 
 The MIT License
 
@@ -9090,7 +9094,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 229
+=== Text 230
 
 Sublime Text - syntax highlighting and snippets
 
@@ -9108,7 +9112,7 @@ Sublime Text - syntax highlighting and snippets
    See the License for the specific language governing permissions and
    limitations under the License.
 
-=== Text 230
+=== Text 231
 
 Copyright (c) 2018 The Servo Project Developers
 
@@ -9136,7 +9140,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 231
+=== Text 232
 
 Copyright (c) 2026 The RustCrypto Project Developers
 
@@ -9164,7 +9168,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 232
+=== Text 233
 
 Copyright (c) 2017 Robert Grosse
 
@@ -9192,7 +9196,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 233
+=== Text 234
 
 MIT License
 
@@ -9216,7 +9220,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 234
+=== Text 235
 
 # License
 
@@ -9242,7 +9246,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 235
+=== Text 236
 
 The MIT License (MIT)
 
@@ -9268,7 +9272,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 236
+=== Text 237
 
 MIT License
 
@@ -9292,7 +9296,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 237
+=== Text 238
 
 Stylus Package for Sublime Text
 Copyright (c) 2011-2013 Billy Moon <billy@itaccess.org>
@@ -9321,7 +9325,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 238
+=== Text 239
 
 Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
 Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
@@ -9353,7 +9357,7 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== Text 239
+=== Text 240
 
 MIT License
 
@@ -9377,7 +9381,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 240
+=== Text 241
 
 The MIT License (MIT)
 
@@ -9401,13 +9405,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 241
+=== Text 242
 
 This project is dual-licensed under the terms of the MIT and Apache (version 2.0) licenses.
 
 Copyright (c) 2014 Chris Morgan and the Teepee project developers
 
-=== Text 242
+=== Text 243
 
 Copyright (c) 2014 Chris Morgan and the Teepee project developers
 
@@ -9435,7 +9439,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 243
+=== Text 244
 
 MIT License
 
@@ -9459,7 +9463,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 244
+=== Text 245
 
 Apache License
                            Version 2.0, January 2004
@@ -9663,7 +9667,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
-=== Text 245
+=== Text 246
 
 MIT License
 
@@ -9687,7 +9691,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 246
+=== Text 247
 
 MIT License
 
@@ -9711,7 +9715,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 247
+=== Text 248
 
 MIT License
 
@@ -9735,33 +9739,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 248
-
-Copyright (c) Jacob Pratt et al.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 === Text 249
 
-MIT License
-
-Copyright (c) 2020 Soveu
+Copyright (c) Jacob Pratt et al.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9785,7 +9765,7 @@ SOFTWARE.
 
 MIT License
 
-Copyright (c) Tokio Contributors
+Copyright (c) 2020 Soveu
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9806,6 +9786,30 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 === Text 251
+
+MIT License
+
+Copyright (c) Tokio Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+=== Text 252
 
 Copyright (c) 2017 quininer kel
 
@@ -9833,7 +9837,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 252
+=== Text 253
 
 MIT License
 
@@ -9857,7 +9861,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 253
+=== Text 254
 
 Copyright (c) 2019 Tower Contributors
 
@@ -9885,7 +9889,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 254
+=== Text 255
 
 Copyright (c) 2019-2021 Tower Contributors
 
@@ -9913,7 +9917,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 255
+=== Text 256
 
 Copyright (c) 2019 Tokio Contributors
 
@@ -9941,7 +9945,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 256
+=== Text 257
 
 The MIT License (MIT)
 
@@ -9965,7 +9969,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 257
+=== Text 258
 
 Copyright 2019 Artúr Barnabás Kovács
 
@@ -9984,7 +9988,7 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-=== Text 258
+=== Text 259
 
 Copyright (c) 2018-2023 Sean McArthur
 Copyright (c) 2016 Alex Crichton
@@ -10007,7 +10011,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 259
+=== Text 260
 
 Copyright (c) 2014, Andrew Fricke
 All rights reserved.
@@ -10036,7 +10040,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== Text 260
+=== Text 261
 
 The MIT License (MIT)
 
@@ -10060,11 +10064,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 261
+=== Text 262
 
 MIT OR Apache-2.0
 
-=== Text 262
+=== Text 263
 
 The MIT License (MIT)
 
@@ -10088,7 +10092,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 263
+=== Text 264
 
 Licensed under the Apache License, Version 2.0
 <LICENSE-APACHE or
@@ -10098,7 +10102,7 @@ at your option. All files in the project carrying such
 notice may not be copied, modified, or distributed except
 according to those terms.
 
-=== Text 264
+=== Text 265
 
 Copyright (c) 2019 Aetf <aetf at unlimitedcodeworks dot xyz>
 
@@ -10126,7 +10130,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 265
+=== Text 266
 
 Copyright (c) 2019-2025 RustCrypto Developers
 
@@ -10154,7 +10158,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 266
+=== Text 267
 
 // Copyright 2015-2016 Brian Smith.
 //
@@ -10170,7 +10174,7 @@ DEALINGS IN THE SOFTWARE.
 // ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-=== Text 267
+=== Text 268
 
 Copyright Mozilla Foundation
 
@@ -10215,7 +10219,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
-=== Text 268
+=== Text 269
 
 Copyright Mozilla Foundation
 
@@ -10243,7 +10247,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 269
+=== Text 270
 
 Copyright (c) 2016 Joe Wilm
 
@@ -10271,7 +10275,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 270
+=== Text 271
 
 MIT License
 
@@ -10296,7 +10300,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 271
+=== Text 272
 
 MIT License
 
@@ -10320,7 +10324,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 272
+=== Text 273
 
 The MIT License (MIT)
 
@@ -10344,7 +10348,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 273
+=== Text 274
 
 The MIT License (MIT)
 
@@ -10368,7 +10372,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 274
+=== Text 275
 
 Copyright (c) 2018-2019 Sean McArthur
 
@@ -10390,7 +10394,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 275
+=== Text 276
 
 The MIT License (MIT)
 
@@ -10414,7 +10418,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 276
+=== Text 277
 
 MIT License
 
@@ -10438,7 +10442,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 277
+=== Text 278
 
 Copyright (c) 2026 RustCrypto Developers
 Copyright (c) 2018-2025 `group` crate developers
@@ -10467,7 +10471,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 278
+=== Text 279
 
 MIT License
 
@@ -10491,7 +10495,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 279
+=== Text 280
 
 MIT License
 
@@ -10516,7 +10520,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 280
+=== Text 281
 
 Copyright 2019 The Fuchsia Authors.
 
@@ -10543,7 +10547,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== Text 281
+=== Text 282
 
 Copyright 2023 The Fuchsia Authors
 
@@ -10571,7 +10575,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-=== Text 282
+=== Text 283
 
 The MIT License (Expat)
 
@@ -10595,7 +10599,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-=== Text 283
+=== Text 284
 
 MIT License
 
@@ -10619,7 +10623,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== Text 284
+=== Text 285
 
 This software is provided 'as-is', without any express or implied
 warranty. In no event will the authors be held liable for any damages
@@ -10637,7 +10641,7 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
-=== Text 285
+=== Text 286
 
 The MIT License (Expat)
 
