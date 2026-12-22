@@ -484,12 +484,9 @@ struct SettingsConfigMergeTests {
     }
 
     @Test func globalPrefixedOverridesAreReadBackAsUserOverrides() {
-        // The write path is only half the round trip: `parseConfigLine` rejects any
-        // trigger containing ':', so a remapped global binding used to be invisible on
-        // the next launch and the shortcut list showed the default as current while
-        // config actually bound something else.
+        // A remapped global binding must show in the shortcut list on the next launch.
         let parsed = try! #require(
-            KeybindRegistry.parseConfigLineAllowingGlobal("global:ctrl+alt+space=toggle_quick_terminal")
+            KeybindRegistry.parseConfigLine("global:ctrl+alt+space=toggle_quick_terminal")
         )
         #expect(parsed.isGlobal)
         #expect(parsed.action == "toggle_quick_terminal")
@@ -498,12 +495,12 @@ struct SettingsConfigMergeTests {
             key: "space"
         ))
 
-        // Strict parsing is unchanged, so the merge still preserves advanced syntax.
-        #expect(KeybindRegistry.parseConfigLine("global:ctrl+alt+space=toggle_quick_terminal") == nil)
+        // A trigger alone never carries the prefix, so the merge preserves advanced syntax.
+        #expect(KeybindRegistry.parseTrigger("global:ctrl+alt+space") == nil)
         #expect(KeybindRegistry.splitGlobalPrefix("global:ctrl+alt+space").isGlobal)
         #expect(KeybindRegistry.splitGlobalPrefix("ctrl+alt+space").remainder == "ctrl+alt+space")
         // Table/sequence syntax must still be rejected outright.
-        #expect(KeybindRegistry.parseConfigLineAllowingGlobal("work/super+d=new_split:right") == nil)
+        #expect(KeybindRegistry.parseConfigLine("work/super+d=new_split:right") == nil)
     }
 
     @Test func applyingThemeToEmptyConfigAddsThemeLine() {
@@ -639,7 +636,6 @@ struct SettingsConfigMergeTests {
 
     @Test func parseConfigLineRejectsAdvancedTriggerSyntax() {
         #expect(KeybindRegistry.parseConfigLine("super+d=new_split:right") != nil)
-        #expect(KeybindRegistry.parseConfigLine("global:ctrl+backquote=toggle_quick_terminal") == nil)
         #expect(KeybindRegistry.parseConfigLine("work/super+d=new_split:right") == nil)
         #expect(KeybindRegistry.parseConfigLine("super+d>n=new_split:right") == nil)
     }

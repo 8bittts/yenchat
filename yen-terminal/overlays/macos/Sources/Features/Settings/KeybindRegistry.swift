@@ -68,7 +68,7 @@ struct KeyModifiers: Hashable {
 
     /// Build from the modifier field of an `AppleSymbolicHotKeys` entry.
     ///
-    /// [CRITICAL] Those values are COCOA `NSEvent.ModifierFlags` (1<<17 .. 1<<20), not
+    /// Those values are Cocoa `NSEvent.ModifierFlags` (1<<17 .. 1<<20), not
     /// Carbon masks. The two share no bits, so decoding these with Carbon values silently
     /// resolves every system hotkey to "no modifiers" and no conflict can ever be reported.
     init(symbolicHotkeyFlags: Int) {
@@ -229,8 +229,7 @@ struct KeyTrigger: Equatable, Hashable {
     }
 }
 
-struct KeybindEntry: Identifiable {
-    let id = UUID()
+struct KeybindEntry {
     let action: String           // "new_split:right"
     let displayName: String      // "Split Right"
     let category: KeybindCategory
@@ -248,8 +247,7 @@ struct KeybindEntry: Identifiable {
     var isGlobal: Bool
     var conflicts: [KeybindConflict]
 
-    /// Stable identifier for matching across app restarts (action + default trigger).
-    /// Unlike `id` (UUID, regenerated each load), this is deterministic.
+    /// Names the entry across reloads: its default trigger and action.
     var stableId: String {
         "\(defaultTrigger.configString)=\(action)"
     }
@@ -279,14 +277,14 @@ struct KeybindEntry: Identifiable {
 }
 
 struct KeybindConflict: Identifiable {
-    let id = UUID()
+    var id: String { description }
     let source: ConflictSource
     let description: String
 }
 
 enum ConflictSource {
-    case macOS(name: String)
-    case app(bundleId: String, name: String, icon: NSImage?)
+    case macOS
+    case app
 }
 
 // MARK: - Static Keybind Catalog
@@ -581,23 +579,16 @@ enum KeybindRegistry {
 
     // MARK: - Config Parsing
 
-    /// Parse a keybind config value into action + trigger.
-    /// Format: "super+d=new_split:right" or "ctrl+backquote=toggle_quick_terminal"
-    static func parseConfigLine(_ value: String) -> (trigger: KeyTrigger, action: String)? {
-        guard let separatorIndex = value.lastIndex(of: "=") else { return nil }
-
-        let triggerStr = String(value[..<separatorIndex]).trimmingCharacters(in: .whitespaces)
-        let action = String(value[value.index(after: separatorIndex)...]).trimmingCharacters(in: .whitespaces)
-        guard !triggerStr.isEmpty else { return nil }
-        guard !action.isEmpty else { return nil }
-
-        if let trigger = parseTrigger(triggerStr) {
-            return (trigger, action)
-        }
-
+    /// Parse a keybind config value such as "super+d=new_split:right" or
+    /// "global:ctrl+backquote=toggle_quick_terminal".
+    static func parseConfigLine(_ value: String) -> (trigger: KeyTrigger, action: String, isGlobal: Bool)? {
+        guard let line = KeybindConfigMerger.splitKeybindValue(value) else { return nil }
+        let (isGlobal, name) = splitGlobalPrefix(line.trigger)
         // `super+=action` uses the separator character as the literal `=` key.
-        guard triggerStr.hasSuffix("+"), let trigger = parseTrigger(triggerStr + "=") else { return nil }
-        return (trigger, action)
+        guard let trigger = parseTrigger(name) ?? (name.hasSuffix("+") ? parseTrigger(name + "=") : nil) else {
+            return nil
+        }
+        return (trigger, line.action, isGlobal)
     }
 
     /// Split an optional leading `global:` off a trigger string.
@@ -610,25 +601,6 @@ enum KeybindRegistry {
         let prefix = "global:"
         guard trimmed.lowercased().hasPrefix(prefix) else { return (false, trimmed) }
         return (true, String(trimmed.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces))
-    }
-
-    /// Like `parseConfigLine`, but also accepts a `global:`-prefixed trigger and
-    /// reports the prefix. Used by the READ path so a remapped global binding is
-    /// recognised as a user override on the next launch.
-    static func parseConfigLineAllowingGlobal(
-        _ value: String
-    ) -> (trigger: KeyTrigger, action: String, isGlobal: Bool)? {
-        if let direct = parseConfigLine(value) {
-            return (direct.trigger, direct.action, false)
-        }
-        guard let separatorIndex = value.lastIndex(of: "=") else { return nil }
-        let triggerStr = String(value[..<separatorIndex])
-        let action = String(value[value.index(after: separatorIndex)...])
-            .trimmingCharacters(in: .whitespaces)
-        guard !action.isEmpty else { return nil }
-        let split = splitGlobalPrefix(triggerStr)
-        guard split.isGlobal, let trigger = parseTrigger(split.remainder) else { return nil }
-        return (trigger, action, true)
     }
 
     /// Parse a trigger string like "super+shift+d" into a KeyTrigger.

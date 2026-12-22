@@ -52,7 +52,7 @@ struct ConflictShortcutCacheTests {
         #expect(ConflictDetector._testScanShortcutInvocationCount == 1)
     }
 
-    @Test func singleTriggerConflictLookupUsesModifierBucketsAndKeepsPhysicalKeyMatching() {
+    @Test func aConflictHasTheSameModifiersAndTheSameKeyOrPhysicalKey() {
         let commandModifiers = KeyModifiers(cmd: true)
         let controlModifiers = KeyModifiers(ctrl: true)
         let target = KeyTrigger(modifiers: commandModifiers, key: "a", keyCode: 0)
@@ -73,18 +73,14 @@ struct ConflictShortcutCacheTests {
             ],
             appShortcuts: [
                 ConflictDetector.AppShortcut(
-                    bundleId: "dev.yen.match",
                     appName: "Match App",
                     actionName: "Match Action",
-                    trigger: KeyTrigger(modifiers: commandModifiers, key: "a"),
-                    icon: nil
+                    trigger: KeyTrigger(modifiers: commandModifiers, key: "a")
                 ),
                 ConflictDetector.AppShortcut(
-                    bundleId: "dev.yen.control",
                     appName: "Control App",
                     actionName: "Control Action",
-                    trigger: KeyTrigger(modifiers: controlModifiers, key: "a"),
-                    icon: nil
+                    trigger: KeyTrigger(modifiers: controlModifiers, key: "a")
                 ),
             ],
             installedKnownAppBundleIDs: ["dev.yen.match", "dev.yen.control"]
@@ -92,10 +88,6 @@ struct ConflictShortcutCacheTests {
 
         let conflicts = ConflictDetector.conflicts(for: target, using: cache)
 
-        #expect(cache._testSystemShortcutBucketCount(for: commandModifiers) == 2)
-        #expect(cache._testSystemShortcutBucketCount(for: controlModifiers) == 1)
-        #expect(cache._testAppShortcutBucketCount(for: commandModifiers) == 1)
-        #expect(cache._testAppShortcutBucketCount(for: controlModifiers) == 1)
         #expect(conflicts.map(\.description) == [
             "macOS: Command Same Physical uses Cmd + Q",
             "Match App: Match Action uses Cmd + A",
@@ -127,11 +119,9 @@ struct ConflictShortcutCacheTests {
                 systemShortcuts: [],
                 appShortcuts: [
                     ConflictDetector.AppShortcut(
-                        bundleId: "dev.yen.clipboard",
                         appName: "Clipboard App",
                         actionName: "Clipboard History",
-                        trigger: replacementTrigger,
-                        icon: nil
+                        trigger: replacementTrigger
                     ),
                 ],
                 installedKnownAppBundleIDs: ["dev.yen.clipboard"]
@@ -194,11 +184,9 @@ struct ConflictShortcutCacheTests {
                 systemShortcuts: [],
                 appShortcuts: [
                     ConflictDetector.AppShortcut(
-                        bundleId: "dev.yen.paste",
                         appName: "Paste App",
                         actionName: "Paste",
-                        trigger: editableEntry.defaultTrigger,
-                        icon: nil
+                        trigger: editableEntry.defaultTrigger
                     ),
                 ],
                 installedKnownAppBundleIDs: ["dev.yen.paste"]

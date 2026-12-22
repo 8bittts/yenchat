@@ -51,17 +51,14 @@ struct SettingsKeyboardStateTests {
             trigger: KeyTrigger(modifiers: KeyModifiers(cmd: true), key: "d", keyCode: 2, displayKey: "D")
         )
         entry.conflicts = [
-            KeybindConflict(source: .macOS(name: "Mission Control"), description: "Original conflict")
+            KeybindConflict(source: .macOS, description: "Original conflict")
         ]
         controller.keybindEntries = [entry]
 
         // The same action with new conflict details and a reserved lock.
         let rows = SettingsObservationProbe { _ = controller.keybindEntries }
         entry.conflicts = [
-            KeybindConflict(
-                source: .app(bundleId: "com.apple.Terminal", name: "Terminal", icon: nil),
-                description: "Terminal conflict"
-            )
+            KeybindConflict(source: .app, description: "Terminal conflict")
         ]
         entry.isReservedFixed = true
         controller.keybindEntries = [entry]

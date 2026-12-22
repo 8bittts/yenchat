@@ -4,7 +4,6 @@ import Cocoa
 @MainActor
 enum ConflictDetector {
     #if DEBUG
-    private static let metricsLock = NSLock()
     private static var scanShortcutInvocationCount = 0
     private static var conflictEntryApplicationCount = 0
     private static var installedKnownAppBundleIDsOverride: Set<String>?
@@ -15,50 +14,12 @@ enum ConflictDetector {
         let systemShortcuts: [SystemShortcut]
         let appShortcuts: [AppShortcut]
         let installedKnownAppBundleIDs: Set<String>
-        private let systemShortcutsByModifiers: [KeyModifiers: [SystemShortcut]]
-        private let appShortcutsByModifiers: [KeyModifiers: [AppShortcut]]
-
-        init(
-            systemShortcuts: [SystemShortcut],
-            appShortcuts: [AppShortcut],
-            installedKnownAppBundleIDs: Set<String>
-        ) {
-            self.systemShortcuts = systemShortcuts
-            self.appShortcuts = appShortcuts
-            self.installedKnownAppBundleIDs = installedKnownAppBundleIDs
-            self.systemShortcutsByModifiers = Dictionary(grouping: systemShortcuts) {
-                $0.trigger.modifiers
-            }
-            self.appShortcutsByModifiers = Dictionary(grouping: appShortcuts) {
-                $0.trigger.modifiers
-            }
-        }
-
-        fileprivate func systemShortcuts(matching modifiers: KeyModifiers) -> [SystemShortcut] {
-            systemShortcutsByModifiers[modifiers] ?? []
-        }
-
-        fileprivate func appShortcuts(matching modifiers: KeyModifiers) -> [AppShortcut] {
-            appShortcutsByModifiers[modifiers] ?? []
-        }
-
-        #if DEBUG
-        func _testSystemShortcutBucketCount(for modifiers: KeyModifiers) -> Int {
-            systemShortcutsByModifiers[modifiers]?.count ?? 0
-        }
-
-        func _testAppShortcutBucketCount(for modifiers: KeyModifiers) -> Int {
-            appShortcutsByModifiers[modifiers]?.count ?? 0
-        }
-        #endif
     }
 
     /// Scan system and app shortcuts (expensive — call once per Settings session).
     static func scanShortcuts() -> CachedShortcuts {
         #if DEBUG
-        metricsLock.lock()
         scanShortcutInvocationCount += 1
-        metricsLock.unlock()
         #endif
         let system = scanSystemShortcuts()
         let (apps, installedBundleIDs) = scanInstalledAppShortcuts()
@@ -74,22 +35,16 @@ enum ConflictDetector {
 
     #if DEBUG
     static func _testResetMetrics() {
-        metricsLock.lock()
         scanShortcutInvocationCount = 0
         conflictEntryApplicationCount = 0
-        metricsLock.unlock()
     }
 
     static var _testScanShortcutInvocationCount: Int {
-        metricsLock.lock()
-        defer { metricsLock.unlock() }
-        return scanShortcutInvocationCount
+        scanShortcutInvocationCount
     }
 
     static var _testConflictEntryApplicationCount: Int {
-        metricsLock.lock()
-        defer { metricsLock.unlock() }
-        return conflictEntryApplicationCount
+        conflictEntryApplicationCount
     }
 
     static func _testSetInstalledKnownAppBundleIDs(_ bundleIDs: Set<String>?) {
@@ -107,7 +62,7 @@ enum ConflictDetector {
             return installedKnownAppBundleIDsOverride
         }
         #endif
-        return Set(installedKnownApps().map { $0.0.bundleId })
+        return Set(installedKnownApps().map(\.bundleId))
     }
 
     /// Apply conflict detection to entries using cached scan results.
@@ -120,35 +75,29 @@ enum ConflictDetector {
     /// Apply conflict detection to one entry using cached scan results.
     static func applyConflicts(to entry: inout KeybindEntry, using cache: CachedShortcuts) {
         #if DEBUG
-        metricsLock.lock()
         conflictEntryApplicationCount += 1
-        metricsLock.unlock()
         #endif
         entry.conflicts = conflicts(for: entry.currentTrigger, using: cache)
     }
 
-    /// Return conflicts for a single trigger using modifier-keyed candidate buckets.
+    /// Return conflicts for a single trigger.
     static func conflicts(for trigger: KeyTrigger, using cache: CachedShortcuts) -> [KeybindConflict] {
         var conflicts: [KeybindConflict] = []
 
         // Check system shortcuts
-        for sys in cache.systemShortcuts(matching: trigger.modifiers) {
-            if trigger.conflicts(with: sys.trigger) {
-                conflicts.append(KeybindConflict(
-                    source: .macOS(name: sys.name),
-                    description: "macOS: \(sys.name) uses \(sys.trigger.displayString)"
-                ))
-            }
+        for sys in cache.systemShortcuts where trigger.conflicts(with: sys.trigger) {
+            conflicts.append(KeybindConflict(
+                source: .macOS,
+                description: "macOS: \(sys.name) uses \(sys.trigger.displayString)"
+            ))
         }
 
         // Check app shortcuts
-        for app in cache.appShortcuts(matching: trigger.modifiers) {
-            if trigger.conflicts(with: app.trigger) {
-                conflicts.append(KeybindConflict(
-                    source: .app(bundleId: app.bundleId, name: app.appName, icon: app.icon),
-                    description: "\(app.appName): \(app.actionName) uses \(app.trigger.displayString)"
-                ))
-            }
+        for app in cache.appShortcuts where trigger.conflicts(with: app.trigger) {
+            conflicts.append(KeybindConflict(
+                source: .app,
+                description: "\(app.appName): \(app.actionName) uses \(app.trigger.displayString)"
+            ))
         }
 
         return conflicts
@@ -258,11 +207,9 @@ enum ConflictDetector {
     // MARK: - Installed App Shortcuts
 
     struct AppShortcut {
-        let bundleId: String
         let appName: String
         let actionName: String
         let trigger: KeyTrigger
-        let icon: NSImage?
     }
 
     /// Check known default shortcuts for popular installed apps.
@@ -273,41 +220,17 @@ enum ConflictDetector {
         }
         #endif
         let installedApps = installedKnownApps()
-        var results: [AppShortcut] = []
-        var installedBundleIDs: Set<String> = []
-
-        for (app, appURL) in installedApps {
-            installedBundleIDs.insert(app.bundleId)
-
-            let icon = NSWorkspace.shared.icon(forFile: appURL.path)
-            icon.size = NSSize(width: 16, height: 16)
-
-            for shortcut in app.shortcuts {
-                results.append(AppShortcut(
-                    bundleId: app.bundleId,
-                    appName: app.name,
-                    actionName: shortcut.action,
-                    trigger: shortcut.trigger,
-                    icon: icon
-                ))
-            }
+        let shortcuts = installedApps.flatMap { app in
+            app.shortcuts.map { AppShortcut(appName: app.name, actionName: $0.action, trigger: $0.trigger) }
         }
-
-        return (results, installedBundleIDs)
+        return (shortcuts, Set(installedApps.map(\.bundleId)))
     }
 
-    private static func installedKnownApps() -> [(KnownApp, URL)] {
-        var installed: [(KnownApp, URL)] = []
-        for app in knownApps {
-            guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleId) else {
-                continue
-            }
-            guard isInstalledApplicationBundle(at: appURL, expectedBundleID: app.bundleId) else {
-                continue
-            }
-            installed.append((app, appURL))
+    private static func installedKnownApps() -> [KnownApp] {
+        knownApps.filter { app in
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleId)
+                .map { isInstalledApplicationBundle(at: $0, expectedBundleID: app.bundleId) } ?? false
         }
-        return installed
     }
 
     private static func isInstalledApplicationBundle(

@@ -127,12 +127,8 @@ final class SettingsKeybindStore {
         var userOverrides: [(trigger: KeyTrigger, action: String, isGlobal: Bool)] = []
         for line in ManagedConfigDocument.lines(of: contents) {
             guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "keybind" else { continue }
-            // Accept the `global:` prefix here. `parseConfigLine` stays strict so the
-            // MERGE still treats an unparsed global line as "preserve verbatim"; without
-            // this the read path never saw a remapped global binding and the shortcut list
-            // showed the default as current while config bound something else.
-            if let parsed = KeybindRegistry.parseConfigLineAllowingGlobal(entry.value) {
-                userOverrides.append((trigger: parsed.trigger, action: parsed.action, isGlobal: parsed.isGlobal))
+            if let parsed = KeybindRegistry.parseConfigLine(entry.value) {
+                userOverrides.append(parsed)
             }
         }
 
@@ -243,17 +239,7 @@ final class SettingsKeybindStore {
 
     /// The first other entry bound to the same trigger, by key text or key code.
     static func duplicateEntry(of entry: KeybindEntry, in entries: [KeybindEntry]) -> KeybindEntry? {
-        let trigger = entry.currentTrigger
-        return entries.first { other in
-            guard other.stableId != entry.stableId else { return false }
-            let otherTrigger = other.currentTrigger
-            guard otherTrigger.modifiers == trigger.modifiers else { return false }
-            if otherTrigger.key.lowercased() == trigger.key.lowercased() { return true }
-            if let keyCode = trigger.keyCode, let otherKeyCode = otherTrigger.keyCode {
-                return keyCode == otherKeyCode
-            }
-            return false
-        }
+        entries.first { $0.stableId != entry.stableId && $0.currentTrigger.conflicts(with: entry.currentTrigger) }
     }
 
     /// Reset a keybind to its default trigger, identified by stableId. Re-runs conflict detection.

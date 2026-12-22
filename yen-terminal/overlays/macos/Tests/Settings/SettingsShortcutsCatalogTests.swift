@@ -78,7 +78,7 @@ struct SettingsShortcutsCatalogTests {
     @Test func catalogCountsConflictsLockedRowsAndDuplicates() {
         var first = entry("split:left", "Split Left", .splits, KeyModifiers(cmd: true), "d")
         first.conflicts = [
-            KeybindConflict(source: .macOS(name: "Mission Control"), description: "Conflict"),
+            KeybindConflict(source: .macOS, description: "Conflict"),
         ]
         let second = entry("split:right", "Split Right", .splits, KeyModifiers(cmd: true), "d")
         let locked = entry(
