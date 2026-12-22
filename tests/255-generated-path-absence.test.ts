@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -16,6 +16,9 @@ import { dirname, join } from "node:path";
 // the predicates it can read as one test of one path, and tests/203 runs the
 // required-path manifest; this file runs the rest, each once with its path
 // and once without it.
+
+// Each case starts several shells; a loaded Mac needs more than 5 seconds.
+setDefaultTimeout(60_000);
 
 const root = join(import.meta.dir, "..");
 const scratch: string[] = [];
@@ -231,5 +234,30 @@ describe("the manual scripts", () => {
 		expect(bash(block, dir, [dir]).status).toBe(1);
 		mkdirSync(join(dir, "b"));
 		expect(bash(block, dir, [dir]).output).toBe("passed\n");
+	});
+
+	test("the theme catalog names no home folder in the public document", () => {
+		const dir = tmp();
+		const doc = join(dir, "design.md");
+		put(doc, readFileSync(join(root, "_docs/02-design-system.md"), "utf8"));
+		const names = readFileSync(
+			join(root, "yen-terminal/customizations/theme-curated-manifest.txt"),
+			"utf8",
+		)
+			.split("\n")
+			.filter((name) => name && !name.startsWith("#"));
+		for (const name of names)
+			put(join(dir, "Library/themes", name), "background = 000000\n");
+		const r = bash('/bin/bash "$1" --doc "$2" --bundled-dir "$3"', dir, [
+			join(root, "scripts/manual/26-sync-theme-catalog.sh"),
+			doc,
+			join(dir, "Library/themes"),
+		]);
+		expect(r.output).toContain("Theme catalog updated");
+		const text = readFileSync(doc, "utf8");
+		expect(text).toContain(
+			"- Bundled source directory: `$HOME/Library/themes`",
+		);
+		expect(text).not.toContain(dir);
 	});
 });
