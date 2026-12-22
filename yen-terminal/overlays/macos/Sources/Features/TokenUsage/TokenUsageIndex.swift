@@ -10,10 +10,6 @@ struct TokenUsageIndex: Sendable {
     typealias Counts = [TokenTool: Int]
     /// The label of Grok's finished requests in the events table; never counted on its own.
     static let grokRequestsLabel = "Grok requests"
-    /// Deduplicated events: the most complete copy of each record (`events` columns, plus `rank`).
-    private static let best = """
-        SELECT *,ROW_NUMBER() OVER (PARTITION BY tool,id ORDER BY output DESC,n DESC) AS rank FROM events
-        """
 
     /// One connection at a time per cache file in this process. Two refreshes of one index can
     /// overlap (the menu switched off and on while a read runs), and SQLite answers "database is
@@ -78,10 +74,7 @@ struct TokenUsageIndex: Sendable {
     func projects() throws -> [String: TokenUsageIndex.Counts] {
         let db = try SQLiteDatabase(readOnlyPath: directory.appendingPathComponent("today.sqlite").path)
         var result: [String: Counts] = [:]
-        let rows = try db.prepare("""
-            SELECT tool,project,SUM(n) FROM (\(Self.best)) WHERE rank=1 AND project IS NOT NULL AND tool<>? GROUP BY tool,project
-            """)
-        rows.bind(1, Self.grokRequestsLabel)
+        let rows = try db.prepare("SELECT tool,project,SUM(n) FROM events WHERE project IS NOT NULL GROUP BY tool,project")
         while try rows.step() {
             guard let tool = rows.text(0).flatMap(TokenTool.init(rawValue:)), let folder = rows.text(1) else { continue }
             result[folder, default: [:]][tool, default: 0] += rows.int(2)
@@ -95,7 +88,7 @@ struct TokenUsageIndex: Sendable {
     func hours() throws -> [Int] {
         let db = try SQLiteDatabase(readOnlyPath: directory.appendingPathComponent("today.sqlite").path)
         var result = Array(repeating: 0, count: 24)
-        let rows = try db.prepare("SELECT hour,SUM(n) FROM (\(Self.best)) WHERE rank=1 AND tool<>? GROUP BY hour")
+        let rows = try db.prepare("SELECT hour,SUM(n) FROM events WHERE tool<>? GROUP BY hour")
         rows.bind(1, Self.grokRequestsLabel)
         while try rows.step() {
             if (0..<24).contains(rows.int(0)) { result[rows.int(0)] += rows.int(1) }
@@ -214,21 +207,16 @@ struct TokenUsageIndex: Sendable {
         let scratch = fm.temporaryDirectory.appendingPathComponent("yen-token-history-" + UUID().uuidString + ".sqlite").path
         defer { for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: scratch + suffix) } }
         let db = try SQLiteDatabase(path: scratch)
-        // One pass over finished days needs no lookup by rank.
-        try prepareIndex(db, indexed: false)
+        try prepareIndex(db)
         _ = try count(tool, db: db, day: interval, changes: nil, live: false)
-        let rows = try db.prepare("""
-            SELECT day,hour,SUM(n) FROM (
-                SELECT day,hour,n,ROW_NUMBER() OVER (PARTITION BY id ORDER BY output DESC,n DESC) AS rank
-                FROM events WHERE tool=?) WHERE rank=1 GROUP BY day,hour
-            """)
+        let rows = try db.prepare("SELECT day,hour,SUM(n) FROM events WHERE tool=? GROUP BY day,hour")
         rows.bind(1, tool.rawValue)
         var result: [Int: [Int: Int]] = [:]
         while try rows.step() { result[rows.int(0), default: [:]][rows.int(1)] = rows.int(2) }
         return result
     }
 
-    private func prepareIndex(_ db: SQLiteDatabase, indexed: Bool = true) throws {
+    private func prepareIndex(_ db: SQLiteDatabase) throws {
         let version = try db.prepare("PRAGMA user_version")
         guard try version.step(), version.int(0) != 6 else { return }
         version.reset()
@@ -240,23 +228,10 @@ struct TokenUsageIndex: Sendable {
                 CREATE TABLE day(start INTEGER);
                 CREATE TABLE opencode(stamp TEXT PRIMARY KEY,count INTEGER,detail TEXT);
                 CREATE TABLE cursors(path TEXT PRIMARY KEY,inode INTEGER,size INTEGER,stamp REAL,offset INTEGER,state TEXT,tail TEXT,tool TEXT);
-                CREATE TABLE events(tool TEXT,path TEXT,id TEXT,n INTEGER,output INTEGER,day INTEGER,hour INTEGER,
-                    project TEXT,session TEXT,PRIMARY KEY(tool,path,id)) WITHOUT ROWID;
+                CREATE TABLE events(tool TEXT,id TEXT,n INTEGER,output INTEGER,day INTEGER,hour INTEGER,
+                    project TEXT,session TEXT,PRIMARY KEY(tool,id)) WITHOUT ROWID;
                 PRAGMA user_version=6;
                 """)
-            if indexed {
-                try db.execute("CREATE INDEX best ON events(tool,id,output DESC,n DESC)")
-            }
-        }
-    }
-
-    private func forget(_ path: String, db: SQLiteDatabase) throws {
-        try db.transaction {
-            for sql in ["DELETE FROM cursors WHERE path=?", "DELETE FROM events WHERE path=?"] {
-                let remove = try db.prepare(sql)
-                remove.bind(1, path)
-                _ = try remove.step()
-            }
         }
     }
 
@@ -300,19 +275,6 @@ struct TokenUsageIndex: Sendable {
             // Codex records its account limits only while it runs, and a weekly window outlives the day.
             files = recent + (idle.map { [$0.url] } ?? [])
         }
-        if let changes {
-            for url in changes where tool.accepts(url) && !fm.fileExists(atPath: url.path) {
-                try forget(url.standardizedFileURL.resolvingSymlinksInPath().path, db: db)
-            }
-        } else {
-            let known = try db.prepare("SELECT path FROM cursors WHERE tool=?")
-            known.bind(1, tool.rawValue)
-            var missing: [String] = []
-            while try known.step() {
-                if let path = known.text(0), !fm.fileExists(atPath: path) { missing.append(path) }
-            }
-            for path in missing { try forget(path, db: db) }
-        }
         for file in files { try ingest(file.standardizedFileURL.resolvingSymlinksInPath(), tool: tool, day: day, db: db) }
         var running = 0
         if tool == .grok, live {
@@ -322,22 +284,15 @@ struct TokenUsageIndex: Sendable {
                 running = try grokRunning(db).values.reduce(0, +)
             } catch is CancellationError { throw CancellationError() } catch {}
         }
-        let query = try db.prepare("""
-            SELECT COALESCE(SUM(n),0) FROM (
-                SELECT n,ROW_NUMBER() OVER (PARTITION BY id ORDER BY output DESC,n DESC) AS rank
-                FROM events WHERE tool=?) WHERE rank=1
-            """)
+        let query = try db.prepare("SELECT SUM(n) FROM events WHERE tool=?")
         query.bind(1, tool.rawValue)
         guard try query.step() else { throw CocoaError(.fileReadUnknown) }
-        return max(0, query.int(0)) + running
+        return query.int(0) + running
     }
 
     private func ingestGrokRequests(day: DateInterval, db: SQLiteDatabase) throws {
         let log = TokenTool.grok.grokLog(home: home).standardizedFileURL.resolvingSymlinksInPath()
-        guard FileManager.default.isReadableFile(atPath: log.path) else {
-            try forget(log.path, db: db)
-            return
-        }
+        guard FileManager.default.isReadableFile(atPath: log.path) else { return }
         try ingest(log, tool: .grok, day: day, db: db, requests: true)
     }
 
@@ -347,7 +302,7 @@ struct TokenUsageIndex: Sendable {
         let rows = try db.prepare("""
             SELECT r.project,MAX(0,r.n-COALESCE(t.n,0)) FROM
                 (SELECT session,MAX(project) AS project,SUM(n) AS n FROM events WHERE tool=? GROUP BY session) r
-            LEFT JOIN (SELECT session,SUM(n) AS n FROM (\(Self.best)) WHERE rank=1 AND tool=? GROUP BY session) t
+            LEFT JOIN (SELECT session,SUM(n) AS n FROM events WHERE tool=? GROUP BY session) t
             ON r.session=t.session
             """)
         rows.bind(1, Self.grokRequestsLabel); rows.bind(2, TokenTool.grok.rawValue)
@@ -414,14 +369,11 @@ struct TokenUsageIndex: Sendable {
         if !samePrefix { offset = 0 }
         try handle.seek(toOffset: UInt64(offset))
         try db.transaction {
-            if !samePrefix {
-                let clear = try db.prepare("DELETE FROM events WHERE tool=? AND path=?")
-                clear.bind(1, label); clear.bind(2, url.path); _ = try clear.step()
-            }
+            // A record can be in several files, and grow while a reply streams: the fullest copy counts.
             let insert = try db.prepare("""
-                INSERT INTO events(tool,path,id,n,output,day,hour,project,session) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(tool,path,id)
-                DO UPDATE SET n=excluded.n,output=excluded.output,day=excluded.day,hour=excluded.hour,project=excluded.project,
-                    session=excluded.session WHERE (excluded.output,excluded.n)>(output,n)
+                INSERT INTO events VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(tool,id) DO UPDATE SET n=excluded.n,output=excluded.output,
+                    day=excluded.day,hour=excluded.hour,project=excluded.project,session=excluded.session
+                    WHERE (excluded.output,excluded.n)>(output,n)
                 """)
             let rollout = tool == .codex ? TokenCodex.rolloutID(url) : ""
             let source = TokenRecord.Source.of(url, tool: tool)
@@ -447,9 +399,9 @@ struct TokenUsageIndex: Sendable {
                 }
                 for entry in entries {
                     insert.reset()
-                    insert.bind(1, label); insert.bind(2, url.path); insert.bind(3, entry.key)
-                    insert.bind(4, entry.count); insert.bind(5, entry.output); insert.bind(6, entry.day)
-                    insert.bind(7, entry.hour); insert.bind(8, entry.project); insert.bind(9, entry.session)
+                    insert.bind(1, label); insert.bind(2, entry.key); insert.bind(3, entry.count)
+                    insert.bind(4, entry.output); insert.bind(5, entry.day); insert.bind(6, entry.hour)
+                    insert.bind(7, entry.project); insert.bind(8, entry.session)
                     _ = try insert.step()
                 }
             }
