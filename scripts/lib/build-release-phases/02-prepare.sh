@@ -40,38 +40,8 @@ echo ""
 echo "[4/9] Verifying prerequisites..."
 
 VERSION_JSON="$REPO_ROOT/public/stable/version.json"
-VERSION_SEMVER=""
-if [ -f "$VERSION_JSON" ]; then
-    VERSION=$(get_version "$VERSION_JSON") || exit 1
-
-    if ! is_valid_release_version "$VERSION"; then
-        echo "  ERROR: Invalid version format: $VERSION (expected X.XXX)"
-        exit 1
-    else
-        if [ -f "$REPO_ROOT/package.json" ]; then
-            PACKAGE_VERSION=$(python3 "$REPO_ROOT/scripts/lib/json-utils.py" get "$REPO_ROOT/package.json" version)
-            if [ "$PACKAGE_VERSION" != "$VERSION" ]; then
-                echo "  package.json version mismatch ($PACKAGE_VERSION vs $VERSION) — auto-syncing..."
-                SYNC_SCRIPT="$REPO_ROOT/scripts/02-sync-versions.sh"
-                if [ -x "$SYNC_SCRIPT" ]; then
-                    bash "$SYNC_SCRIPT"
-                    echo "  Versions synced to $VERSION"
-                else
-                    echo "  ERROR: sync script not found at $SYNC_SCRIPT"
-                    exit 1
-                fi
-            else
-                echo "  package.json matches version.json ($VERSION)"
-            fi
-        else
-            echo "  ERROR: package.json not found"
-            exit 1
-        fi
-    fi
-else
-    echo "  ERROR: version.json not found"
-    exit 1
-fi
+bash "$REPO_ROOT/scripts/02-sync-versions.sh" || exit 1
+VERSION=$(get_version "$VERSION_JSON") || exit 1
 
 VERSION_SEMVER=$(get_version_semver "$VERSION" 2>/dev/null || echo "")
 if ! echo "$VERSION_SEMVER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then

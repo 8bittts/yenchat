@@ -104,6 +104,48 @@ describe("02-sync-versions writes the tracked host's version from version.json",
 		});
 });
 
+describe("the build's second phase", () => {
+	/** The phase in a tree whose package.json agrees with version.json; it ends at the missing engine. */
+	function prepare(omit: string[] = []) {
+		const dir = tree("1.313", omit);
+		for (const rel of ["build-cleanup.sh", "host-app.sh", "upstream.sh"])
+			cpSync(join(root, "scripts/lib", rel), join(dir, "scripts/lib", rel));
+		if (!omit.includes(HOST_PROJECT))
+			put(
+				dir,
+				HOST_PROJECT,
+				read(dir, HOST_PROJECT).replaceAll("1.313", "1.300"),
+			);
+		const r = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				'set -eo pipefail; REPO_ROOT="$PWD"; LOCAL_BUILD=true; source scripts/lib/version-utils.sh; source scripts/lib/upstream.sh; source "$1"',
+				"_",
+				join(root, "scripts/lib/build-release-phases/02-prepare.sh"),
+			],
+			{ cwd: dir, encoding: "utf8", timeout: 60_000 },
+		);
+		expect(r.status, r.stderr).toBe(1);
+		return { dir, out: `${r.stdout}${r.stderr}` };
+	}
+
+	test("syncs a host project that alone has another version", () => {
+		const { dir, out } = prepare();
+		expect(out).toContain("ghostty/ directory not found");
+		expect(read(dir, HOST_PROJECT)).not.toContain("1.300");
+		expect(
+			read(dir, HOST_PROJECT).match(/MARKETING_VERSION = 1\.313;/g),
+		).toHaveLength(2);
+	});
+
+	test("stops when the version cannot be synced", () => {
+		const { out } = prepare([HOST_PROJECT]);
+		expect(out).toContain(`${HOST_PROJECT} is missing`);
+		expect(out).not.toContain("ghostty/ directory not found");
+	});
+});
+
 describe("the committed tree has one version", () => {
 	const version = JSON.parse(read(root, "public/stable/version.json"))
 		.version as string;
