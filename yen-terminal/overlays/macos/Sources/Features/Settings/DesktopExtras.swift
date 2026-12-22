@@ -67,8 +67,9 @@ final class DesktopExtras: ObservableObject {
         wallpaperState = WallpaperControlsState()
     }
 
+    /// Runs when YEN quits.
     func stop() {
-        menu?.stop()
+        menu?.stop(quitting: true)
         menu = nil
         stopWallpaper()
     }

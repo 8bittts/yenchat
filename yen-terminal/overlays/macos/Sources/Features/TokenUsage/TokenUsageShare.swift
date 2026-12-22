@@ -43,7 +43,7 @@ final class TokenProjectUsage {
 }
 
 /// The file `yen usage` prints: today's counts, plan readings and folders, written after each
-/// reading while the token menu runs and removed when it stops. It holds numbers, folder paths and
+/// reading while the token menu runs and removed when it is turned off. It holds numbers, folder paths and
 /// plan labels only, never record text.
 enum TokenUsageReport {
     static func url(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {

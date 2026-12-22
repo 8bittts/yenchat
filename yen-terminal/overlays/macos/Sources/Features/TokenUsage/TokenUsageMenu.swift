@@ -103,6 +103,7 @@ final class TokenUsageMenu: NSObject {
         refreshAll()
     }
 
+    /// A quit leaves the report for `yen usage`; only the switch removes it.
     func stop(quitting: Bool = false) {
         active = false
         watcher?.stop()
@@ -120,7 +121,7 @@ final class TokenUsageMenu: NSObject {
         closePanel()
         NSStatusBar.system.removeStatusItem(item)
         if report != nil { TokenProjectUsage.shared.clear() }
-        if let report { Self.reportQueue.sync { TokenUsageReport.remove(at: report) } }
+        if let report, !quitting { Self.reportQueue.sync { TokenUsageReport.remove(at: report) } }
     }
 
     /// Alerts and the report belong to the app; the test host gets neither.

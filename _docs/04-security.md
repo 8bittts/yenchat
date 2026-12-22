@@ -531,7 +531,7 @@ A connected Cursor API key is one generic password of YEN’s own (service `<bun
 YEN sends it only to `https://api2.cursor.sh`, on an ephemeral session with no cache, no cookies and no redirects, and deletes it on Disconnect and on Reset All Settings.
 Cursor’s answer is untrusted input: a percentage is clamped to 0 through 100 and anything else is dropped.
 Its cache holds record identifiers, source paths, read positions, counts, local hours, working folder paths and session ids.
-While the menu runs it writes `~/.local/state/yen/token-usage.json` (folder 0700, file 0600) with counts, plan readings and working folder paths for `yen usage`, and deletes it when Show Token Usage is turned off and when YEN quits.
+While the menu runs it writes `~/.local/state/yen/token-usage.json` (folder 0700, file 0600) with counts, plan readings and working folder paths for `yen usage`, and deletes it when Show Token Usage is turned off; after a quit the file keeps the last reading with its time.
 Record text never enters it.
 The Photos picker shares the selected video with YEN.
 Shuffle Photos requests library access, and Photos can fetch the selected media from iCloud.
