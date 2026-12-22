@@ -1,6 +1,5 @@
 import Foundation
 import CryptoKit
-import os
 
 /// The worker opens its private day index only during a refresh. Cursors and
 /// contributions commit together so a cancelled refresh can resume safely.
@@ -11,27 +10,15 @@ struct TokenUsageIndex: Sendable {
     /// The label of Grok's finished requests in the events table; never counted on its own.
     static let grokRequestsLabel = "Grok requests"
 
-    /// One connection at a time per cache file in this process. Two refreshes of one index can
-    /// overlap (the menu switched off and on while a read runs), and SQLite answers "database is
-    /// locked" without waiting where waiting could deadlock: switching a new file to WAL, or a
-    /// connection that read and now wants to write. busy_timeout alone does not cover those.
-    private static let fileLocks = OSAllocatedUnfairLock<[String: NSLock]>(initialState: [:])
-
-    private static func serialized<T>(_ path: String, _ body: () throws -> T) rethrows -> T {
-        let lock = fileLocks.withLock { locks in
-            if let lock = locks[path] { return lock }
-            let lock = NSLock()
-            locks[path] = lock
-            return lock
-        }
-        lock.lock()
-        defer { lock.unlock() }
-        return try body()
-    }
+    /// One connection at a time to each cache file. Two refreshes can overlap (the menu switched
+    /// off and on while a read runs), and SQLite answers "database is locked" without waiting where
+    /// waiting could deadlock: switching a new file to WAL, or a connection that read and now wants
+    /// to write. busy_timeout alone does not cover those.
+    private static let dayLock = NSLock(), historyLock = NSLock()
 
     func read(now: Date = Date(), tools: Set<TokenTool>, changes: [TokenTool: Set<URL>] = [:]) throws -> Counts {
         let path = directory.appendingPathComponent("today.sqlite").path
-        return try Self.serialized(path) { try readLocked(path: path, now: now, tools: tools, changes: changes) }
+        return try Self.dayLock.withLock { try readLocked(path: path, now: now, tools: tools, changes: changes) }
     }
 
     private func readLocked(path: String, now: Date, tools: Set<TokenTool>, changes: [TokenTool: Set<URL>]) throws -> Counts {
@@ -112,7 +99,7 @@ struct TokenUsageIndex: Sendable {
     /// A finished day never changes, so its total is kept and its source is not read again.
     func history(now: Date = Date()) throws -> [TokenTool: [Int]] {
         let path = directory.appendingPathComponent("history.sqlite").path
-        return try Self.serialized(path) { try historyLocked(path: path, now: now) }
+        return try Self.historyLock.withLock { try historyLocked(path: path, now: now) }
     }
 
     private func historyLocked(path: String, now: Date) throws -> [TokenTool: [Int]] {
@@ -324,8 +311,7 @@ struct TokenUsageIndex: Sendable {
     }
 
     private func openCodeCount(_ url: URL, day: DateInterval, cache: SQLiteDatabase) throws -> Int {
-        // Invalidate counts saved before the hour and folder detail was kept.
-        let signature = "3:" + [url.path, url.path + "-wal"].map { path -> String in
+        let signature = [url.path, url.path + "-wal"].map { path -> String in
             var info = Darwin.stat()
             guard lstat(path, &info) == 0 else { return "-" }
             return "\(info.st_ino)/\(info.st_size)/\(info.st_ctimespec.tv_sec)/\(info.st_ctimespec.tv_nsec)"
@@ -367,7 +353,6 @@ struct TokenUsageIndex: Sendable {
             codex = try JSONDecoder().decode(TokenCodex.self, from: Data(state.utf8))
         }
         if !samePrefix { offset = 0 }
-        try handle.seek(toOffset: UInt64(offset))
         try db.transaction {
             // A record can be in several files, and grow while a reply streams: the fullest copy counts.
             let insert = try db.prepare("""
@@ -423,55 +408,43 @@ struct TokenUsageIndex: Sendable {
     }
 
     /// Calls `consume` with each complete line that holds one of `markers` (any line when there are
-    /// none) and is no longer than `limit`,
-    /// and returns the offset after the last complete line. A line is copied out of the read buffer
-    /// only when it holds the marker, and a line over the limit is never held.
+    /// none) and is no longer than `limit`, and returns the offset after the last complete line.
+    /// One buffer serves the whole file. It grows only for a line that fits the limit; a longer
+    /// line is passed over without being held.
     private func stream(_ handle: FileHandle, from start: Int, through size: Int, containing markers: [String], limit: Int,
                         consume: (Data) throws -> Void) throws -> Int {
         let needles = markers.map { Array($0.utf8) }
-        func wanted(_ bytes: UnsafeRawBufferPointer) -> Bool {
-            needles.isEmpty || needles.contains { TokenRecord.contains(bytes, $0) }
-        }
-        var position = start, committed = start
-        // The start of a line that began in an earlier chunk.
-        var carry = Data()
-        var skipping = false
+        var buffer = [UInt8](repeating: 0, count: min(1 << 20, max(size - start, 1)))
+        // `held` bytes at the front of the buffer are the start of an unfinished line.
+        var position = start, committed = start, held = 0, skipping = false
         while position < size {
             try Task.checkCancellation()
-            try autoreleasepool {
-                guard let chunk = try handle.read(upToCount: min(1 << 20, size - position)), !chunk.isEmpty else {
-                    throw CocoaError(.fileReadUnknown)
-                }
-                try chunk.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-                    guard let base = raw.baseAddress else { return }
-                    var cursor = 0
-                    while cursor < raw.count, let found = memchr(base + cursor, 10, raw.count - cursor) {
-                        let lf = base.distance(to: UnsafeRawPointer(found))
-                        let piece = UnsafeRawBufferPointer(rebasing: raw[cursor..<lf])
-                        if skipping {
-                            skipping = false
-                        } else if carry.isEmpty {
-                            if piece.count <= limit, wanted(piece) {
-                                try autoreleasepool { try consume(Data(piece)) }
-                            }
-                        } else if carry.count + piece.count <= limit {
-                            carry.append(contentsOf: piece)
-                            if carry.withUnsafeBytes(wanted) { try autoreleasepool { try consume(carry) } }
-                        }
-                        carry.removeAll(keepingCapacity: false)
-                        cursor = lf + 1
-                        committed = position + cursor
+            if held == buffer.count { buffer += [UInt8](repeating: 0, count: held) }
+            try buffer.withUnsafeMutableBytes { raw in
+                let base = raw.baseAddress!
+                let got = pread(handle.fileDescriptor, base + held, min(raw.count - held, size - position), off_t(position))
+                guard got > 0 else { throw CocoaError(.fileReadUnknown) }
+                position += got
+                let end = held + got
+                var line = 0, search = held
+                while let found = memchr(base + search, 10, end - search) {
+                    let lf = UnsafeRawPointer(base).distance(to: UnsafeRawPointer(found))
+                    let bytes = UnsafeRawBufferPointer(rebasing: raw[line..<lf])
+                    if !skipping, bytes.count <= limit, needles.isEmpty || needles.contains(where: { TokenRecord.contains(bytes, $0) }) {
+                        try autoreleasepool { try consume(Data(bytes)) }
                     }
-                    let rest = UnsafeRawBufferPointer(rebasing: raw[cursor...])
-                    guard !skipping, !rest.isEmpty else { return }
-                    if carry.count + rest.count > limit {
-                        carry.removeAll(keepingCapacity: false)
-                        skipping = true
-                    } else {
-                        carry.append(contentsOf: rest)
-                    }
+                    skipping = false
+                    line = lf + 1
+                    search = line
+                    committed = position - (end - line)
                 }
-                position += chunk.count
+                held = end - line
+                if skipping || held > limit {
+                    skipping = true
+                    held = 0
+                } else if line > 0 {
+                    memmove(base, base + line, held)
+                }
             }
         }
         return committed
