@@ -4,7 +4,7 @@
 // comparison never names a winner while the ranges overlap.
 // Nothing here launches an app: the pane shells run in a pty of this test.
 
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -61,10 +61,14 @@ import {
 	SPLITS,
 } from "../scripts/rebuild/lib/run-guard-script";
 import {
+	absentLines,
+	automationRefusal,
 	BASHRC,
 	focusProblem,
+	frontSamples,
 	keyLatencies,
 	keyValues,
+	launchPreferences,
 	paneConfig,
 	scrollRate,
 	stampMs,
@@ -373,6 +377,162 @@ describe("the window stays in front", () => {
 		expect(focusProblem("", 10)).toContain("0 samples");
 		expect(focusProblem("front=1\nfront=1\n", 10)).toContain("2 samples");
 	});
+});
+
+// 1.313 opens its setup window at the floating level over the terminal on a
+// first launch and takes the focus, so the terminal idles unfocused and its
+// memory and wakeups are not those of a window in use.
+describe("the window in front is the terminal window the run opened", () => {
+	const app = { name: "Measured", pid: 42 };
+	const terminal = { alpha: 1, id: 7, layer: 0, owner: "Measured", pid: 42 };
+	const reading = (windows: object[], change: object = {}) =>
+		`${JSON.stringify({ app, locked: false, windows, ...change })}\n`;
+	const samples = (text: string) => frontSamples(text, 42, 7);
+
+	test("the terminal window alone, or over other apps' windows, is in front", () => {
+		const other = { ...terminal, id: 9, owner: "Mail", pid: 50 };
+		expect(samples(reading([terminal, other]).repeat(2))).toBe(
+			"front=1\nfront=1\n",
+		);
+	});
+
+	test("a floating or a normal window of the app above it is not the terminal", () => {
+		for (const layer of [0, 3, 8]) {
+			const setup = { ...terminal, id: 8, layer };
+			const text = samples(reading([setup, terminal]));
+			expect(text).toStartWith("front=0 another window of the app");
+			expect(focusProblem(text, 0)).toContain("1 of 1 samples");
+		}
+	});
+
+	test("the app's menu bar item and an invisible window cover nothing", () => {
+		const item = { ...terminal, id: 8, layer: 25 };
+		const hidden = { ...terminal, alpha: 0, id: 9, layer: 3 };
+		expect(samples(reading([item, hidden, terminal]))).toBe("front=1\n");
+	});
+
+	test("another app, its window, a locked screen or a closed terminal window is named", () => {
+		const mail = { ...terminal, id: 9, owner: "Mail", pid: 50 };
+		for (const [text, reason] of [
+			[reading([mail, terminal]), "a window of Mail"],
+			[reading([terminal], { app: { name: "Mail", pid: 50 } }), "the app Mail"],
+			[reading([terminal], { locked: true }), "a locked screen"],
+			[reading([{ ...terminal, id: 8 }]), "no terminal window"],
+		] as const)
+			expect(samples(text)).toBe(`front=0 ${reason}\n`);
+	});
+
+	test("a reading still being written is left out", () => {
+		const whole = reading([terminal]);
+		expect(samples(whole + whole.slice(0, 20))).toBe("front=1\n");
+	});
+
+	test("a YEN launch has the setup marked as done, and its sessions and pane style", () => {
+		const compact = variantsFor("verify").find(
+			(v) => v.key === "compact-sessions-off",
+		);
+		if (!compact) throw new Error("no compact launch");
+		// The names are those the 1.313 source reads.
+		expect(launchPreferences(compact)).toEqual([
+			["com.yenchat.yen.persistentSessions", "-bool", "false"],
+			["com.yenchat.yen.paneStyle", "-string", "compact"],
+			["com.yenchat.yen.hasCompletedSetup", "-bool", "true"],
+		]);
+	});
+});
+
+// Only the operator may answer the system's question whether the terminal may
+// control an app, so the runner never sends the event that raises it.
+describe("the permission to control an app", () => {
+	test("is granted, or absent with its reason, and any other answer is no answer", () => {
+		expect(automationRefusal("permission=0\n")).toBe("");
+		expect(automationRefusal("permission=-1744\n")).toContain("not given");
+		expect(automationRefusal("permission=-1743\n")).toContain("refused");
+		for (const text of ["", "permission=\n", "permission=-600\n"])
+			expect(() => automationRefusal(text)).toThrow("permission");
+	});
+
+	test("without it the output names each number that is missing, and no other", () => {
+		const metrics = (copy: "verify" | "as-is") =>
+			absentLines("app", "why", copy).map((line) => {
+				expect(line).toStartWith("ABSENT|app|");
+				expect(line).toEndWith("|why");
+				return line.split("|")[2];
+			});
+		const events = [
+			"key-latency-send-key",
+			"pane-first-prompt-zsh",
+			"memory-10-panes",
+			"pane-first-prompt-bash",
+		];
+		expect(metrics("as-is")).toEqual(events);
+		expect(metrics("verify")).toEqual([...events, "memory-sessions-10-panes"]);
+	});
+
+	test("no event is sent before it is known, the quit included", () => {
+		const source = readFileSync(
+			join(import.meta.dir, "../scripts/rebuild/83-app-runtime.ts"),
+			"utf8",
+		);
+		const body = (name: string) => {
+			const start = source.indexOf(`function ${name}(`);
+			expect(start, name).toBeGreaterThan(0);
+			return source.slice(start, source.indexOf("\n}\n", start));
+		};
+		for (const [name, event] of [
+			["keyStep", '"keys"'],
+			["splitStep", '"keys"'],
+			["stopCopy", '"osascript"'],
+		] as const) {
+			const asked = body(name).indexOf("state.mayScript");
+			expect(asked, name).toBeGreaterThan(0);
+			expect(asked, name).toBeLessThan(body(name).indexOf(event));
+		}
+		expect(body("oneRun")).toContain("mayScript: false");
+	});
+});
+
+// The real probe, with no app: a script that names none, a pid that does not
+// run, and a watch of this test's own process, which has no window.
+describe("the probe", () => {
+	const probe = join(scratch, "runtime-probe");
+	beforeAll(() => {
+		const built = spawnSync(
+			"/usr/bin/xcrun",
+			[
+				...["swiftc", "-module-cache-path", join(scratch, "modules")],
+				...["-o", probe],
+				join(import.meta.dir, "../scripts/rebuild/lib/runtime-probe.swift"),
+			],
+			{ encoding: "utf8" },
+		);
+		expect(built.status, built.stderr).toBe(0);
+	}, 240_000);
+	const ask = (...args: string[]) =>
+		spawnSync(probe, args, { encoding: "utf8", timeout: 15_000 });
+
+	test("an event with no answer ends at its limit and says so", () => {
+		const late = ask("keys", "delay 60", "1", "0", "500");
+		expect(late.status).toBe(3);
+		expect(late.stderr).toContain("no answer in 500 ms");
+		const quick = ask("keys", "return 1", "2", "0", "10000");
+		expect(quick.status).toBe(0);
+		expect(quick.stdout.trim().split("\n")).toHaveLength(2);
+	}, 60_000);
+
+	test("the permission for a process that does not run is no answer", () => {
+		const gone = ask("permission", String(2 ** 30), "10000");
+		expect(gone.stdout).toBe("permission=-600\n");
+		expect(() => automationRefusal(gone.stdout)).toThrow("-600");
+	}, 60_000);
+
+	test("the watch gives readings the runner can judge", async () => {
+		const watch = Bun.spawn([probe, "watch"], { stdout: "pipe" });
+		const { value } = await watch.stdout.getReader().read();
+		watch.kill();
+		const seen = frontSamples(new TextDecoder().decode(value), process.pid, 1);
+		expect(seen).toStartWith("front=0 ");
+	}, 60_000);
 });
 
 const measured = (
