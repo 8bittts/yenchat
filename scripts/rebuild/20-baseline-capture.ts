@@ -855,7 +855,7 @@ function checkGhosttySource(source: string): string {
 }
 
 /** The bundle must be a build of this checkout: its version and dictionary are the tracked ones. */
-function checkYenApp(app: string, inputs: Record<string, string>): void {
+export function checkYenApp(app: string, inputs: Record<string, string>): void {
 	const plist = JSON.parse(
 		mustRun("plutil", [
 			"-convert",

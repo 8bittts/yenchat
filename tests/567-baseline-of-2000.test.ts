@@ -1,9 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
-import { staleFindings, YEN_SET } from "../scripts/rebuild/20-baseline-capture";
+import {
+	checkYenApp,
+	staleFindings,
+	YEN_SET,
+	yenInputs,
+} from "../scripts/rebuild/20-baseline-capture";
 import { GAPS_SET } from "../scripts/rebuild/22-baseline-compare";
+import { hostInputs, stampFile } from "../scripts/rebuild/lib/host-inputs";
+import { OVERLAYS } from "../scripts/rebuild/lib/tracked-host";
 
 // Ghostty is YEN's feature baseline, so the comparison must read the app that
 // ships. A list taken from 1.313 hides a feature that 2.000 dropped.
@@ -21,6 +36,44 @@ const yen = readFileSync(join(root, YEN_SET), "utf8")
 	.map((line) => JSON.parse(line) as Row);
 const value = (surface: string, name: string) =>
 	yen.find((r) => r.surface === surface && r.name === name)?.value;
+
+describe("the app that the YEN list is captured from", () => {
+	const inputs = yenInputs(root);
+
+	/** A Debug product with this checkout's version and dictionary, and the stamp of its build. */
+	function check(stamp: object | null): () => void {
+		return () => {
+			const work = mkdtempSync(join(tmpdir(), "yen-567-"));
+			const app = join(work, "dd/Build/Products/Debug/YEN.app");
+			try {
+				mkdirSync(join(app, "Contents/Resources"), { recursive: true });
+				writeFileSync(
+					join(app, "Contents/Info.plist"),
+					`<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>${inputs.version}</string></dict></plist>`,
+				);
+				copyFileSync(
+					join(root, OVERLAYS, "macos/YEN.sdef"),
+					join(app, "Contents/Resources/YEN.sdef"),
+				);
+				if (stamp)
+					writeFileSync(join(work, stampFile("Debug")), JSON.stringify(stamp));
+				checkYenApp(app, inputs);
+			} finally {
+				rmSync(work, { recursive: true, force: true });
+			}
+		};
+	}
+
+	test("is a build of this checkout's sources, by the stamp of its work folder", () => {
+		const now = { ...hostInputs(root), scratch: null };
+		expect(check(now)).not.toThrow();
+		expect(check({ ...now, sha256: "sha256:other" })).toThrow(
+			"other host inputs",
+		);
+		expect(check({ ...now, scratch: "--trace-tools" })).toThrow("scratch");
+		expect(check(null)).toThrow("no host-input stamp");
+	});
+});
 
 describe("the Ghostty baseline is compared with this version of YEN", () => {
 	test("the committed YEN list is the one this checkout gives", () => {
