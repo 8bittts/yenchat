@@ -197,11 +197,14 @@ if [ "$render_ok_total" -gt 0 ] && [ "$render_ok_pass" -eq "$render_ok_total" ] 
     policy_gate="PASS"
 fi
 
-if float_le "$p95_ms" "$P95_TARGET_MS"; then
+# A run without a measurement reads as 0, which is within every limit.
+if [ "$latency_samples" -gt 0 ] && [ "$latency_samples" -eq "$success_count" ] && \
+   float_le "$p95_ms" "$P95_TARGET_MS"; then
     latency_gate="PASS"
 fi
 
-if awk -v drift="$rss_drift_pct" -v max="$MEMORY_DRIFT_MAX_PCT" 'BEGIN {exit !((drift + 0) <= (max + 0))}'; then
+if [ "$first_avg_rss" -gt 0 ] && [ "$last_avg_rss" -gt 0 ] && \
+   awk -v drift="$rss_drift_pct" -v max="$MEMORY_DRIFT_MAX_PCT" 'BEGIN {exit !((drift + 0) <= (max + 0))}'; then
     memory_gate="PASS"
 fi
 

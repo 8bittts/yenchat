@@ -138,6 +138,7 @@ mkdir -p "$FIXTURE_DIR"
 echo "Generating fixtures..."
 "$GENERATOR_BIN" "$FIXTURE_DIR"
 
+rm -rf "$EVAL_DIR/png" "$EVAL_DIR/logs"
 mkdir -p "$EVAL_DIR/png" "$EVAL_DIR/logs"
 RESULTS_CSV="$EVAL_DIR/results.csv"
 
@@ -259,6 +260,9 @@ while IFS= read -r fixture; do
                     >/dev/null 2>"$log"; then
                     status="FAIL"
                     reason="expected_failure fixture rendered successfully"
+                elif [ -e "$out_png" ]; then
+                    status="FAIL"
+                    reason="expected_failure fixture left an output file"
                 fi
             fi
 

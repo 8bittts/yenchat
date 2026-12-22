@@ -51,12 +51,6 @@ manifest_field() {
         'NR > 1 && $1 == target {print $idx; exit}' "$MANIFEST_FILE"
 }
 
-float_ge() {
-    local lhs="$1"
-    local rhs="$2"
-    awk -v a="$lhs" -v b="$rhs" 'BEGIN { exit !((a + 0) >= (b + 0)) }'
-}
-
 orientation_of() {
     local width="$1"
     local height="$2"
@@ -135,6 +129,7 @@ mkdir -p "$FIXTURE_DIR"
 echo "Generating fixtures..."
 "$GENERATOR_BIN" "$FIXTURE_DIR"
 
+rm -rf "$EVAL_DIR/png" "$EVAL_DIR/logs"
 mkdir -p "$EVAL_DIR/png" "$EVAL_DIR/logs"
 RESULTS_CSV="$EVAL_DIR/results.csv"
 
@@ -242,7 +237,7 @@ while IFS= read -r fixture; do
                 while [ "$idx" -lt "$expected_pages" ]; do
                     if ! "$NATIVE_BIN" "$fixture_path" "$TMP_DIR/$slug-p$idx.png" --page "$idx" \
                         --max-width "$MAX_DIMENSION" --max-height "$MAX_DIMENSION" \
-                        >/dev/null 2>>"$log"; then
+                        >/dev/null 2>>"$log" || [ ! -s "$TMP_DIR/$slug-p$idx.png" ]; then
                         status="FAIL"
                         reason="in-range page $idx render failed"
                         break
@@ -275,6 +270,9 @@ while IFS= read -r fixture; do
                     >/dev/null 2>"$log"; then
                     status="FAIL"
                     reason="expected_failure fixture rendered successfully"
+                elif [ -e "$out_png" ]; then
+                    status="FAIL"
+                    reason="expected_failure fixture left an output file"
                 fi
             fi
 
