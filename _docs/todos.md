@@ -319,6 +319,11 @@ Reopen it when one of these is true:
 A switch takes two releases: the first ships both entries and keeps the default, and a later one changes the default, so that a rollback of one release keeps every session working.
 Before the default changes, prove that the new zmx and the previous release's zmx work together in both directions, and that the SSH helper does not treat a host prepared for `xterm-yen` as ready.
 
+### Settings panel speed
+
+Nothing measures how fast the Settings panel opens and switches panes, because the old benchmark could not run on `2.000` and is deleted.
+When this becomes active, measure both in a signed verify copy of the app that ships, against 1.313, before anyone sets a budget.
+
 ### Move the local `yen-tunes/` folder out of the checkout
 
 The operator's checkout still holds a `yen-tunes/` folder from the retired music pipeline ([00-foundation.md](00-foundation.md#timeline)).
