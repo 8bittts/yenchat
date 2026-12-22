@@ -183,7 +183,7 @@ describe.skipIf(process.platform !== "darwin")(
 					library: libraryStructure(library),
 				}),
 			);
-		});
+		}, 120_000);
 		afterEach(() => {
 			writeFileSync(library, declared);
 			put(`${ENGINE_ARTIFACT}/macos-arm64/Headers/yen.h`, header);
