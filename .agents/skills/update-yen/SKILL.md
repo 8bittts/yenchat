@@ -55,7 +55,7 @@ Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh -
 Publish mode follows `references/zip-publish.md` alone, which names each step it borrows from the other references.
 The plain command never publishes a rehearsed build: it updates, builds and signs another one, so Step D1 stops when a rehearsed version waits.
 
-**Two routes for a full run.** Step 1b runs `scripts/release-route.sh`. A new engine, Sparkle or signing change makes a candidate release: it is built, judged and rehearsed in the order of `_docs/16-rebuild.md`, and ships with `/update-yen publish`. Every other release takes the ordinary route through Steps 2 to 12, with no guest run.
+**Two routes for a full run.** Step 1b runs `scripts/release-route.sh`. A change of YEN's own engine patches, Sparkle or signing makes a candidate release: it is built, judged and rehearsed in the order of `_docs/16-rebuild.md`, and ships with `/update-yen publish`. Every other release takes the ordinary route through Steps 2 to 12, with no guest run. A Ghostty bump alone stays ordinary, and then the whole native lane runs before the Package step.
 
 ## Phase Map
 

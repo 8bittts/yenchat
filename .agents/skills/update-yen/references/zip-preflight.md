@@ -82,11 +82,15 @@ bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/release-route.sh
 
 It compares `HEAD` with the last release commit and prints 1 `REASON|` line for each change that makes this a candidate release:
 
-- **Engine:** another engine input id: a Ghostty bump, an engine patch, `prepare-engine.sh` or a Zig overlay.
+- **Engine:** YEN's own changes to it: `prepare-engine.sh`, a file of `scripts/lib/engine-prep/`, or a Zig overlay.
 - **Sparkle:** the app's package, the tools that sign the feed, or `YEN-Info.plist`, which holds the feed address and the public key.
 - **Signing:** the entitlements, the identity, the strip of the binaries or the signing phase.
 
+A Ghostty bump alone is no reason, and the last line then says `ghostty=bumped`.
+A bump that needs a corrected patch changes the engine too, so it is a candidate release.
+
 `route=ordinary`: go on with Step 2.
+With `ghostty=bumped`, BD-06 runs the whole native lane before the Package step, never a slice.
 
 `route=candidate`: the build must pass the candidate gates, the guest runs and the update rehearsal before it is public.
 

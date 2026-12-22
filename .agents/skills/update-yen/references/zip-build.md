@@ -124,6 +124,20 @@ The capture runs the app's listing commands with a temporary home and opens no w
 A gap with no judgment fails `22`: put it to the operator as in Layer 4 of `vendor-audit.md`, because YEN lost or changed a Ghostty feature.
 Step 8d commits the 4 files that these commands write.
 
+### Native Lane After a Ghostty Bump (full mode only)
+
+An ordinary release with a new Ghostty commit gets no guest run, so the whole native lane must pass on the engine library that Step 5 built, before anything is packaged.
+BD-06 runs it unless `release-route.sh` says `ghostty=same`:
+
+```bash
+bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --fast
+```
+
+Require `RECEIPT gate=native-fast executed=<n> result=PASS`, and quote `<n>`.
+The slice of Step 4 or Step 6a never replaces it.
+The lane opens windows of the Debug app and can take the focus, so tell the operator before it starts.
+A failure stops the release: fix the cause, commit it, and restart from Step 0.
+
 ### Package (full mode only)
 
 Sign, notarize and make every release file in a folder outside each git checkout, and upload nothing:
@@ -149,4 +163,5 @@ Run Step 4 through BD-02 on its first execution.
 | BD-02 | Component verification passes, receipt saved for Step 6a | `set -o pipefail; bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out` |
 | BD-03 | Build artifacts exist and were built in this run | `REPO_ROOT=$HOME/Documents/yenchat && source "$REPO_ROOT/scripts/lib/host-app.sh" && test "$YEN_HOST_APP/Contents/MacOS/yen" -nt $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-eval-run.id` |
 | BD-04 | The Ghostty feature comparison records this version (full mode only) | `cd $HOME/Documents/yenchat && bun scripts/rebuild/20-baseline-capture.ts --check && bun scripts/rebuild/22-baseline-compare.ts --check` |
+| BD-06 | After a Ghostty bump, the whole native lane passes; run it before BD-05 (full mode only) | `set -o pipefail; SKILL=$HOME/Documents/yenchat/.agents/skills/update-yen; case "$(bash $SKILL/scripts/release-route.sh)" in *" ghostty=same") echo "SKIP: native lane, the Ghostty commit is that of the last release" ;; *) bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --fast ;; esac 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-native-lane.out` |
 | BD-05 | Release files made and not uploaded (full mode only) | `set -o pipefail; cd $HOME/Documents/yenchat && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --no-upload "/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)" 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-package.out` |
