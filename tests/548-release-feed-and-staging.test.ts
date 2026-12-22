@@ -53,6 +53,7 @@ function copy(...paths: string[]) {
 		cpSync(join(repoRoot, path), at(path), { recursive: true });
 	}
 }
+let locale = "";
 function run(script: string, ...args: string[]) {
 	const r = spawnSync("/bin/bash", [at(script), ...args], {
 		cwd: root,
@@ -62,6 +63,7 @@ function run(script: string, ...args: string[]) {
 			HOME: at("home"),
 			TMPDIR: `${root}/tmp`,
 			PATH: `${at("bin")}:${process.env.PATH}`,
+			...(locale && { LC_ALL: locale }),
 		},
 	});
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
@@ -77,6 +79,7 @@ beforeEach(() => {
 	temps.push(root);
 	mkdirSync(at("tmp"));
 	mkdirSync(at("home"));
+	locale = "";
 });
 
 describe("the feed", () => {
@@ -173,6 +176,29 @@ XML
 			);
 		},
 	);
+
+	test.each(["", "2026-12-21"])(
+		"names the day and the month in English when version.json holds %p",
+		(date) => {
+			locale = "de_DE.UTF-8";
+			expect(generate("delta".length, date).feed).toMatch(
+				/<pubDate>(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} /,
+			);
+		},
+	);
+
+	test("ships the whole image alone when there is no room for the delta copies", () => {
+		put(
+			"bin/cp",
+			'#!/bin/bash\ncase "$*" in */archives/*) echo "No space left" >&2; exit 1 ;; esac\nexec /bin/cp "$@"\n',
+			0o755,
+		);
+		const r = generate("delta".length);
+		expect(r.status, r.out).toBe(0);
+		expect(r.feed).toContain("yen-9001.dmg");
+		expect(r.feed).not.toContain("sparkle:deltas");
+		expect(readdirSync(at("tmp"))).toEqual([]);
+	});
 });
 
 describe("the release commit", () => {
