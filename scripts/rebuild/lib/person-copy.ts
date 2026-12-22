@@ -163,8 +163,8 @@ export interface Status {
 	idle: number;
 	scale: number;
 	visible: [number, number, number, number];
-	/** The number of the main display. */
-	display: number;
+	/** The UUID of the main display. It names the operator's hardware, so no note may hold it. */
+	display: string;
 	desktop_level: number;
 	windows: {
 		id: number;
@@ -833,13 +833,12 @@ export class Copy implements Host {
 		return this.configLines(...keys);
 	}
 
+	/** A failure names no value, because a value can hold a display's UUID and a group file keeps the reason. */
 	setPref(name: string, ...value: string[]): void {
-		mustRun("/usr/bin/defaults", [
-			"write",
-			this.build.domain,
-			PREF + name,
-			...value,
-		]);
+		const key = PREF + name;
+		const args = ["write", this.build.domain, key, ...value];
+		if (run("/usr/bin/defaults", args).status !== 0)
+			throw new Error(`defaults did not write ${key}`);
 	}
 
 	pref(name: string): string {

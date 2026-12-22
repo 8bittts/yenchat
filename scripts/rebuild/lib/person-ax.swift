@@ -151,6 +151,10 @@ let ASKERS: Set<String> = ["UserNotificationCenter", "CoreServicesUIAgent", "Sec
 func prompt() -> String? {
     windowList([.optionOnScreenOnly]).compactMap { $0[kCGWindowOwnerName as String] as? String }.first { ASKERS.contains($0) }
 }
+/// The UUID of the main display, by which the app keeps a wallpaper.
+func mainDisplay() -> String {
+    CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID()).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String } ?? ""
+}
 let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
 
 if args.first == "image" { pictures(Array(args.dropFirst())); exit(0) }
@@ -343,7 +347,7 @@ case "status":
     let safe = screen.map { s in CGRect(x: s.visibleFrame.minX, y: s.frame.height - s.visibleFrame.maxY, width: s.visibleFrame.width, height: s.visibleFrame.height) }
     out(["front": NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
          "secure_input": (session["kCGSSessionSecureInputPID"] as? Int ?? 0) == Int(pid), "idle": Int(idle()),
-         "scale": Double(screen?.backingScaleFactor ?? 0), "visible": numbers(safe ?? .zero), "display": Int(CGMainDisplayID()), "desktop_level": Int(CGWindowLevelForKey(.desktopWindow)),
+         "scale": Double(screen?.backingScaleFactor ?? 0), "visible": numbers(safe ?? .zero), "display": mainDisplay(), "desktop_level": Int(CGWindowLevelForKey(.desktopWindow)),
          "windows": mine.map { w -> [String: Any] in
              let b = CGRect(dictionaryRepresentation: w[kCGWindowBounds as String] as! CFDictionary) ?? .zero
              return ["id": w[kCGWindowNumber as String] as? Int ?? 0, "layer": w[kCGWindowLayer as String] as? Int ?? 0,

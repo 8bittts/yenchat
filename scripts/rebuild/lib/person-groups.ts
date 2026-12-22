@@ -1066,8 +1066,9 @@ async function wallpaper(notes: Notes, copy: Copy): Promise<void> {
 	await copy.launch();
 	const { display, desktop_level } = copy.status();
 	await copy.close();
+	if (!display) throw new Error("the main display has no UUID");
 	const dict = (space: number) =>
-		`<dict><key>displayID</key><integer>${display}</integer><key>spaceID</key><integer>${space}</integer><key>path</key><string>${clip}</string></dict>`;
+		`<dict><key>displayUUID</key><string>${display}</string><key>spaceID</key><integer>${space}</integer><key>path</key><string>${clip}</string></dict>`;
 	const assign = (mode_: string, ...spaces: number[]) => {
 		copy.setPref("movingWallpaper.enabled", "-bool", "true");
 		copy.setPref("movingWallpaper.wallpaperMode", mode_);
@@ -1076,10 +1077,13 @@ async function wallpaper(notes: Notes, copy: Copy): Promise<void> {
 			`<array>${spaces.map(dict).join("")}</array>`,
 		);
 	};
+	/** The desktops of the main display that have a clip; the other displays have records of their own. */
 	const kept = (): number[] =>
-		[
-			...copy.pref("movingWallpaper.desktopFiles").matchAll(/spaceID = (\d+)/g),
-		].map((m) => Number(m[1]));
+		copy
+			.pref("movingWallpaper.desktopFiles")
+			.split("displayUUID = ")
+			.filter((record) => record.startsWith(`"${display}"`))
+			.map((record) => Number(record.match(/spaceID = (\d+)/)?.[1]));
 	const shown = () =>
 		copy
 			.status()
