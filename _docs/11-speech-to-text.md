@@ -81,6 +81,7 @@ Cross-app delivery is validated against the target captured at stop time:
 Local targets are checked before snapshot capture and again after the clipboard write, immediately before paste.
 A failed paste reports manual recovery once and keeps the transcript on the clipboard.
 Clipboard restore happens only after successful in-app paste (0.3s, guarded by `changeCount` so a newer copy wins).
+A phrase that arrives within those 0.3s keeps the first snapshot, so the clipboard never ends as an earlier transcript.
 After cross-app paste the transcript stays on the clipboard, because delivery cannot be proven.
 
 ## Hotkey, Overlay and Menu
