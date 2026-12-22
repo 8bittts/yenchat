@@ -111,20 +111,7 @@ final class SettingsThemeCatalogStore {
         loadTask = nil
         loadTaskGeneration &+= 1
         isLoading = false
-        let paths = paths
-        let directoryState = SettingsThemeCatalog.directoryState(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory
-        )
-        apply(
-            SettingsThemeCatalog.buildSnapshot(
-                userThemesDirectory: paths.userThemesDirectory,
-                themesDirectory: paths.themesDirectory,
-                bundledThemeManifestPath: paths.bundledThemeManifestPath,
-                bundledThemeTagsPath: paths.bundledThemeTagsPath,
-                directoryState: directoryState
-            )
-        )
+        apply(SettingsThemeCatalog.buildSnapshot(from: paths))
     }
 
     func loadAsync() {
@@ -132,10 +119,6 @@ final class SettingsThemeCatalogStore {
         loadTaskGeneration &+= 1
         let generation = loadTaskGeneration
         let paths = paths
-        let directoryState = SettingsThemeCatalog.directoryState(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory
-        )
 
         isLoading = true
         loadTask = Task { @MainActor [weak self] in
@@ -148,13 +131,7 @@ final class SettingsThemeCatalogStore {
             }
 
             let snapshotTask = Task.detached(priority: .userInitiated) {
-                SettingsThemeCatalog.buildSnapshot(
-                    userThemesDirectory: paths.userThemesDirectory,
-                    themesDirectory: paths.themesDirectory,
-                    bundledThemeManifestPath: paths.bundledThemeManifestPath,
-                    bundledThemeTagsPath: paths.bundledThemeTagsPath,
-                    directoryState: directoryState
-                )
+                SettingsThemeCatalog.buildSnapshot(from: paths)
             }
             let built = await withTaskCancellationHandler(operation: {
                 await snapshotTask.value
@@ -186,21 +163,11 @@ final class SettingsThemeCatalogStore {
 
     func currentSnapshot() -> ThemeCatalogSnapshot {
         let paths = paths
-        let directoryState = SettingsThemeCatalog.directoryState(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory
-        )
-        if SettingsThemeCatalog.isSnapshot(snapshot, validFor: directoryState) {
+        if SettingsThemeCatalog.directoryState(of: paths) == snapshot.directoryState {
             return snapshot
         }
 
-        let rebuilt = SettingsThemeCatalog.buildSnapshot(
-            userThemesDirectory: paths.userThemesDirectory,
-            themesDirectory: paths.themesDirectory,
-            bundledThemeManifestPath: paths.bundledThemeManifestPath,
-            bundledThemeTagsPath: paths.bundledThemeTagsPath,
-            directoryState: directoryState
-        )
+        let rebuilt = SettingsThemeCatalog.buildSnapshot(from: paths)
         apply(rebuilt, markReloadAt: false)
         return rebuilt
     }

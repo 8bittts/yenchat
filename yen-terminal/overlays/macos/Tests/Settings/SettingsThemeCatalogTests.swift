@@ -76,12 +76,12 @@ struct SettingsThemeCatalogTests {
         _ = try writeTheme(named: "Retired Full", to: fixture.retiredFullDirectory)
 
         SettingsThemeCatalog._testResetMetrics()
-        let snapshot = SettingsThemeCatalog.buildSnapshot(
+        let snapshot = SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
             userThemesDirectory: fixture.userDirectory.path,
             themesDirectory: fixture.bundledDirectory.path,
             bundledThemeManifestPath: fixture.manifestPath.path,
             bundledThemeTagsPath: fixture.tagsPath.path
-        )
+        ))
 
         #expect(SettingsThemeCatalog._testDirectoryScanCount == 2)
         #expect(

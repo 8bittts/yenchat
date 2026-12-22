@@ -92,41 +92,14 @@ enum SettingsThemeCatalog {
     private static var snapshotBuildCount = 0
 #endif
 
-    static func directoryState(
-        userThemesDirectory: String,
-        themesDirectory: String
-    ) -> ThemeCatalogDirectoryState {
+    static func directoryState(of paths: ThemeCatalogPaths) -> ThemeCatalogDirectoryState {
         ThemeCatalogDirectoryState(
-            userThemes: metadata(for: userThemesDirectory),
-            bundledThemes: metadata(for: themesDirectory)
+            userThemes: metadata(for: paths.userThemesDirectory),
+            bundledThemes: metadata(for: paths.themesDirectory)
         )
     }
 
-    static func buildSnapshot(
-        userThemesDirectory: String,
-        themesDirectory: String,
-        bundledThemeManifestPath: String,
-        bundledThemeTagsPath: String
-    ) -> ThemeCatalogSnapshot {
-        buildSnapshot(
-            userThemesDirectory: userThemesDirectory,
-            themesDirectory: themesDirectory,
-            bundledThemeManifestPath: bundledThemeManifestPath,
-            bundledThemeTagsPath: bundledThemeTagsPath,
-            directoryState: directoryState(
-                userThemesDirectory: userThemesDirectory,
-                themesDirectory: themesDirectory
-            )
-        )
-    }
-
-    static func buildSnapshot(
-        userThemesDirectory: String,
-        themesDirectory: String,
-        bundledThemeManifestPath: String,
-        bundledThemeTagsPath: String,
-        directoryState: ThemeCatalogDirectoryState
-    ) -> ThemeCatalogSnapshot {
+    static func buildSnapshot(from paths: ThemeCatalogPaths) -> ThemeCatalogSnapshot {
         if Task.isCancelled {
             return .empty
         }
@@ -136,21 +109,23 @@ enum SettingsThemeCatalog {
         metricsLock.unlock()
 #endif
 
-        let curatedBundledThemeList = loadCuratedBundledThemeList(from: bundledThemeManifestPath)
+        // Read before the scan, so a theme added during it makes the snapshot stale.
+        let directoryState = Self.directoryState(of: paths)
+        let curatedBundledThemeList = loadCuratedBundledThemeList(from: paths.bundledThemeManifestPath)
         let curatedBundledThemes = Set(curatedBundledThemeList)
         let curatedBundledThemeOrder = Dictionary(
             uniqueKeysWithValues: curatedBundledThemeList.enumerated().map { index, name in
                 (name, index)
             }
         )
-        let curatedThemeTags = loadCuratedThemeTags(from: bundledThemeTagsPath)
+        let curatedThemeTags = loadCuratedThemeTags(from: paths.bundledThemeTagsPath)
 
         var visibleEntries: [ThemeCatalogEntry] = []
         var visibleSeen: Set<String> = []
         var resolvedEntriesByLookupKey: [String: ThemeCatalogEntry] = [:]
 
         appendThemes(
-            from: userThemesDirectory,
+            from: paths.userThemesDirectory,
             allowedBundledThemes: nil,
             themeTags: curatedThemeTags,
             visibleEntries: &visibleEntries,
@@ -158,7 +133,7 @@ enum SettingsThemeCatalog {
             resolvedEntriesByLookupKey: &resolvedEntriesByLookupKey
         )
         appendThemes(
-            from: themesDirectory,
+            from: paths.themesDirectory,
             allowedBundledThemes: curatedBundledThemes,
             themeTags: curatedThemeTags,
             visibleEntries: &visibleEntries,
@@ -174,13 +149,6 @@ enum SettingsThemeCatalog {
             resolvedEntriesByLookupKey: resolvedEntriesByLookupKey,
             directoryState: directoryState
         )
-    }
-
-    static func isSnapshot(
-        _ snapshot: ThemeCatalogSnapshot,
-        validFor directoryState: ThemeCatalogDirectoryState
-    ) -> Bool {
-        snapshot.directoryState == directoryState
     }
 
     static func resolveThemeInfo(named themeName: String, in snapshot: ThemeCatalogSnapshot) -> ThemeInfo? {

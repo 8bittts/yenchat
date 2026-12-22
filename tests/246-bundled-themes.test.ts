@@ -454,12 +454,12 @@ describe("the app with every theme bundled", () => {
 			const lines = runThemes(
 				root,
 				`
-let snapshot = SettingsThemeCatalog.buildSnapshot(
+let snapshot = SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
     userThemesDirectory: ${at("user")},
     themesDirectory: ${at("bundled")},
     bundledThemeManifestPath: ${at("manifest")},
     bundledThemeTagsPath: ${at("tags")}
-)
+))
 print("picker", snapshot.visibleThemes.map(\\.name).joined(separator: ","))
 for name in ["Zenburn", "Nord", "Absent"] {
     print("active", name, SettingsThemeCatalog.resolveThemeInfo(named: name, in: snapshot)?.configReference ?? "none")
@@ -553,12 +553,12 @@ describe("an accented theme name in either spelling", () => {
 			const lines = runThemes(
 				root,
 				`
-let snapshot = SettingsThemeCatalog.buildSnapshot(
+let snapshot = SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
     userThemesDirectory: ${at("user")},
     themesDirectory: ${at("bundled")},
     bundledThemeManifestPath: ${at("manifest")},
     bundledThemeTagsPath: ${at("tags")}
-)
+))
 print("picker", snapshot.visibleThemes.count)
 let repair = ThemeConfigRepair.Environment(
     configPath: ${at("support/config.yen")},
