@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	installShellIntegration,
@@ -7,208 +7,204 @@ import {
 } from "./fixtures/engine-shell";
 import {
 	type Pane,
-	scratch as paneScratch,
+	scratch,
 	underScript,
 	zshrc,
 } from "./fixtures/scripted-pane";
 
-// YEN 2.000 removes the IDE hooks from the shell integration (_docs/todos.md,
-// IDE removal). A new pane's shell starts no background process at startup or
-// on `cd`, exports no YEN_IDE_* or YEN_PROJECT_* variable, defines no `??`
-// and no `yenide` or `yenwhy` (2.000 is a reset: a removed name is unknown),
-// and in bash leaves the user's own EXIT trap as the user set it. The shells
-// here are interactive under script(1), so each typed line runs at a real
-// prompt with the real hooks; the home, the temporary folder and the CLI are
-// the test's own. The `yen` in the resource folder records every call, and the
-// user's rc file opts in to the 1.313 history and env hooks to prove that
-// nothing reads them any more.
+// What a new pane's shell gets from the integration, and what it does not: no
+// background process at startup or on `cd`, no name for the user but `y` and
+// `browse`, no YEN variable but the version, and no change to the user's
+// exit trap. The shells are interactive under script(1), so each typed line
+// runs at a real prompt with the real hooks; the home, the temporary folder
+// and the CLI are the test's own, and the `yen` in the resource folder records
+// every call. With fork(2) denied, any process the integration starts shows as
+// an error on the terminal.
 
 const NO_FORK = "(version 1)(allow default)(deny process-fork)";
 
-const scratch = () => paneScratch("yen-no-ide-hooks-");
-
-// The user's rc file opts in to the 1.313 history and env hooks.
-const ZSHRC = zshrc("YEN_IDE_AUTO_HISTORY=1\nYEN_IDE_AUTO_ENV=1").replace(
-	/^source .*integration\.zsh"$/m,
-	'source "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"',
-);
-
-const ZSH_VARS = `\${(j:,:)\${(@ok)parameters[(I)YEN_(IDE|PROJECT)_*]}}`;
-
-function zshPane(lines: string[], sandboxed: boolean): Pane {
-	const { dir, env } = scratch();
+function pane(run: (dir: string, env: NodeJS.ProcessEnv) => Pane): Pane {
+	const { dir, env } = scratch("yen-shell-start-");
 	try {
 		installShellIntegration(join(dir, "res/shell-integration"));
-		writeFileSync(join(dir, "z/.zshrc"), ZSHRC);
-		writeFileSync(join(dir, "lines"), `${lines.join("\n")}\n`);
-		const zsh = sandboxed
-			? `/usr/bin/sandbox-exec -p '${NO_FORK}' /bin/zsh -d -i`
-			: "/bin/zsh -d -i";
-		return underScript(dir, env, zsh);
+		return run(dir, {
+			...env,
+			TERM_PROGRAM: "yen",
+			TERM_PROGRAM_VERSION: "2.0.0",
+		});
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
 }
 
-const ZSH_LINES = [
-	`print -r -- "start.vars=${ZSH_VARS}" >> $T_DIR/out`,
-	"cd $T_DIR/work/sub",
-	`print -r -- "cd.vars=${ZSH_VARS}" >> $T_DIR/out`,
-	`print -r -- "cd.exported=\${(j:,:)\${(@M)\${(f)"$(export)"}:#YEN_(IDE|PROJECT)_*}}" >> $T_DIR/out`,
-	"yenide doctor 2>> $T_DIR/err; print -r -- yenide=$? >> $T_DIR/out",
-	"yenwhy 2>> $T_DIR/err; print -r -- yenwhy=$? >> $T_DIR/out",
-	`print -r -- "alias=\${+aliases[??]}" >> $T_DIR/out`,
-	`print -r -- "zshexit=\${(j:,:)zshexit_functions}" >> $T_DIR/out`,
-	"exit",
-];
+/** A zsh whose .zshrc is `rc` and that runs `lines` at its prompts. */
+const zsh = (
+	rc: string,
+	lines: string[],
+	over: (dir: string) => Record<string, string> = () => ({}),
+	command = "/bin/zsh -d -i",
+) =>
+	pane((dir, env) => {
+		writeFileSync(join(dir, "z/.zshrc"), rc);
+		writeFileSync(join(dir, "lines"), `${lines.join("\n")}\nexit\n`);
+		return underScript(dir, { ...env, ...over(dir) }, command);
+	});
+
+/** The user's .zshrc sources the integration itself, after `before`. */
+const sourcing = (before = "") =>
+	zshrc(before).replace(
+		/^source .*integration\.zsh"$/m,
+		'source "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"',
+	);
+/** The user's .zshrc leaves the integration to the engine's .zshenv. */
+const plainZshrc = zshrc().replace(/^source .*integration\.zsh"$/m, "");
+/** The environment of the engine's zsh launch: ZDOTDIR is the bundle's folder. */
+const engineLaunch = (dir: string) => ({
+	ZDOTDIR: join(dir, "res/shell-integration/zsh"),
+	YEN_ZSH_ZDOTDIR: join(dir, "z"),
+	YEN_SHELL_FEATURES: "cursor:blink,path,title",
+});
+/** The system rc files fork (macOS /etc/zshrc), so -d leaves them out. */
+const ZSH_NO_FORK = `/usr/bin/sandbox-exec -p '${NO_FORK}' /bin/zsh -d -i`;
 
 describe("an interactive zsh with the integration", () => {
 	test("starts no yen at startup or on cd, leaves no other variable and no exit hook", () => {
-		const { dir, env } = scratch();
-		try {
-			installShellIntegration(join(dir, "res/shell-integration"));
-			writeFileSync(join(dir, "z/.zshrc"), ZSHRC);
-			writeFileSync(join(dir, "lines"), `${ZSH_LINES.join("\n")}\n`);
-			const pane = underScript(dir, env, "/bin/zsh -d -i");
-			expect(pane.status).toBe(0);
-			expect(pane.out).toEqual({
-				"start.vars": "YEN_IDE_AUTO_ENV,YEN_IDE_AUTO_HISTORY",
-				"cd.vars": "YEN_IDE_AUTO_ENV,YEN_IDE_AUTO_HISTORY",
-				"cd.exported": "",
-				yenide: "127",
-				yenwhy: "127",
-				alias: "0",
-				zshexit: "",
-			});
-			expect(readFileSync(join(dir, "err"), "utf8")).toBe(
-				"zsh: command not found: yenide\nzsh: command not found: yenwhy\n",
-			);
-			expect(pane.calls).toEqual([]);
-			expect(pane.tmp).toEqual([]);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+		const added = (key: string, table: string, only = "[^_]*") => [
+			`_t_new=(\${(k)${table}}); _t_new=(\${_t_new:|_t_${table}}); _t_new=(\${(M)_t_new:#${only}})`,
+			`print -r -- "${key}=\${(j:,:)\${(@o)_t_new}}" >> $T_DIR/out`,
+		];
+		const p = zsh(
+			sourcing(
+				["functions", "aliases", "parameters"]
+					.map((t) => `_t_${t}=(\${(k)${t}})`)
+					.join("\n"),
+			),
+			[
+				"cd $T_DIR/work/sub",
+				...added("functions", "functions"),
+				...added("aliases", "aliases"),
+				...added("variables", "parameters", "YEN*"),
+				'print -r -- "zshexit=${(j:,:)zshexit_functions}" >> $T_DIR/out',
+			],
+		);
+		expect(p.status).toBe(0);
+		expect(p.out).toEqual({
+			// zsh's own is-at-least is autoloaded by the engine's version check.
+			functions: "browse,is-at-least,y",
+			aliases: "",
+			variables: "YEN_VERSION",
+			zshexit: "",
+		});
+		expect(p.calls).toEqual([]);
+		expect(p.tmp).toEqual([]);
 	}, 70_000);
 
 	test("forks no process at startup, at a prompt or on cd", () => {
-		const pane = zshPane(
+		const p = zsh(
+			plainZshrc,
 			[
 				"cd $T_DIR/work/sub",
-				'print -r -- "marker=reached,${precmd_functions[(r)_yen_precmd]}" >> $T_DIR/out',
+				'print -r -- "marker=${precmd_functions[(r)_yen_precmd]}" >> $T_DIR/out',
+				'print -r -- "ver=$YEN_VERSION" >> $T_DIR/out',
 				"cd $T_DIR",
-				"exit",
 			],
-			true,
+			engineLaunch,
+			ZSH_NO_FORK,
 		);
-		expect(pane.out).toEqual({ marker: "reached,_yen_precmd" });
-		expect(pane.tty).not.toContain("fork failed");
-		expect(pane.status).toBe(0);
+		expect(p.out).toEqual({ marker: "_yen_precmd", ver: "2.000" });
+		expect(p.tty).not.toContain("fork failed");
+		expect(p.calls).toEqual([]);
+		expect(p.status).toBe(0);
 	}, 70_000);
 
 	test("the same run reports a fork that a typed line makes", () => {
-		const pane = zshPane(
+		const p = zsh(
+			plainZshrc,
 			[
 				'print -r -- "made=$(print x)" >> $T_DIR/out',
 				"print -r -- marker=reached >> $T_DIR/out",
-				"exit",
 			],
-			true,
+			engineLaunch,
+			ZSH_NO_FORK,
 		);
-		expect(pane.out.marker).toBe("reached");
-		expect(pane.tty).toContain("fork failed");
+		expect(p.out.marker).toBe("reached");
+		expect(p.tty).toContain("fork failed");
 	}, 70_000);
 });
 
-const BASHRC = `YEN_IDE_AUTO_HISTORY=1
-YEN_IDE_AUTO_ENV=1
-trap 'echo user-exit >> "$T_DIR/out"' EXIT
-source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"
-`;
-
 describe("an interactive bash with the integration", () => {
-	test("starts no yen at startup or on cd, leaves no other variable and keeps the user's EXIT trap", () => {
-		const { dir, env } = scratch();
-		try {
-			installShellIntegration(join(dir, "res/shell-integration"));
-			writeFileSync(join(dir, "bashrc"), BASHRC);
-			const vars = (key: string) =>
-				`echo "${key}=$(compgen -v | grep -E '^YEN_(IDE|PROJECT)_' | tr '\\n' ,)" >> $T_DIR/out`;
-			const pane = underScript(
-				dir,
-				env,
-				`/bin/bash --noprofile --rcfile '${join(dir, "bashrc")}' -i`,
-				[
-					vars("start.vars"),
-					"cd $T_DIR/work/sub",
-					vars("cd.vars"),
-					`echo "cd.exported=$(export -p | grep -cE ' YEN_(IDE|PROJECT)_')" >> $T_DIR/out`,
-					"__yen_preexec 'make test'",
-					"yenide doctor 2>> $T_DIR/err; echo yenide=$? >> $T_DIR/out",
-					"yenwhy 2>> $T_DIR/err; echo yenwhy=$? >> $T_DIR/out",
-					"alias '??' > /dev/null 2>&1; echo alias=$? >> $T_DIR/out",
-					`echo "exittrap=$(trap -p EXIT)" >> $T_DIR/out`,
-					"exit 7",
-				],
-			);
-			expect(pane.status).toBe(7);
-			expect(pane.out).toEqual({
-				"start.vars": "YEN_IDE_AUTO_ENV,YEN_IDE_AUTO_HISTORY,",
-				"cd.vars": "YEN_IDE_AUTO_ENV,YEN_IDE_AUTO_HISTORY,",
-				"cd.exported": "0",
-				yenide: "127",
-				yenwhy: "127",
-				alias: "1",
-				exittrap: `trap -- 'echo user-exit >> "$T_DIR/out"' EXIT`,
-			});
-			expect(readFileSync(join(dir, "out"), "utf8")).toEndWith("user-exit\n");
-			expect(readFileSync(join(dir, "err"), "utf8")).toBe(
-				"bash: yenide: command not found\nbash: yenwhy: command not found\n",
-			);
-			expect(pane.calls).toEqual([]);
-			expect(pane.tmp).toEqual([]);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	}, 70_000);
-
-	/** The shell with fork(2) denied, on YEN's part of the integration or on nothing. */
-	const underNoFork = (withYen: boolean, lines: string[]): Pane => {
-		const { dir, env } = scratch();
-		try {
-			const addendum = join(SHELL_ADDENDA, "bash/yen-integration.bash");
-			writeFileSync(
-				join(dir, "bashrc"),
-				withYen ? `source "${addendum}"\n` : "",
-			);
+	/** A bash whose rc file is `rc` and that runs `lines`; `sandboxed` denies it fork(2). */
+	const bash = (
+		rc: string,
+		lines: string[],
+		sandboxed = false,
+		exit = "exit",
+	) =>
+		pane((dir, env) => {
+			writeFileSync(join(dir, "bashrc"), rc);
+			const shell = `/bin/bash --noprofile --rcfile '${join(dir, "bashrc")}' -i`;
 			return underScript(
 				dir,
 				env,
-				`/usr/bin/sandbox-exec -p '${NO_FORK}' /bin/bash --noprofile --rcfile '${join(dir, "bashrc")}' -i`,
-				lines,
+				sandboxed ? `/usr/bin/sandbox-exec -p '${NO_FORK}' ${shell}` : shell,
+				[...lines, exit],
 			);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	};
+		});
+
+	test("starts no yen at startup or on cd, leaves no other variable and keeps the user's EXIT trap", () => {
+		const lists = [
+			["functions", "compgen -A function"],
+			["aliases", "compgen -a"],
+			["variables", "compgen -v YEN"],
+		] as const;
+		const p = bash(
+			[
+				"trap 'echo last=user-exit >> \"$T_DIR/out\"' EXIT",
+				...lists.map(([key, list]) => `_t_${key}="$(${list})"`),
+				'source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"',
+				"",
+			].join("\n"),
+			[
+				"cd $T_DIR/work/sub",
+				...lists.map(
+					([key, list]) =>
+						`echo "${key}=$(comm -13 <(echo "$_t_${key}" | sort) <(${list} | sort) | grep -v '^_' | tr '\\n' ,)" >> $T_DIR/out`,
+				),
+				`echo "exittrap=$(trap -p EXIT)" >> $T_DIR/out`,
+			],
+			false,
+			"exit 7",
+		);
+		expect(p.status).toBe(7);
+		expect(p.out).toEqual({
+			functions: "browse,y,",
+			aliases: "",
+			variables: "YEN_VERSION,",
+			exittrap: `trap -- 'echo last=user-exit >> "$T_DIR/out"' EXIT`,
+			last: "user-exit",
+		});
+		expect(p.calls).toEqual([]);
+		expect(p.tmp).toEqual([]);
+	}, 70_000);
 
 	// The engine's own bash file runs `dirname` once at startup under macOS's bash.
 	test("YEN's part forks no process at startup, at a prompt or on cd in bash", () => {
-		const pane = underNoFork(true, [
-			"cd $T_DIR/work/sub",
-			"echo marker=reached >> $T_DIR/out",
-			"declare -F y browse > /dev/null && echo loaded=yes >> $T_DIR/out",
-			"cd $T_DIR",
-			"exit",
-		]);
-		expect(pane.out).toEqual({ loaded: "yes", marker: "reached" });
-		expect(pane.tty).not.toContain("fork:");
+		const p = bash(
+			`source "${join(SHELL_ADDENDA, "bash/yen-integration.bash")}"\n`,
+			[
+				"cd $T_DIR/work/sub",
+				"echo marker=reached >> $T_DIR/out",
+				"declare -F y browse > /dev/null && echo loaded=yes >> $T_DIR/out",
+				"cd $T_DIR",
+			],
+			true,
+		);
+		expect(p.out).toEqual({ loaded: "yes", marker: "reached" });
+		expect(p.tty).not.toContain("fork:");
 	}, 70_000);
 
 	test("the same bash run reports a fork that a typed line makes", () => {
-		const pane = underNoFork(false, [
-			'echo "made=$(echo x)" >> $T_DIR/out',
-			"exit",
-		]);
-		expect(pane.tty).toContain("fork:");
+		const p = bash("", ['echo "made=$(echo x)" >> $T_DIR/out'], true);
+		expect(p.tty).toContain("fork:");
 	}, 70_000);
 });

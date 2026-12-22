@@ -116,20 +116,15 @@ for (const name of ["zsh", "bash"] as const)
 				},
 			);
 
-		test("a ?? alias of the user's stays", () => {
-			app.bundled("yen");
-			const r = shell(name, ["alias '??'"], {
-				before: ["alias '??'='echo mine'"],
-			});
-			expect(r.stdout).toContain("echo mine");
-			expect(r.stdout).not.toContain("yenwhy");
-		});
-
 		test("takes the file browser from the bundle, not from PATH", () => {
 			app.bundled("browse");
 			app.onPath("browse");
+			shell(name, ["browse status"]);
 			shell(name, ["browse status"], { env: { YEN_BIN_DIR: "" } });
-			expect(app.calls()).toEqual([["bundled browse", "status"]]);
+			expect(app.calls()).toEqual([
+				["bundled browse", "status"],
+				["bundled browse", "status"],
+			]);
 		});
 
 		test("keeps the user's traps, exit hooks and exit status at exit", () => {

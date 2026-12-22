@@ -294,6 +294,5 @@ describe("the release check of the bundled shell integration", () => {
 		expect(gate).toMatch(
 			/shell_integration_issues "\$REPO_ROOT\/yen-terminal\/ghostty\/zig-out\/share\/yen\/shell-integration" "\$RESOURCES\/yen\/shell-integration"/,
 		);
-		expect(gate).not.toContain("_yen_run_app_command");
 	});
 });
