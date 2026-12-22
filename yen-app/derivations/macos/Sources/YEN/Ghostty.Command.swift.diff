@@ -8,6 +8,16 @@
 -    /// `ghostty_command_s`
 +extension YEN {
 +    /// `yen_command_s`
-@@ -33 +33 @@
+@@ -21 +21 @@
+-            !Self.unsupportedActionKeys.contains(actionKey)
++            !Self.unsupportedActionKeys.contains(actionKey) && !Self.unsupportedActions.contains(action)
+@@ -30,0 +31 @@
++            "show_on_screen_keyboard",
+@@ -33 +34,6 @@
 -        init(cValue: ghostty_command_s) {
++        /// The app opens the config file only in the OS default editor.
++        static let unsupportedActions: [String] = [
++            "open_config:new_window",
++        ]
++
 +        init(cValue: yen_command_s) {

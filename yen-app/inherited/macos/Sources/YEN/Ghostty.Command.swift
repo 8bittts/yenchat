@@ -18,7 +18,7 @@ extension YEN {
 
         /// True if this can be performed on this target.
         var isSupported: Bool {
-            !Self.unsupportedActionKeys.contains(actionKey)
+            !Self.unsupportedActionKeys.contains(actionKey) && !Self.unsupportedActions.contains(action)
         }
 
         /// Unsupported action keys, because they either don't make sense in the context of our
@@ -28,6 +28,12 @@ extension YEN {
             "toggle_window_decorations",
             "prompt_window_title",
             "show_gtk_inspector",
+            "show_on_screen_keyboard",
+        ]
+
+        /// The app opens the config file only in the OS default editor.
+        static let unsupportedActions: [String] = [
+            "open_config:new_window",
         ]
 
         init(cValue: yen_command_s) {
