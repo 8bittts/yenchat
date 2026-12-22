@@ -70,6 +70,7 @@ import {
 import { identifyScript, sessionsScript, toolsScript } from "./lib/guest-run";
 import { survivalToolsScript } from "./lib/guest-survival";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
+import { watchSignals } from "./lib/interrupt";
 import {
 	baseCheckScript,
 	baseScript,
@@ -346,6 +347,31 @@ function check(folder: string | undefined): void {
 	if (findings.length > 0) process.exit(1);
 }
 
+/**
+ * Run `part` in the base and stop the base, also after a failure or Control-C:
+ * while it runs, every other guest run waits. It is never deleted, because a
+ * person trusted its certificate.
+ */
+function inBase<T>(target: string, part: () => T): T {
+	watchSignals();
+	const problems: string[] = [];
+	const attempt = <R>(work: () => R): R | undefined => {
+		try {
+			return work();
+		} catch (error) {
+			problems.push((error as Error).message);
+		}
+	};
+	const result = attempt(part);
+	attempt(() => {
+		if (instanceStatus(target, REHEARSAL_BASE) !== "Stopped")
+			stopGuest(target, REHEARSAL_BASE);
+	});
+	if (problems.length > 0)
+		throw new Error(`${REHEARSAL_BASE}: ${problems.join("; ")}`);
+	return result as T;
+}
+
 /** Clone the clean base, put the certificate in it and stop it, for a person to trust. */
 function prepareBase(target: string): void {
 	waitIdle(target);
@@ -357,19 +383,15 @@ function prepareBase(target: string): void {
 		300,
 	);
 	if (made.status !== 0) throw new Error(`limactl clone exited ${made.status}`);
-	bootGuest(target, REHEARSAL_BASE);
-	const got = step([], target, REHEARSAL_BASE, "rh-base", baseScript(), 120);
-	stopGuest(target, REHEARSAL_BASE);
-	bootGuest(target, REHEARSAL_BASE);
-	const shown = step(
-		[],
-		target,
-		REHEARSAL_BASE,
-		"rh-base-desktop",
-		desktopScript(),
-		120,
-	);
-	stopGuest(target, REHEARSAL_BASE);
+	const look = (name: string, script: string) => {
+		bootGuest(target, REHEARSAL_BASE);
+		return step([], target, REHEARSAL_BASE, name, script, 120);
+	};
+	const { got, shown } = inBase(target, () => {
+		const got = look("rh-base", baseScript());
+		stopGuest(target, REHEARSAL_BASE);
+		return { got, shown: look("rh-base-desktop", desktopScript()) };
+	});
 	console.log(
 		`RAN|guest-rehearsal|base=${REHEARSAL_BASE} root_key=${got.get("root_key")} desktop=${shown.get("desktop")} trusted=no, a person does that`,
 	);
@@ -377,17 +399,18 @@ function prepareBase(target: string): void {
 
 /** Stop the base after the person's step, and fail unless macOS trusts its certificate. */
 function finishBase(target: string): void {
-	if (instanceStatus(target, REHEARSAL_BASE) !== "Running")
-		bootGuest(target, REHEARSAL_BASE);
-	const got = step(
-		[],
-		target,
-		REHEARSAL_BASE,
-		"rh-base-check",
-		baseCheckScript(),
-		120,
-	);
-	stopGuest(target, REHEARSAL_BASE);
+	const got = inBase(target, () => {
+		if (instanceStatus(target, REHEARSAL_BASE) !== "Running")
+			bootGuest(target, REHEARSAL_BASE);
+		return step(
+			[],
+			target,
+			REHEARSAL_BASE,
+			"rh-base-check",
+			baseCheckScript(),
+			120,
+		);
+	});
 	const ok =
 		got.get("trusted") === "yes" &&
 		got.get("root_key") === "absent" &&

@@ -982,7 +982,8 @@ The command can end with a `fatal` line about the `running` status; go on when t
 - If you see `NOT TRUSTED` or another dialog, write it down, cancel, and stop here.
 
 `125 --base finish --ssh <target>` then checks the trust and stops the guest; it fails while macOS does not trust the certificate or TextEdit still runs.
-If it ends with `ETIMEDOUT`, the guest halted without powering off: run `limactl stop --force yen-rh-base` on the second Mac, then `--base finish` again.
+If it ends with `limactl stop exited null`, the guest halted without powering off: run `limactl stop --force yen-rh-base` on the second Mac, then `--base finish` again.
+Both `--base` commands stop the guest after a failure or Control-C too, and never delete it.
 Delete the base after the release:
 
 ```bash
