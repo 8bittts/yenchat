@@ -65,6 +65,7 @@ import {
 	blockOf,
 	detectProgram,
 	GATES,
+	type Gate,
 	type GateContext,
 	sandboxed,
 	verdict,
@@ -788,6 +789,58 @@ describe("the authored tables", () => {
 			});
 		expect(absent).toEqual([]);
 	});
+});
+
+// A tool that becomes a required resource changes what its removal must give.
+// The gate itself says so here, on a bundle that holds the tracked list alone.
+describe("a control that removes a file of the app", () => {
+	const REMOVALS = CONTROLS.filter((c) => c.subject === "bundle" && c.removes);
+	const list = readFileSync(
+		join(REPO_ROOT, "scripts/lib/bundle-required-resources.txt"),
+		"utf8",
+	);
+
+	function listedApp(also: string): GateContext {
+		const scratch = tempDir("listed");
+		const app = join(scratch, "YEN.app");
+		for (const line of list.split("\n").filter((l) => /^[^#\s]/.test(l))) {
+			const [, kind, path, min] = line.split(/\s+/) as string[];
+			if (kind === "file") put(join(app, path as string), "x\n");
+			for (let i = 0; i < Number(min ?? 0); i++)
+				put(join(app, path as string, `file-${i}`), "x\n");
+		}
+		put(join(app, also), "x\n");
+		return {
+			root: REPO_ROOT,
+			scratch,
+			app,
+			built: app,
+			inputs: scratch,
+			allowlist: "",
+		};
+	}
+
+	test("is known for the CLI, a tool, a notice and a resource", () => {
+		expect(REMOVALS.map((c) => c.id).sort()).toEqual([
+			"missing-cli",
+			"missing-notice",
+			"missing-resource",
+			"missing-tool",
+		]);
+	});
+
+	test.each(REMOVALS.map((c) => [c.id, c] as const))(
+		"%s expects what the required resource list gives",
+		(_, control) => {
+			const gate = GATES.find((g) => g.id === "required-resources") as Gate;
+			const ctx = listedApp(control.removes as string);
+			expect(gate.run(ctx, gate)).toEqual({ passed: true, issues: [] });
+			control.apply(ctx.app, ctx);
+			expect(gate.run(ctx, gate).issues).toEqual(
+				control.expect["required-resources"] ?? [],
+			);
+		},
+	);
 });
 
 describe("the engine artifact", () => {

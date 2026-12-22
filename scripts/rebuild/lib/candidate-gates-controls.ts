@@ -26,6 +26,8 @@ export interface Control {
 	change: string;
 	/** The paths it touches, from the bundle or the inputs folder. */
 	paths: string[];
+	/** For a control that takes a file away: that file, from the bundle or the inputs folder. */
+	removes?: string;
 	/** Make the change under `dir`; a returned allowlist replaces the gate's own. */
 	apply: (dir: string, ctx: GateContext) => string | undefined;
 	/** The reasons each failing gate must give, and no other; empty for a measured control. */
@@ -209,7 +211,7 @@ function copyTo(from: string, to: string): void {
 	copyFileSync(from, to);
 }
 
-type Change = Pick<Control, "apply" | "paths">;
+type Change = Pick<Control, "apply" | "paths" | "removes">;
 
 const on = (
 	path: string,
@@ -222,7 +224,10 @@ const on = (
 	},
 });
 
-const remove = (path: string): Change => on(path, (full) => rmSync(full));
+const remove = (path: string): Change => ({
+	...on(path, (full) => rmSync(full)),
+	removes: path,
+});
 
 const setKey = (plist: string, key: string, value: string): Change =>
 	on(plist, (full) =>
