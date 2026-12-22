@@ -250,7 +250,6 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         }
 
         // Full screen fills the display the window is on, so go to the parent's first.
-        // Only full screen loads the window this early.
         func goFullscreen(mode: FullscreenMode) {
             if let screen = parent?.screen {
                 c.window?.setFrameOrigin(screen.visibleFrame.origin)
