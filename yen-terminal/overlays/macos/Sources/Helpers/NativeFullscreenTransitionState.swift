@@ -12,9 +12,6 @@ enum NativeFullscreenTransitionPhase: String {
 }
 
 private var yenNativeFullscreenTransitionPhaseKey: UInt8 = 0
-#if DEBUG
-private var yenTestingSettledFullscreenKey: UInt8 = 0
-#endif
 
 extension NSWindow {
     var yenNativeFullscreenTransitionPhase: NativeFullscreenTransitionPhase {
@@ -54,34 +51,9 @@ extension NSWindow {
     }
 
     var yenIsEffectivelyFullscreen: Bool {
-#if DEBUG
-        if yenTestingSettledFullscreen {
-            return true
-        }
-#endif
-        return styleMask.contains(.fullScreen) || yenIsNativeFullscreenTransitioning
+        styleMask.contains(.fullScreen) || yenIsNativeFullscreenTransitioning
     }
 }
-
-#if DEBUG
-extension NSWindow {
-    /// Tests model settled fullscreen with an associated flag because AppKit rejects
-    /// direct `.fullScreen` style-mask mutation outside a real transition.
-    var yenTestingSettledFullscreen: Bool {
-        get {
-            (objc_getAssociatedObject(self, &yenTestingSettledFullscreenKey) as? NSNumber)?.boolValue ?? false
-        }
-        set {
-            objc_setAssociatedObject(
-                self,
-                &yenTestingSettledFullscreenKey,
-                NSNumber(value: newValue),
-                .OBJC_ASSOCIATION_RETAIN_NONATOMIC
-            )
-        }
-    }
-}
-#endif
 
 extension Notification.Name {
     static let yenNativeFullscreenTransitionDidChange = Notification.Name(

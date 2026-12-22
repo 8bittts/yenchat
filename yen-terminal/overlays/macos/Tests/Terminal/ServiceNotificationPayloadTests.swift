@@ -7,37 +7,32 @@ struct ServiceNotificationPayloadTests {
     private let pane = UUID()
 
     @Test func aServicesMessageIsATitleABodyAndTheRouteItNames() {
-        let cases: [(message: String, info: [String: String]?, title: String, body: String, route: ServiceNotificationRouteMetadata)] = [
-            (
-                "YEN Build\nzip finished", nil,
-                "YEN Build", "zip finished", .init(schemaVersion: nil, service: nil, surfaceID: nil)
-            ),
-            (
-                "\nBody only", nil,
-                "YEN Terminal", "Body only", .init(schemaVersion: nil, service: nil, surfaceID: nil)
-            ),
-            (
-                "YEN Build\nzip finished", ["schema_version": "1", "service": "build", "surface_id": pane.uuidString],
-                "YEN Build", "zip finished", .init(schemaVersion: "1", service: "build", surfaceID: pane.uuidString)
-            ),
-            (
-                "YEN Build\nzip finished", ["schema_version": "1", "service": "build", "surface_id": "not-a-uuid"],
-                "YEN Build", "zip finished", .init(schemaVersion: "1", service: "build", surfaceID: nil)
-            ),
+        let cases: [(message: String, info: [String: String]?, title: String, body: String, pane: String?)] = [
+            ("YEN Build\nzip finished", nil, "YEN Build", "zip finished", nil),
+            ("\nBody only", nil, "YEN Terminal", "Body only", nil),
+            ("YEN Build\nzip finished", routeInfo(pane.uuidString), "YEN Build", "zip finished", pane.uuidString),
+            ("YEN Build\nzip finished", routeInfo("not-a-uuid"), "YEN Build", "zip finished", nil),
         ]
         for sent in cases {
             let envelope = ServiceNotificationEnvelope.decode(
                 from: Notification(name: Notification.Name("com.yenchat.yen.test"), object: sent.message, userInfo: sent.info),
                 fallbackTitle: "YEN Terminal"
             )
-            #expect(envelope == .init(title: sent.title, body: sent.body, routeMetadata: sent.route))
+            #expect(envelope?.title == sent.title)
+            #expect(envelope?.body == sent.body)
+            #expect(envelope?.routeMetadata.surfaceID == sent.pane)
         }
+    }
+
+    /// What the build scripts send with a message.
+    private func routeInfo(_ surfaceID: String) -> [String: String] {
+        ["schema_version": "1", "service": "build", "surface_id": surfaceID]
     }
 
     @Test func aNotificationLeadsBackToThePaneItCameFrom() {
         let fromService = AppDelegate.buildServiceNotificationUserInfo(
             service: .build,
-            routeMetadata: .init(schemaVersion: "1", service: "build", surfaceID: pane.uuidString)
+            routeMetadata: .init(userInfo: routeInfo(pane.uuidString))
         )
         let fromPane = AppDelegate.buildManagedSurfaceNotificationUserInfo(surfaceID: pane, requireFocus: false)
         // The inherited code decides with these 2 keys whether an active app shows the notification.
@@ -48,7 +43,7 @@ struct ServiceNotificationPayloadTests {
             (fromService, .focusSurface(pane)), (fromPane, .focusSurface(pane)), ([:], .passthrough),
         ]
         for (existing, decision) in cases {
-            let userInfo = AppDelegate.buildManagedNotificationUserInfo(service: .general, existingUserInfo: existing)
+            let userInfo = AppDelegate.buildManagedNotificationUserInfo(existingUserInfo: existing)
             #expect(userInfo[AppDelegate.serviceManagedSoundUserInfoKey] as? Bool == true)
             // macOS refuses a notification whose user info is no property list.
             #expect(PropertyListSerialization.propertyList(userInfo, isValidFor: .binary))

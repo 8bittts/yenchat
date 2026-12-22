@@ -112,10 +112,6 @@ enum WindowBorderRenderingPolicy {
         titlebarStyle == .hidden
     }
 
-    static func shouldUseDashedUnfocusedStyle(differentiateWithoutColor: Bool) -> Bool {
-        differentiateWithoutColor
-    }
-
     static func lineWidth(for requestedWidth: Double) -> CGFloat {
         CGFloat(WindowBorderPreferences.clampedWidth(requestedWidth))
     }

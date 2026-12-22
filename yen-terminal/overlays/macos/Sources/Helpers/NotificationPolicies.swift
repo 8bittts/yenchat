@@ -63,34 +63,13 @@ enum NotificationAuthorizationStatusPolicy {
 }
 
 struct ServiceNotificationRouteMetadata: Equatable {
-    static let schemaVersionPayloadKey = "schema_version"
-    static let servicePayloadKey = "service"
     static let surfaceIDPayloadKey = "surface_id"
 
-    let schemaVersion: String?
-    let service: String?
     let surfaceID: String?
 
-    init(schemaVersion: String?, service: String?, surfaceID: String?) {
-        self.schemaVersion = schemaVersion?.trimmedOrNil
-        self.service = service?.trimmedOrNil
-        self.surfaceID = surfaceID?.trimmedOrNil.flatMap(UUID.init(uuidString:))?.uuidString
-    }
-
     init(userInfo: [AnyHashable: Any]?) {
-        func stringValue(_ key: String) -> String? {
-            guard let value = userInfo?[key] else { return nil }
-            if let string = value as? String {
-                return string
-            }
-            return "\(value)"
-        }
-
-        self.init(
-            schemaVersion: stringValue(Self.schemaVersionPayloadKey),
-            service: stringValue(Self.servicePayloadKey),
-            surfaceID: stringValue(Self.surfaceIDPayloadKey)
-        )
+        let value = userInfo?[Self.surfaceIDPayloadKey].map { $0 as? String ?? "\($0)" }
+        surfaceID = value?.trimmedOrNil.flatMap(UUID.init(uuidString:))?.uuidString
     }
 }
 
@@ -251,7 +230,6 @@ enum ServiceNotificationResponseRouter {
 
     static func isServiceManagedRoute(_ userInfo: [AnyHashable: Any]) -> Bool {
         userInfo[AppDelegate.routeServiceUserInfoKey] != nil ||
-        userInfo[AppDelegate.routeSchemaVersionUserInfoKey] != nil ||
         userInfo[AppDelegate.routeSurfaceIDUserInfoKey] != nil
     }
 

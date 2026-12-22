@@ -74,27 +74,8 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
         return controller
     }
 
-    /// Pure routing rule for tests: utility key windows and modal UI must block
-    /// layout actions from retargeting a background terminal.
-    static func shouldRouteLayoutActionToTerminal(
-        hasKeyWindow: Bool,
-        keyWindowIsTerminal: Bool,
-        mainWindowIsTerminal: Bool,
-        hasModalWindow: Bool,
-        keyWindowHasAttachedSheet: Bool,
-        mainWindowHasAttachedSheet: Bool
-    ) -> Bool {
-        guard !hasModalWindow else { return false }
-        if hasKeyWindow {
-            guard keyWindowIsTerminal else { return false }
-            return !keyWindowHasAttachedSheet
-        }
-        guard mainWindowIsTerminal else { return false }
-        return !mainWindowHasAttachedSheet
-    }
-
-    /// Pure routing rule for tests: utility key windows, modal UI, and non-terminal
-    /// first responders must block hotkey routing into the terminal.
+    /// Pure routing rule for tests: utility key windows and modal UI must keep a layout
+    /// from a background terminal, and a non-terminal first responder must keep its hotkey.
     static func shouldRouteShortcutToTerminal(
         hasKeyWindow: Bool,
         keyWindowIsTerminal: Bool,
@@ -104,17 +85,11 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
         mainWindowHasAttachedSheet: Bool,
         keyWindowOwnsFocusedTerminalResponder: Bool
     ) -> Bool {
-        guard shouldRouteLayoutActionToTerminal(
-            hasKeyWindow: hasKeyWindow,
-            keyWindowIsTerminal: keyWindowIsTerminal,
-            mainWindowIsTerminal: mainWindowIsTerminal,
-            hasModalWindow: hasModalWindow,
-            keyWindowHasAttachedSheet: keyWindowHasAttachedSheet,
-            mainWindowHasAttachedSheet: mainWindowHasAttachedSheet
-        ) else {
-            return false
+        guard !hasModalWindow else { return false }
+        if hasKeyWindow {
+            return keyWindowIsTerminal && !keyWindowHasAttachedSheet && keyWindowOwnsFocusedTerminalResponder
         }
-        return !hasKeyWindow || keyWindowOwnsFocusedTerminalResponder
+        return mainWindowIsTerminal && !mainWindowHasAttachedSheet
     }
 
     private func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {

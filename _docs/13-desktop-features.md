@@ -319,7 +319,7 @@ YEN takes no custom notification sound, and public docs never advertise one; the
 
 Routing:
 
-- Every surface carries `YEN_SURFACE_ID`; service notifications decode `schema_version`, `service` and `surface_id`, keep `userInfo` property-list safe, route a click to the originating surface, and fall back safely when the route is stale.
+- Every surface carries `YEN_SURFACE_ID`; service notifications read `surface_id`, keep `userInfo` property-list safe, route a click to the originating surface, and fall back safely when the route is stale.
 - Command-finish notifications use the same managed delivery path as service notifications.
 - A notification a pane sends leaves Notification Center when that pane gains focus or closes, as in Ghostty.
 - Build, check and test notifications from `.claude/hooks/notify-complete.sh` carry task type, command summary and exit status.
@@ -338,7 +338,7 @@ It works without a terminal, so it reaches the operator from a command an agent 
 - Senders: `.claude/hooks/notify-complete.sh` (a Claude Code `PostToolUse` and `PostToolUseFailure` hook) and `scripts/lib/zip-notify.sh` (release milestones; `YEN_ZIP_NOTIFY=off` silences it).
   Both post with deliver-immediately and ignore a failure.
 - `object`: a string whose first line is the title and whose remaining lines are the body; an empty title becomes `YEN Terminal`.
-- `userInfo`: `schema_version` (`"1"`), `service` (`"build"`) and `surface_id` (the sender's `YEN_SURFACE_ID`); each is optional, and a `surface_id` that is not a UUID is dropped.
+- `userInfo`: `schema_version` (`"1"`), `service` (`"build"`) and `surface_id` (the sender's `YEN_SURFACE_ID`); each is optional, YEN reads only `surface_id`, and one that is not a UUID is dropped.
 - Receiver: one observer, installed at launch by `AppDelegate+Build.swift` and never under XCTest.
   Each message becomes one managed notification (`NotificationService.build`) with the one alert sound and a banner under the Notifications settings, and a click focuses the pane that `surface_id` names.
 - The same delivery feeds `TabSidebarBuildStatusStore`: a title with `completed` or `failed` shows `<Task> complete` or `<Task> failed` on that pane's sidebar row for 120 seconds.

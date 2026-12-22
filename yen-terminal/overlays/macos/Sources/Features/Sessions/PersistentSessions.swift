@@ -43,12 +43,13 @@ enum PersistentSessions {
     static let maxSocketPathLength = 103
 
     /// The release app keeps sessions by default. Any other identity (the Debug
-    /// build and its test host, the verify copy) needs the preference set, so a
-    /// test run never starts sessions in the user's state directory.
+    /// build, the verify copy) needs the preference set. A test host keeps none,
+    /// so a test run never starts sessions in the user's state directory.
     static let releaseBundleIdentifier = "com.yenchat.yen"
 
     static var isEnabled: Bool {
-        isEnabled(defaults: .standard, bundleIdentifier: Bundle.main.bundleIdentifier)
+        !isRunningUnderXCTest() &&
+            isEnabled(defaults: .standard, bundleIdentifier: Bundle.main.bundleIdentifier)
     }
 
     nonisolated static func isEnabled(defaults: UserDefaults, bundleIdentifier: String?) -> Bool {

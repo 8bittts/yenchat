@@ -158,12 +158,6 @@ enum WindowBorderGradientResolver {
         return (lighter + 0.05) / (darker + 0.05)
     }
 
-#if DEBUG
-    static func contrastRatioForTesting(of foreground: NSColor, against background: NSColor) -> Double {
-        contrastRatio(of: foreground, against: background)
-    }
-#endif
-
     private static func composited(color foreground: NSColor, over background: NSColor) -> NSColor {
         guard let fg = foreground.usingColorSpace(.extendedSRGB),
               let bg = background.usingColorSpace(.extendedSRGB) else {
