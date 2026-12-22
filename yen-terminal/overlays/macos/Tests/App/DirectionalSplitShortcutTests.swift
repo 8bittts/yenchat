@@ -3,116 +3,17 @@ import Testing
 
 @testable import YEN
 
+@MainActor
 struct DirectionalSplitShortcutTests {
-    @Test(arguments: [
-        (keyCode: UInt16(123), direction: DirectionalSplitDirection.left),
-        (keyCode: UInt16(124), direction: DirectionalSplitDirection.right),
-        (keyCode: UInt16(125), direction: DirectionalSplitDirection.down),
-        (keyCode: UInt16(126), direction: DirectionalSplitDirection.up),
-    ])
-    func cmdDUsesTheHeldArrowDirection(keyCode: UInt16, direction: DirectionalSplitDirection) {
-        #expect(chordDirection(
-            charactersIgnoringModifiers: "d",
-            modifierFlags: .command,
-            pressedKeyCodes: [keyCode]
-        ) == direction)
-    }
-
-    @Test func chordRequiresCmdDAndExactlyOneArrow() {
-        #expect(chordDirection(
-            charactersIgnoringModifiers: "d",
-            modifierFlags: [],
-            pressedKeyCodes: [123]
-        ) == nil)
-        #expect(chordDirection(
-            charactersIgnoringModifiers: "d",
-            modifierFlags: [.command, .shift],
-            pressedKeyCodes: [123]
-        ) == nil)
-        #expect(chordDirection(
-            charactersIgnoringModifiers: "x",
-            modifierFlags: .command,
-            pressedKeyCodes: [123]
-        ) == nil)
-        #expect(chordDirection(
-            charactersIgnoringModifiers: "d",
-            modifierFlags: .command,
-            pressedKeyCodes: []
-        ) == nil)
-        #expect(chordDirection(
-            charactersIgnoringModifiers: "d",
-            modifierFlags: .command,
-            pressedKeyCodes: [123, 126]
-        ) == nil)
-    }
-
-    @MainActor
-    @Test func keysOtherThanCmdDReadNoArrowState() {
-        let keys: [(characters: String, flags: NSEvent.ModifierFlags, isARepeat: Bool)] = [
-            ("a", [], false),
-            ("d", [], false),
-            ("x", .command, false),
-            ("d", [.command, .shift], false),
-            ("d", [.command, .option], false),
-            ("d", .command, true),
-        ]
-        for key in keys {
-            var reads = 0
-            let event = makeKeyEvent(characters: key.characters, flags: key.flags, isARepeat: key.isARepeat)
-            let direction = DirectionalSplitShortcut.direction(for: event) { _ in
-                reads += 1
-                return true
-            }
-            #expect(direction == nil, "\(key.characters) \(key.flags.rawValue)")
-            #expect(reads == 0, "\(key.characters) \(key.flags.rawValue)")
-        }
-    }
-
-    @MainActor
-    @Test func cmdDReadsTheArrowStateAfterTheMatch() {
-        var reads: [UInt16] = []
-        let event = makeKeyEvent(characters: "d", flags: .command, isARepeat: false)
-        let direction = DirectionalSplitShortcut.direction(for: event) { keyCode in
-            reads.append(keyCode)
-            return keyCode == 125
-        }
-        #expect(direction == .down)
-        #expect(reads == [123, 124, 125, 126])
-    }
-
-    @Test func charactersAreReadOnlyForCommandAlone() {
-        var characterReads = 0
-        let readCharacters: () -> String? = {
-            characterReads += 1
-            return "d"
-        }
-        #expect(DirectionalSplitShortcut.resolve(
-            modifierFlags: [],
-            charactersIgnoringModifiers: readCharacters,
-            isKeyPressed: { _ in true }
-        ) == nil)
-        #expect(DirectionalSplitShortcut.resolve(
-            modifierFlags: [.command, .control],
-            charactersIgnoringModifiers: readCharacters,
-            isKeyPressed: { _ in true }
-        ) == nil)
-        #expect(characterReads == 0)
-    }
-
-    private func chordDirection(
-        charactersIgnoringModifiers: String?,
-        modifierFlags: NSEvent.ModifierFlags,
-        pressedKeyCodes: Set<UInt16>
-    ) -> DirectionalSplitDirection? {
-        DirectionalSplitShortcut.resolve(
-            modifierFlags: modifierFlags,
-            charactersIgnoringModifiers: { charactersIgnoringModifiers },
-            isKeyPressed: { pressedKeyCodes.contains($0) }
-        )
-    }
-
-    private func makeKeyEvent(characters: String, flags: NSEvent.ModifierFlags, isARepeat: Bool) -> NSEvent {
-        NSEvent.keyEvent(
+    /// The split that this key press opens while `held` arrows are down, and how many
+    /// times it asked for the state of an arrow.
+    private func press(
+        _ characters: String,
+        _ flags: NSEvent.ModifierFlags = .command,
+        held: Set<UInt16>,
+        isARepeat: Bool = false
+    ) throws -> (split: DirectionalSplitDirection?, arrowReads: Int) {
+        let event = try #require(NSEvent.keyEvent(
             with: .keyDown,
             location: .zero,
             modifierFlags: flags,
@@ -123,6 +24,35 @@ struct DirectionalSplitShortcutTests {
             charactersIgnoringModifiers: characters,
             isARepeat: isARepeat,
             keyCode: 2
-        )!
+        ))
+        var reads = 0
+        let split = DirectionalSplitShortcut.direction(for: event) {
+            reads += 1
+            return held.contains($0)
+        }
+        return (split, reads)
+    }
+
+    @Test func commandDSplitsTowardTheOneHeldArrow() throws {
+        let splits: [(held: Set<UInt16>, split: DirectionalSplitDirection?)] = [
+            ([123], .left), ([124], .right), ([125], .down), ([126], .up),
+            ([], nil), ([123, 126], nil),
+        ]
+        for (held, split) in splits {
+            #expect(try press("d", held: held).split == split, "\(held)")
+        }
+        #expect(try press("d", [.command, .capsLock], held: [123]).split == .left)
+    }
+
+    /// The state of an arrow comes from the window server, so typing must not ask for it.
+    @Test func everyOtherKeyIsLeftAloneWithoutReadingTheArrows() throws {
+        let keys: [(characters: String, flags: NSEvent.ModifierFlags)] = [
+            ("a", []), ("d", []), ("x", .command),
+            ("d", [.command, .shift]), ("d", [.command, .option]), ("d", [.command, .control]),
+        ]
+        for (characters, flags) in keys {
+            #expect(try press(characters, flags, held: [123]) == (nil, 0), "\(characters) \(flags.rawValue)")
+        }
+        #expect(try press("d", held: [123], isARepeat: true) == (nil, 0))
     }
 }
