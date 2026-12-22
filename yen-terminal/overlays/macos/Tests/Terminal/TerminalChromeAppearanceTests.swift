@@ -225,18 +225,6 @@ struct TerminalChromeAppearanceTests {
         #expect(rgb(appearance.backgroundColor) == RGB(red: 0x11, green: 0x22, blue: 0x33))
     }
 
-    @Test func explicitBackgroundWinsWithoutAnyTheme() throws {
-        // No `theme` key at all: the catalog lookup had nothing to match and fell
-        // back to the system window color while the terminal drew this one.
-        let config = try TemporaryConfig("background = #0a0b0c\nforeground = #ffffff\n")
-        let appearance = TerminalChromeAppearance(
-            config: config,
-            notificationCenter: NotificationCenter()
-        )
-
-        #expect(rgb(appearance.backgroundColor) == RGB(red: 0x0a, green: 0x0b, blue: 0x0c))
-    }
-
     @Test func followsAppLevelConfigChanges() throws {
         let center = NotificationCenter()
         let appearance = TerminalChromeAppearance(

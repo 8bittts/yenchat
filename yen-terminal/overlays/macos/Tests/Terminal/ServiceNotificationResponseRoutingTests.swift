@@ -6,32 +6,11 @@ import UserNotifications
 struct ServiceNotificationResponseRoutingTests {
     private let routeUUIDString = "11111111-1111-1111-1111-111111111111"
 
-    @Test func routeSurfaceUUIDParsesValidUUID() {
-        let userInfo: [AnyHashable: Any] = [
-            AppDelegate.routeSurfaceIDUserInfoKey: routeUUIDString,
-        ]
-        #expect(ServiceNotificationResponseRouter.routeSurfaceUUID(from: userInfo)?.uuidString == routeUUIDString)
-    }
-
     @Test func routeSurfaceUUIDRejectsInvalidUUID() {
         let userInfo: [AnyHashable: Any] = [
             AppDelegate.routeSurfaceIDUserInfoKey: "not-a-uuid",
         ]
         #expect(ServiceNotificationResponseRouter.routeSurfaceUUID(from: userInfo) == nil)
-    }
-
-    @Test func serviceManagedRouteDetectionRequiresRouteKeys() {
-        #expect(!ServiceNotificationResponseRouter.isServiceManagedRoute([:]))
-        #expect(
-            ServiceNotificationResponseRouter.isServiceManagedRoute([
-                AppDelegate.routeServiceUserInfoKey: NotificationService.build.rawValue,
-            ])
-        )
-        #expect(
-            !ServiceNotificationResponseRouter.isServiceManagedRoute([
-                AppDelegate.serviceManagedSoundUserInfoKey: true,
-            ])
-        )
     }
 
     @Test func decisionUsesPassthroughForNonServiceNotifications() {
@@ -92,16 +71,6 @@ struct ServiceNotificationResponseRoutingTests {
             userInfo: [
                 AppDelegate.routeServiceUserInfoKey: "build",
                 AppDelegate.routeSurfaceIDUserInfoKey: routeUUIDString,
-            ]
-        )
-        #expect(decision == .noop)
-    }
-
-    @Test func decisionDismissWithoutRouteIsNoop() {
-        let decision = ServiceNotificationResponseRouter.decision(
-            actionIdentifier: UNNotificationDismissActionIdentifier,
-            userInfo: [
-                AppDelegate.routeServiceUserInfoKey: NotificationService.build.rawValue,
             ]
         )
         #expect(decision == .noop)

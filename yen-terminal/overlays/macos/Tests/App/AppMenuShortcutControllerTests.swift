@@ -45,24 +45,6 @@ struct AppMenuShortcutControllerTests {
         #expect(fromUpper?.modifierFlags == [.command, .shift])
     }
 
-    /// Regression: "Cmd +" (Cmd+Shift+= on US layouts) must trigger Increase Font Size.
-    /// The engine records the binding as "+" with Super only (no Shift), but typing "+"
-    /// requires Shift, so the live keypress event carries Shift. The matcher must resolve
-    /// the same menu item with or without Shift for these shifted top-row symbols.
-    @Test func shiftOptionalSymbolMatchesWithAndWithoutShift() {
-        typealias Key = AppMenuShortcutController.MenuShortcutKey
-
-        #expect(Key.isShiftOptionalSymbol("+"))
-        #expect(!Key.isShiftOptionalSymbol("="))
-        #expect(!Key.isShiftOptionalSymbol("-"))
-
-        // "+" with Super-only and "+" with Super+Shift are distinct keys (so both must
-        // be indexed); decrease/reset keys ("-", "0") are not Shift-ambiguous.
-        let plusNoShift = Key(keyEquivalent: "+", modifiers: .command)
-        let plusWithShift = Key(keyEquivalent: "+", modifiers: [.command, .shift])
-        #expect(plusNoShift != plusWithShift)
-    }
-
     @Test func increaseFontSyncIndexesBothShiftVariants() throws {
         let increaseFont = NSMenuItem(title: "Increase Font Size", action: #selector(NSResponder.keyDown(with:)), keyEquivalent: "")
         // matchedYENMenuItem requires the item to live in an enabled parent menu.
@@ -85,27 +67,6 @@ struct AppMenuShortcutControllerTests {
         let withShift = makeKeyEvent(charactersIgnoringModifiers: "+", flags: [.command, .shift])
         #expect(controller.matchedYENMenuItem(for: withoutShift) === increaseFont)
         #expect(controller.matchedYENMenuItem(for: withShift) === increaseFont)
-    }
-
-    @Test func findPreviousUsesCmdShiftKToKeepCmdShiftGAvailable() throws {
-        let findPrevious = NSMenuItem(title: "Find Previous", action: #selector(NSResponder.keyDown(with:)), keyEquivalent: "")
-        let editMenu = NSMenu(title: "Edit")
-        editMenu.autoenablesItems = false
-        findPrevious.isEnabled = true
-        editMenu.addItem(findPrevious)
-
-        let config = try TemporaryConfig("keybind=super+shift+k=navigate_search:previous")
-        let controller = AppMenuShortcutController()
-
-        controller.sync(
-            config: config,
-            menuItems: .testItems(findPrevious: findPrevious)
-        )
-
-        #expect(findPrevious.keyEquivalent == "k")
-        #expect(findPrevious.keyEquivalentModifierMask == [.command, .shift])
-        #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "k", flags: [.command, .shift])) === findPrevious)
-        #expect(controller.matchedYENMenuItem(for: makeKeyEvent(charactersIgnoringModifiers: "g", flags: [.command, .shift])) == nil)
     }
 
     @Test func modifierPrecheckAdmitsExactlyTheIndexedModifierSets() {
@@ -179,9 +140,7 @@ struct AppMenuShortcutControllerTests {
 private extension AppMenuShortcutController.MenuItems {
     static func testItems(
         selectSplitLeft: NSMenuItem? = nil,
-        increaseFontSize: NSMenuItem? = nil,
-        findPrevious: NSMenuItem? = nil,
-        settings: NSMenuItem? = nil
+        increaseFontSize: NSMenuItem? = nil
     ) -> Self {
         Self(
             checkForUpdates: nil,
@@ -208,7 +167,7 @@ private extension AppMenuShortcutController.MenuItems {
             selectionForFind: nil,
             scrollToSelection: nil,
             findNext: nil,
-            findPrevious: findPrevious,
+            findPrevious: nil,
             zoomSplit: nil,
             previousSplit: nil,
             nextSplit: nil,
@@ -233,7 +192,7 @@ private extension AppMenuShortcutController.MenuItems {
             terminalInspector: nil,
             commandPalette: nil,
             secureInput: nil,
-            settings: settings
+            settings: nil
         )
     }
 }

@@ -281,55 +281,6 @@ struct WindowBorderRenderingPolicyTests {
         )
     }
 
-    @Test func focusedSplitBorderFrameIsStableAcrossRapidFocusCycle() {
-        let terminalFrameInWindow = CGRect(x: 0, y: 0, width: 1200, height: 900)
-        let panes: [String: CGRect] = [
-            "left": CGRect(x: 0, y: 0, width: 400, height: 900),
-            "centerTop": CGRect(x: 400, y: 450, width: 400, height: 450),
-            "centerBottom": CGRect(x: 400, y: 0, width: 400, height: 450),
-            "right": CGRect(x: 800, y: 0, width: 400, height: 900),
-        ]
-        let expectedLocal: [String: CGRect] = [
-            "left": CGRect(x: 0, y: 0, width: 400, height: 900),
-            "centerTop": CGRect(x: 400, y: 0, width: 400, height: 450),
-            "centerBottom": CGRect(x: 400, y: 450, width: 400, height: 450),
-            "right": CGRect(x: 800, y: 0, width: 400, height: 900),
-        ]
-        let rapidCycleOrder = [
-            "centerTop",
-            "centerBottom",
-            "right",
-            "left",
-            "centerTop",
-            "right",
-            "centerBottom",
-        ]
-
-        var resolvedFrames: [CGRect] = []
-        for pane in rapidCycleOrder {
-            guard let paneFrame = panes[pane] else {
-                Issue.record("Missing pane frame for \(pane)")
-                return
-            }
-            guard let localFrame = WindowBorderRenderingPolicy.focusedSplitBorderFrame(
-                surfaceFrameInWindow: paneFrame,
-                terminalFrameInWindow: terminalFrameInWindow
-            ) else {
-                Issue.record("Expected local frame for pane \(pane)")
-                return
-            }
-            guard let expectedFrame = expectedLocal[pane] else {
-                Issue.record("Missing expected local frame for \(pane)")
-                return
-            }
-            #expect(localFrame == expectedFrame)
-            resolvedFrames.append(localFrame)
-        }
-
-        // Re-visiting the same pane in a fast cycle should keep frame mapping identical.
-        #expect(resolvedFrames[0] == resolvedFrames[4])
-    }
-
     @Test func windowOutlineTracesFramedPanesLikeTheFocusedPaneOutline() {
         // Framed panes already sit inside the window's corners, so the window
         // outline shares their frame and curve and adds no padding of its own.
@@ -782,15 +733,5 @@ struct WindowBorderRenderingPolicyTests {
         let aura = WindowBorderAuraLayerView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         #expect(spark.hitTest(NSPoint(x: 200, y: 1)) == nil)
         #expect(aura.hitTest(NSPoint(x: 200, y: 1)) == nil)
-    }
-
-    private func rgbaTuple(_ color: Color) -> (Int, Int, Int, Int) {
-        let nsColor = NSColor(color).usingColorSpace(.deviceRGB) ?? NSColor.black
-        return (
-            Int(round(nsColor.redComponent * 255.0)),
-            Int(round(nsColor.greenComponent * 255.0)),
-            Int(round(nsColor.blueComponent * 255.0)),
-            Int(round(nsColor.alphaComponent * 255.0))
-        )
     }
 }

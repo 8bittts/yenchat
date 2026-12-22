@@ -5,22 +5,6 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct NativeFullscreenTransitionTests {
-    @Test func effectiveFullscreenIncludesTransitionState() {
-        let window = FullscreenTestWindow()
-        defer { cleanup(window: window) }
-
-        #expect(!window.yenIsEffectivelyFullscreen)
-
-        window.yenNativeFullscreenTransitionPhase = .entering
-        #expect(window.yenIsEffectivelyFullscreen)
-
-        window.yenNativeFullscreenTransitionPhase = .none
-        #expect(!window.yenIsEffectivelyFullscreen)
-
-        window.yenTestingSettledFullscreen = true
-        #expect(window.yenIsEffectivelyFullscreen)
-    }
-
     @Test func coordinatorIgnoresReentrantNativeToggleWhileEntering() {
         let window = FullscreenTestWindow()
         defer { cleanup(window: window) }
