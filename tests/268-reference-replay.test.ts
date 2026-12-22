@@ -15,8 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalJsonl, sha256 } from "../scripts/lib/rebuild-data";
-import { admission } from "../scripts/rebuild/37-admission-order";
+import { sha256 } from "../scripts/lib/rebuild-data";
 import { setRows } from "../scripts/rebuild/lib/exit-data";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
@@ -201,19 +200,4 @@ describe("reference-derived sets read the replay, not the live tree", () => {
 			String(row?.sha256),
 		);
 	});
-
-	test("the admission order is the committed one", () => {
-		livePatched();
-		const again = admission(repoRoot);
-		expect(again.findings).toEqual([]);
-		expect(
-			canonicalJsonl(
-				[...again.rows].sort((a, b) =>
-					String(a.id).localeCompare(String(b.id)),
-				),
-			),
-		).toBe(
-			readFileSync(join(repoRoot, "rebuild/rows/host-admission.jsonl"), "utf8"),
-		);
-	}, 120_000);
 });

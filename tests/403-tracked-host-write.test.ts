@@ -71,12 +71,8 @@ function patchedFile(): HostFile {
 		path: PATH,
 		cls: "inherited-patched",
 		host: HOST,
-		targets: ["YEN"],
-		order: 1,
-		step: "ADM-1",
 		upstreamBlob: gitBlobId(Buffer.from(UPSTREAM)),
 		upstreamPath: PATH,
-		via: [],
 		link: null,
 		regular: false,
 	};
@@ -201,7 +197,7 @@ describe("--write needs no generated tree", () => {
 		const f = loadPlan(copy).plan.find(
 			(x) => x.cls === "inherited-patched" && x.path.endsWith(".swift"),
 		) as HostFile;
-		const host = join(copy, f.host as string);
+		const host = join(copy, f.host);
 		writeFileSync(host, `${readFileSync(host, "utf8")}// one native edit\n`);
 		writeHost(copy, null);
 		const diff = readFileSync(join(copy, derivationPath(f.path)), "utf8");

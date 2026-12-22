@@ -281,22 +281,6 @@ export function referenceReplayRoot(
 	return replica;
 }
 
-/**
- * The reference's bytes for a generated-tree path, from the replay, accepted
- * only by its `source-files` digest; null when the replay lacks the file or
- * holds other bytes.
- */
-export function replayBytes(
-	replay: string,
-	path: string,
-	digest: string,
-): Buffer | null {
-	const full = join(replay, MIRROR, path);
-	if (!existsSync(full)) return null;
-	const bytes = readFileSync(full);
-	return sha256(bytes) === digest ? bytes : null;
-}
-
 function main(): void {
 	const index = process.argv.indexOf("--engine-archive");
 	const archive = index >= 0 ? process.argv[index + 1] : undefined;

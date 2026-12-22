@@ -46,7 +46,7 @@ yen_require_host_inputs() {
 # to the xcodebuild log. The engine is admitted by its archive members and
 # symbols, because a library built at another path has other bytes.
 yen_build_host() {
-    local work="$1" out through status=0
+    local work="$1" out status=0
     shift
     YEN_HOST_BUILD_LOG=""
     yen_require_host_inputs || return 1
@@ -61,12 +61,11 @@ yen_build_host() {
         echo "ERROR: 54-tracked-build.ts exited 0 but printed no host-inputs stamp" >&2
         return 1
     fi
-    through=$(sed -n 's/^RAN|tracked-build|ReleaseLocal build through=\([0-9][0-9]*\) .*/\1/p' "$out" | tail -1)
-    if [ -z "$through" ] || [ ! -f "$work/logs/ReleaseLocal-build-$through.log" ]; then
-        echo "ERROR: 54-tracked-build.ts named no xcodebuild log" >&2
+    if ! grep -q '^RAN|tracked-build|ReleaseLocal build ' "$out" || [ ! -f "$work/logs/ReleaseLocal-build.log" ]; then
+        echo "ERROR: 54-tracked-build.ts left no xcodebuild log" >&2
         return 1
     fi
-    YEN_HOST_BUILD_LOG="$work/logs/ReleaseLocal-build-$through.log"
+    YEN_HOST_BUILD_LOG="$work/logs/ReleaseLocal-build.log"
 }
 
 # yen_app_commit_matches <app> <full commit>: the app's YENCommit stamp, the

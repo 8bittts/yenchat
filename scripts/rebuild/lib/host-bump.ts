@@ -48,7 +48,6 @@ export interface BumpInput {
 
 export interface BumpResult {
 	changes: Change[];
-	retired: number;
 	findings: string[];
 }
 
@@ -86,17 +85,12 @@ export function bumpChanges(input: BumpInput): BumpResult {
 	const findings: string[] = [];
 	const renames = new Map(input.renames.map((r) => [r.from, r.to]));
 	const changes: Change[] = [];
-	let retired = 0;
 	for (const entry of input.entries) {
 		const before = input.fromTree.get(entry.path);
 		if (!before || before.blob !== entry.blob) {
 			findings.push(
 				`${entry.path}: the manifest pins blob ${entry.blob} but the from revision has ${before?.blob ?? "no such file"}`,
 			);
-			continue;
-		}
-		if (entry.label === "retire") {
-			retired++;
 			continue;
 		}
 		const change = entryChange(entry, input, renames);
@@ -111,7 +105,7 @@ export function bumpChanges(input: BumpInput): BumpResult {
 	changes.sort((a, b) =>
 		`${a.path}\t${a.kind}`.localeCompare(`${b.path}\t${b.kind}`),
 	);
-	return { changes, retired, findings };
+	return { changes, findings };
 }
 
 export function parseDispositions(text: string): Disposition[] {

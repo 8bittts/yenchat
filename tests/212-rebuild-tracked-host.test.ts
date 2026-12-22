@@ -1,5 +1,6 @@
 // The tracked host (`_docs/16-rebuild.md` → Tracked host): the committed
-// project, copies, deviations and build receipts agree with each other, and each check fails on the mistake it exists to catch. Offline: the
+// project, copies and links agree with each other, and each check fails on
+// the mistake it exists to catch. Offline: the
 // only generated-tree predicate is guarded by requireGeneratedPath.
 
 import { afterAll, describe, expect, test } from "bun:test";
@@ -16,20 +17,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { canonicalJson } from "../scripts/lib/rebuild-data";
 import {
-	applyDeviations,
 	bundleModelFindings,
+	catalogTargets,
 	checkFindings,
-	DEVIATIONS_FILE,
 	loadPlan,
 } from "../scripts/rebuild/53-tracked-host";
-import {
-	RECEIPTS_FILE,
-	type Receipt,
-	targetFindings,
-} from "../scripts/rebuild/54-tracked-build";
-import { deviations } from "../scripts/rebuild/55-tracked-order";
+import { targetFindings } from "../scripts/rebuild/54-tracked-build";
 import { registeredUnder } from "../scripts/rebuild/lib/app-registration";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
@@ -39,16 +33,13 @@ import {
 	engineFindings,
 	expectedSwift,
 	type HostFile,
-	INHERITED_DIR,
 	linkTarget,
 	REF_TREE,
 } from "../scripts/rebuild/lib/tracked-host";
-import { memberOrder } from "../scripts/rebuild/lib/tracked-order";
-import { treePath } from "../scripts/rebuild/lib/tracked-products";
+import { derivedName } from "../scripts/rebuild/lib/tracked-products";
 
 const root = join(import.meta.dir, "..");
 const loaded = loadPlan(root);
-const read = (p: string) => readFileSync(join(root, p), "utf8");
 const scratch = mkdtempSync(join(tmpdir(), "yen-212-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -56,7 +47,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 function fixture(name: string, files: HostFile[]): string {
 	const dir = join(scratch, name);
 	for (const f of files) {
-		for (const p of [f.host as string, derivationPath(f.path)]) {
+		for (const p of [f.host, derivationPath(f.path)]) {
 			let data: Buffer;
 			try {
 				data = readFileSync(join(root, p));
@@ -74,26 +65,10 @@ const inherited = loaded.plan.find((f) => f.cls === "inherited") as HostFile;
 const patched = loaded.plan.find(
 	(f) => f.cls === "inherited-patched",
 ) as HostFile;
-const overlay = loaded.plan.find(
-	(f) => f.cls === "overlay" && f.path.endsWith(".swift"),
-) as HostFile;
-
 describe("committed tracked host", () => {
-	test("every admitted file has one class and at most one host path", () => {
-		expect(loaded.plan.length).toBe(518);
-		const hosts = loaded.plan.map((f) => f.host).filter(Boolean);
-		expect(new Set(hosts).size).toBe(hosts.length);
-		expect(new Set(loaded.plan.map((f) => f.path)).size).toBe(
-			loaded.plan.length,
-		);
-	});
-
 	test("the record folder holds only the files its generators write", () => {
 		// Upstream text belongs beside the copies in yen-app/, never under rebuild/.
 		expect(readdirSync(join(root, "rebuild/tracked")).sort()).toEqual([
-			"admission-builds.json",
-			"admission-deviations.json",
-			"host-build.json",
 			"offline-matrix.json",
 			"project-model.json",
 		]);
@@ -101,48 +76,6 @@ describe("committed tracked host", () => {
 
 	test("the project is the model's render, and the copies and derivations agree with their pins", () => {
 		expect(checkFindings(root, null).findings).toEqual([]);
-	});
-
-	test("the deviations file is what the resolver and the recorded build moves give", () => {
-		expect(canonicalJson({ deviations: deviations(root) })).toBe(
-			read(DEVIATIONS_FILE),
-		);
-		for (const d of loaded.deviations)
-			expect(d.admitted_order).toBeGreaterThan(d.recorded_order);
-	});
-
-	test("every admission step has a passing Debug receipt and the full builds link", () => {
-		const receipts = (JSON.parse(read(RECEIPTS_FILE)) as { builds: Receipt[] })
-			.builds;
-		for (const r of receipts)
-			expect(
-				`${r.configuration}|${r.action}|${r.through} ${r.findings.join("; ")}`,
-			).toBe(`${r.configuration}|${r.action}|${r.through} `);
-		const debug = receipts.filter(
-			(r) => r.configuration === "Debug" && r.action === "build",
-		);
-		expect(debug.map((r) => r.through)).toEqual(
-			Array.from({ length: 68 }, (_, i) => i),
-		);
-		const entry = loaded.plan.find(
-			(f) => f.path === "macos/Sources/App/main.swift",
-		) as HostFile;
-		for (const r of debug) {
-			const linked = r.marker === "** BUILD SUCCEEDED **";
-			// Before the entry point is admitted the app can only compile; from its step on it must link.
-			expect(`${r.through} ${linked}`).toBe(
-				`${r.through} ${r.through >= entry.order || !r.link_waits_for}`,
-			);
-		}
-		const tests = receipts.find(
-			(r) => r.action === "build-for-testing" && r.through === 67,
-		) as Receipt;
-		expect(tests.marker).toBe("** TEST BUILD SUCCEEDED **");
-		expect(tests.targets.YENTests?.compiled).toBeGreaterThan(100);
-		const release = receipts.find(
-			(r) => r.configuration === "ReleaseLocal" && r.through === 67,
-		) as Receipt;
-		expect(release.marker).toBe("** BUILD SUCCEEDED **");
 	});
 
 	test("the engine pin and the engine headers agree with the generated tree", () => {
@@ -166,11 +99,10 @@ describe("negative controls", () => {
 			agreementFindings({
 				root: dir,
 				plan: [inherited],
-				retired: [],
 				tree: null,
 			}),
 		).toEqual([]);
-		const p = join(dir, inherited.host as string);
+		const p = join(dir, inherited.host);
 		const data = readFileSync(p);
 		data[0] = (data[0] as number) ^ 1;
 		writeFileSync(p, data);
@@ -178,7 +110,6 @@ describe("negative controls", () => {
 			agreementFindings({
 				root: dir,
 				plan: [inherited],
-				retired: [],
 				tree: null,
 			}),
 		).toEqual([
@@ -192,7 +123,6 @@ describe("negative controls", () => {
 			agreementFindings({
 				root: dir,
 				plan: [patched],
-				retired: [],
 				tree: null,
 			}),
 		).toEqual([]);
@@ -204,7 +134,6 @@ describe("negative controls", () => {
 		const found = agreementFindings({
 			root: dir,
 			plan: [patched],
-			retired: [],
 			tree: null,
 		});
 		expect(found.length).toBe(1);
@@ -213,87 +142,17 @@ describe("negative controls", () => {
 
 	test("a patched copy whose derivation reverses to another blob fails", () => {
 		const dir = fixture("reverse", [patched]);
-		const p = join(dir, patched.host as string);
+		const p = join(dir, patched.host);
 		writeFileSync(p, `${readFileSync(p, "utf8")}\n// one more line\n`);
 		expect(
 			agreementFindings({
 				root: dir,
 				plan: [patched],
-				retired: [],
 				tree: null,
 			}),
 		).toEqual([
 			`${patched.path}: derivation does not reverse to the pinned upstream blob`,
 		]);
-	});
-
-	test("a file admitted twice and a file with no admission row fail", () => {
-		const dir = fixture("rows", [inherited]);
-		expect(
-			agreementFindings({
-				root: dir,
-				plan: [inherited, inherited],
-				retired: [],
-				tree: null,
-			}),
-		).toEqual([`${inherited.path}: admitted 2 times`]);
-		const stray = `${INHERITED_DIR}/macos/Sources/Stray.swift`;
-		mkdirSync(dirname(join(dir, stray)), { recursive: true });
-		writeFileSync(join(dir, stray), "// no row\n");
-		expect(
-			agreementFindings({
-				root: dir,
-				plan: [inherited],
-				retired: [],
-				tree: null,
-			}),
-		).toEqual([`${stray}: file in the inherited folder with no admission row`]);
-	});
-
-	test("a YEN-owned file at two paths fails", () => {
-		const dir = fixture("two-paths", []);
-		const extra = join(dir, INHERITED_DIR, overlay.path);
-		mkdirSync(dirname(extra), { recursive: true });
-		writeFileSync(extra, readFileSync(join(root, overlay.host as string)));
-		expect(
-			agreementFindings({
-				root: dir,
-				plan: [overlay],
-				retired: [],
-				tree: null,
-			}),
-		).toEqual([
-			`${overlay.path}: YEN-owned file present at two paths (${INHERITED_DIR}/${overlay.path} and its overlay)`,
-		]);
-	});
-
-	test("a retired file admitted fails", () => {
-		const retired = loaded.retired[0] as string;
-		const plan = [{ ...inherited, path: retired }];
-		expect(
-			agreementFindings({
-				root: scratch,
-				plan,
-				retired: loaded.retired,
-				tree: null,
-			}),
-		).toContain(`${retired}: retired file admitted`);
-	});
-
-	test("a retired file present in the host fails", () => {
-		const retired = loaded.retired[0] as string;
-		const dir = fixture("retired-present", []);
-		const p = join(dir, INHERITED_DIR, retired);
-		mkdirSync(dirname(p), { recursive: true });
-		writeFileSync(p, "// retired\n");
-		expect(
-			agreementFindings({
-				root: dir,
-				plan: [],
-				retired: [retired],
-				tree: null,
-			}),
-		).toContain(`${retired}: retired file present in the host`);
 	});
 
 	test("an engine file that is missing, undeclared or unlisted fails", () => {
@@ -391,90 +250,11 @@ describe("app products", () => {
 	});
 });
 
-describe("member-level order", () => {
-	const file = (path: string, order: number, text: string) => ({
-		path,
-		targets: ["YEN"],
-		order,
-		text,
-	});
-
-	test("a reader of a later extension member moves to that step and never earlier", () => {
-		const moved = memberOrder([
-			file("a.swift", 1, "func f(x: Foo) { x.bar() }"),
-			file("b.swift", 5, "extension Foo { func bar() {} }"),
-			file("c.swift", 9, "func g(x: Foo) { x.bar() }"),
-		]);
-		expect(
-			moved.map((m) => `${m.path} ${m.recorded_order}->${m.admitted_order}`),
-		).toEqual(["a.swift 1->5"]);
-	});
-
-	test("a local of the same name is not a dependency", () => {
-		expect(
-			memberOrder([
-				file("a.swift", 1, "func f() { let total = 1; print(total) }"),
-				file("b.swift", 5, "let total = 2"),
-			]),
-		).toEqual([]);
-	});
-
-	test("a deviation that moves a file earlier is refused", () => {
-		const plan = loaded.plan.map((f) => ({ ...f }));
-		const f = plan.find((x) => x.order > 1) as HostFile;
-		expect(() =>
-			applyDeviations(
-				plan,
-				[
-					{
-						path: f.path,
-						recorded_order: f.order,
-						admitted_order: 1,
-						cause: "x",
-						source: "build",
-					},
-				],
-				loaded.admission,
-			),
-		).toThrow("later existing step");
-	});
-
-	test("a deviation with no cause, a wrong recorded order or a second entry is refused", () => {
-		const f = loaded.plan.find((x) => x.order > 1) as HostFile;
-		const later = loaded.admission.find((a) => a.order > f.order) as {
-			order: number;
-		};
-		const move = {
-			path: f.path,
-			recorded_order: f.order,
-			admitted_order: later.order,
-			cause: "reads a later member",
-			source: "build",
-		};
-		const apply = (list: (typeof move)[]) => () =>
-			applyDeviations(
-				loaded.plan.map((x) => ({ ...x })),
-				list,
-				loaded.admission,
-			);
-		expect(apply([move])).not.toThrow();
-		expect(apply([{ ...move, cause: "" }])).toThrow("and a cause");
-		expect(apply([{ ...move, recorded_order: f.order - 1 }])).toThrow(
-			`is recorded at order ${f.order}`,
-		);
-		expect(apply([move, move])).toThrow("is listed twice");
-	});
-});
-
-describe("bundle admission controls", () => {
-	const linked = loaded.plan.find(
-		(f) => f.cls === "overlay" && f.link && !f.regular,
-	) as HostFile;
-	const regular = loaded.plan.find(
-		(f) => f.cls === "step-copy" && f.regular,
-	) as HostFile;
-	const stepNoLink = loaded.plan.find(
-		(f) => f.cls === "step-copy" && !f.link,
+describe("bundle file controls", () => {
+	const linked = loaded.plan.find((f) => f.link && !f.regular) as HostFile;
+	const regular = loaded.plan.find((f) => f.regular) as HostFile;
+	const unlinked = loaded.plan.find(
+		(f) => f.cls === "tracked" && !f.link,
 	) as HostFile;
 
 	/** A fixture root with the composed entry and its authority. */
@@ -482,17 +262,15 @@ describe("bundle admission controls", () => {
 		const dir = fixture(name, [f]);
 		const at = join(dir, f.link as string);
 		mkdirSync(dirname(at), { recursive: true });
-		if (form === "link")
-			symlinkSync(linkTarget(f.link as string, f.host as string), at);
-		else writeFileSync(at, readFileSync(join(root, f.host as string)));
+		if (form === "link") symlinkSync(linkTarget(f.link as string, f.host), at);
+		else writeFileSync(at, readFileSync(join(root, f.host)));
 		return dir;
 	}
 	const agree = (dir: string, f: HostFile) =>
-		agreementFindings({ root: dir, plan: [f], retired: [], tree: null });
+		agreementFindings({ root: dir, plan: [f], tree: null });
 
-	test("the plan admits the bundle files with one authority each", () => {
-		expect(loaded.plan.filter((f) => f.cls === "step-copy").length).toBe(7);
-		expect(linked && regular && stepNoLink).toBeTruthy();
+	test("the plan holds each composed entry once, with its authority", () => {
+		expect(linked && regular && unlinked).toBeTruthy();
 		expect(loaded.plan.filter((f) => f.link).length).toBe(8);
 	});
 
@@ -526,10 +304,10 @@ describe("bundle admission controls", () => {
 		]);
 	});
 
-	test("a step copy whose tracked source is missing fails", () => {
-		expect(agree(fixture("step-ok", [stepNoLink]), stepNoLink)).toEqual([]);
-		expect(agree(join(scratch, "step-none"), stepNoLink)).toEqual([
-			`${stepNoLink.path}: tracked source missing at ${stepNoLink.host}`,
+	test("a listed file outside the inherited folder that is missing fails", () => {
+		expect(agree(fixture("source-ok", [unlinked]), unlinked)).toEqual([]);
+		expect(agree(join(scratch, "source-none"), unlinked)).toEqual([
+			`${unlinked.path}: tracked source missing at ${unlinked.host}`,
 		]);
 	});
 
@@ -563,20 +341,14 @@ describe("bundle admission controls", () => {
 		]);
 	});
 
-	test("a target with an admitted asset catalog expects the generated asset symbols", () => {
-		const all = expectedSwift([], loaded.plan, 67);
-		expect(all.get("YEN")).toContain(ASSET_SYMBOLS);
-		expect(all.has("DockTilePlugin")).toBe(false);
-		const catalog = Math.min(
-			...loaded.plan
-				.filter((f) => f.path.startsWith("macos/Assets.xcassets/"))
-				.map((f) => f.order),
-		);
+	test("the asset catalog's target, and no other, expects the generated asset symbols", () => {
+		expect(catalogTargets(loaded.model)).toEqual(["YEN"]);
+		const lists = expectedSwift([], catalogTargets(loaded.model));
+		expect(lists.get("YEN")).toEqual([ASSET_SYMBOLS]);
+		expect(lists.get("YENTests")).toEqual([]);
+		expect(expectedSwift([], []).get("YEN")).toEqual([]);
 		expect(
-			expectedSwift([], loaded.plan, catalog - 1).get("YEN"),
-		).not.toContain(ASSET_SYMBOLS);
-		expect(
-			treePath(
+			derivedName(
 				"/w/dd/Build/Intermediates.noindex/x/DerivedSources/GeneratedAssetSymbols.swift",
 			),
 		).toBe(ASSET_SYMBOLS);

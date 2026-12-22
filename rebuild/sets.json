@@ -692,35 +692,6 @@
 			"name": "guest-capabilities"
 		},
 		{
-			"description": "One row per upstream Ghostty file the 1.313 app compiles, bundles or ships, pinned by its git blob at the engine pin, with how YEN uses it and its inventory label (scripts/rebuild/34-inherited-manifest.ts).",
-			"enums": {
-				"use": [
-					"patched",
-					"replaced",
-					"unchanged"
-				]
-			},
-			"fields": [
-				"consumers",
-				"group",
-				"kind",
-				"label",
-				"license",
-				"path",
-				"revision",
-				"source_row",
-				"upstream_blob",
-				"upstream_path",
-				"upstream_sha256",
-				"use",
-				"via"
-			],
-			"file": "rows/host-inherited.jsonl",
-			"id_prefix": "UIF",
-			"kind": "record",
-			"name": "host-inherited"
-		},
-		{
 			"description": "One row per upstream surface item at the engine pin, extracted from upstream source: config keys with type and default, keybind actions, action tags, CLI actions and the exported functions of the app library and of libghostty-vt (scripts/rebuild/36-upstream-surface.ts).",
 			"enums": {
 				"kind": [
@@ -743,27 +714,6 @@
 			"id_prefix": "USF",
 			"kind": "record",
 			"name": "host-surface"
-		},
-		{
-			"description": "One row per admission step of the tracked Xcode project, in order: the files, tests and resources it admits, their targets, the inventory groups and acceptance rows it satisfies, and what it needs first (scripts/rebuild/37-admission-order.ts).",
-			"enums": {},
-			"fields": [
-				"acceptance",
-				"files",
-				"groups",
-				"level",
-				"needs",
-				"order",
-				"resources",
-				"shared",
-				"target",
-				"targets",
-				"tests"
-			],
-			"file": "rows/host-admission.jsonl",
-			"id_prefix": "ADM",
-			"kind": "record",
-			"name": "host-admission"
 		},
 		{
 			"description": "One row per run-guard rule of the comparison harness: the mistake it catches, the test in tests/207 that makes that mistake, and the isolation rule it implements (scripts/rebuild/16-run-guard-rows.ts).",

@@ -18,7 +18,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkFindings, loadPlan } from "../scripts/rebuild/53-tracked-host";
-import { throughProblem } from "../scripts/rebuild/54-tracked-build";
+import {
+	projectProblem,
+	throughProblem,
+} from "../scripts/rebuild/54-tracked-build";
 import {
 	editEntries,
 	IN_ENGINE,
@@ -67,7 +70,7 @@ function findings(
 	const dir = join(scratch, name);
 	mkdirSync(dir, { recursive: true });
 	for (const f of files) put(dir, f, TEXT);
-	const plan: HostFile[] = hostPlan(dir, entries);
+	const plan: HostFile[] = hostPlan(dir, entries, []);
 	return agreementFindings({ root: dir, plan, tree: null });
 }
 
@@ -75,10 +78,12 @@ describe("the committed list", () => {
 	const list = parseManifestTsv(read(MANIFEST_TSV));
 
 	test("is at the engine pin and names a file that exists for each line", () => {
-		const pin = /^upstream_commit=([0-9a-f]{40})$/m.exec(
-			read("yen-terminal/.ghostty-baseline"),
-		)?.[1];
-		expect(list.revision).toBe(pin as string);
+		const pin = (
+			JSON.parse(read("rebuild/reference.json")) as {
+				engine: { commit: string };
+			}
+		).engine.commit;
+		expect(list.revision).toBe(pin);
 		expect(list.entries.length).toBeGreaterThan(200);
 		for (const e of list.entries)
 			if (e.host !== IN_ENGINE)
@@ -153,6 +158,12 @@ describe("the build takes the whole host or nothing", () => {
 	test("--through accepts all, or no flag", () => {
 		expect(throughProblem(undefined)).toBeNull();
 		expect(throughProblem("all")).toBeNull();
+	});
+
+	test("a project that is not the model's render stops the build", () => {
+		const { model } = loadPlan(root);
+		expect(projectProblem(read(PBXPROJ), model)).toBeNull();
+		expect(projectProblem(`${read(PBXPROJ)}\n`, model)).toContain("is stale");
 	});
 
 	test("--through refuses a step number", () => {

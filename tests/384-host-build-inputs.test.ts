@@ -39,7 +39,7 @@ function checkout(bunOutput: string, bunStatus = 0): string {
 	put(join(dir, "scripts/lib/host-app.sh"), readFileSync(LIBRARY, "utf8"));
 	put(
 		join(dir, "bin/bun"),
-		`#!/bin/bash\necho "$*" > "${dir}/bun-called"\nprintf '%s' "${bunOutput.replace(/"/g, '\\"')}"\nmkdir -p "${dir}/work/logs"\n: > "${dir}/work/logs/ReleaseLocal-build-41.log"\nexit ${bunStatus}\n`,
+		`#!/bin/bash\necho "$*" > "${dir}/bun-called"\nprintf '%s' "${bunOutput.replace(/"/g, '\\"')}"\nmkdir -p "${dir}/work/logs"\n: > "${dir}/work/logs/ReleaseLocal-build.log"\nexit ${bunStatus}\n`,
 		0o755,
 	);
 	return dir;
@@ -62,7 +62,7 @@ function buildHost(dir: string) {
 }
 
 const RECEIPTS =
-	"RAN|tracked-build|ReleaseLocal build through=41 files=900 marker=** BUILD SUCCEEDED ** errors=0 YEN=1/1\nRAN|tracked-build|unregistered bundles=1\nRAN|tracked-build|stamped host inputs files=1200 scratch=none\n";
+	"RAN|tracked-build|ReleaseLocal build files=900 marker=** BUILD SUCCEEDED ** errors=0 YEN=1/1\nRAN|tracked-build|unregistered bundles=1\nRAN|tracked-build|stamped host inputs files=1200 scratch=none\n";
 
 describe("the host build", () => {
 	test("builds through 54 and names the xcodebuild log", () => {
@@ -72,9 +72,7 @@ describe("the host build", () => {
 		expect(readFileSync(join(dir, "bun-called"), "utf8").trim()).toBe(
 			`${dir}/scripts/rebuild/54-tracked-build.ts --work ${dir}/work --through all --config ReleaseLocal --action build --admit-rebuilt-engine --clean`,
 		);
-		expect(r.stdout).toContain(
-			`LOG=${dir}/work/logs/ReleaseLocal-build-41.log`,
-		);
+		expect(r.stdout).toContain(`LOG=${dir}/work/logs/ReleaseLocal-build.log`);
 	});
 
 	for (const gone of [
@@ -103,8 +101,10 @@ describe("the host build", () => {
 		expect(r.stderr).toContain("no host-inputs stamp");
 	});
 
-	test("fails when 54 names no build log", () => {
-		const r = buildHost(checkout(RECEIPTS.replace("through=41", "through=")));
+	test("fails when 54 reports no ReleaseLocal build", () => {
+		const r = buildHost(
+			checkout(RECEIPTS.replace("ReleaseLocal build", "Debug build")),
+		);
 		expect(r.status).not.toBe(0);
 		expect(r.stderr).toContain("no xcodebuild log");
 	});

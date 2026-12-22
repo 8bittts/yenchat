@@ -21,9 +21,7 @@ import {
 	buildMarginKb,
 	engineGate,
 	privateSpelling,
-	scratchOf,
 	toolsFolder,
-	traceToolsProblem,
 } from "../scripts/rebuild/54-tracked-build";
 import { buildInCandidateRoot } from "../scripts/rebuild/86-candidate-root";
 import {
@@ -595,20 +593,6 @@ describe("the candidate host-tools pin", () => {
 		expect(host).toContain("candidateHostTools(root, homebrew)");
 		expect(root).not.toContain("manifest.host_tools");
 		expect(root.match(/candidateHostTools\(\)/g)?.length).toBeGreaterThan(0);
-	});
-
-	test("54 traces only as a scratch build: never recorded and never stamped as the plan's build", () => {
-		expect(traceToolsProblem(["--trace-tools", "/w/tools"])).toBeNull();
-		expect(traceToolsProblem(["--trace-tools", "/w/tools", "--record"])).toBe(
-			"--trace-tools is a trace build and cannot be recorded",
-		);
-		expect(
-			scratchOf({
-				trace: "/w/tools",
-				through: 5,
-				last: 5,
-			}),
-		).toBe("--trace-tools");
 	});
 
 	test("the committed pin lists exactly the tools its trace ran, each with path, version and digest", () => {

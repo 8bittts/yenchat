@@ -226,7 +226,7 @@ fi
 # for the tracked host). The audit log must carry the last line of both checks,
 # run against the new pin:
 #
-#   RAN|upstream-inherited-bump|from=<12> to=<12> changed=<n> renamed=<n> removed=<n> added=<n> retired=<n> disposed=<n> findings=0
+#   RAN|upstream-inherited-bump|from=<12> to=<12> changed=<n> renamed=<n> removed=<n> added=<n> disposed=<n> findings=0
 #   RAN|upstream-surface-bump|from=<12> to=<12> added=<n> removed=<n> changed=<n> disposed=<n> findings=0
 #
 # `to` must be the pin in yen-terminal/.ghostty-baseline. `from` must be the

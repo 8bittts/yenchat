@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+	MANIFEST_TSV,
+	parseManifestTsv,
+} from "../scripts/rebuild/lib/host-inherited";
 import { applyDiff, gitBlobId } from "../scripts/rebuild/lib/tracked-diff";
 
 // Version 2.000 has no browser inside the terminal: a link opens in the user's
@@ -96,13 +100,11 @@ function read(rel: string): string {
 
 /** The pinned upstream blob of an inherited copy in the tracked host. */
 function pinnedUpstreamBlob(path: string): string {
-	const row = read("rebuild/rows/host-inherited.jsonl")
-		.trim()
-		.split("\n")
-		.map((line) => JSON.parse(line) as { path: string; upstream_blob: string })
-		.find((r) => r.path === path);
-	expect(row, `${path} has a host-inherited row`).toBeDefined();
-	return row?.upstream_blob ?? "";
+	const entry = parseManifestTsv(read(MANIFEST_TSV)).entries.find(
+		(e) => e.host === `yen-app/inherited/${path}`,
+	);
+	expect(entry, `${path} is in the host list`).toBeDefined();
+	return entry?.blob ?? "";
 }
 
 describe("native browser removal", () => {

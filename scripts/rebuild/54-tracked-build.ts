@@ -1,20 +1,20 @@
-// Build the tracked host at admission steps (`_docs/16-rebuild.md` →
-// Tracked host): for each `--through` order, render the project with the
-// files admitted so far, build it in scratch against the declared engine
-// artifact, read each target's compiled Swift file list from the build, and
-// record the receipt.
+// Build the tracked host (`_docs/16-rebuild.md` → Tracked host) in scratch
+// against the declared engine artifact, and compare each target's compiled
+// Swift file list with git's tracked files.
 //
 // Usage: bun scripts/rebuild/54-tracked-build.ts --work <scratch folder>
-//          --through <order>[,<order>...|all] [--config Debug|ReleaseLocal]
-//          [--action build|build-for-testing] [--clean] [--record]
+//          [--through all] [--config Debug|ReleaseLocal]
+//          [--action build|build-for-testing] [--clean]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
 //          [--trace-tools <folder>]
+//
+// The build always takes the whole host; --through accepts only `all`.
 //
 // The build's PATH holds a wrapper for each host tool the candidate's trace
 // pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
 // lost its digest or path. --trace-tools puts the given folder of trace
-// wrappers there instead, for 86-candidate-root.ts --trace-tools: such a
-// build is never recorded, and its stamp names it a scratch build.
+// wrappers there instead, for 86-candidate-root.ts --trace-tools: the stamp
+// of such a build names it a scratch build.
 //
 // --admit-rebuilt-engine is for a clean root that builds its own engine
 // (86-candidate-root.ts): the engine library may differ from yen-app/engine.json
@@ -27,9 +27,9 @@
 //
 // Every build product, DerivedData folder, module cache, package checkout
 // and temporary file lies under --work, with its own HOME, CFFIXED_USER_HOME
-// and TMPDIR. The engine artifact is verified before the first build and
-// only read. The committed project is restored after the last build, and
-// each app product is removed from the LaunchServices database.
+// and TMPDIR. The engine artifact is verified before the build and only read,
+// and so is the committed project. Each app product is removed from the
+// LaunchServices database.
 
 import {
 	existsSync,
@@ -41,12 +41,11 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
-import { type Loaded, lastOrder, loadPlan } from "./53-tracked-host";
+import { catalogTargets, loadPlan } from "./53-tracked-host";
 import { unregisterUnder } from "./lib/app-registration";
 import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
 import { type Admission, admitEngine } from "./lib/candidate-root";
 import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
-import { writeChecked } from "./lib/checked-write";
 import {
 	DISK_FLOOR_KB,
 	DISK_WATCHDOG,
@@ -61,7 +60,6 @@ import {
 	stampFile,
 	type WorkStamp,
 } from "./lib/host-inputs";
-import { restoreOnSignal } from "./lib/scratch-restore";
 import {
 	ENGINE_FILE,
 	ENGINE_SHARE_FILE,
@@ -73,24 +71,9 @@ import {
 	REF_TREE,
 	trackedSources,
 } from "./lib/tracked-host";
-import {
-	BUNDLES,
-	type BundleFacts,
-	bundleFacts,
-	derivedName,
-} from "./lib/tracked-products";
-import { renderProject } from "./lib/tracked-project";
+import { derivedName } from "./lib/tracked-products";
+import { type ProjectModel, renderProject } from "./lib/tracked-project";
 
-export const RECEIPTS_FILE = "rebuild/tracked/admission-builds.json";
-/** The full build's compiled lists and bundle facts, per configuration and action. */
-export const HOST_BUILD_FILE = "rebuild/tracked/host-build.json";
-
-export interface FullBuild {
-	configuration: string;
-	action: string;
-	compiled: Record<string, string[]>;
-	bundles: Record<string, BundleFacts>;
-}
 export const SWIFT_TARGETS = ["YEN", "YENTests", "YENUITests"];
 
 /** Space a build needs above the shared floor before it starts. */
@@ -114,42 +97,13 @@ export interface TargetResult {
 	extra: string[];
 }
 
-export interface Receipt {
-	through: number;
-	configuration: string;
-	action: string;
-	/** The admission step at this order, and the files the order adds. */
-	step: string;
-	added: number;
+interface Receipt {
 	files: number;
-	exit: number;
 	marker: string | null;
 	targets: Record<string, TargetResult>;
 	warnings: number;
 	errors: number;
-	error_lines: string[];
-	/** Set when the app compiled but cannot link yet because its entry point is not admitted. */
-	link_waits_for: string | null;
 	findings: string[];
-}
-
-export const ENTRY_POINT = "macos/Sources/App/main.swift";
-
-/** Symbols the linker reported undefined. */
-export function undefinedSymbols(log: string): string[] {
-	const out = new Set<string>();
-	let inBlock = false;
-	for (const line of log.split("\n")) {
-		if (line.startsWith("Undefined symbols for architecture")) inBlock = true;
-		else if (inBlock && /^ {2}"(.+)", referenced from:/.test(line))
-			out.add(
-				(
-					/^ {2}"(.+)", referenced from:/.exec(line) as RegExpExecArray
-				)[1] as string,
-			);
-		else if (inBlock && !line.startsWith(" ")) inBlock = false;
-	}
-	return [...out].sort();
 }
 
 /** Targets an action builds: plain `build` of the scheme builds the app only. */
@@ -192,22 +146,20 @@ export function toolsFolder(
 	return dir;
 }
 
-/** The `--trace-tools` folder, when given and allowed with these arguments. */
+/** The `--trace-tools` folder, when given. */
 function traceFolder(): string | undefined {
 	const trace = argValue("--trace-tools");
 	if (!trace) return undefined;
-	const problem = traceToolsProblem(process.argv);
-	if (problem) throw new Error(problem);
 	if (!existsSync(trace))
 		throw new Error(`--trace-tools: ${trace} does not exist`);
 	return trace;
 }
 
-/** Why `--trace-tools <folder>` cannot run with these arguments, or null. */
-export function traceToolsProblem(args: string[]): string | null {
-	if (args.includes("--record"))
-		return "--trace-tools is a trace build and cannot be recorded";
-	return null;
+/** Why a `--through` value cannot run, or null: the build takes the whole host. */
+export function throughProblem(raw: string | undefined): string | null {
+	return raw === undefined || raw === "all"
+		? null
+		: `--through ${raw}: the build takes the whole host; the only value is all`;
 }
 
 export function xcodebuildArgs(
@@ -357,7 +309,17 @@ export function engineGate(
 	};
 }
 
-function preflight(work: string, loaded: Loaded): void {
+/** Why the committed project cannot be built, or null: xcodebuild must get the model's render. */
+export function projectProblem(
+	committed: string,
+	model: ProjectModel,
+): string | null {
+	return committed === renderProject(model)
+		? null
+		: `${PBXPROJ} is stale; run 53-tracked-host.ts --write before the build`;
+}
+
+function preflight(work: string, model: ProjectModel): void {
 	if (resolve(work).startsWith(`${REPO_ROOT}/`))
 		throw new Error("--work must lie outside the repository");
 	if (
@@ -384,13 +346,16 @@ function preflight(work: string, loaded: Loaded): void {
 		console.log(`RAN|tracked-build|engine library=${gate.library}`);
 	if (gate.findings.length > 0)
 		throw new Error(`engine artifact refused: ${gate.findings.join("; ")}`);
-	if (loaded.plan.length === 0) throw new Error("the admission plan is empty");
+	const stale = projectProblem(
+		readFileSync(join(REPO_ROOT, PBXPROJ), "utf8"),
+		model,
+	);
+	if (stale) throw new Error(stale);
 }
 
 function buildOne(
 	work: string,
-	loaded: Loaded,
-	through: number,
+	model: ProjectModel,
 	config: string,
 	action: string,
 ): Receipt {
@@ -399,11 +364,7 @@ function buildOne(
 		throw new Error(
 			`disk: ${Math.round(free / 1048576)} GiB free, below the floor plus the build margin`,
 		);
-	writeFileSync(
-		join(REPO_ROOT, PBXPROJ),
-		renderProject(loaded.model, loaded.plan, through),
-	);
-	const log = join(work, "logs", `${config}-${action}-${through}.log`);
+	const log = join(work, "logs", `${config}-${action}.log`);
 	mkdirSync(dirname(log), { recursive: true });
 	const r = mustSpawn(
 		"/bin/bash",
@@ -422,66 +383,24 @@ function buildOne(
 	);
 	const text = `${r.stdout}\n${r.stderr}`;
 	writeFileSync(log, text);
+	const tracked = trackedSources(REPO_ROOT);
 	const { results, findings } = targetFindings(
-		expectedSwift(trackedSources(REPO_ROOT), loaded.plan, through),
+		expectedSwift(tracked, catalogTargets(model)),
 		compiledSwift(work, config),
 		builtTargets(action),
 	);
 	const d = diagnostics(text, work);
 	const m = marker(text);
-	const entry = loaded.plan.find((f) => f.path === ENTRY_POINT);
-	const waits =
-		r.status !== 0 &&
-		entry !== undefined &&
-		entry.order > through &&
-		undefinedSymbols(text).join(",") === "_main" &&
-		d.lines.every((l) => /linker command failed/.test(l));
-	if (r.status !== 0 && !waits)
-		findings.unshift(`xcodebuild exited ${r.status}`);
-	if (!m?.includes("SUCCEEDED") && !waits)
-		findings.unshift("no success marker");
+	if (r.status !== 0) findings.unshift(`xcodebuild exited ${r.status}`);
+	if (!m?.includes("SUCCEEDED")) findings.unshift("no success marker");
 	return {
-		through,
-		configuration: config,
-		action,
-		step: loaded.admission.find((a) => a.order === through)?.id ?? "project",
-		added: loaded.plan.filter((f) => f.order === through).length,
-		files: loaded.plan.filter((f) => f.order <= through).length,
-		exit: r.status ?? -1,
+		files: tracked.length,
 		marker: m,
 		targets: results,
 		warnings: d.warnings,
 		errors: d.errors,
-		error_lines: d.lines,
-		link_waits_for: waits ? ENTRY_POINT : null,
 		findings,
 	};
-}
-
-function throughList(loaded: Loaded): number[] {
-	const raw = argValue("--through");
-	if (!raw) throw new Error("--through <order>[,<order>...|all] is required");
-	if (raw === "all") return [lastOrder(loaded.admission)];
-	return raw.split(",").map((s) => {
-		const n = s.trim() === "" ? Number.NaN : Number(s);
-		if (!Number.isInteger(n) || n < 0)
-			throw new Error(`--through: ${s} is not an admission order`);
-		return n;
-	});
-}
-
-function record(receipts: Receipt[]): void {
-	const path = join(REPO_ROOT, RECEIPTS_FILE);
-	const prior = existsSync(path)
-		? (JSON.parse(readFileSync(path, "utf8")) as { builds: Receipt[] }).builds
-		: [];
-	const key = (r: Receipt) => `${r.configuration}|${r.action}|${r.through}`;
-	const merged = new Map(prior.map((r) => [key(r), r]));
-	for (const r of receipts) merged.set(key(r), r);
-	const builds = [...merged.values()].sort((a, b) =>
-		key(a).localeCompare(key(b), "en", { numeric: true }),
-	);
-	writeChecked(RECEIPTS_FILE, canonicalJson({ builds }));
 }
 
 /** The file that marks a work folder as this script's own. */
@@ -518,67 +437,24 @@ function prepareWork(): string {
 }
 
 function printReceipt(r: Receipt, config: string, action: string): void {
-	for (const f of r.findings)
-		console.log(`FAIL|tracked-build|${config}|${r.through}|${f}`);
+	for (const f of r.findings) console.log(`FAIL|tracked-build|${config}|${f}`);
 	const targets = Object.entries(r.targets)
 		.map(([t, x]) => `${t}=${x.compiled}/${x.expected}`)
 		.join(" ");
-	const wait = r.link_waits_for ? " link-waits-for-entry-point" : "";
 	console.log(
-		`${r.findings.length === 0 ? "RAN" : "FAIL"}|tracked-build|${config} ${action} through=${r.through} files=${r.files} marker=${r.marker ?? "none"}${wait} errors=${r.errors} ${targets}`,
+		`${r.findings.length === 0 ? "RAN" : "FAIL"}|tracked-build|${config} ${action} files=${r.files} marker=${r.marker ?? "none"} errors=${r.errors} warnings=${r.warnings} ${targets}`,
 	);
-}
-
-/** Record the full build's lists and bundle facts; only a passing build at the last order counts. */
-function recordFull(work: string, loaded: Loaded, r: Receipt): void {
-	if (r.through !== lastOrder(loaded.admission) || r.findings.length > 0)
-		return;
-	const products = join(work, "dd/Build/Products", r.configuration);
-	const compiled = Object.fromEntries(compiledSwift(work, r.configuration));
-	const bundles = Object.fromEntries(
-		BUNDLES.map((b) => [b, bundleFacts(products, b)]),
-	);
-	const path = join(REPO_ROOT, HOST_BUILD_FILE);
-	const prior = existsSync(path)
-		? (JSON.parse(readFileSync(path, "utf8")) as { builds: FullBuild[] }).builds
-		: [];
-	const key = (b: FullBuild) => `${b.configuration}|${b.action}`;
-	const entry: FullBuild = {
-		configuration: r.configuration,
-		action: r.action,
-		compiled,
-		bundles,
-	};
-	const builds = [...prior.filter((b) => key(b) !== key(entry)), entry].sort(
-		(a, b) => key(a).localeCompare(key(b)),
-	);
-	writeChecked(HOST_BUILD_FILE, canonicalJson({ builds }));
-	console.log(`RAN|tracked-build|full ${key(entry)} bundles=${BUNDLES.length}`);
-}
-
-/** What a build left out of the committed plan, or null for a build of the whole plan. */
-export function scratchOf(build: {
-	trace?: string | undefined;
-	through: number;
-	last: number;
-}): string | null {
-	if (build.trace) return "--trace-tools";
-	if (build.through !== build.last) return `--through ${build.through}`;
-	return null;
 }
 
 /**
  * Stamp the work folder with the host inputs this configuration's products
- * were built from, when every build passed and no input changed meanwhile.
+ * were built from, when no input changed during the build.
  */
 function stampWork(
 	path: string,
 	inputs: HostInputs,
 	scratch: string | null,
-	receipts: Receipt[],
 ): void {
-	if (receipts.length === 0 || receipts.some((r) => r.findings.length > 0))
-		return;
 	if (hostInputs(REPO_ROOT).sha256 !== inputs.sha256) {
 		console.log(
 			"FAIL|tracked-build|a host input changed during the build; the work folder gets no stamp",
@@ -594,42 +470,27 @@ function stampWork(
 }
 
 function main(): void {
+	const problem = throughProblem(argValue("--through"));
+	if (problem) throw new Error(problem);
 	const work = prepareWork();
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? "build-for-testing";
 	const trace = traceFolder();
-	const loaded = loadPlan(REPO_ROOT);
-	preflight(work, loaded);
+	const { model } = loadPlan(REPO_ROOT);
+	preflight(work, model);
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
-	const committed = readFileSync(join(REPO_ROOT, PBXPROJ), "utf8");
-	const restore = () => writeFileSync(join(REPO_ROOT, PBXPROJ), committed);
-	const settled = restoreOnSignal(restore);
-	const receipts: Receipt[] = [];
+	let receipt: Receipt;
 	try {
-		for (const through of throughList(loaded)) {
-			const r = buildOne(work, loaded, through, config, action);
-			receipts.push(r);
-			printReceipt(r, config, action);
-			if (r.findings.length > 0) break;
-		}
+		receipt = buildOne(work, model, config, action);
+		printReceipt(receipt, config, action);
 	} finally {
-		restore();
-		settled();
 		const apps = unregisterUnder(work);
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
-	const scratch = scratchOf({
-		trace,
-		through: receipts.at(-1)?.through ?? -1,
-		last: lastOrder(loaded.admission),
-	});
-	stampWork(stamp, inputs, scratch, receipts);
-	if (process.argv.includes("--record")) record(receipts);
-	if (process.argv.includes("--record"))
-		for (const r of receipts) recordFull(work, loaded, r);
-	if (receipts.some((r) => r.findings.length > 0)) process.exit(1);
+	if (receipt.findings.length > 0) process.exit(1);
+	stampWork(stamp, inputs, trace ? "--trace-tools" : null);
 }
 
 if (import.meta.main) main();

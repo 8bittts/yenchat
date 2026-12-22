@@ -1,8 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	existsSync,
-	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -18,37 +16,13 @@ import {
 	type Row,
 	sha256,
 } from "../scripts/lib/rebuild-data";
-import { inventoryLabels } from "../scripts/rebuild/34-inherited-manifest";
 import { comparisons } from "../scripts/rebuild/36-upstream-surface";
-import {
-	admission,
-	readText,
-	universeFiles,
-} from "../scripts/rebuild/37-admission-order";
-import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
-import {
-	type AdmFile,
-	admissionFindings,
-	buildGraph,
-	orderFindings,
-	stepRow,
-	steps,
-} from "../scripts/rebuild/lib/host-admission";
 import {
 	DISPOSITIONS_TSV,
 	dispositionFindings,
 	parseDispositions,
 } from "../scripts/rebuild/lib/host-bump";
-import {
-	buildManifest,
-	type InheritedInputs,
-	MANIFEST_TSV,
-	parseManifestTsv,
-	renderManifestTsv,
-	SUMMARY_FILE,
-	UIF_SET_FILE,
-	type UpstreamFile,
-} from "../scripts/rebuild/lib/host-inherited";
+import { MANIFEST_TSV } from "../scripts/rebuild/lib/host-inherited";
 import {
 	extractActionTags,
 	extractCliActions,
@@ -60,15 +34,13 @@ import {
 	SURFACE_RECORD,
 	USF_SET_FILE,
 } from "../scripts/rebuild/lib/host-surface";
-import { referenceReplayRoot } from "../scripts/rebuild/lib/reference-replay";
 import { makeAuditRoot } from "./fixtures/audit-root";
 
 // The tracked host copies upstream files instead of regenerating them, so an
 // inherited file silently ages unless a check compares it with upstream at
 // every bump (_docs/todos.md, Phase 3; _docs/16-rebuild.md → Upstream tracking
-// for the tracked host). These tests hold the committed manifest, surface list
-// and admission order to their generators, and prove that each check fails for
-// the reason it states.
+// for the tracked host). These tests hold the surface list to its generator
+// and prove that each check fails for the reason it states.
 
 const repoRoot = process.cwd();
 const temps: string[] = [];
@@ -161,218 +133,6 @@ function lines(n: number, word: string): string {
 }
 
 // ---------------------------------------------------------------------------
-describe("inherited-file manifest (34)", () => {
-	const set = rows(UIF_SET_FILE);
-	const summary = JSON.parse(text(SUMMARY_FILE)) as Record<string, unknown>;
-
-	test("the set, the TSV and the summary agree and name the engine pin", () => {
-		expect(set.length).toBeGreaterThan(300);
-		expect(sha256(canonicalJsonl(set))).toBe(summary.set_sha256 as string);
-		expect(text(MANIFEST_TSV)).toBe(renderManifestTsv(pin, set));
-		expect(sha256(text(MANIFEST_TSV))).toBe(summary.tsv_sha256 as string);
-		expect(summary.revision).toBe(pin);
-		const parsed = parseManifestTsv(text(MANIFEST_TSV));
-		expect(parsed.revision).toBe(pin);
-		expect(parsed.entries.length).toBe(set.length);
-		for (const row of set) {
-			expect(row.revision).toBe(pin);
-			expect(
-				row.label === "keep" ||
-					row.label === "replace" ||
-					row.label === "retire",
-			).toBe(true);
-			expect(String(row.upstream_blob)).toMatch(/^[0-9a-f]{40}$/);
-		}
-	});
-
-	test("the committed inputs derive the committed rows with no finding", () => {
-		const upstream = new Map<string, UpstreamFile>(
-			set.map((r) => [
-				String(r.upstream_path),
-				{ blob: String(r.upstream_blob), sha256: String(r.upstream_sha256) },
-			]),
-		);
-		const own = new Map(
-			set
-				.filter((r) => r.license !== "MIT")
-				.map((r) => [String(r.upstream_path), String(r.license)]),
-		);
-		const result = buildManifest({
-			pin,
-			upstream,
-			sources: rows("rows/source-files.jsonl"),
-			bundle: rows("rows/bundle-paths.jsonl"),
-			labels: inventoryLabels(repoRoot),
-			ownLicense: own,
-			license: "MIT",
-		});
-		expect(result.findings).toEqual([]);
-		expect(canonicalJsonl(result.rows)).toBe(canonicalJsonl(set));
-	});
-
-	test("an unchanged row's pin is the digest of the mirror's file", () => {
-		const mirror = join(repoRoot, "yen-terminal/ghostty");
-		if (
-			!requireGeneratedPath(
-				mirror,
-				"the inherited-file mirror check",
-				"run scripts/10-update-ghostty.sh",
-			)
-		)
-			return;
-		const unchanged = set.filter(
-			(row) =>
-				row.use === "unchanged" && !String(row.path).startsWith("Contents/"),
-		);
-		expect(unchanged.length).toBeGreaterThan(100);
-		// A row the generated tree cannot back with a regular file is wrong.
-		const isRegular = (file: string) =>
-			existsSync(file) && !lstatSync(file).isSymbolicLink();
-		expect(isRegular(join(mirror, "no-such-file"))).toBe(false);
-		for (const row of unchanged) {
-			// The preparation leaves macos/ and images/ under upstream's names.
-			const upstream = String(row.upstream_path);
-			const file = join(
-				mirror,
-				/^(?:macos|images)\//.test(upstream) ? upstream : String(row.path),
-			);
-			expect(`${row.path} regular=${isRegular(file)}`).toBe(
-				`${row.path} regular=true`,
-			);
-			expect(`${row.path} ${sha256(readFileSync(file))}`).toBe(
-				`${row.path} ${row.upstream_sha256}`,
-			);
-		}
-	});
-});
-
-// A one-file fixture for the manifest's cross-checks.
-function manifestFixture(): InheritedInputs {
-	const upstream = new Map<string, UpstreamFile>([
-		["macos/Sources/A.swift", { blob: "a".repeat(40), sha256: "1".repeat(64) }],
-		["macos/Sources/B.xib", { blob: "b".repeat(40), sha256: "2".repeat(64) }],
-		[
-			"src/shell-integration/bash/x.sh",
-			{ blob: "c".repeat(40), sha256: "3".repeat(64) },
-		],
-	]);
-	const src = (id: string, path: string, extra: Partial<Row>): Row => ({
-		id,
-		root: "mirror",
-		origin: "patched",
-		path,
-		upstream_path: path,
-		upstream_sha256: upstream.get(path)?.sha256,
-		units: ["xcode:YEN:swift"],
-		mechanisms: ["step:scripts/lib/overlay-phases/01-branding.sh:49"],
-		...extra,
-	});
-	return {
-		pin: "f".repeat(40),
-		upstream,
-		sources: [
-			src("SRC-a", "macos/Sources/A.swift", {
-				mechanisms: ["overlay:macos/Sources/A.swift"],
-			}),
-			src("SRC-b", "macos/Sources/B.xib", { units: ["xcode:YEN:xib"] }),
-		],
-		bundle: [
-			{
-				id: "BND-x",
-				type: "file",
-				path: "Contents/Resources/yen/shell-integration/bash/x.sh",
-				sha256: "3".repeat(64),
-				producer: "xcode:YEN:CpResource",
-				origin: "inherited",
-			},
-			{
-				id: "BND-b",
-				type: "file",
-				path: "Contents/Resources/B.nib",
-				origin: "patched",
-				origin_basis: "source macos/Sources/B.xib",
-			},
-		],
-		labels: new Map([
-			["source-files:SRC-a", { group: "INV-a", disposition: "keep" }],
-			["source-files:SRC-b", { group: "INV-b", disposition: "keep" }],
-			["bundle-paths:BND-x", { group: "INV-x", disposition: "keep" }],
-		]),
-		ownLicense: new Map(),
-		license: "MIT",
-	};
-}
-
-describe("inherited-file manifest negative controls", () => {
-	const problems = (inputs: InheritedInputs) =>
-		buildManifest(inputs).findings.map((f) => `${f.where}: ${f.problem}`);
-
-	test("the fixture itself passes, with one row per used file", () => {
-		const result = buildManifest(manifestFixture());
-		expect(result.findings).toEqual([]);
-		expect(
-			result.rows.map((r) => `${r.upstream_path} ${r.use}`).sort(),
-		).toEqual([
-			"macos/Sources/A.swift replaced",
-			"macos/Sources/B.xib patched",
-			"src/shell-integration/bash/x.sh unchanged",
-		]);
-		expect(result.rows.find((r) => r.use === "replaced")?.via).toEqual([
-			"overlay:macos/Sources/A.swift",
-		]);
-	});
-
-	test("a used file missing from upstream at the pin fails", () => {
-		const f = manifestFixture();
-		f.upstream.delete("macos/Sources/B.xib");
-		expect(problems(f).join("\n")).toContain(
-			"macos/Sources/B.xib: the app uses this upstream file but it is not in the upstream tree",
-		);
-	});
-
-	test("a source-inventory digest that disagrees with the clone fails", () => {
-		const f = manifestFixture();
-		(f.sources[1] as Row).upstream_sha256 = "9".repeat(64);
-		expect(problems(f).join("\n")).toContain("records upstream SHA-256");
-	});
-
-	test("a bundle file built from a source the manifest does not cover fails", () => {
-		const f = manifestFixture();
-		f.bundle.push({
-			id: "BND-z",
-			type: "file",
-			path: "Contents/Resources/Z.nib",
-			origin: "patched",
-			origin_basis: "source macos/Sources/Z.xib",
-		});
-		expect(problems(f).join("\n")).toContain(
-			"Contents/Resources/Z.nib: the bundle ships this from macos/Sources/Z.xib",
-		);
-	});
-
-	test("a shipped shell-integration file with no row fails", () => {
-		const f = manifestFixture();
-		f.bundle.push({
-			id: "BND-y",
-			type: "file",
-			path: "Contents/Resources/yen/shell-integration/bash/y.sh",
-			producer: "xcode:YEN:CpResource",
-			origin: "patched",
-		});
-		expect(problems(f).join("\n")).toContain(
-			"bash/y.sh: the bundle ships this shell integration file",
-		);
-	});
-
-	test("a file no inventory group labels fails", () => {
-		const f = manifestFixture();
-		f.labels.delete("source-files:SRC-b");
-		expect(problems(f).join("\n")).toContain(
-			"no inventory group labels this file",
-		);
-	});
-});
-
 // ---------------------------------------------------------------------------
 describe("inherited-file bump check (35)", () => {
 	const repo = newRepo("yen-209-bump-");
@@ -393,16 +153,10 @@ describe("inherited-file bump check (35)", () => {
 		"macos/b.swift",
 		"macos/c.swift",
 		"macos/sub/d.swift",
-	].map((p) => `${p}\t${blob(from, p)}\tunchanged\tkeep`);
+	].map((p) => `${p}\t${blob(from, p)}\tyen-app/inherited/${p}`);
 	writeFileSync(
 		manifest,
-		[
-			`# revision=${from}`,
-			"# scope=macos/",
-			...entries,
-			`macos/r.swift\t${blob(from, "macos/r.swift")}\tunchanged\tretire`,
-			"",
-		].join("\n"),
+		[`# revision=${from}`, "# scope=macos/", ...entries, ""].join("\n"),
 	);
 	writeFiles(repo, {
 		"macos/a.swift": `${lines(20, "a")}\nlet changed = true`,
@@ -449,10 +203,8 @@ describe("inherited-file bump check (35)", () => {
 			"FAIL|removed macos/c.swift blob -: no disposition",
 		);
 		expect(r.out).toContain("FAIL|added macos/sub/new.swift");
-		expect(r.out).toContain(
-			"changed=1 renamed=1 removed=1 added=1 retired=1 findings=4",
-		);
-		// A file outside the scope and a retired file need nothing.
+		expect(r.out).toContain("changed=1 renamed=1 removed=1 added=1 findings=4");
+		// A file outside the scope, and one the list does not name, need nothing.
 		expect(r.out).not.toContain("src/other.zig");
 		expect(r.out).not.toContain("r.swift");
 	});
@@ -461,7 +213,7 @@ describe("inherited-file bump check (35)", () => {
 		const r = run(disp("complete", complete));
 		expect(r.status).toBe(0);
 		expect(r.out).toContain(
-			`RAN|upstream-inherited-bump|from=${from.slice(0, 12)} to=${to.slice(0, 12)} changed=1 renamed=1 removed=1 added=1 retired=1 disposed=4 findings=0`,
+			`RAN|upstream-inherited-bump|from=${from.slice(0, 12)} to=${to.slice(0, 12)} changed=1 renamed=1 removed=1 added=1 disposed=4 findings=0`,
 		);
 	});
 
@@ -488,6 +240,12 @@ describe("inherited-file bump check (35)", () => {
 		expect(r.status).toBe(1);
 		expect(r.out).toContain("a skip is the operator's decision");
 		expect(r.out).toContain("a skip needs a reason");
+	});
+
+	test("each committed disposition is well formed", () => {
+		expect(
+			dispositionFindings([], parseDispositions(text(DISPOSITIONS_TSV))),
+		).toEqual([]);
 	});
 
 	test("a manifest that is not at the from revision fails before any diff", () => {
@@ -519,29 +277,6 @@ describe("inherited-file bump check (35)", () => {
 		expect(r.status).toBe(1);
 		expect(r.out).toContain(
 			`macos/a.swift: the manifest pins blob ${"0".repeat(40)}`,
-		);
-	});
-
-	test("the committed proof run and dispositions file are consistent", () => {
-		const proof = JSON.parse(
-			text("rebuild/host/inherited-bump-proof.json"),
-		) as {
-			from: string;
-			to: string;
-			changes: { kind: string; path: string; blob: string }[];
-			counts: Record<string, number>;
-			undisposed: number;
-		};
-		expect(proof.from).toBe(pin);
-		expect(proof.to).not.toBe(pin);
-		const sum = Object.values(proof.counts).reduce((a, b) => a + b, 0);
-		expect(sum).toBe(proof.changes.length);
-		expect(proof.changes.length).toBeGreaterThan(0);
-		const committed = parseDispositions(text(DISPOSITIONS_TSV));
-		// Each committed disposition is well formed; the proof's changes are undecided until a real bump decides them.
-		expect(dispositionFindings([], committed)).toEqual([]);
-		expect(proof.undisposed).toBe(
-			dispositionFindings(proof.changes as never, committed).length,
 		);
 	});
 });
@@ -780,7 +515,7 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 	);
 	const layer4 =
 		"LAYER 4: reviewed; baseline: added=1 inherited=1 adopted=0 pending=0 opted-out=0 not-applicable=0 asked=0 vt=1.0.2";
-	const files = `RAN|upstream-inherited-bump|from=${tracked12} to=${pin12} changed=2 renamed=0 removed=1 added=1 retired=0 disposed=4 findings=0`;
+	const files = `RAN|upstream-inherited-bump|from=${tracked12} to=${pin12} changed=2 renamed=0 removed=1 added=1 disposed=4 findings=0`;
 	const surface = `RAN|upstream-surface-bump|from=${tracked12} to=${pin12} added=2 removed=1 changed=3 disposed=2 findings=0`;
 	const auditIn = (script: string, name: string, extra: string[]) => {
 		const path = join(dir, `${name}.log`);
@@ -924,186 +659,14 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 });
 
 // ---------------------------------------------------------------------------
-function admFile(
-	path: string,
-	targets: string[],
-	text: string | null,
-	extra: Partial<AdmFile> = {},
-): AdmFile {
-	return {
-		path,
-		kind: path.slice(path.lastIndexOf(".") + 1),
-		targets,
-		label: "keep",
-		group: "INV-g",
-		acceptance: [],
-		text,
-		...extra,
-	};
-}
-
-describe("admission order (37)", () => {
-	const set = rows("rows/host-admission.jsonl");
-	const record = JSON.parse(text("rebuild/host/admission.json")) as Record<
-		string,
-		unknown
-	>;
-
-	test("the committed steps match their record and cover the universe exactly once", () => {
-		expect(sha256(canonicalJsonl(set))).toBe(record.set_sha256 as string);
-		expect(set.length).toBe(record.steps as number);
-		const universe = universeFiles(repoRoot, false);
-		expect(universe.length).toBe(record.universe as number);
-		expect(admissionFindings(universe, set)).toEqual([]);
-		const orders = set.map((r) => Number(r.order)).sort((a, b) => a - b);
-		expect(orders).toEqual(Array.from({ length: set.length }, (_, i) => i + 1));
-	});
-
-	test("regenerating from the generated tree reproduces the committed steps", () => {
-		if (
-			!requireGeneratedPath(
-				join(repoRoot, "yen-terminal/ghostty/macos"),
-				"the admission-order regeneration",
-				"run scripts/10-update-ghostty.sh",
-			)
-		)
-			return;
-		const again = admission(repoRoot);
-		expect(again.findings).toEqual([]);
-		expect(
-			canonicalJsonl(
-				[...again.rows].sort((a, b) =>
-					String(a.id).localeCompare(String(b.id)),
-				),
-			),
-		).toBe(canonicalJsonl(set));
-	});
-
-	test("a generated-tree file is read from the reference replay, never the live tree", () => {
-		// The live generated tree follows later patches; the order is computed
-		// from the bytes the reference compiled, which the replay holds.
-		const path = "macos/Sources/Features/Terminal/TerminalController.swift";
-		const row = rows("rows/source-files.jsonl").find((r) => r.path === path);
-		if (!row) throw new Error("the source inventory lost the file");
-		const replay = referenceReplayRoot(repoRoot);
-		expect(sha256(readText(replay, row) ?? "")).toBe(String(row.sha256));
-		// A tree whose copy moved on is refused by the digest, not read.
-		const dir = mkdtempSync(join(tmpdir(), "yen-209-moved-"));
-		try {
-			const file = join(dir, "yen-terminal/ghostty", path);
-			mkdirSync(dirname(file), { recursive: true });
-			writeFileSync(file, "// a later shipping change\n");
-			expect(() => readText(dir, row)).toThrow(
-				/differs from the source inventory/,
-			);
-			// A file absent from the tree is no text.
-			rmSync(file);
-			expect(readText(dir, row)).toBeNull();
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	test("a dependency orders a file before its user, a cycle shares a step and a test rides with its code", () => {
-		const files = [
-			admFile("macos/A.swift", ["YEN"], "struct Alpha { let b: Beta }"),
-			admFile("macos/B.swift", ["YEN"], "struct Beta {}"),
-			admFile("macos/C.swift", ["YEN"], "class Gamma { var d: Delta? }", {
-				group: "INV-c",
-			}),
-			admFile("macos/D.swift", ["YEN"], "class Delta { var c: Gamma? }", {
-				group: "INV-d",
-			}),
-			admFile("macos/W.xib", ["YEN"], '<customObject customClass="Gamma"/>'),
-			admFile(
-				"macos/Tests/ATests.swift",
-				["YENTests"],
-				"@testable import YEN\nstruct ATests { let a = Alpha(b: Beta()) }",
-			),
-		];
-		const graph = buildGraph(files);
-		const plan = steps(files, graph);
-		const seen = new Set<string>();
-		const built = plan.steps.map((s, i) =>
-			stepRow(s, i + 1, [], "_docs/16-rebuild.md"),
-		);
-		const stepOf = (path: string) =>
-			built.find((r) =>
-				[
-					...(r.files as string[]),
-					...(r.tests as string[]),
-					...(r.resources as string[]),
-				].includes(path),
-			)?.order as number;
-		expect(stepOf("macos/B.swift")).toBeLessThan(stepOf("macos/A.swift"));
-		expect(stepOf("macos/C.swift")).toBe(stepOf("macos/D.swift"));
-		expect(stepOf("macos/W.xib")).toBeGreaterThan(stepOf("macos/C.swift"));
-		expect(stepOf("macos/Tests/ATests.swift")).toBe(stepOf("macos/A.swift"));
-		expect(plan.cycles).toEqual([["macos/C.swift", "macos/D.swift"]]);
-		expect(orderFindings(built, graph)).toEqual([]);
-		expect(seen.size).toBe(0);
-	});
-
-	test("a file in no step, in two steps, or retired but admitted fails, and so does a dependency placed later", () => {
-		const a = admFile("macos/A.swift", ["YEN"], "struct Alpha { let b: Beta }");
-		const b = admFile("macos/B.swift", ["YEN"], "struct Beta {}");
-		const r = admFile("macos/R.swift", ["YEN"], "struct Retired {}", {
-			label: "retire",
-		});
-		const step = (order: number, files: string[]) => ({
-			order,
-			files,
-			tests: [],
-			resources: [],
-		});
-		expect(
-			admissionFindings([a, b, r], [step(1, ["macos/B.swift"])]),
-		).toContain("macos/A.swift: in no step");
-		expect(
-			admissionFindings(
-				[a, b, r],
-				[
-					step(1, ["macos/B.swift", "macos/A.swift"]),
-					step(2, ["macos/A.swift"]),
-				],
-			),
-		).toContain("macos/A.swift: in 2 steps");
-		expect(
-			admissionFindings(
-				[a, b, r],
-				[step(1, ["macos/B.swift", "macos/A.swift", "macos/R.swift"])],
-			),
-		).toContain("macos/R.swift: labeled retire but admitted in a step");
-		expect(
-			admissionFindings(
-				[a, b],
-				[step(1, ["macos/B.swift", "macos/A.swift", "macos/X.swift"])],
-			),
-		).toContain("macos/X.swift: admitted but not in the source inventory");
-		const graph = buildGraph([a, b]);
-		expect(
-			orderFindings(
-				[step(1, ["macos/A.swift"]), step(2, ["macos/B.swift"])],
-				graph,
-			),
-		).toEqual(["macos/A.swift (step 1) depends on macos/B.swift (step 2)"]);
-	});
-});
-
-// ---------------------------------------------------------------------------
 describe("privacy of the committed upstream-tracking files", () => {
 	test("no committed file holds a home path, a machine name or an email address", () => {
 		const files = [
-			`rebuild/${UIF_SET_FILE}`,
 			MANIFEST_TSV,
-			SUMMARY_FILE,
 			DISPOSITIONS_TSV,
-			"rebuild/host/inherited-bump-proof.json",
 			`rebuild/${USF_SET_FILE}`,
 			SURFACE_RECORD,
 			SURFACE_DISPOSITIONS,
-			"rebuild/rows/host-admission.jsonl",
-			"rebuild/host/admission.json",
 		];
 		const context = machinePrivacyContext();
 		for (const file of files) {

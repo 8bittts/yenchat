@@ -35,7 +35,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalJson, type Row, sha256 } from "../lib/rebuild-data";
-import { lastOrder, loadPlan } from "./53-tracked-host";
+import { catalogTargets, loadPlan } from "./53-tracked-host";
 import { buildEnv, toolsFolder, xcodebuildArgs } from "./54-tracked-build";
 import { unregisterUnder } from "./lib/app-registration";
 import {
@@ -194,11 +194,9 @@ function checksOf(
 	const paths = bundlePaths(bundle);
 	const machos = machoFiles(bundle, paths).map((p) => machoFacts(bundle, p));
 	const src = join(root, "src");
-	const { plan, admission } = loadPlan(src);
 	const expected = expectedSwift(
 		trackedSources(src),
-		plan,
-		lastOrder(admission),
+		catalogTargets(loadPlan(src).model),
 	);
 	const vendored = vendoredCopies(machos, rootVendorPins(root), (path) =>
 		vendoredCopy(root, path),

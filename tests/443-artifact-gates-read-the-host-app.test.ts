@@ -200,7 +200,7 @@ describe("verify-audit-layers.sh", () => {
 					(n) =>
 						`LAYER ${n}: recorded finding; baseline: added=0 inherited=0 adopted=0 pending=0 opted-out=0 not-applicable=0 asked=0 vt=1.0.2`,
 				),
-				`RAN|upstream-inherited-bump|${range} changed=0 renamed=0 removed=0 added=0 retired=0 disposed=0 findings=0`,
+				`RAN|upstream-inherited-bump|${range} changed=0 renamed=0 removed=0 added=0 disposed=0 findings=0`,
 				`RAN|upstream-surface-bump|${range} added=0 removed=0 changed=0 disposed=0 findings=0`,
 			].join("\n"),
 		);

@@ -1,19 +1,12 @@
 // Render the tracked host's Xcode project (`_docs/16-rebuild.md` → Tracked
-// host) from the project model and the admission plan. Targets, build
-// phases, configurations and products keep the reference project's object
-// identifiers, so the scheme and the test plan name the same targets and a
-// diff against the reference stays small. Sources come from file-system
-// synchronized groups; membership exceptions hold the admission state.
+// host) from the project model. Targets, build phases, configurations and
+// products keep the reference project's object identifiers, so the scheme and
+// the test plan name the same targets and a diff against the reference stays
+// small. Sources come from file-system synchronized groups with no membership
+// exception: a target compiles every source file in its folders.
 
 import { createHash } from "node:crypto";
-import {
-	ENGINE_ARTIFACT,
-	type ExceptionSet,
-	exceptionSets,
-	GROUPS,
-	HOST_DIR,
-	type HostFile,
-} from "./tracked-host";
+import { ENGINE_ARTIFACT, GROUPS, HOST_DIR } from "./tracked-host";
 import { type PDict, type PValue, writePbxproj } from "./tracked-pbxproj";
 
 export const CONFIGS = ["Debug", "Release", "ReleaseLocal"] as const;
@@ -235,32 +228,10 @@ function fileRef(path: string, type: string, extra: PDict = {}): PDict {
 	};
 }
 
-function exceptionObjects(
-	objects: Record<string, PDict>,
-	sets: ExceptionSet[],
-): Map<string, string[]> {
-	const byGroup = new Map<string, string[]>();
-	for (const set of sets) {
-		const target = TARGETS[set.target];
-		if (!target)
-			throw new Error(`exception set for unknown target ${set.target}`);
-		const id = newId(`exceptions:${set.group}:${set.target}`);
-		objects[id] = {
-			isa: "PBXFileSystemSynchronizedBuildFileExceptionSet",
-			membershipExceptions: set.paths,
-			target: target.id,
-		};
-		byGroup.set(set.group, [...(byGroup.get(set.group) ?? []), id]);
-	}
-	return byGroup;
-}
-
 function addGroups(
 	objects: Record<string, PDict>,
-	sets: ExceptionSet[],
 	names: Map<string, string>,
 ): void {
-	const byGroup = exceptionObjects(objects, sets);
 	for (const g of GROUPS) {
 		const id = groupId(g.key);
 		names.set(id, g.name);
@@ -273,9 +244,6 @@ function addGroups(
 				? g.folder.slice(HOST_DIR.length + 1)
 				: `../${g.folder}`,
 			sourceTree: "<group>",
-			...(byGroup.has(g.key)
-				? { exceptions: byGroup.get(g.key) as string[] }
-				: {}),
 		};
 	}
 }
@@ -605,15 +573,11 @@ function addMainGroups(
 	names.set(ID.products, "Products");
 }
 
-/** The project text with the files admitted up to `through` (an admission order). */
-export function renderProject(
-	model: ProjectModel,
-	plan: HostFile[],
-	through: number,
-): string {
+/** The project text: the model's settings, resources and scripts over the synchronized folders. */
+export function renderProject(model: ProjectModel): string {
 	const objects: Record<string, PDict> = {};
 	const names = new Map<string, string>();
-	addGroups(objects, exceptionSets(plan, through), names);
+	addGroups(objects, names);
 	addFiles(objects, names);
 	addResources(objects, model, names);
 	addScripts(objects, model, names);

@@ -20,7 +20,7 @@ export interface HostInputs {
 
 /** The stamp of one configuration's last build in a `54` work folder. */
 export interface WorkStamp extends HostInputs {
-	/** What the build left out of the committed plan (`--drop`, `--drop-test`, a partial `--through`), or null. */
+	/** The option that makes this a scratch build (`--trace-tools`), or null. */
 	scratch: string | null;
 }
 

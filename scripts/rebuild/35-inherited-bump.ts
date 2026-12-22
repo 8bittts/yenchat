@@ -8,19 +8,15 @@
 //          --ghostty-repo <clone> --to <new revision>
 //          [--from <revision, default the manifest's>]
 //          [--manifest <tsv>] [--dispositions <tsv>] [--template]
-//          [--record]
 //
 // Prints one CHANGE line per change, then
 // `RAN|upstream-inherited-bump|from=<12> to=<12> changed=<n> renamed=<n>
-// removed=<n> added=<n> retired=<n> disposed=<n> findings=0`, or FAIL lines
+// removed=<n> added=<n> disposed=<n> findings=0`, or FAIL lines
 // and exit 1. `--template` also prints a disposition line for each change that
-// has none, for the reviewer to complete. `--record` writes the changes and
-// counts to rebuild/host/inherited-bump-proof.json, the committed proof run.
+// has none, for the reviewer to complete.
 
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { canonicalJson } from "../lib/rebuild-data";
-import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
 import {
 	bumpChanges,
@@ -33,8 +29,6 @@ import {
 } from "./lib/host-bump";
 import { detectRenames, listTree, resolveCommit } from "./lib/host-git";
 import { MANIFEST_TSV, parseManifestTsv } from "./lib/host-inherited";
-
-export const PROOF_FILE = "rebuild/host/inherited-bump-proof.json";
 
 function repoPath(path: string): string {
 	return isAbsolute(path) ? path : join(REPO_ROOT, path);
@@ -52,7 +46,6 @@ export function runBump(argv: {
 	manifest: string;
 	dispositions: string;
 	template: boolean;
-	record: boolean;
 }): number {
 	const manifest = parseManifestTsv(
 		readRequired(argv.manifest, "inherited manifest"),
@@ -96,23 +89,7 @@ export function runBump(argv: {
 		for (const line of templateLines(result.changes, dispositions))
 			console.log(`TEMPLATE|${line}`);
 	const counts = countKinds(result.changes);
-	if (argv.record) {
-		writeChecked(
-			PROOF_FILE,
-			canonicalJson({
-				changes: result.changes,
-				counts,
-				evidence: "executed",
-				from,
-				method:
-					"scripts/rebuild/35-inherited-bump.ts against a blobless clone of ghostty-org/ghostty",
-				retired: result.retired,
-				to,
-				undisposed: findings.length,
-			}),
-		);
-	}
-	const tail = `from=${from.slice(0, 12)} to=${to.slice(0, 12)} changed=${counts.changed} renamed=${counts.renamed} removed=${counts.removed} added=${counts.added} retired=${result.retired}`;
+	const tail = `from=${from.slice(0, 12)} to=${to.slice(0, 12)} changed=${counts.changed} renamed=${counts.renamed} removed=${counts.removed} added=${counts.added}`;
 	if (findings.length > 0) {
 		for (const f of findings) console.log(`FAIL|${f}`);
 		console.log(
@@ -141,7 +118,6 @@ function main(): void {
 			manifest: repoPath(argValue("--manifest") ?? MANIFEST_TSV),
 			dispositions: repoPath(argValue("--dispositions") ?? DISPOSITIONS_TSV),
 			template: process.argv.includes("--template"),
-			record: process.argv.includes("--record"),
 		}),
 	);
 }

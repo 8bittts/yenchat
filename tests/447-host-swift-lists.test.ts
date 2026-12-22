@@ -1,7 +1,7 @@
 // The host's expected Swift lists come from git's tracked files under the
 // project's synchronized roots, because Xcode compiles every Swift file it
-// finds there. A plan row is not needed for a file to be compiled, so a list
-// from the plan alone fails a correct build after a file is added.
+// finds there. A hand-kept list would fail a correct build after a file is
+// added.
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { lastOrder, loadPlan } from "../scripts/rebuild/53-tracked-host";
+import { catalogTargets, loadPlan } from "../scripts/rebuild/53-tracked-host";
 import {
 	compiledSwift,
 	targetFindings,
@@ -25,7 +25,6 @@ import {
 	expectedSwift,
 	GROUPS,
 	HOST_DIR,
-	type HostFile,
 	PBXPROJ,
 	trackedSources,
 } from "../scripts/rebuild/lib/tracked-host";
@@ -73,23 +72,20 @@ function build(root: string): string {
 	return work;
 }
 
-function findings(root: string, plan: HostFile[] = []): string[] {
+function findings(root: string): string[] {
 	return targetFindings(
-		expectedSwift(trackedSources(root), plan, 5),
+		expectedSwift(trackedSources(root), []),
 		compiledSwift(build(root), "Debug", root),
 	).findings;
 }
 
-const planned = (path: string, order: number, targets = ["YEN"]): HostFile =>
-	({ path, host: path, order, targets }) as unknown as HostFile;
-
 describe("the expected Swift list of each target", () => {
-	test("a tracked file is expected and compiled with no plan row", () => {
+	test("a tracked file is expected and compiled with no list entry", () => {
 		const root = tree("equal");
 		put(root, `${APP}/Added.swift`);
 		put(root, `${UNIT}/AddedTests.swift`);
 		git(root, ["add", "-A"]);
-		const lists = expectedSwift(trackedSources(root), [], 5);
+		const lists = expectedSwift(trackedSources(root), []);
 		expect(lists.get("YEN")).toContain(`${APP}/Added.swift`);
 		expect(lists.get("YENTests")).toContain(`${UNIT}/AddedTests.swift`);
 		expect(findings(root)).toEqual([]);
@@ -111,17 +107,6 @@ describe("the expected Swift list of each target", () => {
 		expect(findings(root)).toEqual([
 			`YENTests: tracked and not compiled: ${UNIT}/Gone.swift`,
 		]);
-	});
-
-	test("a file the project's exceptions leave out of its target is not expected", () => {
-		const root = tree("exception");
-		const path = `${APP}/overlay-sources.swift`;
-		const lists = (plan: HostFile[]) =>
-			expectedSwift(trackedSources(root), plan, 5);
-		expect(lists([planned(path, 9)]).get("YEN")).not.toContain(path);
-		const both = lists([planned(path, 1, ["YEN", "YENTests"])]);
-		expect(both.get("YEN")).toContain(path);
-		expect(both.get("YENTests")).toContain(path);
 	});
 
 	test("a synchronized root with no tracked file fails", () => {
@@ -168,9 +153,9 @@ describe("the committed tree", () => {
 	});
 
 	test("every tracked Swift file under a root is expected once, in the root's target", () => {
-		const { plan, admission } = loadPlan(REPO);
+		const catalogs = catalogTargets(loadPlan(REPO).model);
 		const tracked = trackedSources(REPO).filter((p) => p.endsWith(".swift"));
-		const lists = expectedSwift(tracked, plan, lastOrder(admission));
+		const lists = expectedSwift(tracked, catalogs);
 		const all = [...lists.values()].flat().filter((p) => p !== ASSET_SYMBOLS);
 		expect(all.sort()).toEqual(tracked.sort());
 		expect(lists.get("YEN")).toContain(

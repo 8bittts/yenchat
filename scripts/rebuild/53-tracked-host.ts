@@ -29,14 +29,13 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { canonicalJson, type Row } from "../lib/rebuild-data";
-import { universeFiles } from "./37-admission-order";
+import { canonicalJson } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
 import { readBlobs } from "./lib/host-git";
+import { MANIFEST_TSV, parseManifestTsv } from "./lib/host-inherited";
 import { applyDiff, gitBlobId, makeDiff } from "./lib/tracked-diff";
 import {
-	type AdmissionRow,
 	agreementFindings,
 	COMPOSED,
 	DERIVATIONS_DIR,
@@ -50,137 +49,34 @@ import {
 	type HostFile,
 	hostPlan,
 	INHERITED_DIR,
-	type InheritedRow,
 	linkTarget,
 	MODEL_FILE,
 	PBXPROJ,
 	REF_TREE,
-	type SourceRow,
-	STEP_COPIES,
+	VIEW_SOURCES,
 } from "./lib/tracked-host";
 import { type ProjectModel, renderProject } from "./lib/tracked-project";
 
-function jsonl(root: string, file: string): Row[] {
-	return readFileSync(join(root, "rebuild", file), "utf8")
-		.split("\n")
-		.filter(Boolean)
-		.map((l) => JSON.parse(l) as Row);
-}
-
-/** A file admitted at another step than the recorded order, with the cause. */
-export interface Deviation {
-	path: string;
-	recorded_order: number;
-	admitted_order: number;
-	cause: string;
-	/** `resolver` (member-level dependency, 55) or `build` (a compiler error, by hand). */
-	source: string;
-}
-
-export const DEVIATIONS_FILE = "rebuild/tracked/admission-deviations.json";
-
-/** Apply the recorded deviations; each must name a planned file at its recorded order. */
-export function applyDeviations(
-	plan: HostFile[],
-	deviations: Deviation[],
-	admission: AdmissionRow[],
-): void {
-	for (const d of deviations) {
-		const f = plan.find((x) => x.path === d.path);
-		if (!f)
-			throw new Error(
-				`${DEVIATIONS_FILE}: ${d.path} is not in the host plan; run 55-tracked-order.ts, then 53-tracked-host.ts --write`,
-			);
-		if (f.order !== d.recorded_order)
-			throw new Error(
-				`${DEVIATIONS_FILE}: ${d.path} is recorded at order ${f.order}, not ${d.recorded_order}`,
-			);
-		const step = admission.find((a) => a.order === d.admitted_order);
-		if (!step || !d.cause || d.admitted_order <= d.recorded_order)
-			throw new Error(
-				`${DEVIATIONS_FILE}: ${d.path} needs a later existing step and a cause`,
-			);
-		if (deviations.filter((x) => x.path === d.path).length > 1)
-			throw new Error(`${DEVIATIONS_FILE}: ${d.path} is listed twice`);
-		f.order = d.admitted_order;
-		f.step = step.id;
-	}
-}
-
 export interface Loaded {
-	deviations: Deviation[];
 	plan: HostFile[];
-	retired: string[];
-	admission: AdmissionRow[];
 	model: ProjectModel;
 }
 
-export function loadPlan(
-	root: string,
-	opts: { deviations: boolean } = { deviations: true },
-): Loaded {
-	const admission = jsonl(root, "rows/host-admission.jsonl").map((r) => ({
-		id: String(r.id),
-		order: Number(r.order),
-		files: (r.files as string[]) ?? [],
-		tests: (r.tests as string[]) ?? [],
-		resources: (r.resources as string[]) ?? [],
-	}));
-	const targets = new Map(
-		universeFiles(root, false).map((f) => [f.path, f.targets]),
+export function loadPlan(root: string): Loaded {
+	const { entries } = parseManifestTsv(
+		readFileSync(join(root, MANIFEST_TSV), "utf8"),
 	);
-	const sources = new Map<string, SourceRow>();
-	for (const r of jsonl(root, "rows/source-files.jsonl")) {
-		if (r.root !== "mirror") continue;
-		const path = String(r.path);
-		sources.set(path, {
-			path,
-			origin: String(r.origin),
-			mechanisms: (r.mechanisms as string[]) ?? [],
-			targets: targets.get(path) ?? [],
-			link: String(r.sha256).startsWith("link:"),
-		});
-	}
-	const inherited = new Map<string, InheritedRow>();
-	for (const r of jsonl(root, "rows/host-inherited.jsonl")) {
-		if (typeof r.path === "string")
-			inherited.set(r.path, r as unknown as InheritedRow);
-	}
-	const record = JSON.parse(
-		readFileSync(join(root, "rebuild/host/admission.json"), "utf8"),
-	) as {
-		retired: string[];
-	};
-	const plan = hostPlan({
-		admission,
-		sources,
-		inherited,
-		retired: record.retired,
-		blobAt: (p) => {
-			const full = join(root, p);
-			return existsSync(full) && !lstatSync(full).isDirectory()
-				? gitBlobId(readFileSync(full))
-				: null;
-		},
-	});
 	const model = JSON.parse(
 		readFileSync(join(root, MODEL_FILE), "utf8"),
 	) as ProjectModel;
-	const devFile = join(root, DEVIATIONS_FILE);
-	const deviations =
-		opts.deviations && existsSync(devFile)
-			? (
-					JSON.parse(readFileSync(devFile, "utf8")) as {
-						deviations: Deviation[];
-					}
-				).deviations
-			: [];
-	applyDeviations(plan, deviations, admission);
-	return { plan, retired: record.retired, admission, model, deviations };
+	return { plan: hostPlan(root, entries), model };
 }
 
-export function lastOrder(admission: AdmissionRow[]): number {
-	return Math.max(...admission.map((a) => a.order));
+/** The targets whose Resources phase holds an asset catalog. */
+export function catalogTargets(model: ProjectModel): string[] {
+	return model.bundle.resources
+		.filter((r) => r.type === "folder.assetcatalog")
+		.map((r) => r.target);
 }
 
 /** Text outputs `--write` produces and `--check` compares; the engine declarations only when the generated tree exists. */
@@ -189,12 +85,7 @@ function renderedOutputs(
 	loaded: Loaded,
 	tree: string | null,
 ): [string, string][] {
-	const out: [string, string][] = [
-		[
-			PBXPROJ,
-			renderProject(loaded.model, loaded.plan, lastOrder(loaded.admission)),
-		],
-	];
+	const out: [string, string][] = [[PBXPROJ, renderProject(loaded.model)]];
 	if (tree) {
 		out.push([ENGINE_FILE, canonicalJson(engineOnDisk(root))]);
 		out.push([
@@ -234,7 +125,7 @@ export function upstreamBytes(
 	upstream: string | null,
 ): Buffer {
 	const want = f.upstreamBlob as string;
-	const host = f.host as string;
+	const host = f.host;
 	const diff = derivationPath(f.path);
 	const disk = (p: string) =>
 		existsSync(join(root, p)) ? readFileSync(join(root, p)) : null;
@@ -269,7 +160,7 @@ export function derivationTexts(
 		.map((f) => {
 			const diff = makeDiff(
 				upstreamBytes(root, f, upstream),
-				readFileSync(join(root, f.host as string)),
+				readFileSync(join(root, f.host)),
 				f.upstreamPath as string,
 				f.path,
 			);
@@ -281,8 +172,8 @@ export function derivationTexts(
 /** Make the composed entry at `f.link` a link to, or a copy of, its host file. */
 function writeLink(root: string, f: HostFile): void {
 	const at = join(root, f.link as string);
-	const host = join(root, f.host as string);
-	const want = linkTarget(f.link as string, f.host as string);
+	const host = join(root, f.host);
+	const want = linkTarget(f.link as string, f.host);
 	const stat = lstatSync(at, { throwIfNoEntry: false });
 	if (f.regular) {
 		if (stat?.isFile() && readFileSync(at).equals(readFileSync(host))) return;
@@ -390,9 +281,9 @@ function viewEntryFindings(
 function viewFindings(root: string, model: ProjectModel): string[] {
 	const out: string[] = [];
 	const sources = new Map(
-		Object.entries(STEP_COPIES).map(([gen, s]) => [
+		Object.entries(VIEW_SOURCES).map(([gen, source]) => [
 			`${REF_TREE}/${gen}`,
-			s.source,
+			source,
 		]),
 	);
 	for (const s of model.bundle.scripts) {
@@ -450,7 +341,6 @@ export function checkFindings(
 	const findings = agreementFindings({
 		root,
 		plan: loaded.plan,
-		retired: loaded.retired,
 		tree,
 	});
 	findings.push(...staleDerivations(root, loaded.plan));

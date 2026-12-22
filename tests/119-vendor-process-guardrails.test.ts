@@ -811,7 +811,7 @@ describe("unknown-status fail-closed gates", () => {
 		const bumped = makeAuditRoot(repoRoot, { binaryVendors: ["yazi"] });
 		const auditInBumpedRoot = bumped.script;
 		const trackedHostReceipts = [
-			`RAN|upstream-inherited-bump|from=${bumped.tracked12} to=${bumped.pin12} changed=1 renamed=0 removed=0 added=1 retired=0 disposed=2 findings=0`,
+			`RAN|upstream-inherited-bump|from=${bumped.tracked12} to=${bumped.pin12} changed=1 renamed=0 removed=0 added=1 disposed=2 findings=0`,
 			`RAN|upstream-surface-bump|from=${bumped.tracked12} to=${bumped.pin12} added=1 removed=0 changed=0 disposed=1 findings=0`,
 		];
 		const layersWith = (layer4: string) =>

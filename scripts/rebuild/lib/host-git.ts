@@ -121,11 +121,6 @@ export function blobSha256(blobs: Map<string, Buffer>): Map<string, string> {
 	return out;
 }
 
-/** One file's content at a commit, as text. */
-export function showText(repo: string, commit: string, path: string): string {
-	return git(["show", `${commit}:${path}`], repo);
-}
-
 export interface RenamePair {
 	from: string;
 	to: string;

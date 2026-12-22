@@ -1,13 +1,11 @@
 // The rules the host's records rest on (`_docs/16-rebuild.md`): the signature
 // comparison, the matrix rows of the terminal engine, the stamp of a host
-// build, the restored project file, and the files of a synchronized group.
+// build, and the files of a synchronized group.
 // Offline: no build, no network, and no bundle is read.
 
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { scratchOf } from "../scripts/rebuild/54-tracked-build";
 import {
 	type CodeItem,
 	causeMatches,
@@ -35,47 +33,6 @@ const root = join(import.meta.dir, "..");
 const temps: string[] = [];
 afterAll(() => {
 	for (const t of temps) rmSync(t, { recursive: true, force: true });
-});
-
-describe("a tracked file a build changes for its run", () => {
-	test("is restored when a signal ends the run", async () => {
-		// A tool timeout sends SIGTERM and a closed terminal sends SIGHUP; either
-		// one must leave the tracked file as it was, as SIGINT does.
-		const dir = mkdtempSync(join(tmpdir(), "host-records-signal-"));
-		temps.push(dir);
-		const file = join(dir, "f.txt");
-		const waiting = join(dir, "wait.ts");
-		writeFileSync(
-			waiting,
-			[
-				'import { writeFileSync } from "node:fs";',
-				`import { restoreOnSignal } from ${JSON.stringify(join(root, "scripts/rebuild/lib/scratch-restore.ts"))};`,
-				`const file = ${JSON.stringify(file)};`,
-				'restoreOnSignal(() => writeFileSync(file, "one\\n"));',
-				'writeFileSync(file, "two\\n");',
-				"await Bun.sleep(20_000);",
-			].join("\n"),
-		);
-		for (const [signal, code] of [
-			["SIGTERM", 143],
-			["SIGHUP", 129],
-			["SIGINT", 130],
-		] as const) {
-			writeFileSync(file, "one\n");
-			const child = Bun.spawn([process.execPath, waiting], {
-				stdout: "ignore",
-				stderr: "ignore",
-			});
-			const until = Date.now() + 10_000;
-			while (readFileSync(file, "utf8") !== "two\n") {
-				if (Date.now() > until) throw new Error("the waiting run never began");
-				await Bun.sleep(20);
-			}
-			child.kill(signal);
-			expect(await child.exited).toBe(code);
-			expect(readFileSync(file, "utf8")).toBe("one\n");
-		}
-	}, 30_000);
 });
 
 describe("signature comparison", () => {
@@ -304,21 +261,11 @@ describe("a build's stamp proves only the tree it was built from", () => {
 		const now = { files: 2, sha256: "sha256:a" };
 		expect(stampProblem({ ...now, scratch: null }, now)).toBeNull();
 		expect(stampProblem(null, now)).toContain("no host-input stamp");
-		expect(stampProblem({ ...now, scratch: "--through 3" }, now)).toContain(
-			"scratch build (--through 3)",
+		expect(stampProblem({ ...now, scratch: "--trace-tools" }, now)).toContain(
+			"scratch build (--trace-tools)",
 		);
 		expect(
 			stampProblem({ files: 2, sha256: "sha256:b", scratch: null }, now),
 		).toContain("other host inputs");
-	});
-
-	test("a build that stops before the last order, or traces its tools, is a scratch build", () => {
-		const whole = {
-			through: 67,
-			last: 67,
-		};
-		expect(scratchOf(whole)).toBeNull();
-		expect(scratchOf({ ...whole, through: 3 })).toBe("--through 3");
-		expect(scratchOf({ ...whole, trace: "/tmp/trace" })).toBe("--trace-tools");
 	});
 });
