@@ -307,7 +307,7 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 		}));
 
 	/** Run the build phase of a real build-release.sh whose app build leaves this log; null leaves none. */
-	function buildWithLog(root: string, log: string | null, env = "") {
+	function buildWithLog(root: string, log: string | null) {
 		installOrchestrator(root);
 		const phase = (name: string) =>
 			join(root, "scripts/lib/build-release-phases", name);
@@ -343,18 +343,14 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 		if (log !== null) write(join(root, "build.log"), log);
 		return shell(
 			root,
-			`${env} bash yen-terminal/customizations/build-release.sh --local`,
+			"bash yen-terminal/customizations/build-release.sh --local",
 		);
 	}
-	const enforced =
-		"YEN_CONCURRENCY_GATE_MODE=enforce YEN_APP_INTENTS_GATE_MODE=enforce";
-
 	test("the build goes on after an app log without a warning that the gates name", () =>
 		fixture((root) => {
 			const result = buildWithLog(
 				root,
 				"/src/A.swift:1:2: warning: 'onChange' was deprecated in macOS 14.0\n** BUILD SUCCEEDED **\n",
-				enforced,
 			);
 			expect(result.stdout).toContain(
 				"macOS concurrency diagnostics gate passed",
@@ -381,7 +377,7 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 		],
 	])("one warning stops the build: %s: %s", (gate, warning) =>
 		fixture((root) => {
-			const result = buildWithLog(root, `ok\n${warning}\nok\n`, enforced);
+			const result = buildWithLog(root, `ok\n${warning}\nok\n`);
 			expect(result.stdout).toContain(`    ${warning}\n`);
 			expect(result.stdout).toContain(`ERROR: ${gate} gate failed`);
 			expect(result.stdout).not.toContain("phase=05-verify.sh");
@@ -391,7 +387,7 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 
 	test("a build that left no app log stops", () =>
 		fixture((root) => {
-			const result = buildWithLog(root, null, enforced);
+			const result = buildWithLog(root, null);
 			expect(result.stdout).toContain("build log missing: ");
 			expect(result.stdout).not.toContain("phase=05-verify.sh");
 			expect(result.status).toBe(1);
