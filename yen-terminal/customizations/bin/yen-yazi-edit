@@ -6,7 +6,6 @@
 
 set -u
 
-editor_cmd="${EDITOR:-vi}"
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 
 # The bundle's own helper, or the checkout's.
@@ -19,35 +18,31 @@ for helper_path in "${script_dir}/../lib/editor-handoff.sh" \
     fi
 done
 
-# Preserve quoted argv without evaluating shell metacharacters from EDITOR.
-editor_argv=()
-if declare -F editor_handoff_split_command >/dev/null 2>&1; then
-    if ! editor_handoff_split_command "$editor_cmd"; then
-        printf 'yen-yazi-edit: %s\n' "${EDITOR_HANDOFF_NOTE:-Unable to parse editor command.}" >&2
-        exit 1
-    fi
-    editor_argv=("${EDITOR_HANDOFF_SPLIT_ARGV[@]}")
-else
+if ! declare -F editor_handoff_split_command >/dev/null; then
     printf 'yen-yazi-edit: shared editor handoff helper is unavailable.\n' >&2
     exit 1
 fi
 
-editor_bin="${editor_argv[0]}"
-editor_name="${editor_bin##*/}"
+# Preserve quoted argv without evaluating shell metacharacters from EDITOR.
+if ! editor_handoff_split_command "${EDITOR:-vi}"; then
+    printf 'yen-yazi-edit: Unable to parse editor command.\n' >&2
+    exit 1
+fi
+editor_name="${EDITOR_HANDOFF_ARGV[0]##*/}"
 
 # micro defaults to no line wrapping and enables a line-number ruler. In Yazi
 # edit/open flows we want wrapped lines and clean copy output without gutter
 # text, so enforce those session-only settings.
 if [ "$editor_name" = "micro" ]; then
-    exec "${editor_argv[@]}" -ruler false -softwrap true -wordwrap true -- "$@"
+    exec "${EDITOR_HANDOFF_ARGV[@]}" -ruler false -softwrap true -wordwrap true -- "$@"
 fi
 
-if declare -F editor_handoff_build_plan >/dev/null 2>&1 && [ "$#" -eq 1 ]; then
-    if editor_handoff_build_plan "$1" "$editor_cmd"; then
-        exec "${EDITOR_HANDOFF_COMMAND_ARGV[@]}"
-    fi
-    printf 'yen-yazi-edit: %s\n' "${EDITOR_HANDOFF_NOTE:-Unable to resolve editor handoff target.}" >&2
+if [ "$#" -ne 1 ]; then
+    exec "${EDITOR_HANDOFF_ARGV[@]}" -- "$@"
+fi
+
+if ! editor_handoff_add_target "$1"; then
+    printf 'yen-yazi-edit: %s\n' "$EDITOR_HANDOFF_NOTE" >&2
     exit 1
 fi
-
-exec "${editor_argv[@]}" -- "$@"
+exec "${EDITOR_HANDOFF_ARGV[@]}"
