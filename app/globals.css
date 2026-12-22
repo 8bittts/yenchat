@@ -1,9 +1,9 @@
-@import "tailwindcss";
+/* Utilities come only from the site's own markup. A scan of the whole
+   repository reads prose and engine data, and turns their words into classes. */
+@import "tailwindcss" source(none);
 @import "./editorial.css";
-
-/* The rebuild acceptance data holds engine config and action names, and some
-   are also utility class names. It is not site source. */
-@source not "../rebuild";
+@source "./";
+@source "../components";
 
 /*
  * YEN Design System
