@@ -369,8 +369,8 @@ export interface RehearsalStep {
 export interface Inputs {
 	version: string;
 	archive: { name: string; sha256: string };
-	/** The builds that the feed has a delta for. */
-	deltas: string[];
+	/** The digest of each delta of the feed, by the build it starts from. */
+	deltas: Record<string, string>;
 	tools: { sha256: string; feed_bytes: number };
 }
 
@@ -647,7 +647,7 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 		sample("before", { shell_alive: "yes", daemon_alive: "yes" }),
 	];
 	const session = spec.from !== OLD_RELEASE.version;
-	const patched = i.deltas.includes(buildOf(spec.from));
+	const patched = Object.hasOwn(i.deltas, buildOf(spec.from));
 	// A full image after a delta means that the delta did not apply.
 	const delivered = (v: string) => v === "full" || (patched && v === "delta");
 	const shipped = installed("new", "rh-archive");

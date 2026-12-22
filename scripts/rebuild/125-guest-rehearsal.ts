@@ -104,6 +104,9 @@ function releaseFrom(folder: string): Release {
 	return readRelease(folder, version, plistKey(), minOS, named);
 }
 
+const deltaDigests = (release: Release): Record<string, string> =>
+	Object.fromEntries(release.deltas.map((d) => [d.from, sha256(d.data)]));
+
 /** The server, its `bun`, the feeds and the files of the release, as one archive. */
 export function toolsArchive(work: string, release: Release): Buffer {
 	const dir = mkdtempSync(join(work, "tools-"));
@@ -227,7 +230,7 @@ function runRehearsal(run: string, folder: string, forbid: string[]): void {
 	const inputs: Inputs = {
 		version: release.version,
 		archive: { name: release.archive.name, sha256: release.archive.sha256 },
-		deltas: release.deltas.map((d) => d.from),
+		deltas: deltaDigests(release),
 		tools: {
 			sha256: sha256(tools ?? ""),
 			feed_bytes: Buffer.byteLength(release.feeds.shipped),
@@ -295,8 +298,15 @@ function runRehearsal(run: string, folder: string, forbid: string[]): void {
 	);
 }
 
-/** A finding for each run with no record, a record that does not stand, or one of another archive. */
-export function checkFindings(root: string, archiveSha256: string): string[] {
+/**
+ * A finding for each run with no record, a record that does not stand, or one of
+ * another archive or, when a release folder gives them, of other deltas.
+ */
+export function checkFindings(
+	root: string,
+	archiveSha256: string,
+	deltas?: Record<string, string>,
+): string[] {
 	if (!/^[0-9a-f]{64}$/.test(archiveSha256))
 		return ["public/stable/version.json names no archive digest yet"];
 	return Object.keys(REHEARSALS).flatMap((run) => {
@@ -310,17 +320,23 @@ export function checkFindings(root: string, archiveSha256: string): string[] {
 			...(r.inputs.archive.sha256 === archiveSha256
 				? []
 				: [`${run}: the record is of another archive; run again`]),
+			...(deltas === undefined || Bun.deepEquals(r.inputs.deltas, deltas)
+				? []
+				: [`${run}: the record is of other deltas; run again`]),
 			...rehearsalFindings(r),
 		];
 	});
 }
 
-/** Before the release is public, `--release` names the folder whose image the records must name. */
+/** Before the release is public, `--release` names the folder whose image and deltas the records must name. */
 function check(folder: string | undefined): void {
-	const digest = folder
-		? releaseFrom(folder).archive.sha256
-		: published().sha256;
-	const findings = checkFindings(REPO_ROOT, digest);
+	const release = folder ? releaseFrom(folder) : undefined;
+	const digest = release?.archive.sha256 ?? published().sha256;
+	const findings = checkFindings(
+		REPO_ROOT,
+		digest,
+		release && deltaDigests(release),
+	);
 	for (const f of findings) console.error(`FINDING|${f}`);
 	console.log(
 		`${findings.length === 0 ? "RAN" : "FAIL"}|guest-rehearsal|runs=${Object.keys(REHEARSALS).length} archive=${digest || "none"} findings=${findings.length}`,
