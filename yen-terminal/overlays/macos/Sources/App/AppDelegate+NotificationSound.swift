@@ -27,8 +27,7 @@ private enum ManagedNotificationQueuePolicy {
     }
 
     private static func normalizedIdentifierPrefix(for identifier: String) -> String {
-        let trimmed = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return identifier }
+        guard let trimmed = identifier.trimmedOrNil else { return identifier }
 
         let components = trimmed.split(separator: ".")
         guard let last = components.last, UUID(uuidString: String(last)) != nil else {

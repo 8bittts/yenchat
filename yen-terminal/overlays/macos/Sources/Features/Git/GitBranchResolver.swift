@@ -28,8 +28,7 @@ extension GitRunning {
             stdoutLimit: 8 * 1024,
             stderrLimit: 4 * 1024
         )
-        let trimmed = output?.stdout.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? nil : trimmed
+        return output?.stdout.trimmedOrNil
     }
 }
 

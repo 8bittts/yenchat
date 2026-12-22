@@ -22,6 +22,7 @@ const sources = "yen-terminal/overlays/macos/Sources";
 
 const STORE_SOURCES = [
 	"Helpers/LocalPathResolver.swift",
+	"Helpers/String+Trimmed.swift",
 	"Features/Git/BlockingProcessRunner.swift",
 	"Features/Git/GitBranchResolver.swift",
 	"Features/Git/GitClient.swift",

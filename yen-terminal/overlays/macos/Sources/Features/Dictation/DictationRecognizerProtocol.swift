@@ -33,8 +33,8 @@ struct DictationRecognizerStopResult: Equatable {
     static let empty = Self(finalText: nil, fallbackText: nil, stopMarkedAsFailure: false)
 
     init(finalText: String?, fallbackText: String?, stopMarkedAsFailure: Bool = false) {
-        self.finalText = finalText?.dictationNormalized()
-        self.fallbackText = fallbackText?.dictationNormalized()
+        self.finalText = finalText?.trimmedOrNil
+        self.fallbackText = fallbackText?.trimmedOrNil
         self.stopMarkedAsFailure = stopMarkedAsFailure
     }
 }

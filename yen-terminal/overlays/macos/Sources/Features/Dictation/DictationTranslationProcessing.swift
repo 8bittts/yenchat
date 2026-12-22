@@ -194,7 +194,7 @@ final class DictationTranslationPostProcessor {
         finalText: String,
         sourceLocaleIdentifier: String
     ) -> ProcessingPlan {
-        guard !finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard finalText.trimmedOrNil != nil else {
             return .finished(.original(finalText, nil))
         }
         guard translateOnDictateEnabled() else {

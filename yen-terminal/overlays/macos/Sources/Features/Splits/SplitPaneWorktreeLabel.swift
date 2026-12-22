@@ -36,8 +36,7 @@ enum SplitPaneWorktreeLabelRules {
     /// A leaf is informative when it names the work. Dot-directories, path separators, and the
     /// generic names above are not.
     static func isInformativeDirectoryName(_ name: String) -> Bool {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != "/", !trimmed.hasPrefix(".") else { return false }
+        guard let trimmed = name.trimmedOrNil, trimmed != "/", !trimmed.hasPrefix(".") else { return false }
         return !uninformativeDirectoryNames.contains(trimmed.lowercased())
     }
 
@@ -46,19 +45,14 @@ enum SplitPaneWorktreeLabelRules {
     /// A bare repository reports no worktree root, so it labels from the branch. When neither
     /// source is usable the caller gets `nil` and the pane keeps its existing fallback chain.
     static func label(worktreeRoot: String?, branch: String?) -> String? {
-        let normalizedBranch = normalized(branch)
-        guard let root = normalized(worktreeRoot) else { return normalizedBranch }
+        let normalizedBranch = branch?.trimmedOrNil
+        guard let root = worktreeRoot?.trimmedOrNil else { return normalizedBranch }
 
         let leaf = URL(fileURLWithPath: root).lastPathComponent
         if isInformativeDirectoryName(leaf) {
             return leaf
         }
-        return normalizedBranch ?? normalized(leaf)
-    }
-
-    private static func normalized(_ value: String?) -> String? {
-        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? nil : trimmed
+        return normalizedBranch ?? leaf.trimmedOrNil
     }
 }
 

@@ -94,8 +94,7 @@ enum ManagedConfigCodec {
     static func parsedNotifyOnCommandFinishAfter(
         _ rawValue: String
     ) -> (configValue: String, displaySeconds: Int)? {
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return nil }
+        guard let trimmed = rawValue.trimmedOrNil?.lowercased() else { return nil }
 
         if trimmed == "0" {
             return (configValue: "0", displaySeconds: 0)

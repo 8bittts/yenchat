@@ -59,23 +59,15 @@ enum SplitPaneLabelRules {
         surfaceTitle: String,
         workingDirectory: String?
     ) -> String {
-        let trimmedExplicitLabel = explicitLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !trimmedExplicitLabel.isEmpty {
-            return trimmedExplicitLabel
+        if let label = explicitLabel?.trimmedOrNil ?? worktreeLabel?.trimmedOrNil {
+            return label
         }
 
-        let trimmedWorktreeLabel = worktreeLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !trimmedWorktreeLabel.isEmpty {
-            return trimmedWorktreeLabel
-        }
-
-        let trimmedTitle = surfaceTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedTitle.isEmpty, trimmedTitle != "YEN" {
+        if let trimmedTitle = surfaceTitle.trimmedOrNil, trimmedTitle != "YEN" {
             return trimmedTitle
         }
 
-        let trimmedWorkingDirectory = workingDirectory?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !trimmedWorkingDirectory.isEmpty {
+        if let trimmedWorkingDirectory = workingDirectory?.trimmedOrNil {
             let leaf = URL(fileURLWithPath: trimmedWorkingDirectory).lastPathComponent
             if !leaf.isEmpty {
                 return leaf

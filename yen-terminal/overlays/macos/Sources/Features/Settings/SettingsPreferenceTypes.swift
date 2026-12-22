@@ -68,9 +68,7 @@ enum DictationTranslationPreferences {
     }
 
     private static func sanitizeSupportedIdentifier(_ rawValue: String) -> String? {
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        return trimmed.replacingOccurrences(of: "_", with: "-")
+        rawValue.trimmedOrNil?.replacingOccurrences(of: "_", with: "-")
     }
 }
 
@@ -532,9 +530,7 @@ enum TabSidebarPreferences {
     }
 
     static func normalizedPresentationMode(rawValue: String?) -> TabSidebarPresentationMode? {
-        let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmed.isEmpty else { return nil }
-        return TabSidebarPresentationMode(rawValue: trimmed)
+        rawValue?.trimmedOrNil.flatMap(TabSidebarPresentationMode.init(rawValue:))
     }
 
     static func presentationMode(from defaults: UserDefaults = .standard) -> TabSidebarPresentationMode {
@@ -679,12 +675,6 @@ enum DictationTranslationLanguageCatalog {
     }
 
     private static func normalizedSupportedIdentifier(_ rawIdentifier: String) -> String? {
-        let trimmed = rawIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
-        let normalized = Locale.Language(identifier: trimmed).minimalIdentifier
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else { return nil }
-        return normalized
+        rawIdentifier.trimmedOrNil.flatMap { Locale.Language(identifier: $0).minimalIdentifier.trimmedOrNil }
     }
 }

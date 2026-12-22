@@ -163,8 +163,7 @@ struct UpdateSettingsPresentation: Equatable, Sendable {
         case .installing:
             result.title = "Installing \(found)…"
         case .failed(let message):
-            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-            result.caution = trimmed.isEmpty ? failureFallback : trimmed
+            result.caution = message.trimmedOrNil ?? failureFallback
             result.action = .tryAgain
             result.capsuleText = result.caution ?? failureFallback
         }

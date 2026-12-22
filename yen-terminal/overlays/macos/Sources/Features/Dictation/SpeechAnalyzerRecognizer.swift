@@ -609,12 +609,12 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         volatileText: String,
         stopMarkedAsFailure: Bool = false
     ) -> DictationRecognizerStopResult {
-        let finalText = finalizedText.dictationNormalized()
+        let finalText = finalizedText.trimmedOrNil
         let fallbackCandidate = Self.composeTranscript(
             finalizedText: finalizedText,
             volatileText: volatileText,
             includeVolatile: true
-        ).dictationNormalized()
+        ).trimmedOrNil
         let fallbackText = fallbackCandidate == finalText ? nil : fallbackCandidate
         return DictationRecognizerStopResult(
             finalText: finalText,

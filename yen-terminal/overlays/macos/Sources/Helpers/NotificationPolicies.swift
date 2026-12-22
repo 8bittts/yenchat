@@ -72,9 +72,9 @@ struct ServiceNotificationRouteMetadata: Equatable {
     let surfaceID: String?
 
     init(schemaVersion: String?, service: String?, surfaceID: String?) {
-        self.schemaVersion = Self.normalizedValue(schemaVersion)
-        self.service = Self.normalizedValue(service)
-        self.surfaceID = Self.normalizedSurfaceID(surfaceID)
+        self.schemaVersion = schemaVersion?.trimmedOrNil
+        self.service = service?.trimmedOrNil
+        self.surfaceID = surfaceID?.trimmedOrNil.flatMap(UUID.init(uuidString:))?.uuidString
     }
 
     init(userInfo: [AnyHashable: Any]?) {
@@ -91,23 +91,6 @@ struct ServiceNotificationRouteMetadata: Equatable {
             service: stringValue(Self.servicePayloadKey),
             surfaceID: stringValue(Self.surfaceIDPayloadKey)
         )
-    }
-
-    private static func normalizedSurfaceID(_ raw: String?) -> String? {
-        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            return nil
-        }
-        guard let uuid = UUID(uuidString: trimmed) else {
-            return nil
-        }
-        return uuid.uuidString
-    }
-
-    private static func normalizedValue(_ raw: String?) -> String? {
-        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            return nil
-        }
-        return trimmed
     }
 }
 
@@ -263,10 +246,7 @@ enum ServiceNotificationResponseRoutingDecision: Equatable {
 
 enum ServiceNotificationResponseRouter {
     static func routeSurfaceUUID(from userInfo: [AnyHashable: Any]) -> UUID? {
-        guard let raw = userInfo[AppDelegate.routeSurfaceIDUserInfoKey] as? String else { return nil }
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        return UUID(uuidString: trimmed)
+        (userInfo[AppDelegate.routeSurfaceIDUserInfoKey] as? String)?.trimmedOrNil.flatMap(UUID.init(uuidString:))
     }
 
     static func isServiceManagedRoute(_ userInfo: [AnyHashable: Any]) -> Bool {

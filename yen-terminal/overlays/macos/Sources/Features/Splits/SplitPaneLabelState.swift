@@ -29,13 +29,7 @@ struct SplitPaneLabelEdit: Equatable {
     /// name as a typed label; a blank draft clears it back to the automatic one.
     func commit(draft: String) -> SplitPaneLabelCommit {
         guard draft != initialDraft else { return .keep }
-        return .set(Self.normalizedLabel(draft))
-    }
-
-    /// Surrounding whitespace is trimmed; a blank label means the automatic one.
-    static func normalizedLabel(_ rawValue: String?) -> String? {
-        let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? nil : trimmed
+        return .set(draft.trimmedOrNil)
     }
 }
 
@@ -114,7 +108,7 @@ final class SplitPaneLabelState: ObservableObject {
     }
 
     func setLabel(_ rawValue: String?, invalidateRestorableState: Bool = true) {
-        let normalized = SplitPaneLabelEdit.normalizedLabel(rawValue)
+        let normalized = rawValue?.trimmedOrNil
         guard label != normalized else { return }
         label = normalized
 

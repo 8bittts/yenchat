@@ -8,8 +8,6 @@ enum TerminalToastPayload {
         // Integral NSNumber values bridge to Int. Never truncate a fractional window ID.
         guard let target = notification.userInfo?[windowNumberKey] as? Int,
               observedWindowNumbers.contains(target) else { return nil }
-        let text = (notification.userInfo?[messageKey] as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return text.isEmpty ? nil : text
+        return (notification.userInfo?[messageKey] as? String)?.trimmedOrNil
     }
 }

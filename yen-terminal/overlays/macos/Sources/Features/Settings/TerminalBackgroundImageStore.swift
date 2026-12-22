@@ -32,8 +32,7 @@ enum TerminalBackgroundImageStore {
     private static let backgroundsDirectoryName = "backgrounds"
 
     static func normalizedConfigPath(_ rawValue: String) -> String {
-        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
+        guard let trimmed = rawValue.trimmedOrNil else { return "" }
 
         let unquoted: String
         if (trimmed.hasPrefix("\"") && trimmed.hasSuffix("\""))
@@ -254,16 +253,6 @@ enum TerminalBackgroundImageStore {
         sourceURL: URL,
         contentType: UTType?
     ) -> String {
-        if let preferred = contentType?.preferredFilenameExtension,
-           !preferred.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return preferred.lowercased()
-        }
-
-        let pathExtension = sourceURL.pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !pathExtension.isEmpty {
-            return pathExtension.lowercased()
-        }
-
-        return ""
+        (contentType?.preferredFilenameExtension?.trimmedOrNil ?? sourceURL.pathExtension.trimmedOrNil ?? "").lowercased()
     }
 }

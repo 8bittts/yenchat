@@ -121,6 +121,7 @@ beforeAll(() => {
 			...["BlockingProcessRunner", "GitBranchResolver", "GitClient"].map(
 				(name) => join(features, `Git/${name}.swift`),
 			),
+			join(features, "../Helpers/String+Trimmed.swift"),
 		],
 		{ encoding: "utf8" },
 	);

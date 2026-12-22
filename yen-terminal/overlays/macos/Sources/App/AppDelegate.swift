@@ -233,9 +233,7 @@ class AppDelegate: NSObject,
         // engine's default file list. Any other bundle gets its own file, or it
         // would read and write the release copy's config.
         let configEnvironment = ProcessInfo.processInfo.environment
-        let explicitConfig = configEnvironment["YEN_CONFIG_PATH"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !explicitConfig.isEmpty {
+        if let explicitConfig = configEnvironment["YEN_CONFIG_PATH"]?.trimmedOrNil {
             yen = YEN.App(configPath: explicitConfig)
         } else if Bundle.main.bundleIdentifier == "com.yenchat.yen" {
             yen = YEN.App()

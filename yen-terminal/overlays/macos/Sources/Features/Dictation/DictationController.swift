@@ -1446,7 +1446,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     static func normalizedLivePreviewText(_ text: String?) -> String? {
-        text?.dictationNormalized()
+        text?.trimmedOrNil
     }
 
     static func isValidSessionStateTransition(
@@ -1510,9 +1510,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     nonisolated static func finalResultForInsertion(_ finalResult: String?) -> String? {
-        guard let finalResult else { return nil }
-        let trimmed = finalResult.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : finalResult
+        finalResult?.trimmedOrNil == nil ? nil : finalResult
     }
 
     nonisolated static func transcriptForInsertion(
@@ -1554,9 +1552,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         recognizerLocaleIdentifier: String?,
         fallbackLocaleIdentifier: String
     ) -> String {
-        guard let recognizerLocaleIdentifier else { return fallbackLocaleIdentifier }
-        let trimmed = recognizerLocaleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? fallbackLocaleIdentifier : trimmed
+        recognizerLocaleIdentifier?.trimmedOrNil ?? fallbackLocaleIdentifier
     }
 
     func currentTranslationSourceLocaleIdentifier() -> String {

@@ -59,9 +59,7 @@ struct AgentWorkingDirectoryPayload: Equatable {
             return nil
         }
 
-        let rawDirectory = (userInfo[directoryKey] as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if rawDirectory.isEmpty {
+        guard let rawDirectory = (userInfo[directoryKey] as? String)?.trimmedOrNil else {
             return AgentWorkingDirectoryPayload(surfaceID: surfaceID, change: .clear)
         }
 
