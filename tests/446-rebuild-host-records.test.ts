@@ -4,17 +4,9 @@
 // Offline: no build, no network, and no bundle is read.
 
 import { afterAll, describe, expect, test } from "bun:test";
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { scratchOf } from "../scripts/rebuild/54-tracked-build";
 import {
 	type CodeItem,
@@ -37,17 +29,8 @@ import {
 	vtReason,
 	vtRuleFindings,
 } from "../scripts/rebuild/lib/matrix-rows";
-import { unplannedFiles } from "../scripts/rebuild/lib/tracked-host";
 
 const root = join(import.meta.dir, "..");
-
-/** Every file under a folder of `base`, as a path from `base`. */
-const filesUnder = (base: string, folder: string): string[] =>
-	existsSync(join(base, folder))
-		? readdirSync(join(base, folder), { recursive: true, withFileTypes: true })
-				.filter((e) => e.isFile())
-				.map((e) => relative(base, join(e.parentPath, e.name)))
-		: [];
 
 const temps: string[] = [];
 afterAll(() => {
@@ -339,31 +322,5 @@ describe("a build's stamp proves only the tree it was built from", () => {
 		expect(scratchOf(whole)).toBeNull();
 		expect(scratchOf({ ...whole, through: 3 })).toBe("--through 3");
 		expect(scratchOf({ ...whole, trace: "/tmp/trace" })).toBe("--trace-tools");
-	});
-});
-
-describe("files under a synchronized group with no plan entry", () => {
-	test("one unplanned Swift file fails, naming it; an empty group fails", () => {
-		const dir = mkdtempSync(join(tmpdir(), "host-records-groups-"));
-		temps.push(dir);
-		mkdirSync(join(dir, "g/App"), { recursive: true });
-		writeFileSync(join(dir, "g/App/Planned.swift"), "");
-		writeFileSync(join(dir, "g/App/Added.swift"), "");
-		writeFileSync(join(dir, "g/.DS_Store"), "");
-		const groups = [{ key: "overlay-sources", folder: "g" }];
-		const planned = new Set(["g/App/Planned.swift"]);
-		const out = unplannedFiles(groups, planned, (f) => filesUnder(dir, f));
-		expect(out.walked).toBe(2);
-		expect(out.findings).toEqual([
-			"g/App/Added.swift: under the synchronized group overlay-sources with no host-admission row; a shipping fix that adds a YEN-owned file must be admitted before the host builds",
-		]);
-		expect(
-			unplannedFiles([{ key: "x", folder: "missing" }], planned, (f) =>
-				filesUnder(dir, f),
-			),
-		).toEqual({
-			walked: 0,
-			findings: ["missing: the synchronized group x holds no file"],
-		});
 	});
 });

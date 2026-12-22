@@ -73,12 +73,13 @@ import {
 } from "./lib/build-root";
 import { guardedStep } from "./lib/build-steps";
 import {
+	BUILT_TARGETS,
 	CANDIDATE_AUDIT,
 	CANDIDATE_CONTROLS,
 	candidateHeaderFindings,
 	compiledSwiftAll,
 	debugMapFacts,
-	planSourceFindings,
+	sourceListFindings,
 } from "./lib/candidate-root-audit";
 import {
 	canonicalCheckout,
@@ -87,6 +88,7 @@ import {
 } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, mustRun, REPO_ROOT } from "./lib/host";
+import { expectedSwift, trackedSources } from "./lib/tracked-host";
 
 const ENGINE_TREE = "src/yen-terminal/ghostty";
 const RESOLVED =
@@ -191,7 +193,13 @@ function checksOf(
 	const bundle = join(root, HOST_BUNDLE);
 	const paths = bundlePaths(bundle);
 	const machos = machoFiles(bundle, paths).map((p) => machoFacts(bundle, p));
-	const plan = loadPlan(join(root, "src"));
+	const src = join(root, "src");
+	const { plan, admission } = loadPlan(src);
+	const expected = expectedSwift(
+		trackedSources(src),
+		plan,
+		lastOrder(admission),
+	);
 	const vendored = vendoredCopies(machos, rootVendorPins(root), (path) =>
 		vendoredCopy(root, path),
 	);
@@ -210,10 +218,9 @@ function checksOf(
 			...vendored.findings,
 			...linkFindings(machos, paths),
 			...staleProductFindings(root, description),
-			...planSourceFindings(
+			...sourceListFindings(
 				compiledSwiftAll(root, files),
-				plan.plan,
-				lastOrder(plan.admission),
+				BUILT_TARGETS.flatMap((t) => expected.get(t) ?? []),
 			),
 		],
 	};

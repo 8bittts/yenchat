@@ -68,8 +68,10 @@ import {
 	type EngineDecl,
 	engineFindings,
 	expectedSwift,
+	groupOf,
 	PBXPROJ,
 	REF_TREE,
+	trackedSources,
 } from "./lib/tracked-host";
 import {
 	BUNDLES,
@@ -240,16 +242,12 @@ export function privateSpelling(path: string): string {
 	return /^\/(tmp|var)(\/|$)/.test(path) ? `/private${path}` : path;
 }
 
-/** Each target's compiled Swift files, as generated-tree paths through the plan. */
+/** Each target's compiled Swift files: repository paths under the synchronized roots, and the files Xcode derives. */
 export function compiledSwift(
 	work: string,
 	config: string,
-	loaded: Loaded,
 	root = REPO_ROOT,
 ): Map<string, string[]> {
-	const byHost = new Map(
-		loaded.plan.filter((f) => f.host).map((f) => [f.host as string, f.path]),
-	);
 	const out = new Map<string, string[]>();
 	for (const target of SWIFT_TARGETS) {
 		const list = join(
@@ -263,10 +261,10 @@ export function compiledSwift(
 			.map((line) => {
 				const abs = line.replace(/\\ /g, " ");
 				const rel = relative(privateSpelling(root), privateSpelling(abs));
+				if (groupOf(rel)) return rel;
 				return (
-					byHost.get(rel) ??
 					derivedName(abs) ??
-					`unplanned:${rel.startsWith("..") ? "outside-repository" : rel}`
+					`outside the synchronized roots: ${rel.startsWith("..") ? "outside-repository" : rel}`
 				);
 			});
 		out.set(target, paths.sort());
@@ -274,7 +272,7 @@ export function compiledSwift(
 	return out;
 }
 
-/** Compare compiled with expected Swift lists; a target with admitted files and nothing compiled fails. */
+/** Compare compiled with expected Swift lists; a target with tracked files and nothing compiled fails. */
 export function targetFindings(
 	expected: Map<string, string[]>,
 	compiled: Map<string, string[]>,
@@ -295,11 +293,12 @@ export function targetFindings(
 		};
 		if (want.length > 0 && have.length === 0)
 			findings.push(
-				`${target}: compiled zero sources with ${want.length} admitted`,
+				`${target}: compiled zero sources with ${want.length} tracked`,
 			);
-		else if (missing.length > 0 || extra.length > 0)
+		else
 			findings.push(
-				`${target}: compiled list differs (missing ${missing.length}, extra ${extra.length})`,
+				...extra.map((p) => `${target}: compiled and not tracked: ${p}`),
+				...missing.map((p) => `${target}: tracked and not compiled: ${p}`),
 			);
 	}
 	return { results, findings };
@@ -417,8 +416,8 @@ function buildOne(
 	const text = `${r.stdout}\n${r.stderr}`;
 	writeFileSync(log, text);
 	const { results, findings } = targetFindings(
-		expectedSwift(loaded.plan, through),
-		compiledSwift(work, config, loaded),
+		expectedSwift(trackedSources(REPO_ROOT), loaded.plan, through),
+		compiledSwift(work, config),
 		builtTargets(action),
 	);
 	const d = diagnostics(text, work);
@@ -528,9 +527,7 @@ function recordFull(work: string, loaded: Loaded, r: Receipt): void {
 	if (r.through !== lastOrder(loaded.admission) || r.findings.length > 0)
 		return;
 	const products = join(work, "dd/Build/Products", r.configuration);
-	const compiled = Object.fromEntries(
-		compiledSwift(work, r.configuration, loaded),
-	);
+	const compiled = Object.fromEntries(compiledSwift(work, r.configuration));
 	const bundles = Object.fromEntries(
 		BUNDLES.map((b) => [b, bundleFacts(products, b)]),
 	);

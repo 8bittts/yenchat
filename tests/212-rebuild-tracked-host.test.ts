@@ -354,7 +354,7 @@ describe("negative controls", () => {
 		).toEqual([]);
 		expect(
 			targetFindings(want, new Map([["YEN", []]]), ["YEN"]).findings,
-		).toEqual(["YEN: compiled zero sources with 1 admitted"]);
+		).toEqual(["YEN: compiled zero sources with 1 tracked"]);
 	});
 
 	test("a target whose compiled list differs fails", () => {
@@ -364,7 +364,10 @@ describe("negative controls", () => {
 				new Map([["YEN", ["macos/Sources/App/other.swift"]]]),
 				["YEN"],
 			).findings,
-		).toEqual(["YEN: compiled list differs (missing 1, extra 1)"]);
+		).toEqual([
+			"YEN: compiled and not tracked: macos/Sources/App/other.swift",
+			"YEN: tracked and not compiled: macos/Sources/App/main.swift",
+		]);
 	});
 });
 
@@ -561,7 +564,7 @@ describe("bundle admission controls", () => {
 	});
 
 	test("a target with an admitted asset catalog expects the generated asset symbols", () => {
-		const all = expectedSwift(loaded.plan, 67);
+		const all = expectedSwift([], loaded.plan, 67);
 		expect(all.get("YEN")).toContain(ASSET_SYMBOLS);
 		expect(all.has("DockTilePlugin")).toBe(false);
 		const catalog = Math.min(
@@ -569,9 +572,9 @@ describe("bundle admission controls", () => {
 				.filter((f) => f.path.startsWith("macos/Assets.xcassets/"))
 				.map((f) => f.order),
 		);
-		expect(expectedSwift(loaded.plan, catalog - 1).get("YEN")).not.toContain(
-			ASSET_SYMBOLS,
-		);
+		expect(
+			expectedSwift([], loaded.plan, catalog - 1).get("YEN"),
+		).not.toContain(ASSET_SYMBOLS);
 		expect(
 			treePath(
 				"/w/dd/Build/Intermediates.noindex/x/DerivedSources/GeneratedAssetSymbols.swift",

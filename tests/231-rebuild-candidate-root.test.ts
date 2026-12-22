@@ -40,7 +40,7 @@ import {
 import {
 	candidateHeaderFindings,
 	compiledSwiftAll,
-	planSourceFindings,
+	sourceListFindings,
 } from "../scripts/rebuild/lib/candidate-root-audit";
 import {
 	bundleManifest,
@@ -56,7 +56,7 @@ import {
 	REQUIRED_CONTROLS,
 	recordFindings,
 } from "../scripts/rebuild/lib/candidate-root-check";
-import type { EngineDecl, HostFile } from "../scripts/rebuild/lib/tracked-host";
+import type { EngineDecl } from "../scripts/rebuild/lib/tracked-host";
 
 const ROOT = join(import.meta.dir, "..");
 const sha256Of = (path: string) =>
@@ -624,38 +624,27 @@ describe("audit checks the candidate adds", () => {
 		).toEqual(["foreign-header"]);
 	});
 
-	const plan = (host: string, targets: string[], order = 1): HostFile =>
-		({
-			path: host,
-			cls: "overlay",
-			host,
-			targets,
-			order,
-		}) as unknown as HostFile;
-	const PLAN = [
-		plan("yen-terminal/overlays/macos/Sources/A.swift", ["YEN"]),
-		plan("yen-terminal/overlays/macos/Tests/T.swift", ["YENTests"]),
-		plan("yen-terminal/overlays/macos/Sources/Late.swift", ["YEN"], 9),
-	];
+	const EXPECTED = ["yen-terminal/overlays/macos/Sources/A.swift"];
 
-	test("compiled sources must be admitted to a built target or derived by Xcode", () => {
+	test("compiled sources must be tracked for a built target or derived by Xcode", () => {
 		const ok = [
 			"src/yen-terminal/overlays/macos/Sources/A.swift",
 			"host/dd/Build/Intermediates.noindex/YEN.build/DerivedSources/GeneratedAssetSymbols.swift",
 		];
-		expect(planSourceFindings(ok, PLAN, 5)).toEqual([]);
+		expect(sourceListFindings(ok, EXPECTED)).toEqual([]);
 		const bad = [
 			"src/yen-terminal/overlays/macos/Tests/T.swift",
-			"src/yen-terminal/overlays/macos/Sources/Late.swift",
 			"src/yen-terminal/overlays/macos/Sources/Probe.swift",
 			"host/other/Stray.swift",
 		];
-		expect(planSourceFindings(bad, PLAN, 5).map((f) => f.where)).toEqual(bad);
-		expect(planSourceFindings(ok, [], 5)).toEqual([
+		expect(
+			sourceListFindings([...ok, ...bad], EXPECTED).map((f) => f.where),
+		).toEqual(bad);
+		expect(sourceListFindings(ok, [])).toEqual([
 			{
 				reason: "stale-source",
-				where: "plan",
-				detail: "the admission plan admits no Swift source",
+				where: "src",
+				detail: "git tracks no Swift source for a built target",
 			},
 		]);
 	});
@@ -679,7 +668,7 @@ describe("audit checks the candidate adds", () => {
 			outside,
 			"src/yen-terminal/overlays/macos/Sources/A.swift",
 		]);
-		expect(planSourceFindings(compiled, PLAN, 5).map((f) => f.where)).toEqual([
+		expect(sourceListFindings(compiled, EXPECTED).map((f) => f.where)).toEqual([
 			derivedOutside,
 			outside,
 		]);

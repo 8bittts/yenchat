@@ -1,6 +1,6 @@
 // The checks the candidate root adds to the clean-root audit
 // (`87-candidate-audit.ts`): header copies in the host build's products, the
-// compiled sources against the admission plan, and the debug map of the app
+// compiled sources against the tracked ones, and the debug map of the app
 // executable.
 
 import { spawnSync } from "node:child_process";
@@ -10,13 +10,13 @@ import type { AuditFinding } from "./build-audit";
 import { insideRoot, relativeToRoot } from "./build-audit";
 import { CANDIDATE_DIR } from "./candidate-root";
 import { pathCounts } from "./candidate-root-build";
-import type { HostFile } from "./tracked-host";
+import { ASSET_SYMBOLS } from "./tracked-host";
 
 export const CANDIDATE_AUDIT = `${CANDIDATE_DIR}/audit.json`;
 export const CANDIDATE_CONTROLS = `${CANDIDATE_DIR}/controls.json`;
 
 /** The targets a plain ReleaseLocal build of the scheme compiles. */
-const BUILT_TARGETS = ["YEN"];
+export const BUILT_TARGETS = ["YEN"];
 
 /**
  * Header copies in the host build's products (`Build/Products/<config>/include`,
@@ -47,56 +47,56 @@ export function candidateHeaderFindings(
 	return out;
 }
 
-/**
- * Compiled Swift sources against the admission plan: a source in the fetched
- * tree that the plan does not admit to a built target, and a source that is
- * neither in the fetched tree nor a file Xcode derives, are stale sources.
- */
-export function planSourceFindings(
-	compiled: string[],
-	plan: HostFile[],
-	last: number,
-): AuditFinding[] {
-	const admitted = new Set(
-		plan
-			.filter(
-				(f) =>
-					f.host?.endsWith(".swift") &&
-					f.order <= last &&
-					f.targets.some((t) => BUILT_TARGETS.includes(t)),
-			)
-			.map((f) => `src/${f.host}`),
+/** A source Xcode generates in the root: a file directly in a DerivedSources folder. */
+function derivedInRoot(path: string): boolean {
+	return (
+		/\/DerivedSources\/[^/]+$/.test(path) &&
+		!path.startsWith("src/") &&
+		!path.startsWith("/")
 	);
-	if (admitted.size === 0)
-		return [
-			{
-				reason: "stale-source",
-				where: "plan",
-				detail: "the admission plan admits no Swift source",
-			},
-		];
-	const out: AuditFinding[] = [];
-	for (const p of compiled) {
-		const derived =
-			/\/DerivedSources\/[^/]+$/.test(p) &&
-			!p.startsWith("src/") &&
-			!p.startsWith("/");
-		if (admitted.has(p) || derived) continue;
-		out.push({
-			reason: "stale-source",
-			where: p,
-			detail: p.startsWith("src/")
-				? "compiled, but the admission plan admits no such source to a built target"
-				: "compiled from outside the fetched source and not derived by Xcode",
-		});
-	}
-	return out;
+}
+
+/**
+ * The compiled Swift sources against the built targets' expected ones
+ * (`expectedSwift` over the fetched tree): a compiled source that is not
+ * expected is stale, and an expected source must be compiled.
+ */
+export function sourceListFindings(
+	compiled: string[],
+	expected: string[],
+): AuditFinding[] {
+	const want = new Set(
+		expected.filter((p) => p !== ASSET_SYMBOLS).map((p) => `src/${p}`),
+	);
+	const have = new Set(compiled);
+	const finding = (where: string, detail: string): AuditFinding => ({
+		reason: "stale-source",
+		where,
+		detail,
+	});
+	if (want.size === 0)
+		return [finding("src", "git tracks no Swift source for a built target")];
+	return [
+		...compiled
+			.filter((p) => !want.has(p) && !derivedInRoot(p))
+			.map((p) =>
+				finding(
+					p,
+					p.startsWith("src/")
+						? "compiled, but git tracks no such source for a built target"
+						: "compiled from outside the fetched source and not derived by Xcode",
+				),
+			),
+		...[...want]
+			.filter((p) => !have.has(p))
+			.map((p) => finding(p, "tracked for a built target, but not compiled")),
+	];
 }
 
 /**
  * Every source the Swift compiler read, from every SwiftFileList: relative to
  * the root when inside it, absolute otherwise, so a source from outside the
- * root reaches `planSourceFindings` instead of being dropped.
+ * root reaches `sourceListFindings` instead of being dropped.
  */
 export function compiledSwiftAll(root: string, files: string[]): string[] {
 	const out = new Set<string>();

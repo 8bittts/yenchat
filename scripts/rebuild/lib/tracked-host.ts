@@ -5,6 +5,7 @@
 // tree. Every function takes the repository root, so the tests run the same
 // checks on a small synthetic repository.
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	existsSync,
@@ -309,7 +310,7 @@ export function members(plan: HostFile[]): Member[] {
 	const out: Member[] = [];
 	for (const file of plan) {
 		if (!file.host) continue;
-		const group = GROUPS.find((g) => file.host?.startsWith(`${g.folder}/`));
+		const group = groupOf(file.host);
 		if (group)
 			out.push({ group, rel: file.host.slice(group.folder.length + 1), file });
 	}
@@ -350,25 +351,60 @@ export function exceptionSets(
 		);
 }
 
-/** Swift files each target compiles once the files up to `through` are admitted, as generated paths. */
+/**
+ * Git's tracked files under the synchronized roots. Xcode compiles every
+ * Swift file it finds there, with or without a plan row, so this list and
+ * not the plan is the authority for what a target compiles.
+ */
+export function trackedSources(root: string): string[] {
+	const listed = spawnSync(
+		"git",
+		["ls-files", "-z", "--", ...GROUPS.map((g) => g.folder)],
+		{ cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+	);
+	if (listed.status !== 0)
+		throw new Error(`git ls-files: ${listed.stderr?.trim()}`);
+	const files = listed.stdout.split("\0").filter(Boolean);
+	for (const g of GROUPS)
+		if (!files.some((p) => p.startsWith(`${g.folder}/`)))
+			throw new Error(
+				`${g.folder}: the synchronized root holds no tracked file`,
+			);
+	return files;
+}
+
+/** The synchronized root that holds a repository path, if any. */
+export function groupOf(path: string): SyncGroup | undefined {
+	return GROUPS.find((g) => path.startsWith(`${g.folder}/`));
+}
+
+/**
+ * The Swift files each target compiles, as repository paths: each tracked
+ * file under a synchronized root goes to the root's target, less the
+ * membership exceptions the project carries at the step `through`.
+ */
 export function expectedSwift(
+	tracked: string[],
 	plan: HostFile[],
 	through: number,
 ): Map<string, string[]> {
-	const out = new Map<string, string[]>();
-	for (const { file } of members(plan)) {
-		if (file.order > through || !file.path.endsWith(".swift")) continue;
-		for (const t of file.targets) {
-			const list = out.get(t) ?? [];
-			list.push(file.path);
-			out.set(t, list);
-		}
+	const excepted = new Set(
+		exceptionSets(plan, through).flatMap((s) =>
+			s.paths.map((p) => `${s.group}|${s.target}|${p}`),
+		),
+	);
+	const targets = [...new Set(GROUPS.map((g) => g.owner))];
+	const out = new Map<string, string[]>(targets.map((t) => [t, []]));
+	for (const path of tracked) {
+		const group = groupOf(path);
+		if (!group || !path.endsWith(".swift")) continue;
+		const rel = path.slice(group.folder.length + 1);
+		for (const t of targets)
+			if ((t === group.owner) !== excepted.has(`${group.key}|${t}|${rel}`))
+				out.get(t)?.push(path);
 	}
-	for (const t of catalogTargets(plan, through)) {
-		const list = out.get(t) ?? [];
-		list.push(ASSET_SYMBOLS);
-		out.set(t, list);
-	}
+	for (const t of catalogTargets(plan, through))
+		out.set(t, [...(out.get(t) ?? []), ASSET_SYMBOLS]);
 	for (const list of out.values()) list.sort();
 	return out;
 }
@@ -616,44 +652,4 @@ export function agreementFindings(opts: AgreementOptions): string[] {
 		out.push(...headerFindings(opts, f));
 	}
 	return out;
-}
-
-/** A synchronized group folder of the host project (`GROUPS`). */
-export interface GroupFolder {
-	key: string;
-	folder: string;
-}
-
-/** Finder's folder metadata, which Xcode does not build. */
-const IGNORED = new Set([".DS_Store"]);
-
-/**
- * Every file under each synchronized group folder that no plan entry names
- * as its host path. The host compiles such a file with no admission row, and
- * only a 54 build would notice, so it fails here, offline. `list` returns
- * each file under a folder as a path relative to the repository root.
- */
-export function unplannedFiles(
-	groups: GroupFolder[],
-	planned: Set<string>,
-	list: (folder: string) => string[],
-): { walked: number; findings: string[] } {
-	let walked = 0;
-	const findings: string[] = [];
-	for (const g of groups) {
-		const files = list(g.folder).filter(
-			(p) => !IGNORED.has(p.split("/").pop() as string),
-		);
-		if (files.length === 0)
-			findings.push(
-				`${g.folder}: the synchronized group ${g.key} holds no file`,
-			);
-		walked += files.length;
-		for (const p of files)
-			if (!planned.has(p))
-				findings.push(
-					`${p}: under the synchronized group ${g.key} with no host-admission row; a shipping fix that adds a YEN-owned file must be admitted before the host builds`,
-				);
-	}
-	return { walked, findings };
 }
