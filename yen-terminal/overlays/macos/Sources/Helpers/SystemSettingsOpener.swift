@@ -1,52 +1,34 @@
 import Cocoa
 
-/// Shared helper for opening macOS System Settings panes.
-/// Tries each URL candidate in order — stops on the first that succeeds.
-/// macOS versions use different URL schemes for the same pane, so callers
-/// supply an ordered list of candidates (newest scheme first).
+/// Opens System Settings at one of the panes YEN refers to.
 enum SystemSettingsOpener {
-    private static let settingsBundleIdentifier = "com.apple.systempreferences"
-    static let keyboardShortcutsCandidates = [
-        "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts",
-        "x-apple.systempreferences:com.apple.Keyboard-Settings.extension",
-        "x-apple.systempreferences:com.apple.preference.keyboard?Shortcuts",
-        "x-apple.systempreferences:com.apple.preference.keyboard"
-    ]
-    static let accessibilityDisplayCandidates = [
-        "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Display",
-        "x-apple.systempreferences:com.apple.Accessibility?Display",
-        "x-apple.systempreferences:com.apple.preference.universalaccess?Seeing_Display",
-        "x-apple.systempreferences:com.apple.preference.universalaccess"
-    ]
+    enum Pane: String, CaseIterable {
+        case accessibilityDisplay = "com.apple.Accessibility-Settings.extension?Display"
+        case keyboardShortcuts = "com.apple.Keyboard-Settings.extension?Shortcuts"
+        case languages = "com.apple.Localization-Settings.extension"
+        case notifications = "com.apple.Notifications-Settings.extension"
+        case privacy = "com.apple.settings.PrivacySecurity.extension"
+        case privacyAccessibility = "com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        case privacyMicrophone = "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"
+        case privacyPhotos = "com.apple.settings.PrivacySecurity.extension?Privacy_Photos"
+        case privacySpeechRecognition = "com.apple.settings.PrivacySecurity.extension?Privacy_SpeechRecognition"
+        case soundInput = "com.apple.Sound-Settings.extension?input"
 
-    @MainActor
-    static func openKeyboardShortcutsSettings() {
-        open(candidates: keyboardShortcutsCandidates)
+        var url: URL? { URL(string: "x-apple.systempreferences:" + rawValue) }
     }
 
     @MainActor
-    static func openAccessibilityDisplaySettings() {
-        open(candidates: accessibilityDisplayCandidates)
-    }
-
-    @MainActor
-    static func open(candidates: [String]) {
-        for candidate in candidates {
-            guard let url = URL(string: candidate) else { continue }
-            if NSWorkspace.shared.open(url) {
-                activateSystemSettingsIfRunning()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    activateSystemSettingsIfRunning()
-                }
-                return
-            }
+    static func open(_ pane: Pane) {
+        guard let url = pane.url, NSWorkspace.shared.open(url) else { return }
+        activateSystemSettingsIfRunning()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            activateSystemSettingsIfRunning()
         }
-        print("SystemSettingsOpener: all candidates failed to open — \(candidates)")
     }
 
     private static func activateSystemSettingsIfRunning() {
         if let settingsApp = NSRunningApplication.runningApplications(
-            withBundleIdentifier: settingsBundleIdentifier
+            withBundleIdentifier: "com.apple.systempreferences"
         ).first {
             // Activation is cooperative: YEN hands its active status to System
             // Settings, then asks System Settings to take it.

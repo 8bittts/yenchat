@@ -62,20 +62,6 @@ enum NotificationAuthorizationStatusPolicy {
     }
 }
 
-enum NotificationSettingsDestination {
-    case notifications
-
-    var urlCandidates: [String] {
-        switch self {
-        case .notifications:
-            return [
-                "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
-                "x-apple.systempreferences:com.apple.preference.notifications"
-            ]
-        }
-    }
-}
-
 struct ServiceNotificationRouteMetadata: Equatable {
     static let schemaVersionPayloadKey = "schema_version"
     static let servicePayloadKey = "service"

@@ -359,7 +359,7 @@ private struct SettingsShortcutRow: View {
                     SettingsShortcutNote(text: conflict.description)
                     if case .macOS = conflict.source {
                         Button("Open Keyboard Settings…") {
-                            SystemSettingsOpener.openKeyboardShortcutsSettings()
+                            SystemSettingsOpener.open(.keyboardShortcuts)
                         }
                         .buttonStyle(.link)
                         .font(SettingsTypography.caption)

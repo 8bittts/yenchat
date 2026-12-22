@@ -3392,22 +3392,6 @@ struct DictationPermissionStateTests {
         }
     }
 
-    @Test func accessibilityPrivacyCandidatesPreferAccessibilityWithListenEventFallback() {
-        let candidates = DictationController.PrivacyDestination.accessibility.urlCandidates
-
-        #expect(candidates.first == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")
-        #expect(candidates.contains("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"))
-        #expect(candidates.last == "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
-    }
-
-    @Test func microphoneAndSpeechCandidatesPreferDirectPrivacyPanes() {
-        let micCandidates = DictationController.PrivacyDestination.microphone.urlCandidates
-        let speechCandidates = DictationController.PrivacyDestination.speechRecognition.urlCandidates
-
-        #expect(micCandidates.first == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone")
-        #expect(speechCandidates.first == "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_SpeechRecognition")
-    }
-
     @Test func permissionRowsListAccessibilityMicrophoneAndSpeechInPaneOrder() {
         let rows = DictationPermissionMenuPolicy.permissionRows(
             accessibilityTrusted: true,

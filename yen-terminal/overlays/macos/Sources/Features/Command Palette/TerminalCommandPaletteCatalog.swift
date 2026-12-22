@@ -450,7 +450,7 @@ extension TerminalCommandPaletteView {
         case "window-border:cycle-unfocused":
             settingsController.cycleWindowBorderUnfocusedPalette()
         case "window-border:accessibility-display":
-            SystemSettingsOpener.openAccessibilityDisplaySettings()
+            SystemSettingsOpener.open(.accessibilityDisplay)
         default:
             break
         }

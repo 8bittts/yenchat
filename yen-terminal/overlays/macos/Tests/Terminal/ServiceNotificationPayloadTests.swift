@@ -150,13 +150,6 @@ struct ServiceNotificationPayloadTests {
         #expect(NotificationAuthorizationStatusPolicy.actionHint(for: .denied) == "Opens notification settings")
     }
 
-    @Test func notificationSettingsDestinationIncludesModernAndLegacyCandidates() {
-        let candidates = NotificationSettingsDestination.notifications.urlCandidates
-
-        #expect(candidates.first == "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
-        #expect(candidates.contains("x-apple.systempreferences:com.apple.preference.notifications"))
-    }
-
     @Test func pendingNotificationCoalescingKeyStripsTrailingUUID() {
         let key = AppDelegate.pendingNotificationCoalescingKeyForTesting(
             identifier: "yen-notification.build.11111111-1111-1111-1111-111111111111"

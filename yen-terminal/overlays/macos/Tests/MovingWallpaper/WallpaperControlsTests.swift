@@ -113,7 +113,7 @@ struct WallpaperControlsTests {
         // Only missing Photos access has a fix outside the row's own buttons.
         #expect(issues.compactMap(\.action) == [.openPhotosSettings])
         #expect(WallpaperIssueAction.openPhotosSettings.title == "Open Settings")
-        #expect(WallpaperIssueAction.openPhotosSettings.urlCandidates.allSatisfy { $0.hasSuffix("?Privacy_Photos") })
+        #expect(WallpaperIssueAction.openPhotosSettings.pane == .privacyPhotos)
         #expect(WallpaperIssue.playbackFailed(fileName: "loop.mp4", reason: "The wallpaper file is missing.").text
             == "loop.mp4 did not play. The wallpaper file is missing.")
         #expect(WallpaperIssue.demoUnavailable("Try again later.").text == "Try again later.")

@@ -55,12 +55,7 @@ enum WallpaperIssueAction: Equatable {
 
     var accessibilityHint: String { "Opens Photos in System Settings, Privacy and Security" }
 
-    var urlCandidates: [String] {
-        [
-            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Photos",
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos",
-        ]
-    }
+    var pane: SystemSettingsOpener.Pane { .privacyPhotos }
 }
 
 /// The Moving Wallpaper row's second line.

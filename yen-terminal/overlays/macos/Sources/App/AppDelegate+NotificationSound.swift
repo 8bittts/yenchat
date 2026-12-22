@@ -68,7 +68,7 @@ extension AppDelegate {
 
     @MainActor
     static func openNotificationSystemSettings() {
-        SystemSettingsOpener.open(candidates: NotificationSettingsDestination.notifications.urlCandidates)
+        SystemSettingsOpener.open(.notifications)
     }
 
     /// Adjust foreground presentation options for service-managed notifications.

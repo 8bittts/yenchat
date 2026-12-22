@@ -557,20 +557,14 @@ final class DictationController: NSObject, NSMenuDelegate {
             if let first = missing.first {
                 openSettings(for: first)
             } else {
-                SystemSettingsOpener.open(candidates: [
-                    "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
-                    "x-apple.systempreferences:com.apple.preference.security"
-                ])
+                SystemSettingsOpener.open(.privacy)
             }
         case .openSpeechRecognitionSettings:
             openSettings(for: .speechRecognition)
         case .openLanguageSettings:
-            SystemSettingsOpener.open(candidates: [
-                "x-apple.systempreferences:com.apple.Localization-Settings.extension",
-                "x-apple.systempreferences:com.apple.Localization"
-            ])
+            SystemSettingsOpener.open(.languages)
         case .openSoundInputSettings:
-            openSoundInputSettings()
+            SystemSettingsOpener.open(.soundInput)
         case .activateYEN:
             NSApp.activate()
         }
@@ -1749,25 +1743,11 @@ final class DictationController: NSObject, NSMenuDelegate {
             }
         }
 
-        var urlCandidates: [String] {
+        var pane: SystemSettingsOpener.Pane {
             switch self {
-            case .speechRecognition:
-                return [
-                    "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_SpeechRecognition",
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition"
-                ]
-            case .microphone:
-                return [
-                    "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Microphone",
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
-                ]
-            case .accessibility:
-                return [
-                    "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-                    "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ListenEvent",
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
-                ]
+            case .speechRecognition: return .privacySpeechRecognition
+            case .microphone: return .privacyMicrophone
+            case .accessibility: return .privacyAccessibility
             }
         }
     }
@@ -1890,7 +1870,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
                     if Self.shouldOpenPrivacySettingsAfterSpeechAuthorization(status) {
-                        Self.openPrivacySettings(for: destination)
+                        SystemSettingsOpener.open(destination.pane)
                     }
                 }
             }
@@ -1901,13 +1881,13 @@ final class DictationController: NSObject, NSMenuDelegate {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
                     if Self.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted) {
-                        Self.openPrivacySettings(for: destination)
+                        SystemSettingsOpener.open(destination.pane)
                     }
                 }
             }
 
         case .openPrivacySettings:
-            Self.openPrivacySettings(for: destination)
+            SystemSettingsOpener.open(destination.pane)
         }
     }
 
@@ -1918,22 +1898,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     static func requestAccessibilityThenOpenSettings() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
         _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
-        openPrivacySettings(for: .accessibility)
-    }
-
-    private static func openPrivacySettings(for destination: PrivacyDestination) {
-        SystemSettingsOpener.open(candidates: destination.urlCandidates + [
-            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
-            "x-apple.systempreferences:com.apple.preference.security"
-        ])
-    }
-
-    private func openSoundInputSettings() {
-        SystemSettingsOpener.open(candidates: [
-            "x-apple.systempreferences:com.apple.Sound-Settings.extension?input",
-            "x-apple.systempreferences:com.apple.preference.sound?Input",
-            "x-apple.systempreferences:com.apple.preference.sound"
-        ] + PrivacyDestination.microphone.urlCandidates)
+        SystemSettingsOpener.open(.privacyAccessibility)
     }
 
     /// Show or hide the menu bar recording indicator.

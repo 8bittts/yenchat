@@ -156,7 +156,7 @@ struct MovingWallpaperPreference: View {
                 VStack(alignment: .leading, spacing: SettingsSpacing.controlSpacing) {
                     SettingsStudioCaution(text: issue.text)
                     if let action = issue.action {
-                        Button(action.title) { SystemSettingsOpener.open(candidates: action.urlCandidates) }
+                        Button(action.title) { SystemSettingsOpener.open(action.pane) }
                             .accessibilityHint(action.accessibilityHint)
                     }
                 }
