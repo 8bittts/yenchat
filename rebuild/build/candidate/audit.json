@@ -1,12 +1,12 @@
 {
 	"build_descriptions": 1,
-	"bundle_paths": 1710,
-	"compiled_swift_sources": 403,
+	"bundle_paths": 1616,
+	"compiled_swift_sources": 334,
 	"debug_map": {
-		"oso": 535,
+		"oso": 475,
 		"oso_elsewhere": 0,
-		"oso_in_root": 535,
-		"root_strings": 1071
+		"oso_in_root": 475,
+		"root_strings": 951
 	},
 	"dependency_map": {
 		"engine": {
@@ -24,52 +24,8 @@
 		],
 		"vendored": [
 			{
-				"path": "vendor/btop/.version",
-				"sha256": "b415d603cf77aa9da35eb66d901513b057d26dd77e187ef0a694f4b06d0b9534"
-			},
-			{
-				"path": "vendor/btop/btop",
-				"sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18"
-			},
-			{
-				"path": "vendor/fastfetch/.version",
-				"sha256": "bbf694ba2005a3783518baf4fcec46e458f17cd1962846b8eeda9690dff44a62"
-			},
-			{
-				"path": "vendor/fastfetch/fastfetch",
-				"sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6"
-			},
-			{
-				"path": "vendor/fd/.version",
-				"sha256": "f3dcd724ff53fa0edcb7387f6d510b62b8175b3f70659244d06a0c4e38415514"
-			},
-			{
-				"path": "vendor/fd/fd",
-				"sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791"
-			},
-			{
-				"path": "vendor/lazygit/.version",
-				"sha256": "96ae32a298ad34961d6bae36a46f0030f97be81bed6afd8f2fef723cf0320dea"
-			},
-			{
-				"path": "vendor/lazygit/lazygit",
-				"sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7"
-			},
-			{
-				"path": "vendor/ripgrep/.version",
-				"sha256": "63f771c327e92574fbd77919586079c38f669058a5e6b67ccec385ef8fcde882"
-			},
-			{
-				"path": "vendor/ripgrep/rg",
-				"sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24"
-			},
-			{
 				"path": "vendor/yazi/.version",
 				"sha256": "2614ebc036f7fda6a19125ff5ccf1c0cacb08827cb94eddd0c397ecffd6d3eb7"
-			},
-			{
-				"path": "vendor/yazi/ya",
-				"sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f"
 			},
 			{
 				"path": "vendor/yazi/yazi",
@@ -81,7 +37,7 @@
 			},
 			{
 				"path": "vendor/zmx/zmx",
-				"sha256": "c72b44889e833c220d5d3f15cc775ba0f214c0042dbd27d55fe5d50d2034aad0"
+				"sha256": "0a91d50459aeb6e0ac8fea0fc6245d30dd1ac530a2de51ad7b12f549b4180024"
 			}
 		],
 		"zig_packages_engine": [
@@ -307,14 +263,12 @@
 				"/System/Library/Frameworks/Photos.framework/Versions/A/Photos 921.0.104",
 				"/System/Library/Frameworks/PhotosUI.framework/Versions/A/PhotosUI 921.0.104",
 				"/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore 1223.20.11",
-				"/System/Library/Frameworks/ScreenCaptureKit.framework/Versions/A/ScreenCaptureKit 1.0.0",
 				"/System/Library/Frameworks/Security.framework/Versions/A/Security 62460.61.3",
 				"/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement 3298.60.20",
 				"/System/Library/Frameworks/Speech.framework/Versions/A/Speech 1.0.0",
 				"/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI 8.2.11",
 				"/System/Library/Frameworks/Translation.framework/Versions/A/Translation 397.3.2",
 				"/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications 1.0.0",
-				"/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit 626.1.17",
 				"/System/Library/Frameworks/_Translation_SwiftUI.framework/Versions/A/_Translation_SwiftUI 397.3.2",
 				"/usr/lib/libSystem.B.dylib 1359.40.3",
 				"/usr/lib/libc++.1.dylib 2200.32.0",
@@ -358,190 +312,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "4A60EFA5-C35E-3ABA-BCAE-633BBB2877BE"
-				}
-			]
-		},
-		{
-			"archs": [
-				"arm64"
-			],
-			"linked": [
-				"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2775.30.113",
-				"/System/Library/Frameworks/Combine.framework/Versions/A/Combine 3023.0.0",
-				"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5027.2.9",
-				"/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics 2050.2.3",
-				"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5027.2.9",
-				"/usr/lib/libSystem.B.dylib 1359.40.3",
-				"/usr/lib/libobjc.A.dylib 228.0.0",
-				"/usr/lib/swift/libswiftCore.dylib 0.0.0",
-				"/usr/lib/swift/libswiftCoreAudio.dylib 482.255.10, weak",
-				"/usr/lib/swift/libswiftCoreFoundation.dylib 120.100.0, weak",
-				"/usr/lib/swift/libswiftCoreImage.dylib 3.0.0, weak",
-				"/usr/lib/swift/libswiftDispatch.dylib 1605.60.5",
-				"/usr/lib/swift/libswiftIOKit.dylib 1.0.0, weak",
-				"/usr/lib/swift/libswiftMetal.dylib 384.7.0, weak",
-				"/usr/lib/swift/libswiftOSLog.dylib 10.0.0, weak",
-				"/usr/lib/swift/libswiftObjectiveC.dylib 973.2.0, weak",
-				"/usr/lib/swift/libswiftQuartzCore.dylib 5.0.0, weak",
-				"/usr/lib/swift/libswiftSpatial.dylib 1.0.0, weak",
-				"/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib 917.2.5, weak",
-				"/usr/lib/swift/libswiftXPC.dylib 167.0.2, weak",
-				"/usr/lib/swift/libswift_Builtin_float.dylib 0.0.0, weak",
-				"/usr/lib/swift/libswift_Concurrency.dylib 0.0.0",
-				"/usr/lib/swift/libswiftos.dylib 1090.60.2, weak",
-				"/usr/lib/swift/libswiftsimd.dylib 25.0.0, weak"
-			],
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-			"rpaths": [],
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "491A1C49-83DA-3E44-8F54-408C5D9D02E3"
-				}
-			]
-		},
-		{
-			"archs": [
-				"arm64"
-			],
-			"linked": [
-				"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5027.1.8",
-				"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
-				"/usr/lib/libIOReport.dylib 1.0.0",
-				"/usr/lib/libSystem.B.dylib 1359.40.3",
-				"/usr/lib/libc++.1.dylib 2200.32.0"
-			],
-			"path": "Contents/Resources/bin/btop",
-			"rpaths": [],
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "0B7D0416-5F02-3A61-A100-F0A0AC9937F3"
-				}
-			]
-		},
-		{
-			"archs": [
-				"arm64"
-			],
-			"linked": [
-				"/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation 2.0.0",
-				"/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate 4.0.0",
-				"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit 2685.60.104",
-				"/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa 24.0.0",
-				"/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio 1.0.0",
-				"/System/Library/Frameworks/CoreBluetooth.framework/Versions/A/CoreBluetooth 195.7.0",
-				"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5026.5.4",
-				"/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics 1965.5.1",
-				"/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia 3320.8.5",
-				"/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices 1226.0.0",
-				"/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo 734.4.0",
-				"/System/Library/Frameworks/CoreWLAN.framework/Versions/A/CoreWLAN 1.0.0",
-				"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5026.5.4",
-				"/System/Library/Frameworks/GameController.framework/Versions/A/GameController 13.5.1",
-				"/System/Library/Frameworks/IOBluetooth.framework/Versions/A/IOBluetooth 1.0.0",
-				"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
-				"/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO 1.0.0",
-				"/System/Library/Frameworks/Metal.framework/Versions/A/Metal 373.2.0",
-				"/System/Library/Frameworks/OpenCL.framework/Versions/A/OpenCL 1.0.0",
-				"/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL 1.0.0",
-				"/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration 1405.120.5",
-				"/System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox 3320.8.5",
-				"/System/Library/PrivateFrameworks/DisplayServices.framework/Versions/A/DisplayServices 1.0.0, weak",
-				"/System/Library/PrivateFrameworks/MediaRemote.framework/Versions/A/MediaRemote 1.0.0, weak",
-				"/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight 600.0.0, weak",
-				"/usr/lib/libSystem.B.dylib 1356.0.0",
-				"/usr/lib/libobjc.A.dylib 228.0.0"
-			],
-			"path": "Contents/Resources/bin/fastfetch",
-			"rpaths": [
-				"/opt/homebrew/lib",
-				"/opt/local/lib",
-				"/usr/local/lib"
-			],
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "EF5E045C-08A7-355E-978C-1A01D6A3F1E1"
-				}
-			]
-		},
-		{
-			"archs": [
-				"arm64"
-			],
-			"linked": [
-				"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5026.5.4",
-				"/usr/lib/libSystem.B.dylib 1356.0.0",
-				"/usr/lib/libiconv.2.dylib 7.0.0",
-				"/usr/lib/libobjc.A.dylib 228.0.0"
-			],
-			"path": "Contents/Resources/bin/fd",
-			"rpaths": [],
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "121AEC4C-E322-3A0E-97B3-B3C8AA0F592B"
-				}
-			]
-		},
-		{
-			"archs": [
-				"arm64"
-			],
-			"linked": [
-				"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 0.0.0",
-				"/System/Library/Frameworks/Security.framework/Versions/A/Security 0.0.0",
-				"/usr/lib/libSystem.B.dylib 0.0.0",
-				"/usr/lib/libresolv.9.dylib 0.0.0"
-			],
-			"path": "Contents/Resources/bin/lazygit",
-			"rpaths": [],
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "EC0D2880-E5A0-3B7C-DC29-704B54FC83CB"
-				}
-			]
-		},
-		{
-			"archs": [
-				"arm64"
-			],
-			"linked": [
-				"/usr/lib/libSystem.B.dylib 1356.0.0",
-				"/usr/lib/libiconv.2.dylib 7.0.0"
-			],
-			"path": "Contents/Resources/bin/rg",
-			"rpaths": [],
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "95E99B9C-95B9-378D-B802-BEE31D5FB961"
-				}
-			]
-		},
-		{
-			"archs": [
-				"arm64"
-			],
-			"linked": [
-				"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation 5026.5.4",
-				"/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration 1.0.0",
-				"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5026.5.4",
-				"/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit 275.0.0",
-				"/System/Library/Frameworks/Security.framework/Versions/A/Security 61901.120.67",
-				"/usr/lib/libSystem.B.dylib 1356.0.0",
-				"/usr/lib/libiconv.2.dylib 7.0.0",
-				"/usr/lib/libobjc.A.dylib 228.0.0"
-			],
-			"path": "Contents/Resources/bin/ya",
-			"rpaths": [],
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "6D5B8C56-DF60-3998-8081-925D5D409623"
+					"uuid": "BCCBB4DF-64E2-3BC7-AB92-596833396B9C"
 				}
 			]
 		},
@@ -695,82 +466,32 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "981C00C4-90C3-3E5B-BAEE-238BF4DF4D12"
+					"uuid": "7A5B01DA-7AEE-3051-A411-B12643589EF5"
 				}
 			]
 		}
 	],
-	"links": 69,
-	"machos": 18,
+	"links": 70,
+	"machos": 11,
 	"path_checks": {
-		"lines_manifest.json": 27,
+		"lines_manifest.json": 18,
 		"lines_resp": 1,
-		"lines_scan": 197,
-		"lines_task-store.msgpack": 77,
-		"path_args": 4587,
+		"lines_scan": 193,
+		"lines_task-store.msgpack": 56,
+		"path_args": 4435,
 		"zig_inputs": 52903
 	},
 	"reasons": [],
 	"scanned": {
-		"build-description": 38,
+		"build-description": 28,
 		"build-log": 5,
-		"dependency-file": 66,
+		"dependency-file": 64,
 		"generated-header": 31,
 		"module-map": 11,
-		"product": 1502,
+		"product": 1427,
 		"zig-manifest": 456
 	},
 	"vendored_copies": [
-		{
-			"path": "Contents/Resources/bin/btop",
-			"sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18",
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "0B7D0416-5F02-3A61-A100-F0A0AC9937F3"
-				}
-			]
-		},
-		{
-			"path": "Contents/Resources/bin/fastfetch",
-			"sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6",
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "EF5E045C-08A7-355E-978C-1A01D6A3F1E1"
-				}
-			]
-		},
-		{
-			"path": "Contents/Resources/bin/fd",
-			"sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791",
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "121AEC4C-E322-3A0E-97B3-B3C8AA0F592B"
-				}
-			]
-		},
-		{
-			"path": "Contents/Resources/bin/lazygit",
-			"sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7",
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "EC0D2880-E5A0-3B7C-DC29-704B54FC83CB"
-				}
-			]
-		},
-		{
-			"path": "Contents/Resources/bin/rg",
-			"sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24",
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "95E99B9C-95B9-378D-B802-BEE31D5FB961"
-				}
-			]
-		},
 		{
 			"path": "Contents/Resources/bin/yazi",
 			"sha256": "696f5339bbd3cd07ab1e8c773200860f65ec7a5b52272ede6c122efddb9e23ff",
@@ -782,22 +503,12 @@
 			]
 		},
 		{
-			"path": "Contents/Resources/bin/ya",
-			"sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f",
-			"uuids": [
-				{
-					"arch": "arm64",
-					"uuid": "6D5B8C56-DF60-3998-8081-925D5D409623"
-				}
-			]
-		},
-		{
 			"path": "Contents/Resources/bin/zmx",
-			"sha256": "c72b44889e833c220d5d3f15cc775ba0f214c0042dbd27d55fe5d50d2034aad0",
+			"sha256": "0a91d50459aeb6e0ac8fea0fc6245d30dd1ac530a2de51ad7b12f549b4180024",
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "981C00C4-90C3-3E5B-BAEE-238BF4DF4D12"
+					"uuid": "7A5B01DA-7AEE-3051-A411-B12643589EF5"
 				}
 			]
 		}

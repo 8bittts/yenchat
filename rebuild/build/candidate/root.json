@@ -1,8 +1,8 @@
 {
 	"bundle": {
-		"files": 1710,
-		"manifest_sha256": "ad4547a94d9db5a43ec63080274fd947a7fa076d66c35537e6a3a1a79eaa4c9a",
-		"yen_commit": "89092a0"
+		"files": 1616,
+		"manifest_sha256": "1b1376e1dc2019f38d1401f165842538d342c1c1b702b48cf629a3cef6357a45",
+		"yen_commit": "c1c90c7"
 	},
 	"bundle_manifest": [
 		{
@@ -15,8 +15,8 @@
 		},
 		{
 			"path": "Contents/_CodeSignature/CodeResources",
-			"sha256": "1550a66e483675497d86b0399e0b8f3cc69d9aae364df96bfab4f5f62146f1af",
-			"size": 372235,
+			"sha256": "365cc63eb8bb8f749dbfceed92c3569c2edcd33d0d09127a8968b2962c8089f4",
+			"size": 354014,
 			"type": "file"
 		},
 		{
@@ -615,8 +615,8 @@
 		},
 		{
 			"path": "Contents/Info.plist",
-			"sha256": "870640a5e707189f7910d8c755c1578a84f8dfedf040d45db577bd5dc6c14a72",
-			"size": 6032,
+			"sha256": "3d16b1b4f3dc11690f4e6b9bca0097717a2581addcf9ca88cbff42daa003cc29",
+			"size": 6055,
 			"type": "file"
 		},
 		{
@@ -625,8 +625,8 @@
 		},
 		{
 			"path": "Contents/MacOS/yen",
-			"sha256": "bd25c889ca213ccca127b8cd9ec87515ef980c7b5de9757836cb480ca4f098f0",
-			"size": 32864704,
+			"sha256": "20a42d51b974244089fd0495dda10d1478d8f14108edf4ee1bc98d7860fc6a02",
+			"size": 29721904,
 			"type": "file"
 		},
 		{
@@ -636,67 +636,13 @@
 			"type": "file"
 		},
 		{
-			"path": "Contents/PlugIns",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/_CodeSignature",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/_CodeSignature/CodeResources",
-			"sha256": "bcff2932d0726f8f39cc1d5896e5c902868d977cb53313e1ace4a640bbfb2ec9",
-			"size": 2442,
-			"type": "file"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Info.plist",
-			"sha256": "92bf794305fd6eb01c64cce71e337ccab943d0d3abc5b6c0bb212709ec95c872",
-			"size": 1369,
-			"type": "file"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
-			"sha256": "afab41577c12c48205e497b53c8801f9d90fbeefaa25c9498595ab71164689c0",
-			"size": 237520,
-			"type": "file"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/PlugIns/DockTilePlugin.plugin/Contents/Resources/Assets.car",
-			"sha256": "6743547400b1b6ba0e59c7adbbf658d8a5cf7f100786a41bfced71b7f0725ad5",
-			"size": 6160152,
-			"type": "file"
-		},
-		{
 			"path": "Contents/Resources",
 			"type": "dir"
 		},
 		{
-			"path": "Contents/Resources/About.nib",
-			"sha256": "bbc8d4de7184697d24fe415ef4bdbe70bbf8b0ab6dca27bb30ce51981c509d19",
-			"size": 1865,
-			"type": "file"
-		},
-		{
 			"path": "Contents/Resources/Assets.car",
-			"sha256": "c9027077c178b43141f2281368d5e660f8e9e123f9161794547b44562afebb62",
-			"size": 8599384,
+			"sha256": "98a12eef99258f8a79375d36130b5a2dab7f8423afabdad3b55bac7b78af62c6",
+			"size": 2628424,
 			"type": "file"
 		},
 		{
@@ -733,44 +679,8 @@
 		},
 		{
 			"path": "Contents/Resources/bin/browse",
-			"sha256": "16d7a1b37ed1757056f73114949891f672e6fdea177e7152a4d2d3c488214d1a",
-			"size": 815,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/bin/btop",
-			"sha256": "14db95fa172f9b08e6c124189acad8154886ebd120112c638a167ba34996ee18",
-			"size": 2074840,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/bin/fastfetch",
-			"sha256": "3b4238a10897364e6d1d7dfb28c9a964f5f10ab9a41ee071b67fd524964947e6",
-			"size": 1836512,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/bin/fd",
-			"sha256": "e913dd665759feeb4572896c87b8052e6d55989e35a412c1dd9ce60e1e0e5791",
-			"size": 3003760,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/bin/lazygit",
-			"sha256": "28f952838fb80e231f4e1f63eb33e4f5894a1bded96e5fb020150d0c39f017b7",
-			"size": 20382738,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/bin/rg",
-			"sha256": "de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24",
-			"size": 3833536,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/bin/ya",
-			"sha256": "83db0d14c96644b222ce0bcb09e941e40de82fab007f720d724e9ead80e61a0f",
-			"size": 7184352,
+			"sha256": "341a44a55aa0210c33a5b2cfcae9c48e2daa8c27931a727b45f24c01e9cbfbac",
+			"size": 569,
 			"type": "file"
 		},
 		{
@@ -781,8 +691,8 @@
 		},
 		{
 			"path": "Contents/Resources/bin/yen",
-			"sha256": "2a261cd8a431f914772c894e3ef7070325d953ab94bb9f0ed0ad1b84ee2c157b",
-			"size": 19787,
+			"sha256": "26345590e5bc78ef005e5d9d1f49c2adb1ff28aa6e2aeb989e802ccdb79f9643",
+			"size": 14578,
 			"type": "file"
 		},
 		{
@@ -793,8 +703,8 @@
 		},
 		{
 			"path": "Contents/Resources/bin/yen-quicklook",
-			"sha256": "9abae19c3bc38d1871b8bf7477356e861290921992fc4203de1b24fc5c02875c",
-			"size": 1351,
+			"sha256": "6ae3e9b7a99b9e57bfbe04baaa1ed258798110867bd1633789de62f6353e365b",
+			"size": 1924,
 			"type": "file"
 		},
 		{
@@ -811,13 +721,19 @@
 		},
 		{
 			"path": "Contents/Resources/bin/yen-yazi-edit",
-			"sha256": "d8a22a56ab6f2c4adcf4153ec702f565c2b3d6a9cb540be5c9a079a98df17108",
-			"size": 2087,
+			"sha256": "b6ccdc83779e488d505d4619ac6c8cde0bd7b484110bfb9c4fc7ff54611c3d19",
+			"size": 1837,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/bin/yen-yazi-extract",
+			"sha256": "974e3f95fb5a2fdf6c71f12a95959520c4a3c15489eda36a4d1bb26ba3ff0b93",
+			"size": 5409,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/bin/zmx",
-			"sha256": "c72b44889e833c220d5d3f15cc775ba0f214c0042dbd27d55fe5d50d2034aad0",
+			"sha256": "0a91d50459aeb6e0ac8fea0fc6245d30dd1ac530a2de51ad7b12f549b4180024",
 			"size": 2190000,
 			"type": "file"
 		},
@@ -836,123 +752,33 @@
 			"type": "dir"
 		},
 		{
-			"path": "Contents/Resources/commands/core/agents",
-			"sha256": "22fe0825694006ac9976d57888f4109433c309c2421e28880192b3c43f41df5e",
-			"size": 153618,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/bios",
-			"sha256": "87a83797b36f50f491124adf4f1e63cfd0e61460378f6c13ddb337560d313fe5",
-			"size": 3257,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/btop",
-			"sha256": "b1bb0d4635f4619d006e64bfaf20800e355adf7077ee2aae4451dcfe59862b1b",
-			"size": 921,
-			"type": "file"
-		},
-		{
 			"path": "Contents/Resources/commands/core/config",
-			"sha256": "8f5b4a07bea0babe1f84159ef194bf8408c56f7a28f88608440f451edbbd2708",
-			"size": 1927,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/fastfetch",
-			"sha256": "a82bb64da856632c31d69cd352b27ebb1001963ee5fee4ab620d39a21c07af62",
-			"size": 1036,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/fetch",
-			"sha256": "f52fe8bcd808de013295818713288650028fc40b097bcb5e1ab90ad33bec70fc",
-			"size": 102,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/gitlazy",
-			"sha256": "4d825a81bd47921e410c43d48bc739c97db1372444546153cf687f3ded4ff424",
-			"size": 101,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/gityen",
-			"sha256": "34712e77c4a84f8ed29850a54a896b282183c79e13a9ccaa72eea811269fa9ac",
-			"size": 100,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/help",
-			"sha256": "4fe39bec325aa4396373a9f51fff5fb0e8f642e441d14dfb149ebc5f1103f0ce",
-			"size": 5855,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/ide",
-			"sha256": "88c2ad2dee3c512f5fc1d08cac11b738e42046162451addf12309bd5b74c805b",
-			"size": 104681,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/lazygit",
-			"sha256": "58004338cfe4a009028d5a7a0bfff4da6bb88b9fdfbbf61a5bed014170252e3e",
-			"size": 168,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/monitor",
-			"sha256": "9da3bd8091c2bb432b2cee5fe253f8810482b46983ab5daaa64d889589324e84",
-			"size": 99,
+			"sha256": "d1750ceddd9755cbe79146ee6a14647c9fb316d3bb07cce5c2a43db52d3316b9",
+			"size": 2386,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/commands/core/pane",
-			"sha256": "58d23b331fcb4fd1c0dda5ee438cc054065ca7f7e2df621ff903b3285e0065d5",
-			"size": 6473,
+			"sha256": "89aea746cc69861d40350053254225135862d506df7a9b9afad64dbba2440561",
+			"size": 6522,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/commands/core/reload",
-			"sha256": "258caace8a0850258bad9631b82f8853fb4b73c1ebbb607356c282d356111a0a",
-			"size": 1565,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/resources",
-			"sha256": "01ef75f6e83f589e2a1b13168dcae1bbaddc2669f8ae5b2057d2a3c36c924c7f",
-			"size": 101,
+			"sha256": "6c537eb3097e2dad3b6afff180a07f759bd24d273be0234dc3a789a4ff3ed5d9",
+			"size": 1711,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/commands/core/sessions",
-			"sha256": "7af3a814846a8666a93d2b6fdcbfb5bc810859c4464e0d1d2b0f2fba466bdf78",
-			"size": 10475,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/update",
-			"sha256": "16d01758fa22e6fcbc93fd5e0140df246fd608c8c25115cf6af6b9f398ce497b",
-			"size": 12026,
+			"sha256": "261a8b9f983732e4e0401c6bc829aa8fd29de82abfec1b61882c77c400e83674",
+			"size": 10883,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/commands/core/usage",
-			"sha256": "ffb17e2c8fabb12cc83137f022aa10d43059b089bbbf9749470eea6cdb8faf5d",
-			"size": 5386,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/web",
-			"sha256": "6919cf2108dc19a680b56f7ad449154043a129fe28a3227dd87d02728cf1f047",
-			"size": 11248,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/commands/core/yengit",
-			"sha256": "33d9a5edbe288f210a2ff57f281e053e50b147b81563932f8fe418b36274132f",
-			"size": 6814,
+			"sha256": "e2a5393d8d970954e142a3e6f720506c25de34aed2f99698f238512d606ee0ac",
+			"size": 5552,
 			"type": "file"
 		},
 		{
@@ -976,339 +802,43 @@
 			"type": "file"
 		},
 		{
-			"path": "Contents/Resources/fixtures",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/lsp",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/package.json",
-			"sha256": "c071df95f7ca8b2fefe11225e58c1a0a0bbaf24dc89fdf14688fa37d3a48a829",
-			"size": 77,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/src",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/src/app.ts",
-			"sha256": "a1c65e9e3fc4cd250fa3edd5237f5b58573da4e749d9e7681946feb55603cddf",
-			"size": 218,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/src/router.ts",
-			"sha256": "ec1ada7d7d6cfa4014799674a2c5319227987af39863074ff820855bb17617b0",
-			"size": 168,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/lsp/tsconfig.json",
-			"sha256": "eed0f8ad6faa823434b12fdc0b76623c4bff805f32007c6d78605fab0f0dce17",
-			"size": 108,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/mock-bin",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/mock-bin/claude",
-			"sha256": "5b4529b2c7ccf7bc47b21379ccbc38915325596f899677cc3be0cf2336eea77e",
-			"size": 118,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/mock-bin/codex",
-			"sha256": "503695d3ccbbfe710bc54a3359a37289680a810836d2cf2fcd41e0bb5e2f655a",
-			"size": 116,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/.yen",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/.yen/workflows",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/.yen/workflows/bench.toml",
-			"sha256": "f40d7d4a33f0a3ba69bf134754910c63653c42dc9e1b57b67c0b66a267f5c040",
-			"size": 70,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/orchestration/README.md",
-			"sha256": "c11c2e397255217d15938878666a35058d3fd220bd427683ddfdfccf24e2433a",
-			"size": 60,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/verify",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/verify/package.json",
-			"sha256": "0f7d43b11652a71cc63d76a2545d8df9c494b11527fb79ea1daffb2fa87fcfc5",
-			"size": 157,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/verify/scripts",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/verify/scripts/lint.js",
-			"sha256": "6c96adfb17cb28747438cfca5a48efee86bcde78b6d75f8893c7ec4d34061afe",
-			"size": 32,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/fixtures/ide-benchmark/verify/scripts/test.js",
-			"sha256": "f6bbe0d2e8973a144cd2e35754fb141a5da06f1d1110b05e2b05c6600450f17d",
-			"size": 34,
-			"type": "file"
-		},
-		{
 			"path": "Contents/Resources/lib",
 			"type": "dir"
 		},
 		{
 			"path": "Contents/Resources/lib/common.sh",
-			"sha256": "a71a405d8e173e049cf175f37447f8fd2d39d53ba625e948a68428beaa21518f",
-			"size": 5162,
+			"sha256": "5ec54086d6c88bcc61f722d6b473a422742639efd2d67a81c309f33da846a6ad",
+			"size": 4144,
 			"type": "file"
 		},
 		{
-			"path": "Contents/Resources/lib/git-review-tools.sh",
-			"sha256": "294459f3f7faba9a1f9b11d11fb02fac918569544f7e0822be2813dd7d72da7a",
-			"size": 13816,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/ast.sh",
-			"sha256": "bfd1664eee89a80b4199eaa82ddb7775525af2c89753c374531513a8fb4b3b84",
-			"size": 26342,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/benchmark.sh",
-			"sha256": "50fd4c004aba82cd8bffbe05f62b988d2173be9c447de4359ef8b661bd1a9d3c",
-			"size": 27727,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/bootstrap.sh",
-			"sha256": "17d323da489f9dceec0fd5e21b81f2cc13c56a3bf3873b0cbd7afa2d8980a79e",
-			"size": 599,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/common.sh",
-			"sha256": "8a4cbf57d40cff8f12f96dded64580b646a5f27d3fb7e352e8f574b2a6d5d490",
-			"size": 20477,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/debug-execution.sh",
-			"sha256": "1410cdd03a960f68a8209d65ee06418480b3f75d986788c8c95efdb48adfc805",
-			"size": 21350,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/debug-session-helper.py",
-			"sha256": "8186700d9b15e20f7c07751fa8b3f033ce360764b44b3c52bd989704e63b256d",
-			"size": 28834,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/debug-targets.sh",
-			"sha256": "1c9b299a6bce1bd8c8bba07370b5e9aa1c95aa23d7c47a6df5d75be6cc6f550d",
-			"size": 50583,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/debug-ui.sh",
-			"sha256": "b7344ad42cad1647ef24f12f3bb4042605b8cce11d5fc70f3e044aa68dcd8ccd",
-			"size": 15568,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/debugger.sh",
-			"sha256": "21777434c4b7d3949f2c5b37716f74841725882293c7473f61a275a2aaf4a9af",
-			"size": 41726,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/devcontainer.sh",
-			"sha256": "760e7f07e4b428358d708b4049a2f29000d7f140d3fc8f896606611446c6d52b",
-			"size": 46177,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/editor-handoff.sh",
-			"sha256": "c7b00e727f55c4f8c19d2a3ad4dbc6afc262cbc1bdb9d65f39397e46f26c6bf7",
-			"size": 19861,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/env.sh",
-			"sha256": "f96393373a0f7907915acc55cec5f673c455be3145b150e3dd22e73ec7d4a9a0",
-			"size": 7479,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/lsp.sh",
-			"sha256": "0bbb0cf9da1ec077168c91ff3db37d3dbd226d6b69945ab7f96e1b0ba8f454e4",
-			"size": 142385,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/quality.sh",
-			"sha256": "fcb49e8bffe5efeda745395a396351adc19b54a7781c27a2862c86f52fcd6fd6",
-			"size": 55484,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/remote-planning-probe.py",
-			"sha256": "06c19278963929456f8dcc9dfed49d2cc2dfd9264502cda7544066b29d5d5f0e",
-			"size": 34180,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/remote-share-helper.py",
-			"sha256": "79fe8b649746fbd24dac322836b987820747c9656a73026dbdefecf2429a19b5",
-			"size": 16102,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/reports.sh",
-			"sha256": "fb180acccc5541e2ca1ff44fb64b54d1909f74c10707d543e7d9bce2da9eaa7d",
-			"size": 36471,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/review-context.sh",
-			"sha256": "edb0b20ac2cc545ca3c01223458695b2731a48d32944cc0f33ce6a0443825458",
-			"size": 16176,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/search-history.sh",
-			"sha256": "8bfcd052c77ce6925473036ed154a5f728b47ed75e6d09187dc341930d8339fc",
-			"size": 75230,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/share.sh",
-			"sha256": "8874b9c04988e0344151a04d4392b0aa611bba783b1b7bb3ec975797f1574d25",
-			"size": 86821,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/state-trust.sh",
-			"sha256": "ae56c9b089492e1ae95a8d9850ea8d2ccbf3c703a6e7f6918712952eb9de85d2",
-			"size": 12088,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/timeline.sh",
-			"sha256": "4a9a96508b47f8fa6af72478b7c9b98d0dd664cd5a4e0ca85ad3c7b44523b00e",
-			"size": 799,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/verify-test.sh",
-			"sha256": "2dccff43c084437ffda91d43179573283e07bf26b45ee16ba11e45daadac4e41",
-			"size": 92447,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/vscode.sh",
-			"sha256": "66570c5a73a16336a185474d298b7a2e83be2f6151814586eccc3ac90efaaaa4",
-			"size": 36567,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/workflow-quality.sh",
-			"sha256": "ee9c4895e6d69aa384628a9795c4ce73349d3afab0970b2c9c6d9cab2a1f04f1",
-			"size": 107158,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/workspace-capabilities.sh",
-			"sha256": "5165badfe97bc31e0c14d7d5ce1aaf2973272ca93d99f55d75213fb3ac55b6cc",
-			"size": 4799,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/workspace-doctor.sh",
-			"sha256": "61a5f159bc34916e07e374a72de3dcd14a0eeb1f0577db7ab83548f814409cac",
-			"size": 75005,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/workspace-identity.sh",
-			"sha256": "a1194403ae23bb6d136def48dfb221eaf39a3d33356df87d7177bdca34d09db9",
-			"size": 7493,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/workspace-summary.sh",
-			"sha256": "99ef0fdd0aa7e31d118bb3ff424cb6a5434010a3a5e7321cb5771ae878b173a8",
-			"size": 26684,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/ide/workspace-trust.sh",
-			"sha256": "71d4da53dde0c187096d9836a3f839ce4040d664ea674b560d5e9babf9fc0f17",
-			"size": 70103,
+			"path": "Contents/Resources/lib/editor-handoff.sh",
+			"sha256": "bff486b44ba53526df4b6fbe94407f51458b1e4b807f2580d815976fb5d778fc",
+			"size": 7857,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/lib/init.sh",
-			"sha256": "a151d50f6619ff2ab0f8da88aff59230d7efee7b9c900118f1fd7b6f2c21a59b",
-			"size": 2752,
+			"sha256": "1837e1b97144a0b4ed85747abddee9957ed4ac7c4fcec528cc834a849999709a",
+			"size": 517,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/lib/list-pane-sessions.sh",
-			"sha256": "dfddb73e2676d8ead4a569d3dac102dfa426c43d7576b5a4cd9100e55100c325",
-			"size": 3501,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/lib/macos-version.sh",
-			"sha256": "494f8caf797152ac05fd131e1a496ab0f0b171c3714fbec640d9a26f86aff04a",
-			"size": 578,
+			"sha256": "56cd69c804efff53ea0c4cb7b9703cf6f6907b80c01e9bc6a1a6df321248bb2e",
+			"size": 3669,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/lib/sessions-remote-watch.sh",
-			"sha256": "827f2dd6bbbdc9e9eadf75d0c88ec00548085014d26d9adc3f83b28d71da6049",
-			"size": 4243,
+			"sha256": "b0eb708837ff08bf018b98afbfaf9b4bdcb2a2b1479c83a517a93f3185bdb7b3",
+			"size": 4254,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/lib/sessions-remote.sh",
-			"sha256": "7f0f00d4abf470cc1e03c968dd31cb97bf8cad422291224ee6026eb0ccf33f27",
-			"size": 24494,
+			"sha256": "cf08e001a439689768b098d086f5512abd7d5bc8917074a51bca12d5e4bf5762",
+			"size": 24717,
 			"type": "file"
 		},
 		{
@@ -1793,8 +1323,8 @@
 		},
 		{
 			"path": "Contents/Resources/MainMenu.nib",
-			"sha256": "5fd5bc9f1cd807ca9962782f21b13fb88fc415c09e62b6598f8b652565fa3544",
-			"size": 21487,
+			"sha256": "961c1f70db0bd786cec6f84262f82569d01c4e5a98869def8237a96bc3ca01c9",
+			"size": 20711,
 			"type": "file"
 		},
 		{
@@ -1813,8 +1343,8 @@
 		},
 		{
 			"path": "Contents/Resources/Metadata.appintents/extract.actionsdata",
-			"sha256": "9a3e5b7c46e2a1f8aea36614755dd0c7a134680112a856836f8800299c40af58",
-			"size": 50998,
+			"sha256": "69688475c5f18163fab9c62eb791ec16d0c8ab68faa526deccba4eb39e3fcf9d",
+			"size": 50692,
 			"type": "file"
 		},
 		{
@@ -1828,39 +1358,9 @@
 			"type": "dir"
 		},
 		{
-			"path": "Contents/Resources/Notices/btop.txt",
-			"sha256": "abe13a3357b56c52241628600f97c45631a27c18f84fbd1e28347b1c00ead784",
-			"size": 11400,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/Notices/fastfetch.txt",
-			"sha256": "e268c2cdfd0d6ffa0575d4dba1ba32126480320a8e5119ab4e8486b971325c44",
-			"size": 1166,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/Notices/fd.txt",
-			"sha256": "5201b57cd1ed377c05d4a46ee6f47398be8dfbc4b29493e3f5dd15b5dd90e1ea",
-			"size": 1116,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/Notices/lazygit.txt",
-			"sha256": "919d49e06bb0d944373c3c501067454a039d988e6aaf3a446be7677f88411e2b",
-			"size": 1121,
-			"type": "file"
-		},
-		{
 			"path": "Contents/Resources/Notices/MovingPaper.txt",
 			"sha256": "eda47d4d36ff603690d405a36b121b77dcae305b0b590e088959fc334e06dc72",
 			"size": 1061,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/Notices/ripgrep.txt",
-			"sha256": "6aae97fac61b46155b4b8b0056b2bbca00e6cd4f5ac3ddf16e1fd9c7ab5c307d",
-			"size": 1128,
 			"type": "file"
 		},
 		{
@@ -1957,12 +1457,6 @@
 			"path": "Contents/Resources/TerminalTabsTitlebarTahoe.nib",
 			"sha256": "32766355a0c22cd17dfa1095889b5bb949640a7869ea245efd066c5f8b8dfb84",
 			"size": 1923,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/TerminalTabsTitlebarVentura.nib",
-			"sha256": "265dde4785a29c3700bd6430059433bcdb794b162bbf4b92ab7d247da16b475a",
-			"size": 1928,
 			"type": "file"
 		},
 		{
@@ -2121,14 +1615,14 @@
 		},
 		{
 			"path": "Contents/Resources/yazi-config/init.lua",
-			"sha256": "62e0c2b7d47ee7d5bf98f3c9c85793cd976b5534bd7cac239ecbc1b582e54993",
-			"size": 1305,
+			"sha256": "83a565c582f0ccfa900a612c605ffadecd80a8b47fbba9f55344bf6a1f250a07",
+			"size": 633,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/yazi-config/keymap.toml",
-			"sha256": "ea8efd2a6d4f4c61f731176874442984b7205132c1b69dcadd1574c343dfc4b9",
-			"size": 1714,
+			"sha256": "e3915e014b932971f46d6ccd3d4b32266fd12b1f49a1fc05df25ed37e329f4d7",
+			"size": 2046,
 			"type": "file"
 		},
 		{
@@ -2141,8 +1635,8 @@
 		},
 		{
 			"path": "Contents/Resources/yazi-config/plugins/archive-native.yazi/main.lua",
-			"sha256": "d5d7623d487c394022a353a547c1425d348077518abb7e8f156ad655e13587fd",
-			"size": 7519,
+			"sha256": "453f51c009b3ab6357afcac1b43b6d9b6e189a3b6a31906474d8c881f9c62ebb",
+			"size": 7475,
 			"type": "file"
 		},
 		{
@@ -2151,34 +1645,8 @@
 		},
 		{
 			"path": "Contents/Resources/yazi-config/plugins/code-guard.yazi/main.lua",
-			"sha256": "24dfe63ce6b7929fb2034918e231fabe69aaa0257211bc63e8a941daf2280a0d",
-			"size": 7976,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/yazi-config/plugins/extract-native.yazi",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/yazi-config/plugins/extract-native.yazi/main.lua",
-			"sha256": "6dbe97e71c0c167a2764dcce6e0ed31a2b62d08d0cf87d3b39b4e0c918a9f165",
-			"size": 6810,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/yazi-config/plugins/git.yazi",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/yazi-config/plugins/git.yazi/main.lua",
-			"sha256": "52352a144d64f4bb4b6e4a93fe879599857cc647b8b6b3be8ab26f7d5004e5d4",
-			"size": 12052,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/yazi-config/plugins/git.yazi/types.lua",
-			"sha256": "83d3e47ebe5083152a17c5fdaa45dab3a1137f0268086a9c959f3874c0e7fc08",
-			"size": 1232,
+			"sha256": "c49b4a08eb93d270b4f5b1f0e5c5b006eccaba814a1aa82672a5874e77898712",
+			"size": 8446,
 			"type": "file"
 		},
 		{
@@ -2192,13 +1660,23 @@
 			"type": "file"
 		},
 		{
+			"path": "Contents/Resources/yazi-config/plugins/search-guard.yazi",
+			"type": "dir"
+		},
+		{
+			"path": "Contents/Resources/yazi-config/plugins/search-guard.yazi/main.lua",
+			"sha256": "63fdedadc218a71e0641f23ef635f51c02cf955b2147091c045cc976bf2188ad",
+			"size": 1013,
+			"type": "file"
+		},
+		{
 			"path": "Contents/Resources/yazi-config/plugins/svg-native.yazi",
 			"type": "dir"
 		},
 		{
 			"path": "Contents/Resources/yazi-config/plugins/svg-native.yazi/main.lua",
-			"sha256": "d0bbc8b09990ffb2eaf38df1b85dd9fe4757d65449ec8be37436fcddfccb2472",
-			"size": 2708,
+			"sha256": "b8791eb99236e09bff18826bf50f6173c478616daa3f719b989fe0725574beb1",
+			"size": 2712,
 			"type": "file"
 		},
 		{
@@ -2213,14 +1691,14 @@
 		},
 		{
 			"path": "Contents/Resources/yazi-config/theme.toml",
-			"sha256": "dd4a4e12fbde5d69060751e9227c1a4b344764912ccc1b40f20c331f057da224",
-			"size": 3678,
+			"sha256": "3397481b862cd7f2880244a2248544d3ebaaf57f08e6e2f6c6d9629e3e4b44d7",
+			"size": 3496,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/yazi-config/yazi.toml",
-			"sha256": "76bb0611efe9504e5dfb0f065fdd8093f5feba243906a57a750b51f815a53ea6",
-			"size": 4292,
+			"sha256": "1c36d2a180b5bb696fc97c5a1d053b8b3ed3c1923430f7dcd2e91398af430698",
+			"size": 5243,
 			"type": "file"
 		},
 		{
@@ -2229,24 +1707,14 @@
 		},
 		{
 			"path": "Contents/Resources/YEN.icns",
-			"sha256": "6527d03bba78a2db62d732e14715106c9f557a6db6b667eb576d2fbaf41776ed",
-			"size": 836551,
+			"sha256": "61339ebe52302cdb93d925b92347e7a37d702bddcbca35846952e1aaa7dfffec",
+			"size": 65740,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/YEN.sdef",
 			"sha256": "6f0d5444ed17f7c4370c55f1e96d0cd5401598c60392a3e70b8b1c4aa023a8e1",
 			"size": 17195,
-			"type": "file"
-		},
-		{
-			"path": "Contents/Resources/yen/lazygit",
-			"type": "dir"
-		},
-		{
-			"path": "Contents/Resources/yen/lazygit/config.yml",
-			"sha256": "d05110c4a6ad4fc927a8552af7c26aa81d9a0de18fee745f08ad256aa56928f8",
-			"size": 482,
 			"type": "file"
 		},
 		{
@@ -2264,9 +1732,15 @@
 			"type": "file"
 		},
 		{
+			"path": "Contents/Resources/yen/shell-integration/bash/engine.bash",
+			"sha256": "bcf7862871d51fc5b565374dccebb65e6770dac9a5cfa9e543e897c86f02b132",
+			"size": 10905,
+			"type": "file"
+		},
+		{
 			"path": "Contents/Resources/yen/shell-integration/bash/yen.bash",
-			"sha256": "1eb4ea5ace2dcf96a869b2f86d843f274642149143ab7ba0a1161004e2da8977",
-			"size": 23131,
+			"sha256": "e45731e10e37205ea5ccc6db4114b8998f5d4d3ce6d28f5d81ed4bd7f2049a4d",
+			"size": 3255,
 			"type": "file"
 		},
 		{
@@ -2316,25 +1790,25 @@
 			"type": "file"
 		},
 		{
-			"path": "Contents/Resources/yen/shell-integration/yen-welcome.sh",
-			"sha256": "ca9a318fb4a2a9ef81b370fb5a8d96c3314b0b9ace0200842b33dc716eb713ad",
-			"size": 2267,
-			"type": "file"
-		},
-		{
 			"path": "Contents/Resources/yen/shell-integration/zsh",
 			"type": "dir"
 		},
 		{
 			"path": "Contents/Resources/yen/shell-integration/zsh/.zshenv",
-			"sha256": "89397a2362f11a52318c51e58fc4116d53210a4ec40a2e367bb201d2204299f1",
-			"size": 4369,
+			"sha256": "ea102718111e3e261c0cc15e21ee6195c191420754d4920747a77305f6f76bad",
+			"size": 2655,
+			"type": "file"
+		},
+		{
+			"path": "Contents/Resources/yen/shell-integration/zsh/engine-integration",
+			"sha256": "d0cf0b8ffd0a5061e65062209fc2aae537571b96dc08c9b4daf2badf9aa7e5b6",
+			"size": 19845,
 			"type": "file"
 		},
 		{
 			"path": "Contents/Resources/yen/shell-integration/zsh/yen-integration",
-			"sha256": "7afdc8af189df7763a528c99847a0c1f377317114796c5b36b6b9ec7f1ab3ac8",
-			"size": 23908,
+			"sha256": "bb5d7573aa273b02d7a60f92e4046bc3322cbba27efbce6f03aab490f8d76987",
+			"size": 3095,
 			"type": "file"
 		},
 		{
@@ -9831,8 +9305,8 @@
 		},
 		{
 			"path": "Contents/Resources/yen/version.json",
-			"sha256": "d861759960ce7c5d124bbcc336a9044b7a8dfd0209786e8f075a17e72d4b98b3",
-			"size": 282,
+			"sha256": "ff7cb5ff34f366c326a6bbc5ff9834924dde3693262039c86134bed0393771b4",
+			"size": 217,
 			"type": "file"
 		},
 		{
@@ -9856,10 +9330,9 @@
 			"type": "file"
 		}
 	],
-	"commit": "89092a06114aab6269ec1fc1fb72efe8d3c35c51",
-	"declared_inputs_sha256": "fb741005b071cc1e0e03a969fc8461f697ba07a7c5cb988cc01fc5296c68d4b7",
+	"commit": "c1c90c7edb3b49738f3a5d96f319e240d87a3b00",
+	"declared_inputs_sha256": "115091a3d5d34555cec9f5193295901197b2123edfc0dd8cae5396510acc7a38",
 	"deviations": [
-		"The engine builds with the release's own zig line plus -Demit-macos-app=false, so the root builds the engine artifact and not the reference app; build-release.sh would also build the reference app, which the candidate does not use.",
 		"The mirror comes from the verified engine archive through the extract, agent-file, overlay and version steps of a vendor update (24-clean-root.ts), not from 10-update-ghostty.sh, which is a vendor-update script.",
 		"The engine library holds the root's paths, so it cannot carry the digest yen-app/engine.json declares; 54-tracked-build.ts --admit-rebuilt-engine admits it when its archive members and symbols equal the declared library's and every other artifact file is equal.",
 		"54-tracked-build.ts runs with --disk-margin-gib 3 instead of its 6 GiB default, because the root already holds its engine; its watchdog still stops the build at the 10 GiB floor.",
@@ -9867,26 +9340,26 @@
 		"zmx is not built: the host bundles the pinned vendored zmx, as the release does."
 	],
 	"disk": {
-		"root_kb": 3864780,
+		"root_kb": 3600388,
 		"steps": [
 			{
-				"free_kb": 400176672,
+				"free_kb": 212917716,
 				"step": "mirror"
 			},
 			{
-				"free_kb": 399981680,
+				"free_kb": 212089292,
 				"step": "engine-fetch"
 			},
 			{
-				"free_kb": 399325660,
+				"free_kb": 209873844,
 				"step": "engine-build"
 			},
 			{
-				"free_kb": 399319860,
+				"free_kb": 205665108,
 				"step": "host-build"
 			},
 			{
-				"free_kb": 397619408,
+				"free_kb": 200551804,
 				"step": "end"
 			}
 		]
@@ -9914,8 +9387,8 @@
 			},
 			{
 				"path": "macos-arm64/libyen-internal.a",
-				"sha256": "5e1c321152329b5e03ddc496b35475dac085440f910268eccfbf9a84ed70f7d6",
-				"size": 150952080
+				"sha256": "a0e74151aa736c3d2f77e15991cc831bc31d749cc7102fe11d3a8037e0eac53b",
+				"size": 150952128
 			}
 		],
 		"files_differing": [
@@ -9923,18 +9396,14 @@
 		],
 		"library_difference": {
 			"code": {
-				"bytes": 18890956,
-				"differing": {
-					"__TEXT,__const": [
-						"yen_zcu.o"
-					]
-				},
+				"bytes": 18891602,
+				"differing": {},
 				"members": 277,
 				"members_only_one_side": 0
 			},
 			"path_strings": {
 				"declared": {
-					"build_tree": 269,
+					"build_tree": 0,
 					"zig": 707
 				},
 				"rebuilt": {
@@ -9966,8 +9435,8 @@
 	],
 	"evidence": "executed",
 	"host_inputs": {
-		"files": 1227,
-		"sha256": "sha256:88cca6af2fc02049b95057dcfd3e0bc202cf505ace9d826af3d01ca3cae07499"
+		"files": 736,
+		"sha256": "sha256:bafcf0ed9ad8f331ee7f4da970288bfa859e56e73b17b9bb6ee20f101db4d453"
 	},
 	"host_tools": [
 		{
@@ -9995,8 +9464,8 @@
 		{
 			"added": 0,
 			"changed": 0,
-			"entries_after": 21,
-			"entries_before": 21,
+			"entries_after": 46,
+			"entries_before": 46,
 			"files_naming_root": 0,
 			"location": "operator DerivedData",
 			"named_changes": [],
@@ -10018,7 +9487,7 @@
 		},
 		{
 			"added": 0,
-			"changed": 2,
+			"changed": 1,
 			"entries_after": 6,
 			"entries_before": 6,
 			"files_naming_root": 0,
@@ -10026,7 +9495,7 @@
 			"named_changes": [],
 			"present": true,
 			"removed": 0,
-			"written_files": 4
+			"written_files": 30
 		},
 		{
 			"added": 0,
@@ -10089,10 +9558,10 @@
 			"written_files": 0
 		},
 		{
-			"added": 1,
-			"changed": 8,
-			"entries_after": 369,
-			"entries_before": 368,
+			"added": 0,
+			"changed": 4,
+			"entries_after": 392,
+			"entries_before": 392,
 			"files_naming_root": 0,
 			"location": "per-user cache folder",
 			"named_changes": [
@@ -10101,7 +9570,7 @@
 			],
 			"present": true,
 			"removed": 0,
-			"written_files": 31
+			"written_files": 10
 		}
 	],
 	"isolation_failures": [],
@@ -10113,13 +9582,13 @@
 			"step": "host-tools"
 		},
 		{
-			"marker": "HEAD=89092a06114aab6269ec1fc1fb72efe8d3c35c51",
+			"marker": "HEAD=c1c90c7edb3b49738f3a5d96f319e240d87a3b00",
 			"product": null,
 			"sha256": null,
 			"step": "source"
 		},
 		{
-			"marker": "inputs=16 findings=0",
+			"marker": "inputs=5 findings=0",
 			"product": null,
 			"sha256": null,
 			"step": "inputs"
@@ -10143,7 +9612,7 @@
 			"step": "engine-build"
 		},
 		{
-			"marker": "RAN|tracked-build|stamped host inputs files=1227 scratch=none",
+			"marker": "RAN|tracked-build|stamped host inputs files=736 scratch=none",
 			"product": null,
 			"sha256": null,
 			"step": "host-build"
@@ -10158,5 +9627,5 @@
 	},
 	"unredirectable": "per-user cache folder",
 	"unregistered": "unregistered=0 remaining=0",
-	"vendored_pins_sha256": "e18a4fc016d60665c28935ec3f7cff4a9e88a66338e51f9a55503d3d01905201"
+	"vendored_pins_sha256": "6e093e87dddf4c03b4a9420f7c09f2943b84bbb3431cf81947279960f1e8ebc0"
 }

@@ -14,17 +14,6 @@
 			]
 		},
 		{
-			"change": "a file the declared resource list does not hold is added to the bundle",
-			"expected": "undeclared-resource",
-			"findings": [
-				"undeclared-resource Contents/Resources/rebuild-undeclared.txt"
-			],
-			"name": "undeclared-resource",
-			"reasons": [
-				"undeclared-resource"
-			]
-		},
-		{
 			"change": "a symlink to the worktree's engine mirror is added under the build products",
 			"expected": "symlink-leaves-root",
 			"findings": [
@@ -39,14 +28,13 @@
 			"change": "an incremental host build sets HEADER_SEARCH_PATHS to a folder in a reference root",
 			"expected": "absolute-path,search-path",
 			"findings": [
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/4b723d2cfcec369d37aa37819f6385c2.xcbuilddata/attachments/75198928aaf2239a131c25aea49aeec7",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/4b723d2cfcec369d37aa37819f6385c2.xcbuilddata/attachments/9e8d20c757ad1026d21ff53c18347080",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/4b723d2cfcec369d37aa37819f6385c2.xcbuilddata/attachments/c751bb7c5dcddfb9fd44144c13f52cda",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/4b723d2cfcec369d37aa37819f6385c2.xcbuilddata/build-request.json",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/4b723d2cfcec369d37aa37819f6385c2.xcbuilddata/manifest.json",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/4b723d2cfcec369d37aa37819f6385c2.xcbuilddata/task-store.msgpack",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/attachments/3eea2b275d5b9b268afc2bd2838f91af",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/attachments/9dfb3a60dd1dc6dc7fbeccbaf8aaf9bb",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/build-request.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/manifest.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/task-store.msgpack",
 				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/build.db",
-				"search-path host/dd/Build/Intermediates.noindex/XCBuildData/4b723d2cfcec369d37aa37819f6385c2.xcbuilddata/task-store.msgpack"
+				"search-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/task-store.msgpack"
 			],
 			"name": "build-setting-names-other-root",
 			"reasons": [
