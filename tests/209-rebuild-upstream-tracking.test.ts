@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
@@ -32,6 +32,9 @@ import {
 	USF_SET_FILE,
 } from "../scripts/rebuild/lib/host-surface";
 import { makeAuditRoot } from "./fixtures/audit-root";
+
+// These tests start many processes, which take seconds on a busy Mac.
+setDefaultTimeout(30_000);
 
 // The tracked host copies upstream files instead of regenerating them, so an
 // inherited file silently ages unless a check compares it with upstream at

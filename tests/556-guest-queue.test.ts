@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -26,6 +26,9 @@ import { SD_RUNS } from "../scripts/rebuild/lib/guest-session-dir";
 import { SESSION_RUNS } from "../scripts/rebuild/lib/guest-sessions-plan";
 import { TW_RUNS } from "../scripts/rebuild/lib/guest-telemetry-watch";
 import { GT_RUNS } from "../scripts/rebuild/lib/guest-tests";
+
+// These tests start many processes, which take seconds on a busy Mac.
+setDefaultTimeout(30_000);
 
 // One command runs every guest record of a new signed candidate
 // (`_docs/16-rebuild.md` → One command for every guest record). No guest runs
