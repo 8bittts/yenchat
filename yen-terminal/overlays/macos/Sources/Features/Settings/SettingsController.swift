@@ -875,18 +875,6 @@ final class SettingsController {
         DictationTranslationPreferences.normalizeLanguageIdentifier(identifier)
     }
 
-    static func validatedDictationTargetIdentifier(
-        currentIdentifier: String,
-        supportedIdentifiers: [String],
-        preferredIdentifier: String
-    ) -> String {
-        DictationTranslationPreferences.validatedTargetIdentifier(
-            currentIdentifier: currentIdentifier,
-            supportedIdentifiers: supportedIdentifiers,
-            preferredIdentifier: preferredIdentifier
-        )
-    }
-
     // MARK: - Private Properties
 
     private var configPath: String {
@@ -1274,7 +1262,7 @@ final class SettingsController {
             return
         }
 
-        let validated = Self.validatedDictationTargetIdentifier(
+        let validated = DictationTranslationPreferences.validatedTargetIdentifier(
             currentIdentifier: dictationTranslateTargetLanguageIdentifier,
             supportedIdentifiers: availableDictationTargetLanguages.map(\.identifier),
             preferredIdentifier: DictationTranslationPreferences.preferredTargetLanguageIdentifier
