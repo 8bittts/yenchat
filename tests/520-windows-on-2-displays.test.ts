@@ -26,6 +26,16 @@ function declaration(path: string, head: string): string {
 	return `${source.slice(start, end)}\n${indent}}\n`;
 }
 
+/** The shipped lines of a file from `from` up to `to`. */
+function lines(path: string, from: string, to: string): string {
+	const source = read(path);
+	const start = source.indexOf(from);
+	const end = source.indexOf(to, start);
+	expect(start, `${from} in ${path}`).toBeGreaterThan(0);
+	expect(end, `${to} in ${path}`).toBeGreaterThan(start);
+	return source.slice(start, end);
+}
+
 const displays = `
 import AppKit
 
@@ -68,6 +78,10 @@ class NSWindow {
     }
     func frameRect(forContentRect content: NSRect) -> NSRect {
         NSRect(x: content.minX, y: content.minY, width: content.width, height: content.height + 32)
+    }
+    func center() {
+        guard let area = screen?.visibleFrame else { return }
+        setFrameOrigin(NSPoint(x: area.midX - frame.width / 2, y: area.midY - frame.height / 2))
     }
     func cascadeTopLeft(from point: NSPoint) -> NSPoint {
         if point != .zero { setFrameTopLeftPoint(point) }
@@ -466,5 +480,87 @@ after("right-edge", .right, NSRect(x: 900, y: 0, width: 400, height: 1050))
 		"hidden 0,1130,1800,400",
 		"display-gone 0,730,1800,400",
 		"right-edge 1400,0,400,1130",
+	]);
+}, 300_000);
+
+const windowHelpers = () =>
+	declaration(
+		`${inherited}/Helpers/Extensions/NSWindow+Extension.swift`,
+		"func constrainToScreen(",
+	);
+const newWindowCode = `${terminal}/TerminalController.swift`;
+
+test("a pane dragged to another display keeps its size there", () => {
+	const output = run(
+		"drag-out",
+		[
+			placement(),
+			`extension NSWindow {
+    var yenIsEffectivelyFullscreen: Bool { false }
+${windowHelpers()}
+}
+final class Controller {
+    struct Config { let windowPositionX: Int16? = nil, windowPositionY: Int16? = nil }
+    let derivedConfig = Config(), window: NSWindow?
+    init(_ window: NSWindow) { self.window = window }
+    static func applyCascade(to: NSWindow, from: NSWindow?, hasFixedPos: Bool) {}
+    static func present(_ c: Controller, treeSize: CGSize?, position: NSPoint?) {
+        let parent: NSWindow? = nil
+${lines(newWindowCode, "            if let window = c.window {\n                // If we have a tree size", "        }\n\n        // Setup our undo")}
+    }
+}`,
+		],
+		`
+func dropped(_ name: String, _ size: CGSize, at position: NSPoint?) {
+    let controller = Controller(NSWindow(NSRect(x: 100, y: 100, width: 800, height: 632)))
+    Controller.present(controller, treeSize: size, position: position)
+    say(name, controller.window!.frame)
+}
+dropped("to-the-desk", CGSize(width: 1900, height: 700), at: NSPoint(x: -1910, y: 1000))
+dropped("near-its-edge", CGSize(width: 900, height: 700), at: NSPoint(x: -100, y: 1000))
+dropped("too-large-for-the-laptop", CGSize(width: 1900, height: 700), at: NSPoint(x: 50, y: 1000))
+dropped("not-dragged", CGSize(width: 900, height: 700), at: nil)
+`,
+	);
+	expect(output).toEqual([
+		"to-the-desk -1910,268,1900,732",
+		"near-its-edge -900,268,900,732",
+		"too-large-for-the-laptop 0,268,1800,732",
+		"not-dragged 100,0,900,732",
+	]);
+}, 300_000);
+
+test("a new full screen window fills the display of its parent", () => {
+	const output = run(
+		"full-screen",
+		[
+			`enum FullscreenMode { case native, nonNative, nonNativeVisibleMenu, nonNativePaddedNotch }
+extension NSWindow { var yenIsEffectivelyFullscreen: Bool { frame == desk.frame } }
+final class TerminalController {
+    struct Config { let windowFullscreen: FullscreenMode? }
+    struct App { let config: Config }
+    static var preferredParent: TerminalController?
+    var window: NSWindow?, isBackgroundOpaque = false, filled: NSScreen?
+    init(_ window: NSWindow) { self.window = window }
+    func toggleFullscreen(mode: FullscreenMode) { filled = window?.screen }
+    static func open(_ yen: App, withParent explicitParent: NSWindow?) -> NSScreen? {
+        let c = TerminalController(NSWindow(NSRect(x: 0, y: 0, width: 800, height: 632)))
+${lines(newWindowCode, "        let parent: NSWindow? = explicitParent", "        c.scheduleInitialPresentation {").replace("parent?.windowController as?", "nil as TerminalController? as?")}
+        return c.filled
+    }
+}`,
+		],
+		`
+let configured = TerminalController.App(config: .init(windowFullscreen: .native))
+let plain = TerminalController.App(config: .init(windowFullscreen: nil))
+say("full-screen-parent", TerminalController.open(plain, withParent: NSWindow(desk.frame)))
+say("full-screen-by-config", TerminalController.open(configured, withParent: NSWindow(NSRect(x: -1500, y: 200, width: 800, height: 600))))
+say("first-window", TerminalController.open(configured, withParent: nil))
+`,
+	);
+	expect(output).toEqual([
+		"full-screen-parent desk",
+		"full-screen-by-config desk",
+		"first-window laptop",
 	]);
 }, 300_000);
