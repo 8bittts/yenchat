@@ -28,42 +28,22 @@ enum DictationTranslationPreferences {
 
     static var preferredTargetLanguageIdentifier: String {
         let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
-        return normalizeLanguageIdentifier(preferred)
+        let minimal = Locale.Language(identifier: preferred).minimalIdentifier
+        return minimal.isEmpty ? "en" : minimal
     }
 
     static func normalizeLanguageIdentifier(_ rawValue: String?) -> String {
         let raw = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !raw.isEmpty else {
-            return fallbackLanguageIdentifier()
-        }
-
         let minimal = Locale.Language(identifier: raw).minimalIdentifier
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if minimal.isEmpty {
-            return fallbackLanguageIdentifier()
-        }
-        return minimal
+        return raw.isEmpty || minimal.isEmpty ? preferredTargetLanguageIdentifier : minimal
     }
 
+    /// The same language in the same script; the region does not matter. A name
+    /// without a script has the usual script of its language.
     static func isSameLanguage(_ lhs: String, _ rhs: String) -> Bool {
-        let normalizedLeft = normalizeLanguageIdentifier(lhs)
-        let normalizedRight = normalizeLanguageIdentifier(rhs)
-        guard let left = languageIdentity(for: normalizedLeft),
-              let right = languageIdentity(for: normalizedRight) else {
-            return false
-        }
-        guard left.languageCode == right.languageCode else { return false }
-
-        let leftScript = left.effectiveScript(
-            maximalIdentifier: Locale.Language(identifier: normalizedLeft).maximalIdentifier
-        )
-        let rightScript = right.effectiveScript(
-            maximalIdentifier: Locale.Language(identifier: normalizedRight).maximalIdentifier
-        )
-        if let leftScript, let rightScript, leftScript != rightScript {
-            return false
-        }
-        return true
+        let left = Locale.Language(identifier: normalizeLanguageIdentifier(lhs))
+        let right = Locale.Language(identifier: normalizeLanguageIdentifier(rhs))
+        return left.languageCode != nil && left.languageCode == right.languageCode && left.script == right.script
     }
 
     static func validatedTargetIdentifier(
@@ -78,28 +58,12 @@ enum DictationTranslationPreferences {
 
         let normalizedSupported = supported.map(normalizeLanguageIdentifier)
 
-        let normalizedCurrent = normalizeLanguageIdentifier(currentIdentifier)
-        if let exactCurrentIndex = normalizedSupported.firstIndex(of: normalizedCurrent) {
-            return supported[exactCurrentIndex]
+        for wanted in [currentIdentifier, preferredIdentifier].map(normalizeLanguageIdentifier) {
+            if let index = normalizedSupported.firstIndex(of: wanted)
+                ?? normalizedSupported.firstIndex(where: { isSameLanguage($0, wanted) }) {
+                return supported[index]
+            }
         }
-
-        if let languageMatchIndex = normalizedSupported.firstIndex(where: {
-            isSameLanguage($0, normalizedCurrent)
-        }) {
-            return supported[languageMatchIndex]
-        }
-
-        let normalizedPreferred = normalizeLanguageIdentifier(preferredIdentifier)
-        if let exactPreferredIndex = normalizedSupported.firstIndex(of: normalizedPreferred) {
-            return supported[exactPreferredIndex]
-        }
-
-        if let languageMatchIndex = normalizedSupported.firstIndex(where: {
-            isSameLanguage($0, normalizedPreferred)
-        }) {
-            return supported[languageMatchIndex]
-        }
-
         return supported[0]
     }
 
@@ -107,45 +71,6 @@ enum DictationTranslationPreferences {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return trimmed.replacingOccurrences(of: "_", with: "-")
-    }
-
-    private struct LanguageIdentity {
-        let languageCode: String
-        let scriptCode: String?
-
-        func effectiveScript(maximalIdentifier: String) -> String? {
-            if let scriptCode {
-                return scriptCode
-            }
-            let maximalComponents = Locale.Components(
-                identifier: maximalIdentifier.replacingOccurrences(of: "-", with: "_")
-            )
-            return maximalComponents.languageComponents.script?.identifier.lowercased()
-        }
-    }
-
-    private static func languageIdentity(for identifier: String) -> LanguageIdentity? {
-        let components = Locale.Components(
-            identifier: identifier.replacingOccurrences(of: "-", with: "_")
-        )
-        guard let languageCode = components.languageComponents.languageCode?.identifier.lowercased(),
-              !languageCode.isEmpty else {
-            return nil
-        }
-        let scriptCode = components.languageComponents.script?.identifier.lowercased()
-        return LanguageIdentity(
-            languageCode: languageCode,
-            scriptCode: scriptCode
-        )
-    }
-
-    private static func fallbackLanguageIdentifier() -> String {
-        let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
-        let minimal = Locale.Language(identifier: preferred).minimalIdentifier
-        if minimal.isEmpty {
-            return "en"
-        }
-        return minimal
     }
 }
 
