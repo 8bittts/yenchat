@@ -55,6 +55,8 @@ Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh -
 Publish mode follows `references/zip-publish.md` alone, which names each step it borrows from the other references.
 The plain command never publishes a rehearsed build: it updates, builds and signs another one, so Step D1 stops when a rehearsed version waits.
 
+**Two routes for a full run.** Step 1b runs `scripts/release-route.sh`. A new engine, Sparkle or signing change makes a candidate release: it is built, judged and rehearsed in the order of `_docs/16-rebuild.md`, and ships with `/update-yen publish`. Every other release takes the ordinary route through Steps 2 to 12, with no guest run.
+
 ## Phase Map
 
 | Phase | Steps | Reference | Scripts Called |
@@ -64,7 +66,7 @@ The plain command never publishes a rehearsed build: it updates, builds and sign
 | vendor update | V2 | `references/vendor-update.md` | `14-vendor.sh`, individual vendor scripts |
 | vendor audit | V3 | `references/vendor-audit.md` | 6-layer audit (Ghostty), layers 3-6 (others), vendor-output suites |
 | vendor commit | V4 | `references/vendor-commit.md` | git add/commit/push, vendor summary, upstream changelog |
-| preflight | 0-1 | `references/zip-preflight.md` | `manual/12-check-recent-crashes.sh`, `01-verify-release-target.sh`, `14-vendor.sh --check --release` |
+| preflight | 0-1 | `references/zip-preflight.md` | `manual/12-check-recent-crashes.sh`, `01-verify-release-target.sh`, `14-vendor.sh --check --release`, `release-route.sh` |
 | build | 2-5 | `references/zip-build.md` | `03-verify-components.sh` (teed), `build-release.sh`, `rebuild/20-baseline-capture.ts`, `rebuild/22-baseline-compare.ts`, `finalize-build.sh --no-upload`, `scripts/native/01-macos-smoke.sh` |
 | verify | 6-7 | `references/zip-verify.md` | `run-native-slice-if-needed.sh`, `manual/16-verify-applescript-if-needed.sh`, `finalize-build.sh --publish` (runs `05-detect-failures.sh` first), `07-stage-release.sh` |
 | publish (publish mode only) | P1-P5 | `references/zip-publish.md` | `rebuild/125-guest-rehearsal.ts`, `rebuild/09-signed-candidate.ts`, `finalize-build.sh --publish`, then Steps 7 to 12 |
