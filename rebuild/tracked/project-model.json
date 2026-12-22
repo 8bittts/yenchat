@@ -137,8 +137,28 @@
 						"from": "public/stable/version.json"
 					},
 					{
-						"at": "scripts/lib",
-						"from": "scripts/lib"
+						"at": "scripts/lib/build-thumb.sh",
+						"from": "scripts/lib/build-thumb.sh"
+					},
+					{
+						"at": "scripts/lib/bundle-resource-phases",
+						"from": "scripts/lib/bundle-resource-phases"
+					},
+					{
+						"at": "scripts/lib/json-utils.py",
+						"from": "scripts/lib/json-utils.py"
+					},
+					{
+						"at": "scripts/lib/python-utils.sh",
+						"from": "scripts/lib/python-utils.sh"
+					},
+					{
+						"at": "scripts/lib/shell-integration-files.sh",
+						"from": "scripts/lib/shell-integration-files.sh"
+					},
+					{
+						"at": "scripts/lib/version-utils.sh",
+						"from": "scripts/lib/version-utils.sh"
 					},
 					{
 						"at": "scripts/theme-contrast.js",
@@ -151,10 +171,6 @@
 					{
 						"at": "yen-terminal/customizations",
 						"from": "yen-terminal/customizations"
-					},
-					{
-						"at": "yen-terminal/ghostty/macos/Yen.icns",
-						"from": "yen-terminal/customizations/icons/Yen.icns"
 					},
 					{
 						"at": "yen-terminal/ghostty/zig-out/share",

@@ -3,7 +3,7 @@
 
 # Replace icon with pre-compiled version
 echo "  Replacing icon..."
-cp -f "$YEN_TERMINAL_DIR/ghostty/macos/Yen.icns" "$APP_PATH/Contents/Resources/YEN.icns"
+cp -f "$CUSTOMIZATIONS_DIR/icons/Yen.icns" "$APP_PATH/Contents/Resources/YEN.icns"
 chmod 644 "$APP_PATH/Contents/Resources/YEN.icns"
 
 # Bundle themes directory

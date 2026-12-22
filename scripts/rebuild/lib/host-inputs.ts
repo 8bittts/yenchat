@@ -30,8 +30,6 @@ export function stampFile(configuration: string): string {
 
 /** The phase script that runs the bundle driver through its view. */
 const BUNDLE_PHASE = "scripts/rebuild/lib/tracked-bundle.sh";
-/** Rebuild data helpers live in `scripts/lib/`, which the view links, but no build reads them. */
-const NOT_INPUT = /^scripts\/lib\/rebuild-[^/]*\.ts$/;
 
 interface Model {
 	bundle: { scripts: { view: { from: string }[] }[] };
@@ -78,9 +76,7 @@ export function hostInputs(root: string): HostInputs {
 	);
 	if (listed.status !== 0)
 		throw new Error(`git ls-files: ${listed.stderr.trim()}`);
-	const files = listed.stdout
-		.split("\0")
-		.filter((p) => p !== "" && !NOT_INPUT.test(p));
+	const files = listed.stdout.split("\0").filter((p) => p !== "");
 	if (files.length === 0)
 		throw new Error("no tracked host input; the digest would prove nothing");
 	return inputsDigest(files.map((p) => [p, entryDigest(join(root, p))]));

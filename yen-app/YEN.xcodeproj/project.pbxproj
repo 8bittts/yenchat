@@ -324,11 +324,15 @@
 				"$(SRCROOT)/../scripts/rebuild/lib/tracked-bundle.sh",
 				"$(SRCROOT)/../.git",
 				"$(SRCROOT)/../public/stable/version.json",
-				"$(SRCROOT)/../scripts/lib",
+				"$(SRCROOT)/../scripts/lib/build-thumb.sh",
+				"$(SRCROOT)/../scripts/lib/bundle-resource-phases",
+				"$(SRCROOT)/../scripts/lib/json-utils.py",
+				"$(SRCROOT)/../scripts/lib/python-utils.sh",
+				"$(SRCROOT)/../scripts/lib/shell-integration-files.sh",
+				"$(SRCROOT)/../scripts/lib/version-utils.sh",
 				"$(SRCROOT)/../scripts/theme-contrast.js",
 				"$(SRCROOT)/../yen-cli",
 				"$(SRCROOT)/../yen-terminal/customizations",
-				"$(SRCROOT)/../yen-terminal/customizations/icons/Yen.icns",
 				"$(SRCROOT)/../yen-terminal/ghostty/zig-out/share",
 				"$(SRCROOT)/../yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m",
 				"$(SRCROOT)/../yen-thumbcommon",
@@ -358,7 +362,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "exec /bin/bash \"$SRCROOT/../scripts/rebuild/lib/tracked-bundle.sh\" \\\n	'.git=.git' \\\n	'public/stable/version.json=public/stable/version.json' \\\n	'scripts/lib=scripts/lib' \\\n	'scripts/theme-contrast.js=scripts/theme-contrast.js' \\\n	'yen-cli=yen-cli' \\\n	'yen-terminal/customizations=yen-terminal/customizations' \\\n	'yen-terminal/ghostty/macos/Yen.icns=yen-terminal/customizations/icons/Yen.icns' \\\n	'yen-terminal/ghostty/zig-out/share=yen-terminal/ghostty/zig-out/share' \\\n	'yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m=yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m' \\\n	'yen-thumbcommon=yen-thumbcommon' \\\n	'yen-pdfthumb/build.sh=yen-pdfthumb/build.sh' \\\n	'yen-pdfthumb/main.swift=yen-pdfthumb/main.swift' \\\n	'yen-svgthumb/build.sh=yen-svgthumb/build.sh' \\\n	'yen-svgthumb/main.swift=yen-svgthumb/main.swift' \\\n	'yen-vidthumb/build.sh=yen-vidthumb/build.sh' \\\n	'yen-vidthumb/main.swift=yen-vidthumb/main.swift'\n";
+			shellScript = "exec /bin/bash \"$SRCROOT/../scripts/rebuild/lib/tracked-bundle.sh\" \\\n	'.git=.git' \\\n	'public/stable/version.json=public/stable/version.json' \\\n	'scripts/lib/build-thumb.sh=scripts/lib/build-thumb.sh' \\\n	'scripts/lib/bundle-resource-phases=scripts/lib/bundle-resource-phases' \\\n	'scripts/lib/json-utils.py=scripts/lib/json-utils.py' \\\n	'scripts/lib/python-utils.sh=scripts/lib/python-utils.sh' \\\n	'scripts/lib/shell-integration-files.sh=scripts/lib/shell-integration-files.sh' \\\n	'scripts/lib/version-utils.sh=scripts/lib/version-utils.sh' \\\n	'scripts/theme-contrast.js=scripts/theme-contrast.js' \\\n	'yen-cli=yen-cli' \\\n	'yen-terminal/customizations=yen-terminal/customizations' \\\n	'yen-terminal/ghostty/zig-out/share=yen-terminal/ghostty/zig-out/share' \\\n	'yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m=yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m' \\\n	'yen-thumbcommon=yen-thumbcommon' \\\n	'yen-pdfthumb/build.sh=yen-pdfthumb/build.sh' \\\n	'yen-pdfthumb/main.swift=yen-pdfthumb/main.swift' \\\n	'yen-svgthumb/build.sh=yen-svgthumb/build.sh' \\\n	'yen-svgthumb/main.swift=yen-svgthumb/main.swift' \\\n	'yen-vidthumb/build.sh=yen-vidthumb/build.sh' \\\n	'yen-vidthumb/main.swift=yen-vidthumb/main.swift'\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

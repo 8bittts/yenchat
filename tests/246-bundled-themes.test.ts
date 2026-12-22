@@ -63,8 +63,8 @@ function createFixture(names: string[]): Fixture {
 	const upstream = join(terminal, "ghostty/zig-out/share/yen/themes");
 	const resources = join(root, "YEN.app/Contents/Resources");
 	mkdirSync(upstream, { recursive: true });
-	mkdirSync(join(terminal, "ghostty/macos"), { recursive: true });
-	writeFileSync(join(terminal, "ghostty/macos/Yen.icns"), "icon");
+	mkdirSync(join(terminal, "customizations/icons"), { recursive: true });
+	writeFileSync(join(terminal, "customizations/icons/Yen.icns"), "icon");
 	for (const name of names) {
 		writeFileSync(join(upstream, name), themeText(name));
 	}
