@@ -1304,7 +1304,7 @@ struct SettingsConfigMergeTests {
                 "background-image-opacity = 0.45",
                 "background-image-position = center",
                 "background-image-repeat = true",
-                "font-size = 14",
+                "scrollback-limit = 4242",
             ].joined(separator: "\n")
         )
 
@@ -1313,7 +1313,7 @@ struct SettingsConfigMergeTests {
         #expect(!merged.contains("background-image-opacity ="))
         #expect(!merged.contains("background-image-position ="))
         #expect(!merged.contains("background-image-repeat ="))
-        #expect(merged.contains("font-size = 14"))
+        #expect(merged.contains("scrollback-limit = 4242"))
         #expect(merged.contains("# keep comment"))
     }
 

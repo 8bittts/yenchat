@@ -29,6 +29,13 @@ struct ClosedPaneReleaseTests {
         return (controller, [first, second, third])
     }
 
+    /// Suspends, because a nested run loop does not run what the app put on the main queue.
+    private static func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<80 where !condition() {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     @Test func focusMovesToAPaneThatStaysWhenTwoPanesCloseTogether() throws {
         let (controller, panes) = try threePanes()
 
@@ -38,13 +45,13 @@ struct ClosedPaneReleaseTests {
         #expect(controller.focusedSurface === panes[2])
     }
 
-    @Test func aClosedPaneDoesNotStayFocused() throws {
+    @Test func aClosedPaneDoesNotStayFocused() async throws {
         let (controller, panes) = try threePanes()
         panes[0].focusDidChange(true)
         try #require(panes[0].focused)
 
         controller.closeSurface(panes[0], withConfirmation: false)
-        RemoteContractFixtures.waitUntil { !panes[0].focused }
+        await Self.waitUntil { !panes[0].focused }
 
         #expect(!panes[0].focused)
     }
@@ -89,17 +96,17 @@ struct ClosedPaneReleaseTests {
         #expect(window.value(forKey: "_hasInvalidRestorableState") as? Bool == true)
     }
 
-    @Test func closedPanesAreReleasedOnceTheyCannotBeUndone() throws {
+    @Test func closedPanesAreReleasedOnceTheyCannotBeUndone() async throws {
         let controller = try threePanes().controller
         let window = try #require(controller.window)
         window.orderFront(nil)
         defer { window.orderOut(nil) }
-        RemoteContractFixtures.spin()
+        try await Task.sleep(for: .milliseconds(500))
 
         let closed = try closeFirstTwoPanes(of: controller)
-        RemoteContractFixtures.spin()
+        try await Task.sleep(for: .milliseconds(500))
         try #require(controller.undoManager).removeAllActions(withTarget: controller)
-        RemoteContractFixtures.waitUntil { closed.allSatisfy { $0.value == nil } }
+        await Self.waitUntil { closed.allSatisfy { $0.value == nil } }
 
         #expect(closed.map { $0.value == nil } == [true, true])
         #expect(window.firstResponder === controller.surfaceTree.first)

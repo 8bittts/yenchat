@@ -216,6 +216,7 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
+        try finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
 
@@ -262,6 +263,7 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
+        try finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
 
@@ -289,6 +291,7 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
+        try finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
 
@@ -323,6 +326,7 @@ struct LayoutPresetTests {
 
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
+        try finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
 
@@ -361,6 +365,7 @@ struct LayoutPresetTests {
         let foreignSurface = try #require(otherController.surfaceTree.first)
         let undoManager = try #require(controller.undoManager)
         let originalGroupsByEvent = undoManager.groupsByEvent
+        try finishEventGroup(of: undoManager)
         undoManager.groupsByEvent = false
         defer { undoManager.groupsByEvent = originalGroupsByEvent }
         _ = try #require(performUndoableAction(undoManager) {
@@ -416,6 +421,15 @@ struct LayoutPresetTests {
 
     private func requireAppDelegate() throws -> AppDelegate {
         try #require(NSApp.delegate as? AppDelegate)
+    }
+
+    /// All windows share one undo manager. AppKit opens a group per event and closes it
+    /// when the run loop turns; until then one undo takes back every step of this test.
+    private func finishEventGroup(of undoManager: UndoManager) throws {
+        for _ in 0..<50 where undoManager.groupingLevel > 0 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        try #require(undoManager.groupingLevel == 0)
     }
 
     private func performUndoableAction<T>(
