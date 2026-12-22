@@ -129,6 +129,9 @@ describe("the driver acts only on the copy", () => {
 		expect(calls).toHaveLength(3);
 		for (const call of calls) expect(call).toContain("...QUIET");
 		expect(all).toMatch(/QUIET = \[[^\]]*"UpdateHostKeys=no"/);
+		// The app of group 7 starts its own ssh, through the client that this names.
+		expect(all).toMatch(/exec \/usr\/bin\/ssh \$\{QUIET\.join\(" "\)\} "\$@"/);
+		expect(all).toMatch(/YEN_SSH_BIN: client,/);
 	});
 
 	test("the operator's ssh files are read for the comparison and never named elsewhere", () => {
