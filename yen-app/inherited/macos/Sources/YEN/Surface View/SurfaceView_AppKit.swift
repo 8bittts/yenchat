@@ -1359,12 +1359,11 @@ extension YEN {
         }
 
         static func shouldPerformYENMenuShortcutBeforeTerminalEncoding(
-            menuAction: Selector?,
             bindingFlags: YEN.Input.BindingFlags?,
             keySequenceIsEmpty: Bool,
             keyTablesAreEmpty: Bool
         ) -> Bool {
-            guard menuAction != nil, let bindingFlags,
+            guard let bindingFlags,
                   keySequenceIsEmpty,
                   keyTablesAreEmpty else {
                 return false
@@ -1405,10 +1404,7 @@ extension YEN {
                 return true
             }
 
-            let menuAction = appDelegate?.yenMenuActionSelector(for: event)
-
             if Self.shouldPerformYENMenuShortcutBeforeTerminalEncoding(
-                menuAction: menuAction,
                 bindingFlags: bindingFlags,
                 keySequenceIsEmpty: keySequence.isEmpty,
                 keyTablesAreEmpty: keyTables.isEmpty
@@ -1424,7 +1420,7 @@ extension YEN {
                    bindingFlags.contains(.performable),
                    bindingFlags.contains(.consumed),
                    let selector = Self.performableClipboardSelector(
-                    menuAction: menuAction,
+                    menuAction: appDelegate?.yenMenuActionSelector(for: event),
                     standardClipboardHasContents: NSPasteboard.general.hasOpinionatedStringContents(),
                     selectionClipboardHasContents: NSPasteboard.yenSelection.hasOpinionatedStringContents()
                    ) {

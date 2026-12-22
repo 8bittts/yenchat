@@ -155,72 +155,76 @@
 @@ -395 +402 @@
 -            self.surfaceModel = Ghostty.Surface(cSurface: surface)
 +            self.surfaceModel = YEN.Surface(cSurface: surface)
-@@ -441 +448 @@
+@@ -408,0 +416,3 @@
++            // A pane the user closed ends its persistent session; an app quit only detaches.
++            PersistentSessions.paneDidClose(self.id)
++
+@@ -441 +451 @@
 -            Ghostty.moveFocus(to: self)
 +            YEN.moveFocus(to: self)
-@@ -457,2 +464,2 @@
+@@ -457,2 +467,2 @@
 -            // Notify libghostty
 -            ghostty_surface_set_focus(surface, focused)
 +            // Notify libyen
 +            yen_surface_set_focus(surface, focused)
-@@ -483 +490 @@
+@@ -483 +493 @@
 -            // Ghostty wants to know the actual framebuffer size... It is very important
 +            // YEN wants to know the actual framebuffer size... It is very important
-@@ -497 +504 @@
+@@ -497 +507 @@
 -            ghostty_surface_set_size(surface, width, height)
 +            yen_surface_set_size(surface, width, height)
-@@ -500 +507 @@
+@@ -500 +510 @@
 -            let size = ghostty_surface_size(surface)
 +            let size = yen_surface_size(surface)
-@@ -509 +516 @@
+@@ -509 +519 @@
 -        func setCursorShape(_ shape: ghostty_action_mouse_shape_e) {
 +        func setCursorShape(_ shape: yen_action_mouse_shape_e) {
-@@ -511 +518 @@
+@@ -511 +521 @@
 -            case GHOSTTY_MOUSE_SHAPE_DEFAULT:
 +            case YEN_MOUSE_SHAPE_DEFAULT:
-@@ -514 +521 @@
+@@ -514 +524 @@
 -            case GHOSTTY_MOUSE_SHAPE_TEXT:
 +            case YEN_MOUSE_SHAPE_TEXT:
-@@ -517 +524 @@
+@@ -517 +527 @@
 -            case GHOSTTY_MOUSE_SHAPE_GRAB:
 +            case YEN_MOUSE_SHAPE_GRAB:
-@@ -520 +527 @@
+@@ -520 +530 @@
 -            case GHOSTTY_MOUSE_SHAPE_GRABBING:
 +            case YEN_MOUSE_SHAPE_GRABBING:
-@@ -523 +530 @@
+@@ -523 +533 @@
 -            case GHOSTTY_MOUSE_SHAPE_POINTER:
 +            case YEN_MOUSE_SHAPE_POINTER:
-@@ -526 +533 @@
+@@ -526 +536 @@
 -            case GHOSTTY_MOUSE_SHAPE_W_RESIZE:
 +            case YEN_MOUSE_SHAPE_W_RESIZE:
-@@ -529 +536 @@
+@@ -529 +539 @@
 -            case GHOSTTY_MOUSE_SHAPE_E_RESIZE:
 +            case YEN_MOUSE_SHAPE_E_RESIZE:
-@@ -532 +539 @@
+@@ -532 +542 @@
 -            case GHOSTTY_MOUSE_SHAPE_N_RESIZE:
 +            case YEN_MOUSE_SHAPE_N_RESIZE:
-@@ -535 +542 @@
+@@ -535 +545 @@
 -            case GHOSTTY_MOUSE_SHAPE_S_RESIZE:
 +            case YEN_MOUSE_SHAPE_S_RESIZE:
-@@ -538 +545 @@
+@@ -538 +548 @@
 -            case GHOSTTY_MOUSE_SHAPE_NS_RESIZE:
 +            case YEN_MOUSE_SHAPE_NS_RESIZE:
-@@ -541 +548 @@
+@@ -541 +551 @@
 -            case GHOSTTY_MOUSE_SHAPE_EW_RESIZE:
 +            case YEN_MOUSE_SHAPE_EW_RESIZE:
-@@ -544 +551 @@
+@@ -544 +554 @@
 -            case GHOSTTY_MOUSE_SHAPE_VERTICAL_TEXT:
 +            case YEN_MOUSE_SHAPE_VERTICAL_TEXT:
-@@ -547 +554 @@
+@@ -547 +557 @@
 -            case GHOSTTY_MOUSE_SHAPE_CONTEXT_MENU:
 +            case YEN_MOUSE_SHAPE_CONTEXT_MENU:
-@@ -550 +557 @@
+@@ -550 +560 @@
 -            case GHOSTTY_MOUSE_SHAPE_CROSSHAIR:
 +            case YEN_MOUSE_SHAPE_CROSSHAIR:
-@@ -553 +560 @@
+@@ -553 +563 @@
 -            case GHOSTTY_MOUSE_SHAPE_NOT_ALLOWED:
 +            case YEN_MOUSE_SHAPE_NOT_ALLOWED:
-@@ -691,9 +698,6 @@
+@@ -691,9 +701,6 @@
 -            // The clicked location in this window should be this view.
 -            guard
 -                let location = window.contentView?.convert(event.locationInWindow, from: nil)
@@ -236,57 +240,57 @@
 +                surfaceView: self,
 +                eventLocationInWindow: event.locationInWindow
 +            ) else { return event }
-@@ -744 +748 @@
+@@ -744 +751 @@
 -            guard let health = healthAny as? ghostty_action_renderer_health_e else { return }
 +            guard let health = healthAny as? yen_action_renderer_health_e else { return }
-@@ -746 +750 @@
+@@ -746 +753 @@
 -                self?.healthy = health == GHOSTTY_RENDERER_HEALTH_HEALTHY
 +                self?.healthy = health == YEN_RENDERER_HEALTH_HEALTHY
-@@ -750,2 +754,2 @@
+@@ -750,2 +757,2 @@
 -        @objc private func ghosttyDidContinueKeySequence(notification: SwiftUI.Notification) {
 -            guard let keyAny = notification.userInfo?[Ghostty.Notification.KeySequenceKey] else { return }
 +        @objc private func yenDidContinueKeySequence(notification: SwiftUI.Notification) {
 +            guard let keyAny = notification.userInfo?[YEN.Notification.KeySequenceKey] else { return }
-@@ -758 +762 @@
+@@ -758 +765 @@
 -        @objc private func ghosttyDidEndKeySequence(notification: SwiftUI.Notification) {
 +        @objc private func yenDidEndKeySequence(notification: SwiftUI.Notification) {
-@@ -764,2 +768,2 @@
+@@ -764,2 +771,2 @@
 -        @objc private func ghosttyDidChangeKeyTable(notification: SwiftUI.Notification) {
 -            guard let action = notification.userInfo?[Ghostty.Notification.KeyTableKey] as? Ghostty.Action.KeyTable else { return }
 +        @objc private func yenDidChangeKeyTable(notification: SwiftUI.Notification) {
 +            guard let action = notification.userInfo?[YEN.Notification.KeyTableKey] as? YEN.Action.KeyTable else { return }
-@@ -780 +784 @@
+@@ -780 +787 @@
 -        @objc private func ghosttyConfigDidChange(_ notification: SwiftUI.Notification) {
 +        @objc private func yenConfigDidChange(_ notification: SwiftUI.Notification) {
-@@ -783,2 +787,2 @@
+@@ -783,2 +790,2 @@
 -                SwiftUI.Notification.Name.GhosttyConfigChangeKey
 -            ] as? Ghostty.Config else { return }
 +                SwiftUI.Notification.Name.YENConfigChangeKey
 +            ] as? YEN.Config else { return }
-@@ -803 +807 @@
+@@ -803 +810 @@
 -        @objc private func ghosttyColorDidChange(_ notification: SwiftUI.Notification) {
 +        @objc private func yenColorDidChange(_ notification: SwiftUI.Notification) {
-@@ -805,2 +809,2 @@
+@@ -805,2 +812,2 @@
 -                SwiftUI.Notification.Name.GhosttyColorChangeKey
 -            ] as? Ghostty.Action.ColorChange else { return }
 +                SwiftUI.Notification.Name.YENColorChangeKey
 +            ] as? YEN.Action.ColorChange else { return }
-@@ -820 +824 @@
+@@ -820 +827 @@
 -        @objc private func ghosttyBellDidRing(_ notification: SwiftUI.Notification) {
 +        @objc private func yenBellDidRing(_ notification: SwiftUI.Notification) {
-@@ -828,2 +831,0 @@
+@@ -828,2 +834,0 @@
 -            guard let screen = window.screen else { return }
 -            guard let surface = self.surface else { return }
-@@ -831,4 +833 @@
+@@ -831,4 +836 @@
 -            // When the window changes screens, we need to update libghostty with the screen
 -            // ID. If vsync is enabled, this will be used with the CVDisplayLink to ensure
 -            // the proper refresh rate is going.
 -            ghostty_surface_set_display_id(surface, screen.displayID ?? 0)
 +            updateDisplayID()
-@@ -838 +837 @@
+@@ -838 +840 @@
 -            // Issue: https://github.com/ghostty-org/ghostty/issues/2731
 +            // Issue: https://github.com/yen-org/yen/issues/2731
-@@ -841,0 +841,12 @@
+@@ -841,0 +844,12 @@
 +        }
 +
 +        @objc private func didChangeScreenParameters(notification: SwiftUI.Notification) {
@@ -299,122 +303,122 @@
 +            guard let surface = self.surface, let window = self.window else { return }
 +            guard let displayID = (window.screen ?? NSScreen.main)?.displayID else { return }
 +            yen_surface_set_display_id(surface, displayID)
-@@ -845,0 +857,5 @@
+@@ -845,0 +860,5 @@
 +        override func viewDidMoveToWindow() {
 +            super.viewDidMoveToWindow()
 +            updateDisplayID()
 +        }
 +
-@@ -914 +930 @@
+@@ -914 +933 @@
 -            ghostty_surface_set_content_scale(surface, xScale, yScale)
 +            yen_surface_set_content_scale(surface, xScale, yScale)
-@@ -926,2 +942,2 @@
+@@ -926,2 +945,2 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
 -            ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, mods)
 +            let mods = YEN.yenMods(event.modifierFlags)
 +            yen_surface_mouse_button(surface, YEN_MOUSE_PRESS, YEN_MOUSE_LEFT, mods)
-@@ -943,2 +959,2 @@
+@@ -943,2 +962,2 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
 -            ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT, mods)
 +            let mods = YEN.yenMods(event.modifierFlags)
 +            yen_surface_mouse_button(surface, YEN_MOUSE_RELEASE, YEN_MOUSE_LEFT, mods)
-@@ -947 +963 @@
+@@ -947 +966 @@
 -            ghostty_surface_mouse_pressure(surface, 0, 0)
 +            yen_surface_mouse_pressure(surface, 0, 0)
-@@ -952,3 +968,3 @@
+@@ -952,3 +971,3 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
 -            let button = Ghostty.Input.MouseButton(fromNSEventButtonNumber: event.buttonNumber)
 -            ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_PRESS, button.cMouseButton, mods)
 +            let mods = YEN.yenMods(event.modifierFlags)
 +            let button = YEN.Input.MouseButton(fromNSEventButtonNumber: event.buttonNumber)
 +            yen_surface_mouse_button(surface, YEN_MOUSE_PRESS, button.cMouseButton, mods)
-@@ -959,3 +975,3 @@
+@@ -959,3 +978,3 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
 -            let button = Ghostty.Input.MouseButton(fromNSEventButtonNumber: event.buttonNumber)
 -            ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_RELEASE, button.cMouseButton, mods)
 +            let mods = YEN.yenMods(event.modifierFlags)
 +            let button = YEN.Input.MouseButton(fromNSEventButtonNumber: event.buttonNumber)
 +            yen_surface_mouse_button(surface, YEN_MOUSE_RELEASE, button.cMouseButton, mods)
-@@ -967,2 +983,2 @@
+@@ -967,2 +986,2 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
 -            if ghostty_surface_mouse_button(
 +            let mods = YEN.yenMods(event.modifierFlags)
 +            if yen_surface_mouse_button(
-@@ -970,2 +986,2 @@
+@@ -970,2 +989,2 @@
 -                GHOSTTY_MOUSE_PRESS,
 -                GHOSTTY_MOUSE_RIGHT,
 +                YEN_MOUSE_PRESS,
 +                YEN_MOUSE_RIGHT,
-@@ -985,2 +1001,2 @@
+@@ -985,2 +1004,2 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
 -            if ghostty_surface_mouse_button(
 +            let mods = YEN.yenMods(event.modifierFlags)
 +            if yen_surface_mouse_button(
-@@ -988,2 +1004,2 @@
+@@ -988,2 +1007,2 @@
 -                GHOSTTY_MOUSE_RELEASE,
 -                GHOSTTY_MOUSE_RIGHT,
 +                YEN_MOUSE_RELEASE,
 +                YEN_MOUSE_RIGHT,
-@@ -1013 +1029 @@
+@@ -1013 +1032 @@
 -            let mouseEvent = Ghostty.Input.MousePosEvent(
 +            let mouseEvent = YEN.Input.MousePosEvent(
-@@ -1034 +1050 @@
+@@ -1034 +1053 @@
 -            let mouseEvent = Ghostty.Input.MousePosEvent(
 +            let mouseEvent = YEN.Input.MousePosEvent(
-@@ -1049 +1065 @@
+@@ -1049 +1068 @@
 -            let mouseEvent = Ghostty.Input.MousePosEvent(
 +            let mouseEvent = YEN.Input.MousePosEvent(
-@@ -1059,0 +1076,2 @@
+@@ -1059,0 +1079,2 @@
 +               // The user is typing in a text field, such as an inline rename.
 +               (window.firstResponder as? NSText)?.isFieldEditor != true,
-@@ -1063 +1081 @@
+@@ -1063 +1084 @@
 -                Ghostty.moveFocus(to: self)
 +                YEN.moveFocus(to: self)
-@@ -1094 +1112 @@
+@@ -1094 +1115 @@
 -            let scrollEvent = Ghostty.Input.MouseScrollEvent(
 +            let scrollEvent = YEN.Input.MouseScrollEvent(
-@@ -1105 +1123 @@
+@@ -1105 +1126 @@
 -            // Notify Ghostty first. We do this because this will let Ghostty handle
 +            // Notify YEN first. We do this because this will let YEN handle
-@@ -1108 +1126 @@
+@@ -1108 +1129 @@
 -            ghostty_surface_mouse_pressure(surface, UInt32(event.stage), Double(event.pressure))
 +            yen_surface_mouse_pressure(surface, UInt32(event.stage), Double(event.pressure))
-@@ -1118 +1136 @@
+@@ -1118 +1139 @@
 -            guard UserDefaults.ghostty.bool(forKey: "com.apple.trackpad.forceClick") else { return }
 +            guard UserDefaults.yen.bool(forKey: "com.apple.trackpad.forceClick") else { return }
-@@ -1132,2 +1150,2 @@
+@@ -1132,2 +1153,2 @@
 -            let translationModsGhostty = Ghostty.eventModifierFlags(
 -                mods: ghostty_surface_key_translation_mods(
 +            let translationModsYEN = YEN.eventModifierFlags(
 +                mods: yen_surface_key_translation_mods(
-@@ -1135 +1153 @@
+@@ -1135 +1156 @@
 -                    Ghostty.ghosttyMods(event.modifierFlags)
 +                    YEN.yenMods(event.modifierFlags)
-@@ -1140 +1158 @@
+@@ -1140 +1161 @@
 -            // so we can't use translationModsGhostty directly. Instead, we just check
 +            // so we can't use translationModsYEN directly. Instead, we just check
-@@ -1144 +1162 @@
+@@ -1144 +1165 @@
 -                if translationModsGhostty.contains(flag) {
 +                if translationModsYEN.contains(flag) {
-@@ -1174 +1192 @@
+@@ -1174 +1195 @@
 -            let action = event.isARepeat ? GHOSTTY_ACTION_REPEAT : GHOSTTY_ACTION_PRESS
 +            let action = event.isARepeat ? YEN_ACTION_REPEAT : YEN_ACTION_PRESS
-@@ -1229 +1247 @@
+@@ -1229 +1250 @@
 -                    if Ghostty.SurfaceView.shouldSuppressComposingControlInput(
 +                    if YEN.SurfaceView.shouldSuppressComposingControlInput(
-@@ -1255 +1273 @@
+@@ -1255 +1276 @@
 -                    if Ghostty.SurfaceView.shouldSuppressComposingControlInput(
 +                    if YEN.SurfaceView.shouldSuppressComposingControlInput(
-@@ -1275 +1293 @@
+@@ -1275 +1296 @@
 -                if Ghostty.SurfaceView.shouldSuppressComposingControlInput(
 +                if YEN.SurfaceView.shouldSuppressComposingControlInput(
-@@ -1287 +1305 @@
+@@ -1287 +1308 @@
 -                    text: translationEvent.ghosttyCharacters,
 +                    text: translationEvent.yenCharacters,
-@@ -1294 +1312 @@
+@@ -1294 +1315 @@
 -            _ = keyAction(GHOSTTY_ACTION_RELEASE, event: event)
 +            _ = keyAction(YEN_ACTION_RELEASE, event: event)
-@@ -1324,0 +1343,34 @@
+@@ -1324,0 +1346,33 @@
 +        static func performableClipboardSelector(
 +            menuAction: Selector?,
 +            standardClipboardHasContents: @autoclosure () -> Bool,
@@ -434,12 +438,11 @@
 +        }
 +
 +        static func shouldPerformYENMenuShortcutBeforeTerminalEncoding(
-+            menuAction: Selector?,
 +            bindingFlags: YEN.Input.BindingFlags?,
 +            keySequenceIsEmpty: Bool,
 +            keyTablesAreEmpty: Bool
 +        ) -> Bool {
-+            guard menuAction != nil, let bindingFlags,
++            guard let bindingFlags,
 +                  keySequenceIsEmpty,
 +                  keyTablesAreEmpty else {
 +                return false
@@ -449,25 +452,22 @@
 +                bindingFlags.contains(.consumed)
 +        }
 +
-@@ -1343 +1395 @@
+@@ -1343 +1397 @@
 -                var ghosttyEvent = event.ghosttyKeyEvent(GHOSTTY_ACTION_PRESS)
 +                var yenEvent = event.yenKeyEvent(YEN_ACTION_PRESS)
-@@ -1345,2 +1397,2 @@
+@@ -1345,2 +1399,2 @@
 -                    ghosttyEvent.text = ptr
 -                    return surface.keyIsBinding(ghosttyEvent)
 +                    yenEvent.text = ptr
 +                    return surface.keyIsBinding(yenEvent)
-@@ -1349,0 +1402,18 @@
+@@ -1349,0 +1404,15 @@
 +            let appDelegate = NSApp.delegate as? AppDelegate
 +            if let directionalSplitAction = appDelegate?.directionalSplitSelector(for: event) {
 +                NSApp.sendAction(directionalSplitAction, to: self, from: nil)
 +                return true
 +            }
 +
-+            let menuAction = appDelegate?.yenMenuActionSelector(for: event)
-+
 +            if Self.shouldPerformYENMenuShortcutBeforeTerminalEncoding(
-+                menuAction: menuAction,
 +                bindingFlags: bindingFlags,
 +                keySequenceIsEmpty: keySequence.isEmpty,
 +                keyTablesAreEmpty: keyTables.isEmpty
@@ -476,14 +476,14 @@
 +                return true
 +            }
 +
-@@ -1352,6 +1421,0 @@
+@@ -1352,6 +1420,0 @@
 -                // Attempt to trigger a menu item for this key binding. We only do this if:
 -                //   - We're not in a key sequence or table (those are separate bindings)
 -                //   - The binding is NOT `all` (menu uses FirstResponder chain)
 -                //   - The binding is NOT `performable` (menu will always consume)
 -                //   - The binding is `consumed` (unconsumed bindings should pass through
 -                //     to the terminal, so we must not intercept them for the menu)
-@@ -1360,6 +1424,9 @@
+@@ -1360,6 +1423,9 @@
 -                   bindingFlags.isDisjoint(with: [.all, .performable]),
 -                   bindingFlags.contains(.consumed) {
 -                    if let appDelegate = NSApp.delegate as? AppDelegate,
@@ -493,13 +493,13 @@
 +                   bindingFlags.contains(.performable),
 +                   bindingFlags.contains(.consumed),
 +                   let selector = Self.performableClipboardSelector(
-+                    menuAction: menuAction,
++                    menuAction: appDelegate?.yenMenuActionSelector(for: event),
 +                    standardClipboardHasContents: NSPasteboard.general.hasOpinionatedStringContents(),
 +                    selectionClipboardHasContents: NSPasteboard.yenSelection.hasOpinionatedStringContents()
 +                   ) {
 +                    NSApp.sendAction(selector, to: self, from: nil)
 +                    return true
-@@ -1452,5 +1519,5 @@
+@@ -1452,5 +1518,5 @@
 -            case 0x39: mod = GHOSTTY_MODS_CAPS.rawValue
 -            case 0x38, 0x3C: mod = GHOSTTY_MODS_SHIFT.rawValue
 -            case 0x3B, 0x3E: mod = GHOSTTY_MODS_CTRL.rawValue
@@ -510,256 +510,256 @@
 +            case 0x3B, 0x3E: mod = YEN_MODS_CTRL.rawValue
 +            case 0x3A, 0x3D: mod = YEN_MODS_ALT.rawValue
 +            case 0x37, 0x36: mod = YEN_MODS_SUPER.rawValue
-@@ -1465 +1532 @@
+@@ -1465 +1531 @@
 -            let mods = Ghostty.ghosttyMods(event.modifierFlags)
 +            let mods = YEN.yenMods(event.modifierFlags)
-@@ -1468 +1535 @@
+@@ -1468 +1534 @@
 -            var action = GHOSTTY_ACTION_RELEASE
 +            var action = YEN_ACTION_RELEASE
-@@ -1489 +1556 @@
+@@ -1489 +1555 @@
 -                    action = GHOSTTY_ACTION_PRESS
 +                    action = YEN_ACTION_PRESS
-@@ -1497 +1564 @@
+@@ -1497 +1563 @@
 -            _ action: ghostty_input_action_e,
 +            _ action: yen_input_action_e,
-@@ -1505 +1572 @@
+@@ -1505 +1571 @@
 -            var key_ev = event.ghosttyKeyEvent(action, translationMods: translationEvent?.modifierFlags)
 +            var key_ev = event.yenKeyEvent(action, translationMods: translationEvent?.modifierFlags)
-@@ -1511 +1578 @@
+@@ -1511 +1577 @@
 -                    return ghostty_surface_key(surface, key_ev)
 +                    return yen_surface_key(surface, key_ev)
-@@ -1514 +1581 @@
+@@ -1514 +1580 @@
 -                return ghostty_surface_key(surface, key_ev)
 +                return yen_surface_key(surface, key_ev)
-@@ -1519 +1586 @@
+@@ -1519 +1585 @@
 -            guard let key = Ghostty.Input.Key(keyCode: event.keyCode) else { return false }
 +            guard let key = YEN.Input.Key(keyCode: event.keyCode) else { return false }
-@@ -1533 +1600 @@
+@@ -1533 +1599 @@
 -            _ action: ghostty_input_action_e,
 +            _ action: yen_input_action_e,
-@@ -1538 +1605 @@
+@@ -1538 +1604 @@
 -            var key_ev = ghostty_input_key_s()
 +            var key_ev = yen_input_key_s()
-@@ -1543,2 +1610,2 @@
+@@ -1543,2 +1609,2 @@
 -            key_ev.mods = GHOSTTY_MODS_NONE
 -            key_ev.consumed_mods = GHOSTTY_MODS_NONE
 +            key_ev.mods = YEN_MODS_NONE
 +            key_ev.consumed_mods = YEN_MODS_NONE
-@@ -1549 +1616 @@
+@@ -1549 +1615 @@
 -                return ghostty_surface_key(surface, key_ev)
 +                return yen_surface_key(surface, key_ev)
-@@ -1557,3 +1624,3 @@
+@@ -1557,3 +1623,3 @@
 -            var text = ghostty_text_s()
 -            guard ghostty_surface_quicklook_word(surface, &text) else { return super.quickLook(with: event) }
 -            defer { ghostty_surface_free_text(surface, &text) }
 +            var text = yen_text_s()
 +            guard yen_surface_quicklook_word(surface, &text) else { return super.quickLook(with: event) }
 +            defer { yen_surface_free_text(surface, &text) }
-@@ -1567,2 +1634,2 @@
+@@ -1567,2 +1633,2 @@
 -            if let fontRaw = ghostty_surface_quicklook_font(surface) {
 -                // Memory management here is wonky: ghostty_surface_quicklook_font
 +            if let fontRaw = yen_surface_quicklook_font(surface) {
 +                // Memory management here is wonky: yen_surface_quicklook_font
-@@ -1576 +1643 @@
+@@ -1576 +1642 @@
 -            // Ghostty coordinate system is top-left, convert to bottom-left for AppKit
 +            // YEN coordinate system is top-left, convert to bottom-left for AppKit
-@@ -1639 +1706 @@
+@@ -1639 +1705 @@
 -            item = menu.addItem(withTitle: "Close Split", action: #selector(closeSurface(_:)), keyEquivalent: "")
 +            item = menu.addItem(withTitle: "Close Pane", action: #selector(closeSurface(_:)), keyEquivalent: "")
-@@ -1651 +1718 @@
+@@ -1651 +1717 @@
 -            item = menu.addItem(withTitle: "Change Tab Title...", action: #selector(BaseTerminalController.changeTabTitle(_:)), keyEquivalent: "")
 +            item = menu.addItem(withTitle: "Rename Tab…", action: #selector(BaseTerminalController.changeTabTitle(_:)), keyEquivalent: "")
-@@ -1653 +1720 @@
+@@ -1653 +1719 @@
 -            item = menu.addItem(withTitle: "Change Terminal Title...", action: #selector(changeTitle(_:)), keyEquivalent: "")
 +            item = menu.addItem(withTitle: "Change Terminal Title…", action: #selector(changeTitle(_:)), keyEquivalent: "")
-@@ -1663 +1730 @@
+@@ -1663 +1729 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1671 +1738 @@
+@@ -1671 +1737 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1679 +1746 @@
+@@ -1679 +1745 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1687 +1754 @@
+@@ -1687 +1753 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1695 +1762 @@
+@@ -1695 +1761 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1703 +1770 @@
+@@ -1703 +1769 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1711 +1778 @@
+@@ -1711 +1777 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1719 +1786 @@
+@@ -1719 +1785 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1735 +1802 @@
+@@ -1735 +1801 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1743 +1810 @@
+@@ -1743 +1809 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1750 +1817 @@
+@@ -1750 +1816 @@
 -            ghostty_surface_split(surface, GHOSTTY_SPLIT_DIRECTION_RIGHT)
 +            yen_surface_split(surface, YEN_SPLIT_DIRECTION_RIGHT)
-@@ -1755 +1822 @@
+@@ -1755 +1821 @@
 -            ghostty_surface_split(surface, GHOSTTY_SPLIT_DIRECTION_LEFT)
 +            yen_surface_split(surface, YEN_SPLIT_DIRECTION_LEFT)
-@@ -1760 +1827 @@
+@@ -1760 +1826 @@
 -            ghostty_surface_split(surface, GHOSTTY_SPLIT_DIRECTION_DOWN)
 +            yen_surface_split(surface, YEN_SPLIT_DIRECTION_DOWN)
-@@ -1765 +1832 @@
+@@ -1765 +1831 @@
 -            ghostty_surface_split(surface, GHOSTTY_SPLIT_DIRECTION_UP)
 +            yen_surface_split(surface, YEN_SPLIT_DIRECTION_UP)
-@@ -1771 +1838 @@
+@@ -1771 +1837 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1779 +1846 @@
+@@ -1779 +1845 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1787 +1854 @@
+@@ -1787 +1853 @@
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
 +            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -1803 +1870 @@
+@@ -1803 +1869 @@
 -            content.categoryIdentifier = Ghostty.userNotificationCategory
 +            content.categoryIdentifier = YEN.userNotificationCategory
-@@ -1858 +1925 @@
+@@ -1858 +1924 @@
 -                Ghostty.moveFocus(to: self)
 +                YEN.moveFocus(to: self)
-@@ -1865 +1932 @@
+@@ -1865 +1931 @@
 -            let backgroundBlur: Ghostty.Config.BackgroundBlur
 +            let backgroundBlur: YEN.Config.BackgroundBlur
-@@ -1869 +1936 @@
+@@ -1869 +1935 @@
 -            let scrollbar: Ghostty.Config.Scrollbar
 +            let scrollbar: YEN.Config.Scrollbar
-@@ -1881 +1948 @@
+@@ -1881 +1947 @@
 -            init(_ config: Ghostty.Config) {
 +            init(_ config: YEN.Config) {
-@@ -1887 +1954 @@
+@@ -1887 +1953 @@
 -                self.windowAppearance = .init(ghosttyConfig: config)
 +                self.windowAppearance = .init(yenConfig: config)
-@@ -1902 +1969 @@
+@@ -1902 +1968 @@
 -            // Decoding uses the global Ghostty app
 +            // Decoding uses the global YEN app
-@@ -1905 +1972 @@
+@@ -1905 +1971 @@
 -                  let app = appDel.ghostty.app else {
 +                  let app = appDel.yen.app else {
-@@ -1911 +1978 @@
+@@ -1911 +1977 @@
 -            var config = Ghostty.SurfaceConfiguration()
 +            var config = YEN.SurfaceConfiguration()
-@@ -1940 +2007 @@
+@@ -1940 +2006 @@
 -extension Ghostty.SurfaceView {
 +extension YEN.SurfaceView {
-@@ -1943 +2010 @@
+@@ -1943 +2009 @@
 -        from previous: Ghostty.ClipboardConfirmationRequest?
 +        from previous: YEN.ClipboardConfirmationRequest?
-@@ -1952 +2019 @@
+@@ -1952 +2018 @@
 -extension Ghostty.SurfaceView: NSTextInputClient {
 +extension YEN.SurfaceView: NSTextInputClient {
-@@ -1965 +2032 @@
+@@ -1965 +2031 @@
 -        // Get our range from the Ghostty API. There is a race condition between getting the
 +        // Get our range from the YEN API. There is a race condition between getting the
-@@ -1968,3 +2035,3 @@
+@@ -1968,3 +2034,3 @@
 -        var text = ghostty_text_s()
 -        guard ghostty_surface_read_selection(surface, &text) else { return NSRange() }
 -        defer { ghostty_surface_free_text(surface, &text) }
 +        var text = yen_text_s()
 +        guard yen_surface_read_selection(surface, &text) else { return NSRange() }
 +        defer { yen_surface_free_text(surface, &text) }
-@@ -2007 +2074 @@
+@@ -2007 +2073 @@
 -        // Ghostty.logger.warning("pressure substring range=\(range) selectedRange=\(self.selectedRange())")
 +        // YEN.logger.warning("pressure substring range=\(range) selectedRange=\(self.selectedRange())")
-@@ -2019,3 +2086,3 @@
+@@ -2019,3 +2085,3 @@
 -        var text = ghostty_text_s()
 -        guard ghostty_surface_read_selection(surface, &text) else { return nil }
 -        defer { ghostty_surface_free_text(surface, &text) }
 +        var text = yen_text_s()
 +        guard yen_surface_read_selection(surface, &text) else { return nil }
 +        defer { yen_surface_free_text(surface, &text) }
-@@ -2028,2 +2095,2 @@
+@@ -2028,2 +2094,2 @@
 -        if let fontRaw = ghostty_surface_quicklook_font(surface) {
 -            // Memory management here is wonky: ghostty_surface_quicklook_font
 +        if let fontRaw = yen_surface_quicklook_font(surface) {
 +            // Memory management here is wonky: yen_surface_quicklook_font
-@@ -2049 +2116 @@
+@@ -2049 +2115 @@
 -        // Ghostty will tell us where it thinks an IME keyboard should render.
 +        // YEN will tell us where it thinks an IME keyboard should render.
-@@ -2061,2 +2128,2 @@
+@@ -2061,2 +2127,2 @@
 -            var text = ghostty_text_s()
 -            if ghostty_surface_read_selection(surface, &text) {
 +            var text = yen_text_s()
 +            if yen_surface_read_selection(surface, &text) {
-@@ -2069 +2136 @@
+@@ -2069 +2135 @@
 -                ghostty_surface_free_text(surface, &text)
 +                yen_surface_free_text(surface, &text)
-@@ -2071 +2138 @@
+@@ -2071 +2137 @@
 -                ghostty_surface_ime_point(surface, &x, &y, &width, &height)
 +                yen_surface_ime_point(surface, &x, &y, &width, &height)
-@@ -2074 +2141 @@
+@@ -2074 +2140 @@
 -            ghostty_surface_ime_point(surface, &x, &y, &width, &height)
 +            yen_surface_ime_point(surface, &x, &y, &width, &height)
-@@ -2083 +2150 @@
+@@ -2083 +2149 @@
 -        // Ghostty coordinates are in top-left (0, 0) so we have to convert to
 +        // YEN coordinates are in top-left (0, 0) so we have to convert to
-@@ -2144 +2211 @@
+@@ -2144 +2210 @@
 -            _ = committedTextAction(GHOSTTY_ACTION_PRESS, text: chars)
 +            _ = committedTextAction(YEN_ACTION_PRESS, text: chars)
-@@ -2161 +2228 @@
+@@ -2161 +2227 @@
 -    /// Sync the preedit state based on the markedText value to libghostty
 +    /// Sync the preedit state based on the markedText value to libyen
-@@ -2171 +2238 @@
+@@ -2171 +2237 @@
 -                    ghostty_surface_preedit(surface, ptr, UInt(len - 1))
 +                    yen_surface_preedit(surface, ptr, UInt(len - 1))
-@@ -2177 +2244 @@
+@@ -2177 +2243 @@
 -            ghostty_surface_preedit(surface, nil, 0)
 +            yen_surface_preedit(surface, nil, 0)
-@@ -2201 +2268 @@
+@@ -2201 +2267 @@
 -extension Ghostty.SurfaceView: NSServicesMenuRequestor {
 +extension YEN.SurfaceView: NSServicesMenuRequestor {
-@@ -2232 +2299 @@
+@@ -2232 +2298 @@
 -            // performance hits because `ghostty_surface_has_selection` isn't free.
 +            // performance hits because `yen_surface_has_selection` isn't free.
-@@ -2234 +2301 @@
+@@ -2234 +2300 @@
 -                guard let surface, ghostty_surface_has_selection(surface) else {
 +                guard let surface, yen_surface_has_selection(surface) else {
-@@ -2252,3 +2319,3 @@
+@@ -2252,3 +2318,3 @@
 -        var text = ghostty_text_s()
 -        guard ghostty_surface_read_selection(surface, &text) else { return false }
 -        defer { ghostty_surface_free_text(surface, &text) }
 +        var text = yen_text_s()
 +        guard yen_surface_read_selection(surface, &text) else { return false }
 +        defer { yen_surface_free_text(surface, &text) }
-@@ -2269 +2336 @@
+@@ -2269 +2335 @@
 -            ghostty_surface_text(surface, ptr, UInt(len - 1))
 +            yen_surface_text(surface, ptr, UInt(len - 1))
-@@ -2278 +2345 @@
+@@ -2278 +2344 @@
 -extension Ghostty.SurfaceView: NSMenuItemValidation {
 +extension YEN.SurfaceView: NSMenuItemValidation {
-@@ -2282,3 +2349,2 @@
+@@ -2282,3 +2348,2 @@
 -            let pb = NSPasteboard.ghosttySelection
 -            guard let str = pb.getOpinionatedStringContents() else { return false }
 -            return !str.isEmpty
 +            let pb = NSPasteboard.yenSelection
 +            return pb.hasOpinionatedStringContents()
-@@ -2309 +2375 @@
+@@ -2309 +2374 @@
 -extension Ghostty.SurfaceView {
 +extension YEN.SurfaceView {
-@@ -2349 +2415 @@
+@@ -2349 +2414 @@
 -extension Ghostty.SurfaceView {
 +extension YEN.SurfaceView {
-@@ -2386,3 +2452,3 @@
+@@ -2386,3 +2451,3 @@
 -        var text = ghostty_text_s()
 -        guard ghostty_surface_read_selection(surface, &text) else { return nil }
 -        defer { ghostty_surface_free_text(surface, &text) }
 +        var text = yen_text_s()
 +        guard yen_surface_read_selection(surface, &text) else { return nil }
 +        defer { yen_surface_free_text(surface, &text) }
-@@ -2427 +2493 @@
+@@ -2427 +2492 @@
 -    /// this to copy styling information as well but we need to augment Ghostty core to
 +    /// this to copy styling information as well but we need to augment YEN core to
-@@ -2438 +2504 @@
+@@ -2438 +2503 @@
 -        if let fontRaw = ghostty_surface_quicklook_font(surface) {
 +        if let fontRaw = yen_surface_quicklook_font(surface) {

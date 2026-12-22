@@ -72,19 +72,16 @@ struct TerminalClipboardShortcutTests {
 
     @Test func nonFixedMenuShortcutStillRequiresConsumedTerminalBinding() {
         #expect(!YEN.SurfaceView.shouldPerformYENMenuShortcutBeforeTerminalEncoding(
-            menuAction: #selector(YEN.SurfaceView.copy(_:)),
             bindingFlags: nil,
             keySequenceIsEmpty: true,
             keyTablesAreEmpty: true
         ))
         #expect(YEN.SurfaceView.shouldPerformYENMenuShortcutBeforeTerminalEncoding(
-            menuAction: #selector(YEN.SurfaceView.copy(_:)),
             bindingFlags: [.consumed],
             keySequenceIsEmpty: true,
             keyTablesAreEmpty: true
         ))
         #expect(!YEN.SurfaceView.shouldPerformYENMenuShortcutBeforeTerminalEncoding(
-            menuAction: #selector(YEN.SurfaceView.copy(_:)),
             bindingFlags: [.consumed, .performable],
             keySequenceIsEmpty: true,
             keyTablesAreEmpty: true
