@@ -95,15 +95,12 @@ describe("command builders refuse unsafe names", () => {
 		).toThrow();
 		const argv = (values: Record<string, string>) => (name: string) =>
 			values[name];
-		const base = { "--run-id": "r1", "--fixture": "fresh", "--sessions": "on" };
+		const base = { "--run-id": "r1", "--fixture": "fresh" };
 		expect(() =>
 			parseParams(argv({ ...base, "--run-id": "R 1" }), []),
 		).toThrow();
 		expect(() =>
 			parseParams(argv({ ...base, "--fixture": "home" }), []),
-		).toThrow();
-		expect(() =>
-			parseParams(argv({ ...base, "--sessions": "yes" }), []),
 		).toThrow();
 		expect(() => parseParams(argv(base), ["command = $(id)"])).toThrow();
 		expect(() =>
@@ -385,7 +382,7 @@ describe("a guest run always removes its clone", () => {
 				process.execPath,
 				"-e",
 				`const { pushFixture } = await import(${JSON.stringify(runner)});
-				const ctx = { target: "dev@build-host", clone: "yen-run-t1", work: ${JSON.stringify(dir)}, steps: [], params: { runId: "t1", fixture: "current", config: [] } };
+				const ctx = { target: "dev@build-host", clone: "yen-run-t1", work: ${JSON.stringify(dir)}, steps: [], params: { fixture: "current", config: [] } };
 				for (const _ of [1, 2]) try { pushFixture(ctx); } catch (e) { console.log(e.message); }`,
 			],
 			{ env: stubSsh(dir), stderr: "pipe" },

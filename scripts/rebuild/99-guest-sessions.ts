@@ -693,8 +693,7 @@ function runCase(forbid: string[]): void {
 		needs && tar ? builtFromTar(REPO_ROOT, tar, join(scratch, "built")) : null;
 	const pins = readPins(REPO_ROOT);
 	const params = parseParams(
-		(flag) =>
-			({ "--run-id": name, "--fixture": "fresh", "--sessions": "on" })[flag],
+		(flag) => ({ "--run-id": name, "--fixture": "fresh" })[flag],
 		[],
 	);
 	const waited = waitIdle(target);

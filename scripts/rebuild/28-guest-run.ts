@@ -1,7 +1,7 @@
 // The steps every guest run shares: clone the stopped guest baseline, boot the
-// clone, run numbered steps in it over SSH, push files and the checkout's CLI,
-// install the pinned 1.313 release from its verified DMG, and always stop and
-// delete the clone. Every step prints a marker; a missing marker fails the run.
+// clone, run named steps in it over SSH, push files, install a release from its
+// verified DMG, and always stop and delete the clone. Every step prints a
+// marker; a missing marker fails the run.
 // The runs that import it name their own app and write their own records.
 
 import { spawnSync } from "node:child_process";
@@ -30,19 +30,18 @@ import {
 } from "./lib/guest-run";
 import { stageCandidateScript, stageReleaseScript } from "./lib/guest-survival";
 import type { Pins } from "./lib/guest-survival-check";
-import { REPO_ROOT } from "./lib/host";
+import { freshDir, REPO_ROOT } from "./lib/host";
 import { watchSignals } from "./lib/interrupt";
 import { buildFixture } from "./lib/upgrade-fixture";
 
-export const FIXTURES = ["fresh", "current"] as const;
-export type FixtureName = (typeof FIXTURES)[number];
+const FIXTURES = ["fresh", "current"] as const;
+type FixtureName = (typeof FIXTURES)[number];
 /** The config lines every fixture run appends: the fixture's shell and no update check. */
-export const FIXTURE_OVERLAY = ["command = /bin/zsh", "auto-update = off"];
+const FIXTURE_OVERLAY = ["command = /bin/zsh", "auto-update = off"];
 
 export interface RunParams {
 	runId: string;
 	fixture: FixtureName;
-	sessions: boolean;
 	app: {
 		kind: "url" | "file";
 		source: string;
@@ -53,7 +52,7 @@ export interface RunParams {
 }
 
 /** A run id is a short lowercase name; it becomes the clone name and a file name. */
-export function validRunId(id: string): boolean {
+function validRunId(id: string): boolean {
 	return /^[a-z0-9][a-z0-9-]{1,30}$/.test(id);
 }
 
@@ -62,11 +61,6 @@ export function cloneName(runId: string): string {
 	if (!validRunId(runId) || !validInstanceName(name))
 		throw new Error("unsafe run id");
 	return name;
-}
-
-/** The config lines a run writes: the fixture overlay for a fixture home, then the extra lines. */
-export function overlayLines(fixture: FixtureName, extra: string[]): string[] {
-	return [...(fixture === "fresh" ? [] : FIXTURE_OVERLAY), ...extra];
 }
 
 function referenceApp(): RunParams["app"] {
@@ -117,9 +111,6 @@ export function parseParams(
 	const fixture = argv("--fixture") as FixtureName;
 	if (!FIXTURES.includes(fixture))
 		throw new Error("--fixture must be fresh or current");
-	const sessions = argv("--sessions");
-	if (sessions !== "on" && sessions !== "off")
-		throw new Error("--sessions must be on or off");
 	const app = appFrom(argv);
 	for (const line of config) {
 		if (!/^[a-z-]+ = [A-Za-z0-9/._-]+$/.test(line))
@@ -128,7 +119,6 @@ export function parseParams(
 	return {
 		runId,
 		fixture,
-		sessions: sessions === "on",
 		app,
 		config,
 	};
@@ -191,7 +181,7 @@ export function push(
 }
 
 function buildFixtureTar(work: string): { tar: Buffer; buildPath: string } {
-	const buildPath = join(work, "fixture-current");
+	const buildPath = freshDir(work, "fixture");
 	buildFixture(buildPath, blockSwift(REPO_ROOT));
 	const tar = spawnSync("tar", ["-czf", "-", "-C", buildPath, "."], {
 		maxBuffer: 256 * 1024 * 1024,
@@ -209,27 +199,29 @@ export interface Context {
 	steps: Step[];
 }
 
-export function pushFixture(ctx: Context): Record<string, unknown> {
+/** Give the clone the run's home: the synthetic one with its config lines, or the lines alone in a fresh one. */
+export function pushFixture(ctx: Context): void {
 	const { target, clone, params, work, steps } = ctx;
 	if (params.fixture === "fresh") {
 		if (params.config.length > 0) {
 			step(steps, target, clone, "config", configOnlyScript(params.config));
 		}
-		return { variant: "fresh", overlay: params.config };
+		return;
 	}
-	const { tar, buildPath } = buildFixtureTar(join(work, params.runId));
+	const { tar, buildPath } = buildFixtureTar(work);
 	push(target, clone, tar, "fixture.tgz");
-	const overlay = overlayLines(params.fixture, params.config);
 	const kv = step(
 		steps,
 		target,
 		clone,
 		"fixture",
-		fixtureScript(buildPath, sha256(tar), overlay),
+		fixtureScript(buildPath, sha256(tar), [
+			...FIXTURE_OVERLAY,
+			...params.config,
+		]),
 	);
 	if (kv.get("fixture_build_path_left") !== "0")
 		throw new Error("fixture build path left in the guest copy");
-	return { variant: "current", overlay };
 }
 
 function configOnlyScript(lines: string[]): string {

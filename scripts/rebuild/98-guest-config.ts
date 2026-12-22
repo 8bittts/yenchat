@@ -122,8 +122,7 @@ function runConfig(forbid: string[]): void {
 	const built = builtFromTar(REPO_ROOT, tar, join(scratch, "built"));
 	const pins = readPins(REPO_ROOT);
 	const params = parseParams(
-		(flag) =>
-			({ "--run-id": RUN, "--fixture": "fresh", "--sessions": "off" })[flag],
+		(flag) => ({ "--run-id": RUN, "--fixture": "fresh" })[flag],
 		[],
 	);
 	const waited = waitIdle(target);
