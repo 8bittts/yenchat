@@ -749,6 +749,7 @@ The command can end with a `fatal` line about the `running` status; go on when t
 - If you see `NOT TRUSTED` or another dialog, write it down, cancel, and stop here.
 
 `125 --base finish --ssh <target>` then checks the trust and stops the guest; it fails while macOS does not trust the certificate or TextEdit still runs.
+If it ends with `ETIMEDOUT`, the guest halted without powering off: run `lima stop --force yen-rh-base`, then `--base finish` again.
 Delete the base after the release:
 
 ```bash
