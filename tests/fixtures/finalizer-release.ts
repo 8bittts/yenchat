@@ -31,6 +31,8 @@ export const PHASES = "scripts/lib/finalize-build-phases";
 const FINALIZE = "yen-terminal/customizations/finalize-build.sh";
 export const GENERATOR = "yen-terminal/customizations/generate-appcast.sh";
 export const DELTA = "YEN9001-9000.delta";
+/** The folder of a run with --no-upload lies outside every checkout. */
+export const OUT = "../out";
 export const IMAGE = "image of 9.001\n";
 
 // A key made for this run signs in place of the release key.
@@ -88,7 +90,7 @@ exit 0`,
 		`echo "curl $*" >> '${at("calls")}'
 case "$*" in
 	*http_code*) printf 200 ;;
-	*-sIL*) echo "content-length: $(stat -f%z "$(find '${at("tmp")}' -name "$(basename "$2")")")" ;;
+	*-sIL*) echo "content-length: $(stat -f%z "$(find '${at("tmp")}' -name "$(basename "$2")" | head -1)")" ;;
 esac`,
 	);
 	tool("bin/xcrun", "echo history");
@@ -125,8 +127,10 @@ XML`,
 
 /** Make the checkout; call it before each test, from the test file itself. */
 export function makeRelease() {
-	root = realpathSync(mkdtempSync(join(tmpdir(), "yen-no-upload-")));
-	temps.push(root);
+	const temp = realpathSync(mkdtempSync(join(tmpdir(), "yen-no-upload-")));
+	temps.push(temp);
+	root = join(temp, "checkout");
+	mkdirSync(root);
 	for (const path of [
 		"scripts/lib",
 		"scripts/release/check-feed.ts",
@@ -197,11 +201,13 @@ export const environment = (extra: Record<string, string> = {}) => ({
 	YEN_ZIP_NOTIFY: "off",
 	...extra,
 });
-export function finalize(...args: string[]) {
+export const finalize = (...args: string[]) => finalizeWith({}, ...args);
+/** A run whose caller exported these variables. */
+export function finalizeWith(env: Record<string, string>, ...args: string[]) {
 	const r = spawnSync(
 		"/bin/bash",
 		[at(FINALIZE), "--app", at(APP), "--commit", commit, ...args],
-		{ cwd: root, encoding: "utf8", env: environment() },
+		{ cwd: root, encoding: "utf8", env: environment(env) },
 	);
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }

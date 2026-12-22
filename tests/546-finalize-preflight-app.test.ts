@@ -93,6 +93,7 @@ beforeEach(() => {
 		"scripts/lib",
 		"yen-cli/lib",
 		"yen-terminal/customizations/finalize-build.sh",
+		"yen-terminal/customizations/generate-appcast.sh",
 		"yen-app/inherited/macos/YEN.entitlements",
 	]) {
 		mkdirSync(dirname(at(path)), { recursive: true });
@@ -119,6 +120,8 @@ beforeEach(() => {
 	// The compiled files of a real app; their own tests cover these checks.
 	put("scripts/lib/verify-macos-floor.sh", "exit 0\n");
 	put("scripts/12-verify-vendor-audit.sh", 'echo "audited $1 $2"\n');
+	// tests/551 judges the files; the stand-in phases make none.
+	put("scripts/release/check-feed.ts", "");
 	put("bin/gh", '#!/bin/bash\n[ "$1" = api ] && exit 0\nexit 9\n', 0o755);
 	put("bin/xcrun", "#!/bin/bash\necho history\n", 0o755);
 	put("tools/sparkle/bin/generate_keys", `#!/bin/bash\necho '${KEY}'\n`, 0o755);

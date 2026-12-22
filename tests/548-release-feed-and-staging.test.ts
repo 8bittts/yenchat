@@ -229,6 +229,16 @@ describe("the release commit", () => {
 		expect(git("diff", "--cached", "--name-only")).toEqual([""]);
 	});
 
+	test("is not staged without its checksum, and keeps the index as it was", () => {
+		put("public/stable/yen-9000.dmg.sha256", "old\n");
+		git("add", "public/stable/yen-9000.dmg.sha256");
+		git("commit", "-qm", "the live release");
+		releaseFiles();
+		rmSync(at("public/stable/yen-9001.dmg.sha256"));
+		expect(run("scripts/07-stage-release.sh").status).toBe(1);
+		expect(git("diff", "--cached", "--name-only")).toEqual([""]);
+	});
+
 	test("needs no version file that an earlier commit holds", () => {
 		git("commit", "-qam", "version");
 		releaseFiles();

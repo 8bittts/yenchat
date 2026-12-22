@@ -365,7 +365,9 @@ const finalizeRoot = join(repoRoot, "scripts/lib/finalize-build-phases");
 
 function installFinalizer(root: string) {
 	copy(root, "yen-terminal/customizations/finalize-build.sh");
+	copy(root, "yen-terminal/customizations/generate-appcast.sh");
 	copy(root, "scripts/lib/finalize-cleanup.sh");
+	write(join(root, "scripts/release/check-feed.ts"), "");
 	write(join(root, "package.json"), "{}\n");
 	write(
 		join(root, "scripts/lib/zip-notify.sh"),

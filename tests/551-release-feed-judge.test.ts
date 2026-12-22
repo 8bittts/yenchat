@@ -21,6 +21,7 @@ import {
 	environment,
 	finalize,
 	makeRelease,
+	OUT,
 	removeReleases,
 	repoRoot,
 } from "./fixtures/finalizer-release";
@@ -29,11 +30,11 @@ setDefaultTimeout(180_000);
 afterAll(removeReleases);
 beforeAll(() => {
 	makeRelease();
-	const r = finalize("--no-upload", at("out"));
+	const r = finalize("--no-upload", at(OUT));
 	expect(r.status, r.out).toBe(0);
 });
 
-const FEED = "out/appcast.xml";
+const FEED = `${OUT}/appcast.xml`;
 function changed<T>(
 	path: string,
 	change: (text: string) => string,
@@ -60,7 +61,7 @@ const judge = () =>
 	run([
 		process.execPath,
 		join(repoRoot, "scripts/release/check-feed.ts"),
-		at("out"),
+		at(OUT),
 		at(APP),
 	]);
 
@@ -110,9 +111,23 @@ describe("the judge of a feed", () => {
 		expect(r.status).toBe(1);
 	});
 
+	test("refuses another checksum, and version files that changed", () => {
+		const cases = [
+			["yen-9001.dmg.sha256", "yen-9001.dmg.sha256 is not the digest"],
+			["version.json", "version.sig is not the signature of version.json"],
+			["version.sig", "version.sig is not the signature of version.json"],
+		] as const;
+		for (const [name, reason] of cases) {
+			const other = name === "version.json" ? "Short line" : /^./;
+			const r = changed(`${OUT}/${name}`, (t) => t.replace(other, "0"), judge);
+			expect(r.out, name).toContain(reason);
+			expect(r.status).toBe(1);
+		}
+	});
+
 	test("refuses a delta or an image with changed bytes", () => {
 		for (const name of [DELTA, "yen-9001.dmg"]) {
-			const r = changed(`out/${name}`, (t) => t.replace(/^./, "X"), judge);
+			const r = changed(`${OUT}/${name}`, (t) => t.replace(/^./, "X"), judge);
 			expect(r.out).toContain(`the signature of ${name} is not by the key`);
 			expect(r.status).toBe(1);
 		}
@@ -138,7 +153,7 @@ describe("05-detect-failures.sh --release-dir", () => {
 
 	test("reads the release files of the folder and not of public/stable", () => {
 		expect(detect()).toContain("DMG checksum not found");
-		const out = detect("--release-dir", at("out"));
+		const out = detect("--release-dir", at(OUT));
 		expect(out).toContain("RECEIPT gate=05-detect-failures");
 		for (const issue of [
 			"DMG checksum",
@@ -154,7 +169,7 @@ describe("05-detect-failures.sh --release-dir", () => {
 
 	test("fails on a wrong feed", () => {
 		const [, change, reason] = WRONG[3] ?? ["", (f: string) => f, ""];
-		const out = changed(FEED, change, () => detect("--release-dir", at("out")));
+		const out = changed(FEED, change, () => detect("--release-dir", at(OUT)));
 		expect(out).toContain(`Appcast: `);
 		expect(out).toContain(reason);
 	});

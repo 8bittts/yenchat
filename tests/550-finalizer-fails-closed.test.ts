@@ -21,6 +21,7 @@ import {
 	finalize,
 	GENERATOR,
 	makeRelease,
+	OUT,
 	PHASES,
 	put,
 	removeReleases,
@@ -149,7 +150,7 @@ test("a commit that GitHub does not have stops the run before it signs", () => {
 		0o755,
 	);
 	expect(stops("is not on GitHub")).not.toContain("Computing checksum");
-	expect(finalize("--no-upload", at("out")).status).toBe(0);
+	expect(finalize("--no-upload", at(OUT)).status).toBe(0);
 });
 
 describe("a script that does not parse stops the run", () => {
@@ -158,9 +159,86 @@ describe("a script that does not parse stops the run", () => {
 		expect(stops("07-upload.sh")).not.toContain("RAN|host-app-commit");
 	});
 
+	test("when it is the generator, before the first phase runs", () => {
+		const text = readFileSync(at(GENERATOR), "utf8");
+		const line = "# Get DMG file size\n";
+		const below = text.replace(
+			"# Sign the DMG update",
+			`if [ 1 = 1 ]; then ) fi\n${line}`,
+		);
+		expect(below).not.toBe(text);
+		put(GENERATOR, below, 0o755);
+		expect(stops("generate-appcast.sh")).not.toContain("RAN|host-app-commit");
+		const r = spawnSync("/bin/bash", [at(GENERATOR)], {
+			encoding: "utf8",
+			env: environment(),
+		});
+		expect(r.status).not.toBe(0);
+	});
+
 	test("when a phase loads it", () => {
 		appendFileSync(at("scripts/lib/release-constants.sh"), "\nif [\n");
 		stops("ERROR: the run ended before its last step");
+	});
+});
+
+describe("a phase that returns early", () => {
+	test.each([
+		["05-metadata.sh", "ERROR: Appcast generation failed"],
+		["06-appcast.sh", "appcast.xml"],
+	])("%s stops both kinds of run", (phase, reason) => {
+		put(`${PHASES}/${phase}`, "return 0\n");
+		stops(reason);
+		const r = finalize("--no-upload", at(OUT));
+		expect(r.out).toContain(reason);
+		expect(r.out).not.toContain("RAN|finalize-build");
+		expect(r.status).toBe(1);
+	});
+});
+
+describe("a stop while the live files are replaced", () => {
+	/** `name` counts its calls for the live files and does `body` at call `n`. */
+	const failsAt = (name: string, n: number, body: string) =>
+		tool(
+			`bin/${name}`,
+			`case "$*" in
+	*/stable\\ *|*/stable) echo x >> '${at("count")}'; [ "$(wc -l < '${at("count")}')" -eq ${n} ] && { ${body}; } ;;
+esac
+exec /bin/${name} "$@"`,
+		);
+
+	test.each([
+		["cp", 1],
+		["mv", 1],
+		["mv", 2],
+	])(
+		"a failed %s, call %i, leaves the old set and says what is public",
+		(name, n) => {
+			failsAt(name, n, "echo 'disk full' >&2; exit 1");
+			const r = finalize();
+			expect(r.out).toContain("disk full");
+			expect(r.status).toBe(1);
+			expect(contents("public/stable")).toEqual(before);
+			expect(r.out).toContain("v9.001 is already public");
+			// The files are kept, and the message names the run that ends the release.
+			const kept = /--publish (\S+)/.exec(r.out)?.[1] ?? "";
+			rmSync(at(`bin/${name}`));
+			tool("scripts/05-detect-failures.sh", "exit 0");
+			const again = finalize("--publish", kept);
+			expect(again.status, again.out).toBe(0);
+			expect(Object.keys(contents("public/stable"))).toContain(DELTA);
+		},
+	);
+
+	test.each([
+		["mv", 1],
+		["mv", 2],
+	])("a signal at %s, call %i, leaves a whole set", (name, n) => {
+		failsAt(name, n, "kill -TERM $PPID; sleep 0.2");
+		const r = finalize();
+		const after = contents("public/stable");
+		if (r.status === 0) expect(Object.keys(after)).toHaveLength(6);
+		else expect(after).toEqual(before);
 	});
 });
 

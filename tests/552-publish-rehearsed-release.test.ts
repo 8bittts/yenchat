@@ -19,6 +19,7 @@ import {
 	DELTA,
 	finalize,
 	makeRelease,
+	OUT,
 	put,
 	removeReleases,
 	tool,
@@ -30,7 +31,7 @@ afterAll(removeReleases);
 const GATE = "scripts/05-detect-failures.sh";
 beforeEach(() => {
 	makeRelease();
-	const r = finalize("--no-upload", at("out"));
+	const r = finalize("--no-upload", at(OUT));
 	expect(r.status, r.out).toBe(0);
 	tool(GATE, `echo "gate $*" >> '${at("calls")}'`);
 	put("calls", "");
@@ -50,8 +51,8 @@ function refuses(reason: string, ...args: string[]) {
 
 describe("finalize-build.sh --publish", () => {
 	test("uploads the files of the folder after the gate, and makes none", () => {
-		const made = contents("out");
-		const r = finalize("--publish", at("out"));
+		const made = contents(OUT);
+		const r = finalize("--publish", at(OUT));
 		expect(r.status, r.out).toBe(0);
 		const lines = calls().split("\n");
 		const first = (start: string) =>
@@ -69,19 +70,19 @@ describe("finalize-build.sh --publish", () => {
 			);
 		expect(calls()).not.toMatch(/^(sign_update|generate_appcast)/m);
 		expect(contents("public/stable")).toEqual(made);
-		expect(contents("out")).toEqual(made);
+		expect(contents(OUT)).toEqual(made);
 		expect(r.out).toContain("RAN|finalize-build|uploaded=yes files=6 ");
 	});
 
 	test("publishes nothing that the gate refuses", () => {
 		tool(GATE, "echo 'the gate says no'; exit 1");
-		refuses("the gate says no", "--publish", at("out"));
+		refuses("the gate says no", "--publish", at(OUT));
 	});
 
 	test("refuses the files of another version", () => {
 		const version = readFileSync(at("public/stable/version.json"), "utf8");
 		put("public/stable/version.json", version.replace("9.001", "9.002"));
-		refuses("not of version 9.002", "--publish", at("out"));
+		refuses("not of version 9.002", "--publish", at(OUT));
 	});
 
 	test("refuses a folder that is absent or without an image", () => {
@@ -93,7 +94,7 @@ describe("finalize-build.sh --publish", () => {
 		refuses(
 			"--publish and --no-upload",
 			"--publish",
-			at("out"),
+			at(OUT),
 			"--no-upload",
 			at("other"),
 		);

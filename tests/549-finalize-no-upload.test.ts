@@ -11,6 +11,7 @@ import {
 	test,
 } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
 import {
 	at,
 	calls,
@@ -19,8 +20,10 @@ import {
 	DELTA,
 	environment,
 	finalize,
+	finalizeWith,
 	IMAGE,
 	makeRelease,
+	OUT,
 	PHASES,
 	put,
 	removeReleases,
@@ -34,7 +37,7 @@ beforeEach(makeRelease);
 describe("a run with --no-upload", () => {
 	test("leaves a whole release in the folder and publishes nothing", () => {
 		const before = contents("public/stable");
-		const r = finalize("--no-upload", at("out"));
+		const r = finalize("--no-upload", at(OUT));
 		expect(r.status, r.out).toBe(0);
 
 		expect(calls()).not.toMatch(/release (create|upload|edit|delete)/);
@@ -46,7 +49,7 @@ describe("a run with --no-upload", () => {
 		expect(r.out).not.toContain("Release packaged");
 		expect(r.out).not.toContain("refuses to publish");
 
-		const out = contents("out");
+		const out = contents(OUT);
 		expect(Object.keys(out)).toEqual([
 			DELTA,
 			"appcast.xml",
@@ -93,13 +96,12 @@ describe("a run with --no-upload", () => {
 		expect(calls()).toBe("");
 	});
 
-	test("needs a new or empty folder outside public", () => {
-		put("full/file", "x\n");
+	test("needs a new or empty folder", () => {
+		put("../full/file", "x\n");
 		for (const [args, reason] of [
 			[["--no-upload"], "--no-upload needs a folder"],
-			[["--no-upload", at("full")], "is not empty"],
-			[["--no-upload", at("public/stable/new")], "public/stable"],
-			[["--no-upload", at("package.json")], "is not a folder"],
+			[["--no-upload", at("../full")], "is not empty"],
+			[["--no-upload", at("../full/file")], "is not a folder"],
 		] as const) {
 			const r = finalize(...args);
 			expect(r.status).not.toBe(0);
@@ -107,6 +109,67 @@ describe("a run with --no-upload", () => {
 		}
 		expect(calls()).toBe("");
 	});
+});
+
+describe("a run with --no-upload refuses a folder in a checkout", () => {
+	// One folder has many spellings, so the test names the same places in several.
+	const refuses = (folder: string) => {
+		const r = finalize("--no-upload", folder);
+		expect(r.out).toContain("lies in the git checkout");
+		expect(r.status).toBe(1);
+		expect(existsSync(folder)).toBe(false);
+		expect(calls()).toBe("");
+	};
+
+	test("this one, in any spelling", () => {
+		refuses(at("public/stable/new"));
+		refuses(at("new"));
+		refuses(at("PUBLIC/stable/new"));
+		refuses(`/System/Volumes/Data${at("public/stable/new")}`);
+		symlinkSync(at("public"), at("../link"));
+		refuses(at("../link/new"));
+	});
+
+	test("another one, and a worktree", () => {
+		mkdirSync(at("../clone/.git"), { recursive: true });
+		mkdirSync(at("../clone/public/stable"), { recursive: true });
+		refuses(at("../clone/public/stable/new"));
+		put("../tree/.git", "gitdir: elsewhere\n");
+		refuses(at("../tree/new"));
+	});
+});
+
+test.each(["NO_UPLOAD", "PUBLISH", "APP", "COMMIT"])(
+	"a run whose caller exported FINALIZE_%s does not start",
+	(name) => {
+		for (const value of ["", at(OUT)]) {
+			const r = finalizeWith({ [`FINALIZE_${name}`]: value });
+			expect(r.out).toContain(`FINALIZE_${name} is set`);
+			expect(r.status).toBe(1);
+			expect(calls()).toBe("");
+		}
+	},
+);
+
+test("each phase that fails leaves a run with --no-upload without a publication", () => {
+	const phases = [
+		"01-preflight",
+		"02-services",
+		"03-sign",
+		"04-dmg",
+		"05-metadata",
+		"06-appcast",
+	];
+	for (const phase of phases) {
+		makeRelease();
+		const live = contents("public/stable");
+		appendFileSync(at(`${PHASES}/${phase}.sh`), "\nfalse\n");
+		const r = finalize("--no-upload", at(OUT));
+		expect(r.status, phase).toBe(1);
+		expect(r.out, phase).not.toContain("RAN|finalize-build");
+		expect(calls(), phase).not.toMatch(/release (create|upload)|curl/);
+		expect(contents("public/stable"), phase).toEqual(live);
+	}
 });
 
 test("a run without the option creates the release and uploads each file", () => {
