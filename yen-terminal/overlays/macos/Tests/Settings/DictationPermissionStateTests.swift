@@ -211,7 +211,8 @@ private func makeHeadlessDictationController(
     secureEventInputProvider: @escaping @MainActor () -> Bool = { false },
     backgroundRecoveryReporter: DictationController.BackgroundRecoveryReporter? = nil,
     foregroundRecoveryReporter: DictationController.ForegroundRecoveryReporter? = nil,
-    livePreviewMinimumInterval: TimeInterval = 0.12
+    livePreviewMinimumInterval: TimeInterval = 0.12,
+    pasteboard: NSPasteboard = .withUniqueName()
 ) -> DictationController {
     DictationController(
         recognizer: recognizer,
@@ -231,7 +232,8 @@ private func makeHeadlessDictationController(
         backgroundRecoveryReporter: backgroundRecoveryReporter,
         foregroundRecoveryReporter: foregroundRecoveryReporter,
         suppressInteractiveUI: true,
-        livePreviewMinimumInterval: livePreviewMinimumInterval
+        livePreviewMinimumInterval: livePreviewMinimumInterval,
+        pasteboard: pasteboard
     )
 }
 
@@ -1437,12 +1439,8 @@ struct DictationPermissionStateTests {
     }
 
     @Test func secureInputSkipsPasteboardWriteAndReportsRecovery() async {
-        let pasteboard = NSPasteboard.general
-        let previousSnapshot = DictationPasteboardSnapshot.capture(from: pasteboard)
-        defer {
-            previousSnapshot.restore(to: pasteboard)
-        }
-        pasteboard.clearContents()
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
         pasteboard.setString("sentinel-before-secure-input", forType: .string)
 
         let recognizer = FakeDictationRecognizer()
@@ -1464,7 +1462,8 @@ struct DictationPermissionStateTests {
             secureEventInputProvider: { true },
             backgroundRecoveryReporter: { title, body in
                 notices.append((title, body))
-            }
+            },
+            pasteboard: pasteboard
         )
 
         controller.handleHotkeyDown()
@@ -1711,15 +1710,14 @@ struct DictationPermissionStateTests {
     }
 
     @Test func insertionRestoresLocalPasteButSkipsInvalidatedLocalTargetSnapshot() throws {
-        let pasteboard = NSPasteboard.general
-        let original = DictationPasteboardSnapshot.capture(from: pasteboard)
+        let pasteboard = NSPasteboard.withUniqueName()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 120))
         window.contentView = editor
         defer {
             window.close()
-            original.restore(to: pasteboard)
+            pasteboard.releaseGlobally()
         }
         #expect(window.makeFirstResponder(editor))
         var snapshots = 0
@@ -1737,14 +1735,13 @@ struct DictationPermissionStateTests {
             frontmostApplicationFocusFingerprintProvider: { _ in nil },
             secureEventInputProvider: { false },
             syntheticEventSource: nil,
+            pasteboard: pasteboard,
             capturePasteboardSnapshot: { board in
                 snapshots += 1
                 return DictationPasteboardSnapshot.capture(from: board)
             },
             responderWindowProvider: { window },
-            pasteThroughResponderChain: {
-                NSApp.sendAction(#selector(NSText.paste(_:)), to: editor, from: nil)
-            }
+            pasteThroughResponderChain: { editor.readSelection(from: pasteboard) }
         )
         let target = try #require(insertion.captureInsertionTarget())
         pasteboard.clearContents()
@@ -1768,9 +1765,8 @@ struct DictationPermissionStateTests {
     }
 
     @Test func insertionSkipsClipboardSnapshotWhenNoLocalRestoreIsPossible() {
-        let pasteboard = NSPasteboard.general
-        let original = DictationPasteboardSnapshot.capture(from: pasteboard)
-        defer { original.restore(to: pasteboard) }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
         var pid: pid_t? = 42
         var snapshots = 0
         var failures = 0
@@ -1784,6 +1780,7 @@ struct DictationPermissionStateTests {
             frontmostApplicationFocusFingerprintProvider: { _ in nil },
             secureEventInputProvider: { false },
             syntheticEventSource: nil,
+            pasteboard: pasteboard,
             capturePasteboardSnapshot: { board in
                 snapshots += 1
                 return DictationPasteboardSnapshot.capture(from: board)

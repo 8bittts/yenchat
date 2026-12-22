@@ -427,7 +427,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         foregroundRecoveryReporter: ForegroundRecoveryReporter? = nil,
         suppressInteractiveUI: Bool = true,
         livePreviewMinimumInterval: TimeInterval = 0.12,
-        syntheticEventSource: CGEventSource? = nil
+        syntheticEventSource: CGEventSource? = nil,
+        pasteboard: NSPasteboard = .general
     ) {
         self.recognizer = recognizer
         self.translationPostProcessor = translationPostProcessor
@@ -452,7 +453,8 @@ final class DictationController: NSObject, NSMenuDelegate {
             frontmostApplicationFocusedElementProvider: frontmostApplicationFocusedElementProvider,
             frontmostApplicationFocusFingerprintProvider: frontmostApplicationFocusFingerprintProvider,
             secureEventInputProvider: secureEventInputProvider,
-            syntheticEventSource: syntheticEventSource ?? CGEventSource(stateID: .privateState)
+            syntheticEventSource: syntheticEventSource ?? CGEventSource(stateID: .privateState),
+            pasteboard: pasteboard
         )
         super.init()
         configureLivePreviewPreferenceObserver()

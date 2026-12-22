@@ -24,6 +24,7 @@ final class DictationInsertionCoordinator {
     private let secureEventInputProvider: DictationController.SecureEventInputProvider
     /// Reuse one private event source for synthetic Cmd+V.
     private let syntheticEventSource: CGEventSource?
+    private let pasteboard: NSPasteboard
     private let capturePasteboardSnapshot: (NSPasteboard) -> DictationPasteboardSnapshot
     private let responderWindowProvider: @MainActor () -> NSWindow?
     private let pasteThroughResponderChain: @MainActor () -> Bool
@@ -38,6 +39,7 @@ final class DictationInsertionCoordinator {
         frontmostApplicationFocusFingerprintProvider: @escaping DictationController.FrontmostApplicationFocusFingerprintProvider,
         secureEventInputProvider: @escaping DictationController.SecureEventInputProvider,
         syntheticEventSource: CGEventSource?,
+        pasteboard: NSPasteboard = .general,
         capturePasteboardSnapshot: @escaping (NSPasteboard) -> DictationPasteboardSnapshot = DictationPasteboardSnapshot.capture(from:),
         responderWindowProvider: @escaping @MainActor () -> NSWindow? = { NSApp.keyWindow ?? NSApp.mainWindow },
         pasteThroughResponderChain: @escaping @MainActor () -> Bool = {
@@ -52,6 +54,7 @@ final class DictationInsertionCoordinator {
         self.frontmostApplicationFocusFingerprintProvider = frontmostApplicationFocusFingerprintProvider
         self.secureEventInputProvider = secureEventInputProvider
         self.syntheticEventSource = syntheticEventSource
+        self.pasteboard = pasteboard
         self.capturePasteboardSnapshot = capturePasteboardSnapshot
         self.responderWindowProvider = responderWindowProvider
         self.pasteThroughResponderChain = pasteThroughResponderChain
@@ -95,7 +98,6 @@ final class DictationInsertionCoordinator {
             return .manualRecoveryRequired
         }
 
-        let pasteboard = NSPasteboard.general
         let restorePlan = localRestorePlan(for: insertionTarget)
         let previousSnapshot = restorePlan.map { _ in capturePasteboardSnapshot(pasteboard) }
         pasteboard.clearContents()
