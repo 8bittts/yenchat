@@ -71,9 +71,15 @@ import {
 	stripFindings,
 	stripList,
 } from "../scripts/rebuild/lib/candidate-gates-strip";
+import {
+	ENGINE_LIBRARY,
+	ENGINE_STRUCTURE,
+	libraryStructure,
+} from "../scripts/rebuild/lib/candidate-root";
 import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { engineOnDisk } from "../scripts/rebuild/lib/tracked-host";
 
 // One audit starts lipo for every file, which takes seconds on a busy Mac.
 setDefaultTimeout(30_000);
@@ -775,6 +781,95 @@ describe("the authored tables", () => {
 				return p.startsWith(NOTICES) && !existsSync(join(REPO_ROOT, p));
 			});
 		expect(absent).toEqual([]);
+	});
+});
+
+describe("the engine artifact", () => {
+	const HEADER = "macos-arm64/Headers/yen.h";
+	const SOURCE =
+		"const char *yen_file(void) { return __FILE__; }\nint yen_one(void) { return 1; }\n";
+
+	/** An artifact whose library is built from `source` in its own folder. */
+	function artifact(dir: string, source: string): string {
+		const build = join(dir, "build");
+		put(join(build, "a.c"), source);
+		must("/usr/bin/xcrun", [
+			"clang",
+			"-arch",
+			"arm64",
+			"-c",
+			join(build, "a.c"),
+			"-o",
+			join(build, "a.o"),
+		]);
+		const engine = join(dir, "yen-terminal/ghostty/macos/YENKit.xcframework");
+		put(join(engine, "Info.plist"), "plist\n");
+		put(join(engine, HEADER), "int yen_one(void);\n");
+		must("/usr/bin/ar", [
+			"-crs",
+			join(engine, ENGINE_LIBRARY),
+			join(build, "a.o"),
+		]);
+		return engine;
+	}
+
+	/** The gate on a tree that declares one build and an inputs folder that holds another. */
+	function judged(
+		source: string,
+		change: (engine: string) => void = () => undefined,
+	): { issues: string[]; sameBytes: boolean } {
+		const scratch = tempDir("engine");
+		const root = join(scratch, "root");
+		const declared = artifact(root, SOURCE);
+		put(join(root, "yen-app/engine.json"), canonicalJson(engineOnDisk(root)));
+		put(
+			join(root, ENGINE_STRUCTURE),
+			canonicalJson({
+				declaration: "yen-app/engine.json",
+				evidence: "executed",
+				library: libraryStructure(join(declared, ENGINE_LIBRARY)),
+			}),
+		);
+		const ctx = { ...contextFor(scratch, join(scratch, "YEN.app")), root };
+		const built = artifact(ctx.inputs, source);
+		change(built);
+		const bytes = (dir: string) => readFileSync(join(dir, ENGINE_LIBRARY));
+		return {
+			issues: runGate("engine-artifact", ctx),
+			sameBytes: bytes(declared).equals(bytes(built)),
+		};
+	}
+
+	test("a library of the same source built in another folder passes", () => {
+		expect(judged(SOURCE)).toEqual({ issues: [], sameBytes: false });
+	});
+
+	test("a library with another symbol, or one more member, fails", () => {
+		expect(judged(SOURCE.replace("yen_one", "yen_two")).issues).toEqual([
+			"engine: the library's symbols differ",
+		]);
+		const more = judged(SOURCE, (engine) => {
+			const extra = join(engine, "../b.o");
+			copyFileSync(join(engine, "../../../../build/a.o"), extra);
+			must("/usr/bin/ar", ["-q", join(engine, ENGINE_LIBRARY), extra]);
+		});
+		expect(more.issues).toContain(
+			"engine: the library's archive members differ",
+		);
+	});
+
+	test("a changed header, a missing file and an added file fail", () => {
+		const at = (path: string, edit: (full: string) => void) =>
+			judged(SOURCE, (engine) => edit(join(engine, path))).issues;
+		expect(at(HEADER, (f) => writeFileSync(f, "int yen_two(void);\n"))).toEqual(
+			[`engine: digest differs for ${HEADER}, and only the library may`],
+		);
+		expect(at("Info.plist", (f) => rmSync(f))).toEqual([
+			"engine: missing file Info.plist",
+		]);
+		expect(at("macos-arm64/extra.a", (f) => put(f, "x"))).toEqual([
+			"engine: undeclared file macos-arm64/extra.a",
+		]);
 	});
 });
 
