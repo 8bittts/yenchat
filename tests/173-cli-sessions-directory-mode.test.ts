@@ -30,7 +30,7 @@ const daemons: Daemon[] = [];
 
 /// A zmx session daemon this file started: its socket folder, its id (new
 /// for each run, so its command line is this run's alone) and the pids that
-/// ps showed with that command line right after `zmx run`.
+/// ps showed with that command line after `zmx run`.
 interface Daemon {
 	directory: string;
 	id: string;
@@ -113,6 +113,13 @@ function startDaemon(directory: string, id: string) {
 		timeout: 10_000,
 	});
 	daemon.pids = daemonPids(id);
+	// zmx answers once its daemon has forked the session's shell, and until that
+	// child calls exec it has the daemon's command line. A second daemon stays.
+	const limit = Date.now() + 5_000;
+	while (daemon.pids.length > 1 && Date.now() < limit) {
+		Bun.sleepSync(50);
+		daemon.pids = daemonPids(id);
+	}
 	return { daemon, run };
 }
 
@@ -213,6 +220,7 @@ describe("yen sessions keeps the session directory private", () => {
 				endDaemon(daemon);
 			}
 		},
+		30_000,
 	);
 
 	test.if(vendored)(
@@ -238,5 +246,6 @@ describe("yen sessions keeps the session directory private", () => {
 				endDaemon(daemon);
 			}
 		},
+		30_000,
 	);
 });
