@@ -12,11 +12,14 @@
 // `--rehearse` does the same with no certificate. Its receipt goes to `--out`,
 // and no guest run accepts the copy.
 // `--check` judges the committed receipt offline.
+// `--shipped` compares the app of the notarized image with that receipt
+// (`lib/shipped-app.ts`); it only reads the app.
 //
 // Usage:
 //   bun scripts/rebuild/09-signed-candidate.ts --rehearse --tar <dir>/YEN-candidate.tar --work <empty dir> --out <new dir>
 //   bun scripts/rebuild/09-signed-candidate.ts --sign --tar <dir>/YEN-candidate.tar --work <empty dir> --out <new dir>
 //   bun scripts/rebuild/09-signed-candidate.ts --check
+//   bun scripts/rebuild/09-signed-candidate.ts --shipped <YEN.app of the mounted image>
 // Prints RAN|signed-candidate|... or FAIL and exits 1.
 
 import {
@@ -24,11 +27,13 @@ import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
@@ -39,6 +44,7 @@ import { codeItems, readBundle } from "./lib/code-signatures";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
+import { type ShippedFacts, shippedFindings } from "./lib/shipped-app";
 import {
 	buildOfTar,
 	type ChangedFile,
@@ -64,6 +70,7 @@ import {
 	signApp,
 	unpackApp,
 	unsignedDigests,
+	verifies,
 	verifyArchive,
 	writeTools,
 } from "./lib/signed-candidate-run";
@@ -246,8 +253,7 @@ async function copyMode(signer: Signer): Promise<void> {
 						...rehearsalFindings(REPO_ROOT, r),
 						...privateFindings(REPO_ROOT, text),
 					];
-		for (const f of findings) console.error(`FINDING|signed-candidate|${f}`);
-		if (findings.length > 0) throw new Error(`${findings.length} findings`);
+		requireNone(findings);
 		writeOut(out, join(work, "YEN-signed.tar"), r);
 		if (signer === "release")
 			writeOrCheck(REPO_ROOT, [[SIGNED_RECEIPT, text]], false);
@@ -265,24 +271,65 @@ function summary(r: SignedReceipt, mode: string): string {
 	return `RAN|signed-candidate|${mode} signature="${r.signature.kind}" items=${r.items.length} macho=${count("macho")} records=${count("signature")} secure_timestamps=${r.signature.secure_timestamps} calls=${r.codesign.calls} unregistered=${r.launch_services.unregistered} remaining=${r.launch_services.remaining} source=${r.source.tar_sha256} archive=${r.archive.tar_sha256} findings=0`;
 }
 
-function checkMode(): void {
+/** Print each finding, and stop on one. */
+function requireNone(findings: string[]): void {
+	for (const f of findings) console.error(`FINDING|signed-candidate|${f}`);
+	if (findings.length > 0) throw new Error(`${findings.length} findings`);
+}
+
+function provenReceipt(): SignedReceipt {
 	const path = join(REPO_ROOT, SIGNED_RECEIPT);
 	const text = existsSync(path) ? readFileSync(path, "utf8") : null;
-	const findings = checkFindings(REPO_ROOT, text);
-	for (const f of findings) console.error(`FINDING|signed-candidate|${f}`);
-	if (text === null || findings.length > 0)
-		throw new Error(`${findings.length} findings`);
-	console.log(summary(JSON.parse(text) as SignedReceipt, "checked"));
+	requireNone(checkFindings(REPO_ROOT, text));
+	return JSON.parse(text as string) as SignedReceipt;
+}
+
+/** Compare the app that ships with the tested copy that the receipt names. */
+function shippedMode(app: string): void {
+	const receipt = provenReceipt();
+	const build = buildOfTar(REPO_ROOT, receipt.source.tar_sha256);
+	const scratch = mkdtempSync(join(tmpdir(), "yen-shipped-"));
+	try {
+		const paths = codeItems(build.machos);
+		const release = new Map(releaseItems(REPO_ROOT).map((i) => [i.path, i]));
+		const { manifest, modes_sha256 } = contentsOf(app);
+		const present = new Set(manifest.map((e) => e.path));
+		requireNone(
+			build.machos.filter((p) => !present.has(p)).map((p) => `${p}: missing`),
+		);
+		const facts: ShippedFacts = {
+			manifest,
+			modes_sha256,
+			unsigned: unsignedDigests(app, build.machos, scratch),
+			items: readBundle(app, paths).map((i) =>
+				publicItem(i, release.get(i.path)),
+			),
+			secure_timestamps: secureTimestamps(app, paths),
+			verified: verifies(app),
+		};
+		requireNone(shippedFindings(facts, receipt, build));
+		console.log(
+			`RAN|signed-candidate|shipped files=${manifest.filter((e) => e.type === "file").length} macho=${build.machos.length} secure_timestamps=${facts.secure_timestamps} tested=${receipt.archive.tar_sha256} findings=0`,
+		);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
 }
 
 async function main(): Promise<void> {
-	const modes = ["--sign", "--rehearse", "--check"].filter((m) =>
+	const modes = ["--sign", "--rehearse", "--check", "--shipped"].filter((m) =>
 		process.argv.includes(m),
 	);
 	if (modes.length !== 1)
-		throw new Error("one of --sign, --rehearse and --check is required");
-	if (modes[0] === "--check") checkMode();
-	else await copyMode(modes[0] === "--sign" ? "release" : "ad-hoc");
+		throw new Error(
+			"one of --sign, --rehearse, --check and --shipped is required",
+		);
+	const app = argValue("--shipped");
+	if (modes[0] === "--check") console.log(summary(provenReceipt(), "checked"));
+	else if (modes[0] === "--shipped") {
+		if (!app) throw new Error("--shipped <YEN.app> is required");
+		shippedMode(resolve(app));
+	} else await copyMode(modes[0] === "--sign" ? "release" : "ad-hoc");
 }
 
 if (import.meta.main) {

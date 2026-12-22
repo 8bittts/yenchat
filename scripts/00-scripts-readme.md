@@ -206,6 +206,7 @@ The tracked host, the candidate build, the guest runs, and the generators and va
 | `rebuild/08-candidate-gates.ts [--check]`                               | Writes the `CGT` rows; `--check` fails on a changed gate, another candidate or a control that did not fail for its own reason (`tests/245`)                             |
 | `rebuild/09-signed-candidate.ts --sign --tar <tar> ...`                 | Signs a stripped copy of the candidate with the release's own phase, offline and with no timestamp; `--rehearse` uses no certificate (`tests/253`)                      |
 | `rebuild/09-signed-candidate.ts --check`                                | Fails unless `signed.json` proves the copy from the ad hoc archive and its signatures are 1.313's; guest runs install only that copy                                    |
+| `rebuild/09-signed-candidate.ts --shipped <YEN.app>`                    | Fails unless the app in the notarized image is the signed copy's app in everything but its signatures, which all have a secure timestamp (`tests/608`)                  |
 
 ## Shared Library (`scripts/lib/`)
 
