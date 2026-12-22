@@ -57,7 +57,7 @@ export function cleanLicenseText(text: string): string {
 }
 
 /** The top-level entries of a build.zig.zon `.dependencies` block, as key to body text. */
-export function zonDependencies(text: string): Map<string, string> {
+function zonDependencies(text: string): Map<string, string> {
 	const deps = new Map<string, string>();
 	const start = text.search(/\.dependencies\s*=\s*\.\{/);
 	if (start < 0) return deps;

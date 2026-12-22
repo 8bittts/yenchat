@@ -1,10 +1,9 @@
-// Process, git and download helpers for the rebuild capture scripts.
-// Every helper fails closed: a non-zero exit or a digest mismatch throws.
+// Process, git and argument helpers for the rebuild scripts.
+// Every helper fails closed: a non-zero exit throws.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { sha256 } from "../../lib/rebuild-data";
 
 export const REPO_ROOT = realpathSync(join(import.meta.dir, "../../.."));
 
@@ -83,27 +82,6 @@ export function checkWorkDir(work: string | undefined): string {
 		throw new Error("--work must be outside the repository");
 	}
 	return real;
-}
-
-/** Download over HTTPS into a new directory and require the expected digest. */
-export function download(
-	url: string,
-	work: string,
-	label: string,
-	expectedSha256?: string,
-): { path: string; sha256: string; bytes: number } {
-	const dir = freshDir(work, label);
-	const name = url.split("/").pop() || "download";
-	const path = join(dir, name);
-	mustRun("curl", ["-fsSL", "--proto", "=https", "-o", path, url]);
-	const data = readFileSync(path);
-	const digest = sha256(data);
-	if (expectedSha256 && digest !== expectedSha256) {
-		throw new Error(
-			`${name}: sha256 ${digest} does not match ${expectedSha256}`,
-		);
-	}
-	return { path, sha256: digest, bytes: data.length };
 }
 
 export function argValue(name: string): string | undefined {

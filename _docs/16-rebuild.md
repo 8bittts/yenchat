@@ -337,7 +337,7 @@ The site build does not read the folder.
 - A generated row changes only through its generator; an authored set changes by hand, and `41 --format` puts the authored `entry-*` sets back in canonical form.
 
 `rebuild/reference.json` pins the release, commits, engine, vendored tools and toolchain that the records compare with.
-It changes on purpose (`01`, then `02`), never as part of a vendor bump, and each digest in it needs a new `.gitleaksignore` entry.
+It is fixed at 1.313, and no script writes it.
 
 ### Validation
 
@@ -352,11 +352,11 @@ It also fails on a home path, a temporary path or an email address in any file u
 ## Reference facts
 
 These sets describe the pinned reference release and engine.
-They change only when the reference moves.
+The reference does not move, so its own records never change.
 
 ### Captures
 
-`01` records the facts of the released DMG in `rebuild/captures/`.
+`reference-artifact.json` and `reference-artifact-files.jsonl` in `rebuild/captures/` hold the facts of the released 1.313 DMG.
 `102` records what a verify copy does against a synthetic home, in one guest clone per run, in `rebuild/captures/guest/`.
 Inside the clone it runs `04-capture-runtime.ts --guest`, which has no mode for the host.
 
