@@ -272,6 +272,24 @@ struct PersistentSessionsTests {
         #expect(PersistentSessions.isEnabled(defaults: defaults, bundleIdentifier: "com.yenchat.yen.debug"))
     }
 
+    /// A pane that a test makes would join the sessions of whoever runs the tests.
+    /// On the main actor, so that no other suite reads the preference in between.
+    @MainActor
+    @Test func aTestHostKeepsNoSessionsEvenWithThePreferenceOn() {
+        let defaults = UserDefaults.standard
+        let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        // The argument domain wins over the stored choice and never reaches the disk.
+        func setArguments(_ values: [String: Any]) {
+            defaults.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+            defaults.setVolatileDomain(values, forName: UserDefaults.argumentDomain)
+        }
+        defer { setArguments(arguments) }
+        setArguments(arguments.merging([PersistentSessions.enabledDefaultsKey: true]) { $1 })
+
+        #expect(PersistentSessions.isEnabled(defaults: defaults, bundleIdentifier: nil))
+        #expect(!PersistentSessions.isEnabled)
+    }
+
     @Test func turningThePreferenceOffKeepsAttachingALiveSession() throws {
         // Short on purpose: a socket path over 103 bytes keeps a pane ephemeral.
         let directory = URL(fileURLWithPath: "/tmp/yps-\(UUID().uuidString.prefix(8))")
