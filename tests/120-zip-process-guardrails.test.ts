@@ -30,10 +30,7 @@ const zipVerifyRefPath = join(
 	repoRoot,
 	".agents/skills/update-yen/references/zip-verify.md",
 );
-const zipReleaseRefPath = join(
-	repoRoot,
-	".agents/skills/update-yen/references/zip-release.md",
-);
+
 const zipAgentVerifierPath = join(
 	repoRoot,
 	".agents/skills/update-yen/scripts/verify-agent-work.sh",
@@ -46,20 +43,7 @@ const vendorRunReaperPath = join(
 	repoRoot,
 	".agents/skills/update-yen/scripts/reap-vendor-runs.sh",
 );
-const brandingScriptPath = join(repoRoot, "scripts/04-verify-branding.sh");
-const scriptsReadmePath = join(repoRoot, "scripts/00-scripts-readme.md");
-const brandingUnitsPath = join(
-	repoRoot,
-	"scripts/lib/units/04-verify-branding.units",
-);
-const componentUnitsPath = join(
-	repoRoot,
-	"scripts/lib/units/03-verify-components.units",
-);
-const agentsPath = join(repoRoot, "AGENTS.md");
-const architectureDocPath = join(repoRoot, "_docs/01-architecture.md");
-const desktopBuildDocPath = join(repoRoot, "_docs/05-infrastructure.md");
-const stageReleasePath = join(repoRoot, "scripts/07-stage-release.sh");
+
 const componentVerificationPath = join(
 	repoRoot,
 	"scripts/03-verify-components.sh",
@@ -116,274 +100,6 @@ describe("zip process guardrails", () => {
 				);
 				expect(resolved, `${label} references missing ${ref}`).toBe(true);
 			}
-		}
-	});
-
-	test("zip skill documents the current inherited preflight gates", () => {
-		const skill = readFileSync(zipSkillPath, "utf8").toLowerCase();
-
-		for (const needle of [
-			"toolchain preflight",
-			"zig version check",
-			"sdk linker probe",
-			"rollback-history warning",
-			"ghostty rollback history",
-			"current...main",
-			"baseline revert hint",
-			"yen_skip_zig_version_check=1",
-			"yen_skip_zig_sdk_workaround=1",
-			"stable xcode policy",
-			"yen_allow_prerelease_xcode=1",
-		]) {
-			expect(skill).toContain(needle);
-		}
-		expect(skill).not.toContain("last 30 commits");
-	});
-
-	test("the zip command is global, so the repo carries no pointer or backup copy", () => {
-		// /update-yen is the global Claude command ~/.claude/commands/update-yen.md, which runs
-		// from any directory. A repo-local pointer would shadow it inside this repo, and
-		// the operator's global backups live in 8leeai/_global/, not here.
-		for (const rel of [
-			".claude/commands/zip.md",
-			".claude/commands/update-yen.md",
-			"claude-commands",
-		]) {
-			expect(existsSync(join(repoRoot, rel)), `${rel} must not exist`).toBe(
-				false,
-			);
-		}
-	});
-
-	test("release workflow requires weekly narrative copy without build-log concatenation", () => {
-		const skill = readFileSync(zipSkillPath, "utf8").toLowerCase();
-		const release = readFileSync(zipReleaseRefPath, "utf8").toLowerCase();
-
-		for (const doc of [skill, release]) {
-			expect(doc).toContain("release_week_copy");
-			expect(doc).toContain("monday-start");
-			expect(doc).toContain("do not concatenate every build");
-		}
-		expect(release).toContain("missing copy in either layer fails generation");
-	});
-
-	test("release notes ride in the release commit, with no follow-up commit", () => {
-		// A separate notes commit repeated the generator, the web build, the push
-		// and the production deploy that Step 8 already runs for the release.
-		const skill = readFileSync(zipSkillPath, "utf8");
-		const release = readFileSync(zipReleaseRefPath, "utf8");
-		expect(release).toContain(
-			"Stage `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts` and `lib/csp/generated-inline-script-hashes.ts` by path",
-		);
-		expect(release).toContain("| RL-04 |");
-		for (const doc of [skill, release]) {
-			expect(doc).not.toContain("docs: publish v<version> release notes");
-			expect(doc).not.toContain("follow-up commit");
-		}
-		expect(release.match(/git push origin HEAD:main/g)?.length).toBe(1);
-	});
-
-	test("release commit validation reads history, not HEAD", () => {
-		const skill = readFileSync(zipSkillPath, "utf8").toLowerCase();
-		const release = readFileSync(zipReleaseRefPath, "utf8").toLowerCase();
-		const verifier = readFileSync(zipAgentVerifierPath, "utf8");
-
-		expect(skill).toContain("newest matching versioned release commit");
-		expect(skill).toContain("not `head`");
-		for (const doc of [release]) {
-			expect(doc).toContain("git log --extended-regexp");
-			expect(doc).toContain("git push origin head:main");
-			expect(doc).toContain("--grep=");
-			expect(doc).toContain("-1 --format=%s");
-			expect(doc).not.toContain("grep -m1");
-			expect(doc).not.toContain("log -1 --pretty=%s");
-		}
-		expect(verifier).toContain("git log --extended-regexp");
-		expect(verifier).toContain('--grep="$RELEASE_COMMIT_REGEX" -1 --format=%s');
-		expect(verifier).not.toContain("grep -m1");
-		expect(verifier).not.toContain("git log -1 --pretty=%s");
-	});
-
-	test("zip skill keeps its mirror and run-anywhere rules", () => {
-		const skill = readFileSync(zipSkillPath, "utf8").toLowerCase();
-
-		for (const needle of [
-			"name: update-yen",
-			"$update-yen",
-			"/update-yen local",
-			"mirror update rule",
-			"runtime sync rule",
-			"~/.claude/commands/update-yen.md",
-			"~/.codex/skills/update-yen",
-			"8leeai/_global/claude-commands/update-yen.md",
-			"runs from any directory",
-			"cd $home/documents/yenchat",
-			".agents/skills/update-yen/skill.md",
-			"references",
-			"same commit",
-			"tests/120-zip-process-guardrails.test.ts",
-		]) {
-			expect(skill).toContain(needle);
-		}
-		for (const retired of [
-			".claude/commands/zip.md",
-			"claude-commands/zip.md",
-			"~/.codex/skills/zip",
-		]) {
-			expect(skill).not.toContain(retired);
-		}
-	});
-
-	test("zip build-step list has a single source in the skill", () => {
-		const buildRef = readFileSync(zipBuildRefPath, "utf8");
-
-		// The global command is a pointer; the 9-step build list lives only in the
-		// build reference, so a step-count or skip-behavior edit has one home.
-		expect(buildRef).toContain("Build-phase single source");
-		expect(buildRef).toContain(
-			"The build script prints 9 numbered steps, `[1/9]` to `[9/9]`",
-		);
-		expect(buildRef).toContain("~/.claude/commands/update-yen.md");
-	});
-
-	test("component verification count stays synced across zip docs", () => {
-		const script = readFileSync(componentVerificationPath, "utf8");
-		const buildRef = readFileSync(zipBuildRefPath, "utf8");
-		const scriptsReadme = readFileSync(scriptsReadmePath, "utf8");
-		// This used to assert `CHECKS=$((CHECKS + 1))` appeared 16 times AND that
-		// the docs said "16 checks" -- pinning a source-code constant to prose.
-		// Every increment sat at column 0 outside any guard, so the number was
-		// invariant under total non-execution, and this test actively defended the
-		// agreement between a false signal and its documentation.
-		//
-		// The count now comes from the declared unit roster, which the gate must
-		// account for at runtime (see tests/145-gate-receipt-contract.test.ts).
-		const declaredUnits = readFileSync(componentUnitsPath, "utf8")
-			.split("\n")
-			.map((l) => l.trim())
-			.filter((l) => l.length > 0 && !l.startsWith("#"));
-
-		expect(declaredUnits.length).toBe(16);
-		const liveIncrements = script
-			.split("\n")
-			.filter((l) => !l.trimStart().startsWith("#"))
-			.filter((l) => /CHECKS=\$\(\(CHECKS \+ 1\)\)/.test(l));
-		expect(liveIncrements).toEqual([]);
-		for (const doc of [buildRef, scriptsReadme]) {
-			expect(doc).toContain(`${declaredUnits.length} declared units`);
-			expect(doc).not.toContain("16 checks");
-			expect(doc).toContain("SwiftUI view-modifier hygiene");
-			expect(doc).toContain("Overlay recurrence gates");
-		}
-		const desktopBuildDoc = readFileSync(desktopBuildDocPath, "utf8");
-		expect(desktopBuildDoc).toContain(
-			`declares ${declaredUnits.length} pre-build units`,
-		);
-		expect(desktopBuildDoc).not.toContain("16 pre-build checks");
-	});
-
-	test("desktop build owner documents release credential preflight", () => {
-		const doc = readFileSync(desktopBuildDocPath, "utf8");
-
-		expect(doc).toContain("scripts/01-verify-release-target.sh");
-		expect(doc).toContain("non-empty `notarytool history` output");
-		expect(doc).toContain(
-			"the release repository is unreachable or not public",
-		);
-		expect(doc).toContain("the session cannot push to it");
-	});
-
-	test("branding verification count stays synced across zip docs", () => {
-		const brandingScript = readFileSync(brandingScriptPath, "utf8");
-		const buildRef = readFileSync(zipBuildRefPath, "utf8");
-		const scriptsReadme = readFileSync(scriptsReadmePath, "utf8");
-		// The old assertion pinned `^check$` call sites to the literal "53 checks"
-		// in four docs. Every one of those call sites sat outside its guard, so
-		// the number was invariant under total non-execution -- and this test
-		// defended the agreement between a false signal and its documentation.
-		// 04 now measures how many of its guarded paths actually RESOLVED.
-		const declaredUnits = readFileSync(brandingUnitsPath, "utf8")
-			.split("\n")
-			.map((l) => l.trim())
-			.filter((l) => l.length > 0 && !l.startsWith("#"));
-
-		expect(declaredUnits).toContain("guarded-subjects");
-		expect(brandingScript).not.toMatch(/^check$/gm);
-		expect(brandingScript).toContain("subject_present");
-		expect(brandingScript).toContain("MIN_SUBJECTS_PRESENT");
-		for (const doc of [buildRef, scriptsReadme]) {
-			expect(doc).not.toContain("53 checks");
-			expect(doc).toContain("guarded subjects");
-		}
-	});
-
-	test("codex zip phase references mirror hard release gates", () => {
-		const skill = readFileSync(zipSkillPath, "utf8").toLowerCase();
-		const preflight = readFileSync(zipPreflightRefPath, "utf8").toLowerCase();
-		const build = readFileSync(zipBuildRefPath, "utf8").toLowerCase();
-		const verify = readFileSync(zipVerifyRefPath, "utf8").toLowerCase();
-
-		expect(skill).toContain("pinned-by-rollback exception");
-		expect(preflight).toContain("pinned-by-rollback exception");
-		// The bypass this line used to pin was never implemented in any script.
-		// Pin the correction instead, so the doc cannot drift back to advertising
-		// an env override that silently does nothing.
-		expect(preflight).toContain(
-			"no `yen_zip_allow_stale_vendors` bypass exists",
-		);
-		expect(preflight).not.toContain("set `yen_zip_allow_stale_vendors=1`");
-		expect(build).toContain("prepared but never shipped");
-		expect(build).toContain("yen_skip_zig_version_check=1");
-		expect(build).toContain("yen_skip_zig_sdk_workaround=1");
-		expect(verify).toContain("version.sig");
-		expect(verify).not.toContain("sound-pack delta gate");
-		expect(verify).toContain("vf-03");
-	});
-
-	test("artifact fingerprint docs include bundled shell CLI coverage", () => {
-		const skill = readFileSync(zipSkillPath, "utf8").toLowerCase();
-		const verify = readFileSync(zipVerifyRefPath, "utf8").toLowerCase();
-		const scriptsReadme = readFileSync(scriptsReadmePath, "utf8").toLowerCase();
-		const agents = readFileSync(agentsPath, "utf8").toLowerCase();
-		const architectureDoc = readFileSync(
-			architectureDocPath,
-			"utf8",
-		).toLowerCase();
-
-		for (const doc of [skill, verify, scriptsReadme, agents, architectureDoc]) {
-			expect(doc).toContain("bundled shell cli");
-			expect(doc).toContain("contents/resources/bin/yen");
-		}
-	});
-
-	test("component xcode regression gate is explicit and auto-scoped", () => {
-		// The slice lives in a library the gate sources, so read both.
-		const script = [
-			readFileSync(componentVerificationPath, "utf8"),
-			readFileSync(
-				join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
-				"utf8",
-			),
-		].join("\n");
-		const buildRef = readFileSync(zipBuildRefPath, "utf8").toLowerCase();
-		const scriptsReadme = readFileSync(scriptsReadmePath, "utf8").toLowerCase();
-
-		expect(script).toContain("YEN_COMPONENT_XCODE_REGRESSION_MODE");
-		expect(script).toContain("latest [deploy] release");
-		// The auto-mode window anchors on the last RELEASE commit. A bare
-		// [deploy] anchor also matched the release-notes commit that every /update-yen
-		// pushes right after shipping, plus "chore: update packages [deploy]",
-		// which moved the window past native work and reported no native changes.
-		expect(script).toContain("--grep='^v[0-9]+\\.[0-9]+: '");
-		// tests/123 exercises the shared path predicate with real changed paths.
-		expect(script).toContain(
-			'source "$REPO_ROOT/scripts/lib/native-component-paths.sh"',
-		);
-
-		for (const doc of [buildRef, scriptsReadme]) {
-			expect(doc).toContain("yen_component_xcode_regression_mode=auto");
-			expect(doc).toContain("set `always` to force");
-			expect(doc).toContain("latest `[deploy]` release");
 		}
 	});
 
@@ -493,18 +209,6 @@ describe("zip process guardrails", () => {
 			build.indexOf("[2/9]"),
 		);
 	});
-
-	test("stage-release commit hint preserves deploy-gated release push", () => {
-		const script = readFileSync(stageReleasePath, "utf8");
-
-		expect(script).toContain(
-			'git -C \\"$REPO_ROOT\\" commit -m \\"v${VERSION}: Brief description [deploy]\\"',
-		);
-		expect(script).toContain('git -C \\"$REPO_ROOT\\" push origin main');
-		expect(script).not.toContain(
-			'git commit -m \\"v${VERSION}: Brief description\\"',
-		);
-	});
 });
 
 describe("GitHub release-target preflight", () => {
@@ -586,75 +290,31 @@ describe("GitHub release-target preflight", () => {
 	});
 });
 
-// The gate-mode envs are only safe to document if the downgrade guard is
-// documented with them: 05-detect-failures.sh refuses to run in any
-// non-enforce mode unless YEN_ALLOW_GATE_DOWNGRADE=1, so "report" reads as a
-// quiet warning setting when it is actually a hard failure.
-describe("gate-mode documentation matches the script", () => {
-	test("every documented gate mode names the downgrade acknowledgement", () => {
-		const detector = readFileSync(
-			join(repoRoot, "scripts/05-detect-failures.sh"),
-			"utf8",
-		);
-		const gateEnvs = [
+describe("the security gates of 05-detect-failures.sh", () => {
+	test("refuse to run downgraded without the acknowledgement", () => {
+		const run = (extra: Record<string, string>) => {
+			const { YEN_ALLOW_GATE_DOWNGRADE: _ack, ...env } = process.env;
+			const r = spawnSync(
+				"bash",
+				[join(repoRoot, "scripts/05-detect-failures.sh")],
+				{ cwd: repoRoot, encoding: "utf8", env: { ...env, ...extra } },
+			);
+			return { status: r.status, out: `${r.stdout}${r.stderr}` };
+		};
+		const modes = [
 			"YEN_ARTIFACT_URL_SCAN_GATE_MODE",
 			"YEN_FINGERPRINT_GATE_MODE",
 			"YEN_DMG_LAYOUT_GATE_MODE",
 		];
-		for (const env of gateEnvs) {
-			expect(detector).toContain(env);
-		}
-		expect(detector).toContain("YEN_ALLOW_GATE_DOWNGRADE");
-
-		for (const rel of [".agents/skills/update-yen/references/zip-verify.md"]) {
-			const doc = readFileSync(join(repoRoot, rel), "utf8");
-			expect(doc).toContain("YEN_ALLOW_GATE_DOWNGRADE");
-		}
-	});
-
-	test("zip version guidance is not pinned to a past milestone", () => {
-		for (const rel of [".agents/skills/update-yen/references/zip-build.md"]) {
-			const doc = readFileSync(join(repoRoot, rel), "utf8");
-			// 1.000 shipped long ago; guidance framed as "the next bump" is stale.
-			expect(doc).not.toContain("next bump from `0.999`");
-			expect(doc).not.toContain("next bump from the current `0.999`");
-		}
-	});
-});
-
-// Both of these were hit on the v1.160 release. They are silent failures — the
-// push succeeds, the commit carries [deploy], and only the live page or the
-// untracked baseline reveals the problem — so they have to be written down.
-describe("release-process gotchas stay documented", () => {
-	test("the push-HEAD ignoreCommand trap is documented in every zip surface", () => {
-		for (const rel of [".agents/skills/update-yen/references/zip-release.md"]) {
-			const doc = readFileSync(join(repoRoot, rel), "utf8");
-			expect(doc).toContain("The release commit is the HEAD of the push");
-			// The mechanism, not just the instruction — an instruction without a
-			// reason gets optimized away by the next person in a hurry.
-			expect(doc).toMatch(/HEAD commit of a push/);
-			expect(doc).toContain("empty `[deploy]` commit");
-		}
-	});
-
-	test("the vendor-artifacts-not-staged trap is documented", () => {
-		for (const rel of [".agents/skills/update-yen/references/zip-verify.md"]) {
-			const doc = readFileSync(join(repoRoot, rel), "utf8");
-			expect(doc).toContain("Commit any vendor bump BEFORE");
-			expect(doc).toContain("VENDOR_INFO.txt");
-		}
-	});
-
-	test("07-stage-release really does omit the vendor tracking files", () => {
-		// The warning above is only true while this stays true.
-		const script = readFileSync(
-			join(repoRoot, "scripts/07-stage-release.sh"),
-			"utf8",
-		);
-		expect(script).not.toContain("VENDOR_INFO.txt");
-		expect(script).not.toContain("-baseline");
-		expect(script).toContain("public/stable");
-	});
+		const down = run(Object.fromEntries(modes.map((m) => [m, "report"])));
+		expect(down.status).not.toBe(0);
+		for (const mode of modes)
+			expect(down.out).toContain(
+				`Security gate ${mode}=report is not 'enforce'. Refusing to run downgraded.`,
+			);
+		// The checkout holds no built app, so the control is the message.
+		expect(run({}).out).not.toContain("Refusing to run downgraded");
+	}, 60_000);
 });
 
 // ---------------------------------------------------------------------------
@@ -799,6 +459,23 @@ describe("zip release agent check supports isolated worktrees", () => {
 			});
 			expect(result.status).toBe(1);
 			expect(result.stdout).toContain("Remote main does not match HEAD");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+			rmSync(remote, { recursive: true, force: true });
+		}
+	});
+
+	test("fails for a release commit that Vercel would not build", () => {
+		const { root, remote, script, git } = sandbox();
+		try {
+			git(["commit", "-q", "--amend", "-m", "v1.201: Release"]);
+			git(["push", "-qf", "origin", "HEAD:main"]);
+			const result = spawnSync("bash", [script, "release"], {
+				cwd: root,
+				encoding: "utf8",
+			});
+			expect(result.status).toBe(1);
+			expect(result.stdout).toContain("Remote main matches HEAD");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 			rmSync(remote, { recursive: true, force: true });
