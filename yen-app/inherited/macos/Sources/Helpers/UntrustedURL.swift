@@ -243,21 +243,38 @@ private extension UntrustedURL {
     // its decision flow remain easy to scan.
     static let unsafePathExtensions: Set<String> = [
         "action",
+        "afploc",
         "app",
         "applescript",
+        "atloc",
         "class",
         "command",
+        "configprofile",
+        "definition",
         "desktop",
+        "fileloc",
+        "ftploc",
         "inetloc",
         "jar",
+        "jnlp",
+        "mailloc",
         "mobileconfig",
         "mpkg",
+        "newsloc",
+        "osax",
         "pkg",
+        "prefpane",
+        "saver",
         "scpt",
+        "scptd",
+        "service",
+        "shortcut",
         "terminal",
         "tool",
         "url",
+        "vncloc",
         "webloc",
+        "wflow",
         "workflow",
     ]
 
@@ -265,5 +282,9 @@ private extension UntrustedURL {
         .application,
         .executable,
         .script,
-    ]
+        // macOS opens the target of a Finder alias or a location file, not the
+        // file, so the check above would judge the wrong object.
+        .aliasFile,
+        UTType("com.apple.internet-location"),
+    ].compactMap { $0 }
 }

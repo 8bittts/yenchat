@@ -508,6 +508,11 @@ Whoever can set the app's environment, write its preferences or saved state, or 
   Whoever can write those paths chooses what YEN runs or reads on Hosts intent.
 - `tailscale status --json` is a format Tailscale marks as subject to change ([Tailscale CLI](https://tailscale.com/kb/1080/cli)); a change shows as `.unavailable` or an empty list, never as a crash.
 
+## Links in terminal output
+
+`UntrustedURL` decides what a clicked link may open, because any program's output can carry one.
+It refuses a local file that can run code, and a file that macOS follows to another target: a Finder alias or a location file such as `.fileloc` (`tests/607-untrusted-link-indirection.test.ts`).
+
 ## Crash records
 
 A crash record (`~/.local/state/yen/crash/*.yencrash`) holds part of the app's memory, so it can hold terminal text.

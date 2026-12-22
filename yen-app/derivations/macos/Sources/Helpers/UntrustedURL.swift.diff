@@ -1,0 +1,36 @@
+--- a/macos/Sources/Helpers/UntrustedURL.swift
++++ b/macos/Sources/Helpers/UntrustedURL.swift
+@@ -245,0 +246 @@
++        "afploc",
+@@ -247,0 +249 @@
++        "atloc",
+@@ -249,0 +252,2 @@
++        "configprofile",
++        "definition",
+@@ -250,0 +255,2 @@
++        "fileloc",
++        "ftploc",
+@@ -252,0 +259,2 @@
++        "jnlp",
++        "mailloc",
+@@ -254,0 +263,2 @@
++        "newsloc",
++        "osax",
+@@ -255,0 +266,2 @@
++        "prefpane",
++        "saver",
+@@ -256,0 +269,3 @@
++        "scptd",
++        "service",
++        "shortcut",
+@@ -259,0 +275 @@
++        "vncloc",
+@@ -260,0 +277 @@
++        "wflow",
+@@ -268 +285,5 @@
+-    ]
++        // macOS opens the target of a Finder alias or a location file, not the
++        // file, so the check above would judge the wrong object.
++        .aliasFile,
++        UTType("com.apple.internet-location"),
++    ].compactMap { $0 }
