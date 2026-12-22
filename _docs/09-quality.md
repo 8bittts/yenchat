@@ -81,7 +81,7 @@ For Spark and Aura, activate the verification app and capture the terminal windo
 An inactive window intentionally holds a plain outline.
 Compare pixels along the stroke across frames to exclude cursor motion.
 For a resize, compare the spark’s position as a fraction of a clockwise lap before and after the resize.
-Synthetic input has limits of its own ([Validating the local build](05-infrastructure.md#validating-the-local-zig-out-build)).
+Synthetic input has limits of its own ([Validating the local build](05-infrastructure.md#validating-the-local-build-without-quitting-your-own-yenapp)).
 
 **Capture tests never request permissions.** A prompt is modal and steals focus from every suite.
 - Engine-bound dictation tests use `.enabled(if: DictationTestPermissions.microphoneGranted)`; never `Issue.record`, which marks the test failed.
