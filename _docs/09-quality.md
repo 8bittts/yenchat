@@ -409,7 +409,7 @@ The next press with YEN frontmost logs `start_blocked_permissions` and shows the
 #### Case 7 — Language with no on-device model
 Steps: set the first preferred language in System Settings > General > Language & Region to one that `DictationTranscriber` does not support, relaunch the test build, open Settings > Dictation, then press Option+Space with YEN frontmost and again with another app frontmost.
 Expected: Settings > Dictation shows "Dictation is not available on this Mac for your language" with the Language & Region guidance; the menu detail reads "Blocked: Dictation is not available on this Mac for your language" with Open Language & Region Settings; the frontmost press shows the toast, the background press a notification; no capture starts and no audio leaves the Mac.
-Restore the language, choose Re-check Local Speech Service, and confirm the next press dictates.
+Restore the language and confirm that the next press dictates; each press checks the speech service again.
 - Observed: `________`  Verdict: `____`
 
 ---

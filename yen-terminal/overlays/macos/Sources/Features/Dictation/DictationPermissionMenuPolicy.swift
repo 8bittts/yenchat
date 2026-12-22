@@ -44,11 +44,11 @@ enum DictationPermissionMenuPolicy {
         case .recognizerUnavailable:
             return "Dictation is not available on this Mac for your language. Choose a supported language in System Settings > General > Language & Region."
         case .noAudioInput:
-            return "No audio input device detected. Open Sound Input Settings, select a microphone, then try \(DictationCopy.fixedHotkey) again."
+            return "No audio input device detected. Select a microphone in System Settings > Sound > Input, then try \(DictationCopy.fixedHotkey) again."
         case .foregroundInstallRequired:
             return "Bring YEN to the foreground so macOS can finish installing the local speech model, then try \(DictationCopy.fixedHotkey) again."
         case .runtimeFailure:
-            return "Local speech service failed. Open Speech Recognition Settings or use Re-check Local Speech Service in YEN."
+            return "Local speech service failed. Try \(DictationCopy.fixedHotkey) again."
         }
     }
 
