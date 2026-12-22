@@ -129,7 +129,7 @@
 			"candidate": {
 				"broken": false,
 				"failed": [],
-				"passed": 6,
+				"passed": 7,
 				"skipped": []
 			},
 			"none": {
@@ -139,6 +139,7 @@
 				],
 				"passed": 0,
 				"skipped": [
+					"yen sessions > a session ends with its shell while another process holds its pty open",
 					"yen sessions > discovers incompatible sessions alongside sessions without a build record",
 					"yen sessions > lists pane sessions, ends one, and refuses unusable ids",
 					"yen sessions > prints a versioned tab-separated listing with --porcelain",
@@ -146,7 +147,7 @@
 					"yen sessions > reports a listing failure for an unreadable session directory"
 				]
 			},
-			"sha256": "2cb1197381816d5aa0c8758d0200d38106b77b5c1397af29dc8e7aef13675eba"
+			"sha256": "74a14ced3fda54d1028b984e09ef5aada8b0541e703f7aaf0bd33662f6010d26"
 		},
 		"tests/169-copy-on-select-compat.test.ts": {
 			"candidate": {
@@ -856,12 +857,12 @@
 	},
 	"host_inputs": "sha256:f6fbe169bcbf9c7a188097d20a250da75c0ef39a725df2b208f939b2a9a99c0c",
 	"host_load": {
-		"end": 9.21,
+		"end": 31.34,
 		"interval_seconds": 30,
 		"limit": 60,
-		"peak": 16.3,
+		"peak": 38.98,
 		"samples": 4,
-		"start": 16.3
+		"start": 29.4
 	},
 	"product": {
 		"files": 49,
