@@ -99,7 +99,7 @@ describe("what the engine patches do", () => {
 	});
 
 	test("the engine's folders follow the main bundle", () => {
-		// BDF-app.copies-share-release-folder: +edit-config, +list-themes and the
+		// +edit-config, +list-themes and the
 		// Caches folder join the folder of the bundle the engine runs from.
 		expect(target("app-support-main-bundle")).toBe("src/os/macos.zig");
 		const text = result("app-support-main-bundle");

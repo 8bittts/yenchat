@@ -30,9 +30,9 @@ import {
 } from "../scripts/rebuild/lib/guest-run";
 import { hostInputs, stampFile } from "../scripts/rebuild/lib/host-inputs";
 
-// The fix for the developer-tools dialog of the docked tab sidebar
-// (BDF-app.sidebar-git-developer-tools-dialog) ran in the guest as a built
-// app: `28-guest-run.ts --probe app-* --built <54 work folder>`. These tests
+// The fix for the developer-tools dialog of the docked tab sidebar, whose git
+// read opened it on a Mac without the tools, ran in the guest as a built app:
+// `28-guest-run.ts --probe app-* --built <54 work folder>`. These tests
 // check the committed records of that run and the harness logic offline.
 
 const ROOT = join(import.meta.dir, "..");

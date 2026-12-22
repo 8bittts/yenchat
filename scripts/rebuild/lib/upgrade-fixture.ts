@@ -225,7 +225,7 @@ export function homePreferences(home: string): Record<string, PlistValue> {
 
 // A 1x1 opaque black PNG with valid chunk checksums; 1.313 decodes the
 // configured background image before it starts a pane, and a bad checksum
-// leaves the window with no terminal (BDF-app.bad-background-no-pane).
+// leaves the window with no terminal.
 const PNG = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==",
 	"base64",
