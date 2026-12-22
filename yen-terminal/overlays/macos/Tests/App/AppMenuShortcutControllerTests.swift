@@ -122,10 +122,10 @@ struct AppMenuShortcutControllerTests {
         #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .command, indexedModifierMasks: commandShift))
         #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [.command, .shift], indexedModifierMasks: commandShift))
 
-        // A binding with no modifiers lets plain and Shift-only keys through.
+        // A binding with no modifiers lets only plain keys through: an event's key keeps its Shift.
         let unmodified: Set<UInt> = [NSEvent.ModifierFlags().rawValue]
         #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: [], indexedModifierMasks: unmodified))
-        #expect(AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .shift, indexedModifierMasks: unmodified))
+        #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .shift, indexedModifierMasks: unmodified))
         #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .command, indexedModifierMasks: unmodified))
 
         #expect(!AppMenuShortcutController.mayMatchIndexedShortcut(modifierFlags: .command, indexedModifierMasks: []))

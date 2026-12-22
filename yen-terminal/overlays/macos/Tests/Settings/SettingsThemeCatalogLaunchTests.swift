@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct SettingsThemeCatalogLaunchTests {
-    @Test func aClosedSettingsListsNoThemeFolderAndTheFirstOpenBuildsTheCatalogOnce() throws {
+    @Test func aClosedSettingsListsNoThemeFolderAndTheFirstOpenBuildsTheCatalogOnce() async throws {
         let controller = SettingsController.shared
         let originalSelectedTheme = controller.selectedTheme
         let originalColorMode = controller.windowBorderColorMode
@@ -26,7 +26,7 @@ struct SettingsThemeCatalogLaunchTests {
         }
 
         controller.hide()
-        drainMainRunLoop()
+        try await settle()
         controller.windowBorderColorMode = .manual
         controller._testSetThemeCatalogPaths(
             userThemesDirectory: fixture.userDirectory.path,
@@ -38,7 +38,7 @@ struct SettingsThemeCatalogLaunchTests {
         controller.loadConfigForTesting()
         controller.selectedTheme = "Launch Theme"
         NotificationCenter.default.post(name: .yenConfigDidReload, object: nil)
-        drainMainRunLoop()
+        try await settle()
 
         #expect(SettingsThemeCatalog._testSnapshotBuildCount == 0)
         #expect(SettingsThemeCatalog._testDirectoryScanCount == 0)
@@ -47,9 +47,9 @@ struct SettingsThemeCatalogLaunchTests {
         controller.show(pane: .appearance)
         #expect(controller.isThemeCatalogLoading)
 
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(10)
         while controller.isThemeCatalogLoading || controller.availableThemes.isEmpty, Date() < deadline {
-            drainMainRunLoop()
+            try await settle()
         }
 
         #expect(controller.availableThemes.map(\.name) == ["Launch Theme"])
@@ -73,6 +73,12 @@ struct SettingsThemeCatalogLaunchTests {
             encoding: .utf8
         )
         return (root, userDirectory, bundledDirectory)
+    }
+
+    /// Suspends, so main-actor tasks run. A nested run loop does not run them
+    /// while this test holds the main actor.
+    private func settle() async throws {
+        try await Task.sleep(for: .milliseconds(20))
     }
 
     private func drainMainRunLoop(for duration: TimeInterval = 0.02) {
