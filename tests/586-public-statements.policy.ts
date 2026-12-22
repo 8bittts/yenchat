@@ -209,4 +209,10 @@ describe("public statements against the 2.000 build", () => {
 			});
 		}
 	});
+
+	test("no page offers the new-window action, which the engine refuses on macOS", () => {
+		for (const text of [llms, manual, readme]) {
+			expect(says(text, "+new-window")).toBe(false);
+		}
+	});
 });
