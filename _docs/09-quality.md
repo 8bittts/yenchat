@@ -2,7 +2,6 @@
 
 The native test suite, web quality baselines, release gates and the standing manual QA matrix for YEN.
 
-
 ## Gates
 
 The required gates before a commit and the vendor-tree preflight are in [AGENTS.md](../AGENTS.md#required-gates).
@@ -61,7 +60,7 @@ The one or two `Executed 0 tests` lines `test-without-building` prints before Sw
 `--fast` links the prebuilt `YENKit.xcframework` and never rebuilds the engine, so a patch that changes a `Config.zig` default fails its Swift test until the engine is rebuilt (`--local` or `/update-yen`); compare the framework's modification time with the patch commit before treating that failure as a regression.
 
 **Verify UI in the app you think you are running.** Finding a string in the binary with `strings` proves nothing.
-Four stale layers have each produced a confident false result: an old app bundle, a process started before the build (`open -a` only activates it), incremental `macos/build` state, and identity.
+Four stale layers have each produced a confident false result: an old app bundle, a process started before the build (`open -a` only activates it), incremental state in the host build's work folder (`YEN_HOST_WORK`), and identity.
 Identity survives every other check: the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`) and `/Applications/YEN.app` both declare `com.yenchat.yen` and the same version, so opening the local build while the installed one runs hands you the installed one.
 Confirm with `ps -o pid,lstart`, the `txt` mapping from `lsof -p`, and `lsappinfo info -only bundlepath "$(lsappinfo front)"`; more than one `YEN` in `lsappinfo list` means two bundles are live.
 A view that does not render is usually its own data dependency (an option list populated only in `.onAppear`), not the build system.
@@ -82,14 +81,14 @@ For Spark and Aura, activate the verification app and capture the terminal windo
 An inactive window intentionally holds a plain outline.
 Compare pixels along the stroke across frames to exclude cursor motion.
 For a resize, compare the spark’s position as a fraction of a clockwise lap before and after the resize.
-Synthetic input has limits of its own: Escape never reaches the verification copy, so an Esc finding cannot be told apart from a harness artifact; the shipped recorder's Esc cancel fails there the same way.
+Synthetic input has limits of its own ([Validating the local build](05-infrastructure.md#validating-the-local-zig-out-build)).
 
 **Capture tests never request permissions.** A prompt is modal and steals focus from every suite.
 - Engine-bound dictation tests use `.enabled(if: DictationTestPermissions.microphoneGranted)`; never `Issue.record`, which marks the test failed.
 - `YEN.xctestplan` sets `YEN_CONFIG_PATH=/tmp/YEN/testing_config.yen` with `working-directory = /tmp/YEN`, so terminal startup does not open a working directory under `~/Documents`; create that file before `xcodebuild test`.
 - Dictation's switch and the upstream window preferences read `UserDefaults.yen`, which honors `YEN_USER_DEFAULTS_SUITE` in Debug builds only.
   The session, tab sidebar, token, wallpaper and notification preferences read `UserDefaults.standard`; no suite isolates them, in any build.
-  Two worktrees that run the native lane at the same time therefore write the same `com.yenchat.yen.debug` values, and a test can read back the other host's write (`SettingsWindowLifecycleTests` once read another run's `tabSidebarPresentationMode`); rerun the lane alone before debugging such a read.
+  Two worktrees that run the native lane at the same time therefore write the same `com.yenchat.yen.debug` values, and a test can read back the other host's write; rerun the lane alone before debugging such a read.
 - A `quit` that another session sends by bundle identifier ends the `--fast` test host, which shares `com.yenchat.yen.debug`.
   The run then prints `Restarting after unexpected exit` and fails the tests that were running.
   The unified log of the host shows `RECEIVED:(aevt,quit)`; rerun the gate instead of debugging those tests.
@@ -107,9 +106,6 @@ Synthetic input has limits of its own: Escape never reaches the verification cop
   The engine reads terminal options, while AppKit gets the original arguments for its defaults.
   Run `python3 scripts/manual/33-check-native-launch-defaults.py "$YEN_VERIFY_APP"` to check startup, configuration reload, and arguments passed to a child command.
 - To see what the engine resolves without launching the app, run `<YEN.app>/Contents/MacOS/yen +show-config --no-pager` with `YEN_CLI_SUPPORT_ACTIONS=1` and with `CFFIXED_USER_HOME`, `HOME` and `XDG_CONFIG_HOME` pointed at scratch directories, so the real `config.yen` is never read.
-- A Debug app keeps its Scratchpad, config and background images under its own bundle identifier.
-  The release copies stay in `~/Library/Application Support/com.yenchat.yen/`.
-  The engine's other Application Support files still use the compiled `com.yenchat.yen` until that id follows the running bundle.
 
 **Tests never write the real `config.yen`.** `SettingsController` resolves its file through `resolveConfigPath`, which honors `YEN_CONFIG_PATH`.
 With no visible Settings window every mutation persists synchronously, so a suite touching `SettingsController.shared` would rewrite the operator's config on every release.
@@ -126,7 +122,7 @@ Async settle paths use `Task.sleep`, `Task.yield` and actor gates, never `RunLoo
 Singleton- and `UserDefaults`-backed Settings suites run serially.
 
 **Flaky starts.** For LaunchServices `OSStatus -54`, split the run into `build-for-testing` and `test-without-building` with `-parallel-testing-enabled NO`.
-If `build-for-testing` reports missing branded files such as `YEN.Error.swift`, use a fresh `-derivedDataPath` before suspecting overlays.
+If `build-for-testing` reports a missing file that the checkout has, use a fresh `-derivedDataPath` before suspecting the project.
 
 **Every native test has a lane.** `tests/139-swift-suite-allowlist.test.ts` fails on a suite that no script runs, and `tests/566-native-tests-have-a-lane.test.ts` on a disabled target or a skip condition other than the microphone grant.
 The host drops Ghostty's UI test target and its Profile-only benchmark: the first takes the desktop, the second needs a capture file, and neither can gate.
@@ -135,7 +131,7 @@ The cases of `DictationAudioDeviceTests`, `DictationTwoDeviceSwitchTests` and `D
 
 **Known-warning baseline: 0.** A clean native run records no test warning, so any warning is a signal.
 Build warnings outside `appintentsmetadataprocessor` extraction, the `YENKit` umbrella header, the arm64 `ext.o` ImGui symbols, and upstream's `@Test` macro warning on the non-Sendable `Any?` parameter in `ScriptKeyEventCommandTests` require investigation.
-The overlays compile with no deprecation warning at the macOS 27 deployment target; the ones Xcode still reports are in upstream files (`UpdatePill.swift`, `InspectorView.swift`, `SurfaceView.swift`), which the host carries as inherited copies.
+The overlays compile with no deprecation warning at the macOS 27 deployment target; the ones Xcode still reports are in upstream files (`InspectorView.swift`, `SurfaceView.swift`), which the host carries as inherited copies.
 `tests/127-overlay-recurrence-gates.test.ts` fails when an overlay view uses the one-parameter `onChange` closure, which runs with the view's values from before the change.
 See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
 
@@ -223,7 +219,6 @@ A local build has no adapter, so reproduce the Vercel layout with `NEXT_ADAPTER_
 `connect-src` lists only hosts the browser actually fetches; the release manifest is read server-side and downloads are a 302 navigation, so the GitHub release host stays out.
 
 **Analytics.** Vercel Analytics and Speed Insights only, with these custom events: `download_click`, `header_click`, `footer_click` and `theme_toggle`.
-The names were Title Case (`Download Click`) before the rename dated in `00-foundation.md` → Timeline, so compare a period that crosses it under both names in the Vercel dashboard.
 Every event goes through `trackProductEvent` in `lib/analytics/product-analytics.ts`, whose `ProductEventName` union is the list above; `tests/56-product-analytics.test.ts` fails if any other file imports `track` from `@vercel/analytics`.
 Traffic is not part of `/growth`; see `_docs/08-growth.md`.
 
@@ -262,9 +257,9 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
   The only
   capture path is launching the built binary from a terminal and tee-ing stdout.
   The harness does this for you.
-- **The test build must be the SOLE running YEN instance.** Dictation installs a
-  session-level Option+Space `CGEventTap` unconditionally at launch and only
-  releases it on Accessibility-trust loss.
+- **The test build must be the SOLE running YEN instance.** With Dictation on, YEN installs a
+  session-level Option+Space `CGEventTap` at launch and
+  releases it when Dictation goes off or loses Accessibility trust.
   Two instances
   therefore fight for the global hotkey (`.headInsertEventTap`, newest-at-head
   wins, and either can re-steal head on a tap-disable rebuild) — non-deterministic
