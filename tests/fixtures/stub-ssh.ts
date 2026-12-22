@@ -31,6 +31,10 @@ case "$remote" in
 	script=$(cat)
 	case "$script" in
 	*console_user=self*) printf 'console_user=self\\ngui_session=yes\\nfinder=yes\\nlocked=no\\ncaffeinate=yes\\n' ;;
+	*marker=identify*)
+		if ! fails nouser; then echo user=someguest; fi
+		if ! fails nohost; then echo host=someclone; fi
+		echo marker=identify ;;
 	*stub-hang*) touch "$STUB_DIR/hangs"; exec /bin/sleep 30 ;;
 	*stub-refused*) echo "dev@build-host: Permission denied (publickey)." >&2; echo "home=/Users/dev/x"; exit 255 ;;
 	*)
