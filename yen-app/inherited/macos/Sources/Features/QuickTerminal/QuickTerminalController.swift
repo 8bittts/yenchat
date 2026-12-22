@@ -460,11 +460,14 @@ class QuickTerminalController: BaseTerminalController {
         syncAppearance()
 
         // Move our window off screen to the initial animation position.
+        // A window past every edge has no screen to center it on.
+        isHandlingResize = true
         position.setInitial(
             in: window,
             on: screen,
             terminalSize: derivedConfig.quickTerminalSize,
             closedFrame: closedFrame)
+        isHandlingResize = false
 
         // We need to set our window level to a high value. In testing, only
         // popUpMenu and above do what we want. This gets it above the menu bar
@@ -518,6 +521,9 @@ class QuickTerminalController: BaseTerminalController {
                 // is above other windows but not as high as popUpMenu. This allows
                 // things like IME dropdowns to appear properly.
                 window.level = .floating
+
+                // The slide ends where its display was when it started.
+                self.returnToEdge()
 
                 // Now that the window is visible, sync our appearance. This function
                 // requires the window is visible.
@@ -632,6 +638,9 @@ class QuickTerminalController: BaseTerminalController {
                     closedFrame: window.frame)
             },
             completion: {
+            // Called back during the slide, the window stays open.
+            guard !self.visible else { return }
+
             // This causes the window to be removed from the screen list and macOS
             // handles what should be focused next.
             window.orderOut(self)

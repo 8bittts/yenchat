@@ -1341,8 +1341,9 @@ extension NSWindow {
 final class Controller {
     struct Cache { func frame(for: NSScreen) -> NSRect? { nil } }
     let screenStateCache = Cache(), derivedConfig = (quickTerminalSize: 1, quickTerminalAnimationDuration: 0.2)
-    var hiddenDock: HiddenDock?, visible = true
+    var hiddenDock: HiddenDock?, visible = true, isHandlingResize = false
     func syncAppearance() { print("color") }
+    func returnToEdge() {}
     func makeWindowKey(_ window: NSWindow, retries: Int = 0) {}
 ${declaration(`${quickTerminal}/QuickTerminalController.swift`, "private func animateWindowIn(").replace("private ", "")}
 }`,
