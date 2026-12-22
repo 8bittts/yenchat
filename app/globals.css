@@ -886,7 +886,7 @@
 	display: grid;
 	align-content: start;
 	min-height: 220px;
-	padding: 22px;
+	padding: 22px clamp(13px, 1.45vw, 24px);
 	background: #0b1510;
 	font: 14px / 1.7 var(--ph-mono);
 }
@@ -900,6 +900,7 @@
 }
 .ph-requests p {
 	display: flex;
+	align-items: baseline;
 	gap: 20px;
 }
 .ph-requests small {
@@ -1214,7 +1215,9 @@
 }
 .ph-swatches {
 	display: flex;
+	align-items: center;
 	gap: 8px;
+	min-height: 34px;
 }
 .ph-swatches button {
 	width: 22px;
@@ -1414,6 +1417,9 @@ details[open] > summary .ph-disclosure:after {
 	.ph-instruction {
 		font-size: 15px;
 	}
+	.ph-pane-title {
+		--ph-title-pad-x: 8px;
+	}
 	.ph-pane-code {
 		--ph-code-pad-x: 8px;
 		padding: 12px var(--ph-code-pad-x);
@@ -1532,7 +1538,6 @@ details[open] > summary .ph-disclosure:after {
 		font-size: 19px;
 	}
 	.ph-pane-title {
-		--ph-title-pad-x: 8px;
 		padding: 8px var(--ph-title-pad-x);
 		font-size: 11px;
 	}
