@@ -356,6 +356,31 @@ struct TokenUsageIndexTests {
         #expect(try index.history(now: now)[.claude]?.suffix(3) == [21, 0, 12])
     }
 
+    /// The menu reads the finished day the moment it ends, while a tool can still be writing the
+    /// last reply of that day.
+    @Test func aDayIsFinalOnlyOnceItsLastRecordsHadTimeToArrive() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: home) }
+        let file = TokenTool.claude.root(home: home).appendingPathComponent("project/session.jsonl")
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let midnight = Calendar.current.startOfDay(for: Date())
+        func write(_ replies: Int) throws {
+            let rows = (1...replies).map { """
+                {"type":"assistant","timestamp":"\(midnight.addingTimeInterval(-2).ISO8601Format())","requestId":"r","message":{"id":"m\($0)","model":"claude-sonnet","usage":{"input_tokens":4,"output_tokens":1}}}
+                """ }
+            try Data((rows.joined(separator: "\n") + "\n").utf8).write(to: file)
+        }
+        let index = TokenUsageIndex(home: home, directory: home.appendingPathComponent("cache"))
+        func yesterday(minutes: Double) throws -> Int? { try index.history(now: midnight.addingTimeInterval(minutes * 60))[.claude]?.last }
+        try write(1)
+        #expect(try yesterday(minutes: 0) == 5)
+        try write(2)
+        #expect(try yesterday(minutes: 15) == 10)
+        try fm.removeItem(at: file)
+        #expect(try yesterday(minutes: 20) == 10)
+    }
+
     @MainActor @Test func observesAndCountsAppendsThroughAnAliasedProviderDirectory() async throws {
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
