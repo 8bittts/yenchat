@@ -206,14 +206,14 @@ struct LayoutPresetTests {
 
         let focusedSurface = try #require(controller.surfaceTree.first)
         controller.focusedSurface = focusedSurface
-        focusedSurface.setSplitPaneLabel("Editor")
+        focusedSurface.splitPaneLabelState.setLabel("Editor")
         let sibling = try #require(
             performUndoableAction(undoManager) {
                 controller.newSplit(at: focusedSurface, direction: .right)
             }
         )
         controller.focusedSurface = focusedSurface
-        sibling.setSplitPaneLabel("Logs")
+        sibling.splitPaneLabelState.setLabel("Logs")
 
         settings.applyLayout(.singlePane, controller: controller)
         #expect(controller.surfaceTree.isSplit)

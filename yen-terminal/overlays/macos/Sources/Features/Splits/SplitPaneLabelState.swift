@@ -95,9 +95,8 @@ final class SplitPaneLabelState: ObservableObject {
     @Published private(set) var editor = SplitPaneLabelEditor()
     weak var surfaceView: YEN.SurfaceView?
 
-    init(surfaceView: YEN.SurfaceView, label: String? = nil) {
+    init(surfaceView: YEN.SurfaceView) {
         self.surfaceView = surfaceView
-        self.label = YEN.SurfaceView.normalizedSplitPaneLabel(label)
     }
 
     var isEditing: Bool { editor.isEditing }
@@ -115,7 +114,7 @@ final class SplitPaneLabelState: ObservableObject {
     }
 
     func setLabel(_ rawValue: String?, invalidateRestorableState: Bool = true) {
-        let normalized = YEN.SurfaceView.normalizedSplitPaneLabel(rawValue)
+        let normalized = SplitPaneLabelEdit.normalizedLabel(rawValue)
         guard label != normalized else { return }
         label = normalized
 
@@ -135,9 +134,6 @@ extension YEN.SurfaceView {
 
     var splitPaneLabelState: SplitPaneLabelState {
         if let state = existingSplitPaneLabelState {
-            if state.surfaceView == nil {
-                state.surfaceView = self
-            }
             return state
         }
 
@@ -155,22 +151,9 @@ extension YEN.SurfaceView {
         existingSplitPaneLabelState?.label
     }
 
-    func setSplitPaneLabel(_ label: String?) {
-        guard let normalized = Self.normalizedSplitPaneLabel(label) else {
-            existingSplitPaneLabelState?.setLabel(nil)
-            return
-        }
-
-        splitPaneLabelState.setLabel(normalized)
-    }
-
     func restoreSplitPaneLabel(_ label: String?) {
-        guard let normalized = Self.normalizedSplitPaneLabel(label) else {
-            existingSplitPaneLabelState?.setLabel(nil, invalidateRestorableState: false)
-            return
-        }
-
-        splitPaneLabelState.setLabel(normalized, invalidateRestorableState: false)
+        guard label != nil || existingSplitPaneLabelState != nil else { return }
+        splitPaneLabelState.setLabel(label, invalidateRestorableState: false)
     }
 
     /// Opens the inline field in this pane's header; the header shows while the edit is open.
@@ -183,10 +166,6 @@ extension YEN.SurfaceView {
     private func automaticSplitPaneLabel() -> String? {
         guard SplitPaneLabelSettings.shared.isWorktreeNamingEnabled else { return nil }
         return SplitPaneWorktreeLabelStore.shared.label(forWorkingDirectory: effectiveWorkingDirectory)
-    }
-
-    static func normalizedSplitPaneLabel(_ rawValue: String?) -> String? {
-        SplitPaneLabelEdit.normalizedLabel(rawValue)
     }
 }
 

@@ -5,11 +5,7 @@ enum GitBranchResolver {
         in workingDirectory: String,
         runner: Runner
     ) async -> String? {
-        if let symbolic = await optionalLine(
-            ["symbolic-ref", "--quiet", "--short", "HEAD"],
-            in: workingDirectory,
-            runner: runner
-        ) {
+        if let symbolic = await runner.line(["symbolic-ref", "--quiet", "--short", "HEAD"], in: workingDirectory) {
             return symbolic
         }
         return await detached(in: workingDirectory, runner: runner)
@@ -18,34 +14,22 @@ enum GitBranchResolver {
     static func detached<Runner: GitDrawerCommandRunning>(
         in workingDirectory: String, runner: Runner
     ) async -> String? {
-        if let shortHead = await optionalLine(
-            ["rev-parse", "--short", "HEAD"],
-            in: workingDirectory,
-            runner: runner
-        ) {
-            return "detached@\(shortHead)"
-        }
-        return nil
+        await runner.line(["rev-parse", "--short", "HEAD"], in: workingDirectory).map { "detached@\($0)" }
     }
+}
 
-    private static func optionalLine<Runner: GitDrawerCommandRunning>(
-        _ arguments: [String],
-        in workingDirectory: String,
-        runner: Runner
-    ) async -> String? {
-        do {
-            let output = try await runner.run(
-                GitDrawerGitCommand(arguments: arguments),
-                currentDirectory: workingDirectory,
-                timeout: GitDrawerShellClient.defaultTimeout,
-                stdoutLimit: 8 * 1024,
-                stderrLimit: 4 * 1024
-            )
-            let trimmed = output.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
-        } catch {
-            return nil
-        }
+extension GitDrawerCommandRunning {
+    /// The one line a short git query prints, or nil when it fails or prints nothing.
+    func line(_ arguments: [String], in workingDirectory: String) async -> String? {
+        let output = try? await run(
+            GitDrawerGitCommand(arguments: arguments),
+            currentDirectory: workingDirectory,
+            timeout: GitDrawerShellClient.defaultTimeout,
+            stdoutLimit: 8 * 1024,
+            stderrLimit: 4 * 1024
+        )
+        let trimmed = output?.stdout.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

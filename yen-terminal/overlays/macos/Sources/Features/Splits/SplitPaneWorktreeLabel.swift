@@ -6,7 +6,7 @@
 // and clearing the label hands the pane back to automatic naming.
 //
 // Resolution is cached per directory and runs git off the main actor through the same read-only,
-// timeout-bounded client the git drawer uses. Every directory a visible label shows watches its
+// timeout-bounded client the tab sidebar uses. Every directory a visible label shows watches its
 // repository's HEAD file, so a branch switch or a removed worktree reaches the pill without waiting
 // for an unrelated redraw, and an idle repository costs no git call.
 import Combine
@@ -94,12 +94,10 @@ enum SplitPaneWorktreeLabelResolver {
         workingDirectory: String,
         runner: Runner
     ) async -> SplitPaneWorktreeContext? {
-        guard let gitDirectory = await optionalLine(
-            ["rev-parse", "--absolute-git-dir"],
-            in: workingDirectory,
-            runner: runner
-        ) else { return nil }
-        let root = await optionalLine(["rev-parse", "--show-toplevel"], in: workingDirectory, runner: runner)
+        guard let gitDirectory = await runner.line(["rev-parse", "--absolute-git-dir"], in: workingDirectory) else {
+            return nil
+        }
+        let root = await runner.line(["rev-parse", "--show-toplevel"], in: workingDirectory)
 
         if let root, SplitPaneWorktreeLabelRules.isInformativeDirectoryName(
             URL(fileURLWithPath: root).lastPathComponent) {
@@ -108,26 +106,6 @@ enum SplitPaneWorktreeLabelResolver {
 
         let branch = await GitBranchResolver.resolve(in: workingDirectory, runner: runner)
         return SplitPaneWorktreeContext(root: root, branch: branch, gitDirectory: gitDirectory)
-    }
-
-    private static func optionalLine<Runner: GitDrawerCommandRunning>(
-        _ arguments: [String],
-        in workingDirectory: String,
-        runner: Runner
-    ) async -> String? {
-        do {
-            let output = try await runner.run(
-                GitDrawerGitCommand(arguments: arguments),
-                currentDirectory: workingDirectory,
-                timeout: GitDrawerShellClient.defaultTimeout,
-                stdoutLimit: 8 * 1024,
-                stderrLimit: 4 * 1024
-            )
-            let trimmed = output.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
-        } catch {
-            return nil
-        }
     }
 }
 

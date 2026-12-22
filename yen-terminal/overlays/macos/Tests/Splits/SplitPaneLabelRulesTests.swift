@@ -203,9 +203,9 @@ struct SplitPaneLabelRulesTests {
     }
 
     @Test func splitPaneLabelNormalizationTrimsAndClearsBlankValues() {
-        #expect(YEN.SurfaceView.normalizedSplitPaneLabel("  Team Ops  ") == "Team Ops")
-        #expect(YEN.SurfaceView.normalizedSplitPaneLabel("   ") == nil)
-        #expect(YEN.SurfaceView.normalizedSplitPaneLabel(nil) == nil)
+        #expect(SplitPaneLabelEdit.normalizedLabel("  Team Ops  ") == "Team Ops")
+        #expect(SplitPaneLabelEdit.normalizedLabel("   ") == nil)
+        #expect(SplitPaneLabelEdit.normalizedLabel(nil) == nil)
     }
 
     @Test func anOpenLabelEditKeepsTheHeaderInAZoomedOrSmallPane() {

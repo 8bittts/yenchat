@@ -100,7 +100,7 @@ struct TerminalRestorableVersionTests {
             return
         }
 
-        surface.setSplitPaneLabel("Scratch")
+        surface.splitPaneLabelState.setLabel("Scratch")
 
         let payload = TerminalRestorableState(from: controller)
         let decoded = decode(payload, codedVersion: TerminalRestorableState.version)
