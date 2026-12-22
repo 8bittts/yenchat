@@ -211,10 +211,30 @@ const PRIVACY: Record<string, Ruling> = {
 				"scripts/manual/12-check-recent-crashes.sh after the walk of the signed build",
 		},
 	},
+	"EPV-crash-records-private": {
+		tests: {
+			"tests/605-private-state-folders.test.ts": [
+				"keep other accounts away from the crash records",
+				"are repaired at every launch",
+			],
+		},
+		waits: [
+			"person: after a launch of the signed build run `stat -f %Lp ~/.local/state/yen ~/.cache/yen`",
+		],
+		text: { check: "signed-app" },
+	},
 	"EPV-cursor-key-keychain": and(suites("TokenPlanUsageTests"), "person"),
 	"EPV-dictation-local": person(),
 	"EPV-dmg-layout": runs("scripts/manual/14-verify-dmg-layout.sh"),
 	"EPV-download-route": runs("tests/10-production.prod.ts"),
+	"EPV-link-to-code-refused": {
+		tests: {
+			"tests/607-untrusted-link-indirection.test.ts": [
+				"a link never opens a file that leads to code",
+			],
+		},
+		waits: ["suite UntrustedURLTests"],
+	},
 	"EPV-macos-floor": runs(RELEASE_GATE),
 	"EPV-memory-leaks": {
 		...person(),
@@ -324,6 +344,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	),
 	"EWS-border-spark-timing": suites("WindowBorderRenderingPolicyTests"),
 	"EWS-chrome-appearance": suites("TerminalChromeAppearanceTests"),
+	"EWS-closed-pane-released": suites("ClosedPaneReleaseTests"),
 	"EWS-cmd-v-paste": suites(
 		"TerminalClipboardImagePasteboardTests",
 		"TerminalClipboardShortcutTests",
