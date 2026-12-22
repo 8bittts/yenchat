@@ -83,9 +83,11 @@ import {
 	ENGINE_STRUCTURE,
 	libraryStructure,
 } from "../scripts/rebuild/lib/candidate-root";
+import { CANDIDATE_AUDIT } from "../scripts/rebuild/lib/candidate-root-audit";
 import { bundleManifest } from "../scripts/rebuild/lib/candidate-root-build";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { recordTree } from "../scripts/rebuild/lib/record-tree";
 import { engineOnDisk } from "../scripts/rebuild/lib/tracked-host";
 
 // One audit starts lipo for every file, which takes seconds on a busy Mac.
@@ -1420,9 +1422,15 @@ describe("the record check", () => {
 	});
 
 	test("holds for the committed record", () => {
-		const read = (path: string) => readFileSync(join(REPO_ROOT, path), "utf8");
+		using tree = recordTree(REPO_ROOT, [
+			PACK_RECORD,
+			CANDIDATE_AUDIT,
+			RECORD_PATH,
+			ROWS_PATH,
+		]);
+		const read = (path: string) => readFileSync(join(tree.root, path), "utf8");
 		expect(
-			checkFindings(REPO_ROOT, read(RECORD_PATH), read(ROWS_PATH), PRIVACY),
+			checkFindings(tree.root, read(RECORD_PATH), read(ROWS_PATH), PRIVACY),
 		).toEqual([]);
 	});
 });

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -48,6 +48,7 @@ import {
 	type SideRun,
 	strangers,
 } from "../scripts/rebuild/lib/offline-matrix";
+import { recordTree } from "../scripts/rebuild/lib/record-tree";
 
 // The offline tests of the matrix rows ran on the candidate's files
 // (_docs/16-rebuild.md → Offline rows). The record counts a row only when its
@@ -250,10 +251,15 @@ describe("the committed record", () => {
 	const record = JSON.parse(
 		readFileSync(join(root, OFFLINE_RECORD), "utf8"),
 	) as OfflineRecord;
+	let tree: ReturnType<typeof recordTree>;
+	beforeAll(() => {
+		tree = recordTree(root, [OFFLINE_RECORD]);
+	}, 30_000);
+	afterAll(() => tree?.[Symbol.dispose]());
 
 	test("has no finding", () => {
-		expect(recordFindings(root, record)).toEqual([]);
-		const rows = matrixRows(root);
+		expect(recordFindings(tree.root, record)).toEqual([]);
+		const rows = matrixRows(tree.root);
 		const judged = Object.keys(RECORD_JUDGES);
 		const { onCandidate, noProduct, findings } = judge(
 			rows,
@@ -270,9 +276,9 @@ describe("the committed record", () => {
 	});
 
 	test("keeps the finding of a row whose record fails, and counts that row once", () => {
-		const broken = structuredClone(readMatrixRecords(root));
+		const broken = structuredClone(readMatrixRecords(tree.root));
 		broken.machos = [];
-		const v = offlineVerdict(root, broken);
+		const v = offlineVerdict(tree.root, broken);
 		expect(v.findings).toContain(
 			"IAC-bundle-arm64-only: no code of the candidate was read",
 		);
@@ -282,7 +288,7 @@ describe("the committed record", () => {
 	});
 
 	test("counts a judged row that depends on the VT backend apart", () => {
-		const v = offlineVerdict(root);
+		const v = offlineVerdict(tree.root);
 		expect(v.vtRecorded).toEqual(["IAC-engine-shell-resources"]);
 		expect(v.recorded).not.toContain("IAC-engine-shell-resources");
 		expect([...v.recorded, ...v.vtRecorded].sort()).toEqual(
@@ -300,7 +306,7 @@ describe("the committed record", () => {
 			host_inputs: "other",
 			product: digest,
 		};
-		expect(recordFindings(root, changed)).toEqual([
+		expect(recordFindings(tree.root, changed)).toEqual([
 			"the tree's product files are not the ones that ran",
 			"the tree's sources are not the ones that ran",
 			"the candidate is another build",

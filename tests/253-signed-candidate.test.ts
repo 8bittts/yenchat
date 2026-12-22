@@ -16,13 +16,19 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
-import { readBuild } from "../scripts/rebuild/lib/candidate-builds";
+import {
+	PACK_RECORD,
+	readBuild,
+} from "../scripts/rebuild/lib/candidate-builds";
+import { RECORD_PATH } from "../scripts/rebuild/lib/candidate-gates";
+import { CANDIDATE_AUDIT } from "../scripts/rebuild/lib/candidate-root-audit";
 import { readBundle } from "../scripts/rebuild/lib/code-signatures";
 import { builtFromTar } from "../scripts/rebuild/lib/guest-built";
 import {
 	readPins,
 	releasePins,
 } from "../scripts/rebuild/lib/guest-survival-check";
+import { recordTree } from "../scripts/rebuild/lib/record-tree";
 import {
 	derivationFindings,
 	identityFindings,
@@ -34,6 +40,7 @@ import {
 import {
 	checkFindings,
 	privateFindings,
+	RELEASE_SIGNATURES,
 	rehearsalFindings,
 	releaseItems,
 } from "../scripts/rebuild/lib/signed-candidate-check";
@@ -972,8 +979,13 @@ describe("the candidate of a guest run", () => {
 	});
 });
 
-test("the committed receipt proves the signed copy of this tree's candidate", () => {
-	const path = join(ROOT, SIGNED_RECEIPT);
-	const text = existsSync(path) ? readFileSync(path, "utf8") : null;
-	expect(checkFindings(ROOT, text)).toEqual([]);
+test("the committed receipt proves the signed copy of its candidate", () => {
+	using tree = recordTree(ROOT, [
+		PACK_RECORD,
+		CANDIDATE_AUDIT,
+		RECORD_PATH,
+		RELEASE_SIGNATURES,
+		SIGNED_RECEIPT,
+	]);
+	expect(checkFindings(tree.root, read(SIGNED_RECEIPT))).toEqual([]);
 });
