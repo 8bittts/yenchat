@@ -25,11 +25,9 @@ else
     exit 1
 fi
 
-BUILT_PLIST="$BUILT_APP/Contents/Info.plist"
-if [ -f "$BUILT_PLIST" ] && [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then
-    if ! assert_su_public_ed_key "$BUILT_PLIST" "$EXPECTED_SUPUBLIC_EDKEY" "built app"; then
-        exit 1
-    fi
+# 03-overlays.sh says when this Mac has no key to compare.
+if [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then
+    assert_su_public_ed_key "$BUILT_APP/Contents/Info.plist" "$EXPECTED_SUPUBLIC_EDKEY" "built app" || exit 1
 fi
 
 if [ -f "$REPO_ROOT/scripts/04-verify-branding.sh" ]; then

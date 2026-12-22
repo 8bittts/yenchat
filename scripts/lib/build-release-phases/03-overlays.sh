@@ -56,13 +56,9 @@ if ! EXPECTED_SUPUBLIC_EDKEY=$("$SPARKLE_KEY_TOOL" -p 2>/dev/null); then
 fi
 
 # Pre-build SUPublicEDKey check (catches key mismatch before 10-min build)
-PRE_BUILD_PLIST="$YEN_HOST_INFO_PLIST"
-if [ -f "$PRE_BUILD_PLIST" ] && [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then
-    if assert_su_public_ed_key "$PRE_BUILD_PLIST" "$EXPECTED_SUPUBLIC_EDKEY" "Info.plist (pre-build check)"; then
-        echo "  SUPublicEDKey pre-build check passed"
-    else
-        exit 1
-    fi
+if [ -n "$EXPECTED_SUPUBLIC_EDKEY" ]; then
+    assert_su_public_ed_key "$YEN_HOST_INFO_PLIST" "$EXPECTED_SUPUBLIC_EDKEY" "Info.plist (pre-build check)" || exit 1
+    echo "  SUPublicEDKey pre-build check passed"
 fi
 
 echo ""

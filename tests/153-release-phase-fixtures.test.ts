@@ -426,6 +426,39 @@ yen_build_host() { YEN_HOST_BUILD_LOG="$REPO_ROOT/build.log"; }
 			const other = build("echo other=");
 			expect(other.stdout).toContain("SUPublicEDKey mismatch");
 			expect(other.status).toBe(1);
+			rmSync(join(root, "Info.plist"));
+			const gone = build("echo key=");
+			expect(gone.stdout).toContain("SUPublicEDKey mismatch");
+			expect(gone.status).toBe(1);
+		}));
+
+	test("the verify phase refuses a built app that trusts another key, or that has no plist", () =>
+		fixture((root) => {
+			for (const script of [
+				"lib/verify-macos-floor",
+				"12-verify-vendor-audit",
+				"04-verify-branding",
+			])
+				write(join(root, `scripts/${script}.sh`), ":\n");
+			const verify = (expected: string) =>
+				shell(
+					root,
+					`set -eo pipefail; REPO_ROOT="$PWD"; YEN_HOST_APP=YEN.app; EXPECTED_SUPUBLIC_EDKEY=${expected}
+yen_app_commit_matches() { :; }; git() { :; }; zip_notify() { :; }
+eval "$(sed -n '/^assert_su_public_ed_key() {/,/^}/p' "$1/03-overlays.sh")"
+source "$1/05-verify.sh"; echo NEXT_PHASE`,
+					[phaseRoot],
+				);
+			write(
+				join(root, "YEN.app/Contents/Info.plist"),
+				'<plist version="1.0"><dict><key>SUPublicEDKey</key><string>key=</string></dict></plist>',
+			);
+			expect(verify("key=").stdout).toContain("NEXT_PHASE");
+			expect(verify("other=").stdout).not.toContain("NEXT_PHASE");
+			rmSync(join(root, "YEN.app/Contents/Info.plist"));
+			const gone = verify("key=");
+			expect(gone.stdout).toContain("SUPublicEDKey mismatch in built app");
+			expect(gone.status).toBe(1);
 		}));
 
 	test.each(["true", "false"])(
