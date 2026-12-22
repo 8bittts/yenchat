@@ -46,14 +46,14 @@ struct TailscaleDiscoveryTests {
         TailscaleDiscovery.parseStatus(Data(json.utf8))
     }
 
-    @Test func keepsOnlyTheSameUsersUnexpiredMacs() throws {
-        guard case .running(let peers) = parse(Self.running) else {
-            Issue.record("expected a running status")
-            return
-        }
-        #expect(peers.map(\.id) == ["nNoDNS", "nHostile", "nMini"])
-        let mini = try #require(peers.first { $0.id == "nMini" })
-        #expect(mini == TailscalePeer(id: "nMini", displayName: "Mini", sshTarget: "mini.example-tailnet.ts.net", isOnline: true))
+    /// Hostile names and addresses never reach ssh or a label: the dash-led DNS
+    /// name and the address with a metacharacter are skipped.
+    @Test func keepsOnlyTheSameUsersUnexpiredMacs() {
+        #expect(parse(Self.running) == .running(peers: [
+            TailscalePeer(id: "nNoDNS", displayName: "air", sshTarget: "100.64.0.8", isOnline: false),
+            TailscalePeer(id: "nHostile", displayName: "evil ]0;pwned name", sshTarget: "fd7a:115c:a1e0::9", isOnline: true),
+            TailscalePeer(id: "nMini", displayName: "Mini", sshTarget: "mini.example-tailnet.ts.net", isOnline: true),
+        ]))
     }
 
     /// `DNSName` is filled from the netmap whether or not MagicDNS is on, but
@@ -73,33 +73,6 @@ struct TailscaleDiscoveryTests {
             #expect(peers.map(\.sshTarget) == ["100.64.0.8", "fd7a:115c:a1e0::9", "100.64.0.2"])
             #expect(peers.map(\.displayName) == ["air", "evil ]0;pwned name", "Mini"])
         }
-    }
-
-    @Test func fallsBackToTheFirstTailscaleIPWithoutAMagicDNSName() throws {
-        guard case .running(let peers) = parse(Self.running) else {
-            Issue.record("expected a running status")
-            return
-        }
-        let air = try #require(peers.first { $0.id == "nNoDNS" })
-        #expect(air.sshTarget == "100.64.0.8")
-        #expect(air.displayName == "air")
-        #expect(!air.isOnline)
-    }
-
-    @Test func hostileNamesNeverReachSSHOrALabel() throws {
-        guard case .running(let peers) = parse(Self.running) else {
-            Issue.record("expected a running status")
-            return
-        }
-        let hostile = try #require(peers.first { $0.id == "nHostile" })
-        // The dash-led DNS name and the IP with a metacharacter are skipped.
-        #expect(hostile.sshTarget == "fd7a:115c:a1e0::9")
-        #expect(hostile.displayName == "evil ]0;pwned name")
-        for peer in peers {
-            #expect(RemoteSessions.isValidTarget(peer.sshTarget))
-            #expect(!peer.displayName.unicodeScalars.contains { $0.properties.generalCategory == .control })
-        }
-        #expect(!peers.contains { $0.id == "nUnusable" })
     }
 
     @Test func runningWithNoPeersListsNone() {
@@ -156,97 +129,50 @@ struct TailscaleDiscoveryTests {
         #expect(status == .notInstalled)
     }
 
-    /// A fake CLI that logs its arguments and answers like a Mac with the
-    /// Tailscale app turned off beside a running open-source `tailscaled`:
-    /// the default query reaches the app's stopped backend, and only
-    /// `--socket=<socket>` reaches the open-source daemon.
-    private func fakeCLI(socketAnswer: String) throws -> (directory: URL, cli: String, log: URL) {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("yen-tailscale-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let running = directory.appendingPathComponent("running.json")
-        try Self.running.write(to: running, atomically: true, encoding: .utf8)
-        let other = directory.appendingPathComponent("socket.json")
-        try socketAnswer.write(to: other, atomically: true, encoding: .utf8)
-        let log = directory.appendingPathComponent("calls.log")
-        let script = directory.appendingPathComponent("tailscale")
-        try """
-        #!/bin/bash
-        printf '%s\\n' "$*" >> '\(log.path)'
-        [[ "$TAILSCALE_BE_CLI" == 1 ]] || exit 3
+    private struct Answer: Equatable {
+        let status: TailscaleStatus
+        let queries: String
+    }
+
+    /// The status of a Mac whose Tailscale app is turned off, and the queries it
+    /// took. Only `--socket=<socket>` reaches an open-source `tailscaled`, which
+    /// answers `daemonAnswer`. The CLI refuses a run that is not told to act as
+    /// the CLI or that carries a pane's zmx session.
+    private func statusWithTheAppOff(daemonAnswer: String, socket: String?) async throws -> Answer {
+        try await RemoteContractFixtures.withScript("""
+        [[ "$TAILSCALE_BE_CLI" == 1 && -z "${ZMX_SESSION:-}" ]] || exit 3
+        printf '%s\\n' "$*" >> "$0.log"
         case "$*" in
           "status --json") printf '%s' '{"BackendState": "Stopped"}' ;;
-          "--socket=/Users/dev/tailscaled.socket status --json") cat '\(other.path)' ;;
+          "--socket=/Users/dev/tailscaled.socket status --json") cat <<'JSON'
+        \(daemonAnswer)
+        JSON
+          ;;
           *) exit 3 ;;
         esac
-        """.write(to: script, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-        return (directory, script.path, log)
+        """) { cli in
+            defer { try? FileManager.default.removeItem(atPath: cli + ".log") }
+            let status = await TailscaleDiscovery.status(
+                environment: [
+                    TailscaleDiscovery.binaryEnvironmentKey: cli, "PATH": "/usr/bin:/bin",
+                    "ZMX_SESSION": "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C",
+                ],
+                resolve: { _ in [] },
+                openSourceSocket: socket
+            )
+            return Answer(status: status, queries: try String(contentsOfFile: cli + ".log", encoding: .utf8))
+        }
     }
 
     @Test func asksTheOpenSourceDaemonWhenTheAppIsStopped() async throws {
-        let fake = try fakeCLI(socketAnswer: Self.running)
-        defer { try? FileManager.default.removeItem(at: fake.directory) }
-        let status = await TailscaleDiscovery.status(
-            environment: [TailscaleDiscovery.binaryEnvironmentKey: fake.cli, "PATH": "/usr/bin:/bin"],
-            resolve: { _ in [] },
-            openSourceSocket: "/Users/dev/tailscaled.socket"
-        )
-        guard case .running(let peers) = status else {
-            Issue.record("expected the open-source daemon's running status, got \(status)")
-            return
-        }
-        #expect(peers.count == 3)
-    }
+        let running = #"{"BackendState": "Running", "Self": {"ID": "nSelf", "UserID": 1}, "Peer": null}"#
+        let socket = "/Users/dev/tailscaled.socket"
+        let both = "status --json\n--socket=\(socket) status --json\n"
 
-    @Test func keepsTheFirstAnswerWhenTheOpenSourceDaemonIsNotRunning() async throws {
-        let fake = try fakeCLI(socketAnswer: #"{"BackendState": "NeedsLogin"}"#)
-        defer { try? FileManager.default.removeItem(at: fake.directory) }
-        let status = await TailscaleDiscovery.status(
-            environment: [TailscaleDiscovery.binaryEnvironmentKey: fake.cli, "PATH": "/usr/bin:/bin"],
-            resolve: { _ in [] },
-            openSourceSocket: "/Users/dev/tailscaled.socket"
-        )
-        #expect(status == .stopped)
-    }
-
-    @Test func asksNoSocketWithoutAnOpenSourceDaemon() async throws {
-        let fake = try fakeCLI(socketAnswer: Self.running)
-        defer { try? FileManager.default.removeItem(at: fake.directory) }
-        let status = await TailscaleDiscovery.status(
-            environment: [TailscaleDiscovery.binaryEnvironmentKey: fake.cli, "PATH": "/usr/bin:/bin"],
-            resolve: { _ in [] },
-            openSourceSocket: nil
-        )
-        #expect(status == .stopped)
-        let calls = try String(contentsOf: fake.log, encoding: .utf8)
-        #expect(calls == "status --json\n")
-    }
-
-    @Test func runsTheCLIAsACLIWithoutZmxVariables() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("yen-tailscale-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let fixture = directory.appendingPathComponent("status.json")
-        try Self.running.write(to: fixture, atomically: true, encoding: .utf8)
-        let script = directory.appendingPathComponent("tailscale")
-        try """
-        #!/bin/bash
-        [[ "$*" == "status --json" && "$TAILSCALE_BE_CLI" == 1 && -z "${ZMX_SESSION:-}" ]] || exit 3
-        cat '\(fixture.path)'
-        """.write(to: script, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-
-        let status = await TailscaleDiscovery.status(environment: [
-            TailscaleDiscovery.binaryEnvironmentKey: script.path,
-            "ZMX_SESSION": "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C",
-            "PATH": "/usr/bin:/bin",
-        ], resolve: { _ in [] })
-        guard case .running(let peers) = status else {
-            Issue.record("expected a running status, got \(status)")
-            return
-        }
-        #expect(peers.count == 3)
+        #expect(try await statusWithTheAppOff(daemonAnswer: running, socket: socket) == Answer(status: .running(peers: []), queries: both))
+        // A daemon that is not connected either leaves the first answer.
+        #expect(try await statusWithTheAppOff(daemonAnswer: #"{"BackendState": "NeedsLogin"}"#, socket: socket) == Answer(status: .stopped, queries: both))
+        // Without a daemon there is no second query.
+        #expect(try await statusWithTheAppOff(daemonAnswer: running, socket: nil) == Answer(status: .stopped, queries: "status --json\n"))
     }
 }

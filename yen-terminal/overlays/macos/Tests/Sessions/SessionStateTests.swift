@@ -9,64 +9,68 @@ struct SessionStateTests {
     private let mini = RemotePaneIdentity(displayName: "Mini", sshTarget: "mini.example.invalid", sessionID: UUID())!
     private let air = RemotePaneIdentity(displayName: "Air", sshTarget: "air.example.invalid", sessionID: UUID())!
 
-    @Test func aTabIsLiveOnlyWhenEveryPaneIs() {
-        #expect(TabSessionState.of([]) == nil)
-        #expect(TabSessionState.of([.local]) == nil)
-        #expect(TabSessionState.of([.live]) == .live)
-        #expect(TabSessionState.of([.live, .live]) == .live)
-        // A mixed tab does not keep running as a whole.
-        #expect(TabSessionState.of([.live, .local]) == nil)
+    @Test func aTabShowsWhatAllItsPanesDo() {
+        let tabs: [(panes: [PaneSessionState], shown: TabSessionState?)] = [
+            ([], nil),
+            ([.local], nil),
+            ([.live, .live], .live),
+            // A mixed tab does not keep running as a whole.
+            ([.live, .local], nil),
+            // 1 remote pane makes the tab remote, and each Mac is named once, in tree order.
+            ([.local, .remote(studio)], .remote(hosts: ["Studio"])),
+            ([.live, .remote(studio), .remote(mini), .remote(studio)], .remote(hosts: ["Studio", "Mini"])),
+            // 1 reconnecting pane wins, and only the Macs it waits for are named.
+            ([.live, .reconnecting(studio), .remote(mini)], .reconnecting(hosts: ["Studio"])),
+            ([.reconnecting(studio), .remote(mini), .reconnecting(air), .reconnecting(studio)], .reconnecting(hosts: ["Studio", "Air"])),
+        ]
+        for (panes, shown) in tabs {
+            #expect(TabSessionState.of(panes) == shown)
+        }
     }
 
-    @Test func anyRemotePaneMakesTheTabRemote() {
-        #expect(TabSessionState.of([.remote(studio)]) == .remote(hosts: ["Studio"]))
-        #expect(TabSessionState.of([.local, .remote(studio)]) == .remote(hosts: ["Studio"]))
-        #expect(TabSessionState.of([.live, .remote(studio), .remote(mini), .remote(studio)]) == .remote(hosts: ["Studio", "Mini"]))
+    @Test func eachStateHasItsOwnSymbolAndALabel() {
+        let states: [(state: TabSessionState, label: String)] = [
+            (.live, "Live session: keeps running when YEN quits"),
+            (.remote(hosts: ["Studio"]), "Remote session on Studio"),
+            (.remote(hosts: ["Studio", "Mini"]), "Remote sessions on Studio and Mini"),
+            (.remote(hosts: ["Studio", "Mini", "Air"]), "Remote sessions on Studio, Mini and Air"),
+            (.reconnecting(hosts: ["Studio"]), "Reconnecting to Studio"),
+            (.reconnecting(hosts: ["Studio", "Mini", "Air"]), "Reconnecting to Studio, Mini and Air"),
+        ]
+        for (state, label) in states {
+            #expect(state.label == label)
+            #expect(NSImage(systemSymbolName: state.symbolName, accessibilityDescription: nil) != nil, "\(state.symbolName)")
+        }
+        // The shape is the cue that does not need color.
+        #expect(Set(states.map(\.state.symbolName)).count == 3)
     }
 
-    @Test func eachStateHasASymbolAndALabel() {
-        #expect(TabSessionState.live.symbolName == "rectangle.stack")
-        #expect(TabSessionState.live.label == "Live session: keeps running when YEN quits")
-        #expect(TabSessionState.remote(hosts: ["Studio"]).symbolName == "network")
-        #expect(TabSessionState.remote(hosts: ["Studio"]).label == "Remote session on Studio")
-        #expect(TabSessionState.remote(hosts: ["Studio", "Mini"]).label == "Remote sessions on Studio and Mini")
-        #expect(TabSessionState.remote(hosts: ["Studio", "Mini", "Air"]).label == "Remote sessions on Studio, Mini and Air")
+    /// The environment of a new pane, created as the app creates it.
+    @discardableResult
+    private func create(_ paneID: UUID, command: String? = nil, remote: RemotePaneIdentity? = nil, enabled: Bool = true) -> [String: String] {
+        var config = remote.map(RemoteContractFixtures.markedConfig) ?? YEN.SurfaceConfiguration()
+        config.command = command
+        RemoteContractFixtures.withCLI {
+            PersistentSessions.prepare(
+                &config, paneID: paneID, enabled: enabled, zmxAvailable: true,
+                socketDirectory: "/tmp/yss-none", resolveBinary: { _, _ in nil }, recordOwner: { _, _ in }
+            )
+        }
+        return config.environmentVariables
     }
 
     @Test func paneStatesComeFromTheRecordsMadeAtCreation() {
         let live = UUID(), ephemeral = UUID(), remote = UUID()
-        var liveConfig = YEN.SurfaceConfiguration()
-        PersistentSessions.prepare(
-            &liveConfig, paneID: live, enabled: true, zmxAvailable: true,
-            socketDirectory: "/tmp/yss", resolveBinary: { _, _ in nil }, recordOwner: { _, _ in }
-        )
-        var commandConfig = YEN.SurfaceConfiguration()
-        commandConfig.command = "/bin/echo"
-        PersistentSessions.prepare(
-            &commandConfig, paneID: ephemeral, enabled: true, zmxAvailable: true,
-            socketDirectory: "/tmp/yss", resolveBinary: { _, _ in nil }, recordOwner: { _, _ in }
-        )
-        var remoteConfig = YEN.SurfaceConfiguration()
-        remoteConfig.environmentVariables[RemotePanes.markerEnvironmentKey] = RemotePanes.marker(for: studio)
-        RemotePanes._testSetCLIPath("/usr/bin/true")
-        PersistentSessions.prepare(
-            &remoteConfig, paneID: remote, enabled: true, zmxAvailable: true,
-            socketDirectory: "/tmp/yss", resolveBinary: { _, _ in nil }, recordOwner: { _, _ in }
-        )
-        RemotePanes._testSetCLIPath(nil)
+        create(live)
+        create(ephemeral, command: "/bin/echo")
+        create(remote, remote: studio)
 
         #expect(PaneSessionState.of(paneID: live) == .live)
         #expect(PaneSessionState.of(paneID: ephemeral) == .local)
         #expect(PaneSessionState.of(paneID: remote) == .remote(studio))
-        #expect(TabSessionState.of([live, remote].map { .of(paneID: $0) }) == .remote(hosts: ["Studio"]))
-        #expect(TabSessionState.of([live, ephemeral].map { .of(paneID: $0) }) == nil)
 
         // Created again as an ordinary pane, the same UUID is no longer live.
-        var again = YEN.SurfaceConfiguration()
-        PersistentSessions.prepare(
-            &again, paneID: live, enabled: false, zmxAvailable: true,
-            socketDirectory: "/tmp/yss-none", resolveBinary: { _, _ in nil }, recordOwner: { _, _ in }
-        )
+        create(live, enabled: false)
         #expect(PaneSessionState.of(paneID: live) == .local)
     }
 
@@ -87,53 +91,20 @@ struct SessionStateTests {
         YEN.Action.ProgressReport(state: state, progress: progress)
     }
 
-    @Test func onlyTheCLIsPausedAtZeroReportMeansReconnecting() {
-        #expect(RemotePanes.isReconnectReport(report(.pause, 0)))
-        for other in [report(.pause, nil), report(.pause, 1), report(.pause, 100), report(.indeterminate, nil),
-                      report(.set, 0), report(.error, 0), report(.remove, nil)] {
-            #expect(!RemotePanes.isReconnectReport(other))
-        }
-        #expect(!RemotePanes.isReconnectReport(nil))
-    }
-
-    @Test func aRemotePaneWithTheReportIsReconnectingAndALocalPaneNeverIs() {
+    /// The other Mac's CLI marks a lost link with a report paused at 0%. Any
+    /// other report belongs to the program in the pane.
+    @Test func onlyARemotePaneWithTheCLIsReportIsReconnecting() {
         let remote = UUID(), local = UUID()
-        var config = YEN.SurfaceConfiguration()
-        config.environmentVariables[RemotePanes.markerEnvironmentKey] = RemotePanes.marker(for: studio)
-        RemotePanes._testSetCLIPath("/usr/bin/true")
-        PersistentSessions.prepare(
-            &config, paneID: remote, enabled: false, zmxAvailable: true,
-            socketDirectory: "/tmp/yss", resolveBinary: { _, _ in nil }, recordOwner: { _, _ in }
-        )
-        RemotePanes._testSetCLIPath(nil)
         // The app asks the pane's CLI for the mark; a local pane gets nothing.
-        #expect(config.environmentVariables[RemotePanes.reconnectMarkEnvironmentKey] == "1")
-        var localConfig = YEN.SurfaceConfiguration()
-        PersistentSessions.prepare(
-            &localConfig, paneID: local, enabled: false, zmxAvailable: true,
-            socketDirectory: "/tmp/yss", resolveBinary: { _, _ in nil }, recordOwner: { _, _ in }
-        )
-        #expect(localConfig.environmentVariables[RemotePanes.reconnectMarkEnvironmentKey] == nil)
+        #expect(create(remote, remote: studio)[RemotePanes.reconnectMarkEnvironmentKey] == "1")
+        #expect(create(local, enabled: false)[RemotePanes.reconnectMarkEnvironmentKey] == nil)
 
         #expect(PaneSessionState.of(paneID: remote, report: report(.pause, 0)) == .reconnecting(studio))
-        #expect(PaneSessionState.of(paneID: remote, report: report(.indeterminate, nil)) == .remote(studio))
-        #expect(PaneSessionState.of(paneID: remote, report: nil) == .remote(studio))
         #expect(PaneSessionState.of(paneID: local, report: report(.pause, 0)) == .local)
-    }
-
-    @Test func aTabIsReconnectingWhenAnyRemotePaneIsAndNamesThoseMacs() {
-        #expect(TabSessionState.of([.reconnecting(studio)]) == .reconnecting(hosts: ["Studio"]))
-        #expect(TabSessionState.of([.live, .reconnecting(studio), .remote(mini)]) == .reconnecting(hosts: ["Studio"]))
-        #expect(TabSessionState.of([.reconnecting(studio), .remote(mini), .reconnecting(air), .reconnecting(studio)])
-            == .reconnecting(hosts: ["Studio", "Air"]))
-        #expect(TabSessionState.of([.remote(studio), .remote(mini)]) == .remote(hosts: ["Studio", "Mini"]))
-    }
-
-    @Test func reconnectingHasItsOwnSymbolAndLabel() {
-        #expect(TabSessionState.reconnecting(hosts: ["Studio"]).symbolName == "network.slash")
-        #expect(TabSessionState.reconnecting(hosts: ["Studio"]).label == "Reconnecting to Studio")
-        #expect(TabSessionState.reconnecting(hosts: ["Studio", "Mini"]).label == "Reconnecting to Studio and Mini")
-        #expect(TabSessionState.reconnecting(hosts: ["Studio", "Mini", "Air"]).label == "Reconnecting to Studio, Mini and Air")
+        for other in [nil, report(.pause, nil), report(.pause, 1), report(.pause, 100), report(.indeterminate, nil),
+                      report(.set, 0), report(.error, 0), report(.remove, nil)] {
+            #expect(PaneSessionState.of(paneID: remote, report: other) == .remote(studio))
+        }
     }
 
     @Test func theSidebarShowsTheReconnectingStateNotAPausedTask() {
