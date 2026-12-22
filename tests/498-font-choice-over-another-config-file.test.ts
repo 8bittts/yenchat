@@ -101,6 +101,16 @@ describe("a font chosen in Settings", () => {
 		]);
 	});
 
+	test("collects no lines over several choices and a return to the default", () => {
+		const earlier = "font-family = Menlo\nfont-family = Hiragino Sans";
+		let own = "font-size = 13";
+		for (const font of ["Fira Code", "Hack", "JetBrains Mono"]) {
+			own = choose(font, earlier, own);
+			expect(engineFonts(earlier, own)).toEqual([font, "Hiragino Sans"]);
+			expect(own.split("\n")).toHaveLength(4);
+		}
+	});
+
 	test("adds no clearing line when no other file names a font", () => {
 		expect(choose("Hack", "", "font-family = Monaco\nfont-family = B")).toBe(
 			"font-family = Hack\nfont-family = B",
