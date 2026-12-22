@@ -4,8 +4,6 @@ import Cocoa
 @MainActor
 enum ConflictDetector {
     #if DEBUG
-    private static var scanShortcutInvocationCount = 0
-    private static var conflictEntryApplicationCount = 0
     private static var installedKnownAppBundleIDsOverride: Set<String>?
     #endif
 
@@ -18,9 +16,6 @@ enum ConflictDetector {
 
     /// Scan system and app shortcuts (expensive — call once per Settings session).
     static func scanShortcuts() -> CachedShortcuts {
-        #if DEBUG
-        scanShortcutInvocationCount += 1
-        #endif
         let system = scanSystemShortcuts()
         let (apps, installedBundleIDs) = scanInstalledAppShortcuts()
         #if DEBUG
@@ -34,19 +29,6 @@ enum ConflictDetector {
     }
 
     #if DEBUG
-    static func _testResetMetrics() {
-        scanShortcutInvocationCount = 0
-        conflictEntryApplicationCount = 0
-    }
-
-    static var _testScanShortcutInvocationCount: Int {
-        scanShortcutInvocationCount
-    }
-
-    static var _testConflictEntryApplicationCount: Int {
-        conflictEntryApplicationCount
-    }
-
     static func _testSetInstalledKnownAppBundleIDs(_ bundleIDs: Set<String>?) {
         installedKnownAppBundleIDsOverride = bundleIDs
     }
@@ -74,9 +56,6 @@ enum ConflictDetector {
 
     /// Apply conflict detection to one entry using cached scan results.
     static func applyConflicts(to entry: inout KeybindEntry, using cache: CachedShortcuts) {
-        #if DEBUG
-        conflictEntryApplicationCount += 1
-        #endif
         entry.conflicts = conflicts(for: entry.currentTrigger, using: cache)
     }
 
