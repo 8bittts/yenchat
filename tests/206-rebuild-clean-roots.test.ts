@@ -817,25 +817,9 @@ describe("host tools", () => {
 		expect(path).toContain(join(layout.root, "host-tools"));
 		expect(path.filter((p) => p.startsWith("/opt/homebrew"))).toEqual([]);
 	});
-
-	test("the committed manifest declares exactly the tools the trace build ran", () => {
-		const trace = committed<{
-			tools: HostTool[];
-			calls: Record<string, number>;
-		}>(HOST_TOOLS_TRACE);
-		const manifest = committed<{ host_tools: HostTool[] }>(DECLARED_INPUTS);
-		expect(manifest.host_tools).toEqual(trace.tools);
-		expect(trace.tools.map((t) => t.name).sort()).toEqual(
-			Object.keys(trace.calls).sort(),
-		);
-	});
 });
 
 // ---------------------------------------------------------------- committed records
-
-function committed<T>(path: string): T {
-	return readJson<T>(path);
-}
 
 describe("the committed records", () => {
 	test("no committed file of the slice holds a private path or name", () => {

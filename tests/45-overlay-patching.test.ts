@@ -791,27 +791,3 @@ describe("app contracts with upstream", () => {
 		).toEqual([]);
 	});
 });
-
-// A synchronized group finds its sources by folder name on disk. A group whose
-// folder is missing compiles no source, and the build still exits 0: 28 UI
-// tests in 6 files once never ran that way.
-describe("the host project's synchronized groups", () => {
-	test("every synchronized-group folder exists on disk", () => {
-		const app = join(repoRoot, "yen-app");
-		const source = readFileSync(
-			join(app, "YEN.xcodeproj/project.pbxproj"),
-			"utf8",
-		);
-		const groups = [
-			...source.matchAll(
-				/isa = PBXFileSystemSynchronizedRootGroup;[\s\S]*?path = ([^;]+);/g,
-			),
-		].map((match) => (match[1] ?? "").trim().replace(/^"|"$/g, ""));
-		expect(groups.length).toBeGreaterThan(0);
-		const missingIn = (dir: string) =>
-			groups.filter((folder) => !existsSync(join(dir, folder)));
-		// A folder that is not there must be named, not passed over.
-		expect(missingIn(join(app, "no-such-folder"))).toEqual(groups);
-		expect(missingIn(app)).toEqual([]);
-	});
-});

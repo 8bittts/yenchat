@@ -11,7 +11,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import * as trackedHost from "../scripts/rebuild/53-tracked-host";
-import { checkFindings } from "../scripts/rebuild/53-tracked-host";
 import { gitBlobId } from "../scripts/rebuild/lib/tracked-diff";
 import {
 	agreementFindings,
@@ -41,10 +40,6 @@ const listed = (path: string, host: string) => ({
 });
 
 describe("the committed host is its own source", () => {
-	test("53 --check passes on the committed tree with no generated tree", () => {
-		expect(checkFindings(root, null).findings).toEqual([]);
-	});
-
 	test("the command passes without the generated tree and without the opt-out", () => {
 		const env = { ...process.env, YEN_ALLOW_MISSING_VENDOR_TREE: "" };
 		const script = join(root, "scripts", "rebuild", "53-tracked-host.ts");

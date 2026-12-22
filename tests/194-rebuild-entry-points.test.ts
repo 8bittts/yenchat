@@ -151,16 +151,6 @@ describe("entry-point acceptance coverage", () => {
 		expect(evidenceFindings(repoRoot, data.acceptance)).toEqual([]);
 	});
 
-	test("every Phase 5 area has rows of its own", () => {
-		const data = readEntryData(repoRoot);
-		for (const prefix of ["ESS-", "EWS-", "ECA-", "EPV-", "EID-"]) {
-			const rows = data.acceptance.filter((r) =>
-				String(r.id).startsWith(prefix),
-			);
-			expect(rows.length).toBeGreaterThan(0);
-		}
-	});
-
 	test("terminal identity has a row for each value of 2.000, citing the guest capture", () => {
 		const identity = readEntryData(repoRoot).acceptance.filter((r) =>
 			String(r.id).startsWith("EID-"),

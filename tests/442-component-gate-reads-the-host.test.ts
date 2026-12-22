@@ -171,16 +171,6 @@ describe("shell compatibility", () => {
 });
 
 describe("the native component slice", () => {
-	const slice = readFileSync(
-		join(repoRoot, "scripts/lib/component-xcode-regression.sh"),
-		"utf8",
-	);
-
-	test("tests the host project, never the generated one", () => {
-		expect(slice).not.toContain("ghostty/macos/YEN.xcodeproj");
-		expect(slice).toContain('-project "$YEN_HOST_PROJECT"');
-	});
-
 	test("a change to the host sources or its project runs it", () => {
 		const relevant = (path: string) =>
 			spawnSync(

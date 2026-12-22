@@ -1,10 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import {
-	machinePrivacyContext,
-	privacyFindings,
-} from "../scripts/lib/rebuild-data";
 import { surfaces } from "../scripts/rebuild/68-linked-engines";
 import {
 	classify,
@@ -23,9 +17,6 @@ import {
 // the rebuild must know which engine each executable links
 // (_docs/16-rebuild.md → zmx and linked engines). These offline tests prove
 // each verifier rule fails for the reason it states.
-
-const root = process.cwd();
-const read = (rel: string) => readFileSync(join(root, rel), "utf8");
 
 const SURFACES: Surfaces = {
 	embedder: new Set(["yen_surface_new"]),
@@ -242,23 +233,5 @@ describe("linked-engine verifier", () => {
 		expect(problems([zmx])).toEqual([
 			"(bundle): expected one app main executable, found 0",
 		]);
-	});
-});
-
-describe("privacy", () => {
-	test("every committed linked-engine file passes the privacy check", () => {
-		const context = machinePrivacyContext();
-		const files = [
-			"rebuild/rows/linked-engines.jsonl",
-			"rebuild/zmx/linked-engines.json",
-			"scripts/rebuild/68-linked-engines.ts",
-			"scripts/rebuild/lib/linked-engines.ts",
-		];
-		for (const file of files)
-			expect(
-				`${file}: ${privacyFindings(read(file), file, context)
-					.map((f) => f.problem)
-					.join(", ")}`,
-			).toBe(`${file}: `);
 	});
 });

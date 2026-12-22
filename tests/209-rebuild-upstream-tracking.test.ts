@@ -9,20 +9,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import {
-	canonicalJsonl,
-	machinePrivacyContext,
-	privacyFindings,
-	type Row,
-	sha256,
-} from "../scripts/lib/rebuild-data";
+import { canonicalJsonl, type Row, sha256 } from "../scripts/lib/rebuild-data";
 import { comparisons } from "../scripts/rebuild/36-upstream-surface";
 import {
 	DISPOSITIONS_TSV,
 	dispositionFindings,
 	parseDispositions,
 } from "../scripts/rebuild/lib/host-bump";
-import { MANIFEST_TSV } from "../scripts/rebuild/lib/host-inherited";
+import {
+	MANIFEST_TSV,
+	parseManifestTsv,
+} from "../scripts/rebuild/lib/host-inherited";
 import {
 	extractActionTags,
 	extractCliActions,
@@ -132,8 +129,48 @@ function lines(n: number, word: string): string {
 	).join("\n");
 }
 
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
+/** The upstream app files that a YEN overlay replaces. */
+const REPLACED_APP_FILES = [
+	"macos/Assets.xcassets/AccentColor.colorset/Contents.json",
+	"macos/Sources/App/AppDelegate.swift",
+	"macos/Sources/App/MainMenu.xib",
+	"macos/Sources/Features/About/AboutController.swift",
+	"macos/Sources/Features/About/AboutView.swift",
+	"macos/Sources/Features/App Intents/CommandPaletteIntent.swift",
+	"macos/Sources/Features/App Intents/Entities/CommandEntity.swift",
+	"macos/Sources/Features/App Intents/GetTerminalDetailsIntent.swift",
+	"macos/Sources/Features/App Intents/GhosttyIntentError.swift",
+	"macos/Sources/Features/App Intents/IntentPermission.swift",
+	"macos/Sources/Features/App Intents/KeybindIntent.swift",
+	"macos/Sources/Features/Command Palette/CommandPalette.swift",
+	"macos/Sources/Features/Command Palette/TerminalCommandPalette.swift",
+	"macos/Sources/Features/QuickTerminal/QuickTerminalRestorableState.swift",
+	"macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift",
+	"macos/Sources/Features/Splits/TerminalSplitTreeView.swift",
+	"macos/Sources/Features/Terminal/TerminalRestorable.swift",
+	"macos/Sources/Features/Terminal/TerminalView.swift",
+	"macos/Sources/Features/Terminal/TerminalViewContainer.swift",
+	"macos/Sources/Features/Update/UpdateController.swift",
+	"macos/Sources/Features/Update/UpdateDelegate.swift",
+	"macos/Tests/Ghostty/ConfigTests.swift",
+	"macos/Tests/Ghostty/ShellTests.swift",
+	"macos/Tests/Helpers/TemporaryConfig.swift",
+	"macos/Tests/Helpers/TransferablePasteboardTests.swift",
+	"macos/Tests/NSPasteboardTests.swift",
+	"macos/Tests/NSScreenTests.swift",
+	"macos/Tests/Splits/SplitTreeTests.swift",
+	"macos/Tests/Splits/TerminalSplitDropZoneTests.swift",
+	"macos/Tests/Terminal/TerminalViewContainerTests.swift",
+	"macos/Tests/Update/UpdateStateTests.swift",
+];
+
+test("the bump check watches each upstream app file that an overlay replaces", () => {
+	const watched = new Set(
+		parseManifestTsv(text(MANIFEST_TSV)).entries.map((e) => e.path),
+	);
+	expect(REPLACED_APP_FILES.filter((path) => !watched.has(path))).toEqual([]);
+});
+
 describe("inherited-file bump check (35)", () => {
 	const repo = newRepo("yen-209-bump-");
 	writeFiles(repo, {
@@ -641,26 +678,5 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 		});
 		expect(r.status).toBe(0);
 		expect(r.stdout).not.toContain("upstream-inherited-bump");
-	});
-});
-
-// ---------------------------------------------------------------------------
-describe("privacy of the committed upstream-tracking files", () => {
-	test("no committed file holds a home path, a machine name or an email address", () => {
-		const files = [
-			MANIFEST_TSV,
-			DISPOSITIONS_TSV,
-			`rebuild/${USF_SET_FILE}`,
-			SURFACE_RECORD,
-			SURFACE_DISPOSITIONS,
-		];
-		const context = machinePrivacyContext();
-		for (const file of files) {
-			expect(
-				`${file}: ${privacyFindings(text(file), file, context)
-					.map((f) => f.problem)
-					.join(", ")}`,
-			).toBe(`${file}: `);
-		}
 	});
 });

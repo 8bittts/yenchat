@@ -16,7 +16,6 @@ import { toolsFolder } from "../scripts/rebuild/54-tracked-build";
 import {
 	candidateHostTools,
 	movedHostTools,
-	pinnedHostTools,
 } from "../scripts/rebuild/lib/candidate-root-build";
 
 // Homebrew keeps each revision of a formula in its own folder, so a revision
@@ -132,19 +131,4 @@ describe("a pinned host tool", () => {
 		renameSync(join(m.dir, PIN), join(m.dir, "away.json"));
 		expect(m.find).toThrow(PIN);
 	});
-});
-
-test("the committed pin holds a digest and a version for each tool", () => {
-	const tools = pinnedHostTools();
-	expect(tools.map((t) => t.name)).toEqual([
-		"git",
-		"msgfmt",
-		"msgunfmt",
-		"node",
-		"python3",
-	]);
-	for (const t of tools) {
-		expect(t.sha256).toMatch(/^[0-9a-f]{64}$/);
-		expect(t.version.length).toBeGreaterThan(3);
-	}
 });

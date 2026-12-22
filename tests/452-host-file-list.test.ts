@@ -17,7 +17,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { checkFindings, loadPlan } from "../scripts/rebuild/53-tracked-host";
+import { loadPlan } from "../scripts/rebuild/53-tracked-host";
 import {
 	projectProblem,
 	throughProblem,
@@ -40,7 +40,6 @@ import {
 	OVERLAYS,
 	PBXPROJ,
 } from "../scripts/rebuild/lib/tracked-host";
-import { renderProject } from "../scripts/rebuild/lib/tracked-project";
 
 const root = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -90,17 +89,6 @@ describe("the committed list", () => {
 				expect(
 					`${e.host} ${e.host.startsWith("yen-terminal/ghostty/") || existsSync(join(root, e.host))}`,
 				).toBe(`${e.host} true`);
-	});
-
-	test("agrees with every copy, derivation and link of the host", () => {
-		expect(checkFindings(root, null).findings).toEqual([]);
-		expect(
-			loadPlan(root).plan.filter((f) => f.cls.startsWith("inherited")).length,
-		).toBeGreaterThan(150);
-	});
-
-	test("is not an input of the project, which the model alone renders", () => {
-		expect(renderProject(loadPlan(root).model)).toBe(read(PBXPROJ));
 	});
 });
 

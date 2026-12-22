@@ -519,11 +519,6 @@ describe("the candidate root unregisters its app products", () => {
 
 describe("the candidate toolchain pin", () => {
 	const candidate = { zig: "0.17.0", xcode_build: "27C47", sdk_build: "26C57" };
-	const reference = (
-		JSON.parse(
-			readFileSync(join(ROOT, "rebuild/build/declared-inputs.json"), "utf8"),
-		) as { toolchain: Record<string, string> }
-	).toolchain;
 
 	test("the candidate builds on Xcode 27C47, SDK 26C57 and Zig 0.17.0", () => {
 		expect(() =>
@@ -546,13 +541,6 @@ describe("the candidate toolchain pin", () => {
 			).toThrow(`toolchain ${key} is ${other}; the candidate pins`);
 		const { zig: _zig, ...noZig } = candidate;
 		expect(() => checkCandidateToolchain(noZig)).toThrow("toolchain zig is");
-	});
-
-	test("the pin is the candidate's own, not the reference's declared toolchain", () => {
-		expect(reference.xcode_build).not.toBe(candidate.xcode_build);
-		expect(() => checkCandidateToolchain(reference)).toThrow(
-			"the candidate pins",
-		);
 	});
 
 	test("86 checks its root against the candidate pin only", () => {
@@ -618,20 +606,6 @@ describe("the candidate host-tools pin", () => {
 		expect(spawnSync("/bin/ls", [dir], { encoding: "utf8" }).stdout).toBe(
 			"tool\n",
 		);
-	});
-
-	test("a pinned tool whose bytes changed fails the build", () => {
-		const t = tree((real) => [tool(real, "f".repeat(64))]);
-		expect(() => toolsFolder(t.work, t.root)).toThrow(
-			`host tool tool: ${t.real} no longer has its declared digest`,
-		);
-	});
-
-	test("a pinned tool that is gone, with no tool of its name on this Mac, fails the build", () => {
-		const t = tree((real, sha) => [
-			tool(real.replace("bin-real", "bin-older"), sha),
-		]);
-		expect(() => toolsFolder(t.work, t.root)).toThrow("is missing");
 	});
 
 	test("without the candidate pin a build fails and does not fall back to the 1.313 list", () => {

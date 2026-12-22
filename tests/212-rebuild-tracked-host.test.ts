@@ -501,3 +501,36 @@ describe("bundle file controls", () => {
 		).toBe(ASSET_SYMBOLS);
 	});
 });
+
+test("a terminal link opens with the default application, and an OSC 8 link takes the untrusted path", () => {
+	const app = readFileSync(
+		join(root, "yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift"),
+		"utf8",
+	);
+	const openURL = app.slice(
+		app.indexOf("private static func openURL("),
+		app.indexOf("private static func openUntrustedURL("),
+	);
+	expect(openURL).toContain("if action.kind == .osc8 {");
+	expect(openURL).toMatch(
+		/if action\.kind == \.osc8 \{\n\s+return openUntrustedURL\(action\.url\)\n\s+\}/,
+	);
+	expect(openURL).toMatch(
+		/\n\s+\/\/ Open with the default application for the URL\n\s+NSWorkspace\.shared\.open\(url\)\n\s+return true\n\s+\}\s*$/,
+	);
+});
+
+test("a window that resigns key syncs surface focus at once, as upstream does", () => {
+	const controller = readFileSync(
+		join(
+			root,
+			"yen-app/inherited/macos/Sources/Features/Terminal/BaseTerminalController.swift",
+		),
+		"utf8",
+	);
+	const start = controller.indexOf("func windowDidResignKey(");
+	expect(start).toBeGreaterThan(0);
+	const body = controller.slice(start, controller.indexOf("\n    }", start));
+	expect(body).toContain("self.syncFocusToSurfaceTree()");
+	expect(body).not.toContain("DispatchQueue.main.async");
+});

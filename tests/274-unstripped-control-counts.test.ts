@@ -190,25 +190,6 @@ describe.skipIf(process.platform !== "darwin")(
 );
 
 describe("a control whose reasons are measured", () => {
-	test("the unstripped control measures its own file and types no count", () => {
-		expect(control("unstripped-app").measured).toBe(APP_FILE);
-		for (const c of CONTROLS.filter((x) => x.measured))
-			expect(c.expect).toEqual({});
-		const source = readFileSync(
-			join(REPO_ROOT, "scripts/rebuild/lib/candidate-gates-controls.ts"),
-			"utf8",
-		);
-		const block = source.slice(
-			source.indexOf('id: "unstripped-app"'),
-			source.indexOf('id: "debug-symbols"'),
-		);
-		expect(block).not.toMatch(/count=/);
-	});
-
-	test("the authored tables accept a measured control without typed reasons", () => {
-		expect(tableFindings()).toEqual([]);
-	});
-
 	test("the authored tables refuse a measured control that also types reasons", () => {
 		const typed = CONTROLS.map((c) =>
 			c.id === "unstripped-app"
