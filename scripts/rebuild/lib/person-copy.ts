@@ -909,7 +909,8 @@ export class Copy implements Host {
 
 	/** A picture of one window of the copy, by its number and without its shadow. */
 	shot(id: number, name: string): string {
-		this.status();
+		if (!this.status().windows.some((w) => w.id === id))
+			throw new Error(`no window of the copy has the number ${id}`);
 		const path = join(this.work, `${name}.png`);
 		mustRun("/usr/sbin/screencapture", ["-x", "-o", "-l", String(id), path]);
 		return path;
