@@ -8,33 +8,62 @@ import Testing
 
 @MainActor
 struct DictationAudioDeviceMonitorTests {
-    @Test func startIsIdempotent() {
-        let monitor = DictationAudioDeviceMonitor { _ in }
-        defer { monitor.stop() }
-
-        #expect(monitor.start())
-        // A second start must not double-register. Duplicate registrations would
-        // fire the handler twice per change and leak one on teardown, because the
-        // HAL removes listeners by block identity.
-        #expect(monitor.start())
-        #expect(monitor.isRunning)
+    /// A device that only this process sees, so nothing changes in Sound settings.
+    private func addDevice() throws -> AudioObjectID {
+        let description: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "YEN Monitor Test",
+            kAudioAggregateDeviceUIDKey: "com.yenchat.yen.tests.monitor",
+            kAudioAggregateDeviceIsPrivateKey: 1,
+        ]
+        var deviceID = AudioObjectID(kAudioObjectUnknown)
+        try #require(AudioHardwareCreateAggregateDevice(description as CFDictionary, &deviceID) == noErr)
+        return deviceID
     }
 
-    @Test func stopIsSafeWhenNeverStarted() {
-        let monitor = DictationAudioDeviceMonitor { _ in }
-        monitor.stop()
-        #expect(!monitor.isRunning)
-    }
+    /// Two registrations would report a change twice, and the HAL calls a listener
+    /// that `stop` left behind. `once` counts what the HAL really reports.
+    @Test func aDeviceThatComesOrGoesIsReportedOnceWhileTheMonitorRuns() async throws {
+        var once = 0, twice = 0
+        let control = DictationAudioDeviceMonitor { _ in once += 1 }
+        let monitor = DictationAudioDeviceMonitor { change in
+            #expect(change == .deviceListChanged)
+            twice += 1
+        }
+        defer {
+            control.stop()
+            monitor.stop()
+        }
+        /// Runs `change` and returns the new reports of each monitor.
+        func reports(of change: () throws -> Void) async throws -> (once: Int, twice: Int) {
+            let before = (once, twice)
+            try change()
+            for _ in 0..<500 where once == before.0 {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            // Both monitors get one change together; a later copy has this long to come.
+            try await Task.sleep(for: .milliseconds(100))
+            return (once - before.0, twice - before.1)
+        }
+        #expect(control.start())
+        #expect(monitor.start())
+        #expect(monitor.start())
 
-    @Test func stopThenStartReRegisters() {
-        let monitor = DictationAudioDeviceMonitor { _ in }
-        defer { monitor.stop() }
+        var device = AudioObjectID(kAudioObjectUnknown)
+        let added = try await reports { device = try addDevice() }
+        #expect(added.once > 0)
+        #expect(added.twice == added.once)
+
+        monitor.stop()
+        monitor.stop()
+        let removed = try await reports { AudioHardwareDestroyAggregateDevice(device) }
+        #expect(removed.once > 0)
+        #expect(removed.twice == 0)
 
         #expect(monitor.start())
-        monitor.stop()
-        #expect(!monitor.isRunning)
-        #expect(monitor.start())
-        #expect(monitor.isRunning)
+        let again = try await reports { device = try addDevice() }
+        AudioHardwareDestroyAggregateDevice(device)
+        #expect(again.once > 0)
+        #expect(again.twice == again.once)
     }
 }
 
