@@ -430,19 +430,22 @@ describe("web client UI smoke", () => {
 });
 
 describe("public web surface render smoke", () => {
-	const navItems = [
-		{ id: "intro", title: "Intro" },
-		{ id: "details", title: "Details" },
-	];
-
 	test("the terms page states the licenses, the privacy text and its date", async () => {
-		await render(
-			<TermsPageClient navItems={navItems} lastUpdated="August 20, 2026" />,
-		);
+		await render(<TermsPageClient />);
 		expect(document.querySelector("h1")).toBeTruthy();
 		const text = document.body.textContent ?? "";
 		expect(text.toLowerCase()).toContain("privacy");
-		expect(text).toContain("Last updated: August 20, 2026");
+		const sections = document.querySelectorAll<HTMLAnchorElement>(
+			'nav[aria-label="Policy sections"] a',
+		);
+		expect(sections.length).toBeGreaterThan(0);
+		for (const link of sections) {
+			expect(
+				document.getElementById(link.hash.slice(1)),
+				link.hash,
+			).toBeTruthy();
+		}
+		expect(text).toMatch(/Last updated: [A-Z][a-z]+ \d{1,2}, \d{4}/);
 		expect(text).toContain("support@yen.chat");
 		expect(text).toContain("YEN is open source under the MIT License.");
 		expect(text).toContain("Three shell files derived from Kitty are GPLv3.");

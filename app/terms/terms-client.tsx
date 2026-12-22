@@ -1,17 +1,10 @@
 import { DocSection } from "@/components/docs/doc-section";
 import { LegalPrivacyContent } from "@/components/docs/legal-privacy-content";
 import { PageShell } from "@/components/shared/page-shell";
-import type { PolicySection } from "@/lib/legal-nav";
+import { LEGAL_LAST_UPDATED } from "@/lib/legal";
+import { LEGAL_NAV_ITEMS } from "@/lib/legal-nav";
 
-interface TermsPageClientProps {
-	navItems: PolicySection[];
-	lastUpdated: string;
-}
-
-export function TermsPageClient({
-	navItems,
-	lastUpdated,
-}: TermsPageClientProps) {
+export function TermsPageClient() {
 	return (
 		<PageShell mainClassName="ed-page">
 			<header className="ph-wrap ed-legal-head">
@@ -47,7 +40,7 @@ export function TermsPageClient({
 							<dd>MIT</dd>
 						</div>
 					</dl>
-					<p>Last updated: {lastUpdated}</p>
+					<p>Last updated: {LEGAL_LAST_UPDATED}</p>
 				</aside>
 			</header>
 			<nav className="ed-legal-nav" aria-label="Policy chapters">
@@ -63,7 +56,7 @@ export function TermsPageClient({
 					<details className="ed-index">
 						<summary>All policy sections</summary>
 						<nav aria-label="Policy sections">
-							{navItems.map((item) => (
+							{LEGAL_NAV_ITEMS.map((item) => (
 								<a key={item.id} href={`#${item.id}`}>
 									{item.title}
 								</a>

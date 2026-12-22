@@ -1,9 +1,5 @@
-export interface PolicySection {
-	id: string;
-	title: string;
-}
-
-export const LEGAL_PRIVACY_NAV_ITEMS: PolicySection[] = [
+/** The sections of /terms in page order: privacy first, then the terms. */
+export const LEGAL_NAV_ITEMS = [
 	{ id: "desktop", title: "Desktop Application" },
 	{ id: "website", title: "Website" },
 	{ id: "cookies", title: "Cookies" },
@@ -15,9 +11,6 @@ export const LEGAL_PRIVACY_NAV_ITEMS: PolicySection[] = [
 	{ id: "children", title: "Children's Privacy" },
 	{ id: "changes", title: "Policy Changes" },
 	{ id: "contact", title: "Privacy Contact" },
-];
-
-export const LEGAL_TERMS_NAV_ITEMS: PolicySection[] = [
 	{ id: "agreement", title: "Agreement" },
 	{ id: "what-yen-is", title: "What YEN Is" },
 	{ id: "license", title: "License" },
@@ -28,9 +21,4 @@ export const LEGAL_TERMS_NAV_ITEMS: PolicySection[] = [
 	{ id: "updates", title: "Updates" },
 	{ id: "terms-changes", title: "Terms Changes" },
 	{ id: "terms-contact", title: "Terms Contact" },
-];
-
-export const LEGAL_COMBINED_NAV_ITEMS: PolicySection[] = [
-	...LEGAL_PRIVACY_NAV_ITEMS,
-	...LEGAL_TERMS_NAV_ITEMS,
 ];
