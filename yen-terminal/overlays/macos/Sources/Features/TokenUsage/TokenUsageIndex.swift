@@ -185,8 +185,10 @@ struct TokenUsageIndex: Sendable {
         guard let first = calendar.date(byAdding: .day, value: -Self.historyDays, to: today) else { return [] }
         var bins = Array(repeating: 0, count: 168)
         func add(day: Int, hour: Int, count: Int) {
-            let weekday = calendar.component(.weekday, from: Date(timeIntervalSince1970: Double(day)))
-            guard (1...7).contains(weekday), (0..<24).contains(hour) else { return }
+            let start = Date(timeIntervalSince1970: Double(day))
+            // Days read in another time zone stay saved for the return, but start at that zone's midnight.
+            guard TokenRecord.localDay(start) == day, (0..<24).contains(hour) else { return }
+            let weekday = calendar.component(.weekday, from: start)
             bins[(weekday - 1) * 24 + hour] += count
         }
         let path = directory.appendingPathComponent("history.sqlite").path
