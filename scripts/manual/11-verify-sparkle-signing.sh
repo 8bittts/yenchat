@@ -18,7 +18,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RELEASE_DIR="$REPO_ROOT/public/stable"
-INFO_PLIST="$REPO_ROOT/yen-terminal/ghostty/macos/YEN-Info.plist"
+INFO_PLIST="$REPO_ROOT/yen-app/inherited/macos/YEN-Info.plist"
 VERSION_JSON="$RELEASE_DIR/version.json"
 APPCAST_FILE="$RELEASE_DIR/appcast.xml"
 INSTALLED_APP="/Applications/YEN.app/Contents/Info.plist"

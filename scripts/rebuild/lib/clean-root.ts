@@ -95,7 +95,7 @@ export function rootSpellings(root: string): string[] {
 	return [...out];
 }
 
-/** The mirror as a vendor update leaves it: extract, strip agent files, overlays, version stamp. */
+/** The mirror as a vendor update leaves it: extract, strip agent files, prepare the engine, version stamp. */
 export const NEUTRALIZE = `set -euo pipefail
 export YEN_TERMINAL="$1/yen-terminal"
 for fn in write_atomic_text_file neutralize_vendored_agent_files; do
@@ -108,7 +108,7 @@ tar -xzf "$2" -C "$1/.extract"
 mv "$1/.extract/ghostty-$3" "$1/yen-terminal/ghostty"
 rmdir "$1/.extract"
 neutralize_vendored_agent_files
-(cd "$1/yen-terminal" && bash apply-overlays.sh)
+(cd "$1/yen-terminal" && bash prepare-engine.sh)
 (cd "$1" && bash scripts/02-sync-versions.sh)
 echo "MIRROR_READY"
 `;

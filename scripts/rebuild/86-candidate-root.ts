@@ -6,7 +6,7 @@
 // and isolated as `24-clean-root.ts` lays out a reference root. Its source is
 // a fetch of one commit of this repository with no alternates and no remote.
 // The engine mirror comes from the verified engine archive through the same
-// extract, agent-file, overlay and version steps, and the release's own engine
+// extract, agent-file, engine-preparation and version steps, and the release's own engine
 // and host steps (`scripts/lib/host-app.sh`) build the engine library without
 // the generated app and the host (ReleaseLocal) on that engine.
 //

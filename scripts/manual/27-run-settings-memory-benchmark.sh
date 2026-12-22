@@ -22,7 +22,7 @@ set -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-XCODEPROJ="$REPO_ROOT/yen-terminal/ghostty/macos/YEN.xcodeproj"
+XCODEPROJ="$REPO_ROOT/yen-app/YEN.xcodeproj"
 SCHEME="YEN"
 CONFIGURATION="Debug"
 SDK="macosx"
