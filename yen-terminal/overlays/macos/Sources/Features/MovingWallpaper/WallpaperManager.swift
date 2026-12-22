@@ -20,6 +20,7 @@ final class WallpaperManager {
     /// can finish after the switch went off; its result may be saved, but it
     /// must not put a window back on the desktop.
     private var isStopped = false
+    /// Kept current in Per Desktop mode, the only one that reads it.
     private var spaces = ManagedDisplaySpacesSnapshot()
     /// What the Settings row shows while a request runs, and after a failure.
     private var activity: WallpaperActivity?
@@ -305,6 +306,7 @@ final class WallpaperManager {
                 state.applyShared(entry: shared, across: connectedDisplays)
             }
         case .perDesktop:
+            spaces = spacesSnapshot()
             state.migrateToPerDesktop { [self] display in currentSpaceID(for: display) }
             _ = followLiveSpaces()
         }
@@ -456,6 +458,8 @@ final class WallpaperManager {
     }
 
     private func handleSpaceChange() {
+        // The panels are on every Space, so one wallpaper for all needs nothing here.
+        guard mode == .perDesktop else { return }
         // Positions belong to the Space being left, so save them before the
         // active-Space table moves on.
         savePlaybackPositions()
@@ -463,11 +467,7 @@ final class WallpaperManager {
         if followLiveSpaces() {
             saveState()
         }
-        // In allDesktops mode the panels have .canJoinAllSpaces — no rebuild needed.
-        if mode == .perDesktop {
-            rebuildAllWindows()
-        }
-        onChange?()
+        rebuildAllWindows()
     }
 
     private func observePowerState() {
