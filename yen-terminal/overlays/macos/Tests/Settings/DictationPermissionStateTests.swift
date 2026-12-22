@@ -1716,21 +1716,21 @@ struct DictationPermissionStateTests {
         #expect(restart.errors.isEmpty)
     }
 
-    @Test func speechAnalyzerResultErrorsAreSuppressedOnlyForStopOrCancellation() {
+    @Test func speechAnalyzerErrorsAreSuppressedOnlyForStopOrCancellation() {
         #expect(
-            SpeechAnalyzerRecognizer.shouldSurfaceResultStreamError(
+            SpeechAnalyzerRecognizer.shouldReportError(
                 isTaskCancelled: false,
                 isStopping: false
             ) == true
         )
         #expect(
-            SpeechAnalyzerRecognizer.shouldSurfaceResultStreamError(
+            SpeechAnalyzerRecognizer.shouldReportError(
                 isTaskCancelled: true,
                 isStopping: false
             ) == false
         )
         #expect(
-            SpeechAnalyzerRecognizer.shouldSurfaceResultStreamError(
+            SpeechAnalyzerRecognizer.shouldReportError(
                 isTaskCancelled: false,
                 isStopping: true
             ) == false

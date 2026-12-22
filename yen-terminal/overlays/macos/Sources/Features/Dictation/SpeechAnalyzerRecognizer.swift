@@ -124,7 +124,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             do {
                 try await startPipeline(self)
             } catch {
-                if error is CancellationError || isStopping { return }
+                guard Self.shouldReportError(isTaskCancelled: Task.isCancelled, isStopping: isStopping) else { return }
                 print("SpeechAnalyzerRecognizer: pipeline error — \(error)")
                 reportError(Self.recognizerError(for: error))
             }
@@ -187,9 +187,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             do {
                 try await analyzerToFinalize?.finalizeAndFinishThroughEndOfInput()
             } catch {
-                if error is CancellationError {
-                    return
-                }
+                guard !Task.isCancelled else { return }
                 print("SpeechAnalyzerRecognizer: finalization error — \(error)")
                 self?.stopMarkedAsFailure = true
             }
@@ -350,11 +348,12 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         }
     }
 
-    /// Publishes each result, and ends a stop when the results end.
+    /// Publishes each result, and ends a stop when the results end. `reset()` cancels
+    /// this task, and from then on the state here belongs to the next session.
     func consumeResults(_ results: some AsyncSequence<DictationTranscriber.Result, any Error>) async {
         do {
             for try await result in results {
-                guard !Task.isCancelled else { break }
+                guard !Task.isCancelled else { return }
 
                 partialCount += 1
 
@@ -381,14 +380,12 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             if isStopping, !Task.isCancelled {
                 stopMarkedAsFailure = true
                 print("SpeechAnalyzerRecognizer: stop-phase results error — \(error)")
-            } else if Self.shouldSurfaceResultStreamError(
-                isTaskCancelled: Task.isCancelled,
-                isStopping: isStopping
-            ) {
+            } else if Self.shouldReportError(isTaskCancelled: Task.isCancelled, isStopping: isStopping) {
                 print("SpeechAnalyzerRecognizer: results error — \(error)")
                 reportError(.taskFailed)
             }
         }
+        guard !Task.isCancelled else { return }
 
         let totalLatency = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
         print("SpeechAnalyzerRecognizer: done — \(partialCount) partials, total \(String(format: "%.0f", totalLatency))ms")
@@ -811,7 +808,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         return mergeTranscriptFragments(finalized, volatile)
     }
 
-    static func shouldSurfaceResultStreamError(
+    static func shouldReportError(
         isTaskCancelled: Bool,
         isStopping: Bool
     ) -> Bool {
