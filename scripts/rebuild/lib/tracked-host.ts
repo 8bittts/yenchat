@@ -326,11 +326,9 @@ function same(a: string, b: string): boolean {
 	return readFileSync(a).equals(readFileSync(b));
 }
 
-function derivationPath(path: string): string {
+export function derivationPath(path: string): string {
 	return `${DERIVATIONS_DIR}/${path}.diff`;
 }
-
-export { derivationPath };
 
 function copyFindings(root: string, f: HostFile): string[] {
 	const host = join(root, f.host);

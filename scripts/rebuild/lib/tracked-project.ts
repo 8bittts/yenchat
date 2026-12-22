@@ -100,7 +100,6 @@ interface TargetIds {
 		target: string;
 		info: string;
 	} | null;
-	group: string | null;
 }
 
 const TARGETS: Record<string, TargetIds> = {
@@ -120,7 +119,6 @@ const TARGETS: Record<string, TargetIds> = {
 			ReleaseLocal: "3B39CAA32B33946300DABEB8",
 		},
 		dependency: null,
-		group: null,
 	},
 	YENTests: {
 		id: "A54F45F22E1F047A0046BD5C",
@@ -143,7 +141,6 @@ const TARGETS: Record<string, TargetIds> = {
 			target: "YEN",
 			info: "YEN",
 		},
-		group: null,
 	},
 };
 

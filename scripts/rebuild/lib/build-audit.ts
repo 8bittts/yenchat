@@ -738,19 +738,6 @@ export function bundlePaths(bundle: string): string[] {
 	return out.sort();
 }
 
-/** The sources the Swift compiler read, from every SwiftFileList, relative to the root. */
-export function compiledSwiftSources(root: string, files: string[]): string[] {
-	const out = new Set<string>();
-	for (const rel of files.filter((f) => f.endsWith(".SwiftFileList"))) {
-		for (const line of readFileSync(join(root, rel), "utf8").split("\n")) {
-			const p = line.trim().replace(/\\ /g, " ");
-			if (p.startsWith("/") && insideRoot(p, root))
-				out.add(relativeToRoot(p, root));
-		}
-	}
-	return [...out].sort();
-}
-
 /**
  * Header copies the build made (an XCFramework's `Headers` and the build
  * products' `include`) must be byte copies of the engine tree's own

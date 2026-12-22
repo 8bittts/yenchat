@@ -107,17 +107,3 @@ export function hostInputs(root: string): HostInputs {
 		throw new Error("no tracked host input; the digest would prove nothing");
 	return inputsDigest(files.map((p) => [p, entryDigest(root, p)]));
 }
-
-/** Why a work folder's stamp is no record of the tree with inputs `now`, or null. */
-export function stampProblem(
-	stamp: WorkStamp | null,
-	now: HostInputs,
-): string | null {
-	if (!stamp)
-		return "no host-input stamp; build the folder with 54-tracked-build.ts first";
-	if (stamp.scratch)
-		return `the last build was a scratch build (${stamp.scratch}); build again from the whole plan`;
-	if (stamp.sha256 !== now.sha256)
-		return "the folder was built from other host inputs than this tree holds (a scratch edit, or a change since the build); build again";
-	return null;
-}

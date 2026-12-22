@@ -43,7 +43,6 @@ import {
 	absolutePathFindings,
 	buildDescriptions,
 	bundlePaths,
-	compiledSwiftSources,
 	type Forbidden,
 	foreignHeaderFindings,
 	linkFindings,
@@ -188,6 +187,10 @@ function checksOf(
 	findings: AuditFinding[];
 	machos: ReturnType<typeof machoFacts>[];
 	vendored: ReturnType<typeof vendoredCopies>;
+	/** Every Swift source the compiler read. */
+	compiled: string[];
+	/** Every path of the bundle. */
+	paths: string[];
 } {
 	const bundle = join(root, HOST_BUNDLE);
 	const paths = bundlePaths(bundle);
@@ -200,9 +203,12 @@ function checksOf(
 	const vendored = vendoredCopies(machos, rootPins(root).vendored, (path) =>
 		vendoredCopy(root, path),
 	);
+	const compiled = compiledSwiftAll(root, files);
 	return {
 		machos,
 		vendored,
+		compiled,
+		paths,
 		findings: [
 			...symlinkFindings(root, links),
 			...foreignHeaderFindings(root, files, ENGINE_TREE),
@@ -216,7 +222,7 @@ function checksOf(
 			...linkFindings(machos, paths),
 			...staleProductFindings(root, description),
 			...sourceListFindings(
-				compiledSwiftAll(root, files),
+				compiled,
 				BUILT_TARGETS.flatMap((t) => expected.get(t) ?? []),
 			),
 		],
@@ -233,10 +239,11 @@ function runAudit(root: string, scope: Scope): Audit {
 		scope.allowed,
 		["logs/", `${HOST_WORK}/logs/`],
 	);
-	const description = buildDescriptions(root, files)[0];
+	const descriptions = buildDescriptions(root, files);
+	const description = descriptions[0];
 	if (!description)
 		throw new Error("the root holds no Xcode build description");
-	const { findings, machos, vendored } = checksOf(
+	const { findings, machos, vendored, compiled, paths } = checksOf(
 		root,
 		files,
 		links,
@@ -253,13 +260,12 @@ function runAudit(root: string, scope: Scope): Audit {
 	])
 		if (!pathChecks[k])
 			throw new Error(`the path checks read no ${k}: the scan set is empty`);
-	const compiled = compiledSwiftSources(root, files);
 	return {
 		findings,
 		record: {
-			build_descriptions: buildDescriptions(root, files).length,
+			build_descriptions: descriptions.length,
 			bundle_manifest_sha256: bundleDigest(join(root, HOST_BUNDLE)),
-			bundle_paths: bundlePaths(join(root, HOST_BUNDLE)).length,
+			bundle_paths: paths.length,
 			compiled_swift_sources: compiled.length,
 			debug_map: debugMapFacts(
 				join(root, HOST_BUNDLE, "Contents/MacOS/yen"),

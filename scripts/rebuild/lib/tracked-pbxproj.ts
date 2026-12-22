@@ -1,8 +1,7 @@
-// Read and write the old-style property list of an Xcode project
-// (`project.pbxproj`) for the tracked host (`_docs/16-rebuild.md` → Tracked
-// host). The reader accepts what Xcode writes: dictionaries, arrays, quoted
-// and bare strings, and comments. The writer emits the same layout Xcode uses,
-// one section per `isa`, so the tracked project stays reviewable as text.
+// Write the old-style property list of an Xcode project (`project.pbxproj`)
+// for the tracked host (`_docs/16-rebuild.md` → Tracked host), in the layout
+// that Xcode uses: one section per `isa`, so the project stays reviewable as
+// text.
 
 export type PValue = string | PValue[] | PDict;
 export interface PDict {
@@ -11,10 +10,6 @@ export interface PDict {
 
 export function str(v: PValue | undefined): string {
 	return typeof v === "string" ? v : "";
-}
-
-export function list(v: PValue | undefined): string[] {
-	return Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : "")) : [];
 }
 
 function quote(s: string): string {
