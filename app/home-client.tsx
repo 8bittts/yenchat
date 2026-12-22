@@ -49,9 +49,9 @@ function Monitor() {
 			<div className="ph-crt">
 				<div className="ph-face">
 					<Image
-						src="/yen-logo-square-512.png"
-						width={512}
-						height={512}
+						src="/yen-logo-square-1024.png"
+						width={1024}
+						height={1024}
 						sizes="(max-width: 700px) 65vw, 440px"
 						alt="YEN’s green phosphor mark on a CRT screen"
 						loading="eager"
