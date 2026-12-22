@@ -6,7 +6,9 @@ import { join } from "node:path";
 
 // One display plays the wallpaper's sound, and a display whose file has none is
 // passed over (WallpaperWindowRouter.updateSound). This runs the real player
-// view, muted and in no window, to prove that it finds out.
+// view, muted and in no window, to prove that it finds out. A muted player that
+// plays an audio track keeps the Mac's speaker running, so a muted view must
+// play none.
 
 const root = mkdtempSync(join(tmpdir(), "yen-wallpaper-sound-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -30,7 +32,7 @@ function wav(): Buffer {
 	return Buffer.concat([header, samples]);
 }
 
-test("a video without an audio track, and one that cannot play, have no sound", () => {
+test("a video without an audio track, and one that cannot play, have no sound; a muted one plays no audio track", () => {
 	const sources = join(
 		process.cwd(),
 		"yen-terminal/overlays/macos/Sources/Features/MovingWallpaper",
@@ -39,6 +41,7 @@ test("a video without an audio track, and one that cannot play, have no sound", 
 	writeFileSync(
 		main,
 		`import AppKit
+import AVFoundation
 @MainActor protocol WallpaperContentView: NSView { var isPlaybackPaused: Bool { get set } }
 MainActor.assumeIsolated {
     for path in CommandLine.arguments.dropFirst() {
@@ -48,6 +51,15 @@ MainActor.assumeIsolated {
         view.loadVideo(url: URL(filePath: path))
         RunLoop.main.run(until: Date().addingTimeInterval(2))
         print(view.hasSound, silent)
+        let player = (view.layer as! AVPlayerLayer).player as? AVQueuePlayer
+        @MainActor func audio() -> [Bool] {
+            Set(player?.items().flatMap(\\.tracks).filter { $0.assetTrack?.mediaType == .audio }.map(\\.isEnabled) ?? []).sorted { !$0 && $1 }
+        }
+        print("audio tracks on while muted", audio())
+        // Paused, so the speaker stays quiet here too.
+        view.isPlaybackPaused = true
+        view.isMuted = false
+        print("audio tracks on with sound", audio())
         view.removeFromSuperview()
     }
 }
@@ -85,7 +97,13 @@ MainActor.assumeIsolated {
 	expect(ran.status, ran.stderr).toBe(0);
 	expect(ran.stdout.trim().split("\n")).toEqual([
 		"true 0",
+		"audio tracks on while muted [false]",
+		"audio tracks on with sound [true]",
 		"false 1",
+		"audio tracks on while muted []",
+		"audio tracks on with sound []",
 		"false 1",
+		"audio tracks on while muted []",
+		"audio tracks on with sound []",
 	]);
 }, 300_000);
