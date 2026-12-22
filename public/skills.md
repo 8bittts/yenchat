@@ -7,7 +7,7 @@
 > Update, April 24, 2026: these are historical talk notes from the pre-v1.000
 > release pipeline. YEN has since shipped past v1.000 and retired several
 > experimental app/backend surfaces; current product documentation lives at
-> https://yen.chat/docs.
+> https://yen.chat/#guide.
 
 ---
 
