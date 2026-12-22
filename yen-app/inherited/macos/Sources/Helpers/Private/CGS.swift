@@ -12,7 +12,7 @@ private func CGSMainConnectionID() -> CGSConnectionID
 private func CGSGetActiveSpace(_ cid: CGSConnectionID) -> CGSSpaceID
 
 @_silgen_name("CGSSpaceGetType")
-private func CGSSpaceGetType(_ cid: CGSConnectionID, _ spaceID: CGSSpaceID) -> CGSSpaceType
+private func CGSSpaceGetType(_ cid: CGSConnectionID, _ spaceID: CGSSpaceID) -> UInt32
 
 @_silgen_name("CGSCopySpacesForWindows")
 func CGSCopySpacesForWindows(
@@ -75,7 +75,8 @@ enum CGSSpaceType: UInt32 {
 }
 
 extension CGSSpace {
-    var type: CGSSpaceType {
-        CGSSpaceGetType(CGSMainConnectionID(), rawValue)
+    /// Nil when macOS reports a kind that is not listed here.
+    var type: CGSSpaceType? {
+        CGSSpaceType(rawValue: CGSSpaceGetType(CGSMainConnectionID(), rawValue))
     }
 }

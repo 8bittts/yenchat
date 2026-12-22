@@ -1,0 +1,11 @@
+--- a/macos/Sources/Helpers/Private/CGS.swift
++++ b/macos/Sources/Helpers/Private/CGS.swift
+@@ -15 +15 @@
+-private func CGSSpaceGetType(_ cid: CGSConnectionID, _ spaceID: CGSSpaceID) -> CGSSpaceType
++private func CGSSpaceGetType(_ cid: CGSConnectionID, _ spaceID: CGSSpaceID) -> UInt32
+@@ -78,2 +78,3 @@
+-    var type: CGSSpaceType {
+-        CGSSpaceGetType(CGSMainConnectionID(), rawValue)
++    /// Nil when macOS reports a kind that is not listed here.
++    var type: CGSSpaceType? {
++        CGSSpaceType(rawValue: CGSSpaceGetType(CGSMainConnectionID(), rawValue))
