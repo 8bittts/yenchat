@@ -225,7 +225,7 @@
 	max-width: 20ch;
 	margin-block: 22px;
 }
-.ed-story-head .ed-label {
+.ed-story-head a.ed-label {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
 }
@@ -354,6 +354,7 @@ section.ed-creator > h2 {
 	letter-spacing: -0.025em;
 }
 .ed-policy .inline-code-brand {
+	padding-inline: 0;
 	background: transparent;
 	color: var(--ph-ink);
 	font-family: var(--ph-mono);
@@ -411,6 +412,9 @@ section.ed-creator > h2 {
 	border-left: 3px solid hsl(var(--brand-dark));
 	padding-inline: clamp(14px, 2vw, 24px);
 }
+.ed-row.ed-row-personal a {
+	padding-top: 20px;
+}
 .ed-row-personal + .ed-row,
 .ed-row + .ed-row-personal {
 	border-top-color: transparent;
@@ -439,10 +443,18 @@ section.ed-creator > h2 {
 }
 .ed-story-head .ed-kind {
 	margin-top: 18px;
-	text-decoration: none;
+}
+.ed-updates > .ed-label {
+	margin-top: 0.5rem;
+}
+section.ed-creator > h2 {
+	margin-top: 6px;
 }
 .ed-updates > .blog-prose {
 	margin-top: 1rem;
+}
+.ed-updates > .blog-prose + p {
+	margin-top: 1.25rem;
 }
 .ed-updates > p:last-of-type .ed-text-link {
 	font-family: var(--ph-mono);
