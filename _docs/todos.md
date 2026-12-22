@@ -106,11 +106,12 @@ After a merge that adds or deletes a host Swift file, run `53-tracked-host.ts --
 
 #### The next build
 
-The operator decided on 2026-12-21 that `2.000` ships from a new build with these changes, because nothing is signed yet.
+The operator decided on 2026-12-21 that `2.000` ships from a new build, because nothing was signed yet.
+The license notices, the removed Contacts and Location texts, the question of Restart to Update and the native test cut are in it.
+The Reminders and Audio Capture texts stay, because without them macOS cannot ask for a program in a pane.
 
-- [ ] `build` Bundle the license notices of the libraries that `yazi` and `zmx` link, with a gate that fails when one is missing.
-- [ ] `build` Remove the permission texts that YEN never uses: Contacts, Reminders, Location and Audio Capture.
-- [ ] `build` Land the native test cut and the held close-question cases before the new freeze, and run the native lanes on the result.
+- [ ] `build` Close the publishing holes in `finalize-build.sh`, `05-detect-failures.sh` and `07-upload.sh`: a second publish, an unjudged file, a tag on another commit and a file changed after its check are each refused, and an independent attack on the result finds nothing.
+- [ ] `build` Freeze one commit, build it, and run the native lanes and the release checks on it.
 
 #### Runtime weight
 
@@ -141,8 +142,6 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 This work makes YEN worse if a deleted test was the only one that caught a break, or if `/update-yen` ships a build that nobody tested.
 
-- [ ] `build` **Cut the test suite:** remove duplicate and stale tests, tests that only prove a removed feature is gone, and tests of scripts that no step runs.
-  Name the test that covers each cut; for security, sessions, updates, signing and user files, break the code once and see that test fail.
 - [ ] `build` **Review `/update-yen` against the rebuilt app:** walk each phase, a Ghostty bump first, and remove steps with no purpose.
 - [ ] `build` Add `/update-yen publish`: it takes the signed and rehearsed build, checks that it is that build, and publishes it with no update and no new build.
   The operator chose this for `2.000` on 2026-12-21; the plain command stays the route for routine releases.
