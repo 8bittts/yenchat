@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -169,6 +170,12 @@ describe("the rows and the runs", () => {
 });
 
 describe("the files that ran are a bundle's", () => {
+	test("each matrix row names a test file of this tree", () => {
+		const files = [...matrixRows(root).keys()];
+		expect(files).not.toEqual([]);
+		expect(files.filter((f) => !existsSync(join(root, f)))).toEqual([]);
+	});
+
 	test("a product file whose digest the bundle lacks is named", () => {
 		const tree = new Map([
 			["yen-cli/a", "1"],
@@ -177,6 +184,8 @@ describe("the files that ran are a bundle's", () => {
 		expect(strangers(tree, new Set(["1"]))).toEqual(["yen-cli/b"]);
 		expect(isProduct("yen-cli/bin/yen")).toBe(true);
 		expect(isProduct("yen-cli/00-core-readme.md")).toBe(false);
+		// 02-cli-resources.sh removes the build-only file from the bundle.
+		expect(isProduct("yen-cli/lib/macos-version.sh")).toBe(false);
 		expect(isProduct("scripts/05-detect-failures.sh")).toBe(false);
 		expect(isCompiled("yen-svgthumb/main.swift")).toBe(true);
 		expect(isCompiled("yen-cli/bin/yen")).toBe(false);
@@ -239,13 +248,20 @@ describe("the committed record", () => {
 
 	test("has no finding", () => {
 		expect(recordFindings(root, record)).toEqual([]);
-		const { onCandidate, findings } = judge(
-			matrixRows(root),
+		const rows = matrixRows(root);
+		const judged = Object.keys(RECORD_JUDGES);
+		const { onCandidate, noProduct, findings } = judge(
+			rows,
 			record,
-			new Set(Object.keys(RECORD_JUDGES)),
+			new Set(judged),
 		);
 		expect(findings).toEqual([]);
-		expect(onCandidate.length).toBeGreaterThan(100);
+		// Each row is counted once: by its own run, or by the record that judges it.
+		const ids = [...rows.values()].flat();
+		expect([...onCandidate, ...noProduct].sort()).toEqual(
+			ids.filter((id) => !judged.includes(id)).sort(),
+		);
+		expect(onCandidate).not.toEqual([]);
 	});
 
 	test("keeps the finding of a row whose record fails, and counts that row once", () => {
