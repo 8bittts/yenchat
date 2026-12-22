@@ -78,7 +78,6 @@ import {
 	writeTraceFolder,
 } from "./lib/build-root";
 import { guardedStep, type StepRecord } from "./lib/build-steps";
-import { type Unregister, unregisterAfter } from "./lib/build-unregister";
 import { PACK_RECORD } from "./lib/candidate-builds";
 import {
 	admitEngine,
@@ -579,13 +578,38 @@ function rootSteps(ctx: Ctx): Record<string, unknown> {
 	};
 }
 
-/** Build in the root; its LaunchServices records go on every exit path (lib/build-unregister.ts). */
+type Unregister = (dir: string) => string[];
+
+/**
+ * Run the build's steps, then remove the LaunchServices records under the root
+ * whether they returned or threw (`lib/app-registration.ts` says why). Returns
+ * the steps' value and the receipt field. A record that stays throws with its
+ * path; when the steps threw too, both messages are kept.
+ */
 export function buildInCandidateRoot<T>(
 	root: string,
 	steps: () => T,
 	unregister: Unregister = unregisterUnder,
 ): { value: T; field: string } {
-	return unregisterAfter(root, steps, unregister);
+	let value: T | undefined;
+	let failure: Error | null = null;
+	try {
+		value = steps();
+	} catch (error) {
+		failure = error as Error;
+	}
+	let removed: string[];
+	try {
+		removed = unregister(root);
+	} catch (error) {
+		const left = (error as Error).message;
+		throw new Error(failure ? `${failure.message}; ${left}` : left);
+	}
+	if (failure) throw failure;
+	return {
+		value: value as T,
+		field: `unregistered=${removed.length} remaining=0`,
+	};
 }
 
 // ---------------------------------------------------------------- modes
