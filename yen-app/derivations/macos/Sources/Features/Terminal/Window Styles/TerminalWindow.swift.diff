@@ -38,6 +38,9 @@
 @@ -575 +573 @@
 -            let surface: Ghostty.SurfaceView?
 +            let surface: YEN.SurfaceView?
+@@ -623 +621 @@
+-        safeOrigin.x = min(max(safeOrigin.x, vf.minX), vf.maxX - frame.width)
++        safeOrigin.x = max(min(safeOrigin.x, vf.maxX - frame.width), vf.minX)
 @@ -646 +644 @@
 -        let backgroundBlur: Ghostty.Config.BackgroundBlur
 +        let backgroundBlur: YEN.Config.BackgroundBlur

@@ -250,6 +250,9 @@
 @@ -668 +664 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: window.preferredBackgroundColor)
 +        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: window.preferredBackgroundColor)
+@@ -685 +681 @@
+-        safeOrigin.x = min(max(safeOrigin.x, vf.minX), vf.maxX - frame.width)
++        safeOrigin.x = max(min(safeOrigin.x, vf.maxX - frame.width), vf.minX)
 @@ -696 +692 @@
 -        _ node: SplitTree<Ghostty.SurfaceView>.Node,
 +        _ node: SplitTree<YEN.SurfaceView>.Node,
