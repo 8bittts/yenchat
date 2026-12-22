@@ -105,7 +105,7 @@ Local mode still runs the same source/build verification path; it only skips cle
 
 **CWD:** Use absolute-path invocations for repo-root scripts, git commands, and the build command itself. Do not rely on `cd yen-terminal`.
 
-**Test locally:** `open $HOME/Documents/yenchat/yen-terminal/ghostty/zig-out/YEN.app`. Always test `zig-out/YEN.app`, never `/Applications/YEN.app`; if the two conflict, run `bash $HOME/Documents/yenchat/yen-terminal/customizations/clear-app-cache.sh`.
+**Test locally:** `REPO_ROOT=$HOME/Documents/yenchat; source "$REPO_ROOT/scripts/lib/host-app.sh"; open "$YEN_HOST_APP"`. Always test the host app, never `/Applications/YEN.app`; if the two conflict, run `bash $HOME/Documents/yenchat/yen-terminal/customizations/clear-app-cache.sh`.
 
 ## Eval Checks
 
@@ -115,4 +115,4 @@ Run Step 4 through BD-02 on its first execution.
 |----------|-------------|---------|
 | BD-01 | `version.json` bumped, format valid | `source $HOME/Documents/yenchat/scripts/lib/version-utils.sh && is_valid_release_version "$(get_version $HOME/Documents/yenchat/public/stable/version.json)"` |
 | BD-02 | Component verification passes, receipt saved for Step 6a | `set -o pipefail; bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out` |
-| BD-03 | Build artifacts exist and were built in this run | `test $HOME/Documents/yenchat/yen-terminal/ghostty/zig-out/YEN.app/Contents/MacOS/yen -nt $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-eval-run.id` |
+| BD-03 | Build artifacts exist and were built in this run | `REPO_ROOT=$HOME/Documents/yenchat && source "$REPO_ROOT/scripts/lib/host-app.sh" && test "$YEN_HOST_APP/Contents/MacOS/yen" -nt $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-eval-run.id` |

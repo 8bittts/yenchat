@@ -63,7 +63,7 @@ The one or two `Executed 0 tests` lines `test-without-building` prints before Sw
 
 **Verify UI in the app you think you are running.** Finding a string in the binary with `strings` proves nothing.
 Four stale layers have each produced a confident false result: an old `zig-out` bundle, a process started before the build (`open -a` only activates it), incremental `macos/build` state, and identity.
-Identity survives every other check: `zig-out/YEN.app` and `/Applications/YEN.app` both declare `com.yenchat.yen` and the same version, so opening the local build while the installed one runs hands you the installed one.
+Identity survives every other check: the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`) and `/Applications/YEN.app` both declare `com.yenchat.yen` and the same version, so opening the local build while the installed one runs hands you the installed one.
 Confirm with `ps -o pid,lstart`, the `txt` mapping from `lsof -p`, and `lsappinfo info -only bundlepath "$(lsappinfo front)"`; more than one `YEN` in `lsappinfo list` means two bundles are live.
 A view that does not render is usually its own data dependency (an option list populated only in `.onAppear`), not the build system.
 Never `pkill` YEN to relaunch it.
@@ -272,7 +272,7 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
   Developer ID signing and leaves an ad-hoc build (`Signature=adhoc`); a release
   run leaves the Developer ID signed build.
   Both carry the bundle id of `/Applications/YEN.app` (`com.yenchat.yen`);
-  confirm with `codesign -dvv yen-terminal/ghostty/zig-out/YEN.app`.
+  confirm with `codesign -dvv` on the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`).
   The signature does not decide the grants here: macOS charges the privacy
   requests of a binary started from a shell to the terminal app that owns the
   shell, so the capture runs on that terminal's Accessibility, Microphone and
@@ -297,7 +297,7 @@ Non-obvious facts that will otherwise burn operator time (verified from source):
 
 1. Build (or confirm) the test app:
    `bash scripts/native/01-macos-smoke.sh --build-only`
-   -> produces `yen-terminal/ghostty/zig-out/YEN.app`.
+   -> produces the host app, `YEN_HOST_APP` in `scripts/lib/host-app.sh`.
 2. Open **Terminal.app** or **iTerm2** (NOT a YEN split/window).
 3. Quit every other YEN instance so the test build is the sole tap owner:
    - Quit `/Applications/YEN.app` (menu bar / Cmd+Q).

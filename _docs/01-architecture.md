@@ -40,7 +40,7 @@ The site has no database and Vercel functions run in `pdx1`.
 **Engine to customizations.**
 `yen-terminal/prepare-engine.sh` brands the engine sources, copies YEN's Zig sources over them, and applies the patch plan, so the result survives a vendor bump.
 A patch fails closed when its anchor drifts or when its target is half patched ([04-security.md](04-security.md) → Engine Patches).
-`build-release.sh` assembles `ghostty/zig-out/YEN.app` and bundles the CLI, helpers and vendored binaries.
+`build-release.sh` builds the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`) and bundles the CLI, helpers and vendored binaries.
 `yen-app/` holds the tracked host of the libghostty rebuild, the app's Xcode project as tracked files; it builds candidates and ships nothing, and the pipeline above produces every public release until cutover ([Tracked host](16-rebuild.md#tracked-host)).
 It compiles each overlay source in place and each inherited upstream file from a byte copy under `yen-app/inherited/`, with no overlay step, and links the engine artifact that `yen-app/engine.json` declares without rebuilding it ([One path per file](16-rebuild.md#one-path-per-file)).
 `scripts/rebuild/53-tracked-host.ts --write` writes `yen-app/`, so change the overlay, the patch or `rebuild/tracked/project-model.json`, never a file under `yen-app/`; `53-tracked-host.ts --check` fails when a host copy differs from the file the reference pipeline generated ([Host layout](16-rebuild.md#host-layout)).

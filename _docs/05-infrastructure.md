@@ -47,7 +47,6 @@ Quick Terminal has no suite, so open and close it by hand.
 |---------|-----|
 | `scripts/native/01-macos-smoke.sh` (`--fast`, default) | Reapplies overlays, then runs the targeted `xcodebuild` regression slice; needs a complete `YENKit.xcframework` |
 | `scripts/native/01-macos-smoke.sh --browser` | Focused browser command and settings suites, then `WebPreviewRepresentableTests` alone |
-| `scripts/native/01-macos-smoke.sh --browser-live` | Launches `zig-out/YEN.app` and checks the live `yen web` bridge; non-mutating when any YEN is already running |
 | `scripts/native/01-macos-smoke.sh --local` | `build-release.sh --local --skip-vendor` |
 | `scripts/native/01-macos-smoke.sh --build-only` | `build-release.sh --build-only --skip-vendor` |
 | `build-release.sh` | Full release: clean, build, sign, notarize, DMG, upload |
@@ -61,7 +60,7 @@ Its staging cleanup preserves failure and interrupt status while releasing the w
 Missing bundling phases fail before sourcing, including after theme cleanup installs its exit trap.
 Locale verification requires at least one compiled catalog and reports the number checked.
 `--local` keeps caches and never ships; `--build-only` cleans but skips packaging.
-Both refresh an ad-hoc signature so `open yen-terminal/ghostty/zig-out/YEN.app` launches, which is why `05-detect-failures.sh` needs a full Developer ID build.
+Xcode signs both builds ad hoc, so the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`) launches, which is why `05-detect-failures.sh` needs a full Developer ID build.
 `--skip-vendor` skips only `14-vendor.sh --check`; the vendor-audit doc check still runs before and after the build.
 `14-vendor.sh --check --release` is the `/update-yen` Step 1 form: `scripts/lib/release-vendor-window.sh` accepts a Ghostty `behind` when the committed baseline was pushed by a `vendor:` commit within 24h, the vendor files are clean, and the commit is on `origin/main`; nothing else that is behind, unknown, or missing is accepted, and the window is a constant rather than an env override.
 `scripts/lib/zig-toolchain.sh` is the one comparison of `zig version` against `.minimum_zig_version`; `14-vendor.sh` and `validate-environment.sh` both call it with their own bypass variables.
@@ -135,7 +134,7 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
   The shipping artifact never reuses a prior build, the SDK probe is never cached, and the release tree runs its own native slice in `/update-yen` Step 4 or Step 6a.
   The vendor phase runs no build, slice or artifact scan of its own, so each runs once per `/update-yen`.
 
-Test `zig-out/YEN.app`, and never quit or kill `/Applications/YEN.app` during a build, test or release.
+Test the host app (`YEN_HOST_APP`), and never quit or kill `/Applications/YEN.app` during a build, test or release.
 The agent session and the running `/update-yen` are often hosted inside it, so killing it kills them (`exit 137`).
 If versions conflict, run `yen-terminal/customizations/clear-app-cache.sh`.
 
@@ -267,7 +266,7 @@ The verifier refuses to run while another YEN process holds an older config.
 
 #### Validating the local `zig-out` build without quitting your own YEN.app
 
-Launching `zig-out/YEN.app` by hand can activate the installed app because both use `com.yenchat.yen`.
+Launching the host app by hand can activate the installed app because both use `com.yenchat.yen`.
 When the operator's session must stay up, give the build its own identity:
 
 ```bash
