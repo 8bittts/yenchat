@@ -4,7 +4,7 @@
 // Offline: no build, no network, and no bundle is read.
 
 import { afterAll, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
 	type CodeItem,
@@ -18,8 +18,11 @@ import {
 } from "../scripts/rebuild/lib/code-signatures";
 import {
 	hostInputs,
+	inputDigest,
 	inputsDigest,
+	packagedFindings,
 	stampProblem,
+	VERSION_FILE,
 } from "../scripts/rebuild/lib/host-inputs";
 import {
 	coverage,
@@ -255,6 +258,40 @@ describe("a build's stamp proves only the tree it was built from", () => {
 		const now = hostInputs(root);
 		expect(now.files).toBeGreaterThan(500);
 		expect(hostInputs(root)).toEqual(now);
+	});
+
+	test("the archive digest that packaging writes into version.json is no host input", () => {
+		const built = {
+			version: "2.000",
+			url: "https://x.invalid/yen-2000.dmg",
+			sha256: "",
+		};
+		const text = (edit: object) =>
+			JSON.stringify({ ...built, ...edit }, null, 2);
+		const digest = (edit: object) => inputDigest(VERSION_FILE, text(edit));
+		expect(digest({ sha256: "a".repeat(64) })).toBe(digest({}));
+		expect(digest({ version: "2.001" })).not.toBe(digest({}));
+		expect(digest({ url: "https://x.invalid/other.dmg" })).not.toBe(digest({}));
+		// No other file loses a field, and a file that is no JSON has no digest.
+		expect(inputDigest("yen-app/x.json", text({ sha256: "a" }))).not.toBe(
+			inputDigest("yen-app/x.json", text({})),
+		);
+		expect(() => inputDigest(VERSION_FILE, "{")).toThrow();
+	});
+
+	test("a version file that names a packaged archive builds no candidate", () => {
+		expect(packagedFindings('{"sha256":""}')).toEqual([]);
+		for (const text of ['{"sha256":"abc"}', "{}"])
+			expect(packagedFindings(text)).toEqual([
+				`${VERSION_FILE} must hold an empty sha256, because the app ships this file: restore public/stable from the candidate's commit`,
+			]);
+		const build = readFileSync(
+			join(root, "scripts/rebuild/86-candidate-root.ts"),
+			"utf8",
+		);
+		const check = build.indexOf("packagedFindings(\n");
+		expect(check).toBeGreaterThan(0);
+		expect(check).toBeLessThan(build.indexOf("= prepare();"));
 	});
 
 	test("a work folder's stamp is refused when it is missing, a scratch build or from other inputs", () => {
