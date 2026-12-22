@@ -2,12 +2,12 @@
 //
 // Agents such as Claude Code move into a git worktree with their own tools while the pane's shell
 // stays in the main checkout. They never emit OSC 7, so `pwd` keeps naming the checkout and the
-// split label, tab sidebar, and git drawer all describe the wrong tree. An agent hook reports its
+// split label and tab sidebar describe the wrong tree. An agent hook reports its
 // directory out of band instead: `yen pane cwd` posts a distributed notification carrying the
 // pane's `YEN_SURFACE_ID`, the same channel the build notification hook uses.
 //
 // The shell's `pwd` is never rewritten. New splits and the command palette keep following the
-// shell, and only the three surfaces above read `effectiveWorkingDirectory`.
+// shell, and only the split label and tab sidebar read `effectiveWorkingDirectory`.
 import AppKit
 import Combine
 import ObjectiveC
@@ -189,7 +189,7 @@ extension YEN.SurfaceView {
         return state
     }
 
-    /// The directory the split label, tab sidebar, and git drawer describe: a live agent report,
+    /// The directory the split label and tab sidebar describe: a live agent report,
     /// else the shell's `pwd`. The foreground process is only read when a report exists.
     var effectiveWorkingDirectory: String? {
         guard let report = existingAgentWorkingDirectoryState?.report else { return pwd }

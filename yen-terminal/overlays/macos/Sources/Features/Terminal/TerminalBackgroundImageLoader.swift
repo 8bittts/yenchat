@@ -1,8 +1,6 @@
 import AppKit
 import ImageIO
 import SwiftUI
-import YENKit
-import os
 
 /// Process-wide loader and cache for terminal background images, keyed by file path +
 /// modification date so overwriting the file (same path, new content) busts the entry.

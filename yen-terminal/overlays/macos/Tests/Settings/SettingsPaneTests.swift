@@ -278,9 +278,9 @@ struct SettingsPaneTests {
             differentiateWithoutColor: true
         )
 
-        #expect(defaultStyle.showsOutline == false)
-        #expect(increasedContrast.showsOutline == true)
-        #expect(differentiateWithoutColor.showsOutline == true)
+        #expect(defaultStyle.outline == nil)
+        #expect(increasedContrast.outline != nil)
+        #expect(differentiateWithoutColor.outline != nil)
         // The tint stays the system accent in every mode; only the outline is added.
         #expect(increasedContrast.fill == defaultStyle.fill)
         #expect(defaultStyle.fill == Color.selectionAccent.opacity(OverlayAccentSelection.fillOpacity))

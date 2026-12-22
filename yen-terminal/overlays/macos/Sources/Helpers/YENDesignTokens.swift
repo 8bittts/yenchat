@@ -52,10 +52,6 @@ enum YENMotion {
         reduceMotion ? nil : .easeOut(duration: standard)
     }
 
-    static func disappear(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeIn(duration: standard)
-    }
-
     static func feedback(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeOut(duration: quick)
     }

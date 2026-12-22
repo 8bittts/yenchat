@@ -287,9 +287,8 @@ struct PaneTabSplitCount: View {
     }
 }
 
-/// Hosts the pane count in the native tab's accessory stack. The name predates the
-/// count and stays because the engine patch calls `install`. Let mouse clicks
-/// through to AppKit so selecting or dragging a tab still works.
+/// Hosts the pane count in the native tab's accessory stack. Mouse clicks pass
+/// through to AppKit, so selecting or dragging a tab still works.
 final class PaneTabIconAccessory: NSHostingView<PaneTabSplitCount> {
     private var observation: AnyCancellable?
 

@@ -49,7 +49,7 @@ print("brand", line("overlayAccent", NSColor(Color.overlayAccent)))
 print("style fillOpacity \\(OverlayAccentSelection.fillOpacity) 0 0 0")
 for (contrast, differentiate) in [(false, false), (true, false), (false, true)] {
     let style = OverlayAccentSelection.style(increasedContrast: contrast, differentiateWithoutColor: differentiate)
-    print("style outline-\\(contrast)-\\(differentiate) \\(style.showsOutline ? 1 : 0) 0 0 0")
+    print("style outline-\\(contrast)-\\(differentiate) \\(style.outline != nil ? 1 : 0) 0 0 0")
 }
 `;
 

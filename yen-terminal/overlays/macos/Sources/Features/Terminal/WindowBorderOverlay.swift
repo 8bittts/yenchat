@@ -1,8 +1,5 @@
 import AppKit
-import ImageIO
 import SwiftUI
-import YENKit
-import os
 
 struct WindowBorderOverlay: View {
     let gradient: WindowBorderGradient

@@ -1,15 +1,8 @@
 import AppKit
 
-/// Shared "Copy on Select" clipboard helper for the native `NSTextView` surface
-/// of the Scratchpad editor.
-///
-/// Copy-on-select is driven from the text view's own selection delegate
-/// (`NSTextViewDelegate.textViewDidChangeSelection`) rather than a global
-/// `NSEvent` mouse monitor. A monitor is the wrong mechanism here: a SwiftUI
-/// `Text(.textSelection(.enabled))` never vends an `NSTextView` first responder
-/// to probe, and an `NSTextView`'s own selection tracking can hide the
-/// selection-terminating mouse-up from a local monitor. Hooking the selection
-/// change directly is immune to both and fires whenever the selection settles.
+/// Copy on Select in the Scratchpad editor. The caller is the text view's
+/// selection delegate and not a mouse monitor, because the text view's own
+/// tracking can hide the mouse-up that ends a selection from a local monitor.
 enum CopyOnSelectClipboard {
     /// Writes the current non-empty selection of `textView` to `pasteboard`
     /// when `enabled`. Returns `true` when text was copied.
@@ -23,7 +16,7 @@ enum CopyOnSelectClipboard {
         to pasteboard: NSPasteboard = .general
     ) -> Bool {
         guard enabled else { return false }
-        return copySelectedPlainText(from: textView, to: pasteboard)
+        return copySelectedPlainText(string: textView.string, selection: textView.selectedRange(), to: pasteboard)
     }
 
     /// Writes the substring of `string` covered by `selection` to `pasteboard`.
@@ -46,18 +39,5 @@ enum CopyOnSelectClipboard {
         guard !selectedText.isEmpty else { return false }
         pasteboard.clearContents()
         return pasteboard.setString(selectedText, forType: .string)
-    }
-
-    @discardableResult
-    @MainActor
-    static func copySelectedPlainText(
-        from textView: NSTextView,
-        to pasteboard: NSPasteboard = .general
-    ) -> Bool {
-        copySelectedPlainText(
-            string: textView.string,
-            selection: textView.selectedRange(),
-            to: pasteboard
-        )
     }
 }

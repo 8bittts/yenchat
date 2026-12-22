@@ -108,8 +108,6 @@ struct OverlayAccentSelection: Equatable {
     let fill: Color
     let outline: Color?
 
-    var showsOutline: Bool { outline != nil }
-
     static func style(
         increasedContrast: Bool,
         differentiateWithoutColor: Bool
