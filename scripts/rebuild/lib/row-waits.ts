@@ -770,7 +770,7 @@ const INVENTORY: Record<string, Ruling> = {
 			fixture:
 				"A temporary home with an invalid `cli:` line in config.yen and no `yen` on the PATH; a disposable macOS user with YEN state for the cache script.",
 			expected:
-				"diagnose-yen-cli.sh names the CLI it found and changes nothing; fix-yen-cli.sh removes only the invalid line and keeps a backup; clear-app-cache.sh clears only YEN's state and restores config.yen.",
+				"diagnose-yen-cli.sh names the CLI it found and changes nothing, and with --fix removes only the invalid line and keeps a backup; clear-app-cache.sh clears only YEN's state and restores config.yen.",
 		},
 	},
 	"IAC-clipboard-confirmation": person(),

@@ -18,10 +18,6 @@ const sourceDiagnosePath = join(
 	repoRoot,
 	"yen-terminal/customizations/diagnose-yen-cli.sh",
 );
-const sourceFixPath = join(
-	repoRoot,
-	"yen-terminal/customizations/fix-yen-cli.sh",
-);
 const sourceLibPath = join(repoRoot, "scripts/lib/yen-cli-resolve.sh");
 
 const testOnDarwin = process.platform === "darwin" ? test : test.skip;
@@ -52,23 +48,20 @@ function createSandbox() {
 	const hostWork = join(root, "host-build");
 	const homeDir = join(root, "home");
 	const diagnosePath = join(customizationsDir, "diagnose-yen-cli.sh");
-	const fixPath = join(customizationsDir, "fix-yen-cli.sh");
 
 	mkdirSync(customizationsDir, { recursive: true });
 	mkdirSync(libDir, { recursive: true });
 	mkdirSync(homeDir, { recursive: true });
 	copyFileSync(sourceDiagnosePath, diagnosePath);
-	copyFileSync(sourceFixPath, fixPath);
 	copyFileSync(sourceLibPath, libPath);
 	copyFileSync(
 		join(repoRoot, "scripts/lib/host-app.sh"),
 		join(libDir, "host-app.sh"),
 	);
 	chmodSync(diagnosePath, 0o755);
-	chmodSync(fixPath, 0o755);
 	chmodSync(libPath, 0o755);
 
-	return { customizationsDir, diagnosePath, fixPath, homeDir, hostWork, root };
+	return { diagnosePath, homeDir, hostWork, root };
 }
 
 function createFakeCli(path: string) {
@@ -191,7 +184,7 @@ describe("CLI diagnostics contract", () => {
 			createFakeCli(localBuildCliPath);
 
 			try {
-				const res = spawnSync("bash", [sandbox.fixPath], {
+				const res = spawnSync("bash", [sandbox.diagnosePath, "--fix"], {
 					cwd: sandbox.root,
 					encoding: "utf8",
 					env: makeEnv({
@@ -221,6 +214,50 @@ describe("CLI diagnostics contract", () => {
 				rmSync(sandbox.root, { force: true, recursive: true });
 			}
 		},
+		15_000,
+	);
+
+	testOnDarwin(
+		"without --fix an invalid config entry is named and nothing is written",
+		() => {
+			const sandbox = createSandbox();
+			const configDir = join(
+				sandbox.homeDir,
+				"Library/Application Support/com.yenchat.yen",
+			);
+			const configFile = join(configDir, "config.yen");
+			const text = "font-size = 14\ncli: stale-wrapper\n";
+			mkdirSync(configDir, { recursive: true });
+			writeFileSync(configFile, text, "utf8");
+			const run = (...args: string[]) =>
+				spawnSync("bash", [sandbox.diagnosePath, ...args], {
+					cwd: sandbox.root,
+					encoding: "utf8",
+					env: makeEnv({
+						HOME: sandbox.homeDir,
+						YEN_HOST_WORK: sandbox.hostWork,
+						PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+						SHELL: "/bin/zsh",
+					}),
+				});
+
+			try {
+				const res = run();
+				expect(res.status).toBe(0);
+				expect(res.stdout).toContain("2:cli: stale-wrapper");
+				expect(res.stdout).toContain("--fix");
+
+				const unknown = run("--repair");
+				expect(unknown.status).toBe(2);
+				expect(unknown.stderr).toContain("Usage:");
+
+				expect(readFileSync(configFile, "utf8")).toBe(text);
+				expect(readdirSync(configDir)).toEqual(["config.yen"]);
+			} finally {
+				rmSync(sandbox.root, { force: true, recursive: true });
+			}
+		},
+		15_000,
 	);
 
 	testOnDarwin(
@@ -240,7 +277,7 @@ describe("CLI diagnostics contract", () => {
 			writeExecutable(join(tools, "cp"), "#!/bin/bash\nexit 1\n");
 
 			try {
-				const res = spawnSync("bash", [sandbox.fixPath], {
+				const res = spawnSync("bash", [sandbox.diagnosePath, "--fix"], {
 					cwd: sandbox.root,
 					encoding: "utf8",
 					env: makeEnv({
@@ -251,6 +288,7 @@ describe("CLI diagnostics contract", () => {
 					}),
 				});
 
+				expect(res.status).toBe(1);
 				expect(readFileSync(configFile, "utf8")).toBe(text);
 				expect(res.stdout).not.toContain("Removed invalid");
 				expect(res.stdout).not.toContain("Backup created");

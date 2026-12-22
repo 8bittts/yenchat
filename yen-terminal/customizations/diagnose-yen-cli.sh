@@ -1,12 +1,24 @@
 #!/bin/bash
-# YEN CLI Diagnostic Script
-# Diagnoses why 'yen' may not resolve to the bundled CLI.
+# Diagnoses why 'yen' may not resolve to the bundled CLI, and changes nothing.
+#
+# Usage: diagnose-yen-cli.sh [--fix]
+#   --fix   Also remove invalid 'cli:' lines from config.yen, after a backup.
+#           Exits 1 when they could not be removed.
+
+fix=0
+if [[ "$#" -eq 1 && "$1" == "--fix" ]]; then
+    fix=1
+elif [[ "$#" -gt 0 ]]; then
+    echo "Usage: $0 [--fix]" >&2
+    exit 2
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$REPO_DIR/../scripts/lib/yen-cli-resolve.sh"
 
 has_issue=0
+fix_failed=0
 
 shell_type="$(detect_shell_type)"
 shell_config="$(detect_shell_config)"
@@ -17,12 +29,14 @@ fi
 
 cli_script="$(resolve_cli_script || true)"
 runtime_yen_path="$(detect_runtime_command_path)"
+config_file="$HOME/Library/Application Support/com.yenchat.yen/config.yen"
+invalid_cli_entries="$(grep -n '^cli:' "$config_file" 2>/dev/null || true)"
 
 echo "YEN CLI Diagnostic"
 echo "=================="
 echo ""
 
-echo "[1/6] Checking PATH and command resolution..."
+echo "[1/7] Checking PATH and command resolution..."
 if command -v yen >/dev/null 2>&1; then
     echo "  ✓ yen is callable in this shell"
     if [[ -n "$runtime_yen_path" ]]; then
@@ -47,7 +61,7 @@ else
 fi
 echo ""
 
-echo "[2/6] Checking shell configuration..."
+echo "[2/7] Checking shell configuration..."
 if [[ -n "$shell_config" ]]; then
     echo "  Shell: $shell_type"
     if [[ -f "$shell_config" ]]; then
@@ -79,7 +93,31 @@ else
 fi
 echo ""
 
-echo "[3/6] Checking LaunchServices entries..."
+echo "[3/7] Checking config.yen for invalid entries..."
+if [[ ! -f "$config_file" ]]; then
+    echo "  i config.yen not found (it is created on first launch)"
+elif [[ -z "$invalid_cli_entries" ]]; then
+    echo "  ✓ No invalid 'cli:' entries found"
+else
+    echo "  ✗ ISSUE: config.yen takes 'key = value' lines, not 'cli:' lines:"
+    head -5 <<< "$invalid_cli_entries"
+    backup_file="${config_file}.backup.$(date +%Y%m%d-%H%M%S)"
+    if [[ "$fix" -eq 0 ]]; then
+        echo "  → Run: \"$0\" --fix to remove them, with a backup"
+    elif ! cp "$config_file" "$backup_file"; then
+        echo "  ✗ Could not back up config.yen, so nothing was changed"
+        fix_failed=1
+    elif ! sed -i '' '/^cli:/d' "$config_file"; then
+        echo "  ✗ Could not edit $config_file; remove its 'cli:' lines by hand"
+        fix_failed=1
+    else
+        echo "  ✓ Removed invalid 'cli:' entries from config.yen; restart YEN to read it"
+        echo "  ✓ Backup created: $backup_file"
+    fi
+fi
+echo ""
+
+echo "[4/7] Checking LaunchServices entries..."
 ls_entries=$(/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -dump Bundle 2>/dev/null |
     awk 'tolower($0) ~ /^path:[[:space:]].*\/yen\.app[[:space:]]+\(0x/ { count++ } END { print count + 0 }')
 if [[ "$ls_entries" -gt 0 ]]; then
@@ -90,7 +128,7 @@ else
 fi
 echo ""
 
-echo "[4/6] Locating a usable CLI script..."
+echo "[5/7] Locating a usable CLI script..."
 if [[ -n "$cli_script" && -x "$cli_script" ]]; then
     echo "  ✓ CLI script found: $cli_script"
     if "$cli_script" --version >/dev/null 2>&1 || "$cli_script" version >/dev/null 2>&1; then
@@ -105,7 +143,7 @@ else
 fi
 echo ""
 
-echo "[5/6] Inspecting command metadata..."
+echo "[6/7] Inspecting command metadata..."
 echo "  type -a yen:"
 type -a yen 2>&1 || echo "  (not found)"
 echo ""
@@ -113,7 +151,7 @@ echo "  command -v yen:"
 command -v yen 2>&1 || echo "  (not found)"
 echo ""
 
-echo "[6/6] Context summary..."
+echo "[7/7] Context summary..."
 if [[ "$in_yen_shell" -eq 1 ]]; then
     echo "  Shell was launched inside YEN: yes"
 else
@@ -162,3 +200,4 @@ else
     fi
 fi
 echo ""
+exit "$fix_failed"

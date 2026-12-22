@@ -1,9 +1,8 @@
 #!/bin/bash
 # Shared YEN CLI resolution helpers.
 #
-# The three customizations/ CLI utilities (diagnose-yen-cli.sh, fix-yen-cli.sh,
-# clear-app-cache.sh) all need the same "where does `yen` actually resolve"
-# logic. This centralizes it so the resolution rules live in one place.
+# diagnose-yen-cli.sh and clear-app-cache.sh in customizations/ both need to
+# know where `yen` actually resolves, so the rules live here once.
 #
 # Source from a customizations/ script (which defines REPO_DIR = yen-terminal/):
 #   source "$REPO_DIR/../scripts/lib/yen-cli-resolve.sh"
