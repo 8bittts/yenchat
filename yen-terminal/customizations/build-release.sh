@@ -82,18 +82,12 @@ NON_CONCURRENCY_WARNING_ALLOWLIST_FILE="${YEN_NON_CONCURRENCY_WARNING_ALLOWLIST_
 PREBUILD_COMPONENT_GATE_MODE="${YEN_PREBUILD_COMPONENT_GATE_MODE:-enforce}"
 
 release_build_lock() {
-    # Clean up synthetic sysroot and xcrun wrapper dirs created during x86_64 cross-compile
-    local tmpbase="${TMPDIR:-/tmp}"
-    if [ -d "$tmpbase/yen-zig-sysroot" ]; then
-        rm -rf "$tmpbase/yen-zig-sysroot"
-    fi
-    if [ -d "$tmpbase/yen-zig-xcrun-wrapper" ]; then
-        rm -rf "$tmpbase/yen-zig-xcrun-wrapper"
+    if [ "$BUILD_LOCK_ACQUIRED" = true ]; then
+        # The 2 folders are those of zig-sdk-workaround.sh. A run that the lock
+        # refused must leave them, because the build that runs links through them.
+        rm -rf "${TMPDIR:-/tmp}/yen-zig-sysroot" "${TMPDIR:-/tmp}/yen-zig-xcrun-wrapper" "$BUILD_LOCK_DIR"
     fi
     release_shared_workflow_lock
-    if [ "$BUILD_LOCK_ACQUIRED" = true ] && [ -d "$BUILD_LOCK_DIR" ]; then
-        rm -rf "$BUILD_LOCK_DIR"
-    fi
 }
 
 acquire_build_lock() {
