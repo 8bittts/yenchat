@@ -5,363 +5,93 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct TabSidebarPreferencesTests {
-    @Test func tabSidebarPreferencesRegisterDefaultsAndRepairInvalidStoredMode() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
+    /// Every workspace setting with a value that is not its default.
+    private let changed = WorkspacePreferenceState(
+        tabSidebarEnabled: false,
+        tabSidebarPresentationMode: .persistent,
+        tabSidebarPersistentVisible: false,
+        paneStyle: .compact,
+        splitPaneLabelsEnabled: false,
+        splitPaneWorktreeNamingEnabled: true,
+        scratchpadEnabled: false,
+        backgroundImageScope: .wholeWindow
+    )
 
-            TabSidebarPreferences.registerDefaults(in: defaults)
+    @Test(arguments: [
+        (true, .persistent, true, true),
+        (true, .persistent, false, false),
+        (false, .persistent, true, false),
+        (true, .transient, true, false),
+    ] as [(Bool, TabSidebarPresentationMode, Bool, Bool)])
+    func aLaunchShowsTheRailOnlyWhenItIsOnDockedAndOpen(
+        enabled: Bool, mode: TabSidebarPresentationMode, railOpen: Bool, shows: Bool
+    ) throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
 
-            #expect(TabSidebarPreferences.enabled(from: defaults) == TabSidebarPreferences.defaultEnabled)
-            #expect(
-                TabSidebarPreferences.presentationMode(from: defaults)
-                    == TabSidebarPreferences.defaultPresentationMode
-            )
-            #expect(
-                TabSidebarPreferences.persistentVisible(from: defaults)
-                    == TabSidebarPreferences.defaultPersistentVisible
-            )
-            #expect(
-                SplitPaneLabelsPreferences.enabled(from: defaults)
-                    == SplitPaneLabelsPreferences.defaultEnabled
-            )
+        settings.loadSidebar(mode, enabled: enabled, railOpen: railOpen)
 
-            defaults.set("sideways", forKey: TabSidebarPreferences.presentationModePreferenceKey)
-
-            let repaired = TabSidebarPreferences.repairedPresentationMode(in: defaults)
-
-            #expect(repaired == .transient)
-            #expect(
-                defaults.string(forKey: TabSidebarPreferences.presentationModePreferenceKey)
-                    == TabSidebarPresentationMode.transient.rawValue
-            )
-        }
+        #expect(TabSidebarController.shared.visible == shows)
+        #expect(settings.controller.tabSidebarEnabled == enabled)
+        #expect(settings.controller.tabSidebarPresentationMode == mode)
+        #expect(TabSidebarController.persistentVisible == railOpen)
     }
 
-    @Test func loadWorkspacePreferencesCoalescesHiddenPersistentSidebarTransition() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
+    @Test func everyWorkspaceSettingIsStoredWhenItChanges() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        #expect(controller.captureWorkspacePreferenceState() == WorkspacePreferences.defaultState)
 
-            controller.tabSidebarPresentationMode = .transient
-            defaults.set(true, forKey: TabSidebarPreferences.enabledPreferenceKey)
-            defaults.set(
-                TabSidebarPresentationMode.persistent.rawValue,
-                forKey: TabSidebarPreferences.presentationModePreferenceKey
-            )
-            defaults.set(false, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
+        controller.tabSidebarPresentationMode = .persistent
+        TabSidebarController.shared.setPersistentVisiblePreference(false)
+        controller.tabSidebarEnabled = false
+        controller.paneStyle = .compact
+        controller.splitPaneLabelsEnabled = false
+        controller.splitPaneWorktreeNamingEnabled = true
+        controller.scratchpadEnabled = false
+        controller.backgroundImageScope = .wholeWindow
 
-            let notificationCount = countSidebarStateChanges {
-                controller.loadWorkspacePreferences()
-            }
-
-            #expect(notificationCount == 1)
-            #expect(controller.tabSidebarPresentationMode == .persistent)
-            #expect(!TabSidebarController.shared.visible)
-            #expect(!TabSidebarController.persistentVisible)
-        }
+        #expect(controller.captureWorkspacePreferenceState() == changed)
+        #expect(WorkspacePreferences.state() == changed)
     }
 
-    @Test func transientWorkspacePreferenceLoadDoesNotForceSidebarVisible() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(
-                TabSidebarPresentationMode.transient.rawValue,
-                forKey: TabSidebarPreferences.presentationModePreferenceKey
-            )
-            defaults.set(true, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
-
-            let controller = SettingsController.shared
-            controller.loadWorkspacePreferences()
-
-            #expect(controller.tabSidebarPresentationMode == .transient)
-            #expect(TabSidebarController.persistentVisible)
-            #expect(!TabSidebarController.shared.visible)
-        }
-    }
-
-    @Test func persistentSidebarColdStartVisibilityTracksStoredPreference() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(true, forKey: TabSidebarPreferences.enabledPreferenceKey)
-            defaults.set(
-                TabSidebarPresentationMode.persistent.rawValue,
-                forKey: TabSidebarPreferences.presentationModePreferenceKey
-            )
-
-            let sidebarController = TabSidebarController.shared
-
-            defaults.set(false, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
-            sidebarController.testingReloadVisibleStateFromPreferences()
-            #expect(!sidebarController.visible)
-
-            defaults.set(true, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
-            sidebarController.testingReloadVisibleStateFromPreferences()
-            #expect(sidebarController.visible)
-        }
-    }
-
-    @Test func disabledPersistentSidebarColdStartStaysLogicallyHidden() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(false, forKey: TabSidebarPreferences.enabledPreferenceKey)
-            defaults.set(
-                TabSidebarPresentationMode.persistent.rawValue,
-                forKey: TabSidebarPreferences.presentationModePreferenceKey
-            )
-            defaults.set(true, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
-
-            let sidebarController = TabSidebarController.shared
-            sidebarController.testingReloadVisibleStateFromPreferences()
-            #expect(!sidebarController.visible)
-            #expect(TabSidebarController.persistentVisible)
-
-            let controller = SettingsController.shared
-            controller.loadWorkspacePreferences()
-
-            #expect(!controller.tabSidebarEnabled)
-            #expect(controller.tabSidebarPresentationMode == .persistent)
-            #expect(!sidebarController.visible)
-            #expect(TabSidebarController.persistentVisible)
-        }
-    }
-
-    @Test func workspaceControllerWritesPresentationModePreferenceOnChange() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-
-            controller.loadWorkspacePreferences()
-            controller.tabSidebarPresentationMode = .persistent
-            #expect(
-                defaults.string(forKey: TabSidebarPreferences.presentationModePreferenceKey)
-                    == TabSidebarPresentationMode.persistent.rawValue
-            )
-
-            controller.tabSidebarPresentationMode = .transient
-            #expect(
-                defaults.string(forKey: TabSidebarPreferences.presentationModePreferenceKey)
-                    == TabSidebarPresentationMode.transient.rawValue
-            )
-        }
-    }
-
-    @Test func disablingSidebarPreservesPinnedVisibilityForReenable() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-            let sidebarController = TabSidebarController.shared
-
-            controller.tabSidebarEnabled = true
-            controller.tabSidebarPresentationMode = .persistent
-            sidebarController.setPersistentVisiblePreference(true)
-
-            controller.tabSidebarEnabled = false
-            #expect(!sidebarController.visible)
-            #expect(
-                defaults.object(forKey: TabSidebarPreferences.persistentVisiblePreferenceKey) as? Bool
-                    == true
-            )
-
-            controller.tabSidebarEnabled = true
-            #expect(sidebarController.visible)
-            #expect(
-                defaults.object(forKey: TabSidebarPreferences.persistentVisiblePreferenceKey) as? Bool
-                    == true
-            )
-        }
-    }
-
-    @Test func dockedSidebarShowsOnlyForAnEnabledVisiblePersistentRail() {
-        for enabled in [false, true] {
-            for mode in [TabSidebarPresentationMode.transient, .persistent] {
-                for visible in [false, true] {
-                    for canShow in [false, true] {
-                        #expect(
-                            TabSidebarController.showsDockedSidebar(
-                                enabled: enabled, mode: mode, visible: visible, canShow: canShow
-                            ) == (enabled && mode == .persistent && visible && canShow)
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    @Test func dockedSidebarStateFollowsTheSettingsChanges() {
-        withIsolatedWorkspacePreferences {
-            let controller = SettingsController.shared
-            let sidebarController = TabSidebarController.shared
-
-            controller.tabSidebarEnabled = true
-            controller.tabSidebarPresentationMode = .persistent
-            sidebarController.setPersistentVisiblePreference(true)
-            #expect(sidebarController.currentEnabled)
-            #expect(sidebarController.currentMode == .persistent)
-            #expect(sidebarController.visible)
-
-            controller.tabSidebarEnabled = false
-            #expect(!sidebarController.currentEnabled)
-            #expect(!sidebarController.visible)
-
-            controller.tabSidebarEnabled = true
-            #expect(sidebarController.currentEnabled)
-            sidebarController.setPersistentVisiblePreference(false)
-            #expect(!sidebarController.visible)
-        }
-    }
-
-    @Test func workspaceControllerWritesSplitLabelPreferenceOnChange() {
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            let controller = SettingsController.shared
-
-            controller.loadWorkspacePreferences()
-            controller.splitPaneLabelsEnabled = true
-            #expect(defaults.object(forKey: SplitPaneLabelsPreferences.enabledPreferenceKey) as? Bool == true)
-
-            controller.splitPaneLabelsEnabled = false
-            #expect(defaults.object(forKey: SplitPaneLabelsPreferences.enabledPreferenceKey) as? Bool == false)
-        }
-    }
-
-    @Test func restoredWorkspacePreferencesCoalesceHiddenPersistentSidebarTransition() {
-        withIsolatedWorkspacePreferences {
-            let controller = SettingsController.shared
-            let defaults = UserDefaults.standard
-
-            controller.restoreWorkspacePreferenceState(
-                WorkspacePreferenceState(
-                    tabSidebarEnabled: true,
-                    tabSidebarPresentationMode: .transient,
-                    tabSidebarPersistentVisible: true,
-                    splitPaneLabelsEnabled: false,
-                    splitPaneWorktreeNamingEnabled: false,
-                    scratchpadEnabled: true,
-                    backgroundImageScope: .eachSplit
-                )
-            )
-
-            // A reset or a rollback applies a whole workspace state at once.
-            let notificationCount = countSidebarStateChanges {
-                controller.restoreWorkspacePreferenceState(
-                    WorkspacePreferenceState(
-                        tabSidebarEnabled: true,
-                        tabSidebarPresentationMode: .persistent,
-                        tabSidebarPersistentVisible: false,
-                        splitPaneLabelsEnabled: true,
-                        splitPaneWorktreeNamingEnabled: true,
-                        scratchpadEnabled: false,
-                        backgroundImageScope: .eachSplit
-                    )
-                )
-            }
-
-            #expect(notificationCount == 1)
-            #expect(
-                controller.captureWorkspacePreferenceState() == WorkspacePreferenceState(
-                    tabSidebarEnabled: true,
-                    tabSidebarPresentationMode: .persistent,
-                    tabSidebarPersistentVisible: false,
-                    splitPaneLabelsEnabled: true,
-                    splitPaneWorktreeNamingEnabled: true,
-                    scratchpadEnabled: false,
-                    backgroundImageScope: .eachSplit
-                )
-            )
-            #expect(
-                defaults.string(forKey: TabSidebarPreferences.presentationModePreferenceKey)
-                    == TabSidebarPresentationMode.persistent.rawValue
-            )
-            #expect(
-                defaults.object(forKey: TabSidebarPreferences.persistentVisiblePreferenceKey) as? Bool
-                    == false
-            )
-        }
-    }
-
-    @Test func floatingSidebarObservesWindowsOnlyWhileItsPanelIsOpen() {
-        #expect(TabSidebarController.observesWindows(visible: true, mode: .transient))
-        #expect(!TabSidebarController.observesWindows(visible: false, mode: .transient))
-        #expect(!TabSidebarController.observesWindows(visible: true, mode: .persistent))
-
-        withIsolatedWorkspacePreferences {
-            let defaults = UserDefaults.standard
-            defaults.set(true, forKey: TabSidebarPreferences.enabledPreferenceKey)
-            defaults.set(
-                TabSidebarPresentationMode.transient.rawValue,
-                forKey: TabSidebarPreferences.presentationModePreferenceKey
-            )
-            SettingsController.shared.loadWorkspacePreferences()
-
-            let sidebar = TabSidebarController.shared
-            #expect(!sidebar.testingObservesWindows)
-
-            sidebar.testingConfigureFloatingPanel(TabSidebarPanel(), visible: true)
-            #expect(sidebar.testingObservesWindows)
-
-            // The docked rails are `visible` too, but they observe their own window.
-            sidebar.setPresentationMode(.persistent)
-            #expect(sidebar.visible)
-            #expect(!sidebar.testingObservesWindows)
-        }
-    }
-
-    private func countSidebarStateChanges(_ operation: () throws -> Void) rethrows -> Int {
-        var count = 0
+    /// Each announcement lays out the sidebar of every window again.
+    @Test func aWholeWorkspaceStateIsAnnouncedOnce() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let controller = settings.controller
+        var announced = 0
         let observer = NotificationCenter.default.addObserver(
-            forName: .yenTabSidebarStateDidChange,
-            object: nil,
-            queue: nil
-        ) { _ in
-            count += 1
-        }
+            forName: .yenTabSidebarStateDidChange, object: nil, queue: nil
+        ) { _ in announced += 1 }
         defer { NotificationCenter.default.removeObserver(observer) }
 
-        try operation()
-        return count
+        // A reset or a rollback.
+        controller.restoreWorkspacePreferenceState(changed)
+        #expect(announced == 1)
+        #expect(controller.captureWorkspacePreferenceState() == changed)
+        #expect(WorkspacePreferences.state() == changed)
+
+        // A launch or a config reload.
+        WorkspacePreferences.store(WorkspacePreferences.defaultState)
+        controller.loadWorkspacePreferences()
+        #expect(announced == 2)
+        #expect(controller.captureWorkspacePreferenceState() == WorkspacePreferences.defaultState)
     }
 
-    private func withIsolatedWorkspacePreferences(
-        _ operation: () throws -> Void
-    ) rethrows {
-        try TestExclusiveLock.withLock(named: "workspace-preferences") {
-            let defaults = UserDefaults.standard
-            let keys = [
-                TabSidebarPreferences.enabledPreferenceKey,
-                TabSidebarPreferences.presentationModePreferenceKey,
-                TabSidebarPreferences.persistentVisiblePreferenceKey,
-                SplitPaneLabelsPreferences.enabledPreferenceKey,
-                ScratchpadController.scratchpadEnabledPreferenceKey,
-            ]
-            let controller = SettingsController.shared
-            let sidebarController = TabSidebarController.shared
-            let originalState = controller.captureWorkspacePreferenceState()
+    @Test func turningTheSidebarOffKeepsAnOpenRailForLater() throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        let sidebar = TabSidebarController.shared
+        settings.controller.tabSidebarPresentationMode = .persistent
+        #expect(sidebar.visible)
 
-            var originalValues: [String: Any] = [:]
-            for key in keys {
-                if let value = defaults.object(forKey: key) {
-                    originalValues[key] = value
-                }
-                defaults.removeObject(forKey: key)
-            }
+        settings.controller.tabSidebarEnabled = false
+        #expect(!sidebar.visible)
+        #expect(TabSidebarController.persistentVisible)
 
-            sidebarController.testingResetState()
-            sidebarController.testingReloadVisibleStateFromPreferences()
-
-            defer {
-                for key in keys {
-                    defaults.removeObject(forKey: key)
-                    if let original = originalValues[key] {
-                        defaults.set(original, forKey: key)
-                    }
-                }
-
-                controller.restoreWorkspacePreferenceState(originalState)
-                sidebarController.testingResetState()
-                sidebarController.testingReloadVisibleStateFromPreferences()
-            }
-
-            try operation()
-        }
+        settings.controller.tabSidebarEnabled = true
+        #expect(sidebar.visible)
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Testing
 @testable import YEN
 
 /// The Settings controller of the test host, on a temporary config file and temporary
@@ -127,6 +128,15 @@ final class SettingsSandbox {
         )
     }
 
+    /// Stores a tab sidebar choice and loads it, as a launch does.
+    func loadSidebar(_ mode: TabSidebarPresentationMode, enabled: Bool = true, railOpen: Bool = true) {
+        let defaults = UserDefaults.standard
+        defaults.set(enabled, forKey: TabSidebarPreferences.enabledPreferenceKey)
+        defaults.set(mode.rawValue, forKey: TabSidebarPreferences.presentationModePreferenceKey)
+        defaults.set(railOpen, forKey: TabSidebarPreferences.persistentVisiblePreferenceKey)
+        controller.loadWorkspacePreferences()
+    }
+
     /// Makes every save fail, as a folder without write access does.
     func lockFolder() throws {
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
@@ -146,6 +156,7 @@ final class SettingsSandbox {
         controller.hide()
         drainMainRunLoop()
         controller._testResetWindowState()
+        TabSidebarController.shared.testingResetState()
         controller._testResetStatusState()
         controller.resetKeybindReloadStateForTesting()
         controller.selectedSettingsPane = .appearance
@@ -174,6 +185,46 @@ func waitUntil(_ condition: () -> Bool) async throws {
     while !condition(), Date() < deadline {
         try await Task.sleep(for: .milliseconds(10))
     }
+}
+
+/// Waits until `count` stays the same for 800 ms. The engine titles a new pane after 500 ms.
+@MainActor
+func waitUntilSteady(_ count: () -> Int) async throws {
+    var last: Int
+    repeat {
+        last = count()
+        try await Task.sleep(for: .milliseconds(800))
+    } while count() != last
+}
+
+/// A window that is never put on screen.
+@MainActor
+func offScreenWindow(title: String = "") -> NSWindow {
+    let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
+        styleMask: [.titled, .closable, .resizable],
+        backing: .buffered,
+        defer: false
+    )
+    window.isReleasedWhenClosed = false
+    window.title = title
+    return window
+}
+
+/// A terminal window that runs `sleep`. A shell would set its title and folder by itself.
+@MainActor
+func sleepingTerminal(in folder: URL = FileManager.default.temporaryDirectory) throws -> TerminalController {
+    let app = try #require(NSApp.delegate as? AppDelegate)
+    var config = YEN.SurfaceConfiguration()
+    config.command = "/bin/sleep 60"
+    config.workingDirectory = folder.path
+    return TerminalController(app.yen, withBaseConfig: config)
+}
+
+@MainActor
+func closeTerminal(_ terminal: TerminalController) {
+    terminal.window?.close()
+    drainMainRunLoop()
 }
 
 /// The red, green and blue of a color, from 0 through 255.
