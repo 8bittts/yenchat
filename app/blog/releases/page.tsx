@@ -11,7 +11,10 @@ import {
 	getBlogWeekForRelease,
 	weekKindLabel,
 } from "@/lib/blog-weeks";
-import { RELEASE_WEEKS } from "@/lib/release-notes/release-notes-data";
+import {
+	RELEASE_WEEKS,
+	type ReleaseWeek,
+} from "@/lib/release-notes/release-notes-data";
 import { buildPublicPageMetadata, SITE_URL } from "@/lib/seo";
 
 // Served at https://blog.yen.chat/releases by proxy.ts; yen.chat/release redirects here.
@@ -48,6 +51,32 @@ function WeekTitle({ label }: { label: string }) {
 			<span className="whitespace-nowrap">{days}</span>
 			{end}
 		</>
+	);
+}
+
+/** Links the week's issue, or says when the newest week's issue comes out. */
+function WeekIssue({ week }: { week: ReleaseWeek }) {
+	const issue = getBlogWeekForRelease(week);
+	if (!issue && week !== RELEASE_WEEKS[0]) return null;
+	return (
+		<p className="text-body-sm text-text-muted">
+			{issue ? (
+				<>
+					{weekKindLabel(issue)}:{" "}
+					<Link href={`/${issue.slug}`} className="link-brand">
+						{issue.title}
+					</Link>
+				</>
+			) : (
+				<>
+					This week’s issue comes out Friday,{" "}
+					<span className="whitespace-nowrap">
+						{formatBlogDate(`${addDays(week.iso, 4)}T17:00:00.000Z`)}
+					</span>
+					.
+				</>
+			)}
+		</p>
 	);
 }
 
@@ -92,43 +121,29 @@ export default function ReleaseNotesPage() {
 					</nav>
 				</details>
 				<div className="ed-log">
-					{RELEASE_WEEKS.map((week) => {
-						const issue = getBlogWeekForRelease(week);
-						return (
-							<DocSection
-								key={week.iso}
-								id={releaseWeekId(week)}
-								title={<WeekTitle label={week.label} />}
-							>
-								<p className="ed-label">{describeWeekBuilds(week)}</p>
-								{/* Weekly stories are authored as blank-line-separated paragraphs in
+					{RELEASE_WEEKS.map((week) => (
+						<DocSection
+							key={week.iso}
+							id={releaseWeekId(week)}
+							title={<WeekTitle label={week.label} />}
+						>
+							<p className="ed-label">{describeWeekBuilds(week)}</p>
+							{/* Weekly stories are authored as blank-line-separated paragraphs in
 						    lib/release-notes/release-notes-copy.ts so a long week reads as a
 						    few short beats. See _docs/10-gtm.md → "Release Notes". */}
-								<div className="space-y-4">
-									{week.summary.split("\n\n").map((paragraph) => (
-										<p
-											key={`${week.iso}-${paragraph.slice(0, 32)}`}
-											className="text-body-sm text-text-muted"
-										>
-											{paragraph}
-										</p>
-									))}
-								</div>
-								<p className="text-body-sm text-text-muted">
-									{issue ? (
-										<>
-											{weekKindLabel(issue)}:{" "}
-											<Link href={`/${issue.slug}`} className="link-brand">
-												{issue.title}
-											</Link>
-										</>
-									) : (
-										`This week’s issue comes out Friday, ${formatBlogDate(`${addDays(week.iso, 4)}T17:00:00.000Z`)}.`
-									)}
-								</p>
-							</DocSection>
-						);
-					})}
+							<div className="space-y-4">
+								{week.summary.split("\n\n").map((paragraph) => (
+									<p
+										key={`${week.iso}-${paragraph.slice(0, 32)}`}
+										className="text-body-sm text-text-muted"
+									>
+										{paragraph}
+									</p>
+								))}
+							</div>
+							<WeekIssue week={week} />
+						</DocSection>
+					))}
 
 					<DocSection id="try-yen" title="Ready to try it?">
 						<p className="text-body-sm text-text-muted">
