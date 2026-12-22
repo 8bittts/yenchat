@@ -198,6 +198,7 @@ Build this after `2.000` ships, because it changes the zmx binary and its input 
   Treat a refusal as stale only after a second try, or make the socket visible only once it listens; prove the fix with the gap held open.
   Upstream zmx should get the report too; the operator decides whether to send it.
   `yen-cli/lib/list-pane-sessions.sh` already keeps a refused socket for its first 10 seconds.
+  An unmerged upstream change, [#322](https://github.com/neurosnap/zmx/pull/322), describes the same fault and shows a session socket only once it listens.
 
 ### The written line break in a refused action's error
 
