@@ -79,7 +79,8 @@ When a release exists, an earlier run of this step stopped: go on only if it hol
 Stop on any other digest, because the script would replace a public image.
 
 Run VF-05.
-It copies `<files>`, runs `05-detect-failures.sh` on the copy with the app and the commit, uploads the copy, and moves it to `public/stable`.
+It refuses a run without `--app` and `--commit`, a file in `<files>` that does not belong to the release, guest records that do not name the image, and a release tag on another commit.
+Then it copies `<files>`, runs `05-detect-failures.sh` on the copy with the app and the commit, uploads the copy, and moves it to `public/stable`.
 Require `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, where `<image>` is that same `archive=` digest.
 Report each `WARNING: delta upload failed` line and run VF-05 again before Step P5, because without its delta an installed copy downloads the whole image.
 Then `git ls-remote origin "refs/tags/v<version>"` must print `<commit>`.

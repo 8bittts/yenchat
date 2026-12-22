@@ -62,6 +62,8 @@ Two skip states are expected. `SKIP|xcode-regression|xcframework missing/incompl
 
 ## Step 5: Build
 
+A candidate release never reaches this step: Step 1b sent it to the order of `_docs/16-rebuild.md`.
+
 ### Full Mode
 ```bash
 YEN_PREBUILD_COMPONENT_GATE_MODE=off bash $HOME/Documents/yenchat/yen-terminal/customizations/build-release.sh --build-only --skip-vendor
@@ -135,6 +137,7 @@ The folder must be new or empty: move the folder of a failed run to the Trash fi
 Require `RAN|finalize-build|uploaded=no files=<n> sha256=<image> folder=<folder>` as the last receipt.
 `public/stable` stays as it was, and Step 6b publishes these files without making one again.
 Make no commit between Step 5 and Step 6b, because both name the app's commit by `HEAD`, and that commit must be on `origin/main`.
+The release tag names that commit. It still holds the last version number, because Step 8d commits the new one.
 
 ## Eval Checks
 

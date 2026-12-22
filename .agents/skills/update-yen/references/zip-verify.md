@@ -29,13 +29,15 @@ Never type the forced invocation by hand after Step 4 recorded `RAN|xcode-regres
 
 Run Step 6c first: this step makes the release public.
 `--publish` copies the folder of the Package step, runs `scripts/05-detect-failures.sh --release-dir <copy>` on the copy, uploads that copy only after the gate passes, and moves it to `public/stable`.
+Always give it the app and the commit it was built from, so the gate reads that app and the release tag names that commit.
 Require `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>` with the `sha256` of the Package step.
 After a network failure, run the same command again; it makes no file again.
 After a gate failure nothing is public: fix the cause and restart from Step 0.
 
 ```bash
 cd $HOME/Documents/yenchat && FILES=/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)
-bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --publish "$FILES"
+REPO_ROOT=$PWD && source scripts/lib/host-app.sh
+bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --app "$YEN_HOST_APP" --commit "$(git rev-parse HEAD)" --publish "$FILES"
 ```
 
 When `finalize-build.sh` signed an app with `--app` and `--commit`, give this script the same 2 options, and `--release-dir <folder>` for a folder that `--no-upload` made.
@@ -97,7 +99,7 @@ Run it AFTER Step 7a — it is not a mid-phase probe.
 | Check ID | Description | Command |
 |----------|-------------|---------|
 | VF-01 | AppleScript verifier passes when its contract paths changed, receipt saved | `set -o pipefail; bash $HOME/Documents/yenchat/scripts/manual/16-verify-applescript-if-needed.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-applescript.out` |
-| VF-02 | Failure detection passes on the release files, which are then published | `set -o pipefail; cd $HOME/Documents/yenchat && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --publish "/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)" 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-publish.out` |
+| VF-02 | Failure detection passes on the release files, which are then published | `set -o pipefail; cd $HOME/Documents/yenchat && REPO_ROOT=$PWD && source scripts/lib/host-app.sh && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --app "$YEN_HOST_APP" --commit "$(git rev-parse HEAD)" --publish "/private/var/tmp/yen-release-$(jq -r .version public/stable/version.json)" 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-publish.out` |
 | VF-03 | Release staging passes | `bash $HOME/Documents/yenchat/scripts/07-stage-release.sh` |
 | VF-04 | Native slice covered exactly once: Step 6a forces it only when Step 4's saved receipt from this run shows it did not run | `bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/run-native-slice-if-needed.sh` |
 
