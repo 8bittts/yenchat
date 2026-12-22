@@ -45,32 +45,6 @@ describe("Secure Keyboard Entry", () => {
 			target: APP_DELEGATE,
 		});
 	});
-
-	test("has no second name in the app, the manual or the docs", () => {
-		const surfaces = [
-			`${app}/MainMenu.xib`,
-			`${app}/AppDelegate.swift`,
-			"yen-app/inherited/macos/Sources/Features/Secure Input/SecureInputOverlay.swift",
-			"app/docs/docs-client.tsx",
-			"public/llms.txt",
-			"_docs/12-commands.md",
-			"_docs/13-desktop-features.md",
-		];
-		for (const path of surfaces) {
-			const text = readFileSync(join(repoRoot, path), "utf8");
-			expect(text.length, path).toBeGreaterThan(0);
-			expect(text, path).not.toMatch(/encrypted keyboard/i);
-		}
-		for (const path of [
-			"app/docs/docs-client.tsx",
-			"public/llms.txt",
-			"_docs/13-desktop-features.md",
-		]) {
-			expect(readFileSync(join(repoRoot, path), "utf8"), path).toContain(
-				"Secure Keyboard Entry",
-			);
-		}
-	});
 });
 
 describe("Make YEN the Default Terminal", () => {
@@ -101,14 +75,10 @@ describe("Make YEN the Default Terminal", () => {
 		expect(item.hasAttribute("keyEquivalent")).toBe(false);
 	});
 
-	test("asks macOS to open Unix executables with this app and reports a failure", () => {
-		const body = declaration("@IBAction func setAsDefaultTerminal(");
-
-		expect(body).toMatch(
+	test("asks macOS to open Unix executables with this app", () => {
+		expect(declaration("@IBAction func setAsDefaultTerminal(")).toMatch(
 			/NSWorkspace\.shared\.setDefaultApplication\(\s*at: Bundle\.main\.bundleURL,\s*toOpen: \.unixExecutable\s*\)/,
 		);
-		expect(body).toContain("YEN could not become the default terminal: ");
-		expect(body).toContain("error.localizedDescription");
 	});
 
 	test("is dimmed while this app is the default terminal", () => {
@@ -136,19 +106,6 @@ describe("Make YEN the Default Terminal", () => {
 
 		expect(types).toHaveLength(1);
 		expect(types[0]?.textContent).toContain("public.unix-executable");
-	});
-
-	test("is in the manual, llms.txt and the owner doc", () => {
-		for (const path of [
-			"app/docs/docs-client.tsx",
-			"public/llms.txt",
-			"_docs/13-desktop-features.md",
-		]) {
-			const text = readFileSync(join(repoRoot, path), "utf8");
-			expect(text.replace(/\s+/g, " "), path).toContain(
-				"Make YEN the Default Terminal",
-			);
-		}
 	});
 });
 

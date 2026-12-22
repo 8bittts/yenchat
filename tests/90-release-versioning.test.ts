@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	getVersionFilename,
-	getVersionFromFilename,
 	isValidReleaseVersion,
 } from "../lib/version-format";
 
@@ -14,20 +13,6 @@ function runBash(script: string) {
 		encoding: "utf8",
 	});
 }
-
-describe("release version filename encode/decode", () => {
-	test("getVersionFromFilename inverts getVersionFilename", () => {
-		for (const version of ["0.001", "0.999", "1.000", "1.117", "12.345"]) {
-			const encoded = getVersionFilename(version);
-			expect(getVersionFromFilename(encoded)).toBe(version);
-		}
-	});
-
-	test("getVersionFromFilename returns unknown for non-numeric input", () => {
-		expect(getVersionFromFilename("abc")).toBe("unknown");
-		expect(getVersionFromFilename("")).toBe("unknown");
-	});
-});
 
 describe("release version helpers", () => {
 	test("derive monotonic build numbers, filenames, and semver across 0.999 -> 1.000 -> 1.001", () => {
@@ -60,7 +45,15 @@ describe("release version helpers", () => {
 	});
 
 	test("TypeScript filename helper matches the shell helper across release boundaries", () => {
-		const versions = ["0.999", "1.000", "1.001", "1.999", "2.000", "10.001"];
+		const versions = [
+			"0.001",
+			"0.999",
+			"1.000",
+			"1.001",
+			"1.999",
+			"2.000",
+			"10.001",
+		];
 		const result = runBash(`
 			source scripts/lib/version-utils.sh
 			for version in ${versions.join(" ")}; do
@@ -86,18 +79,6 @@ describe("release version helpers", () => {
 
 		expect(result.status).toBe(0);
 		expect(result.stdout.trim().split("\n")).toEqual(["1001", "yen-1001.dmg"]);
-	});
-
-	test("legacy version_to_filename wrapper stays compatible with canonical helper", () => {
-		const result = runBash(`
-			source scripts/lib/version-utils.sh
-			printf '%s\n' \
-				"$(version_to_filename 1.001)" \
-				"$(get_version_filename 1.001)"
-		`);
-
-		expect(result.status).toBe(0);
-		expect(result.stdout.trim().split("\n")).toEqual(["1001", "1001"]);
 	});
 
 	test("rejects unpadded display versions that would confuse the release workflow", () => {

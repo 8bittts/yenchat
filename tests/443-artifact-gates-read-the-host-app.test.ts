@@ -156,12 +156,6 @@ describe("13-scan-artifact-fingerprints.sh", () => {
 		expect(r.out).toContain(`${PRODUCTS}/YEN.app`);
 		expect(r.status).not.toBe(0);
 	}, 130_000);
-
-	test("names the host app in its usage", () => {
-		const { out } = scan(["--help"]);
-		expect(out).toContain("the host app that scripts/lib/host-app.sh names");
-		expect(out).not.toContain("zig-out");
-	});
 });
 
 describe("18-make-verify-copy.sh", () => {

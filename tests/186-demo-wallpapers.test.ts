@@ -16,18 +16,12 @@ function appClipNames(): string[] {
 }
 
 describe("demo wallpapers", () => {
-	test("the app lists demo clips", () => {
-		expect(appClipNames().length).toBeGreaterThan(1);
-	});
-
-	test("the app's clip list equals public/videos", () => {
+	test("the app downloads exactly the clips public/videos serves", () => {
 		const served = readdirSync("public/videos")
 			.filter((name) => !name.startsWith("."))
 			.sort();
+		expect(served.length).toBeGreaterThan(1);
 		expect(appClipNames().sort()).toEqual(served);
-	});
-
-	test("the app downloads from the site that serves public/videos", () => {
 		expect(swift).toContain('URL(string: "https://yen.chat/videos/")');
 	});
 });

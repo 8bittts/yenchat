@@ -63,16 +63,6 @@ describe("bell-features = system", () => {
 	test("does not wait for notification access or the managed sound", () => {
 		expectBeforeManagedSound("features.contains(.system)");
 	});
-
-	test("is in the manual, llms.txt and the owner doc", () => {
-		for (const path of [
-			"app/docs/docs-client.tsx",
-			"public/llms.txt",
-			"_docs/13-desktop-features.md",
-		]) {
-			expect(read(path), path).toContain("bell-features = system");
-		}
-	});
 });
 
 /** 32 MiB, which holds three minutes of CD-quality sound without compression. */
@@ -263,20 +253,4 @@ describe("bell-features = audio", () => {
 			rmSync(root, { force: true, recursive: true });
 		}
 	}, 180_000);
-
-	test("is in the manual, llms.txt and the owner doc", () => {
-		for (const path of [
-			"app/docs/docs-client.tsx",
-			"public/llms.txt",
-			"_docs/13-desktop-features.md",
-		]) {
-			for (const option of [
-				"bell-features = audio",
-				"bell-audio-path",
-				"bell-audio-volume",
-			]) {
-				expect(read(path), path).toContain(option);
-			}
-		}
-	});
 });

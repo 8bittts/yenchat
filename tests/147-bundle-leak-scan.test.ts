@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import {
 	collectCredentials,
 	encodingsFor,
@@ -18,18 +26,12 @@ describe("bundle leak scan wiring", () => {
 	 * A security gate that is not wired into `build` is a gate nobody runs.
 	 * This is the single most important assertion in the file.
 	 */
-	test("the scan runs as part of bun run build", () => {
-		const packageJson = JSON.parse(
-			readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
-		) as { scripts: Record<string, string> };
-		expect(packageJson.scripts.build).toContain("46-scan-bundle-leaks.ts");
-	});
-
-	test("the scan runs after the build, not before it", () => {
+	test("bun run build runs the scan, after the build", () => {
 		const packageJson = JSON.parse(
 			readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
 		) as { scripts: Record<string, string> };
 		const build = packageJson.scripts.build ?? "";
+		expect(build).toContain("44-build-web-csp.ts");
 		expect(build.indexOf("44-build-web-csp.ts")).toBeLessThan(
 			build.indexOf("46-scan-bundle-leaks.ts"),
 		);
@@ -165,9 +167,56 @@ describe("detection", () => {
 		expect(scanArtifacts([path], [credential])).toEqual([]);
 	});
 
-	/* Fail-closed: an empty artifact set must never look like a pass. */
-	test("an empty artifact set yields no findings, which the CLI treats as failure", () => {
-		expect(scanArtifacts([], [credential])).toEqual([]);
+	/* The scan reads the tree it stands in, so a copy of it reads a fixture. */
+	test("the scan fails without artifacts and on a leak, and passes a clean build", () => {
+		const root = mkdtempSync(join(tmpdir(), "yen-bundle-leaks-"));
+		const script = join(root, "scripts/46-scan-bundle-leaks.ts");
+		const put = (path: string, text: string) => {
+			mkdirSync(dirname(join(root, path)), { recursive: true });
+			writeFileSync(join(root, path), text);
+		};
+		const scan = () => {
+			const run = spawnSync(process.execPath, [script], {
+				cwd: root,
+				encoding: "utf8",
+				env: {
+					NODE_ENV: "test",
+					PATH: process.env.PATH,
+					RESEND_API_KEY: credential.value,
+				},
+			});
+			return { status: run.status, out: `${run.stdout}${run.stderr}` };
+		};
+		try {
+			put(
+				"scripts/46-scan-bundle-leaks.ts",
+				readFileSync(
+					join(REPO_ROOT, "scripts/46-scan-bundle-leaks.ts"),
+					"utf8",
+				),
+			);
+			const unbuilt = scan();
+			expect(unbuilt.out).toContain("no build output");
+			expect(unbuilt.status).toBe(1);
+
+			put(".next/server/app/index.html", "<p>hello</p>");
+			const noBundle = scan();
+			expect(noBundle.out).toContain("no client bundle files");
+			expect(noBundle.status).toBe(1);
+
+			put(".next/static/app.js", "export const greeting = 'hello';");
+			const clean = scan();
+			expect(clean.out).toContain("scanned 1 credentials against 2 artifacts");
+			expect(clean.status).toBe(0);
+
+			put(".next/static/leak.js", `const t="${credential.value}";`);
+			const leak = scan();
+			expect(leak.out).toContain("LEAK RESEND_API_KEY -> .next/static/leak.js");
+			expect(leak.out).not.toContain(credential.value);
+			expect(leak.status).toBe(1);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 });
 
