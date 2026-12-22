@@ -40,13 +40,15 @@ No item below may add migration code, a compatibility path or a stub for an earl
 4. In a guest, a fresh install works, and a populated `1.313` updates through Sparkle, launches and opens a pane.
 5. Two design walks in a row find nothing, and the operator has done one sitting at the guest's screen.
 6. The size and speed measurements are recorded, and the public pages describe the app that ships.
+7. The [final audits](#final-audits) are closed: every line that ships has been read, and the design round is done.
 
-The build and release-gate records name the signed app `e96bf385`; a guest record counts only when it names that app too.
+The operator starts the release only when no item in this plan is open.
+A signed-build, release-gate or guest record counts only when it names the app that ships.
 
 #### Batch order
 
-1. **On the signed build.** Renew every guest record, rehearse the update, and measure size and speed.
-2. **Beside it.** The items marked `build` below change no host input; review each before it lands.
+1. **Before the build.** Close the final audits and every item marked `build`, because each can change the app.
+2. **The new signed build.** Then renew every guest record, rehearse the update, and measure size and speed.
 3. **The release.** The operator's sitting, then ship on the operator's word.
 
 An item marked `signed` needs the signed build, and one marked `operator` waits for a person.
@@ -60,9 +62,19 @@ The operator decided each removal by name ([Decisions](00-foundation.md#decision
 Every removal, the IDE features included, is on the rebuild branch, and `yazi` and `zmx` are the only vendored tools.
 
 - [ ] `operator` Propose wording for each tagline a removal makes inaccurate, and change one only after the operator's pick. The README line is picked and changed.
-- [ ] `build` Review the code that ships as an adversary, one area at a time: the terminal, panes and tabs; sessions and remote attach; Settings, updates and Dictation; the CLI and shell integration; the release scripts.
+
+#### Final audits
+
+The operator asked for these audits before `2.000` ships ([Decisions](00-foundation.md#decisions)).
+This work makes YEN worse if a refactor changes what a user sees or loses without a test that would notice, or if a cleanup of an inherited file makes the next engine bump harder to merge.
+
+- [ ] `build` **Read every line that ships**, with one owner for each file and a list that proves no file was skipped: the app, the CLI and shell integration, the customizations, the release scripts and the website.
+  Look for defects, needless work at launch, on a key press and while idle, duplicated code, dead code, and abstractions with one caller.
   Check callback order, thread ownership and lifetime against the linked engine under resize, focus changes and teardown.
-  Fix each defect proved by a run, delete dead code the removals left, and add no feature.
+  In `yen-app/inherited`, fix defects and delete unused YEN additions only, because every other edit is merged by hand at each engine bump.
+- [ ] `build` **Consolidate across areas** after the first pass: one owner for each helper, constant and rule that 2 or more areas repeat.
+- [ ] `build` Read the combined change of the audits again as an adversary, with fresh eyes, and run the full gates and native lanes on it.
+- [ ] `build` **Design round** on the running app and the website: every surface in light and dark, with the existing design system only; fix alignment, spacing, wording, contrast, focus and motion faults, then repeat until 2 walks in a row find nothing.
 
 #### Acceptance matrix
 
@@ -78,8 +90,8 @@ The [sitting](16-rebuild.md#one-sitting-at-the-guests-screen) covers only some o
 #### The build that ships
 
 This work makes YEN worse if the signed build comes from another path than the tested one, or if a gate keeps passing on files that no longer ship.
-`2.000` is app commit `e96bf385`, signed and notarized; its records are in `rebuild/build/candidate/`.
-Until it is published, change no host input: the app, the CLI, the overlays, the customizations or the resource scripts in `scripts/lib/`.
+The signed app of commit `e96bf385`, whose records are in `rebuild/build/candidate/`, is replaced: tests on real displays and microphones found defects, and their fixes and the final audits need a new build.
+From the new build until it is published, change no host input: the app, the CLI, the overlays, the customizations or the resource scripts in `scripts/lib/`.
 Never open the signed app or the image's app; macOS then marks it, and the finalizer refuses it.
 The approval of 2026-12-21 covers a repeat with a new build when a test finds a defect, and no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
 For a repeat, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, after the native lanes and 2 clean design walks.
