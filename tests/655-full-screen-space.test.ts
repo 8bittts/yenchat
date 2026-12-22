@@ -6,7 +6,8 @@ import { join } from "node:path";
 
 // Full screen that hides the menu bar itself must leave the menu bar alone on
 // a full-screen Space, where macOS already hides it. The shipped file runs here
-// against a stand-in for the window server that reports each kind of Space.
+// against a stand-in for the window server that reports each kind of Space,
+// optimized as the app that ships.
 
 setDefaultTimeout(120_000);
 
@@ -36,36 +37,33 @@ function compile(command: string[]) {
 	expect(built.status, built.stderr).toBe(0);
 }
 
-test.each(["-Onone", "-O"])(
-	"a Space has the type that macOS reports for it (%s)",
-	(level) => {
-		const file = (name: string) => join(root, `${level}-${name}`);
-		writeFileSync(file("server.c"), windowServer);
-		writeFileSync(join(root, "main.swift"), main);
-		compile(["clang", "-c", file("server.c"), "-o", file("server.o")]);
-		compile([
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-suppress-warnings",
-			level,
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			file("run"),
-			join(process.cwd(), shipped),
-			join(root, "main.swift"),
-			file("server.o"),
-		]);
-		const ran = spawnSync(file("run"), [], { encoding: "utf8" });
-		expect(ran.status, ran.stderr).toBe(0);
-		expect(ran.stdout.trim().split("\n")).toEqual([
-			"0 desktop",
-			"1 unknown",
-			"2 system",
-			"3 unknown",
-			"4 full screen",
-			"5 unknown",
-		]);
-	},
-);
+test("a Space has the type that macOS reports for it", () => {
+	const file = (name: string) => join(root, name);
+	writeFileSync(file("server.c"), windowServer);
+	writeFileSync(join(root, "main.swift"), main);
+	compile(["clang", "-c", file("server.c"), "-o", file("server.o")]);
+	compile([
+		"swiftc",
+		"-swift-version",
+		"5",
+		"-suppress-warnings",
+		"-O",
+		"-module-cache-path",
+		join(root, "modules"),
+		"-o",
+		file("run"),
+		join(process.cwd(), shipped),
+		join(root, "main.swift"),
+		file("server.o"),
+	]);
+	const ran = spawnSync(file("run"), [], { encoding: "utf8" });
+	expect(ran.status, ran.stderr).toBe(0);
+	expect(ran.stdout.trim().split("\n")).toEqual([
+		"0 desktop",
+		"1 unknown",
+		"2 system",
+		"3 unknown",
+		"4 full screen",
+		"5 unknown",
+	]);
+});
