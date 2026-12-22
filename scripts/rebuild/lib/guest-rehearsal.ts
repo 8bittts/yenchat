@@ -80,7 +80,7 @@ extendedKeyUsage=serverAuth
 subjectAltName=DNS:yen.chat`;
 
 /** Make a root and a certificate for `yen.chat` in `dir`; the root's key is deleted at once. */
-export function certificateScript(dir = RH_DIR): string {
+export function certificateScript(dir: string): string {
 	return `cd "${dir}"
 cat > cert.conf <<'YEN_CONF'
 ${CERT_CONF}
@@ -95,9 +95,12 @@ YEN_CONF
 /** The bytes the system's own loader gets for the feed URL, which needs the redirect and the trust. */
 const FETCH_JS = `ObjC.import("Foundation"); const d = $.NSData.dataWithContentsOfURL($.NSURL.URLWithString("${FEED_URL}")); d.isNil() ? "none" : String(d.length)`;
 
+/** The folder of the guest base that holds the certificate a person trusted. */
+export const REHEARSAL_CA = "$HOME/yen-rehearsal";
+
 /**
- * Unpack the server, trust its new root in this clone only, point `yen.chat`
- * at the clone, start the server and read the feed the way an app would.
+ * Unpack the server, check that the base is trusted, point `yen.chat` at the
+ * clone, start the server and read the feed the way an app would.
  */
 export function serverScript(toolsSha256: string, feedBytes: number): string {
 	need(SHA.test(toolsSha256), "tools digest");
@@ -107,11 +110,12 @@ echo "server_step=unpack"
 test "$(shasum -a 256 "${RUN_DIR}/tools.tgz" | cut -d' ' -f1)" = "${toolsSha256}"
 tar -xzf "${RUN_DIR}/tools.tgz" -C "${RH_DIR}"
 echo "server_step=certificate"
-${certificateScript()}echo "server_step=password"
-${SUDO_FROM_FILE}
+cp "${REHEARSAL_CA}/cert.pem" "${REHEARSAL_CA}/key.pem" "${RH_DIR}/"
 echo "server_step=trust"
-perl -e 'alarm 60; exec @ARGV' sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "${RH_DIR}/root.pem"
-echo "trust_exit=$?"
+security verify-cert -c "${RH_DIR}/cert.pem" -p ssl -s yen.chat
+echo "trusted=yes"
+echo "server_step=password"
+${SUDO_FROM_FILE}
 echo "server_step=redirect"
 printf '127.0.0.1 yen.chat\\n::1 yen.chat\\n' | sudo tee -a /etc/hosts > /dev/null
 sudo dscacheutil -flushcache
@@ -290,8 +294,11 @@ echo "marker=rh-person"
 
 /** What 1.313 opens at its first launch in a Mac with no developer tools and no Accessibility grant. */
 const OLD_APP_DIALOGS =
-	"universalAccessAuthWarn|Install Command Line Developer Tools";
+	'universalAccessAuthWarn|Install Command Line Developer[^"]*';
 const SYSTEM_DIALOGS = `UserNotificationCenter|CoreServicesUIAgent|Problem Reporter|SecurityAgent|${OLD_APP_DIALOGS}`;
+
+/** The window layers from a floating panel to a modal alert, below the menu bar's. */
+const ABOVE = "[1-9]|1[0-9]|2[0-3]";
 
 /**
  * List the windows on the screen. Counts the dialogs of the system, those
@@ -315,12 +322,14 @@ echo "new_dialogs=$(${owners} "${list}" | grep -vxcFf "${RH_DIR}/dialogs-${since
 osascript -l JavaScript "${RUN_DIR}/windows.js" > "${list}"
 test "$(grep -c '"end":true' "${list}")" = 1
 app=$(pgrep -x yen | head -1 || true)
-own() { grep '"pid":'"\${app:-0}"',"layer":'"$1", "${list}" || true; }
+own() { grep -E '"pid":'"\${app:-0}"',"layer":('"$1"'),' "${list}" || true; }
+sizes() { sed -E 's/.*"width":([0-9]+),"height":([0-9]+).*/\\1x\\2/' | paste -sd, -; }
 echo "system_dialogs=$(${owners} "${list}" | wc -l | tr -d ' ')"
 echo "other_dialogs=$(${owners} "${list}" | grep -Evc ' (${OLD_APP_DIALOGS})$' || true)"
 ${news}echo "app_windows=$(own 0 | grep -c . || true)"
-echo "app_window_sizes=$(own 0 | sed -E 's/.*"width":([0-9]+),"height":([0-9]+).*/\\1x\\2/' | paste -sd, -)"
-echo "app_dialogs=$(own 8 | grep -c . || true)"
+echo "app_window_sizes=$(own 0 | sizes)"
+echo "app_dialogs=$(own "${ABOVE}" | grep -c . || true)"
+echo "app_dialog_sizes=$(own "${ABOVE}" | sizes)"
 echo "marker=rh-windows-${label}"
 `;
 }
@@ -600,7 +609,7 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 			name: "rh-server",
 			script: serverScript(i.tools.sha256, i.tools.feed_bytes),
 			seconds: 300,
-			want: { trust_exit: "0", resolves: some, feed_read: "whole" },
+			want: { trusted: "yes", resolves: some, feed_read: "whole" },
 		},
 		{
 			...installed("old"),

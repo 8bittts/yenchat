@@ -45,6 +45,7 @@ import {
 	waitIdle,
 } from "./28-guest-run";
 import { writeChecked } from "./lib/checked-write";
+import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
 import {
 	homeScripts,
 	type Inputs,
@@ -61,11 +62,17 @@ import {
 	guestShellCommand,
 	LIMACTL,
 	requireSafe,
+	ssh,
 	sshBytes,
 } from "./lib/guest-remote";
 import { identifyScript, sessionsScript, toolsScript } from "./lib/guest-run";
 import { survivalToolsScript } from "./lib/guest-survival";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
+import {
+	baseCheckScript,
+	baseScript,
+	REHEARSAL_BASE,
+} from "./lib/rehearsal-base";
 import {
 	buildOf,
 	FEEDS,
@@ -202,7 +209,8 @@ function runRehearsal(run: string, folder: string, forbid: string[]): void {
 	if (forbid.length === 0)
 		throw new Error("--run needs --forbid <guest-host user>,<guest-host name>");
 	const target = argValue("--ssh") ?? "";
-	const baseline = argValue("--baseline") ?? DEFAULT_BASELINE;
+	const baseline =
+		argValue("--baseline") ?? (spec.from ? REHEARSAL_BASE : DEFAULT_BASELINE);
 	const clone = cloneName(run);
 	requireSafe(target, baseline);
 	requireSafe(target, clone);
@@ -250,6 +258,8 @@ function runRehearsal(run: string, folder: string, forbid: string[]): void {
 	const record = canonicalJson({
 		kind: REHEARSAL_KIND,
 		run,
+		baseline,
+		feed_served_by: spec.from ? "the clone, as https://yen.chat" : "none",
 		inputs,
 		steps,
 		boot,
@@ -309,10 +319,59 @@ function check(): void {
 	if (findings.length > 0) process.exit(1);
 }
 
+/** Clone the clean base, put the certificate in it and stop it, for a person to trust. */
+function prepareBase(target: string): void {
+	waitIdle(target);
+	preflight(target, DEFAULT_BASELINE, REHEARSAL_BASE);
+	const made = ssh(
+		target,
+		`${LIMACTL} clone --tty=false ${DEFAULT_BASELINE} ${REHEARSAL_BASE}`,
+		undefined,
+		300,
+	);
+	if (made.status !== 0) throw new Error(`limactl clone exited ${made.status}`);
+	bootGuest(target, REHEARSAL_BASE);
+	const got = step([], target, REHEARSAL_BASE, "rh-base", baseScript(), 120);
+	stopGuest(target, REHEARSAL_BASE);
+	console.log(
+		`RAN|guest-rehearsal|base=${REHEARSAL_BASE} root_key=${got.get("root_key")} trusted=no, a person does that`,
+	);
+}
+
+/** Stop the base after the person's step, and fail unless macOS trusts its certificate. */
+function finishBase(target: string): void {
+	if (instanceStatus(target, REHEARSAL_BASE) !== "Running")
+		bootGuest(target, REHEARSAL_BASE);
+	const got = step(
+		[],
+		target,
+		REHEARSAL_BASE,
+		"rh-base-check",
+		baseCheckScript(),
+		120,
+	);
+	stopGuest(target, REHEARSAL_BASE);
+	const ok = got.get("trusted") === "yes" && got.get("root_key") === "absent";
+	console.log(
+		`${ok ? "RAN" : "FAIL"}|guest-rehearsal|base=${REHEARSAL_BASE} trusted=${got.get("trusted")} root_key=${got.get("root_key")}`,
+	);
+	if (!ok) process.exit(1);
+}
+
+function base(action: string): void {
+	const target = argValue("--ssh") ?? "";
+	requireSafe(target, REHEARSAL_BASE);
+	if (action === "prepare") prepareBase(target);
+	else if (action === "finish") finishBase(target);
+	else throw new Error("--base prepare|finish");
+}
+
 function main(): void {
+	const action = argValue("--base");
 	const run = argValue("--run");
 	const folder = argValue("--release");
 	if (process.argv.includes("--check")) check();
+	else if (action) base(action);
 	else if (!folder)
 		throw new Error("give --release <dir>, with or without --run, or --check");
 	else if (run) runRehearsal(run, folder, forbidFromArgs());
