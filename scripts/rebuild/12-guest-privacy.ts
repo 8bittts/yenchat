@@ -18,8 +18,8 @@
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { canonicalJson } from "../lib/rebuild-data";
+import { forbidFromArgs, refusePrivate } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	type Context,
@@ -251,16 +251,11 @@ function runPrivacy(forbid: string[]): void {
 		steps,
 	});
 	const text = canonicalJson(record);
-	const findings = privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, ...result.names],
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(scratch, "rejected.json"), text);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
+	refusePrivate(
+		text,
+		[...forbid, ...result.names],
+		join(scratch, "rejected.json"),
+	);
 	if (smoke) writeFileSync(join(scratch, `${name}.json`), text);
 	else writeChecked(PRIVACY_RECORD, text);
 	console.log(

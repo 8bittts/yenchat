@@ -7,7 +7,7 @@
 // tests run against the staged bundle's own product files; the control runs
 // them against a copy with one fixed ssh option removed. The guest steps are
 // `lib/guest-tests.ts`; the record goes to `rebuild/guest/tests/<run>.json`.
-// Without `--run`, the generator writes the 11 rows its table names
+// Without `--run`, the generator writes the 10 rows its table names
 // (`GT_JUDGES`) and leaves every other row alone. A row passes only when every
 // test of its named files passed in `gt-candidate` and both records stand; a
 // failing test keeps the row pending, because a fail goes to the lead before
@@ -19,7 +19,6 @@
 //   bun scripts/rebuild/119-guest-tests.ts            # write the judged rows
 //   bun scripts/rebuild/119-guest-tests.ts --check    # judge the records offline
 
-import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
 	existsSync,
@@ -34,7 +33,11 @@ import {
 	machinePrivacyContext,
 	sha256,
 } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import {
+	forbidFromArgs,
+	privateTokenFindings,
+	refusePrivate,
+} from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	cloneName,
@@ -69,7 +72,7 @@ import {
 	productMapText,
 	recordFrom,
 } from "./lib/guest-tests";
-import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
+import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 
 const ROOT_JSON = "rebuild/build/candidate/root.json";
 const recordPath = (run: string) => `${GT_RECORDS}/${run}.json`;
@@ -147,15 +150,6 @@ export function gtRecordFindings(
 	]);
 }
 
-function mustRun(argv: string[], cwd = REPO_ROOT): void {
-	const [cmd, ...rest] = argv;
-	const r = spawnSync(cmd as string, rest, { cwd, encoding: "utf8" });
-	if (r.status !== 0)
-		throw new Error(
-			`${argv.join(" ")} exited ${r.status}: ${(r.stderr ?? "").slice(-400)}`,
-		);
-}
-
 /**
  * The tools archive: `bin/bun`, the test and support files of HEAD under
  * `repo/`, `product.map`, and `manifest.sha` with the digest of every other
@@ -172,13 +166,12 @@ export function toolsArchive(
 	mkdirSync(join(tools, "repo"), { recursive: true });
 	mkdirSync(join(tools, "bin"));
 	const paths = [...Object.keys(GT_FILES), ...GT_SUPPORT];
-	mustRun([
-		"/bin/sh",
+	mustRun("/bin/sh", [
 		"-c",
 		`git archive --format=tar HEAD -- ${paths.join(" ")} | tar -xf - -C "${join(tools, "repo")}"`,
 	]);
 	copyFileSync(bun, join(tools, "bin", "bun"));
-	mustRun(["/bin/chmod", "755", join(tools, "bin", "bun")]);
+	mustRun("/bin/chmod", ["755", join(tools, "bin", "bun")]);
 	writeFileSync(join(tools, "product.map"), productMapText(expect.product));
 	const digests: Record<string, string> = {
 		"bin/bun": sha256(readFileSync(join(tools, "bin", "bun"))),
@@ -193,7 +186,7 @@ export function toolsArchive(
 		throw new Error("the copied bun is not the running bun");
 	const manifest = manifestText(digests);
 	writeFileSync(join(tools, "manifest.sha"), manifest);
-	mustRun(["/usr/bin/tar", "-czf", join(work, "tools.tgz"), "-C", tools, "."]);
+	mustRun("/usr/bin/tar", ["-czf", join(work, "tools.tgz"), "-C", tools, "."]);
 	return {
 		archive: readFileSync(join(work, "tools.tgz")),
 		manifestSha: sha256(manifest),
@@ -288,18 +281,7 @@ function runOne(forbid: string[]): void {
 			generator: "scripts/rebuild/119-guest-tests.ts --run",
 		},
 	});
-	const findings = privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
-		forbid: names,
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(work, "record.json"), text);
-		console.log(`stopped=record privacy findings`);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	mkdirSync(join(REPO_ROOT, GT_RECORDS), { recursive: true });
+	refusePrivate(text, names, join(work, "record.json"));
 	writeChecked(recordPath(run), text);
 	const facts = gtFacts(record);
 	for (const f of facts.filter((x) => !x.holds))

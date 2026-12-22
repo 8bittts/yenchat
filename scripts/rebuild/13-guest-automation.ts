@@ -19,8 +19,8 @@
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { canonicalJson } from "../lib/rebuild-data";
+import { forbidFromArgs, refusePrivate } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	type Context,
@@ -158,26 +158,6 @@ function inClone<T>(
 	};
 }
 
-/** Write a record's text, or keep it in scratch when it holds a private token. */
-function writePrivate(
-	text: string,
-	scratch: string,
-	forbid: string[],
-	write: () => void,
-): void {
-	const findings = privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
-		forbid,
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(scratch, "rejected.json"), text);
-		throw new Error(
-			`record privacy findings: ${findings.map((x) => x.problem).join(", ")}`,
-		);
-	}
-	write();
-}
-
 function runAuto(name: string, forbid: string[]): void {
 	const run = AUTO_RUNS[name] as (typeof AUTO_RUNS)[string];
 	const file = recordName(name, Number(argValue("--repeat") ?? "1"));
@@ -205,9 +185,12 @@ function runAuto(name: string, forbid: string[]): void {
 		values,
 	};
 	const text = canonicalJson(record);
-	writePrivate(text, scratch, [...forbid, ...result.names], () =>
-		writeChecked(`${AUTO_DIR}/${file}.json`, text),
+	refusePrivate(
+		text,
+		[...forbid, ...result.names],
+		join(scratch, "rejected.json"),
 	);
+	writeChecked(`${AUTO_DIR}/${file}.json`, text);
 	const facts = factsOf(run.family, values);
 	for (const x of facts.filter((y) => !y.holds || !y.control_fails))
 		console.log(

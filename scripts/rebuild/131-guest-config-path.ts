@@ -13,10 +13,10 @@
 // because the row that reads it then still waits. A fact that fails is printed
 // and keeps the row pending. Run `124-row-waits.ts` after it.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { canonicalJson } from "../lib/rebuild-data";
+import { forbidFromArgs, refusePrivate } from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	cloneName,
@@ -108,16 +108,11 @@ function runOne(forbid: string[]): void {
 		cases: result.cases,
 	};
 	const text = canonicalJson(record);
-	const findings = privateTokenFindings(text, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, ...result.names],
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(work, "rejected.json"), text);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
+	refusePrivate(
+		text,
+		[...forbid, ...result.names],
+		join(work, "rejected.json"),
+	);
 	writeChecked(PATH_RECORD, text);
 	console.log(`RAN|guest-config-path|run=${PATH_RUN} deleted=${after.deleted}`);
 }

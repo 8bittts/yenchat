@@ -13,7 +13,7 @@
 //
 // Usage: bun scripts/rebuild/17-guest-evaluation.ts [--check] [--forbid a,b]
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	canonicalJson,
@@ -159,6 +159,26 @@ export function privateTokenFindings(
 		if (re.test(text)) findings.push({ where, problem: "forbidden name" });
 	}
 	return findings;
+}
+
+/**
+ * Stop before a record that holds a private token is written into the
+ * repository, and keep its text in the scratch file `kept` for the operator.
+ */
+export function refusePrivate(
+	text: string,
+	forbid: string[],
+	kept: string,
+): void {
+	const findings = privateTokenFindings(text, {
+		privacy: machinePrivacyContext(),
+		forbid,
+	});
+	if (findings.length === 0) return;
+	writeFileSync(kept, text);
+	throw new Error(
+		`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
+	);
 }
 
 /** What takes the place of each private token: whole names and addresses, so nothing of one is left. */

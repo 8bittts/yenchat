@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canonicalJsonl } from "../scripts/lib/rebuild-data";
 import {
@@ -10,6 +11,7 @@ import {
 	type GuestRecord,
 	guestRows,
 	privateTokenFindings,
+	refusePrivate,
 } from "../scripts/rebuild/17-guest-evaluation";
 import {
 	kickstartScript,
@@ -59,6 +61,22 @@ describe("the private token scan of every guest record", () => {
 				said,
 				privateTokenFindings(said, ctx).map((f) => f.problem),
 			]).toEqual([said, expect.arrayContaining([problem])]);
+	});
+
+	test("stops the record before it is written, and keeps it only in the scratch file", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-205-"));
+		const kept = join(dir, "rejected.json");
+		try {
+			refusePrivate('{"said":"nothing private"}\n', ["sshfixture"], kept);
+			expect(existsSync(kept)).toBe(false);
+			const named = '{"said":"signed in as sshfixture"}\n';
+			const refuse = () => refusePrivate(named, ["sshfixture"], kept);
+			expect(refuse).toThrow("forbidden name");
+			expect(refuse).not.toThrow("sshfixture");
+			expect(readFileSync(kept, "utf8")).toBe(named);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
 

@@ -21,12 +21,18 @@
 //     --work <scratch dir> --forbid <user>,<host> --verify <YENVerify.app> --release <YEN.app>
 //   bun scripts/rebuild/101-guest-isolation.ts [--check] [--forbid <user>,<host>]
 
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { canonicalJson, machinePrivacyContext } from "../lib/rebuild-data";
-import { forbidFromArgs, privateTokenFindings } from "./17-guest-evaluation";
+import { join } from "node:path";
+import {
+	canonicalJson,
+	machinePrivacyContext,
+	sha256,
+} from "../lib/rebuild-data";
+import {
+	forbidFromArgs,
+	privateTokenFindings,
+	refusePrivate,
+} from "./17-guest-evaluation";
 import { DEFAULT_BASELINE } from "./19-guest-baseline";
 import {
 	cloneName,
@@ -36,10 +42,11 @@ import {
 	step,
 	waitIdle,
 } from "./28-guest-run";
+import { writeChecked } from "./lib/checked-write";
 import { requireSafe } from "./lib/guest-remote";
 import { identifyScript, RUN_DIR } from "./lib/guest-run";
 import { readPins } from "./lib/guest-survival-check";
-import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
+import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 
 export const ISOLATION_RECORD = "rebuild/guest/isolation/candidate.json";
 const APPS = "/Users/Shared/iapps";
@@ -424,21 +431,6 @@ export function factsOf(
 	};
 }
 
-function sha256(data: Buffer): string {
-	return createHash("sha256").update(data).digest("hex");
-}
-
-function mustRun(argv: string[], cwd?: string): void {
-	const r = spawnSync(argv[0] as string, argv.slice(1), {
-		cwd,
-		encoding: "utf8",
-	});
-	if (r.status !== 0)
-		throw new Error(
-			`${argv.join(" ")} exited ${r.status}: ${(r.stderr ?? "").slice(-400)}`,
-		);
-}
-
 /** The tools archive (bun and the committed guard sources) and the apps archive, built in scratch. */
 function archives(
 	work: string,
@@ -450,19 +442,15 @@ function archives(
 	mkdirSync(join(tools, "repo"), { recursive: true });
 	mkdirSync(join(apps, "verify"), { recursive: true });
 	mkdirSync(join(apps, "release"), { recursive: true });
-	mustRun(
-		[
-			"/bin/sh",
-			"-c",
-			`git archive --format=tar HEAD -- ${TOOL_PATHS.join(" ")} | tar -xf - -C "${join(tools, "repo")}"`,
-		],
-		REPO_ROOT,
-	);
-	mustRun(["/bin/cp", process.execPath, join(tools, "bun")]);
-	mustRun(["/usr/bin/ditto", verify, join(apps, "verify/YENVerify.app")]);
-	mustRun(["/usr/bin/ditto", release, join(apps, "release/YEN.app")]);
-	mustRun(["/usr/bin/tar", "-czf", join(work, "tools.tgz"), "-C", tools, "."]);
-	mustRun(["/usr/bin/tar", "-czf", join(work, "apps.tgz"), "-C", apps, "."]);
+	mustRun("/bin/sh", [
+		"-c",
+		`git archive --format=tar HEAD -- ${TOOL_PATHS.join(" ")} | tar -xf - -C "${join(tools, "repo")}"`,
+	]);
+	mustRun("/bin/cp", [process.execPath, join(tools, "bun")]);
+	mustRun("/usr/bin/ditto", [verify, join(apps, "verify/YENVerify.app")]);
+	mustRun("/usr/bin/ditto", [release, join(apps, "release/YEN.app")]);
+	mustRun("/usr/bin/tar", ["-czf", join(work, "tools.tgz"), "-C", tools, "."]);
+	mustRun("/usr/bin/tar", ["-czf", join(work, "apps.tgz"), "-C", apps, "."]);
 	return {
 		tools: readFileSync(join(work, "tools.tgz")),
 		apps: readFileSync(join(work, "apps.tgz")),
@@ -545,18 +533,12 @@ function runOne(forbid: string[]): void {
 		left: Number(seen["iso-final"]?.left),
 		steps: ran.steps,
 	});
-	const findings = privateTokenFindings(record, {
-		privacy: machinePrivacyContext(),
-		forbid: [...forbid, ran.result.user, ran.result.host].filter(Boolean),
-	});
-	if (findings.length > 0) {
-		writeFileSync(join(work, `${runId}.json`), record);
-		throw new Error(
-			`record privacy findings: ${findings.map((f) => f.problem).join(", ")}`,
-		);
-	}
-	mkdirSync(join(REPO_ROOT, dirname(ISOLATION_RECORD)), { recursive: true });
-	writeFileSync(join(REPO_ROOT, ISOLATION_RECORD), record);
+	refusePrivate(
+		record,
+		[...forbid, ran.result.user, ran.result.host],
+		join(work, `${runId}.json`),
+	);
+	writeChecked(ISOLATION_RECORD, record);
 	console.log(
 		`RAN|guest-isolation|${summary(judgment)} deleted=${ran.after.deleted}`,
 	);
