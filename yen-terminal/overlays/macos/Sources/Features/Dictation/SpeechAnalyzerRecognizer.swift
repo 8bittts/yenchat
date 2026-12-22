@@ -25,48 +25,6 @@ enum DictationRecognitionContext {
 /// callback-based `DictationRecognizerProtocol` interface.
 /// Metrics are printed to console for latency profiling.
 final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
-    private struct SupportedLocaleCacheState {
-        var normalizedIdentifiers: Set<String> = []
-        var didLoad = false
-        var refreshInFlight = false
-    }
-
-    private final class SupportedLocaleCacheStore: @unchecked Sendable {
-        private let lock = NSLock()
-        private var state = SupportedLocaleCacheState()
-
-        func beginRefreshIfNeeded(force: Bool) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-
-            if force {
-                state.refreshInFlight = true
-                return true
-            }
-            if state.didLoad || state.refreshInFlight {
-                return false
-            }
-            state.refreshInFlight = true
-            return true
-        }
-
-        func finishRefresh(with normalizedIdentifiers: Set<String>) {
-            lock.lock()
-            state.normalizedIdentifiers = normalizedIdentifiers
-            state.didLoad = true
-            state.refreshInFlight = false
-            lock.unlock()
-        }
-
-        func cachedLocaleSupport(for normalizedIdentifier: String) -> Bool? {
-            lock.lock()
-            defer { lock.unlock() }
-
-            guard state.didLoad else { return nil }
-            return state.normalizedIdentifiers.contains(normalizedIdentifier)
-        }
-    }
-
     private struct WarmStartContext {
         let localeIdentifier: String
         let transcriber: DictationTranscriber
@@ -110,7 +68,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
     private let modelInstallTimeout: Duration = .seconds(180)
     private let modelPrepareTimeout: Duration = .seconds(20)
-    nonisolated private static let localeSupportCache = SupportedLocaleCacheStore()
 
     private enum StartupTimeoutError: Error {
         case modelInstall
@@ -137,12 +94,13 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     }
 
     private let currentLocale: () -> Locale
-    /// The question to macOS in flight, if there is one.
+    /// The last answer of macOS, kept because `startupIssue()` cannot wait for one.
+    private var localeSupport: (identifier: String, isSupported: Bool)?
     private(set) var localeCheck: Task<Void, Never>?
 
     init(currentLocale: @escaping () -> Locale = { .current }) {
         self.currentLocale = currentLocale
-        localeCheck = Self.refreshSupportedLocaleCacheIfNeeded()
+        checkLocaleIfNeeded()
     }
 
     // MARK: - DictationRecognizerProtocol
@@ -165,7 +123,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         self.startTime = CFAbsoluteTimeGetCurrent()
         self.firstPartialTime = nil
         self.reportedError = false
-        self.activeSessionLocaleIdentifier = Locale.current.identifier
+        self.activeSessionLocaleIdentifier = currentLocale().identifier
 
         guard AVCaptureDevice.default(for: .audio) != nil else {
             reportError(.noAudioInput)
@@ -322,11 +280,23 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         }
     }
 
-    /// Nil until macOS has answered.
+    /// Nil until macOS has answered for this locale.
     func isCurrentLocaleSupported() -> Bool? {
-        Self.refreshSupportedLocaleCacheIfNeeded()
-        let currentNormalizedLocale = Self.normalizedLocaleIdentifier(currentLocale().identifier)
-        return Self.cachedLocaleSupport(for: currentNormalizedLocale)
+        checkLocaleIfNeeded()
+        guard let localeSupport, localeSupport.identifier == currentLocale().identifier else { return nil }
+        return localeSupport.isSupported
+    }
+
+    /// Asks again after a no, because macOS can answer differently later.
+    private func checkLocaleIfNeeded() {
+        let locale = currentLocale()
+        guard localeCheck == nil,
+              localeSupport?.identifier != locale.identifier || localeSupport?.isSupported == false else { return }
+        localeCheck = Task { [weak self] in
+            let supported = await DictationTranscriber.supportedLocale(equivalentTo: locale)
+            self?.localeSupport = (locale.identifier, supported != nil)
+            self?.localeCheck = nil
+        }
     }
 
     nonisolated private static func normalizedLocaleIdentifier(_ identifier: String) -> String {
@@ -337,7 +307,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
     @MainActor
     private func startAnalyzerPipeline() async throws {
-        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale.current) else {
+        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: currentLocale()) else {
             reportError(.recognizerIsUnavailable)
             return
         }
@@ -633,7 +603,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
     @MainActor
     private func prepareWarmStartContext() async {
         guard AVCaptureDevice.default(for: .audio) != nil else { return }
-        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale.current) else { return }
+        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: currentLocale()) else { return }
         guard !Task.isCancelled, analyzer == nil, audioTap == nil, resultsTask == nil, !isStopping else { return }
 
         let microphoneSampleRate = DictationAudioDeviceResolver.selectedInputSampleRate()
@@ -841,22 +811,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         status: AVAudioConverterOutputStatus
     ) -> Bool {
         status == .error
-    }
-
-    @discardableResult
-    private static func refreshSupportedLocaleCacheIfNeeded(force: Bool = false) -> Task<Void, Never>? {
-        let shouldRefresh = localeSupportCache.beginRefreshIfNeeded(force: force)
-        guard shouldRefresh else { return nil }
-
-        return Task.detached(priority: .utility) {
-            let locales = await DictationTranscriber.supportedLocales
-            let normalized = Set(locales.map { normalizedLocaleIdentifier($0.identifier) })
-            localeSupportCache.finishRefresh(with: normalized)
-        }
-    }
-
-    private static func cachedLocaleSupport(for normalizedIdentifier: String) -> Bool? {
-        localeSupportCache.cachedLocaleSupport(for: normalizedIdentifier)
     }
 
     private static func composeTranscript(
