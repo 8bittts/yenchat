@@ -12,12 +12,12 @@ import AppKit
 /// opens the pane the post names. Callers set `trigger` to a new UUID to show it.
 struct HotkeyDisabledToast: View {
     /// Set to a new `UUID()` each time the toast should appear.
-    @Binding var trigger: UUID?
-    @Binding var message: String
-    @Binding var settingsPane: SettingsPane
+    let trigger: UUID?
+    let message: String
+    let settingsPane: SettingsPane
     var body: some View {
         MessageToast(
-            trigger: $trigger,
+            trigger: trigger,
             message: message,
             iconName: "info.circle.fill",
             tintColor: .secondary,
@@ -30,9 +30,9 @@ struct HotkeyDisabledToast: View {
 
 #Preview {
     HotkeyDisabledToast(
-        trigger: .constant(UUID()),
-        message: .constant(DisabledFeatureToast.message(featureName: "Tab Sidebar")),
-        settingsPane: .constant(.general)
+        trigger: UUID(),
+        message: DisabledFeatureToast.message(featureName: "Tab Sidebar"),
+        settingsPane: .general
     )
         .frame(width: 400, height: 300)
         .background(Color.gray.opacity(0.3))

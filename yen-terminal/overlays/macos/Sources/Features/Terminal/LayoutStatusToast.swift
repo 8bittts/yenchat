@@ -7,15 +7,15 @@ import AppKit
 /// stays as long as an actionable toast so its reason can be read.
 struct LayoutStatusToast: View {
     /// Set to a new `UUID()` each time the toast should appear.
-    @Binding var trigger: UUID?
-    @Binding var message: String
+    let trigger: UUID?
+    let message: String
     /// Mirrors `SettingsStatusSeverity`, carried through the notification so the
     /// terminal toast reads the same as the Settings footer would have.
-    @Binding var severity: LayoutStatusSeverity
+    let severity: LayoutStatusSeverity
 
     var body: some View {
         MessageToast(
-            trigger: $trigger,
+            trigger: trigger,
             message: message,
             iconName: severity.iconName,
             tintColor: severity.tintColor,
@@ -54,9 +54,9 @@ enum LayoutStatusSeverity: String {
 
 #Preview {
     LayoutStatusToast(
-        trigger: .constant(UUID()),
-        message: .constant("Press Single Pane again to close the other panes"),
-        severity: .constant(.warning)
+        trigger: UUID(),
+        message: "Press Single Pane again to close the other panes",
+        severity: .warning
     )
         .frame(width: 400, height: 300)
         .background(Color.gray.opacity(0.3))

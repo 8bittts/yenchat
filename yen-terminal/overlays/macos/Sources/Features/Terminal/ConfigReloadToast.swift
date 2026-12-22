@@ -9,10 +9,10 @@ import SwiftUI
 /// re-fire when the view was being removed by animation.
 struct ConfigReloadToast: View {
     /// Set to a new `UUID()` each time the toast should appear.
-    @Binding var trigger: UUID?
+    let trigger: UUID?
     var body: some View {
         MessageToast(
-            trigger: $trigger,
+            trigger: trigger,
             message: "Configuration reloaded",
             iconName: "checkmark.circle.fill",
             tintColor: Color(NSColor.systemGreen)
@@ -21,7 +21,7 @@ struct ConfigReloadToast: View {
 }
 
 #Preview {
-    ConfigReloadToast(trigger: .constant(UUID()))
+    ConfigReloadToast(trigger: UUID())
         .frame(width: 400, height: 300)
         .background(Color.gray.opacity(0.3))
 }

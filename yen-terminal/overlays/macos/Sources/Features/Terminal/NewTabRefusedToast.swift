@@ -63,13 +63,13 @@ enum NewTabRefusal: String, CaseIterable {
 /// The terminal toast for a refused new tab.
 struct NewTabRefusedToast: View {
     /// Set to a new `UUID()` each time the toast should appear.
-    @Binding var trigger: UUID?
+    let trigger: UUID?
     let refusal: NewTabRefusal
     let window: NSWindow?
 
     var body: some View {
         MessageToast(
-            trigger: $trigger,
+            trigger: trigger,
             message: refusal.message,
             iconName: "info.circle.fill",
             tintColor: .secondary,
@@ -82,7 +82,7 @@ struct NewTabRefusedToast: View {
 
 #Preview {
     NewTabRefusedToast(
-        trigger: .constant(UUID()),
+        trigger: UUID(),
         refusal: .fullScreen,
         window: nil
     )

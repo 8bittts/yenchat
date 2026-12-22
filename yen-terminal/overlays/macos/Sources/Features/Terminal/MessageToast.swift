@@ -5,7 +5,7 @@ import SwiftUI
 /// A new trigger restarts the dismissal timer and announces the current message
 /// to VoiceOver, including when the toast is retriggered before it fades out.
 struct MessageToast: View {
-    @Binding var trigger: UUID?
+    let trigger: UUID?
     let message: String
     let iconName: String
     let tintColor: Color
@@ -23,7 +23,7 @@ struct MessageToast: View {
 
     // Renders only the toast pill (no screen-filling spacer / bottom padding);
     // positioning and vertical stacking of concurrent toasts is owned by the
-    // shared TerminalToastStack container so multiple toasts never overlap.
+    // shared stack in `TerminalView` so multiple toasts never overlap.
     var body: some View {
         Group {
             if isVisible {

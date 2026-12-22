@@ -242,17 +242,17 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     Spacer(minLength: 0)
 
                     // Config reload toast
-                    ConfigReloadToast(trigger: $configReloadTrigger)
+                    ConfigReloadToast(trigger: configReloadTrigger)
 
                     // Open Settings toast: a disabled feature (⇧⌘B / ⇧⌘J) or blocked notifications
                     HotkeyDisabledToast(
-                        trigger: $hotkeyDisabledTrigger,
-                        message: $hotkeyDisabledMessage,
-                        settingsPane: $hotkeyDisabledSettingsPane
+                        trigger: hotkeyDisabledTrigger,
+                        message: hotkeyDisabledMessage,
+                        settingsPane: hotkeyDisabledSettingsPane
                     )
 
                     NewTabRefusedToast(
-                        trigger: $newTabRefusedTrigger,
+                        trigger: newTabRefusedTrigger,
                         refusal: newTabRefusal,
                         window: hostingWindow
                     )
@@ -263,9 +263,9 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
                     // "Open Settings" action and an info tint, which gave every layout
                     // message a bogus button and made errors look like successes.
                     LayoutStatusToast(
-                        trigger: $layoutStatusTrigger,
-                        message: $layoutStatusMessage,
-                        severity: $layoutStatusSeverity
+                        trigger: layoutStatusTrigger,
+                        message: layoutStatusMessage,
+                        severity: layoutStatusSeverity
                     )
                 }
                 .padding(.bottom, 20)
