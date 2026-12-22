@@ -1088,7 +1088,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================

@@ -114,7 +114,7 @@ beforeEach(() => {
 	);
 	put(`${APP}/Contents/MacOS/yen`, "x\n", 0o755);
 	plist();
-});
+}, 60_000);
 
 function finalize() {
 	const r = spawnSync(

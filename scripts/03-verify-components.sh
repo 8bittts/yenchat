@@ -592,16 +592,6 @@ if command -v rg >/dev/null 2>&1; then
             -g "!_docs/todos.md" \
             || true
     )
-    WEATHER_ACTIVE_SURFACE_HITS=$(rg -n -i --no-messages "weather|open-meteo" \
-        "$REPO_ROOT/yen-cli/bin/yen" \
-        "$REPO_ROOT/yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh" \
-        "$REPO_ROOT/yen-terminal/customizations/shell-integration/bash/yen-integration.bash" \
-        "$REPO_ROOT/yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift" \
-        "$REPO_ROOT/app/docs/docs-client.tsx" \
-        "$REPO_ROOT/app/privacy/privacy-client.tsx" \
-        "$REPO_ROOT/app/terms/terms-client.tsx" \
-        "$REPO_ROOT/public/llms.txt" \
-        || true)
 else
     WEATHER_REMOVAL_HITS=$(
         grep -rn -E "yen-weather|--device-location|--fallback-only|YEN_WEATHER_NATIVE_" \
@@ -624,17 +614,26 @@ else
         | grep -v "_docs/todos.md" \
         || true
     )
-    WEATHER_ACTIVE_SURFACE_HITS=$(grep -ni -E "weather|open-meteo" \
-        "$REPO_ROOT/yen-cli/bin/yen" \
-        "$REPO_ROOT/yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh" \
-        "$REPO_ROOT/yen-terminal/customizations/shell-integration/bash/yen-integration.bash" \
-        "$REPO_ROOT/yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift" \
-        "$REPO_ROOT/app/docs/docs-client.tsx" \
-        "$REPO_ROOT/app/privacy/privacy-client.tsx" \
-        "$REPO_ROOT/app/terms/terms-client.tsx" \
-        "$REPO_ROOT/public/llms.txt" \
-        2>/dev/null || true)
 fi
+
+WEATHER_ACTIVE_SURFACE_HITS=""
+WEATHER_SURFACES=0
+for surface in \
+    "yen-cli/bin/yen" \
+    "yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh" \
+    "yen-terminal/customizations/shell-integration/bash/yen-integration.bash" \
+    "yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift" \
+    "app/docs/docs-client.tsx" \
+    "app/privacy/page.tsx" \
+    "app/terms/terms-client.tsx" \
+    "public/llms.txt"; do
+    if [ ! -r "$REPO_ROOT/$surface" ]; then
+        fail "Cannot read a product surface of the retired weather check: $surface"
+        continue
+    fi
+    WEATHER_SURFACES=$((WEATHER_SURFACES + 1))
+    WEATHER_ACTIVE_SURFACE_HITS="$WEATHER_ACTIVE_SURFACE_HITS$(grep -niE "weather|open-meteo" "$REPO_ROOT/$surface" | sed "s|^|$surface:|" || true)"
+done
 if [ -n "$WEATHER_REMOVAL_HITS" ]; then
     fail "Weather removal regression detected in active runtime/docs: $WEATHER_REMOVAL_HITS"
 fi
@@ -642,7 +641,7 @@ fi
 if [ -n "$WEATHER_ACTIVE_SURFACE_HITS" ]; then
     fail "Retired weather feature returned to an active product surface: $WEATHER_ACTIVE_SURFACE_HITS"
 fi
-gate_unit_ran weather-removal-guard "legacy_patterns=4 active_surfaces=8 command_files=1"
+gate_unit_ran weather-removal-guard "legacy_patterns=4 active_surfaces=$WEATHER_SURFACES command_files=1"
 
 # ============================================================================
 # Check 14: Curated Theme Manifest Gate

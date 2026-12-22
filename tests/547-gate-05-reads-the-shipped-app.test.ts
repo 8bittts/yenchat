@@ -314,7 +314,7 @@ describe("05-detect-failures.sh --app", () => {
 		scan(names, "RAN|payload-scan|scanned=92 text_files=2764 findings=0");
 		const whole = detect("--app", app, "--commit", commit).out;
 		expect(whole).toMatch(
-			/RAN\|build-artifacts\|.* sparkle_files=5 sparkle_slices=10\n/,
+			/RAN\|build-artifacts\|.* sparkle_files=5 sparkle_slices=10 /,
 		);
 		expect(whole).toMatch(
 			/RAN\|fingerprint-gate\|outcome=pass .* text_files=2764\n/,
