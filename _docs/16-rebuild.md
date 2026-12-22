@@ -463,6 +463,37 @@ bun scripts/rebuild/127-window-checks.ts --record --logs <dir> --copy <YENVerify
 bun scripts/rebuild/127-window-checks.ts --check
 ```
 
+### Person checks
+
+`130` drives the verify copy on the screen of this Mac and reads what a person would look at, so these rows need no person.
+`130 --list` gives the groups with their rows and times; a group runs alone, and it takes the screen for that time.
+`lib/person-checks.ts` holds what each row must read, and `rebuild/person-checks.json` holds what was read.
+
+- A group starts only when nobody has touched the Mac for 5 minutes and no privacy prompt is open.
+  It looks again before each key, click and activation, and it stops when somebody is back or a prompt opens; it answers no prompt.
+- It refuses a copy whose code is not the candidate's.
+- Keys and clicks go only to the process that the group started.
+  The group reads the copy's own windows through Accessibility and `screencapture -l`, never the screen, and it does not touch the clipboard.
+- It starts with an empty preference domain and a scratch home, and at every end it quits the copy and puts the operator's preferences of the copy back.
+  When it cannot, it says so and keeps its scratch folder.
+- The groups `5b` and `5c` start an `sshd` on 127.0.0.1 with keys and a known-hosts file in the scratch folder, and end it; they never read `~/.ssh`.
+- `5d` and `7` need `--allowed`.
+  In `5d` the app itself puts a command on the clipboard for a moment, and `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives.
+- `6a` counts on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
+- `6b` judges the preference names that the other groups left, so record it after them.
+- A row whose reading is wrong stays open with that reading, and the group goes on.
+- `124` ends a group's wait for each row that `--check` proves again (`tests/645`, `tests/646`, `tests/647`).
+  A row that a guest run observes in part waits for that run too.
+
+```bash
+mkdir -p <work>
+bun scripts/rebuild/130-person-checks.ts --group 0 --work <work>
+bun scripts/rebuild/130-person-checks.ts --group 6a --work <work> --debug-work <54's work folder>
+bun scripts/rebuild/130-person-checks.ts --record --work <work>
+bun scripts/rebuild/130-person-checks.ts --check
+bun scripts/rebuild/124-row-waits.ts
+```
+
 ### Native test record
 
 `lib/native-lanes.ts` names the native test lanes and the script that defines each one, and the lanes build and test the tracked host.
@@ -990,7 +1021,7 @@ bun scripts/rebuild/106-guest-session-dir.ts --run sd-candidate|sd-control <gues
 - The `au-script` runs send each command of the scripting dictionary from a pane of the app, which macOS allows with no prompt only between programs of one team.
 
 A failed fact stands only when `CAUSES` in `lib/guest-auto-check.ts` names it with its values.
-The app is never the active app in the guest, so password detection, real key presses and Shortcuts grants need a person.
+The app is never the active app in the guest, so Shortcuts grants need a person, and [Person checks](#person-checks) cover password detection and real key presses.
 
 ```bash
 bun scripts/rebuild/13-guest-automation.ts --run au-shell-candidate --repeat <1|2|3> <guest arguments> --tar <dir>/YEN-signed.tar

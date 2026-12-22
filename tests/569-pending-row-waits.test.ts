@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
 import {
+	halfEnds,
 	laneEnds,
 	laneSuites,
 	nativeRecord,
@@ -12,6 +13,7 @@ import {
 	runWaits,
 	testFindings,
 	waitFindings,
+	waitRows,
 	waitWrites,
 } from "../scripts/rebuild/lib/row-waits";
 
@@ -96,6 +98,60 @@ describe("the rows of 2.000 that a record proves", () => {
 				.filter((r) => String(r.notes ?? "").startsWith("Pending:"))
 				.map((r) => r.id),
 		).toEqual([]);
+	});
+});
+
+describe("a row that a person check reads", () => {
+	const id = "IAC-undo-timeout-default";
+	const pending = { ...row, id, check: "signed-app" };
+	const group = "run scripts/rebuild/130-person-checks.ts --group cli";
+	const guest =
+		"run scripts/rebuild/13-guest-automation.ts --run au-script-candidate";
+	const seen = { [group]: { file: "record.json", by: "group cli" } };
+	const scf = (result: string) =>
+		["undo.pane", "undo.late"].map((fact) => ({
+			run: "au-script-candidate",
+			session: "app",
+			stage: "run",
+			fact,
+			result,
+			cause: "none",
+			observed: "",
+			record: "guest.json",
+		}));
+	const held = halfEnds(scf("holds"), new Map())[id];
+	const outcome = (own: Parameters<typeof waitRows>[3]) => {
+		const [r] = waitRows([pending], null, {}, own);
+		return [r?.status, r?.waits_for];
+	};
+
+	test("passes only with its group and its guest run, and no other row's", () => {
+		expect(outcome({})).toEqual(["pending", [guest, group]]);
+		expect(outcome({ [id]: seen })).toEqual(["pending", [guest]]);
+		expect(outcome({ [id]: { ...held } })).toEqual(["pending", [group]]);
+		expect(outcome({ [id]: { ...held, ...seen } })).toEqual([
+			"pass",
+			undefined,
+		]);
+		expect(outcome({ "IAC-other": { ...held, ...seen } })[0]).toBe("pending");
+	});
+
+	test("keeps the wait for a guest run that fails, does not stand or is gone", () => {
+		const fallen = new Map([["au-script-candidate", "has findings"]]);
+		expect(halfEnds(scf("fails"), new Map())[id]).toEqual({});
+		expect(halfEnds(scf("holds"), fallen)[id]).toEqual({});
+		expect(halfEnds([], new Map())[id]).toEqual({});
+	});
+
+	test("waits for a group that exists", () => {
+		const wait = (name: string) =>
+			waitFindings(
+				`run scripts/rebuild/130-person-checks.ts --group ${name}`,
+				root,
+				lanes,
+			);
+		for (const name of ["1", "2a", "cli"]) expect(wait(name)).toEqual([]);
+		expect(wait("9")).toEqual(["no group is named 9"]);
 	});
 });
 

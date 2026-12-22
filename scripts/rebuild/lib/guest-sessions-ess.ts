@@ -23,7 +23,6 @@ export const ESS_FILE = "rebuild/rows/entry-sessions.jsonl";
 /** What a row that no record can judge yet waits for. */
 export const WAITS = [
 	"a person",
-	"the second Mac",
 	"another signed identity",
 	"a guest run that is not coded",
 ] as const;
@@ -83,10 +82,6 @@ const waits = (w: Wait, reason: string, by: EssBy[] = []): EssJudge => ({
 	waits: { for: w, reason },
 });
 
-/** RemotePanes.open is called only from the palette and the Hosts sidebar, and RemotePanes.prepare honors only a token issued in the process. */
-const REMOTE_PANE =
-	"A remote pane opens only from the palette or the Hosts sidebar, by a key or a click, and the pane token is one-time and in-process, so no Apple event, action or loopback run opens one.";
-
 export const ESS_JUDGES: Record<string, EssJudge> = {
 	// Judged by the session operations runs (R1).
 	"ESS-close-ends-session": { by: ops("close-ends") },
@@ -102,12 +97,6 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	},
 	"ESS-split-gets-own-session": { by: ops("own-session") },
 	"ESS-undo-close-keeps-session": { by: ops("undo-keeps") },
-	// Ruling 3: the observable half is recorded; the row stays pending.
-	"ESS-long-socket-path-stays-ephemeral": waits(
-		"a person",
-		"No run reads the screen, so a person confirms that no error dialog opens.",
-		ops("long-path-ephemeral"),
-	),
 	"ESS-reaper-runs-only-with-preference": waits(
 		"another signed identity",
 		"The row needs the verify copy (com.yenchat.yenverify) with the preference off beside a release-identity session; the run observes a copy with the preference off that never ends another copy's orphan.",
@@ -169,14 +158,12 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 			{ run: "se-limit-control", facts: [] },
 		],
 	},
-	"ESS-explicit-command-stays-ephemeral": waits(
-		"a person",
-		"The palette's file browser action needs a key and a click; the run observes the pane with an explicit command.",
-		[
+	"ESS-explicit-command-stays-ephemeral": {
+		by: [
 			{ run: "se-contracts-candidate", facts: ["ephemeral-command"] },
 			{ run: "se-contracts-control", facts: [] },
 		],
-	),
+	},
 	"ESS-xtversion-in-pre-upgrade-session": {
 		by: [{ run: "se-upgrade-killone", facts: ["xtversion"] }, RELAUNCH_CONTROL],
 	},
@@ -189,43 +176,10 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		"a person",
 		"Settings > General and its confirmation need clicks.",
 	),
-	"ESS-hosts-action-rows-type-only": waits(
-		"a person",
-		"Each state row is chosen in the palette by a key or a click.",
-	),
-	"ESS-hosts-sidebar-section": waits(
-		"a person",
-		"The background tab, the minimized window and another Space need a person at the screen.",
-	),
-	"ESS-password-detection-in-session": waits(
-		"a person",
-		"A person sees the engine's password-input indicator.",
-	),
 	"ESS-quick-terminal-reattach": waits(
 		"a person",
 		"The row opens the Quick Terminal with Ctrl + Backtick, a global key that no run presses.",
 	),
-	"ESS-reconnecting-mark-tab": waits(
-		"a person",
-		"A person sees the sidebar mark and its tooltip.",
-	),
-	"ESS-remote-pane-open-or-focus": waits(
-		"a person",
-		"The session is selected twice from the palette by a key or a click.",
-	),
-	// The second Mac.
-	"ESS-two-mac-end-to-end": waits(
-		"the second Mac",
-		"The row attaches to a session on a consenting second Mac on the same tailnet.",
-	),
-	// A guest run that is not coded: each goes to the lead as a question.
-	// The lead's ruling on question 1.
-	"ESS-quit-skips-remote-pane": waits("a person", REMOTE_PANE),
-	"ESS-remote-pane-restore": waits(
-		"a person",
-		`${REMOTE_PANE} The saved state that restores one is written from such a pane.`,
-	),
-	"ESS-remote-pane-split-is-local": waits("a person", REMOTE_PANE),
 	// Judged by the zmx build runs: a session 1.313 started, used with the candidate's CLI.
 	"ESS-zmx-build-per-session": {
 		by: [
@@ -237,7 +191,7 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 		],
 	},
 	// `119-guest-tests.ts` judges 10 more rows (`GT_JUDGES`), and `lib/row-waits.ts`
-	// the rows that a test of this checkout or a native suite proves.
+	// the rows that a test of this checkout, a native suite or a person check proves.
 };
 
 const recordOf = (run: string) => `${SESSIONS_DIR}/${run}.json`;

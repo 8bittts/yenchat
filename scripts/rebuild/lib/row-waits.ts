@@ -2,7 +2,8 @@
 // (`_docs/16-rebuild.md` → What a row waits for).
 //
 // A wait has one of three forms:
-//   run <script> [arguments]   a run that a person starts on the signed build
+//   run <script> [arguments]   a run that a person starts on the signed build;
+//                              `130 --group <N>` drives the verify copy on screen
 //   suite <name>               a native suite of the lanes in `native-lanes.ts`
 //   person[: <step>]           a person does the row's fixture, or the step, and
 //                              sees the row's expected result
@@ -19,17 +20,40 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJsonl, type Row, readRegistry } from "../../lib/rebuild-data";
-import { PANE_EPV_JUDGES, PANE_JUDGES } from "../104-guest-pane-contracts";
-import { WATCH_JUDGES } from "../105-guest-telemetry-watch";
+import {
+	PANE_EPV_JUDGES,
+	PANE_JUDGES,
+	signedCommit,
+} from "../104-guest-pane-contracts";
+import {
+	readWatchRecords,
+	WATCH_JUDGES,
+	watchInputs,
+} from "../105-guest-telemetry-watch";
 import { SD_JUDGES } from "../106-guest-session-dir";
 import { readBuild } from "./candidate-builds";
+import { AUTO_ROWS, checkAuto } from "./guest-auto-check";
 import { CONFIG_JUDGES } from "./guest-config-check";
 import { ECA_JUDGES } from "./guest-sessions-eca";
 import { EPV_JUDGES } from "./guest-sessions-epv";
-import { ESS_JUDGES, type EssJudge } from "./guest-sessions-ess";
+import {
+	ESS_JUDGES,
+	type EssBy,
+	type EssJudge,
+	essJudgment,
+	judgedInputs,
+	type ScfRow,
+} from "./guest-sessions-ess";
 import { GT_JUDGES } from "./guest-tests";
 import { RECORD_ROWS } from "./matrix-records";
 import { type CapturedTest, LANES, treeInvocations } from "./native-lanes";
+import {
+	GROUPS,
+	groupOf,
+	groupWait,
+	personEnds,
+	readPersonRecord,
+} from "./person-checks";
 import {
 	type Ends,
 	gateEnds,
@@ -100,6 +124,44 @@ const runs = (...commands: string[]): Ruling => ({
 	waits: commands.map((c) => `run ${c}`),
 });
 
+const RUN_OF: [RegExp, string][] = [
+	[/^au-/, "scripts/rebuild/13-guest-automation.ts"],
+	[/^gt-/, "scripts/rebuild/119-guest-tests.ts"],
+	[/^pc-/, "scripts/rebuild/104-guest-pane-contracts.ts"],
+	[/^tw-/, "scripts/rebuild/105-guest-telemetry-watch.ts"],
+	[/^sd-/, "scripts/rebuild/106-guest-session-dir.ts"],
+	[/^se-/, "scripts/rebuild/99-guest-sessions.ts"],
+];
+
+function runWait(run: string): string {
+	const script = RUN_OF.find(([pattern]) => pattern.test(run))?.[1];
+	if (!script) throw new Error(`no script runs ${run}`);
+	return `run ${script} --run ${run}`;
+}
+
+/** The guest runs that observe a part of a row whose other part a person check reads. */
+const HALVES: Record<string, EssBy[]> = {
+	"EPV-discovery-on-request": [
+		{ run: "tw-candidate", facts: ["watch-hour", "no-discovery"] },
+		{ run: "tw-control", facts: [] },
+	],
+	"ESS-long-socket-path-stays-ephemeral": [
+		{ run: "se-ops-candidate", facts: ["long-path-ephemeral"] },
+		{ run: "se-ops-control", facts: [] },
+	],
+	"IAC-undo-timeout-default": [
+		{ run: "au-script-candidate", facts: ["undo.pane", "undo.late"] },
+	],
+};
+
+/** A row that `130-person-checks.ts` reads off the screen, with what a guest run observed of it. */
+const drive = (id: string): Ruling => ({
+	waits: [
+		...(HALVES[id] ?? []).map((by) => runWait(by.run)),
+		groupWait(groupOf(id)),
+	],
+});
+
 const T165 = "tests/165-cli-sessions.test.ts";
 const T172 = "tests/172-cli-sessions-remote.test.ts";
 const T177 = "tests/177-cli-sessions-remote-listing-attach.test.ts";
@@ -146,6 +208,7 @@ const SESSIONS: Record<string, Ruling> = {
 			],
 		},
 	},
+	"ESS-hosts-action-rows-type-only": drive("ESS-hosts-action-rows-type-only"),
 	"ESS-hosts-intent-only": suites(
 		"RemoteHostsPaletteRowsTests",
 		"RemoteHostsStoreTests",
@@ -155,6 +218,13 @@ const SESSIONS: Record<string, Ruling> = {
 		"RemoteHostsStoreContractTests",
 		"RemoteHostsStoreTests",
 	),
+	"ESS-hosts-sidebar-section": {
+		...drive("ESS-hosts-sidebar-section"),
+		text: {
+			fixture:
+				"A docked sidebar; fake Tailscale CLI counting runs; a background tab, a minimized window and another Space",
+		},
+	},
 	"ESS-inherited-zmx-session-dropped": {
 		tests: {
 			"tests/179-cli-sessions-inherited-zmx-session.test.ts": [
@@ -163,6 +233,25 @@ const SESSIONS: Record<string, Ruling> = {
 		},
 		waits: ["suite PersistentSessionsTests"],
 	},
+	"ESS-long-socket-path-stays-ephemeral": {
+		...drive("ESS-long-socket-path-stays-ephemeral"),
+		text: {
+			fixture:
+				"The candidate as com.yenchat.yen in a disposable user, with HOME so long that the socket path passes 103 bytes; its verify copy with YEN_SESSIONS_DIR of such a length, beside a control with a short one",
+		},
+	},
+	"ESS-password-detection-in-session": {
+		...drive("ESS-password-detection-in-session"),
+		text: {
+			check: "signed-app",
+			fixture:
+				"Verify copy; run `read -rs` in an ephemeral pane, and in a persistent pane with Keep Sessions Running on",
+			expected:
+				"The engine turns on secure input for the copy while `read -s` waits in each pane; with <UUID>.tty removed the persistent pane leaves it off (negative control).",
+		},
+	},
+	"ESS-quit-skips-remote-pane": drive("ESS-quit-skips-remote-pane"),
+	"ESS-reconnecting-mark-tab": drive("ESS-reconnecting-mark-tab"),
 	"ESS-remote-close-no-confirmation": suites("RemoteCloseConfirmationTests"),
 	"ESS-remote-exit-0": remoteExit(
 		T182,
@@ -197,6 +286,18 @@ const SESSIONS: Record<string, Ruling> = {
 		"RemotePanesContractTests",
 		"RemotePanesTests",
 	),
+	"ESS-remote-pane-open-or-focus": drive("ESS-remote-pane-open-or-focus"),
+	"ESS-remote-pane-restore": {
+		...and(
+			suites("RemotePanesTests"),
+			...(drive("ESS-remote-pane-restore").waits ?? []),
+		),
+		text: {
+			fixture:
+				"Saved state with a remote pane, and the loopback peer started 20 s after launch; the native suite for an entry with an invalid target",
+		},
+	},
+	"ESS-remote-pane-split-is-local": drive("ESS-remote-pane-split-is-local"),
 	"ESS-remote-pane-wrapper-exit": suites(
 		"RemotePanesContractTests",
 		"RemotePanesTests",
@@ -211,6 +312,7 @@ const SESSIONS: Record<string, Ruling> = {
 		"TailscaleDiscoveryTests",
 	),
 	"ESS-tailscale-target-resolution": suites("TailscaleNameResolutionTests"),
+	"ESS-two-mac-end-to-end": drive("ESS-two-mac-end-to-end"),
 	"ESS-unusable-record-unreachable": {
 		tests: {
 			[T568]: [
@@ -243,9 +345,7 @@ const PRIVACY: Record<string, Ruling> = {
 		},
 	},
 	"EPV-crash-records-private": {
-		...person(
-			"set both folders of the verify copy's user to 0755, launch it, and read 700 from `stat -f %Lp` on each",
-		),
+		...drive("EPV-crash-records-private"),
 		tests: {
 			"tests/605-private-state-folders.test.ts": [
 				"keep other accounts away from the crash records",
@@ -256,6 +356,7 @@ const PRIVACY: Record<string, Ruling> = {
 	},
 	"EPV-cursor-key-keychain": and(suites("TokenPlanUsageTests"), "person"),
 	"EPV-dictation-local": person(),
+	"EPV-discovery-on-request": drive("EPV-discovery-on-request"),
 	"EPV-dmg-layout": {
 		waits: [
 			`run ${LAYOUT_SCRIPT}`,
@@ -289,20 +390,23 @@ const PRIVACY: Record<string, Ruling> = {
 		},
 	},
 	"EPV-memory-leaks": {
-		...person(),
+		...drive("EPV-memory-leaks"),
 		text: {
+			fixture:
+				"A Debug build with the candidate's host inputs, because `leaks` reads no signed release app: 50 open and close cycles of a split, Settings, the palette and the sidebar; `leaks` on the PID",
 			expected:
 				"`leaks` names no class of the YEN overlay, and the leaked bytes after cycle 50 are not above those after cycle 10.",
 		},
 	},
-	"EPV-no-listener": person(),
+	"EPV-no-listener": drive("EPV-no-listener"),
 	"EPV-preferences-domain": {
-		...person(
-			"after the walk run `defaults read com.yenchat.yen` and read each key",
-		),
+		...drive("EPV-preferences-domain"),
 		text: {
 			check: "signed-app",
-			fixture: "The defaults domain of the signed build after the walk",
+			fixture:
+				"The preferences that the verify copy leaves at the end of each group of person checks, each begun with an empty domain",
+			expected:
+				"Every key matches one of the two prefixes, is a system-owned key, or is `SecureInput`, which keeps Ghostty's name; no other key is under a Ghostty name.",
 		},
 	},
 	"EPV-signing-notarization": {
@@ -326,7 +430,7 @@ const PRIVACY: Record<string, Ruling> = {
 	},
 	"EPV-untrusted-config": and(
 		suites("AgentWorkingDirectoryTests", "RemotePanesTests"),
-		"person: launch with an invalid config.yen line and see the Configuration Errors window name it",
+		...(drive("EPV-untrusted-config").waits ?? []),
 	),
 };
 
@@ -368,18 +472,16 @@ const SHELL: Record<string, Ruling> = {
 	},
 };
 
-const SCREEN =
-	"the terminal and the Settings preview show the change after the reload";
 const WORKSPACE: Record<string, Ruling> = {
 	"EWS-appearance-cursor": and(
 		suites("SettingsConfigMergeTests", "SettingsAppearanceControlsTests"),
-		`person: choose Bar and turn Blink off; ${SCREEN}`,
+		...(drive("EWS-appearance-cursor").waits ?? []),
 	),
 	"EWS-appearance-font": and(
 		suites("SettingsConfigMergeTests", "SettingsAppearanceControlsTests"),
-		`person: choose Menlo and size 15; ${SCREEN}`,
+		...(drive("EWS-appearance-font").waits ?? []),
 	),
-	"EWS-appearance-opacity": person(),
+	"EWS-appearance-opacity": drive("EWS-appearance-opacity"),
 	"EWS-appearance-padding": suites(
 		"SettingsConfigMergeTests",
 		"SettingsAppearanceControlsTests",
@@ -387,17 +489,14 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-appearance-scroll-bar": suites("SettingsConfigMergeTests"),
 	"EWS-background-image": person(),
 	"EWS-background-image-retry": suites("TerminalBackgroundImageLoaderTests"),
-	"EWS-background-image-scope": person(),
+	"EWS-background-image-scope": drive("EWS-background-image-scope"),
 	"EWS-bell-dock": person(),
 	"EWS-border-controls": suites("WindowBorderPreferencesTests"),
 	"EWS-border-effects": suites(
 		"WindowBorderPreferencesTests",
 		"WindowBorderRenderingPolicyTests",
 	),
-	"EWS-border-rendering": and(
-		person(),
-		"run scripts/manual/30-check-outline-corners.py",
-	),
+	"EWS-border-rendering": drive("EWS-border-rendering"),
 	"EWS-border-spark-timing": suites("WindowBorderRenderingPolicyTests"),
 	"EWS-chrome-appearance": suites("TerminalChromeAppearanceTests"),
 	"EWS-closed-pane-released": suites("ClosedPaneReleaseTests"),
@@ -408,7 +507,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-config-merge": suites("SettingsConfigMergeTests"),
 	"EWS-config-path": and(
 		suites("SettingsConfigPathTests"),
-		"person: launch with the two config files of the fixture, read the font size, then change one setting and compare both files",
+		"person: in a disposable macOS user launch the release identity with the two config files of the fixture, read the font size, then change one setting and compare both files; another identity never reads ~/.config/yen/config",
 	),
 	"EWS-config-preserved-spelling": suites("SettingsConfigMergeTests"),
 	"EWS-config-reload-debounce": suites(
@@ -417,7 +516,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	),
 	"EWS-config-window-save-state": and(
 		suites("SettingsConfigMergeTests"),
-		"person: relaunch with two windows and see their tabs, splits and positions return",
+		...(drive("EWS-config-window-save-state").waits ?? []),
 	),
 	"EWS-copy-on-select": {
 		...and(
@@ -514,7 +613,7 @@ const WORKSPACE: Record<string, Ruling> = {
 				"`browse` runs the bundled Yazi with YAZI_CONFIG_HOME at the bundled folder, even when the user's shell sets another; the config files parse; each plugin they name is bundled or built in; `yen-yazi-edit` passes the micro flags.",
 		},
 	},
-	"EWS-file-browser-open": person(),
+	"EWS-file-browser-open": drive("EWS-file-browser-open"),
 	"EWS-help-about": person(),
 	"EWS-login-item": person(),
 	"EWS-notification-names": {
@@ -548,12 +647,8 @@ const WORKSPACE: Record<string, Ruling> = {
 		"TerminalCommandPaletteJumpTargetsModelTests",
 	),
 	"EWS-palette-open-search": person(),
-	"EWS-pane-labels": person(),
-	"EWS-pane-style": and(
-		person(),
-		"run scripts/manual/31-check-pane-top.py",
-		"run scripts/manual/32-check-pane-clearance.py",
-	),
+	"EWS-pane-labels": drive("EWS-pane-labels"),
+	"EWS-pane-style": drive("EWS-pane-style"),
 	"EWS-panel-motion": person(),
 	"EWS-reset-all": and(suites("SettingsShellControlsTests"), "person"),
 	"EWS-reset-rollback": and(
@@ -562,7 +657,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	),
 	"EWS-restore-default-shortcuts": suites("SettingsShellControlsTests"),
 	"EWS-scratchpad": person(),
-	"EWS-settings-last-pane": person(),
+	"EWS-settings-last-pane": drive("EWS-settings-last-pane"),
 	"EWS-settings-lifetime": {
 		...and(suites("UtilityWindowLifecycleTests"), `run ${MEMORY_SCRIPT}`),
 		text: {
@@ -570,8 +665,8 @@ const WORKSPACE: Record<string, Ruling> = {
 				"A Debug build with the candidate's host inputs, because script 27's benchmark compiles only there; open and close Settings 20 times or more in each mode",
 		},
 	},
-	"EWS-settings-panes": person(),
-	"EWS-settings-status-notice": person(),
+	"EWS-settings-panes": drive("EWS-settings-panes"),
+	"EWS-settings-status-notice": drive("EWS-settings-status-notice"),
 	"EWS-settings-toggle": person(),
 	"EWS-shift-optional-symbols": suites("AppMenuShortcutControllerTests"),
 	"EWS-shortcut-conflicts": and(
@@ -592,12 +687,15 @@ const WORKSPACE: Record<string, Ruling> = {
 				"18-make-verify-copy.sh copy of the candidate for script 33; 01-macos-smoke.sh takes no app and tests the checkout's own build",
 		},
 	},
-	"EWS-split-layouts": and(suites("LayoutPresetTests"), "person"),
+	"EWS-split-layouts": and(
+		suites("LayoutPresetTests"),
+		...(drive("EWS-split-layouts").waits ?? []),
+	),
 	"EWS-tab-sidebar-metadata": suites(
 		"BlockingProcessRunnerTests",
 		"TabSidebarMetadataTests",
 	),
-	"EWS-tab-sidebar-modes": person(),
+	"EWS-tab-sidebar-modes": drive("EWS-tab-sidebar-modes"),
 	"EWS-theme-catalog": suites(
 		"SettingsConfigMergeTests",
 		"SettingsThemeCatalogTests",
@@ -605,10 +703,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-theme-preview-cache": suites("ThemePreviewCacheTests"),
 	"EWS-theme-repair": suites("ThemeConfigRepairTests"),
 	"EWS-token-limit-alerts": suites("TokenLimitAlertsTests"),
-	"EWS-token-menu": and(
-		person(),
-		"run scripts/manual/37-check-token-panel-position.swift",
-	),
+	"EWS-token-menu": drive("EWS-token-menu"),
 	"EWS-token-plan-limits": suites("TokenPlanUsageTests"),
 	"EWS-update-ui": and(
 		person(),
@@ -616,11 +711,17 @@ const WORKSPACE: Record<string, Ruling> = {
 		`run ${SIGNING_CHECK}`,
 		"run scripts/manual/17-verify-sparkle-delta-dryrun.sh",
 	),
-	"EWS-wallpaper": person(),
+	"EWS-wallpaper": {
+		...drive("EWS-wallpaper"),
+		text: {
+			fixture:
+				"Verify copy with Moving Wallpaper on and a synthetic H.264 clip assigned in its preferences, which is what Choose File… stores; Per Desktop mode; Remove",
+		},
+	},
 	"EWS-wallpaper-replug": person(),
 	"EWS-window-rules": and(
 		suites("NativeFullscreenTransitionTests"),
-		"person: use Fill and then Center on a terminal window and see it stay inside the visible frame",
+		...(drive("EWS-window-rules").waits ?? []),
 	),
 	"EWS-window-toasts": suites("TerminalToastPayloadTests"),
 	"EWS-workspace-pill": and(suites("WorkspaceTabPillTests"), "person"),
@@ -667,7 +768,7 @@ const INVENTORY: Record<string, Ruling> = {
 		text: { expected: "The keybind shows and hides the Quick Terminal." },
 	},
 	"IAC-locale-palette": {
-		...person(),
+		...drive("IAC-locale-palette"),
 		text: {
 			expected:
 				"Engine command titles appear in German, and no title shows the upstream product name.",
@@ -700,7 +801,7 @@ const INVENTORY: Record<string, Ruling> = {
 		},
 	},
 	"IAC-right-click-selection": {
-		...person(),
+		...drive("IAC-right-click-selection"),
 		text: {
 			expected: "That word is selected and the context menu offers Copy.",
 		},
@@ -713,7 +814,7 @@ const INVENTORY: Record<string, Ruling> = {
 		},
 	},
 	"IAC-services-open-documents": person(),
-	"IAC-terminal-inspector": person(),
+	"IAC-terminal-inspector": drive("IAC-terminal-inspector"),
 	"IAC-thumbnail-helpers": {
 		tests: {
 			"tests/261-thumbnail-helpers.test.ts": [
@@ -722,7 +823,7 @@ const INVENTORY: Record<string, Ruling> = {
 			],
 		},
 	},
-	"IAC-undo-timeout-default": person(),
+	"IAC-undo-timeout-default": drive("IAC-undo-timeout-default"),
 };
 
 export const RULINGS: Record<string, Ruling> = {
@@ -760,26 +861,20 @@ const TEXT: Record<string, NonNullable<Ruling["text"]>> = {
 		expected:
 			"Every test of tests/180 passes against the CLI of the candidate bundle.",
 	},
+	"ESS-explicit-command-stays-ephemeral": {
+		fixture:
+			"The candidate as com.yenchat.yen in a disposable user with Keep Sessions Running on; AppleScript `new window` with a surface configuration whose command is `/bin/sleep 600`",
+		expected:
+			"The pane is not in `yen sessions list`, and no socket exists for its UUID.",
+	},
 	"ESS-default-off-in-other-identities": {
 		expected:
 			"No zmx process is a descendant of the copy, no socket appears in the session directory, and the shell's process chain is login then the shell.",
 	},
 };
 
-const RUN_OF: [RegExp, string][] = [
-	[/^gt-/, "scripts/rebuild/119-guest-tests.ts"],
-	[/^pc-/, "scripts/rebuild/104-guest-pane-contracts.ts"],
-	[/^tw-/, "scripts/rebuild/105-guest-telemetry-watch.ts"],
-	[/^sd-/, "scripts/rebuild/106-guest-session-dir.ts"],
-	[/^se-/, "scripts/rebuild/99-guest-sessions.ts"],
-];
-
 function judgeWaits(judge: EssJudge): string[] {
-	const by = judge.by.map(({ run }) => {
-		const script = RUN_OF.find(([pattern]) => pattern.test(run))?.[1];
-		if (!script) throw new Error(`no script runs ${run}`);
-		return `run ${script} --run ${run}`;
-	});
+	const by = judge.by.map(({ run }) => runWait(run));
 	return [...by, ...(judge.waits ? ["person"] : [])];
 }
 
@@ -832,6 +927,8 @@ export function waitFindings(
 	if (kind !== "run") return [`"${wait}" is no run, suite or person`];
 	const path = join(root, name);
 	if (!existsSync(path)) return [`${name} does not exist`];
+	const group = / --group (\S+)$/.exec(wait)?.[1];
+	if (group) return GROUPS[group] ? [] : [`no group is named ${group}`];
 	const plan = / --(?:run|lane) (\w\S+)$/.exec(wait)?.[1];
 	if (!plan) return [];
 	const known = new RegExp(`["']?${plan}["']?\\s*[:,]`);
@@ -844,6 +941,7 @@ export function waitFindings(
 			"guest-session-dir",
 			"guest-sessions-plan",
 			"native-lanes",
+			"guest-auto",
 		].map((lib) => join(root, `scripts/rebuild/lib/${lib}.ts`)),
 	];
 	return sources.some((s) => known.test(readFileSync(s, "utf8")))
@@ -1008,12 +1106,13 @@ export function waitRows(
 	rows: Row[],
 	native: NativeRecord | null,
 	ends: Ends = {},
+	own: Record<string, Ends> = {},
 ): Row[] {
 	const others = runWaits();
 	return rows.map((row) => {
 		const id = String(row.id);
 		const ruling = RULINGS[id];
-		if (ruling) return ruled(row, ruling, native, ends);
+		if (ruling) return ruled(row, ruling, native, { ...ends, ...own[id] });
 		const { waits_for: _, ...rest }: Row = { ...row, ...TEXT[id] };
 		return row.status === "pending"
 			? { ...rest, waits_for: others[id] ?? [] }
@@ -1047,6 +1146,54 @@ export function rowWaitFindings(rows: Row[], root: string): string[] {
 	return out;
 }
 
+/** For each row of `HALVES`, the waits for its guest runs when their records stand and their facts hold. */
+export function halfEnds(
+	scf: ScfRow[],
+	notStanding: Map<string, string>,
+): Record<string, Ends> {
+	return Object.fromEntries(
+		Object.entries(HALVES).map(([id, by]) => {
+			const { status } = essJudgment({ by }, scf, notStanding);
+			const ended = status === "pass" ? by : [];
+			return [
+				id,
+				Object.fromEntries(
+					ended.map(({ run, facts }) => [
+						runWait(run),
+						{
+							file: scf.find((r) => r.run === run)?.record ?? "",
+							by: `${run}: ${facts.join(", ") || "the control stands"}`,
+						},
+					]),
+				),
+			];
+		}),
+	);
+}
+
+/** The facts that the committed guest records give for `HALVES`. */
+function guestFacts(root: string): {
+	scf: ScfRow[];
+	notStanding: Map<string, string>;
+} {
+	const sessions = judgedInputs(root);
+	const watch = watchInputs(readWatchRecords(root), signedCommit(root));
+	const stands = checkAuto(root, []).status === 0;
+	const auto = readRows(join(root, AUTO_ROWS)).map(
+		(r) => ({ ...r, session: "app", stage: "run" }) as unknown as ScfRow,
+	);
+	return {
+		scf: [...sessions.scf, ...watch.scf, ...auto],
+		notStanding: new Map([
+			...sessions.notStanding,
+			...watch.notStanding,
+			...(stands
+				? []
+				: ([["au-script-candidate", "has findings in 13 --check"]] as const)),
+		]),
+	};
+}
+
 const readRows = (path: string): Row[] =>
 	readFileSync(path, "utf8")
 		.trim()
@@ -1063,11 +1210,20 @@ export function waitWrites(
 		...gateEnds(readGatesRecord(root), readGateFacts(root)),
 		...windowEnds(readWindowRecord(root), readWindowFacts(root)),
 	};
+	const { scf, notStanding } = guestFacts(root);
+	const halves = halfEnds(scf, notStanding);
+	const seen = personEnds(readPersonRecord(root), readWindowFacts(root));
+	const own = Object.fromEntries(
+		[...Object.keys(halves), ...Object.keys(seen)].map((id) => [
+			id,
+			{ ...halves[id], ...seen[id] },
+		]),
+	);
 	return WAIT_SETS.map((name) => {
 		const spec = readRegistry(root).sets.find((s) => s.name === name);
 		if (!spec) throw new Error(`set ${name} is not registered`);
 		const path = `rebuild/${spec.file}`;
-		const rows = waitRows(readRows(join(root, path)), native, ends);
+		const rows = waitRows(readRows(join(root, path)), native, ends, own);
 		return { path, rows, text: canonicalJsonl(rows) };
 	});
 }

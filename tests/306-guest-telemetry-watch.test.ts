@@ -264,11 +264,10 @@ describe("the telemetry watch steps", () => {
 describe("the row of the telemetry watch", () => {
 	const path = "rebuild/rows/entry-privacy.jsonl";
 
-	test("change only its rows: pass and the observed half with both records, pending without", () => {
+	test("change only the row of the hour: pass with both records, pending without", () => {
 		const text = readFileSync(join(ROOT, path), "utf8");
 		const before = text.trim().split("\n");
 		const id = "EPV-no-account-no-telemetry";
-		const discovery = "EPV-discovery-on-request";
 		const rowOf = (out: string, which: string) =>
 			out
 				.trim()
@@ -289,21 +288,10 @@ describe("the row of the telemetry watch", () => {
 		);
 		expect(statusOf(pass)).toBe("pass");
 		expect(statusOf(watchRowsText(text, [], COMMIT))).toBe("pending");
-		expect(rowOf(pass, discovery)?.status).toBe("pending");
-		expect(rowOf(pass, discovery)?.notes).toContain(
-			"Pending: waits for a person.",
-		);
-		expect(rowOf(pass, discovery)?.notes).toContain(
-			"The observed half holds in tw-candidate (watch-hour, no-discovery) and tw-control (the control stands).",
-		);
 		const out = pass.trim().split("\n");
 		expect(out).toHaveLength(before.length);
 		for (const [i, line] of out.entries())
-			if (
-				!line.includes(`"id":"${id}"`) &&
-				!line.includes(`"id":"${discovery}"`)
-			)
-				expect(line).toBe(before[i] ?? "");
+			if (!line.includes(`"id":"${id}"`)) expect(line).toBe(before[i] ?? "");
 		expect(watchRowsFindingsOf(ROOT)).toEqual([]);
 	});
 });
