@@ -167,7 +167,7 @@ case "$MODE" in
                 -only-testing:YENTests/TabSidebarBehaviorTests
                 -only-testing:YENTests/TabSidebarPreferencesTests
                 -only-testing:YENTests/DisabledFeatureToastTests
-                -only-testing:YENTests/DictationPermissionStateTests
+                -only-testing:YENTests/DictationTests
                 -only-testing:YENTests/DictationPasteEventTests
                 -only-testing:YENTests/DictationAudioDeviceTests
                 -only-testing:YENTests/DictationAudioDeviceMonitorTests
@@ -189,7 +189,7 @@ case "$MODE" in
                 -only-testing:YENTests/NSPasteboardTypeExtensionTests
                 -only-testing:YENTests/NSScreenExtensionTests
                 -only-testing:YENTests/NativeFullscreenTransitionTests
-                -only-testing:YENTests/NotificationSoundImportTests
+                -only-testing:YENTests/AlertSoundTests
                 -only-testing:YENTests/ServiceNotificationPayloadTests
                 -only-testing:YENTests/SettingsAppearanceControlsTests
                 -only-testing:YENTests/SettingsBackgroundImageControlsTests

@@ -211,8 +211,8 @@ enum DictationPermissionMenuPolicy {
 
     static func permissionSettingsActionPlan(
         for destination: DictationController.PrivacyDestination,
-        speechStatus: SFSpeechRecognizerAuthorizationStatus,
-        microphoneStatus: AVAuthorizationStatus
+        speechStatus: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus(),
+        microphoneStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
     ) -> DictationController.PermissionSettingsActionPlan {
         switch destination {
         case .accessibility:

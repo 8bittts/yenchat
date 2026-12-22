@@ -59,9 +59,6 @@ enum DictationEnablement {
 @MainActor
 final class DictationController: NSObject, NSMenuDelegate {
     static let shared = DictationController()
-#if DEBUG
-    private static var startupLocalServiceIssueOverrideForTesting: (@MainActor () -> LocalServiceIssue?)?
-#endif
 
     /// Whether Launch at Login is enabled — used to keep app alive after last window closes.
     /// Duplicated in SettingsController.launchAtLogin (getter) for SwiftUI binding.
@@ -220,7 +217,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 #if DEBUG
     private var overlayVisibleForTesting = false
     private var overlayTextForTesting: String?
-    private var overlayUpdateCountForTesting = 0
 #endif
 
     enum LocalServiceIssue: Equatable {
@@ -549,7 +545,7 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     @objc private func openPrimaryRecoveryAction() {
         let missing = missingPrivacyDestinations()
-        let state = Self.menuState(
+        let state = DictationPermissionMenuPolicy.menuState(
             missing: missing,
             localServiceIssue: currentLocalServiceIssue,
             launchNeedsApproval: Self.launchAtLoginNeedsApproval
@@ -614,7 +610,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         let missing = missingPrivacyDestinations()
         if DictationController.backgroundModeActive {
             statusItem.button?.image = idleImage
-            let state = Self.menuState(
+            let state = DictationPermissionMenuPolicy.menuState(
                 missing: missing,
                 localServiceIssue: currentLocalServiceIssue,
                 launchNeedsApproval: Self.launchAtLoginNeedsApproval
@@ -652,16 +648,8 @@ final class DictationController: NSObject, NSMenuDelegate {
         pendingStart
     }
 
-    var testingIsStopping: Bool {
-        isStopping
-    }
-
     var testingPendingInsertionTargetDescriptor: CapturedInsertionTargetDescriptor? {
         pendingStopInsertionTarget?.target?.descriptor
-    }
-
-    var testingPendingInsertionTargetHasFocusedElement: Bool {
-        pendingStopInsertionTarget?.target?.focusedElement != nil
     }
 
     var testingOverlayVisible: Bool {
@@ -674,15 +662,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 
     var testingOverlayAudioLevel: Float {
         overlay.testingAudioLevel
-    }
-
-    var testingOverlayUpdateCount: Int {
-        overlayUpdateCountForTesting
-    }
-
-    func testingValidatePendingInsertionTarget() -> Bool? {
-        guard let target = pendingStopInsertionTarget?.target else { return nil }
-        return insertionCoordinator.isCapturedInsertionTargetValid(target)
     }
 
     func waitForInsertionQueueDrainForTesting() async {
@@ -1249,11 +1228,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         sessionID: UUID? = nil
     ) {
         let previousState = sessionState
-        if !Self.isValidSessionStateTransition(from: previousState, to: newState) {
-            print(
-                "DictationController: invalid_session_state_transition from=\(previousState.rawValue) to=\(newState.rawValue) reason=\(reason)"
-            )
-        }
         guard previousState != newState else { return }
 
         sessionState = newState
@@ -1322,7 +1296,6 @@ final class DictationController: NSObject, NSMenuDelegate {
 #if DEBUG
         overlayVisibleForTesting = true
         overlayTextForTesting = text
-        overlayUpdateCountForTesting += 1
 #endif
         guard !suppressInteractiveUI else { return }
         overlay.update(text: text, announceTranscript: announceTranscript)
@@ -1453,36 +1426,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         text?.trimmedOrNil
     }
 
-    static func isValidSessionStateTransition(
-        from: SessionState,
-        to: SessionState
-    ) -> Bool {
-        if from == to {
-            return true
-        }
-
-        switch from {
-        case .idle:
-            return to == .starting || to == .failed
-        case .starting:
-            return to == .listening || to == .idle || to == .failed
-        case .listening:
-            return to == .stopping || to == .failed
-        case .stopping:
-            return to == .inserting || to == .idle || to == .failed
-        case .inserting:
-            return to == .idle || to == .starting || to == .failed
-        case .failed:
-            return to == .idle || to == .starting
-        }
-    }
-
-    nonisolated static func shouldAllowFallbackTranscript(
-        for stopCause: StopCause
-    ) -> Bool {
-        stopCause.allowsFallbackTranscript
-    }
-
     static func hotkeyEligibility(
         localServiceIssue: LocalServiceIssue?
     ) -> HotkeyEligibility {
@@ -1528,7 +1471,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 source: .final
             )
         }
-        let allowFallback = shouldAllowFallbackTranscript(for: stopCause) || stopResult.stopMarkedAsFailure
+        let allowFallback = stopCause.allowsFallbackTranscript || stopResult.stopMarkedAsFailure
         guard allowFallback else {
             return nil
         }
@@ -1616,22 +1559,6 @@ final class DictationController: NSObject, NSMenuDelegate {
         }
     }
 
-    static func localServiceRecoveryBody(for issue: LocalServiceIssue) -> String {
-        DictationPermissionMenuPolicy.localServiceRecoveryBody(for: issue)
-    }
-
-    static func menuState(
-        missing: [PrivacyDestination],
-        localServiceIssue: LocalServiceIssue?,
-        launchNeedsApproval: Bool
-    ) -> MenuState {
-        DictationPermissionMenuPolicy.menuState(
-            missing: missing,
-            localServiceIssue: localServiceIssue,
-            launchNeedsApproval: launchNeedsApproval
-        )
-    }
-
     /// The repeating permission check of a session. Its only effects are the
     /// revocation teardown and notice, so the insertion that follows the capture
     /// needs no system call. The menu refreshes itself when it opens, and each
@@ -1657,7 +1584,7 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
     private func updateMenuState(missing: [PrivacyDestination]) {
-        let state = Self.menuState(
+        let state = DictationPermissionMenuPolicy.menuState(
             missing: missing,
             localServiceIssue: currentLocalServiceIssue,
             launchNeedsApproval: Self.launchAtLoginNeedsApproval
@@ -1725,7 +1652,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         permissions.deliverBackgroundRecoveryNotification(
             identifierPrefix: "yen.dictation.local-service",
             title: "YEN Dictation Needs Attention",
-            body: Self.localServiceRecoveryBody(for: issue),
+            body: DictationPermissionMenuPolicy.localServiceRecoveryBody(for: issue),
             logLabel: "Local-service notification"
         )
     }
@@ -1759,40 +1686,13 @@ final class DictationController: NSObject, NSMenuDelegate {
         case requestMicrophoneAccess
     }
 
-    static func permissionSettingsActionPlan(
-        for destination: PrivacyDestination,
-        speechStatus: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus(),
-        microphoneStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-    ) -> PermissionSettingsActionPlan {
-        DictationPermissionMenuPolicy.permissionSettingsActionPlan(
-            for: destination,
-            speechStatus: speechStatus,
-            microphoneStatus: microphoneStatus
-        )
-    }
-
-    static func shouldOpenPrivacySettingsAfterSpeechAuthorization(
-        _ status: SFSpeechRecognizerAuthorizationStatus
-    ) -> Bool {
-        DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterSpeechAuthorization(status)
-    }
-
-    static func shouldOpenPrivacySettingsAfterMicrophoneAuthorization(_ granted: Bool) -> Bool {
-        DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted)
-    }
-
     /// Determine which privacy permissions are currently missing.
     private func missingPrivacyDestinations() -> [PrivacyDestination] {
         permissions.missingPrivacyDestinations()
     }
 
     private func startupLocalServiceIssue() -> LocalServiceIssue? {
-#if DEBUG
-        if let override = Self.startupLocalServiceIssueOverrideForTesting {
-            return override()
-        }
-#endif
-        return Self.mapRecognizerErrorToLocalServiceIssue(recognizer.startupIssue())
+        Self.mapRecognizerErrorToLocalServiceIssue(recognizer.startupIssue())
     }
 
     var currentLocalServiceIssue: LocalServiceIssue? {
@@ -1835,12 +1735,6 @@ final class DictationController: NSObject, NSMenuDelegate {
     }
 
 #if DEBUG
-    static func _testSetStartupLocalServiceIssueOverride(
-        _ override: (@MainActor () -> LocalServiceIssue?)?
-    ) {
-        startupLocalServiceIssueOverrideForTesting = override
-    }
-
     func _testResetLocalServiceIssueState() {
         localServiceIssue = nil
         cachedStartupLocalServiceIssue = nil
@@ -1860,7 +1754,7 @@ final class DictationController: NSObject, NSMenuDelegate {
         NSApp.unhide(nil)
         NSApp.activate()
 
-        switch Self.permissionSettingsActionPlan(for: destination) {
+        switch DictationPermissionMenuPolicy.permissionSettingsActionPlan(for: destination) {
         case .promptAccessibilityThenOpenPrivacySettings:
             Self.requestAccessibilityThenOpenSettings()
 
@@ -1869,7 +1763,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 DispatchQueue.main.async {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
-                    if Self.shouldOpenPrivacySettingsAfterSpeechAuthorization(status) {
+                    if DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterSpeechAuthorization(status) {
                         SystemSettingsOpener.open(destination.pane)
                     }
                 }
@@ -1880,7 +1774,7 @@ final class DictationController: NSObject, NSMenuDelegate {
                 DispatchQueue.main.async {
                     self?.refreshPermissionState(showRevocationNotice: false)
                     onRequestFinished?()
-                    if Self.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted) {
+                    if DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(granted) {
                         SystemSettingsOpener.open(destination.pane)
                     }
                 }

@@ -784,7 +784,7 @@ final class SettingsController {
         for issue: DictationController.LocalServiceIssue?
     ) -> String {
         guard let issue else { return "" }
-        return DictationController.localServiceRecoveryBody(for: issue)
+        return DictationPermissionMenuPolicy.localServiceRecoveryBody(for: issue)
     }
 
     var notificationAuthorizationAllowsDelivery: Bool {
@@ -873,18 +873,6 @@ final class SettingsController {
 
     static func normalizeDictationTranslationIdentifier(_ identifier: String) -> String {
         DictationTranslationPreferences.normalizeLanguageIdentifier(identifier)
-    }
-
-    static func validatedDictationTargetIdentifier(
-        currentIdentifier: String,
-        supportedIdentifiers: [String],
-        preferredIdentifier: String
-    ) -> String {
-        DictationTranslationPreferences.validatedTargetIdentifier(
-            currentIdentifier: currentIdentifier,
-            supportedIdentifiers: supportedIdentifiers,
-            preferredIdentifier: preferredIdentifier
-        )
     }
 
     // MARK: - Private Properties
@@ -1274,7 +1262,7 @@ final class SettingsController {
             return
         }
 
-        let validated = Self.validatedDictationTargetIdentifier(
+        let validated = DictationTranslationPreferences.validatedTargetIdentifier(
             currentIdentifier: dictationTranslateTargetLanguageIdentifier,
             supportedIdentifiers: availableDictationTargetLanguages.map(\.identifier),
             preferredIdentifier: DictationTranslationPreferences.preferredTargetLanguageIdentifier
@@ -1657,7 +1645,7 @@ final class SettingsController {
         ),
         .value(
             "copy-on-select", \.copyOnSelect, default: ManagedConfigCodec.defaultCopyOnSelect,
-            parse: { ManagedConfigCodec.parsedCopyOnSelect($0) ?? false },
+            parse: { ManagedConfigCodec.parsedCopyOnSelect($0) ?? ManagedConfigCodec.defaultCopyOnSelect },
             format: { $0 ? "both" : "false" }
         ),
         .value(
@@ -2154,16 +2142,10 @@ final class SettingsController {
         let files = otherConfigContents + [try ManagedConfigFile.read(configPath) ?? ""]
         let contents = managedConfigContents(mergedInto: files.joined(separator: "\n"))
         guard useWholeWindowOverride else { return contents }
-        return Self.configByApplyingKeyOverrides(
-            [
-                // Make surfaces transparent so the SwiftUI WholeWindowBackgroundView
-                // behind them is visible. That view provides the background color
-                // tint at the user's configured opacity.
-                ("background-opacity", "0.0"),
-                ("background-image-opacity", "0.0"),
-            ],
-            to: contents
-        )
+        // Transparent surfaces show the SwiftUI WholeWindowBackgroundView behind
+        // them, which draws the image and the background color at the user's
+        // opacity. The engine takes the last line of a key.
+        return contents + "\nbackground-opacity = 0.0\nbackground-image-opacity = 0.0"
     }
 
     @discardableResult
@@ -2736,14 +2718,6 @@ extension SettingsController {
 
     func managedSettingsListForTesting() -> [(String, String)] {
         buildSettingsList()
-    }
-
-    func wholeWindowBackgroundRuntimeConfigContentsForTesting() -> String {
-        (try? surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: true)) ?? ""
-    }
-
-    func currentManagedSurfaceConfigContentsForTesting() -> String {
-        (try? surfaceBackgroundRuntimeConfigContents(useWholeWindowOverride: false)) ?? ""
     }
 
     @discardableResult

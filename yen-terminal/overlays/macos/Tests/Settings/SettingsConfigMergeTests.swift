@@ -268,6 +268,10 @@ struct SettingsConfigMergeTests {
         // Neither value copies to the clipboard that every app reads.
         ("copy-on-select", "none", "false"),
         ("copy-on-select", "primary", "false"),
+        // The engine reports a value it does not know, compares the case, and
+        // keeps its own default, which copies.
+        ("copy-on-select", "clipbord", "both"),
+        ("copy-on-select", "FALSE", "both"),
         ("scrollbar", "NEVER", "never"),
         ("scrollbar", "legacy", "system"),
         ("notify-on-command-finish", "UnFocused", "unfocused"),
@@ -432,8 +436,8 @@ struct SettingsConfigMergeTests {
             let written = try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: true)
             #expect(written == runtime.path)
             let hidden = try String(contentsOf: runtime, encoding: .utf8)
-            #expect(hidden == contents.replacingOccurrences(of: "background-opacity = 0.65", with: "background-opacity = 0.0")
-                + "\nbackground-image-opacity = 0.0")
+            // The engine takes the last line of a key, so these 2 hide the background.
+            #expect(hidden == contents + "\nbackground-opacity = 0.0\nbackground-image-opacity = 0.0")
 
             try controller.writeSurfaceBackgroundRuntimeConfig(useWholeWindowOverride: false)
             #expect(try String(contentsOf: runtime, encoding: .utf8) == contents)

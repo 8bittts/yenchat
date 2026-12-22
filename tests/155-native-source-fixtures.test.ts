@@ -30,7 +30,6 @@ function fixture() {
 	for (const path of [
 		INHERITED,
 		OVERLAY,
-		"yen-terminal/ghostty/src/config/Config.zig",
 		"_docs/12-commands.md",
 		"_docs/13-desktop-features.md",
 	]) {
@@ -51,7 +50,7 @@ test("native source snapshots verify exact bytes and detect source or copied-fil
 	const { source, copy, run } = fixture();
 	const prepared = run("prepare");
 	expect(prepared.status, prepared.stderr).toBe(0);
-	expect(prepared.stdout).toContain("files=6 result=PASS");
+	expect(prepared.stdout).toContain("files=5 result=PASS");
 	expect(run("verify").status).toBe(0);
 	for (const [copied, from] of [
 		[`${APPLIED}/Inherited.swift`, INHERITED],
@@ -87,7 +86,7 @@ test("native source snapshots never read the generated macOS tree", () => {
 	const stale = join(source, APPLIED, "Stale.swift");
 	mkdirSync(join(stale, ".."), { recursive: true });
 	writeFileSync(stale, "generated");
-	expect(run("prepare").stdout).toContain("files=6 result=PASS");
+	expect(run("prepare").stdout).toContain("files=5 result=PASS");
 	expect(existsSync(join(copy, APPLIED, "Stale.swift"))).toBe(false);
 	// A file added to the copy is drift.
 	writeFileSync(join(copy, APPLIED, "Extra.swift"), "extra");

@@ -89,15 +89,15 @@ struct CommandPaletteView: View {
         keyCode == 0x35 // Escape
     }
 
+    /// `locationInPalette` is nil for a click in another window.
     nonisolated static func shouldDismissForMouseDown(
         eventType: NSEvent.EventType,
-        eventWindowMatchesPalette: Bool,
         locationInPalette: NSPoint?,
         paletteBounds: NSRect
     ) -> Bool {
         switch eventType {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-            guard eventWindowMatchesPalette, let locationInPalette else { return true }
+            guard let locationInPalette else { return true }
             return !paletteBounds.contains(locationInPalette)
         default:
             return false
@@ -313,13 +313,11 @@ private struct CommandPaletteDismissalMonitor: NSViewRepresentable {
                 return nil
             }
 
-            let eventWindowMatchesPalette = event.window === window
-            let locationInPalette = eventWindowMatchesPalette
+            let locationInPalette = event.window === window
                 ? paletteView.convert(event.locationInWindow, from: nil)
                 : nil
             if CommandPaletteView.shouldDismissForMouseDown(
                 eventType: event.type,
-                eventWindowMatchesPalette: eventWindowMatchesPalette,
                 locationInPalette: locationInPalette,
                 paletteBounds: paletteView.bounds
             ) {

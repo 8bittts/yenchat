@@ -106,12 +106,11 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
 
 #if DEBUG
     private var testPreferenceMutationCounts: NotificationSoundPreferenceMutationCounts = .zero
-    private var testSoundFileURLResolutionSearchCount = 0
 #endif
 
     private override init() {
         super.init()
-        refreshSystemSounds()
+        loadSystemSounds()
     }
 
     // MARK: - Sound Discovery
@@ -185,12 +184,10 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         return trimmed
     }
 
-    func refreshSystemSounds() {
+    private func loadSystemSounds() {
         let systemSoundsPath = "/System/Library/Sounds"
-        resolvedFileURLCache.removeAll()
         guard let files = try? fileManager.contentsOfDirectory(atPath: systemSoundsPath) else {
             print("NotificationSoundManager: system sounds not found at \(systemSoundsPath)")
-            systemSounds = []
             return
         }
 
@@ -311,15 +308,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
         isPreviewPlaying = false
     }
 
-    func _testResetSoundFileURLResolutionCache() {
-        resolvedFileURLCache.removeAll()
-        testSoundFileURLResolutionSearchCount = 0
-    }
-
-    var _testSoundFileURLResolutionSearchCount: Int {
-        testSoundFileURLResolutionSearchCount
-    }
-
     func _testResetPreferenceMutationCounts() {
         testPreferenceMutationCounts = .zero
     }
@@ -362,9 +350,6 @@ final class NotificationSoundManager: NSObject, AVAudioPlayerDelegate {
 
     /// Find a sound file by name (without extension) in a directory.
     private func findSoundFile(named name: String, in directory: String) -> URL? {
-#if DEBUG
-        testSoundFileURLResolutionSearchCount += 1
-#endif
         for ext in Self.audioExtensionPriority {
             let path = "\(directory)/\(name).\(ext)"
             if fileManager.fileExists(atPath: path) {

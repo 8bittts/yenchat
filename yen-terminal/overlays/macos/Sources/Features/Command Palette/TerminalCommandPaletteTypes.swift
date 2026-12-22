@@ -154,15 +154,7 @@ extension TerminalCommandPaletteView {
         return "Untitled"
     }
 
-    static func shouldShowScratchpadCommand(scratchpadEnabled: Bool) -> Bool {
-        scratchpadEnabled
-    }
-
     static let renameTabSearchTags = ["tab", "title", "rename", "tab title", "window title", "name"]
-
-    static func shouldShowTabSidebarCommand(tabSidebarEnabled: Bool) -> Bool {
-        tabSidebarEnabled
-    }
 
     static func shouldShowSplitLabelCommand(
         splitPaneLabelsEnabled: Bool,

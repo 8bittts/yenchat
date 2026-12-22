@@ -72,11 +72,13 @@ enum ManagedConfigCodec {
         }
     }
 
+    /// Whether a selection reaches the clipboard every app reads. The engine
+    /// compares the case of these names, so no other spelling is one of them.
     static func parsedCopyOnSelect(_ rawValue: String) -> Bool? {
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        switch rawValue {
         case "true", "clipboard", "both":
             return true
-        case "false":
+        case "false", "none", "primary":
             return false
         default:
             return nil

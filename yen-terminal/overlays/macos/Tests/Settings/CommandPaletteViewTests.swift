@@ -11,14 +11,15 @@ struct CommandPaletteViewTests {
 
         let inside = NSPoint(x: 250, y: 100)
         let outside = NSPoint(x: -1, y: 100)
-        for (event, inPaletteWindow, location, dismisses) in [
-            (NSEvent.EventType.leftMouseDown, true, outside, true),
-            (.leftMouseDown, true, inside, false),
-            (.mouseMoved, true, outside, false),
-            (.leftMouseDown, false, nil, true),
-        ] as [(NSEvent.EventType, Bool, NSPoint?, Bool)] {
+        let inAnotherWindow: NSPoint? = nil
+        for (event, location, dismisses) in [
+            (NSEvent.EventType.leftMouseDown, outside, true),
+            (.leftMouseDown, inside, false),
+            (.mouseMoved, outside, false),
+            (.leftMouseDown, inAnotherWindow, true),
+        ] as [(NSEvent.EventType, NSPoint?, Bool)] {
             #expect(CommandPaletteView.shouldDismissForMouseDown(
-                eventType: event, eventWindowMatchesPalette: inPaletteWindow, locationInPalette: location,
+                eventType: event, locationInPalette: location,
                 paletteBounds: NSRect(x: 0, y: 0, width: 500, height: 260)
             ) == dismisses, "\(event.rawValue) \(String(describing: location))")
         }

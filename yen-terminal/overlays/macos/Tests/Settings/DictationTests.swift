@@ -263,7 +263,7 @@ private struct WithLiveText: SuiteTrait, TestScoping {
 
 @Suite(.serialized, WithLiveText())
 @MainActor
-struct DictationPermissionStateTests {
+struct DictationTests {
     // MARK: Hotkey
 
     /// Gives the hotkey one Space or modifier event, and returns whether it keeps the
@@ -850,14 +850,14 @@ struct DictationPermissionStateTests {
             (.microphone, .authorized, .notDetermined, .requestMicrophoneAccess),
             (.microphone, .notDetermined, .denied, .openPrivacySettings),
         ] as [(DictationController.PrivacyDestination, SFSpeechRecognizerAuthorizationStatus, AVAuthorizationStatus, Plan)] {
-            #expect(DictationController.permissionSettingsActionPlan(
+            #expect(DictationPermissionMenuPolicy.permissionSettingsActionPlan(
                 for: permission, speechStatus: speech, microphoneStatus: microphone
             ) == plan, "\(permission)")
         }
-        #expect(!DictationController.shouldOpenPrivacySettingsAfterSpeechAuthorization(.authorized))
-        #expect(DictationController.shouldOpenPrivacySettingsAfterSpeechAuthorization(.denied))
-        #expect(!DictationController.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(true))
-        #expect(DictationController.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(false))
+        #expect(!DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterSpeechAuthorization(.authorized))
+        #expect(DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterSpeechAuthorization(.denied))
+        #expect(!DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(true))
+        #expect(DictationPermissionMenuPolicy.shouldOpenPrivacySettingsAfterMicrophoneAuthorization(false))
     }
 
     @Test func settingsReadsAndShowsPermissionsOnlyOnTheDictationPane() {
@@ -911,14 +911,14 @@ struct DictationPermissionStateTests {
              "Dictation's local speech service failed", "Local speech service failed. Try Option + Space again."),
         ] as [(DictationRecognizerError, String, String, DictationController.MenuState.PrimaryAction, String, String)] {
             let issue = try #require(DictationController.mapRecognizerErrorToLocalServiceIssue(error))
-            #expect(DictationController.menuState(missing: [], localServiceIssue: issue, launchNeedsApproval: false) == .init(
+            #expect(DictationPermissionMenuPolicy.menuState(missing: [], localServiceIssue: issue, launchNeedsApproval: false) == .init(
                 summaryTitle: "Speech-to-Text is blocked", detailTitle: "Blocked: \(detail)",
                 openPrimaryTitle: button, openPrimaryEnabled: true, openPrimaryAction: action,
                 recheckTitle: "Re-check Local Speech Service", recheckEnabled: true,
                 toolTip: "YEN — Dictation blocked (Blocked: \(detail))"
             ))
             #expect(DictationRecoveryToastPolicy.localServiceMessage(for: issue) == "\(toast) — see Settings › Dictation")
-            let shown = DictationController.localServiceRecoveryBody(for: issue)
+            let shown = DictationPermissionMenuPolicy.localServiceRecoveryBody(for: issue)
             #expect(shown == body)
             // Settings and the notification show it while the menu bar item is hidden.
             for command in [issue.openActionTitle, "Re-check Local Speech Service", "Re-check Permissions"] {
@@ -935,7 +935,7 @@ struct DictationPermissionStateTests {
             _ missing: [DictationController.PrivacyDestination], _ issue: DictationController.LocalServiceIssue?,
             needsApproval: Bool
         ) -> Menu {
-            DictationController.menuState(missing: missing, localServiceIssue: issue, launchNeedsApproval: needsApproval)
+            DictationPermissionMenuPolicy.menuState(missing: missing, localServiceIssue: issue, launchNeedsApproval: needsApproval)
         }
         func working(_ summary: String, _ toolTip: String) -> Menu {
             Menu(
