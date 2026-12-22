@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
 	copyFileSync,
 	cpSync,
@@ -32,14 +32,22 @@ type Kind = (typeof KINDS)[number];
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100"><rect width="400" height="100" fill="#c00"/></svg>`;
 
-/** A one-page PDF of 300 by 600 points with a filled box. */
-function pdf(): string {
-	const draw = "1 0 0 rg 20 20 200 400 re f";
+/** A one-page PDF of 300 by 600 points that draws `draw`; form N draws form N - 1. */
+function pdf(draw = "1 0 0 rg 20 20 200 400 re f", forms = 0): string {
+	const stream = (dictionary: string, content: string) =>
+		`<<${dictionary}/Length ${content.length}>>stream\n${content}\nendstream`;
+	const uses = (form: number) => `/Resources<</XObject<</X ${form} 0 R>>>>`;
+	const form = "/Type/XObject/Subtype/Form/BBox[0 0 300 600]";
 	const objects = [
 		"<</Type/Catalog/Pages 2 0 R>>",
 		"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 600]/Contents 4 0 R>>",
-		`<</Length ${draw.length}>>stream\n${draw}\nendstream`,
+		`<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 600]${forms > 0 ? uses(4 + forms) : ""}/Contents 4 0 R>>`,
+		stream("", forms > 0 ? "/X Do" : draw),
+		...Array.from({ length: forms }, (_, n) =>
+			n === 0
+				? stream(form, draw)
+				: stream(form + uses(4 + n), "/X Do ".repeat(10)),
+		),
 	];
 	let text = "%PDF-1.4\n";
 	const at = objects.map((o, i) => {
@@ -48,7 +56,8 @@ function pdf(): string {
 		return offset;
 	});
 	const entry = (n: number) => `${String(n).padStart(10, "0")} 00000 n \n`;
-	return `${text}xref\n0 5\n0000000000 65535 f \n${at.map(entry).join("")}trailer<</Root 1 0 R/Size 5>>\nstartxref\n${text.length}\n%%EOF\n`;
+	const size = objects.length + 1;
+	return `${text}xref\n0 ${size}\n0000000000 65535 f \n${at.map(entry).join("")}trailer<</Root 1 0 R/Size ${size}>>\nstartxref\n${text.length}\n%%EOF\n`;
 }
 
 beforeAll(() => {
@@ -144,3 +153,54 @@ for (const kind of KINDS)
 			expect(existsSync(join(dir, "none.png"))).toBe(false);
 		});
 	});
+
+/** 8 levels, each drawing the one below it 10 times: 100 million boxes. */
+const ENDLESS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100"><defs><rect id="g0" width="1" height="1"/>${Array.from(
+	{ length: 8 },
+	(_, n) => `<g id="g${n + 1}">${`<use xlink:href="#g${n}"/>`.repeat(10)}</g>`,
+).join("")}</defs><use xlink:href="#g8"/></svg>`;
+
+describe("a small file that asks for endless work", () => {
+	/** How the helper ended, or "still running" when it had to be stopped here. */
+	const ends = (kind: Kind, input: string, content: string) => {
+		writeFileSync(join(dir, input), content);
+		const output = join(dir, `${input}.png`);
+		const child = spawn(
+			join(dir, `yen-${kind}thumb/yen-${kind}thumb`),
+			[join(dir, input), output, ...LIMIT[kind]],
+			{ cwd: dir, stdio: ["ignore", "ignore", "pipe"] },
+		);
+		let message = "";
+		child.stderr.on("data", (data) => {
+			message += data;
+		});
+		const stop = setTimeout(() => child.kill("SIGKILL"), 40_000);
+		return new Promise((done) => {
+			child.on("close", (status, signal) => {
+				clearTimeout(stop);
+				done({
+					ended: signal ? "still running" : status,
+					message: message.trim().split("\n").at(-1),
+					wrote: existsSync(output),
+				});
+			});
+		});
+	};
+
+	test("is given up before it takes the Mac's memory or keeps a preview worker", async () => {
+		const given = (reason: string) => ({
+			ended: 1,
+			message: `Error: ${reason}`,
+			wrote: false,
+		});
+		expect(
+			await Promise.all([
+				ends("svg", "endless.svg", ENDLESS_SVG),
+				ends("pdf", "endless.pdf", pdf("0 0 1 1 re f", 12)),
+			]),
+		).toEqual([
+			given("the file needs too much memory"),
+			given("the file takes too long to draw"),
+		]);
+	}, 60_000);
+});
