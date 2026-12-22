@@ -412,7 +412,6 @@ esac
 FINGERPRINT_SCAN_SCRIPT="$REPO_ROOT/scripts/13-scan-artifact-fingerprints.sh"
 FINGERPRINT_ALLOWLIST_FILE="${YEN_FINGERPRINT_ALLOWLIST_FILE:-$REPO_ROOT/scripts/lib/fingerprint-allowlist.txt}"
 ## Non-concurrency allowlist gate — promoted to pre-build (03-verify-components.sh Check 12).
-## Weather removal regression gate — promoted to pre-build (03-verify-components.sh Check 13).
 
 DMG_LAYOUT_GATE_MODE="${YEN_DMG_LAYOUT_GATE_MODE:-enforce}"
 case "$DMG_LAYOUT_GATE_MODE" in

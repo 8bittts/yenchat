@@ -31,7 +31,7 @@ No manual action is required, but this can still be run explicitly:
 bash $HOME/Documents/yenchat/scripts/02-sync-versions.sh
 ```
 
-## Step 4: Verify Components (17 declared units)
+## Step 4: Verify Components (16 declared units)
 
 ```bash
 set -o pipefail; bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 | tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out
@@ -52,7 +52,6 @@ Its pre-build source-only units, in roster order (`scripts/lib/units/03-verify-c
 10. Overlay + workspace + CLI alias regression tests, plus the process and gate guardrail suites (`bun test tests/35-yazi-config.test.ts tests/45-overlay-patching.test.ts tests/259-shell-integration-contracts.test.ts tests/46 tests/119 tests/120 tests/123 tests/124 tests/127 tests/145 tests/169 tests/171`) plus a targeted `xcodebuild` slice for the command-palette, Settings and utility-window suites when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` sees native macOS changes since the latest `[deploy]` release; set `always` to force it or `off` to skip it
 11. Privileged-action surface baseline
 12. Non-concurrency warning allowlist
-13. Weather removal regression guard
 14. Curated theme manifest gate
 15. SwiftUI view-modifier hygiene (`scripts/41-lint-swift-view-modifiers.sh`)
 16. Overlay recurrence gates for non-DEBUG prints, timer tolerance, warning-only god-file line counts, and the preparation script's Python heredoc inventory (`scripts/42-lint-overlay-recurrence-gates.sh`)

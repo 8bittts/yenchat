@@ -263,7 +263,7 @@ describe("zip process guardrails", () => {
 			.map((l) => l.trim())
 			.filter((l) => l.length > 0 && !l.startsWith("#"));
 
-		expect(declaredUnits.length).toBe(17);
+		expect(declaredUnits.length).toBe(16);
 		const liveIncrements = script
 			.split("\n")
 			.filter((l) => !l.trimStart().startsWith("#"))

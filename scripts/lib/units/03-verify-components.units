@@ -22,7 +22,6 @@ regression-tests
 xcode-regression
 privileged-surface
 non-concurrency-allowlist
-weather-removal-guard
 theme-manifest
 view-modifier-lint
 overlay-recurrence

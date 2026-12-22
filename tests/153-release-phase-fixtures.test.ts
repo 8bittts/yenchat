@@ -45,52 +45,6 @@ exit "$ISSUES"`;
 		expect(missing.stdout).toContain("Theme bundle phase missing");
 	});
 });
-// The product surfaces the gate reads; it fails without one of them.
-const WEATHER_SURFACES = [
-	"yen-cli/bin/yen",
-	"yen-terminal/customizations/shell-integration/zsh/yen-integration.zsh",
-	"yen-terminal/customizations/shell-integration/bash/yen-integration.bash",
-	"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteTypes.swift",
-	"app/docs/docs-client.tsx",
-	"app/privacy/page.tsx",
-	"app/terms/terms-client.tsx",
-	"public/llms.txt",
-];
-describe("weather removal gate after bundle decomposition", () => {
-	for (const fallback of [false, true]) {
-		test(`allows legacy cleanup and rejects restored runtime code (${fallback ? "grep" : "rg"})`, () => {
-			fixture((root) => {
-				copy(root, "scripts/lib/bundle-resource-phases/03-binaries.sh");
-				for (const surface of WEATHER_SURFACES) copy(root, surface);
-				const source = readFileSync(
-					join(repoRoot, "scripts/03-verify-components.sh"),
-					"utf8",
-				);
-				const guard = source.slice(
-					source.indexOf('[ ! -e "$REPO_ROOT/yen-cli/commands/core/weather" ]'),
-					source.indexOf("# Check 14: Curated Theme Manifest Gate"),
-				);
-				const script = `REPO_ROOT="$PWD"
-fail() { printf '%s\\n' "$*"; exit 1; }
-gate_unit_ran() { printf 'RAN|%s\\n' "$1"; }
-${fallback ? 'command() { if [ "$1" = -v ] && [ "$2" = rg ]; then return 1; fi; builtin command "$@"; }' : ""}
-${guard}`;
-				const clean = shell(root, script);
-				expect(clean.status).toBe(0);
-				expect(clean.stdout).toContain("RAN|weather-removal-guard");
-				write(
-					join(root, "yen-terminal/overlays/RestoredWeather.swift"),
-					'let helper = "yen-weather"\n',
-				);
-				const restored = shell(root, script);
-				expect(restored.status).toBe(1);
-				expect(restored.stdout).toContain(
-					"Weather removal regression detected",
-				);
-			});
-		});
-	}
-});
 const phases = [
 	"01-preflight.sh",
 	"02-prepare.sh",

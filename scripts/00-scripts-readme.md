@@ -77,7 +77,7 @@ Reference: `scripts/15-vendor-yazi.sh` for a pre-built vendor and `scripts/48-ve
 
 ### `03-verify-components.sh`
 
-Runs before every build with 17 declared units in `scripts/lib/units/03-verify-components.units`, ending in a `RECEIPT` line: shell compatibility, `version.json`, CLI syntax, terminal prerequisites, native helper sources, Lua plugin syntax, Yazi flavor assets, Yazi launch surface, the removed `gh` guard, regression tests, the targeted `xcodebuild` slice, privileged-action surface drift, the non-concurrency allowlist, the weather-removal guard, the curated theme manifest, SwiftUI view-modifier hygiene, and Overlay recurrence gates.
+Runs before every build with 16 declared units in `scripts/lib/units/03-verify-components.units`, ending in a `RECEIPT` line: shell compatibility, `version.json`, CLI syntax, terminal prerequisites, native helper sources, Lua plugin syntax, Yazi flavor assets, Yazi launch surface, the removed `gh` guard, regression tests, the targeted `xcodebuild` slice, privileged-action surface drift, the non-concurrency allowlist, the curated theme manifest, SwiftUI view-modifier hygiene, and Overlay recurrence gates.
 The regression unit runs `tests/35`, `45` and `259` plus the guardrail suites.
 `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` runs the `xcodebuild` slice only when native macOS inputs changed since the latest `[deploy]` release; set `always` to force it or `off` to skip it.
 `--native-slice-only` runs the slice alone ([_docs/05-infrastructure.md](../_docs/05-infrastructure.md)).
