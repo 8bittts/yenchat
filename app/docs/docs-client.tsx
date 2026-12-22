@@ -473,8 +473,8 @@ function AgentTokenUsageSection() {
 						writes. Streamed copies of a reply count once.
 					</li>
 					<li>
-						<strong>Codex:</strong> changes in rollout totals. Input already
-						includes cached tokens, and output includes reasoning.
+						<strong>Codex:</strong> the usage of each request in a rollout.
+						Input already includes cached tokens, and output includes reasoning.
 					</li>
 					<li>
 						<strong>Grok Build:</strong> completed turns, including each model
@@ -483,8 +483,7 @@ function AgentTokenUsageSection() {
 					<li>
 						<strong>OpenCode:</strong> assistant usage across gateways in its
 						local database. With only session counters, usage belongs to the day
-						the session started. Older installations can supply a usage log
-						instead.
+						the session started.
 					</li>
 				</ul>
 			</details>
