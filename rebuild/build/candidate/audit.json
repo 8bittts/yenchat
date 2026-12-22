@@ -1,12 +1,12 @@
 {
 	"build_descriptions": 1,
-	"bundle_paths": 1616,
-	"compiled_swift_sources": 334,
+	"bundle_paths": 1617,
+	"compiled_swift_sources": 333,
 	"debug_map": {
-		"oso": 475,
+		"oso": 474,
 		"oso_elsewhere": 0,
-		"oso_in_root": 475,
-		"root_strings": 951
+		"oso_in_root": 474,
+		"root_strings": 949
 	},
 	"dependency_map": {
 		"engine": {
@@ -312,7 +312,7 @@
 			"uuids": [
 				{
 					"arch": "arm64",
-					"uuid": "BCCBB4DF-64E2-3BC7-AB92-596833396B9C"
+					"uuid": "518A80B0-4120-3507-AB7B-22FB3E029DDF"
 				}
 			]
 		},
@@ -477,8 +477,8 @@
 		"lines_manifest.json": 18,
 		"lines_resp": 1,
 		"lines_scan": 193,
-		"lines_task-store.msgpack": 56,
-		"path_args": 4435,
+		"lines_task-store.msgpack": 57,
+		"path_args": 4437,
 		"zig_inputs": 52903
 	},
 	"reasons": [],
@@ -488,7 +488,7 @@
 		"dependency-file": 64,
 		"generated-header": 31,
 		"module-map": 11,
-		"product": 1427,
+		"product": 1428,
 		"zig-manifest": 456
 	},
 	"vendored_copies": [

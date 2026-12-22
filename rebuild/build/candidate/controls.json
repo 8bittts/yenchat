@@ -28,13 +28,13 @@
 			"change": "an incremental host build sets HEADER_SEARCH_PATHS to a folder in a reference root",
 			"expected": "absolute-path,search-path",
 			"findings": [
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/attachments/3eea2b275d5b9b268afc2bd2838f91af",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/attachments/9dfb3a60dd1dc6dc7fbeccbaf8aaf9bb",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/build-request.json",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/manifest.json",
-				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/task-store.msgpack",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/6573ac0460e2d2c2db428f5fcd09c07f.xcbuilddata/attachments/8fd43d2092cf1f9477056ef563d68199",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/6573ac0460e2d2c2db428f5fcd09c07f.xcbuilddata/attachments/f8002e8d6f2b1cba53d8e66cd5063540",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/6573ac0460e2d2c2db428f5fcd09c07f.xcbuilddata/build-request.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/6573ac0460e2d2c2db428f5fcd09c07f.xcbuilddata/manifest.json",
+				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/6573ac0460e2d2c2db428f5fcd09c07f.xcbuilddata/task-store.msgpack",
 				"absolute-path host/dd/Build/Intermediates.noindex/XCBuildData/build.db",
-				"search-path host/dd/Build/Intermediates.noindex/XCBuildData/7874fedce8d9b52cea8cf511c7a223f1.xcbuilddata/task-store.msgpack"
+				"search-path host/dd/Build/Intermediates.noindex/XCBuildData/6573ac0460e2d2c2db428f5fcd09c07f.xcbuilddata/task-store.msgpack"
 			],
 			"name": "build-setting-names-other-root",
 			"reasons": [
