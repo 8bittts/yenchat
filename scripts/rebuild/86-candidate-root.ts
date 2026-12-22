@@ -11,6 +11,10 @@
 // the generated app and the host (ReleaseLocal) on that engine.
 //
 // Usage:
+//   bun scripts/rebuild/86-candidate-root.ts --engine-build
+//     Prepare the mirror of this checkout and build its engine library with the
+//     root's own engine step, before 53 --write declares it. The library holds
+//     the release version, so a version change needs a new build and declaration.
 //   bun scripts/rebuild/86-candidate-root.ts --engine-structure [--check]
 //     Write (or compare) the declared library's member and symbol facts.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --inputs <dir> [--commit <sha>]
@@ -195,6 +199,38 @@ function structureRecord(lib: string): StructureRecord {
 		evidence: "executed",
 		library: libraryStructure(lib),
 	};
+}
+
+/** Prepare the mirror under `root` and build its engine library, which `53 --write` then declares. */
+export function buildDeclaredEngine(
+	root: string,
+	inherited: NodeJS.ProcessEnv = process.env,
+): { version: string; sha256: string } {
+	const { ZIG_LOCAL_CACHE_DIR: _elsewhere, ...env } = inherited;
+	const run = (args: string[]): string => {
+		const r = spawnSync("/bin/bash", args, {
+			cwd: root,
+			encoding: "utf8",
+			env: {
+				...env,
+				ZIG_GLOBAL_CACHE_DIR: join(root, TREE, ".yen-zig-global-cache"),
+			},
+			maxBuffer: 256 * 1024 * 1024,
+			stdio: ["ignore", "pipe", "inherit"],
+		});
+		process.stdout.write(r.stdout ?? "");
+		if (r.status !== 0) throw new Error(`the engine build exited ${r.status}`);
+		return r.stdout;
+	};
+	run([join(root, "yen-terminal/prepare-engine.sh")]);
+	const out = run(["-c", engineScript(root)]);
+	const version = /^VERSION_SEMVER=(\S+)$/m.exec(out)?.[1];
+	const built = fileDigest(
+		join(root, TREE, "macos/YENKit.xcframework", ENGINE_LIBRARY),
+	);
+	if (!version || !built || !/^ENGINE_READY$/m.test(out))
+		throw new Error("the engine build did not reach its end");
+	return { version, sha256: built };
 }
 
 // ---------------------------------------------------------------- steps
@@ -827,7 +863,12 @@ function removeMode(): void {
 
 function main(): void {
 	const keep = argValue("--pack");
-	if (process.argv.includes("--engine-structure")) structureMode();
+	if (process.argv.includes("--engine-build")) {
+		const built = buildDeclaredEngine(REPO_ROOT);
+		console.log(
+			`RAN|candidate-engine-build|version=${built.version} library=${built.sha256}`,
+		);
+	} else if (process.argv.includes("--engine-structure")) structureMode();
 	else if (process.argv.includes("--remove")) removeMode();
 	else if (keep) packMode(keep);
 	else buildMode();
