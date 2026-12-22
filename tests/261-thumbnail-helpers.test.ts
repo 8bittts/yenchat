@@ -200,12 +200,12 @@ describe("a small file that asks for endless work", () => {
 			message += data;
 		});
 		const stop = setTimeout(() => child.kill("SIGKILL"), 40_000);
-		return new Promise<{ ended: unknown; message?: string }>((done) => {
+		return new Promise<{ ended: unknown; message: string }>((done) => {
 			child.on("close", (status, signal) => {
 				clearTimeout(stop);
 				done({
 					ended: signal ? "still running" : status,
-					message: message.trim().split("\n").at(-1),
+					message: message.trim().split("\n").at(-1) ?? "",
 				});
 			});
 		});
@@ -227,7 +227,7 @@ describe("a small file that asks for endless work", () => {
 			draws("pdf", "endless.pdf", pdf("0 0 1 1 re f", 12)),
 		]);
 		// The SVG passes both limits, and the Mac's load decides which comes first.
-		expect([TOO_MUCH_MEMORY, TOO_LONG]).toContain(svg.message as string);
+		expect([TOO_MUCH_MEMORY, TOO_LONG]).toContain(svg.message);
 		expect(svg).toEqual({ ended: 1, message: svg.message, wrote: false });
 		// The PDF needs little memory, so only the time can end it.
 		expect(endless).toEqual({ ended: 1, message: TOO_LONG, wrote: false });
