@@ -21,7 +21,6 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
 	diffSnapshots,
@@ -44,10 +43,11 @@ export type CanaryClass = (typeof CANARY_CLASSES)[number];
  */
 export function defaultCanaryDirs(
 	fixtureHome: string,
+	temporaryDir: string,
 ): Record<CanaryClass, string> {
 	return {
 		"fixed-paths": dirname(fixtureHome),
-		"temporary-files": tmpdir(),
+		"temporary-files": temporaryDir,
 	};
 }
 

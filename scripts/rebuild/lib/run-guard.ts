@@ -32,7 +32,6 @@ import { procInfo } from "./run-guard-proc";
 import {
 	afterWrites,
 	beforeWrites,
-	type CanaryClass,
 	defaultCanaryDirs,
 	quietWindow,
 	removeWatched,
@@ -81,8 +80,6 @@ export interface GuardSession {
 
 export interface BeforeOptions {
 	harnessPid: number;
-	/** Override the canary folders; tests aim them at temporary folders. */
-	canaryDirs?: Record<CanaryClass, string> | undefined;
 	/** Override Foundation's temporary folder; tests use a stand-in. */
 	temporaryDir?: string | undefined;
 	/** Seconds the operator roots must stay unchanged before the run starts. */
@@ -163,7 +160,8 @@ export function beforeRun(plan: RunPlan, options: BeforeOptions): GuardSession {
 	const report = checkPlan(plan);
 	if (report.problems.length > 0) throw new RunGuardRefused(report.problems);
 	const sharedMac = plan.host === "shared_mac";
-	const paths = sharedPaths(options.temporaryDir ?? userTemporaryDir());
+	const temporary = options.temporaryDir ?? userTemporaryDir();
+	const paths = sharedPaths(temporary);
 	if (sharedMac && options.quietSeconds && options.quietSeconds > 0)
 		requireQuiet(
 			plan.operator_home,
@@ -179,7 +177,7 @@ export function beforeRun(plan: RunPlan, options: BeforeOptions): GuardSession {
 			control: controlPath(b.fixture_home, token),
 		})),
 		token,
-		canaryDirs: options.canaryDirs ?? defaultCanaryDirs(first),
+		canaryDirs: defaultCanaryDirs(first, temporary),
 		sharedPaths: paths,
 		operatorHome: sharedMac ? plan.operator_home : null,
 		operatorRoots: OPERATOR_ROOTS,

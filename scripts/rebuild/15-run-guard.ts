@@ -73,6 +73,8 @@ function before(): void {
 	const state = statePath();
 	if (existsSync(state)) fail("before", [`state file ${state} already exists`]);
 	const quiet = argValue("--quiet");
+	if (quiet !== undefined && !/^\d+$/.test(quiet))
+		fail("before", ["--quiet needs a number of seconds"]);
 	try {
 		const session = beforeRun(readPlan(), {
 			harnessPid: process.ppid,
