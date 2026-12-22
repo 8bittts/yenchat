@@ -13,12 +13,9 @@ import {
 	routeBlogHostPath,
 } from "@/lib/http/blog-host";
 import { resolveRequestHostSignals } from "@/lib/http/request-host";
-
 import { RETIRED_PAGES } from "@/lib/http/retired-pages";
 
 const retired: ReadonlySet<string> = new Set(RETIRED_PAGES);
-
-export { buildCSP } from "@/lib/csp/policy";
 
 const HEADER_BYPASS_PREFIXES = [
 	"/_next/static",
@@ -43,10 +40,6 @@ const ENCODED_PATH_SEPARATOR_PATTERN = /%(?:2f|5c)/i;
 
 function matchesExactOrChildPath(pathname: string, prefix: string): boolean {
 	return pathname === prefix || pathname.startsWith(`${prefix}/`);
-}
-
-function uniqueHashes(...groups: readonly (readonly string[])[]): string[] {
-	return Array.from(new Set(groups.flat())).sort();
 }
 
 function decodeUnreservedPathname(pathname: string): string {
@@ -75,11 +68,6 @@ function continueWithCSP(
 ): NextResponse {
 	const requestHeaders = new Headers(request.headers);
 	requestHeaders.set("Content-Security-Policy", csp);
-	if (nonce) {
-		requestHeaders.set("x-nonce", nonce);
-	} else {
-		requestHeaders.delete("x-nonce");
-	}
 
 	const init = { request: { headers: requestHeaders } };
 	let response: NextResponse;
@@ -121,10 +109,10 @@ function serveWithCSP(
 		? undefined
 		: STATIC_INLINE_SCRIPT_HASHES[pathname];
 	if (staticHashes) {
-		const csp = buildCSP(
-			undefined,
-			uniqueHashes(staticHashes, ERROR_INLINE_SCRIPT_HASHES),
-		);
+		const csp = buildCSP(undefined, [
+			...staticHashes,
+			...ERROR_INLINE_SCRIPT_HASHES,
+		]);
 		return continueWithCSP(request, csp, undefined, rewritePathname);
 	}
 	const nonce = isDevelopment
@@ -132,7 +120,7 @@ function serveWithCSP(
 		: btoa(crypto.randomUUID());
 	const csp = buildCSP(
 		nonce,
-		uniqueHashes(DYNAMIC_ROOT_INLINE_SCRIPT_HASHES, ERROR_INLINE_SCRIPT_HASHES),
+		[...DYNAMIC_ROOT_INLINE_SCRIPT_HASHES, ...ERROR_INLINE_SCRIPT_HASHES],
 		isDevelopment,
 	);
 	return continueWithCSP(request, csp, nonce, rewritePathname);

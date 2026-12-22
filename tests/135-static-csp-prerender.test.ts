@@ -20,7 +20,7 @@ import {
 	ORGANIZATION_STRUCTURED_DATA_SCRIPT,
 	WEBSITE_STRUCTURED_DATA_SCRIPT,
 } from "../lib/csp/inline-scripts";
-import { buildCSP } from "../proxy";
+import { buildCSP } from "../lib/csp/policy";
 import {
 	collectPrerenderArtifacts,
 	extractInlineScriptHashes,

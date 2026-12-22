@@ -9,7 +9,8 @@ import {
 	ERROR_INLINE_SCRIPT_HASHES,
 	STATIC_INLINE_SCRIPT_HASHES,
 } from "../lib/csp/generated-inline-script-hashes";
-import { buildCSP, proxy } from "../proxy";
+import { buildCSP } from "../lib/csp/policy";
+import { proxy } from "../proxy";
 
 describe("download route security", () => {
 	test("allows only canonical GitHub release DMG URLs", () => {
