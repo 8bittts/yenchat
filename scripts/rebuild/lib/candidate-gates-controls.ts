@@ -331,7 +331,13 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		id: "missing-tool",
 		change: "remove the vendored zmx",
 		...remove(`${BIN}/zmx`),
-		expect: { "vendor-audit": ["Bundled app missing binary: zmx"] },
+		expect: {
+			"required-resources": [
+				`[bundled-tools] missing file: ${BIN}/zmx`,
+				listFailure(1),
+			],
+			"vendor-audit": ["Bundled app missing binary: zmx"],
+		},
 	},
 	{
 		id: "changed-tool",
