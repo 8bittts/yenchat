@@ -46,9 +46,13 @@ Run the `AGENTS.md` Required Gates once, as the single RL-04 check, on the final
 Chain the gates with `&&` in one check; never record each gate as its own check, because `eval-phase.sh summary` keeps only the latest result per check ID and a later pass would hide an earlier failure.
 Read the counts from the saved `tmp/skill-telemetry/update-yen-gates.out`, because `eval-phase.sh` deletes a passing check's own log.
 
+`tests/245`, `253` and `256` compare the committed candidate records with this tree.
+A new version, a changed file in `yen-app/` or `yen-terminal/overlays/`, or a new Sparkle package fails them until those records are renewed (`_docs/16-rebuild.md` → From a commit to a candidate ready for signing).
+When they are the only failures, stop and ask the operator which records this release renews; never skip or loosen them.
+
 ### 8d. Stage and Commit
 
-Stage `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts` and `lib/csp/generated-inline-script-hashes.ts` by path; Step 7a already staged the release artifacts. Never `git add .` or `git add -A`.
+Stage `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts` and `lib/csp/generated-inline-script-hashes.ts` by path; Step 7a already staged the release artifacts. Also stage the 4 files of Step 5's app record by path: `rebuild/rows/baseline-yen.jsonl`, `rebuild/captures/baseline-capture.json`, `rebuild/rows/ghostty-baseline.jsonl` and `rebuild/ghostty-baseline-summary.json`. Never `git add .` or `git add -A`.
 
 ```bash
 GIT_AUTHOR_DATE="$release_date" git commit -m "$release_subject"

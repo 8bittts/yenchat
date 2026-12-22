@@ -107,6 +107,7 @@ Run the repo `AGENTS.md` Required Gates, with the full output in a file:
 - The vendored `Config.zig` and `zmx` must exist first; a missing vendor tree is not a verified run, and `YEN_ALLOW_MISSING_VENDOR_TREE` is never set here.
 - A web build that passes locally but fails on Vercel is reproduced with Vercel's build-adapter layout (`_docs/09-quality.md`). Fix the build script; never pin `next` to avoid it.
 - The generated CSP hash manifest is specific to the `next` version, so commit the one the final build writes.
+- A new Sparkle version in the app fails `tests/245`, `253` and `256`, which compare the committed candidate records with this tree; Step 8c of `zip-release.md` says what to do.
 - On a failure, baseline it: stash the update, run the failing gate at HEAD, then pop. The same failure at HEAD is pre-existing; report it and keep the update.
 - A pass at HEAD is a regression: fix the code for the new API first. Only after a genuine fix attempt, hold that one package (`--reject <pkg>`), keep every other update, and name the hold and its failing receipt in the final summary.
 

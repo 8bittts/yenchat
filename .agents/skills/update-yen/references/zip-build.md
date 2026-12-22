@@ -106,6 +106,21 @@ Local mode still runs the same source/build verification path; it only skips cle
 
 **Test locally:** `REPO_ROOT=$HOME/Documents/yenchat; source "$REPO_ROOT/scripts/lib/host-app.sh"; open "$YEN_HOST_APP"`. Always test the host app, never `/Applications/YEN.app`; if the two conflict, run `bash $HOME/Documents/yenchat/yen-terminal/customizations/clear-app-cache.sh`.
 
+### Record the Built App
+
+The Ghostty feature comparison records YEN's version, engine input id, main menu, scripting dictionary and App Intents, and `tests/567` fails in Step 8c when one of them changed since the record.
+Every version bump changes it, so in full mode record the app that this step built:
+
+```bash
+cd $HOME/Documents/yenchat && REPO_ROOT=$PWD && source scripts/lib/host-app.sh
+bun scripts/rebuild/20-baseline-capture.ts --work "$(mktemp -d)" --yen-app "$YEN_HOST_APP"
+bun scripts/rebuild/22-baseline-compare.ts
+```
+
+The capture runs the app's listing commands with a temporary home and opens no window.
+A gap with no judgment fails `22`: put it to the operator as in Layer 4 of `vendor-audit.md`, because YEN lost or changed a Ghostty feature.
+Step 8d commits the 4 files that these commands write.
+
 ## Eval Checks
 
 Run Step 4 through BD-02 on its first execution.
@@ -115,3 +130,4 @@ Run Step 4 through BD-02 on its first execution.
 | BD-01 | `version.json` bumped, format valid | `source $HOME/Documents/yenchat/scripts/lib/version-utils.sh && is_valid_release_version "$(get_version $HOME/Documents/yenchat/public/stable/version.json)"` |
 | BD-02 | Component verification passes, receipt saved for Step 6a | `set -o pipefail; bash $HOME/Documents/yenchat/scripts/03-verify-components.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-components.out` |
 | BD-03 | Build artifacts exist and were built in this run | `REPO_ROOT=$HOME/Documents/yenchat && source "$REPO_ROOT/scripts/lib/host-app.sh" && test "$YEN_HOST_APP/Contents/MacOS/yen" -nt $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-eval-run.id` |
+| BD-04 | The Ghostty feature comparison records this version (full mode only) | `cd $HOME/Documents/yenchat && bun scripts/rebuild/20-baseline-capture.ts --check && bun scripts/rebuild/22-baseline-compare.ts --check` |

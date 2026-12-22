@@ -148,7 +148,16 @@ bun scripts/rebuild/36-upstream-surface.ts --ghostty-repo "$CLONE" --to "$NEW"
 1. Inherited files. Read the upstream diff of each `CHANGE|` line and complete its `TEMPLATE|` line in `rebuild/host/inherited-dispositions.tsv`: `take`, `adapt` or `skip`, the reviewer role and a reason. A skip drops an upstream fix, so it needs the operator.
 2. Surface additions. Each `ADDED|` line is an upstream addition: put it to the operator with the questions above, and record the answer in `rebuild/host/surface-dispositions.tsv` as `adopt`, `opt-out`, `not-applicable` or `pending` (decide later), with a reason. An opt-out also gets its Ghostty Feature Baseline row, and a pending answer its `_docs/todos.md` item.
 3. Removals and changed defaults. Each `REMOVED|` and `CHANGED|` line needs no disposition; read it as Layer 4 evidence for a removed feature or a changed default.
-4. Rerun both commands until each ends with a `RAN|` line, append those two lines to `$AUDIT_LOG`, and stage both dispositions files with the vendor commit.
+4. Port each `take` and `adapt` line of this run by hand, because no tool copies or merges an upstream file into the host.
+   The third field of the file's line in `rebuild/host/inherited-files.tsv` names the host file.
+   - A copy in `yen-app/inherited/`: apply upstream's change to it, in YEN's names, then run `bun scripts/rebuild/53-tracked-host.ts --write`, which writes its derivation again.
+   - A replacement in `yen-terminal/overlays/`: apply the change there.
+   - `engine`: the engine build takes the file from the mirror, so nothing is ported.
+   - A new upstream file: put YEN's copy under `yen-terminal/overlays/macos/`. `53 --check` refuses a file in `yen-app/inherited/` that the list does not name, and `34-inherited-manifest.ts --set` cannot name a file that the old pin does not hold.
+5. Prove each port: `git diff --stat HEAD -- yen-app/inherited yen-terminal/overlays` and `git status --porcelain` must name the host file of every new `take` and `adapt` line.
+   `35` and `verify-audit-layers.sh` read the disposition alone, so both pass a `take` that nobody ported.
+   Append `ports: take=<n> adapt=<n> ported=<n> engine=<n>` to the Layer 4 finding, before its `baseline:` receipt; `ported` and `engine` must sum to the other 2.
+6. Rerun both commands until each ends with a `RAN|` line, append those two lines to `$AUDIT_LOG`, and stage both dispositions files with the vendor commit.
 
 Never pass `--from`: the verifier accepts only the revision that `rebuild/host/inherited-files.tsv` pins.
 `verify-audit-layers.sh` fails a Ghostty audit without both `RAN|` lines, with a `from=` other than that revision, with a `to=` other than the baseline pin, with `findings` other than 0, or with fewer dispositions than changes.
