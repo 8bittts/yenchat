@@ -93,9 +93,8 @@ is_valid_sha256() {
     echo "$value" | grep -Eq '^[0-9a-f]{64}$'
 }
 
-# Fetch the latest published release tag for a GitHub repo. Previously copied
-# byte-identical into the source-build scripts.
-# Usage: LATEST_TAG="$(vendor_fetch_latest_release_tag "$GITHUB_REPO")" || exit 1
+# Print the latest published release tag of a GitHub repo. The caller captures
+# stdout, so a failure states its reason on stderr and returns 1.
 vendor_fetch_latest_release_tag() {
     local repo="$1"
     local -a curl_headers
@@ -116,16 +115,22 @@ vendor_fetch_latest_release_tag() {
 
     if [ "$http_code" != "200" ]; then
         if [ "$http_code" = "403" ]; then
-            echo "ERROR: GitHub API rate limited while fetching latest release"
+            echo "  ERROR: GitHub API rate limited while fetching latest release" >&2
         elif [ -n "$http_code" ]; then
-            echo "ERROR: GitHub API returned HTTP $http_code while fetching latest release"
+            echo "  ERROR: GitHub API returned HTTP $http_code while fetching latest release" >&2
         else
-            echo "ERROR: Could not reach GitHub API while fetching latest release"
+            echo "  ERROR: Could not reach GitHub API while fetching latest release" >&2
         fi
         return 1
     fi
 
-    echo "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tag_name", ""))'
+    local tag
+    tag=$(echo "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tag_name", ""))') || tag=""
+    if [ -z "$tag" ]; then
+        echo "  ERROR: The latest release of $repo names no tag" >&2
+        return 1
+    fi
+    echo "$tag"
 }
 
 # Emit the upstream release date (YYYY-MM-DD) for a tag, or empty on failure.
@@ -307,42 +312,8 @@ vendor_binary() {
     if [ -n "$LATEST_TAG" ]; then
         echo "  Latest release: $LATEST_TAG (provided by caller)"
     else
-        # Fetch latest release tag
         echo "  Fetching latest release..."
-        local RELEASE_RESPONSE
-        local curl_headers
-        curl_headers=(-H "Accept: application/vnd.github+json")
-        if [ -n "${GITHUB_TOKEN:-}" ]; then
-            curl_headers+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-        fi
-
-        RELEASE_RESPONSE=$(curl --retry 3 --retry-delay 1 --max-time 30 --connect-timeout 10 -s -w "\n%{http_code}" \
-            "${curl_headers[@]}" \
-            "https://api.github.com/repos/$GITHUB_REPO/releases/latest" 2>/dev/null || echo "")
-
-        local RELEASE_HTTP
-        local RELEASE_BODY
-        RELEASE_HTTP=$(echo "$RELEASE_RESPONSE" | tail -1)
-        RELEASE_BODY=$(echo "$RELEASE_RESPONSE" | sed '$d')
-
-        if [ "$RELEASE_HTTP" != "200" ]; then
-            if [ "$RELEASE_HTTP" = "403" ]; then
-                echo "  ERROR: GitHub API rate limited while fetching latest release"
-            elif [ -n "$RELEASE_HTTP" ]; then
-                echo "  ERROR: GitHub API returned HTTP $RELEASE_HTTP while fetching latest release"
-            else
-                echo "  ERROR: Could not reach GitHub API while fetching latest release"
-            fi
-            return 1
-        fi
-
-        LATEST_TAG=$(echo "$RELEASE_BODY" | python3 -c "import json,sys; print(json.load(sys.stdin).get('tag_name',''))")
-
-        if [ -z "$LATEST_TAG" ]; then
-            echo "  ERROR: Could not fetch latest release tag"
-            return 1
-        fi
-
+        LATEST_TAG="$(vendor_fetch_latest_release_tag "$GITHUB_REPO")" || return 1
         echo "  Latest release: $LATEST_TAG"
     fi
 
@@ -572,17 +543,17 @@ vendor_binary() {
             break
         fi
 
-        echo "  Installing the $YEN_VENDOR_ARCHITECTURE binary..."
-        mkdir -p "$VENDOR_DIR"
-
-        if ! vendor_install_arm64 "$PRIMARY_SOURCE" "$PRIMARY_OUTPUT_PATH"; then
-            echo "  ERROR: Failed to install $OUTPUT_BINARY_NAME"
+        # Every check below runs on this copy, so a refused binary never
+        # replaces the installed one.
+        local STAGED_BINARY="$TEMP_DIR/staged/$OUTPUT_BINARY_NAME"
+        mkdir "$TEMP_DIR/staged"
+        if ! vendor_install_arm64 "$PRIMARY_SOURCE" "$STAGED_BINARY"; then
             STATUS=1
             break
         fi
 
         local PRIMARY_OUTPUT_SHA256
-        PRIMARY_OUTPUT_SHA256=$(get_sha256 "$PRIMARY_OUTPUT_PATH")
+        PRIMARY_OUTPUT_SHA256=$(get_sha256 "$STAGED_BINARY")
 
         if [ "$OUTPUT_PIN_APPLIES" = true ] && is_valid_sha256 "$BASELINE_PIN_OUTPUT_SHA256"; then
             if [ "$PRIMARY_OUTPUT_SHA256" != "$BASELINE_PIN_OUTPUT_SHA256" ]; then
@@ -597,23 +568,19 @@ vendor_binary() {
             fi
         fi
 
-        # Verify the installed binary is arm64-only BEFORE persisting the
-        # baseline/.version, so a failed run never leaves a baseline asserting
-        # success.
-        if ! assert_arm64_only_binary "$PRIMARY_OUTPUT_PATH"; then
-            echo "  ERROR: output is not an $YEN_VENDOR_ARCHITECTURE-only binary (archs: $(lipo -archs "$PRIMARY_OUTPUT_PATH" 2>/dev/null || echo none))"
-            echo "  $(file "$PRIMARY_OUTPUT_PATH")"
+        if ! assert_arm64_only_binary "$STAGED_BINARY"; then
+            echo "  ERROR: output is not an $YEN_VENDOR_ARCHITECTURE-only binary (archs: $(lipo -archs "$STAGED_BINARY" 2>/dev/null || echo none))"
+            echo "  $(file "$STAGED_BINARY")"
             STATUS=1
             break
         fi
 
-        # Functional liveness test — a vendored CLI that responds to none of the
-        # standard version flags is almost certainly broken (corrupt download,
-        # wrong arch). Fatal by default, run BEFORE the baseline write. Binaries
-        # that macOS kills until re-signing because they were byte-patched
-        # post-download opt out via VENDOR_BINARY_ALLOW_EXEC_FAILURE=1.
+        # A CLI that answers none of the standard version flags is almost
+        # certainly broken (corrupt download, wrong arch). A binary that macOS
+        # kills until it is signed again opts out with
+        # VENDOR_BINARY_ALLOW_EXEC_FAILURE=1.
         local exec_test_output=""
-        if exec_test_output=$("$PRIMARY_OUTPUT_PATH" --version 2>&1) || exec_test_output=$("$PRIMARY_OUTPUT_PATH" -V 2>&1) || exec_test_output=$("$PRIMARY_OUTPUT_PATH" version 2>&1); then
+        if exec_test_output=$("$STAGED_BINARY" --version 2>&1) || exec_test_output=$("$STAGED_BINARY" -V 2>&1) || exec_test_output=$("$STAGED_BINARY" version 2>&1); then
             echo "  Execution test: passed"
         elif [ "${VENDOR_BINARY_ALLOW_EXEC_FAILURE:-0}" = "1" ]; then
             echo "  WARNING: did not respond to --version/-V/version — exec test waived (VENDOR_BINARY_ALLOW_EXEC_FAILURE=1)"
@@ -626,6 +593,13 @@ vendor_binary() {
             break
         fi
 
+        echo "  Installing the $YEN_VENDOR_ARCHITECTURE binary..."
+        mkdir -p "$VENDOR_DIR"
+        if ! vendor_install_arm64 "$STAGED_BINARY" "$PRIMARY_OUTPUT_PATH"; then
+            echo "  ERROR: Failed to install $OUTPUT_BINARY_NAME"
+            STATUS=1
+            break
+        fi
         echo "$LATEST_TAG" > "$VERSION_FILE"
 
         local LAST_SYNC
@@ -714,11 +688,7 @@ vendor_source_build() {
         echo "  Latest release: $LATEST_TAG (from orchestrator)"
     else
         echo "  Fetching latest release..."
-        LATEST_TAG="$(vendor_fetch_latest_release_tag "$GITHUB_REPO")"
-        if [ -z "$LATEST_TAG" ]; then
-            echo "ERROR: Could not fetch latest release tag"
-            return 1
-        fi
+        LATEST_TAG="$(vendor_fetch_latest_release_tag "$GITHUB_REPO")" || return 1
         echo "  Latest release: $LATEST_TAG"
     fi
 
@@ -929,24 +899,23 @@ vendor_source_build() {
             break
         fi
 
-        echo "  Installing the $YEN_VENDOR_ARCHITECTURE binary..."
-        mkdir -p "$VENDOR_DIR"
-        if ! vendor_install_arm64 "$BUILT_BINARY" "$OUTPUT_BINARY"; then
-            echo "ERROR: Failed to install $OUTPUT_BINARY_NAME"
+        # Every check below runs on this copy, so a refused build never replaces
+        # the installed binary.
+        local STAGED_BINARY="$TEMP_DIR/staged/$OUTPUT_BINARY_NAME"
+        mkdir "$TEMP_DIR/staged"
+        if ! vendor_install_arm64 "$BUILT_BINARY" "$STAGED_BINARY"; then
             STATUS=1
             break
         fi
 
-        # Verify the installed binary is arm64-only BEFORE persisting the
-        # baseline/.version (fail-closed).
-        if ! assert_arm64_only_binary "$OUTPUT_BINARY"; then
-            echo "ERROR: output is not an $YEN_VENDOR_ARCHITECTURE-only binary (archs: $(lipo -archs "$OUTPUT_BINARY" 2>/dev/null || echo none))"
-            echo "  $(file "$OUTPUT_BINARY")"
+        if ! assert_arm64_only_binary "$STAGED_BINARY"; then
+            echo "ERROR: output is not an $YEN_VENDOR_ARCHITECTURE-only binary (archs: $(lipo -archs "$STAGED_BINARY" 2>/dev/null || echo none))"
+            echo "  $(file "$STAGED_BINARY")"
             STATUS=1
             break
         fi
         local OUTPUT_SHA256
-        OUTPUT_SHA256=$(get_sha256 "$OUTPUT_BINARY")
+        OUTPUT_SHA256=$(get_sha256 "$STAGED_BINARY")
         echo "  Output SHA256: $OUTPUT_SHA256"
 
         if [ "$OUTPUT_PIN_APPLIES" = true ]; then
@@ -971,10 +940,7 @@ vendor_source_build() {
             fi
         fi
 
-        # Liveness test BEFORE persisting the baseline — a source-built binary
-        # that will not exec means a broken build; fail closed rather than record
-        # a bad baseline.
-        if "$OUTPUT_BINARY" --version >/dev/null 2>&1 || "$OUTPUT_BINARY" -v >/dev/null 2>&1 || "$OUTPUT_BINARY" -V >/dev/null 2>&1 || "$OUTPUT_BINARY" version >/dev/null 2>&1; then
+        if "$STAGED_BINARY" --version >/dev/null 2>&1 || "$STAGED_BINARY" -v >/dev/null 2>&1 || "$STAGED_BINARY" -V >/dev/null 2>&1 || "$STAGED_BINARY" version >/dev/null 2>&1; then
             echo "  Execution test: passed"
         else
             echo "  ERROR: $DISPLAY_NAME did not respond to --version/-v/-V/version after build"
@@ -982,6 +948,13 @@ vendor_source_build() {
             break
         fi
 
+        echo "  Installing the $YEN_VENDOR_ARCHITECTURE binary..."
+        mkdir -p "$VENDOR_DIR"
+        if ! vendor_install_arm64 "$STAGED_BINARY" "$OUTPUT_BINARY"; then
+            echo "  ERROR: Failed to install $OUTPUT_BINARY_NAME"
+            STATUS=1
+            break
+        fi
         echo "$LATEST_TAG" > "$VERSION_FILE"
 
         local LAST_SYNC
