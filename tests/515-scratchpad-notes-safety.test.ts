@@ -1,33 +1,28 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { describe, expect, test } from "bun:test";
 import {
 	chmodSync,
 	lstatSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SwiftProgram } from "./fixtures/swift-program";
 
 // Builds the Scratchpad's own storage and persistence sources around the few
 // controller members they use, and drives them against real files: the notes
 // file is never replaced unless the user edited the text, and a file the
 // Scratchpad could not read is kept.
 
-const scratchpad = join(
-	process.cwd(),
-	"yen-terminal/overlays/macos/Sources/Features/Scratchpad",
-);
-const root = mkdtempSync(join(tmpdir(), "yen-scratchpad-notes-"));
-const binary = join(root, "notes");
-afterAll(() => rmSync(root, { recursive: true, force: true }));
-
-const driver = `
+const scratchpad = "yen-terminal/overlays/macos/Sources/Features/Scratchpad";
+const program = new SwiftProgram(
+	[
+		`${scratchpad}/ScratchpadStorage.swift`,
+		`${scratchpad}/ScratchpadPersistence.swift`,
+	],
+	() => `
 import Foundation
 
 @MainActor
@@ -69,33 +64,12 @@ try MainActor.assumeIsolated {
     }
 }
 print("done")
-`;
-
-beforeAll(() => {
-	const main = join(root, "main.swift");
-	writeFileSync(main, driver);
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			binary,
-			join(scratchpad, "ScratchpadStorage.swift"),
-			join(scratchpad, "ScratchpadPersistence.swift"),
-			main,
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-}, 300_000);
+`,
+);
 
 let next = 0;
 function folder(contents?: string | Uint8Array): string {
-	const dir = join(root, `case-${next++}`);
+	const dir = join(program.root, `case-${next++}`);
 	mkdirSync(dir);
 	if (contents !== undefined) {
 		writeFileSync(join(dir, "scratchpad.txt"), contents);
@@ -104,25 +78,22 @@ function folder(contents?: string | Uint8Array): string {
 }
 
 function drive(dir: string, ...steps: string[]): void {
-	const ran = spawnSync(binary, [join(dir, "scratchpad.txt"), ...steps], {
-		encoding: "utf8",
-	});
-	expect(ran.status, ran.stderr).toBe(0);
-	expect(ran.stdout.trim()).toBe("done");
+	expect(program.run([join(dir, "scratchpad.txt"), ...steps])).toBe("done\n");
 }
 
 const notes = (dir: string) =>
 	readFileSync(join(dir, "scratchpad.txt"), "utf8");
 
 describe("scratchpad notes file", () => {
-	test("an edit is on disk after a close and after a quit", () => {
-		const closed = folder("old");
-		drive(closed, "open", "type=new", "close");
-		expect(notes(closed)).toBe("new");
-		const quit = folder("old");
-		drive(quit, "open", "type=new", "quit");
-		expect(notes(quit)).toBe("new");
-	});
+	test.each(["close", "quit"])(
+		"an edit is on disk after a %s, with no copy beside it",
+		(end) => {
+			const dir = folder("old");
+			drive(dir, "open", "type=new", end);
+			expect(notes(dir)).toBe("new");
+			expect(readdirSync(dir)).toEqual(["scratchpad.txt"]);
+		},
+	);
 
 	test("a close and a quit with no edit leave a change made outside", () => {
 		const dir = folder("old");
@@ -230,11 +201,5 @@ describe("scratchpad notes file", () => {
 		const dir = folder("old");
 		drive(dir, "type=new", "quit");
 		expect(notes(dir)).toBe("old");
-	});
-
-	test("a readable file is never copied aside", () => {
-		const dir = folder("old");
-		drive(dir, "open", "type=new", "quit");
-		expect(readdirSync(dir)).toEqual(["scratchpad.txt"]);
 	});
 });

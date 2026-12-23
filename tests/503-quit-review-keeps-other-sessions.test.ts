@@ -1,8 +1,7 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SwiftProgram } from "./fixtures/swift-program";
 
 // Runs the shipped questions before a quit and before Restart to Update.
 // A quit keeps the sessions of open panes, while closing a window ends them, so
@@ -21,9 +20,6 @@ const viewModel = read(
 		"yen-app/inherited/macos/Sources/Features/Update/UpdateViewModel.swift",
 	),
 );
-const root = mkdtempSync(join(tmpdir(), "yen-quit-review-"));
-const binary = join(root, "review");
-afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /** The source from `from` up to and including the first `to` after it. */
 function part(source: string, from: string, to: string): string {
@@ -36,15 +32,11 @@ function part(source: string, from: string, to: string): string {
 
 // The stand-in class has the header of the real one, so the compiler applies
 // the same actor rules to the shipped methods as in the app.
-const header = delegate.match(/^(?:@.*\n)*class AppDelegate:[^{]*\{/m);
+const header = delegate.match(/^(?:@.*\n)*class AppDelegate:[^{]*\{/m)?.[0];
 
-beforeAll(() => {
-	expect(header).not.toBeNull();
-	const main = join(root, "main.swift");
-	const asks = "    var askBeforeRestart";
-	writeFileSync(
-		main,
-		`
+const program = new SwiftProgram(
+	[],
+	() => `
 import AppKit
 import UserNotifications
 
@@ -126,7 +118,7 @@ final class UpdateController {
     func performFixture(_ action: UpdateAction) {}
     func startCheck(fromMenu: Bool) {}
     func press(_ action: UpdateAction) { perform(action) }
-${controller.includes(asks) ? part(controller, asks, "\n    }\n") : ""}
+${part(controller, "    var askBeforeRestart", "\n    }\n")}
 ${part(controller, "    private func perform(_ action: UpdateAction)", "\n    private func stateChanged(").replace(/\n {4}private func stateChanged\($/, "")}
 }
 
@@ -140,7 +132,7 @@ final class Engine {
 }
 
 protocol YENAppDelegate: AnyObject {}
-${header?.[0]}
+${header}
     static var shared: AppDelegate?
     let updateController = UpdateController()
     let yen = Engine()
@@ -181,7 +173,8 @@ app.updateController.viewModel.state = .installing(.init(
     appcastItem: SUAppcastItem(), retryTerminatingApplication: { installs += 1; Task { @MainActor in quit() } }))
 for step in plan.steps {
     if step == "restart" { app.updateController.press(.restart) } else { quit() }
-    try? await Task.sleep(for: .milliseconds(100))
+    // Many short waits give each step of the answer its turn, also on a loaded Mac.
+    for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(5)) }
 }
 let result: [String: Any] = [
     "asked": BaseTerminalController.asked,
@@ -194,23 +187,7 @@ let result: [String: Any] = [
 ]
 print(String(decoding: try JSONSerialization.data(withJSONObject: result), as: UTF8.self))
 `,
-	);
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			binary,
-			main,
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-}, 300_000);
+);
 
 interface Plan {
 	/** The panes of each window: `busy` dies with YEN, `kept` runs in a session. */
@@ -224,11 +201,7 @@ interface Plan {
 }
 
 function run(plan: Plan) {
-	const ran = spawnSync(binary, [JSON.stringify({ answers: [], ...plan })], {
-		encoding: "utf8",
-	});
-	expect(ran.status, ran.stderr).toBe(0);
-	return JSON.parse(ran.stdout);
+	return JSON.parse(program.run([JSON.stringify({ answers: [], ...plan })]));
 }
 
 describe("reviewing windows before a quit", () => {
