@@ -977,8 +977,12 @@ const INVENTORY: Record<string, Ruling> = {
 	},
 	"IAC-right-click-selection": {
 		...drive("IAC-right-click-selection"),
+		// Copy on Select is on by default, so a click that selected the word would
+		// replace the clipboard just before the person chooses Paste.
 		text: {
-			expected: "That word is selected and the context menu offers Copy.",
+			contract: "Right-click opens the menu and keeps the selection",
+			expected:
+				"No word is selected and the menu offers Paste without Copy; with all the text selected, it stays selected and the menu offers Copy.",
 		},
 	},
 	"IAC-secure-keyboard-entry": {

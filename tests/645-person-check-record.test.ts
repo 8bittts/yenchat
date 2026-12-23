@@ -72,7 +72,11 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"password.session_mark": ["100/100 > 45/83", "100/100 > 0/12"],
 	"password.control_mark": ["100/100 > 100/100", "100/100 > 29/81"],
 	"inspector.height": ["600 > 300 > 600", "600 > 600 > 600"],
-	"click.menu": ["Copy, Paste, Split Right", "Paste, Split Right"],
+	"click.menu": ["Paste, Split Right", "Copy, Paste, Split Right"],
+	"click.kept": [
+		"the same, Copy, Paste, Split Right",
+		"another, Copy, Paste, Split Right",
+	],
 	"tokens.item": [
 		"Token usage today: 1,500 from 2 of 4 sources",
 		"Reading local token usage",

@@ -1045,21 +1045,32 @@ async function rightClick(notes: Notes, copy: Copy): Promise<void> {
 	const selected = () => copy.terminals()[0]?.selected || "nothing";
 	notes.see("click.before", selected());
 	const [x, y, w, h] = at.frame;
-	copy.ax(
-		"click",
-		String(copy.windowId(copy.window().frame)),
-		String(Math.round(x + (16.5 * w) / columns)),
-		String(Math.round(y + ((line + 0.7) * h) / rows)),
-		"right",
-	);
-	const items = () =>
-		copy
-			.tree("AXMenuItem")
-			.map((e) => e.title)
-			.filter(Boolean);
-	await waitFor(() => items().includes("Paste"), 3000, 150);
-	notes.see("click.menu", items().slice(0, 12).join(", ") || "no menu");
+	const menu = async () => {
+		copy.ax(
+			"click",
+			String(copy.windowId(copy.window().frame)),
+			String(Math.round(x + (16.5 * w) / columns)),
+			String(Math.round(y + ((line + 0.7) * h) / rows)),
+			"right",
+		);
+		const items = () =>
+			copy
+				.tree("AXMenuItem")
+				.map((e) => e.title)
+				.filter(Boolean);
+		await waitFor(() => items().includes("Paste"), 3000, 150);
+		return items().slice(0, 12).join(", ") || "no menu";
+	};
+	notes.see("click.menu", await menu());
 	notes.see("click.word", selected());
+	copy.key(KEY.escape);
+	await pause(400);
+	copy.item("Edit", "Select All");
+	await waitFor(() => selected() !== "nothing", 3000, 150);
+	const all = selected();
+	const offered = await menu();
+	const kept = all.includes(word) && selected() === all;
+	notes.see("click.kept", `${kept ? "the same" : "another"}, ${offered}`);
 	copy.key(KEY.escape);
 	await pause(400);
 }

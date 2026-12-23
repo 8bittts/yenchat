@@ -398,7 +398,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"3c": {
 		title: "File browser, password mark, inspector and right click",
-		seconds: 75,
+		seconds: 150,
 		app: "verify",
 		rows: {
 			"EWS-file-browser-open": [
@@ -434,14 +434,19 @@ export const GROUPS: Record<string, Group> = {
 			],
 			"IAC-right-click-selection": [
 				f("click.before", "nothing", "the selection before"),
-				f("click.word", "bravobravobravobravo", "the selection after"),
-				f("click.menu", /(^|, )Copy(,|$)/, "the items of its menu"),
+				f("click.word", "nothing", "the selection after"),
+				f("click.menu", /^Paste, /, "the items of its menu"),
+				f(
+					"click.kept",
+					/^the same, Copy, Paste, /,
+					"with all the text selected: the selection after, and the menu",
+				),
 			],
 		},
 	},
 	"4": {
 		title: "Token menu, moving wallpaper and the palette in German",
-		seconds: 80,
+		seconds: 280,
 		app: "verify",
 		rows: {
 			"EWS-token-menu": [

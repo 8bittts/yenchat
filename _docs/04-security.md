@@ -86,7 +86,7 @@ This table and the next list only the changes with a condition to watch; the pla
 | Cursor style reload | `changeConfig()` in `stream_handler.zig` appends `terminal.setCursorStyle(.default)` | LOW | Keep permanently; upstream moved this guard three times |
 | Runtime padding reload | `self.config = derived;` in `Surface.updateConfig()` | MEDIUM | Uses enum `WindowPaddingBalance` (`!= .false`) and 2-arg `balancePadding` |
 | Selection repaint on release | copy-on-select release block in `Surface.mouseButtonCallback()` | MEDIUM | Retire if upstream adds an equivalent render wakeup |
-| Right-click context-menu selection | `.@"context-menu"` right-click branch | MEDIUM | Self-contained |
+| Right-click context-menu selection | `.@"context-menu"` right-click branch | MEDIUM | Keep: Copy on Select is on by default, so upstream's word selection would replace the clipboard before Paste |
 | Tiered CLI action policy | `src/cli/yen.zig` policy block + `src/cli/help.zig` filter | MEDIUM | Fails closed on block-shape drift |
 | Extra resource provenance URLs | `src/extra/vim.zig`, `src/extra/bash.zig` | LOW | [SAFE] |
 
