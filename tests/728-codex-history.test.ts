@@ -45,6 +45,9 @@ test("Codex history counts compressed rollouts of the days it has not saved", ()
 		const prefix = frame(line(31));
 		const fixtures = {
 			plain: line(17),
+			local: line(17) + line(31),
+			early: line(53, "2026-01-14T23:59:00Z"),
+			late: line(53, "2026-01-15T00:01:00Z") + line(61, "2026-01-15T00:05:00Z"),
 			midnight: frame(
 				line(53, "2026-01-14T23:59:00Z") +
 					line(53, "2026-01-15T00:01:00Z") +
@@ -66,7 +69,21 @@ test("Codex history counts compressed rollouts of the days it has not saved", ()
 				frame(line(91).slice(8)),
 			]),
 		};
-		for (const [name, data] of Object.entries(fixtures))
+		for (const [name, data] of Object.entries({
+			...fixtures,
+			earlyArchive: frame(fixtures.early),
+			twoEarly: frame(
+				line(53, "2026-01-14T09:00:00Z") + line(57, "2026-01-14T11:00:00Z"),
+			),
+			noon: line(53),
+			nine: line(53, "2026-01-14T09:00:00Z"),
+			noonArchive: frame(line(53)),
+			oneFile: frame(
+				fixtures.early + line(57, "2026-01-14T23:59:30Z") + fixtures.late,
+			),
+			damagedEarly: Buffer.concat([frame(fixtures.early), Buffer.from("junk")]),
+			lateArchive: frame(fixtures.late),
+		}))
 			writeFileSync(join(root, name), data);
 		run("/usr/bin/swiftc", [
 			"-module-cache-path",

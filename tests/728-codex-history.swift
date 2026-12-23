@@ -52,8 +52,62 @@ struct CompressedHistoryTest {
         try check("an archive last used before the missing days is not read", at: tomorrow, [40, 0])
         try fm.moveItem(at: parked, to: helper)
 
+        try start([:])
+        for (name, source) in [("rollout-local.jsonl", "local"), ("rollout-local.jsonl.zst", "valid")] {
+            let file = root.appendingPathComponent(name)
+            try fm.copyItem(at: home.appendingPathComponent(source), to: file)
+            try fm.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+        }
+        // The files share 17 tokens. Only the plain file has 31 and only the archive has 23.
+        try check("a rollout with no UUID and its archive count once", [71])
+
         try start(["000000000001.jsonl.zst": "midnight"])
         try check("the day before midnight", [53])
         try check("a request written again after midnight counts once", at: tomorrow, [53, 61])
+
+        for (plain, compressed) in [("early", "lateArchive"), ("late", "earlyArchive")] {
+            let copies = ["000000000001.jsonl": plain, "000000000001.jsonl.zst": compressed]
+            try start(copies)
+            try check("first day wins with \(plain) plain copy", at: tomorrow, [53, 61])
+            try start(copies)
+            try check("save first day with \(plain) plain copy", [53])
+            try check("skip saved request with \(plain) plain copy", at: tomorrow, [53, 61])
+        }
+
+        try start(["000000000001.jsonl": "late", "000000000001.jsonl.zst": "damagedEarly"])
+        try check("a damaged archive contributes no earlier request", [0])
+        try check("a damaged archive cannot suppress a valid request", at: tomorrow, [0, 114])
+        try start(["000000000001.jsonl": "early", "000000000002.jsonl.zst": "lateArchive"])
+        try check("save a different rollout with the same count", [53])
+        try check("different rollouts keep independent requests", at: tomorrow, [53, 114])
+
+        try start(["000000000001.jsonl": "noon", "000000000001.jsonl.zst": "twoEarly"])
+        try check("one count for a later hour", [110])
+        let bins = try index.rhythm(now: now)
+        let wednesday = 3 * 24
+        guard bins[wednesday + 9] == 53, bins[wednesday + 11] == 57, bins[wednesday + 12] == 0 else {
+            print("FAIL earliest hour", bins)
+            exit(1)
+        }
+        print("PASS earliest hour")
+        try start(["000000000001.jsonl": "late", "000000000001.jsonl.zst": "twoEarly"])
+        try check("save two earlier requests", [110])
+        try check("the repeated request need not be the last in another copy", at: tomorrow, [110, 61])
+
+        try start(["000000000001.jsonl": "nine", "000000000001.jsonl.zst": "noonArchive"])
+        try check("one count with a later archive", [53])
+        let other = try index.rhythm(now: now)
+        guard other[wednesday + 9] == 53, other[wednesday + 12] == 0 else {
+            print("FAIL earliest hour in plain file")
+            exit(1)
+        }
+        print("PASS earliest hour in plain file")
+        try start(["000000000001.jsonl.zst": "oneFile"])
+        try check("save two earlier requests from one archive", [110])
+        try check("the repeated request need not be the last in one archive", at: tomorrow, [110, 61])
+        try start(["000000000001.jsonl": "late"])
+        try install("000000000001.jsonl.zst", "earlyArchive", used: now.addingTimeInterval(-43260))
+        try check("save a request in an older copy", [53])
+        try check("a newer copy still shares the earlier request", at: tomorrow, [53, 61])
     }
 }
