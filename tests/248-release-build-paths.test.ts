@@ -731,11 +731,14 @@ mac("the signing phase", () => {
 mac("the fingerprint scan", () => {
 	const scan = (app: string) =>
 		run(["/bin/bash", SCAN, "--app", app, "--gate-mode", "enforce"]);
-	const found = (r: Ran) =>
-		r.out
+	/** The findings of a scan that reached its end; one that stopped says why. */
+	const found = (r: Ran) => {
+		expect(r.out).toContain("RESULT total=");
+		return r.out
 			.split("\n")
 			.filter((l) => l.startsWith("  ! "))
 			.map((l) => l.slice(4));
+	};
 
 	function stripped(): ReturnType<typeof fresh> {
 		const b = fresh();
