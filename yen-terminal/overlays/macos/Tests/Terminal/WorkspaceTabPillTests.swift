@@ -345,6 +345,29 @@ struct WorkspaceTabPillTests {
         try expectCapsuleInLine(of: window)
     }
 
+    /// AppKit's titlebar background draws a line at its lower edge, so YEN hides it.
+    /// AppKit shows it again when the capsule joins an open window.
+    @Test func theUpdateCapsuleBringsNoLineUnderTheTitlebar() async throws {
+        let updates = try #require(AppDelegate.shared?.updateController)
+        defer { updates.viewModel.state = .idle }
+        updates.viewModel.state = .updateAvailable(.init(appcastItem: SUAppcastItem.empty(), reply: { _ in }))
+        let window = try makeTabs(["Atlas"], counts: [1])[0].window
+        defer { window.close() }
+        window.contentView = TerminalViewContainer(terminalContentView: NSView())
+        let background = try #require(window.contentView?.superview?.firstDescendant(withClassName: "NSTitlebarBackgroundView"))
+        for (width, accessories) in [(CGFloat(340), 1), (600, 2), (340, 1), (600, 2)] {
+            window.setContentSize(NSSize(width: width, height: 200))
+            window.orderFront(nil)
+            if width == 340 { window.syncAppearance(.init()) }
+            for _ in 0..<3 {
+                window.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(40))
+            }
+            #expect(window.titlebarAccessoryViewControllers.count == accessories)
+            #expect(background.isHidden, "\(width)")
+        }
+    }
+
     /// The capsule stands in the middle of the titlebar, as the window buttons do, and
     /// starts one button gap after them, its icon 10 pt inside it.
     private func expectCapsuleInLine(of window: NSWindow) throws {

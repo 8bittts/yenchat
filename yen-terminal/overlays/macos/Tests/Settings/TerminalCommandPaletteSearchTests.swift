@@ -25,6 +25,21 @@ struct TerminalCommandPaletteSearchTests {
         #expect(matches("  Verify ", actions) == ["a:tag", "a:subtitle", "a:title", "a:description"])
     }
 
+    /// Return runs the first row, so a row that shows the typed word comes before one
+    /// that only has it as a hidden search word.
+    @Test func aRowThatShowsTheWordComesBeforeAHiddenOne() {
+        let actions = [
+            descriptor(id: "layout", title: "Layout: Bottom Stack", searchTags: ["layout", "split", "workspace"]),
+            descriptor(id: "scratchpad", title: "Toggle Scratchpad", searchTags: ["scratchpad", "notes", "panel"]),
+            descriptor(id: "split", title: "Split Right", searchTags: ["new", "split", "right"]),
+            descriptor(id: "zoom", title: "Zoom Pane", searchTags: ["toggle", "split", "zoom"]),
+        ]
+
+        #expect(matches("split", actions) == ["split", "layout", "zoom"])
+        #expect(matches("pane", actions) == ["zoom", "scratchpad"])
+        #expect(matches("workspace", actions) == ["layout"])
+    }
+
     @Test func theWordsForATabOrWindowTitleFindTheTabRename() {
         let rename = descriptor(
             id: "terminal:rename-tab-title", title: "Rename Tab…", searchTags: TerminalCommandPaletteView.renameTabSearchTags
