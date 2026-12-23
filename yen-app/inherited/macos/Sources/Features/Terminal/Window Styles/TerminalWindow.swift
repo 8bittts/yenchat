@@ -1,7 +1,6 @@
 import AppKit
 import Combine
 import SwiftUI
-import YENKit
 
 /// The base class for all standalone, "normal" terminal windows. This sets the basic
 /// style and configuration of the window based on the app configuration.
@@ -552,11 +551,8 @@ class TerminalWindow: NSWindow {
 
             // We don't need to set blur when using glass
             if !surfaceConfig.backgroundBlur.isGlassStyle,
-               let appDelegate = NSApp.delegate as? AppDelegate,
-               let app = appDelegate.yen.app {
-                yen_set_window_background_blur(
-                    app,
-                    Unmanaged.passUnretained(self).toOpaque())
+               let appDelegate = NSApp.delegate as? AppDelegate {
+                appDelegate.yen.blurBackground(of: self)
             }
         } else {
             isOpaque = true

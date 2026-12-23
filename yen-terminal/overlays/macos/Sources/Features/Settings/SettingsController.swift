@@ -5,7 +5,6 @@ import CoreText
 import ServiceManagement
 import UniformTypeIdentifiers
 import UserNotifications
-import YENKit
 import Translation
 
 /// Native settings panel controller for YEN Terminal.

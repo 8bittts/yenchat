@@ -1,5 +1,4 @@
 import AppKit
-import YENKit
 
 /// `@MainActor` because upstream Ghostty 9886f481 made `Config.keyboardShortcut(for:)`
 /// main-actor-isolated: physical menu shortcuts are now translated through the live

@@ -161,110 +161,6 @@ extension YEN {
             /// applied config will be updated in ``Self.configChange(_:target:v:)``
         }
 
-        func reloadConfig(surface: yen_surface_t, soft: Bool = false) {
-            // Soft updates just call with our existing config
-            if soft {
-                yen_surface_update_config(surface, config.config!)
-                return
-            }
-
-            // Hard or full updates have to reload the full configuration.
-            // NOTE: We never set this on self.config because this is a surface-only
-            // config. We free it after the call.
-            let newConfig = Config(at: configPath)
-            guard newConfig.loaded else {
-                YEN.logger.warning("failed to reload configuration")
-                return
-            }
-
-            yen_surface_update_config(surface, newConfig.config!)
-        }
-
-        /// Request that the given surface is closed. This will trigger the full normal surface close event
-        /// cycle which will call our close surface callback.
-        func requestClose(surface: yen_surface_t) {
-            yen_surface_request_close(surface)
-        }
-
-        func newTab(surface: yen_surface_t) {
-            let action = "new_tab"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                logger.warning("action failed action=\(action, privacy: .public)")
-            }
-        }
-
-        func newWindow(surface: yen_surface_t) {
-            let action = "new_window"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                logger.warning("action failed action=\(action, privacy: .public)")
-            }
-        }
-
-        func split(surface: yen_surface_t, direction: yen_action_split_direction_e) {
-            yen_surface_split(surface, direction)
-        }
-
-        func splitMoveFocus(surface: yen_surface_t, direction: SplitFocusDirection) {
-            yen_surface_split_focus(surface, direction.toNative())
-        }
-
-        func splitResize(surface: yen_surface_t, direction: SplitResizeDirection, amount: UInt16) {
-            yen_surface_split_resize(surface, direction.toNative(), amount)
-        }
-
-        func splitEqualize(surface: yen_surface_t) {
-            yen_surface_split_equalize(surface)
-        }
-
-        func splitToggleZoom(surface: yen_surface_t) {
-            let action = "toggle_split_zoom"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                logger.warning("action failed action=\(action, privacy: .public)")
-            }
-        }
-
-        func toggleFullscreen(surface: yen_surface_t) {
-            let action = "toggle_fullscreen"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                logger.warning("action failed action=\(action, privacy: .public)")
-            }
-        }
-
-        enum FontSizeModification {
-            case increase(Int)
-            case decrease(Int)
-            case reset
-        }
-
-        func changeFontSize(surface: yen_surface_t, _ change: FontSizeModification) {
-            let action: String
-            switch change {
-            case .increase(let amount):
-                action = "increase_font_size:\(amount)"
-            case .decrease(let amount):
-                action = "decrease_font_size:\(amount)"
-            case .reset:
-                action = "reset_font_size"
-            }
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                logger.warning("action failed action=\(action, privacy: .public)")
-            }
-        }
-
-        func toggleTerminalInspector(surface: yen_surface_t) {
-            let action = "inspector:toggle"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                logger.warning("action failed action=\(action, privacy: .public)")
-            }
-        }
-
-        func resetTerminal(surface: yen_surface_t) {
-            let action = "reset"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                logger.warning("action failed action=\(action, privacy: .public)")
-            }
-        }
-
         // MARK: Notifications
 
         // Called when the selected keyboard changes. We have to notify YEN so that
@@ -304,7 +200,7 @@ extension YEN {
             list: Bool
         ) -> yen_clipboard_read_result_e {
             let surfaceView = self.surfaceUserdata(from: userdata)
-            guard let surface = surfaceView.surface else {
+            guard let surface = surfaceView.surfaceModel as? EngineSurface else {
                 return YEN_CLIPBOARD_READ_UNSUPPORTED
             }
 
@@ -336,8 +232,7 @@ extension YEN {
                 return YEN_CLIPBOARD_READ_UNAVAILABLE
             }
 
-            completeClipboardRequest(
-                surface,
+            surface.completeClipboardRequest(
                 contents: contents,
                 available: available,
                 state: state)
@@ -351,9 +246,9 @@ extension YEN {
             request: yen_clipboard_request_e
         ) {
             let surfaceView = self.surfaceUserdata(from: userdata)
-            guard let surface = surfaceView.surface else { return }
+            guard let surface = surfaceView.surfaceModel as? EngineSurface else { return }
             guard let kind = YEN.ClipboardRequest.from(request: request) else {
-                yen_surface_deny_clipboard_request(surface, state)
+                surface.denyClipboardRequest(state)
                 return
             }
             let c = confirm.pointee
@@ -396,76 +291,19 @@ extension YEN {
                 canRemember: c.can_remember,
                 previewImage: previewImage
             ) { surfaceView, confirmed, remember in
-                guard let surface = surfaceView.surface else { return }
+                guard let surface = surfaceView.surfaceModel as? EngineSurface else { return }
                 if confirmed {
-                    completeClipboardRequest(
-                        surface,
+                    surface.completeClipboardRequest(
                         contents: reps,
                         available: avail,
                         state: state,
                         confirmed: true,
                         remember: remember)
                 } else {
-                    yen_surface_deny_clipboard_request(surface, state)
+                    surface.denyClipboardRequest(state)
                 }
             }
             surfaceView.pendingClipboardConfirmation = request
-        }
-
-        private static func completeClipboardRequest(
-            _ surface: yen_surface_t,
-            contents: [YEN.ClipboardContent],
-            available: [String],
-            state: UnsafeMutableRawPointer,
-            confirmed: Bool = false,
-            remember: Bool = false
-        ) {
-            // Copy everything into C memory for the duration of the call.
-            var cStrings: [UnsafeMutablePointer<CChar>] = []
-            var cDatas: [UnsafeMutableRawPointer] = []
-            defer {
-                cStrings.forEach { free($0) }
-                cDatas.forEach { $0.deallocate() }
-            }
-
-            var cContents: [yen_clipboard_content_s] = []
-            for entry in contents {
-                guard let mime = strdup(entry.mime) else { continue }
-                cStrings.append(mime)
-                let buf = UnsafeMutableRawPointer.allocate(
-                    byteCount: max(entry.data.count, 1),
-                    alignment: 1)
-                cDatas.append(buf)
-                entry.data.withUnsafeBytes { src in
-                    if let base = src.baseAddress {
-                        buf.copyMemory(from: base, byteCount: src.count)
-                    }
-                }
-                cContents.append(yen_clipboard_content_s(
-                    mime: mime,
-                    data: buf.assumingMemoryBound(to: CChar.self),
-                    len: entry.data.count))
-            }
-
-            var cAvailable: [UnsafePointer<CChar>] = []
-            for mime in available {
-                guard let str = strdup(mime) else { continue }
-                cStrings.append(str)
-                cAvailable.append(UnsafePointer(str))
-            }
-
-            cContents.withUnsafeBufferPointer { contentsBuf in
-                cAvailable.withUnsafeBufferPointer { availableBuf in
-                    var complete = yen_clipboard_complete_s(
-                        contents: contentsBuf.baseAddress,
-                        contents_len: contentsBuf.count,
-                        available: availableBuf.baseAddress,
-                        available_len: availableBuf.count,
-                        confirmed: confirmed,
-                        remember: remember)
-                    yen_surface_complete_clipboard_request(surface, &complete, state)
-                }
-            }
         }
 
         static func writeClipboard(
@@ -552,9 +390,7 @@ extension YEN {
 
         /// Returns the YENState from the given userdata value.
         static private func appState(fromView view: SurfaceView) -> App? {
-            guard let surface = view.surface else { return nil }
-            guard let app_ud = yen_app_userdata(yen_surface_app(surface)) else { return nil }
-            return Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
+            (view.surfaceModel as? EngineSurface)?.owner
         }
 
         /// Returns the surface view from the userdata.
@@ -991,11 +827,12 @@ extension YEN {
                 guard let surface = target.target.surface else { return }
                 guard let surfaceView = self.surfaceView(from: surface) else { return }
 
+                guard let split = TerminalCommand.Direction(native: direction) else { return }
                 NotificationCenter.default.post(
                     name: Notification.yenNewSplit,
                     object: surfaceView,
                     userInfo: [
-                        "direction": direction,
+                        "direction": split,
                         Notification.NewSurfaceConfigKey: SurfaceConfiguration(from: yen_surface_inherited_config(surface, YEN_SURFACE_CONTEXT_SPLIT)),
                     ]
                 )
@@ -1318,11 +1155,12 @@ extension YEN {
                     // we should make this more accurate later.
                     guard (surfaceView.window?.tabGroup?.windows.count ?? 0) > 1 else { return false }
 
+                    guard let destination = TabDestination(tab) else { return false }
                     NotificationCenter.default.post(
                         name: Notification.yenGotoTab,
                         object: surfaceView,
                         userInfo: [
-                            Notification.GotoTabKey: tab,
+                            Notification.GotoTabKey: destination,
                         ]
                     )
 
@@ -2410,7 +2248,12 @@ extension YEN {
 
             case YEN_TARGET_SURFACE:
                 guard let surface = target.target.surface else { return }
-                yen.reloadConfig(surface: surface, soft: v.soft)
+                let config = v.soft ? yen.config : Config(at: yen.configPath)
+                guard v.soft || config.loaded, let value = config.config else {
+                    YEN.logger.warning("failed to reload configuration")
+                    return
+                }
+                yen_surface_update_config(surface, value)
 
             default:
                 assertionFailure()

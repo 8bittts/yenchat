@@ -1,16 +1,15 @@
 --- a/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift
 +++ b/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift
-@@ -2 +2 @@
+@@ -2 +1,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -30,3 +30,3 @@
+@@ -30,3 +29,3 @@
 -    /// The pasteboard to used for Ghostty selection.
 -    static var ghosttySelection: NSPasteboard = {
 -        NSPasteboard(name: .init("com.mitchellh.ghostty.selection"))
 +    /// The pasteboard to used for YEN selection.
 +    static var yenSelection: NSPasteboard = {
 +        NSPasteboard(name: .init("com.yenchat.yen.selection"))
-@@ -34,0 +35,30 @@
+@@ -34,0 +34,30 @@
 +    private static let directImageFileTypes: [(type: NSPasteboard.PasteboardType, ext: String)] = [
 +        (.png, "png"),
 +        (.init(UTType.gif.identifier), "gif"),
@@ -41,20 +40,20 @@
 +        return NSImage(pasteboard: self) != nil
 +    }
 +
-@@ -38,0 +69 @@
+@@ -38,0 +68 @@
 +    /// - Tries to materialize raw image clipboard contents as a temporary local file path.
-@@ -40 +71,3 @@
+@@ -40 +70,3 @@
 -    func getOpinionatedStringContents() -> String? {
 +    ///
 +    /// Each write also removes the old images in `imageFolder`, so a test passes a folder of its own.
 +    func getOpinionatedStringContents(imageFolder: URL = opinionatedClipboardImageFolder) -> String? {
-@@ -44,2 +77,3 @@
+@@ -44,2 +76,3 @@
 -               fileURL.isFileURL {
 -                return Ghostty.Shell.escape(fileURL.path)
 +               fileURL.isFileURL,
 +               (try? fileURL.checkResourceIsReachable()) == true {
 +                return YEN.Shell.escape(fileURL.path)
-@@ -51 +85,20 @@
+@@ -51 +84,20 @@
 -        guard !strings.isEmpty else {
 +        if !strings.isEmpty {
 +            return strings.joined(separator: " ")
@@ -76,11 +75,11 @@
 +              let bitmap = NSBitmapImageRep(data: tiffData),
 +              let pngData = bitmap.representation(using: .png, properties: [:]),
 +              let path = Self.writeClipboardImageData(pngData, ext: "png", in: folder) else {
-@@ -54 +107,2 @@
+@@ -54 +106,2 @@
 -        return strings.joined(separator: " ")
 +
 +        return YEN.Shell.escape(path)
-@@ -56,0 +111,49 @@
+@@ -56,0 +110,49 @@
 +    private static func pruneStaleOpinionatedClipboardImageFiles(
 +        in folder: URL,
 +        fileManager: FileManager = .default,
@@ -130,32 +129,35 @@
 +        }
 +    }
 +
-@@ -58 +161 @@
+@@ -58 +160 @@
 -    private var ghosttyFileURLs: [URL] {
 +    private var yenFileURLs: [URL] {
-@@ -75 +178 @@
+@@ -75 +177 @@
 -    func ghosttyData(forMime mime: String) -> Data? {
 +    func yenData(forMime mime: String) -> Data? {
-@@ -82 +185 @@
+@@ -82 +184 @@
 -            let urls = ghosttyFileURLs
 +            let urls = yenFileURLs
-@@ -96 +199 @@
+@@ -96 +198 @@
 -    func ghosttyAvailableMimes() -> [String] {
 +    func yenAvailableMimes() -> [String] {
-@@ -135 +238 @@
+@@ -134,19 +235,0 @@
+-
 -    /// The pasteboard for the Ghostty enum type. Returns nil for locations
-+    /// The pasteboard for the YEN enum type. Returns nil for locations
-@@ -137 +240 @@
+-    /// macOS can't serve; callers report those as unsupported.
 -    static func ghostty(_ clipboard: ghostty_clipboard_e) -> NSPasteboard? {
-+    static func yen(_ clipboard: yen_clipboard_e) -> NSPasteboard? {
-@@ -139 +242 @@
+-        switch clipboard {
 -        case GHOSTTY_CLIPBOARD_STANDARD:
-+        case YEN_CLIPBOARD_STANDARD:
-@@ -142,2 +245,2 @@
+-            return Self.general
+-
 -        case GHOSTTY_CLIPBOARD_SELECTION:
 -            return Self.ghosttySelection
-+        case YEN_CLIPBOARD_SELECTION:
-+            return Self.yenSelection
-@@ -145 +248 @@
+-
 -        case GHOSTTY_CLIPBOARD_PRIMARY:
-+        case YEN_CLIPBOARD_PRIMARY:
+-            // macOS has no primary selection.
+-            return nil
+-
+-        default:
+-            return nil
+-        }
+-    }

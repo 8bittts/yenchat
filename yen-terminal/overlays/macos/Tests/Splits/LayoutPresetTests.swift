@@ -115,9 +115,9 @@ struct LayoutPresetTests {
             let focusedNode = try #require(controller.surfaceTree.root?.node(view: focused))
             controller.surfaceTree = SplitTree(root: controller.surfaceTree.root, zoomed: focusedNode)
             var inherited: [YEN.SurfaceConfiguration?] = []
-            let applier = SettingsLayoutApplier(showStatus: { _, _, _, _ in }, makeSurface: { app, config in
+            let applier = SettingsLayoutApplier(showStatus: { _, _, _, _ in }, makeSurface: { factory, config in
                 inherited.append(config)
-                return YEN.SurfaceView(app, baseConfig: self.paneConfig)
+                return factory.make(self.paneConfig)
             })
 
             performUndoableAction(undoManager) {
@@ -140,9 +140,9 @@ struct LayoutPresetTests {
             var created = 0
             let applier = SettingsLayoutApplier(
                 showStatus: { message, _, _, _ in statuses.append(message) },
-                makeSurface: { app, _ in
+                makeSurface: { factory, _ in
                     created += 1
-                    return YEN.SurfaceView(app, baseConfig: self.paneConfig)
+                    return factory.make(self.paneConfig)
                 }
             )
             applier.apply(.singlePane, controller: controller)

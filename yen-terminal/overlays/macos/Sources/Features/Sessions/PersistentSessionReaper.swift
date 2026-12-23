@@ -280,8 +280,8 @@ enum PersistentSessionReaper {
     /// Open a window whose pane has the session's UUID; `PersistentSessions.prepare`
     /// then attaches it to that session.
     @MainActor static func reopen(_ paneID: UUID) {
-        guard let yen = (NSApp.delegate as? AppDelegate)?.yen, let app = yen.app else { return }
-        let view = YEN.SurfaceView(app, baseConfig: nil, uuid: paneID)
+        guard let yen = (NSApp.delegate as? AppDelegate)?.yen, let factory = yen.paneFactory else { return }
+        let view = factory.make(nil, uuid: paneID)
         _ = TerminalController.newWindow(yen, tree: SplitTree(view: view))
     }
 

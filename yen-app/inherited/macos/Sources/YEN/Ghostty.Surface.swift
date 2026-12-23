@@ -1,24 +1,49 @@
+import CoreText
+import Foundation
+import os
 import YENKit
 
 extension YEN {
-    /// Represents a single surface within YEN.
-    ///
-    /// NOTE(mitchellh): This is a work-in-progress class as part of a general refactor
-    /// of our YEN data model. At the time of writing there's still a ton of surface
-    /// functionality that is not encapsulated in this class. It is planned to migrate that
-    /// all over.
-    ///
-    /// Wraps a `yen_surface_t`
     @MainActor
-    final class Surface {
-        /// Nonisolated because `deinit` is nonisolated and must read this to free the surface.
-        nonisolated(unsafe) private let surface: yen_surface_t
+    protocol Surface: AnyObject {
+        var foregroundPID: Int? { get }
+        var ttyName: String? { get }
+        var mouseCaptured: Bool { get }
+        var needsConfirmQuit: Bool { get }
+        var processExited: Bool { get }
+        var hasSelection: Bool { get }
+        var selectedRange: NSRange? { get }
+        var selectionOrigin: CGPoint? { get }
+        var selectedText: String? { get }
+        var textFont: CTFont? { get }
+        func wordAtCursor() -> (text: String, origin: CGPoint)?
+        func contents(visibleOnly: Bool) -> String
+        func inputMethodRect(cellSize: CGSize) -> CGRect
+        func resize(width: UInt32, height: UInt32) -> TerminalGridSize
+        func setDisplayID(_ id: UInt32)
+        func setContentScale(x: Double, y: Double)
+        func setFocused(_ focused: Bool)
+        func setPreedit(_ text: String?)
+        func sendPressure(stage: UInt32, pressure: Double)
+        func sendText(_ text: String)
+        func pasteText(_ text: String)
+        func keyTranslationMods(_ mods: Input.Mods) -> Input.Mods
+        func sendKeyEvent(_ event: Input.KeyEvent)
+        @discardableResult func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool
+        func sendMousePos(_ event: Input.MousePosEvent)
+        func sendMouseScroll(_ event: Input.MouseScrollEvent)
+        func send(_ command: TerminalCommand)
+        func perform(action: String) -> Bool
+        func setVisible(_ visible: Bool)
+        func setDarkMode(_ dark: Bool)
+        func apply(_ config: YEN.Config)
+        func splitConfiguration() -> YEN.SurfaceConfiguration
+    }
 
-        /// Read the underlying C value for this surface. This is unsafe because the value will be
-        /// freed when the Surface class is deinitialized.
-        var unsafeCValue: yen_surface_t {
-            surface
-        }
+    @MainActor
+    final class EngineSurface {
+        /// Deinitialization and synchronous engine callbacks use the immutable handle.
+        nonisolated(unsafe) private let surface: yen_surface_t
 
         /// Initialize from the C structure.
         init(cSurface: yen_surface_t) {
@@ -140,7 +165,7 @@ extension YEN {
         /// The terminal processes this event according to its mouse handling configuration.
         ///
         /// - Parameter event: The mouse button event to send to the terminal
-        func sendMouseButton(_ event: Input.MouseButtonEvent) {
+        @discardableResult func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool {
             yen_surface_mouse_button(
                 surface,
                 event.action.cMouseState,
@@ -191,5 +216,245 @@ extension YEN {
                 yen_surface_binding_action(surface, cString, UInt(len - 1))
             }
         }
+    }
+}
+
+enum TerminalCommand {
+    enum Direction { case up, down, left, right }
+    case newTab, newWindow, toggleFullscreen, toggleInspector, toggleSplitZoom
+    case increaseFontSize(Int), decreaseFontSize(Int), resetFontSize, resetTerminal
+    case split(Direction), focus(YEN.SplitFocusDirection), resize(YEN.SplitResizeDirection, UInt16)
+    case equalize, requestClose
+}
+
+extension YEN.EngineSurface: YEN.Surface {
+    func send(_ command: TerminalCommand) {
+        let action: String
+        switch command {
+        case .newTab: action = "new_tab"
+        case .newWindow: action = "new_window"
+        case .toggleFullscreen: action = "toggle_fullscreen"
+        case .toggleInspector: action = "inspector:toggle"
+        case .toggleSplitZoom: action = "toggle_split_zoom"
+        case .increaseFontSize(let amount): action = "increase_font_size:\(amount)"
+        case .decreaseFontSize(let amount): action = "decrease_font_size:\(amount)"
+        case .resetFontSize: action = "reset_font_size"
+        case .resetTerminal: action = "reset"
+        case .split(let direction):
+            switch direction {
+            case .up: yen_surface_split(surface, YEN_SPLIT_DIRECTION_UP)
+            case .down: yen_surface_split(surface, YEN_SPLIT_DIRECTION_DOWN)
+            case .left: yen_surface_split(surface, YEN_SPLIT_DIRECTION_LEFT)
+            case .right: yen_surface_split(surface, YEN_SPLIT_DIRECTION_RIGHT)
+            }
+            return
+        case .focus(let direction):
+            yen_surface_split_focus(surface, direction.toNative())
+            return
+        case .resize(let direction, let amount):
+            yen_surface_split_resize(surface, direction.toNative(), amount)
+            return
+        case .equalize:
+            yen_surface_split_equalize(surface)
+            return
+        case .requestClose:
+            yen_surface_request_close(surface)
+            return
+        }
+
+        if !perform(action: action) {
+            YEN.logger.warning("action failed action=\(action, privacy: .public)")
+        }
+    }
+
+    func setVisible(_ visible: Bool) {
+        yen_surface_set_occlusion(surface, visible)
+    }
+
+    func setDarkMode(_ dark: Bool) {
+        yen_surface_set_color_scheme(surface, dark ? YEN_COLOR_SCHEME_DARK : YEN_COLOR_SCHEME_LIGHT)
+    }
+
+    func apply(_ config: YEN.Config) {
+        guard let value = config.config else { return }
+        yen_surface_update_config(surface, value)
+    }
+
+    func splitConfiguration() -> YEN.SurfaceConfiguration {
+        YEN.SurfaceConfiguration(from: yen_surface_inherited_config(surface, YEN_SURFACE_CONTEXT_SPLIT))
+    }
+}
+
+extension YEN.EngineSurface {
+    var needsConfirmQuit: Bool {
+        yen_surface_needs_confirm_quit(surface)
+    }
+
+    nonisolated var owner: YEN.App? {
+        guard let data = yen_app_userdata(yen_surface_app(surface)) else { return nil }
+        return Unmanaged<YEN.App>.fromOpaque(data).takeUnretainedValue()
+    }
+
+    nonisolated func denyClipboardRequest(_ state: UnsafeMutableRawPointer) {
+        yen_surface_deny_clipboard_request(surface, state)
+    }
+
+    nonisolated func completeClipboardRequest(
+        contents: [YEN.ClipboardContent],
+        available: [String],
+        state: UnsafeMutableRawPointer,
+        confirmed: Bool = false,
+        remember: Bool = false
+    ) {
+        // Copy everything into C memory for the duration of the call.
+        var cStrings: [UnsafeMutablePointer<CChar>] = []
+        var cDatas: [UnsafeMutableRawPointer] = []
+        defer {
+            cStrings.forEach { free($0) }
+            cDatas.forEach { $0.deallocate() }
+        }
+
+        var cContents: [yen_clipboard_content_s] = []
+        for entry in contents {
+            guard let mime = strdup(entry.mime) else { continue }
+            cStrings.append(mime)
+            let buf = UnsafeMutableRawPointer.allocate(
+                byteCount: max(entry.data.count, 1),
+                alignment: 1)
+            cDatas.append(buf)
+            entry.data.withUnsafeBytes { src in
+                if let base = src.baseAddress {
+                    buf.copyMemory(from: base, byteCount: src.count)
+                }
+            }
+            cContents.append(yen_clipboard_content_s(
+                mime: mime,
+                data: buf.assumingMemoryBound(to: CChar.self),
+                len: entry.data.count))
+        }
+
+        var cAvailable: [UnsafePointer<CChar>] = []
+        for mime in available {
+            guard let str = strdup(mime) else { continue }
+            cStrings.append(str)
+            cAvailable.append(UnsafePointer(str))
+        }
+
+        cContents.withUnsafeBufferPointer { contentsBuf in
+            cAvailable.withUnsafeBufferPointer { availableBuf in
+                var complete = yen_clipboard_complete_s(
+                    contents: contentsBuf.baseAddress,
+                    contents_len: contentsBuf.count,
+                    available: availableBuf.baseAddress,
+                    available_len: availableBuf.count,
+                    confirmed: confirmed,
+                    remember: remember)
+                yen_surface_complete_clipboard_request(surface, &complete, state)
+            }
+        }
+    }
+}
+
+struct TerminalGridSize {
+    let columns: UInt16
+    let rows: UInt16
+}
+
+extension YEN.EngineSurface {
+    var processExited: Bool { yen_surface_process_exited(surface) }
+
+    var inspector: YEN.Inspector? {
+        guard let value = yen_surface_inspector(surface) else { return nil }
+        return YEN.Inspector(cInspector: value)
+    }
+
+    func freeInspector() {
+        yen_inspector_free(surface)
+    }
+
+    func setFocused(_ focused: Bool) {
+        yen_surface_set_focus(surface, focused)
+    }
+
+    func setDisplayID(_ id: UInt32) {
+        yen_surface_set_display_id(surface, id)
+    }
+
+    func setContentScale(x: Double, y: Double) {
+        yen_surface_set_content_scale(surface, x, y)
+    }
+
+    func resize(width: UInt32, height: UInt32) -> TerminalGridSize {
+        yen_surface_set_size(surface, width, height)
+        let size = yen_surface_size(surface)
+        return TerminalGridSize(columns: size.columns, rows: size.rows)
+    }
+
+    func setPreedit(_ text: String?) {
+        guard let text else {
+            yen_surface_preedit(surface, nil, 0)
+            return
+        }
+        text.withCString { yen_surface_preedit(surface, $0, UInt(text.utf8.count)) }
+    }
+
+    func sendPressure(stage: UInt32, pressure: Double) {
+        yen_surface_mouse_pressure(surface, stage, pressure)
+    }
+
+    func sendNativeKey(_ event: yen_input_key_s) -> Bool {
+        yen_surface_key(surface, event)
+    }
+
+    var hasSelection: Bool { yen_surface_has_selection(surface) }
+
+    private func withSelection<T>(_ read: (yen_text_s) -> T) -> T? {
+        var text = yen_text_s()
+        guard yen_surface_read_selection(surface, &text) else { return nil }
+        defer { yen_surface_free_text(surface, &text) }
+        return read(text)
+    }
+
+    var selectedRange: NSRange? {
+        withSelection { NSRange(location: Int($0.offset_start), length: Int($0.offset_len)) }
+    }
+
+    var selectionOrigin: CGPoint? {
+        withSelection { CGPoint(x: $0.tl_px_x, y: $0.tl_px_y) }
+    }
+
+    var selectedText: String? {
+        withSelection { String(cString: $0.text) }
+    }
+
+    func inputMethodRect(cellSize: CGSize) -> CGRect {
+        var x = 0.0, y = 0.0, width = Double(cellSize.width), height = Double(cellSize.height)
+        yen_surface_ime_point(surface, &x, &y, &width, &height)
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    var textFont: CTFont? {
+        guard let raw = yen_surface_quicklook_font(surface) else { return nil }
+        return Unmanaged<CTFont>.fromOpaque(raw).takeRetainedValue()
+    }
+
+    func wordAtCursor() -> (text: String, origin: CGPoint)? {
+        var text = yen_text_s()
+        guard yen_surface_quicklook_word(surface, &text) else { return nil }
+        defer { yen_surface_free_text(surface, &text) }
+        guard text.text_len > 0 else { return nil }
+        return (String(cString: text.text), CGPoint(x: text.tl_px_x, y: text.tl_px_y))
+    }
+
+    func contents(visibleOnly: Bool) -> String {
+        let tag = visibleOnly ? YEN_POINT_VIEWPORT : YEN_POINT_SCREEN
+        let selection = yen_selection_s(
+            top_left: .init(tag: tag, coord: YEN_POINT_COORD_TOP_LEFT, x: 0, y: 0),
+            bottom_right: .init(tag: tag, coord: YEN_POINT_COORD_BOTTOM_RIGHT, x: 0, y: 0),
+            rectangle: false)
+        var text = yen_text_s()
+        guard yen_surface_read_text(surface, selection, &text) else { return "" }
+        defer { yen_surface_free_text(surface, &text) }
+        return String(cString: text.text)
     }
 }

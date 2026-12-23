@@ -1,34 +1,35 @@
 --- a/macos/Sources/Helpers/Fullscreen.swift
 +++ b/macos/Sources/Helpers/Fullscreen.swift
-@@ -2 +2 @@
+@@ -2 +1,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -92 +92 @@
+@@ -92 +91 @@
 -    var isFullscreen: Bool { window.styleMask.contains(.fullScreen) }
 +    var isFullscreen: Bool { window.yenIsEffectivelyFullscreen }
-@@ -101,0 +102,4 @@
+@@ -101,0 +101,4 @@
 +        guard !window.yenIsNativeFullscreenTransitioning else {
 +            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.enter while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
 +            return
 +        }
-@@ -117,0 +122,4 @@
+@@ -117,0 +121,4 @@
 +        guard !window.yenIsNativeFullscreenTransitioning else {
 +            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.exit while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
 +            return
 +        }
-@@ -198 +206 @@
+@@ -198 +205 @@
 -        // lose it (see: https://github.com/ghostty-org/ghostty/issues/6999).
 +        // lose it (see: https://github.com/yen-org/yen/issues/6999).
-@@ -236 +244 @@
+@@ -236 +243 @@
 -        // https://github.com/ghostty-org/ghostty/issues/1996
 +        // https://github.com/yen-org/yen/issues/1996
-@@ -270 +277,0 @@
+@@ -270 +276,0 @@
 -        window.setFrame(window.frameRect(forContentRect: savedState.contentFrame), display: true)
-@@ -289,0 +297,3 @@
+@@ -289,0 +296,3 @@
 +        // The accessories and the toolbar change the frame, so it comes after them.
 +        window.setFrame(YENGeometryClamp.reachable(savedState.frame), display: true)
 +
-@@ -323,0 +334,11 @@
+@@ -321,0 +331,11 @@
++    }
++
 +    /// Fill the display again after it changed, or leave when it is gone.
 +    func refill() {
 +        guard let savedState else { return }
@@ -38,21 +39,19 @@
 +            return
 +        }
 +        window.setFrame(fullscreenFrame(screen), display: true)
-+    }
-+
-@@ -340 +361 @@
+@@ -340 +360 @@
 -            // if a bug is reported to Ghostty we can just advise the user to
 +            // if a bug is reported to YEN we can just advise the user to
-@@ -396 +417 @@
+@@ -396 +416 @@
 -        let contentFrame: NSRect
 +        let frame: NSRect
-@@ -405 +426 @@
+@@ -405 +425 @@
 -            guard let contentView = window.contentView else { return nil }
 +            guard window.contentView != nil else { return nil }
-@@ -410 +431 @@
+@@ -410 +430 @@
 -            self.contentFrame = window.convertToScreen(contentView.frame)
 +            self.frame = window.frame
-@@ -456,2 +477,2 @@
+@@ -456,2 +476,2 @@
 -    static let fullscreenDidEnter = Notification.Name("com.mitchellh.fullscreenDidEnter")
 -    static let fullscreenDidExit = Notification.Name("com.mitchellh.fullscreenDidExit")
 +    static let fullscreenDidEnter = Notification.Name("com.yenchat.fullscreenDidEnter")

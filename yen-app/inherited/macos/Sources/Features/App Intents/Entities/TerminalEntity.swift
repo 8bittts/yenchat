@@ -51,7 +51,7 @@ struct TerminalEntity: AppEntity {
     }
 
     @MainActor
-    var surfaceModel: YEN.Surface? {
+    var surfaceModel: (any YEN.Surface)? {
         surfaceView?.surfaceModel
     }
 

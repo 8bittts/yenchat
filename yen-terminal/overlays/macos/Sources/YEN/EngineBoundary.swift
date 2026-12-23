@@ -1,0 +1,169 @@
+import AppKit
+import YENKit
+#if DEBUG && YEN_VT_DEBUG
+import YenVTDebug
+#endif
+
+extension YEN {
+    static func initialize(count: Int, arguments: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Bool {
+        yen_init(UInt(count), arguments) == YEN_SUCCESS
+    }
+
+    static func runCLIAction() {
+        yen_cli_try_action()
+    }
+
+    #if DEBUG && YEN_VT_DEBUG
+    static func verifyVTStartup() {
+        guard let version = yen_vt_probe() else { fatalError("VT startup check failed") }
+        NSLog("YEN VT startup passed %@", String(cString: version))
+    }
+    #endif
+
+    static var usesRuntimeChecks: Bool {
+        info.mode == YEN_BUILD_MODE_DEBUG || info.mode == YEN_BUILD_MODE_RELEASE_SAFE
+    }
+
+    struct PaneFactory {
+        fileprivate let app: yen_app_t
+
+        @MainActor func make(_ config: SurfaceConfiguration?, uuid: UUID? = nil) -> SurfaceView {
+            SurfaceView(app, baseConfig: config, uuid: uuid)
+        }
+    }
+}
+
+extension YEN.App {
+    var paneFactory: YEN.PaneFactory? { app.map { YEN.PaneFactory(app: $0) } }
+
+    var hasGlobalKeybinds: Bool {
+        guard let app else { return false }
+        return yen_app_has_global_keybinds(app)
+    }
+
+    func handleKeyPress(_ event: NSEvent, bindingsOnly: Bool) -> Bool {
+        guard let app else { return false }
+        var key = event.yenKeyEvent(YEN_ACTION_PRESS)
+        guard bindingsOnly else { return yen_app_key(app, key) }
+        guard let config = config.config else { return false }
+        return (event.characters ?? "").withCString { text in
+            key.text = text
+            return yen_config_key_is_binding(config, key) && yen_app_key(app, key)
+        }
+    }
+
+    func setDarkMode(_ dark: Bool) {
+        guard let app else { return }
+        yen_app_set_color_scheme(app, dark ? YEN_COLOR_SCHEME_DARK : YEN_COLOR_SCHEME_LIGHT)
+    }
+
+    @MainActor func blurBackground(of window: NSWindow) {
+        guard let app else { return }
+        yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
+    }
+}
+
+enum TabDestination {
+    case previous, next, last, number(Int)
+
+    init?(_ tab: yen_action_goto_tab_e) {
+        switch tab {
+        case YEN_GOTO_TAB_PREVIOUS: self = .previous
+        case YEN_GOTO_TAB_NEXT: self = .next
+        case YEN_GOTO_TAB_LAST: self = .last
+        default:
+            guard tab.rawValue > 0 else { return nil }
+            self = .number(Int(tab.rawValue))
+        }
+    }
+
+    func index(count: Int, selected: Int?) -> Int? {
+        guard count > 0 else { return nil }
+        if case .number(let value) = self { return value > 0 ? min(value, count) - 1 : nil }
+        guard let selected, (0..<count).contains(selected) else { return nil }
+        switch self {
+        case .previous: return selected == 0 ? count - 1 : selected - 1
+        case .next: return selected == count - 1 ? 0 : selected + 1
+        case .last: return count - 1
+        case .number: return nil
+        }
+    }
+}
+
+extension TerminalCommand.Direction {
+    init?(native: yen_action_split_direction_e) {
+        switch native {
+        case YEN_SPLIT_DIRECTION_LEFT: self = .left
+        case YEN_SPLIT_DIRECTION_RIGHT: self = .right
+        case YEN_SPLIT_DIRECTION_UP: self = .up
+        case YEN_SPLIT_DIRECTION_DOWN: self = .down
+        default: return nil
+        }
+    }
+}
+
+extension YEN.Config {
+    var canApply: Bool { loaded && config != nil }
+
+    var backgroundImageOpacity: Double {
+        guard let config = self.config else { return 1 }
+        var v: Float = 1
+        let key = "background-image-opacity"
+        _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
+        return Double(v)
+    }
+}
+
+extension QuickTerminalSize {
+    init(from cStruct: yen_config_quick_terminal_size_s) {
+        self.primary = Size(from: cStruct.primary)
+        self.secondary = Size(from: cStruct.secondary)
+    }
+}
+
+extension QuickTerminalSize.Size {
+    init?(from cStruct: yen_quick_terminal_size_s) {
+        switch cStruct.tag {
+        case YEN_QUICK_TERMINAL_SIZE_NONE:
+            return nil
+        case YEN_QUICK_TERMINAL_SIZE_PERCENTAGE:
+            self = .percentage(cStruct.value.percentage)
+        case YEN_QUICK_TERMINAL_SIZE_PIXELS:
+            self = .pixels(cStruct.value.pixels)
+        default:
+            assertionFailure()
+            return nil
+        }
+    }
+}
+
+extension NSColor {
+    /// Create a color from a YEN color.
+    convenience init(yen: yen_config_color_s) {
+        let red = Double(yen.r) / 255
+        let green = Double(yen.g) / 255
+        let blue = Double(yen.b) / 255
+        self.init(red: red, green: green, blue: blue, alpha: 1)
+    }
+}
+
+extension NSPasteboard {
+    /// The pasteboard for the YEN enum type. Returns nil for locations
+    /// macOS can't serve; callers report those as unsupported.
+    static func yen(_ clipboard: yen_clipboard_e) -> NSPasteboard? {
+        switch clipboard {
+        case YEN_CLIPBOARD_STANDARD:
+            return Self.general
+
+        case YEN_CLIPBOARD_SELECTION:
+            return Self.yenSelection
+
+        case YEN_CLIPBOARD_PRIMARY:
+            // macOS has no primary selection.
+            return nil
+
+        default:
+            return nil
+        }
+    }
+}

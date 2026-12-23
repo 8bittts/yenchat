@@ -2,7 +2,6 @@
 
 import AppKit
 import SwiftUI
-import YENKit
 
 extension TerminalCommandPaletteView {
     /// The notice that no update was found, a failure and the later steps have nothing to cancel.

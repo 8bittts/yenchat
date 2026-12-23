@@ -1,5 +1,4 @@
 import Foundation
-import YENKit
 import SwiftUI
 
 extension YEN {
@@ -42,9 +41,7 @@ extension YEN {
         // on supported platforms.
         @Published var focusInstant: ContinuousClock.Instant?
 
-        // Returns sizing information for the surface. This is the raw C
-        // structure because I'm lazy.
-        @Published var surfaceSize: yen_surface_size_s?
+        @Published var surfaceSize: TerminalGridSize?
 
         /// True when the surface is in readonly mode.
         @Published private(set) var readonly: Bool = false
@@ -55,7 +52,7 @@ extension YEN {
         /// A message sent from `yen_surface_t` when a child process exited
         @Published private(set) var childExitedMessage: ChildExitedMessage?
 
-        var surface: yen_surface_t? {
+        var surfaceModel: (any YEN.Surface)? {
             nil
         }
 
@@ -170,9 +167,9 @@ extension YEN.OSSurfaceView {
     }
 
     func navigateSearchToNext() -> Bool {
-        guard let surface = self.surface else { return false }
+        guard let surfaceModel else { return false }
         let action = "navigate_search:next"
-        if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
+        if !surfaceModel.perform(action: action) {
             AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
             return false
         }
@@ -180,9 +177,9 @@ extension YEN.OSSurfaceView {
     }
 
     func navigateSearchToPrevious() -> Bool {
-        guard let surface = self.surface else { return false }
+        guard let surfaceModel else { return false }
         let action = "navigate_search:previous"
-        if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
+        if !surfaceModel.perform(action: action) {
             AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
             return false
         }

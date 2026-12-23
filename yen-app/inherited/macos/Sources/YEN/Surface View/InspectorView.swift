@@ -33,8 +33,7 @@ extension YEN {
                             .focused($inspectorFocus)
                             .focusedValue(\.yenSurfaceView, surfaceView)
                     }, onEqualize: {
-                        guard let surface = surfaceView.surface else { return }
-                        yen.splitEqualize(surface: surface)
+                        surfaceView.surfaceModel?.send(.equalize)
                     })
                 }
             }

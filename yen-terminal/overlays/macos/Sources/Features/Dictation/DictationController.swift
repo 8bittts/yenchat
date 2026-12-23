@@ -5,7 +5,6 @@ import ApplicationServices
 import Carbon
 import ServiceManagement
 import UserNotifications
-import YENKit
 
 enum DictationPreviewPreferences {
     static let liveTranscriptEnabledPreferenceKey = "com.yenchat.yen.dictationLiveTranscriptPreviewEnabled"

@@ -2,7 +2,6 @@
 
 import AppKit
 import SwiftUI
-import YENKit
 
 extension TerminalCommandPaletteView {
     struct SettingsDeepLinkDefinition: Equatable {

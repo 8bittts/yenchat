@@ -1,7 +1,6 @@
 import AppKit
 import Foundation
 import Testing
-import YENKit
 @testable import YEN
 
 private typealias Fixtures = RemoteContractFixtures
@@ -23,8 +22,7 @@ struct RemoteCloseConfirmationTests {
 
     /// The engine's own answer, before YEN's close rule.
     private func engineNeedsConfirm(_ surface: YEN.SurfaceView) -> Bool {
-        guard let handle = surface.surface else { return false }
-        return yen_surface_needs_confirm_quit(handle)
+        surface.surfaceModel?.needsConfirmQuit ?? false
     }
 
     private func waitUntil(_ condition: () -> Bool) async {

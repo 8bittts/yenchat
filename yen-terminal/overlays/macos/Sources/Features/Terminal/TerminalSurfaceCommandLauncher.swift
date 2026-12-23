@@ -1,5 +1,4 @@
 import AppKit
-import YENKit
 
 @MainActor
 enum TerminalSurfaceCommandLauncher {
@@ -128,7 +127,7 @@ enum TerminalSurfaceCommandLauncher {
 
     static func dispatch(
         command: String,
-        to surfaceModel: YEN.Surface,
+        to surfaceModel: any YEN.Surface,
         establishBoundary: Bool = true,
         delay: TimeInterval = dispatchDelay
     ) {

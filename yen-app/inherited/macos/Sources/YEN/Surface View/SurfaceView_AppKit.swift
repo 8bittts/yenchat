@@ -61,15 +61,11 @@ extension YEN {
                         }
                         .switchToLatest()
                         .sink { [weak self] needle in
-                            guard let surface = self?.surface else { return }
-                            let action = "search:\(needle)"
-                            yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8)))
+                            _ = self?.surfaceModel?.perform(action: "search:\(needle)")
                         }
                 } else if oldValue != nil {
                     searchNeedleCancellable = nil
-                    guard let surface = self.surface else { return }
-                    let action = "end_search"
-                    yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8)))
+                    _ = surfaceModel?.perform(action: "end_search")
                 }
             }
         }
@@ -146,44 +142,33 @@ extension YEN {
         // Returns true if quit confirmation is required for this surface to
         // exit safely.
         var needsConfirmQuit: Bool {
-            guard let surface = self.surface else { return false }
-            return RemotePanes.closeNeedsConfirmation(paneID: id, engineNeedsConfirm: yen_surface_needs_confirm_quit(surface))
+            guard let surfaceModel else { return false }
+            return RemotePanes.closeNeedsConfirmation(paneID: id, engineNeedsConfirm: surfaceModel.needsConfirmQuit)
         }
 
         // Returns true if the process in this surface has exited.
         var processExited: Bool {
-            guard let surface = self.surface else { return true }
-            return yen_surface_process_exited(surface)
+            surfaceModel?.processExited ?? true
         }
 
         // Returns the inspector instance for this surface, or nil if the
         // surface has been closed or no inspector is active.
         var inspector: YEN.Inspector? {
-            guard let surface = self.surface else { return nil }
-            guard let cInspector = yen_surface_inspector(surface) else { return nil }
-            return YEN.Inspector(cInspector: cInspector)
+            engineSurface?.inspector
         }
 
         // True if the inspector should be visible
         @Published var inspectorVisible: Bool = false {
             didSet {
                 if oldValue && !inspectorVisible {
-                    guard let surface = self.surface else { return }
-                    yen_inspector_free(surface)
+                    engineSurface?.freeInspector()
                 }
             }
         }
 
-        /// Returns the data model for this surface.
-        ///
-        /// Note: eventually, all surface access will be through this, but presently its in a transition
-        /// state so we're mixing this with direct surface access.
-        private(set) var surfaceModel: YEN.Surface?
+        private var engineSurface: YEN.EngineSurface?
+        override var surfaceModel: (any YEN.Surface)? { engineSurface }
 
-        /// Returns the underlying C value for the surface. See "note" on surfaceModel.
-        override var surface: yen_surface_t? {
-            surfaceModel?.unsafeCValue
-        }
         /// Current scrollbar state, cached here for persistence across rebuilds
         /// of the SwiftUI view hierarchy, for example when changing splits
         var scrollbar: YEN.Action.Scrollbar?
@@ -252,44 +237,10 @@ extension YEN {
 
             // Our cache of screen data
             cachedScreenContents = .init(duration: .milliseconds(500)) { [weak self] in
-                guard let self else { return "" }
-                guard let surface = self.surface else { return "" }
-                var text = yen_text_s()
-                let sel = yen_selection_s(
-                    top_left: yen_point_s(
-                        tag: YEN_POINT_SCREEN,
-                        coord: YEN_POINT_COORD_TOP_LEFT,
-                        x: 0,
-                        y: 0),
-                    bottom_right: yen_point_s(
-                        tag: YEN_POINT_SCREEN,
-                        coord: YEN_POINT_COORD_BOTTOM_RIGHT,
-                        x: 0,
-                        y: 0),
-                    rectangle: false)
-                guard yen_surface_read_text(surface, sel, &text) else { return "" }
-                defer { yen_surface_free_text(surface, &text) }
-                return String(cString: text.text)
+                self?.surfaceModel?.contents(visibleOnly: false) ?? ""
             }
             cachedVisibleContents = .init(duration: .milliseconds(500)) { [weak self] in
-                guard let self else { return "" }
-                guard let surface = self.surface else { return "" }
-                var text = yen_text_s()
-                let sel = yen_selection_s(
-                    top_left: yen_point_s(
-                        tag: YEN_POINT_VIEWPORT,
-                        coord: YEN_POINT_COORD_TOP_LEFT,
-                        x: 0,
-                        y: 0),
-                    bottom_right: yen_point_s(
-                        tag: YEN_POINT_VIEWPORT,
-                        coord: YEN_POINT_COORD_BOTTOM_RIGHT,
-                        x: 0,
-                        y: 0),
-                    rectangle: false)
-                guard yen_surface_read_text(surface, sel, &text) else { return "" }
-                defer { yen_surface_free_text(surface, &text) }
-                return String(cString: text.text)
+                self?.surfaceModel?.contents(visibleOnly: true) ?? ""
             }
 
             // Set a timer to show the ghost emoji after 500ms if no title is set
@@ -399,7 +350,7 @@ extension YEN {
                 self.error = YEN.Error.apiFailed
                 return
             }
-            self.surfaceModel = YEN.Surface(cSurface: surface)
+            self.engineSurface = YEN.EngineSurface(cSurface: surface)
 
             // Setup our tracking area so we get mouse moved events
             updateTrackingAreas()
@@ -450,7 +401,7 @@ extension YEN {
         }
 
         override func focusDidChange(_ focused: Bool) {
-            guard let surface = self.surface else { return }
+            guard let surfaceModel else { return }
             guard self.focused != focused else { return }
             self.focused = focused
 
@@ -461,8 +412,7 @@ extension YEN {
                 suppressLeftMouseUntilRelease = false
             }
 
-            // Notify libyen
-            yen_surface_set_focus(surface, focused)
+            surfaceModel.setFocused(focused)
 
             // Update our secure input state if we are a password input
             if passwordInput {
@@ -498,13 +448,7 @@ extension YEN {
         }
 
         private func setSurfaceSize(width: UInt32, height: UInt32) {
-            guard let surface = self.surface else { return }
-
-            // Update our core surface
-            yen_surface_set_size(surface, width, height)
-
-            // Update our cached size metrics
-            let size = yen_surface_size(surface)
+            guard let size = surfaceModel?.resize(width: width, height: height) else { return }
             DispatchQueue.main.async {
                 // DispatchQueue required since this may be called by SwiftUI off
                 // the main thread and Published changes need to be on the main
@@ -847,9 +791,9 @@ extension YEN {
         /// Give libyen the window's display. If vsync is enabled, its CVDisplayLink takes the
         /// refresh rate from there, and it must not stay on a display that is gone.
         private func updateDisplayID() {
-            guard let surface = self.surface, let window = self.window else { return }
+            guard let surfaceModel, let window = self.window else { return }
             guard let displayID = (window.screen ?? NSScreen.main)?.displayID else { return }
-            yen_surface_set_display_id(surface, displayID)
+            surfaceModel.setDisplayID(displayID)
         }
 
         // MARK: - NSView
@@ -921,13 +865,13 @@ extension YEN {
                 CATransaction.commit()
             }
 
-            guard let surface = self.surface else { return }
+            guard let surfaceModel else { return }
 
             // Detect our X/Y scale factor so we can update our surface
             let fbFrame = self.convertToBacking(self.frame)
             let xScale = fbFrame.size.width / self.frame.size.width
             let yScale = fbFrame.size.height / self.frame.size.height
-            yen_surface_set_content_scale(surface, xScale, yScale)
+            surfaceModel.setContentScale(x: xScale, y: yScale)
 
             // When our scale factor changes, so does our fb size so we send that too
             let scaledSize = self.convertToBacking(contentSize)
@@ -938,9 +882,8 @@ extension YEN {
             // A focus-only click activates the split without sending input to the terminal.
             // mouseUp suppresses the matching release.
             if suppressLeftMouseUntilRelease { return }
-            guard let surface = self.surface else { return }
-            let mods = YEN.yenMods(event.modifierFlags)
-            yen_surface_mouse_button(surface, YEN_MOUSE_PRESS, YEN_MOUSE_LEFT, mods)
+            guard let surfaceModel else { return }
+            surfaceModel.sendMouseButton(.init(action: .press, button: .left, mods: .init(nsFlags: event.modifierFlags)))
         }
 
         override func mouseUp(with event: NSEvent) {
@@ -955,61 +898,40 @@ extension YEN {
             prevPressureStage = 0
 
             // If we have an active surface, report the event
-            guard let surface = self.surface else { return }
-            let mods = YEN.yenMods(event.modifierFlags)
-            yen_surface_mouse_button(surface, YEN_MOUSE_RELEASE, YEN_MOUSE_LEFT, mods)
+            guard let surfaceModel else { return }
+            surfaceModel.sendMouseButton(.init(action: .release, button: .left, mods: .init(nsFlags: event.modifierFlags)))
 
             // Release pressure
-            yen_surface_mouse_pressure(surface, 0, 0)
+            surfaceModel.sendPressure(stage: 0, pressure: 0)
         }
 
         override func otherMouseDown(with event: NSEvent) {
-            guard let surface = self.surface else { return }
-            let mods = YEN.yenMods(event.modifierFlags)
+            guard let surfaceModel else { return }
             let button = YEN.Input.MouseButton(fromNSEventButtonNumber: event.buttonNumber)
-            yen_surface_mouse_button(surface, YEN_MOUSE_PRESS, button.cMouseButton, mods)
+            surfaceModel.sendMouseButton(.init(action: .press, button: button, mods: .init(nsFlags: event.modifierFlags)))
         }
 
         override func otherMouseUp(with event: NSEvent) {
-            guard let surface = self.surface else { return }
-            let mods = YEN.yenMods(event.modifierFlags)
+            guard let surfaceModel else { return }
             let button = YEN.Input.MouseButton(fromNSEventButtonNumber: event.buttonNumber)
-            yen_surface_mouse_button(surface, YEN_MOUSE_RELEASE, button.cMouseButton, mods)
+            surfaceModel.sendMouseButton(.init(action: .release, button: button, mods: .init(nsFlags: event.modifierFlags)))
         }
 
         override func rightMouseDown(with event: NSEvent) {
-            guard let surface = self.surface else { return super.rightMouseDown(with: event) }
-
-            let mods = YEN.yenMods(event.modifierFlags)
-            if yen_surface_mouse_button(
-                surface,
-                YEN_MOUSE_PRESS,
-                YEN_MOUSE_RIGHT,
-                mods
-            ) {
-                // Consumed
+            if surfaceModel?.sendMouseButton(.init(
+                action: .press, button: .right, mods: .init(nsFlags: event.modifierFlags))) == true {
                 return
             }
 
-            // Mouse event not consumed
             super.rightMouseDown(with: event)
         }
 
         override func rightMouseUp(with event: NSEvent) {
-            guard let surface = self.surface else { return super.rightMouseUp(with: event) }
-
-            let mods = YEN.yenMods(event.modifierFlags)
-            if yen_surface_mouse_button(
-                surface,
-                YEN_MOUSE_RELEASE,
-                YEN_MOUSE_RIGHT,
-                mods
-            ) {
-                // Handled
+            if surfaceModel?.sendMouseButton(.init(
+                action: .release, button: .right, mods: .init(nsFlags: event.modifierFlags))) == true {
                 return
             }
 
-            // Mouse event not consumed
             super.rightMouseUp(with: event)
         }
 
@@ -1118,12 +1040,12 @@ extension YEN {
         }
 
         override func pressureChange(with event: NSEvent) {
-            guard let surface = self.surface else { return }
+            guard let surfaceModel else { return }
 
             // Notify YEN first. We do this because this will let YEN handle
             // state setup that we'll need for later pressure handling (such as
             // QuickLook)
-            yen_surface_mouse_pressure(surface, UInt32(event.stage), Double(event.pressure))
+            surfaceModel.sendPressure(stage: UInt32(event.stage), pressure: Double(event.pressure))
 
             // Pressure stage 2 is force click. We only want to execute this on the
             // initial transition to stage 2, and not for any repeated events.
@@ -1138,7 +1060,7 @@ extension YEN {
         }
 
         override func keyDown(with event: NSEvent) {
-            guard let surface = self.surface else {
+            guard let surfaceModel else {
                 self.interpretKeyEvents([event])
                 return
             }
@@ -1147,12 +1069,7 @@ extension YEN {
             if bell { bell = false } // An equal value is published too.
 
             // We need to translate the mods (maybe) to handle configs such as option-as-alt
-            let translationModsYEN = YEN.eventModifierFlags(
-                mods: yen_surface_key_translation_mods(
-                    surface,
-                    YEN.yenMods(event.modifierFlags)
-                )
-            )
+            let translationModsYEN = surfaceModel.keyTranslationMods(.init(nsFlags: event.modifierFlags)).nsFlags
 
             // There are hidden bits set in our event that matter for certain dead keys
             // so we can't use translationModsYEN directly. Instead, we just check
@@ -1390,7 +1307,7 @@ extension YEN {
             }
 
             // Get information about if this is a binding.
-            let bindingFlags = surfaceModel.flatMap { surface in
+            let bindingFlags = engineSurface.flatMap { surface in
                 var yenEvent = event.yenKeyEvent(YEN_ACTION_PRESS)
                 return (event.characters ?? "").withCString { ptr in
                     yenEvent.text = ptr
@@ -1563,7 +1480,7 @@ extension YEN {
             text: String? = nil,
             composing: Bool = false
         ) -> Bool {
-            guard let surface = self.surface else { return false }
+            guard let engineSurface else { return false }
 
             var key_ev = event.yenKeyEvent(action, translationMods: translationEvent?.modifierFlags)
             key_ev.composing = composing
@@ -1571,10 +1488,10 @@ extension YEN {
             if let text = text?.keyEventText {
                 return text.withCString { ptr in
                     key_ev.text = ptr
-                    return yen_surface_key(surface, key_ev)
+                    return engineSurface.sendNativeKey(key_ev)
                 }
             } else {
-                return yen_surface_key(surface, key_ev)
+                return engineSurface.sendNativeKey(key_ev)
             }
         }
 
@@ -1596,7 +1513,7 @@ extension YEN {
             _ action: yen_input_action_e,
             text: String
         ) -> Bool {
-            guard let surface = self.surface else { return false }
+            guard let engineSurface else { return false }
 
             var key_ev = yen_input_key_s()
             key_ev.action = action
@@ -1609,37 +1526,18 @@ extension YEN {
 
             return text.withCString { ptr in
                 key_ev.text = ptr
-                return yen_surface_key(surface, key_ev)
+                return engineSurface.sendNativeKey(key_ev)
             }
         }
 
         override func quickLook(with event: NSEvent) {
-            guard let surface = self.surface else { return super.quickLook(with: event) }
-
-            // Grab the text under the cursor
-            var text = yen_text_s()
-            guard yen_surface_quicklook_word(surface, &text) else { return super.quickLook(with: event) }
-            defer { yen_surface_free_text(surface, &text) }
-            guard text.text_len > 0  else { return super.quickLook(with: event) }
-
-            // If we can get a font then we use the font. This should always work
-            // since we always have a primary font. The only scenario this doesn't
-            // work is if someone is using a non-CoreText build which would be
-            // unofficial.
-            var attributes: [ NSAttributedString.Key: Any ] = [:]
-            if let fontRaw = yen_surface_quicklook_font(surface) {
-                // Memory management here is wonky: yen_surface_quicklook_font
-                // will create a copy of a CTFont, Swift will auto-retain the
-                // unretained value passed into the dict, so we release the original.
-                let font = Unmanaged<CTFont>.fromOpaque(fontRaw)
-                attributes[.font] = font.takeUnretainedValue()
-                font.release()
+            guard let surfaceModel, let word = surfaceModel.wordAtCursor() else {
+                return super.quickLook(with: event)
             }
-
-            // YEN coordinate system is top-left, convert to bottom-left for AppKit
-            let pt = NSPoint(x: text.tl_px_x, y: frame.size.height - text.tl_px_y)
-            let str = NSAttributedString.init(string: String(cString: text.text), attributes: attributes)
-            self.showDefinition(for: str, at: pt)
+            var attributes: [NSAttributedString.Key: Any] = [:]
+            if let font = surfaceModel.textFont { attributes[.font] = font }
+            let pt = NSPoint(x: word.origin.x, y: frame.size.height - word.origin.y)
+            showDefinition(for: NSAttributedString(string: word.text, attributes: attributes), at: pt)
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
@@ -1720,68 +1618,43 @@ extension YEN {
 
         // MARK: Menu Handlers
 
-        @IBAction func copy(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "copy_to_clipboard"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
+        private func performBinding(_ action: String) {
+            guard let surfaceModel else { return }
+            if !surfaceModel.perform(action: action) {
                 AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
             }
+        }
+
+        @IBAction func copy(_ sender: Any?) {
+            performBinding("copy_to_clipboard")
         }
 
         @IBAction func paste(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "paste_from_clipboard"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("paste_from_clipboard")
         }
 
         @IBAction func pasteAsPlainText(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "paste_from_clipboard"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("paste_from_clipboard")
         }
 
         @IBAction func pasteSelection(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "paste_from_selection"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("paste_from_selection")
         }
 
         @IBAction override func selectAll(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "select_all"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("select_all")
         }
 
         @IBAction func find(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "start_search"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("start_search")
         }
 
         @IBAction func selectionForFind(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "search_selection"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("search_selection")
         }
 
         @IBAction func scrollToSelection(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "scroll_to_selection"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("scroll_to_selection")
         }
 
         @IBAction func findNext(_ sender: Any?) {
@@ -1793,63 +1666,39 @@ extension YEN {
         }
 
         @IBAction func findHide(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "end_search"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("end_search")
         }
 
         @IBAction func toggleReadonly(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "toggle_readonly"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("toggle_readonly")
         }
 
         @IBAction func splitRight(_ sender: Any) {
-            guard let surface = self.surface else { return }
-            yen_surface_split(surface, YEN_SPLIT_DIRECTION_RIGHT)
+            surfaceModel?.send(.split(.right))
         }
 
         @IBAction func splitLeft(_ sender: Any) {
-            guard let surface = self.surface else { return }
-            yen_surface_split(surface, YEN_SPLIT_DIRECTION_LEFT)
+            surfaceModel?.send(.split(.left))
         }
 
         @IBAction func splitDown(_ sender: Any) {
-            guard let surface = self.surface else { return }
-            yen_surface_split(surface, YEN_SPLIT_DIRECTION_DOWN)
+            surfaceModel?.send(.split(.down))
         }
 
         @IBAction func splitUp(_ sender: Any) {
-            guard let surface = self.surface else { return }
-            yen_surface_split(surface, YEN_SPLIT_DIRECTION_UP)
+            surfaceModel?.send(.split(.up))
         }
 
         @IBAction func closeSurface(_ sender: Any?) {
-            guard let surface = self.surface else { return }
-            let action = "close_surface"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            performBinding("close_surface")
         }
 
         @objc func resetTerminal(_ sender: Any) {
-            guard let surface = self.surface else { return }
-            let action = "reset"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            surfaceModel?.send(.resetTerminal)
         }
 
         @objc func toggleTerminalInspector(_ sender: Any) {
-            guard let surface = self.surface else { return }
-            let action = "inspector:toggle"
-            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-                AppDelegate.logger.warning("action failed action=\(action, privacy: .public)")
-            }
+            surfaceModel?.send(.toggleInspector)
         }
 
         @IBAction func changeTitle(_ sender: Any) {
@@ -2023,15 +1872,7 @@ extension YEN.SurfaceView: NSTextInputClient {
     }
 
     func selectedRange() -> NSRange {
-        guard let surface = self.surface else { return NSRange() }
-
-        // Get our range from the YEN API. There is a race condition between getting the
-        // range and actually using it since our selection may change but there isn't a good
-        // way I can think of to solve this for AppKit.
-        var text = yen_text_s()
-        guard yen_surface_read_selection(surface, &text) else { return NSRange() }
-        defer { yen_surface_free_text(surface, &text) }
-        return NSRange(location: Int(text.offset_start), length: Int(text.offset_len))
+        surfaceModel?.selectedRange ?? NSRange()
     }
 
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
@@ -2068,36 +1909,10 @@ extension YEN.SurfaceView: NSTextInputClient {
 
     func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? {
         // YEN.logger.warning("pressure substring range=\(range) selectedRange=\(self.selectedRange())")
-        guard let surface = self.surface else { return nil }
-
-        // If the range is empty then we don't need to return anything
-        guard range.length > 0 else { return nil }
-
-        // I used to do a bunch of testing here that the range requested matches the
-        // selection range or contains it but a lot of macOS system behaviors request
-        // bogus ranges I truly don't understand so we just always return the
-        // attributed string containing our selection which is... weird but works?
-
-        // Get our selection text
-        var text = yen_text_s()
-        guard yen_surface_read_selection(surface, &text) else { return nil }
-        defer { yen_surface_free_text(surface, &text) }
-
-        // If we can get a font then we use the font. This should always work
-        // since we always have a primary font. The only scenario this doesn't
-        // work is if someone is using a non-CoreText build which would be
-        // unofficial.
-        var attributes: [ NSAttributedString.Key: Any ] = [:]
-        if let fontRaw = yen_surface_quicklook_font(surface) {
-            // Memory management here is wonky: yen_surface_quicklook_font
-            // will create a copy of a CTFont, Swift will auto-retain the
-            // unretained value passed into the dict, so we release the original.
-            let font = Unmanaged<CTFont>.fromOpaque(fontRaw)
-            attributes[.font] = font.takeUnretainedValue()
-            font.release()
-        }
-
-        return .init(string: String(cString: text.text), attributes: attributes)
+        guard range.length > 0, let surfaceModel, let text = surfaceModel.selectedText else { return nil }
+        var attributes: [NSAttributedString.Key: Any] = [:]
+        if let font = surfaceModel.textFont { attributes[.font] = font }
+        return .init(string: text, attributes: attributes)
     }
 
     func characterIndex(for point: NSPoint) -> Int {
@@ -2105,37 +1920,18 @@ extension YEN.SurfaceView: NSTextInputClient {
     }
 
     func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
-        guard let surface = self.surface else {
+        guard let surfaceModel else {
             return NSRect(x: frame.origin.x, y: frame.origin.y, width: 0, height: 0)
         }
 
-        // YEN will tell us where it thinks an IME keyboard should render.
-        var x: Double = 0
-        var y: Double = 0
-        var width: Double = cellSize.width
-        var height: Double = cellSize.height
-
-        // QuickLook never gives us a matching range to our selection so if we detect
-        // this then we return the top-left selection point rather than the cursor point.
-        // This is hacky but I can't think of a better way to get the right IME vs. QuickLook
-        // point right now. I'm sure I'm missing something fundamental...
-        if range.length > 0 && range != self.selectedRange() {
-            // QuickLook
-            var text = yen_text_s()
-            if yen_surface_read_selection(surface, &text) {
-                // The -2/+2 here is subjective. QuickLook seems to offset the rectangle
-                // a bit and I think these small adjustments make it look more natural.
-                x = text.tl_px_x - 2
-                y = text.tl_px_y + 2
-
-                // Free our text
-                yen_surface_free_text(surface, &text)
-            } else {
-                yen_surface_ime_point(surface, &x, &y, &width, &height)
-            }
+        let rect: CGRect
+        if range.length > 0, range != self.selectedRange(), let origin = surfaceModel.selectionOrigin {
+            rect = CGRect(x: origin.x - 2, y: origin.y + 2, width: cellSize.width, height: cellSize.height)
         } else {
-            yen_surface_ime_point(surface, &x, &y, &width, &height)
+            rect = surfaceModel.inputMethodRect(cellSize: cellSize)
         }
+        var x = rect.origin.x, width = rect.size.width
+        let y = rect.origin.y, height = rect.size.height
         if range.length == 0, width > 0 {
             // This fixes #8493 while speaking
             // My guess is that positive width doesn't make sense
@@ -2223,21 +2019,10 @@ extension YEN.SurfaceView: NSTextInputClient {
 
     /// Sync the preedit state based on the markedText value to libyen
     private func syncPreedit(clearIfNeeded: Bool = true) {
-        guard let surface else { return }
-
         if markedText.length > 0 {
-            let str = markedText.string
-            let len = str.utf8CString.count
-            if len > 0 {
-                markedText.string.withCString { ptr in
-                    // Subtract 1 for the null terminator
-                    yen_surface_preedit(surface, ptr, UInt(len - 1))
-                }
-            }
+            surfaceModel?.setPreedit(markedText.string)
         } else if clearIfNeeded {
-            // If we had marked text before but don't now, we're no longer
-            // in a preedit state so we can clear it.
-            yen_surface_preedit(surface, nil, 0)
+            surfaceModel?.setPreedit(nil)
         }
     }
 
@@ -2294,7 +2079,7 @@ extension YEN.SurfaceView: NSServicesMenuRequestor {
             // validateRequestor is called a LOT and we want to prevent unnecessary
             // performance hits because `yen_surface_has_selection` isn't free.
             if let sendType, sendableRequiresSelection.contains(sendType) {
-                guard let surface, yen_surface_has_selection(surface) else {
+                guard surfaceModel?.hasSelection == true else {
                     return super.validRequestor(forSendType: sendType, returnType: returnType)
                 }
             }
@@ -2309,29 +2094,15 @@ extension YEN.SurfaceView: NSServicesMenuRequestor {
         to pboard: NSPasteboard,
         types: [NSPasteboard.PasteboardType]
     ) -> Bool {
-        guard let surface = self.surface else { return false }
-
-        // Read the selection
-        var text = yen_text_s()
-        guard yen_surface_read_selection(surface, &text) else { return false }
-        defer { yen_surface_free_text(surface, &text) }
-
+        guard let text = surfaceModel?.selectedText else { return false }
         pboard.declareTypes([.string], owner: nil)
-        pboard.setString(String(cString: text.text), forType: .string)
+        pboard.setString(text, forType: .string)
         return true
     }
 
     func readSelection(from pboard: NSPasteboard) -> Bool {
-        guard let surface = self.surface else { return false }
-        guard let str = pboard.getOpinionatedStringContents() else { return false }
-
-        let len = str.utf8CString.count
-        if len == 0 { return true }
-        str.withCString { ptr in
-            // len includes the null terminator so we do len - 1
-            yen_surface_text(surface, ptr, UInt(len - 1))
-        }
-
+        guard let surfaceModel, let str = pboard.getOpinionatedStringContents() else { return false }
+        surfaceModel.sendText(str)
         return true
     }
 }
@@ -2442,15 +2213,8 @@ extension YEN.SurfaceView {
     /// Returns the currently selected text as a string.
     /// This allows assistive technologies to read the selected content.
     override func accessibilitySelectedText() -> String? {
-        guard let surface = self.surface else { return nil }
-
-        // Attempt to read the selection
-        var text = yen_text_s()
-        guard yen_surface_read_selection(surface, &text) else { return nil }
-        defer { yen_surface_free_text(surface, &text) }
-
-        let str = String(cString: text.text)
-        return str.isEmpty ? nil : str
+        guard let text = surfaceModel?.selectedText, !text.isEmpty else { return nil }
+        return text
     }
 
     /// Returns the number of characters in the terminal content.
@@ -2491,18 +2255,9 @@ extension YEN.SurfaceView {
     ///
     /// This provides styling information to assistive technologies.
     override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
-        guard let surface = self.surface else { return nil }
-        guard let plainString = accessibilityString(for: range) else { return nil }
-
+        guard let surfaceModel, let plainString = accessibilityString(for: range) else { return nil }
         var attributes: [NSAttributedString.Key: Any] = [:]
-
-        // Try to get the font from the surface
-        if let fontRaw = yen_surface_quicklook_font(surface) {
-            let font = Unmanaged<CTFont>.fromOpaque(fontRaw)
-            attributes[.font] = font.takeUnretainedValue()
-            font.release()
-        }
-
+        if let font = surfaceModel.textFont { attributes[.font] = font }
         return NSAttributedString(string: plainString, attributes: attributes)
     }
 

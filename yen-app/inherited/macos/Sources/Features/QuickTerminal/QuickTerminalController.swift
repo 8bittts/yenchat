@@ -1,7 +1,6 @@
 import Foundation
 import Cocoa
 import SwiftUI
-import YENKit
 
 /// Controller for the "quick" terminal.
 class QuickTerminalController: BaseTerminalController {
@@ -390,7 +389,7 @@ class QuickTerminalController: BaseTerminalController {
         // tree can be empty if for example we run "exit" in the terminal and force
         // animate out.
         if surfaceTree.isEmpty,
-           let yen_app = yen.app {
+           let factory = yen.paneFactory {
             if let tree = restorationState?.surfaceTree, !tree.isEmpty {
                 surfaceTree = tree
                 let view = tree.first(where: { $0.id.uuidString == restorationState?.focusedSurface }) ?? tree.first!
@@ -408,7 +407,7 @@ class QuickTerminalController: BaseTerminalController {
                 var config = YEN.SurfaceConfiguration()
                 config.environmentVariables["YEN_QUICK_TERMINAL"] = "1"
 
-                let view = YEN.SurfaceView(yen_app, baseConfig: config)
+                let view = factory.make(config)
                 surfaceTree = SplitTree(view: view)
                 focusedSurface = view
             }
@@ -669,8 +668,8 @@ class QuickTerminalController: BaseTerminalController {
         terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: preferredBackgroundColor)
 
         // The window blur has no effect unless the window is visible.
-        if transparent, window.isVisible, !derivedConfig.backgroundBlur.isGlassStyle, let app = yen.app {
-            yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
+        if transparent, window.isVisible, !derivedConfig.backgroundBlur.isGlassStyle {
+            yen.blurBackground(of: window)
         }
     }
 
@@ -696,13 +695,11 @@ class QuickTerminalController: BaseTerminalController {
     }
 
     @IBAction func toggleYENFullScreen(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.toggleFullscreen(surface: surface)
+        focusedSurface?.surfaceModel?.send(.toggleFullscreen)
     }
 
     @IBAction func toggleTerminalInspector(_ sender: Any?) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.toggleTerminalInspector(surface: surface)
+        focusedSurface?.surfaceModel?.send(.toggleInspector)
     }
 
     // MARK: Notifications

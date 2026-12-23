@@ -1526,9 +1526,12 @@ const surfaceView = `${inherited}/YEN/Surface View`;
 
 const panes = new Shipped(() => [
 	`var sent: [UInt32] = []
-func yen_surface_set_display_id(_ surface: Int, _ id: UInt32) { sent.append(id) }
+struct ScreenTarget {
+    func setDisplayID(_ id: UInt32) { sent.append(id) }
+}
 class View {
-    var window: NSWindow?, surface: Int? = 1
+    var window: NSWindow?
+    var surfaceModel: ScreenTarget? = ScreenTarget()
     func viewDidMoveToWindow() {}
 }
 final class SurfaceView: View {
@@ -1713,9 +1716,11 @@ final class Container {
     func yenConfigDidChange(_ config: TerminalConfig, preferredBackgroundColor: NSColor?) { glass = preferredBackgroundColor }
 }
 struct Behavior { let collectionBehavior: NSWindow.CollectionBehavior = [] }
-struct App { let app: Int? = 1; var config = TerminalConfig() }
+struct App {
+    var config = TerminalConfig()
+    func blurBackground(of window: NSWindow) { blurred += 1 }
+}
 struct Style { var isFullscreen = false }
-func yen_set_window_background_blur(_ app: Int, _ window: UnsafeMutableRawPointer) { blurred += 1 }
 var blurred = 0
 extension Double {
     func clamped(to range: ClosedRange<Double>) -> Double { min(max(self, range.lowerBound), range.upperBound) }

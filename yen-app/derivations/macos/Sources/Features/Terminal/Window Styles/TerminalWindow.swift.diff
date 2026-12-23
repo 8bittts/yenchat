@@ -1,45 +1,47 @@
 --- a/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift
 +++ b/macos/Sources/Features/Terminal/Window Styles/TerminalWindow.swift
-@@ -4 +4 @@
+@@ -4 +3,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -35 +35 @@
+@@ -35 +34 @@
 -    /// The configuration derived from the Ghostty config so we don't need to rely on references.
 +    /// The configuration derived from the YEN config so we don't need to rely on references.
-@@ -108 +108 @@
+@@ -108 +107 @@
 -        let config = appDelegate.ghostty.config
 +        let config = appDelegate.yen.config
-@@ -120,0 +121,3 @@
+@@ -120,0 +120,3 @@
 +        // AppKit takes a window without a title bar into full screen only when it asks.
 +        collectionBehavior.insert(.fullScreenPrimary)
 +
-@@ -164 +167 @@
+@@ -164 +166 @@
 -        let stackView = NSStackView()
 +        let stackView = WorkspaceTabAccessory()
-@@ -175 +178 @@
+@@ -175 +177 @@
 -        level = UserDefaults.ghostty.value(forKey: Self.defaultLevelKey) as? NSWindow.Level ?? .normal
 +        level = UserDefaults.yen.value(forKey: Self.defaultLevelKey) as? NSWindow.Level ?? .normal
-@@ -279 +282 @@
+@@ -279 +281 @@
 -    static let tabBarIdentifier: NSUserInterfaceItemIdentifier = .init("_ghosttyTabBar")
 +    static let tabBarIdentifier: NSUserInterfaceItemIdentifier = .init("_yenTabBar")
-@@ -471,2 +473,0 @@
+@@ -471,2 +472,0 @@
 -        // macOS 15 doesn't seem to need to adjust the frame.
 -        //
-@@ -478 +479 @@
+@@ -478 +478 @@
 -        guard #available(macOS 26.0, *), titlebarFont != nil else {
 +        guard titlebarFont != nil else {
-@@ -521 +522 @@
+@@ -521 +521 @@
 -    func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
 +    func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
-@@ -542 +543 @@
+@@ -542 +542 @@
 -        if !styleMask.contains(.fullScreen) &&
 +        if !yenIsEffectivelyFullscreen &&
-@@ -555,2 +556,2 @@
+@@ -554,5 +554,2 @@
+-               let appDelegate = NSApp.delegate as? AppDelegate,
 -               let app = appDelegate.ghostty.app {
 -                ghostty_set_window_background_blur(
-+               let app = appDelegate.yen.app {
-+                yen_set_window_background_blur(
-@@ -574,20 +575 @@
+-                    app,
+-                    Unmanaged.passUnretained(self).toOpaque())
++               let appDelegate = NSApp.delegate as? AppDelegate {
++                appDelegate.yen.blurBackground(of: self)
+@@ -574,20 +571 @@
 -        if let terminalController, !terminalController.surfaceTree.isEmpty {
 -            let surface: Ghostty.SurfaceView?
 -
@@ -61,44 +63,44 @@
 -            }
 -        }
 +        if let color = terminalController?.preferredBackgroundColor { return color }
-@@ -623 +605 @@
+@@ -623 +601 @@
 -        safeOrigin.x = min(max(safeOrigin.x, vf.minX), vf.maxX - frame.width)
 +        safeOrigin.x = max(min(safeOrigin.x, vf.maxX - frame.width), vf.minX)
-@@ -646 +628 @@
+@@ -646 +624 @@
 -        let backgroundBlur: Ghostty.Config.BackgroundBlur
 +        let backgroundBlur: YEN.Config.BackgroundBlur
-@@ -649,2 +631,2 @@
+@@ -649,2 +627,2 @@
 -        let macosWindowButtons: Ghostty.MacOSWindowButtons
 -        let macosTitlebarStyle: Ghostty.Config.MacOSTitlebarStyle
 +        let macosWindowButtons: YEN.MacOSWindowButtons
 +        let macosTitlebarStyle: YEN.Config.MacOSTitlebarStyle
-@@ -663 +645 @@
+@@ -663 +641 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {
-@@ -692 +674 @@
+@@ -692 +670 @@
 -        /// Calculates the top padding based on toolbar visibility and macOS version
 +        /// Calculates the top padding based on toolbar visibility
-@@ -694,5 +676 @@
+@@ -694,5 +672 @@
 -            if #available(macOS 26.0, *) {
 -                return hasToolbar ? 10 : 5
 -            } else {
 -                return hasToolbar ? 9 : 4
 -            }
 +            hasToolbar ? 10 : 5
-@@ -714 +692 @@
+@@ -714 +688 @@
 -                    .help("Reset Split Zoom")
 +                    .help("Reset Pane Zoom")
-@@ -765,3 +743,3 @@
+@@ -765,3 +739,3 @@
 -    private static let closeTabsOnRightMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.closeTabsOnTheRightMenuItem")
 -    private static let changeTitleMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.changeTitleMenuItem")
 -    private static let tabColorSeparatorIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.tabColorSeparator")
 +    private static let closeTabsOnRightMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.closeTabsOnTheRightMenuItem")
 +    private static let changeTitleMenuItemIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.changeTitleMenuItem")
 +    private static let tabColorSeparatorIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.tabColorSeparator")
-@@ -769 +747 @@
+@@ -769 +743 @@
 -    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.mitchellh.ghostty.tabColorPalette")
 +    private static let tabColorPaletteIdentifier = NSUserInterfaceItemIdentifier("com.yenchat.yen.tabColorPalette")
-@@ -829,2 +807,2 @@
+@@ -829,2 +803,2 @@
 -        // Rename Tab...
 -        let changeTitleItem = NSMenuItem(title: "Rename Tab...", action: #selector(TerminalWindow.renameTabFromContextMenu(_:)), keyEquivalent: "")
 +        // Rename Tab…

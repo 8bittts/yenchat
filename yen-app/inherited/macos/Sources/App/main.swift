@@ -1,6 +1,5 @@
 import AppKit
 import Cocoa
-import YENKit
 
 // Initialize YEN global state. We do this once right away because the
 // CLI APIs require it and it lets us ensure it is done immediately for the
@@ -29,7 +28,7 @@ engineArguments.append(nil)
 // The engine retains argv for configuration reloads. AppKit receives the original argv.
 let engineArgv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: engineArguments.count)
 engineArgv.initialize(from: engineArguments, count: engineArguments.count)
-if yen_init(UInt(engineCount), engineArgv) != YEN_SUCCESS {
+if !YEN.initialize(count: engineCount, arguments: engineArgv) {
     YEN.logger.critical("yen_init failed")
 
     // We also write to stderr if this is executed from the CLI or zig run
@@ -52,6 +51,6 @@ if yen_init(UInt(engineCount), engineArgv) != YEN_SUCCESS {
 
 // This will run the CLI action and exit if one was specified. A CLI
 // action is a command starting with a `+`, such as `yen +boo`.
-yen_cli_try_action()
+YEN.runCLIAction()
 
 _ = NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv)

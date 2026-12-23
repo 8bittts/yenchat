@@ -14,7 +14,6 @@ struct RemotePaneIdentity { let displayName: String }
 enum YEN {
     final class App: ObservableObject {
         @Published var config = Config()
-        func splitEqualize(surface: Int) {}
     }
     struct Config {
         enum DragHandle { case never, always }
@@ -25,7 +24,11 @@ enum YEN {
         var unfocusedSplitOpacity = 0.3
     }
     struct ChildExitedMessage { let text: String }
-    struct SurfaceModel { var foregroundPID: Int? }
+    struct SurfaceModel {
+        enum Command { case equalize }
+        var foregroundPID: Int?
+        func send(_ command: Command) {}
+    }
     struct SurfaceSize { let columns: Int }
     static func moveFocus(to surface: SurfaceView) {}
 
@@ -33,7 +36,6 @@ enum YEN {
     final class SurfaceView: NSView, ObservableObject, Codable, Identifiable {
         struct DerivedConfig { var backgroundColor: Color; var backgroundOpacity = 1.0 }
         let id = UUID()
-        let surface: Int? = 1
         @Published var title = "Terminal"
         @Published var pwd: String?
         @Published var focusInstant: ContinuousClock.Instant?

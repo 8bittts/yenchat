@@ -8,6 +8,9 @@ const adapter = new SwiftProgram([], () => {
 		"yen-app/inherited/macos/Sources/YEN/Ghostty.Surface.swift",
 		"utf8",
 	);
+	const implementation = source.slice(
+		source.indexOf("struct TerminalGridSize"),
+	);
 	const members = [
 		"func resize(width: UInt32, height: UInt32) -> TerminalGridSize",
 		"func setPreedit(_ text: String?)",
@@ -15,7 +18,7 @@ const adapter = new SwiftProgram([], () => {
 		"var selectedRange: NSRange?",
 		"var selectionOrigin: CGPoint?",
 		"var selectedText: String?",
-	].map((head) => `${head} ${swiftBlock(source, head)}`);
+	].map((head) => `${head} ${swiftBlock(implementation, head)}`);
 	return `
 import Foundation
 struct TerminalGridSize { let columns, rows:UInt16 }
@@ -78,4 +81,75 @@ test("selection reads preserve empty text, missing selections and offsets and re
 	expect(adapter.run(["selection"]).trim()).toBe(`true true true 0
 台 12 3 14.0 23.0 0
 true 0`);
+});
+
+const clicks = new SwiftProgram([], () => {
+	const source = readFileSync(
+		"yen-app/inherited/macos/Sources/YEN/Surface View/SurfaceView_AppKit.swift",
+		"utf8",
+	);
+	const methods = [
+		"mouseDown",
+		"mouseUp",
+		"rightMouseDown",
+		"rightMouseUp",
+	].map((name) => {
+		const head = `func ${name}(with event: NSEvent)`;
+		return `${name.startsWith("right") ? "override " : ""}${head} ${swiftBlock(source, head)}`;
+	});
+	return `
+struct NSEvent { let modifierFlags = 4 }
+struct ButtonEvent {
+    enum Action { case press, release }
+    enum Button { case left, right }
+    struct Mods { let nsFlags: Int }
+    let action: Action
+    let button: Button
+    let mods: Mods
+}
+class Parent {
+    func rightMouseDown(with event: NSEvent) { print("menu down") }
+    func rightMouseUp(with event: NSEvent) { print("menu up") }
+}
+struct Target {
+    let handled: Bool
+    @discardableResult func sendMouseButton(_ event: ButtonEvent) -> Bool {
+        print(event.action,event.button,event.mods.nsFlags)
+        return handled
+    }
+    func sendPressure(stage: UInt32, pressure: Double) { print("pressure",stage,pressure) }
+}
+final class View: Parent {
+    var surfaceModel:Target?
+    var suppressLeftMouseUntilRelease = true
+    var prevPressureStage = 1
+    ${methods.join("\n")}
+}
+let view = View()
+let event = NSEvent()
+view.surfaceModel = Target(handled:true)
+for _ in 0..<2 {
+    view.mouseDown(with:event)
+    view.mouseUp(with:event)
+}
+for target in [Target(handled:true), Target(handled:false), nil] {
+    view.surfaceModel = target
+    view.rightMouseDown(with:event)
+    view.rightMouseUp(with:event)
+}
+`;
+});
+
+test("a focus click sends no buttons, releases clear pressure and unhandled right clicks reach AppKit", () => {
+	expect(clicks.run([]).trim()).toBe(`press left 4
+release left 4
+pressure 0 0.0
+press right 4
+release right 4
+press right 4
+menu down
+release right 4
+menu up
+menu down
+menu up`);
 });

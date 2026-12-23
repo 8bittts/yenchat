@@ -769,7 +769,7 @@ describe("the base that a person trusts once", () => {
 describe("the guest scripts against stand-ins", () => {
 	test("a pane counts once its shell ran a command in the pane's own folder", () => {
 		const c = clone({
-			open: `cd "$3" && printf 'exit\\n' | ZDOTDIR="$HOME" TERM=xterm-yen YEN_VERSION=2.000 /bin/zsh -i > "@ROOT/zsh.txt" 2>&1; exit 0`,
+			open: `cd "$3" && printf 'exit\\n' | ZDOTDIR="$HOME" TERM=xterm-yen YEN_VERSION=2.000 /usr/bin/perl -MPOSIX -e 'defined POSIX::setsid() or die $!; exec @ARGV' /bin/zsh -i > "@ROOT/zsh.txt" 2>&1; exit 0`,
 		});
 		expect(c.sh(rehearsalHomeScript()).markers.marker).toBe("rh-home");
 		const good = c.sh(paneScript("new"));

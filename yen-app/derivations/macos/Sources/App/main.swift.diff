@@ -1,12 +1,11 @@
 --- a/macos/Sources/App/main.swift
 +++ b/macos/Sources/App/main.swift
-@@ -3 +3 @@
+@@ -3 +2,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -5 +5 @@
+@@ -5 +4 @@
 -// Initialize Ghostty global state. We do this once right away because the
 +// Initialize YEN global state. We do this once right away because the
-@@ -8,2 +8,26 @@
+@@ -8,2 +7,26 @@
 -if ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) != GHOSTTY_SUCCESS {
 -    Ghostty.logger.critical("ghostty_init failed")
 +let arguments = CommandLine.arguments
@@ -33,19 +32,19 @@
 +// The engine retains argv for configuration reloads. AppKit receives the original argv.
 +let engineArgv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: engineArguments.count)
 +engineArgv.initialize(from: engineArguments, count: engineArguments.count)
-+if yen_init(UInt(engineCount), engineArgv) != YEN_SUCCESS {
++if !YEN.initialize(count: engineCount, arguments: engineArgv) {
 +    YEN.logger.critical("yen_init failed")
-@@ -12 +36 @@
+@@ -12 +35 @@
 -    switch Ghostty.launchSource {
 +    switch YEN.launchSource {
-@@ -16 +40 @@
+@@ -16 +39 @@
 -            "Ghostty failed to initialize! If you're executing Ghostty from the command line\n" +
 +            "YEN failed to initialize! If you're executing YEN from the command line\n" +
-@@ -19 +43 @@
+@@ -19 +42 @@
 -            "View all available actions by running `ghostty +help`.\n")
 +            "View all available actions by running `yen +help`.\n")
-@@ -30,2 +54,2 @@
+@@ -30,2 +53,2 @@
 -// action is a command starting with a `+`, such as `ghostty +boo`.
 -ghostty_cli_try_action()
 +// action is a command starting with a `+`, such as `yen +boo`.
-+yen_cli_try_action()
++YEN.runCLIAction()

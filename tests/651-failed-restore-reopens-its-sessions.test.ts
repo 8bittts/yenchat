@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
+import { reaperApp } from "./fixtures/reaper-app";
 
 // Restoring a window creates its panes one by one, and each pane attaches to
 // its session and names this process as its owner. When the restore fails after
@@ -78,17 +79,7 @@ struct FakeApp {
 var NSApp = FakeApp()
 
 func isRunningUnderXCTest() -> Bool { false }
-enum YEN {
-    struct SurfaceConfiguration {
-        var environmentVariables: [String: String] = [:]
-        var command: String?
-    }
-    final class App { let app: Int? = 1 }
-    final class SurfaceView {
-        let id: UUID
-        init(_ app: Int, baseConfig: SurfaceConfiguration?, uuid: UUID) { id = uuid }
-    }
-}
+${reaperApp}
 struct SplitTree { let view: YEN.SurfaceView }
 final class AppDelegate { let yen = YEN.App() }
 class BaseTerminalController { var surfaceTree: [YEN.SurfaceView] = [] }
@@ -116,7 +107,7 @@ ${records()}
         switch CommandLine.arguments[1] {
         case "window":
             let controller = TerminalController()
-            controller.surfaceTree = [.init(1, baseConfig: nil, uuid: pane)]
+            controller.surfaceTree = [.init(id: pane)]
             NSApp.windows = [.init(windowController: controller)]
         case "closed": PersistentSessions.paneLeftTree(pane, undoExpiration: .seconds(600))
         case "ending":

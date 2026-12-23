@@ -4,10 +4,6 @@ import SwiftUI
 import UserNotifications
 import OSLog
 import Sparkle
-import YENKit
-#if DEBUG && YEN_VT_DEBUG
-import YenVTDebug
-#endif
 
 /// The native suite runs only Debug builds, so a Release build is never its host.
 func isRunningUnderXCTest() -> Bool {
@@ -278,8 +274,7 @@ class AppDelegate: NSObject,
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG && YEN_VT_DEBUG
-        guard let version = yen_vt_probe() else { fatalError("VT startup check failed") }
-        NSLog("YEN VT startup passed %@", String(cString: version))
+        YEN.verifyVTStartup()
         #endif
         if !isRunningUnderXCTest() { PersistentSessions.secureUserFolders() }
         // End persistent sessions no pane holds any more, after restore settles.
@@ -380,15 +375,7 @@ class AppDelegate: NSObject,
         ) { [weak self] _, change in
             guard let self else { return }
             guard let appearance = change.newValue else { return }
-            guard let app = self.yen.app else { return }
-            let scheme: yen_color_scheme_e
-            if (appearance.isDark) {
-                scheme = YEN_COLOR_SCHEME_DARK
-            } else {
-                scheme = YEN_COLOR_SCHEME_LIGHT
-            }
-
-            yen_app_set_color_scheme(app, scheme)
+            self.yen.setDarkMode(appearance.isDark)
         }
 
         // Only an open menu shows its images, and the first lookup of each symbol is slow.
@@ -979,26 +966,7 @@ class AppDelegate: NSObject,
         // because we let it capture and propagate.
         guard NSApp.mainWindow == nil else { return event }
 
-        // If this event as-is would result in a key binding then we send it.
-        if let app = yen.app, let config = yen.config.config {
-            var yenEvent = event.yenKeyEvent(YEN_ACTION_PRESS)
-            let match = (event.characters ?? "").withCString { ptr in
-                yenEvent.text = ptr
-                if !yen_config_key_is_binding(config, yenEvent) {
-                    return false
-                }
-
-                return yen_app_key(app, yenEvent)
-            }
-
-            // If the key was handled by YEN we stop the event chain. If
-            // the key wasn't handled then we let it fall through and continue
-            // processing. This is important because some bindings may have no
-            // affect at this scope.
-            if match {
-                return nil
-            }
-        }
+        if yen.handleKeyPress(event, bindingsOnly: true) { return nil }
 
         // If this event would be handled by our menu then we do nothing.
         if let mainMenu = NSApp.mainMenu,
@@ -1006,14 +974,7 @@ class AppDelegate: NSObject,
             return nil
         }
 
-        // If we reach this point then we try to process the key event
-        // through the YEN key mechanism.
-
-        // YEN must be loaded
-        guard let yen = self.yen.app else { return event }
-
-        // Build our event input and call yen
-        if (yen_app_key(yen, event.yenKeyEvent(YEN_ACTION_PRESS))) {
+        if yen.handleKeyPress(event, bindingsOnly: false) {
             // The key was used so we want to stop it from going to our Mac app
             YEN.logger.debug("local key event handled event=\(event)")
             return nil
@@ -1174,8 +1135,7 @@ class AppDelegate: NSObject,
 
     /// Whether the loaded config has a `global:` keybind.
     var configHasGlobalKeybinds: Bool {
-        guard let app = yen.app else { return false }
-        return yen_app_has_global_keybinds(app)
+        yen.hasGlobalKeybinds
     }
 
     /// Install the global event tap when the config has a `global:` keybind and

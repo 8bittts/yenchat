@@ -2,7 +2,6 @@ import Foundation
 import Cocoa
 import SwiftUI
 import Combine
-import YENKit
 
 /// A classic, tabbed terminal experience.
 class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Controller {
@@ -1252,8 +1251,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     // Shows the "+" button in the tab bar, responds to that click.
     override func newWindowForTab(_ sender: Any?) {
         // Trigger the yen core event logic for a new tab.
-        guard let surface = self.focusedSurface?.surface else { return }
-        yen.newTab(surface: surface)
+        self.focusedSurface?.surfaceModel?.send(.newTab)
     }
 
     // MARK: NSWindowDelegate
@@ -1330,13 +1328,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     // MARK: First Responder
 
     @IBAction func newWindow(_ sender: Any?) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.newWindow(surface: surface)
+        focusedSurface?.surfaceModel?.send(.newWindow)
     }
 
     @IBAction func newTab(_ sender: Any?) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.newTab(surface: surface)
+        focusedSurface?.surfaceModel?.send(.newTab)
     }
 
     @IBAction func closeTab(_ sender: Any?) {
@@ -1518,13 +1514,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     }
 
     @IBAction func toggleYENFullScreen(_ sender: Any?) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.toggleFullscreen(surface: surface)
+        focusedSurface?.surfaceModel?.send(.toggleFullscreen)
     }
 
     @IBAction func toggleTerminalInspector(_ sender: Any?) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.toggleTerminalInspector(surface: surface)
+        focusedSurface?.surfaceModel?.send(.toggleInspector)
     }
 
     // MARK: - Notifications
@@ -1604,49 +1598,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         guard target == self.focusedSurface else { return }
         guard let window = self.window else { return }
 
-        // Get the tab index from the notification
-        guard let tabEnumAny = notification.userInfo?[YEN.Notification.GotoTabKey] else { return }
-        guard let tabEnum = tabEnumAny as? yen_action_goto_tab_e else { return }
-        let tabIndex: Int32 = tabEnum.rawValue
-
-        guard let windowController = window.windowController else { return }
-        guard let tabGroup = windowController.window?.tabGroup else { return }
+        guard let destination = notification.userInfo?[YEN.Notification.GotoTabKey] as? TabDestination,
+              let tabGroup = window.windowController?.window?.tabGroup else { return }
         let tabbedWindows = tabGroup.windows
-
-        // This will be the index we want to actual go to
-        let finalIndex: Int
-
-        // An index that is invalid is used to signal some special values.
-        if tabIndex <= 0 {
-            guard let selectedWindow = tabGroup.selectedWindow else { return }
-            guard let selectedIndex = tabbedWindows.firstIndex(where: { $0 == selectedWindow }) else { return }
-
-            if tabIndex == YEN_GOTO_TAB_PREVIOUS.rawValue {
-                if selectedIndex == 0 {
-                    finalIndex = tabbedWindows.count - 1
-                } else {
-                    finalIndex = selectedIndex - 1
-                }
-            } else if tabIndex == YEN_GOTO_TAB_NEXT.rawValue {
-                if selectedIndex == tabbedWindows.count - 1 {
-                    finalIndex = 0
-                } else {
-                    finalIndex = selectedIndex + 1
-                }
-            } else if tabIndex == YEN_GOTO_TAB_LAST.rawValue {
-                finalIndex = tabbedWindows.count - 1
-            } else {
-                return
-            }
-        } else {
-            // The configured value is 1-indexed.
-            guard tabIndex >= 1 else { return }
-
-            // If our index is outside our boundary then we use the max
-            finalIndex = min(Int(tabIndex - 1), tabbedWindows.count - 1)
-        }
-
-        guard finalIndex >= 0 else { return }
+        let selected = tabGroup.selectedWindow.flatMap { tabbedWindows.firstIndex(of: $0) }
+        guard let finalIndex = destination.index(count: tabbedWindows.count, selected: selected) else { return }
         let targetWindow = tabbedWindows[finalIndex]
         targetWindow.makeKeyAndOrderFront(nil)
     }

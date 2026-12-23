@@ -11,6 +11,7 @@ import {
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { reaperApp } from "./fixtures/reaper-app";
 
 // The reaper sweeps every 10 minutes for as long as the app runs. While a
 // window holds every session there is nothing to reap, so the sweep must not
@@ -37,17 +38,7 @@ const DRIVER = `
 import AppKit
 
 func isRunningUnderXCTest() -> Bool { false }
-enum YEN {
-    struct SurfaceConfiguration {
-        var environmentVariables: [String: String] = [:]
-        var command: String?
-    }
-    final class App { var app: Int? }
-    final class SurfaceView {
-        let id: UUID
-        init(_ app: Int, baseConfig: SurfaceConfiguration?, uuid: UUID) { id = uuid }
-    }
-}
+${reaperApp}
 struct SplitTree { let view: YEN.SurfaceView }
 final class AppDelegate: NSObject, NSApplicationDelegate { let yen = YEN.App() }
 class BaseTerminalController: NSWindowController { var surfaceTree: [YEN.SurfaceView] = [] }

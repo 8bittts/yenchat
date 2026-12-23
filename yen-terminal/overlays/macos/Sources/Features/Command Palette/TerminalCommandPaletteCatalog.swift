@@ -2,7 +2,6 @@
 
 import AppKit
 import SwiftUI
-import YENKit
 
 extension TerminalCommandPaletteView {
     /// All commands available in the command palette.

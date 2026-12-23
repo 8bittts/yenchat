@@ -5,7 +5,7 @@
 +    var surfaceView: YEN.SurfaceView? {
 @@ -54 +54 @@
 -    var surfaceModel: Ghostty.Surface? {
-+    var surfaceModel: YEN.Surface? {
++    var surfaceModel: (any YEN.Surface)? {
 @@ -61 +61 @@
 -    init(_ view: Ghostty.SurfaceView) {
 +    init(_ view: YEN.SurfaceView) {

@@ -1,4 +1,4 @@
-import YENKit
+import CoreGraphics
 
 /// Represents the YEN `quick-terminal-size` configuration. See the documentation for
 /// that for more details on exactly how it works. Some of those docs will be reproduced in various comments
@@ -15,28 +15,9 @@ struct QuickTerminalSize {
         self.secondary = secondary
     }
 
-    init(from cStruct: yen_config_quick_terminal_size_s) {
-        self.primary = Size(from: cStruct.primary)
-        self.secondary = Size(from: cStruct.secondary)
-    }
-
     enum Size {
         case percentage(Float)
         case pixels(UInt32)
-
-        init?(from cStruct: yen_quick_terminal_size_s) {
-            switch cStruct.tag {
-            case YEN_QUICK_TERMINAL_SIZE_NONE:
-                return nil
-            case YEN_QUICK_TERMINAL_SIZE_PERCENTAGE:
-                self = .percentage(cStruct.value.percentage)
-            case YEN_QUICK_TERMINAL_SIZE_PIXELS:
-                self = .pixels(cStruct.value.pixels)
-            default:
-                assertionFailure()
-                return nil
-            }
-        }
 
         func toPixels(parentDimension: CGFloat) -> CGFloat {
             switch self {

@@ -1,10 +1,9 @@
 import AppKit
-import YENKit
 
 @MainActor
 final class SettingsLayoutApplier {
     typealias StatusHandler = @MainActor (String, SettingsStatusSeverity, TimeInterval, NSWindow?) -> Void
-    typealias SurfaceFactory = @MainActor (yen_app_t, YEN.SurfaceConfiguration?) -> YEN.SurfaceView
+    typealias SurfaceFactory = @MainActor (YEN.PaneFactory, YEN.SurfaceConfiguration?) -> YEN.SurfaceView
 
     private static let destructiveLayoutConfirmationTimeout: Duration = .seconds(4)
     private let layoutConfirmationClock = ContinuousClock()
@@ -20,7 +19,7 @@ final class SettingsLayoutApplier {
 
     init(
         showStatus: @escaping StatusHandler,
-        makeSurface: @escaping SurfaceFactory = { YEN.SurfaceView($0, baseConfig: $1) }
+        makeSurface: @escaping SurfaceFactory = { $0.make($1) }
     ) {
         self.statusHandler = showStatus
         self.makeSurface = makeSurface
@@ -93,7 +92,7 @@ final class SettingsLayoutApplier {
         clearPendingLayoutConfirmation(for: controller)
 
         // Create new surface views for the layout
-        guard let yenApp = controller.yen.app else {
+        guard let factory = controller.yen.paneFactory else {
             YEN.logger.warning("layout: yen.app is nil")
             showLayoutStatus("Layout failed", severity: .error, duration: 3, targetWindow: controller.window)
             return
@@ -102,7 +101,7 @@ final class SettingsLayoutApplier {
         let inheritedBaseConfig = inheritedSplitSurfaceConfiguration(for: focusedSurface)
         var newViews: [YEN.SurfaceView] = []
         for _ in 0..<layout.newSurfaceCount {
-            newViews.append(makeSurface(yenApp, inheritedBaseConfig))
+            newViews.append(makeSurface(factory, inheritedBaseConfig))
         }
 
         // Build the layout subtree
@@ -198,10 +197,7 @@ final class SettingsLayoutApplier {
     }
 
     private func inheritedSplitSurfaceConfiguration(for focusedSurface: YEN.SurfaceView) -> YEN.SurfaceConfiguration? {
-        guard let surface = focusedSurface.surface else { return nil }
-        return YEN.SurfaceConfiguration(
-            from: yen_surface_inherited_config(surface, YEN_SURFACE_CONTEXT_SPLIT)
-        )
+        focusedSurface.surfaceModel?.splitConfiguration()
     }
 
     private func remappedZoomNode(

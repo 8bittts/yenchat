@@ -205,8 +205,7 @@ private struct TerminalSplitSubtreeView: View {
                     TerminalSplitSubtreeView(node: split.right, meetsTopEdge: meetsTopEdge && split.direction == .horizontal, action: action)
                 },
                 onEqualize: {
-                    guard let surface = node.leftmostLeaf().surface else { return }
-                    yen.splitEqualize(surface: surface)
+                    node.leftmostLeaf().surfaceModel?.send(.equalize)
                 }
             )
         }

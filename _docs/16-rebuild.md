@@ -40,7 +40,15 @@ To be as fast as Ghostty the renderer does these things:
 
 **The seam.**
 Every pane of the app passes one creation call, `yen_surface_new` in `SurfaceView_AppKit.swift`, so that call chooses the backend and each pane can use either one.
-`YEN.Surface` becomes the interface with 2 implementations, and `YEN.App.action` splits into reading an engine event and applying a typed one.
+Product code uses `YEN.Surface` through the view's `surfaceModel` for input, commands, process information and presentation changes.
+Only `YEN.EngineSurface` implements it and owns the native surface handle.
+Views use the Swift interface for search, text, selection, mouse input, focus and grid size.
+The adapter copies text and selection metadata before it releases each engine buffer.
+Native key encoding, inspector access and synchronous clipboard callbacks still depend on the current engine.
+The application creates panes through `YEN.PaneFactory` and receives typed split directions and tab destinations.
+Keep YENKit and Debug VT imports, native calls and C types under `Sources/YEN/`.
+The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
+The direct backend will implement the same protocol, and `YEN.App.action` will separate reading an engine event from applying a typed one.
 Until phase 4 a direct pane has only the menu's shortcuts, because the engine finds a binding and encodes the key in one call.
 Two libraries in one process are for Debug builds only; a candidate always links one.
 

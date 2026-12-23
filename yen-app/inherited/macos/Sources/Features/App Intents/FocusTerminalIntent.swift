@@ -1,6 +1,5 @@
 import AppKit
 import AppIntents
-import YENKit
 
 struct FocusTerminalIntent: AppIntent {
     static var title: LocalizedStringResource = "Focus Terminal"

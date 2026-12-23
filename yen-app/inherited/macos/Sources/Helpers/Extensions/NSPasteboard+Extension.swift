@@ -1,5 +1,4 @@
 import AppKit
-import YENKit
 import UniformTypeIdentifiers
 
 extension NSPasteboard.PasteboardType {
@@ -233,24 +232,5 @@ extension NSPasteboard {
         }
 
         return result
-    }
-
-    /// The pasteboard for the YEN enum type. Returns nil for locations
-    /// macOS can't serve; callers report those as unsupported.
-    static func yen(_ clipboard: yen_clipboard_e) -> NSPasteboard? {
-        switch clipboard {
-        case YEN_CLIPBOARD_STANDARD:
-            return Self.general
-
-        case YEN_CLIPBOARD_SELECTION:
-            return Self.yenSelection
-
-        case YEN_CLIPBOARD_PRIMARY:
-            // macOS has no primary selection.
-            return nil
-
-        default:
-            return nil
-        }
     }
 }

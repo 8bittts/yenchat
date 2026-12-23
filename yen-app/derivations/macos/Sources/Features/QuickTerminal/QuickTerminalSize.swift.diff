@@ -2,22 +2,28 @@
 +++ b/macos/Sources/Features/QuickTerminal/QuickTerminalSize.swift
 @@ -1 +1 @@
 -import GhosttyKit
-+import YENKit
++import CoreGraphics
 @@ -3 +3 @@
 -/// Represents the Ghostty `quick-terminal-size` configuration. See the documentation for
 +/// Represents the YEN `quick-terminal-size` configuration. See the documentation for
-@@ -18 +18 @@
+@@ -18,5 +17,0 @@
 -    init(from cStruct: ghostty_config_quick_terminal_size_s) {
-+    init(from cStruct: yen_config_quick_terminal_size_s) {
-@@ -27 +27 @@
+-        self.primary = Size(from: cStruct.primary)
+-        self.secondary = Size(from: cStruct.secondary)
+-    }
+-
+@@ -27,14 +21,0 @@
 -        init?(from cStruct: ghostty_quick_terminal_size_s) {
-+        init?(from cStruct: yen_quick_terminal_size_s) {
-@@ -29 +29 @@
+-            switch cStruct.tag {
 -            case GHOSTTY_QUICK_TERMINAL_SIZE_NONE:
-+            case YEN_QUICK_TERMINAL_SIZE_NONE:
-@@ -31 +31 @@
+-                return nil
 -            case GHOSTTY_QUICK_TERMINAL_SIZE_PERCENTAGE:
-+            case YEN_QUICK_TERMINAL_SIZE_PERCENTAGE:
-@@ -33 +33 @@
+-                self = .percentage(cStruct.value.percentage)
 -            case GHOSTTY_QUICK_TERMINAL_SIZE_PIXELS:
-+            case YEN_QUICK_TERMINAL_SIZE_PIXELS:
+-                self = .pixels(cStruct.value.pixels)
+-            default:
+-                assertionFailure()
+-                return nil
+-            }
+-        }
+-

@@ -1,7 +1,6 @@
 import Cocoa
 import SwiftUI
 import Combine
-import YENKit
 
 /// A base class for windows that can contain YEN windows. This base class implements
 /// the bare minimum functionality that every terminal window in YEN should implement.
@@ -77,7 +76,7 @@ class BaseTerminalController: NSWindowController,
     private var eventMonitor: Any?
 
     /// Cache previously applied appearance to avoid unnecessary updates
-    private var appliedColorScheme: yen_color_scheme_e?
+    private var appliedDarkMode: Bool?
 
     /// The configuration derived from the YEN config so we don't need to rely on references.
     private var derivedConfig: DerivedConfig
@@ -142,8 +141,8 @@ class BaseTerminalController: NSWindowController,
         super.init(window: nil)
 
         // Initialize our initial surface.
-        guard let yen_app = yen.app else { preconditionFailure("app must be loaded") }
-        self.surfaceTree = tree ?? .init(view: YEN.SurfaceView(yen_app, baseConfig: base))
+        guard let factory = yen.paneFactory else { preconditionFailure("app must be loaded") }
+        self.surfaceTree = tree ?? .init(view: factory.make(base))
         Self.updateSurfaceControllers(self, from: .init(), to: surfaceTree)
 
         // Setup our bell state for the window
@@ -281,8 +280,8 @@ class BaseTerminalController: NSWindowController,
         guard surfaceTree.root?.node(view: oldView) != nil else { return nil }
 
         // Create a new surface view
-        guard let yen_app = yen.app else { return nil }
-        let newView = YEN.SurfaceView(yen_app, baseConfig: config)
+        guard let factory = yen.paneFactory else { return nil }
+        let newView = factory.make(config)
 
         // Do the split
         let newTree: SplitTree<YEN.SurfaceView>
@@ -661,16 +660,13 @@ class BaseTerminalController: NSWindowController,
         let configAny = notification.userInfo?[YEN.Notification.NewSurfaceConfigKey]
         let config = configAny as? YEN.SurfaceConfiguration
 
-        // Determine our desired direction
-        guard let directionAny = notification.userInfo?["direction"] else { return }
-        guard let direction = directionAny as? yen_action_split_direction_e else { return }
+        guard let direction = notification.userInfo?["direction"] as? TerminalCommand.Direction else { return }
         let splitDirection: SplitTree<YEN.SurfaceView>.NewDirection
         switch direction {
-        case YEN_SPLIT_DIRECTION_RIGHT: splitDirection = .right
-        case YEN_SPLIT_DIRECTION_LEFT: splitDirection = .left
-        case YEN_SPLIT_DIRECTION_DOWN: splitDirection = .down
-        case YEN_SPLIT_DIRECTION_UP: splitDirection = .up
-        default: return
+        case .right: splitDirection = .right
+        case .left: splitDirection = .left
+        case .down: splitDirection = .down
+        case .up: splitDirection = .up
         }
 
         newSplit(at: oldView, direction: splitDirection, baseConfig: config)
@@ -1058,12 +1054,7 @@ class BaseTerminalController: NSWindowController,
     }
 
     func performAction(_ action: String, on surfaceView: YEN.SurfaceView) {
-        guard let surface = surfaceView.surface else { return }
-        let len = action.utf8CString.count
-        if len == 0 { return }
-        _ = action.withCString { cString in
-            yen_surface_binding_action(surface, cString, UInt(len - 1))
-        }
+        _ = surfaceView.surfaceModel?.perform(action: action)
     }
 
     // MARK: Appearance
@@ -1304,8 +1295,8 @@ class BaseTerminalController: NSWindowController,
     private func syncSurfaceTreeOcclusionState() {
         let visible = self.window?.occlusionState.contains(.visible) ?? false
         for view in surfaceTree {
-            if let surface = view.surface, view.isWindowVisible != visible {
-                yen_surface_set_occlusion(surface, visible)
+            if let surface = view.surfaceModel, view.isWindowVisible != visible {
+                surface.setVisible(visible)
                 view.isWindowVisible = visible
             }
         }
@@ -1332,8 +1323,7 @@ class BaseTerminalController: NSWindowController,
     // MARK: First Responder
 
     @IBAction func close(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.requestClose(surface: surface)
+        focusedSurface?.surfaceModel?.send(.requestClose)
     }
 
     @IBAction func closeWindow(_ sender: Any) {
@@ -1357,28 +1347,23 @@ class BaseTerminalController: NSWindowController,
     }
 
     @IBAction func splitRight(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_RIGHT)
+        focusedSurface?.surfaceModel?.send(.split(.right))
     }
 
     @IBAction func splitLeft(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_LEFT)
+        focusedSurface?.surfaceModel?.send(.split(.left))
     }
 
     @IBAction func splitDown(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_DOWN)
+        focusedSurface?.surfaceModel?.send(.split(.down))
     }
 
     @IBAction func splitUp(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.split(surface: surface, direction: YEN_SPLIT_DIRECTION_UP)
+        focusedSurface?.surfaceModel?.send(.split(.up))
     }
 
     @IBAction func splitZoom(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.splitToggleZoom(surface: surface)
+        focusedSurface?.surfaceModel?.send(.toggleSplitZoom)
     }
 
     @IBAction func splitMoveFocusPrevious(_ sender: Any) {
@@ -1406,48 +1391,39 @@ class BaseTerminalController: NSWindowController,
     }
 
     @IBAction func equalizeSplits(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.splitEqualize(surface: surface)
+        focusedSurface?.surfaceModel?.send(.equalize)
     }
 
     @IBAction func moveSplitDividerUp(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.splitResize(surface: surface, direction: .up, amount: 10)
+        focusedSurface?.surfaceModel?.send(.resize(.up, 10))
     }
 
     @IBAction func moveSplitDividerDown(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.splitResize(surface: surface, direction: .down, amount: 10)
+        focusedSurface?.surfaceModel?.send(.resize(.down, 10))
     }
 
     @IBAction func moveSplitDividerLeft(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.splitResize(surface: surface, direction: .left, amount: 10)
+        focusedSurface?.surfaceModel?.send(.resize(.left, 10))
     }
 
     @IBAction func moveSplitDividerRight(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.splitResize(surface: surface, direction: .right, amount: 10)
+        focusedSurface?.surfaceModel?.send(.resize(.right, 10))
     }
 
     private func splitMoveFocus(direction: YEN.SplitFocusDirection) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.splitMoveFocus(surface: surface, direction: direction)
+        focusedSurface?.surfaceModel?.send(.focus(direction))
     }
 
     @IBAction func increaseFontSize(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.changeFontSize(surface: surface, .increase(1))
+        focusedSurface?.surfaceModel?.send(.increaseFontSize(1))
     }
 
     @IBAction func decreaseFontSize(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.changeFontSize(surface: surface, .decrease(1))
+        focusedSurface?.surfaceModel?.send(.decreaseFontSize(1))
     }
 
     @IBAction func resetFontSize(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.changeFontSize(surface: surface, .reset)
+        focusedSurface?.surfaceModel?.send(.resetFontSize)
     }
 
     @IBAction func toggleCommandPalette(_ sender: Any?) {
@@ -1494,8 +1470,7 @@ class BaseTerminalController: NSWindowController,
     }
 
     @objc func resetTerminal(_ sender: Any) {
-        guard let surface = focusedSurface?.surface else { return }
-        yen.resetTerminal(surface: surface)
+        focusedSurface?.surfaceModel?.send(.resetTerminal)
     }
 
     private struct DerivedConfig {
@@ -1535,31 +1510,18 @@ extension BaseTerminalController: NSMenuItemValidation {
 
     /// Update the surface tree's color scheme only when it actually changes.
     ///
-    /// Calling ``yen_surface_set_color_scheme`` triggers
-    /// ``syncAppearance(_:)`` via notification,
-    /// so we avoid redundant calls.
     func updateColorSchemeForSurfaceTree() {
         /// Derive the target scheme from `window-theme` or system appearance.
         /// We set the scheme on surfaces so they pick the correct theme
         /// and let ``syncAppearance(_:)`` update the window accordingly.
         ///
         /// Using App's effectiveAppearance here to prevent incorrect updates.
-        let themeAppearance = NSApplication.shared.effectiveAppearance
-        let scheme: yen_color_scheme_e
-        if themeAppearance.isDark {
-            scheme = YEN_COLOR_SCHEME_DARK
-        } else {
-            scheme = YEN_COLOR_SCHEME_LIGHT
-        }
-        guard scheme != appliedColorScheme else {
-            return
-        }
+        let dark = NSApplication.shared.effectiveAppearance.isDark
+        guard dark != appliedDarkMode else { return }
         for surfaceView in surfaceTree {
-            if let surface = surfaceView.surface {
-                yen_surface_set_color_scheme(surface, scheme)
-            }
+            surfaceView.surfaceModel?.setDarkMode(dark)
         }
-        appliedColorScheme = scheme
+        appliedDarkMode = dark
     }
 }
 

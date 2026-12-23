@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import YENKit
 
 /// What one `.yenConfigDidChange` notification means for the whole-window wallpaper of a window.
 enum WholeWindowBackgroundConfigChange: Equatable {
@@ -42,16 +41,6 @@ enum WholeWindowBackgroundConfigChange: Equatable {
             }
             return .reapplyOverride
         }
-    }
-}
-
-extension YEN.Config {
-    var backgroundImageOpacity: Double {
-        guard let config = self.config else { return 1 }
-        var v: Float = 1
-        let key = "background-image-opacity"
-        _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-        return Double(v)
     }
 }
 
@@ -135,7 +124,7 @@ extension TerminalView {
                 "whole-window background: runtime config write failed error=\(error.localizedDescription)"
             )
         }
-        guard let runtimeConfig, runtimeConfig.loaded, let config = runtimeConfig.config else {
+        guard let runtimeConfig, runtimeConfig.canApply else {
             YEN.logger.warning(
                 "whole-window background: runtime config failed to load path=\(runtimeConfigPath)"
             )
@@ -160,8 +149,7 @@ extension TerminalView {
 
         for surfaceView in viewModel.surfaceTree {
             if let target, surfaceView !== target { continue }
-            guard let surface = surfaceView.surface else { continue }
-            yen_surface_update_config(surface, config)
+            surfaceView.surfaceModel?.apply(runtimeConfig)
         }
 
         wholeWindowBackgroundRuntimeActive = useWholeWindowOverride
@@ -181,8 +169,7 @@ extension TerminalView {
     /// Every surface takes the app's own config again.
     private func endWholeWindowBackgroundRuntime() {
         for surfaceView in viewModel.surfaceTree {
-            guard let surface = surfaceView.surface else { continue }
-            yen.reloadConfig(surface: surface, soft: true)
+            surfaceView.surfaceModel?.apply(yen.config)
         }
         settingsController.removeWholeWindowBackgroundRuntimeConfigIfPresent()
         wholeWindowBackgroundRuntimeActive = false

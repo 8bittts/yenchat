@@ -43,9 +43,6 @@ test("a pane's views run for what they draw and for nothing else", () => {
 			"-suppress-warnings",
 			"-D",
 			"DEBUG",
-			// Leaves the engine module out of the color helper.
-			"-D",
-			"DOCK_TILE_PLUGIN",
 			"-module-name",
 			"PaneViews",
 			"-module-cache-path",

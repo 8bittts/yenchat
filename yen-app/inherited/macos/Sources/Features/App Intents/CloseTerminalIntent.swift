@@ -1,6 +1,5 @@
 import AppKit
 import AppIntents
-import YENKit
 
 struct CloseTerminalIntent: AppIntent {
     static var title: LocalizedStringResource = "Close Terminal"

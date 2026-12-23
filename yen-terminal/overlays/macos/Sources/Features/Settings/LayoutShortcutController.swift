@@ -59,7 +59,7 @@ final class LayoutShortcutController: NSObject, NSMenuItemValidation {
         guard let controller = keyController ?? mainController,
               let focusedSurface = controller.focusedSurface,
               controller.surfaceTree.root != nil,
-              controller.yen.app != nil,
+              controller.yen.paneFactory != nil,
               Self.shouldRouteShortcutToTerminal(
                   hasKeyWindow: NSApp.keyWindow != nil,
                   keyWindowIsTerminal: keyController != nil,

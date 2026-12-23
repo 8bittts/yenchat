@@ -1,8 +1,5 @@
 import Foundation
 import AppKit
-#if !DOCK_TILE_PLUGIN
-import YENKit
-#endif
 
 extension NSColor {
     var isLightColor: Bool {
@@ -71,16 +68,3 @@ extension NSColor {
         )
     }
 }
-
-// MARK: YEN Types
-#if !DOCK_TILE_PLUGIN
-extension NSColor {
-    /// Create a color from a YEN color.
-    convenience init(yen: yen_config_color_s) {
-        let red = Double(yen.r) / 255
-        let green = Double(yen.g) / 255
-        let blue = Double(yen.b) / 255
-        self.init(red: red, green: green, blue: blue, alpha: 1)
-    }
-}
-#endif

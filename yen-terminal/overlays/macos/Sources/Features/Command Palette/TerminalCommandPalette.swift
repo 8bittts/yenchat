@@ -14,7 +14,6 @@
 
 import AppKit
 import SwiftUI
-import YENKit
 
 /// Shared title/sort-key order for terminal palette rows.
 /// `actionCatalog` sorts with it, and upstream's CommandPaletteTests pins its

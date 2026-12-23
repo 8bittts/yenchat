@@ -220,7 +220,7 @@ extension YEN {
     // size during a resize operation.
     struct SurfaceResizeOverlay: View {
         let geoSize: CGSize
-        let size: yen_surface_size_s
+        let size: TerminalGridSize
         let overlay: YEN.Config.ResizeOverlay
         let position: YEN.Config.ResizeOverlayPosition
         let duration: UInt
@@ -404,9 +404,7 @@ extension YEN {
                     .buttonStyle(SearchButtonStyle())
 
                     Button(action: {
-                        guard let surface = surfaceView.surface else { return }
-                        let action = "navigate_search:previous"
-                        yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8)))
+                        _ = surfaceView.navigateSearchToPrevious()
                     }, label: {
                         Image(systemName: "chevron.down")
                     })

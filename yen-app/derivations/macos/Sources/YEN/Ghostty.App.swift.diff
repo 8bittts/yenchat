@@ -68,470 +68,553 @@
 @@ -160 +160 @@
 -            ghostty_app_update_config(app, newConfig.config!)
 +            yen_app_update_config(app, newConfig.config!)
-@@ -164 +164 @@
+@@ -164,104 +163,0 @@
 -        func reloadConfig(surface: ghostty_surface_t, soft: Bool = false) {
-+        func reloadConfig(surface: yen_surface_t, soft: Bool = false) {
-@@ -167 +167 @@
+-            // Soft updates just call with our existing config
+-            if soft {
 -                ghostty_surface_update_config(surface, config.config!)
-+                yen_surface_update_config(surface, config.config!)
-@@ -176 +176 @@
+-                return
+-            }
+-
+-            // Hard or full updates have to reload the full configuration.
+-            // NOTE: We never set this on self.config because this is a surface-only
+-            // config. We free it after the call.
+-            let newConfig = Config(at: configPath)
+-            guard newConfig.loaded else {
 -                Ghostty.logger.warning("failed to reload configuration")
-+                YEN.logger.warning("failed to reload configuration")
-@@ -180 +180 @@
+-                return
+-            }
+-
 -            ghostty_surface_update_config(surface, newConfig.config!)
-+            yen_surface_update_config(surface, newConfig.config!)
-@@ -185,2 +185,2 @@
+-        }
+-
+-        /// Request that the given surface is closed. This will trigger the full normal surface close event
+-        /// cycle which will call our close surface callback.
 -        func requestClose(surface: ghostty_surface_t) {
 -            ghostty_surface_request_close(surface)
-+        func requestClose(surface: yen_surface_t) {
-+            yen_surface_request_close(surface)
-@@ -189 +189 @@
+-        }
+-
 -        func newTab(surface: ghostty_surface_t) {
-+        func newTab(surface: yen_surface_t) {
-@@ -191 +191 @@
+-            let action = "new_tab"
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-+            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -196 +196 @@
+-                logger.warning("action failed action=\(action, privacy: .public)")
+-            }
+-        }
+-
 -        func newWindow(surface: ghostty_surface_t) {
-+        func newWindow(surface: yen_surface_t) {
-@@ -198 +198 @@
+-            let action = "new_window"
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-+            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -203,2 +203,2 @@
+-                logger.warning("action failed action=\(action, privacy: .public)")
+-            }
+-        }
+-
 -        func split(surface: ghostty_surface_t, direction: ghostty_action_split_direction_e) {
 -            ghostty_surface_split(surface, direction)
-+        func split(surface: yen_surface_t, direction: yen_action_split_direction_e) {
-+            yen_surface_split(surface, direction)
-@@ -207,2 +207,2 @@
+-        }
+-
 -        func splitMoveFocus(surface: ghostty_surface_t, direction: SplitFocusDirection) {
 -            ghostty_surface_split_focus(surface, direction.toNative())
-+        func splitMoveFocus(surface: yen_surface_t, direction: SplitFocusDirection) {
-+            yen_surface_split_focus(surface, direction.toNative())
-@@ -211,2 +211,2 @@
+-        }
+-
 -        func splitResize(surface: ghostty_surface_t, direction: SplitResizeDirection, amount: UInt16) {
 -            ghostty_surface_split_resize(surface, direction.toNative(), amount)
-+        func splitResize(surface: yen_surface_t, direction: SplitResizeDirection, amount: UInt16) {
-+            yen_surface_split_resize(surface, direction.toNative(), amount)
-@@ -215,2 +215,2 @@
+-        }
+-
 -        func splitEqualize(surface: ghostty_surface_t) {
 -            ghostty_surface_split_equalize(surface)
-+        func splitEqualize(surface: yen_surface_t) {
-+            yen_surface_split_equalize(surface)
-@@ -219 +219 @@
+-        }
+-
 -        func splitToggleZoom(surface: ghostty_surface_t) {
-+        func splitToggleZoom(surface: yen_surface_t) {
-@@ -221 +221 @@
+-            let action = "toggle_split_zoom"
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-+            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -226 +226 @@
+-                logger.warning("action failed action=\(action, privacy: .public)")
+-            }
+-        }
+-
 -        func toggleFullscreen(surface: ghostty_surface_t) {
-+        func toggleFullscreen(surface: yen_surface_t) {
-@@ -228 +228 @@
+-            let action = "toggle_fullscreen"
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-+            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -239 +239 @@
+-                logger.warning("action failed action=\(action, privacy: .public)")
+-            }
+-        }
+-
+-        enum FontSizeModification {
+-            case increase(Int)
+-            case decrease(Int)
+-            case reset
+-        }
+-
 -        func changeFontSize(surface: ghostty_surface_t, _ change: FontSizeModification) {
-+        func changeFontSize(surface: yen_surface_t, _ change: FontSizeModification) {
-@@ -249 +249 @@
+-            let action: String
+-            switch change {
+-            case .increase(let amount):
+-                action = "increase_font_size:\(amount)"
+-            case .decrease(let amount):
+-                action = "decrease_font_size:\(amount)"
+-            case .reset:
+-                action = "reset_font_size"
+-            }
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-+            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -254 +254 @@
+-                logger.warning("action failed action=\(action, privacy: .public)")
+-            }
+-        }
+-
 -        func toggleTerminalInspector(surface: ghostty_surface_t) {
-+        func toggleTerminalInspector(surface: yen_surface_t) {
-@@ -256 +256 @@
+-            let action = "inspector:toggle"
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-+            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -261 +261 @@
+-                logger.warning("action failed action=\(action, privacy: .public)")
+-            }
+-        }
+-
 -        func resetTerminal(surface: ghostty_surface_t) {
-+        func resetTerminal(surface: yen_surface_t) {
-@@ -263 +263 @@
+-            let action = "reset"
 -            if !ghostty_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-+            if !yen_surface_binding_action(surface, action, UInt(action.lengthOfBytes(using: .utf8))) {
-@@ -270 +270 @@
+-                logger.warning("action failed action=\(action, privacy: .public)")
+-            }
+-        }
+-
+@@ -270 +166 @@
 -        // Called when the selected keyboard changes. We have to notify Ghostty so that
 +        // Called when the selected keyboard changes. We have to notify YEN so that
-@@ -274 +274 @@
+@@ -274 +170 @@
 -            ghostty_app_keyboard_changed(app)
 +            yen_app_keyboard_changed(app)
-@@ -280 +280 @@
+@@ -280 +176 @@
 -            ghostty_app_set_focus(app, true)
 +            yen_app_set_focus(app, true)
-@@ -286 +286 @@
+@@ -286 +182 @@
 -            ghostty_app_set_focus(app, false)
 +            yen_app_set_focus(app, false)
-@@ -289 +289 @@
+@@ -289 +185 @@
 -        // MARK: Ghostty Callbacks (macOS)
 +        // MARK: YEN Callbacks (macOS)
-@@ -293 +293 @@
+@@ -293 +189 @@
 -            NotificationCenter.default.post(name: Notification.ghosttyCloseSurface, object: surface, userInfo: [
 +            NotificationCenter.default.post(name: Notification.yenCloseSurface, object: surface, userInfo: [
-@@ -300 +300 @@
+@@ -300 +196 @@
 -            location: ghostty_clipboard_e,
 +            location: yen_clipboard_e,
-@@ -305 +305 @@
+@@ -305 +201 @@
 -        ) -> ghostty_clipboard_read_result_e {
 +        ) -> yen_clipboard_read_result_e {
-@@ -308 +308 @@
+@@ -307,2 +203,2 @@
+-            guard let surface = surfaceView.surface else {
 -                return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
++            guard let surface = surfaceView.surfaceModel as? EngineSurface else {
 +                return YEN_CLIPBOARD_READ_UNSUPPORTED
-@@ -312,2 +312,2 @@
+@@ -312,2 +208,2 @@
 -            guard let pasteboard = NSPasteboard.ghostty(location) else {
 -                return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
 +            guard let pasteboard = NSPasteboard.yen(location) else {
 +                return YEN_CLIPBOARD_READ_UNSUPPORTED
-@@ -320 +320 @@
+@@ -320 +216 @@
 -            var contents: [Ghostty.ClipboardContent] = []
 +            var contents: [YEN.ClipboardContent] = []
-@@ -326 +326 @@
+@@ -326 +222 @@
 -                guard let data = pasteboard.ghosttyData(forMime: mime) else { continue }
 +                guard let data = pasteboard.yenData(forMime: mime) else { continue }
-@@ -331 +331 @@
+@@ -331 +227 @@
 -            let available: [String] = list ? pasteboard.ghosttyAvailableMimes() : []
 +            let available: [String] = list ? pasteboard.yenAvailableMimes() : []
-@@ -336 +336 @@
+@@ -336 +232 @@
 -                return GHOSTTY_CLIPBOARD_READ_UNAVAILABLE
 +                return YEN_CLIPBOARD_READ_UNAVAILABLE
-@@ -344 +344 @@
+@@ -339,2 +235 @@
+-            completeClipboardRequest(
+-                surface,
++            surface.completeClipboardRequest(
+@@ -344 +239 @@
 -            return GHOSTTY_CLIPBOARD_READ_STARTED
 +            return YEN_CLIPBOARD_READ_STARTED
-@@ -349 +349 @@
+@@ -349 +244 @@
 -            confirm: UnsafePointer<ghostty_clipboard_confirm_s>,
 +            confirm: UnsafePointer<yen_clipboard_confirm_s>,
-@@ -351 +351 @@
+@@ -351 +246 @@
 -            request: ghostty_clipboard_request_e
 +            request: yen_clipboard_request_e
-@@ -355,2 +355,2 @@
+@@ -354,3 +249,3 @@
+-            guard let surface = surfaceView.surface else { return }
 -            guard let kind = Ghostty.ClipboardRequest.from(request: request) else {
 -                ghostty_surface_deny_clipboard_request(surface, state)
++            guard let surface = surfaceView.surfaceModel as? EngineSurface else { return }
 +            guard let kind = YEN.ClipboardRequest.from(request: request) else {
-+                yen_surface_deny_clipboard_request(surface, state)
-@@ -364,2 +364,2 @@
++                surface.denyClipboardRequest(state)
+@@ -364,2 +259,2 @@
 -            let reps: [Ghostty.ClipboardContent] = if let contents = c.contents {
 -                (0..<c.contents_len).map { Ghostty.ClipboardContent.from(content: contents[$0]) }
 +            let reps: [YEN.ClipboardContent] = if let contents = c.contents {
 +                (0..<c.contents_len).map { YEN.ClipboardContent.from(content: contents[$0]) }
-@@ -389 +389 @@
+@@ -389 +284 @@
 -            // libghostty reaches this callback only when the request attempted
 +            // libyen reaches this callback only when the request attempted
-@@ -392 +392 @@
+@@ -392 +287 @@
 -            let request = Ghostty.ClipboardConfirmationRequest(
 +            let request = YEN.ClipboardConfirmationRequest(
-@@ -409 +409 @@
+@@ -399 +294 @@
+-                guard let surface = surfaceView.surface else { return }
++                guard let surface = surfaceView.surfaceModel as? EngineSurface else { return }
+@@ -401,2 +296 @@
+-                    completeClipboardRequest(
+-                        surface,
++                    surface.completeClipboardRequest(
+@@ -409 +303 @@
 -                    ghostty_surface_deny_clipboard_request(surface, state)
-+                    yen_surface_deny_clipboard_request(surface, state)
-@@ -416,2 +416,2 @@
++                    surface.denyClipboardRequest(state)
+@@ -413,56 +306,0 @@
+-        }
+-
+-        private static func completeClipboardRequest(
 -            _ surface: ghostty_surface_t,
 -            contents: [Ghostty.ClipboardContent],
-+            _ surface: yen_surface_t,
-+            contents: [YEN.ClipboardContent],
-@@ -431 +431 @@
+-            available: [String],
+-            state: UnsafeMutableRawPointer,
+-            confirmed: Bool = false,
+-            remember: Bool = false
+-        ) {
+-            // Copy everything into C memory for the duration of the call.
+-            var cStrings: [UnsafeMutablePointer<CChar>] = []
+-            var cDatas: [UnsafeMutableRawPointer] = []
+-            defer {
+-                cStrings.forEach { free($0) }
+-                cDatas.forEach { $0.deallocate() }
+-            }
+-
 -            var cContents: [ghostty_clipboard_content_s] = []
-+            var cContents: [yen_clipboard_content_s] = []
-@@ -444 +444 @@
+-            for entry in contents {
+-                guard let mime = strdup(entry.mime) else { continue }
+-                cStrings.append(mime)
+-                let buf = UnsafeMutableRawPointer.allocate(
+-                    byteCount: max(entry.data.count, 1),
+-                    alignment: 1)
+-                cDatas.append(buf)
+-                entry.data.withUnsafeBytes { src in
+-                    if let base = src.baseAddress {
+-                        buf.copyMemory(from: base, byteCount: src.count)
+-                    }
+-                }
 -                cContents.append(ghostty_clipboard_content_s(
-+                cContents.append(yen_clipboard_content_s(
-@@ -459 +459 @@
+-                    mime: mime,
+-                    data: buf.assumingMemoryBound(to: CChar.self),
+-                    len: entry.data.count))
+-            }
+-
+-            var cAvailable: [UnsafePointer<CChar>] = []
+-            for mime in available {
+-                guard let str = strdup(mime) else { continue }
+-                cStrings.append(str)
+-                cAvailable.append(UnsafePointer(str))
+-            }
+-
+-            cContents.withUnsafeBufferPointer { contentsBuf in
+-                cAvailable.withUnsafeBufferPointer { availableBuf in
 -                    var complete = ghostty_clipboard_complete_s(
-+                    var complete = yen_clipboard_complete_s(
-@@ -466 +466 @@
+-                        contents: contentsBuf.baseAddress,
+-                        contents_len: contentsBuf.count,
+-                        available: availableBuf.baseAddress,
+-                        available_len: availableBuf.count,
+-                        confirmed: confirmed,
+-                        remember: remember)
 -                    ghostty_surface_complete_clipboard_request(surface, &complete, state)
-+                    yen_surface_complete_clipboard_request(surface, &complete, state)
-@@ -473,2 +473,2 @@
+-                }
+-            }
+@@ -473,2 +311,2 @@
 -            location: ghostty_clipboard_e,
 -            content: UnsafePointer<ghostty_clipboard_content_s>,
 +            location: yen_clipboard_e,
 +            content: UnsafePointer<yen_clipboard_content_s>,
-@@ -479 +479 @@
+@@ -479 +317 @@
 -            guard let pasteboard = NSPasteboard.ghostty(location) else { return }
 +            guard let pasteboard = NSPasteboard.yen(location) else { return }
-@@ -484 +484 @@
+@@ -484 +322 @@
 -                Ghostty.ClipboardContent.from(content: content[i])
 +                YEN.ClipboardContent.from(content: content[i])
-@@ -514 +514 @@
+@@ -514 +352 @@
 -            let request = Ghostty.ClipboardConfirmationRequest(
 +            let request = YEN.ClipboardConfirmationRequest(
-@@ -536 +536 @@
+@@ -536 +374 @@
 -        /// Determine if a given notification should be presented to the user when Ghostty is running in the foreground.
 +        /// Determine if a given notification should be presented to the user when YEN is running in the foreground.
-@@ -553 +553 @@
+@@ -553 +391 @@
 -        /// Returns the GhosttyState from the given userdata value.
 +        /// Returns the YENState from the given userdata value.
-@@ -556 +556 @@
+@@ -555,3 +393 @@
+-            guard let surface = view.surface else { return nil }
 -            guard let app_ud = ghostty_app_userdata(ghostty_surface_app(surface)) else { return nil }
-+            guard let app_ud = yen_app_userdata(yen_surface_app(surface)) else { return nil }
-@@ -565,2 +565,2 @@
+-            return Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
++            (view.surfaceModel as? EngineSurface)?.owner
+@@ -565,2 +401,2 @@
 -        static private func surfaceView(from surface: ghostty_surface_t) -> SurfaceView? {
 -            guard let surface_ud = ghostty_surface_userdata(surface) else { return nil }
 +        static private func surfaceView(from surface: yen_surface_t) -> SurfaceView? {
 +            guard let surface_ud = yen_surface_userdata(surface) else { return nil }
-@@ -572 +572 @@
+@@ -572 +408 @@
 -        static func action(_ app: ghostty_app_t, target: ghostty_target_s, action: ghostty_action_s) -> Bool {
 +        static func action(_ app: yen_app_t, target: yen_target_s, action: yen_action_s) -> Bool {
-@@ -575 +575 @@
+@@ -575 +411 @@
 -            case GHOSTTY_TARGET_APP, GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_APP, YEN_TARGET_SURFACE:
-@@ -579 +579 @@
+@@ -579 +415 @@
 -                Ghostty.logger.warning("unknown action target=\(target.tag.rawValue, privacy: .public)")
 +                YEN.logger.warning("unknown action target=\(target.tag.rawValue, privacy: .public)")
-@@ -585 +585 @@
+@@ -585 +421 @@
 -            case GHOSTTY_ACTION_QUIT:
 +            case YEN_ACTION_QUIT:
-@@ -588 +588 @@
+@@ -588 +424 @@
 -            case GHOSTTY_ACTION_NEW_WINDOW:
 +            case YEN_ACTION_NEW_WINDOW:
-@@ -591 +591 @@
+@@ -591 +427 @@
 -            case GHOSTTY_ACTION_NEW_TAB:
 +            case YEN_ACTION_NEW_TAB:
-@@ -594 +594 @@
+@@ -594 +430 @@
 -            case GHOSTTY_ACTION_NEW_SPLIT:
 +            case YEN_ACTION_NEW_SPLIT:
-@@ -597 +597 @@
+@@ -597 +433 @@
 -            case GHOSTTY_ACTION_CLOSE_TAB:
 +            case YEN_ACTION_CLOSE_TAB:
-@@ -600 +600 @@
+@@ -600 +436 @@
 -            case GHOSTTY_ACTION_CLOSE_WINDOW:
 +            case YEN_ACTION_CLOSE_WINDOW:
-@@ -603 +603 @@
+@@ -603 +439 @@
 -            case GHOSTTY_ACTION_TOGGLE_FULLSCREEN:
 +            case YEN_ACTION_TOGGLE_FULLSCREEN:
-@@ -606 +606 @@
+@@ -606 +442 @@
 -            case GHOSTTY_ACTION_MOVE_TAB:
 +            case YEN_ACTION_MOVE_TAB:
-@@ -609 +609 @@
+@@ -609 +445 @@
 -            case GHOSTTY_ACTION_MOVE_TAB_TO_NEW_WINDOW:
 +            case YEN_ACTION_MOVE_TAB_TO_NEW_WINDOW:
-@@ -612 +612 @@
+@@ -612 +448 @@
 -            case GHOSTTY_ACTION_GOTO_TAB:
 +            case YEN_ACTION_GOTO_TAB:
-@@ -615 +615 @@
+@@ -615 +451 @@
 -            case GHOSTTY_ACTION_GOTO_SPLIT:
 +            case YEN_ACTION_GOTO_SPLIT:
-@@ -618 +618 @@
+@@ -618 +454 @@
 -            case GHOSTTY_ACTION_GOTO_WINDOW:
 +            case YEN_ACTION_GOTO_WINDOW:
-@@ -621 +621 @@
+@@ -621 +457 @@
 -            case GHOSTTY_ACTION_RESIZE_SPLIT:
 +            case YEN_ACTION_RESIZE_SPLIT:
-@@ -624 +624 @@
+@@ -624 +460 @@
 -            case GHOSTTY_ACTION_EQUALIZE_SPLITS:
 +            case YEN_ACTION_EQUALIZE_SPLITS:
-@@ -627 +627 @@
+@@ -627 +463 @@
 -            case GHOSTTY_ACTION_TOGGLE_SPLIT_ZOOM:
 +            case YEN_ACTION_TOGGLE_SPLIT_ZOOM:
-@@ -630 +630 @@
+@@ -630 +466 @@
 -            case GHOSTTY_ACTION_INSPECTOR:
 +            case YEN_ACTION_INSPECTOR:
-@@ -633 +633 @@
+@@ -633 +469 @@
 -            case GHOSTTY_ACTION_RENDER_INSPECTOR:
 +            case YEN_ACTION_RENDER_INSPECTOR:
-@@ -636 +636 @@
+@@ -636 +472 @@
 -            case GHOSTTY_ACTION_EXPORT_TERMINAL_IO:
 +            case YEN_ACTION_EXPORT_TERMINAL_IO:
-@@ -639 +639 @@
+@@ -639 +475 @@
 -            case GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
 +            case YEN_ACTION_DESKTOP_NOTIFICATION:
-@@ -642 +642 @@
+@@ -642 +478 @@
 -            case GHOSTTY_ACTION_SET_TITLE:
 +            case YEN_ACTION_SET_TITLE:
-@@ -645 +645 @@
+@@ -645 +481 @@
 -            case GHOSTTY_ACTION_SET_TAB_TITLE:
 +            case YEN_ACTION_SET_TAB_TITLE:
-@@ -648 +648 @@
+@@ -648 +484 @@
 -            case GHOSTTY_ACTION_PROMPT_TITLE:
 +            case YEN_ACTION_PROMPT_TITLE:
-@@ -651 +651 @@
+@@ -651 +487 @@
 -            case GHOSTTY_ACTION_PWD:
 +            case YEN_ACTION_PWD:
-@@ -654 +654 @@
+@@ -654 +490 @@
 -            case GHOSTTY_ACTION_OPEN_CONFIG:
 +            case YEN_ACTION_OPEN_CONFIG:
-@@ -657 +657 @@
+@@ -657 +493 @@
 -            case GHOSTTY_ACTION_FLOAT_WINDOW:
 +            case YEN_ACTION_FLOAT_WINDOW:
-@@ -660 +660 @@
+@@ -660 +496 @@
 -            case GHOSTTY_ACTION_SECURE_INPUT:
 +            case YEN_ACTION_SECURE_INPUT:
-@@ -663 +663 @@
+@@ -663 +499 @@
 -            case GHOSTTY_ACTION_MOUSE_SHAPE:
 +            case YEN_ACTION_MOUSE_SHAPE:
-@@ -666 +666 @@
+@@ -666 +502 @@
 -            case GHOSTTY_ACTION_MOUSE_VISIBILITY:
 +            case YEN_ACTION_MOUSE_VISIBILITY:
-@@ -669 +669 @@
+@@ -669 +505 @@
 -            case GHOSTTY_ACTION_MOUSE_OVER_LINK:
 +            case YEN_ACTION_MOUSE_OVER_LINK:
-@@ -672 +672 @@
+@@ -672 +508 @@
 -            case GHOSTTY_ACTION_INITIAL_SIZE:
 +            case YEN_ACTION_INITIAL_SIZE:
-@@ -675 +675 @@
+@@ -675 +511 @@
 -            case GHOSTTY_ACTION_RESET_WINDOW_SIZE:
 +            case YEN_ACTION_RESET_WINDOW_SIZE:
-@@ -678 +678 @@
+@@ -678 +514 @@
 -            case GHOSTTY_ACTION_RESIZE_WINDOW:
 +            case YEN_ACTION_RESIZE_WINDOW:
-@@ -681 +681 @@
+@@ -681 +517 @@
 -            case GHOSTTY_ACTION_CELL_SIZE:
 +            case YEN_ACTION_CELL_SIZE:
-@@ -684 +684 @@
+@@ -684 +520 @@
 -            case GHOSTTY_ACTION_RENDERER_HEALTH:
 +            case YEN_ACTION_RENDERER_HEALTH:
-@@ -687 +687 @@
+@@ -687 +523 @@
 -            case GHOSTTY_ACTION_TOGGLE_COMMAND_PALETTE:
 +            case YEN_ACTION_TOGGLE_COMMAND_PALETTE:
-@@ -690 +690 @@
+@@ -690 +526 @@
 -            case GHOSTTY_ACTION_TOGGLE_MAXIMIZE:
 +            case YEN_ACTION_TOGGLE_MAXIMIZE:
-@@ -693 +693 @@
+@@ -693 +529 @@
 -            case GHOSTTY_ACTION_TOGGLE_QUICK_TERMINAL:
 +            case YEN_ACTION_TOGGLE_QUICK_TERMINAL:
-@@ -696 +696 @@
+@@ -696 +532 @@
 -            case GHOSTTY_ACTION_TOGGLE_VISIBILITY:
 +            case YEN_ACTION_TOGGLE_VISIBILITY:
-@@ -699 +699 @@
+@@ -699 +535 @@
 -            case GHOSTTY_ACTION_TOGGLE_BACKGROUND_OPACITY:
 +            case YEN_ACTION_TOGGLE_BACKGROUND_OPACITY:
-@@ -702 +702 @@
+@@ -702 +538 @@
 -            case GHOSTTY_ACTION_KEY_SEQUENCE:
 +            case YEN_ACTION_KEY_SEQUENCE:
-@@ -705 +705 @@
+@@ -705 +541 @@
 -            case GHOSTTY_ACTION_KEY_TABLE:
 +            case YEN_ACTION_KEY_TABLE:
-@@ -708 +708 @@
+@@ -708 +544 @@
 -            case GHOSTTY_ACTION_PROGRESS_REPORT:
 +            case YEN_ACTION_PROGRESS_REPORT:
-@@ -711 +711 @@
+@@ -711 +547 @@
 -            case GHOSTTY_ACTION_CONFIG_CHANGE:
 +            case YEN_ACTION_CONFIG_CHANGE:
-@@ -714 +714 @@
+@@ -714 +550 @@
 -            case GHOSTTY_ACTION_RELOAD_CONFIG:
 +            case YEN_ACTION_RELOAD_CONFIG:
-@@ -717 +717 @@
+@@ -717 +553 @@
 -            case GHOSTTY_ACTION_SET_WINDOW_THEME:
 +            case YEN_ACTION_SET_WINDOW_THEME:
-@@ -720 +720 @@
+@@ -720 +556 @@
 -            case GHOSTTY_ACTION_COLOR_CHANGE:
 +            case YEN_ACTION_COLOR_CHANGE:
-@@ -723 +723 @@
+@@ -723 +559 @@
 -            case GHOSTTY_ACTION_RING_BELL:
 +            case YEN_ACTION_RING_BELL:
-@@ -726 +726 @@
+@@ -726 +562 @@
 -            case GHOSTTY_ACTION_SELECTION_CHANGED:
 +            case YEN_ACTION_SELECTION_CHANGED:
-@@ -729 +729 @@
+@@ -729 +565 @@
 -            case GHOSTTY_ACTION_READONLY:
 +            case YEN_ACTION_READONLY:
-@@ -732 +732 @@
+@@ -732 +568 @@
 -            case GHOSTTY_ACTION_CHECK_FOR_UPDATES:
 +            case YEN_ACTION_CHECK_FOR_UPDATES:
-@@ -735 +735 @@
+@@ -735 +571 @@
 -            case GHOSTTY_ACTION_OPEN_URL:
 +            case YEN_ACTION_OPEN_URL:
-@@ -738 +738 @@
+@@ -738 +574 @@
 -            case GHOSTTY_ACTION_UNDO:
 +            case YEN_ACTION_UNDO:
-@@ -741 +741 @@
+@@ -741 +577 @@
 -            case GHOSTTY_ACTION_REDO:
 +            case YEN_ACTION_REDO:
-@@ -744 +744 @@
+@@ -744 +580 @@
 -            case GHOSTTY_ACTION_SCROLLBAR:
 +            case YEN_ACTION_SCROLLBAR:
-@@ -747 +747 @@
+@@ -747 +583 @@
 -            case GHOSTTY_ACTION_CLOSE_ALL_WINDOWS:
 +            case YEN_ACTION_CLOSE_ALL_WINDOWS:
-@@ -750 +750 @@
+@@ -750 +586 @@
 -            case GHOSTTY_ACTION_START_SEARCH:
 +            case YEN_ACTION_START_SEARCH:
-@@ -753 +753 @@
+@@ -753 +589 @@
 -            case GHOSTTY_ACTION_END_SEARCH:
 +            case YEN_ACTION_END_SEARCH:
-@@ -756 +756 @@
+@@ -756 +592 @@
 -            case GHOSTTY_ACTION_SEARCH_TOTAL:
 +            case YEN_ACTION_SEARCH_TOTAL:
-@@ -759 +759 @@
+@@ -759 +595 @@
 -            case GHOSTTY_ACTION_SEARCH_SELECTED:
 +            case YEN_ACTION_SEARCH_SELECTED:
-@@ -762 +762 @@
+@@ -762 +598 @@
 -            case GHOSTTY_ACTION_COMMAND_FINISHED:
 +            case YEN_ACTION_COMMAND_FINISHED:
-@@ -765 +765 @@
+@@ -765 +601 @@
 -            case GHOSTTY_ACTION_PRESENT_TERMINAL:
 +            case YEN_ACTION_PRESENT_TERMINAL:
-@@ -768 +768 @@
+@@ -768 +604 @@
 -            case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
 +            case YEN_ACTION_SHOW_CHILD_EXITED:
-@@ -771 +771 @@
+@@ -771 +607 @@
 -            case GHOSTTY_ACTION_COPY_TITLE_TO_CLIPBOARD:
 +            case YEN_ACTION_COPY_TITLE_TO_CLIPBOARD:
-@@ -775 +775 @@
+@@ -775 +611 @@
 -                Ghostty.logger.warning("unknown action action=\(action.tag.rawValue, privacy: .public)")
 +                YEN.logger.warning("unknown action action=\(action.tag.rawValue, privacy: .public)")
-@@ -784 +784 @@
+@@ -784 +620 @@
 -        private static func quit(_ app: ghostty_app_t) {
 +        private static func quit(_ app: yen_app_t) {
-@@ -790 +790 @@
+@@ -790 +626 @@
 -            _ app: ghostty_app_t
 +            _ app: yen_app_t
-@@ -798 +798 @@
+@@ -798 +634 @@
 -            _ v: ghostty_action_open_url_s
 +            _ v: yen_action_open_url_s
-@@ -800 +800 @@
+@@ -800 +636 @@
 -            let action = Ghostty.Action.OpenURL(c: v)
 +            let action = YEN.Action.OpenURL(c: v)
-@@ -812 +812 @@
+@@ -812 +648 @@
 -            // See: https://github.com/ghostty-org/ghostty/issues/8763
 +            // See: https://github.com/yen-org/yen/issues/8763
-@@ -837 +837 @@
+@@ -837 +673 @@
 -                // Open with the default editor for `*.ghostty` file or just system text editor
 +                // Open with the default editor for `*.yen` file or just system text editor
-@@ -882 +882 @@
+@@ -882 +718 @@
 -        private static func undo(_ app: ghostty_app_t, target: ghostty_target_s) -> Bool {
 +        private static func undo(_ app: yen_app_t, target: yen_target_s) -> Bool {
-@@ -885 +885 @@
+@@ -885 +721 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -888 +888 @@
+@@ -888 +724 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -903 +903 @@
+@@ -903 +739 @@
 -        private static func redo(_ app: ghostty_app_t, target: ghostty_target_s) -> Bool {
 +        private static func redo(_ app: yen_app_t, target: yen_target_s) -> Bool {
-@@ -906 +906 @@
+@@ -906 +742 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -909 +909 @@
+@@ -909 +745 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -924 +924 @@
+@@ -924 +760 @@
 -        private static func newWindow(_ app: ghostty_app_t, target: ghostty_target_s) {
 +        private static func newWindow(_ app: yen_app_t, target: yen_target_s) {
-@@ -926 +926 @@
+@@ -926 +762 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -928 +928 @@
+@@ -928 +764 @@
 -                    name: Notification.ghosttyNewWindow,
 +                    name: Notification.yenNewWindow,
-@@ -933 +933 @@
+@@ -933 +769 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -937 +937 @@
+@@ -937 +773 @@
 -                    name: Notification.ghosttyNewWindow,
 +                    name: Notification.yenNewWindow,
-@@ -940 +940 @@
+@@ -940 +776 @@
 -                        Notification.NewSurfaceConfigKey: SurfaceConfiguration(from: ghostty_surface_inherited_config(surface, GHOSTTY_SURFACE_CONTEXT_WINDOW)),
 +                        Notification.NewSurfaceConfigKey: SurfaceConfiguration(from: yen_surface_inherited_config(surface, YEN_SURFACE_CONTEXT_WINDOW)),
-@@ -949 +949 @@
+@@ -949 +785 @@
 -        private static func newTab(_ app: ghostty_app_t, target: ghostty_target_s) {
 +        private static func newTab(_ app: yen_app_t, target: yen_target_s) {
-@@ -951 +951 @@
+@@ -951 +787 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -953 +953 @@
+@@ -953 +789 @@
 -                    name: Notification.ghosttyNewTab,
 +                    name: Notification.yenNewTab,
-@@ -958 +958 @@
+@@ -958 +794 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -963,6 +963 @@
+@@ -963,6 +799 @@
 -                    let alert = NSAlert()
 -                    alert.messageText = "Tabs are disabled"
 -                    alert.informativeText = "Enable window decorations to use tabs"
@@ -539,388 +622,397 @@
 -                    alert.alertStyle = .warning
 -                    _ = alert.runModal()
 +                    NewTabRefusal.noWindowDecorations.post(in: surfaceView.window)
-@@ -973 +968 @@
+@@ -973 +804 @@
 -                    name: Notification.ghosttyNewTab,
 +                    name: Notification.yenNewTab,
-@@ -976 +971 @@
+@@ -976 +807 @@
 -                        Notification.NewSurfaceConfigKey: SurfaceConfiguration(from: ghostty_surface_inherited_config(surface, GHOSTTY_SURFACE_CONTEXT_TAB)),
 +                        Notification.NewSurfaceConfigKey: SurfaceConfiguration(from: yen_surface_inherited_config(surface, YEN_SURFACE_CONTEXT_TAB)),
-@@ -986,3 +981,3 @@
+@@ -986,3 +817,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            direction: ghostty_action_split_direction_e) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            direction: yen_action_split_direction_e) {
-@@ -990 +985 @@
+@@ -990 +821 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -992 +987 @@
+@@ -992 +823 @@
 -                Ghostty.logger.warning("new split does nothing with an app target")
 +                YEN.logger.warning("new split does nothing with an app target")
-@@ -995 +990 @@
+@@ -995 +826 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1000 +995 @@
+@@ -998,0 +830 @@
++                guard let split = TerminalCommand.Direction(native: direction) else { return }
+@@ -1000 +832 @@
 -                    name: Notification.ghosttyNewSplit,
 +                    name: Notification.yenNewSplit,
-@@ -1004 +999 @@
+@@ -1003,2 +835,2 @@
+-                        "direction": direction,
 -                        Notification.NewSurfaceConfigKey: SurfaceConfiguration(from: ghostty_surface_inherited_config(surface, GHOSTTY_SURFACE_CONTEXT_SPLIT)),
++                        "direction": split,
 +                        Notification.NewSurfaceConfigKey: SurfaceConfiguration(from: yen_surface_inherited_config(surface, YEN_SURFACE_CONTEXT_SPLIT)),
-@@ -1014,2 +1009,2 @@
+@@ -1014,2 +846,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s
 +            _ app: yen_app_t,
 +            target: yen_target_s
-@@ -1018 +1013 @@
+@@ -1018 +850 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -1021 +1016 @@
+@@ -1021 +853 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1026 +1021 @@
+@@ -1026 +858 @@
 -                    name: Notification.ghosttyPresentTerminal,
 +                    name: Notification.yenPresentTerminal,
-@@ -1037 +1032 @@
+@@ -1037 +869 @@
 -        private static func closeTab(_ app: ghostty_app_t, target: ghostty_target_s, mode: ghostty_action_close_tab_mode_e) {
 +        private static func closeTab(_ app: yen_app_t, target: yen_target_s, mode: yen_action_close_tab_mode_e) {
-@@ -1039,2 +1034,2 @@
+@@ -1039,2 +871,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("close tabs does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("close tabs does nothing with an app target")
-@@ -1043 +1038 @@
+@@ -1043 +875 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1048 +1043 @@
+@@ -1048 +880 @@
 -                case GHOSTTY_ACTION_CLOSE_TAB_MODE_THIS:
 +                case YEN_ACTION_CLOSE_TAB_MODE_THIS:
-@@ -1050 +1045 @@
+@@ -1050 +882 @@
 -                        name: .ghosttyCloseTab,
 +                        name: .yenCloseTab,
-@@ -1055 +1050 @@
+@@ -1055 +887 @@
 -                case GHOSTTY_ACTION_CLOSE_TAB_MODE_OTHER:
 +                case YEN_ACTION_CLOSE_TAB_MODE_OTHER:
-@@ -1057 +1052 @@
+@@ -1057 +889 @@
 -                        name: .ghosttyCloseOtherTabs,
 +                        name: .yenCloseOtherTabs,
-@@ -1062 +1057 @@
+@@ -1062 +894 @@
 -                case GHOSTTY_ACTION_CLOSE_TAB_MODE_RIGHT:
 +                case YEN_ACTION_CLOSE_TAB_MODE_RIGHT:
-@@ -1064 +1059 @@
+@@ -1064 +896 @@
 -                        name: .ghosttyCloseTabsOnTheRight,
 +                        name: .yenCloseTabsOnTheRight,
-@@ -1078 +1073 @@
+@@ -1078 +910 @@
 -        private static func closeWindow(_ app: ghostty_app_t, target: ghostty_target_s) {
 +        private static func closeWindow(_ app: yen_app_t, target: yen_target_s) {
-@@ -1080,2 +1075,2 @@
+@@ -1080,2 +912,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("close window does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("close window does nothing with an app target")
-@@ -1084 +1079 @@
+@@ -1084 +916 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1089 +1084 @@
+@@ -1089 +921 @@
 -                    name: .ghosttyCloseWindow,
 +                    name: .yenCloseWindow,
-@@ -1098 +1093 @@
+@@ -1098 +930 @@
 -        private static func closeAllWindows(_ app: ghostty_app_t, target: ghostty_target_s) {
 +        private static func closeAllWindows(_ app: yen_app_t, target: yen_target_s) {
-@@ -1104,3 +1099,3 @@
+@@ -1104,3 +936,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            mode raw: ghostty_action_fullscreen_e) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            mode raw: yen_action_fullscreen_e) {
-@@ -1108,2 +1103,2 @@
+@@ -1108,2 +940,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("toggle fullscreen does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("toggle fullscreen does nothing with an app target")
-@@ -1112 +1107 @@
+@@ -1112 +944 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1115,2 +1110,2 @@
+@@ -1115,2 +947,2 @@
 -                guard let mode = FullscreenMode.from(ghostty: raw) else {
 -                    Ghostty.logger.warning("unknown fullscreen mode raw=\(raw.rawValue, privacy: .public)")
 +                guard let mode = FullscreenMode.from(yen: raw) else {
 +                    YEN.logger.warning("unknown fullscreen mode raw=\(raw.rawValue, privacy: .public)")
-@@ -1120 +1115 @@
+@@ -1120 +952 @@
 -                    name: Notification.ghosttyToggleFullscreen,
 +                    name: Notification.yenToggleFullscreen,
-@@ -1133,2 +1128,2 @@
+@@ -1133,2 +965,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s) {
-@@ -1136,2 +1131,2 @@
+@@ -1136,2 +968,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("toggle command palette does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("toggle command palette does nothing with an app target")
-@@ -1140 +1135 @@
+@@ -1140 +972 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1144 +1139 @@
+@@ -1144 +976 @@
 -                    name: .ghosttyCommandPaletteDidToggle,
 +                    name: .yenCommandPaletteDidToggle,
-@@ -1154,2 +1149,2 @@
+@@ -1154,2 +986,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s
 +            _ app: yen_app_t,
 +            target: yen_target_s
-@@ -1158,2 +1153,2 @@
+@@ -1158,2 +990,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("toggle maximize does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("toggle maximize does nothing with an app target")
-@@ -1162 +1157 @@
+@@ -1162 +994 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1166 +1161 @@
+@@ -1166 +998 @@
 -                    name: .ghosttyMaximizeDidToggle,
 +                    name: .yenMaximizeDidToggle,
-@@ -1176,2 +1171,2 @@
+@@ -1176,2 +1008,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s
 +            _ app: yen_app_t,
 +            target: yen_target_s
-@@ -1184,2 +1179,2 @@
+@@ -1184,2 +1016,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s) {
-@@ -1187 +1182 @@
+@@ -1187 +1019 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -1191 +1186 @@
+@@ -1191 +1023 @@
 -                Ghostty.logger.warning("ring bell does nothing with an app target")
 +                YEN.logger.warning("ring bell does nothing with an app target")
-@@ -1194 +1189 @@
+@@ -1194 +1026 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1198 +1193 @@
+@@ -1198 +1030 @@
 -                    name: .ghosttyBellDidRing,
 +                    name: .yenBellDidRing,
-@@ -1208,2 +1203,2 @@
+@@ -1208,2 +1040,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s) {
-@@ -1211,2 +1206,2 @@
+@@ -1211,2 +1043,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("selection changed does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("selection changed does nothing with an app target")
-@@ -1215 +1210 @@
+@@ -1215 +1047 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1219 +1214 @@
+@@ -1219 +1051 @@
 -                    name: .ghosttySelectionDidChange,
 +                    name: .yenSelectionDidChange,
-@@ -1229,3 +1224,3 @@
+@@ -1229,3 +1061,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_readonly_e) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_readonly_e) {
-@@ -1233,2 +1228,2 @@
+@@ -1233,2 +1065,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("set readonly does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("set readonly does nothing with an app target")
-@@ -1237 +1232 @@
+@@ -1237 +1069 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1241 +1236 @@
+@@ -1241 +1073 @@
 -                    name: .ghosttyDidChangeReadonly,
 +                    name: .yenDidChangeReadonly,
-@@ -1244 +1239 @@
+@@ -1244 +1076 @@
 -                        SwiftUI.Notification.Name.ReadonlyKey: v == GHOSTTY_READONLY_ON,
 +                        SwiftUI.Notification.Name.ReadonlyKey: v == YEN_READONLY_ON,
-@@ -1254,3 +1249,3 @@
+@@ -1254,3 +1086,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            move: ghostty_action_move_tab_s) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            move: yen_action_move_tab_s) -> Bool {
-@@ -1258,2 +1253,2 @@
+@@ -1258,2 +1090,2 @@
 -                case GHOSTTY_TARGET_APP:
 -                    Ghostty.logger.warning("move tab does nothing with an app target")
 +                case YEN_TARGET_APP:
 +                    YEN.logger.warning("move tab does nothing with an app target")
-@@ -1262 +1257 @@
+@@ -1262 +1094 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -1270 +1265 @@
+@@ -1270 +1102 @@
 -                        name: .ghosttyMoveTab,
 +                        name: .yenMoveTab,
-@@ -1273 +1268 @@
+@@ -1273 +1105 @@
 -                            SwiftUI.Notification.Name.GhosttyMoveTabKey: Action.MoveTab(c: move),
 +                            SwiftUI.Notification.Name.YENMoveTabKey: Action.MoveTab(c: move),
-@@ -1285,2 +1280,2 @@
+@@ -1285,2 +1117,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s) -> Bool {
-@@ -1288,2 +1283,2 @@
+@@ -1288,2 +1120,2 @@
 -                case GHOSTTY_TARGET_APP:
 -                    Ghostty.logger.warning("move tab to new window does nothing with an app target")
 +                case YEN_TARGET_APP:
 +                    YEN.logger.warning("move tab to new window does nothing with an app target")
-@@ -1292 +1287 @@
+@@ -1292 +1124 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -1310,3 +1305,3 @@
+@@ -1310,3 +1142,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            tab: ghostty_action_goto_tab_e) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            tab: yen_action_goto_tab_e) -> Bool {
-@@ -1314,2 +1309,2 @@
+@@ -1314,2 +1146,2 @@
 -                case GHOSTTY_TARGET_APP:
 -                    Ghostty.logger.warning("goto tab does nothing with an app target")
 +                case YEN_TARGET_APP:
 +                    YEN.logger.warning("goto tab does nothing with an app target")
-@@ -1318 +1313 @@
+@@ -1318 +1150 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -1327 +1322 @@
+@@ -1325,0 +1158 @@
++                    guard let destination = TabDestination(tab) else { return false }
+@@ -1327 +1160 @@
 -                        name: Notification.ghosttyGotoTab,
 +                        name: Notification.yenGotoTab,
-@@ -1342,3 +1337,3 @@
+@@ -1330 +1163 @@
+-                            Notification.GotoTabKey: tab,
++                            Notification.GotoTabKey: destination,
+@@ -1342,3 +1175,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            direction: ghostty_action_goto_split_e) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            direction: yen_action_goto_split_e) -> Bool {
-@@ -1346,2 +1341,2 @@
+@@ -1346,2 +1179,2 @@
 -                case GHOSTTY_TARGET_APP:
 -                    Ghostty.logger.warning("goto split does nothing with an app target")
 +                case YEN_TARGET_APP:
 +                    YEN.logger.warning("goto split does nothing with an app target")
-@@ -1350 +1345 @@
+@@ -1350 +1183 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -1367 +1362 @@
+@@ -1367 +1200 @@
 -                    let focusDirection: SplitTree<Ghostty.SurfaceView>.FocusDirection = splitDirection.toSplitTreeFocusDirection()
 +                    let focusDirection: SplitTree<YEN.SurfaceView>.FocusDirection = splitDirection.toSplitTreeFocusDirection()
-@@ -1374 +1369 @@
+@@ -1374 +1207 @@
 -                        name: Notification.ghosttyFocusSplit,
 +                        name: Notification.yenFocusSplit,
-@@ -1390,3 +1385,3 @@
+@@ -1390,3 +1223,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            direction: ghostty_action_goto_window_e
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            direction: yen_action_goto_window_e
-@@ -1418 +1413 @@
+@@ -1418 +1251 @@
 -            case GHOSTTY_GOTO_WINDOW_NEXT:
 +            case YEN_GOTO_WINDOW_NEXT:
-@@ -1420 +1415 @@
+@@ -1420 +1253 @@
 -            case GHOSTTY_GOTO_WINDOW_PREVIOUS:
 +            case YEN_GOTO_WINDOW_PREVIOUS:
-@@ -1437 +1432 @@
+@@ -1437 +1270 @@
 -                        Ghostty.moveFocus(to: surface)
 +                        YEN.moveFocus(to: surface)
-@@ -1448,3 +1443,3 @@
+@@ -1448,3 +1281,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            resize: ghostty_action_resize_split_s) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            resize: yen_action_resize_split_s) -> Bool {
-@@ -1452,2 +1447,2 @@
+@@ -1452,2 +1285,2 @@
 -                case GHOSTTY_TARGET_APP:
 -                    Ghostty.logger.warning("resize split does nothing with an app target")
 +                case YEN_TARGET_APP:
 +                    YEN.logger.warning("resize split does nothing with an app target")
-@@ -1456 +1451 @@
+@@ -1456 +1289 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -1482,2 +1477,2 @@
+@@ -1482,2 +1315,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s) {
-@@ -1485,2 +1480,2 @@
+@@ -1485,2 +1318,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("equalize splits does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("equalize splits does nothing with an app target")
-@@ -1489 +1484 @@
+@@ -1489 +1322 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1503,2 +1498,2 @@
+@@ -1503,2 +1336,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s) -> Bool {
-@@ -1506,2 +1501,2 @@
+@@ -1506,2 +1339,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("toggle split zoom does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("toggle split zoom does nothing with an app target")
-@@ -1510 +1505 @@
+@@ -1510 +1343 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1531,3 +1526,3 @@
+@@ -1531,3 +1364,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            mode: ghostty_action_inspector_e) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            mode: yen_action_inspector_e) {
-@@ -1535,2 +1530,2 @@
+@@ -1535,2 +1368,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("toggle inspector does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("toggle inspector does nothing with an app target")
-@@ -1539 +1534 @@
+@@ -1539 +1372 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1554,3 +1549,3 @@
+@@ -1554,3 +1387,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_export_terminal_io_s
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_export_terminal_io_s
-@@ -1558 +1553 @@
+@@ -1558 +1391 @@
 -            guard target.tag == GHOSTTY_TARGET_SURFACE,
 +            guard target.tag == YEN_TARGET_SURFACE,
-@@ -1571 +1566 @@
+@@ -1571 +1404 @@
 -                panel.nameFieldStringValue = "ghostty-terminal-io.txt"
 +                panel.nameFieldStringValue = "yen-terminal-io.txt"
-@@ -1577 +1572 @@
+@@ -1577 +1410 @@
 -                        Ghostty.logger.error(
 +                        YEN.logger.error(
-@@ -1588,3 +1583,3 @@
+@@ -1588,3 +1421,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            n: ghostty_action_desktop_notification_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            n: yen_action_desktop_notification_s) {
-@@ -1592,2 +1587,2 @@
+@@ -1592,2 +1425,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("desktop notification does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("desktop notification does nothing with an app target")
-@@ -1596 +1591 @@
+@@ -1596 +1429 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1608 +1603 @@
+@@ -1608 +1441 @@
 -        private static func showDesktopNotification(
 +        static func showDesktopNotification(
-@@ -1613,6 +1608,3 @@
+@@ -1613,6 +1446,3 @@
 -            let center = UNUserNotificationCenter.current()
 -            center.requestAuthorization(options: [.alert, .sound]) { _, error in
 -                if let error = error {
@@ -930,7 +1022,7 @@
 +            // The pane removes its recorded notifications when it gains focus or closes.
 +            let identifier = AppDelegate.makeNotificationRequestIdentifier(service: .general)
 +            surfaceView.notificationIdentifiers.insert(identifier)
-@@ -1620,8 +1612,9 @@
+@@ -1620,8 +1450,9 @@
 -            center.getNotificationSettings { settings in
 -                guard settings.authorizationStatus == .authorized else { return }
 -                surfaceView.showUserNotification(
@@ -948,539 +1040,544 @@
 +                requireFocus: requireFocus,
 +                identifier: identifier
 +            )
-@@ -1631,3 +1624,3 @@
+@@ -1631,3 +1462,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_command_finished_s
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_command_finished_s
-@@ -1636,2 +1629,2 @@
+@@ -1636,2 +1467,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("command finished does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("command finished does nothing with an app target")
-@@ -1640 +1633 @@
+@@ -1640 +1471 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1645 +1638 @@
+@@ -1645 +1476 @@
 -                guard let config = (NSApplication.shared.delegate as? AppDelegate)?.ghostty.config else { return }
 +                guard let config = (NSApplication.shared.delegate as? AppDelegate)?.yen.config else { return }
-@@ -1665 +1658 @@
+@@ -1665 +1496 @@
 -                        name: .ghosttyBellDidRing,
 +                        name: .yenBellDidRing,
-@@ -1708,3 +1701,3 @@
+@@ -1708,3 +1539,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            mode mode_raw: ghostty_action_float_window_e
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            mode mode_raw: yen_action_float_window_e
-@@ -1715,2 +1708,2 @@
+@@ -1715,2 +1546,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("toggle float window does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("toggle float window does nothing with an app target")
-@@ -1719 +1712 @@
+@@ -1719 +1550 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1745,2 +1738,2 @@
+@@ -1745,2 +1576,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s
 +            _ app: yen_app_t,
 +            target: yen_target_s
-@@ -1749,2 +1742,2 @@
+@@ -1749,2 +1580,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("toggle background opacity does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("toggle background opacity does nothing with an app target")
-@@ -1753 +1746 @@
+@@ -1753 +1584 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1766,3 +1759,3 @@
+@@ -1766,3 +1597,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            mode mode_raw: ghostty_action_secure_input_e
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            mode mode_raw: yen_action_secure_input_e
-@@ -1773 +1766 @@
+@@ -1773 +1604 @@
 -            case GHOSTTY_TARGET_APP:
 +            case YEN_TARGET_APP:
-@@ -1777 +1770 @@
+@@ -1777 +1608 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1800,2 +1793,2 @@
+@@ -1800,2 +1631,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s
 +            _ app: yen_app_t,
 +            target: yen_target_s
-@@ -1808,3 +1801,3 @@
+@@ -1808,3 +1639,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_set_title_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_set_title_s) {
-@@ -1812,2 +1805,2 @@
+@@ -1812,2 +1643,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("set title does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("set title does nothing with an app target")
-@@ -1816 +1809 @@
+@@ -1816 +1647 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1828,3 +1821,3 @@
+@@ -1828,3 +1659,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_set_title_s
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_set_title_s
-@@ -1833,2 +1826,2 @@
+@@ -1833,2 +1664,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("set tab title does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("set tab title does nothing with an app target")
-@@ -1837 +1830 @@
+@@ -1837 +1668 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1855,3 +1848,3 @@
+@@ -1855,3 +1686,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_surface_message_childexited_s,
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_surface_message_childexited_s,
-@@ -1860 +1853 @@
+@@ -1860 +1691 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1866 +1859 @@
+@@ -1866 +1697 @@
 -                guard let config = (NSApplication.shared.delegate as? AppDelegate)?.ghostty.config else { return false }
 +                guard let config = (NSApplication.shared.delegate as? AppDelegate)?.yen.config else { return false }
-@@ -1875,2 +1868,2 @@
+@@ -1875,2 +1706,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s) -> Bool {
-@@ -1878 +1871 @@
+@@ -1878 +1709 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1894,3 +1887,3 @@
+@@ -1894,3 +1725,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_prompt_title_e) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_prompt_title_e) -> Bool {
-@@ -1901,2 +1894,2 @@
+@@ -1901,2 +1732,2 @@
 -                case GHOSTTY_TARGET_APP:
 -                    Ghostty.logger.warning("set title prompt does nothing with an app target")
 +                case YEN_TARGET_APP:
 +                    YEN.logger.warning("set title prompt does nothing with an app target")
-@@ -1905 +1898 @@
+@@ -1905 +1736 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -1918 +1911 @@
+@@ -1918 +1749 @@
 -                case GHOSTTY_TARGET_APP:
 +                case YEN_TARGET_APP:
-@@ -1925 +1918 @@
+@@ -1925 +1756 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -1942,3 +1935,3 @@
+@@ -1942,3 +1773,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_pwd_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_pwd_s) {
-@@ -1946,2 +1939,2 @@
+@@ -1946,2 +1777,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("pwd change does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("pwd change does nothing with an app target")
-@@ -1950 +1943 @@
+@@ -1950 +1781 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1962,3 +1955,3 @@
+@@ -1962,3 +1793,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            shape: ghostty_action_mouse_shape_e) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            shape: yen_action_mouse_shape_e) {
-@@ -1966,2 +1959,2 @@
+@@ -1966,2 +1797,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("set mouse shapes nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("set mouse shapes nothing with an app target")
-@@ -1970 +1963 @@
+@@ -1970 +1801 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1981,3 +1974,3 @@
+@@ -1981,3 +1812,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_mouse_visibility_e) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_mouse_visibility_e) {
-@@ -1985,2 +1978,2 @@
+@@ -1985,2 +1816,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("set mouse shapes nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("set mouse shapes nothing with an app target")
-@@ -1989 +1982 @@
+@@ -1989 +1820 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -1993 +1986 @@
+@@ -1993 +1824 @@
 -                case GHOSTTY_MOUSE_VISIBLE:
 +                case YEN_MOUSE_VISIBLE:
-@@ -1996 +1989 @@
+@@ -1996 +1827 @@
 -                case GHOSTTY_MOUSE_HIDDEN:
 +                case YEN_MOUSE_HIDDEN:
-@@ -2009,3 +2002,3 @@
+@@ -2009,3 +1840,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_mouse_over_link_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_mouse_over_link_s) {
-@@ -2013,2 +2006,2 @@
+@@ -2013,2 +1844,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("mouse over link does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("mouse over link does nothing with an app target")
-@@ -2017 +2010 @@
+@@ -2017 +1848 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2034,3 +2027,3 @@
+@@ -2034,3 +1865,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_initial_size_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_initial_size_s) {
-@@ -2038,2 +2031,2 @@
+@@ -2038,2 +1869,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("initial size does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("initial size does nothing with an app target")
-@@ -2042 +2035 @@
+@@ -2042 +1873 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2053,2 +2046,2 @@
+@@ -2053,2 +1884,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s) {
-@@ -2056,2 +2049,2 @@
+@@ -2056,2 +1887,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("reset window size does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("reset window size does nothing with an app target")
-@@ -2060 +2053 @@
+@@ -2060 +1891 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2064 +2057 @@
+@@ -2064 +1895 @@
 -                    name: .ghosttyResetWindowSize,
 +                    name: .yenResetWindowSize,
-@@ -2074,3 +2067,3 @@
+@@ -2074,3 +1905,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_resize_window_s) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_resize_window_s) -> Bool {
-@@ -2078,2 +2071,2 @@
+@@ -2078,2 +1909,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("resize window does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("resize window does nothing with an app target")
-@@ -2082 +2075 @@
+@@ -2082 +1913 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2098,3 +2091,3 @@
+@@ -2098,3 +1929,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_cell_size_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_cell_size_s) {
-@@ -2102,2 +2095,2 @@
+@@ -2102,2 +1933,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("mouse over link does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("mouse over link does nothing with an app target")
-@@ -2106 +2099 @@
+@@ -2106 +1937 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2121,2 +2114,2 @@
+@@ -2121,2 +1952,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s) {
-@@ -2124,2 +2117,2 @@
+@@ -2124,2 +1955,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("mouse over link does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("mouse over link does nothing with an app target")
-@@ -2128 +2121 @@
+@@ -2128 +1959 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2142,3 +2135,3 @@
+@@ -2142,3 +1973,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_renderer_health_e) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_renderer_health_e) {
-@@ -2146,2 +2139,2 @@
+@@ -2146,2 +1977,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("mouse over link does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("mouse over link does nothing with an app target")
-@@ -2150 +2143 @@
+@@ -2150 +1981 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2167,3 +2160,3 @@
+@@ -2167,3 +1998,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_key_sequence_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_key_sequence_s) {
-@@ -2171,2 +2164,2 @@
+@@ -2171,2 +2002,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("key sequence does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("key sequence does nothing with an app target")
-@@ -2175 +2168 @@
+@@ -2175 +2006 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2201,3 +2194,3 @@
+@@ -2201,3 +2032,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_key_table_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_key_table_s) {
-@@ -2205,2 +2198,2 @@
+@@ -2205,2 +2036,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("key table does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("key table does nothing with an app target")
-@@ -2209 +2202 @@
+@@ -2209 +2040 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2212 +2205 @@
+@@ -2212 +2043 @@
 -                guard let action = Ghostty.Action.KeyTable(c: v) else { return }
 +                guard let action = YEN.Action.KeyTable(c: v) else { return }
-@@ -2226,3 +2219,3 @@
+@@ -2226,3 +2057,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_progress_report_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_progress_report_s) {
-@@ -2230,2 +2223,2 @@
+@@ -2230,2 +2061,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("progress report does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("progress report does nothing with an app target")
-@@ -2234 +2227 @@
+@@ -2234 +2065 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2237 +2230 @@
+@@ -2237 +2068 @@
 -                guard let config = (NSApplication.shared.delegate as? AppDelegate)?.ghostty.config else { return }
 +                guard let config = (NSApplication.shared.delegate as? AppDelegate)?.yen.config else { return }
-@@ -2240 +2233 @@
+@@ -2240 +2071 @@
 -                    Ghostty.logger.debug("progress_report action blocked by config")
 +                    YEN.logger.debug("progress_report action blocked by config")
-@@ -2247 +2240 @@
+@@ -2247 +2078 @@
 -                let progressReport = Ghostty.Action.ProgressReport(c: v)
 +                let progressReport = YEN.Action.ProgressReport(c: v)
-@@ -2262,3 +2255,3 @@
+@@ -2262,3 +2093,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_scrollbar_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_scrollbar_s) {
-@@ -2266,2 +2259,2 @@
+@@ -2266,2 +2097,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("scrollbar does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("scrollbar does nothing with an app target")
-@@ -2270 +2263 @@
+@@ -2270 +2101 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2274 +2267 @@
+@@ -2274 +2105 @@
 -                let scrollbar = Ghostty.Action.Scrollbar(c: v)
 +                let scrollbar = YEN.Action.Scrollbar(c: v)
-@@ -2276 +2269 @@
+@@ -2276 +2107 @@
 -                    name: .ghosttyDidUpdateScrollbar,
 +                    name: .yenDidUpdateScrollbar,
-@@ -2289,3 +2282,3 @@
+@@ -2289,3 +2120,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_start_search_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_start_search_s) {
-@@ -2293,2 +2286,2 @@
+@@ -2293,2 +2124,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("start_search does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("start_search does nothing with an app target")
-@@ -2297 +2290 @@
+@@ -2297 +2128 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2301 +2294 @@
+@@ -2301 +2132 @@
 -                let startSearch = Ghostty.Action.StartSearch(c: v)
 +                let startSearch = YEN.Action.StartSearch(c: v)
-@@ -2308 +2301 @@
+@@ -2308 +2139 @@
 -                        surfaceView.searchState = Ghostty.SurfaceView.SearchState(from: startSearch)
 +                        surfaceView.searchState = YEN.SurfaceView.SearchState(from: startSearch)
-@@ -2311 +2304 @@
+@@ -2311 +2142 @@
 -                    NotificationCenter.default.post(name: .ghosttySearchFocus, object: surfaceView)
 +                    NotificationCenter.default.post(name: .yenSearchFocus, object: surfaceView)
-@@ -2320,2 +2313,2 @@
+@@ -2320,2 +2151,2 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s) -> Bool {
 +            _ app: yen_app_t,
 +            target: yen_target_s) -> Bool {
-@@ -2323,2 +2316,2 @@
+@@ -2323,2 +2154,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("end_search does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("end_search does nothing with an app target")
-@@ -2327 +2320 @@
+@@ -2327 +2158 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2342,3 +2335,3 @@
+@@ -2342,3 +2173,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_search_total_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_search_total_s) {
-@@ -2346,2 +2339,2 @@
+@@ -2346,2 +2177,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("search_total does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("search_total does nothing with an app target")
-@@ -2350 +2343 @@
+@@ -2350 +2181 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2365,3 +2358,3 @@
+@@ -2365,3 +2196,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_search_selected_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_search_selected_s) {
-@@ -2369,2 +2362,2 @@
+@@ -2369,2 +2200,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                Ghostty.logger.warning("search_selected does nothing with an app target")
 +            case YEN_TARGET_APP:
 +                YEN.logger.warning("search_selected does nothing with an app target")
-@@ -2373 +2366 @@
+@@ -2373 +2204 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2387 +2380 @@
+@@ -2387 +2218 @@
 -        private static func setWindowTheme(_ theme: ghostty_action_window_theme_e) {
 +        private static func setWindowTheme(_ theme: yen_action_window_theme_e) {
-@@ -2391 +2384 @@
+@@ -2391 +2222 @@
 -            case GHOSTTY_ACTION_WINDOW_THEME_CONFIG:
 +            case YEN_ACTION_WINDOW_THEME_CONFIG:
-@@ -2393 +2386 @@
+@@ -2393 +2224 @@
 -            case GHOSTTY_ACTION_WINDOW_THEME_SYSTEM:
 +            case YEN_ACTION_WINDOW_THEME_SYSTEM:
-@@ -2395 +2388 @@
+@@ -2395 +2226 @@
 -            case GHOSTTY_ACTION_WINDOW_THEME_LIGHT:
 +            case YEN_ACTION_WINDOW_THEME_LIGHT:
-@@ -2397 +2390 @@
+@@ -2397 +2228 @@
 -            case GHOSTTY_ACTION_WINDOW_THEME_DARK:
 +            case YEN_ACTION_WINDOW_THEME_DARK:
-@@ -2400 +2393 @@
+@@ -2400 +2231 @@
 -                Ghostty.logger.warning("unknown window theme=\(theme.rawValue, privacy: .public)")
 +                YEN.logger.warning("unknown window theme=\(theme.rawValue, privacy: .public)")
-@@ -2405,3 +2398,3 @@
+@@ -2405,3 +2236,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_reload_config_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_reload_config_s) {
-@@ -2410,2 +2403,2 @@
+@@ -2410,2 +2241,2 @@
 -            guard let app_ud = ghostty_app_userdata(app) else { return }
 -            let ghostty = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
 +            guard let app_ud = yen_app_userdata(app) else { return }
 +            let yen = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
-@@ -2414,2 +2407,2 @@
+@@ -2414,2 +2245,2 @@
 -            case GHOSTTY_TARGET_APP:
 -                ghostty.reloadConfig(soft: v.soft)
 +            case YEN_TARGET_APP:
 +                yen.reloadConfig(soft: v.soft)
-@@ -2418 +2411 @@
+@@ -2418 +2249 @@
 -            case GHOSTTY_TARGET_SURFACE:
 +            case YEN_TARGET_SURFACE:
-@@ -2420 +2413 @@
+@@ -2420 +2251,6 @@
 -                ghostty.reloadConfig(surface: surface, soft: v.soft)
-+                yen.reloadConfig(surface: surface, soft: v.soft)
-@@ -2428,3 +2421,3 @@
++                let config = v.soft ? yen.config : Config(at: yen.configPath)
++                guard v.soft || config.loaded, let value = config.config else {
++                    YEN.logger.warning("failed to reload configuration")
++                    return
++                }
++                yen_surface_update_config(surface, value)
+@@ -2428,3 +2264,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            v: ghostty_action_config_change_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            v: yen_action_config_change_s) {
-@@ -2440 +2433 @@
+@@ -2440 +2276 @@
 -                case GHOSTTY_TARGET_APP:
 +                case YEN_TARGET_APP:
-@@ -2443 +2436 @@
+@@ -2443 +2279 @@
 -                        name: .ghosttyConfigDidChange,
 +                        name: .yenConfigDidChange,
-@@ -2446 +2439 @@
+@@ -2446 +2282 @@
 -                            SwiftUI.Notification.Name.GhosttyConfigChangeKey: config,
 +                            SwiftUI.Notification.Name.YENConfigChangeKey: config,
-@@ -2453,3 +2446,3 @@
+@@ -2453,3 +2289,3 @@
 -                    guard let app_ud = ghostty_app_userdata(app) else { return }
 -                    let ghostty = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
 -                    ghostty.config = config
 +                    guard let app_ud = yen_app_userdata(app) else { return }
 +                    let yen = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
 +                    yen.config = config
-@@ -2459 +2452 @@
+@@ -2459 +2295 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -2463 +2456 @@
+@@ -2463 +2299 @@
 -                        name: .ghosttyConfigDidChange,
 +                        name: .yenConfigDidChange,
-@@ -2466 +2459 @@
+@@ -2466 +2302 @@
 -                            SwiftUI.Notification.Name.GhosttyConfigChangeKey: config,
 +                            SwiftUI.Notification.Name.YENConfigChangeKey: config,
-@@ -2476,3 +2469,3 @@
+@@ -2476,3 +2312,3 @@
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            change: ghostty_action_color_change_s) {
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            change: yen_action_color_change_s) {
-@@ -2480,2 +2473,2 @@
+@@ -2480,2 +2316,2 @@
 -                case GHOSTTY_TARGET_APP:
 -                    Ghostty.logger.warning("color change does nothing with an app target")
 +                case YEN_TARGET_APP:
 +                    YEN.logger.warning("color change does nothing with an app target")
-@@ -2484 +2477 @@
+@@ -2484 +2320 @@
 -                case GHOSTTY_TARGET_SURFACE:
 +                case YEN_TARGET_SURFACE:
-@@ -2488 +2481 @@
+@@ -2488 +2324 @@
 -                        name: .ghosttyColorDidChange,
 +                        name: .yenColorDidChange,
-@@ -2491 +2484 @@
+@@ -2491 +2327 @@
 -                            SwiftUI.Notification.Name.GhosttyColorChangeKey: Action.ColorChange(c: change)
 +                            SwiftUI.Notification.Name.YENColorChangeKey: Action.ColorChange(c: change)
-@@ -2510 +2503 @@
+@@ -2510 +2346 @@
 -            case UNNotificationDefaultActionIdentifier, Ghostty.userNotificationActionShow:
 +            case UNNotificationDefaultActionIdentifier, YEN.userNotificationActionShow:

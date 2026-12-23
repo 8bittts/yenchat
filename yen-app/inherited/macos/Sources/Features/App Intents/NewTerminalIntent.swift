@@ -1,6 +1,5 @@
 import AppKit
 import AppIntents
-import YENKit
 
 /// App intent that allows creating a new terminal window or tab.
 struct NewTerminalIntent: AppIntent {

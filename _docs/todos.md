@@ -63,7 +63,12 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 
 This work makes YEN worse if a feature of Ghostty disappears without an answer from the operator, or if YEN owns code that the library already provides.
 
-- Each phase ends with an app that starts, passes the declared gates and is committed with its proof.
+- Each phase ends with an app that starts and a commit with its proof.
+  Run every declared gate and keep every test active.
+  A development checkpoint may carry only candidate failures reproduced on the unchanged base with the same tests and findings.
+  Record both revisions, the failing checks and the evidence for each comparison.
+  New failures, missing results and unrelated failures block the checkpoint.
+  All gates must pass before release.
 - The current engine passes the native lanes at the end of each phase until phase 9, so the app on that engine stays a real fallback.
 - Freeze the engine pin during the work, and move the library only on purpose.
 - Repeat [the comparison](16-rebuild.md#run-the-comparison), [both pane runs](16-rebuild.md#check-the-vt-pane) and [the Debug startup](16-rebuild.md#check-vt-at-debug-startup) after a change of the library, the pane or their runners.
@@ -76,8 +81,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 #### Phases
 
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
-  Close the 30 reads of the raw handle in 6 product files, the 13 methods of `YEN.App` that take one, and the direct engine calls.
-  Proof: the full gates and lanes pass, and a scan finds `import YENKit` only in the engine's own folder, where 44 files import it today.
+  Verify startup, CLI actions, local and global shortcuts, tab navigation and Quick Terminal against the current engine.
+  Verify focused and closed panes, split actions, configuration reloads and input against the engine in the same build.
+  Verify search, marked text, selection, clipboard approval and denial, resize and display changes with the same panes.
+  Proof: the [phase rules](#rules-of-the-phases) hold, the native lanes pass, and a scan finds `import YENKit` only under `Sources/YEN/`.
   Stop: product code needs an engine type that the interface cannot hide.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
   Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay and record stock Ghostty and the current engine.

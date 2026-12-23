@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import YENKit
 
 /// This delegate is notified of actions and property changes regarding the terminal view. This
 /// delegate is optional and can be used by a TerminalView caller to react to changes such as
@@ -344,7 +343,7 @@ struct TerminalView<ViewModel: TerminalViewModel>: View {
         VStack(spacing: 0) {
             // If we're running in debug mode we show a warning so that users
             // know that performance will be degraded.
-            if (YEN.info.mode == YEN_BUILD_MODE_DEBUG || YEN.info.mode == YEN_BUILD_MODE_RELEASE_SAFE) {
+            if YEN.usesRuntimeChecks {
                 DebugBuildWarningView()
             }
 

@@ -1,18 +1,14 @@
 --- a/macos/Sources/Features/Global Keybinds/GlobalEventTap.swift
 +++ b/macos/Sources/Features/Global Keybinds/GlobalEventTap.swift
-@@ -6 +6 @@
+@@ -6 +5,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -151 +151 @@
+@@ -151 +150 @@
 -    // We need an app delegate to get the Ghostty app instance
 +    // We need an app delegate to get the YEN app instance
-@@ -153 +153 @@
+@@ -153 +151,0 @@
 -    guard let ghostty = appDelegate.ghostty.app else { return result }
-+    guard let yen = appDelegate.yen.app else { return result }
-@@ -158,3 +158,3 @@
+@@ -158,3 +156 @@
 -    // Build our event input and call ghostty
 -    let key_ev = event.ghosttyKeyEvent(GHOSTTY_ACTION_PRESS)
 -    if ghostty_app_key(ghostty, key_ev) {
-+    // Build our event input and call yen
-+    let key_ev = event.yenKeyEvent(YEN_ACTION_PRESS)
-+    if yen_app_key(yen, key_ev) {
++    if appDelegate.yen.handleKeyPress(event, bindingsOnly: false) {

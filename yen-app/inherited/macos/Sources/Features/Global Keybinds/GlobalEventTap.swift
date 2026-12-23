@@ -3,7 +3,6 @@ import ApplicationServices
 import CoreGraphics
 import Carbon
 import OSLog
-import YENKit
 
 // Manages the event tap to monitor global events, currently only used for
 // global keybindings.
@@ -150,14 +149,11 @@ private func cgEventFlagsChangedHandler(
 
     // We need an app delegate to get the YEN app instance
     guard let appDelegate = NSApplication.shared.delegate as? AppDelegate else { return result }
-    guard let yen = appDelegate.yen.app else { return result }
 
     // We need an NSEvent for our logic below
     guard let event: NSEvent = .init(cgEvent: cgEvent) else { return result }
 
-    // Build our event input and call yen
-    let key_ev = event.yenKeyEvent(YEN_ACTION_PRESS)
-    if yen_app_key(yen, key_ev) {
+    if appDelegate.yen.handleKeyPress(event, bindingsOnly: false) {
         GlobalEventTap.logger.info("global key event handled event=\(event, privacy: .public)")
         return nil
     }

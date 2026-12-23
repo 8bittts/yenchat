@@ -3,7 +3,6 @@
 import AppKit
 import Combine
 import SwiftUI
-import YENKit
 
 struct TerminalCommandPaletteJumpTargetSnapshot: Equatable {
     let objectID: ObjectIdentifier

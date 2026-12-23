@@ -8,10 +8,25 @@ const program = new SwiftProgram([], () => {
 		"yen-app/inherited/macos/Sources/YEN/Ghostty.Surface.swift",
 		"utf8",
 	);
+	const controller = readFileSync(
+		"yen-app/inherited/macos/Sources/Features/Terminal/BaseTerminalController.swift",
+		"utf8",
+	);
+	const actions = [
+		"splitRight",
+		"moveSplitDividerDown",
+		"increaseFontSize",
+		"close",
+	].map((name) => {
+		const signature = `func ${name}(_ sender: Any)`;
+		return `${signature} ${swiftBlock(controller, signature)}`;
+	});
 	const declaration = (name: string) => `${name} ${swiftBlock(source, name)}`;
 	return `
+import CoreText
 import Foundation
 import os
+struct TerminalGridSize {}
 enum YEN {
     static let logger = Logger()
     struct Config { let config: Int? }
@@ -22,8 +37,44 @@ enum YEN {
     enum SplitFocusDirection { case previous, next, up, down, left, right
         func toNative() -> Self { self }
     }
-    final class Surface {
-        let surface = 47
+    enum Input {
+        struct Mods {}
+        struct KeyEvent {}
+        struct MouseButtonEvent {}
+        struct MousePosEvent {}
+        struct MouseScrollEvent {}
+    }
+    @MainActor
+    ${declaration("protocol Surface")}
+    final class EngineSurface {
+        let foregroundPID: Int? = nil
+        let ttyName: String? = nil
+        let mouseCaptured = false
+        let needsConfirmQuit = false
+        let processExited = false
+        let hasSelection = false
+        let selectedRange: NSRange? = nil
+        let selectionOrigin: CGPoint? = nil
+        let selectedText: String? = nil
+        let textFont: CTFont? = nil
+        func wordAtCursor() -> (text: String, origin: CGPoint)? { nil }
+        func contents(visibleOnly: Bool) -> String { "" }
+        func inputMethodRect(cellSize: CGSize) -> CGRect { .zero }
+        func resize(width: UInt32, height: UInt32) -> TerminalGridSize { .init() }
+        func setDisplayID(_ id: UInt32) {}
+        func setContentScale(x: Double, y: Double) {}
+        func setFocused(_ focused: Bool) {}
+        func setPreedit(_ text: String?) {}
+        func sendPressure(stage: UInt32, pressure: Double) {}
+        func sendText(_ text: String) {}
+        func pasteText(_ text: String) {}
+        func keyTranslationMods(_ mods: Input.Mods) -> Input.Mods { mods }
+        func sendKeyEvent(_ event: Input.KeyEvent) {}
+        func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool { false }
+        func sendMousePos(_ event: Input.MousePosEvent) {}
+        func sendMouseScroll(_ event: Input.MouseScrollEvent) {}
+        let surface: Int
+        init(_ id: Int = 47) { surface = id }
         func perform(action: String) -> Bool { print(surface, action); return true }
     }
 }
@@ -40,10 +91,8 @@ func yen_surface_split_resize(_ s: Int, _ direction: YEN.SplitResizeDirection, _
 func yen_surface_split_equalize(_ s: Int) { print(s, "equalize") }
 func yen_surface_request_close(_ s: Int) { print(s, "close") }
 ${declaration("enum TerminalCommand")}
-@MainActor
-${declaration("protocol TerminalSurface")}
-${declaration("extension YEN.Surface: TerminalSurface")}
-@MainActor func exercise(_ pane: any TerminalSurface) {
+${declaration("extension YEN.EngineSurface: YEN.Surface")}
+@MainActor func exercise(_ pane: any YEN.Surface) {
     for command: TerminalCommand in [
         .newTab, .newWindow, .toggleFullscreen, .toggleInspector, .toggleSplitZoom,
         .increaseFontSize(3), .decreaseFontSize(2), .resetFontSize, .resetTerminal,
@@ -58,7 +107,31 @@ ${declaration("extension YEN.Surface: TerminalSurface")}
     _ = pane.perform(action: "text:台")
 
 }
-MainActor.assumeIsolated { exercise(YEN.Surface()) }
+@MainActor struct Controller {
+    struct Pane { let surfaceModel: (any YEN.Surface)? }
+    var focusedSurface: Pane?
+    ${actions.join("\n")}
+    func act() {
+        splitRight(0)
+        moveSplitDividerDown(0)
+        increaseFontSize(0)
+        close(0)
+    }
+}
+MainActor.assumeIsolated {
+    if CommandLine.arguments.count == 1 {
+        exercise(YEN.EngineSurface())
+    } else {
+        var controller = Controller()
+        controller.act()
+        controller.focusedSurface = .init(surfaceModel: YEN.EngineSurface(99))
+        controller.act()
+        controller.focusedSurface = .init(surfaceModel: nil)
+        controller.act()
+        controller.focusedSurface = .init(surfaceModel: YEN.EngineSurface(12))
+        controller.act()
+    }
+}
 `;
 });
 
@@ -87,4 +160,15 @@ test("terminal commands preserve the target pane, bindings, directions and size"
 47 config 23
 48
 47 text:台`);
+});
+
+test("actions follow focus and ignore absent or closed panes", () => {
+	expect(program.run(["focus"]).trim()).toBe(`99 split right
+99 resize down 10
+99 increase_font_size:1
+99 close
+12 split right
+12 resize down 10
+12 increase_font_size:1
+12 close`);
 });
