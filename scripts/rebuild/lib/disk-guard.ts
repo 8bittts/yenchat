@@ -22,8 +22,9 @@ export const DISK_FLOOR_EXIT = 75;
  * bash -c DISK_WATCHDOG watchdog <floor KiB> <cmd> [args...]: runs the command
  * in its own process group while a background watcher checks df every 3 s.
  * Below the floor the watcher ends that group, the only processes it started,
- * and the script exits 75. Otherwise it exits with the command's status, as
- * soon as the command does.
+ * and the script exits 75. It signals until the group is empty, because a child
+ * that starts during a signal misses it, and uses KILL after 5 s. Otherwise the
+ * script exits with the command's status, as soon as the command does.
  */
 export const DISK_WATCHDOG = `floor=$1; shift
 flag=$(/usr/bin/mktemp -t disk-floor)
@@ -38,7 +39,12 @@ set +m
     if [ "$free" -lt "$floor" ]; then
       echo "DISK_FLOOR free_kb=$free floor_kb=$floor" >&2
       echo stopped > "$flag"
-      kill -TERM -"$pid" 2>/dev/null
+      for n in $(/usr/bin/seq 50); do
+        signal=TERM; [ "$n" -gt 25 ] && signal=KILL
+        kill -s "$signal" -- -"$pid" 2>/dev/null || exit 0
+        /bin/sleep 0.2
+      done
+      echo "DISK_FLOOR group $pid still runs" >&2
       exit 0
     fi
     /bin/sleep 3 & s=$!
@@ -46,7 +52,8 @@ set +m
   done
 ) & watcher=$!
 wait "$pid"; status=$?
-kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+[ -s "$flag" ] || kill "$watcher" 2>/dev/null
+wait "$watcher" 2>/dev/null
 if [ -s "$flag" ]; then /bin/rm -f "$flag"; exit ${DISK_FLOOR_EXIT}; fi
 /bin/rm -f "$flag"
 exit "$status"
