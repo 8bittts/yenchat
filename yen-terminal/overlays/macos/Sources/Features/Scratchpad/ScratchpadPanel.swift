@@ -18,6 +18,7 @@ final class ScratchpadPanel: NSPanel {
         isReleasedWhenClosed = false
         hasShadow = true
         backgroundColor = .textBackgroundColor
+        standardWindowButton(.miniaturizeButton)?.isHidden = true
         standardWindowButton(.zoomButton)?.isHidden = true
         level = .floating
         isMovableByWindowBackground = false

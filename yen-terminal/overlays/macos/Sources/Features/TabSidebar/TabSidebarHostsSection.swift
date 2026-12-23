@@ -125,7 +125,7 @@ struct TabSidebarHostsSectionView: View {
                     Image(systemName: section.isExpanded ? "chevron.down" : "chevron.right")
                         .font(YENTypography.caption.weight(.semibold))
                         .foregroundColor(.secondary)
-                        .frame(width: 16)
+                        .frame(width: 24)
                     Text("Hosts")
                         .font(YENTypography.body.weight(.semibold))
                     Spacer(minLength: 0)
@@ -163,7 +163,7 @@ private struct TabSidebarHostsRow: View {
                 Image(systemName: row.entry.leadingIcon)
                     .font(YENTypography.secondary)
                     .foregroundColor(.secondary)
-                    .frame(width: 16)
+                    .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title)
                         .font(YENTypography.callout.weight(.medium))

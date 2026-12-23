@@ -75,7 +75,7 @@ struct UpdateSettingsPresentation: Equatable, Sendable {
     var status: UpdateRowStatus
     var action: UpdateAction?
     var actionEnabled: Bool
-    /// Set for a failure; the section shows it as a caution line above the action.
+    /// Set for a failure; the section shows it as a caution line below the action.
     var caution: String?
     var notes: String?
     /// True while an update is known, so "All Release Notes…" is offered.
@@ -142,6 +142,7 @@ struct UpdateSettingsPresentation: Equatable, Sendable {
             result.capsuleText = capsuleAvailable(item)
         case .downloading(let fraction):
             result.title = "Downloading \(found)…"
+            result.hint = releaseLine(item, locale: locale, timeZone: timeZone)
             result.action = .cancel
             if let fraction {
                 result.status = .detail(percent(fraction))
@@ -152,6 +153,7 @@ struct UpdateSettingsPresentation: Equatable, Sendable {
             result.capsuleWidthText = "Downloading: 100%"
         case .preparing(let fraction):
             result.title = "Preparing \(found)…"
+            result.hint = releaseLine(item, locale: locale, timeZone: timeZone)
             result.status = .detail(percent(fraction))
             result.capsuleText = "Preparing: \(percent(fraction))"
             result.capsuleWidthText = "Preparing: 100%"

@@ -53,9 +53,12 @@ struct UpdateSettingsPresentationTests {
         #expect(make(.downloading(fraction: 0.42), item: item).capsuleWidthText == "Downloading: 100%")
     }
 
+    /// The line stays while the update downloads, so the rows below do not move.
     @Test func aFoundUpdateShowsItsDateSizeAndNotes() {
         let row = make(.available, item: item)
-        #expect(row.hint == "Released December 20 · 1.2 MB")
+        for kind in [UpdateStateKind.available, .downloading(fraction: nil), .downloading(fraction: 0.42), .preparing(fraction: 0.8)] {
+            #expect(make(kind, item: item).hint == "Released December 20 · 1.2 MB", "\(kind)")
+        }
         #expect(row.notes == "Sessions survive a restart.")
         #expect(row.showsAllReleaseNotes)
         #expect(UpdateSettingsPresentation.allReleaseNotesURL.absoluteString == "https://blog.yen.chat/releases")

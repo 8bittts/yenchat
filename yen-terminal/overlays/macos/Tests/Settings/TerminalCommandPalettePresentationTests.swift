@@ -86,6 +86,22 @@ struct TerminalCommandPalettePresentationTests {
         #expect(shown.contains("open_config:os_open"))
     }
 
+    /// YEN's own descriptions have no full stop, so a one-sentence text of the
+    /// engine loses its own; a text of more sentences keeps every one.
+    @Test func aDescriptionOfOneSentenceHasNoFullStop() throws {
+        let config = try TemporaryConfig("""
+        command-palette-entry = title:One,description:Does one thing.,action:new_tab
+        command-palette-entry = title:Two,description:Does one thing. Then another.,action:new_tab
+        """)
+        #expect(config.commandPaletteEntries.contains { $0.title == "Clear Screen" && $0.description.hasSuffix(".") })
+
+        let shown = Dictionary(shownRows(of: config).map { ($0.title, $0.description) }, uniquingKeysWith: { first, _ in first })
+
+        #expect(shown["Clear Screen"]?.hasSuffix(".") == false)
+        #expect(shown["One"] == "Does one thing")
+        #expect(shown["Two"] == "Does one thing. Then another.")
+    }
+
     @Test func aRowTheUserAddsForTheSameActionStays() throws {
         let config = try TemporaryConfig("command-palette-entry = title:Name This Tab,action:prompt_tab_title")
 

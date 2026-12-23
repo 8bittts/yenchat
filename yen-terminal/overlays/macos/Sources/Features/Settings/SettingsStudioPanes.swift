@@ -742,7 +742,6 @@ struct SettingsUpdatesSection: View {
             if let notes = row.notes {
                 Text(notes)
                     .font(SettingsTypography.note)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

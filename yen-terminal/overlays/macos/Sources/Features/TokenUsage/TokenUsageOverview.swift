@@ -202,8 +202,11 @@ struct TokenUsageOverview: View {
                 }
                 let columns = twoColumns ? 2 : 1
                 if active.isEmpty, snapshot.counts != nil {
-                    Text(counts.isEmpty ? "Usage unavailable" : "No recorded activity")
+                    Text(counts.isEmpty
+                        ? "No readable records from Claude Code, Codex, Grok or OpenCode on this Mac."
+                        : "No recorded activity")
                         .font(YENTypography.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 12) {
                     ForEach(Array(stride(from: 0, to: active.count, by: columns)), id: \.self) { start in
@@ -300,6 +303,7 @@ struct TokenUsageOverview: View {
 
     private var coverage: String {
         guard snapshot.counts != nil else { return "Reading local sources…" }
+        if counts.isEmpty { return "0 of 4 local sources" }
         return counts.count == 4 ? "4 local sources" : "Partial total · " + String(counts.count) + " of 4 sources"
     }
 

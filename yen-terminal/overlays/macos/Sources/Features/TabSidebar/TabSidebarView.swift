@@ -154,7 +154,7 @@ private struct SidebarHeaderView: View {
 			Button(action: togglePersistentMode) {
 				Image(systemName: settings.tabSidebarPresentationMode == .persistent ? "pin.fill" : "pin")
 					.font(YENTypography.callout.weight(.semibold))
-					.foregroundColor(settings.tabSidebarPresentationMode == .persistent ? Color.selectionAccent : .secondary)
+					.foregroundColor(settings.tabSidebarPresentationMode == .persistent ? Color.selectionAccentText : .secondary)
 					.frame(width: 28, height: 28)
 					.contentShape(Rectangle())
 			}
@@ -353,6 +353,10 @@ private struct TabSidebarRow: View {
 		YENMotion.feedback(reduceMotion: reduceMotion)
 	}
 
+	/// The strength the pane header gives the same folder; the system's secondary
+	/// color is too pale on the selected row.
+	private static let detailColor = Color.primary.opacity(0.68)
+
 	private var rowCornerRadius: CGFloat {
 		YENDesignTokens.terminalFacingCornerRadius
 	}
@@ -388,7 +392,7 @@ private struct TabSidebarRow: View {
 				if let shortcut = tab.shortcut {
 					Text("⌘\(shortcut)")
 						.font(YENTypography.caption.monospaced())
-						.foregroundColor(.secondary)
+						.foregroundColor(Self.detailColor)
 				}
 			}
 
@@ -476,7 +480,7 @@ private struct TabSidebarRow: View {
 				}
 			}
 			.font(YENTypography.secondary)
-			.foregroundColor(.secondary)
+			.foregroundColor(Self.detailColor)
 		}
 	}
 

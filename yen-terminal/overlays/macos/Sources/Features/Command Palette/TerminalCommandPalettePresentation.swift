@@ -57,10 +57,17 @@ extension TerminalCommandPaletteView {
                     index: index,
                     action: entry.action,
                     title: entry.title,
-                    description: entry.description,
+                    description: withoutFinalStop(entry.description),
                     symbols: keyboardShortcutSymbols(entry.action)
                 )
             }
+    }
+
+    /// A description of one sentence loses its full stop, so the engine's texts
+    /// read like YEN's.
+    private static func withoutFinalStop(_ text: String) -> String {
+        guard text.hasSuffix("."), !text.hasSuffix(".."), !text.contains(". ") else { return text }
+        return String(text.dropLast())
     }
 
     /// Every action for an empty query, otherwise the actions that match, best first.

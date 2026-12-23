@@ -196,7 +196,7 @@ Updates is the first section of General and the only update window; `UpdateContr
 - Restart to Update asks the question of a quit, under the same rules, before Sparkle gets its answer (`UpdateController.askBeforeRestart`, `AppDelegate.confirmRestart`).
   A Cancel therefore leaves the update ready, and the quit that follows an accepted restart asks nothing (`tests/503-quit-review-keeps-other-sessions.test.ts`).
 - One row shows the state and one action: Check Now, Download, Cancel, Restart to Update or Try Again.
-  A failure shows its reason as a caution line above the action.
+  A failure shows its reason as a caution line below the action.
 - While an update is known, the section shows its release notes and All Release Notes….
 - A known update shows a capsule in the titlebar and a badge on Check for Updates…; both open this section.
   The capsule is at the start of a titlebar with tabs in it (`UpdateTitlebarStatus`), and at the end of a `native` or `transparent` one (`UpdatePill`).

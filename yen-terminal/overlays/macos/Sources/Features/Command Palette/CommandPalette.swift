@@ -426,7 +426,8 @@ private struct CommandTable: View {
                     }
                     .padding(10)
                 }
-                .frame(maxHeight: 200)
+                // 4 whole rows at the default text size.
+                .frame(maxHeight: 220)
                 .onChange(of: selectedIndex) {
                     guard let selectedIndex,
                           selectedIndex < options.count else { return }
@@ -458,17 +459,16 @@ private struct CommandRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let color = option.leadingColor {
-                    Circle()
-                        .fill(color)
-                        .frame(width: 8, height: 8)
-                }
-
                 // A row without an icon keeps the column, so every title starts at one edge.
+                // A tab's color stands in for its icon, as in the sidebar.
                 ZStack {
-                    if let icon = option.leadingIcon {
+                    if let color = option.leadingColor {
+                        Circle()
+                            .fill(color)
+                            .frame(width: 8, height: 8)
+                    } else if let icon = option.leadingIcon {
                         Image(systemName: icon)
-                            .foregroundStyle(option.emphasis ? Color.selectionAccent : .secondary)
+                            .foregroundStyle(option.emphasis ? Color.selectionAccentText : .secondary)
                             .font(YENTypography.body.weight(.medium))
                     }
                 }
