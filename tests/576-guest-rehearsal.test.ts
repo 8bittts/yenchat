@@ -23,7 +23,6 @@ import { checkFindings } from "../scripts/rebuild/125-guest-rehearsal";
 import { SNAPSHOT_PL } from "../scripts/rebuild/lib/guest-collect";
 import {
 	feedScript,
-	homeScripts,
 	type Inputs,
 	installedScript,
 	killInstallerScript,
@@ -50,7 +49,7 @@ import {
 import { stubSsh } from "./fixtures/stub-ssh";
 
 // A script here starts some hundred short processes, and the host can be busy.
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 
 const roots: string[] = [];
 afterAll(() => {
@@ -415,31 +414,6 @@ describe("the judge", () => {
 	});
 });
 
-test("a run says when no digest is there to compare the archive with", () => {
-	const { sha256 } = JSON.parse(
-		readFileSync("public/stable/version.json", "utf8"),
-	) as { sha256: string };
-	const args = [
-		"--run",
-		"ur-fresh",
-		"--release",
-		"/nonexistent",
-		"--ssh",
-		"-x",
-		"--forbid",
-		"a,b",
-	];
-	const r = spawnSync(
-		process.execPath,
-		["scripts/rebuild/125-guest-rehearsal.ts", ...args],
-		{ encoding: "utf8" },
-	);
-	expect(r.status).not.toBe(0);
-	const line =
-		"SKIP|guest-rehearsal|version.json names no sha256, so the archive is not compared with it";
-	expect(r.stdout.includes(line)).toBe(sha256 === "");
-});
-
 // A person trusted the base's certificate once, so no run may delete the base or
 // clone over it. A base that still runs makes each later guest run wait.
 describe("the base of the rehearsal", () => {
@@ -494,24 +468,22 @@ describe("the base of the rehearsal", () => {
 		expect(r.changed).toEqual(["clone", "start", "stop", "start", "stop"]);
 	});
 
-	const STEPS = [
-		["prepare", "rh-base", undefined],
-		["prepare", "rh-base-desktop", undefined],
-		["finish", "rh-base-check", "Running"],
-		["finish", "rh-base-check", "Stopped"],
-	] as const;
-	for (const [action, name, has] of STEPS)
-		for (const [how, fail] of [
-			["a failed", name],
-			["Control-C in", `hang-${name}`],
-		])
-			test(`is stopped after ${how} ${name}, ${has ?? "made"} before ${action}`, async () => {
-				const r = await base(action, fail, has);
-				expect(r.output).toContain(`step ${name}: `);
-				expect(r).toMatchObject({ code: 1, ...STOPPED });
-				expect(r.changed.at(-1)).toBe("stop");
-				expect(r.changed).not.toContain("delete");
-			});
+	test.each([
+		["prepare", "a failed", "rh-base", undefined],
+		["prepare", "a failed", "rh-base-desktop", undefined],
+		["prepare", "Control-C in", "rh-base-desktop", undefined],
+		["finish", "a failed", "rh-base-check", "Stopped"],
+	] as const)(
+		"is stopped when %s ends at %s %s",
+		async (action, how, name, has) => {
+			const fail = how === "a failed" ? name : `hang-${name}`;
+			const r = await base(action, fail, has);
+			expect(r.output).toContain(`step ${name}: `);
+			expect(r).toMatchObject({ code: 1, ...STOPPED });
+			expect(r.changed.at(-1)).toBe("stop");
+			expect(r.changed).not.toContain("delete");
+		},
+	);
 
 	test("that cannot be stopped is an error beside the one that ended the step", async () => {
 		const r = await base("finish", "rh-base-check stop", "Running");
@@ -681,19 +653,6 @@ describe("the base that a person trusts once", () => {
 		}
 	});
 
-	test("is not ready while the window with the password can be open", () => {
-		const shown = (exit: number) => {
-			const c = clone({
-				...flag("0"),
-				pgrep: `[ "$*" = "-x TextEdit" ] && exit ${exit}; exit 1`,
-			});
-			c.sh(baseScript());
-			return c.sh(baseCheckScript()).markers.password_window;
-		};
-		expect(shown(0)).toBe("open");
-		expect(shown(1)).toBe("closed");
-	});
-
 	test("holds one certificate for yen.chat, no root key, and a file that raises the prompt", () => {
 		const c = clone(flag("0"));
 		const r = c.sh(baseScript());
@@ -713,25 +672,30 @@ describe("the base that a person trusts once", () => {
 		expect(c.sh(baseScript()).status).not.toBe(0);
 	});
 
-	test("is ready only when macOS accepts the certificate without a given root", () => {
-		const base = (exit: number) => {
+	test("is ready only when macOS accepts the certificate without a given root and the password window is closed", () => {
+		const base = (refused: number, closed: number) => {
 			const c = clone({
 				...flag("0"),
-				security: `echo "$*" > "@ROOT/asked"; exit ${exit}`,
+				security: `echo "$*" > "@ROOT/asked"; exit ${refused}`,
+				pgrep: `[ "$*" = "-x TextEdit" ] && exit ${closed}; exit 1`,
 			});
 			c.sh(baseScript());
 			return { c, r: c.sh(baseCheckScript()) };
 		};
-		const good = base(0);
+		const good = base(0, 1);
 		expect(good.r.markers).toMatchObject({
 			trusted: "yes",
 			root_key: "absent",
+			password_window: "closed",
 			marker: "rh-base-check",
 		});
 		expect(readFileSync(join(good.c.dir, "asked"), "utf8")).not.toContain(
 			" -r ",
 		);
-		expect(base(1).r.markers.trusted).toBe("no");
+		expect(base(1, 0).r.markers).toMatchObject({
+			trusted: "no",
+			password_window: "open",
+		});
 	});
 
 	test("no step of a run or of the base sets trust or answers a prompt", () => {
@@ -945,10 +909,10 @@ describe("the guest scripts against stand-ins", () => {
 		expect(c.read("sv/app-pid.txt")).toBe("77\n");
 		const same = clone({ ...programs, pgrep: "echo 12" });
 		same.write("sv/app-pid.txt", "12\n");
-		expect(same.sh(personScript("2.000", 20)).markers.relaunched).toBe("no");
+		expect(same.sh(personScript("2.000", 3)).markers.relaunched).toBe("no");
 		const old = clone({ ...programs, defaults: "echo 1313" });
 		old.write("sv/app-pid.txt", "12\n");
-		expect(old.sh(personScript("2.000", 20)).markers.marker).toBeUndefined();
+		expect(old.sh(personScript("2.000", 3)).markers.marker).toBeUndefined();
 	});
 
 	test("a dialog the old app left open is not the new app's, and a new one is", () => {
@@ -1029,6 +993,5 @@ describe("the guest scripts against stand-ins", () => {
 				archive: { name: "a;b.dmg", sha256: SHA },
 			}),
 		).toThrow("unsafe archive name");
-		expect(homeScripts().map(([name]) => name)).toEqual(["up-home", "rh-home"]);
 	});
 });

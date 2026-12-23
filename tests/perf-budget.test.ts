@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,6 +106,7 @@ describe("perf budget gate", () => {
 
 	test("exits non-zero when build output or the budget file is missing", () => {
 		const empty = mkdtempSync(join(tmpdir(), "perf-budget-"));
+		afterAll(() => rmSync(empty, { recursive: true, force: true }));
 		expect(run(empty).status).toBe(1);
 		mkdirSync(join(empty, ".next", "diagnostics"), { recursive: true });
 		writeFileSync(

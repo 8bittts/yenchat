@@ -1,10 +1,21 @@
-import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// One case starts up to 16 hooks, one after the other.
+setDefaultTimeout(60_000);
+
 const repoRoot = join(import.meta.dir, "..");
 const hooks = join(repoRoot, ".claude/hooks");
+const scratch = mkdtempSync(join(tmpdir(), "yen-702-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 /** What Claude Code does with a hook: JSON on stdin, an answer on stdout. */
 function run(hook: string, input: object, env: Record<string, string> = {}) {
@@ -173,18 +184,15 @@ describe("the guard for the engine's name in release text", () => {
 			releaseCopy,
 			versionRecord,
 			join(repoRoot, "public/stable/appcast.xml"),
-		])
+		]) {
+			expect(existsSync(file_path), file_path).toBe(true);
 			for (const input of [
 				{ file_path, old_string: "a", new_string: text },
 				{ file_path, content: text },
 				{ file_path, content: "The file list uses yazi." },
 			])
 				expect(denied("guard-upstream-names.sh", input), file_path).toBe(true);
-	});
-
-	test("guards files that exist", () => {
-		expect(existsSync(releaseCopy)).toBe(true);
-		expect(existsSync(versionRecord)).toBe(true);
+		}
 	});
 
 	test("allows an edit that takes the name out", () => {
@@ -216,7 +224,7 @@ describe("the guard for the engine's name in release text", () => {
 describe("the command notification", () => {
 	/** The title and body the hook gives to `osascript`, or "" when it posts nothing. */
 	function posted(input: object) {
-		const home = mkdtempSync(join(tmpdir(), "yen-hook-"));
+		const home = mkdtempSync(join(scratch, "home-"));
 		const log = join(home, "posted");
 		writeFileSync(
 			join(home, "osascript"),

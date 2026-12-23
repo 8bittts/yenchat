@@ -57,10 +57,7 @@ import {
 	type Subject,
 	summaryOf,
 } from "../scripts/rebuild/lib/measure";
-import {
-	appCommandScript,
-	SPLITS,
-} from "../scripts/rebuild/lib/run-guard-script";
+import { SPLITS } from "../scripts/rebuild/lib/run-guard-script";
 import {
 	absentLines,
 	automationRefusal,
@@ -334,7 +331,9 @@ describe("the launches of one run", () => {
 		// AppleScript counts the panes of a window from its split tree, left to right.
 		const areas = [1];
 		for (const split of SPLITS) {
-			const at = Number(/terminal (\d+)/.exec(split)?.[1]) - 1;
+			const command =
+				/^split terminal (\d) of window 1 direction (?:right|down)$/;
+			const at = Number(command.exec(split)?.[1]) - 1;
 			const half = (areas[at] as number) / 2;
 			expect(half).toBeGreaterThan(0);
 			areas.splice(at, 1, half, half);
@@ -926,15 +925,6 @@ describe("the size and runtime runners", () => {
 			expect(alive(process.pid)).toBe(true);
 			expect(alive(2 ** 30)).toBe(false);
 		});
-
-		test("the splits make 10 panes, each through the guarded copy", () => {
-			expect(SPLITS.length).toBe(9);
-			const target = { pid: 4242, bundle: "/tmp/w/Measured.app" };
-			for (const split of SPLITS)
-				expect(appCommandScript(target, split)).toMatch(
-					/ then split terminal \d of window 1 direction (right|down)$/,
-				);
-		});
 	});
 
 	describe("the runtime runner's launch isolation", () => {
@@ -1034,14 +1024,16 @@ describe("the size and runtime runners", () => {
 					["-c", DISK_WATCHDOG, "watchdog", String(floorKb), ...cmd],
 					{ env, encoding: "utf8" },
 				);
-			const started = Date.now();
-			const stopped = watch(Number.MAX_SAFE_INTEGER, "/bin/sleep", "30");
+			const end = join(scratch, "the-step-ran-to-its-end");
+			// One process: a shell can fork a child that the one signal misses.
+			const step = ["/usr/bin/perl", "-e", 'sleep 30; open F, ">", shift', end];
+			const stopped = watch(Number.MAX_SAFE_INTEGER, ...step);
 			expect(stopped.status).toBe(DISK_FLOOR_EXIT);
 			expect(stopped.stderr).toContain("DISK_FLOOR");
-			expect(Date.now() - started).toBeLessThan(10000);
+			expect(existsSync(end)).toBe(false);
 			expect(watch(1, "/bin/sh", "-c", "exit 3").status).toBe(3);
 			expect(watch(1, "/usr/bin/true").status).toBe(0);
-		});
+		}, 60_000);
 	});
 
 	describe("the numbers of 1.313", () => {

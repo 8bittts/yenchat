@@ -4,7 +4,7 @@
 // the record must go on proving the candidate that shipped: a later app fix or
 // version bump is no fault of the record, but a changed record still is.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
@@ -17,6 +17,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
 import { recordTree } from "../scripts/rebuild/lib/record-tree";
+
+// Each case makes a repository and starts Git many times.
+setDefaultTimeout(60_000);
 
 const RECORD = "rebuild/build/candidate/root.json";
 const APP = "yen-app/App.swift";

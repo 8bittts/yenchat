@@ -1,7 +1,14 @@
 // `14-vendor.sh --check` guards a release: "could not tell" and "nothing to
 // compare with" are never "current". The network is a stub `curl`.
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -15,6 +22,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// Each case runs the whole script: 14 s was measured beside other work.
+setDefaultTimeout(100_000);
 
 const repoRoot = join(import.meta.dir, "..");
 const TOOL = "#!/bin/sh\necho yazi\n";

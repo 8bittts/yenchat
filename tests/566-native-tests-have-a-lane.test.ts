@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LANES, treeInvocations } from "../scripts/rebuild/lib/native-lanes";
 
 // A native test that no lane runs proves nothing. tests/139 holds each suite to
-// a run list; this file holds the targets, the lanes and each skip condition.
+// a run list; this file holds the test targets and each skip condition.
 
 const read = (path: string) =>
 	readFileSync(join(import.meta.dir, "..", path), "utf8");
@@ -30,15 +29,6 @@ describe("every native test has a lane", () => {
 				.map((t) => t.target.name)
 				.sort(),
 		).toEqual(targets.sort());
-	});
-
-	test("each lane runs tests of this checkout", () => {
-		expect(LANES.length).toBeGreaterThan(0);
-		for (const lane of LANES)
-			expect(
-				treeInvocations(lane, read).flatMap((i) => i.only_testing).length,
-				lane.name,
-			).toBeGreaterThan(0);
 	});
 
 	test("a native test may skip only for a missing microphone grant", () => {

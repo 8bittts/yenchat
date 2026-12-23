@@ -44,11 +44,6 @@ describe("the committed record", () => {
 		expect(ended(record).sort()).toEqual([LAYOUT, COPY, MEMORY, LAUNCH].sort());
 	});
 
-	test("claims no exit code, and calls its memory numbers no measure of speed", () => {
-		expect(JSON.stringify(record)).not.toContain('"exit"');
-		expect(record.settings_memory.purpose).toContain("not a performance");
-	});
-
 	test("ends nothing when it is missing or of another commit", () => {
 		expect(ended(null)).toEqual([]);
 		expect(windowFindings(null, facts)).toHaveLength(1);

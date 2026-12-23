@@ -91,6 +91,8 @@ describe("the permission texts of the app", () => {
 		for (const { texts } of all()) {
 			expect(texts).toContain("NSMicrophoneUsageDescription");
 			expect(texts).toContain("NSAppleEventsUsageDescription");
+			// Without its text, a program in a pane cannot ask for reminders.
+			expect(texts).toContain("NSRemindersUsageDescription");
 		}
 	});
 
@@ -106,11 +108,5 @@ describe("the permission texts of the app", () => {
 				.map((text) => `${name}: ${text}`),
 		);
 		expect(useless).toEqual([]);
-	});
-
-	test("a program in a pane can still ask for reminders", () => {
-		for (const { texts } of all()) {
-			expect(texts).toContain("NSRemindersUsageDescription");
-		}
 	});
 });

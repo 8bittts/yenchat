@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -23,7 +22,11 @@ import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 
 const root = join(import.meta.dir, "..");
 const zmx = join(root, "yen-terminal/customizations/vendor/zmx/zmx");
-const vendored = existsSync(zmx);
+const vendored = requireGeneratedPath(
+	zmx,
+	"the failed restore test",
+	"run scripts/48-vendor-zmx.sh",
+);
 const work = realpathSync(mkdtempSync(join(tmpdir(), "yen-651-")));
 // A short home: a Unix socket path caps at 104 bytes.
 const home = realpathSync(mkdtempSync("/tmp/yzo-"));
@@ -60,10 +63,12 @@ nonisolated struct FakeRunningApplication {
 typealias NSRunningApplication = FakeRunningApplication
 nonisolated final class UserDefaults: @unchecked Sendable {
     static let standard = UserDefaults()
+    /// The sweep writes its time when it has looked at every session.
+    var swept = false
     func object(forKey key: String) -> Any? { nil }
     func double(forKey key: String) -> Double { 0 }
     func dictionary(forKey key: String) -> [String: Any]? { nil }
-    func set(_ value: Any?, forKey key: String) {}
+    func set(_ value: Any?, forKey key: String) { if value is Date { swept = true } }
 }
 struct FakeWindow { let windowController: AnyObject? }
 struct FakeApp {
@@ -126,7 +131,11 @@ ${records()}
         }
         PersistentSessions.claim(pane, socketDirectory: directory, owner: owner)
         PersistentSessionReaper.runOnce()
-        RunLoop.main.run(until: Date() + 4)
+        let end = Date() + 20
+        while !UserDefaults.standard.swept, Date() < end { RunLoop.main.run(until: Date() + 0.05) }
+        guard UserDefaults.standard.swept else { exit(13) }
+        // Time for the command that would end a session.
+        RunLoop.main.run(until: Date() + 0.5)
         exit(TerminalController.opened == [pane] ? 10 : TerminalController.opened.isEmpty ? 11 : 12)
     }
 }
@@ -196,14 +205,6 @@ function firstSweep(state: string): string {
 }
 
 describe("the first sweep after a launch", () => {
-	test("the vendored zmx is present", () => {
-		requireGeneratedPath(
-			zmx,
-			"the failed restore test",
-			"run scripts/48-vendor-zmx.sh",
-		);
-	});
-
 	const cases = [
 		["a session of this process that no window holds", "lost", "opens it"],
 		["a session of an earlier run that crashed", "earlier", "opens it"],

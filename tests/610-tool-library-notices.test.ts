@@ -209,13 +209,13 @@ describe("the libraries inside the shipped tools", () => {
 
 	test("the texts that a license requires by name are present", () => {
 		const required = [
-			"Copyright (C) 1994-2026 Lua.org, PUC-Rio.",
-			"Copyright (c) Zig contributors",
-			"UNICODE LICENSE V3",
-			"Redistribution and use in source and binary forms",
+			/Copyright \(C\) 1994-\d{4} Lua\.org, PUC-Rio\./,
+			/Copyright \(c\) Zig contributors/,
+			/UNICODE LICENSE V3/,
+			/Redistribution and use in source and binary forms/,
 		];
 		const text = shipped();
-		expect(required.filter((line) => !text.includes(line))).toEqual([]);
+		expect(required.filter((line) => !line.test(text))).toEqual([]);
 	});
 });
 
