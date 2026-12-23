@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildSwift, SWIFT_BUILD_LIMIT_MS } from "./fixtures/swift-program";
 
 // Runs the shipped window placement code on 2 made-up displays: a laptop
 // display, and a larger one to its left that starts 54 points higher.
@@ -101,44 +102,41 @@ func say(_ name: String, _ screen: NSScreen?) {
 }
 `;
 
-/** Compiles the shipped parts with a small main program and returns its lines. */
-function run(
-	name: string,
-	shipped: string[],
-	main: string,
-	globals = "",
-	base = displays,
-): string[] {
-	const folder = mkdtempSync(join(root, `${name}-`));
-	const files = [
-		["displays.swift", base + globals],
-		["shipped.swift", `import AppKit\n${shipped.join("\n")}`],
-		["main.swift", `import AppKit\n${main}`],
-	].map(([file, text]) => {
-		const path = join(folder, file as string);
-		writeFileSync(path, text as string);
-		return path;
-	});
-	const binary = join(folder, "run");
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-suppress-warnings",
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			binary,
-			...files,
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-	const ran = spawnSync(binary, [], { encoding: "utf8" });
-	expect(ran.status, ran.stderr).toBe(0);
-	return ran.stdout.trim().split("\n");
+/** Shipped code with the programs of the tests that run it. The first test builds it for all. */
+class Shipped {
+	private readonly programs: string[] = [];
+	private built = "";
+
+	constructor(
+		private readonly parts: () => string[],
+		private readonly globals = "",
+		private readonly base = () => displays,
+	) {}
+
+	private build(): string {
+		return buildSwift(mkdtempSync(join(root, "build-")), [], {
+			"displays.swift": this.base() + this.globals,
+			"shipped.swift": `import AppKit\n${this.parts().join("\n")}`,
+			"main.swift": `import AppKit\nswitch CommandLine.arguments[1] {\n${this.programs
+				.map((text, index) => `case "${index}":\n${text}`)
+				.join("\n")}\ndefault: fatalError()\n}\n`,
+		});
+	}
+
+	/** Runs `program` beside the shipped code and compares the lines it prints. */
+	test(name: string, program: string, expected: string[]) {
+		const index = this.programs.push(program) - 1;
+		test(
+			name,
+			() => {
+				this.built ||= this.build();
+				const ran = spawnSync(this.built, [`${index}`], { encoding: "utf8" });
+				expect(ran.status, ran.stderr).toBe(0);
+				expect(ran.stdout.trim().split("\n")).toEqual(expected);
+			},
+			SWIFT_BUILD_LIMIT_MS,
+		);
+	}
 }
 
 const placement = () =>
@@ -153,118 +151,16 @@ final class Memory: UserDefaults {
 extension UserDefaults { static let yen: UserDefaults = Memory() }
 `;
 
-test("a window comes back on the display it was last on", () => {
-	const lines = run(
-		"restore",
-		[
-			placement(),
-			read(`${inherited}/Helpers/LastWindowPosition.swift`),
-			`struct DockedSidebarWindowExpansion { let widthDelta, originShift: CGFloat }
-final class TerminalViewContainer {
-    var dockedSidebarWindowExpansion: DockedSidebarWindowExpansion?
-    let ownsWindowFrame = true
-}
-extension NSWindow {
-    var contentView: Any? { nil }
-    var yenIsEffectivelyFullscreen: Bool { false }
-}`,
-		],
-		`${memory}func restored(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> NSRect {
-    UserDefaults.yen.set([x, y, width, height], forKey: "NSWindowLastPosition")
-    let window = NSWindow(NSRect(x: 10, y: 10, width: 800, height: 600))
-    LastWindowPosition.shared.restore(window)
-    return window.frame
-}
-say("desk", restored(-1700, 120, 1500, 960))
-say("wider-than-laptop", restored(-1910, 60, 1900, 1040))
-say("mostly-desk", restored(-900, 120, 1000, 700))
-NSScreen.screens = [laptop]
-say("desk-gone", restored(-1910, 60, 1900, 1040))
-`,
-	);
-	expect(lines).toEqual([
-		"desk -1700,120,1500,960",
-		"wider-than-laptop -1910,60,1900,1040",
-		"mostly-desk -1000,120,1000,700",
-		"desk-gone 0,60,1800,1040",
-	]);
-}, 300_000);
-
-test("a new window steps down from the window it was opened from", () => {
-	const lines = run(
-		"cascade",
-		[
-			placement(),
-			`final class TerminalController {
-    static var all: [TerminalController] = []
-    let window: NSWindow?
-    init(_ window: NSWindow) { self.window = window; Self.all.append(self) }
-    static func open(from parent: NSWindow?) -> NSWindow {
-        let window = NSWindow(NSRect(x: 200, y: 200, width: 800, height: 600))
-        _ = TerminalController(window)
-        applyCascade(to: window, from: parent, hasFixedPos: false)
-        return window
-    }
-${declaration(`${inherited}/Features/Terminal/TerminalController.swift`, "static func applyCascade(").replace("private static", "static")}}`,
-		],
-		`
-let first = TerminalController.open(from: nil)
-say("first", first.frame)
-first.setFrameOrigin(NSPoint(x: -1500, y: 300))
-say("second", TerminalController.open(from: first).frame)
-say("third-from-first", TerminalController.open(from: first).frame)
-first.setFrameOrigin(NSPoint(x: 500, y: 300))
-say("moved-back", TerminalController.open(from: first).frame)
-say("first-stays", first.frame)
-`,
-	);
-	expect(lines).toEqual([
-		"first 200,200,800,600",
-		"second -1471,271,800,600",
-		"third-from-first -1442,242,800,600",
-		"moved-back 529,271,800,600",
-		"first-stays 500,300,800,600",
-	]);
-}, 300_000);
-
 const quickTerminal = `${inherited}/Features/QuickTerminal`;
 
-test("the pointer on the top row of a display finds that display", () => {
-	const lines = run(
-		"pointer",
-		[
-			placement(),
-			read(`${quickTerminal}/QuickTerminalScreen.swift`).replace(
-				"NSEvent.mouseLocation",
-				"pointer",
-			),
-		],
-		`
-say("desk", QuickTerminalScreen.mouse.screen)
-pointer = NSPoint(x: 900, y: 1169)
-say("laptop", QuickTerminalScreen.mouse.screen)
-pointer = NSPoint(x: 900, y: 1)
-say("bottom-row", QuickTerminalScreen.mouse.screen)
-pointer = NSPoint(x: 5000, y: 5000)
-say("off-every-display", QuickTerminalScreen.mouse.screen)
-`,
-		"var pointer = NSPoint(x: -900, y: 1134)",
-	);
-	expect(lines).toEqual([
-		"desk desk",
-		"laptop laptop",
-		"bottom-row laptop",
-		"off-every-display laptop",
-	]);
-}, 300_000);
-
-test("Quick Terminal counts as shown only with a display to show it on", () => {
-	const lines = run(
-		"shown",
-		[
-			placement(),
-			read(`${quickTerminal}/QuickTerminalScreen.swift`),
-			`extension Notification.Name { static let quickTerminalDidChangeVisibility = Notification.Name("visibility") }
+const shownQuickTerminal = new Shipped(
+	() => [
+		placement(),
+		read(`${quickTerminal}/QuickTerminalScreen.swift`).replace(
+			"NSEvent.mouseLocation",
+			"pointer",
+		),
+		`extension Notification.Name { static let quickTerminalDidChangeVisibility = Notification.Name("visibility") }
 enum ManagedDisplaySpacesSnapshot {
     static func shownSpaces(on displays: [UUID]) -> [UUID: UInt64] { [:] }
 }
@@ -287,8 +183,32 @@ ${declaration(
 		"",
 	)
 	.replace("restorationState = nil", "")}}`,
-		],
-		`
+	],
+	"var pointer = NSPoint(x: -900, y: 1134)",
+);
+
+shownQuickTerminal.test(
+	"the pointer on the top row of a display finds that display",
+	`
+say("desk", QuickTerminalScreen.mouse.screen)
+pointer = NSPoint(x: 900, y: 1169)
+say("laptop", QuickTerminalScreen.mouse.screen)
+pointer = NSPoint(x: 900, y: 1)
+say("bottom-row", QuickTerminalScreen.mouse.screen)
+pointer = NSPoint(x: 5000, y: 5000)
+say("off-every-display", QuickTerminalScreen.mouse.screen)
+`,
+	[
+		"desk desk",
+		"laptop laptop",
+		"bottom-row laptop",
+		"off-every-display laptop",
+	],
+);
+
+shownQuickTerminal.test(
+	"Quick Terminal counts as shown only with a display to show it on",
+	`
 _ = NSApplication.shared
 let controller = Controller()
 NSScreen.screens = []
@@ -298,15 +218,12 @@ NSScreen.screens = [laptop]
 controller.animateIn()
 print("laptop", controller.visible, controller.animated)
 `,
-	);
-	expect(lines).toEqual(["no-display false 0", "laptop true 1"]);
-}, 300_000);
+	["no-display false 0", "laptop true 1"],
+);
 
-test("Quick Terminal keeps the keyboard only when its own display changed Space", () => {
-	const lines = run(
-		"space",
-		[
-			`import SwiftUI
+const spaces = new Shipped(
+	() => [
+		`import SwiftUI
 extension Notification.Name { static let quickTerminalDidChangeVisibility = Notification.Name("visibility") }
 extension NSWindow {
     typealias CollectionBehavior = AppKit.NSWindow.CollectionBehavior
@@ -324,14 +241,14 @@ func systemEntries() -> [[String: Any]] {
 struct Style { let isFullscreen = false; func exit() {} }
 struct Dock { func restore() {} }
 class Base { func windowDidResignKey(_ notification: Notification) {} }`,
-			read(
-				`${overlay}/Features/MovingWallpaper/ManagedDisplaySpaces.swift`,
-			).replace(
-				/@_silgen_name\("CGSCopyManagedDisplaySpaces"\)\n(.*)/,
-				"$1 { Unmanaged.passRetained(systemEntries() as CFArray) }",
-			),
-			read(`${quickTerminal}/QuickTerminalSpaceBehavior.swift`),
-			`final class Controller: Base {
+		read(
+			`${overlay}/Features/MovingWallpaper/ManagedDisplaySpaces.swift`,
+		).replace(
+			/@_silgen_name\("CGSCopyManagedDisplaySpaces"\)\n(.*)/,
+			"$1 { Unmanaged.passRetained(systemEntries() as CFArray) }",
+		),
+		read(`${quickTerminal}/QuickTerminalSpaceBehavior.swift`),
+		`final class Controller: Base {
     struct Screen { let screen: NSScreen? = laptop }
     struct Config {
         let quickTerminalScreen = Screen(), quickTerminalAutoHide = true
@@ -356,8 +273,14 @@ ${declaration(
 	.replace("restorationState = nil", "")}
 ${declaration(`${quickTerminal}/QuickTerminalController.swift`, "override func windowDidResignKey(")}
 }`,
-		],
-		`
+	],
+	`var activeSpace = 1, shownSpace: [String: Int] = [:], allSpaces: [String: [Int]] = [:], fullScreen: Set<Int> = [], shown = 0
+let own = laptop.displayUUID!.uuidString, other = desk.displayUUID!.uuidString`,
+);
+
+spaces.test(
+	"Quick Terminal keeps the keyboard only when its own display changed Space",
+	`
 _ = NSApplication.shared
 func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, times: Int = 1, shared: Bool = false, _ change: () -> Void) {
     activeSpace = 1
@@ -389,10 +312,7 @@ loseKey("a-full-screen-app-on-the-other-display") { fullScreen = [2, 722]; go(ot
 loseKey("displays-that-share-spaces-click", shared: true) {}
 loseKey("displays-that-share-spaces-switch", shared: true) { go("Main", to: 3) }
 `,
-		`var activeSpace = 1, shownSpace: [String: Int] = [:], allSpaces: [String: [Int]] = [:], fullScreen: Set<Int> = [], shown = 0
-let own = laptop.displayUUID!.uuidString, other = desk.displayUUID!.uuidString`,
-	);
-	expect(lines).toEqual([
+	[
 		"click-on-the-same-display closed 0",
 		"click-on-the-other-display closed 0",
 		"the-other-display-changed-space closed 0",
@@ -403,8 +323,8 @@ let own = laptop.displayUUID!.uuidString, other = desk.displayUUID!.uuidString`,
 		"a-full-screen-app-on-the-other-display closed 0",
 		"displays-that-share-spaces-click closed 0",
 		"displays-that-share-spaces-switch open 1",
-	]);
-}, 300_000);
+	],
+);
 
 const quickTerminalSize = () =>
 	read(`${quickTerminal}/QuickTerminalSize.swift`)
@@ -413,65 +333,6 @@ const quickTerminalSize = () =>
 		.replace(/ {8}init\?\(from cStruct: yen_quick[\s\S]*?\n {8}\}\n/, "");
 const dock = `enum Dock { enum Edge { case top, bottom, left, right }; static let orientation: Edge? = nil }
 extension NSScreen { var hasDock: Bool { false } }`;
-
-test("Quick Terminal never starts on the display beside its own", () => {
-	const lines = run(
-		"slide",
-		[
-			placement(),
-			quickTerminalSize(),
-			read(`${quickTerminal}/QuickTerminalPosition.swift`),
-			dock,
-		],
-		`
-func start(_ name: String, _ position: QuickTerminalPosition, _ screen: NSScreen) {
-    let window = NSWindow(NSRect(x: 0, y: 0, width: 500, height: 300))
-    position.setInitial(in: window, on: screen, terminalSize: QuickTerminalSize())
-    let from = window.frame
-    print(name, "hidden", window.alphaValue == 0)
-    position.setFinal(in: window, on: screen, terminalSize: QuickTerminalSize())
-    say(name + "-from", from)
-    say(name + "-to", window.frame)
-}
-start("desk-top", .top, desk)
-start("desk-bottom", .bottom, desk)
-start("desk-left", .left, desk)
-start("desk-right", .right, desk)
-start("desk-center", .center, desk)
-start("laptop-center", .center, laptop)
-start("laptop-left", .left, laptop)
-start("laptop-right", .right, laptop)
-let above = NSScreen(NSRect(x: 0, y: 1169, width: 1920, height: 1080), menuBar: 30, id: 6)
-NSScreen.screens = [laptop, above]
-start("above-bottom", .bottom, above)
-start("under-top", .top, laptop)
-`,
-	).filter((line) => !line.endsWith("hidden true"));
-	expect(lines).toEqual([
-		"desk-top-from -1920,1104,1920,400",
-		"desk-top-to -1920,704,1920,400",
-		"desk-bottom-from -1920,-346,1920,400",
-		"desk-bottom-to -1920,54,1920,400",
-		"desk-left-from -2320,54,400,1050",
-		"desk-left-to -1920,54,400,1050",
-		// Its slide would start on the laptop, so it only fades in.
-		"desk-right-from -400,54,400,1050",
-		"desk-right-to -400,54,400,1050",
-		// At the center there is no edge to slide from.
-		"desk-center-from -1360,379,800,400",
-		"desk-center-to -1360,379,800,400",
-		"laptop-center-from 500,365,800,400",
-		"laptop-center-to 500,365,800,400",
-		"laptop-left-from 0,0,400,1130",
-		"laptop-left-to 0,0,400,1130",
-		"laptop-right-from 1800,0,400,1130",
-		"laptop-right-to 1400,0,400,1130",
-		"above-bottom-from 0,1169,1920,400",
-		"above-bottom-to 0,1169,1920,400",
-		"under-top-from 0,730,1800,400",
-		"under-top-to 0,730,1800,400",
-	]);
-}, 300_000);
 
 const terminal = `${inherited}/Features/Terminal`;
 const change = "func didChangeScreenParametersNotification(";
@@ -498,11 +359,29 @@ ${declaration(`${terminal}/BaseTerminalController.swift`, change)}
 let change = Notification(name: NSApplication.didChangeScreenParametersNotification)
 `;
 
-test("a display change leaves each window where the user can reach it", () => {
-	const lines = run(
-		"change",
-		[placement(), displayChange()],
-		`
+const changedDisplays = new Shipped(() => [
+	placement(),
+	displayChange(),
+	quickTerminalSize(),
+	read(`${quickTerminal}/QuickTerminalPosition.swift`),
+	dock,
+	`final class Cache { func frame(for screen: NSScreen) -> NSRect? { nil } }
+final class QuickTerminalController: BaseTerminalController {
+    struct Config { let quickTerminalSize = QuickTerminalSize() }
+    let derivedConfig = Config(), screenStateCache = Cache(), position: QuickTerminalPosition
+    var visible = true
+    init(_ position: QuickTerminalPosition, _ frame: NSRect) {
+        self.position = position
+        super.init(NSWindow(frame))
+    }
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, `override ${change}`)}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "private func returnToEdge()")}
+}`,
+]);
+
+changedDisplays.test(
+	"a display change leaves each window where the user can reach it",
+	`
 func after(_ name: String, _ x: Double, _ y: Double, _ width: Double, _ height: Double) {
     let controller = BaseTerminalController(NSWindow(NSRect(x: x, y: y, width: width, height: height)))
     controller.didChangeScreenParametersNotification(change)
@@ -521,8 +400,7 @@ after("larger-than-the-display", 40, -20, 1900, 1140)
 NSScreen.screens = []
 after("no-display", -1900, 100, 800, 600)
 `,
-	);
-	expect(lines).toEqual([
+	[
 		"inside 100,100,800,600",
 		"half-over-the-edge -400,200,800,600",
 		"on-both-displays -900,200,1850,700",
@@ -533,14 +411,12 @@ after("no-display", -1900, 100, 800, 600)
 		"display-gone 0,100,800,600",
 		"larger-than-the-display 0,0,1800,1130",
 		"no-display -1900,100,800,600",
-	]);
-}, 300_000);
+	],
+);
 
-test("non-native full screen fills its display again after a display change", () => {
-	const lines = run(
-		"refill",
-		[placement(), displayChange()],
-		`
+changedDisplays.test(
+	"non-native full screen fills its display again after a display change",
+	`
 _ = NSApplication.shared
 let window = NSWindow(laptop.frame)
 let controller = BaseTerminalController(window)
@@ -557,38 +433,17 @@ NSScreen.screens = [desk]
 controller.didChangeScreenParametersNotification(change)
 print("left-when-its-display-is-gone", style.left)
 `,
-	);
-	expect(lines).toEqual([
+	[
 		"same-size 0,0,1800,1169",
 		"smaller 0,0,1512,982",
 		"left false",
 		"left-when-its-display-is-gone true",
-	]);
-}, 300_000);
+	],
+);
 
-test("Quick Terminal goes back to its edge after a display change", () => {
-	const lines = run(
-		"edge",
-		[
-			placement(),
-			displayChange(),
-			quickTerminalSize(),
-			read(`${quickTerminal}/QuickTerminalPosition.swift`),
-			dock,
-			`final class Cache { func frame(for screen: NSScreen) -> NSRect? { nil } }
-final class QuickTerminalController: BaseTerminalController {
-    struct Config { let quickTerminalSize = QuickTerminalSize() }
-    let derivedConfig = Config(), screenStateCache = Cache(), position: QuickTerminalPosition
-    var visible = true
-    init(_ position: QuickTerminalPosition, _ frame: NSRect) {
-        self.position = position
-        super.init(NSWindow(frame))
-    }
-${declaration(`${quickTerminal}/QuickTerminalController.swift`, `override ${change}`)}
-${declaration(`${quickTerminal}/QuickTerminalController.swift`, "private func returnToEdge()")}
-}`,
-		],
-		`
+changedDisplays.test(
+	"Quick Terminal goes back to its edge after a display change",
+	`
 func after(_ name: String, _ position: QuickTerminalPosition, _ frame: NSRect, shown: Bool = true) {
     let controller = QuickTerminalController(position, frame)
     controller.visible = shown
@@ -602,15 +457,14 @@ NSScreen.screens = [laptop]
 after("display-gone", .top, NSRect(x: -1920, y: 704, width: 1920, height: 400))
 after("right-edge", .right, NSRect(x: 900, y: 0, width: 400, height: 1050))
 `,
-	);
-	expect(lines).toEqual([
+	[
 		"resized-by-hand 400,630,1000,500",
 		"display-grew -1920,704,1920,400",
 		"hidden 0,1130,1800,400",
 		"display-gone 0,730,1800,400",
 		"right-edge 1400,0,400,1130",
-	]);
-}, 300_000);
+	],
+);
 
 const windowHelpers = () =>
 	declaration(
@@ -619,53 +473,8 @@ const windowHelpers = () =>
 	);
 const newWindowCode = `${terminal}/TerminalController.swift`;
 
-test("a pane dragged to another display keeps its size there", () => {
-	const output = run(
-		"drag-out",
-		[
-			placement(),
-			`final class TerminalViewContainer { var dockedSidebarWindowExpansion: Int? }
-extension NSWindow {
-    var yenIsEffectivelyFullscreen: Bool { false }
-${windowHelpers()}
-}
-final class Controller {
-    struct Config { let windowPositionX: Int16? = nil, windowPositionY: Int16? = nil }
-    let derivedConfig = Config(), window: NSWindow?, terminalViewContainer: TerminalViewContainer? = nil
-    init(_ window: NSWindow) { self.window = window }
-    static func applyCascade(to: NSWindow, from: NSWindow?, hasFixedPos: Bool) {}
-    func scheduleInitialPresentation(_ present: () -> Void) { present() }
-    static func present(_ c: Controller, treeSize: CGSize?, position: NSPoint?) {
-        let parent: NSWindow? = nil
-${lines(newWindowCode, "        c.scheduleInitialPresentation {\n            if let window", "        // Setup our undo")}
-    }
-}`,
-		],
-		`
-func dropped(_ name: String, _ size: CGSize, at position: NSPoint?) {
-    let controller = Controller(NSWindow(NSRect(x: 100, y: 100, width: 800, height: 632)))
-    Controller.present(controller, treeSize: size, position: position)
-    say(name, controller.window!.frame)
-}
-dropped("to-the-desk", CGSize(width: 1900, height: 700), at: NSPoint(x: -1910, y: 1000))
-dropped("near-its-edge", CGSize(width: 900, height: 700), at: NSPoint(x: -100, y: 1000))
-dropped("too-large-for-the-laptop", CGSize(width: 1900, height: 700), at: NSPoint(x: 50, y: 1000))
-dropped("not-dragged", CGSize(width: 900, height: 700), at: nil)
-`,
-	);
-	expect(output).toEqual([
-		"to-the-desk -1910,268,1900,732",
-		"near-its-edge -900,268,900,732",
-		"too-large-for-the-laptop 0,268,1800,732",
-		"not-dragged 100,0,900,732",
-	]);
-}, 300_000);
-
-test("a new full screen window fills the display of its parent", () => {
-	const output = run(
-		"full-screen",
-		[
-			`enum FullscreenMode { case native, nonNative, nonNativeVisibleMenu, nonNativePaddedNotch }
+const fullScreenWindows = new Shipped(() => [
+	`enum FullscreenMode { case native, nonNative, nonNativeVisibleMenu, nonNativePaddedNotch }
 extension NSWindow { var yenIsEffectivelyFullscreen: Bool { frame == desk.frame } }
 final class TerminalController {
     struct Config { let windowFullscreen: FullscreenMode? }
@@ -681,8 +490,11 @@ ${lines(newWindowCode, "        let parent: NSWindow? = explicitParent", "      
         return c.filled
     }
 }`,
-		],
-		`
+]);
+
+fullScreenWindows.test(
+	"a new full screen window fills the display of its parent",
+	`
 let configured = TerminalController.App(config: .init(windowFullscreen: .native))
 let plain = TerminalController.App(config: .init(windowFullscreen: nil))
 say("full-screen-parent", TerminalController.open(plain, withParent: NSWindow(desk.frame)))
@@ -690,54 +502,145 @@ say("full-screen-by-config", TerminalController.open(configured, withParent: NSW
 say("full-screen-with-a-notch-by-config", TerminalController.open(TerminalController.App(config: .init(windowFullscreen: .nonNativePaddedNotch)), withParent: NSWindow(NSRect(x: -1500, y: 200, width: 800, height: 600))))
 say("first-window", TerminalController.open(configured, withParent: nil))
 `,
-	);
-	expect(output).toEqual([
+	[
 		"full-screen-parent desk",
 		"full-screen-by-config desk",
 		"full-screen-with-a-notch-by-config desk",
 		"first-window laptop",
-	]);
-}, 300_000);
+	],
+);
 
-test("a window larger than the display starts at its left and top edge", () => {
-	const output = run(
-		"fixed-position",
-		[
-			placement(),
-			`extension NSScreen {
+const placedWindows = new Shipped(
+	() => [
+		placement(),
+		read(`${inherited}/Helpers/LastWindowPosition.swift`),
+		`struct DockedSidebarWindowExpansion { let widthDelta, originShift: CGFloat }
+final class TerminalViewContainer {
+    var dockedSidebarWindowExpansion: DockedSidebarWindowExpansion?
+    let ownsWindowFrame = true
+}
+extension NSScreen {
 ${declaration(`${inherited}/Helpers/Extensions/NSScreen+Extension.swift`, "func origin(fromTopLeftOffsetX")}
 }
 extension NSWindow {
+    var contentView: Any? { nil }
+    var yenIsEffectivelyFullscreen: Bool { false }
+${windowHelpers()}
 ${declaration(`${terminal}/Window Styles/TerminalWindow.swift`, "func setInitialWindowPosition(")}
 }
-final class Controller {
-    struct Config { let windowPositionX: Int16?, windowPositionY: Int16? }
-    let derivedConfig: Config
-    init(_ x: Int16, _ y: Int16) { derivedConfig = Config(windowPositionX: x, windowPositionY: y) }
+final class TerminalController {
+    struct Config { var windowPositionX: Int16?, windowPositionY: Int16? }
+    static var all: [TerminalController] = []
+    let window: NSWindow?, terminalViewContainer: TerminalViewContainer? = nil
+    var derivedConfig = Config()
+    init(_ window: NSWindow) { self.window = window; Self.all.append(self) }
+    func scheduleInitialPresentation(_ present: () -> Void) { present() }
+    static func open(from parent: NSWindow?) -> NSWindow {
+        let window = NSWindow(NSRect(x: 200, y: 200, width: 800, height: 600))
+        _ = TerminalController(window)
+        applyCascade(to: window, from: parent, hasFixedPos: false)
+        return window
+    }
+    static func present(_ c: TerminalController, treeSize: CGSize?, position: NSPoint?) {
+        let parent: NSWindow? = nil
+${lines(newWindowCode, "        c.scheduleInitialPresentation {\n            if let window", "        // Setup our undo")}
+    }
+${declaration(newWindowCode, "static func applyCascade(")}
 ${declaration(newWindowCode, "func adjustForWindowPosition(")}
 }`,
-		],
-		`
+	],
+	memory,
+);
+
+placedWindows.test(
+	"a window comes back on the display it was last on",
+	`
+func restored(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> NSRect {
+    UserDefaults.yen.set([x, y, width, height], forKey: "NSWindowLastPosition")
+    let window = NSWindow(NSRect(x: 10, y: 10, width: 800, height: 600))
+    LastWindowPosition.shared.restore(window)
+    return window.frame
+}
+say("desk", restored(-1700, 120, 1500, 960))
+say("wider-than-laptop", restored(-1910, 60, 1900, 1040))
+say("mostly-desk", restored(-900, 120, 1000, 700))
+NSScreen.screens = [laptop]
+say("desk-gone", restored(-1910, 60, 1900, 1040))
+`,
+	[
+		"desk -1700,120,1500,960",
+		"wider-than-laptop -1910,60,1900,1040",
+		"mostly-desk -1000,120,1000,700",
+		"desk-gone 0,60,1800,1040",
+	],
+);
+
+placedWindows.test(
+	"a new window steps down from the window it was opened from",
+	`
+let first = TerminalController.open(from: nil)
+say("first", first.frame)
+first.setFrameOrigin(NSPoint(x: -1500, y: 300))
+say("second", TerminalController.open(from: first).frame)
+say("third-from-first", TerminalController.open(from: first).frame)
+first.setFrameOrigin(NSPoint(x: 500, y: 300))
+say("moved-back", TerminalController.open(from: first).frame)
+say("first-stays", first.frame)
+`,
+	[
+		"first 200,200,800,600",
+		"second -1471,271,800,600",
+		"third-from-first -1442,242,800,600",
+		"moved-back 529,271,800,600",
+		"first-stays 500,300,800,600",
+	],
+);
+
+placedWindows.test(
+	"a pane dragged to another display keeps its size there",
+	`
+func dropped(_ name: String, _ size: CGSize, at position: NSPoint?) {
+    let controller = TerminalController(NSWindow(NSRect(x: 100, y: 100, width: 800, height: 632)))
+    TerminalController.present(controller, treeSize: size, position: position)
+    say(name, controller.window!.frame)
+}
+dropped("to-the-desk", CGSize(width: 1900, height: 700), at: NSPoint(x: -1910, y: 1000))
+dropped("near-its-edge", CGSize(width: 900, height: 700), at: NSPoint(x: -100, y: 1000))
+dropped("too-large-for-the-laptop", CGSize(width: 1900, height: 700), at: NSPoint(x: 50, y: 1000))
+dropped("not-dragged", CGSize(width: 900, height: 700), at: nil)
+`,
+	[
+		"to-the-desk -1910,268,1900,732",
+		"near-its-edge -900,268,900,732",
+		"too-large-for-the-laptop 0,268,1800,732",
+		"not-dragged 100,0,900,732",
+	],
+);
+
+placedWindows.test(
+	"a window larger than the display starts at its left and top edge",
+	`
 func placed(_ name: String, _ x: Int16, _ y: Int16, _ width: Double, _ height: Double) {
     let window = NSWindow(NSRect(x: 0, y: 0, width: width, height: height))
     _ = window.setInitialWindowPosition(x: x, y: y)
     say(name, window.frame)
-    say(name + "-by-size", Controller(x, y).adjustForWindowPosition(frame: NSRect(x: 0, y: 0, width: width, height: height), on: laptop))
+    let sized = TerminalController(window)
+    sized.derivedConfig = .init(windowPositionX: x, windowPositionY: y)
+    say(name + "-by-size", sized.adjustForWindowPosition(frame: NSRect(x: 0, y: 0, width: width, height: height), on: laptop))
 }
 placed("fits", 100, 50, 800, 600)
 placed("past-the-corner", 1500, 1000, 800, 600)
 placed("larger", 0, 0, 2100, 1300)
 `,
-	);
-	expect(output).toEqual([
+	[
 		"fits 100,480,800,600",
 		"fits-by-size 100,480,800,600",
 		"past-the-corner 1000,0,800,600",
 		"past-the-corner-by-size 1000,0,800,600",
 		"larger 0,-170,2100,1300",
 		"larger-by-size 0,-170,2100,1300",
-	]);
-}, 300_000);
+	],
+);
 
 /** The other types the sidebar container names. None of them runs here. */
 const sidebarNeighbors = `
@@ -816,14 +719,18 @@ class Window: NSWindow {
 }
 `;
 
-test("the tab sidebar moves its window only when it opens and closes", () => {
-	const output = run(
-		"sidebar",
-		[
-			placement(),
-			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
-		],
-		`
+const sidebar = new Shipped(
+	() => [
+		placement(),
+		read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
+	],
+	"",
+	() => sidebarNeighbors,
+);
+
+sidebar.test(
+	"the tab sidebar moves its window only when it opens and closes",
+	`
 _ = NSApplication.shared
 var open = false
 func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.04)) } }
@@ -856,26 +763,18 @@ say("resized")
 toggle()
 say("closed-again")
 `,
-		"",
-		sidebarNeighbors,
-	);
-	expect(output).toEqual([
+	[
 		"closed 200 700",
 		"open 0 1000",
 		"dragged -100 1000",
 		"resized 100 800",
 		"closed-again 300 500",
-	]);
-}, 300_000);
+	],
+);
 
-test("the tabs of a window make room for the tab sidebar once", () => {
-	const output = run(
-		"sidebar-tabs",
-		[
-			placement(),
-			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
-		],
-		`
+sidebar.test(
+	"the tabs of a window make room for the tab sidebar once",
+	`
 _ = NSApplication.shared
 var open = false
 func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
@@ -977,10 +876,7 @@ do {
     say("own-closed", own)
 }
 `,
-		"",
-		sidebarNeighbors,
-	);
-	expect(output).toEqual([
+	[
 		"open 0 1000",
 		"new-tab 0 1000",
 		"closed-from-the-new-tab 200 700",
@@ -997,8 +893,8 @@ do {
 		"first-closed 200 700",
 		"dragged-out-closed 200 700",
 		"own-closed 200 700",
-	]);
-}, 300_000);
+	],
+);
 
 test("the tab sidebar gives and takes its room around non-native full screen", () => {
 	const output = run(
@@ -1367,11 +1263,23 @@ func fresh(_ frame: NSRect, sidebar shown: Bool) -> TerminalWindow {
 }
 `;
 
-test("a window keeps its frame over 5 launches with the tab sidebar open or closed", () => {
-	const output = run(
-		"sidebar-launches",
-		launchCode(),
-		`${launchSteps}
+const launches = new Shipped(launchCode, "", launchNeighbors);
+
+const both = (line: string) => [`yen ${line}`, `macos ${line}`];
+const laptopOnly = [
+	"closed 500,200,700,500 then 500,200,700,500",
+	"open 200,200,1000,500 then 500,200,700,500",
+	"near-the-left-edge 0,200,1000,500 then 120,200,700,500",
+	"near-the-right-edge 800,200,1000,500 then 1100,200,700,500",
+	"room-for-200 0,200,1800,500 then 100,200,1600,500",
+	"dragged 600,200,1000,500 then 720,200,700,500",
+	"wider 200,200,1400,500 then 500,200,1100,500",
+	"narrower-from-full-width 400,200,900,500 then 400,200,900,500",
+].flatMap(both);
+
+launches.test(
+	"a window keeps its frame over 5 launches with the tab sidebar open or closed",
+	`${launchSteps}
 func launches(_ name: String, _ frame: NSRect, sidebar shown: Bool = true, by user: (TerminalWindow) -> Void = { _ in }) {
     for restored in [false, true] {
         var window = fresh(frame, sidebar: shown)
@@ -1408,21 +1316,7 @@ launches("closed-on-the-desk", NSRect(x: -1500, y: 200, width: 700, height: 500)
 launches("on-the-desk", NSRect(x: -1500, y: 200, width: 700, height: 500))
 launches("near-the-desk-edge", NSRect(x: -1900, y: 200, width: 700, height: 500))
 `,
-		"",
-		launchNeighbors(),
-	);
-	const both = (line: string) => [`yen ${line}`, `macos ${line}`];
-	const laptopOnly = [
-		"closed 500,200,700,500 then 500,200,700,500",
-		"open 200,200,1000,500 then 500,200,700,500",
-		"near-the-left-edge 0,200,1000,500 then 120,200,700,500",
-		"near-the-right-edge 800,200,1000,500 then 1100,200,700,500",
-		"room-for-200 0,200,1800,500 then 100,200,1600,500",
-		"dragged 600,200,1000,500 then 720,200,700,500",
-		"wider 200,200,1400,500 then 500,200,1100,500",
-		"narrower-from-full-width 400,200,900,500 then 400,200,900,500",
-	].flatMap(both);
-	expect(output).toEqual([
+	[
 		...laptopOnly,
 		"2 displays",
 		...laptopOnly,
@@ -1431,14 +1325,12 @@ launches("near-the-desk-edge", NSRect(x: -1900, y: 200, width: 700, height: 500)
 			"on-the-desk -1800,200,1000,500 then -1500,200,700,500",
 			"near-the-desk-edge -1920,200,1000,500 then -1900,200,700,500",
 		].flatMap(both),
-	]);
-}, 300_000);
+	],
+);
 
-test("a configured size or position keeps the window in place at each launch", () => {
-	const output = run(
-		"sidebar-configured",
-		launchCode(),
-		`${launchSteps}
+launches.test(
+	"a configured size or position keeps the window in place at each launch",
+	`${launchSteps}
 func launches(_ name: String, by user: (TerminalWindow) -> Void = { _ in }) {
     quit()
     (UserDefaults.yen as! Memory).values = [:]
@@ -1467,22 +1359,17 @@ launches("size-and-position")
 TerminalController.defaultSize = nil
 launches("position")
 `,
-		"",
-		launchNeighbors(),
-	);
-	expect(output).toEqual([
+	[
 		"size 250,473,1000,500 then 550,473,700,500",
 		"size-dragged 600,200,1000,500 then 720,200,700,500",
 		"size-and-position 100,530,1000,500 then 400,530,700,500",
 		"position 100,430,1100,600 then 400,430,800,600",
-	]);
-}, 300_000);
+	],
+);
 
-test("the room for the tab sidebar goes with a frame inside 1 launch", () => {
-	const output = run(
-		"sidebar-one-launch",
-		launchCode(),
-		`${launchSteps}
+launches.test(
+	"the room for the tab sidebar goes with a frame inside 1 launch",
+	`${launchSteps}
 func say(_ name: String, _ window: NSWindow) { print(name, text(window.frame)) }
 let base = NSRect(x: 500, y: 200, width: 700, height: 500)
 func group(_ first: TerminalWindow) -> Tabs {
@@ -1619,10 +1506,7 @@ do {
     say("over-both-displays-closed", wide)
 }
 `,
-		"",
-		launchNeighbors(),
-	);
-	expect(output).toEqual([
+	[
 		"new-window 200,200,1000,500",
 		"new-window-closed 500,200,700,500",
 		"first-closed 500,200,700,500",
@@ -1648,16 +1532,13 @@ do {
 		"display-gone 0,200,1800,500",
 		"display-gone-closed 10,200,1600,500",
 		"over-both-displays-closed -1000,200,2200,500",
-	]);
-}, 300_000);
+	],
+);
 
 const surfaceView = `${inherited}/YEN/Surface View`;
 
-test("a pane follows the refresh rate of the display it is on", () => {
-	const output = run(
-		"display-link",
-		[
-			`var sent: [UInt32] = []
+const panes = new Shipped(() => [
+	`var sent: [UInt32] = []
 func yen_surface_set_display_id(_ surface: Int, _ id: UInt32) { sent.append(id) }
 class View {
     var window: NSWindow?, surface: Int? = 1
@@ -1670,8 +1551,13 @@ ${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "private func updateDis
 ${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "@objc private func windowDidChangeScreen(").replace("@objc private ", "").replace("SwiftUI.Notification", "Notification")}
 ${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "@objc private func didChangeScreenParameters(").replace("@objc private ", "").replace("SwiftUI.Notification", "Notification")}
 }`,
-		],
-		`
+	"extension NSScreen { var backingScaleFactor: CGFloat { 2 } }",
+	`func scale() -> Double { ${read(`${surfaceView}/SurfaceView.swift`).match(/config\.scale_factor = (.*)/)?.[1]} }`,
+]);
+
+panes.test(
+	"a pane follows the refresh rate of the display it is on",
+	`
 func step(_ name: String, _ action: () -> Void) {
     sent = []
     action()
@@ -1690,34 +1576,24 @@ step("display-gone") { NSScreen.screens = [laptop]; view.didChangeScreenParamete
 step("no-display") { NSScreen.screens = []; view.didChangeScreenParameters(notification: screens) }
 step("removed") { view.window = nil; view.viewDidMoveToWindow() }
 `,
-	);
-	expect(output).toEqual([
+	[
 		"new-pane [5]",
 		"moved [1]",
 		"display-gone [1]",
 		"no-display []",
 		"removed []",
-	]);
-}, 300_000);
+	],
+);
 
-test("a pane starts without any display", () => {
-	const scale = read(`${surfaceView}/SurfaceView.swift`).match(
-		/config\.scale_factor = (.*)/,
-	)?.[1];
-	const output = run(
-		"scale",
-		[
-			"extension NSScreen { var backingScaleFactor: CGFloat { 2 } }",
-			`func scale() -> Double { ${scale} }`,
-		],
-		`
+panes.test(
+	"a pane starts without any display",
+	`
 print(scale())
 NSScreen.screens = []
 print(scale())
 `,
-	);
-	expect(output).toEqual(["2.0", "1.0"]);
-}, 300_000);
+	["2.0", "1.0"],
+);
 
 /** The other names the full screen code uses. The windows are real and never shown. */
 const fullscreenNeighbors = `
@@ -1729,6 +1605,8 @@ struct CGSSpace: Equatable {
     static func active() -> CGSSpace { CGSSpace() }
     static func list(for window: CGWindowID) -> [CGSSpace] { [CGSSpace()] }
 }
+/// The first display, whichever one the user works on.
+let firstDisplay = NSScreen.screens[0]
 extension NSScreen {
     var displayID: UInt32? { 1 }
     var hasDock: Bool { false }
@@ -1744,28 +1622,31 @@ extension NSWindow {
 }
 final class TerminalWindow: NSWindow {
     func isTabBar(_ controller: NSTitlebarAccessoryViewController) -> Bool { false }
-    override var screen: NSScreen? { NSScreen.main }
+    override var screen: NSScreen? { firstDisplay }
     override func makeKeyAndOrderFront(_ sender: Any?) {}
 }
 `;
 
-test("a window keeps its frame through non-native full screen", () => {
-	const output = run(
-		"non-native",
-		[
-			placement(),
-			read(`${inherited}/Helpers/Fullscreen.swift`)
-				.replace("import YENKit", "")
-				.replace("return NativeFullscreen(window)", "return nil")
-				.replace(
-					/\/\/\/ macOS native fullscreen\.[\s\S]*?(?=class NonNativeFullscreen:)/,
-					"",
-				),
-		],
-		`
+const nonNativeFullScreen = new Shipped(
+	() => [
+		placement(),
+		read(`${inherited}/Helpers/Fullscreen.swift`)
+			.replace("import YENKit", "")
+			.replace("return NativeFullscreen(window)", "return nil")
+			.replace(
+				/\/\/\/ macOS native fullscreen\.[\s\S]*?(?=class NonNativeFullscreen:)/,
+				"",
+			),
+	],
+	"",
+	() => fullscreenNeighbors,
+);
+
+nonNativeFullScreen.test(
+	"a window keeps its frame through non-native full screen",
+	`
 _ = NSApplication.shared
-let area = NSScreen.main!.visibleFrame
-func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+let area = firstDisplay.visibleFrame
 func rounds(_ name: String, _ mask: NSWindow.StyleMask, _ change: (TerminalWindow) -> Void = { _ in }) {
     let window = TerminalWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: mask, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
@@ -1775,10 +1656,12 @@ func rounds(_ name: String, _ mask: NSWindow.StyleMask, _ change: (TerminalWindo
     let style = NonNativeFullscreen(window)!
     for _ in 1...3 {
         style.enter()
-        turn()
-        let filled = window.frame.width == NSScreen.main!.frame.width
+        // The frame follows in a later turn, which a loaded Mac delays.
+        let end = Date() + 30
+        while window.frame.width != firstDisplay.frame.width, Date() < end { RunLoop.main.run(until: Date() + 0.01) }
+        let filled = window.frame.width == firstDisplay.frame.width
         style.exit()
-        turn()
+        RunLoop.main.run(until: Date() + 0.05)
         let frame = window.frame
         print(name, filled, frame == first ? "same" : [frame.minX - first.minX, frame.minY - first.minY, frame.width - first.width, frame.height - first.height])
     }
@@ -1799,15 +1682,10 @@ rounds("accessory", plain) {
 }
 rounds("no-title-bar", [.borderless, .resizable])
 `,
-		"",
-		fullscreenNeighbors,
-	);
-	expect(output).toEqual(
-		["plain", "toolbar", "tabs", "hidden", "accessory", "no-title-bar"].flatMap(
-			(name) => Array(3).fill(`${name} true same`),
-		),
-	);
-}, 300_000);
+	["plain", "toolbar", "tabs", "hidden", "accessory", "no-title-bar"].flatMap(
+		(name) => Array(3).fill(`${name} true same`),
+	),
+);
 
 /** The other names the Quick Terminal's appearance code uses. */
 const appearanceNeighbors = `
@@ -1857,28 +1735,23 @@ extension Double {
 }
 `;
 
-test("the space around the Quick Terminal's panes has the terminal's color", () => {
-	const quick = `${quickTerminal}/QuickTerminalController.swift`;
-	const colors = `${terminal}/BaseTerminalController.swift`;
-	const base = read(`${terminal}/BaseTerminalController.swift`);
-	const output = run(
-		"surround",
-		[
-			`import Combine
+const surround = new Shipped(
+	() => [
+		`import Combine
 import SwiftUI
 enum YEN { typealias SurfaceView = Pane; typealias Config = TerminalConfig }
 extension Notification.Name { static let YENConfigChangeKey = "config" }
 enum RemotePanes { static func tabTitle(_ title: String, for: Pane?, in: Any) -> String { title } }`,
-			read(`${overlay}/Features/QuickTerminal/QuickTerminalWindow.swift`),
-			`class Base: NSObject {
+		read(`${overlay}/Features/QuickTerminal/QuickTerminalWindow.swift`),
+		`class Base: NSObject {
     var window: NSWindow?, surfaceTree = Tree(), focusedSurface: Pane?
     var focusedSurfaceCancellables: Set<AnyCancellable> = []
     func syncAppearance() {}
     func computeTitle(title: String, bell: Bool) -> String { title }
     func titleDidChange(to: String) {}
 ${declaration(`${terminal}/BaseTerminalController.swift`, "func focusedSurfaceDidChange(")}
-${base.match(/^ {4}private func syncAppearanceOnPropertyChange\([\s\S]*?^ {4}\}$/m)?.[0] ?? ""}
-${declaration(colors, "var preferredBackgroundColor: NSColor?")}
+${read(`${terminal}/BaseTerminalController.swift`).match(/^ {4}private func syncAppearanceOnPropertyChange\([\s\S]*?^ {4}\}$/m)?.[0] ?? ""}
+${declaration(`${terminal}/BaseTerminalController.swift`, "var preferredBackgroundColor: NSColor?")}
 }
 final class QuickTerminalController: Base {
     struct Settings {
@@ -1891,11 +1764,26 @@ final class QuickTerminalController: Base {
     let terminalViewContainer: Container? = Container()
     init(_ position: QuickTerminalPosition) { self.position = position }
     func updateColorSchemeForSurfaceTree() {}
-${declaration(quick, "override func syncAppearance()").replaceAll("derivedConfig.", "settings.")}
-${declaration(quick, "@objc private func yenConfigDidChange(").replace("@objc private ", "").replace("self.derivedConfig = DerivedConfig(", "self.settings = Settings(")}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "override func syncAppearance()").replaceAll("derivedConfig.", "settings.")}
+${declaration(`${quickTerminal}/QuickTerminalController.swift`, "@objc private func yenConfigDidChange(").replace("@objc private ", "").replace("self.derivedConfig = DerivedConfig(", "self.settings = Settings(")}
 }`,
-		],
-		`
+	],
+	"",
+	() => appearanceNeighbors,
+);
+
+const [blue, red, yellow, clear] = ["0099", "9009", "9909", "0000"];
+const corners = {
+	top: [clear, clear, blue, blue],
+	bottom: [blue, blue, clear, clear],
+	left: [blue, clear, blue, clear],
+	right: [clear, blue, clear, blue],
+	center: [clear, clear, clear, clear],
+};
+
+surround.test(
+	"the space around the Quick Terminal's panes has the terminal's color",
+	`
 _ = NSApplication.shared
 final class Window: QuickTerminalWindow {
     var shown = false
@@ -1966,18 +1854,7 @@ turn()
 say("reloaded", window)
 print("glass", controller.terminalViewContainer?.glass?.greenComponent ?? -1)
 `,
-		"",
-		appearanceNeighbors,
-	);
-	const [blue, red, yellow, clear] = ["0099", "9009", "9909", "0000"];
-	const corners = {
-		top: [clear, clear, blue, blue],
-		bottom: [blue, blue, clear, clear],
-		left: [blue, clear, blue, clear],
-		right: [clear, blue, clear, blue],
-		center: [clear, clear, clear, clear],
-	};
-	expect(output).toEqual([
+	[
 		...Object.entries(corners).flatMap(([name, shown]) =>
 			["before-the-slide", "open"].map(
 				(step) => `${name}-${step} edge ${blue} corners ${shown.join(" ")}`,
@@ -1992,14 +1869,11 @@ print("glass", controller.terminalViewContainer?.glass?.greenComponent ?? -1)
 		`full-screen edge ${red} corners ${red} ${red} ${red} ${red}`,
 		`reloaded edge ${yellow} corners ${clear} ${clear} ${yellow} ${yellow}`,
 		"glass 1.0",
-	]);
-}, 300_000);
+	],
+);
 
-test("the Quick Terminal has its color before it slides in", () => {
-	const output = run(
-		"slide-color",
-		[
-			`enum SlidingUtilityPanel {
+const slideOrder = new Shipped(() => [
+	`enum SlidingUtilityPanel {
     static func animationDuration(configuredDuration: Double) -> Double { configuredDuration }
     static func transition(duration: Double, changes: () -> Void, completion: @escaping () -> Void) { print("slide") }
 }
@@ -2025,14 +1899,16 @@ final class Controller {
     func makeWindowKey(_ window: NSWindow, retries: Int = 0) {}
 ${declaration(`${quickTerminal}/QuickTerminalController.swift`, "private func animateWindowIn(").replace("private ", "")}
 }`,
-		],
-		`
+]);
+
+slideOrder.test(
+	"the Quick Terminal has its color before it slides in",
+	`
 Controller().animateWindowIn(window: NSWindow(laptop.frame), from: QuickTerminalPosition(), on: laptop)
 RunLoop.main.run(until: Date().addingTimeInterval(0.05))
 `,
-	);
-	expect(output).toEqual(["color", "slide", "shown"]);
-}, 300_000);
+	["color", "slide", "shown"],
+);
 
 /** The shipped slides, with an animation that ends when the test says so. */
 const slides = () => [
@@ -2123,11 +1999,62 @@ ${[
 }`,
 ];
 
-test("a Quick Terminal called back while it slides out stays open", () => {
-	const output = run(
-		"called-back",
-		slides(),
-		`
+const quickTerminalSlides = new Shipped(slides);
+
+quickTerminalSlides.test(
+	"Quick Terminal never starts on the display beside its own",
+	`
+func start(_ name: String, _ position: QuickTerminalPosition, _ screen: NSScreen) {
+    let window = NSWindow(NSRect(x: 0, y: 0, width: 500, height: 300))
+    position.setInitial(in: window, on: screen, terminalSize: QuickTerminalSize())
+    let from = window.frame
+    if window.alphaValue != 0 { print(name, "shows before the slide") }
+    position.setFinal(in: window, on: screen, terminalSize: QuickTerminalSize())
+    say(name + "-from", from)
+    say(name + "-to", window.frame)
+}
+start("desk-top", .top, desk)
+start("desk-bottom", .bottom, desk)
+start("desk-left", .left, desk)
+start("desk-right", .right, desk)
+start("desk-center", .center, desk)
+start("laptop-center", .center, laptop)
+start("laptop-left", .left, laptop)
+start("laptop-right", .right, laptop)
+let above = NSScreen(NSRect(x: 0, y: 1169, width: 1920, height: 1080), menuBar: 30, id: 6)
+NSScreen.screens = [laptop, above]
+start("above-bottom", .bottom, above)
+start("under-top", .top, laptop)
+`,
+	[
+		"desk-top-from -1920,1104,1920,400",
+		"desk-top-to -1920,704,1920,400",
+		"desk-bottom-from -1920,-346,1920,400",
+		"desk-bottom-to -1920,54,1920,400",
+		"desk-left-from -2320,54,400,1050",
+		"desk-left-to -1920,54,400,1050",
+		// Its slide would start on the laptop, so it only fades in.
+		"desk-right-from -400,54,400,1050",
+		"desk-right-to -400,54,400,1050",
+		// At the center there is no edge to slide from.
+		"desk-center-from -1360,379,800,400",
+		"desk-center-to -1360,379,800,400",
+		"laptop-center-from 500,365,800,400",
+		"laptop-center-to 500,365,800,400",
+		"laptop-left-from 0,0,400,1130",
+		"laptop-left-to 0,0,400,1130",
+		"laptop-right-from 1800,0,400,1130",
+		"laptop-right-to 1400,0,400,1130",
+		"above-bottom-from 0,1169,1920,400",
+		"above-bottom-to 0,1169,1920,400",
+		"under-top-from 0,730,1800,400",
+		"under-top-to 0,730,1800,400",
+	],
+);
+
+quickTerminalSlides.test(
+	"a Quick Terminal called back while it slides out stays open",
+	`
 let window = SlidingWindow(NSRect(x: 0, y: 730, width: 1800, height: 400))
 let controller = Controller(.top, window)
 controller.open(on: laptop)
@@ -2143,22 +2070,19 @@ controller.close()
 SlidingUtilityPanel.finish()
 print("closed", window.shown)
 `,
-	);
-	expect(output).toEqual([
+	[
 		"open true",
 		"called-back true",
 		"at-rest true",
 		"window-hidden",
 		"app-hidden",
 		"closed false",
-	]);
-}, 300_000);
+	],
+);
 
-test("the Quick Terminal starts its slide on the display it opens on", () => {
-	const output = run(
-		"slide-start",
-		slides(),
-		`
+quickTerminalSlides.test(
+	"the Quick Terminal starts its slide on the display it opens on",
+	`
 for (name, position) in [("bottom", QuickTerminalPosition.bottom), ("left", .left)] {
     // Its size is the one it had on the laptop.
     let window = SlidingWindow(NSRect(x: 0, y: 0, width: 700, height: 300))
@@ -2166,18 +2090,12 @@ for (name, position) in [("bottom", QuickTerminalPosition.bottom), ("left", .lef
     say(name, window.frame)
 }
 `,
-	);
-	expect(output).toEqual([
-		"bottom -1920,-346,1920,400",
-		"left -2320,54,400,1050",
-	]);
-}, 300_000);
+	["bottom -1920,-346,1920,400", "left -2320,54,400,1050"],
+);
 
-test("the Quick Terminal reaches an edge when its display goes away during the slide", () => {
-	const output = run(
-		"slide-display-gone",
-		slides(),
-		`
+quickTerminalSlides.test(
+	"the Quick Terminal reaches an edge when its display goes away during the slide",
+	`
 let window = SlidingWindow(NSRect(x: 0, y: 0, width: 700, height: 300))
 let controller = Controller(.top, window)
 controller.open(on: desk)
@@ -2188,15 +2106,11 @@ window.setFrame(window.target.frame, display: true)
 SlidingUtilityPanel.finish()
 say("at-rest", window.frame)
 `,
-	);
-	expect(output).toEqual(["at-rest 0,730,1800,400"]);
-}, 300_000);
+	["at-rest 0,730,1800,400"],
+);
 
-test("macOS storing the app's state leaves the Quick Terminal in full screen", () => {
-	const output = run(
-		"stored-state",
-		[
-			`struct App { let isFrontmost = true }
+const storedState = new Shipped(() => [
+	`struct App { let isFrontmost = true }
 let NSApp = App()
 extension NSScreen { var hasNotch: Bool { true } }
 enum FullscreenMode { case nonNative, nonNativePaddedNotch, nonNativeVisibleMenu }
@@ -2237,8 +2151,11 @@ struct StoredState {
          splitPaneLabels: [String: String]?, remotePanes: RemotePanes.SavedIdentities?) { frames = screenStateEntries }
 ${declaration(`${overlay}/Features/QuickTerminal/QuickTerminalRestorableState.swift`, "init(from controller: QuickTerminalController)")}
 }`,
-		],
-		`
+]);
+
+storedState.test(
+	"macOS storing the app's state leaves the Quick Terminal in full screen",
+	`
 let window = NSWindow(NSRect(x: 200, y: 630, width: 1400, height: 500))
 let controller = QuickTerminalController(window)
 func store(_ name: String) {
@@ -2254,8 +2171,7 @@ say("window", window.frame)
 controller.onToggleFullscreen()
 store("back")
 `,
-	);
-	expect(output).toEqual([
+	[
 		"open 200,630,1400,500",
 		"open full screen false",
 		"in-full-screen 300,730,1200,400",
@@ -2263,16 +2179,13 @@ store("back")
 		"window 0,0,1800,1169",
 		"back 300,730,1200,400",
 		"back full screen false",
-	]);
-}, 300_000);
+	],
+);
 
-test("panes leave a gap at the top of a window without a title bar", () => {
-	const view = read(`${overlay}/Features/Terminal/TerminalView.swift`);
-	const aligned = view.match(/alignsWithTabBar: (.*),\n/)?.[1];
-	const output = run(
-		"top-gap",
-		[
-			`enum Style { case tabs, transparent }
+const terminalView = () =>
+	read(`${overlay}/Features/Terminal/TerminalView.swift`);
+const topGap = new Shipped(() => [
+	`enum Style { case tabs, transparent }
 extension NSWindow {
     struct Mask { let titled: Bool; func contains(_ part: Part) -> Bool { titled } }
     enum Part { case titled }
@@ -2280,11 +2193,14 @@ extension NSWindow {
 }
 struct View {
     let yen: (config: (macosTitlebarStyle: Style, Int), Int), borderWindow: NSWindow?, windowIsFullscreen: Bool
-${view.match(/^ {4}private var hasTitleBar: Bool \{[\s\S]*?^ {4}\}$/m)?.[0] ?? ""}
-    var meetsTheTop: Bool { ${aligned} }
+${terminalView().match(/^ {4}private var hasTitleBar: Bool \{[\s\S]*?^ {4}\}$/m)?.[0] ?? ""}
+    var meetsTheTop: Bool { ${terminalView().match(/alignsWithTabBar: (.*),\n/)?.[1]} }
 }`,
-		],
-		`
+]);
+
+topGap.test(
+	"panes leave a gap at the top of a window without a title bar",
+	`
 func say(_ name: String, _ style: Style, _ window: NSWindow?, _ full: Bool = false) {
     print(name, View(yen: ((style, 0), 0), borderWindow: window, windowIsFullscreen: full).meetsTheTop)
 }
@@ -2294,11 +2210,10 @@ say("tabs-full-screen", .tabs, titled, true)
 say("other-style", .transparent, titled)
 say("quick-terminal", .tabs, borderless)
 `,
-	);
-	expect(output).toEqual([
+	[
 		"tabs true",
 		"tabs-full-screen false",
 		"other-style false",
 		"quick-terminal false",
-	]);
-}, 300_000);
+	],
+);
