@@ -3,9 +3,11 @@
 // `lib/row-waits.ts` holds the table.
 //
 // Usage:
-//   bun scripts/rebuild/124-row-waits.ts [--check]
+//   bun scripts/rebuild/124-row-waits.ts [--check | --release]
 //   bun scripts/rebuild/124-row-waits.ts --native <capture.json>[,<capture.json>] --commit <sha>
 //
+// `--release` is `--check` that also fails while a row waits for a run, a suite or
+// a person that can come before the release; publish mode of /update-yen runs it.
 // `--native` reads the captures of `50-native-lanes.ts`, writes the suites that
 // passed and the outcome of each lane to `rebuild/native-lanes.json`, and ends
 // each wait for one of them. Each capture must be of a run that passed on the
@@ -22,6 +24,7 @@ import { captureProblems, type LaneCapture } from "./lib/native-lanes";
 import {
 	NATIVE_RECORD,
 	nativeRecord,
+	openBeforeRelease,
 	rowWaitFindings,
 	waitWrites,
 } from "./lib/row-waits";
@@ -62,9 +65,11 @@ function main(): void {
 	if (native) writeNative(native);
 	const writes = waitWrites(REPO_ROOT);
 	const rows = writes.flatMap((w) => w.rows);
+	const release = process.argv.includes("--release");
 	const findings = rowWaitFindings(rows, REPO_ROOT);
+	if (release) findings.push(...openBeforeRelease(rows));
 	for (const { path, text } of writes) {
-		if (!process.argv.includes("--check")) writeChecked(path, text);
+		if (!release && !process.argv.includes("--check")) writeChecked(path, text);
 		else if (readFileSync(join(REPO_ROOT, path), "utf8") !== text)
 			findings.push(
 				`${path} is stale: run bun scripts/rebuild/124-row-waits.ts`,

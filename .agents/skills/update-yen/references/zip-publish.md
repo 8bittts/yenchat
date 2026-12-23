@@ -24,6 +24,7 @@ Never repair, sign or make a file in either folder: a changed file has another d
 |-----------|-------|
 | The image is the one that the updater installed in all 5 guest runs, and the feed and deltas carry the signature of the app's key | PF-07 |
 | The app in the image is the copy that the candidate gates judged and the guest ran, with secure timestamps, and this tree still holds its sources | PF-08 |
+| Each acceptance row is proved, but for the 2 that read the published files and the live site | PF-12 |
 | The image is signed, notarized and stapled, holds the app of `<release>`, and that app names `<commit>` | VF-05, before its first upload |
 | `<commit>` is part of `origin/main` | PF-10 |
 
@@ -56,13 +57,14 @@ git log -1 --format=%s
 
 ## Step P2: Prove the Build
 
-Run PF-07 and PF-08, then PF-09.
+Run PF-07, PF-08 and PF-12, then PF-09.
 PF-09 runs the `AGENTS.md` Required Gates without `test:prod`, which reads the live site: until Step 10 the site still serves the pages of the last release.
 `git status --porcelain` must stay empty after it.
 
 Nothing is public yet.
 On a failure, put local `main` back with `git reset --keep origin/main`, put the 2 old folders back from the Trash, and report which check failed.
 A failed PF-07 or PF-08 means that these files are not the rehearsed build; only a new build and new guest runs repair that.
+A failed PF-12 names each acceptance row that nobody has proved yet. Prove it; never waive a row, and never move its wait to pass the check.
 
 ## Step P3: Push the Source
 
@@ -136,6 +138,7 @@ Replace `<files>` and `<release>` with absolute paths.
 |----------|-------------|---------|
 | PF-07 | The feed is whole, and all 5 guest runs name this image | `set -o pipefail; cd $HOME/Documents/yenchat && bun scripts/rebuild/125-guest-rehearsal.ts --check --release <files> 2>&1 \| tee tmp/skill-telemetry/update-yen-rehearsal.out` |
 | PF-08 | The app in the image is the tested candidate of this tree | `cd $HOME/Documents/yenchat && bun scripts/rebuild/09-signed-candidate.ts --check && M=$(mktemp -d) && hdiutil attach -readonly -nobrowse -mountpoint "$M" <files>/yen-*.dmg && { bun scripts/rebuild/09-signed-candidate.ts --shipped "$M/YEN.app"; rc=$?; hdiutil detach "$M"; exit $rc; }` |
+| PF-12 | Each acceptance row is proved, but for those that read what the release publishes | `cd $HOME/Documents/yenchat && bun scripts/rebuild/124-row-waits.ts --release` |
 | PF-09 | The required gates pass before the push, without the live site | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check && bun run build && bun run test && bun run test:policy && bunx react-doctor@latest . --verbose --scope changed --base origin/main ) 2>&1 \| tee tmp/skill-telemetry/update-yen-publish-gates.out` |
 | PF-10 | The build's commit is part of the pushed `main` | `cd $HOME/Documents/yenchat && git fetch origin && git merge-base --is-ancestor "$(jq -er .commit rebuild/build/candidate/pack.json)" origin/main` |
 | VF-05 | Failure detection passes on the rehearsed files, which are then published | `set -o pipefail; cd $HOME/Documents/yenchat && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --app <release>/YEN.app --commit "$(jq -er .commit rebuild/build/candidate/pack.json)" --publish <files> 2>&1 \| tee tmp/skill-telemetry/update-yen-publish.out` |

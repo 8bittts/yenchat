@@ -1323,6 +1323,23 @@ export function waitRows(
 	});
 }
 
+/** The runs that read what a release has published, so no row can end them before. */
+const AFTER_PUBLICATION = [
+	"run scripts/06-verify-download-links.sh",
+	"run tests/10-production.prod.ts",
+];
+
+/** What each pending row still waits for that can be proved before a release. */
+export function openBeforeRelease(rows: Row[]): string[] {
+	return rows
+		.filter((r) => r.status === "pending")
+		.flatMap((r) =>
+			((r.waits_for as string[] | undefined) ?? ["a wait that names it"])
+				.filter((w) => !AFTER_PUBLICATION.includes(w))
+				.map((w) => `${r.id} waits for ${w}`),
+		);
+}
+
 /** Every way the table and the rows fail to name what a pending row waits for. */
 export function rowWaitFindings(rows: Row[], root: string): string[] {
 	const lanes = laneSuites(root);

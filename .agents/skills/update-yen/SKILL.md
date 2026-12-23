@@ -135,7 +135,7 @@ On any FAIL, stop the workflow; do not proceed to the next phase.
 A check can last longer than one foreground call. Start such a check in the background with its output in a file, and read its `[PASS]` or `[FAIL]` line there, never the completion notice. Never end VF-02 or VF-05 yourself.
 Release IDs match `^(PF|BD|VF|RL)-[0-9][0-9]$`, vendor IDs `^(VC|VU|VA|VK)-[0-9][0-9]$` and deps IDs `^DP-[0-9][0-9]$`; each `summary` must print `Result: PASS`; it fails on an empty set, a missing file, or a failure of the same run from before local midnight. A check that reads a saved file or a build product (DP-02, DP-05, VC-01, VU-01, BD-03) first tests it `-nt` the run id file `begin` wrote, so an earlier run's artifact cannot pass this one.
 `/update-yen local` runs PF-01, PF-03 and BD-01 to BD-03 only, so its summary covers fewer IDs, never zero.
-`/update-yen publish` runs PF-01, PF-03, PF-05, PF-07 to PF-10, VF-03, VF-05, RL-01, RL-03, RL-05 and RL-06, and opens no `yen-deps` or `yen-vendor` run.
+`/update-yen publish` runs PF-01, PF-03, PF-05, PF-07 to PF-10, PF-12, VF-03, VF-05, RL-01, RL-03, RL-05 and RL-06, and opens no `yen-deps` or `yen-vendor` run.
 The script prints `[RUN]`, a `[RUNNING]` heartbeat (`YEN_SKILL_EVAL_HEARTBEAT_SECONDS`; `0` disables it), and the output tail on failure; its header documents run scoping and JSON rules.
 
 ## Audit Verification

@@ -17,6 +17,7 @@ import {
 	laneEnds,
 	laneSuites,
 	nativeRecord,
+	openBeforeRelease,
 	type Ruling,
 	rowWaitFindings,
 	ruled,
@@ -58,6 +59,40 @@ describe("the committed rows", () => {
 				.filter((r) => "waits_for" in r || /^Pending:/.test(String(r.notes)))
 				.map((r) => r.id),
 		).toEqual([]);
+	});
+});
+
+describe("the release", () => {
+	const waits = (...waits_for: string[]) => ({ ...row, waits_for });
+
+	test("waits for each row that can still be proved before it", () => {
+		for (const wait of [
+			"run scripts/rebuild/129-render-compare.ts",
+			"suite DictationTests",
+			"person: step 9 of the sitting: answer the clipboard question",
+		])
+			expect(openBeforeRelease([waits(wait)])).toEqual([
+				`EWS-example waits for ${wait}`,
+			]);
+	});
+
+	test("does not wait for the live site and the published links", () => {
+		const live = "run tests/10-production.prod.ts";
+		const links = "run scripts/06-verify-download-links.sh";
+		expect(openBeforeRelease([waits(live), waits(links)])).toEqual([]);
+		expect(openBeforeRelease([waits(live, "suite A")])).toEqual([
+			"EWS-example waits for suite A",
+		]);
+	});
+
+	test("waits for a pending row that names no wait", () => {
+		expect(openBeforeRelease([row])).toEqual([
+			"EWS-example waits for a wait that names it",
+		]);
+	});
+
+	test("does not wait for a row that passed", () => {
+		expect(openBeforeRelease([{ ...row, status: "pass" }])).toEqual([]);
 	});
 });
 
