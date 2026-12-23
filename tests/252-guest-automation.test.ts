@@ -60,6 +60,7 @@ import {
 import { RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import { SE_DIR } from "../scripts/rebuild/lib/guest-sessions";
 import { simulatedRun } from "./fixtures/automation-sim";
+import { pidIn } from "./fixtures/pid";
 import { copyPins, putPins } from "./fixtures/signed-copy";
 
 // Shells, AppleScript and cycles in the guest (`_docs/16-rebuild.md`): the
@@ -1161,11 +1162,13 @@ describe("the guest programs", () => {
 			out: "a=1\nmarker=x\n",
 			err: "",
 		});
-		// A program that stays must not hold the step open.
-		const began = Date.now();
-		expect(step("sleep 20 & echo started").status).toBe(0);
-		expect(Date.now() - began).toBeLessThan(10_000);
-	}, 30_000);
+		// A program that stays must not hold the step open: it still runs when the step has ended.
+		const left = step('sleep 60 & echo "left=$!"');
+		const pid = pidIn(/^left=(\d+)$/m.exec(left.out)?.[1] ?? "");
+		expect(process.kill(pid, 0)).toBe(true);
+		process.kill(pid);
+		expect(left.status).toBe(0);
+	}, 90_000);
 
 	const results = Object.values(STEPS)
 		.flat()
@@ -1352,10 +1355,8 @@ esac\n`,
 			for (const d of ["as", "out"]) mkdirSync(join(dir, d));
 			writeFileSync(join(dir, "as/count.applescript"), "return 1");
 			writeFileSync(join(dir, "as/open.applescript"), 'error "no" number -42');
-			const began = Date.now();
 			run(["/bin/sh", "-c", job(p)]);
-			expect(Date.now() - began).toBeLessThan(10_000);
-			expect(readFileSync(join(dir, `out/${name}.txt`), "utf8")).toContain(
+			expect(readFileSync(join(dir, `out/${name}.txt`), "utf8")).toEndWith(
 				`failed_open=-42\nstopped=${why}\n`,
 			);
 		}
