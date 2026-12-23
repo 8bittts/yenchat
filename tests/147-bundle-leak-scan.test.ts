@@ -117,6 +117,8 @@ describe("the scan of a build", () => {
 const value = `p&ss<w0rd>'q"0123`;
 const each = (write: (code: number) => string) =>
 	[...value].map((c) => write(c.charCodeAt(0))).join("");
+const upper = (code: number, width: number) =>
+	code.toString(16).toUpperCase().padStart(width, "0");
 test.each([
 	["as it is", value],
 	["as the text React writes", renderToStaticMarkup(value)],
@@ -135,8 +137,14 @@ test.each([
 	["in base64", Buffer.from(value).toString("base64")],
 	["in \\u escapes", each((c) => `\\u${c.toString(16).padStart(4, "0")}`)],
 	["in \\x escapes", each((c) => `\\x${c.toString(16).padStart(2, "0")}`)],
+	["in \\u escapes with capital digits", each((c) => `\\u${upper(c, 4)}`)],
+	["in \\x escapes with capital digits", each((c) => `\\x${upper(c, 2)}`)],
 	["in decimal entities", each((c) => `&#${c};`)],
 	["in hexadecimal entities", each((c) => `&#x${c.toString(16)};`)],
+	[
+		"in hexadecimal entities with capital digits",
+		each((c) => `&#x${upper(c, 1)};`),
+	],
 ])("the scan finds a value %s", (_, text) => {
 	put("artifact.html", `<p>${text}</p>`);
 	const read = (secret: string) =>
