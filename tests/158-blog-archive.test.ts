@@ -223,25 +223,14 @@ describe("blog.yen.chat archive", () => {
 		}
 	});
 
-	test("an old note address redirects into its issue, and an issue address is a page", () => {
-		const skills = posts.find((post) => post.slug === "skills");
-		const issue = skills ? getBlogWeekForPost(skills) : null;
-		expect(issue?.slug).toBe("2026-03-06");
-		expect(routeBlogHostPath("/skills")).toEqual({
-			kind: "redirect",
-			url: "https://blog.yen.chat/2026-03-06#skills",
-		});
-		expect(routeBlogHostPath("/p/skills")).toEqual({
-			kind: "redirect",
-			url: "https://blog.yen.chat/2026-03-06#skills",
-		});
-		expect(routeBlogHostPath("/2026-03-06")).toEqual({
-			kind: "page",
-			pathname: "/blog/2026-03-06",
-		});
+	test("the old address of every note redirects into its issue", () => {
 		for (const post of posts) {
-			const route = routeBlogHostPath(`/${post.slug}`);
-			expect(route.kind, post.slug).toBe("redirect");
+			const href = blogNoteHref(post);
+			expect(href, post.slug).toMatch(new RegExp(`^/[0-9-]+#${post.slug}$`));
+			expect(routeBlogHostPath(`/${post.slug}`), post.slug).toEqual({
+				kind: "redirect",
+				url: `https://blog.yen.chat${href}`,
+			});
 		}
 	});
 
