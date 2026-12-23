@@ -173,7 +173,6 @@ case "$MODE" in
                 -only-testing:YENTests/DictationInputDeviceOptionsTests
                 -only-testing:YENTests/DictationTwoDeviceSwitchTests
                 -only-testing:YENTests/DictationAudioEngineTapConfigurationTests
-                -only-testing:YENTests/OverlayTokenLintTests
                 -only-testing:YENTests/BackgroundImageScopePreferencesTests
                 -only-testing:YENTests/BackgroundImageStoreTests
                 -only-testing:YENTests/ConfigTests
@@ -263,8 +262,8 @@ case "$MODE" in
             # xcodebuild exits 0 for a run that executed no test, so the result is
             # read from the count that it prints.
             #
-            # Native source assertions read byte-verified copies, so a fresh test
-            # host never needs Documents access just to inspect its own source.
+            # FixedShortcutCatalogTests reads byte-verified copies of 2 documents, so a
+            # fresh test host never needs access to the Documents folder.
             NATIVE_SOURCE_FIXTURES=$(mktemp -d "${TMPDIR:-/tmp}/yen-native-source.XXXXXX")
             FAST_TEST_LOG="${TMPDIR:-/tmp}/yen-fast-test.$$.log"
             trap 'rm -rf "$NATIVE_SOURCE_FIXTURES"; rm -f "$FAST_TEST_LOG"' EXIT

@@ -44,9 +44,9 @@ When the operator selects a video, verify that it becomes the assignment and app
 With two displays, assign the videos through launch arguments so the pass needs no clicks: `-com.yenchat.yen.movingWallpaper.enabled YES`, `-com.yenchat.yen.movingWallpaper.wallpaperMode perDesktop` (or `allDesktops`) and `-com.yenchat.yen.movingWallpaper.desktopFiles` with an XML `<array>` of `<dict>` records holding the strings `displayUUID` and `path` and an integer `spaceID`; Space 0 is a display's all-desktops slot.
 Each display must then own one wallpaper window with that display's bounds, the windows must stop changing under `sudo pmset -a powermode 1` and change again after `powermode 0`, and an unplugged display's window must go away while the others keep playing.
 
-Native fast tests inspect a temporary snapshot of their Swift source and shortcut docs.
+`FixedShortcutCatalogTests` reads the 2 documents that name the fixed shortcuts from a temporary snapshot.
 `scripts/native/source-fixtures.py` verifies file counts and hashes against the current checkout before and after execution.
-The host receives that path through Xcode's `TEST_RUNNER_` environment forwarding, so source assertions do not require Documents access.
+The host receives that path through Xcode's `TEST_RUNNER_` environment forwarding, so the test does not need access to the Documents folder.
 Missing, empty, unreadable, or changed fixture inputs fail the gate.
 
 `xcodebuild test` must report zero failures; the rules below explain every past exception.

@@ -38,7 +38,7 @@ Text in the accent and the selected row's outline use `selectionAccentText`, and
 A selected row tints with the accent at 20% under its own label text, and adds an outline in `selectionAccentText` under Increase Contrast or Differentiate Without Color (`OverlayAccentSelection`).
 Brand orange (`Color.yenBrand`) marks the brand only: Aura's default color, the Dictation pill, the YEN mark and the token chart, and the YEN theme's cursor default.
 Status colors (success, warning, error, recording) and the tab colors a user picks keep their own colors.
-`tests/414-selection-system-accent.test.ts` fails when the brand color appears anywhere else.
+`tests/414-native-design-tokens.test.ts` fails when the brand color appears anywhere else.
 
 ## File Format
 

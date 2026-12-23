@@ -541,7 +541,16 @@ const WORKSPACE: Record<string, Ruling> = {
 			],
 		},
 	},
-	"EWS-design-tokens": suites("OverlayTokenLintTests"),
+	"EWS-design-tokens": {
+		tests: {
+			"tests/414-native-design-tokens.test.ts": [
+				"the system accent is named only in the definition",
+				"the brand color marks brand surfaces only",
+				"only the border presets, which the user picks from, are hex colors",
+				"text takes its size from a YENTypography role",
+			],
+		},
+	},
 	"EWS-dictation-cross-app": suites(
 		"DictationPasteEventTests",
 		"DictationTests",

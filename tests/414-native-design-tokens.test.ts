@@ -7,9 +7,11 @@ import { join, relative } from "node:path";
 // Brand orange marks only the brand: the Dictation pill, the YEN mark and the
 // token chart, the Aura default, and the YEN theme's cursor default. The window
 // border, Spark and Aura take their colors from the border palette and never
-// from either definition.
+// from either definition. No other color is a hex value in code, and YEN's own
+// text takes its size from a role.
 
 const sources = join(process.cwd(), "yen-terminal/overlays/macos/Sources");
+const inherited = join(process.cwd(), "yen-app/inherited/macos/Sources");
 const definitionFile = "Helpers/YENBrandColor.swift";
 
 function swiftFiles(dir: string): string[] {
@@ -20,27 +22,29 @@ function swiftFiles(dir: string): string[] {
 	});
 }
 
-const files = swiftFiles(sources).map((path) => ({
-	file: relative(sources, path),
-	code: readFileSync(path, "utf8")
-		.split("\n")
-		.filter((line) => {
-			const trimmed = line.trim();
-			return (
-				!trimmed.startsWith("//") &&
-				!trimmed.startsWith("*") &&
-				!trimmed.startsWith("/*")
-			);
-		})
-		.map((line) => line.replace(/\s\/\/.*$/, ""))
-		.join("\n"),
-}));
+const codeIn = (root: string) =>
+	swiftFiles(root).map((path) => ({
+		file: relative(root, path),
+		code: readFileSync(path, "utf8")
+			.split("\n")
+			.filter((line) => {
+				const trimmed = line.trim();
+				return (
+					!trimmed.startsWith("//") &&
+					!trimmed.startsWith("*") &&
+					!trimmed.startsWith("/*")
+				);
+			})
+			.map((line) => line.replace(/\s\/\/.*$/, ""))
+			.join("\n"),
+	}));
+const files = codeIn(sources);
 const read = (file: string) => readFileSync(join(sources, file), "utf8");
 const definition = read(definitionFile);
 
-function countsOf(pattern: RegExp): Record<string, number> {
+function countsOf(pattern: RegExp, among = files): Record<string, number> {
 	const counts: Record<string, number> = {};
-	for (const { file, code } of files) {
+	for (const { file, code } of among) {
 		const hits = code.match(pattern)?.length ?? 0;
 		if (hits > 0) counts[file] = hits;
 	}
@@ -80,6 +84,25 @@ describe("one definition of the selection color", () => {
 		expect(countsOf(/81\.0 \/ 255\.0|0\.318\b/g)).toEqual({
 			[definitionFile]: 1,
 		});
+	});
+});
+
+describe("colors and text sizes come from the shared tokens", () => {
+	test("only the border presets, which the user picks from, are hex colors", () => {
+		const upstream = codeIn(inherited);
+		expect(upstream.length).toBeGreaterThan(100);
+		const hex = countsOf(/#[0-9A-Fa-f]{6}/g, [...files, ...upstream]);
+		expect(Object.keys(hex)).toEqual([
+			"Features/Settings/SettingsPreferenceTypes.swift",
+		]);
+	});
+
+	// YEN's own views only: the inherited ones keep the sizes upstream gave them.
+	test("text takes its size from a YENTypography role", () => {
+		expect(files.length).toBeGreaterThan(100);
+		expect(
+			countsOf(/\.font\(\s*\.system\(\s*size:|ScaledSystemFont\(\s*size:/g),
+		).toEqual({});
 	});
 });
 
