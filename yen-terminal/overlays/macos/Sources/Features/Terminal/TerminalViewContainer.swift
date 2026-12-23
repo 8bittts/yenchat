@@ -241,6 +241,7 @@ class TerminalViewContainer: NSView {
 		}
 		observe([.yenNativeFullscreenTransitionDidChange], of: window) { container, window in
 			container.scheduleDockedSidebarUpdate()
+			container.updateTitlebarStatus?.attach()
 			container.windowEvents.send(.fullscreenTransition(window))
 		}
 		observe([NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification], of: window) { container, window in
