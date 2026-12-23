@@ -167,6 +167,7 @@ Each one changes a build input, so build them after `2.000` ships.
 - **Remove `updateOverlayIsVisible`** from `BaseTerminalController.swift`: 3 lines set it and none reads it.
 - **Split `SettingsController.swift`** where reset and rollback meet the live writes, and keep its tests for an outside change, a linked config and a quit.
 - **Name `src/socket.zig`** in the list of source edits at the top of `scripts/48-vendor-zmx.sh`; the text of that script is part of the tool's build number.
+- **Drop the engine's translation files** (34 files, 956 KB in `Contents/Resources/locale`): the engine reads them only in its Linux app. Build the engine with `-Di18n=false` at the next engine build, then remove `06-locales.sh`, the locale scan in `13-scan-artifact-fingerprints.sh`, and `msgfmt` and `msgunfmt` from the build tools.
 
 ### Direct `libghostty-vt` backend
 
