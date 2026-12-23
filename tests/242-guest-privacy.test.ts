@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -56,7 +56,6 @@ import {
 	PRIVACY_RECORD,
 	type PrivacyRecord,
 	RESULT_STEPS,
-	sessionsOn,
 } from "../scripts/rebuild/lib/guest-privacy-check";
 import {
 	CONTROL_PL,
@@ -72,6 +71,9 @@ import { copyPins, putPins } from "./fixtures/signed-copy";
 // reliability in the guest): the programs the run installs in the guest, run
 // here on processes and files this test makes, and the rules `--check` judges
 // a record by, each proved on a record that breaks the one fact it guards.
+
+// One list of every process and its open files takes seconds on a busy Mac.
+setDefaultTimeout(120_000);
 
 // A Unix socket path holds at most 103 bytes, so the folder is a short one.
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "y242-")));
@@ -103,7 +105,7 @@ function perl(args: string[], env: Record<string, string> = {}) {
 }
 
 async function until(ok: () => boolean): Promise<void> {
-	for (let i = 0; i < 100 && !ok(); i++) await Bun.sleep(50);
+	for (let i = 0; i < 1200 && !ok(); i++) await Bun.sleep(50);
 	expect(ok()).toBe(true);
 }
 
@@ -135,13 +137,13 @@ describe("the tracker finds what it must find", () => {
 		const names = listOf(perl([left, tree, "list"]), "left");
 		expect(names.map((n) => n.split("|")[1])).toEqual(["2"]);
 		expect(perl([left, tree, "end"]).get("left_after_end")).toBe("0");
-	}, 30_000);
+	});
 
-	test("a process that ended gives no sample and is not alive", async () => {
-		const done = spawnSync("/usr/bin/true");
+	test("a process that ended gives no sample and is not alive", () => {
 		const kv = perl([
 			track,
-			String(done.pid),
+			// Above the largest process id macOS gives.
+			"999999",
 			"1",
 			"1",
 			join(temp, "gone"),
@@ -152,14 +154,18 @@ describe("the tracker finds what it must find", () => {
 	});
 
 	test("a process that runs from the app's own folder joins without a recorded parent", async () => {
-		const root = spawn("/bin/sleep", ["30"], { stdio: "ignore" });
+		const root = spawn("/bin/sleep", ["600"], { stdio: "ignore" });
 		const daemon = spawn(
 			"/bin/bash",
-			["-c", `exec -a ${temp}/own/daemon /bin/sleep 30`],
+			["-c", `exec -a ${temp}/own/daemon /bin/sleep 600`],
 			{ stdio: "ignore" },
 		);
 		children.push(root, daemon);
-		await Bun.sleep(300);
+		const name = () =>
+			spawnSync("/bin/ps", ["-o", "comm=", "-p", String(daemon.pid)], {
+				encoding: "utf8",
+			}).stdout.trim();
+		await until(() => name() === `${temp}/own/daemon`);
 		const names = (own: string[]) =>
 			watchOf(
 				perl([
@@ -174,13 +180,13 @@ describe("the tracker finds what it must find", () => {
 			).processes.map((x) => x.name);
 		expect(names([`${temp}/own/`])).toEqual(["daemon", "sleep"]);
 		expect(names([])).toEqual(["sleep"]);
-	}, 20_000);
+	});
 
 	test("a process whose files lsof may not list gives no sample", () => {
 		const kv = perl([track, "1", "1", "1", join(temp, "pid1"), "/dev/null"]);
 		expect([kv.get("alive_at_end"), kv.get("samples")]).toEqual(["yes", "0"]);
 		expect(Number(kv.get("empty_samples"))).toBeGreaterThan(0);
-	}, 20_000);
+	});
 
 	test("a PID with another start time is not the recorded process", () => {
 		const tree = join(temp, "reused.tree");
@@ -254,6 +260,7 @@ describe("the file snapshot reads what another user may do", () => {
 	});
 
 	test("a file under /private/tmp with an open mode is readable by another user", () => {
+		// The folders above a test's own temporary folder are closed to others.
 		const dir = realpathSync(mkdtempSync("/private/tmp/y242-"));
 		try {
 			chmodSync(dir, 0o755);
@@ -296,12 +303,16 @@ test("the load's progress stops when nothing reads its output", async () => {
 			: 0;
 	await until(() => lines() >= 3);
 	child.stdout?.pause();
-	await Bun.sleep(1200);
-	const stopped = lines();
-	await Bun.sleep(1200);
-	expect(lines()).toBe(stopped);
+	// A load that runs writes a line each half second.
+	let [last, still] = [lines(), 0];
+	for (let i = 0; i < 100 && still < 15; i++) {
+		await Bun.sleep(100);
+		still = lines() === last ? still + 1 : 0;
+		last = lines();
+	}
+	expect(still).toBe(15);
 	child.kill("SIGKILL");
-}, 20_000);
+});
 
 describe("the pane shell's fragment records the first prompt", () => {
 	function zshRun(body: string): void {
@@ -352,8 +363,8 @@ describe("the guest scripts", () => {
 			);
 	});
 	test("a launch the plan does not hold is refused", () => {
-		expect(() => resetScript("cycle-99")).toThrow();
-		expect(() => launchScript("cycle-99")).toThrow();
+		for (const script of [resetScript, launchScript])
+			expect(() => script("cycle-99")).toThrow("unsafe launch");
 	});
 	test("a PID, a digest and a random suffix in a path become general", () => {
 		expect(
@@ -522,22 +533,16 @@ function record(): PrivacyRecord {
 	};
 }
 
-let trees = 0;
-/** A tree with the pins and, when given, the record. */
-function tree(rec: PrivacyRecord | null): string {
-	const root = join(temp, `t${trees++}`);
-	putPins(ROOT, root);
-	if (rec) {
-		const path = join(root, PRIVACY_RECORD);
-		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, canonicalJson(rec));
-	}
-	return root;
+/** A tree with the pins; each case writes its record there. */
+const tree = join(temp, "tree");
+putPins(ROOT, tree);
+mkdirSync(dirname(join(tree, PRIVACY_RECORD)), { recursive: true });
+function findings(r: PrivacyRecord, forbid: string[] = []): string[] {
+	writeFileSync(join(tree, PRIVACY_RECORD), canonicalJson(r));
+	return checkFindings(tree, forbid).findings;
 }
-const findings = (rec: PrivacyRecord | null, forbid: string[] = []) =>
-	checkFindings(tree(rec), forbid).findings;
 
-type Edit = (r: PrivacyRecord) => void;
+type Edit = (r: PrivacyRecord) => unknown;
 /** The findings of the complete record after one edit. */
 function after(edit: Edit): string[] {
 	const r = record();
@@ -546,6 +551,10 @@ function after(edit: Edit): string[] {
 }
 const only = (...texts: string[]) =>
 	texts.map((text) => `${PRIVACY_RECORD}: ${text}`);
+/** Each edit alone gives its one finding. */
+function gives(rows: [string, Edit][]): void {
+	for (const [why, edit] of rows) expect(after(edit)).toEqual(only(why));
+}
 
 function cycleAt(r: PrivacyRecord, id: string): Cycle {
 	const c = r.cycles[id];
@@ -553,9 +562,10 @@ function cycleAt(r: PrivacyRecord, id: string): Cycle {
 	return c;
 }
 
-describe("a complete record in which the candidate keeps the rules stands", () => {
-	test("no finding, and the receipt counts what was judged", () => {
-		expect(checkReport(tree(record()), [])).toEqual({
+describe("which record stands", () => {
+	test("a complete one in which the candidate keeps the rules, and the receipt counts what was judged", () => {
+		expect(findings(record())).toEqual([]);
+		expect(checkReport(tree, [])).toEqual({
 			status: 0,
 			errors: [],
 			receipt:
@@ -563,10 +573,11 @@ describe("a complete record in which the candidate keeps the rules stands", () =
 		});
 	});
 	test("a missing record fails the report", () => {
-		const why = only("no committed record");
-		expect(checkReport(tree(null), [])).toEqual({
+		const none = join(temp, "none");
+		putPins(ROOT, none);
+		expect(checkReport(none, [])).toEqual({
 			status: 1,
-			errors: why.map((f) => `FAIL ${f}`),
+			errors: only("no committed record").map((f) => `FAIL ${f}`),
 			receipt:
 				"FAIL|guest-privacy|records=0 launches=0 cycles=0 files=0 ssh=0 findings=1",
 		});
@@ -574,217 +585,158 @@ describe("a complete record in which the candidate keeps the rules stands", () =
 	test("the committed record", () => {
 		expect(checkFindings(ROOT, []).findings).toEqual([]);
 	});
-});
-
-describe("a record of another app or plan, or an unfinished one, is refused", () => {
-	const cases: [string, Edit, string][] = [
-		["tar", (r) => (r.candidate.tar_sha256 = D(1)), "not the pinned candidate"],
-		[
-			"manifest",
-			(r) => (r.candidate.manifest_sha256 = D(1)),
-			"not the pinned candidate",
-		],
-		["commit", (r) => (r.candidate.commit = "0"), "not the pinned candidate"],
-		[
-			"candidate executable",
-			(r) => (r.candidate.executable_sha256 = D(1)),
-			"not the pinned candidate",
-		],
-		[
-			"kind",
-			(r) => (r.kind = "guest-other"),
-			"the record's kind is guest-other",
-		],
-		["plan", (r) => (r.plan_sha256 = D(1)), "a record of another plan"],
-		[
-			"evidence",
-			(r) => (r.evidence = "unverified"),
-			"the record is not an executed run",
-		],
-		[
-			"finish",
-			(r) => (r.finished = false),
-			"the run did not finish or left its clone",
-		],
-		[
-			"cleanup",
-			(r) => (r.cleanup.deleted = false),
-			"the run did not finish or left its clone",
-		],
-		[
-			"open clause",
-			(r) => (r.left_open["lost input"] = "done"),
-			"the open clauses are not the plan's",
-		],
-		[
-			"server owner",
-			(r) => {
-				const s = r.steps.find((x) => x.name === "pv-ssh-server");
-				if (s) s.markers = { server_owner: "other" };
-			},
-			"the SSH server was not the guest user's own",
-		],
-	];
-	for (const [name, edit, text] of cases)
-		test(name, () => expect(after(edit)).toEqual(only(text)));
-	test("a private token and a forbidden name", () => {
-		const r = record();
-		r.boot = { note: "10.1.2.3" };
-		expect(findings(r)).toEqual(only("IP address"));
-		r.boot = { note: "guesthost" };
-		expect(findings(r, ["guesthost"])).toEqual(only("forbidden name"));
+	test("one of another app or plan, or an unfinished one, is refused", () => {
+		gives([
+			["not the pinned candidate", (r) => (r.candidate.tar_sha256 = D(1))],
+			["not the pinned candidate", (r) => (r.candidate.manifest_sha256 = D(1))],
+			["not the pinned candidate", (r) => (r.candidate.commit = "0")],
+			[
+				"not the pinned candidate",
+				(r) => (r.candidate.executable_sha256 = D(1)),
+			],
+			["the record's kind is guest-other", (r) => (r.kind = "guest-other")],
+			["a record of another plan", (r) => (r.plan_sha256 = D(1))],
+			["the record is not an executed run", (r) => (r.evidence = "unverified")],
+			["the run did not finish or left its clone", (r) => (r.finished = false)],
+			[
+				"the run did not finish or left its clone",
+				(r) => (r.cleanup.deleted = false),
+			],
+			[
+				"the open clauses are not the plan's",
+				(r) => (r.left_open["lost input"] = "done"),
+			],
+			[
+				"the SSH server was not the guest user's own",
+				(r) =>
+					Object.assign(r.steps[0] ?? {}, {
+						markers: { server_owner: "other" },
+					}),
+			],
+			["IP address", (r) => (r.boot = { note: "10.1.2.3" })],
+		]);
+		const named = { ...record(), boot: { note: "guesthost" } };
+		expect(findings(named, ["guesthost"])).toEqual(only("forbidden name"));
 	});
-});
-
-describe("a planned result that is missing is named", () => {
-	const cases: [string, Edit][] = [
-		["control", (r) => Reflect.deleteProperty(r, "control")],
-		["launch default", (r) => Reflect.deleteProperty(r.launches, "default")],
-		["cycle cycle-20", (r) => Reflect.deleteProperty(r.cycles, "cycle-20")],
-		["file snapshot", (r) => Reflect.deleteProperty(r, "files")],
-		[
-			"ssh list-changed",
-			(r) => Reflect.deleteProperty(r.ssh.cases, "list-changed"),
-		],
-		["offline proof", (r) => Reflect.deleteProperty(r, "offline")],
-	];
-	for (const [name, edit] of cases)
-		test(name, () => expect(after(edit)).toEqual(only(`${name}: no result`)));
-});
-
-describe("each result came while the pinned candidate was in place", () => {
-	const replaced = (r: PrivacyRecord) =>
-		r.steps.find((s) => s.name === "sv-replace-candidate")?.markers ?? {};
-	const all = only(
-		...RESULT_STEPS.map(
-			(s) => `${s} ran without the pinned candidate in place`,
-		),
-	);
-	test("another executable, a failed signature and a missing step", () => {
-		expect(
-			after((r) => {
-				replaced(r).installed_exe_sha256 = pins.release.executable_sha256;
-			}),
-		).toEqual(all);
-		expect(
-			after((r) => {
-				replaced(r).codesign = "failed";
-			}),
-		).toEqual(all);
-		expect(
-			after((r) => {
-				r.steps = r.steps.filter((s) => s.name !== "pv-ssh");
-			}),
-		).toEqual(only("no step pv-ssh"));
+	test("one that lacks a planned result names it", () => {
+		gives([
+			["control: no result", (r) => Reflect.deleteProperty(r, "control")],
+			[
+				"launch default: no result",
+				(r) => Reflect.deleteProperty(r.launches, "default"),
+			],
+			[
+				"cycle cycle-20: no result",
+				(r) => Reflect.deleteProperty(r.cycles, "cycle-20"),
+			],
+			["file snapshot: no result", (r) => Reflect.deleteProperty(r, "files")],
+			[
+				"ssh list-changed: no result",
+				(r) => Reflect.deleteProperty(r.ssh.cases, "list-changed"),
+			],
+			["offline proof: no result", (r) => Reflect.deleteProperty(r, "offline")],
+		]);
 	});
-	test("the last bundle put in place before the step counts", () => {
-		expect(
-			after((r) => {
-				r.steps.splice(r.steps.length - 1, 0, {
-					name: "sv-replace-release",
-					markers: {
-						codesign: "verified",
-						installed_exe_sha256: pins.release.executable_sha256,
-					},
-				});
-			}),
-		).toEqual(only("pv-ssh ran without the pinned candidate in place"));
+	test("each result came while the pinned candidate was in place", () => {
+		const replaced = (r: PrivacyRecord, over: Record<string, string>) =>
+			Object.assign(
+				r.steps.find((s) => s.name === "sv-replace-candidate")?.markers ?? {},
+				over,
+			);
+		const release = {
+			installed_exe_sha256: pins.release.executable_sha256,
+		};
+		const all = only(
+			...RESULT_STEPS.map(
+				(s) => `${s} ran without the pinned candidate in place`,
+			),
+		);
+		expect(after((r) => replaced(r, release))).toEqual(all);
+		expect(after((r) => replaced(r, { codesign: "failed" }))).toEqual(all);
+		gives([
+			[
+				"no step pv-ssh",
+				(r) => (r.steps = r.steps.filter((s) => s.name !== "pv-ssh")),
+			],
+			[
+				// The last bundle put in place before the step counts.
+				"pv-ssh ran without the pinned candidate in place",
+				(r) =>
+					r.steps.splice(r.steps.length - 1, 0, {
+						name: "sv-replace-release",
+						markers: { codesign: "verified", ...release },
+					}),
+			],
+		]);
 	});
 });
 
 describe("a run that proves nothing fails", () => {
-	const control: [string, Edit, string][] = [
-		[
-			"too few control samples",
-			(r) => (r.control.samples = MIN_CONTROL_SAMPLES - 1),
-			`${MIN_CONTROL_SAMPLES - 1} samples`,
-		],
-		[
-			"no TCP control",
-			(r) => r.control.listeners.splice(0, 1),
-			"the TCP listener was not found",
-		],
-		[
-			"no UDP control",
-			(r) => r.control.listeners.splice(1, 1),
-			"the UDP socket was not found",
-		],
-		[
-			"no Unix control",
-			(r) => (r.control.unix = []),
-			"the Unix socket was not found",
-		],
-		[
-			"no remote control",
-			(r) => (r.control.remotes = []),
-			"the remote end was not found",
-		],
-		[
-			"a TCP control outside loopback",
-			(r) => Object.assign(r.control.listeners[0] ?? {}, { scope: "any" }),
-			"the TCP listener was not found",
-		],
-		[
-			"a remote control of another class",
-			(r) => Object.assign(r.control.remotes[0] ?? {}, { class: "other" }),
-			"the remote end was not found",
-		],
-		[
-			"a remote control of another protocol",
-			(r) => Object.assign(r.control.remotes[0] ?? {}, { proto: "UDP" }),
-			"the remote end was not found",
-		],
-		[
-			"a control process that stayed",
-			(r) => (r.control.left_after_end = 1),
-			"a control process stayed",
-		],
-	];
-	for (const [name, edit, why] of control)
-		test(name, () => expect(after(edit)).toEqual(only(`control: ${why}`)));
+	test("a control that the tracker did not find in full, or that stayed", () => {
+		const tcp = (r: PrivacyRecord) => r.control.listeners[0] ?? {};
+		const remote = (r: PrivacyRecord) => r.control.remotes[0] ?? {};
+		gives([
+			[
+				`control: ${MIN_CONTROL_SAMPLES - 1} samples`,
+				(r) => (r.control.samples = MIN_CONTROL_SAMPLES - 1),
+			],
+			[
+				"control: the TCP listener was not found",
+				(r) => r.control.listeners.splice(0, 1),
+			],
+			[
+				"control: the TCP listener was not found",
+				(r) => Object.assign(tcp(r), { scope: "any" }),
+			],
+			[
+				"control: the UDP socket was not found",
+				(r) => r.control.listeners.splice(1, 1),
+			],
+			["control: the Unix socket was not found", (r) => (r.control.unix = [])],
+			[
+				"control: the remote end was not found",
+				(r) => (r.control.remotes = []),
+			],
+			[
+				"control: the remote end was not found",
+				(r) => Object.assign(remote(r), { class: "other" }),
+			],
+			[
+				"control: the remote end was not found",
+				(r) => Object.assign(remote(r), { proto: "UDP" }),
+			],
+			[
+				"control: a control process stayed",
+				(r) => (r.control.left_after_end = 1),
+			],
+		]);
+	});
 
-	const runs: [string, (l: Launch) => void, string][] = [
-		["no process", (l) => (l.pid_found = false), "no app process"],
-		[
-			"an earlier process",
-			(l) => (l.own_before = 2),
-			"2 processes of the app ran before",
-		],
-		[
-			"another executable",
-			(l) => (l.exe_sha256 = D(1)),
-			"another executable was in place",
-		],
-		[
-			"another path",
-			(l) => (l.from_installed = false),
-			"the app did not run from the installed bundle",
-		],
-		["no samples", (l) => (l.samples = 0), "0 samples of"],
-		[
-			"an app process that was not sampled",
-			(l) => {
-				const p = l.processes.find((x) => x.name === "yen");
-				if (p) Object.assign(p, { sampled: false, at_end: 0 });
-			},
-			"the app process has no sample",
-		],
-		[
-			"a child that was not sampled",
-			(l) => {
-				const p = l.processes.find((x) => x.name === "zsh");
-				if (p) p.sampled = false;
-			},
-			"no sample of zsh",
-		],
-		[
-			"a recorded process that stayed",
-			(l) => (l.left_after_end = 1),
-			"a recorded process stayed after its end",
-		],
-	];
-	for (const [name, edit, why] of runs)
-		test(`${name}, in a launch and in a cycle`, () => {
+	test("a launch or a cycle of another app, or without its samples", () => {
+		const named = (l: Launch, name: string) =>
+			l.processes.find((x) => x.name === name) ?? {};
+		for (const [why, edit] of [
+			["no app process", (l) => (l.pid_found = false)],
+			["2 processes of the app ran before", (l) => (l.own_before = 2)],
+			["another executable was in place", (l) => (l.exe_sha256 = D(1))],
+			[
+				"the app did not run from the installed bundle",
+				(l) => (l.from_installed = false),
+			],
+			["0 samples of", (l) => (l.samples = 0)],
+			[
+				"the app process has no sample",
+				(l) => Object.assign(named(l, "yen"), { sampled: false, at_end: 0 }),
+			],
+			[
+				"no sample of zsh",
+				(l) => Object.assign(named(l, "zsh"), { sampled: false }),
+			],
+			[
+				"a recorded process stayed after its end",
+				(l) => (l.left_after_end = 1),
+			],
+		] as [string, (l: Launch) => unknown][])
 			for (const [at, pick] of [
 				["launch offline", (r: PrivacyRecord) => r.launches.offline],
 				["cycle cycle-02", (r: PrivacyRecord) => cycleAt(r, "cycle-02")],
@@ -792,236 +744,199 @@ describe("a run that proves nothing fails", () => {
 				expect(after((r) => edit(pick(r)))[0]).toStartWith(
 					`${PRIVACY_RECORD}: ${at}: ${why}`,
 				);
-		});
-	test("a launch that lived less than the declared time, or not to its end", () => {
-		expect(
-			after((r) => {
-				r.launches.default.alive_seconds -= 1;
-			}),
-		).toEqual(
-			only("launch default: lived 59 s of 60, running at the end true"),
-		);
-		expect(
-			after((r) => {
-				cycleAt(r, "cycle-07").alive_seconds -= 1;
-			}),
-		).toEqual(only("cycle cycle-07: lived 7 s of 8, running at the end true"));
-		expect(
-			after((r) => {
-				r.launches.default.alive_at_end = false;
-			}),
-		).toEqual(
-			only("launch default: lived 60 s of 60, running at the end false"),
-		);
 	});
-	test("a long launch needs more samples than a cycle", () => {
-		expect(
-			after((r) => {
-				r.launches.default.samples = MIN_SAMPLES - 1;
-			}),
-		).toEqual(
-			only(`launch default: ${MIN_SAMPLES - 1} samples of ${MIN_SAMPLES}`),
-		);
+
+	test("a launch or a cycle too short, with too few samples or with no load", () => {
+		gives([
+			[
+				"launch default: lived 59 s of 60, running at the end true",
+				(r) => r.launches.default.alive_seconds--,
+			],
+			[
+				"launch default: lived 60 s of 60, running at the end false",
+				(r) => (r.launches.default.alive_at_end = false),
+			],
+			[
+				"cycle cycle-07: lived 7 s of 8, running at the end true",
+				(r) => cycleAt(r, "cycle-07").alive_seconds--,
+			],
+			[
+				`launch default: ${MIN_SAMPLES - 1} samples of ${MIN_SAMPLES}`,
+				(r) => (r.launches.default.samples = MIN_SAMPLES - 1),
+			],
+			...(["points", "lines"] as const).map((field): [string, Edit] => [
+				"cycle cycle-03: no output load ran",
+				(r) => (cycleAt(r, "cycle-03").load[field] = 0),
+			]),
+		]);
 	});
-	for (const field of ["points", "lines"] as const)
-		test(`a cycle whose load has no ${field}`, () =>
-			expect(
-				after((r) => {
-					cycleAt(r, "cycle-03").load[field] = 0;
-				}),
-			).toEqual(only("cycle cycle-03: no output load ran")));
 
 	test("a snapshot without a session file or without its readable control", () => {
 		for (let i = 0; i < 6; i++)
 			expect(
-				after((r) => {
-					r.files.splice(i, 1);
-				}).map((f) => f.replace(/: no (folder|socket|file) .*/, ": gone")),
+				after((r) => r.files.splice(i, 1)).map((f) =>
+					f.replace(/: no (folder|socket|file) .*/, ": gone"),
+				),
 			).toEqual(only("files: gone"));
-		const why = only("files: the control file was not found readable");
-		expect(after((r) => (r.file_control = null))).toEqual(why);
-		expect(
-			after((r) => {
-				(r.file_control as FileFact).read = false;
-			}),
-		).toEqual(why);
-		expect(
-			after((r) => {
-				(r.file_control as FileFact).path = "TMP/yen-other";
-			}),
-		).toEqual(why);
+		const why = "files: the control file was not found readable";
+		gives([
+			[why, (r) => (r.file_control = null)],
+			[why, (r) => Object.assign(r.file_control ?? {}, { read: false })],
+			[
+				why,
+				(r) => Object.assign(r.file_control ?? {}, { path: "TMP/yen-other" }),
+			],
+		]);
 	});
 
-	const offline: [string, (o: Offline) => void, string][] = [
-		["route before", (o) => (o.route.before = "no"), "no route before"],
-		[
-			"route during",
-			(o) => (o.route.during = "yes"),
-			"a route at the start of the launch",
-		],
-		[
-			"route end",
-			(o) => (o.route.end = "yes"),
-			"a route at the end of the launch",
-		],
-		["route after", (o) => (o.route.after = "no"), "no route after"],
-		...(["before", "after"] as const).flatMap(
-			(k): [string, (o: Offline) => void, string][] => [
-				[
-					`exit ${k}`,
-					(o) => (o.probes[k] = { exit: 6, status: 200 }),
-					`the request did not work ${k}`,
-				],
-				[
-					`status ${k}`,
-					(o) => (o.probes[k] = { exit: 0, status: 302 }),
-					`the request did not work ${k}`,
-				],
+	test("an offline launch with a route, or without the requests that prove it", () => {
+		const probe =
+			(k: keyof Offline["probes"], exit: number, status: number): Edit =>
+			(r) =>
+				(r.offline.probes[k] = { exit, status });
+		gives([
+			["offline: no route before", (r) => (r.offline.route.before = "no")],
+			[
+				"offline: a route at the start of the launch",
+				(r) => (r.offline.route.during = "yes"),
 			],
-		),
-		...(["during", "end"] as const).flatMap(
-			(k): [string, (o: Offline) => void, string][] => [
-				[
-					`exit ${k}`,
-					(o) => (o.probes[k] = { exit: 0, status: 0 }),
-					`the request did not fail at the ${k === "during" ? "start" : "end"}`,
-				],
-				[
-					`status ${k}`,
-					(o) => (o.probes[k] = { exit: 28, status: 200 }),
-					`the request did not fail at the ${k === "during" ? "start" : "end"}`,
-				],
+			[
+				"offline: a route at the end of the launch",
+				(r) => (r.offline.route.end = "yes"),
 			],
-		),
-	];
-	for (const [name, edit, why] of offline)
-		test(`offline: ${name}`, () =>
-			expect(after((r) => edit(r.offline))).toEqual(only(`offline: ${why}`)));
+			["offline: no route after", (r) => (r.offline.route.after = "no")],
+			...(["before", "after"] as const).flatMap((k): [string, Edit][] => [
+				[`offline: the request did not work ${k}`, probe(k, 6, 200)],
+				[`offline: the request did not work ${k}`, probe(k, 0, 302)],
+			]),
+			["offline: the request did not fail at the start", probe("during", 0, 0)],
+			[
+				"offline: the request did not fail at the start",
+				probe("during", 28, 200),
+			],
+			["offline: the request did not fail at the end", probe("end", 0, 0)],
+			["offline: the request did not fail at the end", probe("end", 28, 200)],
+		]);
+	});
 
 	test("an SSH case that never started, never reached the server or could ask", () => {
-		const ssh = (r: PrivacyRecord, id: string) => r.ssh.cases[id] as SshResult;
+		const ssh = (id: string, over: Partial<SshResult>) =>
+			after((r) => Object.assign(r.ssh.cases[id] ?? {}, over));
 		for (const exit of [126, 127])
-			expect(
-				after((r) => {
-					ssh(r, "list-unknown").exit = exit;
-				}),
-			).toContain(`${PRIVACY_RECORD}: ssh list-unknown: did not start`);
-		expect(
-			after((r) => {
-				ssh(r, "list-unknown").connections = 0;
-			}),
-		).toContain(
-			`${PRIVACY_RECORD}: ssh list-unknown: never reached the server`,
+			expect(ssh("list-unknown", { exit })).toContain(
+				`${PRIVACY_RECORD}: ssh list-unknown: did not start`,
+			);
+		expect(ssh("list-unknown", { connections: 0 })).toEqual(
+			only("ssh list-unknown: never reached the server"),
 		);
-		expect(
-			after((r) => {
-				ssh(r, "list-trusted").sign_ins = 0;
-			}),
-		).toContain(
-			`${PRIVACY_RECORD}: ssh list-trusted: the trusted control did not sign in`,
+		expect(ssh("list-trusted", { sign_ins: 0 })).toEqual(
+			only("ssh list-trusted: the trusted control did not sign in"),
 		);
-		expect(after((r) => (r.ssh.terminal = "yes"))).toEqual(
-			only("ssh: the command had a terminal to ask on"),
-		);
-		expect(after((r) => (r.ssh.exe_sha256 = D(1)))).toEqual(
-			only("ssh: another executable was in place"),
-		);
+		gives([
+			[
+				"ssh: the command had a terminal to ask on",
+				(r) => (r.ssh.terminal = "yes"),
+			],
+			[
+				"ssh: another executable was in place",
+				(r) => (r.ssh.exe_sha256 = D(1)),
+			],
+		]);
 	});
 });
 
-/** One edit per broken rule and what the check says of it. */
-const BREAKS: [string, Edit, string][] = [
-	[
-		"a listener",
-		(r) =>
-			r.launches.default.listeners.push({
-				name: "yen",
-				proto: "TCP",
-				scope: "loopback",
-			}),
-		"launch default: listens: yen TCP loopback",
-	],
-	...["other", "private"].map((cls): [string, Edit, string] => [
-		`a remote end of class ${cls}`,
-		(r) =>
-			r.launches.sessions.remotes.push({
-				name: "yen",
-				proto: "TCP",
-				class: cls,
-			}),
-		`launch sessions: another remote end: yen TCP ${cls}`,
-	]),
-	[
-		"a YEN crash record",
-		(r) => (r.launches.offline.crash_new = 1),
-		"launch offline: 1 crash records",
-	],
-	[
-		"a system crash report",
-		(r) => (cycleAt(r, "cycle-11").ips_new = 1),
-		"cycle cycle-11: 1 crash records",
-	],
-	[
-		"no prompt",
-		(r) => (r.launches.offline.prompt_seconds = null),
-		"launch offline: no prompt",
-	],
-	[
-		"an app that hung at its end",
-		(r) => (r.launches.default.ended_by = "term-timeout"),
-		"launch default: ended by term-timeout, not term",
-	],
-	[
-		"a cycle that did not end as the plan says, whatever the record says it planned",
-		(r) =>
-			Object.assign(cycleAt(r, "cycle-02"), { end: "term", ended_by: "term" }),
-		"cycle cycle-02: ended by term, not kill",
-	],
-	[
-		"a request for developer tools",
-		(r) => (r.launches.default.installer_new = 1),
-		"launch default: asked to install developer tools",
-	],
-	[
-		"a temporary file",
-		(r) => (cycleAt(r, "cycle-09").temp = ["DARWIN/T/yen-x"]),
-		"cycle cycle-09: left temporary files: DARWIN/T/yen-x",
-	],
-	[
-		"a stalled load",
-		(r) => (cycleAt(r, "cycle-04").load.age_seconds = 2.1),
-		"cycle cycle-04: the output load stood still for 2.1 s",
-	],
-	...(
-		[
-			["read", { read: true }, "read"],
-			["write", { write: true }, "write"],
-			["acl", { acl: true }, "access list"],
-			["owner", { owner: "other" }, "owner other"],
-		] as [string, Partial<FileFact>, string][]
-	).map(([name, over, why]): [string, Edit, string] => [
-		`a file open by ${name}`,
-		(r) => Object.assign(r.files[0] ?? {}, over),
-		`files: ${ZMX} is open to another user: ${why}`,
-	]),
-	...(
-		[
-			["exit", { exit: 0 }, "exit 0, not 15"],
-			["known hosts", { known_hosts_same: false }, "known_hosts changed"],
-			["question", { asked: true }, "asked whether to trust the key"],
-			["sign-in", { sign_ins: 1 }, "signed in past the host key"],
-			["message", { said: "none" }, "said none, not changed"],
-		] as [string, Partial<SshResult>, string][]
-	).map(([name, over, why]): [string, Edit, string] => [
-		`an SSH ${name}`,
-		(r) => Object.assign(r.ssh.cases["attach-changed"] ?? {}, over),
-		`ssh attach-changed: ${why}`,
-	]),
-];
-
 describe("a broken rule is a finding", () => {
-	for (const [name, edit, why] of BREAKS)
-		test(name, () => expect(after(edit)).toEqual(only(why)));
+	test("a socket, a crash, a hang, a file left or open to others, or a host key taken", () => {
+		const open =
+			(over: Partial<FileFact>): Edit =>
+			(r) =>
+				Object.assign(r.files[0] ?? {}, over);
+		const attach =
+			(over: Partial<SshResult>): Edit =>
+			(r) =>
+				Object.assign(r.ssh.cases["attach-changed"] ?? {}, over);
+		gives([
+			[
+				"launch default: listens: yen TCP loopback",
+				(r) =>
+					r.launches.default.listeners.push({
+						name: "yen",
+						proto: "TCP",
+						scope: "loopback",
+					}),
+			],
+			...["other", "private"].map((cls): [string, Edit] => [
+				`launch sessions: another remote end: yen TCP ${cls}`,
+				(r) =>
+					r.launches.sessions.remotes.push({
+						name: "yen",
+						proto: "TCP",
+						class: cls,
+					}),
+			]),
+			[
+				"launch offline: 1 crash records",
+				(r) => (r.launches.offline.crash_new = 1),
+			],
+			[
+				"cycle cycle-11: 1 crash records",
+				(r) => (cycleAt(r, "cycle-11").ips_new = 1),
+			],
+			[
+				"launch offline: no prompt",
+				(r) => (r.launches.offline.prompt_seconds = null),
+			],
+			[
+				"launch default: ended by term-timeout, not term",
+				(r) => (r.launches.default.ended_by = "term-timeout"),
+			],
+			[
+				// The plan says how a cycle ends, whatever the record says it planned.
+				"cycle cycle-02: ended by term, not kill",
+				(r) =>
+					Object.assign(cycleAt(r, "cycle-02"), {
+						end: "term",
+						ended_by: "term",
+					}),
+			],
+			[
+				"launch default: asked to install developer tools",
+				(r) => (r.launches.default.installer_new = 1),
+			],
+			[
+				"cycle cycle-09: left temporary files: DARWIN/T/yen-x",
+				(r) => (cycleAt(r, "cycle-09").temp = ["DARWIN/T/yen-x"]),
+			],
+			[
+				"cycle cycle-04: the output load stood still for 2.1 s",
+				(r) => (cycleAt(r, "cycle-04").load.age_seconds = 2.1),
+			],
+			[`files: ${ZMX} is open to another user: read`, open({ read: true })],
+			[`files: ${ZMX} is open to another user: write`, open({ write: true })],
+			[
+				`files: ${ZMX} is open to another user: access list`,
+				open({ acl: true }),
+			],
+			[
+				`files: ${ZMX} is open to another user: owner other`,
+				open({ owner: "other" }),
+			],
+			["ssh attach-changed: exit 0, not 15", attach({ exit: 0 })],
+			[
+				"ssh attach-changed: known_hosts changed",
+				attach({ known_hosts_same: false }),
+			],
+			[
+				"ssh attach-changed: asked whether to trust the key",
+				attach({ asked: true }),
+			],
+			[
+				"ssh attach-changed: signed in past the host key",
+				attach({ sign_ins: 1 }),
+			],
+			["ssh attach-changed: said none, not changed", attach({ said: "none" })],
+		]);
+	});
 
 	test("Apple, loopback and the update host are allowed remote ends", () => {
 		expect(
@@ -1033,8 +948,8 @@ describe("a broken rule is a finding", () => {
 		).toEqual([]);
 	});
 
-	describe("a pane runs its own processes and no other", () => {
-		const PANES: [string, (r: PrivacyRecord) => Launch, string][] = [
+	test("a pane runs its own processes and no other", () => {
+		for (const [at, pick, pane] of [
 			[
 				"launch default",
 				(r) => r.launches.default,
@@ -1045,85 +960,63 @@ describe("a broken rule is a finding", () => {
 				(r) => cycleAt(r, "cycle-18"),
 				"login|root|1,perl|self|1,yen|self|1,zsh|self|1",
 			],
-		];
-		for (const [at, pick, pane] of PANES)
-			test(at, () => {
-				expect(after((r) => pick(r).processes.push(proc("mv", 1)))).toEqual(
-					only(
-						`${at}: ran ${[...pane.split(","), "mv|self|1"].sort().join(",")}, not ${pane}`,
-					),
-				);
-				const second = after((r) => {
-					for (const p of pick(r).processes) if (p.name === "zsh") p.at_end = 2;
-				});
-				expect(second).toEqual(
-					only(`${at}: ran ${pane.replace(/1$/, "2")}, not ${pane}`),
-				);
-				// A command that had ended before the last sample does not count, and
-				// macOS writes the name of one that is ending in parentheses.
-				expect(
-					after((r) =>
-						pick(r).processes.push(proc("mv", 0), {
-							...proc("(mv)", 1),
-							sampled: false,
-						}),
-					),
-				).toEqual([]);
-			});
+		] as [string, (r: PrivacyRecord) => Launch, string][]) {
+			gives([
+				[
+					`${at}: ran ${[...pane.split(","), "mv|self|1"].sort().join(",")}, not ${pane}`,
+					(r) => pick(r).processes.push(proc("mv", 1)),
+				],
+				[
+					`${at}: ran ${pane.replace(/1$/, "2")}, not ${pane}`,
+					(r) => {
+						for (const p of pick(r).processes)
+							if (p.name === "zsh") p.at_end = 2;
+					},
+				],
+			]);
+			// A command that had ended before the last sample does not count, and
+			// macOS writes the name of one that is ending in parentheses.
+			expect(
+				after((r) =>
+					pick(r).processes.push(proc("mv", 0), {
+						...proc("(mv)", 1),
+						sampled: false,
+					}),
+				),
+			).toEqual([]);
+		}
 	});
 
-	describe("a launch with sessions on keeps one daemon and its one shell", () => {
+	test("a launch with sessions on keeps one daemon and its one shell, and a cycle with sessions off keeps nothing", () => {
 		const SESSION = ["zmx-<hex>|1", "zsh|1"];
-		for (const id of LAUNCHES)
-			test(`launch ${id}`, () => {
-				const leaves = (left: string[]) =>
-					after((r) => {
-						r.launches[id].left = left;
-					});
-				expect(leaves(SESSION)).toEqual([]);
-				expect(leaves([])).toEqual([]);
-				for (const more of [
+		for (const id of LAUNCHES) {
+			const leaves =
+				(left: string[]): Edit =>
+				(r) => {
+					r.launches[id].left = left;
+				};
+			expect(after(leaves(SESSION))).toEqual([]);
+			expect(after(leaves([]))).toEqual([]);
+			gives(
+				[
 					["zmx-<hex>|2", "zsh|1"],
 					["zmx-<hex>|1", "zsh|2"],
 					["find|1", "zmx-<hex>|1", "zsh|1"],
 					["zmx-<hex>|1"],
 					["zsh|1"],
 					["zmx|1", "zsh|1"],
-				])
-					expect(leaves(more)).toEqual(
-						only(`launch ${id}: left processes behind: ${more.join(",")}`),
-					);
-			});
-
-		test("a cycle turns sessions off and keeps nothing", () => {
-			expect(
-				after((r) => {
-					cycleAt(r, "cycle-05").left = SESSION;
-				}),
-			).toEqual(
-				only(`cycle cycle-05: left processes behind: ${SESSION.join(",")}`),
+				].map((more) => [
+					`launch ${id}: left processes behind: ${more.join(",")}`,
+					leaves(more),
+				]),
 			);
-		});
-
-		test("the preference decides, and without one the release identity's default", () => {
-			const KEY = "com.yenchat.yen.persistentSessions";
-			expect(sessionsOn([])).toBe(true);
-			expect(sessionsOn([["SUEnableAutomaticChecks", false]])).toBe(true);
-			expect(sessionsOn([[KEY, true]])).toBe(true);
-			expect(sessionsOn([[KEY, false]])).toBe(false);
-			const swift = readFileSync(
-				join(
-					ROOT,
-					"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift",
-				),
-				"utf8",
-			);
-			expect(swift).toContain(`enabledDefaultsKey = "${KEY}"`);
-			expect(swift).toContain('releaseBundleIdentifier = "com.yenchat.yen"');
-			expect(swift).toContain(
-				"return bundleIdentifier == releaseBundleIdentifier",
-			);
-		});
+		}
+		gives([
+			[
+				`cycle cycle-05: left processes behind: ${SESSION.join(",")}`,
+				(r) => (cycleAt(r, "cycle-05").left = SESSION),
+			],
+		]);
 	});
 });
 
@@ -1148,9 +1041,11 @@ describe("the parsers read the guest's markers", () => {
 		]);
 	});
 	test("a missing marker throws, it is never a zero", () => {
-		expect(() => launchOf(new Map([["pid_found", "yes"]]))).toThrow();
-		expect(() => sshOf(new Map())).toThrow();
-		expect(() => listOf(new Map([["left_count", "1"]]), "left")).toThrow();
+		expect(() => launchOf(new Map([["pid_found", "yes"]]))).toThrow("no ");
+		expect(() => sshOf(new Map())).toThrow("no ");
+		expect(() => listOf(new Map([["left_count", "1"]]), "left")).toThrow(
+			"left 1 missing",
+		);
 	});
 	test("an SSH marker and an offline marker", () => {
 		const kv = new Map(

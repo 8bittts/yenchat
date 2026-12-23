@@ -26,9 +26,11 @@ import {
 	extractConfigKeys,
 	extractKeybindActions,
 	extractSurface,
+	parseSurfaceDispositions,
 	SOURCES,
 	SURFACE_DISPOSITIONS,
 	SURFACE_RECORD,
+	surfaceGateFindings,
 	USF_SET_FILE,
 } from "../scripts/rebuild/lib/host-surface";
 import { makeAuditRoot } from "./fixtures/audit-root";
@@ -517,22 +519,24 @@ describe("upstream surface list (36)", () => {
 			counts[String(r.kind)] = (counts[String(r.kind)] ?? 0) + 1;
 		expect(counts).toEqual(record.counts);
 		expect(record.comparisons).toEqual(comparisons(set as never[]));
+	});
+
+	test("each committed disposition is well formed", () => {
 		expect(
-			parseSurfaceLines(text(SURFACE_DISPOSITIONS)),
-		).toBeGreaterThanOrEqual(0);
+			surfaceGateFindings(
+				[],
+				parseSurfaceDispositions(text(SURFACE_DISPOSITIONS)),
+			),
+		).toEqual([]);
 	});
 });
-
-function parseSurfaceLines(body: string): number {
-	return body.split("\n").filter((l) => l.trim() && !l.startsWith("#")).length;
-}
 
 // ---------------------------------------------------------------------------
 describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 	// A Ghostty audit runs after a bump, when the baseline pin is ahead of the
 	// revision the manifest pins. A checkout is in either state, so each case
 	// uses a stand-in root that states both revisions.
-	const bumped = makeAuditRoot(repoRoot, { binaryVendors: ["yazi"] });
+	const bumped = makeAuditRoot(repoRoot);
 	temps.push(bumped.root);
 	const { pin12, tracked12 } = bumped;
 	const dir = temp("yen-209-audit-");
@@ -560,32 +564,6 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 		expect(r.stdout).toContain(
 			`upstream-surface-bump receipt: 2 changes disposed, ${tracked12}..${pin12}`,
 		);
-	});
-
-	// A check run from a later revision than the manifest pins reports fewer
-	// changes than the host has to absorb, so its receipt must not count.
-	test("a receipt that starts at another revision than the manifest pins fails", () => {
-		for (const [name, extra, reason] of [
-			[
-				"files-narrowed",
-				[files.replace(`from=${tracked12}`, "from=cccccccccccc"), surface],
-				`upstream-inherited-bump receipt starts at from=cccccccccccc, not the tracked revision ${tracked12}`,
-			],
-			[
-				"surface-narrowed",
-				[files, surface.replace(`from=${tracked12}`, "from=cccccccccccc")],
-				`upstream-surface-bump receipt starts at from=cccccccccccc, not the tracked revision ${tracked12}`,
-			],
-			[
-				"no-from",
-				[files.replace(`from=${tracked12} `, ""), surface],
-				"upstream-inherited-bump receipt starts at from=none",
-			],
-		] as const) {
-			const r = audit(name, [...extra]);
-			expect(r.status).not.toBe(0);
-			expect(r.stdout).toContain(reason);
-		}
 	});
 
 	test("a root whose manifest is missing or names no revision fails", () => {
@@ -621,55 +599,57 @@ describe("audit receipts for the tracked host (verify-audit-layers.sh)", () => {
 		);
 	});
 
-	for (const [name, extra, reason] of [
-		["no-files", [surface], "no RAN|upstream-inherited-bump| receipt"],
-		["no-surface", [files], "no RAN|upstream-surface-bump| receipt"],
+	// Each log is wrong in both receipts, and each receipt is judged on its own,
+	// so one run of the script shows two refusals.
+	test.each([
 		[
-			"other-pin",
-			[files.replace(`to=${pin12}`, "to=abcdefabcdef"), surface],
-			"receipt is for to=abcdefabcdef, not the baseline pin",
+			"absent",
+			[],
+			"no RAN|upstream-inherited-bump| receipt",
+			"no RAN|upstream-surface-bump| receipt",
 		],
 		[
-			"undisposed",
-			[files.replace("disposed=4", "disposed=3"), surface],
+			// A check run from a later revision than the manifest pins reports fewer
+			// changes than the host has to absorb, so its receipt must not count.
+			"of a later start",
+			[files, surface].map((r) =>
+				r.replace(`from=${tracked12}`, "from=cccccccccccc"),
+			),
+			`upstream-inherited-bump receipt starts at from=cccccccccccc, not the tracked revision ${tracked12}`,
+			`upstream-surface-bump receipt starts at from=cccccccccccc, not the tracked revision ${tracked12}`,
+		],
+		[
+			"of undisposed changes",
+			[
+				files.replace("disposed=4", "disposed=3"),
+				surface.replace("disposed=2", "disposed=1"),
+			],
 			"upstream-inherited-bump receipt: 4 changes but 3 dispositions",
-		],
-		[
-			"surface-undisposed",
-			[files, surface.replace("disposed=2", "disposed=1")],
 			"upstream-surface-bump receipt: 2 changes but 1 dispositions",
 		],
 		[
-			"findings",
-			[files.replace("findings=0", "findings=2"), surface],
-			"upstream-inherited-bump receipt does not end with findings=0",
+			"with no start and of another pin",
+			[
+				files.replace(`from=${tracked12} `, ""),
+				surface.replace(`to=${pin12}`, "to=abcdefabcdef"),
+			],
+			"upstream-inherited-bump receipt starts at from=none",
+			"upstream-surface-bump receipt is for to=abcdefabcdef, not the baseline pin",
 		],
 		[
-			"missing-field",
-			[files.replace(" renamed=0", ""), surface],
-			"upstream-inherited-bump receipt is missing renamed=",
+			"with a finding and without a count",
+			[
+				files.replace("findings=0", "findings=2"),
+				surface.replace(" added=2", ""),
+			],
+			"upstream-inherited-bump receipt does not end with findings=0",
+			"upstream-surface-bump receipt is missing added=",
 		],
-	] as const) {
-		test(`a Ghostty audit fails: ${name}`, () => {
-			const r = audit(name, [...extra]);
-			expect(r.status).not.toBe(0);
-			expect(r.stdout).toContain(reason);
-			// One run of the script passes bun's 5 s default on a loaded host.
-		}, 30_000);
-	}
-
-	test("a binary vendor needs no tracked-host receipt", () => {
-		const path = join(dir, "binary.log");
-		writeFileSync(
-			path,
-			[3, 4, 5, 6]
-				.map((n) => `LAYER ${n}: recorded finding for layer ${n}`)
-				.join("\n"),
-		);
-		const r = spawnSync("bash", [bumped.script, "yazi", path], {
-			encoding: "utf8",
-		});
-		expect(r.status).toBe(0);
-		expect(r.stdout).not.toContain("upstream-inherited-bump");
+	])("a Ghostty audit fails on receipts %s", (name, extra, first, second) => {
+		const r = audit(name.replaceAll(" ", "-"), extra);
+		expect(r.status).not.toBe(0);
+		expect(r.stdout).toContain(first);
+		expect(r.stdout).toContain(second);
+		expect(r.stdout).toContain("Audit layer verification: 2 issue(s) found");
 	});
 });

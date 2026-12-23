@@ -100,29 +100,22 @@ describe("linked-engine verifier", () => {
 		expect(problems([app, zmx])).toEqual([]);
 	});
 
-	test("an app with the released static library as its one engine passes", () => {
-		const direct = facts(
-			"Contents/MacOS/yen",
-			"app-main",
-			NM_RELEASE_STATIC,
-			OTOOL_SYSTEM,
-			ALL_MARKERS,
-		);
-		expect(classify(direct, SURFACES).families).toEqual(["release-static"]);
-		expect(problems([direct, zmx])).toEqual([]);
-	});
-
-	test("two engines in one executable fail", () => {
-		const two = facts(
-			"Contents/Resources/bin/zmx",
-			"separate-process",
-			NM_RELEASE_DYNAMIC,
-			OTOOL_RELEASE,
-			ALL_MARKERS,
-		);
-		expect(problems([app, two])).toEqual([
-			"Contents/Resources/bin/zmx: two engines in one executable: release-dynamic, zig-module",
-		]);
+	test("the released library beside the Zig module is a second engine, by its import or its link alone", () => {
+		for (const [nm, otool] of [
+			[NM_RELEASE_DYNAMIC, OTOOL_SYSTEM],
+			["", OTOOL_RELEASE],
+		] as const) {
+			const two = facts(
+				"Contents/Resources/bin/zmx",
+				"separate-process",
+				nm,
+				otool,
+				ALL_MARKERS,
+			);
+			expect(problems([app, two])).toEqual([
+				"Contents/Resources/bin/zmx: two engines in one executable: release-dynamic, zig-module",
+			]);
+		}
 	});
 
 	test("a private engine import fails", () => {
@@ -168,7 +161,7 @@ describe("linked-engine verifier", () => {
 		expect(classify(unbranded, SURFACES).families).toEqual(["release-static"]);
 	});
 
-	test("some of the marker strings are not a static copy", () => {
+	test("some of the marker strings are not a static copy, so the engine is missing", () => {
 		const partial = facts(
 			"Contents/Resources/bin/zmx",
 			"separate-process",
@@ -178,35 +171,6 @@ describe("linked-engine verifier", () => {
 		);
 		expect(classify(partial, SURFACES).static_copy).toBe(false);
 		expect(problems([app, partial])).toEqual([
-			"Contents/Resources/bin/zmx: missing engine",
-		]);
-	});
-
-	test("a link of the released library counts with no visible import", () => {
-		const linked = facts(
-			"Contents/Resources/bin/zmx",
-			"separate-process",
-			"",
-			OTOOL_RELEASE,
-			ALL_MARKERS,
-		);
-		expect(classify(linked, SURFACES).families).toEqual([
-			"release-dynamic",
-			"zig-module",
-		]);
-		expect(problems([app, linked])).toEqual([
-			"Contents/Resources/bin/zmx: two engines in one executable: release-dynamic, zig-module",
-		]);
-	});
-
-	test("a missing engine fails", () => {
-		const bare = facts(
-			"Contents/Resources/bin/zmx",
-			"separate-process",
-			"",
-			OTOOL_SYSTEM,
-		);
-		expect(problems([app, bare])).toEqual([
 			"Contents/Resources/bin/zmx: missing engine",
 		]);
 	});

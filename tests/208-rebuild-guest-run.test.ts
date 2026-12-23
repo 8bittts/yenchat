@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
 import {
 	existsSync,
@@ -119,74 +119,66 @@ describe("parsers fail on empty and malformed input", () => {
 	});
 });
 
-/** The chunk types of a PNG whose stored CRC is wrong; a decoder such as wuffs rejects such a file. */
+/** The chunk types of a PNG whose stored CRC is wrong, which a decoder such as wuffs rejects; throws when the data does not end with a whole PNG. */
 function badPngChunks(png: Buffer): string[] {
 	const bad: string[] = [];
 	let offset = 8;
+	let last = "";
 	while (offset < png.length) {
 		const length = png.readUInt32BE(offset);
 		const typed = png.subarray(offset + 4, offset + 8 + length);
+		last = typed.subarray(0, 4).toString("ascii");
 		if (crc32(typed) >>> 0 !== png.readUInt32BE(offset + 8 + length))
-			bad.push(typed.subarray(0, 4).toString("ascii"));
+			bad.push(last);
 		offset += 12 + length;
 	}
+	if (last !== "IEND") throw new Error(`the image ends with "${last}"`);
 	return bad;
 }
 
-describe("the synthetic home decodes where the reference reads it", () => {
+describe("the synthetic home is one that 1.313 accepts", () => {
+	const work = mkdtempSync(join(tmpdir(), "yen-208-"));
+	const home = join(work, "home");
+	beforeAll(() => buildFixture(home, blockSwift(process.cwd())));
+	afterAll(() => rmSync(work, { recursive: true, force: true }));
+
 	// The reference run on the synthetic home showed `wuffs_png: decode
 	// err=png: bad checksum` and no terminal surface: 1.313 decodes the
 	// configured background image before it starts the pane.
 	test("every PNG the fixture writes has valid chunk checksums", () => {
-		const work = mkdtempSync(join(tmpdir(), "yen-208-"));
-		try {
-			const home = join(work, "home");
-			buildFixture(home, blockSwift(process.cwd()));
-			const png = readFileSync(
-				join(
-					home,
-					"Library/Application Support/com.yenchat.yen/backgrounds/fixture.png",
-				),
-			);
-			expect(badPngChunks(png)).toEqual([]);
-			const icns = readFileSync(join(home, ".config/yen/YEN.icns"));
-			expect(badPngChunks(icns.subarray(16))).toEqual([]);
-			const broken = Buffer.from(png);
-			broken[broken.length - 13] = (broken[broken.length - 13] ?? 0) ^ 0xff;
-			expect(badPngChunks(broken)).toEqual(["IDAT"]);
-		} finally {
-			rmSync(work, { recursive: true, force: true });
-		}
+		const png = readFileSync(
+			join(
+				home,
+				"Library/Application Support/com.yenchat.yen/backgrounds/fixture.png",
+			),
+		);
+		expect(badPngChunks(png)).toEqual([]);
+		const icns = readFileSync(join(home, ".config/yen/YEN.icns"));
+		expect(badPngChunks(icns.subarray(16))).toEqual([]);
+		const broken = Buffer.from(png);
+		broken[broken.length - 13] = (broken[broken.length - 13] ?? 0) ^ 0xff;
+		expect(badPngChunks(broken)).toEqual(["IDAT"]);
 	});
-});
 
-describe("the synthetic home's session records have the shapes 1.313 writes", () => {
 	// A sessions-on guest run of 1.313 wrote `zmx/bin/zmx-<16 lowercase hex>`
 	// (PersistentSessionReaper.unusedBinaryCopies only treats that name as a
 	// copy), `<pane>.owner` and `<pane>.zmx` with mode 0644, and `<pane>.tty`
 	// with mode 0600 holding the inner pty path.
-	test("record names and modes", () => {
-		const work = mkdtempSync(join(tmpdir(), "yen-208-"));
-		try {
-			const home = join(work, "home");
-			buildFixture(home, blockSwift(process.cwd()));
-			const zmx = join(home, ".local/state/yen/zmx");
-			const mode = (name: string) =>
-				(statSync(join(zmx, name)).mode & 0o777).toString(8);
-			const binary = readFileSync(join(zmx, `${FIXTURE_PANE}.zmx`), "utf8");
-			expect(binary).toMatch(
-				/\/\.local\/state\/yen\/zmx\/bin\/zmx-[0-9a-f]{16}$/,
-			);
-			expect(mode(`${FIXTURE_PANE}.owner`)).toBe("644");
-			expect(mode(`${FIXTURE_PANE}.zmx`)).toBe("644");
-			expect(mode(`${FIXTURE_PANE}.tty`)).toBe("600");
-			expect(readFileSync(join(zmx, `${FIXTURE_PANE}.tty`), "utf8")).toMatch(
-				/^\/dev\/ttys\d{3}$/,
-			);
-			expect(mode(".")).toBe("700");
-		} finally {
-			rmSync(work, { recursive: true, force: true });
-		}
+	test("its session records have the names and modes 1.313 writes", () => {
+		const zmx = join(home, ".local/state/yen/zmx");
+		const mode = (name: string) =>
+			(statSync(join(zmx, name)).mode & 0o777).toString(8);
+		const binary = readFileSync(join(zmx, `${FIXTURE_PANE}.zmx`), "utf8");
+		expect(binary).toMatch(
+			/\/\.local\/state\/yen\/zmx\/bin\/zmx-[0-9a-f]{16}$/,
+		);
+		expect(mode(`${FIXTURE_PANE}.owner`)).toBe("644");
+		expect(mode(`${FIXTURE_PANE}.zmx`)).toBe("644");
+		expect(mode(`${FIXTURE_PANE}.tty`)).toBe("600");
+		expect(readFileSync(join(zmx, `${FIXTURE_PANE}.tty`), "utf8")).toMatch(
+			/^\/dev\/ttys\d{3}$/,
+		);
+		expect(mode(".")).toBe("700");
 	});
 });
 

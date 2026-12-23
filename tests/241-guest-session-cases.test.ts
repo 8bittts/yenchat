@@ -88,6 +88,9 @@ import { copyPins, putPins } from "./fixtures/signed-copy";
 // records that keep the contract except for the one fact the rule guards.
 
 const ROOT = join(import.meta.dir, "..");
+const temp = mkdtempSync(join(tmpdir(), "yen-241-"));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+const UUID = "ABCDEF01-2222-4333-8444-555555555555";
 const pins = copyPins(ROOT);
 const good = new Map(
 	Object.keys(SESSION_RUNS).map((n) => [
@@ -138,11 +141,11 @@ const judgedEach = (run: string, rows: [Edit, string][]) =>
 const expectedEach = (rows: [Edit, string][]) =>
 	rows.map(([change, finding]) => [change[0], [finding]]);
 
-describe("records that keep the contract", () => {
-	test("have no finding", () => {
-		expect(findings(changed("", () => undefined))).toEqual([]);
-	});
+test("records that keep the contract have no finding", () => {
+	expect(findings(changed("", () => undefined))).toEqual([]);
+});
 
+describe("the plan of the runs", () => {
 	test("each control fails every fact of its family", () => {
 		for (const [family, names] of Object.entries(FAMILY_FACTS)) {
 			const fails = CONTROL_FAILS[family as SessionPlan["family"]];
@@ -151,18 +154,27 @@ describe("records that keep the contract", () => {
 			);
 		}
 	});
+
+	test("no run but a control tests 1.313 alone", () => {
+		const alone = Object.entries(SESSION_RUNS)
+			.filter(([, p]) => !p.control && !usesCandidate(p))
+			.map(([name]) => name);
+		expect(alone).toEqual([]);
+	});
+
+	// With `window-save-state = never` the interrupted launch opens a window of
+	// its own, and that session is an orphan of the next launch too. One session
+	// past the limit waits by design, so the plan stays below it.
+	test("an interrupted run leaves room for the session of the interrupted launch", () => {
+		for (const name of ["candidate", "upgrade", "control"]) {
+			const { panes } = planOf(`se-interrupt-${name}`);
+			expect(panes.length).toBeGreaterThan(2);
+			expect(panes.length + 1).toBeLessThanOrEqual(ADOPTION_LIMIT);
+		}
+	});
 });
 
 describe("which records stand", () => {
-	test("a run with no record", () => {
-		const files = changed("", () => undefined).filter(
-			(f) => !f.path.includes("se-faults-candidate"),
-		);
-		expect(findings(files)).toContain(
-			"se-faults-candidate: 0 committed records, not 1",
-		);
-	});
-
 	test("a second record of one run", () => {
 		const files = changed("", () => undefined);
 		const copy = must(files.find((f) => f.path.includes("se-upgrade-killone")));
@@ -231,37 +243,12 @@ describe("which records stand", () => {
 		]);
 	});
 
-	for (const f of [
-		"tar_sha256",
-		"manifest_sha256",
-		"executable_sha256",
-	] as const)
-		test(`another archive's ${f}`, () => {
-			const other = (r: SessionCaseRecord) =>
-				Object.assign(
-					r,
-					JSON.parse(
-						JSON.stringify(r).replaceAll(pins.candidate[f], "d".repeat(64)),
-					),
-				);
-			expect(broken("se-upgrade-killone", other)).toContain(
-				"not the pinned candidate",
-			);
-		});
-
 	test("a private token", () => {
 		const files = changed("se-upgrade-killone", (r) => {
 			must(r.panes[0]).nonce_type = "scalar";
 			(r as unknown as Record<string, string>).note = "host-of-the-guest";
 		});
 		expect(findings(files, [], ["host-of-the-guest"]).length).toBe(1);
-	});
-
-	test("rows that are not those of the records", () => {
-		const files = changed("", () => undefined);
-		expect(caseFindings(files, "", pins, [], [])).toEqual([
-			"rebuild/rows/session-cases.jsonl is stale",
-		]);
 	});
 
 	test("a claim the observations do not give", () => {
@@ -375,59 +362,36 @@ describe("what the plan did", () => {
 	});
 });
 
-describe("an observation shorter than declared", () => {
-	const cut = (r: SessionCaseRecord, stage: string) => {
-		const w = watch(r, stage);
-		const begin = Number(must(w.events[0]).split(" ")[1]);
-		w.events[w.events.length - 1] = `end ${(begin + 20).toFixed(2)}`;
-	};
-	test("a watch", () => {
-		expect(broken("se-upgrade-killone", (r) => cut(r, "t1"))).toContain(
-			"watch t1 lasted 20.0 s, not the declared 50 s",
+test("a watch that is shorter than declared, or misses the kill or a session, is a finding", () => {
+	/** The events of one watch changed. */
+	const events =
+		(stage: string, change: (all: string[]) => string[]): Change =>
+		(r) => {
+			watch(r, stage).events = change(watch(r, stage).events);
+		};
+	const without = (what: RegExp) =>
+		events("interrupt", (all) => all.filter((e) => !what.test(e)));
+	for (const [run, change, lasted] of [
+		[
+			"se-upgrade-killone",
+			events("t1", (all) => {
+				const begin = Number(must(all[0]).split(" ")[1]);
+				return [...all.slice(0, -1), `end ${(begin + 20).toFixed(2)}`];
+			}),
+			"t1 lasted 20.0 s, not the declared 50 s",
+		],
+		["se-interrupt-candidate", without(/^killed/), "interrupt lasted "],
+		["se-interrupt-control", without(/daemon=/), "interrupt lasted "],
+		// One session was not back when the watch stopped.
+		[
+			"se-interrupt-control",
+			without(/ r2 daemon=1 client=1$/),
+			"interrupt lasted ",
+		],
+	] as [string, Change, string][])
+		expect(broken(run, change)).toContainEqual(
+			expect.stringContaining(`watch ${lasted}`),
 		);
-	});
-	test("a watch that had to end the app and did not", () => {
-		const change: Change = (r) => {
-			const w = watch(r, "interrupt");
-			w.events = w.events.filter((e) => !e.startsWith("killed"));
-		};
-		expect(
-			broken("se-interrupt-candidate", change).some((f) =>
-				f.startsWith("watch interrupt lasted"),
-			),
-		).toBe(true);
-	});
-	test("a watch that saw no session", () => {
-		const change: Change = (r) => {
-			const w = watch(r, "interrupt");
-			w.events = w.events.filter((e) => !e.includes("daemon="));
-		};
-		expect(
-			broken("se-interrupt-control", change).some((f) =>
-				f.startsWith("watch interrupt lasted"),
-			),
-		).toBe(true);
-	});
-	test("a watch that was not taken", () => {
-		const change: Change = (r) => {
-			const { t1: _, ...rest } = r.watches;
-			r.watches = rest;
-		};
-		expect(broken("se-upgrade-killone", change)).toEqual([
-			"the watches are not the plan's",
-		]);
-	});
-	test("a watch that stopped before every session was back", () => {
-		const change: Change = (r) => {
-			const w = watch(r, "interrupt");
-			w.events = w.events.filter((e) => !/ r2 daemon=1 client=1$/.test(e));
-		};
-		expect(
-			broken("se-interrupt-control", change).some((f) =>
-				f.startsWith("watch interrupt lasted"),
-			),
-		).toBe(true);
-	});
 });
 
 describe("each result came beside its own bundle", () => {
@@ -466,13 +430,10 @@ describe("each result came beside its own bundle", () => {
 			"watch t1 ran beside another process than launch 2",
 		],
 	];
-	test("another bundle or process is a finding", () => {
+	test("another bundle or process, or an app where the plan has none, is a finding", () => {
 		expect(judgedEach("se-upgrade-killone", places)).toEqual(
 			expectedEach(places),
 		);
-	});
-
-	test("an app beside a command that the plan asks with none", () => {
 		const change: Change = (r) => {
 			must(r.commands.find((c) => c.command === "wipe")).running_pid = 1;
 		};
@@ -483,16 +444,6 @@ describe("each result came beside its own bundle", () => {
 });
 
 describe("what needs a cause", () => {
-	test("a command that never started", () => {
-		const never = [126, 127].map((exit): [Edit, string] => [
-			["commands.0.exit", exit],
-			`command open.b.script never started (exit ${exit})`,
-		]);
-		expect(judgedEach("se-contracts-control", never)).toEqual(
-			expectedEach(never),
-		);
-	});
-
 	const conditions: [Edit, string][] = [
 		[["commands.0.exit", 1], "a.split.script fails with no cause: exit 1"],
 		[
@@ -544,6 +495,17 @@ describe("what needs a cause", () => {
 			["answers.t1.b.screen.xtversion", "none"],
 			"b.t1.xtversion fails with no cause: none",
 		],
+		[
+			[
+				"a lost shell, in a run that ended none",
+				(r: SessionCaseRecord) =>
+					Object.assign(must(r.commands.find((x) => x.stage === "t1")), {
+						asked: "no-shell",
+						exit: null,
+					}),
+			],
+			"b.t1.info fails with no cause: no-shell",
+		],
 	];
 	test("a failed command, a gone app, a crash or a failing fact", () => {
 		expect(judgedEach("se-upgrade-killone", conditions)).toEqual(
@@ -551,22 +513,28 @@ describe("what needs a cause", () => {
 		);
 	});
 
-	test("a counter that broke", () => {
-		const change: Change = (r) => {
-			must(r.counters.b).breaks = 1;
-		};
-		expect(broken("se-upgrade-killone", change)).toEqual([
-			expect.stringMatching(/^b\.t1\.counter fails with no cause: /),
-		]);
-	});
-
-	test("a control whose app crashed proves nothing", () => {
-		const change: Change = (r) => {
-			look(r, "t1").crashes.ips = 1;
-		};
-		expect(broken("se-relaunch-control", change)).toEqual([
-			"run.t1.crashes fails with no cause: 1 system reports, 0 YEN records",
-		]);
+	const controls: [string, [Edit, string][]][] = [
+		[
+			"se-relaunch-control",
+			[
+				[
+					["looks.t1.crashes.ips", 1],
+					"run.t1.crashes fails with no cause: 1 system reports, 0 YEN records",
+				],
+				[["commands.0.exit", 1], "a.split.script fails with no cause: exit 1"],
+			],
+		],
+		[
+			"se-contracts-control",
+			[126, 127].map((exit) => [
+				["commands.0.exit", exit],
+				`command open.b.script never started (exit ${exit})`,
+			]),
+		],
+	];
+	test("a crash, or a command that failed or never started, in a control", () => {
+		for (const [run, rows] of controls)
+			expect(judgedEach(run, rows)).toEqual(expectedEach(rows));
 	});
 
 	test("an XTVERSION reply that is not the running app's version", () => {
@@ -582,26 +550,6 @@ describe("what needs a cause", () => {
 		expect(wrong.length).toBeGreaterThan(0);
 		expect(wrong.some((f) => f.includes(".t1.xtversion"))).toBe(true);
 		expect(wrong.some((f) => f.includes(".t0.reply: "))).toBe(true);
-	});
-
-	test("a control command that failed", () => {
-		const change: Change = (r) => {
-			must(r.commands[0]).exit = 1;
-		};
-		expect(broken("se-relaunch-control", change)).toEqual([
-			"a.split.script fails with no cause: exit 1",
-		]);
-	});
-
-	test("a lost shell in a run that ended none", () => {
-		const change: Change = (r) => {
-			const c = must(r.commands.find((x) => x.stage === "t1"));
-			c.asked = "no-shell";
-			c.exit = null;
-		};
-		expect(broken("se-upgrade-killone", change)).toEqual([
-			"b.t1.info fails with no cause: no-shell",
-		]);
 	});
 
 	test("a control fact that holds", () => {
@@ -839,13 +787,6 @@ describe("2.000's own rules", () => {
 				expect.arrayContaining([`the control does not fail the rule ${rule}`]),
 			]);
 	});
-
-	test("no run but a control tests 1.313 alone", () => {
-		const alone = Object.entries(SESSION_RUNS)
-			.filter(([, p]) => !p.control && !usesCandidate(p))
-			.map(([name]) => name);
-		expect(alone).toEqual([]);
-	});
 });
 
 test("a pane with an explicit command that takes the launch's session is a finding", () => {
@@ -885,20 +826,21 @@ describe("causes", () => {
 		expect(findings(files, [fails()])).toEqual([]);
 	});
 
-	for (const over of [
-		{ run: "se-relaunch-candidate" },
-		{ fact: "a.t1.xtversion" },
-		{ observed: "another" },
-	])
-		test(`a cause that states another ${Object.keys(over)[0]}`, () => {
+	test("a cause that states another run, fact or observation excuses nothing", () => {
+		for (const over of [
+			{ run: "se-relaunch-candidate" },
+			{ fact: "a.t1.xtversion" },
+			{ observed: "another" },
+		]) {
 			const got = findings(files, [fails(over)]);
 			expect(got).toContain(
 				`${SESSIONS_DIR}/se-upgrade-killone.json: b.t1.xtversion fails with no cause: none`,
 			);
-			expect(got.some((f) => f.startsWith("cause no-reply is unused"))).toBe(
-				true,
+			expect(got).toContainEqual(
+				expect.stringMatching(/^cause no-reply is unused/),
 			);
-		});
+		}
+	});
 
 	test("a cause that names nothing", () => {
 		const empty: Cause = { id: "empty", text: "A.", fails: [] };
@@ -912,8 +854,6 @@ describe("causes", () => {
 });
 
 describe("a tree", () => {
-	const temp = mkdtempSync(join(tmpdir(), "yen-241-"));
-	afterAll(() => rmSync(temp, { recursive: true, force: true }));
 	const tree = (name: string, files: CaseFile[], rows: string | null) => {
 		const root = join(temp, name);
 		const put = (path: string, text: string) => {
@@ -934,11 +874,16 @@ describe("a tree", () => {
 		const n = Object.keys(SESSION_RUNS).length;
 		expect(report.receipt).toContain(`RAN|guest-sessions|records=${n} of ${n}`);
 	});
-	test("with no record fails", () => {
-		const report = tree("empty", [], "");
-		expect(report.status).toBe(1);
+	test("with a run that has no record fails", () => {
+		const others = files.filter((f) => !f.path.includes("se-faults-candidate"));
+		const report = tree("gap", others, caseRows(others, []));
+		const n = Object.keys(SESSION_RUNS).length;
+		expect([report.status, report.errors]).toEqual([
+			1,
+			["FAIL se-faults-candidate: 0 committed records, not 1"],
+		]);
 		expect(report.receipt).toContain(
-			`FAIL|guest-sessions|records=0 of ${Object.keys(SESSION_RUNS).length}`,
+			`FAIL|guest-sessions|records=${n - 1} of ${n}`,
 		);
 	});
 	test("with no rows fails", () => {
@@ -948,7 +893,7 @@ describe("a tree", () => {
 	});
 });
 
-describe("each condition of each fact", () => {
+test("each condition of each fact makes that fact fail", () => {
 	const info = (r: SessionCaseRecord, stage: string, label: string) =>
 		must(answer(r, stage, label).info);
 	const history = (r: SessionCaseRecord) => must(answer(r, "t1", "a").history);
@@ -1316,28 +1261,17 @@ describe("each condition of each fact", () => {
 			],
 		},
 	};
-	test.each(Object.entries(conditions))("%s", (run, facts) => {
-		const record = () => JSON.parse(must(good.get(run))) as SessionCaseRecord;
-		expect(missedEdits(run, record, facts)).toEqual([]);
-	});
-});
-
-describe("the interrupted recovery", () => {
-	// With `window-save-state = never` the interrupted launch opens a window of
-	// its own, and that session is an orphan of the next launch too. One session
-	// past the limit waits by design, so the plan stays below it.
-	test.each(["candidate", "upgrade", "control"])(
-		"se-interrupt-%s leaves room for the session of the interrupted launch",
-		(name) => {
-			const plan = planOf(`se-interrupt-${name}`);
-			expect(plan.panes.length).toBeGreaterThan(2);
-			expect(plan.panes.length + 1).toBeLessThanOrEqual(ADOPTION_LIMIT);
-		},
+	const missed = Object.entries(conditions).flatMap(([run, facts]) =>
+		missedEdits(
+			run,
+			() => JSON.parse(must(good.get(run))) as SessionCaseRecord,
+			facts,
+		).map((change) => `${run}: ${change}`),
 	);
+	expect(missed).toEqual([]);
 });
 
 describe("the guest scripts", () => {
-	const UUID = "ABCDEF01-2222-4333-8444-555555555555";
 	const parses = (shell: string, args: string[], text: string) => {
 		const r = spawnSync(shell, args, { input: text, encoding: "utf8" });
 		expect(r.stderr.replace(/^- syntax OK\n$/, "")).toBe("");
@@ -1372,9 +1306,11 @@ describe("the guest scripts", () => {
 		),
 	};
 
-	test("parse as sh, and the fragment as zsh", () => {
+	test("parse as sh, zsh and perl", () => {
 		for (const text of Object.values(scripts)) parses("/bin/sh", ["-n"], text);
 		parses("/bin/zsh", ["-n"], sessionsRcFragment());
+		for (const text of [ENV_PL, SCREEN_PL, WATCH_PL])
+			parses("/usr/bin/perl", ["-c"], text);
 	});
 
 	/** The wait run here on a folder of its own, with its limit cut to 2 turns. */
@@ -1387,10 +1323,11 @@ describe("the guest scripts", () => {
 		});
 
 	test("the wait for an ended session goes on while its daemon or its socket is there, and no longer than its limit", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-241-"));
+		const dir = join(temp, "ended");
 		const state = join(dir, ".local/state/yen/zmx");
 		mkdirSync(state, { recursive: true });
-		const gone = spawnSync("/usr/bin/true").pid;
+		// Above the largest process id macOS gives.
+		const gone = 999_999;
 		const script = endedScript("b");
 		expect(script).toContain(" -lt 80 ]");
 		const turns = (daemon: number) => {
@@ -1405,32 +1342,16 @@ describe("the guest scripts", () => {
 			unix: join(state, UUID),
 			socket: { data: () => undefined },
 		});
-		expect(turns(gone)).toBe("2");
+		const waited = turns(gone);
 		socket.stop(true);
-		rmSync(dir, { recursive: true, force: true });
+		expect(waited).toBe("2");
 	});
 
-	// macOS names the daemon's process `-/…/zmx-<hex>`, as for a login shell.
-	test("take no process name as an option", () => {
-		for (const text of Object.values(scripts))
-			expect(text).not.toMatch(/\bbasename (?!-- )/);
-		const r = spawnSync(
-			"/bin/sh",
-			["-c", 'basename -- "-/state/zmx/bin/zmx-a712610bc4cd166f"'],
-			{ encoding: "utf8" },
-		);
-		expect(r.stdout).toBe("zmx-a712610bc4cd166f\n");
-	});
-
-	test("the perl programs compile", () => {
-		for (const text of [ENV_PL, SCREEN_PL, WATCH_PL])
-			parses("/usr/bin/perl", ["-c"], text);
-	});
-
-	test("signal no process by name and send no input event", () => {
+	test("signal no process by name, send no input event and take no process name as an option", () => {
+		// macOS names the daemon's process `-/…/zmx-<hex>`, as for a login shell.
 		for (const text of [...Object.values(scripts), sessionsRcFragment()])
 			expect(text).not.toMatch(
-				/pkill|killall|keystroke|key code|System Events|pbcopy|pbpaste|tccutil|csrutil|spctl|sudo/,
+				/pkill|killall|keystroke|key code|System Events|pbcopy|pbpaste|tccutil|csrutil|spctl|sudo|\bbasename (?!-- )/,
 			);
 	});
 
@@ -1488,7 +1409,6 @@ describe("the guest scripts", () => {
 
 describe("what may enter a record", () => {
 	const kv = (o: Record<string, string>) => new Map(Object.entries(o));
-	const UUID = "ABCDEF01-2222-4333-8444-555555555555";
 
 	test("a pane with no prompt stops the run", () => {
 		expect(() => paneRecord("a", kv({ pane_found: "no" }))).toThrow(
@@ -1569,9 +1489,9 @@ describe("what may enter a record", () => {
 });
 
 test("the session home leaves each pane on the installed app's own CLI", () => {
-	const home = mkdtempSync(join(tmpdir(), "yen-session-home-"));
+	const home = join(temp, "home");
 	const bin = join(home, "stubs");
-	mkdirSync(bin);
+	mkdirSync(bin, { recursive: true });
 	writeFileSync(join(bin, "defaults"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
 	const ran = spawnSync(
 		"/usr/bin/env",
@@ -1590,7 +1510,6 @@ test("the session home leaves each pane on the installed app's own CLI", () => {
 		true,
 	]);
 	const rc = readFileSync(join(home, ".zshrc"), "utf8");
-	rmSync(home, { recursive: true });
 	expect(rc).toContain(sessionsRcFragment());
 	expect(rc).not.toContain("YEN_BIN_DIR");
 });

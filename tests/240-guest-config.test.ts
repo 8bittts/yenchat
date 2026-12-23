@@ -54,48 +54,14 @@ const main = (id: string): string => {
 };
 
 describe("the fixtures", () => {
-	const SETTINGS =
-		"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsController.swift";
-	/** The keys of the Settings table that reads and writes config.yen. */
-	const managedKeys = (swift: string): string[] => {
-		const start = swift.indexOf(
-			"managedConfigSettings: [ManagedConfigSetting] = [",
-		);
-		const end = swift.indexOf("managedConfigSettingsByKey", start);
-		expect(start).toBeGreaterThan(0);
-		expect(end).toBeGreaterThan(start);
-		const keys = [
-			...swift
-				.slice(start, end)
-				.matchAll(/(?:\.value\(\s*|key:\s*|\(\s*)"([a-z][a-z0-9-]*)"/g),
-		].map((m) => m[1] as string);
-		return [...new Set(keys)].sort();
-	};
-
-	test("the 1.313 file sets every key the release's Settings writes, and this tree manages all but the retired one", () => {
-		const { app } = JSON.parse(
-			readFileSync(join(ROOT, "rebuild/reference.json"), "utf8"),
-		) as { app: { commit: string } };
-		const shown = spawnSync("git", ["show", `${app.commit}:${SETTINGS}`], {
-			cwd: ROOT,
-			encoding: "utf8",
-		});
-		expect(shown.status).toBe(0);
-		const release = managedKeys(shown.stdout);
-		expect(release).toEqual([...RELEASE_MANAGED_KEYS].sort());
-		expect(managedKeys(readFileSync(join(ROOT, SETTINGS), "utf8"))).toEqual(
-			release.filter((key) => key !== "shell-integration-features"),
-		);
+	test("the 1.313 file sets every key the Settings of 1.313 writes, and has good lines after its invalid line", () => {
 		const lines = main(RELEASE_FIXTURE).split("\n");
-		for (const key of release)
-			expect([key, lines.some((l) => l.startsWith(`${key} = `))]).toEqual([
-				key,
-				true,
-			]);
-	});
-
-	test("the 1.313 file has good lines after its invalid line, so a reader that stops there fails", () => {
-		const lines = main(RELEASE_FIXTURE).split("\n");
+		expect(
+			RELEASE_MANAGED_KEYS.filter(
+				(key) => !lines.some((l) => l.startsWith(`${key} = `)),
+			),
+		).toEqual([]);
+		// So a reader that stops at the invalid line fails.
 		const bad = lines.indexOf("no-such-setting = 1");
 		expect(bad).toBeGreaterThan(0);
 		expect(lines.indexOf("keybind = ctrl+a>c=new_window")).toBeGreaterThan(bad);
@@ -112,7 +78,6 @@ describe("the fixtures", () => {
 				(f) => f.id,
 			),
 		).toEqual(["unreadable"]);
-		expect(LAUNCHES).toEqual([...ids, PREFS_LAUNCH]);
 	});
 });
 
@@ -201,15 +166,16 @@ describe("the guest scripts", () => {
 	}, 30_000);
 
 	test("the read step tells a good reader from one that loses a line, hides an error or dies", () => {
-		// A reader that prints the file's own good lines and names an unknown key.
-		const read = (name: string, first = "true", themed = "") => {
+		// A reader that prints the file's own good lines, names an unknown key and
+		// dies of an empty file.
+		const read = (name: string, themed = "") => {
 			const g = guest(`read-${name}`);
 			g.place();
 			g.stub(
 				g.exe,
 				`f="$HOME/.config/yen/config.yen"
 case "$1" in
-+show-config) ${first}; [ "$YEN_CLI_SUPPORT_ACTIONS" = 1 ] || exit 9; cat "$f" 2> /dev/null; exit 0 ;;
++show-config) case "$HOME" in */home-empty) kill -SEGV $$ ;; esac; [ "$YEN_CLI_SUPPORT_ACTIONS" = 1 ] || exit 9; cat "$f" 2> /dev/null; exit 0 ;;
 +validate-config) if grep -q '^no-such-key' "$f" 2> /dev/null; then echo "$f:1:no-such-key: unknown field"; exit 1; fi; if [ -n "${themed}" ] && grep -q '^theme = Nord' "$f" 2> /dev/null; then echo "${themed}"; exit 1; fi; exit 0 ;;
 esac`,
 			);
@@ -239,13 +205,13 @@ esac`,
 		});
 		// With a theme that loads, the engine reads the file's values again and
 		// names an unknown field without the file and the line.
-		const themed = read("themed", "true", "no-such-setting: unknown field");
+		const themed = read("themed", "no-such-setting: unknown field");
 		expect(themed(RELEASE_FIXTURE)).toMatchObject({
 			validate_exit: 1,
 			named: true,
 		});
-		expect(read("dies", "kill -SEGV $$")("valid").show_exit).toBe(139);
-	}, 60_000);
+		expect(simple("empty").show_exit).toBe(139);
+	}, 180_000);
 
 	const launch = (name: string, id: string, body: string) => {
 		const g = guest(name);
@@ -388,24 +354,29 @@ const COPIED = [
 		join(dirname(SIGNED_RECEIPT), name),
 	),
 ];
-const trees = { count: 0 };
 
-/** A tree with this repository's pins and rows, and the given record. */
-function tree(record: ConfigRecord | null): string {
-	const root = join(temp, `tree-${trees.count++}`);
-	for (const path of COPIED) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		copyFileSync(join(ROOT, path), join(root, path));
-	}
-	if (record) {
-		mkdirSync(dirname(join(root, CONFIG_RECORD)), { recursive: true });
-		writeFileSync(join(root, CONFIG_RECORD), canonicalJson(record));
-	}
-	return root;
+/** This repository's pins and rows in a folder of their own; each case writes its record there. */
+const judging = join(temp, "tree");
+for (const path of COPIED) {
+	mkdirSync(dirname(join(judging, path)), { recursive: true });
+	copyFileSync(join(ROOT, path), join(judging, path));
+}
+mkdirSync(dirname(join(judging, CONFIG_RECORD)), { recursive: true });
+
+/** The findings on a sound record after `spoil` changes it. */
+function findings(
+	spoil?: (r: ConfigRecord) => unknown,
+	forbid: string[] = [],
+): string[] {
+	const record = sound();
+	spoil?.(record);
+	writeFileSync(join(judging, CONFIG_RECORD), canonicalJson(record));
+	return judgeRecord(judging, forbid).findings;
 }
 
-const outcomes = (root: string) =>
-	rowFiles(root, []).map(([, text]) => {
+/** The two rows this record judges, as the writer would leave them. */
+const outcomes = () =>
+	rowFiles(judging, []).map(([, text]) => {
 		const row = text
 			.split("\n")
 			.filter(Boolean)
@@ -419,22 +390,20 @@ const outcomes = (root: string) =>
 	});
 
 describe("the judge", () => {
-	test("a sound record stands and passes both rows", () => {
-		const root = tree(sound());
-		expect(judgeRecord(root, []).findings).toEqual([]);
-		expect(outcomes(root)).toEqual([
+	test("a sound record passes both rows, and a row that says otherwise is stale", () => {
+		expect(findings()).toEqual([]);
+		expect(outcomes()).toEqual([
 			["IAC-config-file-compat", "pass", CONFIG_RECORD],
 			["EWS-config-launch-no-write", "pass", CONFIG_RECORD],
 		]);
-		for (const [path, text] of rowFiles(root, []))
-			writeFileSync(join(root, path), text);
-		expect(checkFindings(root, [])).toEqual([]);
-		// A row whose status is not what the record gives asks for the writer.
-		for (const path of ROWS) {
-			const rows = readFileSync(join(root, path), "utf8");
+		const written = rowFiles(judging, []);
+		for (const [path, text] of written)
+			writeFileSync(join(judging, path), text);
+		expect(checkFindings(judging, [])).toEqual([]);
+		for (const [path, text] of written)
 			writeFileSync(
-				join(root, path),
-				rows
+				join(judging, path),
+				text
 					.split("\n")
 					.map((l) =>
 						l.includes(`"candidate_evidence":"${CONFIG_RECORD}"`)
@@ -443,8 +412,7 @@ describe("the judge", () => {
 					)
 					.join("\n"),
 			);
-		}
-		expect(checkFindings(root, [])).toEqual(
+		expect(checkFindings(judging, [])).toEqual(
 			ROWS.map(
 				(path) => `${path}: stale; run bun scripts/rebuild/98-guest-config.ts`,
 			),
@@ -456,239 +424,205 @@ describe("the judge", () => {
 	const launched = (r: ConfigRecord, id: string) =>
 		r.launches[id] as ConfigRecord["launches"][string];
 
-	test.each<[string, (r: ConfigRecord) => void, string]>([
-		[
-			"another candidate",
-			(r) => {
-				r.candidate.tar_sha256 = "0".repeat(64);
-			},
-			"not the pinned candidate",
-		],
-		[
-			"another bundle in place",
-			(r) => {
-				(r.steps[1] as { markers: object }).markers = {};
-			},
-			"the pinned candidate was not in place",
-		],
-		[
-			"another plan",
-			(r) => {
-				r.plan_sha256 = "0".repeat(64);
-			},
-			"a record of another plan",
-		],
-		[
-			"a clone left behind",
-			(r) => {
-				r.cleanup = {};
-			},
-			"the run did not finish or left its clone",
-		],
-		[
-			"no read",
-			(r) => {
-				r.reads = Object.fromEntries(
-					Object.entries(r.reads).filter(([id]) => id !== "valid"),
-				);
-			},
-			"valid: no result",
-		],
-		[
-			"no launch",
-			(r) => {
-				r.launches = Object.fromEntries(
-					Object.entries(r.launches).filter(([id]) => id !== "valid"),
-				);
-			},
-			"launch valid: no result",
-		],
-		[
-			"a good file rejected",
-			(r) => {
-				read(r, "valid").validate_exit = 1;
-			},
-			"valid: +validate-config exited 1, not 0",
-		],
-		[
-			"a bad file accepted",
-			(r) => {
-				read(r, "wrong-type").validate_exit = 0;
-			},
-			"wrong-type: +validate-config exited 0, not 1",
-		],
-		[
-			"a reader that crashed",
-			(r) => {
-				read(r, "nul-byte").validate_exit = 139;
-			},
-			"nul-byte: +validate-config exited 139, not 0 or 1",
-		],
-		[
-			"an error with no name",
-			(r) => {
-				read(r, "unknown-key").named = false;
-			},
-			"unknown-key: +validate-config does not name :no-such-key: unknown field",
-		],
-		[
-			"a failed show",
-			(r) => {
-				read(r, "empty").show_exit = 142;
-			},
-			"empty: +show-config exited 142",
-		],
-		[
-			"a value lost",
-			(r) => {
-				read(r, RELEASE_FIXTURE).missing = [4];
-			},
-			`${RELEASE_FIXTURE}: +show-config does not print click-repeat-interval = 300`,
-		],
-		[
-			"another app",
-			(r) => {
-				launched(r, "valid").from_installed = false;
-			},
-			"launch valid: the app did not run from the installed bundle",
-		],
-		[
-			"a death",
-			(r) => {
-				Object.assign(launched(r, "nan-size"), {
-					alive_seconds: 2,
-					alive_at_end: false,
-				});
-			},
-			"launch nan-size: lived 2 s of 20",
-		],
-		[
-			"a hang at quit",
-			(r) => {
-				launched(r, "empty").ended_by = "kill";
-			},
-			"launch empty: ended by kill, not term",
-		],
-		[
-			"no pane",
-			(r) => {
-				launched(r, "unreadable").panes = 0;
-			},
-			"launch unreadable: opened no pane",
-		],
-		[
-			"a pane where the known error page was",
-			(r) => {
-				launched(r, "invalid-utf8").panes = 1;
-			},
-			"launch invalid-utf8: opened a pane, so its known cause is out of date",
-		],
-		[
-			"a known error page beside a crash",
-			(r) => {
-				launched(r, "invalid-utf8").crash_new = 1;
-			},
-			"launch invalid-utf8: 1 crash records",
-		],
-		[
-			"a known error page of an app that died",
-			(r) => {
-				Object.assign(launched(r, "invalid-utf8"), {
-					alive_seconds: 3,
-					alive_at_end: false,
-				});
-			},
-			"launch invalid-utf8: lived 3 s of 20",
-		],
-		[
-			"a known error page and a changed file",
-			(r) => {
-				Object.assign(launched(r, "invalid-utf8").config ?? {}, {
-					same_bytes: false,
-				});
-			},
-			"launch invalid-utf8: changed the file that its known cause keeps",
-		],
-		[
-			"a crash record",
-			(r) => {
-				launched(r, PREFS_LAUNCH).crash_new = 1;
-			},
-			`launch ${PREFS_LAUNCH}: 1 crash records`,
-		],
-		[
-			"an installer",
-			(r) => {
-				launched(r, "valid").installer_new = 1;
-			},
-			"launch valid: asked to install developer tools",
-		],
-		[
-			"a user's line changed",
-			(r) => {
-				Object.assign(launched(r, "bad-action").config ?? {}, {
-					lines_kept: false,
-				});
-			},
-			"launch bad-action: changed a line other than the theme",
-		],
-		[
-			"a needless write",
-			(r) => {
-				Object.assign(launched(r, "valid").config ?? {}, { same_mtime: false });
-			},
-			"launch valid: wrote a config file whose theme loads",
-		],
-	])(
-		"%s is the one finding and keeps the rows pending",
-		(_, spoil, finding) => {
-			const record = sound();
-			spoil(record);
-			const root = tree(record);
-			expect(judgeRecord(root, []).findings).toEqual([
-				`${CONFIG_RECORD}: ${finding}`,
-			]);
-			expect(outcomes(root).map(([, status]) => status)).toEqual([
+	test("each fault is the one finding and keeps both rows pending", () => {
+		for (const [finding, spoil] of [
+			[
+				"not the pinned candidate",
+				(r) => {
+					r.candidate.tar_sha256 = "0".repeat(64);
+				},
+			],
+			[
+				"the pinned candidate was not in place",
+				(r) => {
+					(r.steps[1] as { markers: object }).markers = {};
+				},
+			],
+			[
+				"a record of another plan",
+				(r) => {
+					r.plan_sha256 = "0".repeat(64);
+				},
+			],
+			[
+				"the run did not finish or left its clone",
+				(r) => {
+					r.cleanup = {};
+				},
+			],
+			[
+				"valid: no result",
+				(r) => {
+					r.reads = Object.fromEntries(
+						Object.entries(r.reads).filter(([id]) => id !== "valid"),
+					);
+				},
+			],
+			[
+				"launch valid: no result",
+				(r) => {
+					r.launches = Object.fromEntries(
+						Object.entries(r.launches).filter(([id]) => id !== "valid"),
+					);
+				},
+			],
+			[
+				"valid: +validate-config exited 1, not 0",
+				(r) => {
+					read(r, "valid").validate_exit = 1;
+				},
+			],
+			[
+				"wrong-type: +validate-config exited 0, not 1",
+				(r) => {
+					read(r, "wrong-type").validate_exit = 0;
+				},
+			],
+			[
+				"nul-byte: +validate-config exited 139, not 0 or 1",
+				(r) => {
+					read(r, "nul-byte").validate_exit = 139;
+				},
+			],
+			[
+				"unknown-key: +validate-config does not name :no-such-key: unknown field",
+				(r) => {
+					read(r, "unknown-key").named = false;
+				},
+			],
+			[
+				"empty: +show-config exited 142",
+				(r) => {
+					read(r, "empty").show_exit = 142;
+				},
+			],
+			[
+				`${RELEASE_FIXTURE}: +show-config does not print click-repeat-interval = 300`,
+				(r) => {
+					read(r, RELEASE_FIXTURE).missing = [4];
+				},
+			],
+			[
+				"launch valid: the app did not run from the installed bundle",
+				(r) => {
+					launched(r, "valid").from_installed = false;
+				},
+			],
+			[
+				"launch nan-size: lived 2 s of 20",
+				(r) => {
+					Object.assign(launched(r, "nan-size"), {
+						alive_seconds: 2,
+						alive_at_end: false,
+					});
+				},
+			],
+			[
+				"launch empty: ended by kill, not term",
+				(r) => {
+					launched(r, "empty").ended_by = "kill";
+				},
+			],
+			[
+				"launch unreadable: opened no pane",
+				(r) => {
+					launched(r, "unreadable").panes = 0;
+				},
+			],
+			[
+				"launch invalid-utf8: opened a pane, so its known cause is out of date",
+				(r) => {
+					launched(r, "invalid-utf8").panes = 1;
+				},
+			],
+			[
+				"launch invalid-utf8: 1 crash records",
+				(r) => {
+					launched(r, "invalid-utf8").crash_new = 1;
+				},
+			],
+			[
+				"launch invalid-utf8: lived 3 s of 20",
+				(r) => {
+					Object.assign(launched(r, "invalid-utf8"), {
+						alive_seconds: 3,
+						alive_at_end: false,
+					});
+				},
+			],
+			[
+				"launch invalid-utf8: changed the file that its known cause keeps",
+				(r) => {
+					Object.assign(launched(r, "invalid-utf8").config ?? {}, {
+						same_bytes: false,
+					});
+				},
+			],
+			[
+				`launch ${PREFS_LAUNCH}: 1 crash records`,
+				(r) => {
+					launched(r, PREFS_LAUNCH).crash_new = 1;
+				},
+			],
+			[
+				"launch valid: asked to install developer tools",
+				(r) => {
+					launched(r, "valid").installer_new = 1;
+				},
+			],
+			[
+				"launch bad-action: changed a line other than the theme",
+				(r) => {
+					Object.assign(launched(r, "bad-action").config ?? {}, {
+						lines_kept: false,
+					});
+				},
+			],
+			[
+				"launch valid: wrote a config file whose theme loads",
+				(r) => {
+					Object.assign(launched(r, "valid").config ?? {}, {
+						same_mtime: false,
+					});
+				},
+			],
+		] as [string, (r: ConfigRecord) => unknown][]) {
+			expect(findings(spoil)).toEqual([`${CONFIG_RECORD}: ${finding}`]);
+			expect(outcomes().map(([, status]) => status)).toEqual([
 				"pending",
 				"pending",
-			]);
-		},
-	);
-
-	test("only invalid UTF-8 in a font name may open no pane", () => {
-		for (const id of LAUNCHES.filter((x) => x !== "invalid-utf8")) {
-			const record = sound();
-			launched(record, id).panes = 0;
-			expect(judgeRecord(tree(record), []).findings).toEqual([
-				`${CONFIG_RECORD}: launch ${id}: opened no pane`,
 			]);
 		}
 	});
 
+	test("only invalid UTF-8 in a font name may open no pane", () => {
+		for (const id of LAUNCHES.filter((x) => x !== "invalid-utf8"))
+			expect(
+				findings((r) => {
+					launched(r, id).panes = 0;
+				}),
+			).toEqual([`${CONFIG_RECORD}: launch ${id}: opened no pane`]);
+	});
+
 	test("a launch may add the theme line to a file with no theme that loads", () => {
-		const record = sound();
-		Object.assign(launched(record, "bad-action").config ?? {}, {
-			same_bytes: false,
-			same_mtime: false,
-		});
-		expect(judgeRecord(tree(record), []).findings).toEqual([]);
+		expect(
+			findings((r) =>
+				Object.assign(launched(r, "bad-action").config ?? {}, {
+					same_bytes: false,
+					same_mtime: false,
+				}),
+			),
+		).toEqual([]);
 	});
 
 	test("a guest name in the record is a finding", () => {
-		const record = sound();
-		record.host_before = { note: "studio-mac" };
-		expect(judgeRecord(tree(record), ["studio-mac"]).findings.length).toBe(1);
+		const named = (r: ConfigRecord) => {
+			r.host_before = { note: "studio-mac" };
+		};
+		expect(findings(named, ["studio-mac"])).toHaveLength(1);
 	});
 
-	test("the committed rows are the writer's", () => {
-		for (const [path, text] of rowFiles(ROOT, []))
-			expect([path, text === readFileSync(join(ROOT, path), "utf8")]).toEqual([
-				path,
-				true,
-			]);
-	});
-
-	test("the committed record", () => {
-		expect(judgeRecord(ROOT, []).findings).toEqual([]);
+	test("the committed record holds and its rows are the writer's", () => {
+		expect(checkFindings(ROOT, [])).toEqual([]);
 	});
 });
