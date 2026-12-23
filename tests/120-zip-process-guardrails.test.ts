@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 // Each case starts many shells; a loaded Mac needs more than 5 seconds.
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 
 const repoRoot = join(import.meta.dir, "..");
 const SKILL = ".agents/skills/update-yen";

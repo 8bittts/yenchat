@@ -152,6 +152,16 @@ describe("artifact fingerprint scanner", () => {
 		expect(r.status).toBe(2);
 	});
 
+	test("an app with nothing to scan fails the scan", () => {
+		const app = join(scratch, "empty/YEN.app");
+		mkdirSync(join(app, "Contents/Resources"), { recursive: true });
+		writeFileSync(join(app, "Contents/Resources/readme.txt"), "hi");
+		const r = scan(["--app", app]);
+		expect(r.out).toContain("scanned=0");
+		expect(r.out).toContain("ZERO payloads");
+		expect(r.status).not.toBe(0);
+	});
+
 	test("off mode says that nothing was scanned", () => {
 		const r = scan(["--gate-mode", "off"]);
 		expect(r.out).toContain("Result: skipped");
