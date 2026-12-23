@@ -37,7 +37,7 @@ function runProbe(mode: Mode, pane: "open" | "closed" = "open"): string {
 	try {
 		const result = spawnSync("python3", ["-I", probe, zmx, socketDir, mode], {
 			encoding: "utf8",
-			env: { ...process.env, PANE: pane },
+			env: { ...process.env, HOME: socketDir, PANE: pane },
 			timeout: 150_000,
 		});
 		const out = `${result.stdout}${result.stderr}`;
