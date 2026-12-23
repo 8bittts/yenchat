@@ -50,13 +50,23 @@ export const NATIVE_LANE_ROOTS: readonly string[] = OPERATOR_ROOTS.filter(
 
 export type Snapshot = Map<string, string>;
 
+const SESSION_LOG = /\/\.local\/state\/yen\/zmx\/logs\/[^/]+\.log$/;
+/** A session's daemon writes this line whenever its terminal is busy, whoever runs beside it. */
+const PAGE_CAPACITY =
+	/^\[\d+\] \[debug\] \(page_list\): adjusting page capacity=.*\n/gm;
+
 function entry(path: string): string {
 	const stat = lstatSync(path);
 	if (stat.isSymbolicLink()) return `link:${readlinkSync(path)}`;
 	if (stat.isSocket()) return "socket";
 	if (stat.isFIFO()) return "fifo";
 	if (stat.isDirectory()) return "dir";
-	if (stat.isFile()) return `file:${stat.size}:${sha256(readFileSync(path))}`;
+	if (stat.isFile()) {
+		const data = SESSION_LOG.test(path)
+			? readFileSync(path, "latin1").replace(PAGE_CAPACITY, "")
+			: readFileSync(path);
+		return `file:${data.length}:${sha256(data)}`;
+	}
 	return "other";
 }
 
