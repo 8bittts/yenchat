@@ -45,23 +45,16 @@ describe("documentation contracts", () => {
 		}
 	});
 
-	test("public docs name the tab session icons and the sidebar Hosts rule as the source does", () => {
+	test("public docs name the tab session icons and the sidebar Hosts rule as the app does", () => {
 		const stateSource = read(
 			"yen-terminal/overlays/macos/Sources/Features/Sessions/PaneSessionState.swift",
-		);
-		const sidebarSource = read(
-			"yen-terminal/overlays/macos/Sources/Features/TabSidebar/TabSidebarHostsSection.swift",
 		);
 		const live = stateSource.match(/case \.live:\s*return "([^"]+)"/)?.[1];
 		const remote = stateSource.match(/"(Remote session on) \\\(names\)"/)?.[1];
 		expect(live).toBeDefined();
 		expect(remote).toBeDefined();
-		// The section starts collapsed and discovers only while expanded and showing.
-		expect(sidebarSource).toContain(
-			"@Published private(set) var isExpanded = false",
-		);
-		expect(sidebarSource).toContain("expanded && showing");
-
+		// TabSidebarHostsSectionTests holds the rule itself: the section starts
+		// collapsed and looks for Macs only while it is expanded and showing.
 		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
 		const llms = read("public/llms.txt");
 		const security = read("_docs/04-security.md");
