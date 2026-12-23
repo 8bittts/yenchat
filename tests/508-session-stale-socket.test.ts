@@ -1,38 +1,30 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
 	realpathSync,
-	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
+import { describeWithZmx, zmx } from "./fixtures/local-sessions";
+import { SwiftProgram } from "./fixtures/swift-program";
 
-// A restart of the Mac, or a killed daemon, leaves a session's socket behind
-// with nothing listening. The restored pane then starts a new session, so it
-// must follow the rules for a new one: the current zmx build, recorded, and
-// none at all once the preference is off. A session that still answers keeps
-// the build that created it. The app's own code runs here, against a real
-// zmx daemon.
+// A restart of the Mac, or a killed daemon, leaves a session's socket on disk
+// with nothing listening. The app's own code runs here, in a home of its own
+// and against a real zmx daemon:
+// - A quit asks before it ends a program, but not for a session that answers.
+// - A restored pane whose session is dead follows the rules for a new one: the
+//   current zmx build, recorded, and no session once the preference is off. A
+//   session that still answers keeps the build that created it.
 
-const root = join(import.meta.dir, "..");
-const zmx = join(root, "yen-terminal/customizations/vendor/zmx/zmx");
-const vendored = existsSync(zmx);
-const work = realpathSync(mkdtempSync(join(tmpdir(), "yen-508-")));
-// A short directory: a Unix socket path caps at 104 bytes.
-const directory = realpathSync(mkdtempSync("/tmp/yzd-"));
-const binary = join(work, "prepare");
-const stale = "3E4F5A6B-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
-const live = "4F5A6B7C-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
-const old = join(directory, "bin/zmx-0123456789abcdef");
-
-const DRIVER = `
+const program = new SwiftProgram(
+	[
+		"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift",
+	],
+	() => `
 import AppKit
 
 enum YEN {
@@ -56,145 +48,134 @@ enum PaneSessionRecords {
     nonisolated static func isLive(_ paneID: UUID) -> Bool { false }
 }
 
-@main struct Driver {
-    static func main() {
-        let arguments = CommandLine.arguments
-        let bundled = arguments[2]
-        var config = YEN.SurfaceConfiguration()
-        PersistentSessions.prepare(
-            &config, paneID: UUID(uuidString: arguments[3])!, enabled: arguments[4] == "on",
-            zmxAvailable: true, socketDirectory: arguments[1],
-            resolveBinary: { PersistentSessions.sessionBinary(for: $0, socketDirectory: $1, bundled: bundled) },
-            recordOwner: { _, _ in })
-        let session = config.environmentVariables["YEN_PERSISTENT_SESSION"] ?? "none"
-        let build = config.environmentVariables["YEN_PERSISTENT_SESSION_ZMX"] ?? "none"
-        print(session, build)
+/// A session's socket, with something listening behind it until it is closed.
+func listen(_ path: String) -> Int32 {
+    let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+    var address = sockaddr_un()
+    address.sun_family = sa_family_t(AF_UNIX)
+    withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: Array(path.utf8)) }
+    let bound = withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+        }
     }
-}
-`;
-
-function environment(): NodeJS.ProcessEnv {
-	const env: NodeJS.ProcessEnv = { ...process.env };
-	for (const key of Object.keys(env)) {
-		if (key.startsWith("ZMX_")) delete env[key];
-	}
-	return { ...env, ZMX_DIR: directory, ZMX_DIR_MODE: "0700" };
+    precondition(bound == 0 && Darwin.listen(descriptor, 8) == 0)
+    return descriptor
 }
 
-/** What the app gives a restored pane: its session and the zmx build, or "none". */
-function prepared(paneID: string, preference: "on" | "off") {
-	const ran = spawnSync(binary, [directory, zmx, paneID, preference], {
-		encoding: "utf8",
-		env: environment(),
-		timeout: 20_000,
-	});
-	expect(ran.status, ran.stderr).toBe(0);
-	const [session, build] = ran.stdout.trim().split(" ");
-	return { session, build };
+let arguments = CommandLine.arguments, directory = arguments[2]
+if arguments[1] == "quit" {
+    let live = UUID(), dead = UUID(), none = UUID()
+    let sockets = [live, dead].map { listen(directory + "/" + $0.uuidString) }
+    close(sockets[1])
+    for (name, id) in [("live", live), ("dead", dead), ("no session", none)] {
+        print(name, PersistentSessions.quitKillsProcess(needsConfirmQuit: true, paneID: id) ? "asks" : "quits")
+    }
+} else {
+    let bundled = arguments[3]
+    var config = YEN.SurfaceConfiguration()
+    PersistentSessions.prepare(
+        &config, paneID: UUID(uuidString: arguments[4])!, enabled: arguments[5] == "on",
+        zmxAvailable: true, socketDirectory: directory,
+        resolveBinary: { PersistentSessions.sessionBinary(for: $0, socketDirectory: $1, bundled: bundled) },
+        recordOwner: { _, _ in })
+    print(config.environmentVariables["YEN_PERSISTENT_SESSION"] ?? "none",
+          config.environmentVariables["YEN_PERSISTENT_SESSION_ZMX"] ?? "none")
 }
+`,
+	["-swift-version", "5", "-default-isolation", "MainActor"],
+);
 
-const record = (paneID: string) =>
-	readFileSync(join(directory, `${paneID}.zmx`), "utf8").trim();
+describeWithZmx("a session socket on disk", (sessions, zmxTest) => {
+	const directory = realpathSync(sessions.directory);
+	const stale = "3E4F5A6B-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
+	const live = "4F5A6B7C-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
+	const old = join(directory, "bin/zmx-0123456789abcdef");
+	const record = (paneID: string) =>
+		readFileSync(join(directory, `${paneID}.zmx`), "utf8").trim();
 
-/** Start a session with the older build, record it as the app does, and return its daemon. */
-function start(paneID: string): number {
-	const ran = spawnSync(old, ["run", paneID, "-d", "/bin/sleep", "120"], {
-		encoding: "utf8",
-		env: environment(),
-		timeout: 10_000,
-	});
-	expect(ran.status, ran.stderr).toBe(0);
-	writeFileSync(join(directory, `${paneID}.zmx`), old);
-	const listed = spawnSync(old, ["ls"], {
-		encoding: "utf8",
-		env: environment(),
-		timeout: 10_000,
-	});
-	const row = listed.stdout.split("\n").find((line) => line.includes(paneID));
-	// The listing names the session's program; the daemon is its parent.
-	const program = /\tpid=(\d+)/.exec(row ?? "")?.[1] ?? "";
-	const parent = spawnSync("/bin/ps", ["-o", "ppid=,command=", "-p", program], {
-		encoding: "utf8",
-	}).stdout.trim();
-	const daemon = Number(parent.split(/\s+/)[0]);
-	expect(daemon, `${listed.stdout}${parent}`).toBeGreaterThan(1);
-	const command = spawnSync("/bin/ps", ["-o", "command=", "-p", `${daemon}`], {
-		encoding: "utf8",
-	}).stdout;
-	expect(command).toContain(paneID);
-	return daemon;
-}
+	/** What the app gives a restored pane: its session and the zmx build, or "none". */
+	const prepared = (paneID: string, preference: "on" | "off") =>
+		program
+			.run(
+				["prepare", directory, zmx, paneID, preference],
+				sessions.environment(),
+			)
+			.trim();
 
-beforeAll(() => {
-	if (!vendored) return;
-	mkdirSync(join(directory, "bin"), { mode: 0o700 });
-	copyFileSync(zmx, old);
-	const driver = join(work, "driver.swift");
-	writeFileSync(driver, DRIVER);
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			...["swiftc", "-parse-as-library", "-default-isolation", "MainActor"],
-			...["-module-cache-path", join(work, "modules"), "-o", binary, driver],
-			join(
-				root,
-				"yen-terminal/overlays/macos/Sources/Features/Sessions/PersistentSessions.swift",
-			),
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-}, 240_000);
+	const ps = (columns: string, pid: string | number) =>
+		spawnSync("/bin/ps", ["-o", columns, "-p", `${pid}`], {
+			encoding: "utf8",
+		}).stdout.trim();
 
-afterAll(() => {
-	if (vendored) {
-		spawnSync(old, ["kill", live], { env: environment(), timeout: 10_000 });
-	}
-	rmSync(directory, { recursive: true, force: true });
-	rmSync(work, { recursive: true, force: true });
-}, 30_000);
-
-describe("a restored pane whose session socket is still on disk", () => {
-	test("the vendored zmx is present", () => {
-		requireGeneratedPath(
-			zmx,
-			"the stale session socket test",
-			"run scripts/48-vendor-zmx.sh",
+	/** Start a session with the older build, record it as the app does, and return its daemon. */
+	function start(paneID: string): number {
+		if (!existsSync(old)) {
+			mkdirSync(join(directory, "bin"), { mode: 0o700 });
+			copyFileSync(zmx, old);
+		}
+		const run = (...args: string[]) =>
+			spawnSync(old, args, {
+				encoding: "utf8",
+				env: sessions.environment({ ZMX_DIR: directory, ZMX_DIR_MODE: "0700" }),
+				timeout: 40_000,
+			});
+		const ran = run("run", paneID, "-d", "/bin/sleep", "120");
+		expect(ran.status, ran.stderr).toBe(0);
+		writeFileSync(join(directory, `${paneID}.zmx`), old);
+		const { stdout } = run("ls");
+		const row = stdout.split("\n").find((line) => line.includes(paneID));
+		// The listing names the session's program; the daemon is its parent.
+		const daemon = Number(
+			ps("ppid=", /\tpid=(\d+)/.exec(row ?? "")?.[1] ?? ""),
 		);
+		expect(daemon, stdout).toBeGreaterThan(1);
+		expect(ps("command=", daemon)).toContain(paneID);
+		return daemon;
+	}
+
+	test("a quit asks unless the session answers", () => {
+		// The app finds the session folder from the home by itself.
+		const own = join(sessions.root, ".local/state/yen/zmx");
+		mkdirSync(own, { recursive: true, mode: 0o700 });
+		const env = sessions.environment({ CFFIXED_USER_HOME: sessions.root });
+		expect(program.run(["quit", own], env).trim().split("\n")).toEqual([
+			"live quits",
+			"dead asks",
+			"no session asks",
+		]);
 	});
 
-	test.skipIf(!vendored)(
-		"keeps a session that answers, with the build that created it",
+	zmxTest(
+		"a restored pane keeps a session that answers, with the build that created it",
 		() => {
 			const daemon = start(live);
 			for (const preference of ["on", "off"] as const) {
-				expect(prepared(live, preference)).toEqual({
-					session: live,
-					build: old,
-				});
+				expect(prepared(live, preference)).toBe(`${live} ${old}`);
 			}
 			expect(record(live)).toBe(old);
 			// Asking must not end it.
-			expect(process.kill(daemon, 0)).toBe(true);
+			expect(ps("command=", daemon)).toContain(live);
 		},
 	);
 
-	test.skipIf(!vendored)(
-		"starts anew when nothing answers: the current build, or no session with the preference off",
-		async () => {
-			process.kill(start(stale), "SIGKILL");
-			await Bun.sleep(300);
+	zmxTest(
+		"a restored pane starts anew when nothing answers: the current build, or no session with the preference off",
+		() => {
+			const daemon = start(stale);
+			process.kill(daemon, "SIGKILL");
+			for (const end = Date.now() + 20_000; ps("pid=", daemon) !== ""; ) {
+				expect(Date.now(), "the daemon ends").toBeLessThan(end);
+				Bun.sleepSync(20);
+			}
 			expect(existsSync(join(directory, stale))).toBe(true);
 
-			expect(prepared(stale, "off")).toEqual({
-				session: "none",
-				build: "none",
-			});
-			const { session, build } = prepared(stale, "on");
+			expect(prepared(stale, "off")).toBe("none none");
+			const [session, build = ""] = prepared(stale, "on").split(" ");
 			expect(session).toBe(stale);
 			expect(build).not.toBe(old);
 			expect(build).toMatch(/\/bin\/zmx-[0-9a-f]{16}$/);
-			expect(record(stale)).toBe(build as string);
+			expect(record(stale)).toBe(build);
 		},
 	);
 });

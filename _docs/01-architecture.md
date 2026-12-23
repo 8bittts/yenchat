@@ -81,7 +81,7 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   The release of a pane's view ends nothing, because a window restore that fails releases panes nobody closed; the first sweep of that launch reopens their sessions in windows (`tests/651-failed-restore-reopens-its-sessions.test.ts`).
   A pane that closes because its zmx client ended alone (a crash or a stray kill) keeps its session, because nobody closed it and nobody was asked (`tests/649-session-outlives-its-client.test.ts`).
   `yen sessions` lists that session, the next launch reopens it, and the reaper treats it as an orphan until then.
-- Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes whose session answers (`quitKillsProcess`, `tests/497-quit-asks-about-a-dead-session.test.ts`).
+- Quitting only detaches: `applicationWillTerminate` sets `PersistentSessions.markTerminating()`, and quit confirmation skips panes whose session answers (`quitKillsProcess`, `tests/508-session-stale-socket.test.ts`).
   Review Windows asks for each window and closes none, because a closed window ends the sessions of its panes (`tests/503-quit-review-keeps-other-sessions.test.ts`).
   A pane closed inside the undo window before the quit is the exception: `endDepartedPanes` ends its session first, because the delayed check never runs after a quit and the session would reopen in a window at the next launch.
 - A restored pane whose session died gets a fresh shell in its saved directory, because `zmx attach` creates a missing session.
