@@ -1063,6 +1063,122 @@ check("closed-inside", before: true, inside: false)
 	]);
 }, 300_000);
 
+test("a tab that joins another window takes that window's room for the tab sidebar", () => {
+	const output = run(
+		"sidebar-joins",
+		[
+			placement(),
+			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
+		],
+		`
+_ = NSApplication.shared
+var open = false
+func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
+func post(_ name: Notification.Name, _ window: NSWindow? = nil) { NotificationCenter.default.post(name: name, object: window); turn() }
+func toggle(_ shown: Bool) { open = shown; post(.yenTabSidebarStateDidChange) }
+let area = NSScreen.main!.visibleFrame
+var controllers: [NSWindow: BaseTerminalController] = [:]
+/// Like AppKit, a window has a tab group from the start, and a tab that joins
+/// or comes back takes the frame of the group.
+func make(_ width: CGFloat) -> Window {
+    let window = Window(contentRect: NSRect(x: area.minX, y: 200, width: width, height: 500), styleMask: [.borderless, .resizable], backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    controllers[window] = BaseTerminalController(window: window)
+    alone(window, window.frame)
+    window.contentView = TerminalViewContainer(
+        terminalContentView: NSView(), dockedSidebarVisibility: { _ in open }, dockedSidebarHostingViewFactory: { _ in NSView() })
+    return window
+}
+func alone(_ window: Window, _ frame: NSRect) {
+    let tabs = Tabs()
+    (tabs.all, tabs.front, tabs.frame, window.tabs) = ([window], window, frame, tabs)
+}
+func leave(_ window: Window) {
+    let tabs = window.tabs!, frame = window.frame
+    tabs.all.removeAll { $0 === window }
+    if tabs.front === window { tabs.front = tabs.all.first }
+    alone(window, frame)
+}
+func join(_ window: Window, _ other: Window) {
+    leave(window)
+    other.tabs!.all.append(window)
+    window.tabs = other.tabs
+}
+func select(_ window: Window) {
+    let before = window.tabs!.front!
+    window.tabs!.front = window
+    if before !== window { post(NSWindow.didResignKeyNotification, before) }
+    post(NSWindow.didBecomeKeyNotification, window)
+}
+func close(_ name: String, _ window: Window) {
+    toggle(false)
+    let width = window.frame.width
+    print(name, width == area.width ? "whole width" : "\\(Int(width))")
+}
+func pair(_ first: CGFloat, _ second: CGFloat) -> (Window, Window) {
+    toggle(false)
+    let pair = (make(first), make(second))
+    toggle(true)
+    return pair
+}
+
+do {
+    let (normal, wide) = pair(700, area.width)
+    join(wide, normal)
+    select(wide)
+    close("wide-joins-normal", wide)
+}
+do {
+    let (normal, wide) = pair(700, area.width)
+    join(normal, wide)
+    select(normal)
+    close("normal-joins-wide", normal)
+}
+do {
+    let (normal, wide) = pair(700, area.width)
+    join(wide, normal)
+    post(NSWindow.didBecomeKeyNotification, normal)
+    select(wide)
+    select(normal)
+    close("merged-and-the-first-in-front", normal)
+}
+do {
+    let (stays, moves) = pair(700, 700)
+    join(moves, stays)
+    select(moves)
+    leave(moves)
+    post(NSWindow.didBecomeKeyNotification, moves)
+    toggle(false)
+    print("dragged-out-again", Int(stays.frame.width), Int(moves.frame.width))
+}
+do {
+    let (stays, fills) = pair(700, 700)
+    join(fills, stays)
+    select(fills)
+    leave(fills)
+    let controller = controllers[fills]!
+    controller.fullscreenStyle = .init(isFullscreen: true)
+    post(NSWindow.didBecomeKeyNotification, stays)
+    toggle(false)
+    join(fills, stays)
+    fills.tabs!.front = fills
+    controller.fullscreenStyle = .init(isFullscreen: false)
+    post(.fullscreenDidExit)
+    print("closed-while-1-tab-fills-the-display", Int(fills.frame.width))
+}
+`,
+		"",
+		sidebarNeighbors,
+	);
+	expect(output).toEqual([
+		"wide-joins-normal 700",
+		"normal-joins-wide whole width",
+		"merged-and-the-first-in-front 700",
+		"dragged-out-again 700 700",
+		"closed-while-1-tab-fills-the-display 700",
+	]);
+}, 300_000);
+
 /** What the shipped open, restore, undo and drag-out code names around a window. */
 const launchNeighbors = () =>
 	`${screens}${memory}${sidebarNeighbors
