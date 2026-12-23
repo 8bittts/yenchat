@@ -49,8 +49,8 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Now.** The [faults on either backend](#faults-on-either-backend), the rest of phase 0, phase 1 and the key-to-screen tool.
-2. **Phases 1 to 9.** Phases 0 to 3 run one after the other, because they hold the largest unknown. Phases 4, 5 and 6 can then run side by side.
+1. **Now.** The [faults on either backend](#faults-on-either-backend), phase 1 and the key-to-screen tool.
+2. **Phases 1 to 9.** Phases 1 to 3 run one after the other, because they hold the largest unknown. Phases 4, 5 and 6 can then run side by side.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
 On hold until phase 9 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the speed measurement and the screenshots.
@@ -66,6 +66,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - Each phase ends with an app that starts, passes the declared gates and is committed with its proof.
 - The current engine passes the native lanes at the end of each phase until phase 9, so the app on that engine stays a real fallback.
 - Freeze the engine pin during the work, and move the library only on purpose.
+- Repeat [the comparison](16-rebuild.md#run-the-comparison), [both pane runs](16-rebuild.md#check-the-vt-pane) and [the Debug startup](16-rebuild.md#check-vt-at-debug-startup) after a change of the library, the pane or their runners.
+  Stop at a new crash or a difference that no upstream commit explains.
 - Each proof has a control that must fail.
 - A stop ends the work on its phase and brings the measured facts to the operator, who changes the requirement, waits for upstream or takes the fallback.
 - When upstream releases a renderer library, stop and compare it before writing more renderer code.
@@ -73,10 +75,6 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 #### Phases
 
-- [ ] **0. Foundation.** The library passes [the comparison](16-rebuild.md#run-the-comparison) and [both pane runs](16-rebuild.md#check-the-vt-pane), and today's engine passes the stricter engine and string checks after the strip.
-  Left: start [the Debug build with both libraries](16-rebuild.md#check-vt-at-debug-startup) with the pane as it is now, and read its startup line beside an engine pane that works.
-  Repeat the comparison and both pane runs after each change of the library, the pane or their runners.
-  Stop: a new crash, a difference that no upstream commit explains, or no link form that lets both libraries run.
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
   Close the 30 reads of the raw handle in 6 product files, the 13 methods of `YEN.App` that take one, and the direct engine calls.
   Proof: the full gates and lanes pass, and a scan finds `import YENKit` only in the engine's own folder, where 44 files import it today.
