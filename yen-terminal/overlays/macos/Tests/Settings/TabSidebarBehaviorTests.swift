@@ -377,6 +377,56 @@ struct TabSidebarBehaviorTests {
         #expect(window.frame == moved)
     }
 
+    /// How a docked rail leaves its window for a while.
+    enum RailBreak: CaseIterable { case minimized, fullScreen, closedByTheUser }
+
+    @Test(arguments: RailBreak.allCases)
+    func anOpenHostsSectionSurvivesTheWindowsStateAndNotAClosedSidebar(reason: RailBreak) async throws {
+        let settings = try SettingsSandbox()
+        defer { settings.end() }
+        settings.loadSidebar(.persistent)
+        let terminal = try sleepingTerminal()
+        defer { closeTerminal(terminal) }
+        let window = MinimizableWindow(contentRect: NSRect(x: -4000, y: -4000, width: 900, height: 700),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.windowController = terminal
+        defer {
+            window.contentView = NSView()
+            window.windowController = nil
+        }
+        var rails: [DockedTabSidebarModel] = []
+        window.contentView = TerminalViewContainer(
+            terminalContentView: NSView(),
+            dockedSidebarVisibility: { TabSidebarController.shouldShowDockedSidebar(in: $0) },
+            dockedSidebarHostingViewFactory: { rails.append($0); return NSView() }
+        )
+        try await waitUntil { rails.count == 1 }
+        try #require(rails.first).hostsSection.setExpanded(true)
+
+        func leave(_ away: Bool) async throws {
+            switch reason {
+            case .minimized:
+                window.minimized = away
+                NotificationCenter.default.post(name: away ? NSWindow.didMiniaturizeNotification
+                    : NSWindow.didDeminiaturizeNotification, object: window)
+            case .fullScreen:
+                window.yenNativeFullscreenTransitionPhase = away ? .entering : .none
+                NotificationCenter.default.post(name: .yenNativeFullscreenTransitionDidChange, object: window)
+            case .closedByTheUser:
+                settings.loadSidebar(.persistent, railOpen: !away)
+                NotificationCenter.default.post(name: .yenTabSidebarStateDidChange, object: nil)
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try await leave(true)
+        try await leave(false)
+
+        let rail = try #require(rails.last)
+        #expect(rail.hostsSection.isExpanded == (reason != .closedByTheUser))
+        #expect(rails.count == (reason == .minimized ? 1 : 2), "a minimized window keeps its rail and its frame")
+    }
+
     @Test func terminalViewContainerReattachesWindowScopedObserversAcrossWindowMoves() async throws {
         var updates = 0
         let container = TerminalViewContainer(dockedSidebarVisibility: { window in
@@ -561,6 +611,11 @@ struct TabSidebarBehaviorTests {
     private final class FixedSizeView: NSView {
         var size = NSSize.zero
         override var intrinsicContentSize: NSSize { size }
+    }
+
+    private final class MinimizableWindow: NSWindow {
+        var minimized = false
+        override var isMiniaturized: Bool { minimized }
     }
 
     private final class CountingWindow: NSWindow {
