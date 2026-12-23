@@ -115,6 +115,7 @@ Keep `<files>` and `<release>` until RL-06 passes.
 ## Around the Release
 
 Before Step P1, commit on the release branch what must go live with the version: new screenshots, `LEGAL_LAST_UPDATED` and changed public pages. PF-08 then says whether the build still belongs to the tree.
+After the last of these edits run `bun run build`, and commit `lib/csp/generated-inline-script-hashes.ts` when it changed: each page carries an id of every file in `app/`, `components/` and `lib/`, so a build in PF-09 would change that file and the tree would not be clean.
 After RL-06 and the summary:
 
 1. Do the items of `_docs/todos.md` that wait for the release, such as deleting the rehearsal guest, and remove the finished plan in a commit without `[deploy]`.
