@@ -188,20 +188,20 @@
 {"doc":"public/llms.txt","evidence":"source-inspected","heading":"Technical Stack","id":"EDH-llms.technical-stack","kind":"h2","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Agent token usage","id":"EDH-manual.agent-token-usage","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Attach to a session on another Mac","id":"EDH-manual.attach-to-a-session-on-another-mac","kind":"manual-steps","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Back up config.yen before resetting terminal settings:","id":"EDH-manual.back-up-config-yen-before-resetting-terminal-settings","kind":"manual-heading","owner":"_docs/12-commands.md"}
+{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Back up config.yen before resetting terminal settings","id":"EDH-manual.back-up-config-yen-before-resetting-terminal-settings","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Browse files","id":"EDH-manual.browse-files","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Change a setting","id":"EDH-manual.change-a-setting","kind":"manual-steps","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"CLI commands:","id":"EDH-manual.cli-commands","kind":"manual-heading","owner":"_docs/12-commands.md"}
+{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"CLI commands","id":"EDH-manual.cli-commands","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Clipboard & Paste","id":"EDH-manual.clipboard-paste","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Commands & Shortcuts","id":"EDH-manual.commands-shortcuts","kind":"manual-section","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Custom keybindings:","id":"EDH-manual.custom-keybindings","kind":"manual-heading","owner":"_docs/12-commands.md"}
+{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Custom keybindings","id":"EDH-manual.custom-keybindings","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Dictate into any app","id":"EDH-manual.dictate-into-any-app","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Experimental moving wallpaper","id":"EDH-manual.experimental-moving-wallpaper","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"File Browser","id":"EDH-manual.file-browser","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Get Started","id":"EDH-manual.get-started","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Install YEN","id":"EDH-manual.install-yen","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Keep notes in the scratchpad","id":"EDH-manual.keep-notes-in-the-scratchpad","kind":"manual-steps","owner":"_docs/12-commands.md"}
-{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Keyboard shortcuts:","id":"EDH-manual.keyboard-shortcuts","kind":"manual-heading","owner":"_docs/12-commands.md"}
+{"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Keyboard shortcuts","id":"EDH-manual.keyboard-shortcuts","kind":"manual-heading","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"macOS Automation","id":"EDH-manual.macos-automation","kind":"manual-section","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Manage running sessions","id":"EDH-manual.manage-running-sessions","kind":"manual-steps","owner":"_docs/12-commands.md"}
 {"doc":"app/docs/docs-client.tsx","evidence":"source-inspected","heading":"Persistent Sessions","id":"EDH-manual.persistent-sessions","kind":"manual-section","owner":"_docs/12-commands.md"}
