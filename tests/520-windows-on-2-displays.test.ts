@@ -293,7 +293,7 @@ func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, tim
     change()
     for _ in 1...times {
         controller.windowDidResignKey(Notification(name: AppKit.NSWindow.didResignKeyNotification))
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        for _ in 1...5 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
     }
     print(name, controller.visible ? "open" : "closed", shown)
 }
@@ -486,7 +486,7 @@ final class TerminalController {
     static func open(_ yen: App, withParent explicitParent: NSWindow?) -> NSScreen? {
         let c = TerminalController(NSWindow(NSRect(x: 0, y: 0, width: 800, height: 632)))
 ${lines(newWindowCode, "        let parent: NSWindow? = explicitParent", "        c.scheduleInitialPresentation {").replace("parent?.windowController as?", "nil as TerminalController? as?")}
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        for _ in 1...10 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
         return c.filled
     }
 }`,
@@ -896,14 +896,9 @@ do {
 	],
 );
 
-test("the tab sidebar gives and takes its room around non-native full screen", () => {
-	const output = run(
-		"sidebar-non-native",
-		[
-			placement(),
-			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
-		],
-		`
+sidebar.test(
+	"the tab sidebar gives and takes its room around non-native full screen",
+	`
 _ = NSApplication.shared
 var open = false
 func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
@@ -944,10 +939,7 @@ check("stays-open", before: true, inside: true)
 check("opened-inside", before: false, inside: true)
 check("closed-inside", before: true, inside: false)
 `,
-		"",
-		sidebarNeighbors,
-	);
-	expect(output).toEqual([
+	[
 		"stays-open fills the display",
 		"stays-open-after 0 1000",
 		"stays-open-closed 200 700",
@@ -956,17 +948,12 @@ check("closed-inside", before: true, inside: false)
 		"opened-inside-closed 200 700",
 		"closed-inside fills the display",
 		"closed-inside-after 200 700",
-	]);
-}, 300_000);
+	],
+);
 
-test("a tab that joins another window takes that window's room for the tab sidebar", () => {
-	const output = run(
-		"sidebar-joins",
-		[
-			placement(),
-			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
-		],
-		`
+sidebar.test(
+	"a tab that joins another window takes that window's room for the tab sidebar",
+	`
 _ = NSApplication.shared
 var open = false
 func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
@@ -1063,17 +1050,14 @@ do {
     print("closed-while-1-tab-fills-the-display", Int(fills.frame.width))
 }
 `,
-		"",
-		sidebarNeighbors,
-	);
-	expect(output).toEqual([
+	[
 		"wide-joins-normal 700",
 		"normal-joins-wide whole width",
 		"merged-and-the-first-in-front 700",
 		"dragged-out-again 700 700",
 		"closed-while-1-tab-fills-the-display 700",
-	]);
-}, 300_000);
+	],
+);
 
 /** What the shipped open, restore, undo and drag-out code names around a window. */
 const launchNeighbors = () =>
@@ -1661,7 +1645,7 @@ func rounds(_ name: String, _ mask: NSWindow.StyleMask, _ change: (TerminalWindo
         while window.frame.width != firstDisplay.frame.width, Date() < end { RunLoop.main.run(until: Date() + 0.01) }
         let filled = window.frame.width == firstDisplay.frame.width
         style.exit()
-        RunLoop.main.run(until: Date() + 0.05)
+        for _ in 1...5 { RunLoop.main.run(until: Date() + 0.01) }
         let frame = window.frame
         print(name, filled, frame == first ? "same" : [frame.minX - first.minX, frame.minY - first.minY, frame.width - first.width, frame.height - first.height])
     }
@@ -1790,7 +1774,7 @@ final class Window: QuickTerminalWindow {
     override var isVisible: Bool { shown }
 }
 let content = NSRect(x: 0, y: 0, width: 80, height: 60)
-func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+func turn() { for _ in 1...5 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
 func make(_ position: QuickTerminalPosition) -> (QuickTerminalController, Window) {
     let window = Window(contentRect: content, styleMask: [.borderless], backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
@@ -1905,7 +1889,7 @@ slideOrder.test(
 	"the Quick Terminal has its color before it slides in",
 	`
 Controller().animateWindowIn(window: NSWindow(laptop.frame), from: QuickTerminalPosition(), on: laptop)
-RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+for _ in 1...5 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
 `,
 	["color", "slide", "shown"],
 );
@@ -1936,7 +1920,7 @@ enum SlidingUtilityPanel {
         turn()
     }
 }
-func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+func turn() { for _ in 1...5 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
 final class HiddenDock { func hide() {} }
 final class SlidingWindow: NSWindow {
     enum Level { case popUpMenu, floating }
