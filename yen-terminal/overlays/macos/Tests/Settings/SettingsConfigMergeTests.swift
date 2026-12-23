@@ -306,7 +306,6 @@ struct SettingsConfigMergeTests {
         ("window-padding-x", "900", "50"),
         ("window-padding-y", "-4", "0"),
         ("window-padding-y", "2,4", "2"),
-        ("window-save-state", "never", "always"),
         ("background-image", "\"/Users/dev/Pictures/space bg.png\"", "\"/Users/dev/Pictures/space bg.png\""),
         ("theme", "\"Mixed Case Theme\"", "Mixed Case Theme"),
     ])
@@ -332,7 +331,7 @@ struct SettingsConfigMergeTests {
             "font-family = Menlo", "font-size = 20", "cursor-style = underline", "cursor-style-blink = false",
             "copy-on-select = false", "scrollbar = never", "notify-on-command-finish = always",
             "notify-on-command-finish-action = no-bell,notify", "notify-on-command-finish-after = 42s",
-            "background-opacity = 0.65", "window-padding-x = 17", "window-padding-y = 19", "window-save-state = always",
+            "background-opacity = 0.65", "window-padding-x = 17", "window-padding-y = 19",
             "background-image = \"/Users/dev/Pictures/bg.png\"", "background-image-fit = cover",
             "background-image-opacity = 1.0", "background-image-repeat = false", "theme = Custom Theme",
         ]
@@ -345,7 +344,7 @@ struct SettingsConfigMergeTests {
             "font-family = JetBrains Mono", "font-size = 13", "cursor-style = block", "cursor-style-blink = true",
             "copy-on-select = both", "scrollbar = system", "notify-on-command-finish = never",
             "notify-on-command-finish-action = bell,no-notify", "notify-on-command-finish-after = 5s",
-            "background-opacity = 1.00", "window-padding-x = 2", "window-padding-y = 2", "window-save-state = always",
+            "background-opacity = 1.00", "window-padding-x = 2", "window-padding-y = 2",
         ])
     }
 
@@ -377,6 +376,7 @@ struct SettingsConfigMergeTests {
         ("# hand-written\nfont-size = 13.5\nwindow-padding-x = 2,4\ncursor-style = block_hollow\nbackground-opacity = 0.93\n", 14),
         ("font-size = 12.5\nfont-size = 14.5", 15),
         ("theme = Nord\nbackground = #000000\npalette = 0=#111111", 13),
+        ("window-save-state = never", 13),
         ("background-image = /tmp/yen-no-such-image.png\nbackground-image-fit = contain\nbackground-image-opacity = 0.4", 13),
         ("shell-integration-features = cursor:blink, sudo\nshell-integration-features = no-title", 13),
         // The engine ends a line at a line feed only, so what follows another
@@ -385,20 +385,19 @@ struct SettingsConfigMergeTests {
             + "\n# \u{0B}font-size = 40\n# \u{0C}font-size = 40\n# \rfont-size = 40", 12),
     ])
     func anUnrelatedEditKeepsEveryOtherLine(contents: String, fontSize: Double) throws {
-        try withSettingsConfigFile("window-save-state = never\n" + contents) { file in
+        try withSettingsConfigFile(contents) { file in
             #expect(controller.fontSize == fontSize)
             controller.cursorBlink = false
             let saved = try String(contentsOf: file, encoding: .utf8)
-            // Restored windows need this one key, so every write sets it.
-            #expect(saved == "window-save-state = always\n" + contents + "\ncursor-style-blink = false")
+            #expect(saved == contents + "\ncursor-style-blink = false")
         }
     }
 
     @Test func editingASettingReplacesItsHandWrittenLines() throws {
-        try withSettingsConfigFile("window-save-state = always\nfont-size = 13.5\nwindow-padding-x = 2,4\nfont-size = 12.5") { file in
+        try withSettingsConfigFile("font-size = 13.5\nwindow-padding-x = 2,4\nfont-size = 12.5") { file in
             controller.fontSize = 16
             let saved = try String(contentsOf: file, encoding: .utf8)
-            #expect(saved == "window-save-state = always\nfont-size = 16\nwindow-padding-x = 2,4")
+            #expect(saved == "font-size = 16\nwindow-padding-x = 2,4")
         }
     }
 
