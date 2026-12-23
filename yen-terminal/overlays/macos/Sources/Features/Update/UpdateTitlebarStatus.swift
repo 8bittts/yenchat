@@ -96,6 +96,7 @@ struct UpdateTab: View {
     /// Sparkle's state, for the icon and its progress ring.
     @ObservedObject var model: UpdateViewModel
     let settings: UpdateSettingsModel
+    var height = WorkspaceTabStrip.trackHeight
 
     /// The tab title font, so the status reads at the same size as the tabs.
     static let titleFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
@@ -121,7 +122,7 @@ struct UpdateTab: View {
                     .frame(width: Self.textWidth(for: capsule.capsuleWidthText), alignment: .leading)
             }
             .padding(.horizontal, 10)
-            .frame(height: WorkspaceTabStrip.trackHeight)
+            .frame(height: height)
             .glassEffect(.regular, in: Capsule())
             .contentShape(Capsule())
         }
@@ -151,9 +152,13 @@ struct UpdateTab: View {
 struct UpdatePill: View {
     @ObservedObject var model: UpdateViewModel
 
+    /// A titlebar without tabs in it is 32 pt high, and the accessory keeps 5 pt
+    /// above the capsule. At the tabs' own height it would touch the tab bar below.
+    static let height: CGFloat = 22
+
     var body: some View {
         if let settings = AppDelegate.shared?.updateController.settingsModel {
-            UpdateTab(model: model, settings: settings)
+            UpdateTab(model: model, settings: settings, height: Self.height)
         }
     }
 }
