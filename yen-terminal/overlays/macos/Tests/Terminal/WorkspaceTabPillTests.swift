@@ -265,6 +265,32 @@ struct WorkspaceTabPillTests {
         #expect(text.midY - UpdatePill.height / 2 - titlebar.lowerBound >= 3, "The capsule reaches the tab bar")
     }
 
+    /// The change to and from full screen ends after its last layout pass, so the
+    /// capsule must follow the end itself.
+    @Test func theUpdateCapsuleLeavesForFullScreenAndComesBack() async throws {
+        let settings = try #require(AppDelegate.shared?.updateController.settingsModel)
+        defer { settings.show(.idle, item: nil) }
+        settings.show(.available, item: UpdateItemInfo(version: "2.001", date: nil, downloadBytes: nil, notes: nil))
+        let window = try makeTabs(["Atlas"], counts: [1])[0].window
+        defer { window.close() }
+        window.contentView = TerminalViewContainer(terminalContentView: NSView())
+        window.orderFront(nil)
+        func shown() -> Bool {
+            window.titlebarAccessoryViewControllers.contains { String(describing: type(of: $0.view)).contains("UpdateTab") }
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(shown())
+
+        window.yenNativeFullscreenTransitionPhase = .entering
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!shown(), "The capsule stays in a window that goes full screen")
+        window.yenNativeFullscreenTransitionPhase = .none
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(shown(), "The capsule does not come back after full screen")
+    }
+
     /// The bounds of what `view` draws darker or lighter than nothing.
     private func inkOfText(in view: NSView) throws -> NSRect {
         let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
