@@ -422,8 +422,12 @@ function expectedOf(
 	control: Control,
 	run: ControlRun,
 ): Record<string, string[]> | null {
-	if (!control.measured)
-		return run.expected === undefined ? control.expect : null;
+	if (!control.measured) {
+		if (run.expected !== undefined) return null;
+		if (control.staticVT && same(run.failed, control.staticVT))
+			return control.staticVT;
+		return control.expect;
+	}
 	const lines = run.expected?.fingerprints;
 	if (!lines || Object.keys(run.expected ?? {}).length !== 1) return null;
 	const kinds = MEASURED_CLASSES.map(([kind]) => kind);

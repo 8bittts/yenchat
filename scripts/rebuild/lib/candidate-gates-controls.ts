@@ -32,6 +32,7 @@ export interface Control {
 	apply: (dir: string, ctx: GateContext) => string | undefined;
 	/** The reasons each failing gate must give, and no other; empty for a measured control. */
 	expect: Record<string, string[]>;
+	staticVT?: Record<string, string[]>;
 	/**
 	 * For a control that puts back an executable as it was built: that file.
 	 * The run measures its reasons from the built file (`unstrippedFingerprints`)
@@ -405,6 +406,11 @@ const BUNDLE_CONTROLS: Omit<Control, "kind" | "subject">[] = [
 		expect: {
 			"linked-engines": [
 				`${APP_FILE}: two engines in one executable: internal-framework, release-dynamic`,
+			],
+		},
+		staticVT: {
+			"linked-engines": [
+				`${APP_FILE}: two engines in one executable: release-static, release-dynamic`,
 			],
 		},
 	},

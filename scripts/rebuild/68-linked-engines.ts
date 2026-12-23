@@ -16,9 +16,10 @@
 
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { machoFiles } from "./lib/build-maps";
 import { setRows } from "./lib/exit-data";
-import { argValue, mustRun, REPO_ROOT } from "./lib/host";
+import { mustRun, REPO_ROOT } from "./lib/host";
 import {
 	embedderNames,
 	type FileFacts,
@@ -61,10 +62,18 @@ function walk(root: string, dir = ""): string[] {
 }
 
 /** The build that a Mach-O file is of. */
+export function arm64UUID(output: string): string {
+	const uuid =
+		/^UUID: ([0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}) \(arm64\) /.exec(
+			output,
+		)?.[1];
+	if (!uuid || !/[1-9A-F]/.test(uuid) || output.trimEnd().includes("\n"))
+		throw new Error("expected one arm64 UUID for the app executable");
+	return uuid;
+}
+
 const uuidOf = (path: string): string =>
-	/UUID: (\S+)/.exec(
-		mustRun("dwarfdump", ["--uuid", "--arch=arm64", path]),
-	)?.[1] ?? "none";
+	arm64UUID(mustRun("dwarfdump", ["--uuid", "--arch=arm64", path]));
 
 /** The facts of one Mach-O file, read from its arm64 slice; `named` is the same file with its names. */
 function factsOf(
@@ -105,17 +114,28 @@ function bundleFacts(app: string, built: string): FileFacts[] {
 }
 
 function main(): void {
-	const app = argValue("--bundle");
-	if (!app) throw new Error("--bundle <App.app> is required");
-	const built = argValue("--built") ?? app;
-	const verdicts = judge(bundleFacts(app, built), surfaces());
+	const { values } = parseArgs({
+		args: process.argv.slice(2),
+		options: {
+			bundle: { type: "string", multiple: true },
+			built: { type: "string", multiple: true },
+		},
+	});
+	const [app] = values.bundle ?? [];
+	if (!app || values.bundle?.length !== 1)
+		throw new Error("expected one --bundle <App.app>");
+	if (values.built && (values.built.length !== 1 || !values.built[0]))
+		throw new Error("expected one --built <App.app> when supplied");
+	const built = values.built?.[0] ?? app;
+	const files = bundleFacts(app, built);
+	const verdicts = judge(files, surfaces());
 	const found = verdicts.flatMap((v) =>
 		v.problems.map((p) => `${v.path}: ${p}`),
 	);
 	for (const p of found) console.error(`FAIL ${p}`);
 	for (const v of verdicts)
 		console.log(`${v.path}\t${v.role}\t${v.families.join(",") || "-"}`);
-	const receipt = `files=${verdicts.length} problems=${found.length}`;
+	const receipt = `files=${files.length} problems=${found.length}`;
 	if (found.length > 0) {
 		console.error(`FAIL|linked-engines|${receipt}`);
 		process.exit(1);

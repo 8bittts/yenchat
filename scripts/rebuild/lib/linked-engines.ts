@@ -160,6 +160,8 @@ function fileProblems(c: Classified, role: Role): string[] {
 		out.push(`two engines in one executable: ${c.families.join(", ")}`);
 	if (c.private_imports.length > 0)
 		out.push(`private import: ${c.private_imports.join(", ")}`);
+	if (role === "app-main" && c.families.includes("zig-module"))
+		out.push("missing engine API symbols");
 	if (role !== "other" && count === 0) out.push("missing engine");
 	if (role === "other" && count > 0)
 		out.push(
@@ -170,7 +172,6 @@ function fileProblems(c: Classified, role: Role): string[] {
 
 /** Judge every file; the bundle passes when no verdict has a problem. */
 export function judge(files: FileFacts[], s: Surfaces): Verdict[] {
-	const mains = files.filter((f) => f.role === "app-main");
 	const verdicts = files.map((f) => {
 		const c = classify(f, s);
 		return {
@@ -180,13 +181,19 @@ export function judge(files: FileFacts[], s: Surfaces): Verdict[] {
 			problems: fileProblems(c, f.role),
 		};
 	});
-	if (mains.length !== 1) {
-		verdicts.push({
-			path: "(bundle)",
-			role: "app-main",
-			families: [],
-			problems: [`expected one app main executable, found ${mains.length}`],
-		});
+	for (const [role, label] of [
+		["app-main", "app main"],
+		["separate-process", "zmx"],
+	] as const) {
+		const count = files.filter((file) => file.role === role).length;
+		if (count !== 1) {
+			verdicts.push({
+				path: "(bundle)",
+				role,
+				families: [],
+				problems: [`expected one ${label} executable, found ${count}`],
+			});
+		}
 	}
 	return verdicts;
 }
