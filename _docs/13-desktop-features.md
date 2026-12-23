@@ -377,7 +377,7 @@ The fullscreen rail uses the available window width and does not write the windo
   A saved frame carries its room, so a launch, a new window or an undone close adds none, and closing the sidebar still gives back what was taken.
   Two saves hold it: `NSWindowLastPosition` for each window YEN opens, and `TerminalRestorableState` for each window macOS brings back; YEN never applies `NSWindowLastPosition` to a window macOS brings back.
 - `TerminalViewContainer` installs the docked host before publishing state, coalesces activation to the next run-loop turn, adjusts the window frame through `DockedSidebarGeometry`, and tears down the model and timer with the host.
-- The list scrolls to the selected tab when the sidebar appears and when the selection changes; a refresh leaves it where the user scrolled it.
+- The list scrolls to the selected tab when the sidebar appears, when the selection changes and when that tab moves; a refresh, or a tab that opens or closes elsewhere, leaves it where the user scrolled it.
 - Rows switch on single click; rename uses the inline editor when docked and the native title editor when floating (the panel stays non-key).
   A no-op edit must not pin the current title as an override, and Escape yields to an active field first.
 - Metadata shows cwd and git only for trusted paths (symlinks canonicalized) and live status only from real progress, recent build notifications (see Build Notification Stream) or bell attention.

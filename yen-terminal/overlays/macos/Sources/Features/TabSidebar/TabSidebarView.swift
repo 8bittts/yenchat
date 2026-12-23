@@ -109,9 +109,10 @@ struct TabSidebarView<Model: TabSidebarDataSource>: View {
 				}
 				// A margin of the list, not of its content, so a row it scrolls to keeps it.
 				.contentMargins(.vertical, Self.listMargin, for: .scrollContent)
-				// Only a new selection moves the list, so a refresh leaves it where a person scrolled it.
-				.onChange(of: model.tabs.first(where: \.isSelected)?.id, initial: true) { _, selected in
-					if let selected { proxy.scrollTo(selected) }
+				.onChange(of: SelectedTabPlace(in: model.tabs), initial: true) { old, new in
+					// A tab that opens or closes elsewhere leaves the list where a person scrolled it.
+					guard let new, old?.id != new.id || old?.tabCount == new.tabCount else { return }
+					proxy.scrollTo(new.id)
 				}
 			}
 
@@ -139,6 +140,19 @@ struct TabSidebarView<Model: TabSidebarDataSource>: View {
 			bodyPadding: bodyPadding,
 			newTab: model.newTab
 		)
+	}
+}
+
+private struct SelectedTabPlace: Equatable {
+	let id: TabSidebarItem.ID
+	let index: Int
+	let tabCount: Int
+
+	init?(in tabs: [TabSidebarItem]) {
+		guard let index = tabs.firstIndex(where: \.isSelected) else { return nil }
+		id = tabs[index].id
+		self.index = index
+		tabCount = tabs.count
 	}
 }
 
