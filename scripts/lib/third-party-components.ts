@@ -83,8 +83,9 @@ function zonDependencies(text: string): Map<string, string> {
 export function engineDependencyKeys(repoRoot: string): Set<string> {
 	const engine = join(repoRoot, ENGINE_DIR);
 	const files = ["build.zig.zon"];
-	for (const name of readdirSync(join(engine, "pkg"))) {
-		files.push(`pkg/${name}/build.zig.zon`);
+	const packages = readdirSync(join(engine, "pkg"), { withFileTypes: true });
+	for (const entry of packages) {
+		if (entry.isDirectory()) files.push(`pkg/${entry.name}/build.zig.zon`);
 	}
 	const keys = new Set<string>();
 	for (const file of files) {
