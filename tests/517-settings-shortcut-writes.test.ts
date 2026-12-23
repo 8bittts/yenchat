@@ -50,6 +50,9 @@ try MainActor.assumeIsolated {
             for entry in KeybindRegistry.defaults where entry.isEditable {
                 print("\\(entry.action)\\t\\(entry.defaultTrigger.configString)")
             }
+        case "keys":
+            let entry = store.entries.first { $0.action == parts[1] }!
+            print("keys\\t\\(entry.hasKeys ? entry.currentTrigger.configString : "none")")
         case "record":
             guard store.update(stableId: id(parts[1]), trigger: KeybindRegistry.parseTrigger(parts[2])!) == .recorded
             else { fatalError(step) }
@@ -110,13 +113,23 @@ beforeAll(() => {
 }, 300_000);
 
 let next = 0;
-/** Runs the steps on a config file and returns the file. */
-function drive(config: string, ...steps: string[]): string {
+function run(config: string, steps: string[]) {
 	const path = join(root, `config-${next++}.yen`);
 	writeFileSync(path, config);
 	const ran = spawnSync(binary, [path, ...steps], { encoding: "utf8" });
 	expect(ran.status, ran.stderr).toBe(0);
-	return readFileSync(path, "utf8");
+	return { file: readFileSync(path, "utf8"), printed: ran.stdout };
+}
+
+/** Runs the steps on a config file and returns the file. */
+function drive(config: string, ...steps: string[]): string {
+	return run(config, steps).file;
+}
+
+/** The keys the row of `action` shows after the steps, or "none". */
+function shownKeys(action: string, config: string, ...steps: string[]): string {
+	const { printed } = run(config, [...steps, `keys ${action}`]);
+	return /^keys\t(.+)$/m.exec(printed)?.[1] ?? "no row";
 }
 
 /** Key names the engine still accepts for another key. */
@@ -395,6 +408,77 @@ describe("a Settings write and the shortcut lines", () => {
 			"save",
 		);
 		expect(saved).toBe("# mine\nkeybind = ctrl+x=ignore");
+	});
+
+	describe("a default shortcut that a line of the file unbinds", () => {
+		const unbound = "keybind = super+t=unbind";
+
+		test("shows keys as long as the engine still runs its action with them", () => {
+			for (const [action, ...lines] of [
+				["new_tab", "super+t=unbind"],
+				["new_tab", "cmd+t=unbind", "super+t=new_tab"],
+				["new_tab", "super+t=unbind", "super+t=new_window"],
+				["goto_tab:1", "cmd+1=unbind"],
+				["goto_tab:1", "super+digit_1=unbind"],
+				["goto_tab:1", "super+1=unbind", "super+digit_1=unbind"],
+				["toggle_quick_terminal", "ctrl+`=unbind"],
+				["toggle_quick_terminal", "ctrl+backquote=unbind"],
+				["increase_font_size:1", "super+equal=unbind"],
+				["increase_font_size:1", "super+==unbind"],
+			]) {
+				const config = lines.map((line) => `keybind = ${line}`).join("\n");
+				const row = editableRows().find((r) => r.action === action);
+				if (!action || !row) throw new Error(`no row for ${action}`);
+				const names = [
+					trigger(row.spelled),
+					trigger(row.spelled).replace(/\+(\d)$/, "+<digit_$1>"),
+				];
+				// The model reads `super` only, and the engine takes `cmd` for it.
+				const bound = bindings(config.replaceAll("cmd+", "super+"));
+				const works = names.some((name) => bound.get(name) === bare(action));
+				expect(shownKeys(action, config, "open"), config).toBe(
+					works ? row.spelled : "none",
+				);
+			}
+		});
+
+		test("comes back when every shortcut is restored", () => {
+			const steps = ["open", "restore", "save"];
+			expect(triggers(drive(unbound, ...steps), "new_tab")).toEqual([
+				"super+t",
+			]);
+			expect(shownKeys("new_tab", unbound, ...steps, "open")).toBe("super+t");
+			const digits = "keybind = super+1=unbind\nkeybind = super+digit_1=unbind";
+			expect(drive(digits, ...steps)).toBe("");
+		});
+
+		test("comes back when the row is recorded and reset before a save", () => {
+			const steps = ["record new_tab super+t", "reset new_tab", "save"];
+			expect(triggers(drive(unbound, "open", ...steps), "new_tab")).toEqual([
+				"super+t",
+			]);
+		});
+
+		test("stays unbound when another shortcut changes", () => {
+			const saved = drive(unbound, "open", "record new_window super+u", "save");
+			expect(triggers(saved, "new_tab"), saved).toEqual([]);
+		});
+
+		test("can go to another action without a false duplicate", () => {
+			const steps = ["open", "record new_window super+t", "save", "open"];
+			expect(shownKeys("new_window", unbound, ...steps)).toBe("super+t");
+			expect(shownKeys("new_tab", unbound, ...steps)).toBe("none");
+		});
+
+		test("shows its keys when the any-app switch binds them again", () => {
+			const action = "toggle_quick_terminal";
+			const config = "keybind = ctrl+backquote=unbind";
+			const steps = ["open", `global ${action} on`];
+			expect(shownKeys(action, config, ...steps)).toBe("ctrl+backquote");
+			expect(shownKeys(action, config, ...steps, "save", "open")).toBe(
+				"ctrl+backquote",
+			);
+		});
 	});
 
 	test("the Quick Terminal prefix is written and removed", () => {
