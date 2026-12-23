@@ -848,6 +848,32 @@ class PaletteCopy {
 	}
 }
 
+test("Settings opens once, and a second look keeps it open", async () => {
+	// The menu item closes an open window, as the app's shortcut does.
+	expect(
+		read("yen-terminal/overlays/macos/Sources/App/AppDelegate+Settings.swift"),
+	).toContain("toggleVisibility()");
+	let title = "";
+	const copy = {
+		ax: () => undefined,
+		item: () => {
+			title = title ? "" : "Shortcuts";
+		},
+		press: async (_role: string, pane: string) => {
+			title = pane.slice(1);
+		},
+		settingsTitle: Copy.prototype.settingsTitle,
+		status: () => ({ visible: [0, 0, 1800, 1130] }),
+		windows: () => (title ? [{ title }] : []),
+	};
+	const settings = (pane: string) =>
+		Copy.prototype.settings.call(copy as unknown as Copy, pane);
+	await settings("Shortcuts");
+	expect(title).toBe("Shortcuts");
+	await settings("Appearance");
+	expect(title).toBe("Appearance");
+});
+
 describe("the choice of a Hosts row in the palette", () => {
 	const loading = {
 		label: "Hosts: Loop Mac, Loading sessions",

@@ -782,8 +782,9 @@ export class Copy implements Host {
 
 	/** Open Settings, tall enough that the lazy form builds every row. */
 	async settings(pane?: string): Promise<void> {
-		this.item(APP_MENU, "Settings…");
 		const title = () => this.settingsTitle();
+		// The item closes a window that is open.
+		if (title() === "") this.item(APP_MENU, "Settings…");
 		if (!(await waitFor(() => title() !== "", 6000, 150)))
 			throw new Error("Settings did not open");
 		const [x, y, , h] = this.status().visible;
