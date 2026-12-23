@@ -143,6 +143,23 @@ describe("CLI diagnostics contract", () => {
 		expect(readlinkSync(configFile)).toBe(kept);
 	});
 
+	test("fix keeps a line whose bytes are not text", () => {
+		const { configFile, run } = sandbox("");
+		const line = Buffer.from([0x23, 0x20, 0xff, 0x0a]);
+		writeFileSync(
+			configFile,
+			Buffer.concat([
+				Buffer.from("font-size = 14\n"),
+				line,
+				Buffer.from("cli: stale-wrapper\ntheme = yen\n"),
+			]),
+		);
+		expect(run(["--fix"], { LANG: "en_US.UTF-8" }).status).toBe(0);
+		expect(readFileSync(configFile).toString("latin1")).toBe(
+			"font-size = 14\n# \u00ff\ntheme = yen\n",
+		);
+	});
+
 	test("without --fix an invalid config entry is named and nothing is written", () => {
 		const text = "font-size = 14\ncli: stale-wrapper\n";
 		const { config, configFiles, run } = sandbox(text);

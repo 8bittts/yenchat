@@ -2204,3 +2204,45 @@ say("quick-terminal", .tabs, borderless)
 		"quick-terminal false",
 	],
 );
+
+launches.test(
+	"undo of a closed window gives the sidebar's room back whichever tab is in front",
+	`${launchSteps}
+func undo(_ name: String, front: Int) {
+    let first = fresh(NSRect(x: 500, y: 200, width: 700, height: 500), sidebar: true)
+    let tabs = Tabs()
+    (tabs.all, tabs.front, tabs.frame) = ([first], first, first.frame)
+    first.tabs = tabs
+    let tab = create()
+    first.addTabbedWindowSafely(tab.window!, ordered: .above)
+    tab.showWindow(nil)
+    turn()
+    let wide = Int(tabs.frame!.width)
+    var states = app.map { $0.undoState! }
+    for index in states.indices { states[index].tabGroup = nil }
+    // Another window stays, and the user hides the sidebar there.
+    for window in windows { window.shown = false; window.contentView = nil }
+    app = []
+    _ = newWindow()
+    sidebar(false)
+    let back = states.map { state in
+        let controller = create()
+        DispatchQueue.main.async { controller.finishUndoneWindow(state) }
+        return controller
+    }
+    DispatchQueue.main.async {
+        let shared = Tabs(), first = back[0].window as! TerminalWindow
+        (shared.all, shared.front, shared.frame) = ([first], first, first.frame)
+        first.tabs = shared
+        for next in back.dropFirst() { first.addTabbedWindowSafely(next.window!, ordered: .above) }
+        shared.front = back[front].window
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: back[front].window)
+    }
+    turn()
+    print(name, wide, Int(back[0].window!.frame.width))
+}
+undo("front-1", front: 0)
+undo("front-2", front: 1)
+`,
+	["front-1 1000 700", "front-2 1000 700"],
+);
