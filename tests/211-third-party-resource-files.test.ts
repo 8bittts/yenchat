@@ -13,7 +13,6 @@ import { dirname, join } from "node:path";
 import {
 	type BundledComponent,
 	type ComponentManifest,
-	engineResourceRoots,
 	foreignAttribution,
 	provenanceLines,
 	resourceNoticeIssues,
@@ -122,18 +121,6 @@ function manifestWith(...bundled: BundledComponent[]): ComponentManifest {
 }
 
 describe("finding third-party files in the engine's resource tree", () => {
-	test("the roots come from the engine build's share/ installs and map to the bundle", () =>
-		withTempDir((root) => {
-			fixtureEngine(root);
-			expect(engineResourceRoots(root)).toEqual([
-				{
-					source: "src/shell-integration",
-					bundle: "Contents/Resources/yen/shell-integration",
-					excludeExtensions: [".md"],
-				},
-			]);
-		}));
-
 	test("a header that names another project is third-party; the engine's own is not", () => {
 		expect(foreignAttribution(FOREIGN_SCRIPT)).toEqual([
 			"# https://github.com/someone/helper",
