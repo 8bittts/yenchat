@@ -17,7 +17,12 @@ import { basename, join } from "node:path";
 import { run } from "./host";
 import { pause, waitFor } from "./interrupt";
 import { PANES, SIDEBAR_OFF } from "./person-checks";
-import { APP_MENU, type AxWindow, type Copy } from "./person-copy";
+import {
+	APP_MENU,
+	type AxWindow,
+	type Copy,
+	type Element,
+} from "./person-copy";
 import type { Notes, Steps } from "./person-run";
 import { procInfo } from "./run-guard-proc";
 
@@ -355,6 +360,17 @@ function layout(copy: Copy): string {
 	return `${count(windows, "window")}: ${tabs.sort().join(", ")}; frames ${frames.sort().join(" ")}`;
 }
 
+/** The longest text in line with the notice's button: what the notice says, and where. */
+function noticeMessage(copy: Copy, button: Frame) {
+	const words = (e: Element) => e.value || e.label;
+	const message = copy
+		.tree("AXStaticText")
+		.filter((e) => Math.abs(e.frame[1] - button[1]) < 24)
+		.sort((a, b) => words(b).length - words(a).length)[0];
+	if (!message) throw new Error("the notice has no text");
+	return { text: words(message), frame: message.frame };
+}
+
 const settingsEffects: Steps = async (notes) => {
 	const copy = theCopy();
 	copy.config();
@@ -396,15 +412,9 @@ const settingsEffects: Steps = async (notes) => {
 			});
 			const at = shown()?.frame;
 			if (!at) throw new Error("no notice opened");
-			const text = copy
-				.tree("AXStaticText")
-				.filter((e) => Math.abs(e.frame[1] - at[1]) < 24)
-				.map((e) => e.value || e.label)
-				.sort((a, b) => b.length - a.length)[0];
-			notes.see("notice.text", text ?? "");
-			const same = said.some(
-				(s) => text && (s.includes(text) || text.includes(s)),
-			);
+			const { text, frame } = noticeMessage(copy, at);
+			notes.see("notice.text", text);
+			const same = said.some((s) => s.includes(text) || text.includes(s));
 			notes.see(
 				"notice.said",
 				same ? "the same text" : said.join("; ") || "nothing",
@@ -414,8 +424,9 @@ const settingsEffects: Steps = async (notes) => {
 				.find((w) => w.title === copy.settingsTitle());
 			if (!settings) throw new Error("Settings closed");
 			const png = copy.shot(copy.windowId(settings.frame), "notice");
-			const [x, , w] = settings.frame;
-			const strip: Frame = [x, at[1] - 6, w * 0.1, at[3] + 12];
+			// The symbol stands in front of the message, on its first line.
+			const [x, y] = frame;
+			const strip: Frame = [x - 28, y - 4, 26, at[3] + 8];
 			notes.see("notice.warm", lookAt(copy, png, settings.frame, strip).warm);
 			await pause(8000);
 			notes.see("notice.stays", `${shown() ? "shown" : "gone"} after 8 s`);
