@@ -576,7 +576,8 @@ NESTED_IDS
             if [ -z "$EXPECTED_MAIN_VERSION" ]; then
                 fail "Invalid release version format in version.json: $VERSION"
             fi
-            MAIN_VERSION_LINE=$("$MAIN_BINARY" +version 2>/dev/null | sed -n '1p')
+            # A program that macOS refuses to start gives no line, which fails below.
+            MAIN_VERSION_LINE=$("$MAIN_BINARY" +version 2>/dev/null | sed -n '1p') || true
             MAIN_VERSION=$(echo "$MAIN_VERSION_LINE" | awk '{print $2}')
             [ -z "$MAIN_VERSION" ] && fail "Could not parse main binary version from '+version' output"
             [ "$MAIN_VERSION" != "$EXPECTED_MAIN_VERSION" ] && \

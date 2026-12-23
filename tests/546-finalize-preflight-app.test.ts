@@ -204,6 +204,14 @@ describe("the first finalize phase", () => {
 		refused("ERROR: other code");
 	});
 
+	test("refuses an app for an older macOS than YEN requires", () => {
+		put(
+			"scripts/lib/verify-macos-floor.sh",
+			"echo 'ERROR: wrong floor'; exit 1\n",
+		);
+		refused("ERROR: wrong floor");
+	});
+
 	test("refuses an app that holds a file nobody decided to ship", () => {
 		put(`${APP}/Contents/Resources/stray`, "x\n");
 		refused("unlisted entry: Contents/Resources/stray");

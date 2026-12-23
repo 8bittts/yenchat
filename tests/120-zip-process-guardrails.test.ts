@@ -236,7 +236,8 @@ describe("05-detect-failures.sh", () => {
 	test("refuses an app with an Intel part or for an older macOS", () => {
 		put("YEN.app/Contents/Info.plist", '<plist version="1.0"><dict/></plist>');
 		put("YEN.app/Contents/MacOS/yen", "");
-		put("yen.c", "int main(void) { return 0; }\n");
+		// The gate must still report when the program gives no version.
+		put("yen.c", "int main(void) { return 1; }\n");
 		const targets = ["arm64", "x86_64"].flatMap((arch) => ["-arch", arch]);
 		const built = run([
 			"clang",
@@ -261,6 +262,8 @@ describe("05-detect-failures.sh", () => {
 		expect(out).toContain(
 			"Packaged executable architecture, platform, or macOS deployment target is invalid",
 		);
+		expect(out).toContain("Could not parse main binary version");
+		expect(out).toContain("RECEIPT gate=05-detect-failures");
 		expect(status).not.toBe(0);
 	});
 });
