@@ -423,7 +423,7 @@ const quitAndRestore: Steps = async (notes) => {
 	await notes.row("ESS-remote-pane-restore", async () => {
 		peer.down();
 		const from = Date.now();
-		await open(copy, peer, { restore: true });
+		await open(copy, peer, { restore: true, noPrompt: true });
 		const retries = () => attachCommand(copy).includes("--retry-unreachable");
 		await waitFor(retries, 8000, 300);
 		notes.see("restore.command", attachCommand(copy));

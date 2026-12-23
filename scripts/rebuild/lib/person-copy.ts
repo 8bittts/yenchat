@@ -191,6 +191,8 @@ export interface LaunchOptions {
 	env?: Record<string, string>;
 	/** Start with no window to wait for. */
 	windowless?: boolean;
+	/** The pane that has the keyboard shows no prompt yet, as a remote one whose Mac is away. */
+	noPrompt?: boolean;
 	/** Leave out the fixture's cache folder; the copy then uses the one in the fixture's HOME, as a person's YEN does. */
 	homeCache?: boolean;
 }
@@ -465,7 +467,7 @@ export class Copy implements Host {
 		if (options.windowless) return;
 		if (!(await waitFor(() => this.terminals().length > 0, 15_000, 200)))
 			throw new Error("the copy opened no terminal window");
-		if (this.build.events) await this.ready();
+		if (this.build.events && !options.noPrompt) await this.ready();
 	}
 
 	/** Quit as a person's Command + Q would, by pid; a signal only when that fails. */

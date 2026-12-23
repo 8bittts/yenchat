@@ -156,7 +156,8 @@ describe("the driver acts only on the copy", () => {
 			status: () => ({}),
 			running: () => [7, 8],
 		};
-		const close = () => Copy.prototype.tell.call(copy, "close window (window 1)");
+		const close = () =>
+			Copy.prototype.tell.call(copy, "close window (window 1)");
 		expect(close).toThrow("PATH-TELL");
 	});
 
