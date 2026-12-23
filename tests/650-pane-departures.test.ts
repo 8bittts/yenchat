@@ -40,6 +40,7 @@ enum YEN {
         var command: String?
     }
 }
+func isRunningUnderXCTest() -> Bool { false }
 class BaseTerminalController: NSWindowController {
     struct Pane { let id: UUID }
     var surfaceTree: [Pane] = []

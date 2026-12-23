@@ -69,6 +69,7 @@ struct SplitTree<Pane: AnyObject>: Sequence {
     func contains(_ pane: Pane) -> Bool { panes.contains { $0 === pane } }
     func makeIterator() -> IndexingIterator<[Pane]> { panes.makeIterator() }
 }
+func isRunningUnderXCTest() -> Bool { false }
 class BaseTerminalController: NSWindowController { var surfaceTree = SplitTree<YEN.SurfaceView>() }
 enum RemotePanes {
     static func prepare(_ config: inout YEN.SurfaceConfiguration, paneID: UUID) {}
