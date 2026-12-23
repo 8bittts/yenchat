@@ -31,21 +31,22 @@ struct SettingsConfigMergeTests {
             "  keybind = global:ctrl+backquote=toggle_visual_bell  ",
             "keybind = ctrl+x=do_the_thing",
         ]
-        // A key table, a key sequence and an unbind are not a remap that Settings wrote.
+        // A key table and a key sequence are not a remap that Settings wrote.
         let ofTheAction = [
-            "keybind = super+d=unbind",
             "keybind = work/super+d=new_split:right",
             "keybind = super+d>n=new_split:right",
         ]
+        let unbind = ["keybind = super+d=unbind"]
         let defaults = KeybindRegistry.defaults
-        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: others + ofTheAction, entries: defaults)
+        // Every default comes back, so the line that unbinds one goes.
+        #expect(KeybindConfigMerger.mergingKeybindOverrides(into: others + unbind + ofTheAction, entries: defaults)
             == others + ofTheAction)
 
         let remapped = KeybindConfigMerger.mergingKeybindOverrides(
-            into: others + ofTheAction,
+            into: others + unbind + ofTheAction,
             entries: try shortcuts("new_split:right", trigger: "super+y")
         )
-        #expect(remapped == others + ["keybind = super+d=unbind", "keybind = super+y=new_split:right"])
+        #expect(remapped == others + unbind + ["keybind = super+y=new_split:right"])
         #expect(KeybindConfigMerger.mergingKeybindOverrides(into: remapped, entries: defaults) == others)
     }
 

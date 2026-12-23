@@ -34,6 +34,8 @@ enum KeybindConfigMerger {
             $0.isUserOverride && KeybindRegistry.validationError(for: $0.currentTrigger) == nil
         }
         let overriddenActions = Set(overriddenEntries.map { $0.action })
+        // The panel put these back on their default keys, so a line that unbinds those goes.
+        let restoredActions = Set(changedEntries.filter { $0.hasKeys && !$0.isUserOverride }.map(\.action))
         // Settings owns every `global:` line with simple trigger syntax for an editable
         // action, at any trigger, and writes it again from `isGlobal`. loadKeybinds ORs a
         // user's own prefix into `isGlobal`, so a hand-written line survives an unrelated
@@ -109,6 +111,7 @@ enum KeybindConfigMerger {
                 if let affectedActions = defaultTriggerToEditableActions[parsedTrigger.configString],
                    affectedActions.contains(where: {
                        overriddenActions.contains($0) || existingManagedSimpleActions.contains($0)
+                           || restoredActions.contains($0)
                    }) {
                     return false
                 }

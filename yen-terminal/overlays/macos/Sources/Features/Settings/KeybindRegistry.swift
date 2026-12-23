@@ -605,6 +605,18 @@ enum KeybindRegistry {
         return (true, String(trimmed.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces))
     }
 
+    /// The canonical spelling of the one trigger that the engine reads from `written`. Nil when
+    /// that is the other kind of key: `=` is a character and `equal` is a physical key.
+    static func engineTriggerName(_ written: String) -> String? {
+        let name = splitGlobalPrefix(written).remainder
+        guard let trigger = parseTrigger(name) else { return nil }
+        if name.contains("digit_") { return trigger.physicalDigitConfigString }
+        func isCharacter(_ name: String) -> Bool {
+            name.hasSuffix("+") || name.split(separator: "+").last?.count == 1
+        }
+        return isCharacter(name) == isCharacter(trigger.configString) ? trigger.configString : nil
+    }
+
     /// Parse a trigger string like "super+shift+d" into a KeyTrigger.
     static func parseTrigger(_ str: String) -> KeyTrigger? {
         let normalizedInput = str.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

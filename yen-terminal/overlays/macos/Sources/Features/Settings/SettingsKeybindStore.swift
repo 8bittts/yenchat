@@ -125,8 +125,13 @@ final class SettingsKeybindStore {
 
         // Collect all keybind = ... lines
         var userOverrides: [(trigger: KeyTrigger, action: String, isGlobal: Bool)] = []
+        var engineLines: [(trigger: String, action: String)] = []
         for line in ManagedConfigDocument.lines(of: contents) {
             guard let entry = ManagedConfigDocument.entry(from: line), entry.key == "keybind" else { continue }
+            if let written = KeybindConfigMerger.splitKeybindValue(entry.value),
+               let trigger = KeybindRegistry.engineTriggerName(written.trigger) {
+                engineLines.append((trigger, written.action))
+            }
             if let parsed = KeybindRegistry.parseConfigLine(entry.value) {
                 userOverrides.append(parsed)
             }
@@ -154,11 +159,17 @@ final class SettingsKeybindStore {
             // If no editable candidate, the line is preserved in config but not applied to any entry
         }
 
-        // As in the engine, the last line about the keys decides.
+        // As in the engine, the last line decides. One that gives the keys to another action
+        // does not bring back a shortcut that the file unbinds.
         for index in loaded.indices
         where loaded[index].isEditable && loaded[index].currentTrigger == loaded[index].defaultTrigger {
-            let last = userOverrides.last { $0.trigger == loaded[index].defaultTrigger }
-            loaded[index].hasKeys = last?.action != "unbind"
+            let shortcut = loaded[index]
+            let triggers = [shortcut.defaultTrigger.configString, shortcut.defaultTrigger.physicalDigitConfigString]
+            loaded[index].hasKeys = triggers.compactMap { $0 }.contains { trigger in
+                engineLines.last {
+                    $0.trigger == trigger && ($0.action == "unbind" || $0.action == shortcut.action)
+                }?.action != "unbind"
+            }
         }
 
         YEN.logger.info("SettingsKeybindStore: loaded \(userOverrides.count) keybind override(s) from config.yen")
@@ -239,6 +250,7 @@ final class SettingsKeybindStore {
         for index in entries.indices
         where entries[index].action == action && entries[index].isEditable && entries[index].isGlobal != isGlobal {
             entries[index].isGlobal = isGlobal
+            if isGlobal { entries[index].hasKeys = true }
             changed = true
         }
         if changed {

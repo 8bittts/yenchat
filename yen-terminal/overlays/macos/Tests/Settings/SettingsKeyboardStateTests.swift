@@ -79,6 +79,7 @@ struct SettingsKeyboardStateTests {
         ("keybind = super+t=unbind\nkeybind = super+t=new_tab", true),
         ("keybind = super+t=new_tab\nkeybind = super+t=unbind", false),
         ("keybind = super+t=unbind\nkeybind = super+y=new_tab", true),
+        ("keybind = super+t=unbind\nkeybind = super+t=new_window", false),
     ])
     func aShortcutTheUserRemovedShowsNoKeys(config: String, hasKeys: Bool) throws {
         let settings = try SettingsSandbox(config: config + "\n")
