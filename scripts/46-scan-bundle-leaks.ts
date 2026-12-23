@@ -207,32 +207,31 @@ export function encodingsFor(value: string): Encoding[] {
 	 * as its surrogate pair, so splitting by code point would build a needle
 	 * that never appears in real output.
 	 */
-	const codePoints = value.split("");
-	const unicodeEscaped = codePoints
-		.map((char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`)
-		.join("");
-	const hexEscaped = codePoints
-		.map((char) => `\\x${char.charCodeAt(0).toString(16).padStart(2, "0")}`)
-		.join("");
-	const decimalEntities = codePoints
-		.map((char) => `&#${char.charCodeAt(0)};`)
-		.join("");
-	const hexEntities = codePoints
-		.map((char) => `&#x${char.charCodeAt(0).toString(16)};`)
-		.join("");
-
-	for (const [label, needle] of [
-		["js-unicode", unicodeEscaped],
-		["js-hex", hexEscaped],
-		["html-entity-decimal", decimalEntities],
-		["html-entity-hex", hexEntities],
+	const units = value.split("").map((char) => char.charCodeAt(0));
+	const each = (write: (unit: number) => string) => units.map(write).join("");
+	encodings.push({
+		label: "html-entity-decimal",
+		needle: each((unit) => `&#${unit};`),
+	});
+	/* The digits may have either case, but `\U` and `\X` are no escapes. */
+	for (const [suffix, hex] of [
+		["", (unit: number) => unit.toString(16)],
+		["-upper", (unit: number) => unit.toString(16).toUpperCase()],
 	] as const) {
-		encodings.push({ label, needle });
-		/* Escape and entity hex digits are case-insensitive in practice. */
-		const uppercased = needle.toUpperCase();
-		if (uppercased !== needle) {
-			encodings.push({ label: `${label}-upper`, needle: uppercased });
-		}
+		encodings.push(
+			{
+				label: `js-unicode${suffix}`,
+				needle: each((unit) => `\\u${hex(unit).padStart(4, "0")}`),
+			},
+			{
+				label: `js-hex${suffix}`,
+				needle: each((unit) => `\\x${hex(unit).padStart(2, "0")}`),
+			},
+			{
+				label: `html-entity-hex${suffix}`,
+				needle: each((unit) => `&#x${hex(unit)};`),
+			},
+		);
 	}
 
 	return encodings.filter((encoding) => encoding.needle.length > 0);

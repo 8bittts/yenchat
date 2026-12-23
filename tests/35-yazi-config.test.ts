@@ -105,7 +105,11 @@ describe("the file browser's config", () => {
 	// Yazi ignores a section or a key it does not know, so a color goes missing
 	// without an error. These are the names of the preset theme in Yazi 26.9.1:
 	// strings -a <yazi> | grep -n '^\[mgr\]'
-	test("the theme uses only the names this Yazi reads", () => {
+	test.each([
+		"theme.toml",
+		"flavors/catppuccin-latte.yazi/flavor.toml",
+		"flavors/catppuccin-mocha.yazi/flavor.toml",
+	])("%s uses only the names this Yazi reads", (file) => {
 		const known: Record<string, string> = {
 			cmp: "border active inactive icon_file icon_folder icon_command",
 			confirm: "border title body list btn_yes btn_no btn_labels",
@@ -116,6 +120,7 @@ describe("the file browser's config", () => {
 			indicator: "parent current preview padding",
 			input: "border title value selected",
 			mgr: "cwd find_keyword find_position symlink_target marker_copied marker_cut marker_marked marker_selected marker_symbol count_copied count_cut count_selected border_symbol border_style syntect_theme",
+			mode: "normal_main normal_alt select_main select_alt unset_main unset_alt",
 			notify:
 				"title_info title_warn title_error icon_info icon_warn icon_error",
 			pick: "border active inactive",
@@ -126,7 +131,7 @@ describe("the file browser's config", () => {
 			tasks: "border title hovered",
 			which: "border cols mask cand rest desc separator separator_style",
 		};
-		const theme = parse("theme.toml");
+		const theme = parse(file);
 		const used = Object.entries(theme).flatMap(([section, values]) =>
 			Object.keys(values).map((key) => `${section}.${key}`),
 		);
