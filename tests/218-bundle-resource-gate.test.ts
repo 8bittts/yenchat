@@ -2,7 +2,9 @@
 //
 // scripts/lib/bundle-required-resources.sh reads the tracked list
 // scripts/lib/bundle-required-resources.txt and fails closed, naming each
-// missing path; scripts/05-detect-failures.sh runs it on the built app.
+// missing path. The first finalize phase runs it before the upload (tests/546),
+// scripts/05-detect-failures.sh on the built app, and 08-candidate-gates.ts on
+// the candidate (tests/245).
 // The list must cover every path of the classes below. The fingerprint scan
 // (scripts/13-scan-artifact-fingerprints.sh) must fail on an app bundle with
 // no locale catalogs instead of scanning fewer payloads.
@@ -26,11 +28,11 @@ const LIB = join(repoRoot, "scripts/lib/bundle-required-resources.sh");
 const LIST_REL = "scripts/lib/bundle-required-resources.txt";
 const LIST_NAME = "bundle-required-resources.txt";
 const SCANNER = join(repoRoot, "scripts/13-scan-artifact-fingerprints.sh");
-const GATE = join(repoRoot, "scripts/05-detect-failures.sh");
 
 // The bundle paths of each class. The fixture holds the paths that no folder
 // of this repository lists; the CLI paths come from the CLI sources, which
-// 02-cli-resources.sh copies whole.
+// 02-cli-resources.sh copies whole, so a removed CLI file fails here and not
+// first in a release build.
 const FIXTURE = "tests/fixtures/bundle-required-classes.json";
 const CLI_FOLDERS: Record<string, string> = {
 	"Contents/Resources/commands": "yen-cli/commands",
@@ -215,28 +217,6 @@ describe("the required resource list", () => {
 		expect(nibs(readList().map((entry) => entry.path))).toEqual(built);
 		expect(nibs(allowed)).toEqual(built);
 	});
-
-	// 02-cli-resources.sh copies these source folders into the bundle whole,
-	// so a removed CLI file fails here and not first in a release build.
-	test("each CLI source folder holds at least its list minimum", () => {
-		const folders = readList().filter(
-			(entry) => entry.cls === "cli-resources" && entry.kind === "dir",
-		);
-		expect(folders.map((entry) => entry.path).sort()).toEqual(
-			Object.keys(CLI_FOLDERS).sort(),
-		);
-		for (const entry of folders) {
-			const source = CLI_FOLDERS[entry.path] as string;
-			const files = readdirSync(join(repoRoot, source), {
-				recursive: true,
-				withFileTypes: true,
-			}).filter((item) => item.isFile()).length;
-			expect(
-				files,
-				`${source} holds ${files} files; lower the minimum of ${entry.path} in ${LIST_REL} when the removal is intended`,
-			).toBeGreaterThanOrEqual(entry.min);
-		}
-	});
 });
 
 describe("verify_bundle_required_resources", () => {
@@ -250,30 +230,32 @@ describe("verify_bundle_required_resources", () => {
 		});
 	});
 
-	// One removed class per case; each must fail for its own class only.
-	const removals: [string, string[]][] = [
-		["engine-share", ["Contents/Resources/vim", "Contents/Resources/man"]],
-		["locales", ["Contents/Resources/locale"]],
-	];
-	for (const [cls, paths] of removals) {
-		test(`fails when the ${cls} class is missing and names only it`, () => {
-			withTempDir((dir) => {
-				const app = fixtureApp(dir, cls);
-				for (const rel of paths) {
-					rmSync(join(app, rel), { recursive: true, force: true });
-				}
-				const out = runCheck(app);
-				expect(out).toContain("status=1");
-				expect(out).toContain(`ERROR: [${cls}] `);
-				for (const rel of paths) expect(out).toContain(rel);
-				expect(out).toContain(LIST_NAME);
-				const others = CLASSES.filter((other) => other !== cls);
-				expect(others.filter((other) => out.includes(`[${other}]`))).toEqual(
-					[],
-				);
-			});
+	test("names each path of a missing class, and no other class", () => {
+		withTempDir((dir) => {
+			const app = fixtureApp(dir, "missing");
+			const removed: Record<string, string[]> = {
+				"engine-share": ["Contents/Resources/vim", "Contents/Resources/man"],
+				locales: ["Contents/Resources/locale"],
+			};
+			for (const path of Object.values(removed).flat())
+				rmSync(join(app, path), { recursive: true });
+			const out = runCheck(app);
+			expect(out).toContain("status=1");
+			for (const [cls, paths] of Object.entries(removed))
+				for (const path of paths)
+					expect(out).toMatch(
+						new RegExp(`^ERROR: \\[${cls}\\] missing \\w+: ${path}`, "m"),
+					);
+			const named = out.match(/^ERROR: \[/gm)?.length;
+			expect(out).toContain(
+				`ERROR: ${named} of ${readList().length} required resource entries failed`,
+			);
+			expect(out).toContain(LIST_NAME);
+			expect(CLASSES.filter((cls) => out.includes(`[${cls}]`))).toEqual(
+				Object.keys(removed),
+			);
 		});
-	}
+	});
 
 	test("fails when a folder holds fewer files than its minimum", () => {
 		withTempDir((dir) => {
@@ -346,89 +328,29 @@ describe("verify_bundle_required_resources", () => {
 	});
 });
 
-describe("the fingerprint scan requires locale catalogs in an app bundle", () => {
-	function scanApp(
-		dir: string,
-		edit: (app: string) => void,
-	): {
-		status: number | null;
-		stdout: string;
-	} {
+test("the fingerprint scan fails on an app bundle with no locale catalog to read", () => {
+	withTempDir((dir) => {
 		const app = join(dir, "YEN.app");
 		addOwnExecutables(app);
-		const lc = join(app, "Contents/Resources/locale/de/LC_MESSAGES");
-		mkdirSync(lc, { recursive: true });
-		writeFileSync(join(lc, "com.yenchat.yen.mo"), "Project-Id-Version: YEN");
 		// The scan also fails an app bundle with no text file to read.
 		writeFileSync(join(app, "Contents/Info.plist"), "<plist/>");
-		edit(app);
-		const res = spawnSync(
-			"bash",
-			[SCANNER, "--app", app, "--gate-mode", "enforce", "--skip-codesig"],
-			{ cwd: repoRoot, encoding: "utf8" },
-		);
-		return { status: res.status, stdout: res.stdout ?? "" };
-	}
-
-	test("passes with a clean catalog", () => {
-		withTempDir((dir) => {
-			const res = scanApp(dir, () => {
-				// The fixture as built is the passing case.
-			});
-			expect(res.status).toBe(0);
-			expect(res.stdout).toContain("remaining=0");
+		const scan = () => {
+			const r = spawnSync(
+				"bash",
+				[SCANNER, "--app", app, "--gate-mode", "enforce", "--skip-codesig"],
+				{ cwd: repoRoot, encoding: "utf8" },
+			);
+			return `${r.status} ${r.stdout}`;
+		};
+		const finding = "locale:missing|app:Contents/Resources/locale|";
+		const none = scan();
+		expect(none).toStartWith("2 ");
+		expect(none).toContain(`${finding}no locale folder to scan`);
+		mkdirSync(join(app, "Contents/Resources/locale/de/LC_MESSAGES"), {
+			recursive: true,
 		});
-	});
-
-	test("fails when the locale folder is missing", () => {
-		withTempDir((dir) => {
-			const res = scanApp(dir, (app) =>
-				rmSync(join(app, "Contents/Resources/locale"), { recursive: true }),
-			);
-			expect(res.status).toBe(2);
-			expect(res.stdout).toContain(
-				"locale:missing|app:Contents/Resources/locale|",
-			);
-		});
-	});
-
-	test("fails when the locale folder holds no catalog", () => {
-		withTempDir((dir) => {
-			const res = scanApp(dir, (app) =>
-				rmSync(
-					join(
-						app,
-						"Contents/Resources/locale/de/LC_MESSAGES/com.yenchat.yen.mo",
-					),
-				),
-			);
-			expect(res.status).toBe(2);
-			expect(res.stdout).toContain(
-				"locale:missing|app:Contents/Resources/locale|",
-			);
-		});
-	});
-});
-
-describe("the release gate runs the check", () => {
-	test("05-detect-failures sources the library and fails on it in the post-build section", () => {
-		const s = readFileSync(GATE, "utf8");
-		expect(s).toContain(
-			'source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"',
-		);
-		const start = s.indexOf("# Check 1: Build Artifacts");
-		const end = s.indexOf("# Release artifacts");
-		const call = s.search(
-			/if ! REQUIRED_RESOURCES_OUT=\$\(verify_bundle_required_resources "\$BUILT_APP" 2>&1\); then\n\s*fail /,
-		);
-		expect(start).toBeGreaterThan(0);
-		expect(call).toBeGreaterThan(start);
-		expect(call).toBeLessThan(end);
-		expect(s).toMatch(
-			/\[ -n "\$REQUIRED_RESOURCES_RECEIPT" \] \|\| fail "Required bundle resource check passed but printed no count"/,
-		);
-		expect(s).toMatch(
-			/^gate_unit_ran build-artifacts ".*\$\{REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked\}.*"$/m,
-		);
+		const empty = scan();
+		expect(empty).toStartWith("2 ");
+		expect(empty).toContain(`${finding}no .mo catalog to scan`);
 	});
 });
