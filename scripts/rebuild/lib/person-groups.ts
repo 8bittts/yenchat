@@ -16,7 +16,7 @@ import {
 import { basename, join } from "node:path";
 import { run } from "./host";
 import { pause, waitFor } from "./interrupt";
-import { PANES, SIDEBAR_OFF } from "./person-checks";
+import { CYCLES, PANES, ROUNDS, SIDEBAR_OFF } from "./person-checks";
 import {
 	APP_MENU,
 	type AxWindow,
@@ -1374,8 +1374,6 @@ const memory: Steps = async (notes) => {
 
 // Group 6c, on the shipped code, which `leaks` may not read.
 
-const CYCLES = 8;
-
 /** The lowest of 5 readings in 5 s, because a frame that is being drawn adds to one of them. */
 async function footprint(pid: number): Promise<number> {
 	const seen: number[] = [];
@@ -1393,44 +1391,21 @@ async function footprint(pid: number): Promise<number> {
 	return Math.min(...seen);
 }
 
-/** The same start for both runs: a window in front that has drawn its first prompt. */
-async function warm(copy: Copy): Promise<void> {
-	await copy.launch();
-	await copy.front();
-	await openAndClose(copy);
-	await pause(8000);
-}
-
 const shippedMemory: Steps = async (notes) => {
 	const copy = theCopy();
 	copy.config();
 	copy.setPref("tabSidebarEnabled", "-bool", "true");
 	await notes.row("EPV-memory-leaks", async () => {
-		await warm(copy);
+		await copy.launch();
+		await copy.front();
 		const rounds: number[] = [];
-		const cycles: number[] = [];
-		let seconds = 0;
-		while (rounds.length < 3) {
-			const began = Date.now();
-			let done = 0;
-			for (; done < CYCLES; done += 1) await openAndClose(copy);
+		while (rounds.length < ROUNDS) {
+			for (let i = 0; i < CYCLES; i += 1) await openAndClose(copy);
 			// The undo of a closed split keeps its pane for 5 s.
 			await pause(8000);
 			rounds.push(await footprint(copy.pid));
-			cycles.push(done);
-			seconds = Math.ceil((Date.now() - began) / 1000);
 		}
-		await copy.close();
-		await warm(copy);
-		// Untouched for as long as round 3 took: what it adds by itself is the bound.
-		const idle: number[] = [];
-		const began = Date.now();
-		const watched = () => Math.floor((Date.now() - began) / 1000);
-		while (idle.length < 5 || watched() < seconds)
-			idle.push(await footprint(copy.pid));
-		notes.see("footprint.rounds", cycles.join(" "));
-		notes.see("footprint.seconds", `${watched()} s, ${seconds} s`);
-		notes.see("footprint.bytes", `${idle.join(" ")} > ${rounds.join(" ")}`);
+		notes.see("footprint.bytes", rounds.join(" "));
 	});
 };
 

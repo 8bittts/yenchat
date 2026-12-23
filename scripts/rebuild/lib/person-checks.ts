@@ -73,16 +73,21 @@ const rise = (readings: number[]): number =>
 			readings.slice(i + 1).map((to) => to - from),
 		),
 	);
-/** `<idle readings> > <3 readings>`: round 3 adds no more than the untouched copy did by itself. */
-const steady = (value: string): boolean => {
-	const [idle = [], rounds = [], ...more] = value.split(" > ").map(numbers);
-	const [, second = 0, third = Number.POSITIVE_INFINITY] = rounds;
+/** The rounds of 6c, and the cycles in each. */
+export const ROUNDS = 6;
+export const CYCLES = 8;
+const PAGE = 16_384;
+/**
+ * One reading after each round. Caches fill in the first rounds, and what a cycle
+ * leaves behind never ends, so the last 3 readings may rise by less than one page
+ * of memory for each cycle between them.
+ */
+const levelsOff = (value: string): boolean => {
+	const readings = numbers(value);
 	return (
-		more.length === 0 &&
-		idle.length >= 5 &&
-		rounds.length === 3 &&
-		[...idle, ...rounds].every((n) => n > 0) &&
-		third - second <= rise(idle)
+		readings.length === ROUNDS &&
+		readings.every((n) => n > 0) &&
+		rise(readings.slice(-3)) < 2 * CYCLES * PAGE
 	);
 };
 /** The percent of the upper and of the lower half of a cell that a block cursor fills. */
@@ -651,21 +656,11 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"6c": {
 		title: "Memory over 3 equal rounds, on the shipped code",
-		seconds: 240,
+		seconds: 340,
 		app: "verify",
 		rows: {
 			"EPV-memory-leaks": [
-				f("footprint.rounds", "8 8 8", "the cycles in each round"),
-				f(
-					"footprint.seconds",
-					relation(2, (idle, round) => round > 0 && idle >= round),
-					"the time that the untouched copy was watched, and that of round 3",
-				),
-				f(
-					"footprint.bytes",
-					steady,
-					"the readings of the untouched copy, then those after each round",
-				),
+				f("footprint.bytes", levelsOff, "the reading after each round"),
 			],
 		},
 	},

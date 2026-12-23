@@ -520,7 +520,7 @@ bun scripts/rebuild/127-window-checks.ts --check
   `5d` also refuses to start outside a virtual Mac, because the app puts each command on the clipboard for a moment and a restore can lose what was there; the row is in [the sitting](#one-sitting-at-the-guests-screen).
   `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives, and none of its `ssh` calls adds a key to the operator's known hosts.
 - `6a` runs `leaks` on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
-  `6c` reads the `footprint` of the shipped code after each of 3 equal rounds, then of an untouched copy for as long as round 3 took.
+  `6c` reads the `footprint` of the shipped code after each of 6 equal rounds: caches fill in the first ones, and a leak goes on in the last ones.
   The rise from round 2 to round 3 must not pass the greatest rise of the untouched copy, so the bound is measured in the same run.
 - `6b` judges the preference names that the other groups left, so record it after them.
 - A row whose reading is wrong stays open with that reading, and the group goes on.

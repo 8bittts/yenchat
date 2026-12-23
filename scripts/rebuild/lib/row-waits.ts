@@ -449,9 +449,9 @@ const PRIVACY: Record<string, Ruling> = {
 		...drive("EPV-memory-leaks"),
 		text: {
 			fixture:
-				"Open and close cycles of a split, Settings, the palette and the sidebar. A Debug build with the candidate's host inputs, because `leaks` reads no signed release app: 50 cycles, `leaks` on the PID. The verify copy with the shipped code: 3 rounds of 8 cycles, `footprint` after each, and the same copy untouched for as long as round 3 took",
+				"Open and close cycles of a split, Settings, the palette and the sidebar. A Debug build with the candidate's host inputs, because `leaks` reads no signed release app: 50 cycles, `leaks` on the PID. The verify copy with the shipped code: 6 rounds of 8 cycles, and `footprint` after each",
 			expected:
-				"`leaks` names no class of the YEN overlay, and the leaked bytes after cycle 50 are not above those after cycle 10. The footprint of the shipped code rises from round 2 to round 3 by no more than the greatest rise of the untouched copy.",
+				"`leaks` names no class of the YEN overlay, and the leaked bytes after cycle 50 are not above those after cycle 10. The footprint of the shipped code levels off: from round 4 to round 6 it rises by less than one memory page a cycle.",
 		},
 	},
 	"EPV-no-listener": drive("EPV-no-listener"),

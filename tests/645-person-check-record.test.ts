@@ -110,10 +110,9 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"typed.failed": ["yen sessions list --host 192.0.2.14", "nothing"],
 	"leaks.bytes": ["4096 > 4096", "4096 > 8192"],
 	"leaks.checked": ["900", "0"],
-	"footprint.seconds": ["46 s, 45 s", "44 s, 45 s"],
 	"footprint.bytes": [
-		"900 940 920 930 925 > 1100 1300 1340",
-		"900 940 920 930 925 > 1100 1300 1341",
+		"900000 1200000 1500000 1510000 1510000 1520000",
+		"900000 1200000 1500000 1800000 2100000 2400000",
 	],
 	"keys.groups": ["0, 1, 2a, 2b, 3a, 3b, 3c, 4, 5a, 5b, 5c, 5e, 5f", "0, 1"],
 	"keys.count": ["42", "0"],
@@ -322,20 +321,27 @@ test("a row that 2 groups prove keeps the wait for the one that is open", () => 
 	expect(waits(record("6c"))).toEqual([groupWait("6c")]);
 });
 
-test("the shipped code may rise in round 3 by what an untouched copy rose", () => {
+test("the memory of the shipped code levels off", () => {
 	const row = "EPV-memory-leaks";
-	const opens = (value: string) =>
-		openRows(record("6c", run("6c", { "footprint.bytes": value })), "6c");
-	expect(opens("900 940 920 930 925 > 1100 1300 1340")).toEqual([]);
-	// A copy that only fell by itself gives no room at all.
-	expect(opens("940 930 920 910 900 > 1100 1300 1300")).toEqual([]);
-	expect(opens("940 930 920 910 900 > 1100 1300 1301")).toEqual([row]);
-	for (const cut of [
-		"900 940 920 930 > 1100 1300 1300",
-		"900 940 920 930 925 > 1100 1300",
-		"900 940 920 930 925",
-	])
-		expect(opens(cut)).toEqual([row]);
+	const opens = (...mb: number[]) =>
+		openRows(
+			record(
+				"6c",
+				run("6c", {
+					"footprint.bytes": mb.map((n) => Math.round(n * 2 ** 20)).join(" "),
+				}),
+			),
+			"6c",
+		);
+	// Caches fill in the first rounds; 16 cycles may then add less than 16 pages of 16 KB.
+	expect(opens(292, 294.1, 294.5, 294.6, 294.6, 294.7)).toEqual([]);
+	expect(opens(292, 294.1, 294.5, 294.6, 294.5, 294.3)).toEqual([]);
+	// What each cycle leaves behind never ends, also when one reading falls between.
+	expect(opens(292, 292.5, 293, 293.5, 294, 294.5)).toEqual([row]);
+	expect(opens(292, 292.5, 293, 293.5, 293.2, 293.75)).toEqual([row]);
+	expect(opens(292, 294.1, 294.5, 294.6, 294.6, 294.85)).toEqual([row]);
+	expect(opens(292, 294.1, 294.5, 294.6, 294.6)).toEqual([row]);
+	expect(opens(292, 294.1, 0, 294.6, 294.6, 294.6)).toEqual([row]);
 });
 
 test("only a preference of YEN, of macOS or SecureInput is expected", () => {
