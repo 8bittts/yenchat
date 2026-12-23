@@ -478,7 +478,8 @@ bun scripts/rebuild/127-window-checks.ts --check
 - A group starts only when nobody has touched the Mac for 5 minutes and no privacy prompt is open.
   It looks again before each key, click and activation, and it stops when somebody is back or a prompt opens; it answers no prompt.
 - It refuses a copy whose code is not the candidate's.
-- Keys and clicks go only to the process that the group started.
+- Keys go only to the process that the group started.
+  A click sent to one process reaches no view on macOS 27, so the 2 clicks, in groups `3a` and `3c`, are real ones: only at a point where the copy is on top, and the pointer goes back at once.
   An Apple event goes to the copy's path, which macOS can resolve to another copy with the same identifier, so a step stops while one runs.
   The group reads the copy's own windows through Accessibility and `screencapture -l`, never the screen.
 - YEN copies a selection by default, so every group turns Copy on Select off.

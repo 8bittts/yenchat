@@ -1,7 +1,9 @@
 // The one tool with which 130-person-checks.ts reads and drives the verify copy
 // (`_docs/16-rebuild.md` → Person checks). It reads the copy's Accessibility
-// tree and acts through it, and sends a key or a click to the recorded pid only.
-// It never uses System Events, the clipboard or the screen's own event stream.
+// tree and acts through it, and sends a key to the recorded pid only. A click
+// sent to a pid reaches no view, so a click is a real one: only at a point where
+// the copy is on top, and the pointer goes back.
+// It never uses System Events or the clipboard.
 //
 //   person-ax <pid> <bundle path> <idle s> <own event, epoch s or 0> <command> ...
 //   person-ax image <command> ...
@@ -289,7 +291,7 @@ func menuItem(_ path: [String]) -> AXUIElement {
     return at
 }
 
-// MARK: events, for the copy's pid only
+// MARK: keys, for the copy's pid only
 
 func post(_ event: CGEvent?) {
     guard let event else { stop(1, "no event") }
@@ -409,14 +411,26 @@ case "click":
     guard windowList([.optionOnScreenOnly]).contains(where: {
         $0[kCGWindowNumber as String] as? Int == Int(id) && $0[kCGWindowOwnerPID as String] as? pid_t == pid
     }) else { stop(6, "window \(id) is not the copy's") }
-    let right = args[3] == "right"
-    for type in right ? [CGEventType.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp] {
-        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: right ? .right : .left)
-        event?.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: id)
-        event?.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: id)
-        event?.setIntegerValueField(.mouseEventClickState, value: 1)
-        post(event)
+    let point = CGPoint(x: x, y: y), right = args[3] == "right"
+    let front = windowList([.optionOnScreenOnly]).first {
+        $0[kCGWindowLayer as String] as? Int == 0 && ($0[kCGWindowBounds as String] as? NSDictionary)
+            .flatMap { CGRect(dictionaryRepresentation: $0) }?.contains(point) == true
     }
+    // The second look sees a panel or an overlay above the windows' own layer.
+    var under: AXUIElement?, owner: pid_t = 0
+    AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(x), Float(y), &under)
+    if let under { AXUIElementGetPid(under, &owner) }
+    guard front?[kCGWindowNumber as String] as? Int == Int(id), owner == pid else {
+        stop(6, "window \(id) is not on top at \(Int(x)), \(Int(y))")
+    }
+    let was = CGEvent(source: nil)?.location
+    for type in right ? [CGEventType.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp] {
+        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: right ? .right : .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: 1)
+        event?.post(tap: .cghidEventTap)
+        usleep(40_000)
+    }
+    if let was { CGWarpMouseCursorPosition(was) }
     out(["done": "click"])
 case "hear":
     // What the copy asks VoiceOver to say during <seconds>.

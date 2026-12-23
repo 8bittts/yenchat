@@ -71,9 +71,25 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 describe("the driver acts only on the copy", () => {
 	const swift = HELPER.replace(/^\s*\/\/.*$/gm, "");
 
-	test("an event goes to the recorded pid and to nothing else", () => {
-		expect(swift.match(/\.post\w*\(/g)).toEqual([".postToPid("]);
-		expect(swift).toContain("event.postToPid(pid)");
+	test("a key goes to the recorded pid and to nothing else", () => {
+		expect(swift.match(/\.postToPid\([^)]*\)/g)).toEqual([".postToPid(pid)"]);
+	});
+
+	test("a click is the one real event, and only where the copy is on top", () => {
+		expect(swift.match(/\.post\(/g)).toHaveLength(1);
+		const click = swift.slice(
+			swift.indexOf('case "click":'),
+			swift.indexOf('case "hear":'),
+		);
+		const steps = [
+			"AXUIElementCopyElementAtPosition(",
+			"as? Int == Int(id), owner == pid else {",
+			"stop(6,",
+			".post(tap: .cghidEventTap)",
+			"CGWarpMouseCursorPosition(was)",
+		].map((text) => click.lastIndexOf(text));
+		expect(steps[0]).toBeGreaterThan(0);
+		expect(steps).toEqual(steps.toSorted((a, b) => a - b));
 	});
 
 	test("no source names the clipboard but to count its changes, nor System Events or a screen capture without a window", () => {
