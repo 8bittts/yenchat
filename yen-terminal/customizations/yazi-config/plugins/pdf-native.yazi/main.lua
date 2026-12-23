@@ -11,7 +11,8 @@ function M:peek(job)
     end
 
     local ok, err, bound = self:preload(job)
-    if bound then
+    -- The page has to go down each time, whatever text a file's name puts in the error.
+    if bound and bound <= job.skip then
         return ya.emit("peek", { bound - 1, only_if = job.file.url, upper_bound = true })
     elseif not ok or err then
         return ya.preview_widget(job, err)

@@ -212,8 +212,12 @@ enum PersistentSessionReaper {
         }
     }
 
+    /// Looks at each one again first: a kill can take until its deadline, and
+    /// someone can attach to the next session in that time.
     nonisolated static func end(_ orphans: [String], in directory: String, helper: String, zmx: String) async {
         for name in orphans where !PersistentSessions.isTerminating {
+            let sessions = await listSessions(in: directory, held: [], helper: helper, zmx: zmx) ?? []
+            guard sessions.contains(Session(name: name, clients: 0)), !PersistentSessions.isTerminating else { continue }
             let binary = UUID(uuidString: name).flatMap {
                 PersistentSessions.recordedBinary(for: $0, socketDirectory: directory)
             } ?? zmx
