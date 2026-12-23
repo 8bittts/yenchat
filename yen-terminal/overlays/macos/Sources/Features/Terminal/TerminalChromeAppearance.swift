@@ -60,9 +60,10 @@ final class WorkspaceTabStrip {
     /// The space between a titlebar neighbor and the tabs.
     static let neighborGap: CGFloat = 6
     /// The least room the tabs need after a neighbor. AppKit's selected tab is never
-    /// narrower than 120 pt, the new-tab button and its margins take up to 44 pt, and
-    /// the tab moves over what stands before it when room is short.
-    static let minimumWidth: CGFloat = 164
+    /// narrower than 120 pt and moves over what stands before it when room is short.
+    /// The new-tab button and its margins take up to 44 pt, and 36 pt keep the end of
+    /// the tab beside the selected one in sight.
+    static let minimumWidth: CGFloat = 200
     private static let preferredTabWidth: CGFloat = 240
 
     private weak var host: NSView?
