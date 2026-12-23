@@ -17,10 +17,11 @@ import { checkedPid, pidIn } from "./pid";
 // Each harness owns a root directory; `next()` starts a fresh fake-ssh state
 // directory for one scenario, which is also the home of its CLI runs.
 
-// A run that hangs is ended after 40 seconds, so every file that imports the
-// harness gets a longer limit for a test. The import runs before the file's own
-// hooks register, so they take it too; a file may still set its own.
-setDefaultTimeout(60_000);
+/// A run that hangs is ended after 40 seconds, so a test that starts one needs
+/// a longer limit than Bun's 5 seconds. Bun keeps the limit for one file, and a
+/// module loads once for several files, so each file's own harness sets it.
+export const RUN_LIMIT_MS = 40_000;
+export const allowLongRuns = () => setDefaultTimeout(RUN_LIMIT_MS + 20_000);
 
 export const repoRoot = join(import.meta.dir, "../..");
 export const yen = join(repoRoot, "yen-cli/bin/yen");
@@ -78,7 +79,9 @@ export class RemoteHarness {
 	private run = 0;
 	sshDir = "";
 
-	constructor(readonly root: string) {}
+	constructor(readonly root: string) {
+		allowLongRuns();
+	}
 
 	next(): string {
 		this.run += 1;
@@ -107,7 +110,7 @@ export class RemoteHarness {
 			encoding: "utf8",
 			env: cliEnvironment(this.sshDir, env),
 			input,
-			timeout: 40_000,
+			timeout: RUN_LIMIT_MS,
 		});
 	}
 

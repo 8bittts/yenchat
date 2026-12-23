@@ -49,34 +49,6 @@ function runIn(dir: string, cmd: string, args: string[], optOut: boolean) {
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
-const ZMX_TESTS: [string, string[], string | null][] = [
-	[
-		"tests/164-zmx-snapshot-unwrap.test.ts",
-		["tests/fixtures/zmx-snapshot-wrap.py"],
-		null,
-	],
-	[
-		"tests/165-cli-sessions.test.ts",
-		["yen-cli"],
-		"the vendored zmx is present",
-	],
-	[
-		"tests/173-cli-sessions-directory-mode.test.ts",
-		["yen-cli"],
-		"the vendored zmx is present",
-	],
-	[
-		"tests/179-cli-sessions-inherited-zmx-session.test.ts",
-		["yen-cli"],
-		"the vendored zmx is present",
-	],
-	[
-		"tests/181-zmx-daemon-shutdown.test.ts",
-		["scripts/manual/36-zmx-shutdown-probe.py"],
-		null,
-	],
-];
-
 describe("scratch copies with no generated tree", () => {
 	test("the opt-out helper fails without the variable and prints when it is set", () => {
 		const absent = join(tmp("absent"), "zmx");
@@ -106,22 +78,24 @@ describe("scratch copies with no generated tree", () => {
 		}
 	});
 
-	for (const [file, extra, filter] of ZMX_TESTS) {
-		test(`${file} fails without the opt-out and prints it with the opt-out`, () => {
-			const dir = scratchCopy([
-				file,
-				"scripts/rebuild/lib/generated-tree.ts",
-				...extra,
-			]);
-			const args = ["test", `./${file}`, ...(filter ? ["-t", filter] : [])];
-			const closed = runIn(dir, process.execPath, args, false);
-			expect(closed.status).not.toBe(0);
-			expect(closed.out).toContain("is absent, so");
-			const open = runIn(dir, process.execPath, args, true);
-			expect(open.status, open.out).toBe(0);
-			expect(open.out).toContain("SKIP|generated-tree|");
-		}, 60_000);
-	}
+	// Each file that runs the vendored zmx declares its tests with the same
+	// function (tests/fixtures/local-sessions.ts), so one file stands for all.
+	test("a zmx test file fails without the opt-out, and says what it skipped with it", () => {
+		const file = "tests/179-cli-sessions-inherited-zmx-session.test.ts";
+		const dir = scratchCopy([
+			file,
+			"tests/fixtures",
+			"scripts/rebuild/lib/generated-tree.ts",
+		]);
+		const args = ["test", `./${file}`];
+		const closed = runIn(dir, process.execPath, args, false);
+		expect(closed.status).not.toBe(0);
+		expect(closed.out).toContain("is absent, so");
+		const open = runIn(dir, process.execPath, args, true);
+		expect(open.status, open.out).toBe(0);
+		expect(open.out).toContain("SKIP|generated-tree|");
+		expect(open.out).toMatch(/ 1 skip/);
+	}, 60_000);
 
 	test("02-sync-versions writes tracked files only and needs no generated tree", () => {
 		const dir = scratchCopy([
