@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
+import { swiftBlock } from "./fixtures/swift-block";
 
-// The application menu items YEN adopts from Ghostty, read from the menu file
-// the app loads.
+// The application menu items YEN adopts from Ghostty: the menu file the app
+// loads, and the app delegate's own code, run with a stand-in for the workspace.
 const repoRoot = process.cwd();
 const app = "yen-terminal/overlays/macos/Sources/App";
 const xib = new JSDOM(
@@ -47,21 +50,65 @@ describe("Secure Keyboard Entry", () => {
 	});
 });
 
+const ASK = "@IBAction func setAsDefaultTerminal(_ sender: NSMenuItem)";
+const VALIDATE = "func validateMenuItem(_ item: NSMenuItem) -> Bool";
+const shipped = (head: string) =>
+	`${head} ${swiftBlock(readFileSync(join(repoRoot, app, "AppDelegate.swift"), "utf8"), head)}`;
+
+const program = () => `
+import AppKit
+import OSLog
+import UniformTypeIdentifiers
+
+struct Refusal: LocalizedError { let errorDescription: String? = "refused" }
+final class NSWorkspace {
+    static let shared = NSWorkspace()
+    var defaultTerminal: URL?, refuses = false
+    func setDefaultApplication(at url: URL, toOpen type: UTType, completion: @escaping (Error?) -> Void) {
+        print("asked:", url == Bundle.main.bundleURL ? "this app" : url.path, "for", type.identifier)
+        if !refuses { defaultTerminal = url }
+        completion(refuses ? Refusal() : nil)
+    }
+}
+extension Notification.Name {
+    static let yenLayoutStatusToast = Self("toast")
+    static let yenLayoutStatusMessageKey = "message"
+    static let yenLayoutStatusWindowNumberKey = "window"
+    static let yenLayoutStatusSeverityKey = "severity"
+}
+enum LayoutStatusSeverity: String { case error }
+final class TerminalWindow: NSWindow {}
+
+final class AppDelegate: NSObject, NSMenuItemValidation {
+    static let logger = Logger(subsystem: "test", category: "test")
+    static func terminalToastHostWindowNumber() -> Int? { 7 }
+    let undoManager = UndoManager()
+    @objc func floatOnTop(_ sender: Any?) {}
+    @objc func useAsDefault(_ sender: Any?) {}
+    @objc func undo(_ sender: Any?) {}
+    @objc func redo(_ sender: Any?) {}
+    ${shipped(ASK)}
+    ${shipped(VALIDATE)}
+}
+
+let delegate = AppDelegate()
+let item = NSMenuItem(title: "", action: #selector(AppDelegate.setAsDefaultTerminal(_:)), keyEquivalent: "")
+var shown = false
+let watch = NotificationCenter.default.addObserver(forName: .yenLayoutStatusToast, object: nil, queue: nil) { note in
+    let info = note.userInfo ?? [:]
+    print(info["severity"] ?? "", "in window \\(info["window"] ?? ""):", info["message"] ?? "")
+    shown = true
+}
+print("enabled:", delegate.validateMenuItem(item))
+delegate.setAsDefaultTerminal(item)
+print("enabled:", delegate.validateMenuItem(item))
+NSWorkspace.shared.refuses = true
+delegate.setAsDefaultTerminal(item)
+let end = Date(timeIntervalSinceNow: 50)
+while !shown && Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+`;
+
 describe("Make YEN the Default Terminal", () => {
-	const source = readFileSync(join(repoRoot, app, "AppDelegate.swift"), "utf8");
-
-	/** The text of one Swift declaration, from its first line to its closing brace. */
-	function declaration(opening: string): string {
-		const lines = source.split("\n");
-		const start = lines.findIndex((line) => line.trim().startsWith(opening));
-		expect(start, opening).toBeGreaterThanOrEqual(0);
-		const indent = /^\s*/.exec(lines[start] ?? "")?.[0] ?? "";
-		const end = lines.findIndex(
-			(line, i) => i > start && line === `${indent}}`,
-		);
-		return lines.slice(start, end + 1).join("\n");
-	}
-
 	test("follows Secure Keyboard Entry, as in Ghostty, and reaches the app delegate", () => {
 		const item = appMenuItem("Make YEN the Default Terminal");
 
@@ -75,17 +122,36 @@ describe("Make YEN the Default Terminal", () => {
 		expect(item.hasAttribute("keyEquivalent")).toBe(false);
 	});
 
-	test("asks macOS to open Unix executables with this app", () => {
-		expect(declaration("@IBAction func setAsDefaultTerminal(")).toMatch(
-			/NSWorkspace\.shared\.setDefaultApplication\(\s*at: Bundle\.main\.bundleURL,\s*toOpen: \.unixExecutable\s*\)/,
-		);
-	});
-
-	test("is dimmed while this app is the default terminal", () => {
-		expect(declaration("func validateMenuItem(")).toMatch(
-			/case #selector\(setAsDefaultTerminal\(_:\)\):\s*return NSWorkspace\.shared\.defaultTerminal != Bundle\.main\.bundleURL/,
-		);
-	});
+	test("asks macOS to open Unix executables with this app, shows a refusal, and is dimmed once this app is the default", () => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-246-menu-"));
+		try {
+			const main = join(dir, "main.swift");
+			writeFileSync(main, program());
+			const built = spawnSync(
+				"/usr/bin/xcrun",
+				[
+					...["swiftc", "-swift-version", "5"],
+					...["-module-cache-path", join(dir, "modules")],
+					...["-o", join(dir, "program"), main],
+				],
+				{ encoding: "utf8" },
+			);
+			expect(built.status, built.stderr).toBe(0);
+			const ran = spawnSync(join(dir, "program"), [], {
+				encoding: "utf8",
+				timeout: 60_000,
+			});
+			expect(ran.stdout.trim().split("\n"), ran.stderr).toEqual([
+				"enabled: true",
+				"asked: this app for public.unix-executable",
+				"enabled: false",
+				"asked: this app for public.unix-executable",
+				"error in window 7: YEN could not become the default terminal: refused",
+			]);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}, 180_000);
 
 	test("claims a type the app declares it can open as a shell", () => {
 		const plist = new JSDOM(
