@@ -25,6 +25,8 @@ final class UpdateTitlebarStatus {
     private static let buttonGap: CGFloat = 12
     /// The part of that gap AppKit leaves before a leading accessory.
     private static let systemGap: CGFloat = 9
+    /// Where AppKit puts a leading accessory in a window without window buttons.
+    private static let systemInset: CGFloat = 18
 
     /// Returns nil for any window without titlebar tabs.
     init?(window: NSWindow?, controller: UpdateController?) {
@@ -76,7 +78,7 @@ final class UpdateTitlebarStatus {
 
     private func start(in window: NSWindow) -> CGFloat {
         guard let zoom = window.standardWindowButton(.zoomButton), !zoom.isHidden,
-              let superview = zoom.superview else { return Self.buttonGap }
+              let superview = zoom.superview else { return Self.systemInset + Self.buttonGap - Self.systemGap }
         return superview.convert(zoom.frame, to: nil).maxX + Self.buttonGap
     }
 

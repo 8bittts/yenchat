@@ -157,13 +157,8 @@ struct CommandPaletteView: View {
                 }
             }
             .onChange(of: query) { _, newValue in
-                if !newValue.isEmpty {
-                    if selectedIndex == nil {
-                        selectedIndex = 0
-                    }
-                } else if let selectedIndex, selectedIndex == 0 {
-                    self.selectedIndex = nil
-                }
+                // A new text gives new rows, so a row chosen in the old ones is gone.
+                selectedIndex = newValue.isEmpty ? nil : 0
             }
 
             Divider()
