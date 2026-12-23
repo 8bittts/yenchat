@@ -45,6 +45,22 @@ extension TerminalCommandPaletteView {
         "prompt_surface_title": "Change Terminal Title…",
     ]
 
+    /// The engine's titles that call a pane a split.
+    private static let engineRowTitlesOfPanes: Set = [
+        "Focus Split: Previous", "Focus Split: Next", "Focus Split: Left", "Focus Split: Right",
+        "Focus Split: Up", "Focus Split: Down", "Toggle Split Zoom", "Equalize Splits",
+    ]
+
+    /// Such a row has the name of its shortcut, as in the menu and Settings. A row
+    /// the user adds keeps its own words.
+    private static func namingPanes(_ entry: YEN.Command) -> (title: String, description: String) {
+        guard engineRowTitlesOfPanes.contains(entry.title),
+              let shortcut = KeybindRegistry.defaults.first(where: { $0.action == entry.action }) else {
+            return (entry.title, entry.description)
+        }
+        return (shortcut.displayName, entry.description.replacing("split", with: "pane"))
+    }
+
     static func customCommands(
         entries: [YEN.Command],
         keyboardShortcutSymbols: (String) -> [String]?
@@ -53,11 +69,12 @@ extension TerminalCommandPaletteView {
             .filter { $0.isSupported && engineRowTitlesYENProvides[$0.action] != $0.title }
             .enumerated()
             .map { index, entry in
-                CustomCommand(
+                let words = namingPanes(entry)
+                return CustomCommand(
                     index: index,
                     action: entry.action,
-                    title: entry.title,
-                    description: withoutFinalStop(entry.description),
+                    title: words.title,
+                    description: withoutFinalStop(words.description),
                     symbols: keyboardShortcutSymbols(entry.action)
                 )
             }
