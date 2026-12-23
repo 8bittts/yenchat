@@ -165,6 +165,7 @@ struct CommandPaletteView: View {
 
             CommandTable(
                 options: options,
+                highlight: CommandPaletteHighlight(query: query),
                 selectedIndex: $selectedIndex,
                 hoveredOptionID: $hoveredOptionID
             ) { option in
@@ -386,8 +387,31 @@ private struct CommandPaletteQuery: View {
     }
 }
 
+private struct CommandPaletteHighlight {
+    private let query: String
+
+    init(query: String) {
+        self.query = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    func text(_ label: String) -> AttributedString {
+        var result = AttributedString(label)
+        guard !query.isEmpty else { return result }
+        var start = label.startIndex
+        while let match = label.range(of: query, options: .caseInsensitive, range: start..<label.endIndex) {
+            start = match.upperBound
+            guard label[match].lowercased() == query,
+                  let range = Range(match, in: result) else { continue }
+            result[range].foregroundColor = Color.selectionAccentText
+            result[range].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return result
+    }
+}
+
 private struct CommandTable: View {
     var options: [CommandOption]
+    let highlight: CommandPaletteHighlight
     @Binding var selectedIndex: UInt?
     @Binding var hoveredOptionID: String?
     var action: (CommandOption) -> Void
@@ -404,6 +428,7 @@ private struct CommandTable: View {
                         ForEach(Array(options.enumerated()), id: \.1.id) { index, option in
                             CommandRow(
                                 option: option,
+                                highlight: highlight,
                                 isSelected: {
                                     if let selected = selectedIndex {
                                         return selected == index ||
@@ -438,6 +463,7 @@ private struct CommandTable: View {
 /// A single row in the command palette.
 private struct CommandRow: View {
     let option: CommandOption
+    let highlight: CommandPaletteHighlight
     var isSelected: Bool
     @Binding var hoveredID: String?
     var action: () -> Void
@@ -470,11 +496,11 @@ private struct CommandRow: View {
                 .frame(width: 20)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(option.title)
+                    Text(highlight.text(option.title))
                         .fontWeight(option.emphasis ? .medium : .regular)
 
                     if let subtitle = option.subtitle ?? option.description {
-                        Text(subtitle)
+                        Text(highlight.text(subtitle))
                             .font(YENTypography.caption)
                             .foregroundStyle(.secondary)
                     }

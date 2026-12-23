@@ -158,6 +158,11 @@ Anything reachable from the File menu, a hotkey or the palette reports through `
 `SettingsWindowController` owns the window, its frame memory and the delegate, and holds no settings; its `windowWillClose` calls the model's `endVisibleSession` before it releases the views.
 Closing stores the frame, flushes writes, cancels panel-only work and releases the window graph and the decoded background image; a window that lost its `contentView` is recreated, never reused.
 `scripts/manual/27-run-settings-memory-benchmark.sh` compares release-on-close with `YEN_SETTINGS_MEMORY_BENCHMARK_MODE=retain`; `YEN_MEMORY_FIXES_BENCHMARK=1` runs the background-image cache scenario.
+Use `scripts/manual/41-capture-settings.swift` for display latency on an idle Mac with the operator away.
+Follow the capture instructions in the file and feed the full sequence of attempts to `bun scripts/manual/41-settings-latency.ts`.
+The first frame that matches the settled controls estimates when the pane becomes visible.
+The separate Accessibility check confirms the final pane and control state.
+Keep the raw measurements and profile the limiting work separately before drawing a conclusion.
 Correctness is proven by `SettingsWindowLifecycleTests` and `UtilityWindowLifecycleTests`, not by the benchmark.
 
 **Performance guardrails.** Settings is already render-optimized; keep it that way:
@@ -529,6 +534,8 @@ Focused Pane falls back to the window outline while no visible pane has the focu
 
 `Cmd + Shift + P`: an empty query lists actions; a query searches the action catalog only, and every result is an action.
 `TerminalCommandPaletteSearchEngine` ranks the action matches: an exact text or title word, then a prefix, then a contained match, and at equal rank a match in the title before one in a hidden search word.
+The palette emphasizes literal query matches in the title and displayed subtitle or description with bold accent text.
+A hidden keyword can affect rank without highlighting any visible text.
 The field focuses on open; submit, Escape, an outside click or an app switch dismisses it, and in-window dismissal restores terminal focus.
 Visible jump targets observe surface titles, working directories, and window titles, coalescing metadata bursts on the main run loop.
 A five-second fallback catches missed topology changes; stopping removes observers and rejects queued work from earlier sessions.
