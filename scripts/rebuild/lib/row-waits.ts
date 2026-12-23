@@ -944,9 +944,12 @@ const INVENTORY: Record<string, Ruling> = {
 	},
 	"IAC-locale-palette": {
 		...drive("IAC-locale-palette"),
+		// The engine translates these titles for its Linux app only, because the
+		// Mac app has no other translated words.
 		text: {
+			contract: "The palette stays in one language on a Mac set to German",
 			expected:
-				"Engine command titles appear in German, and no title shows the upstream product name.",
+				"The engine's command titles appear in English like every other row, and no title shows the upstream product name.",
 		},
 	},
 	"IAC-native-lanes": {

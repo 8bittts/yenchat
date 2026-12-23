@@ -475,7 +475,7 @@ export const GROUPS: Record<string, Group> = {
 			"IAC-locale-palette": [
 				f(
 					"german.titles",
-					"Neues Fenster, Neuer Tab, Nach rechts teilen",
+					"New Window, New Tab, Split Right",
 					"3 titles of the engine",
 				),
 				f(

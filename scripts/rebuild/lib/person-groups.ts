@@ -1265,7 +1265,7 @@ async function german(notes: Notes, copy: Copy): Promise<void> {
 	await copy.launch({ env: { LANG: "de_DE.UTF-8" } });
 	const titles = new Set<string>();
 	const found: string[] = [];
-	for (const title of ["Neues Fenster", "Neuer Tab", "Nach rechts teilen"]) {
+	for (const title of ["New Window", "New Tab", "Split Right"]) {
 		await copy.palette(title);
 		if (
 			copy.tree("AXStaticText", `=${title}`).length +
@@ -1274,7 +1274,7 @@ async function german(notes: Notes, copy: Copy): Promise<void> {
 		)
 			found.push(title);
 	}
-	for (const query of ["Fenster", "Tab", "teilen", "Schrift", "Ghostty"]) {
+	for (const query of ["Window", "Tab", "Split", "Font", "Ghostty"]) {
 		copy.tries("set", "AXTextField", PALETTE_FIELD, query);
 		await pause(700);
 		for (const e of copy.tree("AXButton")) {
