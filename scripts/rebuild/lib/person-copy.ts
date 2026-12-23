@@ -186,7 +186,6 @@ export interface LaunchOptions {
 	/** Bring back the windows of the last quit; a launch forgets them otherwise. */
 	restore?: boolean;
 	env?: Record<string, string>;
-	args?: string[];
 	/** Start with no window to wait for. */
 	windowless?: boolean;
 	/** Leave out the fixture's cache folder; the copy then uses the one in the fixture's HOME, as a person's YEN does. */
@@ -447,7 +446,6 @@ export class Copy implements Host {
 			join(this.work, "app-stdout.log"),
 			"--stderr",
 			join(this.work, "app-stderr.log"),
-			...(options.args ? ["--args", ...options.args] : []),
 		]);
 		const main = join(this.bundle, "Contents/MacOS", this.build.process);
 		const mine = () => userProcesses().find((p) => p.executable === main);
@@ -798,6 +796,12 @@ export class Copy implements Host {
 		await pause(300);
 	}
 
+	/** Scroll the open Settings pane to a place between 0 and 1. */
+	async scroll(place: number): Promise<void> {
+		this.ax("scroll", this.settingsTitle(), String(place));
+		await pause(400);
+	}
+
 	settingsTitle(): string {
 		const panes = [
 			"Appearance",
@@ -878,7 +882,11 @@ export class Copy implements Host {
 
 	/** A failure names no value, because a value can hold a display's UUID and a group file keeps the reason. */
 	setPref(name: string, ...value: string[]): void {
-		const key = PREF + name;
+		this.setDefault(PREF + name, ...value);
+	}
+
+	/** A preference of macOS itself; as an argument the engine would read it as an unknown config key. */
+	setDefault(key: string, ...value: string[]): void {
 		const args = ["write", this.build.domain, key, ...value];
 		if (run("/usr/bin/defaults", args).status !== 0)
 			throw new Error(`defaults did not write ${key}`);

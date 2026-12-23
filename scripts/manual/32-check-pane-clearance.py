@@ -24,15 +24,15 @@ left = next(x for x in range(width // 2, middle) if is_border(x, height // 2))
 right = next(x for x in reversed(range(middle, width)) if is_border(x, height // 2))
 stroke = next(dx for dx in range(1, 32) if not is_border(left + dx, height // 2))
 assert 14 <= stroke <= 18, f"Use an 8 pt border at 2x (found {stroke} pixels)"
-for x0, x1 in [(left, middle), (middle, right)]:
-    for y0, y1 in [(top, height // 2), (height // 2, bottom)]:
+for side, x0, x1 in [("left", left, middle), ("right", middle, right)]:
+    for end, y0, y1 in [("top", top, height // 2), ("bottom", height // 2, bottom)]:
         cyan = []
         for y in range(y0, y1):
             for x in range(x0, x1):
                 r, g, b = image.getpixel((x, y))
                 if g > r + 50 and b > g and b - g < 30:
                     cyan.append((x, y))
-        assert cyan, "Missing corner label"
+        assert cyan, f"Missing corner label: {end} {side}"
         gap = min(min(x-left, right-x, y-top, bottom-y) for x, y in cyan) - stroke
         print(f"Corner ({x0}, {y0}) clearance: {gap} pixels")
         if gap < 4:

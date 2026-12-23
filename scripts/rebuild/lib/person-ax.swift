@@ -321,6 +321,14 @@ case "set":
     let value = args.removeLast(), element = one("set <role> <text> <value>")
     let typed: CFTypeRef = args[0] == kAXSliderRole ? (Double(value) ?? 0) as CFTypeRef : value as CFTypeRef
     done(AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, typed), "set \(args[0]) \(args[1])")
+case "scroll":
+    // scroll <window title> <0...1>: a lazy grid has no elements for what is outside the view.
+    guard args.count == 2, let place = Double(args[1]) else { stop(2, "scroll <window title> <0...1>") }
+    guard let bar = all(kAXScrollBarRole, "", in: [window(args[0])])
+        .first(where: { words($0, kAXOrientationAttribute) == kAXVerticalOrientationValue }) else {
+        stop(1, "the window \"\(args[0])\" does not scroll")
+    }
+    done(AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, place as CFTypeRef), "scroll")
 case "choose":
     // choose <n> <item>: the pop-up answers only when its menu closes, so its error says nothing.
     guard args.count == 2, let n = Int(args[0]) else { stop(2, "choose <n> <item>") }

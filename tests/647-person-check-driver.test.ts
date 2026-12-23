@@ -23,7 +23,6 @@ import {
 	APP_MENU,
 	Copy,
 	endOwn,
-	type LaunchOptions,
 	stillRuns,
 	zshrc,
 } from "../scripts/rebuild/lib/person-copy";
@@ -250,6 +249,7 @@ test("each label that a group looks for is a text of the app", async () => {
 		"Wallpaper per Desktop",
 		"Showing",
 		"Sound On",
+		"Sound Off",
 		"Terminal Inspector",
 		"Command Palette",
 		"Quick Terminal",
@@ -407,8 +407,10 @@ test("the usage of today is 1,500 tokens of 2 tools", () => {
 	const { input_tokens, output_tokens } = claude.message.usage;
 	const { info } = codex.payload;
 	expect(
-		input_tokens + output_tokens + info.total_token_usage.input_tokens,
+		input_tokens + output_tokens + info.last_token_usage.input_tokens,
 	).toBe(1500);
+	// YEN counts an event that names both the total and the last use.
+	expect(info.total_token_usage).toEqual(info.last_token_usage);
 	expect(claude.timestamp).toBe("2026-12-22T10:00:00.000Z");
 });
 
@@ -583,6 +585,7 @@ class WallpaperCopy {
 	private readonly here = 41;
 	private readonly prefs = new Map<string, string>();
 	private records: { display: string; space: number }[] = [];
+	private atEnd = false;
 
 	constructor() {
 		mkdirSync(join(this.home, "work"), { recursive: true });
@@ -607,8 +610,7 @@ class WallpaperCopy {
 		);
 		return `(\n${dicts.join(",\n")}\n)`;
 	}
-	async launch(options: LaunchOptions = {}): Promise<void> {
-		if (options.args) throw new Error("not the wallpaper row");
+	async launch(): Promise<void> {
 		this.pid = 7;
 		const stored = this.prefs.get("movingWallpaper.desktopFiles");
 		if (!stored) return;
@@ -646,13 +648,19 @@ class WallpaperCopy {
 		return "";
 	}
 	async settings(): Promise<string> {
+		this.atEnd = false;
 		return "";
 	}
 	async find(): Promise<string> {
 		return "";
 	}
-	tree(_role: string, text: string) {
-		return [{ value: text }];
+	async scroll(place: number): Promise<void> {
+		this.atEnd = place === 1;
+	}
+	/** The buttons sit in a lazy grid at the end of the pane, and the clip starts muted. */
+	tree(role: string, text: string) {
+		const shown = role !== "AXButton" || (this.atEnd && text === "=Sound On");
+		return shown ? [{ value: text }] : [];
 	}
 	shot(_id: number, name: string): string {
 		return name;
@@ -690,13 +698,11 @@ test("the wallpaper steps store what the app reads, for the main display, and wr
 }, 30_000);
 
 test("a preference that could not be written is named without its value", () => {
-	const copy = { build: { domain: join(scratch, "prefs") } };
+	const copy = Object.assign(Object.create(Copy.prototype), {
+		build: { domain: join(scratch, "prefs") },
+	}) as Copy;
 	const write = () =>
-		Copy.prototype.setPref.call(
-			copy,
-			"movingWallpaper.desktopFiles",
-			`<array><dict>${MAIN}`,
-		);
+		copy.setPref("movingWallpaper.desktopFiles", `<array><dict>${MAIN}`);
 	expect(write).toThrow("movingWallpaper.desktopFiles");
 	expect(write).not.toThrow(MAIN);
 });

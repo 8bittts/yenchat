@@ -1098,7 +1098,8 @@ export function writeUsage(home: string, now: Date): void {
 	const message = { id: "m", model: "claude-sonnet", content: [], usage };
 	const said = { type: "assistant", timestamp, requestId: "r", message };
 	writeFileSync(join(claude, "one.jsonl"), `${JSON.stringify(said)}\n`);
-	const info = { total_token_usage: { input_tokens: 500 } };
+	const tokens = { input_tokens: 500 };
+	const info = { total_token_usage: tokens, last_token_usage: tokens };
 	const payload = { type: "token_count", info };
 	const event = { timestamp, type: "event_msg", payload };
 	writeFileSync(join(codex, "rollout-one.jsonl"), `${JSON.stringify(event)}\n`);
@@ -1107,7 +1108,14 @@ export function writeUsage(home: string, now: Date): void {
 async function tokenMenu(notes: Notes, copy: Copy): Promise<void> {
 	writeUsage(copy.home, new Date());
 	copy.setPref("showTokenUsage", "-bool", "true");
-	await copy.launch({ args: ["-AppleLocale", "en_US"] });
+	copy.setDefault("AppleLocale", "en_US");
+	// macOS hides the newest item of a full menu bar, also from Accessibility; this place is beside the clock.
+	copy.setDefault(
+		"NSStatusItem Preferred Position YENTokenUsage",
+		"-float",
+		"150",
+	);
+	await copy.launch();
 	const item = () =>
 		copy
 			.ax<{ title: string; label: string; value: string }[]>("extras")
@@ -1198,9 +1206,12 @@ async function wallpaper(notes: Notes, copy: Copy): Promise<void> {
 	notes.see("wallpaper.moves", copy.image<Diff>("diff", one, two).pixels);
 	await copy.settings("General");
 	await copy.find("AXStaticText", "=Showing");
+	await copy.scroll(1);
 	// The button says what it would do.
-	const quiet = copy.tree("AXButton", "Sound On").length > 0;
-	notes.see("wallpaper.sound", quiet ? "muted" : "on");
+	const offers = (title: string) => copy.tree("AXButton", `=${title}`).length;
+	await waitFor(() => offers("Sound On") + offers("Sound Off") > 0, 3000, 150);
+	const sound = offers("Sound Off") > 0 ? "on" : "not shown";
+	notes.see("wallpaper.sound", offers("Sound On") > 0 ? "muted" : sound);
 	notes.see(
 		"wallpaper.showing",
 		copy.tree("AXStaticText", basename(clip))[0]?.value ?? "",
@@ -1236,10 +1247,9 @@ async function wallpaper(notes: Notes, copy: Copy): Promise<void> {
 }
 
 async function german(notes: Notes, copy: Copy): Promise<void> {
-	await copy.launch({
-		args: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"],
-		env: { LANG: "de_DE.UTF-8" },
-	});
+	copy.setDefault("AppleLanguages", "-array", "de");
+	copy.setDefault("AppleLocale", "de_DE");
+	await copy.launch({ env: { LANG: "de_DE.UTF-8" } });
 	const titles = new Set<string>();
 	const found: string[] = [];
 	for (const title of ["Neues Fenster", "Neuer Tab", "Nach rechts teilen"]) {
