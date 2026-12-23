@@ -164,10 +164,10 @@ describe("a Settings change", () => {
 			"# mine\n\nscrollbar = never",
 		],
 		[
-			"writes a forced setting that the panel did not change",
+			"keeps the user's line that says windows are not restored",
 			"window-save-state = never\nfont-size = 20",
-			["window-save-state=always", "window-save-state=always"],
-			"window-save-state = always\nfont-size = 20",
+			["font-size=20", "font-size=16"],
+			"window-save-state = never\nfont-size = 16",
 		],
 		[
 			"writes every setting after a reset",
