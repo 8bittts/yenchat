@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Closes a window with tabs, undoes it with the shipped undo code, and reads
-// the tabs that came back. The windows are stand-ins that keep AppKit's rules:
+// Closes tabs with the shipped commands, undoes it with the shipped undo code,
+// and reads the tabs that came back. The windows are stand-ins that keep AppKit's rules:
 // `.above` puts a tab directly after the receiver, showing a tab selects it,
 // and a window shown while its tabbing mode is `.preferred` joins another one.
 
@@ -83,7 +83,8 @@ struct DockedSidebarWindowExpansion {}
 final class TerminalViewContainer { var dockedSidebarWindowExpansion: DockedSidebarWindowExpansion? }
 enum YENGeometryClamp { static func reachable(_ frame: NSRect) -> NSRect { frame } }
 enum YEN {
-    final class App {}
+    enum TabFocus { case left, right }
+    final class App { let config = (windowCloseTabFocus: TabFocus.right, ()) }
     final class SurfaceView { let id = UUID() }
     static func moveFocus(to: SurfaceView, from: SurfaceView?) {}
 }
@@ -121,6 +122,10 @@ class TerminalController {
 ${[
 	"private func cancelPendingInitialPresentation()",
 	"private func scheduleInitialPresentation(",
+	"func closeTabImmediately(",
+	"private func selectTabBeforeClosing()",
+	"private func closeOtherTabsImmediately()",
+	"private func closeTabsOnTheRightImmediately()",
 	"func closeWindowImmediately()",
 	"private func registerUndoForCloseWindow()",
 	"struct UndoState {",
@@ -130,7 +135,8 @@ ${[
 	"var undoState: UndoState?",
 ]
 	.map(shipped)
-	.join("\n")}
+	.join("\n")
+	.replaceAll("private func", "func")}
 }
 `;
 
@@ -157,14 +163,14 @@ func say(_ name: String) {
     }
     print(name, groups.sorted().joined(separator: " "))
 }
-func close(_ titles: String, key: Int) {
+func close(_ titles: String, key: Int, _ command: (TerminalController) -> Void) {
     let other = open("x")
     var tabs: [TerminalController] = []
     for title in titles { tabs.append(open(String(title), after: tabs.last)) }
     tabs[key].showWindow(nil)
     turns()
     say("open")
-    tabs[key].closeWindowImmediately()
+    command(tabs[key])
     turns()
     say("closed")
     undo.undo()
@@ -177,11 +183,14 @@ func close(_ titles: String, key: Int) {
     undo = ExpiringUndoManager()
 }
 for titles in ["abc", "ab"] {
-    for key in 0..<titles.count { close(titles, key: key) }
+    for key in 0..<titles.count { close(titles, key: key) { $0.closeWindowImmediately() } }
 }
+close("abcd", key: 2) { $0.closeOtherTabsImmediately() }
+close("abcd", key: 0) { $0.closeOtherTabsImmediately() }
+close("abcd", key: 1) { $0.closeTabsOnTheRightImmediately() }
 `;
 
-test("undo of Close Window brings back the tabs in their order with the same one in front", () => {
+test("undo of a close command brings back the tabs in their order with the same one in front", () => {
 	const files = [
 		[
 			"undo.swift",
@@ -215,12 +224,21 @@ test("undo of Close Window brings back the tabs in their order with the same one
 	expect(built.status, built.stderr).toBe(0);
 	const ran = spawnSync(binary, [], { encoding: "utf8" });
 	expect(ran.status, ran.stderr).toBe(0);
+	const whole = ["a*bc", "ab*c", "abc*", "a*b", "ab*"].map((tabs) => [tabs]);
+	const others = [
+		["abc*d", "c*"],
+		["a*bcd", "a*"],
+	];
+	const right = [["ab*cd", "ab*"]];
 	expect(ran.stdout.trim().split("\n")).toEqual(
-		["a*bc", "ab*c", "abc*", "a*b", "ab*"].flatMap((tabs) => [
-			`open ${tabs} x`,
-			"closed x",
-			`undone ${tabs} x`,
-			"redone x",
-		]),
+		[...whole, ...others, ...right].flatMap(([tabs, rest]) => {
+			const left = rest ? `${rest} x` : "x";
+			return [
+				`open ${tabs} x`,
+				`closed ${left}`,
+				`undone ${tabs} x`,
+				`redone ${left}`,
+			];
+		}),
 	);
 }, 300_000);
