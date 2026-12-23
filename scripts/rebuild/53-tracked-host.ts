@@ -413,6 +413,7 @@ function mergeRevision(root: string, repo: string, revision: string): void {
 		listTree(repo, from),
 		listTree(repo, to),
 		(ids) => readBlobs(repo, ids),
+		(host) => gitBytes(root, ["cat-file", "blob", `HEAD:${host}`]),
 	);
 	console.log(
 		`RAN|tracked-host|merge from=${from} to=${to} written=${written}`,

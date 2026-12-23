@@ -43,7 +43,10 @@ function brand(bytes: Buffer, rules: string): Buffer {
 	return result.stdout;
 }
 
+type CommittedCopy = (host: string) => Buffer | null;
+
 function merge(
+	committed: CommittedCopy,
 	host: string,
 	current: Buffer,
 	old: Buffer,
@@ -58,6 +61,28 @@ function merge(
 	const incoming = brand(next, rules);
 	if (base.equals(incoming) || current.equals(incoming)) return current;
 	if (current.equals(base)) return incoming;
+	const merged = mergeText(host, current, base, incoming);
+	if (merged) return merged;
+
+	// On retry Git can group an applied replacement with an adjacent local insertion.
+	const recorded = committed(host);
+	if (
+		recorded &&
+		!recorded.equals(current) &&
+		!recorded.includes(0) &&
+		isUtf8(recorded) &&
+		mergeText(host, recorded, base, incoming)?.equals(current)
+	)
+		return current;
+	throw new Error(`${host}: merge conflict`);
+}
+
+function mergeText(
+	host: string,
+	current: Buffer,
+	base: Buffer,
+	incoming: Buffer,
+): Buffer | null {
 	const dir = mkdtempSync(join(tmpdir(), "yen-inherited-"));
 	try {
 		const files = [current, base, incoming].map((bytes, i) => {
@@ -70,8 +95,15 @@ function merge(
 		});
 		if (result.error) throw result.error;
 		if (result.status !== 0) {
+			if (
+				result.status !== null &&
+				result.status > 0 &&
+				result.status <= 127 &&
+				result.stderr.length === 0
+			)
+				return null;
 			const detail = result.stderr.toString().trim();
-			throw new Error(`${host}: ${detail || "merge conflict"}`);
+			throw new Error(`${host}: ${detail || "git merge-file failed"}`);
 		}
 		return result.stdout;
 	} finally {
@@ -143,6 +175,7 @@ export function mergeCopies(
 	from: Tree,
 	to: Tree,
 	read: (ids: string[]) => Map<string, Buffer>,
+	committed: CommittedCopy,
 ): number {
 	const changes = changedCopies(entries, from, to);
 	if (!changes.length) return 0;
@@ -157,6 +190,7 @@ export function mergeCopies(
 			throw new Error(`${host}: expected a regular file without links`);
 		const current = readFileSync(file);
 		const bytes = merge(
+			committed,
 			host,
 			current,
 			checkedBlob(blobs, blob, host),
