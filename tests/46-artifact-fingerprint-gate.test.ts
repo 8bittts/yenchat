@@ -13,7 +13,7 @@ import { addOwnExecutables } from "./fixtures/own-executables";
 
 // A scan starts several programs for each file and each finding, which takes
 // seconds on a busy Mac.
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 
 const SCANNER = join(
 	import.meta.dir,

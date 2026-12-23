@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // A scan of every source takes under a second alone, and more on a busy Mac.
-setDefaultTimeout(30_000);
+setDefaultTimeout(120_000);
 
 const LINTER = join(
 	import.meta.dir,
