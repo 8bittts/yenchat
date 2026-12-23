@@ -125,6 +125,30 @@ struct SettingsPaneTests {
         #expect(control.fittingSize.height == picker.fittingSize.height)
     }
 
+    /// A pane shows both kinds one above the other, so macOS colors the selected segment of both.
+    @Test func everySegmentedControlHasTheSelectionColorOfASegmentedPicker() throws {
+        func segmentedControl(in view: NSView) -> NSSegmentedControl? {
+            view as? NSSegmentedControl ?? view.subviews.lazy.compactMap(segmentedControl).first
+        }
+        func hosted(_ content: some View) throws -> NSSegmentedControl {
+            let host = NSHostingView(rootView: content.frame(width: 320))
+            host.frame = NSRect(origin: .zero, size: host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            return try #require(segmentedControl(in: host))
+        }
+        let picker = try hosted(Picker("Pane Style", selection: .constant(1)) {
+            Text("Comfortable").tag(1)
+            Text("Compact").tag(2)
+        }
+        .pickerStyle(.segmented))
+        let control = try hosted(SettingsSegmentedControl(
+            accessibilityLabel: "Settings Pane",
+            segments: [SettingsSegment(value: 1, title: "General"), SettingsSegment(value: 2, title: "Shortcuts")],
+            selection: .constant(1)
+        ))
+        #expect(control.selectedSegmentBezelColor == picker.selectedSegmentBezelColor)
+    }
+
     @Test func resetAllAlertNamesTheBackgroundImageOnlyWhenThereIsOne() {
         let plain = SettingsController.resetAllAlertMessage(hasBackgroundImage: false)
         let withImage = SettingsController.resetAllAlertMessage(hasBackgroundImage: true)
