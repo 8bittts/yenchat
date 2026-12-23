@@ -234,8 +234,6 @@ class TerminalViewContainer: NSView {
 		observe([
 			NSWindow.didEnterFullScreenNotification,
 			NSWindow.didExitFullScreenNotification,
-			NSWindow.didMiniaturizeNotification,
-			NSWindow.didDeminiaturizeNotification,
 		], of: window) { container, _ in
 			container.scheduleDockedSidebarUpdate()
 		}
@@ -386,7 +384,8 @@ class TerminalViewContainer: NSView {
 		// A saved frame can hold room for a sidebar that closed before this window opened.
 		reverseDockedSidebarWindowCompensationIfNeeded()
 		dockedSidebarModel?.attach(to: nil)
-		dockedSidebarModel = nil
+		// Full screen only hides the rail, so the window gets the same one back after it.
+		if window?.yenIsEffectivelyFullscreen != true { dockedSidebarModel = nil }
 		guard dockedSidebarHostingView != nil else { return }
 
 		dockedSidebarHostingView?.removeFromSuperview()

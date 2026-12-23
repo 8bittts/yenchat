@@ -281,9 +281,6 @@ struct TabSidebarBehaviorTests {
         window.yenNativeFullscreenTransitionPhase = .entering
         #expect(!shows(in: window))
         window.yenNativeFullscreenTransitionPhase = .none
-        #expect(!TabSidebarController.canShowDockedSidebar(
-            windowControllerIsTerminal: true, isFullscreen: false, isMiniaturized: true
-        ))
 
         settings.loadSidebar(.persistent, railOpen: false)
         #expect(!shows(in: window))

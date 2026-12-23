@@ -124,14 +124,6 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
         return defaults.bool(forKey: persistentVisiblePreferenceKey)
     }
 
-    nonisolated static func canShowDockedSidebar(
-        windowControllerIsTerminal: Bool,
-        isFullscreen: Bool,
-        isMiniaturized: Bool
-    ) -> Bool {
-        windowControllerIsTerminal && !isFullscreen && !isMiniaturized
-    }
-
     /// Called on every layout of a terminal window.
     static func shouldShowDockedSidebar(in window: NSWindow?) -> Bool {
         shared.showsDockedSidebar(in: window)
@@ -158,11 +150,7 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
             enabled: currentEnabled,
             mode: currentMode,
             visible: visible,
-            canShow: Self.canShowDockedSidebar(
-                windowControllerIsTerminal: window.windowController is TerminalController,
-                isFullscreen: window.yenIsEffectivelyFullscreen,
-                isMiniaturized: window.isMiniaturized
-            )
+            canShow: window.windowController is TerminalController && !window.yenIsEffectivelyFullscreen
         )
     }
 

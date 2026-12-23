@@ -389,6 +389,7 @@ The fullscreen rail uses the available window width and does not write the windo
 - Below the tabs, a **Hosts** section lists the user's other Macs and their sessions with the palette's rows and actions (`TabSidebarHostsSection` builds on `RemoteHostsPaletteRows`, without the `Hosts: ` prefix): select a session to attach or focus it, a state row to check again, and the two sign-in rows to type their command into the sidebar tab's focused local pane.
   It starts collapsed in every new sidebar and shows one `Hosts` row while collapsed; an open sidebar is not Hosts intent, so discovery and its timer run only while the section is expanded and the sidebar is showing: the transient panel while it is open and YEN is active, or a docked or fullscreen rail while its window is on screen (a background tab, a minimized window or another Space does not count).
   Each tab's rail has its own section, so a new tab starts collapsed.
+  A window that was minimized or in full screen gets its section back as the user left it, and a docked sidebar the user closes and opens again starts collapsed.
 
 **Scratchpad** (`Cmd + Shift + J`).
 One app-global buffer, persisted locally, seeded with helper text on first run.
