@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { builtInputs } from "../scripts/rebuild/lib/built-inputs";
 import {
 	type CodeItem,
 	codeItems,
@@ -27,6 +28,8 @@ import {
 	inputDigest,
 	inputsDigest,
 	packagedFindings,
+	stampFile,
+	TEST_ACTION,
 	VERSION_FILE,
 } from "../scripts/rebuild/lib/host-inputs";
 import { type MatrixRow, vtReason } from "../scripts/rebuild/lib/matrix-rows";
@@ -206,6 +209,28 @@ describe("a build's stamp proves only the tree it was built from", () => {
 		} finally {
 			rmSync(tree, { recursive: true, force: true });
 		}
+	});
+
+	test("a native lane takes a folder only when its last build made the test bundle", () => {
+		const work = mkdtempSync(join(tmpdir(), "yen-built-inputs-"));
+		const last = (action: string) =>
+			writeFileSync(
+				join(work, stampFile("Debug")),
+				JSON.stringify({ ...hostInputs(root), scratch: null, action }),
+			);
+		const lane = () => builtInputs(work, "Debug", TEST_ACTION);
+		try {
+			last("build");
+			expect(lane).toThrow("the last build made no test bundle");
+			expect(builtInputs(work, "Debug")).toBe(hostInputs(root).sha256);
+			last(TEST_ACTION);
+			expect(lane()).toBe(hostInputs(root).sha256);
+		} finally {
+			rmSync(work, { recursive: true, force: true });
+		}
+		expect(
+			readFileSync(join(root, "scripts/rebuild/50-native-lanes.ts"), "utf8"),
+		).toContain('builtInputs(dirname(derived), "Debug", TEST_ACTION)');
 	});
 
 	test("the archive digest and the release day that packaging writes into version.json are no host input", () => {

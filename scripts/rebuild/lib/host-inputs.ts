@@ -20,9 +20,14 @@ export interface HostInputs {
 
 /** The stamp of one configuration's last build in a `54` work folder. */
 export interface WorkStamp extends HostInputs {
+	/** The xcodebuild action that ran. */
+	action: string;
 	/** The option that makes this a scratch build (`--trace-tools`), or null. */
 	scratch: string | null;
 }
+
+/** The action that builds the app and its test bundle. */
+export const TEST_ACTION = "build-for-testing";
 
 export function stampFile(configuration: string): string {
 	return `host-inputs.${configuration}.json`;

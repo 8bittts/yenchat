@@ -52,6 +52,7 @@ import {
 	type HostInputs,
 	hostInputs,
 	stampFile,
+	TEST_ACTION,
 	type WorkStamp,
 } from "./lib/host-inputs";
 import {
@@ -443,6 +444,7 @@ function printReceipt(r: Receipt, config: string, action: string): void {
 function stampWork(
 	path: string,
 	inputs: HostInputs,
+	action: string,
 	scratch: string | null,
 ): void {
 	if (hostInputs(REPO_ROOT).sha256 !== inputs.sha256) {
@@ -452,7 +454,7 @@ function stampWork(
 		process.exitCode = 1;
 		return;
 	}
-	const stamp: WorkStamp = { ...inputs, scratch };
+	const stamp: WorkStamp = { ...inputs, action, scratch };
 	writeFileSync(path, canonicalJson(stamp));
 	console.log(
 		`RAN|tracked-build|stamped host inputs files=${inputs.files} scratch=${scratch ?? "none"}`,
@@ -465,7 +467,7 @@ function main(): void {
 		process.argv.includes("--clean"),
 	);
 	const config = argValue("--config") ?? "Debug";
-	const action = argValue("--action") ?? "build-for-testing";
+	const action = argValue("--action") ?? TEST_ACTION;
 	const trace = traceFolder();
 	const { model } = loadPlan(REPO_ROOT);
 	preflight(model);
@@ -481,7 +483,7 @@ function main(): void {
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
 	if (receipt.findings.length > 0) process.exit(1);
-	stampWork(stamp, inputs, trace ? "--trace-tools" : null);
+	stampWork(stamp, inputs, action, trace ? "--trace-tools" : null);
 }
 
 if (import.meta.main) main();

@@ -445,8 +445,11 @@ export const GATES: Gate[] = [
 		unit: "--bundle",
 		reads: [
 			"scripts/rebuild/lib/build-maps.ts",
+			"scripts/rebuild/lib/exit-data.ts",
+			"scripts/rebuild/lib/host.ts",
 			"scripts/rebuild/lib/linked-engines.ts",
 			"rebuild/rows/host-surface.jsonl",
+			"rebuild/sets.json",
 		],
 		run: shell(
 			`"${process.execPath}" "$ROOT/${ENGINES}" --bundle "$APP"`,

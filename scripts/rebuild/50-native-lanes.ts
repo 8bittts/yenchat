@@ -34,6 +34,7 @@ import { dirname, join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { builtInputs } from "./lib/built-inputs";
 import { argValue, checkWorkDir, mustRun, REPO_ROOT, run } from "./lib/host";
+import { TEST_ACTION } from "./lib/host-inputs";
 import {
 	type CapturedTest,
 	captureProblems,
@@ -348,7 +349,7 @@ function runLane(name: string, work: string, derived: string): void {
 	if (!lane) throw new Error(`unknown lane ${name}`);
 	if (!process.argv.includes("--dedicated-session"))
 		throw new Error(`lane ${name} ${LANE_WINDOWS}`);
-	const inputs = builtInputs(dirname(derived), "Debug");
+	const inputs = builtInputs(dirname(derived), "Debug", TEST_ACTION);
 	const project = join(REPO_ROOT, argValue("--project") ?? HOST_PROJECT);
 	const dir = join(work, "lanes", name);
 	if (existsSync(dir)) throw new Error(`${dir} exists; use a fresh work dir`);
