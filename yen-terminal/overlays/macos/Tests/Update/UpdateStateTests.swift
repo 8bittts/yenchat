@@ -395,6 +395,17 @@ struct UpdateControllerTests {
     }
 
     /// Sparkle asks YEN to quit, or waits until the user quits.
+    /// The verify copy once showed the capsule's text without the icon every real
+    /// update has, so no picture of it was a picture of what users get.
+    @Test(arguments: ["available", "downloading", "preparing", "ready", "error"])
+    func aFixtureStateIsTheStateOfARealUpdate(name: String) throws {
+        let kind = try #require(UpdateController.fixtureKind(name))
+        let model = UpdateViewModel()
+        model.state = UpdateController.fixtureState(kind)
+        #expect(UpdateController.kind(of: model.state, lastCheckFoundCurrent: false) == kind)
+        #expect(model.iconName != nil)
+    }
+
     @Test(arguments: [nil, SUAppcastItem.empty()])
     func aStartedInstallNeverQuitsTheAppByItself(item: SUAppcastItem?) async {
         let controller = UpdateController()

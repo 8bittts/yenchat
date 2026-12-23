@@ -294,7 +294,28 @@ class UpdateController {
             downloadBytes: 1_200_000,
             notes: Self.fixtureNotes
         )
+        viewModel.state = Self.fixtureState(kind)
         settingsModel.show(kind, item: kind.namesAnUpdate ? item : nil)
+    }
+
+    /// The state behind `kind`, from which the capsule draws its icon.
+    static func fixtureState(_ kind: UpdateStateKind) -> UpdateState {
+        switch kind {
+        case .idle, .current, .checking:
+            return .idle
+        case .available:
+            return .updateAvailable(.init(appcastItem: .empty(), reply: { _ in }))
+        case let .downloading(fraction):
+            return .downloading(.init(cancel: {}, expectedLength: fraction == nil ? nil : 100, progress: UInt64((fraction ?? 0) * 100)))
+        case let .preparing(fraction):
+            return .extracting(.init(progress: fraction))
+        case .ready:
+            return .installing(.init(appcastItem: .empty(), retryTerminatingApplication: {}))
+        case .installing:
+            return .installing(.init(appcastItem: nil, retryTerminatingApplication: {}))
+        case let .failed(message):
+            return .error(.init(error: NSError(domain: "fixture", code: 1, userInfo: [NSLocalizedDescriptionKey: message]), retry: {}, dismiss: {}))
+        }
     }
 
     /// Each button moves the fixture to the state the real action leads to.

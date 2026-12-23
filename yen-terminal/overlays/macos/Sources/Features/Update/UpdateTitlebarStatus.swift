@@ -88,7 +88,12 @@ final class UpdateTitlebarStatus {
             return
         }
         placedWidth = width
-        accessory.view.setFrameSize(NSSize(width: width + Self.buttonGap - Self.systemGap, height: WorkspaceTabStrip.trackHeight))
+        // AppKit stretches the view to the titlebar's height only the first time, and a
+        // lower one then stands on the lower edge.
+        accessory.view.setFrameSize(NSSize(
+            width: width + Self.buttonGap - Self.systemGap,
+            height: window.frame.height - window.contentLayoutRect.maxY
+        ))
         if !window.titlebarAccessoryViewControllers.contains(accessory) {
             window.insertTitlebarAccessoryViewController(accessory, at: 0)
         }
