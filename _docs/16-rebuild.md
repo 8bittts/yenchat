@@ -513,7 +513,7 @@ bun scripts/rebuild/127-window-checks.ts --check
 - Every group that starts the app takes digests of the operator's YEN state, shell startup files, `~/.ssh/config` and `~/.ssh/known_hosts` before and after, and records none of them.
 - `5e` reads when the Hosts section of the docked sidebar looks for Macs, and `5f` when that of the floating one does.
   The floating one is out of sight in 4 ways: YEN in the background, a minimized window, Settings as the key window, and another window in full screen.
-  They are 2 groups because no group may outlast the 240 seconds for which a run keeps clear of the operator's session check.
+  They are 2 groups because the operator's YEN checks its sessions every 10 minutes, and a group must fit between 2 checks: it waits until the time in its plan is free.
 - `3c` sees the engine's password mark, a lock in the cursor's cell, in a picture of the pane, because Accessibility does not show it.
   It compares that cell with the one of a plain `read -r` on the same empty screen.
 - `5d` and `7` refuse to start without `--allowed`.

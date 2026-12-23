@@ -33,7 +33,7 @@ export interface Fact {
 
 export interface Group {
 	title: string;
-	/** An estimate; the record holds the time that a run took. */
+	/** The longest run so far with room to spare; the run waits for a gap of this length between two session checks. */
 	seconds: number;
 	app: "none" | "verify" | "debug";
 	rows: Record<string, Fact[]>;
@@ -147,7 +147,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"0": {
 		title: "Whether a script can drive the palette and Settings at all",
-		seconds: 30,
+		seconds: 200,
 		app: "verify",
 		rows: {
 			probe: [
@@ -161,7 +161,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"1": {
 		title: "Launches: a bad config line, open folders, a long socket path",
-		seconds: 40,
+		seconds: 75,
 		app: "verify",
 		rows: {
 			"EPV-untrusted-config": [
@@ -192,7 +192,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"2a": {
 		title: "Settings: the panes, the last pane, the font and the cursor",
-		seconds: 75,
+		seconds: 160,
 		app: "verify",
 		rows: {
 			"EWS-settings-panes": [
@@ -239,7 +239,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"2b": {
 		title: "Settings: opacity, an error notice, and the windows of a relaunch",
-		seconds: 75,
+		seconds: 280,
 		app: "verify",
 		rows: {
 			"EWS-appearance-opacity": [
@@ -286,7 +286,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"3a": {
 		title: "Pane style, pane labels, layouts and the border",
-		seconds: 100,
+		seconds: 170,
 		app: "verify",
 		rows: {
 			"EWS-pane-style": [
@@ -356,7 +356,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"3b": {
 		title: "Window rules, the sidebar's modes and one image for the window",
-		seconds: 90,
+		seconds: 170,
 		app: "verify",
 		rows: {
 			"EWS-window-rules": [
@@ -488,7 +488,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"5a": {
 		title: "Hosts: how often YEN looks for Macs",
-		seconds: 95,
+		seconds: 350,
 		app: "verify",
 		rows: {
 			"EPV-discovery-on-request": [
@@ -505,7 +505,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"5e": {
 		title: "Hosts: when the section of the docked sidebar looks",
-		seconds: 170,
+		seconds: 200,
 		app: "verify",
 		rows: {
 			"ESS-hosts-sidebar-section": [
@@ -524,7 +524,7 @@ export const GROUPS: Record<string, Group> = {
 	},
 	"5f": {
 		title: "Hosts: when the section of the floating sidebar looks",
-		seconds: 225,
+		seconds: 520,
 		app: "verify",
 		rows: {
 			"ESS-hosts-sidebar-section": [

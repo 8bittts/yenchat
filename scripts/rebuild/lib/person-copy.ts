@@ -28,7 +28,7 @@ import {
 } from "./capture-safety";
 import { mustRun, plistValue, run } from "./host";
 import { stampFile, type WorkStamp } from "./host-inputs";
-import { pause, waitFor } from "./interrupt";
+import { pause, throwIfInterrupted, waitFor } from "./interrupt";
 import {
 	fixtureEnvironment,
 	isolatedOpenEnv,
@@ -300,7 +300,7 @@ export class Copy implements Host {
 			.map((p) => p.pid);
 	}
 
-	savePrefs(): void {
+	savePrefs(seconds: number): void {
 		const log = join(homedir(), ".local/state/yen/zmx/logs");
 		const logs = existsSync(log)
 			? readdirSync(log).filter((n) => n.endsWith(".log"))
@@ -308,7 +308,7 @@ export class Copy implements Host {
 		const wait = sweepWait(
 			logs.map((n) => readFileSync(join(log, n), "utf8")),
 			Date.now() / 1000,
-			240,
+			seconds,
 		);
 		// The operator's own YEN writes to its session folder then.
 		if (wait > 0) Bun.sleepSync(wait * 1000);
@@ -713,13 +713,19 @@ export class Copy implements Host {
 		const problems = lintScript(text, target);
 		if (problems.length > 0)
 			throw new Error(`refusing script: ${problems.join("; ")}`);
-		const r = spawnSync("/usr/bin/osascript", ["-e", text], {
-			encoding: "utf8",
-			timeout: SCRIPT_SECONDS * 1000,
-		});
-		if (r.status !== 0)
-			throw new Error(`${statement}: ${(r.stderr || "no answer").trim()}`);
-		return r.stdout.trim();
+		const until = Date.now() + 40_000;
+		for (;;) {
+			const r = spawnSync("/usr/bin/osascript", ["-e", text], {
+				encoding: "utf8",
+				timeout: SCRIPT_SECONDS * 1000,
+			});
+			if (r.status === 0) return r.stdout.trim();
+			// macOS did not send it: its permission service refuses for a moment when it has no file left to open.
+			if (!r.stderr?.includes("(-1743)") || Date.now() > until)
+				throw new Error(`${statement}: ${(r.stderr || "no answer").trim()}`);
+			Bun.sleepSync(500);
+			throwIfInterrupted();
+		}
 	}
 
 	/** The ids of the panes of one tab; the selected tab of the front window when none is named. */

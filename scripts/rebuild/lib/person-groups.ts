@@ -534,6 +534,7 @@ async function paneStyle(notes: Notes, copy: Copy): Promise<void> {
 	await pause(400);
 	notes.see("style.gap", `${comfortable} > ${gap(copy)}`);
 	const divider = () => copy.tree("", "pane divider")[0];
+	await waitFor(() => divider() !== undefined, 3000, 150);
 	const was = divider();
 	if (!was) throw new Error("Compact shows no divider");
 	copy.ax("inc", was.role, "pane divider");

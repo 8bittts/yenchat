@@ -30,8 +30,8 @@ export interface Host {
 	identify(): { commit: string; code: string };
 	/** The pids that already run an app of the same name. */
 	running(): number[];
-	/** Keep the copy's preferences, then empty them. */
-	savePrefs(): void;
+	/** Wait until a run of `seconds` meets no session check of the operator's YEN; keep the copy's preferences, then empty them. */
+	savePrefs(seconds: number): void;
 	restorePrefs(): boolean;
 	/** The names of the copy's preferences now. */
 	keys(): string[];
@@ -122,7 +122,7 @@ export async function runGroup(
 		}
 	};
 	await attempt(async () => {
-		host.savePrefs();
+		host.savePrefs(group.seconds);
 		host.begin();
 		await steps(notes);
 	});

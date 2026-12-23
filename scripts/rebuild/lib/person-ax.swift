@@ -166,17 +166,22 @@ func virtual() -> Bool {
     var value: Int32 = 0, size = MemoryLayout<Int32>.size
     return sysctlbyname("kern.hv_vmm_present", &value, &size, nil, 0) == 0 && value == 1
 }
-/// Whether this process may use Accessibility. macOS refuses for a moment when its permission service has
-/// no file left to open, and a process keeps that answer, so the tool starts itself again to ask once more.
-func trusted() -> Bool {
-    if AXIsProcessTrusted() { return true }
-    let name = "YEN_PERSON_AX_ASKED"
-    let asked = Int(ProcessInfo.processInfo.environment[name] ?? "") ?? 0
-    guard asked < 40 else { return false }
-    setenv(name, String(asked + 1), 1)
+/// macOS refuses for a moment when its permission service has no file left to open, and a process keeps
+/// that answer, so the tool starts itself again to ask once more. It returns when 40 seconds have passed;
+/// call it only before the command has acted.
+func askAgain() {
+    let name = "YEN_PERSON_AX_ASKED", now = Date().timeIntervalSince1970
+    let first = Double(ProcessInfo.processInfo.environment[name] ?? "") ?? now
+    guard now - first < 40 else { return }
+    setenv(name, String(first), 1)
     usleep(500_000)
     var again = CommandLine.arguments.map { strdup($0) } + [nil]
     execv(Bundle.main.executablePath ?? CommandLine.arguments[0], &again)
+}
+/// Whether this process may use Accessibility.
+func trusted() -> Bool {
+    if AXIsProcessTrusted() { return true }
+    askAgain()
     return false
 }
 
@@ -214,6 +219,13 @@ guard trusted() else { stop(3, "no Accessibility permission for the process that
 let app = AXUIElementCreateApplication(pid)
 AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
 AXUIElementSetMessagingTimeout(app, 3)
+// The app refuses with the same service, and every later read would take the refusal for an app without windows.
+var windowsAtStart: CFTypeRef?
+let answer = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windowsAtStart)
+if answer == .apiDisabled || answer == .cannotComplete {
+    askAgain()
+    stop(1, "the copy does not answer: Accessibility error \(answer.rawValue)")
+}
 
 func get(_ e: AXUIElement, _ key: String) -> CFTypeRef? {
     var value: CFTypeRef?
@@ -352,7 +364,9 @@ case "choose":
 case "events":
     // Whether macOS lets this process send the copy an Apple event, asked without its question.
     let target = NSAppleEventDescriptor(processIdentifier: pid)
-    print("permission=\(AEDeterminePermissionToAutomateTarget(target.aeDesc!, typeWildCard, typeWildCard, false))")
+    let permission = AEDeterminePermissionToAutomateTarget(target.aeDesc!, typeWildCard, typeWildCard, false)
+    if permission == errAEEventNotPermitted { askAgain() }
+    print("permission=\(permission)")
 case "item": act(kAXPressAction, menuItem(args))
 case "state":
     let item = menuItem(args)

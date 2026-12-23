@@ -32,6 +32,7 @@ import {
 	writeUsage,
 } from "../scripts/rebuild/lib/person-groups";
 import {
+	attachIn,
 	chooseHost,
 	HOST_STEPS,
 	onSecondMac,
@@ -111,6 +112,7 @@ describe("the driver acts only on the copy", () => {
 			"a prompt of",
 			"the operator is back",
 			"no Accessibility permission",
+			"the copy does not answer",
 		].map((text) => HELPER.indexOf(text));
 		for (const at of checks) expect(at).toBeGreaterThan(0);
 		expect(Math.max(...checks)).toBeLessThan(
@@ -987,7 +989,7 @@ describe("the Hosts section of each sidebar", () => {
 		]);
 	});
 
-	test("is proved by 2 groups, each short enough for the wait before the operator's session check", async () => {
+	test("is proved by 2 groups, each planned long enough for its looks", async () => {
 		for (const [id, floating, follows] of [
 			["5e", false, true],
 			["5f", true, true],
@@ -996,10 +998,31 @@ describe("the Hosts section of each sidebar", () => {
 			const app = new SidebarCopy(floating, follows);
 			await looks(floating, follows, app);
 			const planned = PLAN[id]?.seconds ?? 0;
-			expect(planned).toBeLessThanOrEqual(240);
 			// The launch, the windows and the helper's own time come on top.
 			expect(app.now / 1000).toBeLessThanOrEqual(planned - 10);
 		}
+	});
+});
+
+describe("the attach command of a remote pane", () => {
+	const id = "2E12873B-8390-4C62-ABE2-EE8A6BDF2F86";
+	const bin = "/tmp/copy/YENVerify.app/Contents/Resources";
+	const shell = `/bin/sh -c "$@"; s=$?; exec /bin/sh sh ${bin}/bin/yen sessions attach --host 192.0.2.10 ${id}`;
+	const table = (last: string, parent = 22) =>
+		` 9 1 /tmp/copy/YENVerify.app/Contents/MacOS/yenverify\n 22 9 ${shell}\n 23 ${parent} /bin/bash ${last} attach --host 192.0.2.10 ${id}\n`;
+
+	test("is read before and after `yen` becomes its command", () => {
+		for (const last of [
+			`${bin}/bin/yen sessions`,
+			`${bin}/commands/core/sessions`,
+		])
+			expect(attachIn(table(last), 9)).toBe(
+				`yen sessions attach --host 192.0.2.10 ${id}`,
+			);
+	});
+
+	test("is no command of another app, and not the shell that starts it", () => {
+		expect(attachIn(table(`${bin}/commands/core/sessions`, 1), 9)).toBe("none");
 	});
 });
 

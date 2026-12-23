@@ -371,5 +371,5 @@ export function sweepWait(
 	const next = Math.max(...checks) + SWEEP_S;
 	// The system may bring the check forward, and saves the preferences later.
 	const over = next + 20;
-	return nowS + launchS > next - 2 && nowS < over ? over - nowS : 0;
+	return nowS + launchS > next - 35 && nowS < over ? over - nowS : 0;
 }

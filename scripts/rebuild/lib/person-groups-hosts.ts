@@ -83,24 +83,31 @@ async function attach(copy: Copy, peer: Peer): Promise<string> {
 }
 
 /** The command line of the attach under the copy, from the word sessions on. */
-function attachCommand(copy: Copy): string {
-	const lines = run("/bin/ps", ["-A", "-ww", "-o", "pid=,ppid=,command="])
-		.stdout.split("\n")
+const attachCommand = (copy: Copy): string =>
+	attachIn(
+		run("/bin/ps", ["-A", "-ww", "-o", "pid=,ppid=,command="]).stdout,
+		copy.pid,
+	);
+
+/** The attach command that runs below `pid` in this process table. `yen` ends in an exec of its `core/sessions`. */
+export function attachIn(table: string, pid: number): string {
+	const lines = table
+		.split("\n")
 		.map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l))
 		.filter((m): m is RegExpExecArray => m !== null);
-	const below = new Set([String(copy.pid)]);
+	const below = new Set([String(pid)]);
 	for (let size = 0; size !== below.size; ) {
 		size = below.size;
 		for (const [, pid = "", ppid = ""] of lines)
 			if (below.has(ppid)) below.add(pid);
 	}
+	const runs =
+		/^.*\/(?:bin\/yen|core\/sessions)(?: sessions)? (attach --host )/;
 	const found = lines
 		.filter(([, pid = ""]) => below.has(pid))
 		.map(([, , , command = ""]) => command)
-		.find(
-			(c) => /bin\/yen sessions attach --host/.test(c) && !/exec|\$/.test(c),
-		);
-	return found?.replace(/^.*bin\/yen /, "yen ").trim() ?? "none";
+		.find((c) => runs.test(c) && !/exec|\$/.test(c));
+	return found?.replace(runs, "yen sessions $1").trim() ?? "none";
 }
 
 // Groups 5a, 5e and 5f.

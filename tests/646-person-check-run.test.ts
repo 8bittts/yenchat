@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { IDLE_SECONDS } from "../scripts/rebuild/lib/person-checks";
+import { GROUPS, IDLE_SECONDS } from "../scripts/rebuild/lib/person-checks";
 import { helperFailure } from "../scripts/rebuild/lib/person-copy";
 import {
 	type Here,
@@ -9,6 +9,7 @@ import {
 	startRefusal,
 	stillIdle,
 } from "../scripts/rebuild/lib/person-run";
+import { sweepWait } from "../scripts/rebuild/lib/runtime-workload";
 
 // A group of person checks takes the operator's screen
 // (`_docs/16-rebuild.md` → Person checks), so these cases hold it to its order:
@@ -38,7 +39,8 @@ class FakeMac implements Host {
 	running = () => this.step("running", () => [])();
 	identify = () =>
 		this.step("identify", () => ({ commit: "e96bf38", code: "code" }))();
-	savePrefs = () => this.step("savePrefs", () => undefined)();
+	savePrefs = (seconds: number) =>
+		this.step("savePrefs", () => undefined)(seconds);
 	restorePrefs = () => this.step("restorePrefs", () => true)();
 	keys = () => this.step("keys", () => ["b", "a"])();
 	begin = () => this.step("begin", () => undefined)();
@@ -88,6 +90,19 @@ test("the group that needs the clipboard starts only in a virtual Mac, also when
 });
 
 describe("whatever ends the steps", () => {
+	test("a clean run tells the Mac how long the group takes", async () => {
+		const asked: number[] = [];
+		const savePrefs = (seconds: number) => void asked.push(seconds);
+		await runGroup("5f", new FakeMac({ savePrefs }), nothing);
+		expect(asked).toEqual([GROUPS["5f"]?.seconds ?? 0]);
+	});
+
+	test("each group fits between two session checks of the operator's YEN", () => {
+		const checked = "[1000] [info] (default): client connected fd=10 total=2\n";
+		for (const [id, { seconds }] of Object.entries(GROUPS))
+			expect([id, sweepWait([checked], 1020, seconds)]).toEqual([id, 0]);
+	});
+
 	test("a clean run quits, reads the names, restores and compares", async () => {
 		const mac = new FakeMac();
 		const made = await runGroup("1", mac, async (notes) => {

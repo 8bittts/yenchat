@@ -354,7 +354,9 @@ describe("the operator's own YEN checks its sessions every 10 minutes", () => {
 	const logs = [log(400, 1000), log(1001), "[1300] [debug] (page_list): x\n"];
 	test("a launch that would meet the next check waits until it is over", () => {
 		expect(sweepWait(logs, 1100, 180)).toBe(0);
-		expect(sweepWait(logs, 1419, 180)).toBe(0);
+		expect(sweepWait(logs, 1385, 180)).toBe(0);
+		// Measured: one check came 29 s before its 10 minutes were over.
+		expect(sweepWait(logs, 1392, 180)).toBe(1621 - 1392);
 		expect(sweepWait(logs, 1430, 180)).toBe(1621 - 1430);
 		expect(sweepWait(logs, 1610, 180)).toBe(11);
 	});
