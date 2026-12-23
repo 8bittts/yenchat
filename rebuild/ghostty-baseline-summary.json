@@ -1,7 +1,7 @@
 {
 	"decisions": {
 		"not-applicable": 2,
-		"opted-out": 60
+		"opted-out": 59
 	},
 	"per_surface": {
 		"app-intent": {
@@ -76,10 +76,10 @@
 		},
 		"menu": {
 			"branded": 1,
-			"changes": 17,
+			"changes": 16,
 			"ghostty": 88,
 			"hides": 0,
-			"identical": 66,
+			"identical": 67,
 			"lacks": 4,
 			"yen": 90,
 			"yen-only": 6
@@ -105,14 +105,14 @@
 			"yen-only": 3
 		}
 	},
-	"rows": 62,
+	"rows": 61,
 	"schema": 1,
 	"totals": {
 		"branded": 3,
-		"changes": 44,
+		"changes": 43,
 		"ghostty": 2114,
 		"hides": 11,
-		"identical": 2067,
+		"identical": 2068,
 		"lacks": 7,
 		"yen": 2144,
 		"yen-only": 19

@@ -51,7 +51,7 @@
 	"schema": 2,
 	"sets": {
 		"rebuild/rows/baseline-ghostty.jsonl": "b1c96baf43b5c32681072dd8c1bcf886a3e807996e9e4a34c5236962a3545c9a",
-		"rebuild/rows/baseline-yen.jsonl": "c86298c4cd79640cbf3ed033c390c1486e0d9a1ac3b61e038c4f11464651fb9d"
+		"rebuild/rows/baseline-yen.jsonl": "ac24878cb381b33f63ef74610de55f8e4d2e2f7450e6a30667c0e0cd4553ea58"
 	},
 	"yen": {
 		"build": "A build of the tracked host of this checkout",
@@ -68,9 +68,9 @@
 			"theme": 1246
 		},
 		"inputs": {
-			"app_intents": "bb82ed60454d772b51855c0b6066375087280f5c94ab8f669666cf27161d291c",
-			"engine": "engine-9564c9eda70c-630c7d3b84e97031",
-			"main_menu": "7cfc6afe26237e401dc3c28fa25502b34a7bde5d0793a43cc35bc42f88d789ff",
+			"app_intents": "830b261bacec94885ee5959ba6e0e0f8a0e5d7881292f80e12df0ee76ddd476b",
+			"engine": "engine-9564c9eda70c-ba7a562c08b6c65b",
+			"main_menu": "776c59156fe8729a7065c343e3adafca236359e96a55545122976bea9bb18ee2",
 			"scripting_dictionary": "6f0d5444ed17f7c4370c55f1e96d0cd5401598c60392a3e70b8b1c4aa023a8e1",
 			"version": "2.000"
 		},
