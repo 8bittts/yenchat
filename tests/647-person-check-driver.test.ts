@@ -779,6 +779,9 @@ class SidebarCopy {
 				this.shown = !this.shown;
 			});
 	}
+	focused(): string {
+		return this.second === "none" ? "first" : "second";
+	}
 	async front(): Promise<void> {
 		this.change(() => {
 			this.hidden = false;
@@ -841,7 +844,9 @@ class SidebarCopy {
 				this.tab = this.tabs;
 			} else if (statement === "select tab (tab 1 of window 1)") this.tab = 1;
 			else if (statement === "new window") this.second = "open";
-			else if (statement === "close window (window 1)") this.second = "none";
+			else if (statement === 'close terminal id "second"') this.second = "none";
+			// Which window is in front once full screen has ended is macOS's choice; here it is the first one.
+			else if (statement === "close window (window 1)") this.expanded = false;
 			else throw new Error(statement);
 		});
 	}

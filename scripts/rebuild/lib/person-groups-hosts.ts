@@ -184,9 +184,11 @@ export async function sectionLooks(
 		if (to === "off") await wait(1500);
 	};
 	/** A new window in full screen hides the first one behind its own Space. */
+	let covering = "";
 	const cover = async () => {
 		copy.tell("new window");
 		await copy.ready();
+		covering = copy.focused();
 		copy.ax("full", copy.window().title, "on");
 		await until(() => copy.windows().some((w) => w.full), 5000, 200);
 	};
@@ -196,8 +198,8 @@ export async function sectionLooks(
 		copy.ax("full", full.title, "off");
 		await until(() => !copy.windows().some((w) => w.full), 5000, 200);
 		await wait(1500);
-		// "close window" is a command of its own, so the window needs its brackets.
-		copy.tell("close window (window 1)");
+		// Either window can be in front now, so the new one is named by its pane.
+		copy.tell(`close terminal id "${covering}"`);
 	};
 	if (kind === "section") {
 		await start();
