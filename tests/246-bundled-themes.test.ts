@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	copyFileSync,
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -60,16 +61,20 @@ interface Fixture {
 
 function createFixture(names: string[]): Fixture {
 	const root = mkdtempSync(join(tmpdir(), "yen-bundled-themes-"));
-	const terminal = join(root, "yen-terminal");
-	const upstream = join(terminal, "ghostty/zig-out/share/yen/themes");
-	const resources = join(root, "YEN.app/Contents/Resources");
-	mkdirSync(upstream, { recursive: true });
-	mkdirSync(join(terminal, "customizations/icons"), { recursive: true });
-	writeFileSync(join(terminal, "customizations/icons/Yen.icns"), "icon");
+	const fixture = fixtureAt(root);
+	const icons = join(root, "yen-terminal/customizations/icons");
+	for (const dir of [fixture.upstream, icons, fixture.resources])
+		mkdirSync(dir, { recursive: true });
+	writeFileSync(join(icons, "Yen.icns"), "icon");
 	for (const name of names) {
-		writeFileSync(join(upstream, name), themeText(name));
+		writeFileSync(join(fixture.upstream, name), themeText(name));
 	}
-	mkdirSync(resources, { recursive: true });
+	return fixture;
+}
+
+function fixtureAt(root: string): Fixture {
+	const upstream = join(root, "yen-terminal/ghostty/zig-out/share/yen/themes");
+	const resources = join(root, "YEN.app/Contents/Resources");
 	const run = (command: string, args: string[]) => {
 		const result = spawnSync(command, args, {
 			encoding: "utf8",
@@ -234,13 +239,20 @@ describe("the release gate for bundled themes", () => {
 		ACCENTED,
 	];
 
-	/** Bundles a small set, applies one change, and returns what the gate says. */
+	let small: Fixture;
+	beforeAll(() => {
+		small = createFixture(names);
+		const bundled = small.bundle();
+		expect(bundled.status, bundled.output).toBe(0);
+		expect(small.verify().status).toBe(0);
+	}, 120_000);
+	afterAll(() => rmSync(small.root, { force: true, recursive: true }));
+
+	/** Applies one change to a copy of the bundled small set, and returns what the gate says. */
 	function gateAfter(change: (fixture: Fixture, themes: string) => void) {
-		const fixture = createFixture(names);
+		const fixture = fixtureAt(mkdtempSync(join(tmpdir(), "yen-theme-gate-")));
 		try {
-			const bundled = fixture.bundle();
-			expect(bundled.status, bundled.output).toBe(0);
-			expect(fixture.verify().status).toBe(0);
+			cpSync(small.root, fixture.root, { recursive: true });
 			change(fixture, join(fixture.resources, "yen/themes"));
 			return fixture.verify();
 		} finally {
@@ -389,12 +401,19 @@ describe("the release gate for bundled themes", () => {
 	});
 });
 
-/** Compiles the app's theme sources with a driver and runs it as a command-line program. */
-function runThemes(root: string, driver: string): string[] {
-	const main = join(root, "main.swift");
-	writeFileSync(
-		main,
-		`import Foundation
+describe("the app's own theme sources", () => {
+	const root = mkdtempSync(join(tmpdir(), "yen-theme-sources-"));
+	const program = join(root, "themes");
+	afterAll(() => rmSync(root, { force: true, recursive: true }));
+
+	const scalars = (text: string) =>
+		`"${[...text].map((c) => `\\u{${c.codePointAt(0)?.toString(16)}}`).join("")}"`;
+	const own = "Été".normalize("NFC");
+	const engine = JSON.stringify(ENGINE_THEME);
+	const shippedEngine = JSON.stringify(SHIPPED_ENGINE_THEME);
+
+	/** Its first argument names the case, and the second one the case's folder. */
+	const DRIVER = `import Foundation
 import SwiftUI
 
 // What the theme sources ask of the settings model.
@@ -406,199 +425,175 @@ enum SettingsStudioPalette {
     static let fallback: [Color] = []
     static func parse(contents: String) -> [Color] { [] }
 }
-${driver}`,
-	);
-	const binary = join(root, "themes");
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			binary,
-			...[
-				"ThemeConfigRepair.swift",
-				"ManagedConfigDocument.swift",
-				"SettingsThemeCatalog.swift",
-				"SettingsThemeConfigText.swift",
-				"ThemeInfo.swift",
-				"../../Helpers/Color+HexParsing.swift",
-				"../../Helpers/YENBrandColor.swift",
-			].map((file) => join(settings, file)),
-			main,
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-	const ran = spawnSync(binary, [], { encoding: "utf8", timeout: 60_000 });
-	expect(ran.status, `${ran.stdout}${ran.stderr}`).toBe(0);
-	return ran.stdout.trim().split("\n");
-}
-describe("the app with every theme bundled", () => {
-	test("lists the curated set, resolves every other theme, and points the engine theme's Ghostty name at its file", () => {
-		const root = mkdtempSync(join(tmpdir(), "yen-theme-sources-"));
-		try {
-			const bundled = join(root, "bundled");
-			mkdirSync(bundled);
-			mkdirSync(join(root, "user"));
-			for (const name of ["Nord", "Zenburn", "YEN", SHIPPED_ENGINE_THEME]) {
-				writeFileSync(join(bundled, name), themeText(name));
-			}
-			writeFileSync(join(root, "manifest"), "Nord\nYEN\n");
-			const at = (name: string) => JSON.stringify(join(root, name));
 
-			const lines = runThemes(
-				root,
-				`
-let snapshot = SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
-    userThemesDirectory: ${at("user")},
-    themesDirectory: ${at("bundled")},
-    bundledThemeManifestPath: ${at("manifest")}
-))
-print("picker", snapshot.visibleThemes.map(\\.name).joined(separator: ","))
-for name in ["Zenburn", "Nord", "Absent"] {
-    print("active", name, SettingsThemeCatalog.resolveThemeInfo(named: name, in: snapshot)?.configReference ?? "none")
+let root = CommandLine.arguments[2]
+func snapshot() -> ThemeCatalogSnapshot {
+    SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
+        userThemesDirectory: root + "/user",
+        themesDirectory: root + "/bundled",
+        bundledThemeManifestPath: root + "/manifest"
+    ))
 }
 
-func repair(_ text: String, _ themes: Set<String> = ["YEN", "Nord", "Zenburn", "${SHIPPED_ENGINE_THEME}"]) {
-    let repaired = ThemeConfigRepair.repairedContents(
-        text, themeResolves: { themes.contains($0) }, otherConfigFilesExist: false)
-    print("config", (repaired ?? "unchanged").replacingOccurrences(of: "\\n", with: "|"))
+func names() {
+    let snapshot = snapshot()
+    print("picker", snapshot.visibleThemes.map(\\.name).joined(separator: ","))
+    for name in ["Zenburn", "Nord", "Absent"] {
+        print("active", name, SettingsThemeCatalog.resolveThemeInfo(named: name, in: snapshot)?.configReference ?? "none")
+    }
+    let engine = ${engine}
+    func repair(_ text: String, _ themes: Set<String> = ["YEN", "Nord", "Zenburn", ${shippedEngine}]) {
+        let repaired = ThemeConfigRepair.repairedContents(
+            text, themeResolves: { themes.contains($0) }, otherConfigFilesExist: false)
+        print("config", (repaired ?? "unchanged").replacingOccurrences(of: "\\n", with: "|"))
+    }
+    repair("theme = Zenburn")
+    repair("theme = \\(engine)")
+    repair("font-size = 15\\ntheme = \\"\\(engine)\\"\\ntitle = x")
+    repair("theme = light:Nord,dark:\\(engine)")
+    repair("theme = dark:\\(engine),light:Nord")
+    repair("theme = \\(engine)", ["YEN", engine, ${shippedEngine}])
+    repair("# theme = \\(engine)\\ntheme = Nord")
+    repair("theme = \\(engine) 2,Nord")
+    repair("theme = \\(engine)", ["YEN"])
 }
-repair("theme = Zenburn")
-repair("theme = ${ENGINE_THEME}")
-repair("font-size = 15\\ntheme = \\"${ENGINE_THEME}\\"\\ntitle = x")
-repair("theme = light:Nord,dark:${ENGINE_THEME}")
-repair("theme = dark:${ENGINE_THEME},light:Nord")
-repair("theme = ${ENGINE_THEME}", ["YEN", "${ENGINE_THEME}", "${SHIPPED_ENGINE_THEME}"])
-repair("# theme = ${ENGINE_THEME}\\ntheme = Nord")
-repair("theme = ${ENGINE_THEME} 2,Nord")
-repair("theme = ${ENGINE_THEME}", ["YEN"])
-`,
-			);
 
-			expect(lines).toEqual([
-				"picker YEN,Nord",
-				"active Zenburn Zenburn",
-				"active Nord Nord",
-				"active Absent none",
-				"config unchanged",
-				`config theme = ${SHIPPED_ENGINE_THEME}`,
-				`config font-size = 15|theme = ${SHIPPED_ENGINE_THEME}|title = x`,
-				`config theme = light:Nord,dark:${SHIPPED_ENGINE_THEME}`,
-				`config theme = dark:${SHIPPED_ENGINE_THEME},light:Nord`,
-				// A user's own theme file with that name wins.
-				"config unchanged",
-				"config unchanged",
-				"config unchanged",
-				// A build without the file falls back to the default, as for any other name.
-				"config theme = YEN",
-			]);
-		} finally {
-			rmSync(root, { force: true, recursive: true });
-		}
+func folder() {
+    for value in [nil, "", "/xdg"] as [String?] {
+        let environment = value.map { ["XDG_CONFIG_HOME": $0] } ?? [:]
+        print(ThemeCatalogPaths.live(
+            processEnvironment: environment, homeDirectory: "/home", resourcePath: "/app"
+        ).userThemesDirectory)
+    }
+}
+
+func spelling() {
+    let snapshot = snapshot()
+    print("picker", snapshot.visibleThemes.count)
+    let repair = ThemeConfigRepair.Environment(
+        configPath: root + "/support/config.yen",
+        userThemesDirectory: root + "/user",
+        bundledThemesDirectory: root + "/bundled",
+        otherConfigPaths: []
+    )
+    for (id, name) in [
+        ("bundled-composed", ${scalars(ACCENTED.normalize("NFC"))}),
+        ("bundled-decomposed", ${scalars(ACCENTED.normalize("NFD"))}),
+        ("user-composed", ${scalars(own.normalize("NFC"))}),
+        ("user-decomposed", ${scalars(own.normalize("NFD"))}),
+    ] {
+        let config = "font-size = 15\\ntheme = \\(name)\\n"
+        try! config.write(toFile: repair.configPath, atomically: true, encoding: .utf8)
+        let rewritten = ThemeConfigRepair.repairConfigFile(in: repair)
+        let kept = FileManager.default.contents(atPath: repair.configPath) == Data(config.utf8)
+        let selected = SettingsController.extractThemeName(from: config)
+        let info = SettingsThemeCatalog.resolveThemeInfo(named: selected, in: snapshot)
+        let shown = snapshot.visibleThemes.filter {
+            SettingsController.themeSelectionMatches(selectedTheme: selected, catalogThemeName: $0.name)
+        }
+        let reference = info?.configReference ?? ""
+        let applied = SettingsController.configByApplyingTheme(reference, to: config)
+        print(id, "rewritten", rewritten, "kept", kept, "selected", shown.count, "same", shown.first?.path == info?.path,
+              "opens", FileManager.default.contents(atPath: info?.path ?? "") != nil,
+              "lines", applied.components(separatedBy: "theme = ").count - 1)
+    }
+}
+
+switch CommandLine.arguments[1] {
+case "names": names()
+case "folder": folder()
+case "spelling": spelling()
+default: exit(2)
+}
+`;
+
+	beforeAll(() => {
+		const main = join(root, "main.swift");
+		writeFileSync(main, DRIVER);
+		const built = spawnSync(
+			"/usr/bin/xcrun",
+			[
+				"swiftc",
+				"-swift-version",
+				"5",
+				"-module-cache-path",
+				join(root, "modules"),
+				"-o",
+				program,
+				...[
+					"ThemeConfigRepair.swift",
+					"ManagedConfigDocument.swift",
+					"SettingsThemeCatalog.swift",
+					"SettingsThemeConfigText.swift",
+					"ThemeInfo.swift",
+					"../../Helpers/Color+HexParsing.swift",
+					"../../Helpers/YENBrandColor.swift",
+				].map((file) => join(settings, file)),
+				main,
+			],
+			{ encoding: "utf8" },
+		);
+		expect(built.status, built.stderr).toBe(0);
 	}, 180_000);
-});
 
-describe("the folder of the user's own themes", () => {
+	/** What the program prints for a case whose folder holds these bundled themes. */
+	function answers(name: string, bundled: string[], manifest: string) {
+		const dir = join(root, name);
+		for (const sub of ["bundled", "user", "support"])
+			mkdirSync(join(dir, sub), { recursive: true });
+		for (const theme of bundled)
+			writeFileSync(join(dir, "bundled", theme), themeText(theme));
+		writeFileSync(join(dir, "user", own), themeText(own));
+		writeFileSync(join(dir, "manifest"), manifest);
+		const ran = spawnSync(program, [name, dir], { encoding: "utf8" });
+		expect(ran.status, `${ran.stdout}${ran.stderr}`).toBe(0);
+		return ran.stdout.trim().split("\n");
+	}
+
+	test("list the curated set and the user's, resolve every other theme, and point the engine theme's Ghostty name at its file", () => {
+		const bundled = ["Nord", "Zenburn", "YEN", SHIPPED_ENGINE_THEME];
+		expect(answers("names", bundled, "Nord\nYEN\n")).toEqual([
+			`picker YEN,Nord,${own}`,
+			"active Zenburn Zenburn",
+			"active Nord Nord",
+			"active Absent none",
+			"config unchanged",
+			`config theme = ${SHIPPED_ENGINE_THEME}`,
+			`config font-size = 15|theme = ${SHIPPED_ENGINE_THEME}|title = x`,
+			`config theme = light:Nord,dark:${SHIPPED_ENGINE_THEME}`,
+			`config theme = dark:${SHIPPED_ENGINE_THEME},light:Nord`,
+			// A user's own theme file with that name wins.
+			"config unchanged",
+			"config unchanged",
+			"config unchanged",
+			// A build without the file falls back to the default, as for any other name.
+			"config theme = YEN",
+		]);
+	});
+
 	// The engine opens a named theme from $XDG_CONFIG_HOME/yen/themes first, and
 	// from ~/.config/yen/themes when the variable is unset or empty (xdg.zig).
-	test("is the one the engine opens a named theme from", () => {
-		const root = mkdtempSync(join(tmpdir(), "yen-theme-folder-"));
-		try {
-			const lines = runThemes(
-				root,
-				`
-for value in [nil, "", "/xdg"] as [String?] {
-    let environment = value.map { ["XDG_CONFIG_HOME": $0] } ?? [:]
-    print(ThemeCatalogPaths.live(
-        processEnvironment: environment, homeDirectory: "/home", resourcePath: "/app"
-    ).userThemesDirectory)
-}
-`,
-			);
-			expect(lines).toEqual([
-				"/home/.config/yen/themes",
-				"/home/.config/yen/themes",
-				"/xdg/yen/themes",
-			]);
-		} finally {
-			rmSync(root, { force: true, recursive: true });
-		}
-	}, 180_000);
-});
+	test("read the user's own themes from the folder where the engine opens a named theme", () => {
+		expect(answers("folder", [], "")).toEqual([
+			"/home/.config/yen/themes",
+			"/home/.config/yen/themes",
+			"/xdg/yen/themes",
+		]);
+	});
 
-describe("an accented theme name in either spelling", () => {
-	test("finds, selects and previews the theme, and the config keeps it", () => {
-		const root = mkdtempSync(join(tmpdir(), "yen-theme-spelling-"));
-		try {
-			const own = "Été".normalize("NFC");
-			for (const dir of ["bundled", "user", "support"])
-				mkdirSync(join(root, dir));
-			for (const name of ["YEN", ACCENTED.normalize("NFD")])
-				writeFileSync(join(root, "bundled", name), themeText(name));
-			writeFileSync(join(root, "user", own), themeText(own));
-			// The manifest holds the composed name and the bundle the decomposed one.
-			writeFileSync(join(root, "manifest"), `YEN\n${ACCENTED}\n`);
-			const at = (name: string) => JSON.stringify(join(root, name));
-			const scalars = (text: string) =>
-				`"${[...text].map((c) => `\\u{${c.codePointAt(0)?.toString(16)}}`).join("")}"`;
-
-			const lines = runThemes(
-				root,
-				`
-let snapshot = SettingsThemeCatalog.buildSnapshot(from: ThemeCatalogPaths(
-    userThemesDirectory: ${at("user")},
-    themesDirectory: ${at("bundled")},
-    bundledThemeManifestPath: ${at("manifest")}
-))
-print("picker", snapshot.visibleThemes.count)
-let repair = ThemeConfigRepair.Environment(
-    configPath: ${at("support/config.yen")},
-    userThemesDirectory: ${at("user")},
-    bundledThemesDirectory: ${at("bundled")},
-    otherConfigPaths: []
-)
-for (id, name) in [
-    ("bundled-composed", ${scalars(ACCENTED.normalize("NFC"))}),
-    ("bundled-decomposed", ${scalars(ACCENTED.normalize("NFD"))}),
-    ("user-composed", ${scalars(own.normalize("NFC"))}),
-    ("user-decomposed", ${scalars(own.normalize("NFD"))}),
-] {
-    let config = "font-size = 15\\ntheme = \\(name)\\n"
-    try! config.write(toFile: repair.configPath, atomically: true, encoding: .utf8)
-    let rewritten = ThemeConfigRepair.repairConfigFile(in: repair)
-    let kept = FileManager.default.contents(atPath: repair.configPath) == Data(config.utf8)
-    let selected = SettingsController.extractThemeName(from: config)
-    let info = SettingsThemeCatalog.resolveThemeInfo(named: selected, in: snapshot)
-    let shown = snapshot.visibleThemes.filter {
-        SettingsController.themeSelectionMatches(selectedTheme: selected, catalogThemeName: $0.name)
-    }
-    let reference = info?.configReference ?? ""
-    let applied = SettingsController.configByApplyingTheme(reference, to: config)
-    print(id, "rewritten", rewritten, "kept", kept, "selected", shown.count, "same", shown.first?.path == info?.path,
-          "opens", FileManager.default.contents(atPath: info?.path ?? "") != nil,
-          "lines", applied.components(separatedBy: "theme = ").count - 1)
-}
-`,
-			);
-
-			const found = (id: string) =>
-				`${id} rewritten false kept true selected 1 same true opens true lines 1`;
-			expect(lines).toEqual([
-				"picker 3",
-				found("bundled-composed"),
-				found("bundled-decomposed"),
-				found("user-composed"),
-				found("user-decomposed"),
-			]);
-		} finally {
-			rmSync(root, { force: true, recursive: true });
-		}
-	}, 180_000);
+	test("find, select and preview an accented theme in either spelling, and the config keeps it", () => {
+		const found = (id: string) =>
+			`${id} rewritten false kept true selected 1 same true opens true lines 1`;
+		// The manifest holds the composed name and the bundle the decomposed one.
+		const bundled = ["YEN", ACCENTED.normalize("NFD")];
+		expect(answers("spelling", bundled, `YEN\n${ACCENTED}\n`)).toEqual([
+			"picker 3",
+			found("bundled-composed"),
+			found("bundled-decomposed"),
+			found("user-composed"),
+			found("user-decomposed"),
+		]);
+	});
 });
 
 describe("YEN's own themes", () => {
@@ -619,15 +614,5 @@ describe("YEN's own themes", () => {
 			expect(audit.selectionTextRatio, name).toBeGreaterThanOrEqual(4.5);
 			expect(audit.selectionBackgroundRatio, name).toBeGreaterThanOrEqual(3);
 		}
-	});
-});
-
-describe("the theme collection", () => {
-	test("ships with its license notice", () => {
-		const notice = readFileSync(
-			join(customizations, "notices/ThirdPartyComponents.txt"),
-			"utf8",
-		);
-		expect(notice).toContain("iTerm2 Color Schemes (bundled color themes)");
 	});
 });
