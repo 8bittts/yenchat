@@ -535,6 +535,7 @@ Focused Pane falls back to the window outline while no visible pane has the focu
 `Cmd + Shift + P`: an empty query lists actions; a query searches the action catalog only, and every result is an action.
 `TerminalCommandPaletteSearchEngine` ranks the action matches: an exact text or title word, then a prefix, then a contained match, and at equal rank a match in the title before one in a hidden search word.
 The palette emphasizes literal query matches in the title and displayed subtitle or description with bold accent text.
+On the selected row the matches and the badge are in the row's own text color, because accent text falls under 4.5:1 on the accent tint.
 A hidden keyword can affect rank without highlighting any visible text.
 The field focuses on open; submit, Escape, an outside click or an app switch dismisses it, and in-window dismissal restores terminal focus.
 Visible jump targets observe surface titles, working directories, and window titles, coalescing metadata bursts on the main run loop.

@@ -394,7 +394,12 @@ private struct CommandPaletteHighlight {
         self.query = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    func text(_ label: String) -> AttributedString {
+    /// Accent text falls under the 4.5:1 text ratio on the selected row's accent tint.
+    static func accentText(isSelected: Bool) -> Color {
+        isSelected ? .primary : .selectionAccentText
+    }
+
+    func text(_ label: String, isSelected: Bool) -> AttributedString {
         var result = AttributedString(label)
         guard !query.isEmpty else { return result }
         var start = label.startIndex
@@ -402,7 +407,7 @@ private struct CommandPaletteHighlight {
             start = match.upperBound
             guard label[match].lowercased() == query,
                   let range = Range(match, in: result) else { continue }
-            result[range].foregroundColor = Color.selectionAccentText
+            result[range].foregroundColor = Self.accentText(isSelected: isSelected)
             result[range].inlinePresentationIntent = .stronglyEmphasized
         }
         return result
@@ -496,11 +501,11 @@ private struct CommandRow: View {
                 .frame(width: 20)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(highlight.text(option.title))
+                    Text(highlight.text(option.title, isSelected: isSelected))
                         .fontWeight(option.emphasis ? .medium : .regular)
 
                     if let subtitle = option.subtitle ?? option.description {
-                        Text(highlight.text(subtitle))
+                        Text(highlight.text(subtitle, isSelected: isSelected))
                             .font(YENTypography.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -516,7 +521,7 @@ private struct CommandRow: View {
                         .background(
                             Capsule().fill(Color.selectionAccent.opacity(0.15))
                         )
-                        .foregroundStyle(Color.selectionAccentText)
+                        .foregroundStyle(CommandPaletteHighlight.accentText(isSelected: isSelected))
                 }
 
                 if let symbols = option.symbols {
