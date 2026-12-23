@@ -14,15 +14,27 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { describeWithZmx, zmx } from "./fixtures/local-sessions";
+import { yen } from "./fixtures/sessions-remote-harness";
 
 // `yen sessions` against the real vendored zmx in a throwaway socket directory:
-// it lists only pane (UUID) sessions, ends one with the build its record names,
-// and refuses ids it cannot act on.
+// it lists only pane (UUID) sessions, attaches to one, ends one with the build its
+// record names, and refuses ids it cannot act on.
 
+const ATTACH_STATUS = join(import.meta.dir, "fixtures/attach-status.py");
 const paneID = "6F1D2C3B-0A4E-4F5A-9B8C-1D2E3F4A5B6C";
 
 describeWithZmx("yen sessions", (sessions, test) => {
 	const { directory } = sessions;
+
+	/** Record these lines as the zmx build that a session belongs to. */
+	function recordBuild(id: string, script: string): string {
+		const digest = createHash("sha256").update(script).digest("hex");
+		const binary = join(directory, "bin", `zmx-${digest.slice(0, 16)}`);
+		mkdirSync(join(directory, "bin"), { recursive: true });
+		writeFileSync(binary, script, { mode: 0o700 });
+		writeFileSync(join(directory, `${id}.zmx`), binary);
+		return binary;
+	}
 
 	test("reports a listing failure for an unreadable session directory", () => {
 		chmodSync(directory, 0);
@@ -58,14 +70,7 @@ describeWithZmx("yen sessions", (sessions, test) => {
 			`[[ ! -S "$ZMX_DIR/${paneID}" ]]`,
 			`printf 'name=%s\\tclients=0\\tcreated=1\\n' ${oldID}`,
 		].join("\n");
-		const digest = createHash("sha256")
-			.update(client)
-			.digest("hex")
-			.slice(0, 16);
-		mkdirSync(join(directory, "bin"), { recursive: true });
-		const binary = join(directory, "bin", `zmx-${digest}`);
-		writeFileSync(binary, client, { mode: 0o700 });
-		writeFileSync(join(directory, `${oldID}.zmx`), binary);
+		const binary = recordBuild(oldID, client);
 		try {
 			const result = sessions.yen([]);
 			expect(result.status, result.stderr).toBe(0);
@@ -168,6 +173,37 @@ describeWithZmx("yen sessions", (sessions, test) => {
 		expect(missing.status).toBe(1);
 		expect(missing.stderr).toContain(`no session ${paneID}`);
 		expect(existsSync(join(directory, paneID))).toBe(false);
+	});
+
+	/** The status of `yen sessions attach` in a terminal where Return is pressed. */
+	function attachStatus(id: string): number | null {
+		return spawnSync(
+			"python3",
+			["-I", ATTACH_STATUS, yen, "sessions", "attach", id],
+			{ env: sessions.environment({ YEN_SESSIONS_DIR: directory }) },
+		).status;
+	}
+
+	test("attach ends as zmx does: with 0 once the shell inside ends, whatever its status", () => {
+		const id = "FFFFFFFF-3333-4444-5555-666666666666";
+		const script = join(sessions.root, "exit-3.sh");
+		writeFileSync(script, "read -r line\nexit 3\n");
+		sessions.start(id, "exec", "/bin/sh", script);
+		expect(attachStatus(id)).toBe(0);
+		expect(sessions.ended(id)).toBe(true);
+	});
+
+	test("attach ends with the status of a zmx that fails", () => {
+		sessions.start(paneID, "sleep", "120");
+		recordBuild(
+			paneID,
+			`#!/bin/bash\n[[ "$*" == "attach ${paneID}" ]] && exit 7\nexit 9\n`,
+		);
+		try {
+			expect(attachStatus(paneID)).toBe(7);
+		} finally {
+			sessions.zmx(["kill", paneID]);
+		}
 	});
 
 	// The app holds the inner pty open for its password check
