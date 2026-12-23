@@ -497,7 +497,7 @@ struct SettingsAppearancePane: View {
                 SettingsStudioLabel(title: "Aura Color", isChild: true)
                 Spacer()
                 ColorPicker(
-                    "Border Aura Color",
+                    "Aura Color",
                     selection: Binding(
                         get: { controller.windowBorderEffects.auraColor },
                         set: { controller.windowBorderAuraColorHex = WindowBorderPreferences.auraColorHex(from: $0) }
@@ -505,6 +505,7 @@ struct SettingsAppearancePane: View {
                     supportsOpacity: false
                 )
                 .labelsHidden()
+                .accessibilityLabel("Border Aura Color")
             }
         case .auraPulse:
             Picker(
