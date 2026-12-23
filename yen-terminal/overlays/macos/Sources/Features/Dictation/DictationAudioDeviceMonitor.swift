@@ -34,6 +34,8 @@
         )
 
         let onChange: @MainActor (Change) -> Void
+        /// Has no lock: the owner calls `start` and `stop` on one thread, and the HAL's
+        /// thread sees only the number.
         private var token: Int?
 
         var isRunning: Bool { token != nil }
