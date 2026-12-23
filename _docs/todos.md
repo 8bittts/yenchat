@@ -80,7 +80,7 @@ Each pending row names what ends it in its `waits_for`: a run, a native suite, a
 The operator decided that none is waived: each row passes before `2.000` ships.
 
 - [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
-- [ ] `signed` Do each run that a row waits for, and record it.
+- [ ] `signed` Do each run that a row waits for, and record it; [what a person saw](16-rebuild.md#what-a-person-saw) has its own record.
 - [ ] `signed` **Attach to another Mac with the app that ships.** The guest runs prove the `ssh` path to the same computer only; nothing has opened a pane from Hosts, lost and regained the link, or restored a remote pane with `2.000` between 2 Macs.
 
 #### The build that ships
@@ -109,7 +109,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
 - [ ] `signed` **Close the plan with one full review.** Review all the work of this plan as one change, rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout with the final records, and remove every worktree and branch but `main` and `rebuild`.
-- [ ] `build` **Get a second, independent audit of `2.000`.** The other agent of the operator reads the branch now. Settle each finding before the build is signed: fix it, or record why it stands. Then have it read the changes made since.
+- [ ] `build` **Get a second, independent audit of `2.000`.** The first audit is done, and each of its findings is fixed or has a line in this plan. Have the same agent read the changes made since, before the release.
 - [ ] `operator` **Decide the release.** The operator starts it by typing `/update-yen publish`; stop on a skipped step, an empty receipt or an unexplained warning.
   Keep the previous signed artifact available, because a bad release is replaced by shipping the last good code with a higher build number.
   Halt the rollout on data loss, permission drift or a regression against the `1.313` measurements that the operator has not accepted.
@@ -165,6 +165,8 @@ Build this after `2.000` ships and before the first engine bump.
 Each one changes a build input, so build them after `2.000` ships.
 
 - **Remove `updateOverlayIsVisible`** from `BaseTerminalController.swift`: 3 lines set it and none reads it.
+- **Split `SettingsController.swift`** where reset and rollback meet the live writes, and keep its tests for an outside change, a linked config and a quit.
+- **Name `src/socket.zig`** in the list of source edits at the top of `scripts/48-vendor-zmx.sh`; the text of that script is part of the tool's build number.
 
 ### Direct `libghostty-vt` backend
 
