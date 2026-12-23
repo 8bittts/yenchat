@@ -184,7 +184,7 @@ struct SettingsShellControlsTests {
         #expect(!DictationTranslationPreferences.translateOnDictateEnabled)
         #expect(
             controller.dictationTranslateTargetLanguageIdentifier
-                == SettingsController.normalizeDictationTranslationIdentifier(
+                == DictationTranslationPreferences.normalizeLanguageIdentifier(
                     DictationTranslationPreferences.preferredTargetLanguageIdentifier
                 )
         )

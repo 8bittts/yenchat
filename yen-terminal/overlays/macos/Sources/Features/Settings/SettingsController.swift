@@ -694,7 +694,7 @@ final class SettingsController {
         didSet {
             if canonicalizeIfNeeded(
                 \.dictationTranslateTargetLanguageIdentifier,
-                normalize: Self.normalizeDictationTranslationIdentifier
+                normalize: DictationTranslationPreferences.normalizeLanguageIdentifier
             ) { return }
             DictationTranslationPreferences.targetLanguageIdentifier = dictationTranslateTargetLanguageIdentifier
             scheduleDictationTranslationAssetPreparationIfNeeded()
@@ -870,10 +870,6 @@ final class SettingsController {
     @ObservationIgnored private var dictationLanguageRefreshTask: Task<Void, Never>?
     /// Single in-flight asset preparation task for the selected translation pair.
     @ObservationIgnored private var dictationTranslationPreparationTask: Task<Void, Never>?
-
-    static func normalizeDictationTranslationIdentifier(_ identifier: String) -> String {
-        DictationTranslationPreferences.normalizeLanguageIdentifier(identifier)
-    }
 
     // MARK: - Private Properties
 
@@ -1330,8 +1326,8 @@ final class SettingsController {
         sourceLocaleIdentifier: String,
         targetLanguageIdentifier: String
     ) {
-        let source = Self.normalizeDictationTranslationIdentifier(sourceLocaleIdentifier)
-        let target = Self.normalizeDictationTranslationIdentifier(targetLanguageIdentifier)
+        let source = DictationTranslationPreferences.normalizeLanguageIdentifier(sourceLocaleIdentifier)
+        let target = DictationTranslationPreferences.normalizeLanguageIdentifier(targetLanguageIdentifier)
         YEN.logger.info(
             "SettingsController: dictation_translation_preparation outcome=\(String(describing: outcome)) source=\(source) target=\(target)"
         )
@@ -1545,7 +1541,7 @@ final class SettingsController {
             setPersistentSessionsPreference(nil)
             dictationLiveTranscriptPreviewEnabled = false
             translateOnDictateEnabled = false
-            dictationTranslateTargetLanguageIdentifier = Self.normalizeDictationTranslationIdentifier(
+            dictationTranslateTargetLanguageIdentifier = DictationTranslationPreferences.normalizeLanguageIdentifier(
                 DictationTranslationPreferences.preferredTargetLanguageIdentifier
             )
             dictationSelectedInputDeviceIdentifier = ""
