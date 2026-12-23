@@ -11,7 +11,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	type BaseReader,
 	canonicalJson,
 	canonicalJsonl,
 	type Finding,
@@ -52,6 +51,26 @@ function readJson(path: string): Record<string, unknown> {
 function git(args: string[]): { status: number | null; stdout: string } {
 	const result = spawnSync("git", args, { cwd: repoRoot, encoding: "utf8" });
 	return { status: result.status, stdout: result.stdout ?? "" };
+}
+
+/** Git in a fixture checkout, with no configuration or hook of the Mac it runs on. */
+function gitIn(root: string, ...args: string[]): void {
+	const result = spawnSync("git", args, {
+		cwd: root,
+		encoding: "utf8",
+		env: {
+			NODE_ENV: "test" as const,
+			PATH: process.env.PATH ?? "",
+			HOME: root,
+			GIT_CONFIG_NOSYSTEM: "1",
+			GIT_CONFIG_GLOBAL: "/dev/null",
+			GIT_AUTHOR_NAME: "YEN Test",
+			GIT_AUTHOR_EMAIL: "test@example.invalid",
+			GIT_COMMITTER_NAME: "YEN Test",
+			GIT_COMMITTER_EMAIL: "test@example.invalid",
+		},
+	});
+	if (result.status !== 0) throw new Error(result.stderr);
 }
 
 function show(commit: string, path: string): string {
@@ -119,129 +138,75 @@ describe("rebuild data validator", () => {
 		expect(sets.get("sample")?.length).toBe(2);
 	});
 
-	test("a missing row set fails", () => {
-		const { findings } = validateRebuildData(fixtureRepo(null), NO_NAMES);
-		expect(problems(findings)).toContain("missing row set");
-	});
-
-	test("an empty row set fails", () => {
-		const root = fixtureRepo(null, (dir) =>
-			writeFileSync(join(dir, "rebuild/rows/sample.jsonl"), ""),
-		);
-		expect(problems(validateRebuildData(root, NO_NAMES).findings)).toContain(
-			"empty row set",
-		);
-	});
-
-	test("a missing registry fails", () => {
-		const root = fixtureRepo([validRow("SMP-0001")], (dir) =>
-			rmSync(join(dir, "rebuild/sets.json")),
-		);
-		expect(problems(validateRebuildData(root, NO_NAMES).findings)).toContain(
-			"missing registry",
-		);
-	});
-
-	test("a duplicate id fails", () => {
-		const root = fixtureRepo(null, (dir) => {
-			const line = JSON.stringify(
-				Object.fromEntries(Object.entries(validRow("SMP-0001")).sort()),
-			);
-			writeFileSync(
-				join(dir, "rebuild/rows/sample.jsonl"),
-				`${line}\n${line}\n`,
-			);
-		});
-		expect(problems(validateRebuildData(root, NO_NAMES).findings)).toContain(
+	const SET = "rebuild/rows/sample.jsonl";
+	const line = `${JSON.stringify(
+		Object.fromEntries(Object.entries(validRow("SMP-0001")).sort()),
+	)}\n`;
+	test.each<[string, (root: string) => void]>([
+		["missing row set", (root) => rmSync(join(root, SET))],
+		["empty row set", (root) => writeFileSync(join(root, SET), "")],
+		["missing registry", (root) => rmSync(join(root, "rebuild/sets.json"))],
+		[
 			"duplicate id SMP-0001",
+			(root) => writeFileSync(join(root, SET), `${line}${line}`),
+		],
+		[
+			"unregistered row set",
+			(root) =>
+				writeFileSync(
+					join(root, "rebuild/rows/stray.jsonl"),
+					canonicalJsonl([validRow("SMP-0009")]),
+				),
+		],
+	])("a set of rows fails: %s", (problem, edit) => {
+		const root = fixtureRepo([validRow("SMP-0001")], edit);
+		expect(problems(validateRebuildData(root, NO_NAMES).findings)).toContain(
+			problem,
 		);
 	});
 
-	test("an unknown evidence label fails", () => {
-		const row = { ...validRow("SMP-0001"), evidence: "assumed" };
-		expect(
-			problems(validateRebuildData(fixtureRepo([row]), NO_NAMES).findings),
-		).toContain('unknown evidence "assumed"');
-	});
-
-	test("an unknown check kind and status fail", () => {
-		const row = { ...validRow("SMP-0001"), check: "eyeball", status: "done" };
-		const text = problems(
-			validateRebuildData(fixtureRepo([row]), NO_NAMES).findings,
-		);
-		expect(text).toContain('unknown check "eyeball"');
-		expect(text).toContain('unknown status "done"');
-	});
-
-	test("each missing required field fails", () => {
-		for (const field of [
-			"owner",
-			"evidence",
-			"fixture",
-			"expected",
-			"reference_evidence",
-			"candidate_evidence",
-			"status",
-			"check",
-			"topic",
-		]) {
-			const row: Row = validRow("SMP-0001");
-			delete row[field];
-			const text = problems(
-				validateRebuildData(fixtureRepo([row]), NO_NAMES).findings,
-			);
-			expect(text).toContain(`missing field ${field}`);
+	test("each fault of a row fails under its own name", () => {
+		const faults: [Record<string, unknown>, ...string[]][] = [
+			[{ evidence: "assumed" }, 'unknown evidence "assumed"'],
+			[{ check: "eyeball" }, 'unknown check "eyeball"'],
+			[{ status: "done" }, 'unknown status "done"'],
+			[
+				{ status: "not-applicable" },
+				"not-applicable without a reason",
+				"not-applicable with a fixture",
+			],
+			[{ owner: "_docs/99-nowhere.md" }, "bad owner"],
+			[
+				{ expected: `Reads ${["", "Users", "someone", ".zshrc"].join("/")}` },
+				"home path",
+			],
+			[{ expected: "Mails someone@example.com" }, "email address"],
+			// A mailbox at a domain that looks like an image scale is still a mailbox.
+			[{ expected: "Mails someone@2x.com" }, "email address"],
+			[{ expected: "Mails someone@10x.dev" }, "email address"],
+			...Object.keys(validRow("SMP-0001"))
+				.filter((field) => field !== "id")
+				.map((field): [Record<string, unknown>, string] => [
+					{ [field]: undefined },
+					`missing field ${field}`,
+				]),
+		];
+		for (const [change, ...expected] of faults) {
+			const root = fixtureRepo([{ ...validRow("SMP-0001"), ...change }]);
+			const found = problems(validateRebuildData(root, NO_NAMES).findings);
+			for (const problem of expected)
+				expect(found, JSON.stringify(change)).toContain(problem);
 		}
 	});
 
-	test("a not-applicable row needs a reason and no case", () => {
-		const row = { ...validRow("SMP-0001"), status: "not-applicable" };
-		const text = problems(
-			validateRebuildData(fixtureRepo([row]), NO_NAMES).findings,
-		);
-		expect(text).toContain("not-applicable without a reason");
-		expect(text).toContain("not-applicable with a fixture");
-	});
-
-	test("an owner that is not an existing owner doc fails", () => {
-		const row = { ...validRow("SMP-0001"), owner: "_docs/99-nowhere.md" };
-		expect(
-			problems(validateRebuildData(fixtureRepo([row]), NO_NAMES).findings),
-		).toContain("bad owner");
-	});
-
-	test("a committed home path fails", () => {
+	test("a locale or image scale file name is no email address", () => {
 		const row = {
-			...validRow("SMP-0001"),
-			expected: "Reads /Users/someone/.zshrc",
-		};
-		expect(
-			problems(validateRebuildData(fixtureRepo([row]), NO_NAMES).findings),
-		).toContain("home path");
-	});
-
-	test("a committed email address fails, and a locale or image scale file name does not", () => {
-		const mail = {
-			...validRow("SMP-0001"),
-			expected: "Mails someone@example.com",
-		};
-		expect(
-			problems(validateRebuildData(fixtureRepo([mail]), NO_NAMES).findings),
-		).toContain("email address");
-		const locale = {
 			...validRow("SMP-0001"),
 			expected: "Reads po/sr@latin.po and icon_16@2x.png",
 		};
-		expect(
-			validateRebuildData(fixtureRepo([locale]), NO_NAMES).findings,
-		).toEqual([]);
-		// A mailbox at a domain that looks like an image scale is still a mailbox.
-		for (const address of ["someone@2x.com", "someone@10x.dev"]) {
-			const scale = { ...validRow("SMP-0001"), expected: `Mails ${address}` };
-			expect(
-				problems(validateRebuildData(fixtureRepo([scale]), NO_NAMES).findings),
-			).toContain("email address");
-		}
+		expect(validateRebuildData(fixtureRepo([row]), NO_NAMES).findings).toEqual(
+			[],
+		);
 	});
 
 	test("the machine names come from the login, the login variables and the home folder", () => {
@@ -288,80 +253,36 @@ describe("rebuild data validator", () => {
 	// The machine's names are checked only in lines a checkout adds to the
 	// default branch. Checking every line made the suite fail on a clean
 	// checkout for any login name the public data already holds as a word.
-	test("a machine name the default branch already holds is not a finding, and one a checkout adds is", () => {
+	test("a machine name fails only in a line that origin/main does not hold", () => {
 		const ctx: PrivacyContext = { userNames: ["fixtureuser"], hostNames: [] };
-		const note = '{\n\t"version": "1.4.1-fixtureuser"\n}\n';
+		const note = '{"by":"fixtureuser"}\n';
 		const root = fixtureRepo([validRow("SMP-0001")], (dir) => {
 			writeFileSync(join(dir, "rebuild/note.json"), note);
 		});
-		const onMain: BaseReader = (path) =>
-			path === "rebuild/note.json" ? note : null;
-		expect(
-			problems(validateRebuildData(root, ctx, onMain).findings),
-		).not.toContain("user name");
-
-		writeFileSync(
-			join(root, "rebuild/note.json"),
-			`${note}{"by":"fixtureuser"}\n`,
-		);
-		expect(problems(validateRebuildData(root, ctx, onMain).findings)).toContain(
-			"user name",
-		);
-	});
-
-	test("the default-branch reader exempts only what origin/main holds", () => {
-		const ctx: PrivacyContext = { userNames: ["fixtureuser"], hostNames: [] };
-		const root = fixtureRepo([validRow("SMP-0001")], (dir) => {
-			writeFileSync(join(dir, "rebuild/note.json"), '{"by":"fixtureuser"}\n');
-		});
 		const names = () => problems(validateRebuildData(root, ctx).findings);
-		const fixtureGit = (args: string[]) => {
-			const result = spawnSync("git", args, {
-				cwd: root,
-				encoding: "utf8",
-				env: {
-					NODE_ENV: "test" as const,
-					PATH: process.env.PATH ?? "",
-					HOME: root,
-					GIT_CONFIG_NOSYSTEM: "1",
-					GIT_CONFIG_GLOBAL: "/dev/null",
-					GIT_AUTHOR_NAME: "YEN Test",
-					GIT_AUTHOR_EMAIL: "test@example.invalid",
-					GIT_COMMITTER_NAME: "YEN Test",
-					GIT_COMMITTER_EMAIL: "test@example.invalid",
-				},
-			});
-			if (result.status !== 0) throw new Error(result.stderr);
-		};
 
 		// Not a git checkout: nothing is known to be public, so every line counts.
 		expect(names()).toContain("user name");
 
-		fixtureGit(["init", "-q"]);
-		fixtureGit(["add", "-A"]);
-		fixtureGit(["commit", "-q", "-m", "fixture"]);
+		gitIn(root, "init", "-q");
+		gitIn(root, "add", "-A");
+		gitIn(root, "commit", "-q", "-m", "fixture");
 		// No origin/main yet: still nothing known to be public.
 		expect(names()).toContain("user name");
 
-		fixtureGit(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+		gitIn(root, "update-ref", "refs/remotes/origin/main", "HEAD");
 		// A clean checkout of the default branch passes for any login name.
 		expect(names()).not.toContain("user name");
 
-		// A file the checkout adds after that point is checked in full.
-		writeFileSync(join(root, "rebuild/added.json"), '{"by":"fixtureuser"}\n');
-		expect(names()).toContain("user name");
-	});
-
-	test("a row set file the registry does not list fails", () => {
-		const root = fixtureRepo([validRow("SMP-0001")], (dir) => {
-			writeFileSync(
-				join(dir, "rebuild/rows/stray.jsonl"),
-				canonicalJsonl([validRow("SMP-0009")]),
-			);
-		});
-		expect(problems(validateRebuildData(root, NO_NAMES).findings)).toContain(
-			"unregistered row set",
-		);
+		// A new line of that file and a new file are both checked.
+		for (const [path, text] of [
+			["rebuild/note.json", `${note}{"on":"fixtureuser"}\n`],
+			["rebuild/added.json", note],
+		] as const) {
+			writeFileSync(join(root, path), text);
+			expect(names(), path).toContain("user name");
+			writeFileSync(join(root, path), path.endsWith("note.json") ? note : "");
+		}
 	});
 
 	test("the committed rebuild data passes", () => {
@@ -377,32 +298,17 @@ describe("the base reader of the privacy check", () => {
 	function checkout(files: Record<string, string>): string {
 		const root = mkdtempSync(join(tmpdir(), "yen-190-base-"));
 		temps.push(root);
-		const run = (args: string[]) => {
-			const who = { NAME: "Test", EMAIL: "test@example.invalid" };
-			const result = spawnSync("git", args, {
-				cwd: root,
-				encoding: "utf8",
-				env: {
-					...process.env,
-					GIT_AUTHOR_NAME: who.NAME,
-					GIT_AUTHOR_EMAIL: who.EMAIL,
-					GIT_COMMITTER_NAME: who.NAME,
-					GIT_COMMITTER_EMAIL: who.EMAIL,
-				},
-			});
-			if (result.status !== 0) throw new Error(result.stderr);
-		};
-		run(["init", "-q"]);
+		gitIn(root, "init", "-q");
 		mkdirSync(join(root, "rebuild", "sub"), { recursive: true });
 		for (const [path, text] of Object.entries(files))
 			writeFileSync(join(root, path), text);
-		run(["add", "-A"]);
-		run(["commit", "-q", "--no-verify", "-m", "base"]);
-		run(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+		gitIn(root, "add", "-A");
+		gitIn(root, "commit", "-q", "-m", "base");
+		gitIn(root, "update-ref", "refs/remotes/origin/main", "HEAD");
 		writeFileSync(join(root, "rebuild/a.json"), "changed\n");
 		writeFileSync(join(root, "rebuild/new.json"), "new\n");
-		run(["add", "-A"]);
-		run(["commit", "-q", "--no-verify", "-m", "work"]);
+		gitIn(root, "add", "-A");
+		gitIn(root, "commit", "-q", "-m", "work");
 		return root;
 	}
 	const FILES = {
@@ -422,9 +328,7 @@ describe("the base reader of the privacy check", () => {
 	test("reads every file as absent with no origin/main and below the top of a checkout", () => {
 		const root = checkout(FILES);
 		expect(gitBaseReader(join(root, "rebuild"))("a.json")).toBeNull();
-		spawnSync("git", ["update-ref", "-d", "refs/remotes/origin/main"], {
-			cwd: root,
-		});
+		gitIn(root, "update-ref", "-d", "refs/remotes/origin/main");
 		expect(gitBaseReader(root)("rebuild/a.json")).toBeNull();
 	});
 
