@@ -67,7 +67,7 @@ function sandbox(config?: string) {
 		cli,
 		tools,
 		zshrc: join(home, ".zshrc"),
-		configFiles: () => readdirSync(configDir),
+		configFiles: () => readdirSync(configDir).sort(),
 		config: () => readFileSync(join(configDir, "config.yen"), "utf8"),
 		run: (args: string[] = [], env: Record<string, string> = {}) => {
 			const r = spawnSync("/bin/bash", [join(root, DIAGNOSE), ...args], {

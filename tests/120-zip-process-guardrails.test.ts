@@ -119,7 +119,8 @@ describe("the steps that /update-yen follows", () => {
 
 describe("the first phase of a release build", () => {
 	const TOOLS = {
-		clang: "exit 0",
+		// The script pipes a program to it; without a reader that write can fail.
+		clang: "cat > /dev/null",
 		codesign: "exit 0",
 		xcrun: "echo history",
 	};
