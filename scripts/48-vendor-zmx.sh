@@ -16,6 +16,9 @@
 #   src/daemonize.zig  the daemon records its session tty in <ZMX_DIR>/<name>.tty,
 #                  so YEN can read the inner pty's termios (password detection);
 #                  zmx ls skips that non-socket file
+#   src/socket.zig  a new session listens before its socket gets its name, so no
+#                  client finds a socket that refuses it and deletes it;
+#                  src/util.zig leaves the hidden name out of zmx ls
 #   src/terminal.zig  the attach snapshot unwraps soft-wrapped rows, so the pane
 #                  re-wraps them itself and can reflow them when it grows; the
 #                  redraw for a client that fell behind (src/loop.zig) leaves
@@ -167,16 +170,38 @@ PY
         '    // YEN: unwrap soft-wrapped rows here too (see the scrollback phase).
     vis_fmt.opts.unwrap = true;
     vis_fmt.format(&builder.writer) catch |err| {' 1 >&2
-    # A new session is refused between its bind and its listen, and each caller
-    # deletes the socket of a refused session. Only a second refusal counts.
+    # Every client deletes the socket of a session that refuses it, and a socket
+    # refuses between its bind and its listen. So a session gets its name only
+    # once it listens, and never takes the name of one that was faster.
     patch_anchor "$source_dir/src/socket.zig" \
-        '    try lib_posix.connect(socket_fd, &unix_addr.any, unix_addr.getOsSockLen());' \
-        '    lib_posix.connect(socket_fd, &unix_addr.any, unix_addr.getOsSockLen()) catch |err| {
-        if (err != error.ConnectionRefused) return err;
-        // YEN: a session that starts is refused until it listens, so ask again.
-        _ = std.c.nanosleep(&.{ .sec = 0, .nsec = 50 * std.time.ns_per_ms }, null);
-        try lib_posix.connect(socket_fd, &unix_addr.any, unix_addr.getOsSockLen());
-    };' 1 >&2
+        'pub fn createSocket(sesh: []const u8) !lib_posix.socket_t {' \
+        'extern "c" fn renamex_np(from: [*:0]const u8, to: [*:0]const u8, flags: c_uint) c_int;
+const rename_excl: c_uint = 4;
+
+pub fn createSocket(sesh: []const u8) !lib_posix.socket_t {' 1 >&2
+    patch_anchor "$source_dir/src/socket.zig" \
+        '    var unix_addr = try lib_posix.initUnix(sesh);
+    try lib_posix.bind(fd, &unix_addr.any, unix_addr.getOsSockLen());
+    try lib_posix.listen(fd, 128);
+    return fd;' \
+        '    // YEN: listen under a hidden name first, then take the real one.
+    var name_buf: [max_socket_path_len + 1]u8 = undefined;
+    var start_buf: [max_socket_path_len + 1]u8 = undefined;
+    const name = try std.fmt.bufPrintSentinel(&name_buf, "{s}", .{sesh}, 0);
+    const folder = sesh[0 .. std.mem.lastIndexOfScalar(u8, sesh, 0x2f).? + 1];
+    const start = try std.fmt.bufPrintSentinel(&start_buf, "{s}.{d}", .{ folder, std.c.getpid() }, 0);
+    _ = std.c.unlink(start);
+    errdefer _ = std.c.unlink(start);
+
+    var unix_addr = try lib_posix.initUnix(start);
+    try lib_posix.bind(fd, &unix_addr.any, unix_addr.getOsSockLen());
+    try lib_posix.listen(fd, 128);
+    if (renamex_np(start, name, rename_excl) != 0) return error.AddressInUse;
+    return fd;' 1 >&2
+    patch_anchor "$source_dir/src/util.zig" \
+        '        const exists = socket.sessionExists(io, dir, entry.name) catch continue;' \
+        '        if (entry.name[0] == 0x2e) continue; // YEN: a session that is starting (src/socket.zig)
+        const exists = socket.sessionExists(io, dir, entry.name) catch continue;' 1 >&2
     patch_anchor "$source_dir/src/daemonize.zig" \
         'const pid = cross.forkpty(&master_fd, null, null, &ws);' \
         'var yen_tty_name: [1024]u8 = std.mem.zeroes([1024]u8);

@@ -147,10 +147,6 @@ For 23 of the 27 families the current app or its printed list is the reference.
 
 #### Faults on either backend
 
-- [ ] Keep a session whose program starts slowly.
-  A client that is refused twice between the session's bind and listen deletes the socket of a live session, which a test showed in 5 of 5 runs.
-  Fix it in the `zmx` patch, together with the build from the signed release, and keep the stale-socket cleanup of `tests/165-cli-sessions.test.ts`.
-  Name `src/socket.zig` in the list of source edits at the top of `scripts/48-vendor-zmx.sh` in the same change, because the script's text is part of the build number.
 - [ ] Restore the selected tab when an AppleScript inside a pane quits YEN.
   A quit from the menu and one from outside YEN bring the selected tab back, and no session is lost.
   Reproduce it in a signed verify copy, compare the selection before the split closes, right after and after the restart, and fix the first divergence.
