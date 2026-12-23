@@ -215,16 +215,14 @@ class TerminalViewContainer: NSView {
 	private func installDockedSidebarObservers() {
 		let center = NotificationCenter.default
 
-		// Window-independent: posted with object: nil by TabSidebarController
-		sidebarObservers.append(
-			center.addObserver(
-				forName: .yenTabSidebarStateDidChange,
-				object: nil,
-				queue: .main
-			) { [weak self] _ in
-				self?.scheduleDockedSidebarUpdate()
-			}
-		)
+		// Neither names its window. Non-native full screen posts no window event when it ends.
+		for name in [Notification.Name.yenTabSidebarStateDidChange, .fullscreenDidExit] {
+			sidebarObservers.append(
+				center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+					self?.scheduleDockedSidebarUpdate()
+				}
+			)
+		}
 	}
 
 	private func installWindowScopedObservers(for window: NSWindow) {
@@ -453,9 +451,16 @@ class TerminalViewContainer: NSView {
 			.filter { $0 !== self && $0.dockedSidebarHostingView != nil }
 	}
 
-	/// Tabs share one frame, and full screen has the frame of its display.
+	/// Full screen, native or not, has the frame of its display. The window gets its
+	/// own frame back after it.
+	private var fillsItsDisplay: Bool {
+		window?.yenIsEffectivelyFullscreen == true
+			|| (window?.windowController as? BaseTerminalController)?.fullscreenStyle?.isFullscreen == true
+	}
+
+	/// Tabs share one frame.
 	var ownsWindowFrame: Bool {
-		guard let window, !window.yenIsEffectivelyFullscreen else { return false }
+		guard let window, !fillsItsDisplay else { return false }
 		return (window.tabGroup?.windows.count ?? 1) == 1
 	}
 
@@ -477,7 +482,7 @@ class TerminalViewContainer: NSView {
 	}
 
 	private func expandWindowForDockedSidebar() {
-		guard let window, window.isVisible, !window.yenIsEffectivelyFullscreen else { return }
+		guard let window, window.isVisible, !fillsItsDisplay else { return }
 		guard let visibleFrame = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
 		let adjustment = DockedSidebarGeometry.expandedFrame(
 			for: window.frame,
@@ -492,8 +497,8 @@ class TerminalViewContainer: NSView {
 
 	private func reverseDockedSidebarWindowCompensationIfNeeded() {
 		guard let expansion = dockedSidebarWindowExpansion else { return }
-		// After full screen the window gets its earlier frame back, with the room in it.
-		if window?.yenIsEffectivelyFullscreen == true { return }
+		// The frame that comes back after full screen has the room in it.
+		if fillsItsDisplay { return }
 		dockedSidebarWindowExpansion = nil
 		guard expansion.widthDelta > 0, let window else { return }
 		if let selected = window.tabGroup?.selectedWindow, selected !== window { return }
