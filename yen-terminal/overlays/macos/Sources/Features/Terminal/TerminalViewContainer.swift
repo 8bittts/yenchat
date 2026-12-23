@@ -100,6 +100,8 @@ class TerminalViewContainer: NSView {
 	var dockedSidebarWindowExpansion: DockedSidebarWindowExpansion? {
 		didSet { window?.invalidateRestorableState() }
 	}
+	/// The tabs whose shared frame holds that room.
+	private weak var roomTabGroup: NSWindowTabGroup?
 	private var dockedSidebarUpdateScheduled = false
 	private var dockedSidebarLayoutScheduled = false
 	private var dockedSidebarActivationScheduled = false
@@ -464,9 +466,20 @@ class TerminalViewContainer: NSView {
 		return (window.tabGroup?.windows.count ?? 1) == 1
 	}
 
+	/// A tab that joins other tabs gets their frame, so its own room is gone and theirs counts.
+	private func takeRoomOfJoinedTabs() {
+		guard let group = window?.tabGroup, group !== roomTabGroup else { return }
+		roomTabGroup = group
+		let tabs = group.windows.compactMap { $0.contentView as? TerminalViewContainer }
+		if let tab = tabs.first(where: { $0 !== self && $0.roomTabGroup === group }) {
+			dockedSidebarWindowExpansion = tab.dockedSidebarWindowExpansion
+		}
+	}
+
 	/// Once for each time the sidebar opens. Later moves and resizes are the user's.
 	private func makeRoomForDockedSidebarIfNeeded() {
 		guard dockedSidebarHostingView != nil else { return }
+		takeRoomOfJoinedTabs()
 		let others = otherTabs
 		if dockedSidebarWindowExpansion == nil {
 			if let tab = others.first(where: { $0.dockedSidebarWindowExpansion != nil }) {
@@ -496,6 +509,7 @@ class TerminalViewContainer: NSView {
 	}
 
 	private func reverseDockedSidebarWindowCompensationIfNeeded() {
+		takeRoomOfJoinedTabs()
 		guard let expansion = dockedSidebarWindowExpansion else { return }
 		// The frame that comes back after full screen has the room in it.
 		if fillsItsDisplay { return }
