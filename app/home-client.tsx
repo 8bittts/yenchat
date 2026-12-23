@@ -107,7 +107,6 @@ export function HomeClient({ version }: { version: string }) {
 				<div className="ph-wrap">
 					<Link href="#releases">YEN / v{version}</Link>
 					<span>Ghostty engine · Metal renderer</span>
-					<span>Solo-built · MIT</span>
 				</div>
 			</div>
 			<nav aria-label="On this page" className="ph-chapters">

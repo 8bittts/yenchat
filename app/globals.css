@@ -1524,7 +1524,7 @@ details[open] > summary .ph-disclosure:after {
 		gap: 6px;
 		flex-wrap: wrap;
 		padding-block: 10px;
-		font-size: 9px;
+		font-size: 10px;
 	}
 	.ph-chapters .ph-wrap {
 		column-gap: 20px;
@@ -1574,7 +1574,7 @@ details[open] > summary .ph-disclosure:after {
 		font-size: 11px;
 	}
 	.ph-pane-title > span {
-		font-size: 9px;
+		font-size: 10px;
 	}
 	.ph-demo-bar {
 		font-size: 11px;

@@ -153,10 +153,10 @@ function WebsitePrivacy() {
 						<strong className="text-text-primary">Downloads</strong> —{" "}
 						<code className="inline-code-brand">/download</code> redirects you
 						to the current release on GitHub. The redirect itself records
-						nothing. When you click a download button on yen.chat, Vercel
-						Analytics counts the click and the button’s place on the page.
-						GitHub serves the file and processes the request under its own
-						privacy terms.
+						nothing. When you click a download button on yen.chat and
+						blog.yen.chat, Vercel Analytics counts the click and the button’s
+						place on the page. GitHub serves the file and processes the request
+						under its own privacy terms.
 					</li>
 					<li>
 						<strong className="text-text-primary">Embedded videos</strong> —
