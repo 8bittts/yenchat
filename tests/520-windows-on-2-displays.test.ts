@@ -747,12 +747,15 @@ import SwiftUI
 extension Notification.Name {
     static let yenTabSidebarStateDidChange = Notification.Name("sidebar")
     static let yenNativeFullscreenTransitionDidChange = Notification.Name("full-screen")
+    static let fullscreenDidExit = Notification.Name("non-native-exit")
 }
 extension NSWindow {
     var yenIsEffectivelyFullscreen: Bool { false }
     func constrainToScreen() {}
 }
-class BaseTerminalController: NSWindowController {}
+enum FullscreenMode: String, Codable { case native, nonNative }
+struct FullscreenStyle { var fullscreenMode = FullscreenMode.nonNative, isFullscreen = false }
+class BaseTerminalController: NSWindowController { var fullscreenStyle: FullscreenStyle? }
 final class TerminalController: BaseTerminalController {}
 @MainActor final class DockedTabSidebarModel: ObservableObject {
     nonisolated init() {}
@@ -997,6 +1000,69 @@ do {
 	]);
 }, 300_000);
 
+test("the tab sidebar gives and takes its room around non-native full screen", () => {
+	const output = run(
+		"sidebar-non-native",
+		[
+			placement(),
+			read(`${overlay}/Features/Terminal/TerminalViewContainer.swift`),
+		],
+		`
+_ = NSApplication.shared
+var open = false
+func turn() { for _ in 1...8 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) } }
+func toggle() {
+    open.toggle()
+    NotificationCenter.default.post(name: .yenTabSidebarStateDidChange, object: nil)
+    turn()
+}
+let display = NSScreen.main!.frame, area = NSScreen.main!.visibleFrame
+func say(_ name: String, _ window: NSWindow) {
+    print(name, window.frame == display ? "fills the display" : "\\(Int(window.frame.minX - area.minX)) \\(Int(window.frame.width))")
+}
+func check(_ name: String, before: Bool, inside: Bool) {
+    open = before
+    let window = Window(contentRect: NSRect(x: area.minX + 200, y: 200, width: 700, height: 500), styleMask: [.borderless, .resizable], backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let controller = BaseTerminalController(window: window)
+    window.contentView = TerminalViewContainer(
+        terminalContentView: NSView(), dockedSidebarVisibility: { _ in open }, dockedSidebarHostingViewFactory: { _ in NSView() })
+    turn()
+    let saved = window.frame
+    controller.fullscreenStyle = .init(isFullscreen: true)
+    window.setFrame(display, display: true)
+    if before != inside { toggle() }
+    say(name, window)
+    window.setFrame(saved, display: true)
+    controller.fullscreenStyle = .init(isFullscreen: false)
+    NotificationCenter.default.post(name: .fullscreenDidExit, object: nil)
+    turn()
+    say(name + "-after", window)
+    if inside {
+        toggle()
+        say(name + "-closed", window)
+    }
+    window.contentView = nil
+}
+check("stays-open", before: true, inside: true)
+check("opened-inside", before: false, inside: true)
+check("closed-inside", before: true, inside: false)
+`,
+		"",
+		sidebarNeighbors,
+	);
+	expect(output).toEqual([
+		"stays-open fills the display",
+		"stays-open-after 0 1000",
+		"stays-open-closed 200 700",
+		"opened-inside fills the display",
+		"opened-inside-after 0 1000",
+		"opened-inside-closed 200 700",
+		"closed-inside fills the display",
+		"closed-inside-after 200 700",
+	]);
+}, 300_000);
+
 /** What the shipped open, restore, undo and drag-out code names around a window. */
 const launchNeighbors = () =>
 	`${screens}${memory}${sidebarNeighbors
@@ -1036,7 +1102,6 @@ struct SplitTree<View>: Codable, Sequence {
     func makeIterator() -> AnyIterator<YEN.SurfaceView> { AnyIterator { nil } }
     var first: YEN.SurfaceView? { nil }
 }
-enum FullscreenMode: String, Codable { case native, nonNative }
 enum TerminalTabColor: Int, Codable { case none }
 enum SplitPaneLabelPersistence {
     static func snapshot(for tree: SplitTree<YEN.SurfaceView>) -> [String: String] { [:] }
@@ -1074,12 +1139,11 @@ ${declaration(`${terminal}/Window Styles/TerminalWindow.swift`, "func setInitial
 }
 final class TerminalController: BaseTerminalController {
     struct Config { var windowPositionX: Int16?, windowPositionY: Int16? }
-    struct Style { let fullscreenMode: FullscreenMode }
     /// The \`window-position-x/y\` and \`window-width/height\` settings.
     static var config = Config(), defaultSize: NSSize?
     /// What a window hears when it is shown: a window behind others never becomes key.
     static var shown = NSWindow.didBecomeKeyNotification
-    let surfaceTree = SplitTree<YEN.SurfaceView>(), fullscreenStyle: Style? = nil
+    let surfaceTree = SplitTree<YEN.SurfaceView>()
     var focusedSurface: YEN.SurfaceView?, titleOverride: String?
     var derivedConfig: Config { Self.config }
     var defaultSize: NSSize? { Self.defaultSize }
