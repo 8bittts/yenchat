@@ -33,18 +33,13 @@ enum ManagedConfigCodec {
     static func parsedNotifyOnCommandFinishAction(
         _ rawValue: String
     ) -> (bell: Bool, notify: Bool)? {
-        let tokens = rawValue
-            .split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-            .filter { !$0.isEmpty }
+        if let both = parsedBoolean(rawValue) { return (bell: both, notify: both) }
 
-        guard !tokens.isEmpty else { return nil }
+        var bell = defaultNotifyOnCommandFinishActionBell
+        var notify = defaultNotifyOnCommandFinishActionNotify
 
-        var bell = true
-        var notify = false
-
-        for token in tokens {
-            switch token {
+        for token in rawValue.components(separatedBy: ",") {
+            switch token.trimmingCharacters(in: .whitespaces) {
             case "bell":
                 bell = true
             case "no-bell":
@@ -61,19 +56,20 @@ enum ManagedConfigCodec {
         return (bell: bell, notify: notify)
     }
 
+    /// The names the engine accepts (`parseBool`). Like every name in
+    /// `config.yen`, no other spelling is one of them.
     static func parsedBoolean(_ rawValue: String) -> Bool? {
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "true":
+        switch rawValue {
+        case "1", "t", "T", "true":
             return true
-        case "false":
+        case "0", "f", "F", "false":
             return false
         default:
             return nil
         }
     }
 
-    /// Whether a selection reaches the clipboard every app reads. The engine
-    /// compares the case of these names, so no other spelling is one of them.
+    /// Whether a selection reaches the clipboard every app reads.
     static func parsedCopyOnSelect(_ rawValue: String) -> Bool? {
         switch rawValue {
         case "true", "clipboard", "both":
@@ -96,7 +92,7 @@ enum ManagedConfigCodec {
     static func parsedNotifyOnCommandFinishAfter(
         _ rawValue: String
     ) -> (configValue: String, displaySeconds: Int)? {
-        guard let trimmed = rawValue.trimmedOrNil?.lowercased() else { return nil }
+        guard let trimmed = rawValue.trimmedOrNil else { return nil }
 
         if trimmed == "0" {
             return (configValue: "0", displaySeconds: 0)

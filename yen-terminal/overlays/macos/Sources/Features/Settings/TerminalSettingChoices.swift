@@ -12,11 +12,9 @@ protocol TerminalSettingChoice: RawRepresentable, CaseIterable, Hashable, Sendab
 }
 
 extension TerminalSettingChoice {
-    /// Reads a config value, ignoring case and outer spaces. A value the panel
-    /// does not offer reads as `fallback`.
+    /// A value the panel does not offer reads as `fallback`.
     init(configValue: String) {
-        let normalized = configValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        self = Self(rawValue: normalized) ?? Self.fallback
+        self = Self(rawValue: configValue) ?? Self.fallback
     }
 }
 
