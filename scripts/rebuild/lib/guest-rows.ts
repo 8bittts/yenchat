@@ -20,6 +20,7 @@ import {
 	type RepairFacts,
 	repairSteps,
 } from "./guest-rows-repair";
+import { fileAt, recordCommit } from "./record-tree";
 import { type Ends, readGatesRecord } from "./release-gates";
 
 export const ROW_RECORDS = "rebuild/guest/rows";
@@ -155,11 +156,13 @@ export function readRowRecords(root: string): RowRecord[] {
 		.map((path) => JSON.parse(readFileSync(path, "utf8")) as RowRecord);
 }
 
+/** The sources are those of this tree, and after the release those that the records were committed with. */
 export function readRowFacts(root: string): RowFacts {
+	const at = recordCommit(root, Object.keys(ROW_RUNS).map(recordPath));
+	const read = (path: string) =>
+		at ? fileAt(root, at, path) : readFileSync(join(root, path));
 	const digests = (paths: string[]) =>
-		Object.fromEntries(
-			paths.map((path) => [path, sha256(readFileSync(join(root, path)))]),
-		);
+		Object.fromEntries(paths.map((path) => [path, sha256(read(path))]));
 	return {
 		image_sha256: readGatesRecord(root)?.image_sha256 ?? "",
 		sources: {

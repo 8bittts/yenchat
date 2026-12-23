@@ -97,6 +97,12 @@ describe("the image on a 1x display", () => {
 			{ desktop: "covered" },
 			"pictures-kept",
 		],
+		[
+			"an image that Gatekeeper refuses",
+			"rr-image",
+			{ gatekeeper: "rejected" },
+			"gatekeeper-accepts-the-image",
+		],
 	])("refuses %s", (_, step, change, fact) => {
 		expect(failing(step, change)).toEqual([fact]);
 	});

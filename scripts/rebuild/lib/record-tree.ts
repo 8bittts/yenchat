@@ -17,7 +17,7 @@ import { isolatedGitEnv } from "./offline-matrix";
 /** The candidate's build receipt, which names its commit and host inputs. */
 export const CANDIDATE_RECEIPT = "rebuild/build/candidate/root.json";
 
-function git(cwd: string, args: string[]): string {
+function git(cwd: string, args: string[], trim = true): string {
 	const r = spawnSync("git", args, {
 		cwd,
 		encoding: "utf8",
@@ -26,7 +26,7 @@ function git(cwd: string, args: string[]): string {
 	});
 	if (r.status !== 0)
 		throw new Error(`git ${args.join(" ")}: ${(r.stderr ?? "").trim()}`);
-	return r.stdout.trim();
+	return trim ? r.stdout.trim() : r.stdout;
 }
 
 interface Release {
@@ -49,6 +49,25 @@ function releaseCommit(root: string, built: string): string | undefined {
 			return at.version === version && Boolean(at.sha256);
 		});
 }
+
+/**
+ * The last commit of these records, once the candidate they are of is public;
+ * none before, and none when there is no record.
+ */
+export function recordCommit(
+	root: string,
+	records: string[],
+): string | undefined {
+	const { commit } = JSON.parse(
+		readFileSync(join(root, CANDIDATE_RECEIPT), "utf8"),
+	) as { commit: string };
+	if (!releaseCommit(root, commit)) return undefined;
+	return git(root, ["log", "-1", "--format=%H", "--", ...records]) || undefined;
+}
+
+/** A file of the tree at a commit. */
+export const fileAt = (root: string, commit: string, path: string): string =>
+	git(root, ["show", `${commit}:${path}`], false);
 
 /**
  * The tree to judge these record files in. It is `root` itself until a commit

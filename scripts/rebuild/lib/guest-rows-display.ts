@@ -129,7 +129,13 @@ export function judgeDisplay(
 	const first = steps["rr-open-first"] ?? {};
 	const again = steps["rr-open-again"] ?? {};
 	const kept = Object.values(pictures);
+	const gatekeeper = steps["rr-image"]?.gatekeeper ?? "unread";
 	return [
+		{
+			fact: "gatekeeper-accepts-the-image",
+			holds: gatekeeper === "accepted",
+			observed: gatekeeper,
+		},
 		{
 			fact: "display-is-1x",
 			holds: desktop.screens === "1" && desktop.scale === "1",

@@ -16,13 +16,18 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { hostInputs } from "../scripts/rebuild/lib/host-inputs";
-import { recordTree } from "../scripts/rebuild/lib/record-tree";
+import {
+	fileAt,
+	recordCommit,
+	recordTree,
+} from "../scripts/rebuild/lib/record-tree";
 
 // Each case makes a repository and starts Git many times.
 setDefaultTimeout(60_000);
 
 const RECORD = "rebuild/build/candidate/root.json";
 const APP = "yen-app/App.swift";
+const ROWS = "rebuild/guest/rows/rr-display.json";
 const VERSION = "public/stable/version.json";
 const roots: string[] = [];
 afterEach(() => {
@@ -163,5 +168,43 @@ describe("after the release", () => {
 		expect(stands(c.root)).toBe(true);
 		c.commit({ [APP]: "app 3\n" });
 		expect(stands(c.root)).toBe(false);
+	});
+});
+
+describe("the sources that a guest record names", () => {
+	/** The app's file as the judge of a record reads it: at the record's commit, or in this tree. */
+	const source = (root: string): string => {
+		const at = recordCommit(root, [ROWS]);
+		return at ? fileAt(root, at, APP) : readFileSync(join(root, APP), "utf8");
+	};
+
+	test("are those of this tree until the version is public", () => {
+		const c = candidate();
+		c.commit({ [ROWS]: "{}" });
+		c.commit({ [APP]: "app 2\n" });
+		expect(source(c.root)).toBe("app 2\n");
+	});
+
+	test("stay those of the record's commit after the release, byte for byte", () => {
+		const c = candidate();
+		c.commit({ [ROWS]: "{}" });
+		c.release();
+		c.commit({ [APP]: "app 2\n" });
+		expect(source(c.root)).toBe("app 1\n");
+	});
+
+	test("are those of the commit that changed the record last", () => {
+		const c = candidate();
+		c.commit({ [ROWS]: "{}" });
+		c.release();
+		c.commit({ [APP]: "app 2\n", [ROWS]: '{"again":1}' });
+		c.commit({ [APP]: "app 3\n" });
+		expect(source(c.root)).toBe("app 2\n");
+	});
+
+	test("are those of this tree while there is no record", () => {
+		const c = candidate();
+		c.release();
+		expect(recordCommit(c.root, [ROWS])).toBeUndefined();
 	});
 });

@@ -21,6 +21,7 @@ const GUARD = `${APP}/App/AppDelegate.swift`;
 export const PROBE_SOURCES = [
 	PROBE_MAIN,
 	GUEST_ONLY,
+	GUARD,
 	`${USAGE}/TokenPlanConnection.swift`,
 	`${USAGE}/TokenPlanMeter.swift`,
 	`${USAGE}/TokenRecord.swift`,

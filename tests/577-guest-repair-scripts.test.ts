@@ -160,9 +160,11 @@ const CLEARED = {
 	container_others: ".com.apple.containermanagerd.metadata.plist",
 };
 const STEPS: Steps = {
+	"rr-rest": { quiet_after: "3" },
 	"rr-diagnose": { ...DONE, names_cli: "1" },
 	"rr-fix": { ...DONE, names_cli: "1" },
 	"rr-clear": CLEARED,
+	"rr-rest-again": { quiet_after: "7" },
 };
 const failing = (scripts: Scripts = {}, steps = STEPS) =>
 	judgeRepair(steps, repairFacts(play(scripts)))
@@ -187,6 +189,16 @@ describe("the judge of the repair scripts", () => {
 		};
 		expect(failing({ clear: unnamed })).toEqual(["only-intended-paths-change"]);
 	});
+
+	test.each(["rr-rest", "rr-rest-again"])(
+		"refuses a guest that never came to rest at %s",
+		(name) => {
+			for (const step of [{ quiet_after: "never" }, {}])
+				expect(failing({}, { ...STEPS, [name]: step })).toEqual([
+					"guest-was-quiet-before-each-count",
+				]);
+		},
+	);
 
 	test.each<[string, Scripts, string[]]>([
 		[

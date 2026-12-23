@@ -526,7 +526,15 @@ export function judgeRepair(steps: Steps, f: RepairFacts): Fact[] {
 	const touched = new Set([f.diagnose, f.fix, f.clear].flatMap(all));
 	const lost = PLANTED.markers.filter((p) => touched.has(p));
 	const same = (sha: string) => (sha === FIXED_SHA ? "same" : "other");
+	const quiet = ["rr-rest", "rr-rest-again"].map(
+		(name) => steps[name]?.quiet_after ?? "none",
+	);
 	return [
+		{
+			fact: "guest-was-quiet-before-each-count",
+			holds: quiet.every((turns) => /^\d+$/.test(turns)),
+			observed: quiet.join(", "),
+		},
 		{
 			fact: "home-filled",
 			holds:
