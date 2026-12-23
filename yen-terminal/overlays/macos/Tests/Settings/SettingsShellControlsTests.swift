@@ -20,7 +20,6 @@ struct SettingsShellControlsTests {
         controller.soundWhenFocused = false
         controller.bannerWhenFocused = true
         controller.notificationSoundSelection = NotificationSoundManager.jpTheCatSelectionID
-        // Sessions stay off, so the test host never starts one.
         controller.persistentSessionsEnabled = false
         defaults.set(true, forKey: TokenClaudeUsage.enabledKey)
         defaults.set(false, forKey: TokenLimitAlerts.enabledKey)
