@@ -72,7 +72,7 @@ describe("artifact fingerprint scanner", () => {
 		);
 		const r = scan(["--app", app]);
 		expect(r.findings).toEqual([]);
-		expect(r.out).toContain("remaining=0 scanned=5 mode=enforce");
+		expect(r.out).toContain("remaining=0 scanned=6 mode=enforce");
 		expect(r.status).toBe(0);
 	});
 

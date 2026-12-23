@@ -8,7 +8,8 @@
 //        bun scripts/rebuild/53-tracked-host.ts --check
 //
 // --to only merges inherited copies. Leave the old manifest for 35, then
-// refresh the pin with 34 and run plain --write to derive against that pin.
+// refresh the pin with 34 and run --write --ghostty-repo <clone>, because the
+// repository does not hold the new blobs yet.
 //
 // --write needs no generated tree: each derivation is the diff from the
 // pinned upstream blob to the copy, and the blob's bytes come from the
