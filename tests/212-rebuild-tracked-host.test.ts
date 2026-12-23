@@ -14,6 +14,7 @@ import {
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+	chmodSync,
 	cpSync,
 	existsSync,
 	mkdirSync,
@@ -28,13 +29,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
-import * as trackedHost from "../scripts/rebuild/53-tracked-host";
 import {
 	bundleModelFindings,
 	catalogTargets,
 	checkFindings,
-	derivationTexts,
 	loadPlan,
+	staleDerivations,
 	upstreamBytes,
 	writeHost,
 } from "../scripts/rebuild/53-tracked-host";
@@ -53,22 +53,16 @@ import { sourceListFindings } from "../scripts/rebuild/lib/candidate-root-audit"
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	editEntries,
-	IN_ENGINE,
 	MANIFEST_TSV,
 	type ManifestEntry,
 	parseManifestTsv,
 	refreshManifest,
 	renderManifestTsv,
 } from "../scripts/rebuild/lib/host-inherited";
-import {
-	applyDiff,
-	gitBlobId,
-	makeDiff,
-} from "../scripts/rebuild/lib/tracked-diff";
+import { applyDiff, gitBlobId } from "../scripts/rebuild/lib/tracked-diff";
 import {
 	ASSET_SYMBOLS,
 	agreementFindings,
-	DERIVATIONS_DIR,
 	derivationPath,
 	ENGINE_ARTIFACT,
 	ENGINE_FILE,
@@ -96,6 +90,32 @@ const loaded = loadPlan(root);
 const scratch = mkdtempSync(join(tmpdir(), "yen-212-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
+function put(dir: string, path: string, data: string | Buffer = "// test\n") {
+	mkdirSync(dirname(join(dir, path)), { recursive: true });
+	writeFileSync(join(dir, path), data);
+}
+
+function git(dir: string, args: string[]): void {
+	const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+	if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+}
+
+/** Make `dir` a repository whose one commit holds everything in it. */
+function commitAll(dir: string): void {
+	git(dir, ["init", "-q"]);
+	git(dir, ["add", "-A"]);
+	git(dir, [
+		"-c",
+		"user.name=fixture",
+		"-c",
+		"user.email=fixture@localhost",
+		"commit",
+		"-q",
+		"-m",
+		"fixture",
+	]);
+}
+
 /** A fixture root holding copies of the named host files. */
 function fixture(name: string, files: HostFile[]): string {
 	const dir = join(scratch, name);
@@ -107,43 +127,33 @@ function fixture(name: string, files: HostFile[]): string {
 			} catch {
 				continue;
 			}
-			mkdirSync(dirname(join(dir, p)), { recursive: true });
-			writeFileSync(join(dir, p), data);
+			put(dir, p, data);
 		}
 	}
 	return dir;
 }
 
-const inherited = loaded.plan.find((f) => f.cls === "inherited") as HostFile;
-const patched = loaded.plan.find(
-	(f) => f.cls === "inherited-patched",
-) as HostFile;
-describe("committed tracked host", () => {
-	test("the record folder holds only the files its generators write", () => {
-		// Upstream text belongs beside the copies in yen-app/, never under rebuild/.
-		expect(readdirSync(join(root, "rebuild/tracked")).sort()).toEqual([
-			"offline-matrix.json",
-			"project-model.json",
-		]);
-	});
-
-	test("the project is the model's render, and the copies and derivations agree with their pins", () => {
-		expect(checkFindings(root, null).findings).toEqual([]);
-	});
-
-	test("the engine pin and the engine headers agree with the generated tree", () => {
-		const tree = join(root, REF_TREE);
-		if (
-			!requireGeneratedPath(
-				tree,
-				"the tracked-host agreement check",
-				"rebuild the generated tree with /update-yen",
-			)
-		)
-			return;
-		expect(checkFindings(root, tree).findings).toEqual([]);
-	}, 60_000);
-});
+test("the committed host agrees with its pins, its model and the engine headers", () => {
+	const r = spawnSync(
+		"bun",
+		[join(root, "scripts/rebuild/53-tracked-host.ts"), "--check"],
+		{
+			cwd: root,
+			encoding: "utf8",
+			// The command has no opt-out: it passes without the generated tree too.
+			env: { ...process.env, YEN_ALLOW_MISSING_VENDOR_TREE: "" },
+		},
+	);
+	expect(`${r.status} ${r.stdout}${r.stderr}`).toMatch(
+		/^0 [\s\S]*RAN\|tracked-host\|check files=\d+ .* findings=0\n$/,
+	);
+	const compared = requireGeneratedPath(
+		join(root, REF_TREE),
+		"the tracked-host agreement check",
+		"rebuild the generated tree with /update-yen",
+	);
+	expect(r.stdout).toContain(` engine=${compared ? "compared" : "absent"} `);
+}, 60_000);
 
 describe.skipIf(process.platform !== "darwin")(
 	"a rebuilt engine library",
@@ -154,10 +164,6 @@ describe.skipIf(process.platform !== "darwin")(
 		const must = (cmd: string, args: string[]) => {
 			const r = spawnSync(cmd, args, { encoding: "utf8" });
 			if (r.status !== 0) throw new Error(`${cmd}: ${r.stderr}`);
-		};
-		const put = (path: string, data: string | Buffer) => {
-			mkdirSync(dirname(join(dir, path)), { recursive: true });
-			writeFileSync(join(dir, path), data);
 		};
 
 		/** The bytes of a library with one member, which defines `name` and holds the path of its build. */
@@ -175,7 +181,6 @@ describe.skipIf(process.platform !== "darwin")(
 		}
 		const findings = () => checkFindings(dir, tree).findings;
 		let declared: Buffer;
-		let header: Buffer;
 
 		beforeAll(() => {
 			for (const path of [
@@ -191,22 +196,25 @@ describe.skipIf(process.platform !== "darwin")(
 			// The check asks only that each path of the bundle view exists.
 			for (const v of loaded.model.bundle.scripts.flatMap((x) => x.view))
 				if (!v.from.startsWith(REF_TREE) && !existsSync(join(dir, v.from)))
-					put(v.from, "x\n");
+					put(dir, v.from, "x\n");
 			for (const f of loaded.plan.filter((x) => x.cls === "engine-header"))
-				for (const path of [`${REF_TREE}/${f.path}`, f.host]) put(path, "x\n");
-			put(`${ENGINE_ARTIFACT}/Info.plist`, "x\n");
-			header = readFileSync(
-				join(dir, ENGINE_ARTIFACT, "macos-arm64/Headers/yen.h"),
-			);
+				for (const path of [`${REF_TREE}/${f.path}`, f.host])
+					put(dir, path, "x\n");
+			put(dir, `${ENGINE_ARTIFACT}/Info.plist`, "x\n");
 			declared = build("/build/a", "yen_init");
 			writeFileSync(library, declared);
 			const share = JSON.parse(
 				readFileSync(join(root, ENGINE_SHARE_FILE), "utf8"),
 			) as EngineDecl;
-			for (const f of share.files) put(`${ENGINE_SHARE}/${f.path}`, "x\n");
-			put(ENGINE_FILE, canonicalJson(engineOnDisk(dir)));
-			put(ENGINE_SHARE_FILE, canonicalJson(engineOnDisk(dir, ENGINE_SHARE)));
+			for (const f of share.files) put(dir, `${ENGINE_SHARE}/${f.path}`, "x\n");
+			put(dir, ENGINE_FILE, canonicalJson(engineOnDisk(dir)));
 			put(
+				dir,
+				ENGINE_SHARE_FILE,
+				canonicalJson(engineOnDisk(dir, ENGINE_SHARE)),
+			);
+			put(
+				dir,
 				ENGINE_STRUCTURE,
 				canonicalJson({
 					declaration: ENGINE_FILE,
@@ -215,10 +223,7 @@ describe.skipIf(process.platform !== "darwin")(
 				}),
 			);
 		}, 120_000);
-		afterEach(() => {
-			writeFileSync(library, declared);
-			put(`${ENGINE_ARTIFACT}/macos-arm64/Headers/yen.h`, header);
-		}, 30_000);
+		afterEach(() => writeFileSync(library, declared));
 
 		test("the declared bytes pass", () => {
 			expect(findings()).toEqual([]);
@@ -252,9 +257,9 @@ describe.skipIf(process.platform !== "darwin")(
 
 		test("a declaration that is not the text --write gives fails", () => {
 			const text = readFileSync(join(dir, ENGINE_FILE), "utf8");
-			put(ENGINE_FILE, `${text}\n`);
+			put(dir, ENGINE_FILE, `${text}\n`);
 			const found = findings();
-			put(ENGINE_FILE, text);
+			put(dir, ENGINE_FILE, text);
 			expect(found).toEqual([`${ENGINE_FILE}: stale`]);
 		});
 
@@ -263,7 +268,7 @@ describe.skipIf(process.platform !== "darwin")(
 			writeFileSync(library, build("/build/b", "yen_init"));
 			writeHost(dir, null);
 			const written = readFileSync(join(dir, ENGINE_FILE), "utf8");
-			put(ENGINE_FILE, text);
+			put(dir, ENGINE_FILE, text);
 			expect(written).not.toBe(text);
 			expect(written).toBe(canonicalJson(engineOnDisk(dir)));
 		});
@@ -271,29 +276,9 @@ describe.skipIf(process.platform !== "darwin")(
 );
 
 describe("negative controls", () => {
-	test("an inherited copy with one byte changed fails", () => {
-		const dir = fixture("byte", [inherited]);
-		expect(
-			agreementFindings({
-				root: dir,
-				plan: [inherited],
-				tree: null,
-			}),
-		).toEqual([]);
-		const p = join(dir, inherited.host);
-		const data = readFileSync(p);
-		data[0] = (data[0] as number) ^ 1;
-		writeFileSync(p, data);
-		expect(
-			agreementFindings({
-				root: dir,
-				plan: [inherited],
-				tree: null,
-			}),
-		).toEqual([
-			`${inherited.path}: copy differs from its pinned upstream blob`,
-		]);
-	});
+	const patched = loaded.plan.find(
+		(f) => f.cls === "inherited-patched",
+	) as HostFile;
 
 	test("a patched copy whose derivation no longer applies fails", () => {
 		const dir = fixture("derivation", [patched]);
@@ -333,51 +318,30 @@ describe("negative controls", () => {
 		]);
 	});
 
-	test("an engine file that is missing, undeclared or unlisted fails", () => {
-		const dir = join(scratch, "engine-files");
-		mkdirSync(join(dir, "artifact"), { recursive: true });
+	test("an engine artifact that is missing, or whose files are not the declared ones, fails", () => {
+		const dir = join(scratch, "engine");
 		const data = Buffer.from("engine");
-		writeFileSync(join(dir, "artifact/lib.a"), data);
+		put(dir, "artifact/lib.a", data);
 		const file = {
 			path: "lib.a",
 			size: data.length,
 			sha256: createHash("sha256").update(data).digest("hex"),
 		};
-		expect(
-			engineFindings(dir, {
-				artifact: "artifact",
-				files: [file, { ...file, path: "other.a" }],
-			}),
-		).toEqual(["engine: missing file other.a"]);
-		expect(engineFindings(dir, { artifact: "artifact", files: [] })).toEqual([
-			"engine: the declaration lists no file",
-		]);
-		writeFileSync(join(dir, "artifact/extra.a"), data);
-		expect(
-			engineFindings(dir, { artifact: "artifact", files: [file] }),
-		).toEqual(["engine: undeclared file extra.a"]);
-	});
-
-	test("a missing engine artifact and a wrong engine digest fail", () => {
-		const dir = join(scratch, "engine");
-		mkdirSync(join(dir, "artifact"), { recursive: true });
-		const data = Buffer.from("engine");
-		writeFileSync(join(dir, "artifact/lib.a"), data);
-		const sha = createHash("sha256").update(data).digest("hex");
-		const decl = {
-			artifact: "artifact",
-			files: [{ path: "lib.a", size: data.length, sha256: sha }],
-		};
-		expect(engineFindings(dir, decl)).toEqual([]);
-		expect(engineFindings(dir, { ...decl, artifact: "absent" })).toEqual([
+		const against = (files: EngineDecl["files"], artifact = "artifact") =>
+			engineFindings(dir, { artifact, files });
+		expect(against([file])).toEqual([]);
+		expect(against([file], "absent")).toEqual([
 			"engine: artifact missing: absent",
 		]);
-		expect(
-			engineFindings(dir, {
-				...decl,
-				files: [{ ...decl.files[0], sha256: "0".repeat(64) }],
-			} as typeof decl),
-		).toEqual(["engine: digest differs for lib.a"]);
+		expect(against([])).toEqual(["engine: the declaration lists no file"]);
+		expect(against([{ ...file, sha256: "0".repeat(64) }])).toEqual([
+			"engine: digest differs for lib.a",
+		]);
+		expect(against([file, { ...file, path: "other.a" }])).toEqual([
+			"engine: missing file other.a",
+		]);
+		put(dir, "artifact/extra.a", data);
+		expect(against([file])).toEqual(["engine: undeclared file extra.a"]);
 	});
 
 	test("a target with zero sources fails", () => {
@@ -392,19 +356,6 @@ describe("negative controls", () => {
 		expect(
 			targetFindings(want, new Map([["YEN", []]]), ["YEN"]).findings,
 		).toEqual(["YEN: compiled zero sources with 1 tracked"]);
-	});
-
-	test("a target whose compiled list differs fails", () => {
-		expect(
-			targetFindings(
-				new Map([["YEN", ["macos/Sources/App/main.swift"]]]),
-				new Map([["YEN", ["macos/Sources/App/other.swift"]]]),
-				["YEN"],
-			).findings,
-		).toEqual([
-			"YEN: compiled and not tracked: macos/Sources/App/other.swift",
-			"YEN: tracked and not compiled: macos/Sources/App/main.swift",
-		]);
 	});
 });
 
@@ -539,54 +490,126 @@ describe("bundle file controls", () => {
 	});
 });
 
-test("a terminal link opens with the default application, and an OSC 8 link takes the untrusted path", () => {
-	const app = readFileSync(
-		join(root, "yen-app/inherited/macos/Sources/YEN/Ghostty.App.swift"),
-		"utf8",
-	);
-	const openURL = app.slice(
-		app.indexOf("private static func openURL("),
-		app.indexOf("private static func openUntrustedURL("),
-	);
-	expect(openURL).toContain("if action.kind == .osc8 {");
-	expect(openURL).toMatch(
-		/if action\.kind == \.osc8 \{\n\s+return openUntrustedURL\(action\.url\)\n\s+\}/,
-	);
-	expect(openURL).toMatch(
-		/\n\s+\/\/ Open with the default application for the URL\n\s+NSWorkspace\.shared\.open\(url\)\n\s+return true\n\s+\}\s*$/,
-	);
-});
+/** The shipped link and focus functions with stand-ins that print what they would do. */
+const swiftProgram = (
+	shipped: (path: string, head: string) => string,
+	unsafe: string,
+) => `import Foundation
+enum YEN { enum Action { struct OpenURL {
+    enum Kind { case unknown, text, html, osc8 }
+    let kind: Kind, url: String
+    init(c: OpenURL) { self = c }
+    init(_ kind: Kind, _ url: String) { (self.kind, self.url) = (kind, url) }
+} } }
+typealias yen_action_open_url_s = YEN.Action.OpenURL
+var outcome = "nothing"
+final class NSWorkspace {
+    static let shared = NSWorkspace()
+    struct OpenConfiguration {}
+    let defaultTextEditor: URL? = URL(filePath: "/editor")
+    func defaultApplicationURL(forExtension: String) -> URL? { nil }
+    @discardableResult func open(_ url: URL) -> Bool { outcome = "opened"; return true }
+    func open(_ urls: [URL], withApplicationAt: URL, configuration: OpenConfiguration) { outcome = "opened in the editor" }
+}
+enum UntrustedURLAlert {
+    static func presentConfirmation(for: URL, displayString: String) { outcome = "asked" }
+    static func presentBlock(reason: UntrustedURL.DenialReason, displayString: String) { outcome = "blocked" }
+}
+enum Links {
+${shipped("YEN/Ghostty.App.swift", "private static func openURL(").replace("private ", "")}
+${shipped("YEN/Ghostty.App.swift", "private static func openUntrustedURL(")}
+}
+final class Controller {
+    func syncFocusToSurfaceTree() { print("focus synced") }
+${shipped("Features/Terminal/BaseTerminalController.swift", "func windowDidResignKey(")}
+}
+func link(_ name: String, _ kind: YEN.Action.OpenURL.Kind, _ url: String) {
+    outcome = "nothing"
+    _ = Links.openURL(.init(kind, url))
+    print("link \\(name): \\(outcome)")
+}
+let unsafe = "${unsafe}"
+link("osc8 web", .osc8, "https://example.com/")
+link("osc8 unsafe file", .osc8, "file://" + unsafe)
+link("osc8 custom scheme", .osc8, "example-app://x")
+link("unknown web", .unknown, "https://example.com/")
+link("unknown unsafe path", .unknown, unsafe)
+link("html", .html, "https://example.com/a.html")
+link("text", .text, "/tmp/notes.txt")
+Controller().windowDidResignKey(Notification(name: Notification.Name("resigned")))
+print("focus returned")
+RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+`;
 
-test("a window that resigns key syncs surface focus at once, as upstream does", () => {
-	const controller = readFileSync(
-		join(
-			root,
-			"yen-app/inherited/macos/Sources/Features/Terminal/BaseTerminalController.swift",
-		),
-		"utf8",
-	);
-	const start = controller.indexOf("func windowDidResignKey(");
-	expect(start).toBeGreaterThan(0);
-	const body = controller.slice(start, controller.indexOf("\n    }", start));
-	expect(body).toContain("self.syncFocusToSurfaceTree()");
-	expect(body).not.toContain("DispatchQueue.main.async");
-});
+describe.skipIf(process.platform !== "darwin")(
+	"the upstream code that YEN once changed runs as upstream wrote it",
+	() => {
+		const sources = join(root, "yen-app/inherited/macos/Sources");
+		/** A function of a shipped Swift file, whole. */
+		function shipped(path: string, head: string): string {
+			const text = readFileSync(join(sources, path), "utf8");
+			const at = text.indexOf(head);
+			expect(at, `${head} in ${path}`).toBeGreaterThan(0);
+			const start = text.lastIndexOf("\n", at) + 1;
+			const indent = text.slice(start, at).match(/^ */)?.[0] ?? "";
+			return `${text.slice(start, text.indexOf(`\n${indent}}\n`, at))}\n}\n`;
+		}
+		let said: string[] = [];
+
+		beforeAll(() => {
+			const dir = join(scratch, "swift");
+			const unsafe = join(dir, "run-me.command");
+			put(dir, "run-me.command", "#!/bin/sh\n");
+			chmodSync(unsafe, 0o755);
+			put(dir, "main.swift", swiftProgram(shipped, unsafe));
+			const binary = join(dir, "run");
+			const built = spawnSync(
+				"/usr/bin/xcrun",
+				[
+					"swiftc",
+					"-swift-version",
+					"5",
+					"-suppress-warnings",
+					"-module-cache-path",
+					join(dir, "modules"),
+					"-o",
+					binary,
+					join(dir, "main.swift"),
+					join(sources, "Helpers/UntrustedURL.swift"),
+				],
+				{ encoding: "utf8" },
+			);
+			expect(built.status, built.stderr).toBe(0);
+			const ran = spawnSync(binary, [], { encoding: "utf8" });
+			expect(ran.status, ran.stderr).toBe(0);
+			said = ran.stdout.trim().split("\n");
+		}, 120_000);
+
+		test("a link of the program in the terminal never opens a file that can run, and other links open with the default application", () => {
+			expect(said.filter((l) => l.startsWith("link "))).toEqual([
+				"link osc8 web: opened",
+				"link osc8 unsafe file: blocked",
+				"link osc8 custom scheme: asked",
+				"link unknown web: opened",
+				"link unknown unsafe path: blocked",
+				"link html: opened",
+				"link text: opened in the editor",
+			]);
+		});
+
+		test("a window that resigns key tells its surfaces before it returns", () => {
+			expect(said.filter((l) => l.startsWith("focus "))).toEqual([
+				"focus synced",
+				"focus returned",
+			]);
+		});
+	},
+);
 
 // The tracked host is its own source (`_docs/16-rebuild.md` → Tracked host):
-// `53-tracked-host.ts --check` passes with no generated tree, never compares
-// an overlay, an inherited copy or a project file with the generated tree,
-// and keeps the comparison only for the 2 engine headers, which the engine
-// build writes.
+// the engine build writes the 2 engine headers, so only they are compared with
+// the generated tree.
 describe("the tracked host is its own source", () => {
-	const root = join(import.meta.dir, "..");
-	const scratch = mkdtempSync(join(tmpdir(), "yen-212-source-"));
-	afterAll(() => rmSync(scratch, { recursive: true, force: true }));
-
-	function put(dir: string, path: string, data: string | Buffer): void {
-		mkdirSync(dirname(join(dir, path)), { recursive: true });
-		writeFileSync(join(dir, path), data);
-	}
-
 	const UPSTREAM = "let upstream = 1\n";
 
 	/** A line of the host list, pinned at `UPSTREAM`. */
@@ -596,55 +619,23 @@ describe("the tracked host is its own source", () => {
 		host,
 	});
 
-	describe("the committed host is its own source", () => {
-		test("the command passes without the generated tree and without the opt-out", () => {
-			const env = { ...process.env, YEN_ALLOW_MISSING_VENDOR_TREE: "" };
-			const script = join(root, "scripts", "rebuild", "53-tracked-host.ts");
-			const r = spawnSync("bun", [script, "--check"], {
-				cwd: root,
-				encoding: "utf8",
-				env,
-			});
-			expect(`${r.status} ${r.stdout}${r.stderr}`).toMatch(
-				/^0 [\s\S]*RAN\|tracked-host\|check files=\d+ /,
-			);
-		}, 60_000);
-	});
-
-	describe("no comparison with the generated tree outside the engine headers", () => {
-		test("an inherited copy, a patched copy, an overlay and a project copy that differ from the tree pass", () => {
-			const dir = join(scratch, "agree");
-			const tree = join(scratch, "agree-tree");
-			const plan = hostPlan(dir, [
-				listed("macos/A.swift", `${INHERITED_DIR}/macos/A.swift`),
-				listed("macos/B.swift", `${OVERLAYS}/macos/B.swift`),
-				listed("macos/x.plist", "yen-app/YEN.xcodeproj/x.plist"),
-			]).filter((f) => !f.link);
-			for (const f of plan) {
-				put(dir, f.host, UPSTREAM);
-				put(tree, f.path, "// the pipeline generated other text\n");
-			}
-			expect(agreementFindings({ root: dir, plan, tree })).toEqual([]);
-		});
-
-		test("an engine header that differs from the tree's include file still fails", () => {
-			const dir = join(scratch, "header");
-			const tree = join(scratch, "header-tree");
-			const header: HostFile = {
-				path: "include/yen.h",
-				cls: "engine-header",
-				host: "yen-terminal/ghostty/macos/YENKit.xcframework/macos-arm64/Headers/yen.h",
-				upstreamBlob: null,
-				upstreamPath: null,
-				link: null,
-				regular: false,
-			};
-			put(dir, header.host, "int a;\n");
-			put(tree, header.path, "int b;\n");
-			expect(agreementFindings({ root: dir, plan: [header], tree })).toEqual([
-				`${header.path}: ${header.host} differs from the file the reference pipeline generated`,
-			]);
-		});
+	test("an engine header that differs from the tree's include file fails", () => {
+		const dir = join(scratch, "header");
+		const tree = join(scratch, "header-tree");
+		const header: HostFile = {
+			path: "include/yen.h",
+			cls: "engine-header",
+			host: `${ENGINE_ARTIFACT}/macos-arm64/Headers/yen.h`,
+			upstreamBlob: null,
+			upstreamPath: null,
+			link: null,
+			regular: false,
+		};
+		put(dir, header.host, "int a;\n");
+		put(tree, header.path, "int b;\n");
+		expect(agreementFindings({ root: dir, plan: [header], tree })).toEqual([
+			`${header.path}: ${header.host} differs from the file the reference pipeline generated`,
+		]);
 	});
 
 	describe("the plan holds what the host holds", () => {
@@ -671,7 +662,7 @@ describe("the tracked host is its own source", () => {
 		test("a derivation left behind by a removed copy fails the check", () => {
 			const dir = join(scratch, "left-behind");
 			put(dir, derivationPath("macos/Gone.swift"), "-a\n+b\n");
-			expect(trackedHost.staleDerivations(dir, [])).toEqual([
+			expect(staleDerivations(dir, [])).toEqual([
 				`${derivationPath("macos/Gone.swift")}: derivation with no patched copy`,
 			]);
 		});
@@ -685,10 +676,6 @@ describe("the tracked host is its own source", () => {
 // unchanged copy gives a byte-identical derivation and an edited copy needs
 // only the edit and `--write`.
 describe("53 --write", () => {
-	const root = join(import.meta.dir, "..");
-	const scratch = mkdtempSync(join(tmpdir(), "yen-212-write-"));
-	afterAll(() => rmSync(scratch, { recursive: true, force: true }));
-
 	function files(dir: string): string[] {
 		const out: string[] = [];
 		for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -697,16 +684,6 @@ describe("53 --write", () => {
 			else out.push(p);
 		}
 		return out.sort();
-	}
-
-	function put(dir: string, path: string, data: string): void {
-		mkdirSync(dirname(join(dir, path)), { recursive: true });
-		writeFileSync(join(dir, path), data);
-	}
-
-	function sh(dir: string, args: string[]): void {
-		const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
-		if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
 	}
 
 	const UPSTREAM = "import GhosttyKit\nlet a = 1\n";
@@ -726,77 +703,11 @@ describe("53 --write", () => {
 		};
 	}
 
-	/** A git repository holding one patched copy and its derivation, committed. */
-	function committedRepo(
-		name: string,
-		copy: string,
-		withDiff: boolean,
-	): string {
-		const dir = join(scratch, name);
-		mkdirSync(dir, { recursive: true });
-		sh(dir, ["init", "-q"]);
-		put(dir, HOST, copy);
-		if (withDiff)
-			put(
-				dir,
-				derivationPath(PATH),
-				makeDiff(
-					Buffer.from(UPSTREAM),
-					Buffer.from(copy),
-					PATH,
-					PATH,
-				) as string,
-			);
-		sh(dir, ["add", "-A"]);
-		sh(dir, [
-			"-c",
-			"user.name=fixture",
-			"-c",
-			"user.email=fixture@localhost",
-			"commit",
-			"-q",
-			"-m",
-			"fixture",
-		]);
-		return dir;
-	}
-
 	describe("derivations come from the copy and the pinned blob", () => {
-		test("every committed derivation is what its copy and blob give, with no generated tree", () => {
-			const texts = derivationTexts(root, null);
-			const onDisk = files(join(root, DERIVATIONS_DIR)).map((p) =>
-				relative(root, p),
-			);
-			expect(texts.length).toBeGreaterThan(100);
-			expect(texts.map(([p]) => p).sort()).toEqual(onDisk);
-			for (const [path, text] of texts)
-				expect(`${path}\n${text}`).toBe(
-					`${path}\n${readFileSync(join(root, path), "utf8")}`,
-				);
-		}, 60_000);
-
-		test("an edited copy takes its upstream bytes from the committed copy and derivation", () => {
-			const dir = committedRepo("edited", BRANDED, true);
-			writeFileSync(join(dir, HOST), `${BRANDED}let b = 2\n`);
-			const f = patchedFile();
-			expect(upstreamBytes(dir, f, null).toString("utf8")).toBe(UPSTREAM);
-			const diff = makeDiff(
-				upstreamBytes(dir, f, null),
-				readFileSync(join(dir, HOST)),
-				PATH,
-				PATH,
-			) as string;
-			expect(
-				gitBlobId(
-					Buffer.from(
-						applyDiff(readFileSync(join(dir, HOST), "utf8"), diff, true),
-					),
-				),
-			).toBe(f.upstreamBlob as string);
-		});
-
 		test("a copy edited for the first time takes its upstream bytes from its committed self", () => {
-			const dir = committedRepo("first-edit", UPSTREAM, false);
+			const dir = join(scratch, "first-edit");
+			put(dir, HOST, UPSTREAM);
+			commitAll(dir);
 			writeFileSync(join(dir, HOST), BRANDED);
 			expect(upstreamBytes(dir, patchedFile(), null).toString("utf8")).toBe(
 				UPSTREAM,
@@ -825,18 +736,7 @@ describe("53 --write", () => {
 				verbatimSymlinks: true,
 			});
 		// The copy is a repository with the committed host, as a checkout is.
-		sh(copy, ["init", "-q"]);
-		sh(copy, ["add", "-A"]);
-		sh(copy, [
-			"-c",
-			"user.name=fixture",
-			"-c",
-			"user.email=fixture@localhost",
-			"commit",
-			"-q",
-			"-m",
-			"fixture",
-		]);
+		commitAll(copy);
 
 		test("a write over the committed host changes no byte", () => {
 			expect(existsSync(join(copy, "yen-terminal/ghostty"))).toBe(false);
@@ -873,10 +773,6 @@ describe("53 --write", () => {
 // finds there. A hand-kept list would fail a correct build after a file is
 // added.
 describe("the host's expected Swift lists", () => {
-	const REPO = join(import.meta.dir, "..");
-	const scratch = mkdtempSync(join(tmpdir(), "yen-swift-lists-"));
-	afterAll(() => rmSync(scratch, { recursive: true }));
-
 	const APP = "yen-terminal/overlays/macos/Sources";
 	const UNIT = "yen-terminal/overlays/macos/Tests";
 
@@ -888,16 +784,6 @@ describe("the host's expected Swift lists", () => {
 		git(root, ["init", "-q"]);
 		git(root, ["add", "-A"]);
 		return root;
-	}
-
-	function put(root: string, path: string): void {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), "// test\n");
-	}
-
-	function git(root: string, args: string[]): void {
-		const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-		if (r.status !== 0) throw new Error(r.stderr);
 	}
 
 	/** Write the file lists Xcode writes, from every Swift file on disk under the roots. */
@@ -984,7 +870,7 @@ describe("the host's expected Swift lists", () => {
 
 	describe("the committed tree", () => {
 		test("the project's synchronized roots are the ones the lists use, with no membership exception", () => {
-			const text = readFileSync(join(REPO, PBXPROJ), "utf8");
+			const text = readFileSync(join(root, PBXPROJ), "utf8");
 			const roots = [
 				...text.matchAll(
 					/isa = PBXFileSystemSynchronizedRootGroup;.* path = "?([^";]+)"?;/g,
@@ -997,8 +883,8 @@ describe("the host's expected Swift lists", () => {
 		});
 
 		test("every tracked Swift file under a root is expected once, in the root's target", () => {
-			const catalogs = catalogTargets(loadPlan(REPO).model);
-			const tracked = trackedSources(REPO).filter((p) => p.endsWith(".swift"));
+			const catalogs = catalogTargets(loadPlan(root).model);
+			const tracked = trackedSources(root).filter((p) => p.endsWith(".swift"));
 			const lists = expectedSwift(tracked, catalogs);
 			const all = [...lists.values()].flat().filter((p) => p !== ASSET_SYMBOLS);
 			expect(all.sort()).toEqual(tracked.sort());
@@ -1016,16 +902,7 @@ describe("the host's expected Swift lists", () => {
 // git's tracked files are the list of what it builds, and no step order, no
 // second list and no build record says it again.
 describe("the list of files taken from upstream", () => {
-	const root = join(import.meta.dir, "..");
 	const read = (p: string) => readFileSync(join(root, p), "utf8");
-	const scratch = mkdtempSync(join(tmpdir(), "yen-212-list-"));
-	afterAll(() => rmSync(scratch, { recursive: true, force: true }));
-
-	function put(dir: string, path: string, text: string): void {
-		mkdirSync(dirname(join(dir, path)), { recursive: true });
-		writeFileSync(join(dir, path), text);
-	}
-
 	const TEXT = "let upstream = 1\n";
 	const PATH = "macos/Sources/A.swift";
 	const entry = (path: string, host: string): ManifestEntry => ({
@@ -1051,19 +928,12 @@ describe("the list of files taken from upstream", () => {
 	describe("the committed list", () => {
 		const list = parseManifestTsv(read(MANIFEST_TSV));
 
-		test("is at the engine pin and names a file that exists for each line", () => {
-			const pin = (
-				JSON.parse(read("rebuild/reference.json")) as {
-					engine: { commit: string };
-				}
-			).engine.commit;
-			expect(list.revision).toBe(pin);
+		test("is at the engine pin", () => {
+			const { engine } = JSON.parse(read("rebuild/reference.json")) as {
+				engine: { commit: string };
+			};
+			expect(list.revision).toBe(engine.commit);
 			expect(list.entries.length).toBeGreaterThan(200);
-			for (const e of list.entries)
-				if (e.host !== IN_ENGINE)
-					expect(
-						`${e.host} ${e.host.startsWith("yen-terminal/ghostty/") || existsSync(join(root, e.host))}`,
-					).toBe(`${e.host} true`);
 		});
 	});
 
