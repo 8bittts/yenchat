@@ -183,21 +183,32 @@ final class WallpaperManager {
     }
 
     /// Assign a wallpaper file: cancel the in-flight request, then apply the
-    /// wallpaper synchronously. `display` is the `controlsDisplay` of the time
-    /// the user asked, for a choice that took a while.
-    func setWallpaper(url: URL, on display: UUID? = nil) {
+    /// wallpaper synchronously.
+    func setWallpaper(url: URL) {
         cancelRequest()
-        applyWallpaper(url: url, on: display)
+        applyWallpaper(url: url, on: nil)
     }
 
     /// Pick a random video from the entire Photos library and set it as wallpaper.
     func shuffleFromPhotos() {
+        setFromPhotos(.shufflingPhotos, on: controlsDisplay) { await PhotosService.shuffle() }
+    }
+
+    /// Set the video the user picked. `display` is the `controlsDisplay` of the time the picker opened.
+    func setPhotosPick(_ pick: NSItemProvider, on display: UUID?) {
+        setFromPhotos(.copyingVideo, on: display) { await PhotosService.copy(pick) }
+    }
+
+    private func setFromPhotos(
+        _ activity: WallpaperActivity,
+        on display: UUID?,
+        _ video: @escaping @MainActor () async -> PhotosOutcome
+    ) {
         report(nil)
-        let display = controlsDisplay
         requestCoordinator.start { [weak self] token in
             guard let self else { return }
-            setActivity(.shufflingPhotos)
-            let outcome = await PhotosService.shuffle()
+            setActivity(activity)
+            let outcome = await video()
             guard requestCoordinator.isCurrent(token) else { return }
             setActivity(nil)
 

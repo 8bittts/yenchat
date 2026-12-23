@@ -1,9 +1,10 @@
 import AVFoundation
 import Photos
+import UniformTypeIdentifiers
 import os
 
-/// Why a Photos shuffle produced no video, with the line the Settings row shows.
-enum PhotosShuffleFailure: Equatable {
+/// Why Photos gave no video, with the line the Settings row shows.
+enum PhotosFailure: Equatable {
     case accessDenied
     case noVideos
     case exportFailed
@@ -20,14 +21,33 @@ enum PhotosShuffleFailure: Equatable {
     }
 }
 
-enum PhotosShuffleOutcome: Equatable {
+enum PhotosOutcome: Equatable {
     case video(URL)
-    case failed(PhotosShuffleFailure)
+    case failed(PhotosFailure)
 }
 
-/// Fetches random videos from the Photos library for shuffle mode.
+/// Fetches videos from the Photos library: a random one for shuffle mode, or the user's pick.
 /// Stateless, so callable from any isolation.
 enum PhotosService {
+    /// Copies the picked video into `folder`. One that is only in iCloud downloads first.
+    static func copy(_ pick: NSItemProvider, to folder: URL = MovingWallpaperPaths.photosPickerCache) async -> PhotosOutcome {
+        await withCheckedContinuation { continuation in
+            // The temporary file exists only inside this callback, so the copy happens here.
+            pick.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { file, error in
+                do {
+                    guard let file else { throw error ?? CocoaError(.fileReadUnknown) }
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let copy = folder.appendingPathComponent(UUID().uuidString).appendingPathExtension(file.pathExtension)
+                    try FileManager.default.copyItem(at: file, to: copy)
+                    continuation.resume(returning: .video(copy))
+                } catch {
+                    WallpaperLog.photos.error("Couldn't copy the picked video: \(error.localizedDescription, privacy: .public)")
+                    continuation.resume(returning: .failed(.exportFailed))
+                }
+            }
+        }
+    }
+
 
     private static func requestAccess() async -> Bool {
         // `.readWrite` is the minimal access level that can read the library —
@@ -40,7 +60,7 @@ enum PhotosService {
 
     /// Fetch a random video from the entire Photos library.
     /// Tries up to 3 random assets if export fails (iCloud-only, corrupted, etc.).
-    static func shuffle() async -> PhotosShuffleOutcome {
+    static func shuffle() async -> PhotosOutcome {
         guard await requestAccess() else {
             WallpaperLog.photos.notice("Photos access denied; cannot shuffle")
             return .failed(.accessDenied)

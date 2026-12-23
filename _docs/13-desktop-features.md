@@ -123,7 +123,7 @@ Settings also reads the other config files the engine loads, in the engine's ord
 The engine resolves a relative path from the folder of the file that holds it, so Settings makes each one absolute as it reads (`ManagedConfigFile.readWithAbsolutePaths`).
 The Shortcuts pane reads `config.yen` alone.
 A setting with a fixed list of choices is a `TerminalSettingChoice` enum (cursor style, scroll bar, command-finish mode): the panel holds the choice and never the config text, and a config value it does not offer reads as the choice's `fallback`.
-Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save, but a remap replaces every binding of its own action.
+Keybind remaps are written as replacement pairs (default unbound, new bound); key tables, key sequences and standalone `keybind = <default>=unbind` lines survive a save and leave their row without keys, but a remap replaces every binding of its own action.
 When the panel changes an action, Settings writes its simple `global:` line again and keeps the prefix, unless the change turns the Quick Terminal's any-app switch off.
 A save rewrites only the shortcuts changed in the panel, so every line of another action keeps its text, also one added or edited by hand while Settings is open (`SettingsKeybindStore.merged(into:)`, `tests/517-settings-shortcut-writes.test.ts`).
 Restore Default Shortcuts is the exception: it also removes a remap that was added by hand.
@@ -258,9 +258,11 @@ With the sound on, one display is heard: the main display, or, while its current
 The sound moves when a display leaves or the main display changes.
 In Per Desktop mode each source button, Remove and Showing belong to the current desktop of the display that shows the Settings window (`WallpaperManager.controlsDisplay`); in All Desktops mode Remove clears every wallpaper.
 A Demo or Photos request keeps the display it was made on, also when Settings closes or moves before the file is ready.
+The Photos picker closes at the pick, and the row reads Copying Video… until the file is there, because a video that is only in iCloud downloads first.
 Turning Wallpaper per Desktop off gives every desktop the wallpaper that Showing names.
 Remove is available when Showing names a file.
-It also cancels a pending Demo or Shuffle Photos request, so its result cannot restore the removed wallpaper.
+It also cancels a pending Demo or Photos request, so its result cannot restore the removed wallpaper.
+A wallpaper that cannot play leaves the desktop picture in view, and the row gives the reason.
 macOS gives a display new Space ids when it is plugged in again, so a Per Desktop assignment also saves its Space's position in the system's order of that display's Spaces (`WallpaperState.followSpaces`).
 When none of a display's assigned Spaces exists any more, each assignment moves to the Space now at its position, and the first one with no saved position moves to the display's current Space; this runs on a display change, a Space change and at launch.
 An assignment belongs to a display's UUID, never to its number, because macOS can give a display a new number each time it is connected (`DesktopKey`).

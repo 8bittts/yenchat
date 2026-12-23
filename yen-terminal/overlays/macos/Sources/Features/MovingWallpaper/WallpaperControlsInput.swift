@@ -6,7 +6,7 @@ struct WallpaperControlsState: Equatable {
     var hasAnyWallpaper = false
     /// The wallpaper the source buttons replace; nil when that desktop has none.
     var fileName: String?
-    /// A Demo download or a Photos shuffle that is still running.
+    /// A Demo download, a Photos shuffle or a copy from Photos that is still running.
     var activity: WallpaperActivity?
     /// The last failure, kept until the next source or Remove, so a failure
     /// while Settings is closed shows when it opens.
@@ -17,18 +17,20 @@ struct WallpaperControlsState: Equatable {
 enum WallpaperActivity: Equatable {
     case loadingDemo
     case shufflingPhotos
+    case copyingVideo
 
     var message: String {
         switch self {
         case .loadingDemo: "Loading Demo…"
         case .shufflingPhotos: "Shuffling Photos…"
+        case .copyingVideo: "Copying Video…"
         }
     }
 }
 
 /// Why the last source or the playback failed, as the Settings row says it.
 enum WallpaperIssue: Equatable {
-    case photos(PhotosShuffleFailure)
+    case photos(PhotosFailure)
     case demoUnavailable(String)
     case unsupportedFile
     case playbackFailed(fileName: String, reason: String)

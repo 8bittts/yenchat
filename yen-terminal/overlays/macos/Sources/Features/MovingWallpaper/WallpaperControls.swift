@@ -58,11 +58,10 @@ final class WallpaperControls {
         let controller = PhotosPickerController()
         picker = controller
         Task { [weak self] in
-            let url = await controller.run()
+            let pick = await controller.run()
             guard let self, self.active else { return }
             self.picker = nil
-            guard let url else { return }
-            self.wallpaperManager.setWallpaper(url: url, on: display)
+            if let pick { self.wallpaperManager.setPhotosPick(pick, on: display) }
         }
     }
 }

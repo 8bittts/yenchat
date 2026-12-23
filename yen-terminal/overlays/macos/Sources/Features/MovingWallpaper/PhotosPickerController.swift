@@ -1,6 +1,5 @@
 import AppKit
 import PhotosUI
-import UniformTypeIdentifiers
 
 /// Uses Apple's PHPickerViewController to let users select a video from their Photos library.
 /// No authorization required — PHPicker runs out-of-process with full Photos access.
@@ -8,10 +7,10 @@ import UniformTypeIdentifiers
 final class PhotosPickerController: NSObject {
 
     private var panel: NSPanel?
-    private var continuation: CheckedContinuation<URL?, Never>?
+    private var continuation: CheckedContinuation<NSItemProvider?, Never>?
 
-    /// Show the Photos picker and wait for user selection. Returns nil if canceled.
-    func run() async -> URL? {
+    /// Show the Photos picker until the user picks a video. Returns nil if canceled.
+    func run() async -> NSItemProvider? {
         var config = PHPickerConfiguration(photoLibrary: .shared())
         config.filter = .videos
         config.selectionLimit = 1
@@ -50,11 +49,11 @@ final class PhotosPickerController: NSObject {
     /// `windowWillClose`, which calls back in with nothing left to resume.
     func cancel() { finish(with: nil) }
 
-    private func finish(with url: URL?) {
+    private func finish(with pick: NSItemProvider?) {
         guard let continuation else { return }
         self.continuation = nil
         panel?.close()
-        continuation.resume(returning: url)
+        continuation.resume(returning: pick)
     }
 }
 
@@ -73,34 +72,7 @@ extension PhotosPickerController: NSWindowDelegate {
 
 extension PhotosPickerController: PHPickerViewControllerDelegate {
     nonisolated func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        guard let result = results.first,
-              result.itemProvider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) else {
-            Task { @MainActor in self.finish(with: nil) }
-            return
-        }
-
-        let cacheDir = MovingWallpaperPaths.photosPickerCache
-        try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
-
-        // The temporary file exists only inside this callback, so the copy happens here.
-        result.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { tempURL, error in
-            var cachedURL: URL?
-            if let tempURL {
-                let ext = tempURL.pathExtension
-                let name = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
-                let dest = cacheDir.appendingPathComponent(name)
-                // Only hand back a URL if the copy actually landed a file — otherwise
-                // the caller would try to render a path that doesn't exist.
-                do {
-                    try FileManager.default.copyItem(at: tempURL, to: dest)
-                    cachedURL = dest
-                } catch {
-                    WallpaperLog.photos.error("Couldn't copy the picked video: \(error.localizedDescription, privacy: .public)")
-                }
-            } else if let error {
-                WallpaperLog.photos.error("Photos picker load failed: \(error.localizedDescription, privacy: .public)")
-            }
-            Task { @MainActor in self.finish(with: cachedURL) }
-        }
+        let pick = results.first?.itemProvider
+        Task { @MainActor in self.finish(with: pick) }
     }
 }
