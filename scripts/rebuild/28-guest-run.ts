@@ -202,12 +202,16 @@ export interface Context {
 }
 
 /** Give the clone the run's home: the synthetic one with its config lines, or the lines alone in a fresh one. */
+/** The lines a run adds to the config of its home. */
+export const addedLines = (fixture: FixtureName, own: string[]): string[] =>
+	fixture === "fresh" ? own : [...FIXTURE_OVERLAY, ...own];
+
 export function pushFixture(ctx: Context): void {
 	const { target, clone, params, work, steps } = ctx;
+	const lines = addedLines(params.fixture, params.config);
 	if (params.fixture === "fresh") {
-		if (params.config.length > 0) {
-			step(steps, target, clone, "config", configOnlyScript(params.config));
-		}
+		if (lines.length > 0)
+			step(steps, target, clone, "config", configOnlyScript(lines));
 		return;
 	}
 	const { tar, buildPath } = buildFixtureTar(work);
@@ -217,10 +221,7 @@ export function pushFixture(ctx: Context): void {
 		target,
 		clone,
 		"fixture",
-		fixtureScript(buildPath, sha256(tar), [
-			...FIXTURE_OVERLAY,
-			...params.config,
-		]),
+		fixtureScript(buildPath, sha256(tar), lines),
 	);
 	if (kv.get("fixture_build_path_left") !== "0")
 		throw new Error("fixture build path left in the guest copy");

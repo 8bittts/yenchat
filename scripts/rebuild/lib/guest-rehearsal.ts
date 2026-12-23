@@ -564,9 +564,13 @@ const beforeSteps: RehearsalStep[] = [
 export interface RunSpec {
 	/** The released version the run starts from; none installs the new app itself. */
 	from: string | null;
+	/** The config's `auto-update`; without one an empty home shows YEN's default. */
 	autoUpdate: "download" | "check" | null;
 	fixture: "current" | "fresh";
 }
+
+export const updateLine = ({ autoUpdate }: RunSpec): string[] =>
+	autoUpdate ? [`auto-update = ${autoUpdate}`] : [];
 
 /** A release older than the upgrade floor, and the first one that needs macOS 27. */
 export const OLD_RELEASE = {
@@ -581,7 +585,7 @@ export const REHEARSALS: Record<string, RunSpec> = {
 	"ur-update": { from: "1.313", autoUpdate: "download", fixture: "current" },
 	"ur-controls": { from: "1.313", autoUpdate: "download", fixture: "current" },
 	"ur-click": { from: "1.313", autoUpdate: "check", fixture: "current" },
-	"ur-next": { from: EARLIER_VERSION, autoUpdate: null, fixture: "current" },
+	"ur-next": { from: EARLIER_VERSION, autoUpdate: null, fixture: "fresh" },
 	"ur-old": {
 		from: OLD_RELEASE.version,
 		autoUpdate: "download",
@@ -609,7 +613,7 @@ const STAGED = { staged: "yes", signature_accepted: some };
 /** What the person of a run does; a run with an entry waits for one. */
 const CLICKS: Record<string, string> = {
 	"ur-click": `In the guest's window: bring YEN to the front, choose YEN > Check for Updates..., then press "Install and Relaunch". Answer no other dialog; note each one you see.`,
-	"ur-next": `In the guest's window: bring YEN to the front, and look at the capsule in the titlebar and at the badge on YEN > Check for Updates... Click the capsule, press "Download" in Settings, and then "Restart to Update". Answer only YEN's own question; note each other dialog you see.`,
+	"ur-next": `In the guest's window: bring YEN to the front, and look at the capsule in the titlebar and at the badge on YEN > Check for Updates... Click the capsule, press "Download" in Settings, and then "Restart to Update". Answer no dialog; note each one you see.`,
 };
 
 /** The steps of one run after the app it starts from is installed. */

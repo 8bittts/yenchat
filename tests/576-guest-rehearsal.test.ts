@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { step } from "../scripts/rebuild/28-guest-run";
+import { addedLines, step } from "../scripts/rebuild/28-guest-run";
 import { checkFindings } from "../scripts/rebuild/125-guest-rehearsal";
 import { SNAPSHOT_PL } from "../scripts/rebuild/lib/guest-collect";
 import {
@@ -39,6 +39,7 @@ import {
 	rehearsalHomeScript,
 	rehearsalSteps,
 	serverScript,
+	updateLine,
 	windowsScript,
 } from "../scripts/rebuild/lib/guest-rehearsal";
 import {
@@ -276,6 +277,26 @@ describe("the steps", () => {
 			);
 			expect(names.indexOf(starts[0] ?? "")).toBeGreaterThan(old);
 		}
+	});
+
+	test("each run's home says what YEN does about updates, and 2.000's own default holds in ur-next", () => {
+		const last = (run: string) => {
+			const spec = REHEARSALS[run];
+			if (!spec) throw new Error(`no ${run}`);
+			return addedLines(spec.fixture, updateLine(spec)).findLast((l) =>
+				l.startsWith("auto-update"),
+			);
+		};
+		expect(Object.fromEntries(RUNS.map((run) => [run, last(run)]))).toEqual({
+			"ur-update": "auto-update = download",
+			"ur-controls": "auto-update = download",
+			"ur-click": "auto-update = check",
+			"ur-next": undefined,
+			"ur-old": "auto-update = download",
+			"ur-fresh": undefined,
+		});
+		// The populated home names a value, so only an empty one shows the default.
+		expect(REHEARSALS["ur-next"]?.fixture).toBe("fresh");
 	});
 
 	test("only the 2 runs of a person need one", () => {

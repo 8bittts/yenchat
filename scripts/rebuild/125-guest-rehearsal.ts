@@ -61,6 +61,7 @@ import {
 	type RehearsalRecord,
 	rehearsalFindings,
 	rehearsalSteps,
+	updateLine,
 } from "./lib/guest-rehearsal";
 import {
 	guestShellCommand,
@@ -261,7 +262,7 @@ function runRehearsal(run: string, folder: string): void {
 				"--sessions": spec.from ? "on" : "off",
 				...app,
 			})[flag],
-		spec.autoUpdate ? [`auto-update = ${spec.autoUpdate}`] : [],
+		updateLine(spec),
 	);
 	const waited = waitIdle(target);
 	const hostBefore = preflight(target, baseline, clone);

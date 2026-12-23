@@ -603,7 +603,7 @@ Use the base for nothing else, and delete it after the release; the certificate 
 | `ur-update` | 1.313, populated, with 2 panes and a live session | The update installs, and the app is the shipped bundle byte for byte, opens a pane, runs a command, opens no new dialog and quits |
 | `ur-controls` | 1.313 | Another EdDSA key, half an archive, a dropped download and an ended installer each leave 1.313 unchanged and working; the good archive then installs on the same rig |
 | `ur-click` | 1.313 | The same as `ur-update`, with a person at the update's button and Sparkle's own relaunch |
-| `ur-next` | The image that ships, under the version 1.999 | The updater of the app that ships finds the next version by itself, shows its capsule and badge, downloads nothing before a press, and installs it |
+| `ur-next` | The image that ships, under the version 1.999, in a home without a `config.yen` | The updater of the app that ships finds the next version by itself, shows its capsule and badge, downloads nothing before a press, and installs it |
 | `ur-old` | 1.284, older than the floor | The update installs from the full archive and the app runs |
 | `ur-fresh` | No YEN and no developer tools | The shipped image installs and the app runs |
 
@@ -1000,7 +1000,7 @@ This step has its own guest too, and the run prints what to do.
 - Do: click the capsule.
 - See: Settings opens on General with the Updates section first: it names 2.000, shows its notes and has a Download button.
 - Do: press Download, and then Restart to Update.
-- See: YEN asks before it ends a running program, opens again by itself as 2.000, and shows no capsule.
+- See: YEN asks nothing, because its sessions go on, opens again by itself as 2.000, and shows no capsule.
 
 Delete the guest of steps 1 to 11 when the notes are complete:
 
