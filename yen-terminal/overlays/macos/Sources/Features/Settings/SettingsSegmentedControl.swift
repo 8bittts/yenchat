@@ -47,7 +47,6 @@ struct SettingsSegmentedControl<Value: Hashable>: NSViewRepresentable {
             configure(control)
         }
         control.controlSize = controlSize
-        control.selectedSegmentBezelColor = .selectionAccentFill
         let index = segments.firstIndex { $0.value == selection } ?? -1
         if control.selectedSegment != index {
             control.selectedSegment = index

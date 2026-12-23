@@ -33,14 +33,6 @@ extension NSColor {
             YENAccentContrast.readable(.selectionAccent, on: .windowBackgroundColor)
         }
     }
-
-    /// The system accent, moved toward black until white label text on it keeps
-    /// the text ratio. AppKit draws white text on it.
-    static let selectionAccentFill = NSColor(name: nil) { appearance in
-        YENAccentContrast.resolved(in: appearance) {
-            YENAccentContrast.readable(.selectionAccent, on: .white)
-        }
-    }
 }
 
 /// WCAG 2 contrast for colors drawn over the system accent.

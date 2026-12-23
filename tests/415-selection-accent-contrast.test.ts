@@ -33,12 +33,10 @@ for (scheme, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             ("selectionAccent", NSColor.selectionAccent),
             ("controlAccent", NSColor.controlAccentColor),
             ("selectionAccentText", NSColor.selectionAccentText),
-            ("selectionAccentFill", NSColor.selectionAccentFill),
             ("windowBackground", NSColor.windowBackgroundColor),
             ("label", NSColor.labelColor),
             // The Multicolor choice: the app's AccentColor asset, the brand orange.
             ("brandText", YENAccentContrast.readable(NSColor(Color.yenBrand), on: .windowBackgroundColor)),
-            ("brandFill", YENAccentContrast.readable(NSColor(Color.yenBrand), on: .white)),
         ] {
             print(scheme, line(key, color))
         }
@@ -141,7 +139,6 @@ function pick(accent: string, group: string, key: string): RGBA {
 function faults(
 	accent: RGBA,
 	text: RGBA,
-	fill: RGBA,
 	background: RGB,
 	label: RGBA,
 	fillOpacity: number,
@@ -149,7 +146,6 @@ function faults(
 	const row = over([accent[0], accent[1], accent[2], fillOpacity], background);
 	const ratios: [string, number][] = [
 		["text or a thin stroke on the window", ratio(rgb(text), background)],
-		["white on the solid fill", ratio([1, 1, 1], rgb(fill))],
 		["label text on the palette's selected row", ratio(over(label, row), row)],
 	];
 	const low = ratios
@@ -181,29 +177,24 @@ describe("selection colors under every system accent", () => {
 		const found: string[] = [];
 		for (const scheme of ["light", "dark"]) {
 			const judge = (name: string, from: string, keys: string[]) => {
-				const [accent = "", text = "", fill = ""] = keys;
+				const [accent = "", text = ""] = keys;
 				const at = (key: string) => pick(from, scheme, key);
 				const wrong = faults(
 					name === "Multicolor" ? pick(from, "brand", accent) : at(accent),
 					at(text),
-					at(fill),
 					rgb(at("windowBackground")),
 					at("label"),
 					pick(from, "style", "fillOpacity")[0],
 				);
 				found.push(...wrong.map((w) => `${name}, ${scheme}: ${w}`));
 			};
-			judge("Multicolor", "Blue", ["yenBrand", "brandText", "brandFill"]);
+			judge("Multicolor", "Blue", ["yenBrand", "brandText"]);
 			for (const [name] of accents) {
 				expect([name, pick(name, scheme, "selectionAccent")]).toEqual([
 					name,
 					pick(name, scheme, "controlAccent"),
 				]);
-				judge(name, name, [
-					"controlAccent",
-					"selectionAccentText",
-					"selectionAccentFill",
-				]);
+				judge(name, name, ["controlAccent", "selectionAccentText"]);
 			}
 		}
 		expect(found).toEqual([]);
