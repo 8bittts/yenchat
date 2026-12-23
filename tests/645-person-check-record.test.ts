@@ -300,7 +300,7 @@ describe("a row", () => {
 });
 
 test("the opacity is asked for with the 2 decimals that Settings writes", () => {
-	const wants = GROUPS["2b"].rows["EWS-appearance-opacity"];
+	const wants = GROUPS["2b"]?.rows["EWS-appearance-opacity"];
 	expect(wants?.find((w) => w.key === "opacity.file")?.want).toBe(
 		`background-opacity = ${(0.8).toFixed(2)}`,
 	);

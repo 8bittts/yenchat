@@ -3,7 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/shared/page-shell";
 import { BLOG_TITLE, formatBlogDate, getHistoryLabel } from "@/lib/blog";
-import { RELEASES_PATH, releaseWeekHref } from "@/lib/blog-archive";
+import {
+	RELEASES_PATH,
+	releaseWeekBuilds,
+	releaseWeekHref,
+} from "@/lib/blog-archive";
 import {
 	blogWeekUrl,
 	describeWeekBuilds,
@@ -166,9 +170,7 @@ export default async function BlogWeekPage({ params }: BlogWeekRouteProps) {
 										className="ed-text-link"
 										href={releaseWeekHref(week.release)}
 									>
-										Every build that week, v
-										{week.release.versions.at(-1)?.version} to v
-										{week.release.latestVersion} ↗
+										{releaseWeekBuilds(week.release)}
 									</Link>
 								</p>
 							) : null}

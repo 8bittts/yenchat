@@ -36,6 +36,14 @@ export function releaseWeekHref(week: ReleaseWeek): string {
 	return `${RELEASES_PATH}#${releaseWeekId(week)}`;
 }
 
+/** The builds of a release week, for the link to them. */
+export function releaseWeekBuilds({
+	latestVersion,
+	versions,
+}: Pick<ReleaseWeek, "latestVersion" | "versions">): string {
+	return `Every build that week, v${versions.at(-1)?.version} to v${latestVersion} ↗`;
+}
+
 /** Every issue grouped by the month of its Friday, newest first. */
 export function getArchiveByMonth(): ArchiveMonth[] {
 	const months = new Map<string, BlogWeek[]>();

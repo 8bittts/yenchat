@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -10,7 +10,7 @@ import HISTORY from "@/content/blog/history.json";
 import BLOG_SLUGS from "@/content/blog/slugs.json";
 import WEEK_COPY from "@/content/blog/weeks.json";
 import { getBlogPosts, getHistoryLabel } from "@/lib/blog";
-import { getArchiveByMonth } from "@/lib/blog-archive";
+import { getArchiveByMonth, releaseWeekBuilds } from "@/lib/blog-archive";
 import {
 	blogNoteHref,
 	getAdjacentBlogWeeks,
@@ -193,6 +193,29 @@ describe("blog.yen.chat archive", () => {
 		}
 	});
 
+	test("an issue names the one build of its week, or the first and the last", async () => {
+		for (const [versions, words] of [
+			[["1.221"], "The build that week, v1.221 ↗"],
+			[
+				["1.313", "1.300", "1.299"],
+				"Every build that week, v1.299 to v1.313 ↗",
+			],
+		] as const) {
+			const builds = versions.map((version) => ({ version, shippedOn: "" }));
+			expect(
+				releaseWeekBuilds({ latestVersion: versions[0], versions: builds }),
+			).toBe(words);
+		}
+		const page = async (slug: string) =>
+			renderToStaticMarkup(
+				await BlogWeekPage({ params: Promise.resolve({ slug }) }),
+			);
+		const single = weeks.find((week) => week.release?.versions.length === 1);
+		expect(await page(single?.slug ?? "")).toContain(
+			`The build that week, v${single?.release?.latestVersion} ↗`,
+		);
+	});
+
 	test("a week with a creator note is a personal issue led by that note; any other week is an update", () => {
 		for (const week of weeks) {
 			const creator = week.notes.filter((post) => post.author === "creator");
@@ -314,6 +337,25 @@ describe("notes about features of an earlier version", () => {
 					.filter((part) => findRemoved(slug, part, []).length > 0)
 					.map((part) => `${slug}: ${part}`),
 			),
+		).toEqual([]);
+	});
+
+	test("a note that names a border command YEN does not have carries a label", () => {
+		const catalog = readFileSync(
+			"yen-terminal/overlays/macos/Sources/Features/Command Palette/TerminalCommandPaletteCatalog.swift",
+			"utf8",
+		);
+		const named = posts.flatMap((post) =>
+			[...post.html.matchAll(/Window Border: [A-Z][A-Za-z ]+/g)].map(
+				([title]) => ({ post, title }),
+			),
+		);
+		expect(named.length).toBeGreaterThan(3);
+		expect(
+			named
+				.filter(({ title }) => !catalog.includes(`"${title}"`))
+				.filter(({ post }) => !getHistoryLabel(post))
+				.map(({ post, title }) => `${post.slug}: ${title}`),
 		).toEqual([]);
 	});
 

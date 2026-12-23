@@ -8,6 +8,12 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync("app/globals.css", "utf8");
 const layout = readFileSync("app/layout.tsx", "utf8");
+/** The app's border weights, in points: the split demo draws the same ones. */
+const weights =
+	readFileSync(
+		"yen-terminal/overlays/macos/Sources/Features/Settings/SettingsStudioPanes.swift",
+		"utf8",
+	).match(/enum SettingsBorderWeight\b[^}]*/)?.[0] ?? "";
 
 function ruleBody(selector: string): string {
 	const start = css.indexOf(`${selector} {`);
@@ -196,13 +202,15 @@ describe("split preview spark", () => {
 		const rect = ruleBody(".ph-spark rect");
 		expect(declaration(rect, "x")).toBe(`calc(${width} / 2)`);
 		expect(declaration(rect, "y")).toBe(`calc(${width} / 2)`);
-		for (const [weight, px] of [
-			["thin", "1px"],
-			["thick", "3px"],
-		]) {
+		const points = (weight: string) =>
+			weights.match(new RegExp(`case ${weight} = (\\d+)`))?.[1];
+		for (const weight of ["thin", "thick"]) {
 			const rule = ruleBody(`.ph-splits[data-weight="${weight}"]`);
-			expect(declaration(rule, "--ph-outline-width")).toBe(px);
+			expect(declaration(rule, "--ph-outline-width")).toBe(
+				`${points(weight)}px`,
+			);
 		}
+		expect(css).toContain(`--ph-outline-width: ${points("regular")}px;`);
 	});
 
 	test("the glow is wider than the spark, and no other rule narrows it", () => {
