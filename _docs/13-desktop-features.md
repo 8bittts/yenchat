@@ -370,6 +370,8 @@ The fullscreen rail uses the available window width and does not write the windo
 - Switching to persistent dismisses any live transient panel before persisting the mode.
 - The transient panel orders out when a non-terminal window becomes key and resumes when a terminal regains key; on terminal close it rebuilds from the explicit replacement window.
 - The window makes room for the docked sidebar once, when the sidebar opens, and gives it back when the sidebar closes; it never moves after the user drags or resizes it.
+  A window in full screen, native or not, keeps its frame; the room is made or given back once it leaves.
+  A tab that joins another window takes over that window's room.
   The tabs of a window share that room: a new tab takes none, and any tab can give it back.
   A saved frame carries its room, so a launch, a new window or an undone close adds none, and closing the sidebar still gives back what was taken.
   Two saves hold it: `NSWindowLastPosition` for each window YEN opens, and `TerminalRestorableState` for each window macOS brings back; YEN never applies `NSWindowLastPosition` to a window macOS brings back.
