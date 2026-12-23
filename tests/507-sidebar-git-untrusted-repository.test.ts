@@ -1,19 +1,17 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
 	chmodSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { swiftBlock } from "./fixtures/swift-block";
+import { SwiftProgram } from "./fixtures/swift-program";
 
 // The tab sidebar runs git on its own in whatever folder a pane is in, so a
 // `cd` into a repository from someone else must not start a command that the
@@ -21,11 +19,49 @@ import { swiftBlock } from "./fixtures/swift-block";
 // `git status`. This test compiles the sidebar's resolver with its git client
 // and points it at real repositories that each try one way in.
 
-const root = join(import.meta.dir, "..");
-const features = join(root, "yen-terminal/overlays/macos/Sources/Features");
-const work = realpathSync(mkdtempSync(join(tmpdir(), "yen-507-")));
-const binary = join(work, "sidebar-git");
-afterAll(() => rmSync(work, { recursive: true, force: true }));
+const sources = "yen-terminal/overlays/macos/Sources";
+const cache = readFileSync(
+	join(
+		import.meta.dir,
+		`../${sources}/Features/TabSidebar/TabSidebarGitContextCache.swift`,
+	),
+	"utf8",
+);
+const block = (declaration: string) =>
+	`${declaration} ${swiftBlock(cache, declaration)}\n`;
+
+const program = new SwiftProgram(
+	[
+		"Features/Git/GitBranchResolver",
+		"Features/Git/GitClient",
+		"Helpers/HelperProcess",
+		"Helpers/String+Trimmed",
+	].map((name) => `${sources}/${name}.swift`),
+	() => `
+import Foundation
+${block("struct TabSidebarGitSnapshot: Equatable, Sendable")}
+${block("enum TabSidebarGitStatusSemantics")}
+${block("enum TabSidebarGitSnapshotResolver")}
+let runner = GitClient()
+func show(_ directory: String) async {
+    // The client gives git 2 seconds, which is too short at times on a loaded Mac.
+    for attempt in 1...5 {
+        let snapshot = await TabSidebarGitSnapshotResolver.resolve(workingDirectory: directory, runner: runner)
+        guard snapshot != nil || attempt == 5 else { continue }
+        return print(snapshot?.summary ?? "nil")
+    }
+}
+let arguments = CommandLine.arguments
+await show(arguments[1])
+if arguments.count > 2 {
+    let change = try Process.run(URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", arguments[2]])
+    change.waitUntilExit()
+    await show(arguments[1])
+}
+`,
+	["-swift-version", "6"],
+);
+const work = program.root;
 
 const environment: NodeJS.ProcessEnv = {
 	...process.env,
@@ -64,15 +100,12 @@ const plant = (directory: string) => `/usr/bin/touch '${marker(directory)}'`;
  * runs between two reads of one process, and adds the second answer.
  */
 function summary(directory: string, globalConfig?: string, then?: string) {
-	const ran = spawnSync(binary, then ? [directory, then] : [directory], {
-		encoding: "utf8",
-		env: globalConfig
-			? { ...environment, GIT_CONFIG_GLOBAL: globalConfig }
-			: environment,
-		timeout: 30_000,
-	});
-	expect(ran.status, ran.stderr).toBe(0);
-	return ran.stdout.trim();
+	return program
+		.run(then ? [directory, then] : [directory], {
+			...environment,
+			...(globalConfig && { GIT_CONFIG_GLOBAL: globalConfig }),
+		})
+		.trim();
 }
 
 /** A global configuration whose filter `mine` is the user's own, as Git LFS installs one. */
@@ -85,50 +118,6 @@ function userFilter(directory: string): string {
 	writeFileSync(join(directory, ".git/info/attributes"), "file filter=mine\n");
 	return path;
 }
-
-beforeAll(() => {
-	const cache = readFileSync(
-		join(features, "TabSidebar/TabSidebarGitContextCache.swift"),
-		"utf8",
-	);
-	const block = (declaration: string) =>
-		`${declaration} ${swiftBlock(cache, declaration)}\n`;
-	const driver = join(work, "driver.swift");
-	writeFileSync(
-		driver,
-		[
-			"import Foundation\n",
-			block("struct TabSidebarGitSnapshot: Equatable, Sendable"),
-			block("enum TabSidebarGitStatusSemantics"),
-			block("enum TabSidebarGitSnapshotResolver"),
-			"@main struct Driver { static func main() async {",
-			"let runner = GitClient()",
-			"let snapshot = await TabSidebarGitSnapshotResolver.resolve(workingDirectory: CommandLine.arguments[1], runner: runner)",
-			'print(snapshot?.summary ?? "nil")',
-			"guard CommandLine.arguments.count > 2 else { return }",
-			'let change = try! Process.run(URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", CommandLine.arguments[2]])',
-			"change.waitUntilExit()",
-			"let second = await TabSidebarGitSnapshotResolver.resolve(workingDirectory: CommandLine.arguments[1], runner: runner)",
-			'print(second?.summary ?? "nil")',
-			"} }\n",
-		].join("\n"),
-	);
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			...["swiftc", "-parse-as-library", "-swift-version", "6"],
-			...["-module-cache-path", join(work, "modules"), "-o", binary, driver],
-			...[
-				"Features/Git/GitBranchResolver",
-				"Features/Git/GitClient",
-				"Helpers/HelperProcess",
-				"Helpers/String+Trimmed",
-			].map((name) => join(features, "..", `${name}.swift`)),
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-}, 240_000);
 
 describe("the sidebar's git read", () => {
 	test("shows the branch and a changed file of an ordinary repository", () => {

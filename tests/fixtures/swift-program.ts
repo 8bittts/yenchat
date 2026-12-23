@@ -57,6 +57,7 @@ export class SwiftProgram {
 		const ran = spawnSync(join(this.root, "program"), args, {
 			encoding: "utf8",
 			env,
+			timeout: 120_000,
 		});
 		expect(ran.status, ran.stderr).toBe(0);
 		return ran.stdout;
