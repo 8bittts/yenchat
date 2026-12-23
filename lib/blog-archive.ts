@@ -41,6 +41,7 @@ export function releaseWeekBuilds({
 	latestVersion,
 	versions,
 }: Pick<ReleaseWeek, "latestVersion" | "versions">): string {
+	if (versions.length === 1) return `The build that week, v${latestVersion} ↗`;
 	return `Every build that week, v${versions.at(-1)?.version} to v${latestVersion} ↗`;
 }
 

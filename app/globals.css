@@ -1297,7 +1297,7 @@
 	--ph-outline-width: 1px;
 }
 .ph-splits[data-weight="thick"] {
-	--ph-outline-width: 3px;
+	--ph-outline-width: 4px;
 }
 .ph-guide {
 	background: var(--ph-paper);
