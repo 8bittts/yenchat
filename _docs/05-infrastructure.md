@@ -514,7 +514,8 @@ Web, SEO and legal changes ship separately from `/update-yen`:
 ## Public Media Retention
 
 Never delete a `public/` asset because nothing references it.
-`public/mascot/` and `public/doc-images/` are kept as backup material; a sweep may report unreferenced media, but removal is the operator's call.
+`public/mascot/` is kept as backup material; a sweep may report unreferenced media, but removal is the operator's call.
+`public/doc-images/` holds the pictures that the site and `README.md` show; keep an old file that a published page still names.
 `public/yeni/` is kept by the operator's decision: it is the Yeni character sheet and its renders, held for future Yeni videos.
 Nothing on the site links to it on purpose, and the `/yeni` page path is a retired route, so never delete the folder as unused.
 No gate reports it today, because `knip` reads only `.ts` and `.tsx` files and no test lists that folder; a media sweep that reports it as unreferenced does not justify removal.
