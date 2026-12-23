@@ -164,6 +164,7 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
 - [ ] After phase 9, read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
 - [ ] After phase 9, **finish the second, independent audit of `2.000`**: an independent reviewer reads every change made since the first audit, and each finding closes before the build.
 - [ ] After phase 9, **design round** on the running app and the website: every surface in light and dark, with the existing design system only; fix alignment, spacing, wording, contrast, focus and motion faults, then repeat until 2 walks in a row find nothing.
+  Known: accent text is tuned to the white window background, so on the palette's light gray it reaches about 4.2:1 of the 4.5:1 it needs.
 
 #### Acceptance matrix
 
@@ -244,8 +245,6 @@ Public changes stay on the rebuild branch until the release.
 
 These changes are in `2.000`, and a verify copy is enough to check each.
 
-- [ ] Compressed Codex records count in the packaged app, and the decoder is signed and in the [binary inventory](04-security.md#bundled-binary-inventory-resourcesbin).
-- [ ] The palette marks each visible match in bold and in the accent, in both appearances and on the selected row, with ranking and keyboard use unchanged.
 - [ ] Full screen with an update shown, and in Settings: reset, rollback, an outside change, a linked file and a failed save.
 
 ### After 2.000
