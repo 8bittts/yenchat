@@ -1035,48 +1035,59 @@ describe("the size and runtime runners", () => {
 		}, 60_000);
 
 		// A shell can fork a child just as the signal arrives, and the child misses it.
-		test("leaves no process of a stopped step, not one that starts late or ignores the signal", () => {
-			const pids = join(scratch, "step-pids");
-			// Reads a full disk once the step's first child runs.
-			const df = join(scratch, "df");
-			writeFileSync(
-				df,
-				`#!/bin/bash\nwhile [ ! -s '${pids}' ]; do /bin/sleep 0.05; done\necho; echo "disk 1 1 0"\n`,
-				{ mode: 0o755 },
-			);
-			const step = join(scratch, "step.sh");
-			writeFileSync(
-				step,
-				`child() {
+		test.each([
+			["alone", []],
+			[
+				"around another one",
+				["/bin/bash", "-c", DISK_WATCHDOG, "watchdog", "1"],
+			],
+		])(
+			"%s, leaves no process of a stopped step, not one that starts late or ignores the signal",
+			(kind, inner) => {
+				const pids = join(scratch, `step-pids-${kind}`);
+				// Reads a full disk once the step's first child runs.
+				const df = join(scratch, "df");
+				writeFileSync(
+					df,
+					`#!/bin/bash\nwhile [ ! -s '${pids}' ]; do /bin/sleep 0.05; done\necho; echo "disk 1 1 0"\n`,
+					{ mode: 0o755 },
+				);
+				const step = join(scratch, "step.sh");
+				writeFileSync(
+					step,
+					`child() {
   /usr/bin/perl -e '$SIG{TERM} = "IGNORE" if $ARGV[1]; open F, ">>", $ARGV[0]; print F "$$\\n"; close F; sleep 40' '${pids}' "$1" >/dev/null 2>&1 &
 }
 trap 'child ""; while [ $(wc -l < "${pids}") -lt 2 ]; do /bin/sleep 0.05; done; exit' TERM
 child ignores
 wait
 `,
-			);
-			expect(DISK_WATCHDOG).toContain("/bin/df -k .");
-			const stopped = spawnSync(
-				"/bin/bash",
-				[
-					"-c",
-					DISK_WATCHDOG.replace("/bin/df", df),
-					"watchdog",
-					"1",
+				);
+				expect(DISK_WATCHDOG).toContain("/bin/df -k .");
+				const stopped = spawnSync(
 					"/bin/bash",
-					step,
-				],
-				{ encoding: "utf8" },
-			);
-			const started = readFileSync(pids, "utf8").trim().split("\n");
-			const alive = started.filter(
-				(pid) => spawnSync("/bin/ps", ["-p", pid]).status === 0,
-			);
-			for (const pid of alive) process.kill(Number(pid), "SIGKILL");
-			expect(stopped.status).toBe(DISK_FLOOR_EXIT);
-			expect(started.length).toBeGreaterThanOrEqual(2);
-			expect(alive).toEqual([]);
-		}, 60_000);
+					[
+						"-c",
+						DISK_WATCHDOG.replace("/bin/df", df),
+						"watchdog",
+						"1",
+						...inner,
+						"/bin/bash",
+						step,
+					],
+					{ encoding: "utf8" },
+				);
+				const started = readFileSync(pids, "utf8").trim().split("\n");
+				const alive = started.filter(
+					(pid) => spawnSync("/bin/ps", ["-p", pid]).status === 0,
+				);
+				for (const pid of alive) process.kill(Number(pid), "SIGKILL");
+				expect(stopped.status).toBe(DISK_FLOOR_EXIT);
+				expect(started.length).toBeGreaterThanOrEqual(2);
+				expect(alive).toEqual([]);
+			},
+			60_000,
+		);
 	});
 
 	describe("the numbers of 1.313", () => {
