@@ -120,6 +120,24 @@ struct CommandPaletteViewTests {
         #expect(ran == ["pane:best"])
     }
 
+    /// Without a text no row is chosen, so Return only closes the palette.
+    @MainActor
+    @Test func clearingTheSearchChoosesNoRow() throws {
+        var ran: [String] = []
+        let feed = CommandPaletteFeed(ran: { ran.append($0) }) { query in
+            query == "p" ? ["pane:best", "pane:second", "pane:third"] : ["all:a", "all:b", "all:c"]
+        }
+        let palette = try PaletteHarness(feed: feed)
+        defer { palette.close() }
+
+        palette.type("p")
+        for _ in 0..<2 { palette.moveDown() }
+        palette.deleteBackward()
+        palette.pressReturn()
+
+        #expect(ran.isEmpty)
+    }
+
     /// The arrow keys move through the rows on screen, including rows that
     /// arrived after the last keystroke.
     @MainActor
