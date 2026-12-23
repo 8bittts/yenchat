@@ -76,11 +76,11 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
 
 This work makes YEN worse if a retired row hides a defect in a feature that ships, or if a kept row forces code for a promise the reset dropped.
 
-The [sitting](16-rebuild.md#one-sitting-at-the-guests-screen) covers only some of the rows whose `waits_for` in `rebuild/rows/` names `person`.
+Each pending row names what ends it in its `waits_for`: a run, a native suite, a step of the [sitting](16-rebuild.md#one-sitting-at-the-guests-screen) or a [check by hand on this Mac](16-rebuild.md#checks-by-hand-on-this-mac).
+The operator decided that none is waived: each row passes before `2.000` ships.
 
-- [ ] `build` Give each of those rows one owner: a step of the sitting, a script that drives the verify copy on the screen, a session between 2 Macs, or a release step.
-  The operator decided that none is waived: each row passes before `2.000` ships.
-- [ ] `signed` Do the steps that this list gives to a script, and record each run.
+- [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
+- [ ] `signed` Do each run that a row waits for, and record it.
 - [ ] `signed` **Attach to another Mac with the app that ships.** The guest runs prove the `ssh` path to the same computer only; nothing has opened a pane from Hosts, lost and regained the link, or restored a remote pane with `2.000` between 2 Macs.
 
 #### The build that ships

@@ -866,6 +866,8 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: YEN's sessions are still listed, although the copy's own check for orphans is set to 10 seconds.
 - Do: quit YENVerify, run `defaults write com.yenchat.yen com.yenchat.yen.tokenUsage.cursorPlan -bool true`, open YEN, and turn on Show Token Usage.
 - See: macOS asks whether YEN may use the item, which proves that the decoy would have shown a read; choose Deny, and YEN keeps running.
+- Do: open YEN's token menu, choose the link button, and press Disconnect.
+- See: "Unlock the Keychain and try disconnecting again.", and still the Disconnect button: the press reached the Keychain, and macOS keeps an item that another program made.
 
 **7. Sleep and wake (6 minutes).**
 
@@ -1129,6 +1131,48 @@ The app is never the active app in the guest, so Shortcuts grants need a person,
 bun scripts/rebuild/13-guest-automation.ts --run au-shell-candidate --repeat <1|2|3> <guest arguments> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/13-guest-automation.ts --run au-script-candidate <guest arguments> --tar <dir>/YEN-signed.tar
 bun scripts/rebuild/13-guest-automation.ts --check
+```
+
+### Keychain, repair scripts and a 1x display in the guest
+
+`128` closes what 3 acceptance rows left to a person; each run is one clone of `yen-ref-base`.
+
+| Run | What it proves |
+|-----|----------------|
+| `rr-keychain` | The app's own key store saves a made-up Cursor key as one item with the documented name, reads it back, and leaves no item after Disconnect and Reset; when macOS refuses the delete, the menu says so |
+| `rr-keychain-control` | The same without the deletes, which must fail |
+| `rr-repair` | `diagnose-yen-cli.sh`, alone and with `--fix`, and `clear-app-cache.sh` change only the paths they should in a filled home |
+| `rr-repair-control` | The same with 2 more deletes in the cache script, which must fail |
+| `rr-display` | The image that ships opens with its documented window on a 1x display, twice |
+
+- The Keychain probe is the app's sources compiled on this Mac with the app's identifier, and its transport answers in Cursor's place.
+  So a run shows the address and headers of each request that the app's code builds, but not the shipped app's own connection or a press on its buttons.
+- The key's address rests on the source and on the shipped program's strings, not on a watched connection.
+  In `TokenPlanConnection.swift` one function sends the key and the session token, its host is the fixed `https://api2.cursor.sh`, and it refuses each redirect.
+  `strings -a YEN.app/Contents/MacOS/yen | grep -E 'cursor\.(sh|com)'` on a copy of the app must print that address and `https://cursor.com/dashboard/api` only; the second is the page that a link in the menu opens in the browser, without the key.
+  The program also holds addresses that have nothing to do with Cursor, so its strings alone do not prove that the key goes to one host.
+  Step 6 of the sitting covers the press: the message about a refused delete shows that the button reached the Keychain.
+  That the shipped app deletes a key which it saved itself needs a real Cursor key, because Connect saves only a key that Cursor accepts.
+- The probe runs in the guest user's GUI session, because the login keychain is locked to a remote shell.
+  After each step `security find-generic-password` looks for the item; it asks for no secret, so no prompt opens.
+- The probe and the display tool refuse a Mac that is not a virtual machine; only the probe's `requests` mode, which never reaches the key store, runs anywhere (`tests/578`).
+- The repair runs plant a file at each path that the cache script names and a marker beside it, and list every path of the home and `/Applications` before and after each script (`tests/577`).
+  A change that no rule allows fails, unless macOS changed the same folder while no script ran and that folder holds no planted path.
+  Before the first script and after the last one, the run waits until no path came or went for 90 seconds, because macOS fills its own folders for minutes after a first login.
+  A write to the open database of a macOS service is allowed at any time, but not its removal.
+  Any other such change that falls into a script's few seconds still fails the run; read the named path, and run it again when it is macOS's own.
+- macOS 27 lets no program delete a folder in `~/Library/Containers`, nor macOS's own record in it, so the cache script removes the other files, leaves the folder and still prints that it is done; YEN is not sandboxed and has no such folder.
+- No list looks in the folders that macOS guards with a prompt (`GUARDED` in `lib/guest-rows-repair.ts`), and the guest user cannot plant a file in `/Library/Logs/DiagnosticReports`.
+- The cache script empties YEN's data folder and then puts back each file that YEN does not make itself, so the run plants both kinds there.
+- The guest's display is Retina; `rr-display` gives it the 1x mode of the same size for that login, changes nothing on the guest's host, and then reads the backing scale.
+- `rr-display` asks Finder nothing, because an Apple event would open a prompt.
+  Its pictures stay in the `--work` folder for a person; the record holds their digests.
+- A record of another image, or of a script or source that changed since, ends no wait.
+
+```bash
+bun scripts/rebuild/128-guest-rows.ts --run <rr-run> <guest arguments> --image <files>/yen-2000.dmg
+bun scripts/rebuild/128-guest-rows.ts --check
+bun scripts/rebuild/124-row-waits.ts
 ```
 
 ## Offline rows

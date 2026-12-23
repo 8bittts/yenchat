@@ -41,6 +41,7 @@ import {
 	preflight,
 	push,
 	pushFixture,
+	screenshot,
 	step,
 	waitIdle,
 } from "./28-guest-run";
@@ -166,17 +167,9 @@ function keepLogs({ target, clone }: Context, scratch: string): void {
 
 /** Take one picture of the clone's screen from the guest's host, for a person to read. */
 function keepPicture(ctx: Context, scratch: string, name: string): void {
-	const shot = sshBytes(
-		ctx.target,
-		`d=$(mktemp -d) && ${LIMACTL} screenshot ${ctx.clone} -o "$d/s.png" > /dev/null && cat "$d/s.png" && /bin/rm "$d/s.png" && rmdir "$d"`,
-		undefined,
-		120,
-	);
-	const took = shot.status === 0 && shot.stdout.length > 0;
-	if (took) writeFileSync(join(scratch, `${name}.png`), shot.stdout);
-	console.log(
-		`KEPT|guest-rehearsal|picture=${took ? `${name}.png` : `none exit=${shot.status}`}`,
-	);
+	const shot = screenshot(ctx.target, ctx.clone);
+	if (shot) writeFileSync(join(scratch, `${name}.png`), shot);
+	console.log(`KEPT|guest-rehearsal|picture=${shot ? `${name}.png` : "none"}`);
 }
 
 function guestPart(

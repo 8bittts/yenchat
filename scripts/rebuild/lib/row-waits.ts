@@ -14,9 +14,9 @@
 // wait is left; `bun run test` runs those tests. A suite wait ends when the
 // committed lane record is of the candidate's sources and lists the suite as
 // passed, a lane's own wait when the lane did (`laneEnds`), and the wait for a release gate when its record stands
-// (`release-gates.ts`), and so for a check on a screen (`window-checks.ts`).
-// `runWaits` names the run of each row that a guest
-// generator judges, from that generator's own table.
+// (`release-gates.ts`), and so for a check on a screen (`window-checks.ts`)
+// and for a guest run of `guest-rows.ts`. `runWaits` names the run of each row
+// that another guest generator judges, from that generator's own table.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,6 +37,7 @@ import { setPath, setRows } from "./exit-data";
 import { AUTO_ROWS, checkAuto } from "./guest-auto-check";
 import { CONFIG_JUDGES } from "./guest-config-check";
 import { PATH_RUN, pathInputs } from "./guest-config-path";
+import { readRowFacts, readRowRecords, rowEnds, rowWait } from "./guest-rows";
 import { ECA_JUDGES } from "./guest-sessions-eca";
 import { EPV_JUDGES } from "./guest-sessions-epv";
 import {
@@ -385,13 +386,23 @@ const PRIVACY: Record<string, Ruling> = {
 		},
 		text: { check: "signed-app" },
 	},
-	"EPV-cursor-key-keychain": and(
-		suites("TokenPlanUsageTests"),
-		sitting(
-			6,
-			"with another program's item under YEN's name in the Keychain, press Disconnect in YEN, and see that it stays connected and says that the Keychain refused",
+	"EPV-cursor-key-keychain": {
+		...and(
+			suites("TokenPlanUsageTests"),
+			rowWait("rr-keychain"),
+			rowWait("rr-keychain-control"),
+			sitting(
+				6,
+				"with another program's item under YEN's name in the Keychain, press Disconnect in YEN and see that it stays connected and says that the Keychain refused",
+			),
 		),
-	),
+		text: {
+			fixture:
+				"The app's own key store, compiled for a guest clone, with a made-up key and a stand-in for Cursor's server; then Disconnect in the shipped app",
+			expected:
+				"One generic password with service `<bundle id>.token-usage` and account `cursor-plan` exists; Disconnect and Reset delete the item, and a refused delete is told; an out-of-range percentage is clamped; each request that the app's code builds goes to https://api2.cursor.sh with no cookies. The address limit: the source sends the key from one function with that one fixed host and refuses redirects, and the shipped program holds that host's address; no check watched the shipped app's own connection.",
+		},
+	},
 	"EPV-dictation-local": person(
 		5,
 		"dictate twice while a shell counts YEN's connections, and see none",
@@ -400,9 +411,10 @@ const PRIVACY: Record<string, Ruling> = {
 	"EPV-dmg-layout": {
 		waits: [
 			`run ${LAYOUT_SCRIPT}`,
+			rowWait("rr-display"),
 			sitting(
 				2,
-				"open the image twice, and see the same layout, crisp art and both labels readable",
+				"open the image twice on the guest's Retina display, and look at the 2 pictures that rr-display keeps of a 1x display: see the same layout, crisp art and both labels readable",
 			),
 		],
 		text: {
@@ -909,13 +921,11 @@ const INVENTORY: Record<string, Ruling> = {
 				"fix removes invalid config entries and keeps remediation on the resolved CLI path",
 			],
 		},
-		waits: [
-			"person: in a disposable macOS user run clear-app-cache.sh, then see config.yen unchanged and no other YEN cache or preference left",
-		],
+		waits: [rowWait("rr-repair"), rowWait("rr-repair-control")],
 		text: {
-			check: "human",
+			check: "automated",
 			fixture:
-				"A temporary home with an invalid `cli:` line in config.yen and no `yen` on the PATH; a disposable macOS user with YEN state for the cache script.",
+				"A guest clone with 2.000 installed and no `yen` on the PATH; its home holds a config.yen with invalid `cli:` lines, a file at each path that the cache script names and a marker beside it.",
 			expected:
 				"diagnose-yen-cli.sh names the CLI it found and changes nothing, and with --fix removes only the invalid line and keeps a backup; clear-app-cache.sh clears only YEN's state and restores config.yen.",
 		},
@@ -1124,6 +1134,7 @@ export function waitFindings(
 		path,
 		...[
 			"guest-tests",
+			"guest-rows",
 			"guest-pane-contracts",
 			"guest-telemetry-watch",
 			"guest-session-dir",
@@ -1403,6 +1414,7 @@ export function waitWrites(
 		...laneEnds(native),
 		...gateEnds(readGatesRecord(root), readGateFacts(root)),
 		...windowEnds(readWindowRecord(root), readWindowFacts(root)),
+		...rowEnds(readRowRecords(root), readRowFacts(root)),
 	};
 	const { scf, notStanding } = guestFacts(root);
 	const halves = halfEnds(scf, notStanding);

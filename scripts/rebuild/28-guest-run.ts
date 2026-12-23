@@ -409,6 +409,17 @@ export function pullScratch(
 	writeFileSync(dest, result.stdout);
 }
 
+/** A picture of the clone's screen, taken on the guest's host for a person to read; null when there is none. */
+export function screenshot(target: string, clone: string): Buffer | null {
+	const shot = sshBytes(
+		target,
+		`d=$(mktemp -d) && ${LIMACTL} screenshot ${clone} -o "$d/s.png" > /dev/null && cat "$d/s.png" && /bin/rm "$d/s.png" && rmdir "$d"`,
+		undefined,
+		120,
+	);
+	return shot.status === 0 && shot.stdout.length > 0 ? shot.stdout : null;
+}
+
 type Go = (name: string, script: string) => Map<string, string>;
 
 /** Install the pinned release and keep a copy of it. */
