@@ -6,13 +6,15 @@ import Speech
 import Testing
 @testable import YEN
 
+/// Core Audio reports each change to every monitor, so 2 of these tests cannot run together.
 @MainActor
+@Suite(.serialized)
 struct DictationAudioDeviceMonitorTests {
     /// A device that only this process sees, so nothing changes in Sound settings.
-    private func addDevice() throws -> AudioObjectID {
+    private func addDevice(_ test: String = #function) throws -> AudioObjectID {
         let description: [String: Any] = [
             kAudioAggregateDeviceNameKey: "YEN Monitor Test",
-            kAudioAggregateDeviceUIDKey: "com.yenchat.yen.tests.monitor",
+            kAudioAggregateDeviceUIDKey: "com.yenchat.yen.tests.monitor.\(test)",
             kAudioAggregateDeviceIsPrivateKey: 1,
         ]
         var deviceID = AudioObjectID(kAudioObjectUnknown)
@@ -20,8 +22,7 @@ struct DictationAudioDeviceMonitorTests {
         return deviceID
     }
 
-    /// Two registrations would report a change twice, and the HAL calls a listener
-    /// that `stop` left behind. `once` counts what the HAL really reports.
+    /// Two registrations would report a change twice. `once` counts what the HAL really reports.
     @Test func aDeviceThatComesOrGoesIsReportedOnceWhileTheMonitorRuns() async throws {
         var once = 0, twice = 0
         let control = DictationAudioDeviceMonitor { _ in once += 1 }
@@ -64,6 +65,46 @@ struct DictationAudioDeviceMonitorTests {
         AudioHardwareDestroyAggregateDevice(device)
         #expect(again.once > 0)
         #expect(again.twice == again.once)
+    }
+
+    /// A report waits for the main actor, and the pane can close before it runs. Both
+    /// monitors get one change while the main thread is busy, and the first one that
+    /// hears of it stops the other.
+    @Test func aReportThatStillWaitsWhenTheMonitorStopsIsDropped() async throws {
+        var heard: Set<Int> = []
+        var monitors: [DictationAudioDeviceMonitor] = []
+        monitors = [0, 1].map { index in
+            DictationAudioDeviceMonitor { _ in
+                heard.insert(index)
+                for (other, monitor) in monitors.enumerated() where other != index { monitor.stop() }
+            }
+        }
+        defer {
+            monitors.forEach { $0.stop() }
+            monitors = []
+        }
+        for monitor in monitors { #expect(monitor.start()) }
+
+        let device = try addDevice()
+        defer { AudioHardwareDestroyAggregateDevice(device) }
+        usleep(300_000)
+        for _ in 0..<500 where heard.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(heard.count == 1)
+    }
+
+    /// The handler of a running monitor is in a list that lives as long as YEN.
+    @Test func aDroppedMonitorIsReleasedWithItsHandler() {
+        weak var monitor: DictationAudioDeviceMonitor?
+        weak var heldByTheHandler: NSObject?
+        do {
+            let held = NSObject()
+            let dropped = DictationAudioDeviceMonitor { _ in _ = held }
+            #expect(dropped.start())
+            (monitor, heldByTheHandler) = (dropped, held)
+        }
+        #expect(monitor == nil)
+        #expect(heldByTheHandler == nil)
     }
 }
 
@@ -202,6 +243,27 @@ struct DictationAudioEngineTapConfigurationTests {
         try await settle()
         #expect(session.tap.defaultInputMonitor == nil)
         #expect(!monitor.isRunning)
+
+        // The main thread can already be in the handler when the microphone's queue stops the monitor.
+        monitor.onChange(.defaultInputChanged)
+        try await settle()
+        #expect(changes.withLock { $0 } == 1)
+    }
+
+    /// A handler that owned its tap would keep the tap, its engine and its monitor.
+    @Test func aDroppedTapIsReleasedWithItsMonitor() throws {
+        weak var tap: DictationAudioEngineTap?
+        weak var monitor: DictationAudioDeviceMonitor?
+        do {
+            let engine = try engineWithoutHardware(hardwareRate: 48000, nodeRate: 48000)
+            let dropped = DictationAudioEngineTap()
+            try dropped.install(engine: engine, bufferSize: 1024, format: DictationMicrophone.captureFormat(of: engine)) { _, _ in }
+            dropped.observeConfigurationChanges(following: 1) {}
+            (tap, monitor) = (dropped, dropped.defaultInputMonitor)
+            #expect(monitor?.isRunning == true)
+        }
+        #expect(tap == nil)
+        #expect(monitor == nil)
     }
 
     @Test func aDefaultThatMovesDuringTheStartFailsTheStart() async throws {
