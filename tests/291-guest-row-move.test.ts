@@ -50,30 +50,28 @@ describe("the rows and their records", () => {
 describe("a record that is not the candidate's", () => {
 	const SIGNED = "rebuild/build/candidate/signed.json";
 	const BASH = "rebuild/captures/guest/candidate-runtime-bash.json";
+	const ids = Object.keys(RUNTIME_CAPTURE_JUDGES).sort();
 
-	/** The judgments of the rows, over a copy of the records that `change` edits. */
+	/** The findings of each row, over a copy of the records that `change` edits; a row judged twice fails. */
 	function judged(change?: (root: string) => void): Map<string, string[]> {
 		const copy = mkdtempSync(join(tmpdir(), "yen-291-"));
 		try {
 			for (const path of [...CAPTURE_FILES, SIGNED])
 				cpSync(join(root, path), join(copy, path), { recursive: true });
 			change?.(copy);
-			return new Map(judgedRows(copy).map((j) => [j.id, j.findings]));
+			const rows = judgedRows(copy);
+			expect(rows.map((j) => j.id).sort()).toEqual(ids);
+			return new Map(rows.map((j) => [j.id, j.findings]));
 		} finally {
 			rmSync(copy, { recursive: true, force: true });
 		}
 	}
-	const ids = Object.keys(RUNTIME_CAPTURE_JUDGES).sort();
-
 	test("the kept records judge every row, and find nothing", () => {
-		const kept = judged();
-		expect([...kept.keys()].sort()).toEqual(ids);
-		expect([...kept.values()].flat()).toEqual([]);
+		expect([...judged().values()].flat()).toEqual([]);
 	});
 
 	test("a record that is not there fails its rows, and no row is left out", () => {
 		const kept = judged((copy) => rmSync(join(copy, BASH)));
-		expect([...kept.keys()].sort()).toEqual(ids);
 		expect(kept.get("ECA-shell-entry-bash")).toEqual([
 			`${BASH} does not exist`,
 		]);
