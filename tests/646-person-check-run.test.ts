@@ -97,6 +97,12 @@ describe("whatever ends the steps", () => {
 		expect(asked).toEqual([GROUPS["5f"]?.seconds ?? 0]);
 	});
 
+	test("the time of a run leaves out the wait before it", async () => {
+		const savePrefs = () => Bun.sleepSync(600);
+		const made = await runGroup("5f", new FakeMac({ savePrefs }), nothing);
+		expect(made.end.seconds).toBe(0);
+	});
+
 	test("each group fits between two session checks of the operator's YEN", () => {
 		const checked = "[1000] [info] (default): client connected fd=10 total=2\n";
 		for (const [id, { seconds }] of Object.entries(GROUPS))

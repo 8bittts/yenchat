@@ -189,7 +189,7 @@ function report(id: string, made: PersonRun): number {
 	});
 	const passed = open.filter((n) => n === 0).length;
 	console.log(
-		`group ${id}: ${passed} of ${open.length} rows in ${made.end.seconds} s, ended by ${made.end.stopped_by}, preferences ${made.end.prefs}`,
+		`group ${id}: ${passed} of ${open.length} rows in ${made.end.seconds} of ${plan.seconds} s, ended by ${made.end.stopped_by}, preferences ${made.end.prefs}`,
 	);
 	return passed === open.length ? 0 : 1;
 }

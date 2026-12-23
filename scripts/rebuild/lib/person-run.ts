@@ -109,7 +109,7 @@ export async function runGroup(
 	if (refusal) throw new Error(refusal);
 	const notes = new Notes();
 	const problems: string[] = [];
-	const began = Date.now();
+	let began = Date.now();
 	let keys: string[] = [];
 	let stopped_by = "not started";
 	let clipboard: PersonRun["end"]["clipboard"] = "not read";
@@ -123,6 +123,8 @@ export async function runGroup(
 	};
 	await attempt(async () => {
 		host.savePrefs(group.seconds);
+		// The wait in there is not the group's own time.
+		began = Date.now();
 		host.begin();
 		await steps(notes);
 	});
