@@ -11,7 +11,15 @@ import {
 	test,
 } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
 	APP,
@@ -282,6 +290,30 @@ describe("the judge of a feed", () => {
 		},
 	);
 
+	test.each([
+		"notes.txt",
+		".hidden",
+		"YEN9001-8000.delta",
+		"yen-8000.dmg",
+		"more/",
+		"version.sig",
+	])("refuses %s beside the files of the release, or a link as one", (name) => {
+		const path = at(`${OUT}/${name}`);
+		const real = at("../version.sig");
+		if (name === "version.sig") {
+			renameSync(path, real);
+			symlinkSync(real, path);
+		} else if (name.endsWith("/")) mkdirSync(path);
+		else writeFileSync(path, "x\n");
+		const r = judge();
+		rmSync(path, { recursive: true });
+		if (name === "version.sig") renameSync(real, path);
+		expect(r.out).toContain(
+			`${name.replace("/", "")} is no file of this release`,
+		);
+		expect(r.status).toBe(1);
+	});
+
 	test("refuses a delta or an image with changed bytes", () => {
 		for (const name of [DELTA, "yen-9001.dmg"]) {
 			const r = changed(`${OUT}/${name}`, (t) => t.replace(/^./, "X"), judge);
@@ -334,6 +366,5 @@ describe("05-detect-failures.sh --release-dir", () => {
 	test("needs a folder", () => {
 		expect(detect("--release-dir")).toContain("--release-dir needs a folder");
 		expect(detect("--release-dir", at("absent"))).toContain("no folder");
-		rmSync(at("absent"), { force: true });
 	});
 });

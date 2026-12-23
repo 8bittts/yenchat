@@ -49,8 +49,14 @@ export const publicKey = pair.publicKey
 	.toString("base64");
 
 const temps: string[] = [];
+/** What each kind of release was before its first test. */
+const saved = new Map<(() => void) | undefined, string>();
+let temp = "";
+/** Test files that share a process share this module, so it forgets the folders. */
 export function removeReleases() {
 	for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+	saved.clear();
+	temp = "";
 }
 
 let root = "";
@@ -108,6 +114,10 @@ case "$*" in
 	*-sIL*) for url; do :; done; echo "content-length: $(stat -f%z '${at("github/assets")}'/"$(basename "$url")")" ;;
 esac`,
 	);
+	// The finalizer waits after a write and before it asks GitHub again, and it
+	// flushes the disks of the whole Mac.
+	tool("bin/sleep", "exit 0");
+	tool("bin/sync", "exit 0");
 	tool("bin/xcrun", "echo history");
 	tool("bin/codesign", "exit 0");
 	tool("bin/spctl", "exit 0");
@@ -146,11 +156,41 @@ XML`,
 	);
 }
 
-/** Make the checkout; call it before each test, from the test file itself. */
-export function makeRelease() {
-	const temp = realpathSync(mkdtempSync(join(tmpdir(), "yen-no-upload-")));
-	temps.push(temp);
-	root = join(temp, "checkout");
+/** A folder and its files, as clones that keep their times. */
+function clone(from: string, to: string) {
+	const r = spawnSync("/bin/cp", ["-cRp", from, to], { encoding: "utf8" });
+	if (r.status !== 0) throw new Error(`cp: ${r.stderr}`);
+}
+
+/**
+ * Make the checkout, and do `more` in it; call it before each test, from the
+ * test file itself. The scripts hold their own paths, so each later test gets
+ * the first one's files again at the same path.
+ */
+export function makeRelease(more?: () => void) {
+	if (temp === "") {
+		temp = realpathSync(mkdtempSync(join(tmpdir(), "yen-no-upload-")));
+		temps.push(temp);
+		root = join(temp, "checkout");
+	} else rmSync(temp, { recursive: true });
+	const copy = saved.get(more);
+	if (copy) {
+		clone(copy, temp);
+		commit = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], {
+			encoding: "utf8",
+		}).stdout.trim();
+		return;
+	}
+	mkdirSync(temp, { recursive: true });
+	buildRelease();
+	more?.();
+	const first = `${temp}-${saved.size}`;
+	temps.push(first);
+	clone(temp, first);
+	saved.set(more, first);
+}
+
+function buildRelease() {
 	mkdirSync(root);
 	for (const path of [
 		"scripts/lib",

@@ -16,7 +16,6 @@ import {
 	at,
 	calls,
 	candidate,
-	commit,
 	contents,
 	DELTA,
 	environment,
@@ -33,7 +32,7 @@ import {
 
 setDefaultTimeout(60_000);
 afterAll(removeReleases);
-beforeEach(makeRelease);
+beforeEach(() => makeRelease());
 
 describe("a run with --no-upload", () => {
 	test("leaves a whole release in the folder and publishes nothing", () => {
@@ -179,17 +178,4 @@ test("each phase that fails leaves a run with --no-upload without a publication"
 		expect(calls(), phase).not.toMatch(/release (create|upload)|curl/);
 		expect(contents("public/stable"), phase).toEqual(live);
 	}
-});
-
-test("a run without the option creates the release and uploads each file", () => {
-	const r = finalize();
-	expect(r.status, r.out).toBe(0);
-	expect(calls()).toMatch(
-		new RegExp(`^release create v9\\.001 .*--target ${commit}\\b`, "m"),
-	);
-	for (const name of ["yen-9001.dmg", "yen-9001.dmg.sha256", DELTA])
-		expect(calls()).toMatch(
-			new RegExp(`^release upload v9\\.001 \\S+/${name} `, "m"),
-		);
-	expect(r.out).toContain("Release packaged: v9.001");
 });

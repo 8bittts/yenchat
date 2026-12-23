@@ -15,6 +15,7 @@ import {
 	APP,
 	at,
 	calls,
+	commit,
 	contents,
 	DELTA,
 	environment,
@@ -292,8 +293,8 @@ test.each([
 		const gh = readFileSync(at("bin/gh"), "utf8");
 		const stored = 'cp "$4" "$G/assets/" ;;';
 		expect(gh).toContain(stored);
-		// The first process of the run, whatever subshell called gh.
-		const stop = `p=$PPID; while up=$(ps -o ppid= -p $p | tr -d ' ') && ps -o command= -p "$up" | grep -q finalize-build.sh; do p=$up; done; kill -${name} $p`;
+		// The first process of the run, whatever subshell called gh, holds the lock.
+		const stop = `kill -${name} "$(cat '${at("tmp")}'/yen-finalize-build-*.lock/pid)"`;
 		put(
 			"bin/gh",
 			gh.replace(
@@ -339,18 +340,22 @@ exec /bin/${name} "$@"`,
 		},
 	);
 
+	// The 2 renames are safe from a signal, so the run goes on to its end.
 	test.each([
-		["mv", 1, "TERM"],
-		["mv", 2, "TERM"],
-		["mv", 1, "HUP"],
-		["mv", 2, "HUP"],
-	])("a signal at %s, call %i, leaves a whole set: %s", (name, n, signal) => {
-		failsAt(name, n, `kill -${signal} $PPID; sleep 0.2`);
-		const r = finalize();
-		const after = contents("public/stable");
-		if (r.status === 0) expect(Object.keys(after)).toHaveLength(6);
-		else expect(after).toEqual(before);
-	});
+		["cp", 1, "TERM", 143],
+		["mv", 1, "TERM", 0],
+		["mv", 2, "HUP", 0],
+	])(
+		"a signal at %s, call %i, leaves a whole set: %s",
+		(name, n, signal, status) => {
+			failsAt(name, n, `kill -${signal} $PPID; /bin/sleep 0.2`);
+			const r = finalize();
+			expect(r.status, r.out).toBe(status);
+			const after = contents("public/stable");
+			if (status === 0) expect(Object.keys(after)).toHaveLength(6);
+			else expect(after).toEqual(before);
+		},
+	);
 });
 
 test("an image that fails leaves the live release files", () => {
@@ -380,10 +385,18 @@ test("a failed upload leaves the live release files", () => {
 	endsWithKeptFiles(r.out);
 });
 
-test("a release replaces the live release files with a whole set", () => {
+test("a release that nothing stops uploads each file and replaces the live set", () => {
 	put("public/stable/YEN9000-8999.delta", "old\n");
 	const r = finalize();
 	expect(r.status, r.out).toBe(0);
+	expect(r.out).toContain("Release packaged: v9.001");
+	expect(calls()).toMatch(
+		new RegExp(`^release create v9\\.001 .*--target ${commit}\\b`, "m"),
+	);
+	for (const name of ["yen-9001.dmg", "yen-9001.dmg.sha256", DELTA])
+		expect(calls()).toMatch(
+			new RegExp(`^release upload v9\\.001 \\S+/${name} `, "m"),
+		);
 	const after = contents("public/stable");
 	expect(Object.keys(after)).toEqual([
 		DELTA,
@@ -395,5 +408,4 @@ test("a release replaces the live release files with a whole set", () => {
 	]);
 	for (const name of ["appcast.xml", "version.json", "version.sig"])
 		expect(after[name]).not.toBe(before[name]);
-	rmSync(at("public"), { recursive: true });
 });

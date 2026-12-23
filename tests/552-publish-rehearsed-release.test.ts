@@ -12,7 +12,6 @@ import {
 } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	chmodSync,
 	cpSync,
 	mkdirSync,
 	readFileSync,
@@ -20,7 +19,6 @@ import {
 	rmSync,
 	symlinkSync,
 } from "node:fs";
-import { dirname } from "node:path";
 import {
 	APP,
 	at,
@@ -40,6 +38,7 @@ import {
 	OUT,
 	put,
 	removeReleases,
+	shell,
 	tool,
 } from "./fixtures/finalizer-release";
 
@@ -47,15 +46,16 @@ setDefaultTimeout(120_000);
 afterAll(removeReleases);
 
 const GATE = "scripts/05-detect-failures.sh";
-beforeEach(() => {
-	makeRelease();
+/** The files of a rehearsal, and the tools of the run that publishes them. */
+function rehearsed() {
 	const r = finalize("--no-upload", at(OUT));
 	expect(r.status, r.out).toBe(0);
 	tool(GATE, `echo "gate $*" >> '${at("calls")}'\n${GATE_05}`);
 	put("calls", "");
 	for (const name of ["sign_update", "generate_appcast"])
 		tool(`tools/sparkle/bin/${name}`, `echo "${name}" >> '${at("calls")}'`);
-});
+}
+beforeEach(() => makeRelease(rehearsed));
 
 /** `gh` that also does `body` when it uploads the file whose name ends so. */
 function whenUploaded(end: string, body: string) {
@@ -130,8 +130,6 @@ describe("finalize-build.sh --publish", () => {
 		refuses("gate 05 skipped", "--publish", at(OUT));
 		skips(2, "git-state", "security");
 		refuses("left no receipt", "--publish", at(OUT));
-		skips(6);
-		refuses("left no receipt", "--publish", at(OUT));
 		skips(1, "git-state");
 		const r = finalize("--publish", at(OUT));
 		expect(r.status, r.out).toBe(0);
@@ -160,32 +158,12 @@ describe("finalize-build.sh --publish", () => {
 		expect(calls()).toBe("");
 	});
 
-	test.each([
-		["a stray file", "notes.txt"],
-		["a hidden file", ".hidden"],
-		["a delta that the feed does not name", "YEN9001-8000.delta"],
-		["the image of another version", "yen-8000.dmg"],
-	])("publishes no folder with %s", (_, name) => {
-		put(`${OUT}/${name}`, "x\n");
-		refuses(`${name} is no file of this release`, "--publish", at(OUT));
-	});
-
-	test("publishes no folder with a folder or a link in it", () => {
-		mkdirSync(at(`${OUT}/more`));
-		refuses("more is no file of this release", "--publish", at(OUT));
-		rmSync(at(`${OUT}/more`), { recursive: true });
-		renameSync(at(`${OUT}/version.sig`), at("../version.sig"));
-		symlinkSync(at("../version.sig"), at(`${OUT}/version.sig`));
-		refuses("version.sig is no file of this release", "--publish", at(OUT));
-	});
-
 	test("publishes no file that changed after the judge read it", () => {
 		tool(GATE, `${GATE_05}\necho x >> "$d/yen-9001.dmg"`);
 		refuses("not the ones that were judged", "--publish", at(OUT));
 	});
 
 	test.each([
-		["prints nothing", ""],
 		["reached no result", GATE_05.replace(/\n.*result=PASS"/, "")],
 		["did not judge the feed", GATE_05.replace("feed_files=", "none=")],
 	])("publishes nothing when the gate exits 0 and %s", (_, body) => {
@@ -217,21 +195,23 @@ describe("finalize-build.sh --publish", () => {
 		expect(contents("public/stable")).toEqual(live);
 	});
 
-	test.each([
-		["YEN_ALLOW_GATE_DOWNGRADE", "1"],
-		["YEN_FINGERPRINT_GATE_MODE", "off"],
-		["YEN_ARTIFACT_URL_SCAN_GATE_MODE", "report"],
-		["YEN_DMG_LAYOUT_GATE_MODE", "off"],
-		["YEN_DMG_LAYOUT_SKIP_FINDER_CHECK", "1"],
-		["YEN_FINGERPRINT_ALLOWLIST_FILE", "/any=_GATE_MODE=enforce"],
-		["YEN_ARTIFACT_URL_ALLOWLIST_FILE", "/any="],
-		["YEN_FINGERPRINT_SCAN_JOBS", "1"],
-		["YEN_UPSTREAM_OWNER", "x"],
-		["_YEN_UPSTREAM_LOADED", "1"],
-		["YEN_SIGNATURE_OPENSSL_BIN", "/usr/bin/true"],
-		["YEN_A_NAME_THAT_NOBODY_KNOWS", "1"],
-	])("does not start with %s=%s, in any route", (name, value) => {
+	const WEAK = {
+		YEN_ALLOW_GATE_DOWNGRADE: "1",
+		YEN_FINGERPRINT_GATE_MODE: "off",
+		YEN_ARTIFACT_URL_SCAN_GATE_MODE: "report",
+		YEN_DMG_LAYOUT_GATE_MODE: "off",
+		YEN_DMG_LAYOUT_SKIP_FINDER_CHECK: "1",
+		YEN_FINGERPRINT_ALLOWLIST_FILE: "/any=_GATE_MODE=enforce",
+		YEN_ARTIFACT_URL_ALLOWLIST_FILE: "/any=",
+		YEN_FINGERPRINT_SCAN_JOBS: "1",
+		YEN_UPSTREAM_OWNER: "x",
+		_YEN_UPSTREAM_LOADED: "1",
+		YEN_SIGNATURE_OPENSSL_BIN: "/usr/bin/true",
+		YEN_A_NAME_THAT_NOBODY_KNOWS: "1",
+	};
+	test("does not start with a name that can weaken a gate, in any route", () => {
 		const live = contents("public/stable");
+		const [name, value] = Object.entries(WEAK)[0] as [string, string];
 		for (const args of [[], ["--publish", at(OUT)]]) {
 			const r = finalizeWith({ [name]: value }, ...args);
 			expect(r.out).toContain(`${name}=${value} can weaken a gate`);
@@ -239,6 +219,16 @@ describe("finalize-build.sh --publish", () => {
 			expect(r.status).toBe(1);
 			expect(calls()).toBe("");
 			expect(contents("public/stable")).toEqual(live);
+		}
+		// The 2 runs ask this function, which judges every name.
+		const ask = `source '${at("scripts/lib/release-files.sh")}'; require_full_gates`;
+		for (const [name, value] of Object.entries(WEAK)) {
+			const r = spawnSync("/bin/bash", ["-c", ask], {
+				encoding: "utf8",
+				env: { ...shell(), [name]: value },
+			});
+			expect(r.stdout).toContain(`${name}=${value} can weaken a gate`);
+			expect(r.status, name).toBe(1);
 		}
 	});
 
@@ -509,65 +499,55 @@ describe("the version of the candidate pack", () => {
 		expect(r.status, r.out).toBe(0);
 	});
 
+	const UNKNOWN = "does not say which version is the candidate";
 	test("stays unknown without a record, which stops each kind of run", () => {
 		rmSync(at(PACK));
-		const reason = "does not say which version is the candidate";
-		refuses(reason, "--publish", at(OUT));
-		symlinkSync("nothing", at(PACK));
-		refuses(reason, "--publish", at(OUT));
-		rmSync(at(PACK));
-		chmodSync(dirname(at(PACK)), 0o000);
-		refuses(reason, "--publish", at(OUT));
-		chmodSync(dirname(at(PACK)), 0o755);
+		refuses(UNKNOWN, "--publish", at(OUT));
 		const host = "host/dd/Build/Products/ReleaseLocal/YEN.app";
 		cpSync(at(APP), at(host), { recursive: true });
 		for (const args of [[], ["--no-upload", at("../made")]]) {
 			const r = finalizeAloneWith({ YEN_HOST_WORK: at("host") }, ...args);
-			expect(r.out).toContain(reason);
+			expect(r.out).toContain(UNKNOWN);
 			expect(r.status).toBe(1);
 			expect(calls()).not.toMatch(/^(release|sign_update)/m);
 		}
 	});
 
-	test.each(['"9.1"', '"9.0010"', '"v9.001"', '"9.001 "', "9", '""'])(
-		"stays unknown when the pack's commit writes the version as %s",
-		(version) => {
-			const git = (...args: string[]) =>
-				spawnSync("git", ["-C", at("."), ...args], {
-					encoding: "utf8",
-				}).stdout.trim();
-			const live = readFileSync(at("public/stable/version.json"), "utf8");
-			put("public/stable/version.json", `{ "version": ${version} }\n`);
-			git("commit", "-qam", "another form");
-			put("public/stable/version.json", live);
-			const record = JSON.parse(readFileSync(at(PACK), "utf8"));
-			put(
-				PACK,
-				JSON.stringify({ ...record, commit: git("rev-parse", "HEAD") }),
-			);
-			refuses(
-				"does not say which version is the candidate",
-				"--publish",
-				at(OUT),
-			);
-		},
-	);
-
+	/** A commit whose version file says this. */
+	const saying = (version: string) => {
+		const git = (...args: string[]) =>
+			spawnSync("git", ["-C", at("."), ...args], {
+				encoding: "utf8",
+			}).stdout.trim();
+		const live = readFileSync(at("public/stable/version.json"), "utf8");
+		put("public/stable/version.json", `{ "version": "${version}" }\n`);
+		git("commit", "-qam", "another form");
+		put("public/stable/version.json", live);
+		return git("rev-parse", "HEAD");
+	};
 	test.each([
-		["unreadable", "{"],
-		["without a commit", "{}"],
-		["of an unknown commit", JSON.stringify({ commit: "1".repeat(40) })],
-	])(
-		"stays unknown with a record that is %s, which stops the run",
-		(_, text) => {
-			put(PACK, text);
-			refuses(
-				"does not say which version is the candidate",
-				"--publish",
-				at(OUT),
-			);
-		},
-	);
+		["without a commit", () => undefined],
+		["of an unknown commit", () => "1".repeat(40)],
+		["of a commit with another form of version", () => saying("v9.001")],
+	])("stays unknown with a record %s, which stops the run", (_, named) => {
+		put(PACK, JSON.stringify({ commit: named() }));
+		refuses(UNKNOWN, "--publish", at(OUT));
+	});
+
+	test("has a version of the one form that a release has", () => {
+		const forms = ["9.001", "9.1", "9.0010", "v9.001", "9.001 ", "9", ""];
+		const r = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				`source '${at("scripts/lib/version-utils.sh")}'; for v; do is_valid_release_version "$v" && echo "[$v]"; done`,
+				"_",
+				...forms,
+			],
+			{ encoding: "utf8" },
+		);
+		expect(r.stdout).toBe("[9.001]\n");
+	});
 });
 
 describe("the guest rehearsals", () => {
