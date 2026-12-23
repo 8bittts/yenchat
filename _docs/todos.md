@@ -103,7 +103,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 #### Release rehearsal
 
 - [ ] `signed` Run each [update rehearsal](16-rebuild.md#update-rehearsal) with the notarized archive and its real Sparkle signature: `ur-update`, `ur-controls` and `ur-old`; `ur-fresh` passed.
-- [ ] `operator` Run `ur-click`, because a person presses the update's button.
+- [ ] `operator` Run `ur-click` and `ur-next`, because a person presses the update's buttons.
 - [ ] `signed` Delete `yen-rh-base` from the second Mac after the release.
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.

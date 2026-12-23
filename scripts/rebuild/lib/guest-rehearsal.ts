@@ -30,7 +30,7 @@ const PANE_SECONDS = 120;
 /** How long an update that must not install is watched after its download. */
 const REFUSED_SECONDS = 60;
 const STAGED_SECONDS = 300;
-/** How long the person of `ur-click` has. */
+/** How long the person of `ur-click` or `ur-next` has. */
 const PERSON_SECONDS = 1500;
 
 const LABEL = /^[a-z0-9-]{1,40}$/;
@@ -574,10 +574,14 @@ export const OLD_RELEASE = {
 	sha256: "0faae5b8373da1f1464f6441a9e05e0a2d204388518cf508182668995cff206c",
 };
 
+/** The version that the shipped app gives itself in `ur-next` (`earlier-copy.sh`). */
+export const EARLIER_VERSION = "1.999";
+
 export const REHEARSALS: Record<string, RunSpec> = {
 	"ur-update": { from: "1.313", autoUpdate: "download", fixture: "current" },
 	"ur-controls": { from: "1.313", autoUpdate: "download", fixture: "current" },
 	"ur-click": { from: "1.313", autoUpdate: "check", fixture: "current" },
+	"ur-next": { from: EARLIER_VERSION, autoUpdate: null, fixture: "current" },
 	"ur-old": {
 		from: OLD_RELEASE.version,
 		autoUpdate: "download",
@@ -586,10 +590,27 @@ export const REHEARSALS: Record<string, RunSpec> = {
 	"ur-fresh": { from: null, autoUpdate: null, fixture: "fresh" },
 };
 
+/** The app finds the update by itself, and downloads nothing before a person asks. */
+const untouched: RehearsalStep = {
+	name: "rh-outcome-untouched",
+	script: outcomeScript("untouched", REFUSED_SECONDS, REFUSED_SECONDS),
+	seconds: 300,
+	want: {
+		staged: "no",
+		feed_requests: some,
+		archive_requests: "0",
+		delta_requests: "0",
+	},
+};
+
 const REFUSED = { staged: "no", signature_accepted: "0" };
 const STAGED = { staged: "yes", signature_accepted: some };
 
-const CLICKS = `In the guest's window: bring YEN to the front, choose YEN > Check for Updates..., then press "Install and Relaunch". Answer no other dialog; note each one you see.`;
+/** What the person of a run does; a run with an entry waits for one. */
+const CLICKS: Record<string, string> = {
+	"ur-click": `In the guest's window: bring YEN to the front, choose YEN > Check for Updates..., then press "Install and Relaunch". Answer no other dialog; note each one you see.`,
+	"ur-next": `In the guest's window: bring YEN to the front, and look at the capsule in the titlebar and at the badge on YEN > Check for Updates... Click the capsule, press "Download" in Settings, and then "Restart to Update". Answer only YEN's own question; note each other dialog you see.`,
+};
 
 /** The steps of one run after the app it starts from is installed. */
 export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
@@ -609,6 +630,9 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 		];
 	const same = (key: string) => (v: string, seen: Seen) =>
 		v === at(seen, "rh-installed-old", key);
+	const old = installed("old");
+	// Nobody notarizes the copy that only calls itself earlier.
+	const { gatekeeper: _, ...unnotarized } = old.want;
 	const setup: RehearsalStep[] = [
 		{
 			name: "rh-server",
@@ -617,8 +641,11 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 			want: { trusted: "yes", resolves: some, feed_read: "whole" },
 		},
 		{
-			...installed("old"),
-			want: { ...installed("old").want, version: spec.from },
+			...old,
+			want: {
+				...(spec.from === EARLIER_VERSION ? unnotarized : old.want),
+				version: spec.from,
+			},
 		},
 		{
 			name: "rh-archive",
@@ -647,11 +674,13 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 	// A full image after a delta means that the delta did not apply.
 	const delivered = (v: string) => v === "full" || (patched && v === "delta");
 	const shipped = installed("new", "rh-archive");
-	if (run === "ur-click") {
+	const person = CLICKS[run];
+	if (person) {
 		return [
 			...setup,
 			...begin(1, "click", "shipped"),
 			...live,
+			...(run === "ur-next" ? [untouched] : []),
 			...afterwards(
 				i.version,
 				[
@@ -665,7 +694,7 @@ export function rehearsalSteps(run: string, i: Inputs): RehearsalStep[] {
 							app_executable: EXE,
 							delivered,
 						},
-						person: CLICKS,
+						person,
 					},
 					shipped,
 				],

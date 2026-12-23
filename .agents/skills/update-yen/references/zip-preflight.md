@@ -95,7 +95,7 @@ With `ghostty=bumped`, BD-06 runs the whole native lane before the Package step,
 `route=candidate`: the build must pass the candidate gates, the guest runs and the update rehearsal before it is public.
 
 1. Do Steps 2 to 4, and write the story of the week as in Step 8a. Commit the version files and both layers of copy as `v<version>: <notes>`, without `[deploy]`, because the generator and `tests/121` know a version only by such a subject. Run `bun scripts/gen-release-notes.ts`, commit `lib/release-notes/release-notes-data.ts` as `Generate the notes of v<version>`, and push. Only the release commit has `[deploy]`, and its day is the ship day. The records of a candidate name a commit.
-2. Follow `_docs/16-rebuild.md` from "From a commit to a candidate ready for signing" to "Records of a released candidate". Then run "One command for every guest record" and "Update rehearsal", and commit the records.
+2. Follow `_docs/16-rebuild.md` from "From a commit to a candidate ready for signing" to "Records of a released candidate". Then run "One command for every guest record", the 5 runs of "Keychain, repair scripts and a 1x display in the guest" and "Update rehearsal", and commit the records.
 3. Tell the operator that the release waits for `/update-yen publish`, and name the 2 folders. The plain command ends here.
 
 Never pick the ordinary route by hand after a `REASON|` line; only the operator may.

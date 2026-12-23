@@ -603,6 +603,7 @@ Use the base for nothing else, and delete it after the release; the certificate 
 | `ur-update` | 1.313, populated, with 2 panes and a live session | The update installs, and the app is the shipped bundle byte for byte, opens a pane, runs a command, opens no new dialog and quits |
 | `ur-controls` | 1.313 | Another EdDSA key, half an archive, a dropped download and an ended installer each leave 1.313 unchanged and working; the good archive then installs on the same rig |
 | `ur-click` | 1.313 | The same as `ur-update`, with a person at the update's button and Sparkle's own relaunch |
+| `ur-next` | The image that ships, under the version 1.999 | The updater of the app that ships finds the next version by itself, shows its capsule and badge, downloads nothing before a press, and installs it |
 | `ur-old` | 1.284, older than the floor | The update installs from the full archive and the app runs |
 | `ur-fresh` | No YEN and no developer tools | The shipped image installs and the app runs |
 
@@ -612,7 +613,8 @@ Use the base for nothing else, and delete it after the release; the certificate 
 - After the update, a YEN window at layers 1 to 23 or 101 fails, because an alert has layer 8 and the Configuration Errors window has 101; the record names the owner, layer and size of each.
 - The delta or the full image may deliver the update, and `delivered` says which; `delta-then-full` fails, because then the delta did not apply and each 1.313 user downloads the whole app.
 - A sheet is a plain window to macOS, so the record names the size of each YEN window and the `--work` folder keeps a picture for a person to read; in a clone of `yen-ref-base`, Setup Assistant covers that picture.
-- `ur-click` prints what the person must do and waits 25 minutes: choose Check for Updates… and press Install and Relaunch.
+- `ur-click` and `ur-next` print what the person must do and wait 25 minutes: press Install and Relaunch in 1.313, and Download and Restart to Update in the copy of 2.000.
+- `lib/earlier-copy.sh` makes the app of `ur-next`: it changes only the 2 version numbers and signs the outer app again. Gatekeeper refuses that copy, because nobody notarizes it, and it is never published.
 - `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.
 - A run needs the notarized archive, because Gatekeeper must accept the installed app.
 - A run whose step failed writes no record; its markers, logs and pictures stay in the `--work` folder.
@@ -733,12 +735,13 @@ nohup caffeinate -i -s bun scripts/rebuild/123-guest-queue.ts <guest arguments> 
 bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ```
 
-- The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `12`, `98`, `103`, then the judges; the run tables of the generators give the runs.
+- The order is `99`, `104`, `105`, `106`, `13`, `102`, `101`, `119`, `100`, `12`, `98`, `131`, `103`, then the judges; the run tables of the generators give the runs.
 - `--release` is the unpacked signed copy, which `101` needs beside the verify copy.
 - It refuses to start, before any ssh, when the tar is not the one in the committed `signed.json`, this tree's host inputs have changed, or a copy is of another commit.
 - Before each guest run it waits for 2 load readings in a row under 8, a minute apart, and the step fails after an hour without them.
 - A step is done when its generator exits 0, prints its receipt with the clone deleted and no findings, and leaves a new record that names the candidate.
 - At the first failing step it stops with that step's own words; run the same command again to go on from there.
+- `128` is not in the queue, because it needs the image that the Package step makes after it; run its 5 runs by hand then ([Keychain, repair scripts and a 1x display](#keychain-repair-scripts-and-a-1x-display-in-the-guest)).
 - With `--keep-going`, for a run that nobody watches, it goes on past a failed step, lists every failure at its end and still exits 1.
   A judge then runs only when each record it reads is there.
 - The judges run again every time, because a new record can change what they find.
@@ -749,7 +752,7 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ### One sitting at the guest's screen
 
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
-Allow about 105 minutes for steps 1 to 11 and up to 25 for step 12, in this order, because later steps use what the earlier ones left.
+Allow about 105 minutes for steps 1 to 11 and up to 25 each for steps 12 and 13, in this order, because later steps use what the earlier ones left.
 The time is an estimate; nobody has done the whole list yet.
 
 Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit.
@@ -790,6 +793,7 @@ A step that shows something else is a finding: take a picture of the guest's win
 
 - Do: open `yen-2000.dmg` in the home folder, and look at its window; then close that window and open the image again.
 - See: both times the same window, with crisp art, YEN above Applications, and both labels readable.
+- Look: at the 2 pictures of a 1x display that `rr-display` kept in its `--work` folder on this Mac; they show the same.
 - Do: drag YEN onto Applications, and eject the image.
 - See: YEN in the Applications folder.
 - Do: open YEN from Applications, and wait 30 seconds.
@@ -986,6 +990,17 @@ This step has its own guest, a clone of `yen-rh-base`, and the run prints what t
 - From the shell on this Mac: start `ur-click` as [Update rehearsal](#update-rehearsal) says.
 - Do: in 1.313 choose YEN > Check for Updates…, and press Install and Relaunch.
 - See: YEN opens again by itself as 2.000, with no dialog.
+
+**13. The next update by hand (up to 25 minutes).**
+
+This step has its own guest too, and the run prints what to do.
+
+- From the shell on this Mac: start `ur-next`.
+- See: 1 minute after the window opens, a capsule in the titlebar and a badge on YEN > Check for Updates….
+- Do: click the capsule.
+- See: Settings opens on General with the Updates section first: it names 2.000, shows its notes and has a Download button.
+- Do: press Download, and then Restart to Update.
+- See: YEN asks before it ends a running program, opens again by itself as 2.000, and shows no capsule.
 
 Delete the guest of steps 1 to 11 when the notes are complete:
 

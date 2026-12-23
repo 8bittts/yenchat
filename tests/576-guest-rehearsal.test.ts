@@ -7,6 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	chmodSync,
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -27,7 +28,6 @@ import {
 	installedScript,
 	killInstallerScript,
 	logsScript,
-	OLD_RELEASE,
 	outcomeScript,
 	paneScript,
 	personScript,
@@ -125,6 +125,13 @@ function clone(programs: Record<string, string> = {}) {
 /** What the updater did when the step's feed did what it is for. */
 function goodOutcome(name: string): Record<string, string> {
 	const refused = /wrongkey|short|cut/.test(name);
+	if (name === "rh-outcome-untouched")
+		return {
+			staged: "no",
+			feed_requests: "1",
+			archive_requests: "0",
+			delta_requests: "0",
+		};
 	return {
 		staged: refused ? "no" : "yes",
 		feed_requests: "1",
@@ -204,12 +211,12 @@ function record(
 		name: s.name,
 		markers: goodMarkers(s.name),
 	}));
-	if (run === "ur-old") {
-		for (const s of steps)
-			if (s.name === "rh-installed-old")
-				s.markers.version = OLD_RELEASE.version;
-		for (const s of steps)
-			if (s.name === "rh-outcome-shipped") s.markers.delivered = "full";
+	// No delta starts from a version that nobody released, nor from an old one.
+	const whole = run === "ur-next" || run === "ur-old";
+	for (const { name, markers } of steps) {
+		if (name === "rh-installed-old")
+			markers.version = REHEARSALS[run]?.from ?? "";
+		if (whole && markers.delivered) markers.delivered = "full";
 	}
 	change?.((step) => {
 		const found = steps.find((s) => s.name === step);
@@ -259,7 +266,7 @@ describe("the steps", () => {
 			const names = rehearsalSteps(run, INPUTS).map((s) => s.name);
 			const old = names.indexOf("rh-windows-old");
 			const starts =
-				run === "ur-click"
+				run === "ur-click" || run === "ur-next"
 					? ["rh-person"]
 					: names.filter((n) => n.startsWith("sv-launch-")).slice(-1);
 			expect(old).toBeGreaterThan(
@@ -271,11 +278,11 @@ describe("the steps", () => {
 		}
 	});
 
-	test("only the person's run needs a person", () => {
+	test("only the 2 runs of a person need one", () => {
 		const who = RUNS.filter((r) =>
 			rehearsalSteps(r, INPUTS).some((s) => s.person),
 		);
-		expect(who).toEqual(["ur-click"]);
+		expect(who).toEqual(["ur-click", "ur-next"]);
 	});
 });
 
@@ -330,6 +337,12 @@ describe("the judge", () => {
 		["ur-click", "rh-person", "app_count", "2"],
 		["ur-old", "rh-outcome-shipped", "delivered", "none"],
 		["ur-fresh", "rh-devtools", "developer_tools", "present"],
+		["ur-next", "rh-installed-old", "codesign", "failed"],
+		["ur-next", "rh-outcome-untouched", "feed_requests", "0"],
+		["ur-next", "rh-outcome-untouched", "archive_requests", "1"],
+		["ur-next", "rh-outcome-untouched", "delta_requests", "1"],
+		["ur-next", "rh-outcome-untouched", "staged", "yes"],
+		["ur-next", "rh-person", "delivered", "delta"],
 	])("%s: %s %s=%s is a finding", (run, step, key, value) => {
 		const r = record(run, (at) => {
 			at(step)[key] = value;
@@ -993,5 +1006,86 @@ describe("the guest scripts against stand-ins", () => {
 				archive: { name: "a;b.dmg", sha256: SHA },
 			}),
 		).toThrow("unsafe archive name");
+	});
+});
+
+describe("the copy that calls itself an earlier version", () => {
+	const SCRIPT = join(
+		import.meta.dir,
+		"../scripts/rebuild/lib/earlier-copy.sh",
+	);
+	const run = (command: string, ...args: string[]) => {
+		const r = spawnSync(command, args, { encoding: "utf8" });
+		return { status: r.status, text: `${r.stdout}${r.stderr}` };
+	};
+	const must = (command: string, ...args: string[]): string => {
+		const r = run(command, ...args);
+		if (r.status !== 0) throw new Error(`${command}: ${r.text}`);
+		return r.text;
+	};
+	const hash = (code: string) =>
+		/^CDHash=(.*)$/m.exec(must("/usr/bin/codesign", "-dvvv", code))?.[1];
+
+	/** An image with an app that holds one nested program, both signed ad hoc. */
+	function image(): string {
+		const dir = mkdtempSync(join(tmpdir(), "yen-earlier-"));
+		roots.push(dir);
+		const app = join(dir, "source/YEN.app/Contents");
+		for (const d of ["MacOS", "Helpers"])
+			mkdirSync(join(app, d), { recursive: true });
+		copyFileSync("/usr/bin/true", join(app, "MacOS/yen"));
+		copyFileSync("/usr/bin/true", join(app, "Helpers/tool"));
+		writeFileSync(
+			join(app, "Info.plist"),
+			`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>yen</string>
+<key>CFBundleIdentifier</key><string>com.yenchat.yen</string>
+<key>CFBundleShortVersionString</key><string>2.000</string>
+<key>CFBundleVersion</key><string>2000</string></dict></plist>`,
+		);
+		for (const code of [join(app, "Helpers/tool"), join(app, "..")])
+			must("/usr/bin/codesign", "--force", "--sign", "-", code);
+		must(
+			"/usr/bin/hdiutil",
+			...["create", "-quiet", "-srcfolder", join(dir, "source")],
+			...["-format", "UDZO", join(dir, "release.dmg")],
+		);
+		return dir;
+	}
+
+	test("differs from the release in its 2 version numbers and its own signature only", () => {
+		const dir = image();
+		const release = join(dir, "release.dmg");
+		const out = join(dir, "earlier.dmg");
+		must("/bin/bash", SCRIPT, release, out, "1.999", "-");
+		const at = join(dir, "mnt");
+		must(
+			"/usr/bin/hdiutil",
+			...["attach", "-nobrowse", "-readonly", "-mountpoint", at, out],
+		);
+		try {
+			const app = join(at, "YEN.app");
+			const old = join(dir, "source/YEN.app");
+			const plist = readFileSync(join(app, "Contents/Info.plist"), "utf8");
+			expect(plist).toContain("<string>1.999</string>");
+			expect(plist).toContain("<string>1999</string>");
+			expect(plist).not.toMatch(/2\.?000/);
+			must("/usr/bin/codesign", "--verify", "--strict", app);
+			expect(hash(app)).not.toBe(hash(old));
+			expect(hash(join(app, "Contents/Helpers/tool"))).toBe(
+				hash(join(old, "Contents/Helpers/tool")),
+			);
+		} finally {
+			must("/usr/bin/hdiutil", "detach", at);
+		}
+		const again = run("/bin/bash", SCRIPT, release, out, "1.999", "-");
+		expect(again.status).toBe(1);
+		expect(again.text).toContain("exists");
+	});
+
+	test("refuses a version that is none", () => {
+		const r = run("/bin/bash", SCRIPT, "none.dmg", "out.dmg", "2; id");
+		expect(r.status).toBe(1);
+		expect(r.text).toContain("unsafe version");
 	});
 });

@@ -22,7 +22,7 @@ Never repair, sign or make a file in either folder: a changed file has another d
 
 | Statement | Check |
 |-----------|-------|
-| The image is the one that the updater installed in all 5 guest runs, and the feed and deltas carry the signature of the app's key | PF-07 |
+| The image is the one that all 6 guest runs of the updater name, and the feed and deltas carry the signature of the app's key | PF-07 |
 | The app in the image is the copy that the candidate gates judged and the guest ran, with secure timestamps, and this tree still holds its sources | PF-08 |
 | Each acceptance row is proved, but for the 2 that read the published files and the live site | PF-12 |
 | The image is signed, notarized and stapled, holds the app of `<release>`, and that app names `<commit>` | VF-05, before its first upload |
@@ -40,7 +40,7 @@ bun install --frozen-lockfile
 git log -1 --format=%s
 ```
 
-- Skip the second merge when the build was made on `main`.
+- When this checkout made the build, skip the second merge, and in the block below only move `yen-terminal/overlays/.zig-cache` to the Trash: its engine mirror and tools are those of the build.
 - When it cannot fast-forward, `main` moved. Merge `main` into the release branch there, and start again; PF-08 then says whether the build still belongs to the tree.
 - The newest subject must not carry `[deploy]`, because Step P3 pushes it before the release is public.
 - The gates need the engine mirror and the vendored tools of this tree's baselines. Git does not carry them, and the old ones stay in the way. Replace them, and remove the caches that Git ignores (leave out a path that does not exist):
@@ -54,6 +54,7 @@ git log -1 --format=%s
   ```
 
   The last command must print nothing, because the tests read those folders as they are on disk.
+  When it names a file, look at the file: move a cache or a build product to the Trash, stop on anything else, and run the command again.
 
 ## Step P2: Prove the Build
 
@@ -136,7 +137,7 @@ Replace `<files>` and `<release>` with absolute paths.
 
 | Check ID | Description | Command |
 |----------|-------------|---------|
-| PF-07 | The feed is whole, and all 5 guest runs name this image | `set -o pipefail; cd $HOME/Documents/yenchat && bun scripts/rebuild/125-guest-rehearsal.ts --check --release <files> 2>&1 \| tee tmp/skill-telemetry/update-yen-rehearsal.out` |
+| PF-07 | The feed is whole, and all 6 guest runs name this image | `set -o pipefail; cd $HOME/Documents/yenchat && bun scripts/rebuild/125-guest-rehearsal.ts --check --release <files> 2>&1 \| tee tmp/skill-telemetry/update-yen-rehearsal.out` |
 | PF-08 | The app in the image is the tested candidate of this tree | `cd $HOME/Documents/yenchat && bun scripts/rebuild/09-signed-candidate.ts --check && M=$(mktemp -d) && hdiutil attach -readonly -nobrowse -mountpoint "$M" <files>/yen-*.dmg && { bun scripts/rebuild/09-signed-candidate.ts --shipped "$M/YEN.app"; rc=$?; hdiutil detach "$M"; exit $rc; }` |
 | PF-12 | Each acceptance row is proved, but for those that read what the release publishes | `cd $HOME/Documents/yenchat && bun scripts/rebuild/124-row-waits.ts --release` |
 | PF-09 | The required gates pass before the push, without the live site | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check && bun run build && bun run test && bun run test:policy && bunx react-doctor@latest . --verbose --scope changed --base origin/main ) 2>&1 \| tee tmp/skill-telemetry/update-yen-publish-gates.out` |

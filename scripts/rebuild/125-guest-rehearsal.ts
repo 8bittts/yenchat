@@ -50,6 +50,7 @@ import { bootGuest, instanceStatus, stopGuest } from "./lib/guest-boot";
 import { guestNames, requiredForbid } from "./lib/guest-record";
 import {
 	cloneFindings,
+	EARLIER_VERSION,
 	homeScripts,
 	type Inputs,
 	logsScript,
@@ -139,9 +140,29 @@ export function toolsArchive(work: string, release: Release): Buffer {
 	return readFileSync(tar);
 }
 
-/** The app the run installs from an image: a released one, or the one that ships. */
-function appArgs(run: string, release: Release, folder: string) {
+/** The app the run installs from an image: a released one, the one that ships, or that one under an earlier version. */
+function appArgs(
+	run: string,
+	release: Release,
+	folder: string,
+	scratch: string,
+) {
 	const from = REHEARSALS[run]?.from;
+	const image = join(folder, release.archive.name);
+	if (from === EARLIER_VERSION) {
+		const earlier = join(mkdtempSync(join(scratch, "earlier-")), "yen.dmg");
+		mustRun("/bin/bash", [
+			join(REPO_ROOT, "scripts/rebuild/lib/earlier-copy.sh"),
+			image,
+			earlier,
+			from,
+		]);
+		return {
+			"--app": `file:${earlier}`,
+			"--sha256": sha256(readFileSync(earlier)),
+			"--version": from,
+		};
+	}
 	if (from === OLD_RELEASE.version)
 		return {
 			"--app": `url:${releaseUrl(from)}`,
@@ -150,7 +171,7 @@ function appArgs(run: string, release: Release, folder: string) {
 		};
 	if (from) return {};
 	return {
-		"--app": `file:${join(folder, release.archive.name)}`,
+		"--app": `file:${image}`,
 		"--sha256": release.archive.sha256,
 		"--version": release.version,
 	};
@@ -231,7 +252,7 @@ function runRehearsal(run: string, folder: string): void {
 			feed_bytes: Buffer.byteLength(release.feeds.shipped),
 		},
 	};
-	const app: Record<string, string> = appArgs(run, release, folder);
+	const app: Record<string, string> = appArgs(run, release, folder, scratch);
 	const params = parseParams(
 		(flag) =>
 			({

@@ -541,7 +541,7 @@ const WORKSPACE: Record<string, Ruling> = {
 		text: {
 			contract: "background-opacity applies while YEN runs",
 			expected:
-				"config.yen holds `background-opacity = 0.8`; an open window shows 0.8 at once and after a relaunch.",
+				"config.yen holds `background-opacity = 0.80`; an open window shows 0.8 at once and after a relaunch.",
 		},
 	},
 	"EWS-appearance-padding": suites(
@@ -784,7 +784,7 @@ const WORKSPACE: Record<string, Ruling> = {
 		suites("SettingsShellControlsTests"),
 		sitting(
 			9,
-			"confirm Reset All Settings, and see each value it names back at its default",
+			"confirm Reset All Settings, and see the theme, the border, the login item and the microphone back at their defaults",
 		),
 	),
 	"EWS-reset-rollback": and(
@@ -861,8 +861,8 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-token-plan-limits": suites("TokenPlanUsageTests"),
 	"EWS-update-ui": and(
 		person(
-			12,
-			"press the update's button, and see its section, the capsule, the menu badge and the new version",
+			13,
+			"in the copy that calls itself 1.999, see the capsule and the menu badge, press Download and Restart to Update in its section, and see the new version",
 		),
 		"run scripts/manual/38-check-update-menu.sh",
 		`run ${SIGNING_CHECK}`,
