@@ -49,7 +49,6 @@ import {
 	ENGINE_STRUCTURE,
 	libraryStructure,
 } from "../scripts/rebuild/lib/candidate-root";
-import { sourceListFindings } from "../scripts/rebuild/lib/candidate-root-audit";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import {
 	editEntries,
@@ -846,25 +845,6 @@ describe("the host's expected Swift lists", () => {
 				`${UNIT}: the synchronized root holds no tracked file`,
 			);
 			expect(() => trackedSources(join(scratch, "none"))).toThrow();
-		});
-	});
-
-	describe("the candidate audit's compiled sources", () => {
-		const expected = [`${APP}/A.swift`, ASSET_SYMBOLS];
-		test("a source that is not expected is stale, and an expected one that no list holds is missing", () => {
-			const derived =
-				"host/dd/YEN.build/DerivedSources/GeneratedAssetSymbols.swift";
-			expect(
-				sourceListFindings([`src/${APP}/A.swift`, derived], expected),
-			).toEqual([]);
-			expect(
-				sourceListFindings([derived, `src/${APP}/B.swift`], expected).map(
-					(f) => `${f.where}: ${f.detail}`,
-				),
-			).toEqual([
-				`src/${APP}/B.swift: compiled, but git tracks no such source for a built target`,
-				`src/${APP}/A.swift: tracked for a built target, but not compiled`,
-			]);
 		});
 	});
 

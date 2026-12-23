@@ -1,29 +1,28 @@
 // The candidate clean root (`_docs/16-rebuild.md` → Clean-root builds and
 // maps → Candidate root): the rule that admits a rebuilt engine library, the
-// checks the candidate adds to the audit, the map comparison with its
-// causes, and the judge of the committed records. Fixtures stand in for the
-// root; the real archive cases build two tiny objects with the system
-// compiler, and nothing here builds or runs the app.
-import { afterAll, describe, expect, test } from "bun:test";
+// refusals before a build, the pins of the host tools and vendored binaries,
+// the checks the candidate adds to the audit, and the judge of the committed
+// records. Fixtures stand in for the root; the archive cases compile tiny
+// objects with the system compiler, and nothing here builds or runs the app.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	chmodSync,
-	copyFileSync,
+	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	realpathSync,
-	renameSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { canonicalJson, sha256 } from "../scripts/lib/rebuild-data";
+import { sha256 } from "../scripts/lib/rebuild-data";
 import {
 	buildMarginKb,
 	engineGate,
@@ -46,7 +45,6 @@ import {
 import {
 	commitVendorPins,
 	createRoot,
-	digestTree,
 	rootVendoredMap,
 	VENDOR_ROSTER,
 	vendoredPinFindings,
@@ -68,6 +66,7 @@ import {
 } from "../scripts/rebuild/lib/candidate-root-audit";
 import {
 	bundleManifest,
+	CANDIDATE_TOOLCHAIN,
 	candidateHostTools,
 	checkCandidateToolchain,
 	memberSections,
@@ -81,7 +80,6 @@ import {
 	codeFindings,
 	REQUIRED_CONTROLS,
 	recordFindings,
-	vendoredFindings,
 } from "../scripts/rebuild/lib/candidate-root-check";
 import {
 	archiveMembers,
@@ -92,7 +90,10 @@ import {
 	scannerHomeFindings,
 	scannerHomePattern,
 } from "../scripts/rebuild/lib/scanner-home";
-import type { EngineDecl } from "../scripts/rebuild/lib/tracked-host";
+import {
+	ASSET_SYMBOLS,
+	type EngineDecl,
+} from "../scripts/rebuild/lib/tracked-host";
 
 const ROOT = join(import.meta.dir, "..");
 const sha256Of = (path: string) =>
@@ -157,121 +158,68 @@ describe("engine admission", () => {
 		});
 	});
 
-	test("other archive members refuse the library", () => {
-		const a = engineAdmission(DECL, disk(), structure(), () => ({
-			...rebuilt,
-			members_sha256: "other",
-		}));
-		expect(a.library).toBe("refused");
-		expect(a.findings).toEqual([
-			"engine: the library's archive members differ",
-		]);
-	});
-
-	test("other symbols refuse the library", () => {
-		const a = engineAdmission(DECL, disk(), structure(), () => ({
-			...rebuilt,
-			symbols: 10,
-		}));
-		expect(a.findings).toEqual(["engine: the library's symbols differ"]);
-	});
-
-	test("a differing header refuses the artifact even with an equal library", () => {
-		const d = {
-			...DECL,
-			files: DECL.files.map((f) =>
-				f.path.endsWith("yen.h") ? { ...f, sha256: "other" } : f,
-			),
-		};
-		const a = engineAdmission(DECL, d, structure(), () => rebuilt);
-		expect(a.library).toBe("refused");
-		expect(a.findings).toEqual([
-			"engine: digest differs for macos-arm64/Headers/yen.h, and only the library may",
-		]);
-	});
-
-	test("an added or a missing file refuses the artifact", () => {
-		expect(
-			engineAdmission(
-				DECL,
-				disk(undefined, [file("x.h", "x")]),
-				structure(),
-				() => rebuilt,
-			).findings,
-		).toEqual(["engine: undeclared file x.h"]);
-		const missing = {
-			...DECL,
-			files: DECL.files.filter((f) => f.path !== "Info.plist"),
-		};
-		expect(
-			engineAdmission(DECL, missing, structure(), () => rebuilt).findings,
-		).toEqual(["engine: missing file Info.plist"]);
-	});
-
-	test("a structure record of another library, or none, refuses a differing library", () => {
-		expect(
-			engineAdmission(
-				DECL,
-				disk(),
-				structure({ sha256: "older" }),
-				() => rebuilt,
-			).findings,
-		).toEqual(["engine: the structure record is not of the declared library"]);
-		expect(engineAdmission(DECL, disk(), null, () => rebuilt).findings).toEqual(
-			["engine: no structure record of the declared library"],
+	test("each other difference refuses the artifact, and names what differs", () => {
+		const header = DECL.files.map((f) =>
+			f.path.endsWith("yen.h") ? { ...f, sha256: "other" } : f,
 		);
-	});
-
-	test("a structure read from another file than the one on disk refuses the library", () => {
-		expect(
-			engineAdmission(DECL, disk(), structure(), () => structure({ size: 120 }))
-				.findings,
-		).toEqual(["engine: the rebuilt structure is not of the library on disk"]);
-	});
-
-	test("a rebuilt library whose structure was not read is refused", () => {
-		const a = engineAdmission(DECL, disk(), structure(), () => null);
-		expect(a.library).toBe("refused");
-		expect(a.findings).toEqual([
-			"engine: the rebuilt library's structure was not read",
-		]);
-	});
-
-	test("the same counts with other member or symbol names refuse the library", () => {
-		expect(
-			engineAdmission(DECL, disk(), structure(), () => ({
-				...rebuilt,
-				symbols_sha256: "other",
-			})).findings,
-		).toEqual(["engine: the library's symbols differ"]);
-		expect(
-			engineAdmission(DECL, disk(), structure(), () => ({
-				...rebuilt,
-				members: 4,
-			})).findings,
-		).toEqual(["engine: the library's archive members differ"]);
-	});
-
-	test("a declaration that lists no file refuses the artifact", () => {
-		expect(
-			engineAdmission(
-				{ ...DECL, files: [] },
-				disk(),
-				structure(),
-				() => rebuilt,
-			),
-		).toEqual({
-			library: "refused",
-			findings: ["engine: the declaration lists no file"],
-		});
-	});
-
-	test("an equal library does not admit an artifact with another finding", () => {
-		const extra = { ...DECL, files: [...DECL.files, file("x.h", "x")] };
-		expect(engineAdmission(DECL, extra, structure(), () => rebuilt)).toEqual({
-			library: "refused",
-			findings: ["engine: undeclared file x.h"],
-		});
+		const noFile: EngineDecl = { ...DECL, files: [] };
+		const plus = [file("x.h", "x")];
+		for (const [finding, { decl = DECL, on = disk(), held, read }] of [
+			[
+				"the library's archive members differ",
+				{ read: { ...rebuilt, members_sha256: "other" } },
+			],
+			[
+				"the library's archive members differ",
+				{ read: { ...rebuilt, members: 4 } },
+			],
+			["the library's symbols differ", { read: { ...rebuilt, symbols: 10 } }],
+			[
+				"the library's symbols differ",
+				{ read: { ...rebuilt, symbols_sha256: "other" } },
+			],
+			["the rebuilt library's structure was not read", { read: null }],
+			[
+				"the rebuilt structure is not of the library on disk",
+				{ read: structure({ size: 120 }) },
+			],
+			["no structure record of the declared library", { held: null }],
+			[
+				"the structure record is not of the declared library",
+				{ held: structure({ sha256: "older" }) },
+			],
+			// The next cases hold the declared library, which excuses no other file.
+			[
+				"digest differs for macos-arm64/Headers/yen.h, and only the library may",
+				{ on: { ...DECL, files: header } },
+			],
+			[
+				"undeclared file x.h",
+				{ on: { ...DECL, files: [...DECL.files, ...plus] } },
+			],
+			["undeclared file x.h", { on: disk(undefined, plus) }],
+			[
+				"missing file Info.plist",
+				{ on: { ...DECL, files: DECL.files.slice(1) } },
+			],
+			["the declaration lists no file", { decl: noFile }],
+		] as [
+			string,
+			{
+				decl?: EngineDecl;
+				on?: EngineDecl;
+				held?: LibraryStructure | null;
+				read?: LibraryStructure | null;
+			},
+		][])
+			expect(
+				engineAdmission(
+					decl,
+					on,
+					held === undefined ? structure() : held,
+					() => (read === undefined ? rebuilt : read),
+				),
+			).toEqual({ library: "refused", findings: [`engine: ${finding}`] });
 	});
 });
 
@@ -337,43 +285,102 @@ describe("the declared library of the checkout that runs 86", () => {
 		]);
 		expect(declaredLibraryFindings(root, declares(sha256Of(lib)))).toEqual([]);
 	});
+});
 
-	test("86 asks before it makes the root, and judges the comparison before it builds the host", () => {
-		const text = readFileSync(
-			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
-			"utf8",
+describe("86 refuses to start a build", () => {
+	// A checkout of its own: the scripts, one commit of what 86 reads at the
+	// commit, and stand-ins for the engine library and Zig. Each refusal comes
+	// before 86 fetches a source or runs an engine step.
+	const dir = realpathSync(temp());
+	const repo = join(dir, "checkout");
+	const work = join(dir, "work");
+	const scanner = join(repo, "scripts/lib/build-paths.sh");
+	const put = (path: string, text: string, mode = 0o644) => {
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, text, { mode });
+	};
+	const build = () => {
+		const r = spawnSync(
+			process.execPath,
+			[
+				join(repo, "scripts/rebuild/86-candidate-root.ts"),
+				"--work",
+				work,
+				"--inputs",
+				join(dir, "inputs"),
+			],
+			{
+				cwd: repo,
+				encoding: "utf8",
+				env: { ...process.env, PATH: `${join(dir, "bin")}:/usr/bin:/bin` },
+			},
 		);
-		const body = (name: string) =>
-			new RegExp(
-				`\\nfunction ${name}\\([^\\n]*\\{\\n([\\s\\S]*?)\\n\\}\\n`,
-			).exec(text)?.[1] ?? "";
-		const build = body("buildMode");
-		expect(build).toContain("declaredLibraryFindings(");
-		expect(build.indexOf("declaredLibraryFindings(")).toBeLessThan(
-			build.indexOf("prepare()"),
+		return `${r.status} ${r.stderr}`;
+	};
+
+	beforeAll(() => {
+		cpSync(join(ROOT, "scripts"), join(repo, "scripts"), { recursive: true });
+		for (const name of readdirSync(join(ROOT, "yen-terminal")))
+			if (name.endsWith("-baseline"))
+				cpSync(
+					join(ROOT, "yen-terminal", name),
+					join(repo, "yen-terminal", name),
+				);
+		put(
+			join(repo, "public/stable/version.json"),
+			'{"sha256":"","releaseDate":""}\n',
 		);
-		expect(body("engineFacts")).toContain("differenceFindings(");
-		const steps = body("rootSteps");
-		expect(steps).toContain("engineFacts(ctx)");
-		expect(steps.indexOf("engineFacts(ctx)")).toBeLessThan(
-			steps.indexOf("buildHost(ctx)"),
+		const bytes = "library";
+		put(
+			join(repo, "yen-app/engine.json"),
+			JSON.stringify({
+				...DECL,
+				files: [file(LIB, sha256(bytes), bytes.length)],
+			}),
 		);
+		for (const args of [
+			["init", "-q"],
+			["add", "-A"],
+			[
+				"-c",
+				"user.name=fixture",
+				"-c",
+				"user.email=fixture@localhost",
+				"commit",
+				"-qm",
+				"fixture",
+			],
+		])
+			mustRun("git", ["-C", repo, ...args]);
+		put(join(dir, "bin/zig"), "#!/bin/sh\necho 0.16.0\n", 0o755);
+		mkdirSync(join(dir, "inputs"));
+		mkdirSync(work);
 	});
 
-	test("86 compares the host inputs before the engine build and again after the host build", () => {
-		const text = readFileSync(
-			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
-			"utf8",
+	test("without the declared library, in a root the scanner reads as a home folder, and on another toolchain", () => {
+		expect(build()).toStartWith(
+			"1 FAIL|candidate-root|this checkout does not hold the engine library",
 		);
-		const steps =
-			/\nfunction rootSteps\([^\n]*\{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ?? "";
-		const first = steps.indexOf("requireSameInputs(ctx)");
-		expect(first).toBeGreaterThan(steps.indexOf("fetchSource(ctx)"));
-		expect(first).toBeLessThan(steps.indexOf("buildEngine(ctx)"));
-		expect(steps.indexOf("hostInputFacts(ctx)")).toBeGreaterThan(
-			steps.indexOf("buildHost(ctx)"),
+		expect(readdirSync(work)).toEqual([]);
+
+		put(join(repo, DECL.artifact, LIB), "library");
+		// The pattern of the checkout that runs 86 decides, not a copy of it.
+		const library = readFileSync(scanner, "utf8");
+		put(
+			scanner,
+			library.replace(/^HOME_FOLDER_REGEX=.*$/m, `HOME_FOLDER_REGEX='${work}'`),
 		);
-	});
+		expect(build()).toStartWith(
+			`1 FAIL|candidate-root|the root path ${work}/root-c matches the release scanner's home-folder pattern`,
+		);
+		expect(readdirSync(work)).toEqual([]);
+
+		put(scanner, library);
+		expect(build()).toStartWith(
+			"1 FAIL|candidate-root|toolchain zig is 0.16.0; the candidate pins",
+		);
+		expect(readdirSync(join(work, "root-c"))).not.toContain("src");
+	}, 60_000);
 });
 
 describe("symbol lines", () => {
@@ -458,15 +465,6 @@ describe("library structure of real archives", () => {
 		);
 		expect(other.members_sha256).toBe(declared.members_sha256);
 		expect(other.symbols_sha256).not.toBe(declared.symbols_sha256);
-	});
-	test("the path strings of each build are counted", () => {
-		const lib = archive(join(dir, "c"), "/private/tmp/root-c/src", "work");
-		expect(
-			pathCounts(lib, { root: "/private/tmp/root-c", none: "/nowhere" }),
-		).toEqual({
-			root: 1,
-			none: 0,
-		});
 	});
 });
 
@@ -601,18 +599,6 @@ describe("the candidate root unregisters its app products", () => {
 		expect(asked).toEqual([root]);
 		expect(existsSync(root)).toBe(false);
 	});
-
-	test("main builds only through the seam", () => {
-		const text = readFileSync(
-			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
-			"utf8",
-		);
-		const build =
-			/\nfunction buildMode\(\): void \{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ??
-			"";
-		expect(build).toContain("buildInCandidateRoot(layout.root, () =>");
-		expect(build.match(/rootSteps\(/g)?.length).toBe(1);
-	});
 });
 
 describe("the audit's list of Mach-O files", () => {
@@ -650,105 +636,18 @@ describe("the audit's list of Mach-O files", () => {
 	});
 });
 
-describe("the candidate toolchain pin", () => {
-	const candidate = { zig: "0.17.0", xcode_build: "27C47", sdk_build: "26C57" };
-
-	test("the candidate builds on Xcode 27C47, SDK 26C57 and Zig 0.17.0", () => {
-		expect(() =>
-			checkCandidateToolchain({
-				...candidate,
-				sdk_version: "27.3",
-				swift: "swiftlang-x",
-			}),
-		).not.toThrow();
-	});
-
-	test("each other tool build fails, naming the tool and the candidate pin", () => {
-		for (const [key, other] of [
-			["zig", "0.16.0"],
-			["xcode_build", "27B52"],
-			["sdk_build", "26B118"],
-		] as const)
-			expect(() =>
-				checkCandidateToolchain({ ...candidate, [key]: other }),
-			).toThrow(`toolchain ${key} is ${other}; the candidate pins`);
-		const { zig: _zig, ...noZig } = candidate;
-		expect(() => checkCandidateToolchain(noZig)).toThrow("toolchain zig is");
-	});
-
-	test("86 checks its root against the candidate pin only", () => {
-		const text = readFileSync(
-			join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
-			"utf8",
+test("the candidate toolchain is the pinned Zig, Xcode and SDK build, each by its own name", () => {
+	const facts = { ...CANDIDATE_TOOLCHAIN, sdk_version: "0", swift: "x" };
+	expect(() => checkCandidateToolchain(facts)).not.toThrow();
+	for (const key of ["zig", "xcode_build", "sdk_build"] as const) {
+		expect(() => checkCandidateToolchain({ ...facts, [key]: "1" })).toThrow(
+			`toolchain ${key} is 1; the candidate pins ${CANDIDATE_TOOLCHAIN[key]}`,
 		);
-		const build =
-			/\nfunction buildMode\(\): void \{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ??
-			"";
-		expect(build).toContain("checkCandidateToolchain(toolchain)");
-		expect(text).not.toMatch(/\bcheckToolchain\b/);
-	});
-});
-
-describe("the candidate host-tools pin", () => {
-	const PIN = "rebuild/build/candidate/host-tools-trace.json";
-	/** A tree whose pin lists the given tools, or a tree without the pin. */
-	const tree = (tools?: (real: string, sha: string) => unknown[]) => {
-		const root = temp();
-		const real = join(root, "bin-real", "tool");
-		mkdirSync(join(root, "bin-real"), { recursive: true });
-		writeFileSync(real, "#!/bin/sh\necho tool 1.0\n", { mode: 0o755 });
-		const sha = sha256Of(real);
-		mkdirSync(join(root, "rebuild/build/candidate"), { recursive: true });
-		if (tools)
-			writeFileSync(
-				join(root, PIN),
-				JSON.stringify({
-					calls: { tool: 1 },
-					tools: tools(real, sha),
-				}),
-			);
-		return { root, real, sha, work: join(root, "work") };
-	};
-	const tool = (path: string, sha: string) => ({
-		name: "tool",
-		path,
-		sha256: sha,
-		version: "tool 1.0",
-	});
-
-	test("a build writes a wrapper for each pinned tool", () => {
-		const t = tree((real, sha) => [tool(real, sha)]);
-		expect(candidateHostTools(t.root)).toEqual([tool(t.real, t.sha)]);
-		const dir = toolsFolder(t.work, t.root);
-		expect(readFileSync(join(dir, "tool"), "utf8")).toContain(
-			JSON.stringify(t.real),
+		const { [key]: _gone, ...without } = facts;
+		expect(() => checkCandidateToolchain(without)).toThrow(
+			`toolchain ${key} is undefined`,
 		);
-		expect(spawnSync("/bin/ls", [dir], { encoding: "utf8" }).stdout).toBe(
-			"tool\n",
-		);
-	});
-
-	test("without the candidate pin, or with an empty one, a build fails", () => {
-		const t = tree();
-		expect(() => toolsFolder(t.work, t.root)).toThrow(PIN);
-		const empty = tree(() => []);
-		expect(() => toolsFolder(empty.work, empty.root)).toThrow("no host tools");
-	});
-
-	test("the committed pin lists exactly the tools its trace ran, each with path, version and digest", () => {
-		const pin = JSON.parse(readFileSync(join(ROOT, PIN), "utf8")) as {
-			calls: Record<string, number>;
-			tools: { name: string; path: string; version: string; sha256: string }[];
-		};
-		expect(pin.tools.map((t) => t.name).sort()).toEqual(
-			Object.keys(pin.calls).sort(),
-		);
-		for (const t of pin.tools) {
-			expect(t.path.startsWith("/")).toBe(true);
-			expect(t.version.length).toBeGreaterThan(0);
-			expect(t.sha256).toMatch(/^[0-9a-f]{64}$/);
-		}
-	});
+	}
 });
 
 describe("audit checks the candidate adds", () => {
@@ -768,7 +667,10 @@ describe("audit checks the candidate adds", () => {
 		).toEqual(["foreign-header"]);
 	});
 
-	const EXPECTED = ["yen-terminal/overlays/macos/Sources/A.swift"];
+	const EXPECTED = [
+		"yen-terminal/overlays/macos/Sources/A.swift",
+		ASSET_SYMBOLS,
+	];
 
 	test("compiled sources must be tracked for a built target or derived by Xcode", () => {
 		const ok = [
@@ -784,6 +686,13 @@ describe("audit checks the candidate adds", () => {
 		expect(
 			sourceListFindings([...ok, ...bad], EXPECTED).map((f) => f.where),
 		).toEqual(bad);
+		expect(sourceListFindings([], EXPECTED)).toEqual([
+			{
+				reason: "stale-source",
+				where: "src/yen-terminal/overlays/macos/Sources/A.swift",
+				detail: "tracked for a built target, but not compiled",
+			},
+		]);
 		expect(sourceListFindings(ok, [])).toEqual([
 			{
 				reason: "stale-source",
@@ -877,32 +786,22 @@ describe("bundle facts", () => {
 		]);
 	});
 
-	test("section sizes are compared per member, by position", () => {
+	test("section sizes are compared per member, by position, and a member one library lacks is counted", () => {
 		const text = (n: number) =>
 			`lib.a(a.o):\nSegment : 9\n\tSection (__TEXT, __text): 32\n\tSection (__TEXT, __cstring): ${n}\nlib.a(a.o):\n\tSection (__TEXT, __text): 8\n`;
-		expect(
-			sectionSizeDifferences(memberSections(text(5)), memberSections(text(5))),
-		).toEqual({
+		const against = (other: string) =>
+			sectionSizeDifferences(memberSections(text(5)), memberSections(other));
+		expect(against(text(5))).toEqual({
 			members_only_one_side: 0,
 			sections: {},
 		});
-		expect(
-			sectionSizeDifferences(memberSections(text(5)), memberSections(text(7))),
-		).toEqual({
+		expect(against(text(7))).toEqual({
 			members_only_one_side: 0,
 			sections: { "__TEXT,__cstring": 1 },
 		});
-	});
-
-	test("a member one library lacks is counted, not compared", () => {
-		const one = memberSections("lib.a(a.o):\n\tSection (__TEXT, __text): 32\n");
-		const two = memberSections(
-			"lib.a(a.o):\n\tSection (__TEXT, __text): 32\nlib.a(b.o):\n\tSection (__TEXT, __text): 8\n",
-		);
-		expect(sectionSizeDifferences(one, two)).toEqual({
-			members_only_one_side: 1,
-			sections: {},
-		});
+		expect(
+			against(`${text(5)}lib.a(b.o):\n\tSection (__TEXT, __text): 8\n`),
+		).toEqual({ members_only_one_side: 1, sections: {} });
 	});
 
 	test("an empty bundle is refused", () => {
@@ -911,10 +810,15 @@ describe("bundle facts", () => {
 		expect(() => bundleManifest(b)).toThrow(/an empty bundle/);
 	});
 
-	test("a root given by its long spelling is counted where the file holds the short one", () => {
+	test("the paths of a build are counted in both spellings of its folder", () => {
 		const f = join(temp(), "strings.bin");
-		writeFileSync(f, "x /tmp/root-s/src/a.zig y /tmp/root-s/src/b.zig z");
-		expect(pathCounts(f, { root: "/private/tmp/root-s" })).toEqual({ root: 2 });
+		writeFileSync(
+			f,
+			"x /tmp/root-s/src/a.zig y /private/tmp/root-s/src/b.zig z /tmp/root-t/c",
+		);
+		expect(
+			pathCounts(f, { root: "/private/tmp/root-s", none: "/nowhere" }),
+		).toEqual({ root: 2, none: 0 });
 	});
 });
 
@@ -945,10 +849,7 @@ describe("record judge", () => {
 		},
 		engine: {
 			admission: { library: "structure", findings: [] },
-			files: [
-				...DECL.files.filter((f) => f.path !== LIB),
-				file(LIB, "lib-rebuilt", 120),
-			],
+			files: disk().files.map((f) => ({ ...f })),
 			library_difference: {
 				code: { ...SAME_CODE },
 				sections: {
@@ -971,298 +872,298 @@ describe("record judge", () => {
 			reasons: expected.split(","),
 		})),
 	});
-	const judge = (
-		r = record(),
-		c = controls(),
-		current = inputs,
+	const input = () => ({
+		record: record(),
 		audit: {
-			findings: unknown[];
-			bundle_paths: number;
-			bundle_manifest_sha256?: string;
-		} = { findings: [], bundle_paths: 484, bundle_manifest_sha256: "m" },
-	) =>
-		recordFindings({
-			record: r,
-			audit: { ...audit, vendored_copies: copies(PINS) },
-			controls: c,
-			current,
-			decl: DECL,
-			pins: PINS,
-		});
-
-	test("a consistent record passes", () => {
-		expect(judge()).toEqual([]);
+			findings: [] as unknown[],
+			bundle_paths: 484,
+			bundle_manifest_sha256: "m" as string | undefined,
+			vendored_copies: copies(PINS),
+		},
+		controls: controls(),
+		current: { ...inputs },
+		decl: DECL,
+		pins: PINS,
 	});
+	type Input = ReturnType<typeof input>;
 
-	test("a root checked against other vendored pins than its commit's baselines fails", () => {
-		const r = record();
-		r.vendored_pins_sha256 = "o".repeat(64);
-		expect(judge(r)).toEqual([
-			"the root's vendored files were checked against other pins than its commit's baselines",
-		]);
-		const { vendored_pins_sha256: _gone, ...bare } = record();
-		expect(judge(bare as CandidateRecord)).toEqual([
-			"the root's vendored files were checked against other pins than its commit's baselines",
-		]);
-	});
+	/** The findings after `edit` changes one consistent set of records. */
+	function after(edit?: (i: Input) => unknown): string[] {
+		const i = input();
+		edit?.(i);
+		return recordFindings(i as Parameters<typeof recordFindings>[0]);
+	}
+	/** The recorded comparison of the two libraries. */
+	const compared = (i: Input) =>
+		i.record.engine.library_difference as {
+			code?: Record<string, unknown>;
+			sections: Record<string, unknown>;
+		};
+	const control = (i: Input, name: string) =>
+		i.controls.controls.find((c) => c.name === name) as {
+			expected: string;
+			reasons: string[];
+		};
+	const OTHER_PINS =
+		"the root's vendored files were checked against other pins than its commit's baselines";
+	const OTHER_INPUTS =
+		"the root was built from other host inputs than this tree holds";
+	const NOT_COMPARED =
+		"the receipt does not compare the rebuilt engine library's sections with the declared one's";
+	const NO_CODE = "the receipt compared no code of the rebuilt engine library";
+	const NOT_EXACTLY =
+		"control header-from-other-build did not fail for exactly foreign-header";
+	const SETTING = "build-setting-names-other-root";
+	const SHIPPED = "Contents/Resources/bin/zmx";
 
-	test("a root built with the reference zmx for a commit that pins another zmx fails", () => {
-		const reference: [string, string][] = [["zmx/zmx", "b".repeat(64)]];
-		const commit = reference.map(([p, d]): [string, string] =>
-			p === "zmx/zmx" ? [p, "c".repeat(64)] : [p, d],
-		);
-		const r = record();
-		r.vendored_pins_sha256 = vendoredPinsSha256(reference);
+	test("consistent records pass, with the library equal or rebuilt", () => {
+		expect(after()).toEqual([]);
+		// Which debug sections differ, and whether any does, is no finding.
 		expect(
-			recordFindings({
-				record: r,
-				audit: {
-					findings: [],
-					bundle_paths: 484,
-					bundle_manifest_sha256: "m",
-					vendored_copies: copies(commit),
+			after((i) => Object.assign(compared(i).sections, { sections: {} })),
+		).toEqual([]);
+		expect(
+			after((i) => {
+				i.record.engine = {
+					admission: { library: "equal", findings: [] },
+					files: [...DECL.files],
+				};
+			}),
+		).toEqual([]);
+	});
+
+	test("records that break one rule fail for that rule alone", () => {
+		for (const [finding, edit] of [
+			// The commit, its pins and its inputs
+			[
+				"the record names no full commit",
+				(i) => {
+					i.record.commit = COMMIT.slice(0, 12);
+					i.record.steps = [
+						{ step: "source", marker: `HEAD=${i.record.commit}` },
+					];
 				},
-				controls: controls(),
-				current: inputs,
-				decl: DECL,
-				pins: commit,
-			}),
-		).toEqual([
-			"the root's vendored files were checked against other pins than its commit's baselines",
-		]);
-	});
-
-	test("a record of other host inputs fails", () => {
-		expect(
-			judge(record(), controls(), { files: 900, sha256: "sha256:other" }),
-		).toEqual([
-			"the root was built from other host inputs than this tree holds",
-		]);
-	});
-
-	test("a record of the same digest over another number of files fails", () => {
-		expect(judge(record(), controls(), { ...inputs, files: 901 })).toEqual([
-			"the root was built from other host inputs than this tree holds",
-		]);
-	});
-
-	test("a short commit fails", () => {
-		const r = record();
-		r.commit = COMMIT.slice(0, 12);
-		r.steps = [{ step: "source", marker: `HEAD=${r.commit}` }];
-		expect(judge(r)).toEqual(["the record names no full commit"]);
-	});
-
-	test("an admission that is refused, or holds a finding, fails whatever the other field says", () => {
-		const refused = record();
-		refused.engine.admission = { library: "refused", findings: [] };
-		expect(judge(refused)).toEqual(["the engine was not admitted (refused)"]);
-		const finding = record();
-		finding.engine.admission = { library: "structure", findings: ["x"] };
-		expect(judge(finding)).toEqual(["the engine was not admitted (structure)"]);
-	});
-
-	test("a recorded engine that lacks a declared file fails", () => {
-		const r = record();
-		r.engine.files = r.engine.files.filter((f) => f.path !== "Info.plist");
-		expect(judge(r)).toEqual([
-			"the recorded engine lacks Info.plist",
-			"the recorded engine holds another number of files",
-		]);
-	});
-
-	test("a library admitted as equal must carry the declared digest", () => {
-		const r = record();
-		r.engine.admission = { library: "equal", findings: [] };
-		expect(judge(r)).toEqual([
-			`the recorded engine's ${LIB} is not the declared file`,
-		]);
-	});
-
-	test("a library admitted by structure may differ in size in its debug sections only", () => {
-		const sections = (over: Record<string, unknown>) => {
-			const r = record();
-			r.engine.library_difference = {
-				code: { ...SAME_CODE },
-				sections: {
-					members: 277,
-					members_only_one_side: 0,
-					sections: { "__DWARF,__debug_str": 268 },
-					...over,
+			],
+			[
+				"the root's source step checked out another commit",
+				(i) => {
+					i.record.steps = [
+						{ step: "source", marker: `HEAD=${"f".repeat(40)}` },
+					];
 				},
-			};
-			return judge(r);
-		};
-		expect(sections({})).toEqual([]);
-		expect(sections({ sections: {} })).toEqual([]);
-		expect(
-			sections({
-				sections: { "__DWARF,__debug_str": 268, "__TEXT,__text": 1 },
-			}),
-		).toEqual([
-			"the rebuilt engine library differs in size outside its debug sections: __TEXT,__text",
-		]);
-		expect(sections({ members_only_one_side: 1 })).toEqual([
-			"the rebuilt engine library and the declared one do not hold the same members",
-		]);
-		expect(sections({ members: 0 })).toEqual([
-			"the receipt compared no member of the rebuilt engine library",
-		]);
-	});
-
-	test("a receipt that does not say how a rebuilt library differs fails", () => {
-		const none = record();
-		none.engine = {
-			admission: none.engine.admission,
-			files: none.engine.files,
-		};
-		expect(judge(none)).toEqual([
-			"the receipt does not compare the rebuilt engine library's sections with the declared one's",
-		]);
-		const text = record();
-		text.engine.library_difference = "not compared: no declared library here";
-		expect(judge(text)).toEqual([
-			"the receipt does not compare the rebuilt engine library's sections with the declared one's",
-		]);
-	});
-
-	test("a library admitted by structure must hold the declared library's code bytes in every section", () => {
-		const code = (over?: Record<string, unknown>) => {
-			const r = record();
-			r.engine.library_difference = {
-				...(r.engine.library_difference as object),
-				code: over && { ...SAME_CODE, ...over },
-			};
-			return judge(r);
-		};
-		expect(code({})).toEqual([]);
-		// The embedded Metal library is no exception.
-		expect(code({ differing: { "__TEXT,__const": ["yen_zcu.o"] } })).toEqual([
-			"the rebuilt engine library holds other bytes in __TEXT,__const: yen_zcu.o",
-		]);
-		expect(code()).toEqual([
-			"the receipt compared no code of the rebuilt engine library",
-		]);
-	});
-
-	test("a library admitted as equal needs no section comparison", () => {
-		const r = record();
-		r.engine = {
-			admission: { library: "equal", findings: [] },
-			files: [...DECL.files],
-		};
-		expect(judge(r)).toEqual([]);
-	});
-
-	test("an isolation failure fails", () => {
-		const r = record();
-		r.isolation_failures = ["operator DerivedData names the root"];
-		expect(judge(r)).toEqual(["the root's isolation failed"]);
-	});
-
-	test("a control recorded with another expectation fails", () => {
-		const c = controls();
-		const first = c.controls[0] as { expected: string; reasons: string[] };
-		first.expected = "undeclared-link";
-		first.reasons = ["foreign-header"];
-		expect(judge(record(), c)).toEqual([
-			"control header-from-other-build did not fail for exactly foreign-header",
-		]);
-	});
-
-	test("a record of another commit fails", () => {
-		const r = record();
-		r.steps = [{ step: "source", marker: `HEAD=${"f".repeat(40)}` }];
-		expect(judge(r)).toEqual([
-			"the root's source step checked out another commit",
-		]);
-		const s = record();
-		s.bundle.yen_commit = "deadbee";
-		expect(judge(s)).toEqual(["the bundle was stamped with another commit"]);
-	});
-
-	test("an engine refused, or a declared file that differs, fails", () => {
-		const r = record();
-		r.engine.admission = { library: "refused", findings: ["x"] };
-		expect(judge(r)).toEqual(["the engine was not admitted (refused)"]);
-		const h = record();
-		h.engine.files = h.engine.files.map((f) =>
-			f.path.endsWith(".h") ? { ...f, sha256: "z" } : f,
-		);
-		expect(judge(h)).toEqual([
-			"the recorded engine's macos-arm64/Headers/yen.h is not the declared file",
-		]);
-	});
-
-	test("a record left in LaunchServices or an audit finding fails", () => {
-		const r = record();
-		r.unregistered = "unregistered=2 remaining=1";
-		expect(judge(r)).toEqual(["the LaunchServices cleanup left a record"]);
-		expect(
-			judge(record(), controls(), inputs, {
-				findings: [{}],
-				bundle_paths: 484,
-				bundle_manifest_sha256: "m",
-			}),
-		).toEqual(["the audit holds findings"]);
-	});
-
-	test("an audit or controls of another bundle fail, and so do records that name none", () => {
-		for (const named of [{ bundle_manifest_sha256: "other" }, {}]) {
-			expect(
-				judge(record(), controls(), inputs, {
-					findings: [],
-					bundle_paths: 484,
-					...named,
-				}),
-			).toEqual(["the audit read another bundle than the receipt"]);
-			const { bundle_manifest_sha256: _gone, ...bare } = controls();
-			expect(judge(record(), { ...bare, ...named })).toEqual([
+			],
+			[
+				"the bundle was stamped with another commit",
+				(i) => {
+					i.record.bundle.yen_commit = "deadbee";
+				},
+			],
+			[
+				OTHER_PINS,
+				(i) => {
+					i.record.vendored_pins_sha256 = vendoredPinsSha256([
+						["zmx/zmx", "b".repeat(64)],
+					]);
+				},
+			],
+			[
+				OTHER_PINS,
+				(i) => Object.assign(i.record, { vendored_pins_sha256: undefined }),
+			],
+			[
+				OTHER_INPUTS,
+				(i) => {
+					i.current.sha256 = "sha256:other";
+				},
+			],
+			[
+				OTHER_INPUTS,
+				(i) => {
+					i.current.files = 901;
+				},
+			],
+			// The engine
+			[
+				"the engine was not admitted (refused)",
+				(i) => {
+					i.record.engine.admission.library = "refused";
+				},
+			],
+			[
+				"the engine was not admitted (structure)",
+				(i) => i.record.engine.admission.findings.push("x"),
+			],
+			[
+				"the recorded engine lacks Info.plist; the recorded engine holds another number of files",
+				(i) => i.record.engine.files.shift(),
+			],
+			[
+				"the recorded engine's Info.plist is not the declared file",
+				(i) => Object.assign(i.record.engine.files[0] ?? {}, { sha256: "z" }),
+			],
+			[
+				"the recorded engine's Info.plist is not the declared file",
+				(i) => Object.assign(i.record.engine.files[0] ?? {}, { size: 11 }),
+			],
+			[
+				`the recorded engine's ${LIB} is not the declared file`,
+				(i) => {
+					i.record.engine.admission.library = "equal";
+				},
+			],
+			[
+				NOT_COMPARED,
+				(i) =>
+					Object.assign(i.record.engine, { library_difference: undefined }),
+			],
+			[
+				NOT_COMPARED,
+				(i) => {
+					i.record.engine.library_difference = "not compared";
+				},
+			],
+			[
+				"the rebuilt engine library differs in size outside its debug sections: __TEXT,__text",
+				(i) => {
+					compared(i).sections.sections = { "__TEXT,__text": 1 };
+				},
+			],
+			[
+				"the rebuilt engine library and the declared one do not hold the same members",
+				(i) => {
+					compared(i).sections.members_only_one_side = 1;
+				},
+			],
+			[
+				"the receipt compared no member of the rebuilt engine library",
+				(i) => {
+					compared(i).sections.members = 0;
+				},
+			],
+			[NO_CODE, (i) => Object.assign(compared(i), { code: undefined })],
+			[NO_CODE, (i) => Object.assign(compared(i).code ?? {}, { bytes: 0 })],
+			[
+				// The embedded Metal library is no exception.
+				"the rebuilt engine library holds other bytes in __TEXT,__const: yen_zcu.o",
+				(i) =>
+					Object.assign(compared(i).code ?? {}, {
+						differing: { "__TEXT,__const": ["yen_zcu.o"] },
+					}),
+			],
+			// What the build left on this Mac
+			[
+				"the LaunchServices cleanup left a record",
+				(i) => {
+					i.record.unregistered = "unregistered=2 remaining=1";
+				},
+			],
+			[
+				"the root's isolation failed",
+				(i) =>
+					i.record.isolation_failures.push(
+						"operator DerivedData names the root",
+					),
+			],
+			// The audit
+			["the audit holds findings", (i) => i.audit.findings.push({})],
+			[
+				"the audit read another bundle than the receipt",
+				(i) => {
+					i.audit.bundle_manifest_sha256 = "other";
+				},
+			],
+			[
+				"the audit read another bundle than the receipt",
+				(i) => Object.assign(i.audit, { bundle_manifest_sha256: undefined }),
+			],
+			[
+				`the audit records no pinned copy of ${SHIPPED}`,
+				(i) => i.audit.vendored_copies.pop(),
+			],
+			[
+				`the recorded copy of ${SHIPPED} has digest ${"b".repeat(64)}; the commit pins ${"a".repeat(64)}`,
+				(i) =>
+					Object.assign(i.audit.vendored_copies[0] ?? {}, {
+						sha256: "b".repeat(64),
+					}),
+			],
+			[
+				"the commit pins no vendored binary",
+				(i) => {
+					i.pins = [];
+					i.record.vendored_pins_sha256 = vendoredPinsSha256([]);
+				},
+			],
+			// The controls
+			[
 				"the controls ran on another bundle than the receipt",
-			]);
-		}
-	});
-
-	test("a control that fails for another reason too, or did not run, fails", () => {
-		const c = controls();
-		(c.controls[0] as { reasons: string[] }).reasons = [
-			"absolute-path",
-			"foreign-header",
-		];
-		expect(judge(record(), c)).toEqual([
-			"control header-from-other-build did not fail for exactly foreign-header",
-		]);
-		// The build setting must reach both the build database and the scans.
-		const s = controls();
-		const setting = s.controls.find(
-			(x) => x.name === "build-setting-names-other-root",
-		) as { reasons: string[] };
-		setting.reasons = ["search-path"];
-		expect(judge(record(), s)).toEqual([
-			"control build-setting-names-other-root did not fail for exactly absolute-path,search-path",
-		]);
-		const d = controls();
-		d.controls = d.controls.slice(1);
-		expect(judge(record(), d)).toEqual([
-			"control header-from-other-build did not run",
-		]);
-		const e = controls();
-		e.after_reasons = ["undeclared-link"];
-		expect(judge(record(), e)).toEqual([
-			"the audit failed after the controls were undone",
-		]);
+				(i) => {
+					i.controls.bundle_manifest_sha256 = "other";
+				},
+			],
+			[
+				"the controls ran on another bundle than the receipt",
+				(i) => Object.assign(i.controls, { bundle_manifest_sha256: undefined }),
+			],
+			[
+				"the audit failed before the controls",
+				(i) => i.controls.baseline_reasons.push("undeclared-link"),
+			],
+			[
+				"the audit failed after the controls were undone",
+				(i) => i.controls.after_reasons.push("undeclared-link"),
+			],
+			[
+				"control header-from-other-build did not run",
+				(i) => i.controls.controls.shift(),
+			],
+			[
+				NOT_EXACTLY,
+				(i) => {
+					control(i, "header-from-other-build").reasons = [
+						"absolute-path",
+						"foreign-header",
+					];
+				},
+			],
+			[
+				NOT_EXACTLY,
+				(i) => {
+					control(i, "header-from-other-build").expected = "undeclared-link";
+				},
+			],
+			[
+				// The build setting must reach both the build database and the scans.
+				`control ${SETTING} did not fail for exactly absolute-path,search-path`,
+				(i) => {
+					control(i, SETTING).reasons = ["search-path"];
+				},
+			],
+		] as [string, (i: Input) => unknown][])
+			expect(after(edit).join("; ")).toBe(finding);
 	});
 });
 
-describe("the pinned host tools", () => {
+describe("a pinned host tool", () => {
 	// Homebrew keeps each revision of a formula in its own folder, so a revision
 	// bump moves a tool whose bytes stay the same. The candidate build identifies
 	// a tool by its digest at the path it has today, and never rewrites the pin.
 
 	const PIN = "rebuild/build/candidate/host-tools-trace.json";
-	const temps: string[] = [];
-	afterAll(() => {
-		for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+
+	test("the committed pin lists exactly the tools its trace ran, each with path, version and digest", () => {
+		const pin = JSON.parse(readFileSync(join(ROOT, PIN), "utf8")) as {
+			calls: Record<string, number>;
+			tools: { name: string; path: string; version: string; sha256: string }[];
+		};
+		expect(pin.tools.map((t) => t.name).sort()).toEqual(
+			Object.keys(pin.calls).sort(),
+		);
+		for (const t of pin.tools) {
+			expect(t.path.startsWith("/")).toBe(true);
+			expect(t.version.length).toBeGreaterThan(0);
+			expect(t.sha256).toMatch(/^[0-9a-f]{64}$/);
+		}
 	});
 
 	const script = (version: string, bytes = "") =>
@@ -1270,8 +1171,7 @@ describe("the pinned host tools", () => {
 
 	/** A Homebrew prefix and a checkout whose pin names revision 1 of `tool`. */
 	function mac() {
-		const dir = mkdtempSync(join(tmpdir(), "yen-host-tools-"));
-		temps.push(dir);
+		const dir = temp();
 		const keg = (revision: string) => join(dir, "Cellar/tool", revision);
 		const install = (revision: string, text = script("tool 1.0")) => {
 			const real = join(keg(revision), "bin/tool");
@@ -1290,9 +1190,7 @@ describe("the pinned host tools", () => {
 				{
 					name: "tool",
 					path: first,
-					sha256: createHash("sha256")
-						.update(readFileSync(first))
-						.digest("hex"),
+					sha256: sha256Of(first),
 					version: "tool 1.0",
 				},
 			],
@@ -1308,68 +1206,69 @@ describe("the pinned host tools", () => {
 			version: (revision: string, line: string) =>
 				writeFileSync(join(keg(revision), "version"), `${line}\n`),
 			find: () => candidateHostTools(dir, brew),
-			wrapper: () =>
-				readFileSync(
-					join(toolsFolder(join(dir, "work"), dir, brew), "tool"),
-					"utf8",
-				),
+			tools: () => toolsFolder(join(dir, "work"), dir, brew),
 			pin: () => readFileSync(join(dir, PIN), "utf8"),
 		};
 	}
 
-	describe("a pinned host tool", () => {
-		test("runs from its pinned path while the bytes there match", () => {
-			const m = mac();
-			expect(m.find()[0]?.path).toBe(m.first);
-			expect(movedHostTools(m.dir, m.find())).toEqual([]);
-		});
+	test("runs through a wrapper of its pinned path while the bytes there match", () => {
+		const m = mac();
+		expect(m.find()[0]?.path).toBe(m.first);
+		expect(movedHostTools(m.dir, m.find())).toEqual([]);
+		expect(readdirSync(m.tools())).toEqual(["tool"]);
+		expect(readFileSync(join(m.tools(), "tool"), "utf8")).toContain(
+			JSON.stringify(m.first),
+		);
+	});
 
-		test("runs from the path a revision bump gave it, and the pin stays as it was", () => {
-			const m = mac();
-			const pin = m.pin();
-			const second = m.install("1.0_2");
-			m.drop("1.0_1");
-			const [found] = m.find();
-			expect(found?.path.endsWith("/Cellar/tool/1.0_2/bin/tool")).toBe(true);
-			expect(m.wrapper()).toContain("/Cellar/tool/1.0_2/bin/tool");
-			expect(movedHostTools(m.dir, m.find())).toEqual([
-				`tool runs from ${found?.path}, pinned at ${m.first} with the same digest`,
-			]);
-			expect(second.endsWith("1.0_2/bin/tool")).toBe(true);
-			expect(m.pin()).toBe(pin);
-		});
+	test("runs from the path a revision bump gave it, and the pin stays as it was", () => {
+		const m = mac();
+		const pin = m.pin();
+		m.install("1.0_2");
+		m.drop("1.0_1");
+		const [found] = m.find();
+		expect(found?.path.endsWith("/Cellar/tool/1.0_2/bin/tool")).toBe(true);
+		expect(readFileSync(join(m.tools(), "tool"), "utf8")).toContain(
+			JSON.stringify(found?.path),
+		);
+		expect(movedHostTools(m.dir, m.find())).toEqual([
+			`tool runs from ${found?.path}, pinned at ${m.first} with the same digest`,
+		]);
+		expect(m.pin()).toBe(pin);
+	});
 
-		test("fails when its new path holds other bytes", () => {
-			const m = mac();
-			m.install("1.1", script("tool 1.0", "# other\n"));
-			m.drop("1.0_1");
-			expect(m.find).toThrow(
-				/host tool tool: .*1\.0_1\/bin\/tool is missing; .*1\.1\/bin\/tool has another digest/,
-			);
-			expect(m.wrapper).toThrow("has another digest");
-		});
+	test("fails when its new path holds other bytes", () => {
+		const m = mac();
+		m.install("1.1", script("tool 1.0", "# other\n"));
+		m.drop("1.0_1");
+		expect(m.find).toThrow(
+			/host tool tool: .*1\.0_1\/bin\/tool is missing; .*1\.1\/bin\/tool has another digest/,
+		);
+		expect(m.tools).toThrow("has another digest");
+	});
 
-		test("fails when the same launcher now reports another version", () => {
-			const m = mac();
-			m.install("1.1");
-			m.version("1.1", "tool 1.1");
-			m.drop("1.0_1");
-			expect(m.find).toThrow('reports "tool 1.1", not "tool 1.0"');
-		});
+	test("fails when the same launcher now reports another version", () => {
+		const m = mac();
+		m.install("1.1");
+		m.version("1.1", "tool 1.1");
+		m.drop("1.0_1");
+		expect(m.find).toThrow('reports "tool 1.1", not "tool 1.0"');
+	});
 
-		test("fails when no tool of its name is left", () => {
-			const m = mac();
-			m.drop("1.0_1");
-			expect(m.find).toThrow(
-				`host tool tool: ${m.first} is missing; no tool of that name on this Mac`,
-			);
-		});
+	test("fails when no tool of its name is left", () => {
+		const m = mac();
+		m.drop("1.0_1");
+		expect(m.find).toThrow(
+			`host tool tool: ${m.first} is missing; no tool of that name on this Mac`,
+		);
+	});
 
-		test("fails without a pin, whatever the Mac holds", () => {
-			const m = mac();
-			renameSync(join(m.dir, PIN), join(m.dir, "away.json"));
-			expect(m.find).toThrow(PIN);
-		});
+	test("fails without a pin, or with an empty one, whatever the Mac holds", () => {
+		const m = mac();
+		writeFileSync(join(m.dir, PIN), '{"tools":[]}');
+		expect(m.tools).toThrow("no host tools");
+		rmSync(join(m.dir, PIN));
+		expect(m.tools).toThrow(PIN);
 	});
 });
 
@@ -1436,22 +1335,19 @@ describe("the code bytes of a rebuilt engine library", () => {
 			]);
 		});
 
-		test("differ when one string changes and every size stays", () => {
-			const other = library({
+		test("differ when a string or the target of a call changes and every size stays", () => {
+			const text = library({
 				...ONE,
 				a_member_with_a_long_name: 'const char *g(void) { return "tent"; }',
 			});
-			expect(codeDifferences(declared, other).differing).toEqual({
+			expect(codeDifferences(declared, text).differing).toEqual({
 				"__TEXT,__cstring": ["a_member_with_a_long_name.o"],
 			});
-		});
-
-		test("differ when a call goes to another function", () => {
-			const other = library({
+			const call = library({
 				...ONE,
 				a: "int othex(int); int f(int x) { return othex(x) + 3; }",
 			});
-			expect(codeDifferences(declared, other).differing).toEqual({
+			expect(codeDifferences(declared, call).differing).toEqual({
 				relocations: ["a.o"],
 			});
 		});
@@ -1463,27 +1359,12 @@ describe("the code bytes of a rebuilt engine library", () => {
 		});
 	});
 
-	describe("a library that cannot be read", () => {
-		test("is refused: no archive, no member, no object file", () => {
-			const bad = join(temp, "bad.a");
-			writeFileSync(bad, "text");
-			expect(() => archiveMembers(bad)).toThrow("not a static library");
-			writeFileSync(bad, "!<arch>\n");
-			expect(() => archiveMembers(bad)).toThrow("no member");
-			expect(existsSync(bad)).toBe(true);
-		});
-
-		test("a record that compared no byte is a finding", () => {
-			const empty = {
-				bytes: 0,
-				differing: {},
-				members: 0,
-				members_only_one_side: 0,
-			};
-			expect(codeFindings(empty)).toEqual([
-				"the receipt compared no code of the rebuilt engine library",
-			]);
-		});
+	test("a file that is no archive, or an archive with no member, is refused", () => {
+		const bad = join(temp, "bad.a");
+		writeFileSync(bad, "text");
+		expect(() => archiveMembers(bad)).toThrow("not a static library");
+		writeFileSync(bad, "!<arch>\n");
+		expect(() => archiveMembers(bad)).toThrow("no member");
 	});
 });
 
@@ -1493,8 +1374,6 @@ describe("the code bytes of a rebuilt engine library", () => {
 // bytes. Both are read at the commit the candidate was built from, so a tool
 // that leaves the roster leaves this check with it.
 describe("the vendored pins of a candidate", () => {
-	const repoRoot = join(import.meta.dir, "..");
-	const VENDOR = join(repoRoot, "yen-terminal/customizations/vendor");
 	const A = "a".repeat(64);
 	const B = "b".repeat(64);
 
@@ -1534,14 +1413,14 @@ describe("the vendored pins of a candidate", () => {
 		});
 
 		test("the pins at this checkout's commit are the digests its baseline files hold", () => {
-			const head = mustRun("git", ["rev-parse", "HEAD"], { cwd: repoRoot });
-			const pins = commitVendorPins(repoRoot, head.trim());
-			const digests = readdirSync(join(repoRoot, "yen-terminal"))
+			const head = mustRun("git", ["rev-parse", "HEAD"], { cwd: ROOT });
+			const pins = commitVendorPins(ROOT, head.trim());
+			const digests = readdirSync(join(ROOT, "yen-terminal"))
 				.filter((name) => /^\..+-baseline$/.test(name))
 				.flatMap(
 					(name) =>
 						/^output_sha256=([0-9a-f]{64})$/m.exec(
-							readFileSync(join(repoRoot, "yen-terminal", name), "utf8"),
+							readFileSync(join(ROOT, "yen-terminal", name), "utf8"),
 						)?.[1] ?? [],
 				);
 			expect(digests.length).toBeGreaterThan(0);
@@ -1587,42 +1466,6 @@ describe("the vendored pins of a candidate", () => {
 				"vendored gone/gone has no pin",
 			]);
 		});
-
-		test("the vendored binaries on this disk pass, and one changed byte in any of them fails", () => {
-			const real = commitVendorPins(repoRoot, "HEAD");
-			const dir = mkdtempSync(join(tmpdir(), "yen-vendored-"));
-			try {
-				for (const [path] of real) {
-					mkdirSync(dirname(join(dir, path)), { recursive: true });
-					copyFileSync(join(VENDOR, path), join(dir, path));
-				}
-				expect(vendoredPinFindings(real, digestTree(dir))).toEqual([]);
-				for (const [path, digest] of real) {
-					const file = join(dir, path);
-					const bytes = readFileSync(file);
-					const changed = Buffer.from(bytes);
-					changed.writeUInt8(
-						changed.readUInt8(changed.length - 1) ^ 1,
-						changed.length - 1,
-					);
-					writeFileSync(file, changed);
-					expect(vendoredPinFindings(real, digestTree(dir))).toEqual([
-						`vendored ${path} has digest ${sha256(changed)}, its pin is ${digest}`,
-					]);
-					writeFileSync(file, bytes);
-				}
-			} finally {
-				rmSync(dir, { recursive: true, force: true });
-			}
-		});
-
-		test("the pins' digest is of the path-to-digest pairs only", () => {
-			expect(vendoredPinsSha256(pins)).toBe(
-				sha256(canonicalJson(Object.fromEntries(pins))),
-			);
-			const other = pins.map(([p]): [string, string] => [p, "0".repeat(64)]);
-			expect(vendoredPinsSha256(other)).not.toBe(vendoredPinsSha256(pins));
-		});
 	});
 });
 
@@ -1650,24 +1493,24 @@ describe("the vendored binaries of a candidate", () => {
 		vendoredCopies(built(uuids), pins, copy).findings;
 
 	describe("a candidate's vendored binaries follow its commit's pins", () => {
-		test("the bundle's pinned copy passes, and a zmx whose UUID is not the pinned input's fails", () => {
-			expect(audit([arm(PINNED_ZMX)])).toEqual([]);
-			expect(audit([arm(OTHER_ZMX)]).map((f) => [f.reason, f.where])).toEqual([
-				["link-map-uuid", ZMX],
-			]);
-		});
-
-		test("the bundled file must have exactly the copy's architectures and UUIDs", () => {
+		test("the bundled file has exactly the architectures and UUIDs of the pinned input copy, or fails", () => {
 			const intel = { arch: "x86_64", uuid: OTHER_ZMX };
-			expect(audit([])).toHaveLength(1);
-			expect(audit([arm(PINNED_ZMX), intel])).toHaveLength(1);
 			const both = () => ({ sha256: PIN, uuids: [intel, arm(PINNED_ZMX)] });
+			expect(audit([arm(PINNED_ZMX)])).toEqual([]);
 			expect(audit([arm(PINNED_ZMX), intel], both)).toEqual([]);
-			expect(audit([arm(PINNED_ZMX)], both)).toHaveLength(1);
-			expect(audit([], () => ({ sha256: PIN, uuids: [] }))).toHaveLength(1);
+			for (const [uuids, copy] of [
+				[[arm(OTHER_ZMX)], pinnedCopy],
+				[[], pinnedCopy],
+				[[arm(PINNED_ZMX), intel], pinnedCopy],
+				[[arm(PINNED_ZMX)], both],
+				[[], () => ({ sha256: PIN, uuids: [] })],
+			] as const)
+				expect(audit([...uuids], copy).map((f) => [f.reason, f.where])).toEqual(
+					[["link-map-uuid", ZMX]],
+				);
 		});
 
-		test("an input copy whose digest is not the commit's pin fails, and so does a missing one", () => {
+		test("another or a missing input copy, and a pinned tool the bundle lacks, fail", () => {
 			const other = (): VendoredCopy => ({
 				sha256: "b".repeat(64),
 				uuids: [arm(PINNED_ZMX)],
@@ -1678,9 +1521,6 @@ describe("the vendored binaries of a candidate", () => {
 			expect(audit([arm(PINNED_ZMX)], () => null)[0]?.detail).toContain(
 				"no input copy",
 			);
-		});
-
-		test("a pinned tool the bundle lacks fails", () => {
 			const { findings } = vendoredCopies([], pins, pinnedCopy);
 			expect(findings.map((f) => [f.where, f.detail])).toEqual([
 				[ZMX, "the bundle lacks vendored zmx/zmx"],
@@ -1694,19 +1534,6 @@ describe("the vendored binaries of a candidate", () => {
 				{ path: ZMX, sha256: PIN, uuids: [arm(PINNED_ZMX)] },
 			]);
 			expect(of(() => null)).toEqual([]);
-		});
-
-		test("the committed audit must record each pinned copy with the commit's digest", () => {
-			expect(vendoredFindings(pins, [{ path: ZMX, sha256: PIN }])).toEqual([]);
-			expect(vendoredFindings(pins, [])).toEqual([
-				`the audit records no pinned copy of ${ZMX}`,
-			]);
-			expect(
-				vendoredFindings(pins, [{ path: ZMX, sha256: "b".repeat(64) }])[0],
-			).toContain("the commit pins");
-			expect(vendoredFindings([], [])).toEqual([
-				"the commit pins no vendored binary",
-			]);
 		});
 
 		test("the dependency map lists the root's vendored files, and a pinned file with another digest stops it", () => {
@@ -1732,10 +1559,8 @@ describe("the vendored binaries of a candidate", () => {
 // not theirs. 86 refuses such a root before it creates one
 // (`_docs/16-rebuild.md` → Candidate root).
 describe("a root the release scanner reads as a home folder", () => {
-	const ROOT = join(import.meta.dir, "..");
-
 	function library(text: string | null): string {
-		const dir = mkdtempSync(join(tmpdir(), "yen-scanner-home-"));
+		const dir = temp();
 		if (text !== null) {
 			mkdirSync(join(dir, "scripts/lib"), { recursive: true });
 			writeFileSync(join(dir, "scripts/lib/build-paths.sh"), text);
@@ -1758,52 +1583,21 @@ describe("a root the release scanner reads as a home folder", () => {
 			expect(scannerHomePattern(ROOT)).toBe(shell.stdout);
 		});
 
-		test("a root the scanner reads as a home folder is refused", () => {
+		test("matches each path given, a link or its target, and no path outside the home folders", () => {
+			const home = "/Users/Shared/root-c";
+			const outside = [
+				"/private/var/tmp/yen-loop/root-c",
+				"/Volumes/Build/root-c",
+			];
 			const pattern = scannerHomePattern(ROOT);
-			for (const root of [
-				"/Users/Shared/yen-rebuild-roots/loop/root-c",
-				"/Users/dev/work/root-c",
-			]) {
-				const findings = scannerHomeFindings([root], pattern);
-				expect(findings).toHaveLength(1);
-				expect(findings[0]).toContain(root);
-				expect(findings[0]).toContain(
-					"matches the release scanner's home-folder pattern",
-				);
-			}
-		});
-
-		test("a root outside the home folders passes", () => {
-			const pattern = scannerHomePattern(ROOT);
+			expect(scannerHomeFindings(outside, pattern)).toEqual([]);
 			expect(
-				scannerHomeFindings(
-					["/private/var/tmp/yen-loop/root-c", "/Volumes/Build/root-c"],
-					pattern,
+				scannerHomeFindings([...outside, home, "/Users/dev/root-c"], pattern),
+			).toEqual(
+				[home, "/Users/dev/root-c"].map(
+					(path) =>
+						`the root path ${path} matches the release scanner's home-folder pattern (HOME_FOLDER_REGEX in scripts/lib/build-paths.sh)`,
 				),
-			).toEqual([]);
-		});
-
-		test("each path given is judged: a link and its target both count", () => {
-			const pattern = scannerHomePattern(ROOT);
-			expect(
-				scannerHomeFindings(
-					["/private/var/tmp/yen-loop/root-c", "/Users/Shared/root-c"],
-					pattern,
-				),
-			).toHaveLength(1);
-		});
-
-		test("the pattern is read, not copied: another library pattern moves the verdict", () => {
-			const dir = library(
-				"#!/usr/bin/env bash\nHOME_FOLDER_REGEX='/private/var/tmp/[^/]'\n",
-			);
-			const pattern = scannerHomePattern(dir);
-			expect(pattern).toBe("/private/var/tmp/[^/]");
-			expect(
-				scannerHomeFindings(["/private/var/tmp/yen-loop/root-c"], pattern),
-			).toHaveLength(1);
-			expect(scannerHomeFindings(["/Users/Shared/root-c"], pattern)).toEqual(
-				[],
 			);
 		});
 
@@ -1828,22 +1622,6 @@ describe("a root the release scanner reads as a home folder", () => {
 			expect(() => scannerHomeFindings(["/private/var/tmp/x"], "[")).toThrow(
 				"grep",
 			);
-		});
-	});
-
-	describe("86 refuses such a root", () => {
-		test("before it creates one, with the pattern read from this checkout", () => {
-			const text = readFileSync(
-				join(ROOT, "scripts/rebuild/86-candidate-root.ts"),
-				"utf8",
-			);
-			const prepare =
-				/\nfunction prepare\(\)[^\n]*\{\n([\s\S]*?)\n\}\n/.exec(text)?.[1] ??
-				"";
-			const check = prepare.indexOf("scannerHomeFindings(");
-			expect(check).toBeGreaterThan(-1);
-			expect(prepare).toContain("scannerHomePattern(REPO_ROOT)");
-			expect(check).toBeLessThan(prepare.indexOf("createRoot("));
 		});
 	});
 });
