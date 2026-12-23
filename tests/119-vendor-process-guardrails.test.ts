@@ -729,6 +729,14 @@ describe("the record of a release run", () => {
 		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
 	});
 
+	test("leaves out a failure from before midnight of another run than this one", () => {
+		const s = sandbox();
+		s.record("yen-vendor", 1, { "VA-04": false });
+		s.run(["begin", "yen-vendor"]);
+		s.run(["check", "yen-vendor", "VC-01", "this run", "true"]);
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
+	});
+
 	test("counts a file as newer than the run that began just before it", () => {
 		// The shell of macOS compares whole seconds.
 		const s = sandbox();

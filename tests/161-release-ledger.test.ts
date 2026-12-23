@@ -8,6 +8,7 @@ import {
 	RELEASE_EXCLUDE,
 } from "@/lib/release-notes/release-notes-copy";
 import { RELEASE_WEEKS } from "@/lib/release-notes/release-notes-data";
+import { readBumps } from "../scripts/lib/release-bumps";
 
 // The public git log starts at the open-source squash, so the ledger is the only
 // record of the 514 builds published before it. A regeneration that stops reading
@@ -66,5 +67,41 @@ describe("pre-open-source release ledger", () => {
 			(version) => isAtOrBeforeLedger(version) && !ledger.has(version),
 		);
 		expect(unrecorded).toEqual([]);
+	});
+});
+
+describe("the ship day of a build", () => {
+	const days = (...log: string[]) =>
+		readBumps(log.join("\n")).bumps.map((b) => [b.version, b.day]);
+
+	test("is the day of its release commit, not of the commit that set its version", () => {
+		expect(
+			days(
+				"2026-12-29\tv2.000: A smaller terminal [deploy]",
+				"2026-12-21\tv2.000: A smaller terminal",
+			),
+		).toEqual([["2.000", "2026-12-29"]]);
+	});
+
+	test("stays the first release day when a later commit deploys the version again", () => {
+		expect(
+			days(
+				"2026-12-30\tv2.000: Corrected notes [deploy]",
+				"2026-12-29\tv2.000: A smaller terminal [deploy]",
+			),
+		).toEqual([["2.000", "2026-12-29"]]);
+	});
+
+	test("is the day of the version commit while no release commit exists", () => {
+		expect(days("2026-12-21\tv2.000: A smaller terminal")).toEqual([
+			["2.000", "2026-12-21"],
+		]);
+	});
+
+	test("comes from no other commit, and the count names each one left out", () => {
+		expect(readBumps("2026-12-22\tRevert the version [deploy]")).toEqual({
+			bumps: [],
+			skipped: 1,
+		});
 	});
 });

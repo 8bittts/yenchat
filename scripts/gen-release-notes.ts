@@ -41,6 +41,7 @@ import {
 	RELEASE_EXCLUDE,
 	RELEASE_WEEK_COPY,
 } from "../lib/release-notes/release-notes-copy";
+import { readBumps } from "./lib/release-bumps";
 
 const OUT = join(
 	import.meta.dir,
@@ -49,9 +50,6 @@ const OUT = join(
 	"release-notes",
 	"release-notes-data.ts",
 );
-
-// Subject shape: "v1.136: Ghostty terminal-search fingerprint fix [deploy]"
-const BUMP = /^v(\d+\.\d+(?:\.\d+)?):\s*(.+?)\s*(?:\[deploy\])?\s*$/;
 
 // Public-copy guardrails (see _docs/10-gtm.md → "Release Notes"):
 //  1. [HARD REQUIREMENT] never print the upstream terminal-engine name; say
@@ -205,17 +203,15 @@ const raw = execFileSync(
 );
 
 type Entry = { version: string; summary: string; shippedOn: string };
-// week start -> version -> entry (dedupe a version to its OLDEST bump = ship day).
+// week start -> version -> entry
 const byWeek = new Map<string, Map<string, Entry>>();
 const versionFirstSeenDate = new Map<string, string>();
 const curatedUsed = new Set<string>();
 const fallbackVersions: string[] = [];
-let skipped = 0;
 let retiredExcluded = 0;
 
 // Records one shipped build. The first record of a version wins, so the ledger
-// (seen first) and then the OLDEST git bump fix its ship day; later re-touches
-// are ignored. A ledger build has no commit subject, so it needs curated copy.
+// (seen first) fixes the ship day of its builds. A ledger build has no commit subject, so it needs curated copy.
 function recordVersion(version: string, iso: string, rawSummary: string): void {
 	if (!version || versionFirstSeenDate.has(version)) return;
 	versionFirstSeenDate.set(version, iso);
@@ -251,19 +247,9 @@ for (const { version, shippedOn } of PRE_OPEN_SOURCE_RELEASES) {
 	recordVersion(version, shippedOn, "");
 }
 
-// git log is newest-first; iterate reversed so the OLDEST occurrence of a
-// version wins (its original ship date).
-const lines = raw.split("\n").filter(Boolean).reverse();
-for (const line of lines) {
-	const sep = line.indexOf("\t");
-	if (sep === -1) continue;
-	const match = line.slice(sep + 1).match(BUMP);
-	if (!match) {
-		skipped++;
-		continue;
-	}
-	recordVersion(match[1] ?? "", line.slice(0, sep), (match[2] ?? "").trim());
-}
+const { bumps, skipped } = readBumps(raw);
+for (const { version, day, summary } of bumps)
+	recordVersion(version, day, summary);
 
 // Keys for the private era cannot all match: its excluded builds have no ledger
 // row and no public commit, so only keys after LEDGER_LAST_VERSION are checked.
