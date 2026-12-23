@@ -107,7 +107,8 @@ else
     elif ! cp "$config_file" "$backup_file"; then
         echo "  ✗ Could not back up config.yen, so nothing was changed"
         fix_failed=1
-    elif ! sed -i '' '/^cli:/d' "$config_file"; then
+    # Written through: `sed -i` would put a plain file in the place of a link.
+    elif ! sed '/^cli:/d' "$backup_file" > "$config_file"; then
         echo "  ✗ Could not edit $config_file; remove its 'cli:' lines by hand"
         fix_failed=1
     else
