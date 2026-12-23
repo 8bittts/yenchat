@@ -149,6 +149,10 @@ describe("static CSP prerender build", () => {
 			);
 			requireReleaseFiles(root, "preview");
 			requireReleaseFiles(root, undefined);
+			// A pulled env file names production too, and only a local checkout has one.
+			writeFileSync(join(root, ".env.local"), "VERCEL_ENV=production");
+			requireReleaseFiles(root, "production");
+			rmSync(join(root, ".env.local"));
 			writeFileSync(join(stable, "yen-2001.dmg.sha256"), OWNER_HASH);
 			requireReleaseFiles(root, "production");
 		} finally {

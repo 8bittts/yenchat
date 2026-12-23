@@ -586,12 +586,16 @@ function runNextBuild(label: string): void {
 	}
 }
 
-/** Refuses a production build that would offer a release whose files are not staged yet. */
+/**
+ * Refuses a production build that would offer a release whose files are not
+ * staged yet. A pulled `.env.local` names production as well, but the clone
+ * that Vercel builds never holds one.
+ */
 export function requireReleaseFiles(
 	root: string,
 	target: string | undefined,
 ): void {
-	if (target !== "production") return;
+	if (target !== "production" || existsSync(join(root, ".env.local"))) return;
 	const stable = join(root, "public/stable");
 	const { version } = JSON.parse(
 		readFileSync(join(stable, "version.json"), "utf8"),
