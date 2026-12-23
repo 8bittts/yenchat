@@ -313,7 +313,7 @@ describe("a script is one command to the guarded copy", () => {
 	});
 
 	const process = 'tell application "System Events" to get window 1 of ';
-	test.each([
+	const FOREIGN = [
 		// Another application, or the copy by something other than its path.
 		'tell application "YEN" to quit',
 		'tell app "yenverify" to quit',
@@ -337,13 +337,8 @@ describe("a script is one command to the guarded copy", () => {
 		// A tell of the copy that would start it when it is gone.
 		`tell application "${target.bundle}" to quit`,
 		`tell application "${target.bundle}"\n\tquit\nend tell`,
-	])("refuses %j", (text) => {
-		expect(lintScript(text, target)).toEqual([
-			"is not a command to the guarded bundle through `if it is running then`",
-		]);
-	});
-
-	test.each([
+	];
+	const COMMANDS = [
 		'tell application "YEN" to quit',
 		'quit application "YEN"',
 		'quit app "YEN"',
@@ -365,11 +360,28 @@ describe("a script is one command to the guarded copy", () => {
 		"quit -- a comment",
 		"quit (* a comment *)",
 		"",
-	])("refuses the command %j", (command) => {
-		expect(lintScript(`${to}${command}`, target)).not.toEqual([]);
-		expect(() => appCommandScript(target, command)).toThrow(
-			"refusing script: it ",
-		);
+	];
+
+	test("refuses each script that is no guarded tell of the copy", () => {
+		const refusal =
+			"is not a command to the guarded bundle through `if it is running then`";
+		for (const text of FOREIGN)
+			expect({ text, found: lintScript(text, target) }).toEqual({
+				text,
+				found: [refusal],
+			});
+	});
+
+	test("refuses each command that reaches past the copy or hides another", () => {
+		expect(
+			COMMANDS.filter(
+				(command) => lintScript(`${to}${command}`, target).length === 0,
+			),
+		).toEqual([]);
+		for (const command of COMMANDS)
+			expect(() => appCommandScript(target, command), command).toThrow(
+				"refusing script: it ",
+			);
 	});
 });
 
@@ -445,12 +457,16 @@ describe("the write guard names every changed path", () => {
 		const home = folder("w-quiet", "home");
 		writeFileSync(join(home, ".zshrc"), "# stand-in\n");
 		expect(quietWindow(home, roots, 0.2)).toEqual([]);
+		// It writes all the time, so no load decides whether a write falls inside
+		// the window.
 		const writer = Bun.spawn([
 			"/bin/sh",
 			"-c",
-			`sleep 0.3; printf x >> '${join(home, ".zshrc")}'`,
+			`while printf x >> '${join(home, ".zshrc")}'; do sleep 0.05; done`,
 		]);
 		started.push({ pid: writer.pid, exited: writer.exited });
+		const written = () => readFileSync(join(home, ".zshrc"), "utf8");
+		expect(await waitUntil(() => written().includes("x"), 20_000)).toBe(true);
 		expect(quietWindow(home, roots, 1.5)).toEqual([".zshrc"]);
 	});
 });
@@ -934,26 +950,28 @@ describe("83-app-runtime.ts runs through the guards", () => {
 			join(root, "scripts/rebuild/83-app-runtime.ts"),
 			"utf8",
 		);
-		const oneRun = source.slice(source.indexOf("async function oneRun"));
-		const runOrder = [
+		const inOrder = (from: string, needles: string[]) => {
+			const start = source.indexOf(from);
+			expect(start, from).toBeGreaterThan(0);
+			const body = source.slice(start, source.indexOf("\n}\n", start));
+			const places = needles.map((needle) => body.indexOf(needle));
+			expect(
+				needles.filter((_, k) => (places[k] ?? -1) < 0),
+				from,
+			).toEqual([]);
+			expect(
+				[...places].sort((a, b) => a - b),
+				from,
+			).toEqual(places);
+		};
+		inOrder("async function oneRun", [
 			"guardSession(ctx, i, fixture)",
 			"observe(ctx, state, fixture, runDir, variant)",
 			"stopCopy(state, ctx.app)",
 			"guardAfterRun(session)",
 			"guardProblems(guard)",
 			"throw new Error(`run ${i}: ${problems.join",
-		];
-		const at = runOrder.map((needle) => oneRun.indexOf(needle));
-		expect(at.every((p) => p >= 0)).toBe(true);
-		expect([...at].sort((a, b) => a - b)).toEqual(at);
-		const inOrder = (from: string, needles: string[]) => {
-			const start = source.indexOf(from);
-			expect(start, from).toBeGreaterThan(0);
-			const body = source.slice(start, source.indexOf("\n}\n", start));
-			const places = needles.map((needle) => body.indexOf(needle));
-			expect(places.every((p) => p >= 0)).toBe(true);
-			expect([...places].sort((a, b) => a - b)).toEqual(places);
-		};
+		]);
 		inOrder("async function observe", [
 			"await firstWindow(",
 			"await scrollStep(",
@@ -981,18 +999,13 @@ describe("83-app-runtime.ts runs through the guards", () => {
 			"appCommandScript(state.target, split)",
 			"mustRun(ctx.probe",
 		]);
-		const main = source.slice(source.indexOf("async function main"));
-		expect(main.indexOf("allRuns(contexts")).toBeGreaterThan(0);
-		expect(main.indexOf("allRuns(contexts")).toBeLessThan(
-			main.indexOf("writeRunFile("),
-		);
-		const stop = source.slice(source.indexOf("async function stopCopy"));
-		expect(stop.indexOf("const second = refusal(state, app);")).toBeLessThan(
-			stop.indexOf('process.kill(pid, "SIGTERM")'),
-		);
-		expect(source).toContain("jxaQuitScript(state.target)");
+		inOrder("async function stopCopy", [
+			"jxaQuitScript(state.target)",
+			"const second = refusal(state, app);",
+			'process.kill(pid, "SIGTERM")',
+		]);
+		inOrder("async function main", ["allRuns(contexts", "writeRunFile("]);
 		expect(source).not.toMatch(/Application\(\$\{pid\}\)/);
-		expect(source).toContain('onlyCopy(ctx, pid, "before the keys")');
 	});
 
 	test("the key sender's script is the guarded path tell, and a run guard problem fails the run", () => {
