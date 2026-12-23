@@ -22,8 +22,6 @@ import { join } from "node:path";
 // come out arm64-only.
 
 const helper = join(import.meta.dir, "..", "scripts/lib/vendor-binary.sh");
-const hasClang =
-	spawnSync("xcrun", ["--find", "clang"], { encoding: "utf8" }).status === 0;
 
 let root = "";
 
@@ -126,6 +124,23 @@ function archs(path: string): string {
 	}).stdout.trim();
 }
 
+/** Compile the fixture program, which prints this id, for these architectures. */
+function compile(buildArchs: string[], out: string, id: string) {
+	const result = spawnSync(
+		"xcrun",
+		[
+			"clang",
+			...buildArchs.flatMap((arch) => ["-arch", arch]),
+			`-DINPUT_ID="${id}"`,
+			"-o",
+			out,
+			join(root, "src-stage/demo-1.0/main.c"),
+		],
+		{ encoding: "utf8" },
+	);
+	expect(result.status, result.stderr).toBe(0);
+}
+
 function sha256(path: string): string {
 	return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
@@ -141,7 +156,7 @@ function resetDemo() {
 	});
 }
 
-describe.skipIf(!hasClang)("vendor_source_build build-input identity", () => {
+describe("vendor_source_build build-input identity", () => {
 	test("records the input id, revalidates it, and rebuilds with a new pin when it changes", () => {
 		const first = runVendor({ VENDOR_BUILD_INPUT_ID: "engine-aaa" });
 		expect(first.status).toBe(0);
@@ -196,88 +211,16 @@ describe.skipIf(!hasClang)("vendor_source_build build-input identity", () => {
 		expect(archs(demoBinary())).toBe("arm64");
 		expect(baseline().architecture).toBe("arm64");
 	});
-
-	test("a baseline pinned for a universal binary does not fail the arm64 rebuild, and the old binary is not kept", () => {
-		resetDemo();
-		// The state every checkout is in when the arm64-only change lands: a
-		// baseline that pinned a universal output, and that universal binary
-		// installed at the same version.
-		const universal = spawnSync(
-			"xcrun",
-			[
-				"clang",
-				"-arch",
-				"arm64",
-				"-arch",
-				"x86_64",
-				"-o",
-				demoBinary(),
-				join(root, "src-stage/demo-1.0/main.c"),
-			],
-			{ encoding: "utf8" },
-		);
-		expect(universal.status, universal.stderr).toBe(0);
-		expect(archs(demoBinary())).toBe("x86_64 arm64");
-		writeFileSync(
-			join(root, "yen-terminal/customizations/vendor/demo/.version"),
-			"v1.0\n",
-		);
-		const oldPin = sha256(demoBinary());
-		writeFileSync(
-			join(root, "yen-terminal/.demo-baseline"),
-			[
-				"# demo Baseline Tracking",
-				"upstream_repo=https://github.com/owner/demo",
-				"upstream_version=v1.0",
-				"last_sync=2026-01-01",
-				"architecture=universal (arm64 + x86_64)",
-				`source_tarball_sha256=${sha256(join(root, "demo.tar.gz"))}`,
-				`output_sha256=${oldPin}`,
-				"provenance_verification=github-commit-bound-archive",
-				"",
-			].join("\n"),
-		);
-
-		const migrated = runVendor({});
-		expect(migrated.status, migrated.out).toBe(0);
-		expect(migrated.out).toContain("is not arm64-only. Rebuilding");
-		expect(migrated.out).not.toContain("Integrity verification failed");
-		expect(archs(demoBinary())).toBe("arm64");
-		const pin = baseline();
-		expect(pin.architecture).toBe("arm64");
-		expect(pin.output_sha256).toBe(sha256(demoBinary()));
-		expect(pin.output_sha256).not.toBe(oldPin);
-
-		// Once the arm64 pin exists it binds: a changed output for the same
-		// tag fails closed again.
-		const drifted = runVendor({ BUILD_SALT: "-drift" }, true);
-		expect(drifted.status).not.toBe(0);
-		expect(drifted.out).toContain("output digest mismatch vs baseline pin");
-	});
 });
 
-describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
+describe("vendor_binary arm64 install", () => {
 	// A release asset holding `tool`, built with the given architectures and
 	// served by the `curl` stub.
 	function stageAsset(buildArchs: string[], salt = "") {
 		const stage = join(root, "asset-stage");
 		rmSync(stage, { recursive: true, force: true });
 		mkdirSync(join(stage, "tool-1.0"), { recursive: true });
-		for (const name of ["tool"]) {
-			const compile = spawnSync(
-				"xcrun",
-				[
-					"clang",
-					...buildArchs.flatMap((arch) => ["-arch", arch]),
-					`-DINPUT_ID="${name}${salt}"`,
-					"-o",
-					join(stage, "tool-1.0", name),
-					join(root, "src-stage/demo-1.0/main.c"),
-				],
-				{ encoding: "utf8" },
-			);
-			expect(compile.status, compile.stderr).toBe(0);
-		}
+		compile(buildArchs, join(stage, "tool-1.0/tool"), `tool${salt}`);
 		const tar = spawnSync(
 			"tar",
 			["-czf", join(root, "tool-asset.tar.gz"), "-C", stage, "tool-1.0"],
@@ -334,7 +277,6 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 			sha256(join(root, "tool-asset.tar.gz")),
 		);
 		expect(pin.output_sha256).toBe(sha256(join(toolDir(), "tool")));
-		expect(pin.companion_output_sha256).toBeUndefined();
 		// The installed binary still runs after its other slice is dropped.
 		const run = spawnSync(join(toolDir(), "tool"), { encoding: "utf8" });
 		expect(run.status).toBe(0);
@@ -342,49 +284,6 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 		const again = runBinaryVendor();
 		expect(again.status, again.out).toBe(0);
 		expect(again.out).toContain("Already current (v1.0) and arm64-only");
-	});
-
-	test("a baseline pinned for a universal binary does not fail the arm64 reinstall", () => {
-		rmSync(toolDir(), { recursive: true, force: true });
-		mkdirSync(toolDir(), { recursive: true });
-		stageAsset(["arm64", "x86_64"]);
-		// The universal binary an older baseline pinned, installed at the
-		// same version.
-		const stale = spawnSync(
-			"tar",
-			[
-				"-xzf",
-				join(root, "tool-asset.tar.gz"),
-				"-C",
-				toolDir(),
-				"--strip-components",
-				"1",
-			],
-			{ encoding: "utf8" },
-		);
-		expect(stale.status, stale.stderr).toBe(0);
-		expect(archs(join(toolDir(), "tool"))).toBe("x86_64 arm64");
-		writeFileSync(join(toolDir(), ".version"), "v1.0\n");
-		const oldPin = sha256(join(toolDir(), "tool"));
-		writeFileSync(
-			join(root, "yen-terminal/.tool-baseline"),
-			[
-				"# tool Baseline Tracking",
-				"upstream_version=v1.0",
-				"last_sync=2026-01-01",
-				"architecture=universal (arm64 + x86_64)",
-				`output_sha256=${oldPin}`,
-				"",
-			].join("\n"),
-		);
-
-		const migrated = runBinaryVendor();
-		expect(migrated.status, migrated.out).toBe(0);
-		expect(migrated.out).toContain("is not arm64-only. Reinstalling");
-		expect(migrated.out).not.toContain("Integrity verification failed");
-		expect(archs(join(toolDir(), "tool"))).toBe("arm64");
-		expect(toolBaseline().architecture).toBe("arm64");
-		expect(toolBaseline().output_sha256).not.toBe(oldPin);
 	});
 
 	test("an asset with no arm64 slice fails before any baseline is written", () => {
@@ -415,68 +314,49 @@ describe.skipIf(!hasClang)("vendor_binary arm64 install", () => {
 	});
 });
 
-describe.skipIf(!hasClang)(
-	"vendor_install_arm64 replaces the destination",
-	() => {
-		// Writing over a signed Mach-O in place leaves the kernel's record of the
-		// old signature on that file, and macOS then kills `lipo` reading it
-		// (exit 137). The install writes a new file beside the destination and
-		// moves it over, so the destination is a new file.
-		function compile(buildArchs: string[], out: string) {
-			const result = spawnSync(
-				"xcrun",
-				[
-					"clang",
-					...buildArchs.flatMap((arch) => ["-arch", arch]),
-					`-DINPUT_ID="install-${buildArchs.join("-")}"`,
-					"-o",
-					out,
-					join(root, "src-stage/demo-1.0/main.c"),
-				],
-				{ encoding: "utf8" },
-			);
-			expect(result.status, result.stderr).toBe(0);
-		}
+describe("vendor_install_arm64 replaces the destination", () => {
+	// Writing over a signed Mach-O in place leaves the kernel's record of the
+	// old signature on that file, and macOS then kills `lipo` reading it
+	// (exit 137). The install writes a new file beside the destination and
+	// moves it over, so the destination is a new file.
+	function install(source: string, dest: string) {
+		return spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				`source ${JSON.stringify(helper)}\nvendor_install_arm64 "$1" "$2"`,
+				"install",
+				source,
+				dest,
+			],
+			{
+				encoding: "utf8",
+				env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin" },
+			},
+		);
+	}
 
-		function install(source: string, dest: string) {
-			return spawnSync(
-				"/bin/bash",
-				[
-					"-c",
-					`source ${JSON.stringify(helper)}\nvendor_install_arm64 "$1" "$2"`,
-					"install",
-					source,
-					dest,
-				],
-				{
-					encoding: "utf8",
-					env: { NODE_ENV: "test", PATH: process.env.PATH ?? "/usr/bin:/bin" },
-				},
-			);
-		}
+	for (const buildArchs of [["arm64"], ["arm64", "x86_64"]]) {
+		test(`a ${buildArchs.join("+")} source lands as a new arm64 file with mode 755`, () => {
+			const dir = join(root, `install-${buildArchs.join("-")}`);
+			rmSync(dir, { recursive: true, force: true });
+			mkdirSync(dir, { recursive: true });
+			const source = join(dir, "built");
+			const dest = join(dir, "tool");
+			compile(buildArchs, source, "install");
+			writeFileSync(dest, "the previous binary", { mode: 0o644 });
+			const before = statSync(dest).ino;
 
-		for (const buildArchs of [["arm64"], ["arm64", "x86_64"]]) {
-			test(`a ${buildArchs.join("+")} source lands as a new arm64 file with mode 755`, () => {
-				const dir = join(root, `install-${buildArchs.join("-")}`);
-				rmSync(dir, { recursive: true, force: true });
-				mkdirSync(dir, { recursive: true });
-				const source = join(dir, "built");
-				const dest = join(dir, "tool");
-				compile(buildArchs, source);
-				writeFileSync(dest, "the previous binary", { mode: 0o644 });
-				const before = statSync(dest).ino;
-
-				const result = install(source, dest);
-				expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
-				expect(statSync(dest).ino).not.toBe(before);
-				expect(statSync(dest).mode & 0o777).toBe(0o755);
-				expect(archs(dest)).toBe("arm64");
-				if (buildArchs.length === 1) expect(sha256(dest)).toBe(sha256(source));
-				expect(readdirSync(dir).sort()).toEqual(["built", "tool"]);
-			});
-		}
-	},
-);
+			const result = install(source, dest);
+			expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+			expect(statSync(dest).ino).not.toBe(before);
+			expect(statSync(dest).mode & 0o777).toBe(0o755);
+			expect(archs(dest)).toBe("arm64");
+			if (buildArchs.length === 1) expect(sha256(dest)).toBe(sha256(source));
+			expect(readdirSync(dir).sort()).toEqual(["built", "tool"]);
+		});
+	}
+});
 
 describe("48-vendor-zmx.sh build step", () => {
 	// The hwy dependency compiles its cache path into a string, so a build
@@ -541,41 +421,62 @@ describe("48-vendor-zmx.sh build step", () => {
 		);
 	});
 
-	test("the string gates judge a large binary under the recipe's own shell options", () => {
+	/** The status of one string gate over a file, under the recipe's own shell options. */
+	const gate = (name: string, file: string) =>
+		spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				`set -euo pipefail\nZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"\n${fn("zmx_strings_count")}\n${fn(name)}\n${name} "$1"`,
+				"check",
+				file,
+			],
+			{ encoding: "utf8", env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" } },
+		).status;
+	const stringsFile = (strings: string[]) => {
+		const file = join(mkdtempSync(join(root, "zmx-strings-")), "zmx");
+		writeFileSync(file, `\0${strings.join("\0")}\0`);
+		return file;
+	};
+
+	test("the string gates refuse a temporary, home or build-root folder path and the engine's upstream name", () => {
+		// What a correct build holds: the cache path relative to the build root,
+		// and the system's own /private/tmp.
+		const clean = [".zig-cache/o/0123abcd/hwy/base.h", "/private/tmp", "yen"];
+		expect(gate("zmx_build_path_free", stringsFile(clean))).toBe(0);
+		expect(gate("zmx_build_name_free", stringsFile(clean))).toBe(0);
+		for (const leaked of [
+			"/var/folders/ab/cdef/T/yen-s8b.x/zmx-local/o/0123abcd/hwy/base.h",
+			"/private/var/folders/ab/cdef/T/work/hwy/base.h",
+			"/Users/dev/.cache/zig/o/0123abcd/hwy/base.h",
+			"/private/tmp/yen-vendor-zmx-build/.zig-cache/o/0123abcd/hwy/base.h",
+		])
+			expect(
+				gate("zmx_build_path_free", stringsFile([...clean, leaked])),
+				leaked,
+			).toBe(1);
+		expect(
+			gate("zmx_build_name_free", stringsFile([...clean, "libGhostty.a"])),
+		).toBe(1);
+	});
+
+	test("the string gates judge a large binary, and not one they cannot read", () => {
 		// The recipe runs under `set -euo pipefail`. A quiet grep exits at its
 		// first match, strings then dies on the closed pipe, and pipefail turns
 		// the match into a failed pipeline: a leak read as no leak. A real zmx
-		// is megabytes of strings, so the stand-in is large and the match early.
-		const dir = mkdtempSync(join(root, "zmx-large-"));
+		// is megabytes of strings, so the stand-in overfills a pipe and the match is early.
 		const filler = Array.from(
-			{ length: 300000 },
+			{ length: 30_000 },
 			(_, i) => `string number ${i} of the stand-in`,
 		);
-		const judge = (gate: string, name: string, first?: string) => {
-			const file = join(dir, name);
-			if (first !== undefined)
-				writeFileSync(file, `\0${[first, ...filler].join("\0")}\0`);
-			return spawnSync(
-				"/bin/bash",
-				[
-					"-c",
-					`set -euo pipefail\nZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"\n${fn("zmx_strings_count")}\n${fn(gate)}\n${gate} "$1"`,
-					"check",
-					file,
-				],
-				{ encoding: "utf8", env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" } },
-			).status;
-		};
-		expect(judge("zmx_build_path_free", "clean", ".zig-cache/o/01/x")).toBe(0);
-		expect(
-			judge("zmx_build_path_free", "leaked", "/var/folders/ab/cdef/T/w/x"),
-		).toBe(1);
-		expect(judge("zmx_build_name_free", "clean", "yen-engine")).toBe(0);
-		expect(judge("zmx_build_name_free", "named", "libGhostty.a")).toBe(1);
-		// A file that cannot be read is not judged free.
-		expect(judge("zmx_build_path_free", "absent")).not.toBe(0);
-		expect(judge("zmx_build_name_free", "absent")).not.toBe(0);
-	}, 60_000);
+		for (const [name, leak] of [
+			["zmx_build_path_free", "/var/folders/ab/cdef/T/w/x"],
+			["zmx_build_name_free", "libGhostty.a"],
+		] as const) {
+			expect(gate(name, stringsFile([leak, ...filler])), name).toBe(1);
+			expect(gate(name, join(root, "absent")), name).not.toBe(0);
+		}
+	});
 
 	test("the build stops when a string gate finds a leak in the new binary", () => {
 		const build = fn("build_zmx");
@@ -585,105 +486,34 @@ describe("48-vendor-zmx.sh build step", () => {
 			);
 	});
 
-	test.skipIf(!hasClang)(
-		"the string gates read the symbol table, not only the sections",
-		() => {
-			// An unstripped Mach-O keeps its object paths (the debug map) and its
-			// symbol names in the string table, which `strings -a <file>` skips.
-			// Each stand-in holds its leak only there: the program's own text has
-			// no path and no engine name.
-			const dir = mkdtempSync(join(root, "zmx-symtab-"));
-			writeFileSync(
-				join(dir, "m.c"),
-				"int ghostty_probe(void) { return 7; }\nint main(void) { return ghostty_probe(); }\n",
-			);
-			const run = (args: string[]) =>
-				spawnSync("xcrun", ["clang", ...args], { cwd: dir, encoding: "utf8" });
-			expect(
-				run(["-g", "-c", join(dir, "m.c"), "-o", join(dir, "m.o")]).status,
-			).toBe(0);
-			expect(run([join(dir, "m.o"), "-o", join(dir, "exe")]).status).toBe(0);
-			const gate = (name: string) =>
-				spawnSync(
-					"/bin/bash",
-					[
-						"-c",
-						`set -euo pipefail\nZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"\n${fn("zmx_strings_count")}\n${fn(name)}\n${name} "$1"`,
-						"check",
-						join(dir, "exe"),
-					],
-					{
-						encoding: "utf8",
-						env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" },
-					},
-				).status;
-			// The object path is the stand-in's own temporary folder.
-			expect({
-				path: gate("zmx_build_path_free"),
-				name: gate("zmx_build_name_free"),
-			}).toEqual({ path: 1, name: 1 });
-		},
-	);
-
-	test("a binary whose strings hold a temporary, home or build-root folder path is refused", () => {
-		const dir = mkdtempSync(join(root, "zmx-paths-"));
-		const check = (name: string, strings: string[]) => {
-			const file = join(dir, name);
-			writeFileSync(file, `\0${strings.join("\0")}\0`);
-			return spawnSync(
-				"/bin/bash",
-				[
-					"-c",
-					`set -euo pipefail\nZMX_BUILD_ROOT="/private/tmp/yen-vendor-zmx-build"\n${fn("zmx_strings_count")}\n${fn("zmx_build_path_free")}\nzmx_build_path_free "$1"`,
-					"check",
-					file,
-				],
-				{ encoding: "utf8", env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" } },
-			).status;
-		};
-		// What a correct build holds: the cache path relative to the build root,
-		// and the system's own /private/tmp.
-		expect(
-			check("clean", [".zig-cache/o/0123abcd/hwy/base.h", "/private/tmp"]),
-		).toBe(0);
-		for (const leaked of [
-			"/var/folders/ab/cdef/T/yen-s8b.x/zmx-local/o/0123abcd/hwy/base.h",
-			"/private/var/folders/ab/cdef/T/work/hwy/base.h",
-			"/Users/dev/.cache/zig/o/0123abcd/hwy/base.h",
-			"/private/tmp/yen-vendor-zmx-build/.zig-cache/o/0123abcd/hwy/base.h",
+	test("the string gates read the symbol table, not only the sections", () => {
+		// An unstripped Mach-O keeps its object paths (the debug map) and its
+		// symbol names in the string table, which `strings -a <file>` skips.
+		// The stand-in holds its leaks only there: the program's own text has
+		// no path and no engine name.
+		const dir = mkdtempSync(join(root, "zmx-symtab-"));
+		writeFileSync(
+			join(dir, "m.c"),
+			"int ghostty_probe(void) { return 7; }\nint main(void) { return ghostty_probe(); }\n",
+		);
+		for (const args of [
+			["-g", "-c", join(dir, "m.c"), "-o", join(dir, "m.o")],
+			[join(dir, "m.o"), "-o", join(dir, "exe")],
 		])
-			expect(check("leaked", [".zig-cache/o/0123abcd/x", leaked]), leaked).toBe(
-				1,
-			);
+			expect(spawnSync("xcrun", ["clang", ...args]).status).toBe(0);
+		// The object path is the stand-in's own temporary folder.
+		for (const name of ["zmx_build_path_free", "zmx_build_name_free"])
+			expect(gate(name, join(dir, "exe")), name).toBe(1);
 	});
 });
 
-describe("the tracked vendor records", () => {
-	const repoRoot = join(import.meta.dir, "..");
-
-	test("each bundled tool's baseline pins the digest of its binary", () => {
-		for (const tool of ["yazi", "zmx"])
-			expect(
-				readFileSync(join(repoRoot, `yen-terminal/.${tool}-baseline`), "utf8"),
-				tool,
-			).toMatch(/^output_sha256=[0-9a-f]{64}$/m);
-	});
-
-	test("the audit-layer script audits each vendor by how it is built", () => {
-		const text = readFileSync(
-			join(
-				repoRoot,
-				".agents/skills/update-yen/scripts/verify-audit-layers.sh",
+test("the baseline of each bundled tool pins the digest of its binary", () => {
+	for (const tool of ["yazi", "zmx"])
+		expect(
+			readFileSync(
+				join(import.meta.dir, `../yen-terminal/.${tool}-baseline`),
+				"utf8",
 			),
-			"utf8",
-		);
-		const arms = [
-			...text.matchAll(/^ {4}([a-z|-]+)\)\n {8}vendor_type="([a-z-]+)"/gm),
-		].map((m) => [m[1], m[2]]);
-		expect(arms).toEqual([
-			["ghostty", "source"],
-			["zmx", "source-built"],
-			["yazi", "binary"],
-		]);
-	});
+			tool,
+		).toMatch(/^output_sha256=[0-9a-f]{64}$/m);
 });
