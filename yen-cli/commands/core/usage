@@ -84,7 +84,8 @@ if ! output=$(
             var today = new Date();
             var stamp = new Date(report.updatedAt);
             var localDay = today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
-            if (report.day !== localDay) {
+            var earlier = report.day !== localDay;
+            if (earlier) {
                 lines.push("Report from " + report.day + "; YEN has not read today yet.");
             }
             if (envString("YEN_USAGE_MODE") === "here") {
@@ -95,10 +96,10 @@ if ! output=$(
                         total += folder.tokens;
                     }
                 });
-                lines.push(number(total) + " tokens today in " + shown(here));
+                lines.push(number(total) + " tokens " + (earlier ? "on " + report.day : "today") + " in " + shown(here));
                 return lines.join("\n");
             }
-            lines.push("Today: " + number(report.total) + " tokens" +
+            lines.push((earlier ? report.day : "Today") + ": " + number(report.total) + " tokens" +
                 (report.sources < (report.tools || []).length ? " (" + report.sources + " of " + report.tools.length + " sources)" : ""));
             (report.tools || []).forEach(function (tool) {
                 var limits = (tool.limits || []).map(function (pool) {
