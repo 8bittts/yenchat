@@ -4,8 +4,8 @@ import Foundation
 /// reaper's `zmx`, Claude Code's usage fetch) with a deadline.
 ///
 /// No thread waits for the helper: its output, its exit and its deadline arrive
-/// on one queue, which also owns the state. Cancelling the caller's task ends
-/// the helper.
+/// on one queue, which also owns the state. Cancelling the caller's task signals
+/// the helper at once, so it also ends when YEN quits right after.
 enum HelperProcess {
     struct Outcome: Equatable, Sendable {
         /// The exit status, or nil when the process did not start, was stopped
@@ -66,8 +66,11 @@ enum HelperProcess {
         private var wasTruncated = false
         private var outputEnded = false
         private var exited = false
-        private var cancelled = false
         private var timedOut = false
+        /// Guards `cancelled` against the start. The cancelling thread cannot wait for
+        /// the queue, because `finish` resumes the task there.
+        private let startLock = NSLock()
+        private var cancelled = false
 
         init(_ process: Process, outputLimit: Int, grace: Duration) {
             self.process = process
@@ -78,13 +81,17 @@ enum HelperProcess {
         func start(_ caller: CheckedContinuation<Outcome, Never>, input: Data?, timeout: Duration) {
             queue.async { [self] in
                 continuation = caller
-                guard !cancelled else { return finish() }
                 let stdin = input.map { _ in Pipe() }
                 process.standardInput = stdin ?? FileHandle.nullDevice
                 process.standardOutput = output
                 process.standardError = FileHandle.nullDevice
                 process.terminationHandler = { [self] _ in queue.async { self.didExit() } }
-                do { try process.run() } catch { return finish() }
+                do {
+                    try startLock.withLock {
+                        guard !cancelled else { throw CancellationError() }
+                        try process.run()
+                    }
+                } catch { return finish() }
                 readOutput()
                 if let input, let stdin { write(input, to: stdin.fileHandleForWriting) }
                 queue.asyncAfter(deadline: .now() + timeout / .seconds(1)) { [weak self] in
@@ -96,12 +103,11 @@ enum HelperProcess {
         }
 
         func cancel() {
-            queue.async { [self] in
-                cancelled = true
-                stop()
-            }
+            startLock.withLock { cancelled = true }
+            stop()
         }
 
+        /// Runs on the queue or on the thread that cancels.
         private func stop() {
             guard process.isRunning else { return }
             process.terminate()

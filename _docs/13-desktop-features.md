@@ -257,7 +257,7 @@ Playback starts muted.
 With the sound on, one display is heard: the main display, or, while its current desktop has no wallpaper with sound, the first other display in the system's order that has one (`WallpaperWindowRouter.updateSound`).
 The sound moves when a display leaves or the main display changes.
 In Per Desktop mode each source button, Remove and Showing belong to the current desktop of the display that shows the Settings window (`WallpaperManager.controlsDisplay`); in All Desktops mode Remove clears every wallpaper.
-A Demo or Photos request keeps the display it was made on, also when Settings closes or moves before the file is ready.
+A Demo or Photos request keeps the desktop it was made on, also when another desktop comes to the front or Settings closes or moves before the file is ready.
 The Photos picker closes at the pick, and the row reads Copying Video… until the file is there, because a video that is only in iCloud downloads first.
 Turning Wallpaper per Desktop off gives every desktop the wallpaper that Showing names.
 Remove is available when Showing names a file.

@@ -205,6 +205,7 @@ final class WallpaperManager {
         _ video: @escaping @MainActor () async -> PhotosOutcome
     ) {
         report(nil)
+        let desktop = display.map(desktopKey(for:))
         requestCoordinator.start { [weak self] token in
             guard let self else { return }
             setActivity(activity)
@@ -214,7 +215,7 @@ final class WallpaperManager {
 
             switch outcome {
             case .video(let url):
-                applyWallpaper(url: url, on: display)
+                applyWallpaper(url: url, on: desktop)
             case .failed(let failure):
                 report(.photos(failure), announce: true)
             }
@@ -231,7 +232,7 @@ final class WallpaperManager {
             return
         }
         report(nil)
-        let display = controlsDisplay
+        let desktop = controlsDisplay.map(desktopKey(for:))
         requestCoordinator.start { [weak self] token in
             guard let self else { return }
             setActivity(.loadingDemo)
@@ -241,14 +242,14 @@ final class WallpaperManager {
 
             switch outcome {
             case .video(let url):
-                applyWallpaper(url: url, on: display)
+                applyWallpaper(url: url, on: desktop)
             case .failed(let message):
                 report(.demoUnavailable(message), announce: true)
             }
         }
     }
 
-    private func applyWallpaper(url: URL, on display: UUID?) {
+    private func applyWallpaper(url: URL, on desktop: DesktopKey?) {
         guard WallpaperFileType.detect(for: url) != nil else {
             report(.unsupportedFile, announce: true)
             return
@@ -261,8 +262,12 @@ final class WallpaperManager {
         case .allDesktops:
             state.applyShared(entry: entry, across: connectedDisplays)
         case .perDesktop:
-            // The display can leave while the request runs.
-            if let target = connectedDisplays.first(where: { $0 == display }) ?? controlsDisplay {
+            // The desktop or its display can leave while the request runs.
+            let connected = connectedDisplays.first { $0 == desktop?.display }
+            if let desktop, connected != nil,
+               spaces.orderedSpaces[desktop.display]?.contains(desktop.spaceID) != false {
+                state.setEntry(entry, for: desktop)
+            } else if let target = connected ?? controlsDisplay {
                 state.setEntry(entry, for: desktopKey(for: target))
             }
         }
@@ -391,6 +396,8 @@ final class WallpaperManager {
             return
         }
 
+        // A file that still cannot play reports it again.
+        if case .playbackFailed = issue { issue = nil }
         router.setMuted(isMuted)
         router.reconcile(screens: NSScreen.screens) { [self] screen in
             let key = screen.displayUUID.map(desktopKey(for:))
