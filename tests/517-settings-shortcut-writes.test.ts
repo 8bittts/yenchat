@@ -1,20 +1,13 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SwiftProgram } from "./fixtures/swift-program";
 
 // Builds the shortcut list Settings shows with the merger that writes it, and
 // drives both against a real config file. The result is judged by what the
 // engine binds: a line binds or unbinds one trigger, and the last line wins.
 
-const settings = join(
-	process.cwd(),
-	"yen-terminal/overlays/macos/Sources/Features/Settings",
-);
-const root = mkdtempSync(join(tmpdir(), "yen-shortcut-writes-"));
-const binary = join(root, "shortcuts");
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+const settings = "yen-terminal/overlays/macos/Sources/Features/Settings";
 
 const driver = `
 import Cocoa
@@ -80,45 +73,27 @@ try MainActor.assumeIsolated {
 }
 `;
 
-beforeAll(() => {
-	const main = join(root, "main.swift");
-	writeFileSync(main, driver);
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-D",
-			"DEBUG",
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			binary,
-			...[
-				"ManagedConfigDocument",
-				"KeybindRegistry",
-				"KeybindConfigMerger",
-				"SettingsKeybindStore",
-				"ConflictDetector",
-				"GenerationalMainActorTask",
-				"KeyRecorderView",
-				"PhysicalDigitRowKeyCodes",
-			].map((name) => join(settings, `${name}.swift`)),
-			main,
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-}, 300_000);
+const program = new SwiftProgram(
+	[
+		"ManagedConfigDocument",
+		"KeybindRegistry",
+		"KeybindConfigMerger",
+		"SettingsKeybindStore",
+		"ConflictDetector",
+		"GenerationalMainActorTask",
+		"KeyRecorderView",
+		"PhysicalDigitRowKeyCodes",
+	].map((name) => `${settings}/${name}.swift`),
+	() => driver,
+	["-swift-version", "5", "-D", "DEBUG"],
+);
 
 let next = 0;
 function run(config: string, steps: string[]) {
-	const path = join(root, `config-${next++}.yen`);
+	const path = join(program.root, `config-${next++}.yen`);
 	writeFileSync(path, config);
-	const ran = spawnSync(binary, [path, ...steps], { encoding: "utf8" });
-	expect(ran.status, ran.stderr).toBe(0);
-	return { file: readFileSync(path, "utf8"), printed: ran.stdout };
+	const printed = program.run([path, ...steps]);
+	return { file: readFileSync(path, "utf8"), printed };
 }
 
 /** Runs the steps on a config file and returns the file. */
@@ -232,12 +207,8 @@ function triggers(config: string, action: string): string[] {
 
 /** Each shortcut the user can change: its action and its default as written. */
 function editableRows(): { action: string; spelled: string }[] {
-	const ran = spawnSync(binary, [join(root, "none.yen"), "list"], {
-		encoding: "utf8",
-	});
-	expect(ran.status, ran.stderr).toBe(0);
-	return ran.stdout
-		.split("\n")
+	return run("", ["list"])
+		.printed.split("\n")
 		.filter((line) => line.includes("\t"))
 		.map((line) => {
 			const [action = "", spelled = ""] = line.split("\t");
