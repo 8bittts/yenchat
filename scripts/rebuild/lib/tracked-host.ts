@@ -333,18 +333,14 @@ export function derivationPath(path: string): string {
 function copyFindings(root: string, f: HostFile): string[] {
 	const host = join(root, f.host);
 	if (!existsSync(host)) return [`${f.path}: host copy missing at ${f.host}`];
-	const data = readFileSync(host);
-	if (f.cls === "inherited") {
-		return gitBlobId(data) === f.upstreamBlob
-			? []
-			: [`${f.path}: copy differs from its pinned upstream blob`];
-	}
+	// `classify` calls a copy inherited only when it holds the pinned bytes.
+	if (f.cls === "inherited") return [];
 	const diffFile = join(root, derivationPath(f.path));
 	if (!existsSync(diffFile))
 		return [`${f.path}: derivation missing at ${derivationPath(f.path)}`];
 	try {
 		const upstream = applyDiff(
-			data.toString("utf8"),
+			readFileSync(host, "utf8"),
 			readFileSync(diffFile, "utf8"),
 			true,
 		);

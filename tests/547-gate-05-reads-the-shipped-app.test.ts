@@ -285,6 +285,9 @@ describe("05-detect-failures.sh --app", () => {
 		expect(r.out).not.toContain("Built app not found");
 		expect(r.out).not.toContain("is the build of");
 		expect(r.out).toContain("Main binary not found");
+		expect(r.out).toContain(
+			"Required resource: [info-plist] missing file: Contents/PkgInfo",
+		);
 		expect(r.out).toContain("RECEIPT gate=05-detect-failures");
 		expect(r.status).toBe(1);
 	});

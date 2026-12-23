@@ -4,7 +4,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
-import { RemoteHarness, sessionID } from "./fixtures/sessions-remote-harness";
+import {
+	RemoteHarness,
+	sessionEnvironment,
+	sessionID,
+} from "./fixtures/sessions-remote-harness";
 
 // Ctrl+\ belongs to the program in the pane (SIGQUIT, or vim's Ctrl+\ Ctrl+N).
 // zmx takes it as its own detach key unless ZMX_NO_DETACH_KEY is set, and a
@@ -20,13 +24,8 @@ const VARIABLE = "ZMX_NO_DETACH_KEY";
 const directory = mkdtempSync("/tmp/yzb-");
 const harness = new RemoteHarness(mkdtempSync(join(tmpdir(), "yen-505-")));
 
-function environment(extra: Record<string, string>): NodeJS.ProcessEnv {
-	const env: NodeJS.ProcessEnv = { ...process.env };
-	for (const key of Object.keys(env)) {
-		if (key.startsWith("ZMX_")) delete env[key];
-	}
-	return { ...env, ...extra };
-}
+const environment = (extra: Record<string, string>) =>
+	sessionEnvironment(harness.root, extra);
 
 afterAll(() => {
 	if (vendored) {

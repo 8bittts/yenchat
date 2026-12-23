@@ -19,6 +19,11 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
+import {
+	repoRoot,
+	sessionEnvironment,
+	yen,
+} from "./fixtures/sessions-remote-harness";
 
 // The clauses of the local `yen sessions` contract that need a chosen answer
 // from a session's own zmx build: the state words, a missing start time, a
@@ -29,8 +34,6 @@ import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 // Each listing starts several processes, which passes 5 s beside other work.
 setDefaultTimeout(60_000);
 
-const root = join(import.meta.dir, "..");
-const yen = join(root, "yen-cli/bin/yen");
 const id = (n: number) => `${String(n).repeat(8)}-2222-3333-4444-555555555555`;
 
 let dir = "";
@@ -38,7 +41,7 @@ let listeners: { stop(force?: boolean): void }[] = [];
 
 beforeEach(() => {
 	requireGeneratedPath(
-		join(root, "yen-terminal/customizations/vendor/zmx/zmx"),
+		join(repoRoot, "yen-terminal/customizations/vendor/zmx/zmx"),
 		"the zmx session tests",
 		"run scripts/48-vendor-zmx.sh",
 	);
@@ -80,7 +83,7 @@ const record = (name: string, path: string) =>
 function sessions(...args: string[]) {
 	const r = spawnSync(yen, ["sessions", ...args], {
 		encoding: "utf8",
-		env: { ...process.env, YEN_SESSIONS_DIR: dir, YEN_LIB: "" },
+		env: sessionEnvironment(dir, { YEN_SESSIONS_DIR: dir }),
 		timeout: 50_000,
 	});
 	return { status: r.status, stdout: r.stdout, stderr: r.stderr };

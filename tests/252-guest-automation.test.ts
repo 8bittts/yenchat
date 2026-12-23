@@ -1506,7 +1506,7 @@ esac\n`,
 	});
 
 	test("the log names the program that asked for the developer tools, and its parent by PID", () => {
-		// macOS hides both paths in the line (tests/221).
+		// macOS hides both paths in the line.
 		const line = (who: string, parent: number) =>
 			`2026-12-07 19:17:48.335712-0800  localhost ${who}[900]: (libxcselect.dylib) [com.apple.dt.CommandLineTools.installondemand:trace] Command Line Tools installation request from '<private>' (PID 900), parent process '<private>' (parent PID ${parent})`;
 		const ask = (text: string) =>
