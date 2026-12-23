@@ -361,7 +361,9 @@ struct TabSidebarBehaviorTests {
         }
         window.contentView = container
         window.orderFrontRegardless()
-        try await waitUntil { container.subviews.count == 2 && window.frameChanges > 0 }
+        // The window grows for the terminal first, and for the rail some turns later.
+        try await waitUntil { window.frame.width == 900 + TabSidebarController.panelWidth }
+        #expect(container.subviews.count == 2)
 
         let moved = window.frame.offsetBy(dx: 20, dy: 0)
         window.setFrame(moved, display: false)

@@ -212,7 +212,11 @@ func sleepingTerminal(in folder: URL = FileManager.default.temporaryDirectory) t
     var config = YEN.SurfaceConfiguration()
     config.command = "/bin/sleep 60"
     config.workingDirectory = folder.path
-    return TerminalController(app.yen, withBaseConfig: config)
+    let terminal = TerminalController(app.yen, withBaseConfig: config)
+    // Until the main queue's next turn a new window joins the tabs of any other
+    // terminal window, and a test can show it before that turn.
+    terminal.window?.tabbingMode = .automatic
+    return terminal
 }
 
 @MainActor
