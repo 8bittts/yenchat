@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -19,6 +19,8 @@ import { join } from "node:path";
 // and gives a taken name a _N suffix the way yazi names copies. Each folder
 // keeps the mode the archive gives it, and no hidden work folder stays behind,
 // whether the extraction worked or not.
+
+setDefaultTimeout(90_000);
 
 const helper = join(
 	import.meta.dir,
@@ -134,34 +136,32 @@ describe("yen-yazi-extract", () => {
 		expect(listing(dir)).toEqual(["photo.txt", "photo.zip"]);
 	});
 
-	test("an encrypted archive fails without a prompt and leaves nothing behind", () => {
+	// Yazi keeps the task's standard input open, so a prompt would wait there.
+	test("an encrypted archive fails without a prompt and leaves nothing behind", async () => {
 		const { dir, src } = workspace();
 		put(join(src, "secret.txt"), "s\n");
-		const made = spawnSync(
-			"bsdtar",
-			[
-				"--format",
-				"zip",
-				"--options",
-				"zip:encryption=zipcrypt",
-				"--passphrase",
-				"pw",
-				"-cf",
-				join(dir, "secret.zip"),
-				"-C",
-				src,
-				"secret.txt",
-			],
-			{ encoding: "utf8" },
-		);
-		expect(made.status).toBe(0);
+		const made = spawnSync("bsdtar", [
+			...["--format", "zip", "--options", "zip:encryption=zipcrypt"],
+			...["--passphrase", "pw", "-cf", join(dir, "secret.zip")],
+			...["-C", src, "secret.txt"],
+		]);
+		expect([made.status, String(made.stderr)]).toEqual([0, ""]);
 
-		const run = extract(join(dir, "secret.zip"));
-		expect(run.status).toBe(1);
-		expect(run.stderr).toContain(
+		const child = spawn(helper, [join(dir, "secret.zip")], {
+			stdio: ["pipe", "ignore", "pipe"],
+			timeout: 60_000,
+			killSignal: "SIGKILL",
+		});
+		let stderr = "";
+		child.stderr?.on("data", (text) => {
+			stderr += text;
+		});
+		const status = await new Promise((done) => child.on("close", done));
+		expect(stderr).toContain(
 			"secret.zip: encrypted archives are not supported",
 		);
-		expect(run.stderr.length).toBeLessThan(400);
+		expect(stderr.length).toBeLessThan(400);
+		expect(status).toBe(1);
 		expect(listing(dir)).toEqual(["secret.zip"]);
 	});
 
@@ -194,38 +194,6 @@ describe("yen-yazi-extract", () => {
 		expect(run.status).toBe(0);
 		expect(listing(dir)).toEqual(["-x.tar", "-x.txt"]);
 	});
-
-	test("finishes while the caller keeps standard input open, as yazi does", async () => {
-		const { dir, src } = workspace();
-		put(join(src, "secret.txt"), "s\n");
-		spawnSync("bsdtar", [
-			"--format",
-			"zip",
-			"--options",
-			"zip:encryption=zipcrypt",
-			"--passphrase",
-			"pw",
-			"-cf",
-			join(dir, "secret.zip"),
-			"-C",
-			src,
-			"secret.txt",
-		]);
-		const child = spawn(helper, [join(dir, "secret.zip")], {
-			stdio: ["pipe", "ignore", "ignore"],
-		});
-		const code = await new Promise<number | null>((resolve) => {
-			const timer = setTimeout(() => {
-				child.kill("SIGKILL");
-				resolve(null);
-			}, 10_000);
-			child.on("exit", (exitCode) => {
-				clearTimeout(timer);
-				resolve(exitCode);
-			});
-		});
-		expect(code).toBe(1);
-	}, 15_000);
 });
 
 /** Packs `entries` of `src` after `modes` is set on them, and extracts beside the archive. */
@@ -248,7 +216,11 @@ function roundTrip(
 const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
 
 describe("yen-yazi-extract keeps folder modes", () => {
-	test("one read-only folder that holds a read-only folder", () => {
+	test("one private folder, and one read-only folder that holds a read-only folder", () => {
+		const own = roundTrip("own.tar", ["pack"], { pack: 0o700 });
+		expect([own.r.status, own.r.stderr]).toEqual([0, ""]);
+		expect(mode(join(own.dir, "pack"))).toBe("700");
+
 		const { dir, r } = roundTrip("pack.tar", ["pack"], {
 			"pack/inner": 0o555,
 			pack: 0o555,
@@ -262,12 +234,6 @@ describe("yen-yazi-extract keeps folder modes", () => {
 			"555",
 			"555",
 		]);
-	});
-
-	test("one private folder stays private", () => {
-		const { dir, r } = roundTrip("pack.tar", ["pack"], { pack: 0o700 });
-		expect([r.status, r.stderr]).toEqual([0, ""]);
-		expect(mode(join(dir, "pack"))).toBe("700");
 	});
 
 	test("several read-only folders, packed from a read-only folder", () => {

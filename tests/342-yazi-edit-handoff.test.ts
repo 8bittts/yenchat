@@ -13,6 +13,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
@@ -178,32 +179,36 @@ function run(
 const abs = (name: string) => join(work, name);
 const stub = (name: string) => join(stubs, name);
 
-describe("the edit key runs only base-system programs", () => {
-	for (const name of NAMES) {
-		test(`opens ${JSON.stringify(name)} with the default editor and calls no trapped program`, () => {
-			const r = run([abs(name)], undefined);
-			expect(r).toEqual({
-				status: 0,
-				stderr: "",
-				argv: [stub("vi"), "--", abs(name)],
-				trapped: [],
-			});
-			expect(existsSync(abs("PWNED"))).toBe(false);
-			expect(existsSync(abs("PWNED2"))).toBe(false);
-		});
-	}
+/** A run that opened its files with this argv and called no trapped program. */
+const opened = (argv: string[]): Run => ({
+	status: 0,
+	stderr: "",
+	argv,
+	trapped: [],
+});
+/** A run that failed with this message and started no editor. */
+const refused = (message: string): Run => ({
+	status: 1,
+	stderr: `yen-yazi-edit: ${message}\n`,
+	argv: null,
+	trapped: [],
+});
+
+test("the edit key opens any file name in the default editor with base-system programs only", () => {
+	for (const name of NAMES)
+		expect(run([abs(name)], undefined)).toEqual(
+			opened([stub("vi"), "--", abs(name)]),
+		);
+	expect(readdirSync(work).sort()).toEqual([...NAMES, "sub"].sort());
 });
 
 test("fails with the wrapper's message and starts no editor when the helper is missing", () => {
 	const helper = join(dir, "YEN.app/Contents/Resources/lib/editor-handoff.sh");
 	rmSync(helper);
 	try {
-		expect(run([abs("plain.txt")], undefined)).toEqual({
-			status: 1,
-			stderr: "yen-yazi-edit: shared editor handoff helper is unavailable.\n",
-			argv: null,
-			trapped: [],
-		});
+		expect(run([abs("plain.txt")], undefined)).toEqual(
+			refused("shared editor handoff helper is unavailable."),
+		);
 	} finally {
 		copyFileSync(HELPER, helper);
 	}
@@ -220,121 +225,73 @@ test("the edit key loads its own bundle's helper, not another copy's", () => {
 describe("editor command parsing keeps quoted argv and evaluates nothing", () => {
 	test("opens the file in $EDITOR with its quoted arguments", () => {
 		const editor = join(spaced, "my editor");
-		const r = run([abs("with space.txt")], `"${editor}" --wait`);
-		expect(r).toEqual({
-			status: 0,
-			stderr: "",
-			argv: [editor, "--wait", "--", abs("with space.txt")],
-			trapped: [],
-		});
-	});
-
-	test("single quotes, escapes and backslashes in double quotes follow POSIX shell words", () => {
-		const r = run(
-			[abs("plain.txt")],
-			`vi -c 'set ft=a b' "x\\ y" "q\\"r" "s\\\\t" u\\ v '' ""`,
+		expect(run([abs("with space.txt")], `"${editor}" --wait`)).toEqual(
+			opened([editor, "--wait", "--", abs("with space.txt")]),
 		);
-		expect(r.argv).toEqual([
-			stub("vi"),
-			"-c",
-			"set ft=a b",
-			"x\\ y",
-			'q"r',
-			"s\\t",
-			"u v",
-			"",
-			"",
-			"--",
-			abs("plain.txt"),
-		]);
-		expect(r.status).toBe(0);
 	});
 
-	test("a quoted editor path with decomposed accents and an apostrophe", () => {
-		const editor = join(dir, ACCENTED_DIR, "e\u0301diteur");
-		const r = run([abs("Cafe\u0301 e\u0301te\u0301.txt")], `"${editor}" -n`);
-		expect(r).toEqual({
-			status: 0,
-			stderr: "",
-			argv: [editor, "-n", "--", abs("Cafe\u0301 e\u0301te\u0301.txt")],
-			trapped: [],
-		});
-	});
-
-	test("tabs and newlines separate words", () => {
-		const r = run([abs("plain.txt")], "vi\t-a\n-b  ");
-		expect(r.argv).toEqual([stub("vi"), "-a", "-b", "--", abs("plain.txt")]);
-	});
-
-	test("shell metacharacters stay literal words", () => {
-		const r = run(
-			[abs("plain.txt")],
-			`vi ; touch ${abs("SIDE")} $(touch ${abs("SIDE2")})`,
-		);
-		expect(r.argv).toEqual([
-			stub("vi"),
-			";",
-			"touch",
-			abs("SIDE"),
-			`$(touch`,
-			`${abs("SIDE2")})`,
-			"--",
-			abs("plain.txt"),
-		]);
+	test("quotes, escapes, tabs and newlines follow POSIX shell words, and metacharacters stay literal", () => {
+		const accented = join(dir, ACCENTED_DIR, "e\u0301diteur");
+		const cases: [string, string[]][] = [
+			[
+				`vi -c 'set ft=a b' "x\\ y" "q\\"r" "s\\\\t" u\\ v '' ""`,
+				[stub("vi"), "-c", "set ft=a b", "x\\ y", 'q"r', "s\\t", "u v", "", ""],
+			],
+			[`"${accented}" -n`, [accented, "-n"]],
+			["vi\t-a\n-b  ", [stub("vi"), "-a", "-b"]],
+			[
+				`vi ; touch ${abs("SIDE")} $(touch ${abs("SIDE2")})`,
+				[stub("vi"), ";", "touch", abs("SIDE"), "$(touch", `${abs("SIDE2")})`],
+			],
+		];
+		for (const [editor, argv] of cases)
+			expect(run([abs("plain.txt")], editor)).toEqual(
+				opened([...argv, "--", abs("plain.txt")]),
+			);
 		expect(existsSync(abs("SIDE"))).toBe(false);
 		expect(existsSync(abs("SIDE2"))).toBe(false);
 	});
 
-	for (const editor of [
-		`"unterminated`,
-		`'unterminated`,
-		"trailing\\",
-		"   ",
-	]) {
-		test(`fails closed on ${JSON.stringify(editor)}`, () => {
-			const r = run([abs("plain.txt")], editor);
-			expect(r).toEqual({
-				status: 1,
-				stderr: "yen-yazi-edit: Unable to parse editor command.\n",
-				argv: null,
-				trapped: [],
+	test("fails closed on an open quote, a trailing backslash and blanks", () => {
+		for (const editor of [
+			`"unterminated`,
+			`'unterminated`,
+			"trailing\\",
+			"   ",
+		])
+			expect({ editor, ...run([abs("plain.txt")], editor) }).toEqual({
+				editor,
+				...refused("Unable to parse editor command."),
 			});
-		});
-	}
+	});
 });
 
 describe("each editor family gets its argument shape", () => {
 	const target = "-dash.txt";
-	const cases: [string, string, string[]][] = [
-		["code", "code -w", ["@code", "-w", target]],
-		["zed", "zed", ["@zed", target]],
-		["helix", "hx", ["@hx", target]],
-		["vim", "nvim", ["@nvim", "--", target]],
-		["xcode", "xed -w", ["@xed", target]],
-		[
-			"an app opened with open -a",
-			`open -a "Visual Studio Code"`,
-			["@open", "-a", "Visual Studio Code", target],
-		],
-	];
-	for (const [family, editor, argv] of cases) {
-		test(family, () => {
-			expect(run([abs(target)], editor)).toEqual({
-				status: 0,
-				stderr: "",
-				argv: argv.map((a) =>
-					a === target ? abs(target) : a.startsWith("@") ? stub(a.slice(1)) : a,
-				),
-				trapped: [],
+
+	test("code, zed, helix, vim, xcode, an app opened with open -a, and nvr", () => {
+		const nvim = { NVIM: "/tmp/nvim.sock" };
+		const cases: [string, string[], Record<string, string>?][] = [
+			["code -w", ["code", "-w"]],
+			["zed", ["zed"]],
+			["hx", ["hx"]],
+			["nvim", ["nvim", "--"]],
+			["xed -w", ["xed"]],
+			[`open -a "Visual Studio Code"`, ["open", "-a", "Visual Studio Code"]],
+			// Without a running Neovim, nvr falls back to nvim.
+			["nvr --remote-wait", ["nvim", "--remote-wait", "--"]],
+			["nvr --remote-wait", ["nvr", "--remote-wait", "--"], nvim],
+		];
+		for (const [editor, [name = "", ...rest], env] of cases)
+			expect({ editor, ...run([abs(target)], editor, env) }).toEqual({
+				editor,
+				...opened([stub(name), ...rest, abs(target)]),
 			});
-		});
-	}
+	});
 
 	test("gives micro its session flags before the file", () => {
-		expect(run([abs(target)], "micro")).toEqual({
-			status: 0,
-			stderr: "",
-			argv: [
+		expect(run([abs(target)], "micro")).toEqual(
+			opened([
 				stub("micro"),
 				"-ruler",
 				"false",
@@ -344,22 +301,8 @@ describe("each editor family gets its argument shape", () => {
 				"true",
 				"--",
 				abs(target),
-			],
-			trapped: [],
-		});
-	});
-
-	test("nvr with no running Neovim falls back to nvim", () => {
-		const r = run([abs(target)], "nvr --remote-wait");
-		expect(r.argv).toEqual([stub("nvim"), "--remote-wait", "--", abs(target)]);
-		expect(r.status).toBe(0);
-	});
-
-	test("nvr with a running Neovim stays nvr", () => {
-		const r = run([abs(target)], "nvr --remote-wait", {
-			NVIM: "/tmp/nvim.sock",
-		});
-		expect(r.argv).toEqual([stub("nvr"), "--remote-wait", "--", abs(target)]);
+			]),
+		);
 	});
 });
 
@@ -376,12 +319,7 @@ describe("targets", () => {
 		writeFileSync(join(dir, "elsewhere/beside.txt"), "x\n");
 		symlinkSync(join(dir, "elsewhere/inner"), join(work, "link"));
 		const path = `${work}/link/../beside.txt`;
-		expect(run([path], "zed")).toEqual({
-			status: 0,
-			stderr: "",
-			argv: [stub("zed"), path],
-			trapped: [],
-		});
+		expect(run([path], "zed")).toEqual(opened([stub("zed"), path]));
 	});
 
 	test("a name that looks like a line number opens as itself", () => {
@@ -400,24 +338,12 @@ describe("targets", () => {
 		]);
 	});
 
-	test("a missing file fails and starts no editor", () => {
-		const r = run([abs("absent.txt")], "vi");
-		expect(r).toEqual({
-			status: 1,
-			stderr: `yen-yazi-edit: Invalid editor target: ${abs("absent.txt")}\n`,
-			argv: null,
-			trapped: [],
-		});
-	});
-
-	test("a missing editor program fails with its name", () => {
-		const r = run([abs("plain.txt")], "no-such-editor --flag");
-		expect(r).toEqual({
-			status: 1,
-			stderr:
-				"yen-yazi-edit: Configured editor launcher is unavailable: no-such-editor\n",
-			argv: null,
-			trapped: [],
-		});
+	test("a missing file or editor program fails with its name and starts no editor", () => {
+		expect(run([abs("absent.txt")], "vi")).toEqual(
+			refused(`Invalid editor target: ${abs("absent.txt")}`),
+		);
+		expect(run([abs("plain.txt")], "no-such-editor --flag")).toEqual(
+			refused("Configured editor launcher is unavailable: no-such-editor"),
+		);
 	});
 });
