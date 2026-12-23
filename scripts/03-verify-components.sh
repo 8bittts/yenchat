@@ -442,9 +442,8 @@ else
     # The gate/process guardrail suites run here too. They were previously
     # invoked by nothing — not this script, not /update-yen, not a hook — so the
     # fingerprint scanner shipped release-wired while the test proving it fails
-    # closed only ran if somebody typed `bun test` by hand. Folding them into
-    # this existing check keeps the pinned 16-check count unchanged.
-    # ~9s total; none of them need a built app (46 uses synthetic fixtures).
+    # closed only ran if somebody typed `bun test` by hand.
+    # None of them needs a built app (46 uses synthetic fixtures).
     REGRESSION_TESTS=(
         "$YAZI_CONFIG_TEST"
         "$OVERLAY_PATCH_TEST"
