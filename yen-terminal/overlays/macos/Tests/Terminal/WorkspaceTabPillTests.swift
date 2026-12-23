@@ -1,4 +1,5 @@
 import AppKit
+import Sparkle
 import SwiftUI
 import Testing
 @testable import YEN
@@ -268,9 +269,9 @@ struct WorkspaceTabPillTests {
     /// The change to and from full screen ends after its last layout pass, so the
     /// capsule must follow the end itself.
     @Test func theUpdateCapsuleLeavesForFullScreenAndComesBack() async throws {
-        let settings = try #require(AppDelegate.shared?.updateController.settingsModel)
-        defer { settings.show(.idle, item: nil) }
-        settings.show(.available, item: UpdateItemInfo(version: "2.001", date: nil, downloadBytes: nil, notes: nil))
+        let updates = try #require(AppDelegate.shared?.updateController)
+        defer { updates.viewModel.state = .idle }
+        updates.viewModel.state = .updateAvailable(.init(appcastItem: SUAppcastItem.empty(), reply: { _ in }))
         let window = try makeTabs(["Atlas"], counts: [1])[0].window
         defer { window.close() }
         window.contentView = TerminalViewContainer(terminalContentView: NSView())
@@ -282,6 +283,7 @@ struct WorkspaceTabPillTests {
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(50))
         #expect(shown())
+        try expectCapsuleInLine(of: window)
 
         window.yenNativeFullscreenTransitionPhase = .entering
         try await Task.sleep(for: .milliseconds(100))
@@ -289,6 +291,24 @@ struct WorkspaceTabPillTests {
         window.yenNativeFullscreenTransitionPhase = .none
         try await Task.sleep(for: .milliseconds(100))
         #expect(shown(), "The capsule does not come back after full screen")
+        try expectCapsuleInLine(of: window)
+    }
+
+    /// The capsule stands in the middle of the titlebar, as the window buttons do, and
+    /// starts one button gap after them, its icon 10 pt inside it.
+    private func expectCapsuleInLine(of window: NSWindow) throws {
+        let root = try #require(window.contentView?.superview)
+        root.layoutSubtreeIfNeeded()
+        let capsule = try #require(window.titlebarAccessoryViewControllers.first {
+            String(describing: type(of: $0.view)).contains("UpdateTab")
+        }).view
+        let ink = capsule.convert(try inkOfText(in: capsule), to: root)
+        let zoom = try #require(window.standardWindowButton(.zoomButton))
+        let button = zoom.convert(zoom.bounds, to: root)
+        // The text stands a little low in the capsule for its descender.
+        #expect(abs(ink.midY - button.midY) <= 1.5, "The capsule at \(ink) is not in line with the button \(button)")
+        let start = button.maxX + 12 + 10
+        #expect(abs(ink.minX - start) <= 1.5, "The capsule's icon starts at \(ink.minX), not \(start)")
     }
 
     /// The bounds of what `view` draws darker or lighter than nothing.
