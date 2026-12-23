@@ -134,19 +134,39 @@ describe("the first phase of a release build", () => {
 		"scripts/lib/sparkle-tools.sh": "require_pinned_sparkle_tools() { :; }",
 		"tools/sparkle/bin/generate_keys": '[ "$*" = -p ]',
 	};
-	const preflight = (broken: Record<string, string> = {}) => {
+	const preflight = (broken: Record<string, string> = {}, env = {}) => {
+		for (const name of ["constants", "files"])
+			put(
+				`scripts/lib/release-${name}.sh`,
+				readFileSync(join(repoRoot, `scripts/lib/release-${name}.sh`), "utf8"),
+			);
+		put(
+			"scripts/lib/version-utils.sh",
+			readFileSync(join(repoRoot, "scripts/lib/version-utils.sh"), "utf8"),
+		);
 		for (const [name, body] of Object.entries(TOOLS))
 			put(`bin/${name}`, `#!/bin/bash\n${broken[name] ?? body}\n`);
 		for (const [path, body] of Object.entries(STEPS))
 			put(path, `#!/bin/bash\n${broken[path] ?? body}\n`);
-		return run([
-			"/bin/bash",
-			"-c",
-			'set -euo pipefail; REPO_ROOT="$PWD" BUILD_ONLY=false SKIP_VENDOR=false PREBUILD_COMPONENT_GATE_MODE=enforce NOTARIZATION_PROFILE=p NOTARIZATION_KEYCHAIN=k SIGNING_IDENTITY=i; source "$1"; echo PASSED',
-			"_",
-			join(repoRoot, "scripts/lib/build-release-phases/01-preflight.sh"),
-		]);
+		return run(
+			[
+				"/bin/bash",
+				"-c",
+				'set -euo pipefail; REPO_ROOT="$PWD" BUILD_ONLY=false SKIP_VENDOR=false PREBUILD_COMPONENT_GATE_MODE=enforce NOTARIZATION_PROFILE=p NOTARIZATION_KEYCHAIN=k SIGNING_IDENTITY=i; source "$1"; echo PASSED',
+				"_",
+				join(repoRoot, "scripts/lib/build-release-phases/01-preflight.sh"),
+			],
+			{ env },
+		);
 	};
+
+	test("stops before the build on a variable that the finalizer refuses", () => {
+		const { out, status } = preflight({}, { YEN_VERBOSE_OVERLAYS: "1" });
+		expect(out).toContain("YEN_VERBOSE_OVERLAYS=1 can weaken a gate");
+		expect(out).not.toContain("PASSED");
+		expect(status).toBe(1);
+		expect(preflight({}, { YEN_ZIP_NOTIFY: "0" }).status).toBe(0);
+	});
 
 	test("passes when each check passes", () => {
 		expect(preflight()).toMatchObject({

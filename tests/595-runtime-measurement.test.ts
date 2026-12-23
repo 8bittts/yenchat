@@ -1088,6 +1088,36 @@ wait
 			},
 			60_000,
 		);
+
+		test.each([
+			["SIGHUP", 129],
+			["SIGINT", 130],
+			["SIGTERM", 143],
+		] as const)("ends its step on %s", async (signal, status) => {
+			const file = join(scratch, `step-of-${signal}`);
+			const proc = Bun.spawn(
+				[
+					"/bin/bash",
+					"-c",
+					DISK_WATCHDOG,
+					"watchdog",
+					"1",
+					"/usr/bin/perl",
+					"-e",
+					'open F, ">", shift; print F $$; close F; sleep 40',
+					file,
+				],
+				{ stderr: "ignore", stdout: "ignore" },
+			);
+			while (!existsSync(file) || readFileSync(file, "utf8") === "")
+				await Bun.sleep(20);
+			const step = readFileSync(file, "utf8");
+			proc.kill(signal);
+			expect(await proc.exited).toBe(status);
+			const alive = spawnSync("/bin/ps", ["-p", step]).status === 0;
+			if (alive) process.kill(Number(step), "SIGKILL");
+			expect(alive).toBe(false);
+		});
 	});
 
 	describe("the numbers of 1.313", () => {
