@@ -164,7 +164,7 @@ func say(_ name: String) {
     print(name, groups.sorted().joined(separator: " "))
 }
 func close(_ titles: String, key: Int, _ command: (TerminalController) -> Void) {
-    let other = open("x")
+    _ = open("x")
     var tabs: [TerminalController] = []
     for title in titles { tabs.append(open(String(title), after: tabs.last)) }
     tabs[key].showWindow(nil)
@@ -179,7 +179,7 @@ func close(_ titles: String, key: Int, _ command: (TerminalController) -> Void) 
     undo.redo()
     turns()
     say("redone")
-    other.window?.close()
+    for window in NSWindow.visible { window.close() }
     undo = ExpiringUndoManager()
 }
 for titles in ["abc", "ab"] {

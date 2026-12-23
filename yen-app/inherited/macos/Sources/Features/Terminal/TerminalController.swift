@@ -805,8 +805,12 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
                 withTarget: self,
                 expiresAfter: undoExpiration
             ) { target in
+                // Each tab shows itself on the next turn and takes the front, so
+                // wait for the turn after that.
                 DispatchQueue.main.async {
-                    target.window?.makeKeyAndOrderFront(nil)
+                    DispatchQueue.main.async {
+                        target.window?.makeKeyAndOrderFront(nil)
+                    }
                 }
 
                 // Register redo action
@@ -846,8 +850,12 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
                 withTarget: self,
                 expiresAfter: undoExpiration
             ) { target in
+                // Each tab shows itself on the next turn and takes the front, so
+                // wait for the turn after that.
                 DispatchQueue.main.async {
-                    target.window?.makeKeyAndOrderFront(nil)
+                    DispatchQueue.main.async {
+                        target.window?.makeKeyAndOrderFront(nil)
+                    }
                 }
 
                 undoManager.registerUndo(
