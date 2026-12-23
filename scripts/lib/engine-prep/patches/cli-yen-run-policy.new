@@ -6,11 +6,11 @@
             const hint = self.unblockHint() orelse "";
             switch (self.tier()) {
                 .support => try stderr.print(
-                    "Error: +{s} is support-only and hidden by default. Re-run with {s}.\\n",
+                    "Error: +{s} is support-only and hidden by default. Re-run with {s}.\n",
                     .{ @tagName(self), hint },
                 ),
                 .internal => try stderr.print(
-                    "Error: +{s} is internal-only and blocked in release builds. Re-run with {s}.\\n",
+                    "Error: +{s} is internal-only and blocked in release builds. Re-run with {s}.\n",
                     .{ @tagName(self), hint },
                 ),
                 .public => unreachable,

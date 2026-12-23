@@ -167,6 +167,16 @@ PY
         '    // YEN: unwrap soft-wrapped rows here too (see the scrollback phase).
     vis_fmt.opts.unwrap = true;
     vis_fmt.format(&builder.writer) catch |err| {' 1 >&2
+    # A new session is refused between its bind and its listen, and each caller
+    # deletes the socket of a refused session. Only a second refusal counts.
+    patch_anchor "$source_dir/src/socket.zig" \
+        '    try lib_posix.connect(socket_fd, &unix_addr.any, unix_addr.getOsSockLen());' \
+        '    lib_posix.connect(socket_fd, &unix_addr.any, unix_addr.getOsSockLen()) catch |err| {
+        if (err != error.ConnectionRefused) return err;
+        // YEN: a session that starts is refused until it listens, so ask again.
+        _ = std.c.nanosleep(&.{ .sec = 0, .nsec = 50 * std.time.ns_per_ms }, null);
+        try lib_posix.connect(socket_fd, &unix_addr.any, unix_addr.getOsSockLen());
+    };' 1 >&2
     patch_anchor "$source_dir/src/daemonize.zig" \
         'const pid = cross.forkpty(&master_fd, null, null, &ws);' \
         'var yen_tty_name: [1024]u8 = std.mem.zeroes([1024]u8);

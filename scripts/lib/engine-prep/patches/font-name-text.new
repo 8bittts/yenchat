@@ -1,0 +1,10 @@
+        // YEN: Core Text refuses a name that is not text, and then no pane opens.
+        if (!std.unicode.utf8ValidateSlice(value)) return error.InvalidValue;
+        // If we're overwriting then we clear before appending
+        if (self.overwrite_next) {
+            self.list.clearRetainingCapacity();
+            self.overwrite_next = false;
+        }
+
+        const copy = try alloc.dupeSentinel(u8, value, 0);
+        try self.list.append(alloc, copy);

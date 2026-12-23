@@ -1,0 +1,4 @@
+        // YEN: Core Text refuses a name that is not text, and then no pane opens.
+        if (!std.unicode.utf8ValidateSlice(value)) return error.InvalidValue;
+        const nameZ = try alloc.dupeSentinel(u8, value, 0);
+        self.* = .{ .name = nameZ };

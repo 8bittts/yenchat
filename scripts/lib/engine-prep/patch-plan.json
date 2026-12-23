@@ -109,6 +109,15 @@
 			"cursor-style-reload": 1
 		}
 	},
+	"font-name-text": {
+		"target": "src/config/Config.zig",
+		"reason": "A font name that is not valid UTF-8 is a config error and the default font is used, because Core Text refuses the name and no pane would open.",
+		"edits": {
+			"font-name-text": 1,
+			"font-name-text-style": 1,
+			"font-name-text-map": 1
+		}
+	},
 	"runtime-padding": {
 		"target": "src/Surface.zig",
 		"reason": "A padding change applies to open panes, not only to new ones.",

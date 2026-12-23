@@ -1,0 +1,3 @@
+        const valueZ = try alloc.dupeSentinel(u8, value, 0);
+
+        var p: UnicodeRangeParser = .{ .input = key };

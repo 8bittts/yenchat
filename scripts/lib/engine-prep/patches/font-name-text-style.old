@@ -1,0 +1,2 @@
+        const nameZ = try alloc.dupeSentinel(u8, value, 0);
+        self.* = .{ .name = nameZ };

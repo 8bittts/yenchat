@@ -1,0 +1,8 @@
+        // If we're overwriting then we clear before appending
+        if (self.overwrite_next) {
+            self.list.clearRetainingCapacity();
+            self.overwrite_next = false;
+        }
+
+        const copy = try alloc.dupeSentinel(u8, value, 0);
+        try self.list.append(alloc, copy);
