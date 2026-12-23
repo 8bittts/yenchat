@@ -442,12 +442,13 @@ struct TabSidebarBehaviorTests {
     // MARK: The list
 
     /// With more tabs than fit, the list shows the whole selected row, clear of the lines at
-    /// its ends, at first and after each new selection. A refresh leaves the list where a person scrolled it.
+    /// its ends, at first, after each new selection and when that tab moves. A refresh, or a
+    /// tab that closes elsewhere, leaves the list where a person scrolled it.
     @Test(arguments: [TabSidebarStyle.floating, .docked])
     func theListShowsTheSelectedTab(style: TabSidebarStyle) async throws {
         let tabs = (0..<12).map { _ in NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true) }
-        func rows(selecting selected: Int, title: String = "Tab") -> [TabSidebarItem] {
-            tabs.enumerated().map { row($1, title: title, isSelected: $0 == selected) }
+        func rows(selecting selected: Int, title: String = "Tab", in order: [NSWindow]? = nil) -> [TabSidebarItem] {
+            (order ?? tabs).map { row($0, title: title, isSelected: $0 === tabs[selected]) }
         }
         func show(_ rail: NSView, height: CGFloat) -> NSWindow {
             let window = NSWindow(
@@ -487,6 +488,10 @@ struct TabSidebarBehaviorTests {
         #expect(try await selectedRow(in: rail).isEmpty)
         model.tabs = rows(selecting: 2, title: "Renamed")
         #expect(try await selectedRow(in: rail).isEmpty, "A refresh moved the list")
+        model.tabs = rows(selecting: 2, in: Array(tabs.dropFirst()))
+        #expect(try await selectedRow(in: rail).isEmpty, "A tab that closed elsewhere moved the list")
+        model.tabs = rows(selecting: 2, in: [tabs[2], tabs[1]] + tabs[3...])
+        #expect(try await selectedRow(in: rail).count == whole.count, "The list did not follow the moved tab")
     }
 
     /// The rows of points that the selected tab's fill covers in the rail, read beside the
