@@ -331,7 +331,7 @@ Contracts the receipts do not cover by themselves:
 
 | Gate | Contract | Guard |
 |------|----------|-------|
-| `10-update-ghostty.sh` | Runs `04-verify-branding.sh` before the baseline write, aborts if the verifier is missing, and restores `ghostty.backup` on failure. The `[3a/5]` structural diff runs only on a freshly downloaded tree | `tests/119` |
+| `10-update-ghostty.sh` | Runs `04-verify-branding.sh` before the baseline write, aborts if the verifier is missing, and restores `ghostty.backup` on failure. The `[3a/5]` structural diff runs only on a freshly downloaded tree | `tests/692` |
 | `03-verify-components.sh` | Check 10 runs the process and gate guardrail suites (`tests/46`, `119`, `120`, `123`, `124`, `127`, `145`), so they execute on a release path | Check 10 itself |
 | `40-vendor-parity-snapshot.sh` | Captures the real exit status and requires the Summary banner plus one header per manifest vendor | `tests/123` |
 | `build.zig` drift | Hard fail after `scripts/lib/normalize-overlay-buildzig.py` reverses only the documented YEN customizations (`// YEN:` comments, branded `libyen-vt` / `include/yen` / `<yen/vt.h>` literals); bypass `YEN_VENDOR_SKIP_BUILDZIG_DRIFT=1` | `tests/152` |
@@ -339,7 +339,7 @@ Contracts the receipts do not cover by themselves:
 | `scripts/lib/engine-prep/patch-plan.py` | Each edit must match exactly the number of places its plan entry gives, or already hold its end state in all of them. A missing target, a moved anchor and a half-patched file are reported together in one run, and then no file is written | `tests/475` |
 | `scripts/lib/ghostty-paths.sh` | Declares every upstream path the branding gate guards, literal or indirect; an empty manifest returns non-zero | `tests/123` |
 | arm64-only binaries | `assert_arm64_only_binary` requires `lipo -archs` to print exactly `arm64`, before any baseline write and for every required bundled binary in `05` and `12`; `file \| grep arm64` passes a fat binary. `05` also runs `verify_bundle_arm64_only` over every Mach-O file in the bundle, with Sparkle's universal files exempt ([Bundled Binary Inventory](#bundled-binary-inventory-resourcesbin)) | `tests/123`, `tests/162` |
-| `14-vendor.sh` | UNKNOWN upstream status is its own non-zero outcome; override `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` | `tests/119` |
+| `14-vendor.sh` | UNKNOWN upstream status is its own non-zero outcome; override `YEN_VENDOR_ALLOW_UNKNOWN_STATUS=1` | `tests/119`, `tests/691` |
 | `05-detect-failures.sh` | Refuses non-`enforce` security modes unless `YEN_ALLOW_GATE_DOWNGRADE=1` | `tests/120` |
 | `05` release image | Mounts the DMG and requires the app in it to have the code hash of the app that was checked; a mount that fails or an image without the app fails | `tests/547` |
 | `05` bundle identifiers and credentials | Requires the identifiers of the app and its four nested Sparkle bundles, and fails on a credential-shaped value in any app file, by path only, or on a file it cannot read | `tests/245` |
@@ -353,8 +353,8 @@ Contracts the receipts do not cover by themselves:
 | `scripts/lib/third-party-notices.sh` | Fails when it finds no vendor baseline or no tracked notice, and when a notice is missing, empty or altered in the bundle. Fails on a library inside a vendored tool that has no license text, a library list that is empty or not for the vendored pin, and a crate in the shipped binary that is not listed | `tests/171`, `tests/610` |
 | Appcast | `scripts/release/check-feed.ts` fails on another item count, version, minimum system, address or length, and on a signature of the image or a delta that is not by the key of the app, and on another checksum or a `version.sig` that does not sign `version.json`. It also fails on a file outside the release, a link or a folder, an element or attribute that YEN does not write, a part outside its place or the Sparkle namespace, and a `version.json` with another minimum system or address or a date that is not from the app's commit day to today; a missing `Sparkle.framework` fails | `tests/551`, `tests/123` |
 | `prepare-engine.sh` | Ends with `Engine patches: N applied, M already in place` and `Engine prepared`; `build-release.sh` fails if either line is absent | `tests/475`, `tests/123` |
-| Source-built no-op | `vendor-binary.sh` prints `Output digest revalidated against baseline pin` before `Already current` | `tests/119` |
-| `verify-audit-layers.sh` | Requires the audit log and one finding per required layer | `tests/119`, `tests/120` |
+| Source-built no-op | `vendor-binary.sh` prints `Output digest revalidated against baseline pin` before `Already current` | `tests/162` |
+| `verify-audit-layers.sh` | Requires the audit log and one finding per required layer | `tests/119`, `tests/209` |
 | `eval-phase.sh` | `begin` opens a run; `summary` counts only that run; JSONL uses `json_escape` | `tests/119` |
 
 ## Bundled Binary Inventory (Resources/bin/)
