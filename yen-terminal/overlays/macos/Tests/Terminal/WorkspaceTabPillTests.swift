@@ -235,7 +235,7 @@ struct WorkspaceTabPillTests {
                 #expect(frame(title).minX >= known.maxX, "The title \(frame(title)) reaches into the capsule \(known)")
             }
         } else {
-            #expect(width < 440, "A window with room for the capsule shows none")
+            #expect(width < 480, "A window with room for the capsule shows none")
         }
 
         updates.settingsModel.show(.idle, item: nil)
@@ -244,7 +244,8 @@ struct WorkspaceTabPillTests {
     }
 
     /// AppKit gives the selected tab 120 pt and moves it over what stands before it, so
-    /// the capsule must leave as soon as that tab and the new-tab button need its room.
+    /// the capsule must leave as soon as that tab, the new-tab button and the end of the
+    /// tab beside it need its room.
     @Test(arguments: [UpdateStateKind.available, .downloading(fraction: 0.42), .ready], [false, true])
     func theUpdateCapsuleLeavesBeforeTheSelectedTabReachesIt(state: UpdateStateKind, hidesButtons: Bool) async throws {
         let tabs = try makeTabs(["~/Projects/atlas: make", "~/Projects/borealis: make"], counts: [1, 1])
@@ -263,7 +264,7 @@ struct WorkspaceTabPillTests {
         window.orderFront(nil)
 
         var shownAt: [CGFloat] = []
-        for width in stride(from: CGFloat(460), through: 320, by: -7) {
+        for width in stride(from: CGFloat(480), through: 320, by: -8) {
             window.setContentSize(NSSize(width: width, height: 200))
             for _ in 0..<3 {
                 status.attach()
@@ -275,11 +276,15 @@ struct WorkspaceTabPillTests {
             })?.view else { continue }
             shownAt.append(width)
             let known = capsule.convert(capsule.bounds, to: root)
-            let first = root.descendants(withClassName: "NSTabButton")
-                .map { $0.convert($0.bounds, to: root) }.filter { $0.width > 0 }.map(\.minX).min() ?? 0
-            #expect(first >= known.maxX, "At \(width) pt a tab starts at \(first), the capsule is \(known)")
+            let starts = root.descendants(withClassName: "NSTabButton")
+                .map { $0.convert($0.bounds, to: root) }.filter { $0.width > 0 }.map(\.minX).sorted()
+            #expect(starts.count == 2)
+            #expect(starts[0] >= known.maxX, "At \(width) pt a tab starts at \(starts[0]), the capsule is \(known)")
+            let selected = try tabButton(titled: "~/Projects/borealis: make", in: root).button
+            let selectedStart = selected.convert(selected.bounds, to: root).minX
+            #expect(selectedStart - starts[0] >= 20, "At \(width) pt the selected tab at \(selectedStart) hides the one at \(starts[0])")
         }
-        #expect(shownAt.first == 460, "A window with room for the capsule shows none")
+        #expect(shownAt.first == 480, "A window with room for the capsule shows none")
     }
 
     /// Under a native titlebar the capsule hung to its lower edge and touched the
