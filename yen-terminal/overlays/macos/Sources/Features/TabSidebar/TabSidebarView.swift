@@ -84,26 +84,35 @@ struct TabSidebarView<Model: TabSidebarDataSource>: View {
 
 	private var bodyPadding: CGFloat { YENDesignTokens.contentInset }
 
+	private static var listMargin: CGFloat { 6 }
+
 	var body: some View {
 		VStack(alignment: .leading, spacing: 0) {
 			header
 
-			ScrollView {
-				LazyVStack(alignment: .leading, spacing: 3) {
-					ForEach(model.tabs) { tab in
-						TabSidebarRow(tab: tab, style: style, accentColor: Color.selectionAccent) {
-							model.switchToTab(tab.window)
+			ScrollViewReader { proxy in
+				ScrollView {
+					LazyVStack(alignment: .leading, spacing: 3) {
+						ForEach(model.tabs) { tab in
+							TabSidebarRow(tab: tab, style: style, accentColor: Color.selectionAccent) {
+								model.switchToTab(tab.window)
+							}
 						}
 					}
-				}
-				.padding(.horizontal, bodyPadding)
-				.padding(.vertical, 6)
-				.accessibilityElement(children: .contain)
-				.accessibilityLabel("Open tabs")
-
-				TabSidebarHostsSectionView(section: model.hostsSection, targetWindow: { model.commandTargetWindow })
 					.padding(.horizontal, bodyPadding)
-					.padding(.bottom, 6)
+					.padding(.bottom, Self.listMargin)
+					.accessibilityElement(children: .contain)
+					.accessibilityLabel("Open tabs")
+
+					TabSidebarHostsSectionView(section: model.hostsSection, targetWindow: { model.commandTargetWindow })
+						.padding(.horizontal, bodyPadding)
+				}
+				// A margin of the list, not of its content, so a row it scrolls to keeps it.
+				.contentMargins(.vertical, Self.listMargin, for: .scrollContent)
+				// Only a new selection moves the list, so a refresh leaves it where a person scrolled it.
+				.onChange(of: model.tabs.first(where: \.isSelected)?.id, initial: true) { _, selected in
+					if let selected { proxy.scrollTo(selected) }
+				}
 			}
 
 			Spacer(minLength: 0)
