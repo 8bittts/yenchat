@@ -57,7 +57,7 @@ import {
 	checkFindings,
 	privateFindings,
 	rehearsalFindings,
-	releaseItems,
+	signingPolicy,
 } from "./lib/signed-candidate-check";
 import type { Signer } from "./lib/signed-candidate-phase";
 import {
@@ -170,7 +170,7 @@ async function makeCopy(
 			}),
 		);
 	const paths = codeItems(machos);
-	const release = new Map(releaseItems(REPO_ROOT).map((i) => [i.path, i]));
+	const release = new Map(signingPolicy(REPO_ROOT).map((i) => [i.path, i]));
 	const items = readBundle(app, paths).map((i) =>
 		publicItem(i, release.get(i.path)),
 	);
@@ -291,7 +291,7 @@ function shippedMode(app: string): void {
 	const scratch = mkdtempSync(join(tmpdir(), "yen-shipped-"));
 	try {
 		const paths = codeItems(build.machos);
-		const release = new Map(releaseItems(REPO_ROOT).map((i) => [i.path, i]));
+		const release = new Map(signingPolicy(REPO_ROOT).map((i) => [i.path, i]));
 		const { manifest, modes_sha256 } = contentsOf(app);
 		const present = new Set(manifest.map((e) => e.path));
 		requireNone(

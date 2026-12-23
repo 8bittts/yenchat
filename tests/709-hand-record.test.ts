@@ -78,9 +78,100 @@ describe("what a person saw", () => {
 
 describe("a run that writes no record", () => {
 	const [command = ""] = HAND_RUNS;
+	const cases = [
+		[
+			"installed",
+			"Scanned 0 .ips and 0 .yencrash file(s) from the last 7 days\n✓ No new YEN crash reports found (last 7 days)",
+		],
+		[
+			"verify",
+			"App: /tmp/YENVerify.app\nOK: Allowlisted perform action succeeded (equalize_splits)\nOK: Blocked perform action failed closed with explicit allowlist error\nAppleScript verification passed.",
+		],
+		[
+			"published",
+			"Delta source: yen-100.dmg -> yen-101.dmg\nByte-identical reconstruction confirmed\nPASS — delta computed, signed, applied, byte-identical, codesign+Gatekeeper OK, XML valid.",
+		],
+		[
+			"verify",
+			"A found update opened Settings on General with the Updates section and no sheet.",
+		],
+		[
+			"checkout",
+			"RAN|native-fast|executed=12\nRECEIPT gate=native-fast executed=12 result=PASS",
+		],
+		[
+			"candidate",
+			// A revoked permission ends its session with a reset, which is no terminal outcome.
+			"Sessions: 6\nSummary: OK=6 CHECK=0 FAIL=0 terminal_outcomes=5\nSTRUCTURAL: OK\nMATRIX|cases=1,2,3,4,5,6,7|targets=A,B,C,D,E|result=PASS",
+		],
+		["candidate", "RAN|render-compare|result=equal captures=5"],
+	] as const;
+	const capture = (name: string, target: string, output: string) =>
+		`HAND|${name}|image_sha256=${empty.image_sha256}|target=${target}\n${output}\nexit=0\n`;
+
+	test("requires the command's result and its target for this image", () => {
+		expect(HAND_RUNS).toHaveLength(cases.length);
+		let record = empty;
+		for (const [index, name] of HAND_RUNS.entries()) {
+			const [target, output] = cases[index] ?? ["", ""];
+			const log = capture(name, target, output);
+			for (const bad of [
+				"SKIP: no tests ran\nexit=0",
+				"all good\nexit=0",
+				"\nexit=0",
+				capture(name, target, `SKIP: no tests ran\n${output}`),
+				capture(name, target, cases[(index + 1) % cases.length]?.[1] ?? ""),
+				capture(name, "other", output),
+				capture(
+					name,
+					target,
+					`RAN|render-compare|result=different captures=5\n${output}`,
+				),
+				log.replace(empty.image_sha256, "b".repeat(64)),
+				log.replace("exit=0", "exit=1"),
+			])
+				expect(() => withRun(empty, name, bad, DAY), bad).toThrow();
+			record = withRun(record, name, log, DAY);
+		}
+		expect(Object.keys(ranEnds(record))).toHaveLength(7);
+		expect(ranEnds({ ...record, image_sha256: "b".repeat(64) })).toEqual({});
+	});
+
+	test("rechecks saved evidence and refuses reused digests", () => {
+		const log = capture(command, ...cases[0]);
+		const record = withRun(empty, command, log, DAY);
+		const entry = record.ran[command];
+		if (!entry) throw new Error("missing run");
+		const other = HAND_RUNS[1] ?? "";
+		const duplicate = { ...record, ran: { ...record.ran, [other]: entry } };
+		expect(ranEnds(duplicate)).toEqual({});
+		expect(() => withRun(duplicate, command, log, DAY)).toThrow();
+		const { day, log_sha256 } = entry;
+		expect(
+			ranEnds({
+				...record,
+				ran: { [command]: { day, log_sha256 } },
+			} as HandRecord),
+		).toEqual({});
+	});
+
+	test("requires positive consistent counts", () => {
+		for (const index of [4, 5, 6]) {
+			const [target, output] = cases[index] ?? ["", ""];
+			const name = HAND_RUNS[index] ?? "";
+			expect(() =>
+				withRun(
+					empty,
+					name,
+					capture(name, target, output.replace(/\d+/, "0")),
+					DAY,
+				),
+			).toThrow();
+		}
+	});
 
 	test("counts only with a log that ends with exit=0", () => {
-		const ran = withRun(empty, command, "all good\nexit=0\n", DAY);
+		const ran = withRun(empty, command, capture(command, ...cases[0]), DAY);
 		expect(ranEnds(ran)[`run ${command}`]?.file).toBe(HAND_RECORD);
 		for (const log of ["", "exit=0\n", "bad\nexit=1\n", "exit=0\nmore\n"])
 			expect(() => withRun(empty, command, log, DAY), log).toThrow("exit=0");
@@ -113,7 +204,7 @@ describe("the record", () => {
 	});
 
 	test("can end every wait for a person", () => {
-		const all = waitWrites(root).flatMap((w) => w.rows);
+		const all = waitWrites(root, null).flatMap((w) => w.rows);
 		const waits = all.flatMap((r) =>
 			((r.waits_for ?? []) as string[]).map((wait) => ({
 				id: String(r.id),
@@ -121,6 +212,7 @@ describe("the record", () => {
 			})),
 		);
 		const person = waits.filter((w) => w.wait.startsWith("person: "));
+		expect(person).not.toEqual([]);
 		const places = new Set(
 			person.map(({ wait }) => /(?:step|check) \d+/.exec(wait)?.[0] ?? wait),
 		);

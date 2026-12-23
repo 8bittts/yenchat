@@ -431,10 +431,28 @@ describe("the judge", () => {
 		expect(checkFindings(root, "b".repeat(64))).toEqual(
 			RUNS.map((r) => `${r}: the record is of another archive; run again`),
 		);
+		const appcast = (copy: string) =>
+			createHash("sha256").update(`<title>${copy}</title>`).digest("hex");
+		const original = appcast("one");
+		const mismatch = RUNS.map(
+			(r) => `${r}: missing or different appcast digest; run again`,
+		);
+		expect(checkFindings(root, SHA, INPUTS.deltas, original)).toEqual(mismatch);
+		for (const run of RUNS)
+			writeFileSync(
+				join(root, `rebuild/guest/rehearsal/${run}.json`),
+				JSON.stringify({
+					...record(run),
+					inputs: { ...INPUTS, appcast_sha256: original },
+				}),
+			);
+		expect(checkFindings(root, SHA, INPUTS.deltas, appcast("two"))).toEqual(
+			mismatch,
+		);
 		// A release folder also has its deltas compared, in any order.
 		const { "1312": first = "", "1313": second = "" } = INPUTS.deltas;
 		const folder = (deltas: Record<string, string>) =>
-			checkFindings(root, SHA, deltas);
+			checkFindings(root, SHA, deltas, original);
 		expect(folder({ "1313": second, "1312": first })).toEqual([]);
 		for (const other of [
 			{},

@@ -492,6 +492,39 @@ function compared(now: string, then: string, same: string): string {
 	return now === then ? same : "changed";
 }
 
+function afterClose(seen: Seen, names: Map<string, string>): string {
+	const step = "au-result-undo";
+	const count = at(seen, step, "after_close_count");
+	const keys = Object.keys(seen[step] ?? {}).filter((k) =>
+		/^after_close_\d+$/.test(k),
+	);
+	if (!/^[1-9]\d*$/.test(count) || Number(count) !== keys.length)
+		throw new Error("invalid after_close tab count");
+	if (at(seen, step, "close_quit") !== "closed")
+		throw new Error("the last split did not close");
+	for (const key of keys) {
+		if (
+			!/^[1-9]\d*\|tab\|[^|]*\|(true|false)\|[^|]+$/.test(at(seen, step, key))
+		)
+			throw new Error(`invalid ${key} tab`);
+	}
+	return treeText(windowsOf(seen, step, "after_close", names), true);
+}
+
+const expectedAfterClose = "-(me pane) -*(tab) + au-tab*(window)";
+
+function restoredSelection(
+	saved: string,
+	closed: string,
+	seen: string,
+): string {
+	if (!saved || !closed || !seen) return "nothing";
+	if (saved !== "-(me quit pane) -*(tab) + au-tab*(window)")
+		return "unexpected layout before close";
+	if (closed !== expectedAfterClose) return "changed at close";
+	return compared(seen, closed, "as saved");
+}
+
 function undoValues(seen: Seen): Values {
 	const step = "au-result-undo";
 	const get = (k: string) => at(seen, step, k);
@@ -505,6 +538,8 @@ function undoValues(seen: Seen): Values {
 		treeText(windowsOf(seen, s, key, who), selection);
 	const opened = tree(step, "opened");
 	const saved = tree(step, "saved", kept, true);
+	const closed = afterClose(seen, names);
+	const seenAgain = tree("au-result-probe", "seen", names, true);
 	const back = (key: string, n: string) =>
 		windowsOf(seen, step, key, names)
 			.flat()
@@ -526,19 +561,24 @@ function undoValues(seen: Seen): Values {
 			...new Set(inTime.map((n) => fate(get(`before_${n}`), get(`quit_${n}`)))),
 		].join(", "),
 		"saved.windows": saved,
-		"saved.seen": tree("au-result-probe", "seen", kept, true),
+		"saved.after-close": closed,
+		"saved.seen": seenAgain,
+		"saved.restored": restoredSelection(
+			tree(step, "saved", names, true),
+			closed,
+			seenAgain,
+		),
+		"saved.never": compared(
+			tree("au-result-probe-never", "seen", kept, true),
+			saved,
+			"as saved",
+		),
 	};
 	for (const n of [...inTime, "late"] as const)
 		out[`undo.${n}`] =
 			`${back(n === "late" ? "saved" : "undone", n)}, ${fate(get(`before_${n}`), get(`after_${n}`))}`;
 	for (const n of [...inTime, "late", "again", "idle"])
 		out[`undo.answer.${n}`] = get(`undo_${n}`);
-	for (const p of ["probe", "probe-never"])
-		out[p === "probe" ? "saved.restored" : "saved.never"] = compared(
-			tree(`au-result-${p}`, "seen", kept, true),
-			saved,
-			"as saved",
-		);
 	return out;
 }
 
@@ -757,6 +797,8 @@ const SHOWN: Record<Family, Values> = {
 		"quit.app": "gone",
 		"undo.idle": "nothing changed",
 		"undo.opened": "-(me quit late pane) -(tab) + au-tab(window)",
+		"saved.windows": expectedAfterClose,
+		"saved.after-close": expectedAfterClose,
 	},
 };
 
@@ -770,28 +812,6 @@ export interface Cause {
 	/** Values that each record of a run must show for the cause to hold. */
 	requires?: { run: string; value: string; want: string }[];
 }
-
-export const CAUSES: Cause[] = [
-	{
-		id: "launch-window-first-tab",
-		text: "The window of the pane that sent the AppleScript and the quit comes back with its first tab selected; a window that AppleScript's new window made keeps its selected tab. The restore stands as changed only with that saved layout and with that window's first tab selected.",
-		fails: [
-			{ run: "au-script-candidate", value: "saved.restored", got: "changed" },
-		],
-		requires: [
-			{
-				run: "au-script-candidate",
-				value: "saved.windows",
-				want: "-(me pane) -*(tab) + au-tab*(window)",
-			},
-			{
-				run: "au-script-candidate",
-				value: "saved.seen",
-				want: "-*(me pane) -(tab) + au-tab*(window)",
-			},
-		],
-	},
-];
 
 class CauseTable {
 	private readonly used = new Set<object>();
@@ -1015,13 +1035,28 @@ function recordFindings(
 		...conditionFindings(r, run.family, expectedExe(pins, "candidate")),
 		...dialogFindings(r),
 	);
-	const values = valuesOf(run.family, r.seen);
+	try {
+		out.push(...valueFindings(r, run.family, causes));
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		out.push(`the record cannot be judged: ${why}`);
+	}
+	return out;
+}
+
+function valueFindings(
+	r: AutoRecord,
+	family: Family,
+	causes: CauseTable,
+): string[] {
+	const values = valuesOf(family, r.seen);
+	const out: string[] = [];
 	if (canonicalLine(values) !== canonicalLine(r.values))
 		out.push("the values are not those of the observations");
-	for (const [value, want] of Object.entries(SHOWN[run.family]))
+	for (const [value, want] of Object.entries(SHOWN[family]))
 		if (values[value] !== want)
 			out.push(`${value} is ${values[value] ?? "absent"}, not ${want}`);
-	for (const x of factsOf(run.family, judgedValues(values, r.seen))) {
+	for (const x of factsOf(family, judgedValues(values, r.seen))) {
 		if (!x.holds && causes.failing(r.id, x.value, x.got) === null)
 			out.push(`${x.value} is ${x.got}, not ${x.want}`);
 		if (!x.control_fails)
@@ -1072,7 +1107,7 @@ export function autoFindings(
 	rows: string,
 	pins: Pins,
 	forbid: string[],
-	causes: Cause[] = CAUSES,
+	causes: Cause[] = [],
 ): string[] {
 	const table = new CauseTable(causes);
 	const names = files.map(nameOf);
@@ -1104,7 +1139,7 @@ export function refreshed(file: AutoFile): AutoFile {
 }
 
 /** One row per record and fact (`guest-automation`, GAU). */
-export function autoRows(files: AutoFile[], causes: Cause[] = CAUSES): string {
+export function autoRows(files: AutoFile[], causes: Cause[] = []): string {
 	const table = new CauseTable(causes);
 	const rows = files.flatMap((file): Row[] => {
 		const r = parse(file);
@@ -1159,7 +1194,7 @@ function keptLines(files: AutoFile[]): string[] {
 export function checkAuto(
 	root: string,
 	forbid: string[],
-	causes: Cause[] = CAUSES,
+	causes: Cause[] = [],
 ): { status: number; errors: string[]; kept: string[]; receipt: string } {
 	const files = readAuto(root);
 	const path = join(root, AUTO_ROWS);

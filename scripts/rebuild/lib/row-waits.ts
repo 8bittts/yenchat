@@ -1349,20 +1349,40 @@ export function waitRows(
 }
 
 /** The runs that read what a release has published, so no row can end them before. */
-const AFTER_PUBLICATION = [
-	"run scripts/06-verify-download-links.sh",
-	"run tests/10-production.prod.ts",
-];
+const AFTER_PUBLICATION = new Map<unknown, string>([
+	["EPV-signing-notarization", "run scripts/06-verify-download-links.sh"],
+	["EPV-download-route", "run tests/10-production.prod.ts"],
+]);
 
-/** What each pending row still waits for that can be proved before a release. */
+function notApplicable(row: Row): boolean {
+	return (
+		row.status === "not-applicable" &&
+		typeof row.reason === "string" &&
+		row.reason.trim() !== "" &&
+		row.check === null &&
+		row.fixture === null &&
+		row.expected === null
+	);
+}
+
+/** Every unresolved acceptance result except checks that require publication. */
 export function openBeforeRelease(rows: Row[]): string[] {
-	return rows
-		.filter((r) => r.status === "pending")
-		.flatMap((r) =>
-			((r.waits_for as string[] | undefined) ?? ["a wait that names it"])
-				.filter((w) => !AFTER_PUBLICATION.includes(w))
-				.map((w) => `${r.id} waits for ${w}`),
-		);
+	if (rows.length === 0) return ["no acceptance rows to check"];
+	return rows.flatMap((row) => {
+		if (row.status === "pass" || notApplicable(row)) return [];
+		if (row.status !== "pending") return [`${row.id} has status ${row.status}`];
+		const waits = row.waits_for;
+		if (
+			!Array.isArray(waits) ||
+			waits.length === 0 ||
+			waits.some((wait) => typeof wait !== "string" || !wait.trim())
+		)
+			return [`${row.id} waits for a wait that names it`];
+		const deferred = AFTER_PUBLICATION.get(row.id);
+		return waits
+			.filter((wait) => wait !== deferred)
+			.map((wait) => `${row.id} waits for ${wait}`);
+	});
 }
 
 /** Every way the table and the rows fail to name what a pending row waits for. */
@@ -1450,9 +1470,9 @@ const readRows = (path: string): Row[] =>
 /** Each rows file of `WAIT_SETS` as the table gives it. */
 export function waitWrites(
 	root: string,
+	hand = readHandRecord(root),
 ): { path: string; rows: Row[]; text: string }[] {
 	const native = readNativeRecord(root);
-	const hand = readHandRecord(root);
 	const ends = {
 		...laneEnds(native),
 		...gateEnds(readGatesRecord(root), readGateFacts(root)),

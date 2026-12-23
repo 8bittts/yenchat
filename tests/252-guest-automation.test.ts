@@ -29,7 +29,6 @@ import {
 	type AutoRecord,
 	autoFindings,
 	autoRows,
-	CAUSES,
 	type Cause,
 	checkAuto,
 	FACTS,
@@ -87,6 +86,28 @@ afterAll(() => {
 });
 
 type Change = (r: AutoRecord) => void;
+
+const CAUSES: Cause[] = [
+	{
+		id: "launch-window-first-tab",
+		text: "The window of the pane that sent the AppleScript and the quit comes back with its first tab selected; a window that AppleScript's new window made keeps its selected tab. The restore stands as changed only with that saved layout and with that window's first tab selected.",
+		fails: [
+			{ run: "au-script-candidate", value: "saved.restored", got: "changed" },
+		],
+		requires: [
+			{
+				run: "au-script-candidate",
+				value: "saved.windows",
+				want: "-(me pane) -*(tab) + au-tab*(window)",
+			},
+			{
+				run: "au-script-candidate",
+				value: "saved.seen",
+				want: "-*(me pane) -(tab) + au-tab*(window)",
+			},
+		],
+	},
+];
 
 /** The good records with the named ones changed; their values are read again unless the change is to the claim itself. */
 function changed(
@@ -414,7 +435,7 @@ describe("which records stand", () => {
 
 	test("stale rows", () => {
 		const files = changed("", () => undefined);
-		expect(autoFindings(files, "", pins, [])).toEqual([
+		expect(autoFindings(files, "", pins, [], CAUSES)).toEqual([
 			`${AUTO_ROWS} is stale`,
 		]);
 	});
@@ -1083,7 +1104,7 @@ describe("a tree", () => {
 
 	test("passes with every record and fails with none", () => {
 		const files = changed("", () => undefined);
-		const held = checkAuto(tree(files, autoRows(files)), []);
+		const held = checkAuto(tree(files, autoRows(files, CAUSES)), [], CAUSES);
 		expect([held.errors, held.status]).toEqual([[], 0]);
 		expect(held.receipt).toStartWith("RAN|guest-automation|records=4 of 4");
 		const none = checkAuto(tree([], ""), []);
@@ -1100,7 +1121,11 @@ describe("a tree", () => {
 			}
 			kv["after.terminals"] = "7";
 		});
-		const { kept } = checkAuto(tree(files, autoRows(files)), []);
+		const { kept } = checkAuto(
+			tree(files, autoRows(files, CAUSES)),
+			[],
+			CAUSES,
+		);
 		const line = (name: string, before: string, middle = "0", after = "0") =>
 			`KEPT|${name}|before=${before} middle=${middle} after=${after}`;
 		expect(kept).toEqual([

@@ -613,7 +613,8 @@ const PAST = UNDO_SECONDS + CLOSE_GRACE_SECONDS + 3;
 
 /**
  * Close a split, a tab and a window and undo each within the undo time, close
- * one split and undo too late, then close the last one and quit at once. A
+ * one split and undo too late, then sample selection before and after the
+ * last close. A
  * `gap_` marker holds the seconds from a close to the end of its undo. The
  * shells are asked for their nonce digest before and after.
  */
@@ -665,6 +666,7 @@ put renamed "$(ask name au-tab "$id_window")"
 ${look("after", ["late"])}
 state saved
 put close_quit "$(ask close split "$id_quit")"
+state after_close
 ask quit || true
 i=0; while app_runs && [ $i -lt 60 ]; do sleep 0.5; i=$((i+1)); done
 put app_after_quit "$(app_runs && echo alive || echo gone)"

@@ -44,6 +44,29 @@ export function releaseItems(root: string): CodeItem[] {
 	return items;
 }
 
+export function signingPolicy(root: string): CodeItem[] {
+	const items = releaseItems(root);
+	const template = items.find(
+		(i) => i.path === "Contents/Resources/bin/yen-svgthumb",
+	);
+	if (
+		template?.identifier !== "yen-svgthumb" ||
+		!template.requirement.startsWith('identifier "yen-svgthumb" and ') ||
+		template.flags !== "runtime" ||
+		Object.keys(template.entitlements).length !== 0
+	)
+		throw new Error("Missing release helper signing policy");
+	return [
+		...items,
+		{
+			...template,
+			path: "Contents/Resources/bin/yen-zstd",
+			identifier: "yen-zstd",
+			requirement: template.requirement.replace('"yen-svgthumb"', '"yen-zstd"'),
+		},
+	];
+}
+
 /** The strip must be the release's list and give the files the candidate gates judged. */
 function stripFindings(root: string, r: SignedReceipt): string[] {
 	const out: string[] = [];
@@ -62,10 +85,10 @@ function stripFindings(root: string, r: SignedReceipt): string[] {
 	return out;
 }
 
-/** The release's signatures of the code items the candidate still has: 1.313 held bundles that 2.000 removed. */
+/** Only compare signatures for code the candidate contains. */
 function comparedItems(root: string, r: SignedReceipt): CodeItem[] {
 	const kept = codeItems(buildOfTar(root, r.source.tar_sha256).machos);
-	return releaseItems(root).filter((i) => kept.includes(i.path));
+	return signingPolicy(root).filter((i) => kept.includes(i.path));
 }
 
 /** A value of the signing certificate, or a path or name of this Mac, in the receipt. */

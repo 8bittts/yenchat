@@ -109,7 +109,8 @@ Check that `/stable/appcast.xml` and the homepage return 200.
 Verify that the homepage contains the field guide and the legacy `/docs` URL redirects there.
 A GET to `/download` returns a 302 whose Location matches the GitHub asset URL in the manifest.
 The route records no download.
-Run RL-06 of `zip-publish.md`; the `test:prod` inside RL-04 read the site of the last release.
+In publish mode, run RL-06 from `zip-publish.md` once to verify both deferred rows.
+For an ordinary release run RL-06 below, because RL-04 read the previous site and the saved candidate belongs to an earlier release.
 Then move the folder of the Package step (`/private/var/tmp/yen-release-<version>`) to the Trash. In publish mode keep `<files>` and `<release>` until RL-06 passes.
 
 ---
@@ -155,6 +156,7 @@ It must not push a second time.
 | RL-01 | The release commit for this version carries the deploy suffix | `v="$(jq -r .version public/stable/version.json)"; git log --extended-regexp --grep="^v${v}: .*\\[deploy\\]$" -1 --format=%s \| /usr/bin/grep -qE "^v${v}: .*\\[deploy\\]$"` (binds the match to `version.json`'s version, so an older release commit cannot satisfy it; the newest match is still read when a commit lands on top, without an early-closing pipe) |
 | RL-03 | Published remote matches local HEAD | `test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main \| awk 'NR == 1 {print $1}')"` |
 | RL-04 | Every required gate passed, in one check | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check:full && bunx react-doctor@latest . --verbose --scope changed --base main ) 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-gates.out` |
+| RL-06 | The live site passes after an ordinary deployment | `set -o pipefail; cd $HOME/Documents/yenchat && bun run test:prod 2>&1 \| tee tmp/skill-telemetry/update-yen-live.out` |
 
 ## Local Mode
 

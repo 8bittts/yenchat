@@ -75,7 +75,7 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 The new backend must keep what they read: the AppleScript dictionary, `YEN_SURFACE_ID`, a pane's Accessibility role, help text, value and selection, the menu names, the bundle layout, `YEN_CONFIG_PATH`, `+show-config` and `+validate-config`.
 
 **Other projects.**
-[awesome-libghostty](https://github.com/Uzaaft/awesome-libghostty) lists projects to read as the API evolves.
+The [community directory](04-security.md#community-terminal-projects) lists projects to read as the API evolves.
 [Ghostling](https://github.com/ghostty-org/ghostling) is the smallest example.
 [gtkghostty](https://github.com/mfat/gtkghostty) shows input methods and accessibility.
 [TildaZ](https://github.com/ensky0/tildaz) measures its GPU drawing in detail, but its license is AGPL: read its findings and copy no code.
@@ -110,6 +110,8 @@ bun scripts/rebuild/54-tracked-build.ts --work <folder outside the checkout> [--
 `--write` needs the clone only for a blob that no committed copy and derivation can give back, as after a pin change.
 `--check` renders the project again and fails on a copy, a derivation, a composed entry or a declaration that does not match its source.
 Without a prepared mirror it cannot judge the engine artifact.
+Before invoking Xcode, `54` compiles `scripts/lib/yen-zstd.zig` with the pinned Zig toolchain and the host deployment target.
+The bundle phase copies the executable from the build work folder and checks its bytes before writing a receipt.
 `54` builds the whole host in the work folder and fails when a target compiled other Swift files than git tracks for it.
 It stamps the folder with the digest of the tracked files the build read, so a later step can refuse a build of other sources.
 
@@ -155,6 +157,9 @@ The ReleaseLocal build makes the whole app bundle.
 Xcode compiles the sources and catalogs, embeds Sparkle and copies the engine resources.
 One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, the locales, the shell integration, the themes and the notices, and writes the version and commit into `Info.plist`.
 
+- Both direct native test builds use `yen_build_for_testing` to prepare the same decoder in a private scratch directory.
+- Xcode grants the bundle phase read access to `$(YEN_HISTORY_DECODER)` as a separate declared input.
+  The phase checks the copied bytes before writing its receipt.
 - The phase gives the driver a view folder with one link per path it reads (`bundle.scripts[].view` in `rebuild/tracked/project-model.json`), and a read of any other path fails the build.
 - The phase runs on every build, because Xcode refuses a second producer of one output.
 - `54` puts only the pinned host tools on `PATH` and passes `CLANG_COVERAGE_MAPPING=NO`, because the scheme's test plan otherwise turns coverage on in a plain build.
@@ -173,6 +178,12 @@ The rule: every upstream change to a file the host took, and every addition to t
 The clone is blobless and outside the repository: `git clone --filter=blob:none https://github.com/ghostty-org/ghostty <scratch>/ghostty`.
 
 - Each disposition names the new blob or item, so a later change to the same file needs a new line.
+- Before `34` moves the revision of `inherited-files.tsv`, run `bun scripts/rebuild/53-tracked-host.ts --write --to <revision> --ghostty-repo <clone>` in an isolated checkout.
+  It compares local copies with the old and new upstream blobs using the engine branding rules for text.
+  It checks the entire merge for conflicts before replacing any file.
+  Resolve named conflicts explicitly and review the resulting diff.
+  This step changes inherited copies only.
+  Continue with the upstream dispositions, manifest update and derivation checks.
 - `35` starts at the revision in the header of `rebuild/host/inherited-files.tsv`, and `36` at the engine pin of `rebuild/reference.json`.
   Neither check moves its start, so the dispositions accumulate.
 - A `take` or `adapt` may be the maintainer's decision; a `skip`, an `opt-out` and every surface addition are the operator's.
@@ -496,21 +507,61 @@ bun scripts/rebuild/124-row-waits.ts --check
 No script can say what a person saw, and 7 runs write no record of their own, so `rebuild/hand-checks.json` holds both (`lib/hand-record.ts`).
 It names the signed image of the release gate record, and `124` reads nothing from it for another image: after a new build each step and run is done again.
 Record only what the person said, right after the step.
+Each observation and command needs a valid calendar day in `YYYY-MM-DD` format.
+An observation can satisfy only a person's step or check.
+It cannot replace a command or a native suite.
 
 - `--seen` ends the waits of one step or check, and prints each line that it records; read them to the person.
 - `--but` names each row where the person saw something else; that row stays open and is a fault to repair.
 - A wait counts by its words: a line that says more later must be seen again.
-- `--ran` takes the log of a run that ended with exit 0, and the log's last line must be `exit=0`; keep the log with the release files.
-- Then run `99`, `106` and `124` again, because `99` and `106` judge the 5 guest rows that have a person's part (`tests/709`).
+- If a later observation contradicts a previous answer, use `--reopen` on that row, or on the script whose later run failed, with the same image.
+  It clears that row's human answers and recomputes the guest judgments.
+  Repeat each affected step and leave the row open until the person confirms it.
+- `--ran` requires the image digest and target in the first line, the command's positive results, and a final `exit=0`.
+  Keep the original log with the release files.
+  The header records the operator's target selection, so verify the actual app path, identity and inputs before starting the run.
+  Never label an earlier log with a new image.
+
+| Command | Target in the header |
+|---|---|
+| `scripts/manual/12-check-recent-crashes.sh` | `installed` |
+| `scripts/manual/15-verify-applescript.sh` and `scripts/manual/38-check-update-menu.sh` | `verify` |
+| `scripts/manual/17-verify-sparkle-delta-dryrun.sh` | `published` (the two public images, separate from the rehearsal of this image) |
+| `scripts/native/01-macos-smoke.sh --fast` | `checkout` |
+| `scripts/native/02-dictation-live-matrix.sh report` and `scripts/rebuild/129-render-compare.ts` | `candidate` |
+
+Set `script` to the repository path without arguments and `target` to the matching value above.
+Set `image` and `log` to the release image and a new private log path.
+This example captures a shell command whose arguments are in the array `args`.
+For a TypeScript script use Bun in place of Bash.
+
+```bash
+digest=$(shasum -a 256 "$image" | cut -d ' ' -f 1)
+{
+  printf 'HAND|%s|image_sha256=%s|target=%s\n' "$script" "$digest" "$target"
+  result=0
+  bash "$script" "${args[@]}" || result=$?
+  printf 'exit=%s\n' "$result"
+} > "$log" 2>&1
+bun scripts/rebuild/124-row-waits.ts --ran "$script" --log "$log" --image "$image"
+```
+
+For the Dictation report, the person must also judge all seven cases and five targets in [Quality](09-quality.md#matrix-cases-fill-in-observed--verdict).
+Only after each passes, record their verdict as `MATRIX|cases=1,2,3,4,5,6,7|targets=A,B,C,D,E|result=PASS` before the exit line.
+A structural result alone cannot confirm what was spoken or inserted.
 
 ```bash
 bun scripts/rebuild/124-row-waits.ts --seen "step 2" --image <files>/yen-<build>.dmg [--but <row>,<row>]
-{ <script>; echo "exit=$?"; } > <log> 2>&1
-bun scripts/rebuild/124-row-waits.ts --ran <script> --log <log> --image <files>/yen-<build>.dmg
-bun scripts/rebuild/99-guest-sessions.ts
-bun scripts/rebuild/106-guest-session-dir.ts
-bun scripts/rebuild/124-row-waits.ts
+bun scripts/rebuild/124-row-waits.ts --reopen <row or script> --image <files>/yen-<build>.dmg
+bun scripts/rebuild/124-row-waits.ts --check
 ```
+
+The read-only `--release` check refuses failed, blocked or unresolved work.
+Only the published download and signing checks can wait for promotion.
+The final live check requires HTTP 200 for the version file and appcast and verifies the staged version, download URL, feed and rendered links.
+With `YEN_VERIFY_PUBLISHED_ROWS=1`, it streams the GitHub DMG and compares its byte count and SHA-256 with the appcast length and reviewed digest.
+Routine production checks request only the DMG headers.
+Keep its `RAN|published-rows` receipt with the release evidence.
 
 ### Text against stock Ghostty
 
@@ -684,7 +735,8 @@ bun scripts/rebuild/103-guest-upgrade.ts --check
 `125` gives the archive that ships to an installed release through that release's own updater, in one clone per run.
 The clone resolves `yen.chat` to itself and serves the feed there, because the update delegate of a released YEN returns that address in code and Sparkle reads it before any preference.
 So the runs do not prove the fetch from the real `https://yen.chat`; installed copies read that unchanged address today.
-The served feed is the shipped feed with only the address of its files changed.
+Each rehearsal records the digest of the original appcast before the server rewrites download addresses.
+The release check requires all six records to match the image, appcast and deltas exactly.
 macOS 27 lets only a person trust a certificate, so the runs that serve a feed clone `yen-rh-base`, a copy of `yen-ref-base` in which the operator confirmed that trust [once](#trust-the-rehearsal-certificate).
 A run checks the trust, never sets it, and stops at `rh-server` without it; `ur-fresh` serves no feed and clones `yen-ref-base`.
 The base holds the certificate of `yen.chat` and its key; the key of its root is deleted as soon as it signed that one certificate.
@@ -710,7 +762,7 @@ Use the base for nothing else, and delete it after the release; the certificate 
 - `--release <dir>` alone judges the release folder on this Mac: the files, sizes, version, minimum system and signatures of `appcast.xml`, against the public key of the app.
 - A run needs the notarized archive, because Gatekeeper must accept the installed app.
 - A run whose step failed writes no record; its markers, logs and pictures stay in the `--work` folder.
-- `--check` compares the records with the digest in `public/stable/version.json`, and with `--release <dir>` with the image and the deltas of that folder.
+- `--check` compares the records with the digest in `public/stable/version.json`, and with `--release <dir>` with the image, the appcast and the deltas of that folder.
 
 ```bash
 bun scripts/rebuild/125-guest-rehearsal.ts --base prepare|finish --ssh <target>
@@ -1231,7 +1283,9 @@ bun scripts/rebuild/106-guest-session-dir.ts --run sd-candidate|sd-control <gues
   The candidate has 3 of them (`--repeat 1` to `3`).
 - The `au-script` runs send each command of the scripting dictionary from a pane of the app, which macOS allows with no prompt only between programs of one team.
 
-A failed fact stands only when `CAUSES` in `lib/guest-auto-check.ts` names it with its values.
+The scripted quit captures the selected tab before closing a split, immediately after closing it and after relaunch.
+A missing intermediate sample requires a fresh guest run.
+No failed fact stands: `13 --check` accepts a record only when each fact holds.
 The app is never the active app in the guest, so Shortcuts grants need a person, and [Person checks](#person-checks) cover password detection and real key presses.
 
 ```bash

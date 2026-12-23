@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Row } from "../../lib/rebuild-data";
 import { sha256 } from "../../lib/rebuild-data";
+import { type HandRun, runReceipt, uniqueRun } from "./hand-run";
 import { type Ends, readGatesRecord } from "./release-gates";
 
 export const HAND_RECORD = "rebuild/hand-checks.json";
@@ -29,7 +30,7 @@ export interface HandRecord {
 	/** By row, each wait that a person ended, with the day. */
 	seen: Record<string, Record<string, string>>;
 	/** By command, the day and the log of a run that ended with exit 0. */
-	ran: Record<string, { day: string; log_sha256: string }>;
+	ran: Record<string, HandRun>;
 }
 
 /** The committed record, or null when it is of another image than the release gates. */
@@ -58,6 +59,16 @@ export function waitsAt(
 			.filter((w) => placeOf(w) === place)
 			.map((wait) => ({ id: String(r.id), wait })),
 	);
+}
+
+/** The record without what a person saw for a row, or without a run. */
+export function reopened(record: HandRecord, name: string): HandRecord {
+	const seen = { ...record.seen };
+	const ran = { ...record.ran };
+	if (Object.hasOwn(ran, name)) delete ran[name];
+	else if (Object.keys(seen[name] ?? {}).some(placeOf)) delete seen[name];
+	else throw new Error(`nothing is recorded for ${name} on this image`);
+	return { ...record, seen, ran };
 }
 
 /** The record with a place added, but for the rows where the person saw something else. */
@@ -91,18 +102,45 @@ export function withRun(
 	const lines = log.trimEnd().split("\n");
 	if (lines.length < 2 || lines.at(-1) !== "exit=0")
 		throw new Error(`the log of ${command} does not end with exit=0`);
-	const ran = { ...record.ran, [command]: { day, log_sha256: sha256(log) } };
+	const receipt = runReceipt(command, record.image_sha256, lines);
+	if (!receipt)
+		throw new Error(`missing or invalid target or result for ${command}`);
+	const log_sha256 = sha256(log);
+	if (!uniqueRun(record.ran, log_sha256, command))
+		throw new Error(`log reused for another command: ${command}`);
+	const ran = { ...record.ran, [command]: { day, log_sha256, receipt } };
 	return { ...record, ran };
 }
 
-/** The waits for runs that the record ends. */
-export const ranEnds = (record: HandRecord | null): Ends =>
-	Object.fromEntries(
-		Object.entries(record?.ran ?? {}).map(([command, { day }]) => [
-			`run ${command}`,
-			{ file: HAND_RECORD, by: `${command.split("/").pop()} on ${day}` },
-		]),
+function validDay(day: unknown): boolean {
+	if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+	const date = new Date(day);
+	return (
+		Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day
 	);
+}
+
+/** The waits for runs that the record ends. */
+export function ranEnds(record: HandRecord | null): Ends {
+	const ends: Ends = {};
+	if (!record) return ends;
+	for (const [command, run] of Object.entries(record.ran ?? {})) {
+		if (
+			!validDay(run?.day) ||
+			!Array.isArray(run?.receipt) ||
+			!run.receipt.every((line) => typeof line === "string")
+		)
+			continue;
+		if (!uniqueRun(record.ran, run.log_sha256, command)) continue;
+		const receipt = runReceipt(command, record.image_sha256, run.receipt);
+		if (!receipt || receipt.length !== run.receipt.length) continue;
+		ends[`run ${command}`] = {
+			file: HAND_RECORD,
+			by: `${command.split("/").pop()} on ${run.day}`,
+		};
+	}
+	return ends;
+}
 
 /** By row, the waits for a person that the record ends. */
 export const seenEnds = (record: HandRecord | null): Record<string, Ends> =>
@@ -110,10 +148,12 @@ export const seenEnds = (record: HandRecord | null): Record<string, Ends> =>
 		Object.entries(record?.seen ?? {}).map(([id, waits]) => [
 			id,
 			Object.fromEntries(
-				Object.entries(waits).map(([wait, day]) => [
-					wait,
-					{ file: HAND_RECORD, by: `${placeOf(wait)} on ${day}` },
-				]),
+				Object.entries(waits ?? {})
+					.filter(([wait, day]) => placeOf(wait) && validDay(day))
+					.map(([wait, day]) => [
+						wait,
+						{ file: HAND_RECORD, by: `${placeOf(wait)} on ${day}` },
+					]),
 			),
 		]),
 	);

@@ -6,6 +6,7 @@
 //   bun scripts/rebuild/124-row-waits.ts [--check | --release]
 //   bun scripts/rebuild/124-row-waits.ts --native <capture.json>[,<capture.json>] --commit <sha>
 //   bun scripts/rebuild/124-row-waits.ts --seen "step <n>" | "check <n>" [--but <row>[,<row>]] --image <dmg>
+//   bun scripts/rebuild/124-row-waits.ts --reopen <row> | <script> --image <dmg>
 //   bun scripts/rebuild/124-row-waits.ts --ran <script> --log <file> --image <dmg>
 //
 // `--release` is `--check` that also fails while a row waits for a run, a suite or
@@ -17,16 +18,25 @@
 // `--seen` records what a person saw at a step of the sitting or a check on this
 // Mac, and `--ran` a run that writes no record of its own (`lib/hand-record.ts`).
 // Record only what the person said; `--but` names each row that was not so.
+// `--reopen` takes back what a person saw for a row, or a run that failed later.
 // Run it after every other generator that writes an entry set.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import { SESSION_DIR_FAMILY } from "./106-guest-session-dir";
 import { writeChecked } from "./lib/checked-write";
+import { readRecords } from "./lib/guest-run-family";
+import {
+	ESS_FILE,
+	ESS_JUDGES,
+	sessionRowsText,
+} from "./lib/guest-sessions-ess";
 import {
 	HAND_RECORD,
 	type HandRecord,
 	readHandRecord,
+	reopened,
 	waitsAt,
 	withRun,
 	withSeen,
@@ -77,7 +87,8 @@ function writeNative(paths: string): void {
 function writeHand(): void {
 	const place = argValue("--seen");
 	const command = argValue("--ran");
-	if (!place && !command) return;
+	const reopen = argValue("--reopen");
+	if (!place && !command && !reopen) return;
 	const image = sha256(readFileSync(argValue("--image") ?? ""));
 	if (image !== readGatesRecord(REPO_ROOT)?.image_sha256)
 		throw new Error("the image is not the one of the release gates");
@@ -87,6 +98,7 @@ function writeHand(): void {
 		seen: {},
 		ran: {},
 	};
+	if (reopen) record = reopened(record, reopen);
 	if (place) {
 		const rows = waitWrites(REPO_ROOT).flatMap((w) => w.rows);
 		const but = (argValue("--but") ?? "").split(",").filter(Boolean);
@@ -101,17 +113,54 @@ function writeHand(): void {
 	writeChecked(HAND_RECORD, canonicalJson(record));
 }
 
+function checkModes(): boolean {
+	const has = (flag: string) => process.argv.includes(flag);
+	const checking = has("--check") || has("--release");
+	const writers = ["--native", "--seen", "--ran", "--but"];
+	if (checking && [...writers, "--reopen"].some(has))
+		throw new Error("--check and --release are read-only");
+	if (
+		has("--reopen") &&
+		(!argValue("--reopen") ||
+			writers.some(has) ||
+			process.argv.filter((a) => a === "--reopen").length !== 1)
+	)
+		throw new Error("use --reopen <row or script> --image <dmg> alone");
+	return checking;
+}
+
+function guestJudgments(checking: boolean): string[] {
+	const findings: string[] = [];
+	const update = (path: string, text: string) => {
+		if (readFileSync(join(REPO_ROOT, path), "utf8") === text) return;
+		if (checking) findings.push(`${path} has stale guest judgments`);
+		else writeChecked(path, text);
+	};
+	const judges = Object.fromEntries(
+		Object.entries(ESS_JUDGES).filter(([, judge]) => judge.waits),
+	);
+	update(ESS_FILE, sessionRowsText(REPO_ROOT, { file: ESS_FILE, judges }));
+	const records = readRecords(SESSION_DIR_FAMILY);
+	for (const [path, judge] of Object.entries(SESSION_DIR_FAMILY.rows)) {
+		const text = readFileSync(join(REPO_ROOT, path), "utf8");
+		update(path, judge(text, records, REPO_ROOT));
+	}
+	return findings;
+}
+
 function main(): void {
+	const checking = checkModes();
 	const native = argValue("--native");
 	if (native) writeNative(native);
 	writeHand();
+	const findings = guestJudgments(checking);
 	const writes = waitWrites(REPO_ROOT);
 	const rows = writes.flatMap((w) => w.rows);
 	const release = process.argv.includes("--release");
-	const findings = rowWaitFindings(rows, REPO_ROOT);
+	findings.push(...rowWaitFindings(rows, REPO_ROOT));
 	if (release) findings.push(...openBeforeRelease(rows));
 	for (const { path, text } of writes) {
-		if (!release && !process.argv.includes("--check")) writeChecked(path, text);
+		if (!checking) writeChecked(path, text);
 		else if (readFileSync(join(REPO_ROOT, path), "utf8") !== text)
 			findings.push(
 				`${path} is stale: run bun scripts/rebuild/124-row-waits.ts`,

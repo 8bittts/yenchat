@@ -47,6 +47,7 @@ import {
 	RELEASE_SIGNATURES,
 	rehearsalFindings,
 	releaseItems,
+	signingPolicy,
 } from "../scripts/rebuild/lib/signed-candidate-check";
 import {
 	codesignWrapper,
@@ -998,4 +999,27 @@ test("the committed receipt proves the signed copy of its candidate", () => {
 		SIGNED_RECEIPT,
 	]);
 	expect(checkFindings(tree.root, read(SIGNED_RECEIPT))).toEqual([]);
+});
+
+test("decoder signing requires its own identifier and the published helper team", () => {
+	const items = releaseItems(ROOT);
+	const template = must(items.find((i) => i.identifier === "yen-svgthumb"));
+	const decoder = {
+		...template,
+		identifier: "yen-zstd",
+		path: "Contents/Resources/bin/yen-zstd",
+		requirement: template.requirement.replace('"yen-svgthumb"', '"yen-zstd"'),
+	};
+	const expected = signingPolicy(ROOT).find((i) => i.path === decoder.path);
+	expect(publicItem(decoder, expected).team).toBe("release");
+	expect(publicItem(decoder, expected).requirement).toBe("release");
+	expect(publicItem({ ...decoder, team: "different" }, expected).team).toBe(
+		"other",
+	);
+	expect(
+		publicItem({ ...decoder, requirement: template.requirement }, expected)
+			.requirement,
+	).toBe("other");
+	expect(expected?.entitlements).toEqual({});
+	expect(expected?.flags).toBe("runtime");
 });

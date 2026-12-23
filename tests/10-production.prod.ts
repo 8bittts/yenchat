@@ -4,10 +4,12 @@
  */
 
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
 	extractInlineScriptElements,
 	hashInlineScript,
 } from "../scripts/44-build-web-csp";
+import { publishedRows } from "../scripts/rebuild/lib/published-rows";
 
 const PROD_URL = process.env.YEN_PROD_TEST_URL ?? "https://yen.chat";
 
@@ -79,31 +81,79 @@ describe("page policy", () => {
 	});
 });
 
+const publication = process.env.YEN_VERIFY_PUBLISHED_ROWS === "1";
+
+async function verifyImage(response: Response, length: number, digest: string) {
+	if (!response.body) throw new Error("Missing DMG body");
+	const hash = new Bun.CryptoHasher("sha256");
+	let size = 0;
+	for await (const chunk of response.body) {
+		size += chunk.byteLength;
+		if (size > length) throw new Error("DMG exceeds the appcast length");
+		hash.update(chunk);
+	}
+	expect(size).toBe(length);
+	expect(hash.digest("hex")).toBe(digest);
+}
+
 describe("downloads", () => {
-	test("/download, version.json and the update feed name one DMG, and GitHub serves all of it", async () => {
-		const version = (await (await get("/stable/version.json")).json()) as {
-			url: string;
-			version: string;
-		};
-		expect(version.url).toStartWith(
-			`https://github.com/8bittts/yenchat/releases/download/v${version.version}/`,
-		);
+	test(
+		"/download, version.json and the update feed name one DMG, and GitHub serves all of it",
+		async () => {
+			const metadata = await get("/stable/version.json");
+			expect(metadata.status).toBe(200);
+			const version = (await metadata.json()) as {
+				url: string;
+				sha256: string;
+				version: string;
+			};
+			expect(version.url).toStartWith(
+				`https://github.com/8bittts/yenchat/releases/download/v${version.version}/`,
+			);
 
-		const download = await get("/download");
-		expect(download.status).toBe(302);
-		expect(download.headers.get("location")).toBe(version.url);
-		expect(download.headers.get("set-cookie")).toBeNull();
+			const download = await get("/download");
+			expect(download.status).toBe(302);
+			expect(download.headers.get("location")).toBe(version.url);
+			expect(download.headers.get("set-cookie")).toBeNull();
 
-		const feed = await (await get("/stable/appcast.xml")).text();
-		const [, url, length] =
-			/<enclosure\s+url="([^"]+\.dmg)"\s+length="(\d+)"/.exec(feed) ?? [];
-		expect(url).toBe(version.url);
+			const appcast = await get("/stable/appcast.xml");
+			expect(appcast.status).toBe(200);
+			const feed = await appcast.text();
+			const [, url, length] =
+				/<enclosure\s+url="([^"]+\.dmg)"\s+length="(\d+)"/.exec(feed) ?? [];
+			expect(url).toBe(version.url);
 
-		const dmg = await fetch(version.url, { method: "HEAD" });
-		expect(dmg.status).toBe(200);
-		expect(dmg.headers.get("content-length")).toBe(length ?? "");
-		expect(Number(length)).toBeGreaterThan(1_000_000);
-	});
+			const dmg = await fetch(version.url, {
+				method: publication ? "GET" : "HEAD",
+			});
+			expect(dmg.status).toBe(200);
+			expect(dmg.headers.get("content-length")).toBe(length ?? "");
+			expect(Number(length)).toBeGreaterThan(1_000_000);
+			if (publication) {
+				expect(PROD_URL).toBe("https://yen.chat");
+				await verifyImage(dmg, Number(length), version.sha256);
+				const links = Bun.spawnSync([
+					"bash",
+					"scripts/06-verify-download-links.sh",
+				]);
+				const rows = publishedRows({
+					gates: JSON.parse(readFileSync("rebuild/release-gates.json", "utf8")),
+					staged: JSON.parse(
+						readFileSync("public/stable/version.json", "utf8"),
+					),
+					live: version,
+					stagedFeed: readFileSync("public/stable/appcast.xml", "utf8"),
+					feed,
+					links: links.stdout.toString(),
+					exit: links.exitCode,
+				});
+				process.stdout.write(
+					`RAN|published-rows|rows=${rows.join(",")} image=${version.sha256} result=PASS\n`,
+				);
+			}
+		},
+		publication ? 300_000 : 30_000,
+	);
 });
 
 describe("public pages", () => {

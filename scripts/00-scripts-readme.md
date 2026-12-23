@@ -140,6 +140,8 @@ Manual utilities, outside the release and vendor gates:
 | `manual/38-check-update-menu.sh <pid>`                                         | One Check for Updates… request in a running copy                 |
 | `manual/39-build-app-icns.sh [--check]`                                        | Builds `Yen.icns` from the icon PNGs, or fails when it differs   |
 | `manual/40-check-app-intents.swift <bundle id> <folder>`                       | Runs each Shortcuts action if Automation Mode is on; unproven    |
+| `manual/41-capture-settings.swift`                                             | Captures Settings display latency for a signed verify PID        |
+| `manual/41-settings-latency.ts`                                                | Compares alternating captures from both releases                 |
 
 ## Rebuild
 
@@ -164,6 +166,7 @@ The tracked host, the candidate build, the guest runs, and the generators and va
 | `rebuild/40-entry-universe.ts [--check]`                                | Writes the six entry-point universe sets from tracked files only; `--check` fails on a stale set (`tests/194`)                                                          |
 | `rebuild/41-entry-coverage.ts [--format]`                               | Fails unless every universe item is cited by an acceptance row or exempted as `no-contract`, and each `EIF` row's test names what it cites                              |
 | `rebuild/50-native-lanes.ts --work <dir> --lane <name>`                 | Runs one native lane on a prebuilt test bundle and reads each identifier from the result bundle; `--listing` launches nothing                                           |
+| `rebuild/53-tracked-host.ts --write --to <rev> --ghostty-repo <d>`      | Merges upstream changes into inherited copies before a pin change and stops on conflicts                                                                                |
 | `rebuild/53-tracked-host.ts [--check] [--write --ghostty-repo <d>]`     | Writes the derivations, links and project from the tracked copies, a clone only for a new pin; `--check` fails on a copy or derivation not true to its pin              |
 | `rebuild/54-tracked-build.ts --work <dir>`                              | Builds the tracked host in scratch and compares each target's compiled Swift files with git's tracked files, in both directions                                         |
 | `rebuild/62-fixture-home.ts --work <dir> [--check]`                     | Builds the populated 1.313 home of the guest runs twice, prints the digest manifest and writes `rebuild/upgrade/fixture-manifest.json`                                  |
@@ -201,9 +204,9 @@ The tracked host, the candidate build, the guest runs, and the generators and va
 | `rebuild/125-guest-rehearsal.ts --base prepare\|finish --ssh <t>`       | Makes the guest base `yen-rh-base` with a certificate for a person to trust once, then checks that trust; sets none (`tests/576`)                                       |
 | `rebuild/125-guest-rehearsal.ts --release <dir>`                        | Judges the release folder (`yen-<build>.dmg`, `appcast.xml`, deltas) as an installed 1.313 will, with the public key only (`tests/575`)                                 |
 | `rebuild/125-guest-rehearsal.ts --run <ur-run> --release <dir>`         | Updates a released YEN to that archive through its own updater in a guest clone; writes `rebuild/guest/rehearsal/<run>.json` (`tests/576`)                              |
-| `rebuild/125-guest-rehearsal.ts --check [--release <dir>]`              | Fails when a rehearsal record is absent, does not stand or names another archive than `version.json`, or than the image of `<dir>` and its deltas                       |
+| `rebuild/125-guest-rehearsal.ts --check [--release <dir>]`              | Fails when a rehearsal record is absent, does not stand or names another archive than `version.json`, or than the image, appcast and deltas in `<dir>`                  |
 | `rebuild/124-row-waits.ts [--native <captures> --commit <sha>]`         | Gives each pending entry and inventory row its wait, passes the rows that tests prove, and ends the waits that the lane and gate records prove (`tests/569`)            |
-| `rebuild/124-row-waits.ts --seen <place>`, `--ran <script>`             | Records what a person saw at a step or check, or a run that writes no record, for one signed image (`tests/709`)                                                        |
+| `rebuild/124-row-waits.ts --seen`, `--ran`, `--reopen`                  | Records a positive run or observation, or takes one of them back, for the same signed image (`tests/709`, `724`)                                                        |
 | `rebuild/126-release-gates.ts --run --release <dir> --work <dir>`       | Runs `05`, `11` and the Gatekeeper checks on a copy of the finished files, with no window or key; writes `rebuild/release-gates.json` (`tests/643`)                     |
 | `rebuild/126-release-gates.ts [--check]`                                | Fails when that record is missing, is of another app or image than the candidate, or lacks a line that a gate prints when it passes                                     |
 | `rebuild/127-window-checks.ts --record --logs <dir> ... --work <dir>`   | Writes `rebuild/window-checks.json` from the logs of `33`, `27` and `14`, and compares the verify copy with the candidate; launches nothing (`tests/644`)               |

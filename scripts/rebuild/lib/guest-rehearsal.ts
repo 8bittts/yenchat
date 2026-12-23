@@ -363,6 +363,8 @@ export interface RehearsalStep {
 
 /** What a run is given: the release it takes and the app it starts from. */
 export interface Inputs {
+	/** Historical runs lack the digest of the original appcast. */
+	appcast_sha256?: string;
 	version: string;
 	archive: { name: string; sha256: string };
 	/** The digest of each delta of the feed, by the build it starts from. */

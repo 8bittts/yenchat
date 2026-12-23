@@ -246,6 +246,7 @@ function runRehearsal(run: string, folder: string): void {
 	const tools = spec.from ? toolsArchive(scratch, release) : null;
 	const inputs: Inputs = {
 		version: release.version,
+		appcast_sha256: release.appcastSha256,
 		archive: { name: release.archive.name, sha256: release.archive.sha256 },
 		deltas: deltaDigests(release),
 		tools: {
@@ -318,12 +319,12 @@ function runRehearsal(run: string, folder: string): void {
 
 /**
  * A finding for each run with no record, a record that does not stand, or one of
- * another archive or, when a release folder gives them, of other deltas.
+ * another archive or, when a release folder gives them, of another appcast or other deltas.
  */
 export function checkFindings(
 	root: string,
 	archiveSha256: string,
-	deltas?: Record<string, string>,
+	...[deltas, appcastSha256]: [] | [Record<string, string>, string]
 ): string[] {
 	if (!/^[0-9a-f]{64}$/.test(archiveSha256))
 		return ["public/stable/version.json names no archive digest yet"];
@@ -341,20 +342,29 @@ export function checkFindings(
 			...(deltas === undefined || Bun.deepEquals(r.inputs.deltas, deltas)
 				? []
 				: [`${run}: the record is of other deltas; run again`]),
+			...(deltas === undefined ||
+			(typeof appcastSha256 === "string" &&
+				/^[0-9a-f]{64}$/.test(appcastSha256) &&
+				r.inputs.appcast_sha256 === appcastSha256)
+				? []
+				: [`${run}: missing or different appcast digest; run again`]),
 			...rehearsalFindings(r),
 		];
 	});
 }
 
-/** Before the release is public, `--release` names the folder whose image and deltas the records must name. */
+/** Before the release is public, `--release` names the folder whose image, appcast and deltas the records must name. */
 function check(folder: string | undefined): void {
 	const release = folder ? releaseFrom(folder) : undefined;
 	const digest = release?.archive.sha256 ?? published().sha256;
-	const findings = checkFindings(
-		REPO_ROOT,
-		digest,
-		release && deltaDigests(release),
-	);
+	const findings = release
+		? checkFindings(
+				REPO_ROOT,
+				digest,
+				deltaDigests(release),
+				release.appcastSha256,
+			)
+		: checkFindings(REPO_ROOT, digest);
 	for (const f of findings) console.error(`FINDING|${f}`);
 	console.log(
 		`${findings.length === 0 ? "RAN" : "FAIL"}|guest-rehearsal|runs=${Object.keys(REHEARSALS).length} archive=${digest || "none"} findings=${findings.length}`,

@@ -76,13 +76,53 @@ describe("the release", () => {
 			]);
 	});
 
-	test("does not wait for the live site and the published links", () => {
+	test("defers only the exact publication checks on their own rows", () => {
 		const live = "run tests/10-production.prod.ts";
 		const links = "run scripts/06-verify-download-links.sh";
-		expect(openBeforeRelease([waits(live), waits(links)])).toEqual([]);
-		expect(openBeforeRelease([waits(live, "suite A")])).toEqual([
-			"EWS-example waits for suite A",
+		const route = { ...waits(live), id: "EPV-download-route" };
+		const signing = { ...waits(links), id: "EPV-signing-notarization" };
+		expect(openBeforeRelease([route, signing])).toEqual([]);
+		expect(
+			openBeforeRelease([
+				{ ...route, waits_for: [live, links, "suite A"] },
+				{ ...signing, waits_for: [live] },
+				waits(links),
+			]),
+		).toEqual([
+			`${route.id} waits for ${links}`,
+			`${route.id} waits for suite A`,
+			`${signing.id} waits for ${live}`,
+			`EWS-example waits for ${links}`,
 		]);
+	});
+
+	test("rejects empty inputs and missing or malformed waits", () => {
+		expect(openBeforeRelease([])).not.toEqual([]);
+		for (const waits_for of [[], "", null, [" "]])
+			expect(openBeforeRelease([{ ...row, waits_for }])).not.toEqual([]);
+	});
+
+	test("rejects failed, blocked and unexpected states even on publication rows", () => {
+		const route = {
+			...waits("run tests/10-production.prod.ts"),
+			id: "EPV-download-route",
+		};
+		for (const status of ["fail", "blocked", "unknown", "", undefined])
+			expect(openBeforeRelease([{ ...route, status }])).not.toEqual([]);
+	});
+
+	test("allows only a justified not-applicable row without a test case", () => {
+		const retired = {
+			...row,
+			status: "not-applicable",
+			reason: "The feature is absent on macOS.",
+			check: null,
+			fixture: null,
+			expected: null,
+		};
+		expect(openBeforeRelease([retired])).toEqual([]);
+		expect(openBeforeRelease([{ ...retired, reason: " " }])).not.toEqual([]);
+		expect(openBeforeRelease([{ ...retired, check: "human" }])).not.toEqual([]);
 	});
 
 	test("waits for a pending row that names no wait", () => {

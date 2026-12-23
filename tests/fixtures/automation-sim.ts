@@ -347,6 +347,7 @@ function undoMarkers(): Markers {
 		renamed: "au-tab",
 		after_late: gone("late"),
 		...state("saved", separate(["me", "quit", "pane"], true)),
+		...state("after_close", separate(["me", "pane"], true)),
 		app_after_quit: "gone",
 		quit_quit: gone("quit"),
 		...all("quit", kept, line),

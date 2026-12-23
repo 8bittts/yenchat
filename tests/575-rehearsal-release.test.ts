@@ -67,6 +67,9 @@ const read = (dir: string) => readRelease(dir, "2.000", KEY, "27.0");
 describe("the release reader", () => {
 	test("takes a release that 1.313 can install, and points its files at the guest", () => {
 		const r = read(folder());
+		expect(r.appcastSha256).toBe(
+			createHash("sha256").update(FEED).digest("hex"),
+		);
 		expect(r.archive.sha256).toBe(
 			createHash("sha256").update(DMG).digest("hex"),
 		);

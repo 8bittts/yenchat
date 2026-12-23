@@ -71,6 +71,7 @@ const element = (feed: string, name: string) =>
 	new RegExp(`<${name}>([^<]*)</${name}>`).exec(feed)?.[1];
 
 export interface Release {
+	appcastSha256: string;
 	version: string;
 	archive: { name: string; data: Buffer; sha256: string };
 	/** The patches of the feed, by the build each one starts from. */
@@ -90,7 +91,9 @@ export function readRelease(
 	minOS: string,
 	named = "",
 ): Release {
-	const feed = readFileSync(join(folder, "appcast.xml"), "utf8");
+	const source = readFileSync(join(folder, "appcast.xml"));
+	const appcastSha256 = sha256(source);
+	const feed = source.toString("utf8");
 	const key = publicKey(keyText);
 	const need = (ok: boolean, what: string) => {
 		if (!ok) throw new Error(`appcast.xml: ${what}`);
@@ -135,6 +138,7 @@ export function readRelease(
 	const other = generateKeyPairSync("ed25519").privateKey;
 	return {
 		version,
+		appcastSha256,
 		archive: { ...archive, sha256: digest },
 		deltas,
 		feeds: {

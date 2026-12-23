@@ -11,7 +11,7 @@ A build that nobody rehearsed ships with `/update-yen`.
 |-------|------------|
 | `<files>` | The folder that `finalize-build.sh --app … --no-upload <files>` wrote and the guest runs read: the image, its checksum, `version.json`, `version.sig`, `appcast.xml` and the deltas |
 | `<release>` | The folder with the `YEN.app` that the same run signed |
-| The release branch | The branch whose tree holds the build's records: `rebuild/build/candidate/` and the 5 records of `rebuild/guest/rehearsal/`, all committed |
+| The release branch | The branch whose tree holds the build's records: `rebuild/build/candidate/` and all 6 records of `rebuild/guest/rehearsal/`, all committed |
 | `<commit>` | Never typed by hand: `jq -r .commit rebuild/build/candidate/pack.json` |
 
 Ask the operator for a folder that the invocation does not name; never search for one and pick it.
@@ -107,6 +107,7 @@ Run these steps of the ordinary release, in this order:
 3. Step 8c with RL-05 in the place of RL-04.
 4. Step 8d: the `v<version>: … [deploy]` commit. It holds only the files that Step 7a staged, the 2 release-notes files and the CSP hashes. The app record of Step 5 is already committed.
 5. Steps 9 to 12, with RL-01 and RL-03. Run RL-06 after `Vercel=success`.
+   Require the `RAN|published-rows` receipt for both deferred rows and the reviewed image digest before reporting acceptance.
 6. `verify-agent-work.sh release`, then `eval-phase.sh summary update-yen`, which must print `Result: PASS`.
 
 Steps D1 to V4, 0b, 1 to 5 and 6a do not run.
@@ -146,4 +147,4 @@ Replace `<files>` and `<release>` with absolute paths.
 | PF-10 | The build's commit is part of the pushed `main` | `cd $HOME/Documents/yenchat && git fetch origin && git merge-base --is-ancestor "$(jq -er .commit rebuild/build/candidate/pack.json)" origin/main` |
 | VF-05 | Failure detection passes on the rehearsed files, which are then published | `set -o pipefail; cd $HOME/Documents/yenchat && bash $HOME/Documents/yenchat/yen-terminal/customizations/finalize-build.sh --app <release>/YEN.app --commit "$(jq -er .commit rebuild/build/candidate/pack.json)" --publish <files> 2>&1 \| tee tmp/skill-telemetry/update-yen-publish.out` |
 | RL-05 | The required gates pass on the release tree, and the guest runs name the published image | `set -o pipefail; cd $HOME/Documents/yenchat && ( bun run check && bun run build && bun run test && bun run test:policy && bun scripts/rebuild/125-guest-rehearsal.ts --check && bunx react-doctor@latest . --verbose --scope changed --base main ) 2>&1 \| tee tmp/skill-telemetry/update-yen-gates.out` |
-| RL-06 | The live site passes after the deploy | `set -o pipefail; cd $HOME/Documents/yenchat && bun run test:prod 2>&1 \| tee tmp/skill-telemetry/update-yen-live.out` |
+| RL-06 | The live site passes after the deploy | `set -o pipefail; cd $HOME/Documents/yenchat && YEN_VERIFY_PUBLISHED_ROWS=1 bun run test:prod 2>&1 \| tee tmp/skill-telemetry/update-yen-live.out` |
