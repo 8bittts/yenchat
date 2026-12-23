@@ -406,9 +406,9 @@ After a source change run `40`, then cite or exempt each new item (`tests/194-re
 ### What a row waits for
 
 `124` gives each pending row of the entry sets and `inventory-acceptance` its `waits_for`: a run by script and argument, a native suite of a lane, or a person.
-A person does the row's fixture, or the step that the wait names, and sees the row's expected result.
+A wait for a person names its place, a step of the [sitting](#one-sitting-at-the-guests-screen) or a [check by hand on this Mac](#checks-by-hand-on-this-mac), and what the person must do or see there.
 `lib/row-waits.ts` holds the table, and it passes a row when the tests it cites prove the whole contract.
-A cited test title that is gone, a suite in no lane and a run that does not exist are findings (`tests/569`).
+A cited test title that is gone, a suite in no lane, a run that does not exist and a step that the guide does not have are findings (`tests/569`).
 Run `124` after every other generator that writes one of these sets.
 
 After a lane run on the build that ships, give `124` the captures of both lanes: each suite that passed ends its waits.
@@ -748,7 +748,7 @@ bun scripts/rebuild/123-guest-queue.ts --status --work <dir>
 ### One sitting at the guest's screen
 
 These checks need a person, because the app is never the active app in a guest run and no script answers a macOS prompt.
-Allow about 85 minutes and the time of step 10, in this order, because later steps use what the earlier ones left.
+Allow about 105 minutes for steps 1 to 11 and up to 25 for step 12, in this order, because later steps use what the earlier ones left.
 The time is an estimate; nobody has done the whole list yet.
 
 Prepare the guest from a shell on this Mac, with the notarized image and a verify copy of the same commit.
@@ -950,16 +950,68 @@ A step that shows something else is a finding: take a picture of the guest's win
 - Do: with 3 sessions, one of them detached, choose Settings > General > End All Sessions… and confirm.
 - See: the row says 3 and asks; then the open panes close and the row is gone.
 
-**10. The checks that other owners add.**
+**10. One shortcut with each YEN action (12 minutes).**
 
-The owners of the Keychain, repair, text drawing, Shortcuts and display rows put their lines and their time here.
+- Do: add `macos-shortcuts = allow` to `config.yen`, choose YEN > Reload Configuration, and leave 1 YEN window open.
+- Do: open Shortcuts, choose + for a new shortcut, search for YEN, and add the 12 actions in this order with a double-click on each:
+  New Terminal, Focus Terminal, Input Text to Terminal, Send Keyboard Event to Terminal, Get Details of Terminal, Send Mouse Position Event to Terminal, Send Mouse Button Event to Terminal, Send Mouse Scroll Event to Terminal, Invoke Command Palette Action, Invoke an Allowlisted Action, Open the Quick Terminal, Close Terminal.
+- Do: in each action with a Terminal field, set the field to the result of New Terminal.
+  Set Text to `echo shortcut-ok`, Detail to Visible Text, and both Command and Action to a new split; leave every other field as it is.
+- Do: choose Run.
+- See: a new window with `shortcut-ok` in it, 2 new splits and the Quick Terminal; then the first pane closes, and Shortcuts shows a check mark at each action and no error.
+- The 3 mouse actions show nothing in a plain shell, so no error is their pass.
 
-Delete the guest when the notes are complete:
+**11. The advice for Dictation (8 minutes).**
+
+Each line follows one fix of the [troubleshooting table](11-speech-to-text.md#troubleshooting).
+
+- Do: turn Dictation on, turn YEN off in System Settings > Privacy & Security > Accessibility, return to YEN, and hold Option + Space at a prompt.
+- See: no recording starts, and the Accessibility row of Settings > Dictation asks for the permission.
+- Do: give the permission from that row, and hold the keys again.
+- See: Dictation answers, and the prompt gets no key.
+- Do: turn on Open YEN at Login, turn YEN off in System Settings > General > Login Items & Extensions, and return to YEN; then turn it on there and return again.
+- See: YEN asks for the approval, and then no longer asks.
+- Do: in System Settings > General > Language & Region, put a language first that has no on-device speech model, such as Icelandic, and hold Option + Space.
+- See: "not available on this Mac"; with English first again, the next press works.
+- Step 5 follows the line about a missing prompt.
+- Nobody can cause the 2 lines about a microphone that does not start and a local speech warning on demand; `DictationTests` holds the text and the advice of both.
+
+**12. The update by hand (up to 25 minutes).**
+
+This step has its own guest, a clone of `yen-rh-base`, and the run prints what to do.
+
+- From the shell on this Mac: start `ur-click` as [Update rehearsal](#update-rehearsal) says.
+- Do: in 1.313 choose YEN > Check for Updates…, and press Install and Relaunch.
+- See: YEN opens again by itself as 2.000, with no dialog.
+
+Delete the guest of steps 1 to 11 when the notes are complete:
 
 ```bash
 lima stop yen-sitting
 lima delete --tty=false --force yen-sitting
 ```
+
+### Checks by hand on this Mac
+
+A guest has no headset and no second display, so a person does these 2 checks with the verify copy, about 3 minutes each.
+Quit the installed YEN for check 1, because two apps with Dictation on share one shortcut.
+Save the copy's preferences first with `defaults export com.yenchat.yenverify <file>`, and put them back with `defaults import com.yenchat.yenverify <file>` after the copy has quit.
+
+**1. A headset that goes away while you dictate.**
+
+- Do: connect the headset, open the copy, choose the headset in Settings > Dictation > Microphone, and click a pane.
+- Do: hold Option + Space, say a sentence, and put the headset in its case while you hold the keys.
+- See: the recording ends with the keys still down, and the words so far are at the prompt.
+- Do: let go, hold the keys again, and say a sentence.
+- See: the words arrive through the built-in microphone, and Settings says that the selected microphone is not connected.
+
+**2. A second display that you unplug and plug in again.**
+
+- Do: give the second display 2 desktops in Mission Control, and keep Settings on the built-in display.
+- Do: in Settings > General > Experimental turn on Moving Wallpaper and Wallpaper per Desktop, and give each of the 2 desktops its own clip.
+- Do: unplug the display, wait 5 seconds, plug it in, and look at both desktops.
+- See: each clip on the desktop it was on, and the clip of the built-in display where it was.
+- Do: turn Moving Wallpaper off, and quit the copy.
 
 ### Trust the rehearsal certificate
 

@@ -5,8 +5,9 @@
 //   run <script> [arguments]   a run that a person starts on the signed build;
 //                              `130 --group <N>` drives the verify copy on screen
 //   suite <name>               a native suite of the lanes in `native-lanes.ts`
-//   person[: <step>]           a person does the row's fixture, or the step, and
-//                              sees the row's expected result
+//   person: <place>: <what>    a person does it there and sees the row's expected
+//                              result; the place is a step of the sitting or a
+//                              check on this Mac, both in `_docs/16-rebuild.md`
 //
 // `RULINGS` holds the rows that no guest generator judges: this table gives
 // their status. A row passes when each named test title is in its file and no
@@ -119,8 +120,14 @@ const and = (r: Ruling, ...waits: string[]): Ruling => ({
 	...r,
 	waits: [...(r.waits ?? []), ...waits],
 });
-const person = (step = ""): Ruling => ({
-	waits: [step ? `person: ${step}` : "person"],
+/** A step of the sitting at the guest's screen, and what a person does or sees there. */
+const sitting = (step: number, what: string) =>
+	`person: step ${step} of the sitting: ${what}`;
+/** A check with real hardware on this Mac, and what a person does or sees there. */
+const byHand = (check: number, what: string) =>
+	`person: check ${check} on this Mac: ${what}`;
+const person = (step: number, what: string): Ruling => ({
+	waits: [sitting(step, what)],
 });
 const runs = (...commands: string[]): Ruling => ({
 	waits: commands.map((c) => `run ${c}`),
@@ -231,7 +238,8 @@ const SESSIONS: Record<string, Ruling> = {
 		},
 	},
 	"ESS-hosts-action-rows-type-only": person(
-		"in the guest sitting choose each state row and see its command at the prompt, not run; the app uses the clipboard for it, so no group of person checks does this on a Mac in use",
+		4,
+		"choose each state row and see its command at the prompt, not run; the app uses the clipboard for it, so no group of person checks does this on a Mac in use",
 	),
 	"ESS-hosts-intent-only": suites(
 		"RemoteHostsPaletteRowsTests",
@@ -377,13 +385,25 @@ const PRIVACY: Record<string, Ruling> = {
 		},
 		text: { check: "signed-app" },
 	},
-	"EPV-cursor-key-keychain": and(suites("TokenPlanUsageTests"), "person"),
-	"EPV-dictation-local": person(),
+	"EPV-cursor-key-keychain": and(
+		suites("TokenPlanUsageTests"),
+		sitting(
+			6,
+			"with another program's item under YEN's name in the Keychain, press Disconnect in YEN, and see that it stays connected and says that the Keychain refused",
+		),
+	),
+	"EPV-dictation-local": person(
+		5,
+		"dictate twice while a shell counts YEN's connections, and see none",
+	),
 	"EPV-discovery-on-request": drive("EPV-discovery-on-request"),
 	"EPV-dmg-layout": {
 		waits: [
 			`run ${LAYOUT_SCRIPT}`,
-			"person: open the image on a Retina and on a non-Retina display, see crisp and aligned art with both labels readable, then open it again and see the same layout",
+			sitting(
+				2,
+				"open the image twice, and see the same layout, crisp art and both labels readable",
+			),
 		],
 		text: {
 			expected:
@@ -517,10 +537,16 @@ const WORKSPACE: Record<string, Ruling> = {
 		"SettingsAppearanceControlsTests",
 	),
 	"EWS-appearance-scroll-bar": suites("SettingsConfigMergeTests"),
-	"EWS-background-image": person(),
+	"EWS-background-image": person(
+		9,
+		"choose and remove a background image, and see Image Fills and the line in config.yen come and go",
+	),
 	"EWS-background-image-retry": suites("TerminalBackgroundImageLoaderTests"),
 	"EWS-background-image-scope": drive("EWS-background-image-scope"),
-	"EWS-bell-dock": person(),
+	"EWS-bell-dock": person(
+		9,
+		"ring the bell behind Finder and in YEN, and see the Dock icon bounce once, with no badge",
+	),
 	"EWS-border-controls": suites("WindowBorderPreferencesTests"),
 	"EWS-border-effects": suites(
 		"WindowBorderPreferencesTests",
@@ -538,7 +564,10 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-config-path": and(
 		suites("SettingsConfigPathTests"),
 		...halfWaits("EWS-config-path"),
-		"person: in the guest sitting choose another font in Settings, then see it in the file under Application Support and the other 2 files as they were",
+		sitting(
+			9,
+			"choose another font in Settings, then see it in the file under Application Support and the other 2 files as they were",
+		),
 	),
 	"EWS-config-preserved-spelling": suites("SettingsConfigMergeTests"),
 	"EWS-config-reload-debounce": suites(
@@ -563,7 +592,10 @@ const WORKSPACE: Record<string, Ruling> = {
 		...and(
 			suites("CopyOnSelectClipboardTests"),
 			`run ${RELEASE_GATE}`,
-			"person: select text in a terminal and in the scratchpad and paste each in another app",
+			sitting(
+				9,
+				"select text in a terminal and in the Scratchpad, and paste each in another app",
+			),
 		),
 		tests: {
 			"tests/169-copy-on-select-compat.test.ts": [
@@ -586,7 +618,10 @@ const WORKSPACE: Record<string, Ruling> = {
 		"DictationTests",
 	),
 	"EWS-dictation-finalization": suites("DictationTests"),
-	"EWS-dictation-hold": person(),
+	"EWS-dictation-hold": person(
+		5,
+		"hold Option + Space, say a sentence, and see the words once at the prompt and in TextEdit",
+	),
 	"EWS-dictation-live-preview": suites("DictationTests"),
 	"EWS-dictation-matrix": runs("scripts/native/02-dictation-live-matrix.sh"),
 	"EWS-dictation-microphone": and(
@@ -595,13 +630,19 @@ const WORKSPACE: Record<string, Ruling> = {
 			"DictationInputDeviceOptionsTests",
 			"DictationTwoDeviceSwitchTests",
 		),
-		"person: with the microphone granted, change the input device while dictating and see the session stop",
+		byHand(
+			1,
+			"put the headset away while dictating, and see the session stop and the words so far at the prompt",
+		),
 	),
 	"EWS-dictation-one-recognizer": suites("DictationTests"),
 	"EWS-dictation-opt-in": {
 		...and(
 			suites("DictationTests", "SettingsShellControlsTests"),
-			"person: with Dictation off press Option + Space at a prompt and see the shell receive it",
+			sitting(
+				5,
+				"with Dictation off press Option + Space at a prompt, and see the shell receive it",
+			),
 		),
 		tests: {
 			"tests/357-dictation-opt-in.test.ts": [
@@ -617,7 +658,10 @@ const WORKSPACE: Record<string, Ruling> = {
 		"DictationTests",
 		"DictationTranslationPreferencesTests",
 	),
-	"EWS-dictation-troubleshooting": person(),
+	"EWS-dictation-troubleshooting": person(
+		11,
+		"follow each line of the troubleshooting table and see it help",
+	),
 	"EWS-directional-split": and(
 		suites(
 			"DirectionalSplitShortcutTests",
@@ -625,9 +669,15 @@ const WORKSPACE: Record<string, Ruling> = {
 			"SplitTreeTransitionTests",
 			"TerminalSplitDropZoneTests",
 		),
-		"person: drag a pane header to the top drop zone and see the pane move there",
+		sitting(
+			9,
+			"drag a pane header to the top drop zone, and see the pane move there",
+		),
 	),
-	"EWS-experimental-switches": person(),
+	"EWS-experimental-switches": person(
+		2,
+		"look at Experimental and at the menu bar, and see both switches off and no YEN item",
+	),
 	"EWS-file-browser-archive-passphrase": {
 		tests: {
 			"tests/365-yazi-extract-helper.test.ts": [
@@ -664,8 +714,14 @@ const WORKSPACE: Record<string, Ruling> = {
 		},
 	},
 	"EWS-file-browser-open": drive("EWS-file-browser-open"),
-	"EWS-help-about": person(),
-	"EWS-login-item": person(),
+	"EWS-help-about": person(
+		9,
+		"open YEN Help and About YEN, and see the guide and the version",
+	),
+	"EWS-login-item": person(
+		2,
+		"turn Open YEN at Login on and off, and see YEN come and go in Login Items",
+	),
 	"EWS-notification-names": {
 		tests: {
 			"tests/262-cli-app-boundary.test.ts": [
@@ -682,7 +738,10 @@ const WORKSPACE: Record<string, Ruling> = {
 	),
 	"EWS-notify-command-finish": and(
 		suites("SettingsConfigMergeTests"),
-		"person: run `sleep 12` in an unfocused window and see the notification",
+		sitting(
+			9,
+			"run `sleep 12` in an unfocused window, and see the notification",
+		),
 	),
 	"EWS-notify-routing": suites(
 		"ServiceNotificationPayloadTests",
@@ -691,22 +750,43 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-notify-sound-ids": suites("AlertSoundTests"),
 	"EWS-notify-while-active": and(
 		suites("ServiceNotificationPayloadTests"),
-		"person: with YEN active raise a General notification, hear the sound and see no banner",
+		sitting(
+			9,
+			"with YEN active raise a General notification, hear the sound and see no banner",
+		),
 	),
 	"EWS-palette-jump-targets": suites(
 		"TerminalCommandPaletteJumpTargetsModelTests",
 	),
-	"EWS-palette-open-search": person(),
+	"EWS-palette-open-search": person(
+		4,
+		"type in the palette, press Escape, and see the pane take typing",
+	),
 	"EWS-pane-labels": drive("EWS-pane-labels"),
 	"EWS-pane-style": drive("EWS-pane-style"),
-	"EWS-panel-motion": person(),
-	"EWS-reset-all": and(suites("SettingsShellControlsTests"), "person"),
+	"EWS-panel-motion": person(
+		9,
+		"show the Quick Terminal and the floating sidebar with Reduce Motion off and on",
+	),
+	"EWS-reset-all": and(
+		suites("SettingsShellControlsTests"),
+		sitting(
+			9,
+			"confirm Reset All Settings, and see each value it names back at its default",
+		),
+	),
 	"EWS-reset-rollback": and(
 		suites("WindowBorderPreferencesTests"),
-		"person: make config.yen read-only, reset, and see the error and each earlier value",
+		sitting(
+			9,
+			"make config.yen read-only, reset, and see the error and each earlier value",
+		),
 	),
 	"EWS-restore-default-shortcuts": suites("SettingsShellControlsTests"),
-	"EWS-scratchpad": person(),
+	"EWS-scratchpad": person(
+		9,
+		"type, select and resize in the Scratchpad, and see the line and the size after a relaunch",
+	),
 	"EWS-settings-last-pane": drive("EWS-settings-last-pane"),
 	"EWS-settings-lifetime": {
 		...and(suites("UtilityWindowLifecycleTests"), `run ${MEMORY_SCRIPT}`),
@@ -717,11 +797,17 @@ const WORKSPACE: Record<string, Ruling> = {
 	},
 	"EWS-settings-panes": drive("EWS-settings-panes"),
 	"EWS-settings-status-notice": drive("EWS-settings-status-notice"),
-	"EWS-settings-toggle": person(),
+	"EWS-settings-toggle": person(
+		2,
+		"press Command + , twice and once with a menu open, and see 1 Settings window at most",
+	),
 	"EWS-shift-optional-symbols": suites("AppMenuShortcutControllerTests"),
 	"EWS-shortcut-conflicts": and(
 		suites("ConflictShortcutCacheTests"),
-		"person: click Open Keyboard Settings and see System Settings open there",
+		sitting(
+			9,
+			"click Open Keyboard Settings, and see System Settings open there",
+		),
 	),
 	"EWS-shortcut-recorder": suites("KeyRecorderBehaviorTests"),
 	"EWS-shortcut-writes": suites(
@@ -762,7 +848,10 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-token-menu": drive("EWS-token-menu"),
 	"EWS-token-plan-limits": suites("TokenPlanUsageTests"),
 	"EWS-update-ui": and(
-		person(),
+		person(
+			12,
+			"press the update's button, and see its section, the capsule, the menu badge and the new version",
+		),
 		"run scripts/manual/38-check-update-menu.sh",
 		`run ${SIGNING_CHECK}`,
 		"run scripts/manual/17-verify-sparkle-delta-dryrun.sh",
@@ -774,13 +863,26 @@ const WORKSPACE: Record<string, Ruling> = {
 				"Verify copy with Moving Wallpaper on and a synthetic H.264 clip assigned in its preferences, which is what Choose File… stores, so the group does not press Choose File…; Per Desktop mode; Remove. The guest sitting presses Choose File… once",
 		},
 	},
-	"EWS-wallpaper-replug": person(),
+	"EWS-wallpaper-replug": {
+		waits: [
+			byHand(
+				2,
+				"unplug and replug the second display, and see each clip back on its own desktop",
+			),
+		],
+	},
 	"EWS-window-rules": and(
 		suites("NativeFullscreenTransitionTests"),
 		...(drive("EWS-window-rules").waits ?? []),
 	),
 	"EWS-window-toasts": suites("TerminalToastPayloadTests"),
-	"EWS-workspace-pill": and(suites("WorkspaceTabPillTests"), "person"),
+	"EWS-workspace-pill": and(
+		suites("WorkspaceTabPillTests"),
+		sitting(
+			9,
+			"hold Command with 2 tabs, one of 3 panes, and see the 3 and both shortcuts",
+		),
+	),
 	"EWS-worktree-naming": suites(
 		"SplitPaneWorktreeLabelRulesTests",
 		"SplitPaneWorktreeLabelStoreTests",
@@ -792,7 +894,7 @@ const INVENTORY: Record<string, Ruling> = {
 		...and(
 			suites("IntentPermissionTests"),
 			"run scripts/manual/15-verify-applescript.sh",
-			"person: run each YEN action once in Shortcuts",
+			sitting(10, "run each YEN action once in Shortcuts"),
 		),
 		text: {
 			contract: "App Intents and AppleScript commands work",
@@ -818,9 +920,15 @@ const INVENTORY: Record<string, Ruling> = {
 				"diagnose-yen-cli.sh names the CLI it found and changes nothing, and with --fix removes only the invalid line and keeps a backup; clear-app-cache.sh clears only YEN's state and restores config.yen.",
 		},
 	},
-	"IAC-clipboard-confirmation": person(),
+	"IAC-clipboard-confirmation": person(
+		9,
+		"answer the clipboard question with Deny and with Allow",
+	),
 	"IAC-global-keybind": {
-		...person(),
+		...person(
+			5,
+			"press Control + Backtick from Finder twice, and see the Quick Terminal come and go",
+		),
 		text: { expected: "The keybind shows and hides the Quick Terminal." },
 	},
 	"IAC-locale-palette": {
@@ -863,13 +971,19 @@ const INVENTORY: Record<string, Ruling> = {
 		},
 	},
 	"IAC-secure-keyboard-entry": {
-		...person(),
+		...person(
+			9,
+			"choose Secure Keyboard Entry twice and ask for a password, and see the mark come and go",
+		),
 		text: {
 			expected:
 				"The item toggles secure input and shows its state; the password prompt turns it on by itself.",
 		},
 	},
-	"IAC-services-open-documents": person(),
+	"IAC-services-open-documents": person(
+		9,
+		"use both Services on a folder and drop it on the Dock icon, and see 3 shells there",
+	),
 	"IAC-terminal-inspector": drive("IAC-terminal-inspector"),
 	"IAC-thumbnail-helpers": {
 		tests: {
@@ -928,7 +1042,7 @@ const TEXT: Record<string, NonNullable<Ruling["text"]>> = {
 
 function judgeWaits(judge: EssJudge): string[] {
 	const by = judge.by.map(({ run }) => runWait(run));
-	return [...by, ...(judge.waits ? ["person"] : [])];
+	return [...by, ...(judge.waits ? [`person: ${judge.waits.person}`] : [])];
 }
 
 /** The runs, and the person, that each row of a guest generator waits for while it is pending. */
@@ -967,6 +1081,27 @@ export function laneSuites(root: string): Set<string> {
 	);
 }
 
+/** Why the guide has no place where a person does this wait; empty when it has. */
+function placeFindings(wait: string, root: string): string[] {
+	const [, kind, n, mac] =
+		/^person: (step|check) (\d+) (?:of the sitting|(on this Mac)): .{20,}$/.exec(
+			wait,
+		) ?? [];
+	if (!kind || (kind === "check") !== Boolean(mac))
+		return [`"${wait}" names no step of the guide`];
+	const guide = readFileSync(join(root, "_docs/16-rebuild.md"), "utf8");
+	const title = mac
+		? "Checks by hand on this Mac"
+		: "One sitting at the guest's screen";
+	const section = guide.split(`\n### ${title}\n`)[1]?.split(/\n##+ /)[0] ?? "";
+	if (section.includes(`\n**${n}. `)) return [];
+	return [
+		mac
+			? `the guide has no check ${n} on this Mac`
+			: `the sitting has no step ${n}`,
+	];
+}
+
 /** Why a wait names nothing that can end it; empty when it does. */
 export function waitFindings(
 	wait: string,
@@ -974,7 +1109,7 @@ export function waitFindings(
 	lanes: Set<string>,
 ): string[] {
 	const [kind = "", name = ""] = wait.split(" ");
-	if (wait === "person" || /^person: .{20,}$/.test(wait)) return [];
+	if (kind.startsWith("person")) return placeFindings(wait, root);
 	if (kind === "suite")
 		return lanes.has(name) ? [] : [`no native lane runs ${name}`];
 	if (kind !== "run") return [`"${wait}" is no run, suite or person`];

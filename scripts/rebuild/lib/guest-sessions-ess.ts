@@ -38,8 +38,11 @@ export interface EssBy {
 
 export interface EssJudge {
 	by: EssBy[];
-	/** A row that stays pending names what it waits for; `by` then judges only the half a run observes. */
-	waits?: { for: Wait; reason: string };
+	/**
+	 * A row that stays pending names what it waits for, and the step of the
+	 * sitting that ends it; `by` then judges only the half a run observes.
+	 */
+	waits?: { for: Wait; reason: string; person: string };
 	/** An authored remark the row keeps after its outcome. */
 	remark?: string;
 }
@@ -83,10 +86,12 @@ const loop = (...facts: string[]): EssBy[] => [
 	{ run: LOOP, facts },
 	LOOP_CONTROL,
 ];
-const waits = (w: Wait, reason: string, by: EssBy[] = []): EssJudge => ({
-	by,
-	waits: { for: w, reason },
-});
+const waits = (
+	w: Wait,
+	reason: string,
+	person: string,
+	by: EssBy[] = [],
+): EssJudge => ({ by, waits: { for: w, reason, person } });
 
 export const ESS_JUDGES: Record<string, EssJudge> = {
 	// Judged by the session operations runs (R1).
@@ -106,6 +111,7 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	"ESS-reaper-runs-only-with-preference": waits(
 		"another signed identity",
 		"The row needs the verify copy (com.yenchat.yenverify) with the preference off beside a release-identity session; the run observes a copy with the preference off that never ends another copy's orphan.",
+		"step 6 of the sitting: with YENVerify's own check at 10 seconds, see YEN's sessions still listed",
 		ops("reaper-off"),
 	),
 	// Judged by the upgrade with one daemon killed (R2).
@@ -177,14 +183,17 @@ export const ESS_JUDGES: Record<string, EssJudge> = {
 	"ESS-default-on-in-release-identity": waits(
 		"a person",
 		"A person reads the General pane's switch; the shell and listing half needs a launch with no persistentSessions value.",
+		"step 2 of the sitting: after the first launch see 1 attached session and Keep Sessions Running on",
 	),
 	"ESS-end-all-sessions": waits(
 		"a person",
 		"Settings > General and its confirmation need clicks.",
+		"step 9 of the sitting: with 3 sessions choose End All Sessions…, and see the panes close and the row go",
 	),
 	"ESS-quick-terminal-reattach": waits(
 		"a person",
 		"The row opens the Quick Terminal with Ctrl + Backtick, a global key that no run presses.",
+		"step 5 of the sitting: quit YEN with a counter in the Quick Terminal, and see it go on after the relaunch",
 	),
 	// Judged by the zmx build runs: a session 1.313 started, used with the candidate's CLI.
 	"ESS-zmx-build-per-session": {

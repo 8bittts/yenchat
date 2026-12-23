@@ -212,7 +212,11 @@ describe("the ESS judgment of one row", () => {
 		const got = essJudgment(
 			{
 				...judge,
-				waits: { for: "a person", reason: "A person sees no dialog." },
+				waits: {
+					for: "a person",
+					reason: "A person sees no dialog.",
+					person: "step 2 of the sitting: open YEN and see no dialog",
+				},
 			},
 			[scf(), control],
 			new Map(),

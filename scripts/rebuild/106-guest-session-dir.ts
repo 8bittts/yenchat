@@ -61,6 +61,8 @@ export const SD_JUDGES: Record<string, EssJudge> = {
 			for: "a person",
 			reason:
 				"The foreign-owned-file clause needs a file another user owns in the directory, which takes root or a second account; both are the operator's.",
+			person:
+				"step 8 of the sitting: with root's file in the folder open YEN again, and see the file as it was",
 		},
 	},
 	[MODES]: {
