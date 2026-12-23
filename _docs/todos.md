@@ -160,6 +160,10 @@ Build this after `2.000` ships and before the first engine bump.
 - **Bring a window back with the tab that was selected.** When an AppleScript in a pane sends the quit, the window of that pane comes back with its first tab selected; no tab and no session is lost.
   `launch-window-first-tab` in `scripts/rebuild/lib/guest-auto-check.ts` records it; build this after `2.000` ships, find out first whether a quit from the menu does the same, then remove that cause.
 
+### Matching letters in the command palette
+
+- **Draw the letters that match a search in bold and in the accent**, as Ghostty does. YEN ranks rows by its own search, which also reads hidden tags, so decide first what a row shows when only a tag matches.
+
 ### Small leftovers in the files the app is built from
 
 Each one changes a build input, so build them after `2.000` ships.

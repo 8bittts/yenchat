@@ -552,9 +552,11 @@ private struct TabSidebarRow: View {
 			Button("Close Other Tabs") {
 				controller.closeOtherTabs(nil)
 			}
+			.disabled(!tab.hasOtherTabs)
 			Button("Close Tabs to the Right") {
 				controller.closeTabsOnTheRight(nil)
 			}
+			.disabled(!tab.hasTabsToTheRight)
 			Divider()
 			Menu("Tab Color") {
 				ForEach(TerminalTabColor.allCases, id: \.self) { color in

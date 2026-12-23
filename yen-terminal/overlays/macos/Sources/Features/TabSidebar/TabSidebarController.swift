@@ -562,7 +562,9 @@ final class TabSidebarController: TabSidebarDataSource, NSMenuItemValidation {
                 // split notifications, a progress report change, the fallback
                 // tick); no process or file access.
                 sessionState: controller.flatMap { TabSessionState.of(surfaces: $0.surfaceTree.map { $0 }) },
-                tokenSummary: TokenProjectUsage.shared.summary(forDirectory: metadata.trustedWorkingDirectory)
+                tokenSummary: TokenProjectUsage.shared.summary(forDirectory: metadata.trustedWorkingDirectory),
+                hasOtherTabs: windows.count > 1,
+                hasTabsToTheRight: index < windows.count - 1
             )
         }
     }

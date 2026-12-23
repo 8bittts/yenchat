@@ -51,7 +51,7 @@ extension TerminalCommandPaletteView {
                 id: "terminal:file-browser",
                 title: "File Browser",
                 description: "Launch file browser in the active terminal",
-                symbols: ["⌘", "⇧", "O"],
+                symbols: ["⇧", "⌘", "O"],
                 leadingIcon: "folder",
                 searchTags: ["files", "browser", "project", "workspace"]
             ) {
@@ -74,7 +74,7 @@ extension TerminalCommandPaletteView {
                     id: "workspace:toggle-tab-sidebar",
                     title: "Toggle Tab Sidebar",
                     description: "Show or hide the vertical tab sidebar",
-                    symbols: ["⌘", "⇧", "B"],
+                    symbols: ["⇧", "⌘", "B"],
                     leadingIcon: "sidebar.left",
                     searchTags: ["tabs", "sidebar", "workspace", "rail"]
                 ) {
@@ -120,7 +120,7 @@ extension TerminalCommandPaletteView {
                     id: "workspace:toggle-scratchpad",
                     title: "Toggle Scratchpad",
                     description: "Show or hide the Scratchpad panel",
-                    symbols: ["⌘", "⇧", "J"],
+                    symbols: ["⇧", "⌘", "J"],
                     leadingIcon: "square.and.pencil",
                     searchTags: ["scratchpad", "notes", "panel", "workspace"]
                 ) {
@@ -281,7 +281,7 @@ extension TerminalCommandPaletteView {
                 id: "layout:\(index)",
                 title: "Layout: \(layout.displayName)",
                 description: "Apply the \(layout.displayName) layout",
-                symbols: ["⌘", "⌥", layoutShortcutSymbol(for: index)],
+                symbols: ["⌥", "⌘", layoutShortcutSymbol(for: index)],
                 leadingIcon: layout.commandPaletteIconName,
                 // Layout titles are unique (`Layout: <displayName>`), so the
                 // ObjectIdentifier tie-break is unused. The old AnySortKey(index)
