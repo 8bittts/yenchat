@@ -22,9 +22,9 @@ public struct LaunchSpec: Sendable, Equatable {
     }
 
     /// The identity variables every pane child gets, on top of `environment`.
-    func resolvedEnvironment() -> [String] {
+    func resolvedEnvironment(term: String) -> [String] {
         var env = environment
-        env["TERM"] = IdentityEnvironment.term
+        env["TERM"] = term
         env["TERM_PROGRAM"] = IdentityEnvironment.termProgram
         env["COLORTERM"] = IdentityEnvironment.colorTerm
         return env.keys.sorted().map { "\($0)=\(env[$0]!)" }
@@ -89,7 +89,7 @@ final class PTYProcess: @unchecked Sendable {
     /// runs on the read queue and must consume the bytes before it returns;
     /// the reader reads nothing more until it does, which is the
     /// backpressure. `onExit` runs once with the wait status.
-    init(spec: LaunchSpec, geometry: Geometry, label: String,
+    init(spec: LaunchSpec, geometry: Geometry, label: String, term: String = IdentityEnvironment.term,
          onOutput: @escaping @Sendable (UnsafeRawBufferPointer) -> Void,
          onEnd: @escaping @Sendable () -> Void,
          onExit: @escaping @Sendable (ProcessExit) -> Void) throws {
@@ -97,7 +97,7 @@ final class PTYProcess: @unchecked Sendable {
         writeQueue = DispatchQueue(label: "yen-vt.pty.write.\(label)")
         var cArgs = ([spec.executable.split(separator: "/").last.map(String.init) ?? spec.executable]
             + spec.arguments).map { strdup($0) } + [nil]
-        var cEnv = spec.resolvedEnvironment().map { strdup($0) } + [nil]
+        var cEnv = spec.resolvedEnvironment(term: term).map { strdup($0) } + [nil]
         defer {
             cArgs.forEach { free($0) }
             cEnv.forEach { free($0) }

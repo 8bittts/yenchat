@@ -1,13 +1,13 @@
 // The pseudo-terminal belongs to the host: the library has no pty
-// (guide-effects). forkpty runs in C so the child only calls async-signal-safe
-// functions (sigaction, sigprocmask, close, chdir, execve, _exit) between
-// fork and exec.
+// (guide-effects). Prepare the spawn actions before forkpty, while
+// allocation and locks are safe.
 #include "yen_vt_pty.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include <util.h>
@@ -23,6 +23,26 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        const char *cwd) {
   struct winsize ws = {
       .ws_row = rows, .ws_col = cols, .ws_xpixel = width_px, .ws_ypixel = height_px};
+  // An open descriptor can exceed the current file limit. Let the kernel
+  // close everything except the three streams forkpty attaches to the tty.
+  posix_spawnattr_t attrs;
+  posix_spawn_file_actions_t actions;
+  int error = posix_spawnattr_init(&attrs);
+  if (error) return -error;
+  error = posix_spawn_file_actions_init(&actions);
+  if (error) {
+    posix_spawnattr_destroy(&attrs);
+    return -error;
+  }
+  error = posix_spawnattr_setflags(&attrs, POSIX_SPAWN_SETEXEC | POSIX_SPAWN_CLOEXEC_DEFAULT);
+  for (int stream = STDIN_FILENO; !error && stream <= STDERR_FILENO; stream++)
+    error = posix_spawn_file_actions_addinherit_np(&actions, stream);
+  if (error) {
+    posix_spawn_file_actions_destroy(&actions);
+    posix_spawnattr_destroy(&attrs);
+    return -error;
+  }
+
   int fd = -1;
   pthread_mutex_lock(&spawn_lock);
   pid_t child = forkpty(&fd, NULL, NULL, &ws);
@@ -32,7 +52,11 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
     int fdflags = fcntl(fd, F_GETFD);
     if (fdflags >= 0) fcntl(fd, F_SETFD, fdflags | FD_CLOEXEC);
   }
-  if (child != 0) pthread_mutex_unlock(&spawn_lock);
+  if (child != 0) {
+    pthread_mutex_unlock(&spawn_lock);
+    posix_spawn_file_actions_destroy(&actions);
+    posix_spawnattr_destroy(&attrs);
+  }
   if (child < 0) return -spawn_errno;
   if (child == 0) {
     // The caller is a dispatch thread, whose blocked signals and ignored
@@ -48,12 +72,8 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
     sigset_t none;
     sigemptyset(&none);
     sigprocmask(SIG_SETMASK, &none, NULL);
-    // Another pane's pty may have been opened by a concurrent thread before it
-    // set close-on-exec; a child holding it would keep that pty alive.
-    int limit = getdtablesize();
-    for (int i = 3; i < limit; i++) close(i);
     if (cwd != NULL && chdir(cwd) != 0) _exit(126);
-    execve(path, argv, envp);
+    posix_spawn(NULL, path, &actions, &attrs, argv, envp);
     _exit(127);
   }
   int flags = fcntl(fd, F_GETFL);

@@ -97,6 +97,9 @@ public final class Pane: @unchecked Sendable {
 
     init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(), sink: EventSink,
          drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches) throws {
+        guard !c.identity.terminfoName.isEmpty, !c.identity.terminfoName.utf8.contains(0) else {
+            throw VTError.host("The terminal name cannot be empty or contain a null byte")
+        }
         try VTLibrary.bootstrap()
         configuration = c
         switches = testSwitches
@@ -128,7 +131,7 @@ public final class Pane: @unchecked Sendable {
         let endedSignal = ended
         let exitedSignal = exited
         process = try PTYProcess(
-            spec: c.launch, geometry: geometry, label: c.label,
+            spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
             onOutput: { core.write($0) },
             onEnd: {
                 sink.send(.outputEnded)
@@ -149,18 +152,18 @@ public final class Pane: @unchecked Sendable {
     private func configureImages(_ t: GhosttyTerminal, tempDirectory: String?) throws {
         var on = tempDirectory != nil
         try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_FILE, &on),
-               "ghostty_terminal_set(KITTY_IMAGE_MEDIUM_FILE)")
+               "terminal_set(KITTY_IMAGE_MEDIUM_FILE)")
         try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_SHARED_MEM, &on),
-               "ghostty_terminal_set(KITTY_IMAGE_MEDIUM_SHARED_MEM)")
+               "terminal_set(KITTY_IMAGE_MEDIUM_SHARED_MEM)")
         if let dir = tempDirectory {
             try Array(dir.utf8).withUnsafeBufferPointer { buf in
                 var s = GhosttyString(ptr: buf.baseAddress, len: buf.count)
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_TEMP_FILE, &s),
-                       "ghostty_terminal_set(KITTY_IMAGE_MEDIUM_TEMP_FILE)")
+                       "terminal_set(KITTY_IMAGE_MEDIUM_TEMP_FILE)")
             }
         } else {
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_TEMP_FILE, nil),
-                   "ghostty_terminal_set(KITTY_IMAGE_MEDIUM_TEMP_FILE)")
+                   "terminal_set(KITTY_IMAGE_MEDIUM_TEMP_FILE)")
         }
     }
 
@@ -375,7 +378,7 @@ public final class Pane: @unchecked Sendable {
         let copied: [(UInt64, ImagePixels)] = try core.perform { t in
             var graphics: GhosttyKittyGraphics?
             try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics),
-                   "ghostty_terminal_get(KITTY_GRAPHICS)")
+                   "terminal_get(KITTY_GRAPHICS)")
             return try missing.compactMap { p in
                 guard let image = ghostty_kitty_graphics_image(graphics, p.imageID) else { return nil }
                 var generation: UInt64 = 0

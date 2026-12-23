@@ -30,16 +30,16 @@ public struct Identity: Sendable, Equatable {
     /// The reference identity for an app version such as `1.0.313`.
     public static func yen(version: String) -> Identity {
         Identity(xtversion: "yen \(version)", da1Conformance: 62, da1Features: [22], da1ClipboardFeature: 52,
-                 da2: (1, 10, 0), terminfoName: "xterm-yen", answersQueries: true)
+                 da2: (1, 10, 0), terminfoName: IdentityEnvironment.term, answersQueries: true)
     }
 
     /// The library's own answers, for the negative control only.
     public static let libraryDefaults = Identity(
         xtversion: "", da1Conformance: 0, da1Features: [], da1ClipboardFeature: 0, da2: (0, 0, 0),
-        terminfoName: "", answersQueries: false)
+        terminfoName: IdentityEnvironment.term, answersQueries: false)
 }
 
-/// The environment variables a pane child always gets (EID-term,
+/// The default environment values for a pane child (EID-term,
 /// EID-term-program, EID-colorterm); the host adds the rest explicitly.
 public enum IdentityEnvironment {
     public static let term = "xterm-yen"
