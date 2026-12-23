@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -12,18 +12,18 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
-import {
-	assertVerifyCopy,
-	guardedOpen,
-} from "../scripts/rebuild/lib/capture-input";
+import { guardedOpen } from "../scripts/rebuild/lib/capture-input";
 import { VERIFY_DOMAIN } from "../scripts/rebuild/lib/capture-safety";
 import { makeFixture } from "../scripts/rebuild/lib/fixture-shell";
 import { appCommandScript } from "../scripts/rebuild/lib/run-guard-script";
-import { CAPTURE_FILES } from "../scripts/rebuild/lib/runtime-capture-judges";
 import { sudoCalls } from "../scripts/rebuild/lib/sudo-stub";
 import { timedWait } from "../scripts/rebuild/lib/timed-wait";
 
 const root = join(import.meta.dir, "..");
+const scratchRoot = mkdtempSync(join(tmpdir(), "t278-"));
+afterAll(() => rmSync(scratchRoot, { recursive: true, force: true }));
+const scratch = () => mkdtempSync(join(scratchRoot, "case-"));
+
 function zshrc(): string {
 	const fixture = makeFixture();
 	try {
@@ -41,63 +41,65 @@ function zshFunction(text: string, name: string): string {
 	return text.slice(start, end + 3);
 }
 
-describe("the runtime capture reads the shell of an app that has no browser", () => {
-	test("the capture runs only in a guest clone: without --guest it refuses and touches nothing", () => {
-		const work = mkdtempSync(join(tmpdir(), "t278-guest-"));
-		const r = spawnSync(
-			"bun",
-			[join(root, "scripts/rebuild/04-capture-runtime.ts"), "--work", work],
-			{ encoding: "utf8", timeout: 20000 },
-		);
-		expect(r.status).toBe(1);
-		expect(r.stderr).toContain("a capture runs only in a guest clone");
-		expect(readdirSync(work)).toEqual([]);
-	}, 30000);
+test("the capture runs only in a guest clone: without --guest it refuses and touches nothing", () => {
+	const work = scratch();
+	const r = spawnSync(
+		"bun",
+		[join(root, "scripts/rebuild/04-capture-runtime.ts"), "--work", work],
+		{ encoding: "utf8", timeout: 60000 },
+	);
+	expect(r.status).toBe(1);
+	expect(r.stderr).toContain("a capture runs only in a guest clone");
+	expect(readdirSync(work)).toEqual([]);
+}, 90000);
 
-	test("every judged row reads a guest record", () => {
-		expect(CAPTURE_FILES.length).toBeGreaterThan(0);
-		for (const path of CAPTURE_FILES)
-			expect(path).toStartWith("rebuild/captures/guest/");
-	});
-});
-
-describe("the probe sends no global command and the tree is read before zsh is replaced", () => {
-	function runWait(ack: boolean): { ms: number; status: number | null } {
-		const out = mkdtempSync(join(tmpdir(), "t278-"));
-		if (ack) writeFileSync(join(out, "tree-snapshot"), "");
-		const fn = zshFunction(zshrc(), "_p1_wait_snapshot");
-		const started = Date.now();
-		// The kill bound keeps a wait that lost its own bound from hanging the suite.
+describe("the probe shell's 2 waits for the harness", () => {
+	/**
+	 * The lines of one wait: each sleep's argument, then whether it was met. A
+	 * function takes the place of /bin/sleep, so no case reads a clock.
+	 */
+	function waitLines(functions: string[], answer: string | null): string[] {
+		const out = scratch();
+		if (answer) writeFileSync(join(out, answer), "");
+		const startup = zshrc();
 		const r = spawnSync(
 			"/bin/zsh",
-			["-f", "-c", `${fn}\n_p1_wait_snapshot\nprint ok`],
+			[
+				"-f",
+				"-c",
+				[
+					"function /bin/sleep() { print -r -- $1; }",
+					...functions.map((name) => zshFunction(startup, name)),
+					`${functions.at(-1)} && print met || print unmet`,
+				].join("\n"),
+			],
 			{
 				env: {
 					NODE_ENV: "test",
 					P1_OUT: out,
-					P1_SNAPSHOT_WAIT_TENTHS: "20",
+					P1_SNAPSHOT_WAIT_TENTHS: "3",
+					P1_GO_WAIT_TENTHS: "2",
 					PATH: "/usr/bin:/bin",
 				},
 				encoding: "utf8",
-				timeout: 10000,
+				timeout: 60000,
 			},
 		);
-		rmSync(out, { recursive: true, force: true });
-		expect(r.stdout.trim()).toBe("ok");
-		return { ms: Date.now() - started, status: r.status };
+		expect(r.stderr).toBe("");
+		return r.stdout.trim().split("\n");
 	}
 
-	// The bound is 2 s here; zsh starts in well under that even on a loaded host.
-	test("the shell goes on at once when the snapshot was acknowledged", () => {
-		expect(runWait(true).ms).toBeLessThan(1500);
+	test("the shell goes on at the tree snapshot, or after its bound without one", () => {
+		const wait = ["_p1_wait_snapshot"];
+		expect(waitLines(wait, "tree-snapshot")).toEqual(["met"]);
+		expect(waitLines(wait, null)).toEqual(["0.1", "0.1", "0.1", "met"]);
 	});
 
-	test("the shell goes on after its bound when no acknowledgement comes", () => {
-		const { ms, status } = runWait(false);
-		expect(status).toBe(0);
-		expect(ms).toBeGreaterThanOrEqual(2000);
-		expect(ms).toBeLessThan(8000);
-	}, 15000);
+	test("the shell probes on the harness's go, and not without it", () => {
+		const wait = ["_p1_relay", "_p1_wait_go"];
+		expect(waitLines(wait, "probe-go")).toEqual(["met"]);
+		expect(waitLines(wait, null)).toEqual(["0.1", "0.1", "unmet"]);
+	});
 });
 
 describe("the sudo stub logs one line per invocation", () => {
@@ -139,18 +141,14 @@ describe("the OSC 133 A mark is read from PS1 after precmd", () => {
 	}
 
 	function runLine(ps1: string): string {
-		const out = mkdtempSync(join(tmpdir(), "t278-"));
-		try {
-			const r = spawnSync(
-				"/bin/zsh",
-				["-f", "-c", `PS1=${ps1}\nP1_OUT=${out}\n${ps1Line()}`],
-				{ env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" }, encoding: "utf8" },
-			);
-			expect(r.status).toBe(0);
-			return readFileSync(join(out, "shell.txt"), "utf8").trim();
-		} finally {
-			rmSync(out, { recursive: true, force: true });
-		}
+		const out = scratch();
+		const r = spawnSync(
+			"/bin/zsh",
+			["-f", "-c", `PS1=${ps1}\nP1_OUT=${out}\n${ps1Line()}`],
+			{ env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" }, encoding: "utf8" },
+		);
+		expect(r.status).toBe(0);
+		return readFileSync(join(out, "shell.txt"), "utf8").trim();
 	}
 
 	test("a PS1 holding the product's A mark reads 1, one without reads 0", () => {
@@ -171,44 +169,11 @@ describe("the facts digest", () => {
 	});
 });
 
-describe("exactly one probe window, and the probe waits for the harness's go", () => {
-	test("the window count asks the copy's own path for its terminal windows", () => {
-		const target = { bundle: "/tmp/w/YENVerify.app", pid: 42 } as never;
-		expect(appCommandScript(target, "count windows")).toBe(
-			'tell application "/tmp/w/YENVerify.app" to if it is running then count windows',
-		);
-	});
-
-	function waitGo(go: boolean): number | null {
-		const out = mkdtempSync(join(tmpdir(), "t278-"));
-		try {
-			if (go) writeFileSync(join(out, "probe-go"), "probe\n");
-			return spawnSync(
-				"/bin/zsh",
-				[
-					"-f",
-					"-c",
-					`${zshFunction(zshrc(), "_p1_relay")}\n${zshFunction(zshrc(), "_p1_wait_go")}\n_p1_wait_go && exit 7\nexit 8`,
-				],
-				{
-					env: {
-						NODE_ENV: "test",
-						P1_OUT: out,
-						P1_GO_WAIT_TENTHS: "10",
-						PATH: "/usr/bin:/bin",
-					},
-					timeout: 10000,
-				},
-			).status;
-		} finally {
-			rmSync(out, { recursive: true, force: true });
-		}
-	}
-
-	test("the shell goes on with the harness's go, and not without it", () => {
-		expect(waitGo(true)).toBe(7);
-		expect(waitGo(false)).toBe(8);
-	});
+test("the window count asks the copy's own path for its terminal windows", () => {
+	const target = { bundle: "/tmp/w/YENVerify.app", pid: 42 } as never;
+	expect(appCommandScript(target, "count windows")).toBe(
+		'tell application "/tmp/w/YENVerify.app" to if it is running then count windows',
+	);
 });
 
 describe("each timed wait is logged with its limit", () => {
@@ -253,14 +218,9 @@ describe("each timed wait is logged with its limit", () => {
 	});
 });
 
-describe("the app the capture may open", () => {
-	function fixtureApp(
-		dir: string,
-		identifier: string,
-		executable: string,
-		commit = "abc1234",
-	): string {
-		const app = join(dir, "YEN.app");
+describe("the capture opens only a verify copy", () => {
+	function fixtureApp(identifier: string, executable: string): string {
+		const app = join(scratch(), "YEN.app");
 		mkdirSync(join(app, "Contents/MacOS"), { recursive: true });
 		writeFileSync(join(app, "Contents/MacOS", executable), "#!/bin/sh\n");
 		writeFileSync(
@@ -270,58 +230,42 @@ describe("the app the capture may open", () => {
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>${identifier}</string>
 <key>CFBundleExecutable</key><string>${executable}</string>
-<key>YENCommit</key><string>${commit}</string>
 </dict></plist>
 `,
 		);
 		return app;
 	}
 
-	function scratch(): string {
-		return mkdtempSync(join(tmpdir(), "t278-app-"));
-	}
-
-	describe("the capture launches only a verify copy", () => {
-		test("a bundle with the release identifier is refused", () => {
-			const app = fixtureApp(scratch(), "com.yenchat.yen", "yen");
-			expect(() => assertVerifyCopy(app)).toThrow("com.yenchat.yen");
-		});
-
-		test("a verify identifier without the renamed executable is refused", () => {
-			const app = fixtureApp(scratch(), VERIFY_DOMAIN, "yen");
-			expect(() => assertVerifyCopy(app)).toThrow("yenverify");
-		});
-
-		test("a verify copy passes", () => {
-			const app = fixtureApp(scratch(), VERIFY_DOMAIN, "yenverify");
-			expect(() => assertVerifyCopy(app)).not.toThrow();
-		});
-
-		test("a release-identifier bundle is refused before any open runs", () => {
-			const app = fixtureApp(scratch(), "com.yenchat.yen", "yen");
+	test.each([
+		["the release identifier", "com.yenchat.yen", "yen", "com.yenchat.yen"],
+		["the release executable's name", VERIFY_DOMAIN, "yen", "yenverify"],
+	])(
+		"a bundle with %s is refused before any open runs",
+		(_what, identifier, executable, message) => {
+			const app = fixtureApp(identifier, executable);
 			const calls: string[][] = [];
 			expect(() =>
 				guardedOpen(app, ["/usr/bin/open", "-g", "-n", "-a", app], (argv) =>
 					calls.push(argv),
 				),
-			).toThrow();
+			).toThrow(message);
 			expect(calls).toEqual([]);
-		});
+		},
+	);
 
-		test("open runs once for a verify copy, and only when -a names that copy", () => {
-			const app = fixtureApp(scratch(), VERIFY_DOMAIN, "yenverify");
-			const other = fixtureApp(scratch(), "com.yenchat.yen", "yen");
-			const calls: string[][] = [];
-			const argv = ["/usr/bin/open", "-g", "-n", "-a", app, "--env", "A=1"];
-			guardedOpen(app, argv, (a) => calls.push(a));
-			expect(calls).toEqual([argv]);
-			expect(() =>
-				guardedOpen(app, ["/usr/bin/open", "-g", "-a", other], (a) =>
-					calls.push(a),
-				),
-			).toThrow("-a");
-			expect(calls.length).toBe(1);
-		});
+	test("open runs once for a verify copy, and only when -a names that copy", () => {
+		const app = fixtureApp(VERIFY_DOMAIN, "yenverify");
+		const other = fixtureApp("com.yenchat.yen", "yen");
+		const calls: string[][] = [];
+		const argv = ["/usr/bin/open", "-g", "-n", "-a", app, "--env", "A=1"];
+		guardedOpen(app, argv, (a) => calls.push(a));
+		expect(calls).toEqual([argv]);
+		expect(() =>
+			guardedOpen(app, ["/usr/bin/open", "-g", "-a", other], (a) =>
+				calls.push(a),
+			),
+		).toThrow("-a");
+		expect(calls.length).toBe(1);
 	});
 });
 
@@ -341,59 +285,57 @@ describe("the fixture shell's probe", () => {
 		return lines.slice(from, to + 1).join("\n");
 	}
 
-	describe("runtime capture fixture probe", () => {
-		test("the probe's y runs the stub, never the app's own file browser", () => {
-			const fixture = makeFixture();
-			try {
-				const zshrc = readFileSync(join(fixture.zdotdir, ".zshrc"), "utf8");
-				const addendum = readFileSync(ADDENDUM, "utf8");
-				const app = join(fixture.home, "app/Contents/Resources");
-				const opened = join(fixture.home, "file-browser-opened");
-				mkdirSync(join(app, "bin"), { recursive: true });
-				writeFileSync(join(app, "bin/browse"), `#!/bin/sh\n: > "${opened}"\n`, {
-					mode: 0o755,
-				});
-				const script = [
-					block(addendum, "_yen_bundled() {", "}"),
-					block(addendum, "function y() {", "}"),
-					block(zshrc, "  if (( ${+functions[y]} )); then", "  fi"),
-				].join("\n");
-				const r = spawnSync("/bin/zsh", ["-f", "-c", script], {
-					encoding: "utf8",
-					env: {
-						NODE_ENV: "test",
-						PATH: "/usr/bin:/bin",
-						TMPDIR: fixture.home,
-						P1_OUT: fixture.out,
-						YEN_BIN_DIR: join(app, "bin"),
-						YEN_RESOURCES_DIR: join(app, "yen"),
-					},
-				});
-				expect(r.stderr).toBe("");
-				expect(existsSync(opened)).toBe(false);
-				expect(readFileSync(join(fixture.out, "shell.txt"), "utf8")).toBe(
-					`yen_y_cd_pwd=${join(fixture.out, "tree/a/b")}\n`,
-				);
-			} finally {
-				rmSync(fixture.home, { recursive: true, force: true });
-			}
-		});
+	test("the probe's y runs the stub, never the app's own file browser", () => {
+		const fixture = makeFixture();
+		try {
+			const zshrc = readFileSync(join(fixture.zdotdir, ".zshrc"), "utf8");
+			const addendum = readFileSync(ADDENDUM, "utf8");
+			const app = join(fixture.home, "app/Contents/Resources");
+			const opened = join(fixture.home, "file-browser-opened");
+			mkdirSync(join(app, "bin"), { recursive: true });
+			writeFileSync(join(app, "bin/browse"), `#!/bin/sh\n: > "${opened}"\n`, {
+				mode: 0o755,
+			});
+			const script = [
+				block(addendum, "_yen_bundled() {", "}"),
+				block(addendum, "function y() {", "}"),
+				block(zshrc, "  if (( ${+functions[y]} )); then", "  fi"),
+			].join("\n");
+			const r = spawnSync("/bin/zsh", ["-f", "-c", script], {
+				encoding: "utf8",
+				env: {
+					NODE_ENV: "test",
+					PATH: "/usr/bin:/bin",
+					TMPDIR: fixture.home,
+					P1_OUT: fixture.out,
+					YEN_BIN_DIR: join(app, "bin"),
+					YEN_RESOURCES_DIR: join(app, "yen"),
+				},
+			});
+			expect(r.stderr).toBe("");
+			expect(existsSync(opened)).toBe(false);
+			expect(readFileSync(join(fixture.out, "shell.txt"), "utf8")).toBe(
+				`yen_y_cd_pwd=${join(fixture.out, "tree/a/b")}\n`,
+			);
+		} finally {
+			rmSync(fixture.home, { recursive: true, force: true });
+		}
+	});
 
-		test("the shell features come from the engine: no fixture file sets them", () => {
-			const fixture = makeFixture();
-			try {
-				const files = readdirSync(fixture.home, {
-					recursive: true,
-					withFileTypes: true,
-				}).filter((e) => e.isFile());
-				expect(files.length).toBeGreaterThan(0);
-				for (const file of files)
-					expect(
-						readFileSync(join(file.parentPath, file.name), "utf8"),
-					).not.toMatch(/YEN_SHELL_FEATURES=/);
-			} finally {
-				rmSync(fixture.home, { recursive: true, force: true });
-			}
-		});
+	test("the shell features come from the engine: no fixture file sets them", () => {
+		const fixture = makeFixture();
+		try {
+			const files = readdirSync(fixture.home, {
+				recursive: true,
+				withFileTypes: true,
+			}).filter((e) => e.isFile());
+			expect(files.length).toBeGreaterThan(0);
+			for (const file of files)
+				expect(
+					readFileSync(join(file.parentPath, file.name), "utf8"),
+				).not.toMatch(/YEN_SHELL_FEATURES=/);
+		} finally {
+			rmSync(fixture.home, { recursive: true, force: true });
+		}
 	});
 });

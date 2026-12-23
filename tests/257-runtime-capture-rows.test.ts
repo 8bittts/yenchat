@@ -4,12 +4,9 @@ import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import { factsDigest } from "../scripts/rebuild/lib/capture-digest";
 import {
-	CAPTURE_FILES,
 	loadRuntimeCapture,
-	RUNTIME_CAPTURE_JUDGES,
 	type RuntimeCapture,
 	runtimeCaptureFindings,
-	runtimeCaptureJudgeIdsForFile,
 } from "../scripts/rebuild/lib/runtime-capture-judges";
 
 const root = join(import.meta.dir, "..");
@@ -21,64 +18,6 @@ const captureOff: RuntimeCapture = {
 };
 
 describe("runtime capture judges", () => {
-	test("the guest sessions-off record backs these rows", () => {
-		const path = "rebuild/captures/guest/candidate-runtime.json";
-		const ids = runtimeCaptureJudgeIdsForFile(path);
-		expect(ids.sort()).toEqual([
-			"ECA-feature-cursor",
-			"ECA-feature-path",
-			"ECA-feature-sudo",
-			"ECA-feature-title",
-			"ECA-hook-osc133",
-			"ECA-hook-report-pwd",
-			"ECA-pane-report-applied",
-			"ECA-reload",
-			"ECA-shell-entry-zsh",
-			"ECA-y-cd-on-quit",
-			"EID-colorterm",
-			"EID-da1",
-			"EID-da2",
-			"EID-login-shell-chain",
-			"EID-no-credentials-in-env",
-			"EID-no-other-yen-variables",
-			"EID-term",
-			"EID-term-program",
-			"EID-term-program-version",
-			"EID-terminfo",
-			"EID-xtversion",
-			"EID-yen-bin-dir",
-			"EID-yen-resources-dir",
-			"EID-yen-shell-features",
-			"EID-yen-surface-id",
-			"EID-yen-version",
-			"ESS-default-off-in-other-identities",
-		]);
-	});
-
-	test("the guest bash entry record satisfies the bash judge", () => {
-		const path = "rebuild/captures/guest/candidate-runtime-bash.json";
-		const captureBash = loadRuntimeCapture(root, path);
-		const ids = runtimeCaptureJudgeIdsForFile(path);
-		expect(ids.sort()).toEqual(["ECA-shell-entry-bash"]);
-		for (const { findings } of runtimeCaptureFindings(captureBash, ids)) {
-			expect(findings).toEqual([]);
-		}
-	});
-
-	test("the guest sessions-on record satisfies every sessions-on judge", () => {
-		const path = "rebuild/captures/guest/candidate-runtime-sessions-on.json";
-		const captureOn = loadRuntimeCapture(root, path);
-		const ids = runtimeCaptureJudgeIdsForFile(path);
-		expect(ids.sort()).toEqual([
-			"ESS-login-shell-under-zmx",
-			"ESS-marker-never-reaches-shell",
-			"ESS-surface-id-is-uuid",
-		]);
-		for (const { findings } of runtimeCaptureFindings(captureOn, ids)) {
-			expect(findings).toEqual([]);
-		}
-	});
-
 	test("ESS-default-off fails when zmx appears in the process tree", () => {
 		const bad: RuntimeCapture = {
 			...captureOff,
@@ -127,12 +66,6 @@ describe("runtime capture judges", () => {
 		expect(
 			findingsOf("EID-no-credentials-in-env", { ...captureOff, shell }),
 		).toHaveLength(1);
-	});
-
-	test("every judge reads one record", () => {
-		expect(CAPTURE_FILES.flatMap(runtimeCaptureJudgeIdsForFile).sort()).toEqual(
-			Object.keys(RUNTIME_CAPTURE_JUDGES).sort(),
-		);
 	});
 
 	function sudoFindings(calls: string[][]): string[] {

@@ -5,6 +5,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -179,24 +180,28 @@ describe("the check of a record", () => {
 	/** The check's findings, without the path, on a record of these facts. */
 	function found(f: IsolationFacts, over: Record<string, unknown> = {}) {
 		const root = mkdtempSync(join(tmpdir(), "yen-isolation-"));
-		for (const path of sources) {
-			mkdirSync(join(root, dirname(path)), { recursive: true });
-			copyFileSync(path, join(root, path));
+		try {
+			for (const path of sources) {
+				mkdirSync(join(root, dirname(path)), { recursive: true });
+				copyFileSync(path, join(root, path));
+			}
+			mkdirSync(join(root, dirname(ISOLATION_RECORD)), { recursive: true });
+			writeFileSync(
+				join(root, ISOLATION_RECORD),
+				JSON.stringify({
+					cleanup: { deleted: true },
+					copies: { release_exe_sha256: exe },
+					facts: f,
+					judgment: judgeIsolation(f),
+					...over,
+				}),
+			);
+			return recordFindings(root, []).map((l) =>
+				l.split(": ").slice(1).join(": "),
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
 		}
-		mkdirSync(join(root, dirname(ISOLATION_RECORD)), { recursive: true });
-		writeFileSync(
-			join(root, ISOLATION_RECORD),
-			JSON.stringify({
-				cleanup: { deleted: true },
-				copies: { release_exe_sha256: exe },
-				facts: f,
-				judgment: judgeIsolation(f),
-				...over,
-			}),
-		);
-		return recordFindings(root, []).map((l) =>
-			l.split(": ").slice(1).join(": "),
-		);
 	}
 
 	test("passes one that settles every case, also with no keychain item", () => {

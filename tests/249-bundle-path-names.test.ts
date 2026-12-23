@@ -5,7 +5,6 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
-	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -15,7 +14,8 @@ import { join } from "node:path";
 // The release image is HFS+, which stores an accented name decomposed. A code
 // signature seals the bytes of each name, so an app that was signed with a
 // composed name is invalid on the image and for every user who copies it.
-// `verify-decomposed-paths.py` refuses such an app before it is signed.
+// `verify-decomposed-paths.py` refuses such an app; tests/248 runs the signing
+// phase, which stops on it before the first signature.
 
 // A disk image takes a few seconds on a busy Mac.
 setDefaultTimeout(90_000);
@@ -170,21 +170,5 @@ describe("the check of the app's path names", () => {
 		run("/bin/chmod", "700", closed);
 		expect(r.status).toBe(1);
 		expect(r.out).toContain("ERROR: could not read");
-	});
-});
-
-describe("the signing phase", () => {
-	const phase = readFileSync(
-		join(ROOT, "scripts/lib/finalize-build-phases/03-sign.sh"),
-		"utf8",
-	);
-
-	test("stops on the check before the first signature", () => {
-		const call =
-			/^if ! python3 "\$REPO_ROOT\/scripts\/lib\/verify-decomposed-paths\.py" "\$BUILD_PATH"; then\n[^\n]*ERROR[^\n]*\n {4}exit 1\nfi$/m;
-		expect(phase).toMatch(call);
-		const first = phase.indexOf("sign_with_retry");
-		expect(first).toBeGreaterThan(0);
-		expect(phase.search(call)).toBeLessThan(first);
 	});
 });

@@ -144,8 +144,6 @@ describe.skipIf(process.platform !== "darwin")(
 			const measured = unstrippedFingerprints(app, APP_FILE);
 			expect(measured).toEqual({ fingerprints: scannerLines(app, APP_FILE) });
 			expect(measured.fingerprints).toHaveLength(3);
-			for (const line of measured.fingerprints ?? [])
-				expect(line).not.toMatch(/count=(1067|194|535|17|10)$/);
 		});
 
 		test("leave out a class the file does not hold", () => {

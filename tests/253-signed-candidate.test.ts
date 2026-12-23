@@ -442,10 +442,9 @@ describe("the codesign wrapper", () => {
 			"/usr/bin/codesign",
 			"/bin/sleep",
 		);
-		const started = Date.now();
-		const r = run(["30"], waits);
+		// The program would end by itself after 4 seconds, with status 0.
+		const r = run(["4"], waits);
 		expect(r.status).toBe(142);
-		expect(Date.now() - started).toBeLessThan(15_000);
 		expect(r.err).toContain("codesign did not answer in 1 seconds");
 		expect(r.err).not.toContain("timestamp");
 	});

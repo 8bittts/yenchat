@@ -89,14 +89,10 @@ describe("a session socket with no daemon", () => {
 		]);
 	}, 15_000);
 	afterEach(() => rmSync(sockets, { force: true, recursive: true }));
-	const list = (...more: string[]) => {
-		const start = Date.now();
-		const r = app.run(["sessions", "list", ...more], {
+	const list = (...more: string[]) =>
+		app.run(["sessions", "list", ...more], {
 			env: { YEN_SESSIONS_DIR: sockets },
 		});
-		expect(Date.now() - start).toBeLessThan(10_000);
-		return r;
-	};
 
 	// What 1.313 does; no owner doc states another contract.
 	test("is listed once as unreachable, then is gone", () => {

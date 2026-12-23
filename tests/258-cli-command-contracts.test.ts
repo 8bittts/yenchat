@@ -259,10 +259,10 @@ describe("yen usage", () => {
 	const report = () => join(app.root, "report.json");
 	// The CLI compares the report's day with its own; both use UTC here.
 	const env = () => ({ TZ: "UTC", YEN_TOKEN_USAGE_REPORT: report() });
-	const day = new Date().toISOString().slice(0, 10);
 	const write = (over: object = {}) => {
+		const now = new Date().toISOString();
 		const data = {
-			day,
+			day: now.slice(0, 10),
 			folders: [
 				{ path: join(app.home, "work"), tokens: 1200 },
 				{ path: join(app.home, "work/inner"), tokens: 34 },
@@ -278,7 +278,7 @@ describe("yen usage", () => {
 				{ limits: [], name: "Tool Two", tokens: 234 },
 			],
 			total: 5_001_234,
-			updatedAt: new Date().toISOString(),
+			updatedAt: now,
 			...over,
 		};
 		writeFileSync(report(), `${JSON.stringify(data, null, 3)}\n\n`);
@@ -311,6 +311,18 @@ describe("yen usage", () => {
 		const r = app.run(["usage", "--here"], { cwd, env: env() });
 		expect(r.status).toBe(0);
 		expect(r.stdout).toBe("1,234 tokens today in ~/work\n");
+	});
+
+	test("says when the report is of an earlier day, and prints no control character of a folder's name", () => {
+		const path = join(app.home, "a\u001b]0;title\u0007b");
+		write({ day: "2020-01-02", folders: [{ path, tokens: 5 }] });
+		const r = app.run(["usage"], { env: env() });
+		expect(r.status).toBe(0);
+		expect(r.stdout.split("\n")[0]).toBe(
+			"Report from 2020-01-02; YEN has not read today yet.",
+		);
+		expect(r.stdout).toContain(" ~/a?]0;title?b\n");
+		expect(r.stdout).not.toContain("\u001b");
 	});
 
 	test("without a report names the switch and fails, and a bad option is a usage error", () => {

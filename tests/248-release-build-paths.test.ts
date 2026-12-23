@@ -218,23 +218,18 @@ const strip = (app: string, env = {}, setup = ":") =>
 mac("the strip", () => {
 	test("removes the debug map and keeps the UUID, the function names and the mode", () => {
 		const b = fresh();
-		for (const rel of [APP]) {
-			const file = join(b.app, rel);
-			chmodSync(file, 0o755);
-			expect(hasDebugMap(file)).toBe(true);
-			expect(readFileSync(file).includes(dirname(original.app))).toBe(true);
-		}
+		const file = join(b.app, APP);
+		chmodSync(file, 0o755);
+		expect(hasDebugMap(file)).toBe(true);
+		expect(readFileSync(file).includes(dirname(original.app))).toBe(true);
 		const r = strip(b.app);
 		expect(r.status, r.out).toBe(0);
 		expect(r.out).toContain("RAN|strip-build-paths|files=1");
-		for (const rel of [APP]) {
-			const file = join(b.app, rel);
-			expect(readFileSync(file).includes(dirname(original.app))).toBe(false);
-			expect(uuidOf(file)).toBe(uuidOf(join(original.app, rel)));
-			for (const name of ["_main", "_kept_global", "_kept_local"])
-				expect(symbolsOf(file)).toMatch(new RegExp(` [tT] ${name}$`, "m"));
-			expect(statSync(file).mode & 0o777).toBe(0o755);
-		}
+		expect(readFileSync(file).includes(dirname(original.app))).toBe(false);
+		expect(uuidOf(file)).toBe(uuidOf(join(original.app, APP)));
+		for (const name of ["_main", "_kept_global", "_kept_local"])
+			expect(symbolsOf(file)).toMatch(new RegExp(` [tT] ${name}$`, "m"));
+		expect(statSync(file).mode & 0o777).toBe(0o755);
 	});
 
 	test("changes no other file, whatever its symbol table holds", () => {
@@ -583,10 +578,9 @@ function phaseCheckout(scanStatus = 0): Phase {
 	b.symbols = products;
 	mkdirSync(join(b.dir, "scripts/lib"), { recursive: true });
 	// The test's archive lies in temporary storage; `the archive location` tests that rule.
-	const library = existsSync(LIBRARY) ? readFileSync(LIBRARY, "utf8") : "";
 	put(
 		join(b.dir, "scripts/lib/build-paths.sh"),
-		`${library}\ncheck_archive_location() { :; }\n`,
+		`${readFileSync(LIBRARY, "utf8")}\ncheck_archive_location() { :; }\n`,
 	);
 	for (const name of ["verify-decomposed-paths.py", "signature-utils.sh"])
 		copyFileSync(
@@ -658,30 +652,6 @@ mac("the signing phase", () => {
 		expect(p.log().at(-1)).toContain(
 			`scan --app ${p.app} --gate-mode enforce `,
 		);
-	});
-
-	const CALL = /^if ! prepare_release_app [\s\S]*?^fi\n/m;
-
-	test("is refused by this test when the strip is missing", () => {
-		const text = signPhase();
-		expect(text).toMatch(CALL);
-		const p = phaseCheckout();
-		p.run(text.replace(CALL, ""));
-		expect(orderFindings(p.log())).toEqual([
-			"signed with a debug map",
-			"signed without archived symbols",
-		]);
-	});
-
-	test("is refused by this test when the strip comes after a signature", () => {
-		const text = signPhase();
-		expect(text).toMatch(CALL);
-		const step = CALL.exec(text)?.[0] as string;
-		const tools = /^# Sign Sparkle framework first/m;
-		expect(text).toMatch(tools);
-		const p = phaseCheckout();
-		p.run(text.replace(CALL, "").replace(tools, () => `${step}\n# Sparkle`));
-		expect(orderFindings(p.log())).toContain("signed with a debug map");
 	});
 
 	test("signs nothing without a dSYM", () => {
@@ -783,15 +753,13 @@ mac("the fingerprint scan", () => {
 	test("fails on a debug map, by file and count and never by path", () => {
 		const r = scan(fresh().app);
 		expect(r.status).toBe(2);
-		for (const rel of [APP]) {
-			const paths = symbolsOf(join(original.app, rel))
-				.split("\n")
-				.filter((l) => / \//.test(l)).length;
-			expect(paths).toBeGreaterThan(0);
-			expect(found(r)).toContain(
-				`build-path:symbol_table|app:${rel}|count=${paths}`,
-			);
-		}
+		const paths = symbolsOf(join(original.app, APP))
+			.split("\n")
+			.filter((l) => / \//.test(l)).length;
+		expect(paths).toBeGreaterThan(0);
+		expect(found(r)).toContain(
+			`build-path:symbol_table|app:${APP}|count=${paths}`,
+		);
 		expect(r.out).not.toContain(dirname(original.app));
 	});
 

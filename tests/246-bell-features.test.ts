@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -14,56 +14,87 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { swiftBlock } from "./fixtures/swift-block";
 
 // `bell-features` in config.yen. The engine parses the option and tells the
 // app that a pane rang; the app delegate makes the sounds.
 const repoRoot = process.cwd();
-const read = (path: string) => readFileSync(join(repoRoot, path), "utf8");
-const sources = "yen-terminal/overlays/macos/Sources";
+const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
 
-/** The body of the app delegate's bell handler, without comments. */
-function bellHandler(): string {
-	const lines = read(`${sources}/App/AppDelegate.swift`).split("\n");
-	const start = lines.findIndex((line) =>
-		line.includes("@objc private func yenBellDidRing("),
-	);
-	expect(start).toBeGreaterThanOrEqual(0);
-	const end = lines.findIndex((line, i) => i > start && line === "    }");
-	return lines
-		.slice(start, end + 1)
-		.filter((line) => !line.trim().startsWith("//"))
-		.join("\n");
+const HANDLER = "func yenBellDidRing(_ notification: Notification)";
+
+/**
+ * The app delegate's own bell handler. Each sound, and each answer of macOS
+ * that it reads, is a stand-in that prints a line.
+ */
+const shippedHandler = () => `
+enum Shipped {
+    enum Feature { case system, audio, attention }
+    enum NSSound { static func beep() { print("alert sound") } }
+    struct BellAudioPlayer {
+        static let shared = BellAudioPlayer()
+        func play(path: String, volume: Float) { print("plays", path, "at", volume) }
+    }
+    struct NotificationSoundManager {
+        static let shared = NotificationSoundManager()
+        let soundWhenFocused = false
+        func resolveAndPlay() -> Bool { print("managed sound"); return true }
+    }
+    struct UNUserNotificationCenter {
+        static func current() -> Self { Self() }
+        func notificationSettings() async
+            -> (authorizationStatus: Int, soundSetting: Int, badgeSetting: Int) {
+            print("asks for access")
+            return (0, 0, 0)
+        }
+    }
+    enum BellNotificationPolicy {
+        @MainActor static var decided = false
+        @MainActor static func decision(
+            attentionEnabled: Bool, appIsActive: Bool, authorizationStatus: Int,
+            soundSetting: Int, badgeSetting: Int, soundWhenFocused: Bool
+        ) -> (requestAttention: Bool, playSound: Bool, setDockBadge: Bool) {
+            decided = true
+            return (attentionEnabled, attentionEnabled, attentionEnabled)
+        }
+    }
+    enum NSApp {
+        enum Request { case informationalRequest }
+        static let isActive = false
+        static func requestUserAttention(_ request: Request) { print("attention") }
+    }
+    struct Config {
+        var bellFeatures: Set<Feature>
+        var bellAudioPath: (path: String, optional: Bool)?
+        let bellAudioVolume: Float = 0.25
+    }
+    @MainActor final class Delegate {
+        let yen: (config: Config, app: Int)
+        init(_ config: Config) { yen = (config, 0) }
+        func setDockBadge() { print("badge") }
+        ${HANDLER} ${swiftBlock(readFileSync(join(sources, "App/AppDelegate.swift"), "utf8"), HANDLER)}
+    }
 }
 
-/** The statements of the `if` block that tests one bell feature. */
-function featureBlock(feature: string): string {
-	const body = bellHandler();
-	const match = new RegExp(
-		`\\n(\\s*)if features\\.contains\\(\\.${feature}\\)[^{]*\\{\\n([\\s\\S]*?)\\n\\1\\}`,
-	).exec(body);
-	expect(match, feature).not.toBeNull();
-	return match?.[2]?.trim() ?? "";
+@MainActor func ring(_ name: String, _ features: Set<Shipped.Feature>, path: String? = "/bell.wav") {
+    print(name)
+    Shipped.BellNotificationPolicy.decided = false
+    let delegate = Shipped.Delegate(.init(
+        bellFeatures: features, bellAudioPath: path.map { ($0, false) }))
+    delegate.yenBellDidRing(Notification(name: Notification.Name("bell")))
+    while !Shipped.BellNotificationPolicy.decided {
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+    }
 }
 
-/** YEN's managed notification sound waits for this call; a bell feature does not. */
-const MANAGED = "UNUserNotificationCenter.current()";
-
-function expectBeforeManagedSound(text: string): void {
-	const body = bellHandler();
-	expect(body).toContain(text);
-	expect(body).toContain(MANAGED);
-	expect(body.indexOf(text)).toBeLessThan(body.indexOf(MANAGED));
+MainActor.assumeIsolated {
+    ring("no feature:", [])
+    ring("system:", [.system])
+    ring("audio:", [.audio])
+    ring("audio without a path:", [.audio], path: nil)
+    ring("all:", [.system, .audio, .attention])
 }
-
-describe("bell-features = system", () => {
-	test("plays the macOS alert sound and nothing else", () => {
-		expect(featureBlock("system")).toBe("NSSound.beep()");
-	});
-
-	test("does not wait for notification access or the managed sound", () => {
-		expectBeforeManagedSound("features.contains(.system)");
-	});
-});
+`;
 
 /** 32 MiB, which holds three minutes of CD-quality sound without compression. */
 const LARGEST_SOUND = 32 * 1024 * 1024;
@@ -76,7 +107,7 @@ const SILENCE = Buffer.concat([
 ]).toString("base64");
 
 /**
- * Compiles the app's own sound source with a small driver and runs it as a
+ * Compiles the app's own sound source and bell handler with a small driver and runs it as a
  * command-line program: no app, no window, and no sound, because every file it
  * names is unplayable.
  */
@@ -137,15 +168,18 @@ final class EndlessSound: NSSound {
         read: { _ in Task { @MainActor in readsDone += 1 }; return Data(base64Encoded: "${SILENCE}") },
         sound: { EndlessSound(data: $0) }
     )
-    let deadline = Date(timeIntervalSinceNow: 2)
-    while Date() < deadline {
+    func ring() {
         player.play(path: "bell", volume: 0)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
     }
+    let deadline = Date(timeIntervalSinceNow: 60)
+    while EndlessSound.started < 8, Date() < deadline { ring() }
+    for _ in 0..<50 { ring() }
     print("started", EndlessSound.started, "reads", readsDone)
 }
 
 MainActor.assumeIsolated { ringWhileSoundsPlay() }
+${shippedHandler()}
 print("end")
 `,
 		"utf8",
@@ -161,96 +195,86 @@ print("end")
 			join(root, "modules"),
 			"-o",
 			binary,
-			join(repoRoot, sources, "Helpers/NotificationSoundManager.swift"),
+			join(sources, "Helpers/NotificationSoundManager.swift"),
 			driver,
 		],
 		{ encoding: "utf8" },
 	);
 	expect(built.status, built.stderr).toBe(0);
 	// A blocked read would hold the program, so a time limit ends it.
-	const ran = spawnSync(binary, paths, { encoding: "utf8", timeout: 60_000 });
+	const ran = spawnSync(binary, paths, { encoding: "utf8", timeout: 120_000 });
 	expect(ran.status, `${ran.stdout}${ran.stderr}`).toBe(0);
 	return ran.stdout.trim().split("\n");
 }
 
-describe("bell-features = audio", () => {
-	test("plays bell-audio-path at bell-audio-volume", () => {
-		const block = featureBlock("audio");
-
-		expect(bellHandler()).toMatch(
-			/if features\.contains\(\.audio\), let path = yen\.config\.bellAudioPath\?\.path \{/,
-		);
-		expect(block).toBe(
-			"BellAudioPlayer.shared.play(path: path, volume: yen.config.bellAudioVolume)",
-		);
-	});
-
-	test("does not wait for notification access or the managed sound", () => {
-		expectBeforeManagedSound("features.contains(.audio)");
-	});
-
-	test("a file that is missing, unreadable or no file at all neither blocks nor ends the app", () => {
-		const root = mkdtempSync(join(tmpdir(), "yen-bell-audio-"));
-		let writer: number | undefined;
-		try {
-			const at = (name: string) => join(root, name);
-			writeFileSync(at("sound"), "12345", "utf8");
-			writeFileSync(at("empty"), "", "utf8");
-			// Sparse files: the size counts, and they take no disk.
-			for (const [name, size] of [
-				["largest", LARGEST_SOUND],
-				["too-large", LARGEST_SOUND + 1],
-			] as const) {
-				writeFileSync(at(name), "", "utf8");
-				truncateSync(at(name), size);
-			}
-			writeFileSync(at("private"), "12345", "utf8");
-			chmodSync(at("private"), 0o000);
-			mkdirSync(at("folder"));
-			// Opening a pipe nobody writes to blocks a plain read for good.
-			for (const pipe of ["pipe", "full-pipe"]) {
-				expect(spawnSync("/usr/bin/mkfifo", [at(pipe)]).status).toBe(0);
-			}
-			writer = openSync(at("full-pipe"), "r+");
-			writeSync(writer, "12345");
-
-			const lines = runBellAudio(
-				root,
-				[
-					...["sound", "empty", "private", "folder"],
-					...["pipe", "full-pipe", "missing"],
-					...["largest", "too-large"],
-				]
-					.map(at)
-					.concat("/dev/zero"),
-			);
-
-			expect(lines).toEqual([
-				"data 5",
-				"data -1",
-				"data -1",
-				"data -1",
-				"data -1",
-				"data -1",
-				"data -1",
-				`data ${LARGEST_SOUND}`,
-				"data -1",
-				"data -1",
-				"volume 0.25",
-				"volume 0.0",
-				"volume 1.0",
-				"volume 0.5",
-				// The read leaves the main thread, and a bell that rings during a
-				// read starts no second one.
-				"read first false",
-				"read third false",
-				// A program that rings all the time cannot fill the memory.
-				"started 8 reads 8",
-				"end",
-			]);
-		} finally {
-			if (writer !== undefined) closeSync(writer);
-			rmSync(root, { force: true, recursive: true });
+test("each bell feature makes its own sound at once, and a sound file that is missing, unreadable or no file at all neither blocks nor ends the app", () => {
+	const root = mkdtempSync(join(tmpdir(), "yen-bell-audio-"));
+	let writer: number | undefined;
+	try {
+		const at = (name: string) => join(root, name);
+		writeFileSync(at("sound"), "12345", "utf8");
+		writeFileSync(at("empty"), "", "utf8");
+		// Sparse files: the size counts, and they take no disk.
+		for (const [name, size] of [
+			["largest", LARGEST_SOUND],
+			["too-large", LARGEST_SOUND + 1],
+		] as const) {
+			writeFileSync(at(name), "", "utf8");
+			truncateSync(at(name), size);
 		}
-	}, 180_000);
-});
+		writeFileSync(at("private"), "12345", "utf8");
+		chmodSync(at("private"), 0o000);
+		mkdirSync(at("folder"));
+		// Opening a pipe nobody writes to blocks a plain read for good.
+		for (const pipe of ["pipe", "full-pipe"]) {
+			expect(spawnSync("/usr/bin/mkfifo", [at(pipe)]).status).toBe(0);
+		}
+		writer = openSync(at("full-pipe"), "r+");
+		writeSync(writer, "12345");
+
+		const lines = runBellAudio(
+			root,
+			[
+				...["sound", "empty", "private", "folder"],
+				...["pipe", "full-pipe", "missing"],
+				...["largest", "too-large"],
+			]
+				.map(at)
+				.concat("/dev/zero"),
+		);
+
+		expect(lines).toEqual([
+			"data 5",
+			"data -1",
+			"data -1",
+			"data -1",
+			"data -1",
+			"data -1",
+			"data -1",
+			`data ${LARGEST_SOUND}`,
+			"data -1",
+			"data -1",
+			"volume 0.25",
+			"volume 0.0",
+			"volume 1.0",
+			"volume 0.5",
+			// The read leaves the main thread, and a bell that rings during a
+			// read starts no second one.
+			"read first false",
+			"read third false",
+			// A program that rings all the time cannot fill the memory.
+			"started 8 reads 8",
+			// The bell sounds come before the question for notification access.
+			...["no feature:", "asks for access"],
+			...["system:", "alert sound", "asks for access"],
+			...["audio:", "plays /bell.wav at 0.25", "asks for access"],
+			...["audio without a path:", "asks for access"],
+			...["all:", "alert sound", "plays /bell.wav at 0.25"],
+			...["asks for access", "managed sound", "attention", "badge"],
+			"end",
+		]);
+	} finally {
+		if (writer !== undefined) closeSync(writer);
+		rmSync(root, { force: true, recursive: true });
+	}
+}, 300_000);
