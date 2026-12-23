@@ -265,9 +265,7 @@ struct SettingsStudioThemeDock: View {
             HStack(alignment: .firstTextBaseline, spacing: SettingsSpacing.controlSpacing) {
                 Text(current.name)
                     .fontWeight(.semibold)
-                Text(current.isLight ? "Light" : "Dark")
-                    .foregroundStyle(.secondary)
-                Text("· \(themes.count) themes")
+                Text("\(current.isLight ? "Light" : "Dark") · \(themes.count) themes")
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 if controller.isThemeCatalogLoading {
@@ -305,7 +303,7 @@ private struct SettingsStudioThemeSwatch: View {
     // The swatch is a miniature of the terminal: five accent dots in the
     // bottom-leading corner of the theme's background.
     private static let dotSize: CGFloat = 5
-    private static let dotSpacing: CGFloat = 3
+    private static let dotSpacing: CGFloat = 2
     private static let dotInset = CGSize(width: 7, height: 6)
     private static let aspectRatio: CGFloat = 16.0 / 11.0
     private static let selectionWidth: CGFloat = 2.5

@@ -8,22 +8,26 @@ struct DictationInputDeviceOptionsTests {
 
     private func rows(
         _ devices: [DictationAudioDevice],
-        selected: String? = nil,
-        defaultName: String? = nil
+        selected: String? = nil
     ) -> [DictationInputDeviceOption] {
-        DictationInputDeviceOptionsBuilder.makeOptions(devices: devices, selectedUID: selected, defaultDeviceName: defaultName)
+        DictationInputDeviceOptionsBuilder.makeOptions(devices: devices, selectedUID: selected)
     }
 
     private func row(_ uid: String, _ name: String, missing: Bool = false) -> DictationInputDeviceOption {
         DictationInputDeviceOption(identifier: uid, displayName: name, isDisconnected: missing)
     }
 
-    @Test func theDefaultComesFirstAndNamesTheMicrophoneItMeans() {
+    @Test func theDefaultComesFirst() {
         let connected = [row("usb-mic-01", "Shure MV7"), row("BuiltInMicrophoneDevice", "MacBook Pro Microphone")]
         #expect(rows([external, builtIn]) == [row("", "System Default")] + connected)
-        #expect(rows([external, builtIn], defaultName: "MacBook Pro Microphone")
-            == [row("", "System Default (MacBook Pro Microphone)")] + connected)
-        #expect(rows([], defaultName: "") == [row("", "System Default")])
+        #expect(rows([]) == [row("", "System Default")])
+    }
+
+    @Test func onlySystemDefaultNamesTheMicrophoneItMeans() {
+        let hint = DictationInputDeviceOptionsBuilder.hint
+        #expect(hint("", "MacBook Pro Microphone") == "MacBook Pro Microphone")
+        #expect(hint("", nil) == "")
+        #expect(hint("usb-mic-01", "MacBook Pro Microphone") == "")
     }
 
     /// Without its own row, a microphone that is unplugged would show as System Default.

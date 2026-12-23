@@ -66,7 +66,7 @@ The window is a live terminal preview (`SettingsStudioPreview`) that draws the c
 Two Liquid Glass panels float above it: an inspector on the right with a five-segment pane switcher (Appearance, General, Notifications, Dictation, Shortcuts), and a theme dock bottom-left that shows every catalog theme as a swatch and appears only on Appearance.
 Both panels sit in one `GlassEffectContainer`, as Apple asks when several views carry glass; its spacing (`SettingsSpacing.glassBlendDistance`) stays below `floatingGap`, or the two panels blend into one shape at rest.
 The dock and the status notice appear and go without an animation.
-Glass sits on the control layer only, as the HIG asks; the forms inside the inspector are standard grouped `Form`s with a hidden scroll background, and their top margin is trimmed to `SettingsSpacing.formTopMargin`.
+Glass sits on the control layer only, as the HIG asks; the forms inside the inspector are standard grouped `Form`s with a hidden scroll background, and their top margin is trimmed to `SettingsSpacing.formTopMargin`, which the form adds to about 20 pt of its own.
 Every spacing and text style in the Settings views comes from `SettingsSpacing` and `SettingsTypography`; the inspector header uses `contentInset`, the grouped form's own section inset, so the header lines up with the sections.
 A switcher that spans a row uses `SettingsSegmentedControl` (an `NSSegmentedControl` with `.fillEqually` that takes the offered width), never a segmented SwiftUI `Picker`.
 On macOS that `Picker` keeps its natural width: it never stretches and never shrinks, and a five-segment one measured 395 pt, which pushed its pane past the inspector's right edge.

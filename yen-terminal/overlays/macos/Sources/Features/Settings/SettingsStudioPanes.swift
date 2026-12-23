@@ -13,7 +13,7 @@ struct SettingsStudioForm<Content: View>: View {
         Form { content }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
-            // The first section sits close to the pane title.
+            // The form adds its own space above the first section to this.
             .contentMargins(.top, SettingsSpacing.formTopMargin, for: .scrollContent)
     }
 }
@@ -774,7 +774,7 @@ struct PersistentSessionsStatusRow: View {
     }
 
     var body: some View {
-        LabeledContent(Self.title(count: count)) {
+        LabeledContent {
             Button("End All Sessions…", role: .destructive) {
                 controller.confirmEndAllPersistentSessions(count: count) {
                     Task { @MainActor in
@@ -783,6 +783,8 @@ struct PersistentSessionsStatusRow: View {
                     }
                 }
             }
+        } label: {
+            SettingsStudioLabel(title: Self.title(count: count), isChild: true)
         }
     }
 }
@@ -982,13 +984,18 @@ struct SettingsDictationPane: View {
             }
 
             Section {
-                Picker(
-                    "Microphone",
-                    selection: $controller.dictationSelectedInputDeviceIdentifier
-                ) {
+                Picker(selection: $controller.dictationSelectedInputDeviceIdentifier) {
                     ForEach(controller.dictationInputDeviceOptions) { option in
                         Text(option.displayName).tag(option.identifier)
                     }
+                } label: {
+                    SettingsStudioLabel(
+                        title: "Microphone",
+                        hint: DictationInputDeviceOptionsBuilder.hint(
+                            selectedIdentifier: controller.dictationSelectedInputDeviceIdentifier,
+                            defaultDeviceName: controller.dictationDefaultInputDeviceName
+                        )
+                    )
                 }
                 .accessibilityLabel("Dictation Microphone")
                 .help(DictationCopy.settingsMicrophoneLine)

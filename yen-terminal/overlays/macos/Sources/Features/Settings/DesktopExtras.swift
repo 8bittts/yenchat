@@ -82,7 +82,7 @@ struct TokenUsagePreference: View {
     @ObservedObject private var extras = DesktopExtras.shared
     var body: some View {
         Toggle(isOn: Binding(get: { extras.showsUsage }, set: extras.setUsage)) {
-            SettingsStudioLabel(title: "Show Token Usage", hint: "Count local agent tokens in the menu bar.")
+            SettingsStudioLabel(title: "Show Token Usage", hint: "Counts local agent tokens in the menu bar.")
         }
         .accessibilityLabel("Show Token Usage")
         if extras.showsUsage {
@@ -98,7 +98,7 @@ struct LimitAlertsPreference: View {
     var body: some View {
         Toggle(isOn: $enabled) {
             SettingsStudioLabel(title: "Limit Alerts",
-                                hint: "Notify at 80% and 95% of a plan limit.")
+                                hint: "Notifies at 80% and 95% of a plan limit.", isChild: true)
         }
         .accessibilityLabel("Limit Alerts")
     }
@@ -110,7 +110,7 @@ struct ClaudePlanLimitsPreference: View {
     var body: some View {
         Toggle(isOn: $enabled) {
             SettingsStudioLabel(title: "Claude Plan Limits",
-                                hint: "Ask Claude Code for your limits in the background.")
+                                hint: "Asks Claude Code for your limits in the background.", isChild: true)
         }
         .accessibilityLabel("Claude Plan Limits")
     }
@@ -151,7 +151,7 @@ private struct WallpaperControlRows: View {
 
     var body: some View {
         if let fileName = state.fileName {
-            LabeledContent("Showing") {
+            LabeledContent {
                 HStack(spacing: SettingsSpacing.controlSpacing) {
                     Text(fileName)
                         .lineLimit(1)
@@ -160,6 +160,8 @@ private struct WallpaperControlRows: View {
                     Button("Remove") { run { $0.remove() } }
                         .help(removeHelp)
                 }
+            } label: {
+                SettingsStudioLabel(title: "Showing", isChild: true)
             }
         }
 
@@ -178,10 +180,12 @@ private struct WallpaperControlRows: View {
                     symbol: state.isMuted ? "speaker.wave.2" : "speaker.slash",
                     help: "Turn the wallpaper’s sound on or off.") { $0.toggleMute() }
         }
+        .padding(.leading, SettingsSpacing.childIndent)
 
         Toggle(isOn: Binding(get: { state.perDesktop }, set: { _ in run { $0.togglePerDesktop() } })) {
             SettingsStudioLabel(title: "Wallpaper per Desktop",
-                                hint: "Each desktop keeps its own wallpaper. The buttons change the desktop you are on.")
+                                hint: "Each desktop keeps its own wallpaper. The buttons change the desktop you are on.",
+                                isChild: true)
         }
         .accessibilityLabel("Wallpaper per Desktop")
     }

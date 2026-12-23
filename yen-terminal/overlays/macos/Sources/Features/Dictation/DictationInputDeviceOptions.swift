@@ -28,17 +28,14 @@
         /// - Parameters:
         ///   - devices: input devices present right now.
         ///   - selectedUID: the saved preference, `nil` for System Default.
-        ///   - defaultDeviceName: name the system default currently resolves to, used
-        ///     to label the first row. `nil` leaves it unqualified.
         static func makeOptions(
             devices: [DictationAudioDevice],
-            selectedUID: String?,
-            defaultDeviceName: String?
+            selectedUID: String?
         ) -> [DictationInputDeviceOption] {
             var options: [DictationInputDeviceOption] = [
                 DictationInputDeviceOption(
                     identifier: DictationInputDeviceOption.systemDefaultIdentifier,
-                    displayName: systemDefaultLabel(resolvingTo: defaultDeviceName),
+                    displayName: "System Default",
                     isDisconnected: false
                 ),
             ]
@@ -77,9 +74,11 @@
             return selectedUID
         }
 
-        static func systemDefaultLabel(resolvingTo name: String?) -> String {
-            guard let name, !name.isEmpty else { return "System Default" }
-            return "System Default (\(name))"
+        /// The row's second line: the microphone System Default means now. The
+        /// pop-up button is too narrow for both names.
+        static func hint(selectedIdentifier: String, defaultDeviceName: String?) -> String {
+            guard selectedIdentifier == DictationInputDeviceOption.systemDefaultIdentifier else { return "" }
+            return defaultDeviceName ?? ""
         }
 
         /// Device UIDs are opaque and can be long, so show a trimmed form when the

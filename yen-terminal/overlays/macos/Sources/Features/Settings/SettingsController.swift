@@ -655,6 +655,9 @@ final class SettingsController {
     /// draws (`readStateDrawnFirst`), so the picker always has rows.
     private(set) var dictationInputDeviceOptions: [DictationInputDeviceOption] = []
 
+    /// The microphone macOS uses now, which System Default follows.
+    private(set) var dictationDefaultInputDeviceName: String?
+
     /// Why the last dictation session did not use the selected microphone, if it
     /// did not.
     private(set) var dictationInputDeviceFallbackReason: String?
@@ -672,10 +675,13 @@ final class SettingsController {
 
         let devices = (try? DictationAudioDeviceResolver.inputDevices()) ?? []
         let defaultDevice = try? DictationAudioDeviceResolver.defaultInputDeviceID()
+        let defaultName = devices.first { $0.objectID == defaultDevice }?.name
+        if defaultName != dictationDefaultInputDeviceName {
+            dictationDefaultInputDeviceName = defaultName
+        }
         let options = DictationInputDeviceOptionsBuilder.makeOptions(
             devices: devices,
-            selectedUID: DictationAudioDeviceStore.selectedUID(),
-            defaultDeviceName: devices.first { $0.objectID == defaultDevice }?.name
+            selectedUID: DictationAudioDeviceStore.selectedUID()
         )
         guard options != dictationInputDeviceOptions else { return }
         dictationInputDeviceOptions = options

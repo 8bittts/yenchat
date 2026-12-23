@@ -333,7 +333,7 @@ private struct SettingsShortcutRow: View {
                     // Same button metrics as an editable shortcut, disabled.
                     Image(systemName: "lock.fill")
                         .font(SettingsTypography.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     Button(entry.currentTrigger.glyphString) {}
                         .controlSize(.small)

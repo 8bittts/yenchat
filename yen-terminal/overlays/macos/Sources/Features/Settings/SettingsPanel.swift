@@ -32,8 +32,8 @@ enum SettingsSpacing {
     static let headerSpacing = YENDesignTokens.contentInset
     /// Between the pane title, or a control below it, and the form.
     static let headerBottom: CGFloat = 4
-    /// The grouped form's top margin, trimmed so the first section sits close
-    /// to the pane title (macOS 14 and later).
+    /// The grouped form's top margin, trimmed so the first section sits closer
+    /// to the pane title. The form keeps about 20 pt of its own above a section.
     static let formTopMargin: CGFloat = 8
 
     // Rows.

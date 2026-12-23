@@ -62,7 +62,7 @@ enum WallpaperIssueAction: Equatable {
 
 /// The Moving Wallpaper row's second line.
 enum WallpaperRowStatus {
-    static let idleHint = "Play a video or GIF behind your desktop icons."
+    static let idleHint = "Plays a video or GIF behind your desktop icons."
 
     static func hint(for state: WallpaperControlsState) -> String {
         state.activity?.message ?? idleHint

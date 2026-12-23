@@ -129,6 +129,7 @@ Any failure, timeout, missing asset or unsupported pair inserts the original tra
 
 `AVAudioInputNode` follows the system default input unless told otherwise.
 YEN enumerates Core Audio HAL input devices (aggregate and virtual included, no permission needed) and persists the choice as a device UID in `com.yenchat.yen.dictationSelectedInputDeviceUID`; no value means System Default.
+The Microphone row's second line names the microphone System Default means now, because the pop-up button is too narrow for both names.
 `AudioObjectID` is never persisted.
 `DictationInputDeviceBinder.apply(to:)` sets the device before the engine's format is read and confirms it by reading `deviceID` back; System Default skips the call so macOS keeps tracking the default.
 The tap and the converter use `inputNode.inputFormat(forBus: 0)`, the format of the bound hardware.

@@ -367,7 +367,7 @@ enum KeybindRegistry {
             cmd: true, option: true, shift: true, key: "u"
         ))
         entries.append(keybind(
-            "text:\\x0d", "Insert Newline (Shift + Return)", .terminal,
+            "text:\\x0d", "Insert Newline", .terminal,
             shift: true, key: "enter",
             editable: false,
             lockDescription: "Shift-only; not editable."
