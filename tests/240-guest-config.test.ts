@@ -328,7 +328,7 @@ function sound(): ConfigRecord {
 					alive_seconds: 20,
 					alive_at_end: true,
 					ended_by: "term",
-					panes: id === "invalid-utf8" ? 0 : 1,
+					panes: 1,
 					crash_new: 0,
 					installer_new: 0,
 					config:
@@ -530,31 +530,11 @@ describe("the judge", () => {
 				},
 			],
 			[
-				"launch invalid-utf8: opened a pane, so its known cause is out of date",
+				"launch valid: lived 3 s of 20",
 				(r) => {
-					launched(r, "invalid-utf8").panes = 1;
-				},
-			],
-			[
-				"launch invalid-utf8: 1 crash records",
-				(r) => {
-					launched(r, "invalid-utf8").crash_new = 1;
-				},
-			],
-			[
-				"launch invalid-utf8: lived 3 s of 20",
-				(r) => {
-					Object.assign(launched(r, "invalid-utf8"), {
+					Object.assign(launched(r, "valid"), {
 						alive_seconds: 3,
 						alive_at_end: false,
-					});
-				},
-			],
-			[
-				"launch invalid-utf8: changed the file that its known cause keeps",
-				(r) => {
-					Object.assign(launched(r, "invalid-utf8").config ?? {}, {
-						same_bytes: false,
 					});
 				},
 			],
@@ -595,8 +575,8 @@ describe("the judge", () => {
 		}
 	});
 
-	test("only invalid UTF-8 in a font name may open no pane", () => {
-		for (const id of LAUNCHES.filter((x) => x !== "invalid-utf8"))
+	test("every launch must open a pane", () => {
+		for (const id of LAUNCHES)
 			expect(
 				findings((r) => {
 					launched(r, id).panes = 0;

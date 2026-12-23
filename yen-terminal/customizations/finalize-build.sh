@@ -246,7 +246,7 @@ if [ "$RELEASE_DIR" != "$STABLE_DIR" ]; then
     exit 1
 fi
 DMG_SIZE=$(du -sh "$DMG_PATH" | awk '{print $1}')
-zip_notify "Release complete" "v$VERSION $DMG_FILENAME ($DMG_SIZE) uploaded; appcast published"
+zip_notify "Release complete" "v$VERSION $DMG_FILENAME ($DMG_SIZE) uploaded; the feed goes live with the deploy"
 echo ""
 echo "  Release packaged: v$VERSION ($DMG_FILENAME, $DMG_SIZE)"
 echo "RAN|finalize-build|uploaded=yes files=$RELEASE_COUNT sha256=$DMG_SHA256 folder=$RELEASE_DIR"

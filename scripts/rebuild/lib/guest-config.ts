@@ -241,8 +241,9 @@ export const CONFIG_FIXTURES: ConfigFixture[] = [
 		},
 	),
 	{
-		...text("invalid-utf8", "", "invalid UTF-8 in a value", {
-			validate: "either",
+		...text("invalid-utf8", "", "invalid UTF-8 in a font name", {
+			validate: "rejects",
+			names: ":font-family: invalid value",
 		}),
 		files: [
 			{

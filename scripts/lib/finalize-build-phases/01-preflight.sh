@@ -92,8 +92,8 @@ if [ ! -x "$BUILD_PATH/Contents/Resources/bin/yen" ]; then
     exit 1
 fi
 
-# The upload comes before 05-detect-failures.sh, so an app that lacks a part or
-# holds an undeclared one stops here.
+# A run without --publish never runs 05-detect-failures.sh, so an app that lacks
+# a part or holds an undeclared one stops here.
 require_finalize_source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 source "$REPO_ROOT/scripts/lib/bundle-required-resources.sh"
 verify_bundle_required_resources "$BUILD_PATH" || exit 1

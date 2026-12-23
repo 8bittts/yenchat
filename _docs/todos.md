@@ -155,27 +155,6 @@ Build this after `2.000` ships and before the first engine bump.
 
 - **Count Codex rollouts that Codex has compressed.** YEN cannot read `.jsonl.zst`, which on one Mac left out 41% of the Codex tokens of the last 29 days and 85% of the last 89; days that YEN saves as they end are complete, and the fix needs a bundled zstd decoder.
 
-### The zmx gap between `bind` and `listen`
-
-Build this after `2.000` ships, because it changes the zmx binary and its input id.
-
-- **Do not take a starting session for a dead one.** zmx 1.0.2 binds a session's socket before it listens on it, and a client that connects between the two is refused and deletes the socket as stale.
-  With the gap held open, 2 clients that create the same id leave 2 daemons, and nobody can attach to the first.
-  Without the hold the gap was 2 microseconds at the median and 5 at most in 40 sessions on a loaded Mac, and the fault was never seen.
-  Treat a refusal as stale only after a second try, or make the socket visible only once it listens; prove the fix with the gap held open.
-  YEN sends upstream no report of its own, by the operator's decision.
-  `yen-cli/lib/list-pane-sessions.sh` already keeps a refused socket for its first 10 seconds.
-  An unmerged upstream change, [#322](https://github.com/neurosnap/zmx/pull/322), describes the same fault and shows a session socket only once it listens.
-
-### The written line break in a refused action's error
-
-- **End the error of a refused `+action` with a line break.** `cli-yen-run-policy.new` writes a backslash and an `n`, so the shell prompt follows on the same line; build this after `2.000` ships, with the next zmx build, because it changes the engine input id.
-
-### Invalid UTF-8 in a font name
-
-- **Open a pane when a font name holds invalid UTF-8.** `pkg/macos/foundation/string.zig` (`createWithBytes`) reports Core Foundation's refusal of the bytes as `error.OutOfMemory`, so each pane shows the engine's error page; the app lives and the file is kept.
-  Fall back to the default font and name the line in the config errors; build this after `2.000` ships, because it changes the engine input id, then remove `invalid-utf8` from `NO_PANE` in `scripts/rebuild/lib/guest-config-check.ts`.
-
 ### The first tab after a reopen
 
 - **Bring a window back with the tab that was selected.** When an AppleScript in a pane sends the quit, the window of that pane comes back with its first tab selected; no tab and no session is lost.

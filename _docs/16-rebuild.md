@@ -1052,7 +1052,6 @@ It reads each fixture of `lib/guest-config.ts` with `+validate-config` and `+sho
 One more launch starts on the preferences of an older version, with no config file.
 Each fixture has its own expected result.
 A run fails when a reader dies, a bad line is not named, a good line is lost, or a launch crashes, opens no pane, asks to install developer tools or changes a line other than a theme that does not load.
-`NO_PANE` in `lib/guest-config-check.ts` names the one fixture that opens no pane: with invalid UTF-8 in a font name the app must live, show its error page and leave the file as it is.
 
 `131` shows which file the app reads, because only the release's bundle identifier reads `~/.config/yen/config`.
 It launches the candidate with no config file, with 14 and with 30 as the font size in Application Support, with 30 in both Ghostty paths, and with those beside 14 in `~/.config/yen/config`.
