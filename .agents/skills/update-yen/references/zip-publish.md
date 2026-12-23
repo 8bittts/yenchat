@@ -66,6 +66,7 @@ Nothing is public yet.
 On a failure, put local `main` back with `git reset --keep origin/main`, put the 2 old folders back from the Trash, and report which check failed.
 A failed PF-07 or PF-08 means that these files are not the rehearsed build; only a new build and new guest runs repair that.
 A failed PF-12 names each acceptance row that nobody has proved yet. Prove it; never waive a row, and never move its wait to pass the check.
+What a person saw, and a run without a record of its own, go into `rebuild/hand-checks.json` as `_docs/16-rebuild.md` → What a person saw says.
 
 ## Step P3: Push the Source
 

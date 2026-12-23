@@ -43,6 +43,8 @@ import {
 	type ScfRow,
 } from "./lib/guest-sessions-ess";
 import { SESSIONS_DIR } from "./lib/guest-sessions-plan";
+import { readHandRecord, seenEnds } from "./lib/hand-record";
+import type { Ends } from "./lib/release-gates";
 
 const PRIVATE = "EPV-session-dir-private";
 const MODES = "EPV-session-dir-modes";
@@ -80,6 +82,8 @@ export interface SessionsHalf {
 	scf: ScfRow[];
 	notStanding: Map<string, string>;
 	cliCommit: string | null;
+	/** The waits for a person that the hand record ends, by row. */
+	seen?: Record<string, Ends>;
 }
 
 /** The EPV rows file with the two rows judged from this run's records and the 99 session records. */
@@ -97,6 +101,7 @@ export function sessionDirRowsText(
 		{ [PRIVATE]: SD_JUDGES[PRIVATE] as EssJudge },
 		scf,
 		notStanding,
+		sessions.seen,
 	);
 	// The modes row reads both records, so they must name one candidate.
 	const paired = new Map(notStanding);
@@ -132,6 +137,7 @@ function sessionsHalfOf(root: string): SessionsHalf {
 		scf,
 		notStanding,
 		cliCommit: cli ? (cli.apps?.candidate?.commit ?? "") : null,
+		seen: seenEnds(readHandRecord(root)),
 	};
 }
 

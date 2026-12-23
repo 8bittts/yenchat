@@ -5,6 +5,8 @@
 // Usage:
 //   bun scripts/rebuild/124-row-waits.ts [--check | --release]
 //   bun scripts/rebuild/124-row-waits.ts --native <capture.json>[,<capture.json>] --commit <sha>
+//   bun scripts/rebuild/124-row-waits.ts --seen "step <n>" | "check <n>" [--but <row>[,<row>]] --image <dmg>
+//   bun scripts/rebuild/124-row-waits.ts --ran <script> --log <file> --image <dmg>
 //
 // `--release` is `--check` that also fails while a row waits for a run, a suite or
 // a person that can come before the release; publish mode of /update-yen runs it.
@@ -12,15 +14,27 @@
 // passed and the outcome of each lane to `rebuild/native-lanes.json`, and ends
 // each wait for one of them. Each capture must be of a run that passed on the
 // sources of this tree, and the commit must hold those sources.
+// `--seen` records what a person saw at a step of the sitting or a check on this
+// Mac, and `--ran` a run that writes no record of its own (`lib/hand-record.ts`).
+// Record only what the person said; `--but` names each row that was not so.
 // Run it after every other generator that writes an entry set.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson } from "../lib/rebuild-data";
+import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { writeChecked } from "./lib/checked-write";
+import {
+	HAND_RECORD,
+	type HandRecord,
+	readHandRecord,
+	waitsAt,
+	withRun,
+	withSeen,
+} from "./lib/hand-record";
 import { argValue, git, REPO_ROOT, run } from "./lib/host";
 import { hostInputPaths, hostInputs } from "./lib/host-inputs";
 import { captureProblems, type LaneCapture } from "./lib/native-lanes";
+import { readGatesRecord } from "./lib/release-gates";
 import {
 	NATIVE_RECORD,
 	nativeRecord,
@@ -60,9 +74,37 @@ function writeNative(paths: string): void {
 	);
 }
 
+function writeHand(): void {
+	const place = argValue("--seen");
+	const command = argValue("--ran");
+	if (!place && !command) return;
+	const image = sha256(readFileSync(argValue("--image") ?? ""));
+	if (image !== readGatesRecord(REPO_ROOT)?.image_sha256)
+		throw new Error("the image is not the one of the release gates");
+	const day = new Date().toISOString().slice(0, 10);
+	let record: HandRecord = readHandRecord(REPO_ROOT) ?? {
+		image_sha256: image,
+		seen: {},
+		ran: {},
+	};
+	if (place) {
+		const rows = waitWrites(REPO_ROOT).flatMap((w) => w.rows);
+		const but = (argValue("--but") ?? "").split(",").filter(Boolean);
+		record = withSeen(record, rows, place, but, day);
+		for (const { id, wait } of waitsAt(rows, place))
+			console.log(`${but.includes(id) ? "OPEN" : "SEEN"} ${id}: ${wait}`);
+	}
+	if (command) {
+		const log = readFileSync(argValue("--log") ?? "", "utf8");
+		record = withRun(record, command, log, day);
+	}
+	writeChecked(HAND_RECORD, canonicalJson(record));
+}
+
 function main(): void {
 	const native = argValue("--native");
 	if (native) writeNative(native);
+	writeHand();
 	const writes = waitWrites(REPO_ROOT);
 	const rows = writes.flatMap((w) => w.rows);
 	const release = process.argv.includes("--release");

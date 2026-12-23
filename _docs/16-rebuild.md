@@ -420,6 +420,27 @@ bun scripts/rebuild/124-row-waits.ts --native <dir>/capture.json,<dir 2>/capture
 bun scripts/rebuild/124-row-waits.ts --check
 ```
 
+### What a person saw
+
+No script can say what a person saw, and 7 runs write no record of their own, so `rebuild/hand-checks.json` holds both (`lib/hand-record.ts`).
+It names the signed image of the release gate record, and `124` reads nothing from it for another image: after a new build each step and run is done again.
+Record only what the person said, right after the step.
+
+- `--seen` ends the waits of one step or check, and prints each line that it records; read them to the person.
+- `--but` names each row where the person saw something else; that row stays open and is a fault to repair.
+- A wait counts by its words: a line that says more later must be seen again.
+- `--ran` takes the log of a run that ended with exit 0, and the log's last line must be `exit=0`; keep the log with the release files.
+- Then run `99`, `106` and `124` again, because `99` and `106` judge the 5 guest rows that have a person's part (`tests/709`).
+
+```bash
+bun scripts/rebuild/124-row-waits.ts --seen "step 2" --image <files>/yen-<build>.dmg [--but <row>,<row>]
+{ <script>; echo "exit=$?"; } > <log> 2>&1
+bun scripts/rebuild/124-row-waits.ts --ran <script> --log <log> --image <files>/yen-<build>.dmg
+bun scripts/rebuild/99-guest-sessions.ts
+bun scripts/rebuild/106-guest-session-dir.ts
+bun scripts/rebuild/124-row-waits.ts
+```
+
 ### Text against stock Ghostty
 
 `129` compares the text of the verify copy with the text of Ghostty at the engine pin, for `IAC-renderer-text`.

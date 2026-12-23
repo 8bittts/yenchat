@@ -49,6 +49,7 @@ import {
 	type ScfRow,
 } from "./guest-sessions-ess";
 import { GT_JUDGES } from "./guest-tests";
+import { HAND_RUNS, ranEnds, readHandRecord, seenEnds } from "./hand-record";
 import { RECORD_ROWS } from "./matrix-records";
 import { type CapturedTest, LANES, treeInvocations } from "./native-lanes";
 import {
@@ -1112,6 +1113,21 @@ function placeFindings(wait: string, root: string): string[] {
 	];
 }
 
+/** The runs without a plan whose record ends their wait; the others are in `HAND_RUNS`. */
+const OWN_RECORD = [
+	RELEASE_GATE,
+	SIGNING_CHECK,
+	LAYOUT_SCRIPT,
+	COPY_SCRIPT,
+	LAUNCH_SCRIPT,
+	MEMORY_SCRIPT,
+	"scripts/rebuild/98-guest-config.ts",
+	"scripts/rebuild/102-guest-runtime-capture.ts",
+	"scripts/rebuild/123-guest-queue.ts",
+	"scripts/06-verify-download-links.sh",
+	"tests/10-production.prod.ts",
+];
+
 /** Why a wait names nothing that can end it; empty when it does. */
 export function waitFindings(
 	wait: string,
@@ -1128,7 +1144,10 @@ export function waitFindings(
 	const group = / --group (\S+)$/.exec(wait)?.[1];
 	if (group) return GROUPS[group] ? [] : [`no group is named ${group}`];
 	const plan = / --(?:run|lane) (\w\S+)$/.exec(wait)?.[1];
-	if (!plan) return [];
+	if (!plan)
+		return HAND_RUNS.includes(name) || OWN_RECORD.includes(name)
+			? []
+			: [`no record can end "${wait}"`];
 	const known = new RegExp(`["']?${plan}["']?\\s*[:,;]`);
 	const sources = [
 		path,
@@ -1317,9 +1336,8 @@ export function waitRows(
 		const ruling = RULINGS[id];
 		if (ruling) return ruled(row, ruling, native, { ...ends, ...own[id] });
 		const { waits_for: _, ...rest }: Row = { ...row, ...TEXT[id] };
-		return row.status === "pending"
-			? { ...rest, waits_for: others[id] ?? [] }
-			: rest;
+		const left = (others[id] ?? []).filter((w) => !own[id]?.[w]);
+		return row.status === "pending" ? { ...rest, waits_for: left } : rest;
 	});
 }
 
@@ -1427,20 +1445,22 @@ export function waitWrites(
 	root: string,
 ): { path: string; rows: Row[]; text: string }[] {
 	const native = readNativeRecord(root);
+	const hand = readHandRecord(root);
 	const ends = {
 		...laneEnds(native),
 		...gateEnds(readGatesRecord(root), readGateFacts(root)),
 		...windowEnds(readWindowRecord(root), readWindowFacts(root)),
 		...rowEnds(readRowRecords(root), readRowFacts(root)),
+		...ranEnds(hand),
 	};
 	const { scf, notStanding } = guestFacts(root);
 	const halves = halfEnds(scf, notStanding);
-	const seen = personEnds(readPersonRecord(root), readWindowFacts(root));
+	const groups = personEnds(readPersonRecord(root), readWindowFacts(root));
+	const seen = seenEnds(hand);
 	const own = Object.fromEntries(
-		[...Object.keys(halves), ...Object.keys(seen)].map((id) => [
-			id,
-			{ ...halves[id], ...seen[id] },
-		]),
+		[halves, groups, seen]
+			.flatMap((all) => Object.keys(all))
+			.map((id) => [id, { ...halves[id], ...groups[id], ...seen[id] }]),
 	);
 	return WAIT_SETS.map((name) => {
 		const rows = waitRows(setRows(root, name), native, ends, own);

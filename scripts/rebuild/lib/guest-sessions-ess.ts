@@ -17,6 +17,8 @@ import {
 	SESSIONS_DIR,
 } from "./guest-sessions-plan";
 import { readPins } from "./guest-survival-check";
+import { readHandRecord, seenEnds } from "./hand-record";
+import type { Ends } from "./release-gates";
 
 export const ESS_FILE = "rebuild/rows/entry-sessions.jsonl";
 
@@ -39,8 +41,8 @@ export interface EssBy {
 export interface EssJudge {
 	by: EssBy[];
 	/**
-	 * A row that stays pending names what it waits for, and the step of the
-	 * sitting that ends it; `by` then judges only the half a run observes.
+	 * What a person must see, with the step of the sitting; the row stays
+	 * pending until the hand record holds it, and `by` judges the other half.
 	 */
 	waits?: { for: Wait; reason: string; person: string };
 	/** An authored remark the row keeps after its outcome. */
@@ -256,8 +258,9 @@ export function essJudgment(
 	judge: EssJudge,
 	scf: ScfRow[],
 	notStanding: Map<string, string>,
+	seen: Ends = {},
 ): EssOutcome {
-	const out = outcome(judge, scf, notStanding);
+	const out = outcome(judge, scf, notStanding, seen);
 	return judge.remark ? { ...out, notes: `${out.notes} ${judge.remark}` } : out;
 }
 
@@ -265,7 +268,9 @@ function outcome(
 	judge: EssJudge,
 	scf: ScfRow[],
 	notStanding: Map<string, string>,
+	seen: Ends,
 ): EssOutcome {
+	const person = judge.waits && seen[`person: ${judge.waits.person}`];
 	const why = blocked(judge.by, scf, notStanding);
 	const by = listed(judge.by.map(described));
 	const pending = (notes: string): EssOutcome => ({
@@ -274,7 +279,7 @@ function outcome(
 		candidate_evidence: null,
 		notes,
 	});
-	if (judge.waits) {
+	if (judge.waits && !person) {
 		const half =
 			judge.by.length === 0
 				? ""
@@ -297,8 +302,12 @@ function outcome(
 					(b) => scf.find((r) => r.run === b.run)?.record ?? recordOf(b.run),
 				),
 			),
+			...(person ? [person.file] : []),
 		].join(", "),
-		notes: `Judged by ${by}.`,
+		notes: [
+			...(by ? [`Judged by ${by}.`] : []),
+			...(person ? [`Seen by a person at ${person.by}.`] : []),
+		].join(" "),
 	};
 }
 
@@ -308,6 +317,7 @@ export function judgedText(
 	judges: Record<string, EssJudge>,
 	scf: ScfRow[],
 	notStanding: Map<string, string>,
+	seen: Record<string, Ends> = {},
 ): string {
 	const rows = text
 		.trim()
@@ -315,8 +325,11 @@ export function judgedText(
 		.map((l) => JSON.parse(l) as Row);
 	return canonicalJsonl(
 		rows.map((row) => {
-			const judge = judges[String(row.id)];
-			return judge ? { ...row, ...essJudgment(judge, scf, notStanding) } : row;
+			const id = String(row.id);
+			const judge = judges[id];
+			return judge
+				? { ...row, ...essJudgment(judge, scf, notStanding, seen[id]) }
+				: row;
 		}),
 	);
 }
@@ -373,6 +386,7 @@ export function sessionRowsText(
 		judges,
 		scf,
 		notStanding,
+		seenEnds(readHandRecord(root)),
 	);
 }
 
