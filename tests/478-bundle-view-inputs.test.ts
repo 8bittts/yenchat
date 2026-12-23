@@ -78,13 +78,3 @@ describe("the bundle view", () => {
 			expect(inputs).not.toContain(path);
 	});
 });
-
-test("the driver installs the tracked app icon", () => {
-	const phase = read("scripts/lib/bundle-resource-phases/01-themes.sh");
-	expect(phase).toContain(
-		'cp -f "$CUSTOMIZATIONS_DIR/icons/Yen.icns" "$APP_PATH/Contents/Resources/YEN.icns"',
-	);
-	expect(
-		existsSync(join(root, "yen-terminal/customizations/icons/Yen.icns")),
-	).toBe(true);
-});

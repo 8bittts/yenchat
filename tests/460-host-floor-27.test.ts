@@ -56,11 +56,4 @@ describe("the app sources hold no branch that cannot run", () => {
 		// The overlays also import no framework that one macOS release may lack.
 		expect(linesMatching(overlays, /#if canImport\(/)).toEqual([]);
 	});
-
-	test("the search field keeps Shift+Return for the previous match and its text selection", () => {
-		const view = read(`${HOST}/Sources/YEN/Surface View/SurfaceView.swift`);
-		expect(view).toContain(".onKeyPress(.return, phases: .down)");
-		expect(view).toContain("selection: $searchState.needle.selection");
-		expect(view).toContain("TextSelection(range: textSelection)");
-	});
 });

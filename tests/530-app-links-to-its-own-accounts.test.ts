@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 // `yen-org` is a GitHub account that YEN does not own. The rename of upstream's
 // comments leaves it in some of them, but a link the app can open must never
-// lead there. The feed's version text must not build a link either.
+// lead there.
 
 const roots = [
 	"yen-app/inherited/macos/Sources",

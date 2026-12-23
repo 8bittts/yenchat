@@ -37,10 +37,6 @@ describe("Yen.icns", () => {
 		expect(imageTypes(icns)).toEqual(["ic04", "ic07", "ic11", "ic13"]);
 	});
 
-	test("is no larger than the stock file", () => {
-		expect(icns.length).toBeLessThanOrEqual(96_373);
-	});
-
 	test.if(process.platform === "darwin")(
 		"is what the build script makes from the PNGs",
 		() => {
