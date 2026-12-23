@@ -2,6 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
+	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
@@ -64,6 +65,63 @@ function makeApp(
 }
 
 describe("artifact fingerprint scanner", () => {
+	test("only the main app may carry the reviewed VT type and reply strings", () => {
+		const app = makeApp("vt-types", {}, "GhosttyString");
+		expect(scan(["--app", app]).status).toBe(0);
+		const reply = makeApp("vt-reply", {}, "libghostty");
+		expect(scan(["--app", reply]).status).toBe(0);
+		const wrong = makeApp("vt-extra", {}, "GhosttyString changed");
+		expect(scan(["--app", wrong]).status).toBe(2);
+		copyFileSync(
+			join(app, "Contents/MacOS/yen"),
+			join(reply, "Contents/Resources/bin/yen-pdfthumb"),
+		);
+		expect(scan(["--app", reply]).findings).toContain(
+			"binary:ghostty Contents/Resources/bin/yen-pdfthumb",
+		);
+	});
+
+	test("the theme allowance cannot cover bindings without API symbols", () => {
+		const unknown = makeApp("missing-api", {}, "ghostty_terminal_new");
+		const result = scan(["--app", unknown]);
+		expect(result.status).toBe(2);
+		expect(result.findings).toContain("binary:ghostty Contents/MacOS/yen");
+		const theme = makeApp("theme", {}, "Ghostty Default Style Dark");
+		expect(scan(["--app", theme]).status).toBe(0);
+	});
+
+	test("the release rejects unstripped VT names even with a reviewed section string", () => {
+		const app = makeApp("vt-symbols", {});
+		const exe = join(app, "Contents/MacOS/yen");
+		function compile(name: string, text: string) {
+			const built = spawnSync(
+				"/usr/bin/clang",
+				["-arch", "arm64", "-xc", "-", "-o", exe],
+				{
+					encoding: "utf8",
+					input: `#include <stdio.h>\nint ${name}(void){return puts("${text}");}\nint main(void){return ${name}();}\n`,
+				},
+			);
+			expect(built.status, built.stderr).toBe(0);
+		}
+		compile("ghostty_one", "YEN");
+		const denied = scan(["--app", app]);
+		expect(denied.status).toBe(2);
+		expect(denied.findings).toContain("symbols:ghostty Contents/MacOS/yen");
+		const review = () => scan(["--app", app]);
+		const other = makeApp("vt-helper", {});
+		copyFileSync(exe, join(other, "Contents/Resources/bin/yen-pdfthumb"));
+		const helper = scan(["--app", other]);
+		expect(helper.status).toBe(2);
+		expect(helper.findings).toContain(
+			"symbols:ghostty Contents/Resources/bin/yen-pdfthumb",
+		);
+		compile("ghostty_two", "GhosttyString");
+		expect(review().findings).toContain("symbols:ghostty Contents/MacOS/yen");
+		compile("ghostty_one", "ghostty_other");
+		expect(review().findings).toContain("symbols:ghostty Contents/MacOS/yen");
+	});
+
 	test("an app that names only YEN passes, also without a code signature", () => {
 		const app = makeApp(
 			"clean",
@@ -103,6 +161,7 @@ describe("artifact fingerprint scanner", () => {
 		expect([...new Set(strict.findings)].sort()).toEqual([
 			"binary:com_mitchellh_ghostty Contents/Resources/bin/yen",
 			"binary:ghostty Contents/Frameworks/Helper",
+			"binary:ghostty Contents/MacOS/yen",
 			"binary:ghostty Contents/Resources/bin/yen",
 			"binary:ghostty_upstream_url Contents/Frameworks/Helper",
 			"binary:release_local Contents/MacOS/yen",
@@ -113,8 +172,6 @@ describe("artifact fingerprint scanner", () => {
 			"path:ghostty Contents/Resources/yen/themes/GHOSTTY Dark",
 		]);
 
-		// Report mode with no allowlist and one worker: the same findings, and the
-		// one name that YEN's own allowlist lets the app hold.
 		const none = join(scratch, "no-allowlist.txt");
 		writeFileSync(none, "");
 		const all = scan(
@@ -122,10 +179,7 @@ describe("artifact fingerprint scanner", () => {
 			1,
 		);
 		expect(all.status).toBe(0);
-		expect(
-			all.findings.filter((f) => f !== "binary:ghostty Contents/MacOS/yen"),
-		).toEqual(strict.findings);
-		expect(all.findings.length).toBeGreaterThan(strict.findings.length);
+		expect(all.findings).toEqual(strict.findings);
 	});
 
 	test("the code signature's file list is read, unless --skip-codesig says no", () => {
