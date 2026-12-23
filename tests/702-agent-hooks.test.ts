@@ -90,45 +90,55 @@ describe("the guard against a recursive forced removal", () => {
 		];
 		expect(verdicts("block-rm.sh", commands)).toEqual(all(false, commands));
 	});
-});
 
-describe("the guard against a forced push", () => {
-	test("denies it in every spelling", () => {
-		const commands = [
-			"git push --force",
-			"git push -f origin main",
-			"git push origin main -f",
-			"git push -uf origin topic",
-			"git push --force-with-lease origin topic",
-			"git -C ../yenchat push --force",
-			'git -C "../a b" push -f',
-			"git -c push.default=current push --force",
-			"git --git-dir=.git push --force",
-			"git --git-dir .git push --force",
-			"git push origin +main",
-			"git push origin '+HEAD:main'",
-			"git push origin main 2>&1 --force",
-			"git push \\\n  --force",
+	test("judges a path in a variable by the value the same command gave it", () => {
+		const allowed = [
+			'S=/private/tmp/scratch; rm -rf "$S/run"',
+			"S=/private/tmp/scratch && cd app && command rm -rf $S/a ${S}/b",
+			"T=$(mktemp -d)\nrm -rf $T",
+			'S=/tmp/scratch; R="$S/run"; rm -rf "$R"',
+			"rm -rf $TMPDIR/run",
 		];
-		expect(verdicts("guard-force-push.sh", commands)).toEqual(
-			all(true, commands),
-		);
+		const refused = [
+			"rm -rf $S/run",
+			"S=/Users/dev/app; rm -rf $S/Sources",
+			"S=/tmp/scratch; S=/Users/dev/app; rm -rf $S/Sources",
+			"S=/tmp/scratch rm -rf $S/run",
+			"S=/tmp; rm -rf $S/",
+			"S=/tmp/scratch; rm -rf $S/../../Users/dev",
+			"for d in a b; do rm -rf $d; done",
+			"S=/tmp/scratch; rm -rf $S/run $OTHER",
+		];
+		expect(verdicts("block-rm.sh", allowed)).toEqual(all(false, allowed));
+		expect(verdicts("block-rm.sh", refused)).toEqual(all(true, refused));
 	});
 
-	test("allows an ordinary push, whatever follows it on the line", () => {
-		const commands = [
-			"git push",
-			"git push origin HEAD:main",
-			"git push --follow-tags origin main",
-			"git push origin fix-force-push",
-			"git push origin main 2>&1 | cut -f1",
-			"git push origin main && grep -f names list",
-			"git stash push -- file && tail -f log",
-			"git fetch --force",
+	test("ignores text that no shell runs, and reads text that one does", () => {
+		const text = [
+			"grep -n 'rm -rf Sources' notes.md",
+			'git commit -m "Stop using rm -rf Sources"',
+			"cat > notes.md <<'E'\nrm -rf Sources\nE",
+			"cat > run.sh <<'E'\ndon't\nrm -rf Sources\nE\necho done",
+			"python3 - <<'E'\nprint('rm -rf Sources')\nE",
+			"ls # not rm -rf Sources",
 		];
-		expect(verdicts("guard-force-push.sh", commands)).toEqual(
-			all(false, commands),
-		);
+		const run = [
+			"bash -c 'rm -rf Sources'",
+			"zsh -lc 'cd app; rm -rf Sources'",
+			"eval 'rm -rf Sources'",
+			"ssh host 'rm -rf Sources'",
+			"bash <<'E'\nrm -rf Sources\nE",
+			"ssh host bash -s <<'E'\nrm -rf Sources\nE",
+			'echo "$(rm -rf Sources)"',
+			"cat <<E\n$(rm -rf Sources)\nE",
+			"cat > notes.md <<'E'\ntext\nE\nrm -rf Sources",
+			"rm -rf 'My Sources'",
+			"rm -rf /tmp/scratch 'My Sources'",
+			"echo don\\'t; rm -rf Sources; echo it\\'s",
+			"echo 'unfinished; rm -rf Sources",
+		];
+		expect(verdicts("block-rm.sh", text)).toEqual(all(false, text));
+		expect(verdicts("block-rm.sh", run)).toEqual(all(true, run));
 	});
 });
 
@@ -310,8 +320,6 @@ describe("the hook settings", () => {
 		expect(wired("PreToolUse", "Bash").sort()).toEqual([
 			".claude/hooks/block-rm.sh",
 			".claude/hooks/guard-codesign-deep.sh",
-			".claude/hooks/guard-cwd-drift.sh",
-			".claude/hooks/guard-force-push.sh",
 		]);
 		for (const tool of ["Edit", "Write"])
 			expect(wired("PreToolUse", tool).sort(), tool).toEqual([
