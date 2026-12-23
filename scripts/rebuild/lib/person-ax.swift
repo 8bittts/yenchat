@@ -166,13 +166,27 @@ func virtual() -> Bool {
     var value: Int32 = 0, size = MemoryLayout<Int32>.size
     return sysctlbyname("kern.hv_vmm_present", &value, &size, nil, 0) == 0 && value == 1
 }
+/// Whether this process may use Accessibility. macOS refuses for a moment when its permission service has
+/// no file left to open, and a process keeps that answer, so the tool starts itself again to ask once more.
+func trusted() -> Bool {
+    if AXIsProcessTrusted() { return true }
+    let name = "YEN_PERSON_AX_ASKED"
+    let asked = Int(ProcessInfo.processInfo.environment[name] ?? "") ?? 0
+    guard asked < 40 else { return false }
+    setenv(name, String(asked + 1), 1)
+    usleep(500_000)
+    var again = CommandLine.arguments.map { strdup($0) } + [nil]
+    execv(Bundle.main.executablePath ?? CommandLine.arguments[0], &again)
+    return false
+}
+
 let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
 
 if args.first == "image" { pictures(Array(args.dropFirst())); exit(0) }
 if args.first == "here" {
     // Before a launch, when there is no pid yet.
     out(["idle": Int(idle()), "locked": session["CGSSessionScreenIsLocked"] as? Bool ?? false, "prompt": prompt() ?? "",
-         "trusted": AXIsProcessTrusted(), "clipboard": NSPasteboard.general.changeCount, "virtual": virtual()])
+         "trusted": trusted(), "clipboard": NSPasteboard.general.changeCount, "virtual": virtual()])
     exit(0)
 }
 
@@ -193,13 +207,7 @@ if session["CGSSessionScreenIsLocked"] as? Bool == true { stop(4, "the screen is
 if let asker = prompt() { stop(5, "a prompt of \(asker) shows") }
 let quiet = own > 0 ? min(least, Date().timeIntervalSince1970 - own - 1) : least
 if idle() < quiet { stop(4, "the operator is back: idle for \(Int(idle())) s") }
-// A Mac under heavy load can answer "no" once for a permission that is there.
-var trusted = AXIsProcessTrusted()
-for _ in 0..<50 where !trusted {
-    usleep(200_000)
-    trusted = AXIsProcessTrusted()
-}
-guard trusted else { stop(3, "no Accessibility permission for the process that runs this") }
+guard trusted() else { stop(3, "no Accessibility permission for the process that runs this") }
 
 // MARK: the Accessibility tree
 
@@ -421,7 +429,8 @@ case "click":
     AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(x), Float(y), &under)
     if let under { AXUIElementGetPid(under, &owner) }
     guard front?[kCGWindowNumber as String] as? Int == Int(id), owner == pid else {
-        stop(6, "window \(id) is not on top at \(Int(x)), \(Int(y))")
+        let over = front?[kCGWindowOwnerName as String] as? String ?? "no window"
+        stop(6, "window \(id) is not on top at \(Int(x)), \(Int(y)): \(over) is, and pid \(owner) answers there")
     }
     let was = CGEvent(source: nil)?.location
     for type in right ? [CGEventType.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp] {

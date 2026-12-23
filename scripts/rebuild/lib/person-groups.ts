@@ -631,7 +631,7 @@ async function layouts(notes: Notes, copy: Copy): Promise<void> {
 	};
 	await copy.split(copy.focused(), "right");
 	const two = panes();
-	const quad = await press(4, KEY.five, "command", "option");
+	const quad = await press(5, KEY.five, "command", "option");
 	const undone = await press(2, KEY.z, "command");
 	notes.see("layouts.quad", `${two} > ${quad} > ${undone}`);
 	copy.key(KEY.one, "command", "option");
