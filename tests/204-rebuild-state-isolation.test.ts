@@ -58,6 +58,30 @@ describe("the operator-state snapshot hashes the extended roots", () => {
 			rmSync(home, { recursive: true, force: true });
 		}
 	});
+
+	test("a session's log counts every line but the engine's page capacity, which a busy terminal writes at any time", () => {
+		const home = mkdtempSync(join(tmpdir(), "iso-log-"));
+		const log = ".local/state/yen/zmx/logs/A.log";
+		const capacity =
+			"[1797999173] [debug] (page_list): adjusting page capacity=.{ .cols = 100 }\n";
+		const connected =
+			"[1797999111] [info] (default): client connected fd=9 total=1\n";
+		try {
+			mkdirSync(join(home, log, ".."), { recursive: true });
+			const changed = (rel: string, first: string, added: string) => {
+				writeFileSync(join(home, rel), first);
+				const before = snapshotOperatorState(home);
+				writeFileSync(join(home, rel), first + added);
+				return diffSnapshots(before, snapshotOperatorState(home));
+			};
+			expect(changed(log, connected, capacity)).toEqual([]);
+			expect(changed(log, connected, connected)).toEqual([log]);
+			expect(changed(log, connected, `note ${capacity}`)).toEqual([log]);
+			expect(changed(".zshrc", connected, capacity)).toEqual([".zshrc"]);
+		} finally {
+			rmSync(home, { recursive: true, force: true });
+		}
+	});
 });
 
 describe("a native lane does not fail on its own Debug domain", () => {
