@@ -1,20 +1,32 @@
 import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
 	verifyControl,
 	verifyPair,
 	verifySuite,
 } from "../scripts/rebuild/133-vt-pane";
 
-const cases = Array.from({ length: 105 }, (_, index) => `pane${index}`);
+const widening = "issue15462PreservesLongCellsWhenWideningWithoutReflow";
+const cases = [
+	...Array.from({ length: 107 }, (_, index) => `pane${index}`),
+	widening,
+];
 const log = [
 	...cases.map((name) => `✔ Test ${name}() passed after 0.1 seconds.`),
 	"➜ Test negativeControlBypassingTheQueueRaces() skipped.",
 	"➜ Test negativeControlClosingAMonitoredDescriptorTraps() skipped.",
-	"✔ Test run with 107 tests in 24 suites passed after 1 second.",
+	"✔ Test run with 110 tests in 24 suites passed after 1 second.",
 ].join("\n");
 
 test("pane receipt accounts for every regular test and both intentional skips", () => {
 	verifySuite(log, cases);
+	const prior = log
+		.slice(log.indexOf("\n") + 1)
+		.replace("110 tests", "109 tests");
+	expect(() => verifySuite(prior, cases.slice(1))).toThrow();
 	for (const broken of [
 		log.replace("pane1()", "pane2()"),
 		log.replace("pane0() passed", "pane0() skipped"),
@@ -22,12 +34,19 @@ test("pane receipt accounts for every regular test and both intentional skips", 
 			"negativeControlClosingAMonitoredDescriptorTraps",
 			"unexpected",
 		),
-		log.replace("107 tests", "106 tests"),
+		log.replace("110 tests", "109 tests"),
 		log.slice(0, log.lastIndexOf("\n")),
 		`${log}\nWARNING: ThreadSanitizer: data race`,
 	])
 		expect(() => verifySuite(broken, cases)).toThrow();
 	expect(() => verifySuite(log, [])).toThrow();
+});
+
+test("an unrelated test cannot replace the issue 15462 stream", () => {
+	const substitute = cases.map((name) => (name === widening ? "other" : name));
+	expect(() =>
+		verifySuite(log.replace(widening, "other"), substitute),
+	).toThrow();
 });
 
 test("a failed subprocess alone cannot certify the pane controls", () => {
@@ -90,3 +109,38 @@ test("pane acceptance needs different modes with identical inputs and compiled f
 		expect(() => verifyPair(strict, other)).toThrow();
 	}
 });
+
+test.skipIf(process.platform !== "darwin")(
+	"PTY child keeps its terminal and inherits no files after a limit change",
+	() => {
+		const dir = mkdtempSync(join(tmpdir(), "yen-pty-"));
+		try {
+			const program = join(dir, "probe");
+			const source = join(import.meta.dir, "../yen-vt/Sources/YenVTPTY");
+			const build = spawnSync(
+				"/usr/bin/clang",
+				[
+					"-Wall",
+					"-Wextra",
+					"-Werror",
+					"-I",
+					join(source, "include"),
+					join(source, "yen_vt_pty.c"),
+					join(import.meta.dir, "735-vt-pty.c"),
+					"-o",
+					program,
+				],
+				{ encoding: "utf8" },
+			);
+			expect(build.status, build.stderr).toBe(0);
+			const result = spawnSync(program, [], {
+				encoding: "utf8",
+				timeout: 10000,
+			});
+			expect(result.status, result.stdout + result.stderr).toBe(0);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	},
+	30000,
+);

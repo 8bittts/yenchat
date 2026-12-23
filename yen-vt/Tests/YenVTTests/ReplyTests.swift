@@ -70,6 +70,32 @@ struct IdentityTests {
         #expect(try pane.screenText().contains("T=xterm-yen P=yen C=truecolor"))
     }
 
+    @Test func configuredTermMatchesTheChildAndCapabilityReply() throws {
+        var identity = Fixture.identity
+        identity.terminfoName = "xterm-256color"
+        let pane = try Fixture.pane(Fixture.command(#"print -r -- "$TERM""#), identity: identity)
+        defer { pane.close() }
+        #expect(pane.waitForOutputEnd(timeout: 10))
+        let term = try pane.screenText().trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(term == "xterm-256color")
+
+        let (got, query) = try replies("\\eP+q544e\\e\\\\", until: hex("\(esc)\\"), identity: identity)
+        defer { query.close() }
+        let encoded = hex("xterm-256color").uppercased()
+        #expect(got == hex("\(esc)P1+r544E=\(encoded)\(esc)\\"))
+    }
+
+    @Test func invalidTerminalNameCannotStartAChild() throws {
+        for name in ["", "xterm\u{0}-256color"] {
+            var identity = Fixture.identity
+            identity.terminfoName = name
+            #expect(throws: VTError.self) {
+                let pane = try Fixture.pane(Fixture.command("print started"), identity: identity)
+                pane.close()
+            }
+        }
+    }
+
     // Negative control: the library's own answers differ from the rows, so
     // a pane that skipped the identity callbacks fails the checks above.
     @Test func negativeControlLibraryDefaultsDiffer() throws {

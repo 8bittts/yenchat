@@ -84,6 +84,31 @@ struct FrameTests {
         #expect(frame.lines[0].cells[2].text == "e\u{301}")
     }
 
+    @Test func issue15462PreservesLongCellsWhenWideningWithoutReflow() throws {
+        let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 10, rows: 2)
+        defer { pane.close() }
+        // Ghostty's PageList regression writes the longest clusters before filling the gaps.
+        let lengths = [52, 64, 52, 64, 52, 64, 52, 64, 48]
+        let cells = lengths.map { "a" + String(repeating: "\u{301}", count: $0) }
+        var stream = "\(esc)[?7l"
+        for x in [1, 3, 5, 7, 0, 2, 4, 6, 8] {
+            stream += "\(esc)[1;\(x + 1)H" + cells[x]
+        }
+        pane.writeOutput(stream)
+        try #require(try !pane.mode(7))
+        for width in [10, 300] {
+            if width == 300 { try pane.resize(cols: 300, rows: 2) }
+            let frame = try pane.capture()
+            #expect(frame.cols == width)
+            try #require(frame.lines.count == 2)
+            try #require(frame.lines[0].cells.count == width)
+            for x in cells.indices {
+                #expect(frame.lines[0].cells[x].text.utf8.elementsEqual(cells[x].utf8))
+            }
+            #expect(frameMatchesScreen(frame, try pane.screenText()))
+        }
+    }
+
     // Row identity and dirty flags: an unchanged screen reuses every row;
     // a change rebuilds only the rows it touched.
     @Test func rowCacheFollowsDirtyRows() throws {
