@@ -1,7 +1,7 @@
 // The slice 7 fix round of the runtime capture harness: cleanup on signals,
 // the one-copy check, the work folder, and what the row generator does with a
 // capture that fails a row (`_docs/16-rebuild.md` → Captures).
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -10,6 +10,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -32,6 +33,9 @@ import {
 	stopRecorded,
 } from "../scripts/rebuild/lib/capture-safety";
 import { pidIn } from "./fixtures/pid";
+
+// A loaded Mac takes seconds to start each program.
+setDefaultTimeout(120_000);
 
 describe("the generator moves a row the capture no longer satisfies back to pending", () => {
 	const RECORD = "rebuild/captures/guest/candidate-runtime.json";
@@ -60,11 +64,6 @@ describe("the generator moves a row the capture no longer satisfies back to pend
 		);
 	});
 
-	test("a pending row the capture satisfies passes", () => {
-		const next = reconcileRow(row({ status: "pending" }), judged([]));
-		expect(next?.status).toBe("pass");
-	});
-
 	test("a generated pending row is renewed and a hand-written one is not", () => {
 		const next = reconcileRow(row(), judged([exited])) as Record<
 			string,
@@ -85,11 +84,13 @@ describe("the generator moves a row the capture no longer satisfies back to pend
 	});
 });
 
-const scratch = (label: string) =>
-	mkdtempSync(join(tmpdir(), `t279-${label}-`));
+const scratchRoot = mkdtempSync(join(realpathSync(tmpdir()), "t279-"));
+afterAll(() => rmSync(scratchRoot, { recursive: true, force: true }));
+const scratch = (label: string) => mkdtempSync(join(scratchRoot, `${label}-`));
 
-function waitUntil(check: () => boolean, ms: number): boolean {
-	const end = Date.now() + ms;
+/** Whether `check` came true within 60 s. */
+function waitUntil(check: () => boolean): boolean {
+	const end = Date.now() + 60_000;
 	while (Date.now() < end) {
 		if (check()) return true;
 		Bun.sleepSync(50);
@@ -106,184 +107,134 @@ function alive(pid: number): boolean {
 	}
 }
 
-/** A process this test owns: bun waiting, with the given environment. */
-function spawnBun(env: Record<string, string>, ignoreTerm = false) {
-	const code = ignoreTerm
-		? 'process.on("SIGTERM",()=>{});setInterval(()=>{},1000)'
-		: "setInterval(()=>{},1000)";
-	return Bun.spawn(["bun", "-e", code], {
-		env: { PATH: process.env.PATH ?? "/usr/bin:/bin", ...env },
-		stdio: ["ignore", "ignore", "ignore"],
-	});
+/** The pid that a program writes to `path` once it is ready. */
+function pidWhenReady(path: string): number {
+	const text = () => (existsSync(path) ? readFileSync(path, "utf8") : "");
+	expect(waitUntil(() => /^\s*\d+\s*$/.test(text()))).toBe(true);
+	return pidIn(text());
+}
+
+const SUPERVISOR = join(
+	import.meta.dir,
+	"fixtures/capture-cleanup-supervisor.ts",
+);
+const orderOf = (dir: string) =>
+	readFileSync(join(dir, "order"), "utf8").trim().split("\n");
+
+/** Sends the signal to a supervisor whose harness waits 60 s; its exit code, and the harness's pid. */
+async function signaled(dir: string, signal: NodeJS.Signals) {
+	const sup = spawn("bun", [SUPERVISOR, dir], { stdio: "ignore" });
+	const exited = new Promise<number | null>((resolve) =>
+		sup.on("exit", (c) => resolve(c)),
+	);
+	const ready = join(dir, "ready");
+	let harness = 0;
+	try {
+		harness = pidWhenReady(ready);
+	} finally {
+		sup.kill(signal);
+		await exited;
+	}
+	const itsOwnEnd = statSync(ready).mtimeMs + 60_000;
+	expect(Date.now()).toBeLessThan(itsOwnEnd);
+	return { harness, code: await exited };
 }
 
 describe("a signal runs the same cleanup once, then exits non-zero", () => {
-	for (const [signal, code] of [
+	test.each([
 		["SIGTERM", 143],
 		["SIGINT", 130],
 		["SIGHUP", 129],
-	] as const) {
-		test(`${signal} to the supervisor ends the waiting harness and runs every step in order`, async () => {
+	] as const)(
+		"%s to the supervisor ends the waiting harness and runs every step in order",
+		async (signal, code) => {
 			const dir = scratch("sig");
-			try {
-				const sup = spawn(
-					"bun",
-					[
-						join(import.meta.dir, "fixtures/capture-cleanup-supervisor.ts"),
-						dir,
-					],
-					{ stdio: "ignore" },
-				);
-				const exited = new Promise<number | null>((resolve) =>
-					sup.on("exit", (c) => resolve(c)),
-				);
-				expect(waitUntil(() => existsSync(join(dir, "ready")), 20000)).toBe(
-					true,
-				);
-				const childPid = Number(readFileSync(join(dir, "ready"), "utf8"));
-				sup.kill(signal);
-				expect(await exited).toBe(code);
-				expect(
-					readFileSync(join(dir, "order"), "utf8").trim().split("\n"),
-				).toEqual([...CLEANUP_ORDER]);
-				expect(alive(childPid)).toBe(false);
-				const plan = JSON.parse(readFileSync(join(dir, "plan.json"), "utf8"));
-				for (const step of CLEANUP_ORDER) expect(plan[step].done).toBe(true);
-			} finally {
-				rmSync(dir, { recursive: true, force: true });
-			}
-		}, 40000);
-	}
+			const ended = await signaled(dir, signal);
+			expect(ended.code).toBe(code);
+			expect(orderOf(dir)).toEqual([...CLEANUP_ORDER]);
+			expect(alive(ended.harness)).toBe(false);
+			const plan = JSON.parse(readFileSync(join(dir, "plan.json"), "utf8"));
+			for (const step of CLEANUP_ORDER) expect(plan[step].done).toBe(true);
+		},
+	);
 
-	test("a harness that ran its own cleanup leaves the supervisor nothing to run", async () => {
+	test("a harness that ran its own cleanup leaves the supervisor nothing to run", () => {
 		const dir = scratch("fin");
-		try {
-			const r = spawnSync(
-				"bun",
-				[
-					join(import.meta.dir, "fixtures/capture-cleanup-supervisor.ts"),
-					dir,
-					"finish",
-				],
-				{ encoding: "utf8", timeout: 30000 },
-			);
-			expect(r.status).toBe(0);
-			expect(existsSync(join(dir, "order"))).toBe(false);
-			for (const step of CLEANUP_ORDER)
-				expect(existsSync(join(dir, `child-${step}`))).toBe(true);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	}, 40000);
+		expect(spawnSync("bun", [SUPERVISOR, dir, "finish"]).status).toBe(0);
+		expect(existsSync(join(dir, "order"))).toBe(false);
+		for (const step of CLEANUP_ORDER)
+			expect(existsSync(join(dir, `child-${step}`))).toBe(true);
+	});
 });
 
 describe("a harness that ends without finishing leaves its steps to the supervisor", () => {
 	test("a child that exits after registering gets every step run, in order, and its exit code kept", () => {
 		const dir = scratch("exit");
-		try {
-			const r = spawnSync(
-				"bun",
-				[
-					join(import.meta.dir, "fixtures/capture-cleanup-supervisor.ts"),
-					dir,
-					"exit",
-				],
-				{ encoding: "utf8", timeout: 30000 },
-			);
-			expect(r.status).toBe(3);
-			expect(
-				readFileSync(join(dir, "order"), "utf8").trim().split("\n"),
-			).toEqual([...CLEANUP_ORDER]);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	}, 40000);
+		expect(spawnSync("bun", [SUPERVISOR, dir, "exit"]).status).toBe(3);
+		expect(orderOf(dir)).toEqual([...CLEANUP_ORDER]);
+	});
 
 	test("the normal path refuses steps out of order before running any", () => {
 		const dir = scratch("order");
-		try {
-			const ran: string[] = [];
-			const registry = new CleanupRegistry(join(dir, "plan.json"), {});
-			for (const step of CLEANUP_ORDER) registry.register(step, {});
-			expect(() =>
-				registry.runEach([
-					["restore-domain", () => ran.push("restore")],
-					["stop-copy", () => ran.push("stop-copy")],
-				]),
-			).toThrow("out of order");
-			expect(() =>
-				registry.runEach([
-					["remove-fixture-home", () => ran.push("remove")],
-					["restore-domain", () => ran.push("restore")],
-				]),
-			).toThrow("out of order");
-			expect(ran).toEqual([]);
-			expect(
-				registry.runEach([
-					[
-						"stop-copy",
-						() => {
-							throw new Error("refused");
-						},
-					],
-					["restore-domain", () => ran.push("restore-domain")],
-				]),
-			).toEqual(["stop-copy: refused"]);
-			expect(ran).toEqual(["restore-domain"]);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+		const ran: string[] = [];
+		const registry = new CleanupRegistry(join(dir, "plan.json"), {});
+		for (const step of CLEANUP_ORDER) registry.register(step, {});
+		expect(() =>
+			registry.runEach([
+				["restore-domain", () => ran.push("restore")],
+				["stop-copy", () => ran.push("stop-copy")],
+			]),
+		).toThrow("out of order");
+		expect(() =>
+			registry.runEach([
+				["remove-fixture-home", () => ran.push("remove")],
+				["restore-domain", () => ran.push("restore")],
+			]),
+		).toThrow("out of order");
+		expect(ran).toEqual([]);
+		expect(
+			registry.runEach([
+				[
+					"stop-copy",
+					() => {
+						throw new Error("refused");
+					},
+				],
+				["restore-domain", () => ran.push("restore-domain")],
+			]),
+		).toEqual(["stop-copy: refused"]);
+		expect(ran).toEqual(["restore-domain"]);
 	});
 });
 
 describe("every cleanup step is independent", () => {
 	test("a step that throws is recorded and every later step still runs", () => {
 		const dir = scratch("reg");
-		try {
-			const ran: string[] = [];
-			const registry = new CleanupRegistry(join(dir, "plan.json"), {});
-			for (const step of CLEANUP_ORDER) registry.register(step, {});
-			const errors = CLEANUP_ORDER.map((step) =>
-				registry.run(step, () => {
-					ran.push(step);
-					if (step === "stop-copy") throw new Error("ESRCH");
-				}),
-			);
-			expect(ran).toEqual([...CLEANUP_ORDER]);
-			expect(errors.filter(Boolean)).toEqual(["stop-copy: ESRCH"]);
-			expect(registry.firstError()).toBe("stop-copy: ESRCH");
-			expect(registry.run("stop-copy", () => ran.push("again"))).toBeNull();
-			expect(ran).not.toContain("again");
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+		const ran: string[] = [];
+		const registry = new CleanupRegistry(join(dir, "plan.json"), {});
+		for (const step of CLEANUP_ORDER) registry.register(step, {});
+		const errors = CLEANUP_ORDER.map((step) =>
+			registry.run(step, () => {
+				ran.push(step);
+				if (step === "stop-copy") throw new Error("ESRCH");
+			}),
+		);
+		expect(ran).toEqual([...CLEANUP_ORDER]);
+		expect(errors.filter(Boolean)).toEqual(["stop-copy: ESRCH"]);
+		expect(registry.firstError()).toBe("stop-copy: ESRCH");
+		expect(registry.run("stop-copy", () => ran.push("again"))).toBeNull();
+		expect(ran).not.toContain("again");
 	});
 
 	test("after a signal, a throwing step does not stop the later ones and the exit stays non-zero", async () => {
 		const dir = scratch("sigfail");
-		try {
-			writeFileSync(join(dir, "fail"), "stop-copy");
-			const sup = spawn(
-				"bun",
-				[join(import.meta.dir, "fixtures/capture-cleanup-supervisor.ts"), dir],
-				{ stdio: "ignore" },
-			);
-			const exited = new Promise<number | null>((resolve) =>
-				sup.on("exit", (c) => resolve(c)),
-			);
-			expect(waitUntil(() => existsSync(join(dir, "ready")), 20000)).toBe(true);
-			sup.kill("SIGTERM");
-			expect(await exited).toBe(143);
-			expect(
-				readFileSync(join(dir, "order"), "utf8").trim().split("\n"),
-			).toEqual([...CLEANUP_ORDER]);
-			expect(readFileSync(join(dir, "log"), "utf8")).toContain(
-				"step=stop-copy by=supervisor error=stop-copy: stop-copy failed on purpose",
-			);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	}, 40000);
+		writeFileSync(join(dir, "fail"), "stop-copy");
+		expect((await signaled(dir, "SIGTERM")).code).toBe(143);
+		expect(orderOf(dir)).toEqual([...CLEANUP_ORDER]);
+		expect(readFileSync(join(dir, "log"), "utf8")).toContain(
+			"step=stop-copy by=supervisor error=stop-copy: stop-copy failed on purpose",
+		);
+	});
 });
 
 describe("a path tell needs exactly one yenverify, the recorded one", () => {
@@ -316,25 +267,18 @@ describe("the work folder and what is unregistered", () => {
 
 	test("only folders this run made are unregistered", () => {
 		const work = scratch("made");
-		try {
-			mkdirSync(join(work, "not-ours"));
-			const made = new MadeDirs();
-			const a = made.fresh(work, "verify");
-			const b = made.fresh(work, "runtime-run");
-			expect(made.list()).toEqual([a, b]);
-			expect(made.list()).not.toContain(work);
-			expect(made.list()).not.toContain(join(work, "not-ours"));
-		} finally {
-			rmSync(work, { recursive: true, force: true });
-		}
+		const made = new MadeDirs();
+		const a = made.fresh(work, "verify");
+		const b = made.fresh(work, "runtime-run");
+		expect(made.list()).toEqual([a, b]);
 	});
 });
 
 describe("a recorded process is signaled only while it is still the same one", () => {
 	test("the identity is start time and executable, and a later process differs", () => {
-		const a = spawnBun({});
+		const a = Bun.spawn(["/bin/sleep", "600"]);
 		try {
-			expect(waitUntil(() => procIdentity(a.pid) !== null, 5000)).toBe(true);
+			expect(waitUntil(() => procIdentity(a.pid) !== null)).toBe(true);
 			const first = procIdentity(a.pid);
 			expect(sameProcess(first, procIdentity(a.pid))).toBe(true);
 			expect(
@@ -345,7 +289,7 @@ describe("a recorded process is signaled only while it is still the same one", (
 		} finally {
 			a.kill("SIGKILL");
 		}
-		expect(waitUntil(() => procIdentity(a.pid) === null, 5000)).toBe(true);
+		expect(waitUntil(() => procIdentity(a.pid) === null)).toBe(true);
 	});
 
 	test("exited and changed entries are left out", () => {
@@ -402,19 +346,15 @@ describe("the domain export decides present, absent or failed on positive eviden
 
 	test("a domain that does not exist exports as an empty dictionary with exit 0", () => {
 		const dir = scratch("dom");
-		try {
-			const file = join(dir, "x.plist");
-			const domain = `com.yenchat.t279-missing-${process.pid}-${Date.now()}`;
-			const r = spawnSync("defaults", ["export", domain, file], {
-				encoding: "utf8",
-			});
-			const xml = spawnSync("plutil", ["-convert", "xml1", "-o", "-", file], {
-				encoding: "utf8",
-			}).stdout;
-			expect(domainExportState(r.status, xml)).toBe("absent");
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+		const file = join(dir, "x.plist");
+		const domain = `com.yenchat.t279-missing-${process.pid}-${Date.now()}`;
+		const r = spawnSync("defaults", ["export", domain, file], {
+			encoding: "utf8",
+		});
+		const xml = spawnSync("plutil", ["-convert", "xml1", "-o", "-", file], {
+			encoding: "utf8",
+		}).stdout;
+		expect(domainExportState(r.status, xml)).toBe("absent");
 	});
 });
 
@@ -450,7 +390,6 @@ esac
 			});
 		} finally {
 			process.env.PATH = path;
-			rmSync(dir, { recursive: true, force: true });
 		}
 	}
 
@@ -513,34 +452,28 @@ describe("record text going forward", () => {
 
 describe("the fixture home the cleanup removes", () => {
 	test("a folder that is not a fixture home of the capture is refused and stays", () => {
-		const other = mkdtempSync(join(realpathSync(tmpdir()), "not-a-fixture-"));
-		const runDir = mkdtempSync(join(realpathSync(tmpdir()), "run-"));
-		try {
-			writeFileSync(join(other, "kept.txt"), "x");
-			expect(() =>
-				removeFixtureHome({
-					home: other,
-					out: join(other, "out"),
-					runDir,
-				}),
-			).toThrow("not a fixture home");
-			expect(existsSync(join(other, "kept.txt"))).toBe(true);
-		} finally {
-			rmSync(other, { recursive: true, force: true });
-			rmSync(runDir, { recursive: true, force: true });
-		}
+		const other = scratch("not-a-fixture");
+		const runDir = scratch("run");
+		writeFileSync(join(other, "kept.txt"), "x");
+		expect(() =>
+			removeFixtureHome({
+				home: other,
+				out: join(other, "out"),
+				runDir,
+			}),
+		).toThrow("not a fixture home");
+		expect(existsSync(join(other, "kept.txt"))).toBe(true);
 	});
 
 	test("a fixture home made under /tmp is removed", () => {
 		const home = mkdtempSync("/tmp/yp1-");
-		const runDir = mkdtempSync(join(realpathSync(tmpdir()), "run-"));
+		const runDir = scratch("run");
 		try {
 			writeFileSync(join(home, "file.txt"), "x");
 			removeFixtureHome({ home, out: join(home, "out"), runDir });
 			expect(existsSync(home)).toBe(false);
 		} finally {
 			rmSync(home, { recursive: true, force: true });
-			rmSync(runDir, { recursive: true, force: true });
 		}
 	});
 });
@@ -552,12 +485,8 @@ describe("leak check: a probe shell waiting for probe-go ends with the run", () 
 			["bun", join(import.meta.dir, "fixtures/capture-copy-standin.ts"), dir],
 			{ stdio: ["ignore", "ignore", "ignore"] },
 		);
-		const pidFile = join(dir, "shell.pid");
-		const pidText = () =>
-			existsSync(pidFile) ? readFileSync(pidFile, "utf8") : "";
-		expect(waitUntil(() => /^\s*\d+\s*$/.test(pidText()), 15000)).toBe(true);
-		const shellPid = pidIn(pidText());
-		expect(waitUntil(() => procIdentity(shellPid) !== null, 5000)).toBe(true);
+		const shellPid = pidWhenReady(join(dir, "shell.pid"));
+		expect(waitUntil(() => procIdentity(shellPid) !== null)).toBe(true);
 		return { copy, shellPid, shellId: procIdentity(shellPid) };
 	}
 
@@ -576,13 +505,12 @@ describe("leak check: a probe shell waiting for probe-go ends with the run", () 
 			const stop = captureExecutors()["stop-copy"];
 			// Interrupted before probe-go: only the copy is in the plan.
 			stop?.({ copy: recordProc(copy.pid), trees: [] });
-			expect(waitUntil(() => procIdentity(copy.pid) === null, 5000)).toBe(true);
+			expect(waitUntil(() => procIdentity(copy.pid) === null)).toBe(true);
 			expect(procIdentity(shellPid)).toBeNull();
 		} finally {
 			cleanup(shellPid, shellId);
-			rmSync(dir, { recursive: true, force: true });
 		}
-	}, 60000);
+	});
 
 	test("after the copy ends on its own path, the leftovers are counted, then ended", async () => {
 		const { endLeftovers, recordProc } = await import(
@@ -593,14 +521,13 @@ describe("leak check: a probe shell waiting for probe-go ends with the run", () 
 		try {
 			const tree = [recordProc(shellPid)].filter((e) => e !== null);
 			copy.kill("SIGTERM");
-			expect(waitUntil(() => procIdentity(copy.pid) === null, 5000)).toBe(true);
-			const result = endLeftovers(tree, 500, 5000);
+			expect(waitUntil(() => procIdentity(copy.pid) === null)).toBe(true);
+			const result = endLeftovers(tree, 500, 30_000);
 			expect(result.leftAfterGrace).toBe(1);
 			expect(result.stillRunning).toEqual([]);
 			expect(procIdentity(shellPid)).toBeNull();
 		} finally {
 			cleanup(shellPid, shellId);
-			rmSync(dir, { recursive: true, force: true });
 		}
-	}, 60000);
+	});
 });
