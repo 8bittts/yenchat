@@ -210,25 +210,59 @@ test.each([
 	expect(r.status).toBe(fault ? 1 : 0);
 });
 
-test("the security gates of 05-detect-failures.sh refuse to run downgraded", () => {
-	const gate = (env: Record<string, string>) =>
-		run(["/bin/bash", "scripts/05-detect-failures.sh"], {
+describe("05-detect-failures.sh", () => {
+	const gate = (env: Record<string, string>, ...args: string[]) =>
+		run(["/bin/bash", "scripts/05-detect-failures.sh", ...args], {
 			cwd: repoRoot,
 			env: { YEN_ALLOW_GATE_DOWNGRADE: "", ...env },
 		});
-	const modes = [
-		"YEN_ARTIFACT_URL_SCAN_GATE_MODE",
-		"YEN_FINGERPRINT_GATE_MODE",
-		"YEN_DMG_LAYOUT_GATE_MODE",
-	];
-	const down = gate(Object.fromEntries(modes.map((m) => [m, "report"])));
-	expect(down.status).not.toBe(0);
-	for (const mode of modes)
-		expect(down.out).toContain(
-			`Security gate ${mode}=report is not 'enforce'. Refusing to run downgraded.`,
+
+	test("does not run with a security gate downgraded", () => {
+		const modes = [
+			"YEN_ARTIFACT_URL_SCAN_GATE_MODE",
+			"YEN_FINGERPRINT_GATE_MODE",
+			"YEN_DMG_LAYOUT_GATE_MODE",
+		];
+		const { out, status } = gate(
+			Object.fromEntries(modes.map((mode) => [mode, "report"])),
 		);
-	// The checkout holds no built app, so the control is the message.
-	expect(gate({}).out).not.toContain("Refusing to run downgraded");
+		for (const mode of modes)
+			expect(out).toContain(
+				`Security gate ${mode}=report is not 'enforce'. Refusing to run downgraded.`,
+			);
+		expect(status).not.toBe(0);
+	});
+
+	test("refuses an app with an Intel part or for an older macOS", () => {
+		put("YEN.app/Contents/Info.plist", '<plist version="1.0"><dict/></plist>');
+		put("YEN.app/Contents/MacOS/yen", "");
+		put("yen.c", "int main(void) { return 0; }\n");
+		const targets = ["arm64", "x86_64"].flatMap((arch) => ["-arch", arch]);
+		const built = run([
+			"clang",
+			...targets,
+			"-mmacosx-version-min=26.0",
+			"-o",
+			"YEN.app/Contents/MacOS/yen",
+			"yen.c",
+		]);
+		expect(built).toEqual({ out: "", status: 0 });
+		const { out, status } = gate(
+			{},
+			"--app",
+			at("YEN.app"),
+			"--commit",
+			"HEAD",
+		);
+		expect(out).not.toContain("Refusing to run downgraded");
+		expect(out).toContain(
+			"Bundle architecture: Mach-O file is not arm64-only: Contents/MacOS/yen",
+		);
+		expect(out).toContain(
+			"Packaged executable architecture, platform, or macOS deployment target is invalid",
+		);
+		expect(status).not.toBe(0);
+	});
 });
 
 test("the check of the staged release names each file that is missing", () => {
