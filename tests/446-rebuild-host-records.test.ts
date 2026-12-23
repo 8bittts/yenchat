@@ -1,11 +1,19 @@
 // The rules the host's records rest on (`_docs/16-rebuild.md`): the signature
-// comparison, the matrix rows of the terminal engine, the stamp of a host
-// build, and the files of a synchronized group.
-// Offline: no build, no network, and no bundle is read.
+// comparison, the matrix rows of the terminal engine and the stamp of a host
+// build. Offline: no build, no network, and no bundle is read.
 
-import { afterAll, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import {
 	type CodeItem,
 	codeItems,
@@ -22,13 +30,11 @@ import {
 	VERSION_FILE,
 } from "../scripts/rebuild/lib/host-inputs";
 import { type MatrixRow, vtReason } from "../scripts/rebuild/lib/matrix-rows";
+import { MODEL_FILE, OVERLAYS } from "../scripts/rebuild/lib/tracked-host";
+
+setDefaultTimeout(60_000);
 
 const root = join(import.meta.dir, "..");
-
-const temps: string[] = [];
-afterAll(() => {
-	for (const t of temps) rmSync(t, { recursive: true, force: true });
-});
 
 describe("signature comparison", () => {
 	const item = (path: string, over: Partial<CodeItem> = {}): CodeItem => ({
@@ -128,25 +134,23 @@ describe("signature comparison", () => {
 	});
 });
 
-describe("matrix rows and the VT backend", () => {
-	const row = (id: string, over: Partial<MatrixRow> = {}): MatrixRow => ({
-		id,
-		check: "automated",
-		reference_evidence: null,
-		...over,
-	});
+const row = (id: string, over: Partial<MatrixRow> = {}): MatrixRow => ({
+	id,
+	check: "automated",
+	reference_evidence: null,
+	...over,
+});
 
-	test("engine-produced rows depend on the VT backend and app rows do not", () => {
-		expect(
-			vtReason("ghostty-baseline", row("GFB-a", { surface: "theme" })),
-		).not.toBeNull();
-		expect(
-			vtReason("ghostty-baseline", row("GFB-b", { surface: "menu" })),
-		).toBeNull();
-		expect(vtReason("entry-identity", row("EID-xtversion"))).not.toBeNull();
-		expect(vtReason("entry-identity", row("EID-yen-bin-dir"))).toBeNull();
-		expect(vtReason("entry-sessions", row("ESS-x"))).toBeNull();
-	});
+test("engine-produced rows depend on the VT backend and app rows do not", () => {
+	expect(
+		vtReason("ghostty-baseline", row("GFB-a", { surface: "theme" })),
+	).not.toBeNull();
+	expect(
+		vtReason("ghostty-baseline", row("GFB-b", { surface: "menu" })),
+	).toBeNull();
+	expect(vtReason("entry-identity", row("EID-xtversion"))).not.toBeNull();
+	expect(vtReason("entry-identity", row("EID-yen-bin-dir"))).toBeNull();
+	expect(vtReason("entry-sessions", row("ESS-x"))).toBeNull();
 });
 
 describe("a build's stamp proves only the tree it was built from", () => {
@@ -174,10 +178,34 @@ describe("a build's stamp proves only the tree it was built from", () => {
 		expect(inputsDigest([["x/a.swift", "1"]]).sha256).not.toBe(base.sha256);
 	});
 
-	test("this tree's host inputs are its tracked host files", () => {
-		const now = hostInputs(root);
-		expect(now.files).toBeGreaterThan(500);
-		expect(hostInputs(root)).toEqual(now);
+	test("the stamp follows the tracked files the host build reads, and no other file", () => {
+		expect(hostInputs(root).files).toBeGreaterThan(500);
+		const tree = realpathSync(mkdtempSync(join(tmpdir(), "yen-host-inputs-")));
+		const put = (path: string, text: string) => {
+			mkdirSync(dirname(join(tree, path)), { recursive: true });
+			writeFileSync(join(tree, path), text);
+		};
+		const git = (...args: string[]) =>
+			expect(spawnSync("git", args, { cwd: tree }).status).toBe(0);
+		try {
+			put(MODEL_FILE, readFileSync(join(root, MODEL_FILE), "utf8"));
+			put("yen-app/a.swift", "1\n");
+			put(`${OVERLAYS}/b.swift`, "2\n");
+			put("app/page.tsx", "3\n");
+			git("init", "-q");
+			git("add", "-A");
+			const before = hostInputs(tree);
+			expect(before.files).toBe(2);
+			put("yen-app/untracked.swift", "4\n");
+			put("app/page.tsx", "5\n");
+			expect(hostInputs(tree)).toEqual(before);
+			put(`${OVERLAYS}/b.swift`, "6\n");
+			expect(hostInputs(tree).sha256).not.toBe(before.sha256);
+			git("read-tree", "--empty");
+			expect(() => hostInputs(tree)).toThrow("no tracked host input");
+		} finally {
+			rmSync(tree, { recursive: true, force: true });
+		}
 	});
 
 	test("the archive digest and the release day that packaging writes into version.json are no host input", () => {
@@ -216,7 +244,7 @@ describe("a build's stamp proves only the tree it was built from", () => {
 			join(root, "scripts/rebuild/86-candidate-root.ts"),
 			"utf8",
 		);
-		const check = build.indexOf("packagedFindings(\n");
+		const check = build.indexOf("packagedFindings(");
 		expect(check).toBeGreaterThan(0);
 		expect(check).toBeLessThan(build.indexOf("= prepare();"));
 	});
