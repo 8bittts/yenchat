@@ -195,7 +195,7 @@ let quiet = own > 0 ? min(least, Date().timeIntervalSince1970 - own - 1) : least
 if idle() < quiet { stop(4, "the operator is back: idle for \(Int(idle())) s") }
 // A Mac under heavy load can answer "no" once for a permission that is there.
 var trusted = AXIsProcessTrusted()
-for _ in 0..<10 where !trusted {
+for _ in 0..<50 where !trusted {
     usleep(200_000)
     trusted = AXIsProcessTrusted()
 }

@@ -549,15 +549,26 @@ async function paneStyle(notes: Notes, copy: Copy): Promise<void> {
 	const at = (row: number, column: number) => `\\033[${row};${column}HTEST`;
 	const end = (columns ?? 0) - 3;
 	const cells = [at(1, 1), at(1, end), at(rows ?? 0, 1), at(rows ?? 0, end)];
+	// The shell holds the labels until the picture is read, however slow the Mac is.
+	const drawn = join(copy.home, "out/corners-drawn");
+	const seen = join(copy.home, "out/corners-seen");
 	copy.type(
 		right,
-		`printf '\\033[2J\\033[?25l\\033[30;46m${cells.join("")}\\033[0m'; sleep 4`,
+		`printf '\\033[2J\\033[?25l\\033[30;46m${cells.join("")}\\033[0m'; : > ${drawn}; until [ -e ${seen} ]; do sleep 0.2; done`,
 	);
-	await pause(1200);
-	const found = python(
-		"32-check-pane-clearance.py",
-		shoot(copy, "corners").png,
+	await waitFor(() => existsSync(drawn), 10000, 150);
+	const look = () =>
+		python("32-check-pane-clearance.py", shoot(copy, "corners").png);
+	let found = "";
+	await waitFor(
+		() => {
+			found = look();
+			return !found.includes("Missing corner label");
+		},
+		10000,
+		600,
 	);
+	writeFileSync(seen, "");
 	const clear = found.match(/clearance: \d+ pixels/g)?.length ?? 0;
 	notes.see("style.corners", clear > 0 ? `${clear} corners clear` : found);
 	await copy.close();
