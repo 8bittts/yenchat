@@ -982,6 +982,7 @@
 	color: var(--ph-muted);
 }
 .ph-splits {
+	--ph-outline-width: 2px;
 	--ph-splits-pad: 12px;
 	--ph-splits-gap: 10px;
 	display: grid;
@@ -1004,8 +1005,8 @@
 	color: var(--ph-text);
 }
 .ph-pane[aria-pressed="true"] {
-	outline: 2px solid var(--ph-green);
-	outline-offset: -2px;
+	outline: var(--ph-outline-width) solid var(--ph-green);
+	outline-offset: calc(-1 * var(--ph-outline-width));
 }
 /* A slot holds one pane and the effects drawn over its outline. */
 .ph-pane-slot {
@@ -1036,14 +1037,17 @@
 		color-mix(in srgb, var(--ph-aura, #a2ffad) 44%, transparent);
 	pointer-events: none;
 }
-/* The spark runs on the outline itself: a two-pixel stroke inside the pane
-   edge. Its strokes share one head. The app's tail is 7% of the outline and
-   fades evenly from the head, so six stacked tail strokes of falling length
-   build that fade, and a wider stroke glows around the head. White has too
+/* The spark runs on the outline itself, at the outline's width. Its strokes
+   share one head and lap an outline that is 100 long. The app's tail is 7% of
+   the outline and fades evenly from the head; its round glow is 5 times the
+   outline's width, never under 8px, trails the tip by about 3px, and fades from
+   55% at its center to nothing, so 4 stacked strokes build it. White has too
    little contrast on the pale green outline, so the spark takes the app's
-   fallback: the outline color deepened 65% toward black. Reduced motion
-   leaves it hidden, as the app does. */
+   fallback: the outline color deepened 65% toward black. Reduced motion leaves
+   it hidden, as the app does. */
 .ph-spark {
+	--ph-spark-glow: max(5 * var(--ph-outline-width), 8px);
+	--ph-spark-lag: 0px;
 	display: none;
 	position: absolute;
 	inset: 0;
@@ -1051,51 +1055,37 @@
 	height: 100%;
 	overflow: visible;
 	pointer-events: none;
-}
-.ph-spark rect {
-	x: 1px;
-	y: 1px;
-	width: calc(100% - 2px);
-	height: calc(100% - 2px);
-	rx: 6px;
 	fill: none;
 	stroke: color-mix(in srgb, var(--ph-green) 35%, black);
-	stroke-width: 2px;
-	stroke-dasharray: var(--ph-spark-length) 100px;
-	stroke-dashoffset: var(--ph-spark-length);
+	stroke-width: var(--ph-outline-width);
+}
+.ph-spark rect {
+	x: calc(var(--ph-outline-width) / 2);
+	y: calc(var(--ph-outline-width) / 2);
+	width: calc(100% - var(--ph-outline-width));
+	height: calc(100% - var(--ph-outline-width));
+	rx: calc(7px - var(--ph-outline-width) / 2);
 }
 .ph-spark-glow {
-	--ph-spark-length: 0.01px;
-	stroke-width: 10px;
+	--ph-spark-lag: 0.5px;
+	stroke-dasharray: 0.01px 99.99px;
 	stroke-linecap: round;
-	stroke-opacity: 0.55;
 }
-.ph-spark-tail-1 {
-	--ph-spark-length: 7px;
-	stroke-opacity: 0.25;
+.ph-spark-glow-1 {
+	stroke-width: var(--ph-spark-glow);
+	stroke-opacity: 0.07;
 }
-.ph-spark-tail-2 {
-	--ph-spark-length: 5.83px;
-	stroke-opacity: 0.25;
+.ph-spark-glow-2 {
+	stroke-width: calc(0.75 * var(--ph-spark-glow));
+	stroke-opacity: 0.15;
 }
-.ph-spark-tail-3 {
-	--ph-spark-length: 4.67px;
-	stroke-opacity: 0.25;
+.ph-spark-glow-3 {
+	stroke-width: calc(0.5 * var(--ph-spark-glow));
+	stroke-opacity: 0.17;
 }
-.ph-spark-tail-4 {
-	--ph-spark-length: 3.5px;
-	stroke-opacity: 0.25;
-}
-.ph-spark-tail-5 {
-	--ph-spark-length: 2.33px;
-	stroke-opacity: 0.25;
-}
-.ph-spark-tail-6 {
-	--ph-spark-length: 1.17px;
-	stroke-opacity: 0.25;
-}
-.ph-spark-head {
-	--ph-spark-length: 1.5px;
+.ph-spark-glow-4 {
+	stroke-width: calc(0.25 * var(--ph-spark-glow));
+	stroke-opacity: 0.21;
 }
 .ph-pane-title {
 	display: flex;
@@ -1172,6 +1162,11 @@
 }
 .ph-splits-compact .ph-spark rect {
 	rx: 0;
+}
+/* Safari does not join a dash where the outline closes. Square ends fill that
+   corner; a rounded pane closes on its straight top edge. */
+.ph-splits-compact .ph-spark-tail {
+	stroke-linecap: square;
 }
 .ph-splits .ph-pane:focus-visible {
 	outline: 3px dashed white;
@@ -1298,19 +1293,11 @@
 	--ph-aura: #b69cff;
 }
 /* Weight: the app's Thin, Regular and Thick strokes. */
-.ph-splits[data-weight="thin"] .ph-pane[aria-pressed="true"] {
-	outline-width: 1px;
-	outline-offset: -1px;
+.ph-splits[data-weight="thin"] {
+	--ph-outline-width: 1px;
 }
-.ph-splits[data-weight="thick"] .ph-pane[aria-pressed="true"] {
-	outline-width: 3px;
-	outline-offset: -3px;
-}
-.ph-splits[data-weight="thin"] .ph-spark rect {
-	stroke-width: 1px;
-}
-.ph-splits[data-weight="thick"] .ph-spark rect {
-	stroke-width: 3px;
+.ph-splits[data-weight="thick"] {
+	--ph-outline-width: 3px;
 }
 .ph-guide {
 	background: var(--ph-paper);
@@ -1667,8 +1654,11 @@ details[open] > summary .ph-disclosure:after {
 	}
 }
 @keyframes ph-spark {
+	from {
+		stroke-dashoffset: calc(100px + var(--ph-spark-lag));
+	}
 	to {
-		stroke-dashoffset: calc(var(--ph-spark-length) - 100px);
+		stroke-dashoffset: var(--ph-spark-lag);
 	}
 }
 @keyframes ph-warmup {

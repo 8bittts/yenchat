@@ -195,6 +195,7 @@ Policy and journal indexes use native disclosures and fragment links that work b
 
 The homepage uses a fixed dark surround for the phosphor monitor and terminal previews.
 The split preview (`SplitDemo` in `components/home/workspace-demos.tsx`) draws the app's Spark and Aura on its focused pane: stacked SVG strokes that share one head, and a pulsing glow.
+The outline, the spark and the spark's glow take their size from `--ph-outline-width`, which the Weight setting changes; each stroke's dash pattern is 100 long, the length of the outline, so the tail turns the corner where the outline closes.
 The glow's outer half sits on the pane slot and its inner half under the outline, so an aura color never tints the outline, as in the app.
 Both animations sit inside the `prefers-reduced-motion: no-preference` block, so reduced motion hides the spark and holds the glow, as the app does.
 The spark follows the app's color rule: white has too little contrast on the pale green outline, so it uses the outline color deepened toward black.
