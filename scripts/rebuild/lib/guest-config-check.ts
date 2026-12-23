@@ -2,8 +2,7 @@
 // guest). A finding is a run that proves nothing (another bundle, another
 // plan, a missing result) or a broken rule of the product: a reader that
 // dies, a bad line that is not named, a good line that is lost, a launch that
-// crashes or opens no pane, a user's line that a launch changes. `NO_PANE`
-// holds the one exception.
+// crashes or opens no pane, a user's line that a launch changes.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

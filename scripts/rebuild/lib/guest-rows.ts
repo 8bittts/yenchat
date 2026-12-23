@@ -161,8 +161,11 @@ export function readRowFacts(root: string): RowFacts {
 	const at = recordCommit(root, Object.keys(ROW_RUNS).map(recordPath));
 	const read = (path: string) =>
 		at ? fileAt(root, at, path) : readFileSync(join(root, path));
+	// A source that is newer than the records ends them; it does not stop the check.
+	const digest = (text: string | Buffer | undefined) =>
+		text === undefined ? "absent" : sha256(text);
 	const digests = (paths: string[]) =>
-		Object.fromEntries(paths.map((path) => [path, sha256(read(path))]));
+		Object.fromEntries(paths.map((path) => [path, digest(read(path))]));
 	return {
 		image_sha256: readGatesRecord(root)?.image_sha256 ?? "",
 		sources: {

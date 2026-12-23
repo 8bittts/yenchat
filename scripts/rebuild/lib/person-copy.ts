@@ -947,7 +947,9 @@ export class Copy implements Host {
 		child.stdout.on("data", (d) => {
 			text += String(d);
 		});
-		await waitFor(() => text.includes("ready"), 4000);
+		// The tool asks macOS for up to 20 s; what happens before it listens is lost.
+		if (!(await waitFor(() => text.includes("ready"), 30_000)))
+			throw new Error("the tool did not listen for announcements");
 		await act();
 		await waitFor(() => child.exitCode !== null, seconds * 1000 + 3000);
 		return JSON.parse(text.split("\n")[1] || "[]") as string[];

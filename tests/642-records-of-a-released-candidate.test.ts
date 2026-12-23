@@ -173,7 +173,7 @@ describe("after the release", () => {
 
 describe("the sources that a guest record names", () => {
 	/** The app's file as the judge of a record reads it: at the record's commit, or in this tree. */
-	const source = (root: string): string => {
+	const source = (root: string): string | undefined => {
 		const at = recordCommit(root, [ROWS]);
 		return at ? fileAt(root, at, APP) : readFileSync(join(root, APP), "utf8");
 	};
@@ -200,6 +200,14 @@ describe("the sources that a guest record names", () => {
 		c.commit({ [APP]: "app 2\n", [ROWS]: '{"again":1}' });
 		c.commit({ [APP]: "app 3\n" });
 		expect(source(c.root)).toBe("app 2\n");
+	});
+
+	test("name no file that is newer than the record", () => {
+		const c = candidate();
+		const at = c.commit({ [ROWS]: "{}" });
+		c.commit({ "yen-app/New.swift": "new\n" });
+		expect(fileAt(c.root, at, "yen-app/New.swift")).toBeUndefined();
+		expect(fileAt(c.root, at, APP)).toBe("app 1\n");
 	});
 
 	test("are those of this tree while there is no record", () => {

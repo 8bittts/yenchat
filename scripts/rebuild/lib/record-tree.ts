@@ -65,9 +65,15 @@ export function recordCommit(
 	return git(root, ["log", "-1", "--format=%H", "--", ...records]) || undefined;
 }
 
-/** A file of the tree at a commit. */
-export const fileAt = (root: string, commit: string, path: string): string =>
-	git(root, ["show", `${commit}:${path}`], false);
+/** A file of the tree at a commit, or undefined when that tree has none. */
+export const fileAt = (
+	root: string,
+	commit: string,
+	path: string,
+): string | undefined =>
+	git(root, ["ls-tree", "--name-only", commit, "--", path])
+		? git(root, ["show", `${commit}:${path}`], false)
+		: undefined;
 
 /**
  * The tree to judge these record files in. It is `root` itself until a commit
