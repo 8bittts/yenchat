@@ -118,6 +118,9 @@ class TerminalWindow: NSWindow {
             self.title = title
         }
 
+        // AppKit takes a window without a title bar into full screen only when it asks.
+        collectionBehavior.insert(.fullScreenPrimary)
+
         // If window decorations are disabled, remove our title
         if !config.windowDecorations { styleMask.remove(.titled) }
 

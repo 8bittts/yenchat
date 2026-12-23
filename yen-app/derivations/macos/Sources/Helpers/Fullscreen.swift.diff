@@ -11,30 +11,24 @@
 +            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.enter while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
 +            return
 +        }
-@@ -108,0 +113,2 @@
-+        window.yenNativeFullscreenTransitionPhase = .entering
-+
-@@ -117,0 +124,4 @@
+@@ -117,0 +122,4 @@
 +        guard !window.yenIsNativeFullscreenTransitioning else {
 +            YEN.logger.debug("fullscreen: ignoring NativeFullscreen.exit while phase=\(self.window.yenNativeFullscreenTransitionPhase.rawValue)")
 +            return
 +        }
-@@ -122,0 +133,2 @@
-+        window.yenNativeFullscreenTransitionPhase = .exiting
-+
-@@ -198 +210 @@
+@@ -198 +206 @@
 -        // lose it (see: https://github.com/ghostty-org/ghostty/issues/6999).
 +        // lose it (see: https://github.com/yen-org/yen/issues/6999).
-@@ -236 +248 @@
+@@ -236 +244 @@
 -        // https://github.com/ghostty-org/ghostty/issues/1996
 +        // https://github.com/yen-org/yen/issues/1996
-@@ -270 +281,0 @@
+@@ -270 +277,0 @@
 -        window.setFrame(window.frameRect(forContentRect: savedState.contentFrame), display: true)
-@@ -289,0 +301,3 @@
+@@ -289,0 +297,3 @@
 +        // The accessories and the toolbar change the frame, so it comes after them.
 +        window.setFrame(YENGeometryClamp.reachable(savedState.frame), display: true)
 +
-@@ -323,0 +338,11 @@
+@@ -323,0 +334,11 @@
 +    /// Fill the display again after it changed, or leave when it is gone.
 +    func refill() {
 +        guard let savedState else { return }
@@ -46,19 +40,19 @@
 +        window.setFrame(fullscreenFrame(screen), display: true)
 +    }
 +
-@@ -340 +365 @@
+@@ -340 +361 @@
 -            // if a bug is reported to Ghostty we can just advise the user to
 +            // if a bug is reported to YEN we can just advise the user to
-@@ -396 +421 @@
+@@ -396 +417 @@
 -        let contentFrame: NSRect
 +        let frame: NSRect
-@@ -405 +430 @@
+@@ -405 +426 @@
 -            guard let contentView = window.contentView else { return nil }
 +            guard window.contentView != nil else { return nil }
-@@ -410 +435 @@
+@@ -410 +431 @@
 -            self.contentFrame = window.convertToScreen(contentView.frame)
 +            self.frame = window.frame
-@@ -456,2 +481,2 @@
+@@ -456,2 +477,2 @@
 -    static let fullscreenDidEnter = Notification.Name("com.mitchellh.fullscreenDidEnter")
 -    static let fullscreenDidExit = Notification.Name("com.mitchellh.fullscreenDidExit")
 +    static let fullscreenDidEnter = Notification.Name("com.yenchat.fullscreenDidEnter")

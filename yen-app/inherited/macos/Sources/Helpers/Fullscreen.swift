@@ -110,8 +110,6 @@ class NativeFullscreen: FullscreenBase, FullscreenStyle {
         // We get rid of the separator while in fullscreen to prevent this.
         window.titlebarSeparatorStyle = .none
 
-        window.yenNativeFullscreenTransitionPhase = .entering
-
         // Enter fullscreen
         window.toggleFullScreen(self)
 
@@ -129,8 +127,6 @@ class NativeFullscreen: FullscreenBase, FullscreenStyle {
 
         // Restore titlebar separator style. See enter for explanation.
         window.titlebarSeparatorStyle = .automatic
-
-        window.yenNativeFullscreenTransitionPhase = .exiting
 
         window.toggleFullScreen(nil)
 
