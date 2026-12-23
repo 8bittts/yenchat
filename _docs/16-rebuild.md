@@ -10,6 +10,77 @@ The tracked host is the app's Xcode project as tracked files, and every release 
 `scripts/lib/host-app.sh` names the project and the built app, and holds the engine and host build steps that the release and the candidate root share.
 The host takes only the engine library, its header and `zig-out/share` from the mirror that `yen-terminal/prepare-engine.sh` prepares.
 
+### Terminal backend
+
+`2.000` moves from Ghostty's internal engine to the public [`libghostty-vt`](https://lib.ghostty.org/vt/index.html); [todos.md](todos.md#phases) holds the phases and their proofs.
+Until phase 9 the app links the internal engine as this guide describes, and that app is the fallback.
+
+**What each side owns.**
+The library gives the terminal state, the render state with its damage, key and mouse encoding, selection, search, snapshots and the answers to queries.
+macOS gives CoreText, Metal, `NSTextInputClient`, the pasteboard and the PTY calls.
+YEN writes the renderer, the font fallback, the configuration reader, the key bindings, the process code and the executable's `+actions`.
+
+**The library works on YEN's streams.**
+Release 1.1.0 replays 39 streams at 10 chunkings with no crash, and 38 of them leave the state of the 1.313 engine.
+The one difference is a new answer to the query `ESC[?13n`.
+All 672 key cases are equal, and 1.0.2, the control, crashes at all 10 chunkings of one stream.
+The replay says nothing about fonts, drawing, input methods, accessibility, the PTY, speed or memory.
+Its harness is at commit `8ba80871`.
+
+**The renderer is YEN's own: Metal with a glyph atlas, and CoreText to shape and rasterize.**
+No maintained library draws the public render state, and Ghostty's own renderer imports the internals that this change leaves.
+A renderer on CoreGraphics layers redraws the whole pane on the main actor, so it stays a test aid.
+The largest open projects that draw this API need about 9,700 lines for ligatures and images; a design that passes that size stops for a review.
+To be as fast as Ghostty the renderer does these things:
+
+- It holds the terminal lock only for `ghostty_render_state_begin_update()`.
+- It redraws only dirty rows, and keys the shaped-text cache on row identity.
+- It draws on its own thread, and never waits for a drawable.
+- It stops the display link when nothing changes, and honors a render hold with a timeout.
+
+**The seam.**
+Every pane of the app passes one creation call, `yen_surface_new` in `SurfaceView_AppKit.swift`, so that call chooses the backend and each pane can use either one.
+`YEN.Surface` becomes the interface with 2 implementations, and `YEN.App.action` splits into reading an engine event and applying a typed one.
+Until phase 4 a direct pane has only the menu's shortcuts, because the engine finds a binding and encodes the key in one call.
+Two libraries in one process are for Debug builds only; a candidate always links one.
+
+**Rules for the library.**
+
+- Serialize every call on one terminal, because the library creates no threads and does not detect a concurrent call, and check every `GhosttyResult`.
+- Register the PTY write callback first, then one callback or a recorded off decision for every effect, because an unregistered query gets no answer.
+- A callback runs inside the write call: never write to the same terminal from one, never block the thread that draws, copy borrowed data, and move UI work to the main actor.
+- Set the version, device-attribute and terminfo answers to those of the `entry-identity` rows, because the library's defaults differ.
+- Sync the key and mouse encoders from the terminal before each encode, and set the option-as-alt option again after every sync.
+- Set the scrollback limits, because the default keeps about 1 page, and install the PNG decoder once before another thread uses the library.
+- Pin one release for the app and `zmx` in one file, with its signature and digests, and compare the header version with the linked version at start.
+
+**Sessions.**
+`zmx` builds from the same signed source release, as a Zig module, because 3 of its 18 needs have no C function.
+The app and a running session never need equal versions: the app starts the `zmx` copy that created the session, and that copy sends VT text.
+Never pass the library's snapshot bytes between `zmx` and the app, because the format has no compatibility promise.
+Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 15464: a clean end of one session is better than undefined behavior.
+
+**Known gaps of 1.1.0.**
+
+| Gap | Effect on YEN |
+|-----|---------------|
+| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The question holds that pane's stream, so only the reading thread may wait and the last frame stays on screen |
+| Links are only OSC 8 links | YEN finds plain web addresses itself |
+| Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
+| A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
+| Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for removing the engine |
+
+**What the outside checks need.**
+53 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
+The new backend must keep what they read: the AppleScript dictionary, `YEN_SURFACE_ID`, a pane's Accessibility role, help text, value and selection, the menu names, the bundle layout, `YEN_CONFIG_PATH`, `+show-config` and `+validate-config`.
+
+**Other projects.**
+[awesome-libghostty](https://github.com/Uzaaft/awesome-libghostty) lists projects to read as the API evolves.
+[Ghostling](https://github.com/ghostty-org/ghostling) is the smallest example.
+[gtkghostty](https://github.com/mfat/gtkghostty) shows input methods and accessibility.
+[TildaZ](https://github.com/ensky0/tildaz) measures its GPU drawing in detail, but its license is AGPL: read its findings and copy no code.
+Code taken from an MIT project needs its notice in `yen-terminal/customizations/notices/`.
+
 ### Host layout
 
 | Path | Content | Written by |

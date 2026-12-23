@@ -35,6 +35,7 @@ Dates are the evidence in this doc; the owner docs carry none.
 - 2026-12-21: the operator decides that `2.000` is a reset with no continuity for `1.313` users beyond a working update.
 - 2026-12-21: the operator asks for one view per task: a permission is asked for in the Settings pane that owns the feature, not in a window of its own, followed by a full design review of the trimmed app.
 - 2026-12-22: the operator decides that YEN never writes to the user's Claude Code status line script; Claude's limits come only from Claude Code's own usage answer.
+- 2026-12-23: the operator puts the direct `libghostty-vt` backend into `2.000`, and `2.000` waits for it.
 
 ## Remote session validation
 
@@ -85,9 +86,13 @@ Dates are the evidence in this doc; the owner docs carry none.
   A removed command is an unknown command, and the app never reads, writes or deletes the state 1.313 wrote for these features.
 - **`2.000` is a reset.** YEN is built and judged as an app made from the ground up: the trimmest, lightest and fastest complete terminal on libghostty.
   A `1.313` user can update to `2.000` and the app runs; nothing else carries over by promise, so the app holds no migration code, compatibility path or stub for an earlier version, and may reset state an earlier version left (Timeline, 2026-12-21).
+- **YEN builds on the public `libghostty-vt`, not on Ghostty's internal engine.** `2.000` links the signed release of the library and owns the renderer, the fonts, the configuration file, the key bindings and the PTY; the operator chose this over shipping `2.000` first and over deciding after one working pane (Timeline, 2026-12-23).
+  The library has a versioned public C API, while the internal engine needs patches, a generated tree and a rebuild for each change.
+  The price is more code of YEN's own: no maintained library draws the terminal, and a Ghostty feature in that code no longer arrives with an engine update.
+  The app on the current engine stays the fallback until the engine is removed ([16-rebuild.md](16-rebuild.md#terminal-backend), [todos.md](todos.md#phases)).
 - **`2.000` ships after a full audit.** Every line that ships is read for defects, optimizations and duplicated code, and a design round closes on the running app, before the operator starts the release; the operator decided it on 2026-12-22 ([todos.md](todos.md#final-audits)).
 - **YEN bundles only what a terminal needs.** `2.000` removes `lazygit`, `btop`, `fastfetch`, the file browser's `ya`, `fd` and `rg`, the native browser, the window capture, `yen update`, the wallpaper's YouTube source, the welcome banner, the short wrapper names and the custom app icon, and Dictation starts only when the user turns it on (Timeline, 2026-12-21).
-  A user installs such a tool in one command, and macOS already provides the rest; `zmx` stays because sessions fail without it, and `yazi` stays as the file browser ([04-security.md](04-security.md#bundled-binary-inventory)).
+  A user installs such a tool in one command, and macOS already provides the rest; `zmx` stays because sessions fail without it, and `yazi` stays as the file browser ([04-security.md](04-security.md#bundled-binary-inventory-resourcesbin)).
 - **Dictation is on-device only.** `2.000` removes the fallback to Apple's legacy recognizer, so Dictation never sends audio off the Mac; the operator decided it on 2026-12-21, and it replaces the earlier boundary that allowed the fallback.
 - **Updates never download by themselves.** `2.000` checks yen.chat once a day with no question at launch, shows the result in one Settings section, and downloads and restarts only on the user's 2 presses; the operator picked the design on 2026-12-21 ([13-desktop-features.md](13-desktop-features.md#updates)).
 - **Selection follows the system accent.** Brand orange marks the brand only (Aura's default color, the Dictation pill); the operator decided it on 2026-12-21, together with "Pane" as the one word for a split in YEN's labels.
