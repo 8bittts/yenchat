@@ -191,7 +191,13 @@ if session["CGSSessionScreenIsLocked"] as? Bool == true { stop(4, "the screen is
 if let asker = prompt() { stop(5, "a prompt of \(asker) shows") }
 let quiet = own > 0 ? min(least, Date().timeIntervalSince1970 - own - 1) : least
 if idle() < quiet { stop(4, "the operator is back: idle for \(Int(idle())) s") }
-guard AXIsProcessTrusted() else { stop(3, "no Accessibility permission for the process that runs this") }
+// A Mac under heavy load can answer "no" once for a permission that is there.
+var trusted = AXIsProcessTrusted()
+for _ in 0..<10 where !trusted {
+    usleep(200_000)
+    trusted = AXIsProcessTrusted()
+}
+guard trusted else { stop(3, "no Accessibility permission for the process that runs this") }
 
 // MARK: the Accessibility tree
 
