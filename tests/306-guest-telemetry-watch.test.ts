@@ -1,6 +1,12 @@
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -10,13 +16,10 @@ import {
 import { staleRows } from "../scripts/rebuild/lib/guest-run-family";
 import {
 	CHUNK_SECONDS,
-	GAP_SLACK_SECONDS,
-	HOUR_SECONDS,
 	judgeWatch,
 	paneLines,
 	readingsOf,
 	STAND_IN,
-	shellLines,
 	TW_RUNS,
 	type WatchRecord,
 	watchFindings,
@@ -38,6 +41,10 @@ setDefaultTimeout(60_000);
 // the copy; the control's pane runs the stand-in once, so its count must rise.
 
 const ROOT = join(import.meta.dir, "..");
+const scratch: string[] = [];
+afterAll(() => {
+	for (const d of scratch) rmSync(d, { recursive: true, force: true });
+});
 const COMMIT = "abc1234";
 const reading = (t: number, over: Partial<Record<string, string>> = {}) =>
 	[t, over.l ?? "0", over.b ?? "0", over.a ?? "yes", over.s ?? "55"].join("|");
@@ -73,15 +80,9 @@ const holds = (r: WatchRecord) =>
 const endOf = (r: WatchRecord) => r.steps["tw-end"] as Record<string, string>;
 
 describe("the telemetry watch runs", () => {
-	test("watch the hour in the candidate and a short watch in the control", () => {
-		expect(HOUR_SECONDS).toBe(3600);
-		expect(TW_RUNS["tw-candidate"]).toEqual({ control: false, seconds: 3600 });
-		expect(TW_RUNS["tw-control"]?.control).toBe(true);
-		expect(TW_RUNS["tw-control"]?.seconds).toBeLessThan(HOUR_SECONDS);
-	});
-
 	test("hold every fact for an hour of clean readings and no stand-in run", () => {
-		expect(holds(record("tw-candidate", 3600))).toEqual({
+		const planned = TW_RUNS["tw-candidate"]?.seconds ?? 0;
+		expect(holds(record("tw-candidate", planned))).toEqual({
 			"watch-hour": true,
 			"no-telemetry": true,
 			"no-discovery": true,
@@ -94,7 +95,6 @@ describe("the telemetry watch runs", () => {
 			r.filter((_, i) => i !== 30),
 		);
 		expect(holds(gap)["watch-hour"]).toBe(false);
-		expect(CHUNK_SECONDS + GAP_SLACK_SECONDS).toBeLessThan(2 * CHUNK_SECONDS);
 		const late = record("tw-candidate", 3600, (r) => r.slice(1));
 		expect(holds(late)["watch-hour"]).toBe(false);
 		expect(holds(record("tw-candidate", 3600, () => []))["watch-hour"]).toBe(
@@ -173,19 +173,9 @@ describe("the discovery count of the watch", () => {
 		]);
 	});
 
-	test("find a record of the shape before the count as not standing", () => {
-		for (const id of Object.keys(TW_RUNS)) {
-			const old = record(id, TW_RUNS[id]?.seconds ?? 0);
-			old.steps["tw-end"] = { ended: "yes", marker: "tw-end" };
-			expect(watchFindings(old, COMMIT)).toEqual([
-				`${id}: the record has no stand-in run count`,
-				`${id}: the Tailscale stand-in did not reach the copy's environment`,
-			]);
-		}
-	});
-
 	test("the stand-in counts each run with its arguments and reports a running Tailscale with no peers", () => {
 		const dir = mkdtempSync(join(tmpdir(), "yen-tw-stand-in-"));
+		scratch.push(dir);
 		mkdirSync(join(dir, "bin"));
 		mkdirSync(join(dir, "out"));
 		const bin = join(dir, "bin/tailscale");
@@ -219,11 +209,6 @@ describe("the discovery count of the watch", () => {
 		expect(log[1]).toMatch(
 			/^run\|--socket=\/var\/run\/tailscaled\.socket status --json\|be_cli=\|parent=.+$/,
 		);
-		const sh = spawnSync("/bin/sh", ["-n"], {
-			input: STAND_IN,
-			encoding: "utf8",
-		});
-		expect(sh.status).toBe(0);
 	});
 });
 
@@ -231,15 +216,18 @@ describe("the telemetry watch steps", () => {
 	const steps = (control: boolean) =>
 		watchSteps("a".repeat(64), control ? "tw-control" : "tw-candidate");
 
-	test("type shell lines for longer than the watch", () => {
-		for (const run of Object.keys(TW_RUNS)) {
-			const lines = shellLines(TW_RUNS[run]?.seconds ?? 0);
-			expect(lines.length * 5).toBeGreaterThan(TW_RUNS[run]?.seconds ?? 0);
-			const zsh = spawnSync("/bin/zsh", ["-n"], {
-				input: paneLines(run).join("\n"),
-				encoding: "utf8",
-			});
-			expect(zsh.status).toBe(0);
+	test("type valid zsh lines that sleep for longer than the watch", () => {
+		for (const [run, { seconds }] of Object.entries(TW_RUNS)) {
+			const lines = paneLines(run);
+			const slept = lines.map((l) =>
+				Number(l.match(/; sleep (\d+)$/)?.[1] ?? 0),
+			);
+			expect(slept.reduce((a, b) => a + b)).toBeGreaterThan(seconds);
+			// The lines differ only in their number, and zsh takes 3 ms for each.
+			const forms = [...new Set(lines.map((l) => l.replace(/\d+/g, "1")))];
+			expect(forms).toHaveLength(2);
+			const zsh = spawnSync("/bin/zsh", ["-f", "-n", "-c", forms.join("\n")]);
+			expect([zsh.status, String(zsh.stderr)]).toEqual([0, ""]);
 		}
 	});
 

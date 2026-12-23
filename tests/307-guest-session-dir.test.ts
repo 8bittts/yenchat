@@ -1,6 +1,6 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
 	SESSION_DIR_FAMILY,
@@ -17,6 +17,8 @@ import {
 	sessionDirSteps,
 } from "../scripts/rebuild/lib/guest-session-dir";
 import type { ScfRow } from "../scripts/rebuild/lib/guest-sessions-ess";
+
+setDefaultTimeout(60_000);
 
 // S9m, the lead's rulings on the two session-directory rows. Q1
 // (EPV-session-dir-private): one sessions-on run judges every clause it can
@@ -92,65 +94,41 @@ describe("the session-directory runs", () => {
 		});
 	});
 
-	test("fail repaired when the directory or logs/ keeps a group or other bit", () => {
-		expect(holds(record("sd-candidate", { after_dir: "750" })).repaired).toBe(
-			false,
-		);
-		expect(holds(record("sd-candidate", { after_logs: "701" })).repaired).toBe(
-			false,
-		);
-		expect(holds(record("sd-candidate", { after_dir: "" })).repaired).toBe(
-			false,
-		);
-	});
-
-	test("fail link-skipped when bin/ stops being a link or its target changes", () => {
-		expect(
-			holds(record("sd-candidate", { bin_link: "no" }))["link-skipped"],
-		).toBe(false);
-		expect(
-			holds(record("sd-candidate", { after_target: "700" }))["link-skipped"],
-		).toBe(false);
-	});
-
-	test("fail nothing-added when any planted item gains a bit", () => {
-		for (const over of [
-			{ after_file: "644" },
-			{ after_logfile: "640" },
-			{ after_target: "775" },
-			{ after_dir: "757" },
-			{ after_file: "" },
-		])
-			expect({
-				over,
-				holds: holds(record("sd-candidate", over))["nothing-added"],
-			}).toEqual({ over, holds: false });
-	});
-
-	test("fail session-kept when the shell is not under zmx, has died, or never answered late", () => {
-		for (const over of [
-			{ shell_under_zmx: "no" },
-			{ shell_alive: "no" },
-			{ late: "no" },
-		])
-			expect({
-				over,
-				holds: holds(record("sd-candidate", over))["session-kept"],
-			}).toEqual({ over, holds: false });
-	});
-
-	test("fail app-modes without ZMX_DIR_MODE=0700 in the session or with a writable socket", () => {
-		for (const over of [
-			{ pane_mode: "unset" },
-			{ pane_mode: "0750" },
-			{ socket_gow: "1" },
-			{ socket_count: "0" },
-			{ shell_under_zmx: "no" },
-		])
-			expect({
-				over,
-				holds: holds(record("sd-candidate", over))["app-modes"],
-			}).toEqual({ over, holds: false });
+	test("fail each fact on every reading that breaks its clause", () => {
+		const breaks: Record<string, Record<string, string>[]> = {
+			repaired: [
+				{ after_dir: "750" },
+				{ after_logs: "701" },
+				{ after_dir: "" },
+			],
+			"link-skipped": [{ bin_link: "no" }, { after_target: "700" }],
+			"nothing-added": [
+				{ after_file: "644" },
+				{ after_logfile: "640" },
+				{ after_target: "775" },
+				{ after_dir: "757" },
+				{ after_file: "" },
+			],
+			"session-kept": [
+				{ shell_under_zmx: "no" },
+				{ shell_alive: "no" },
+				{ late: "no" },
+			],
+			"app-modes": [
+				{ pane_mode: "unset" },
+				{ pane_mode: "0750" },
+				{ socket_gow: "1" },
+				{ socket_count: "0" },
+				{ shell_under_zmx: "no" },
+			],
+		};
+		for (const [fact, overs] of Object.entries(breaks))
+			for (const over of overs)
+				expect({
+					fact,
+					over,
+					holds: holds(record("sd-candidate", over))[fact],
+				}).toEqual({ fact, over, holds: false });
 	});
 
 	test("let the control stand only when it reads the planted modes unchanged and no session", () => {
@@ -258,34 +236,40 @@ describe("the session-directory steps", () => {
 		expect(plant.status).toBe(0);
 		expect(kv(plant.stdout)).toMatchObject({ ...PLANT, marker: "sd-plant" });
 		const zmx = join(home, ".local/state/yen/zmx");
-		const sock = spawnSync("perl", [
-			"-MIO::Socket::UNIX",
-			"-e",
-			"IO::Socket::UNIX->new(Type => SOCK_STREAM(), Local => $ARGV[0], Listen => 1) or exit 1",
-			join(zmx, "9C1D2E3F-4A5B-4C6D-8E7F-0A1B2C3D4E5F"),
-		]);
-		expect(sock.status).toBe(0);
+		// One private socket and one that the group can write.
+		for (const [name, mode] of [
+			["9C1D2E3F-4A5B-4C6D-8E7F-0A1B2C3D4E5F", 0o700],
+			["9C1D2E3F-4A5B-4C6D-8E7F-0A1B2C3D4E60", 0o720],
+		] as const) {
+			const sock = spawnSync("perl", [
+				"-MIO::Socket::UNIX",
+				"-e",
+				"IO::Socket::UNIX->new(Type => SOCK_STREAM(), Local => $ARGV[0], Listen => 1) or exit 1",
+				join(zmx, name),
+			]);
+			expect(sock.status).toBe(0);
+			chmodSync(join(zmx, name), mode);
+		}
 		spawnSync("/bin/sh", [
 			"-c",
 			`mkdir -p "${sd}/out"; printf 'unset|%s\\n' "$$" > "${sd}/out/pane.txt"; : > "${sd}/out/late.txt"; chmod 0700 "${zmx}"; chmod 0700 "${zmx}/logs"`,
 		]);
 		const observe = drive(scriptOf(false, "sd-observe"), home, sd);
 		expect(observe.status).toBe(0);
-		const seen = kv(observe.stdout);
-		expect(seen).toMatchObject({
+		expect(kv(observe.stdout)).toMatchObject({
 			after_dir: "700",
 			after_logs: "700",
 			after_target: "755",
 			after_file: "640",
 			after_logfile: "600",
 			bin_link: "yes",
-			socket_count: "1",
+			socket_count: "2",
+			socket_gow: "1",
 			pane_mode: "unset",
 			shell_under_zmx: "no",
 			late: "yes",
 			marker: "sd-observe",
 		});
-		expect(["0", "1"]).toContain(seen.socket_gow ?? "");
 	});
 });
 

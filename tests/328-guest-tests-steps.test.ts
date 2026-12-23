@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -40,6 +40,8 @@ import {
 // name that is not a bundle, so nothing registers an app; the stage step,
 // which reads a real bundle, runs only in the guest.
 
+setDefaultTimeout(300_000);
+
 const ROOT = join(import.meta.dir, "..");
 const ZERO = {
 	tools_sha256: "0".repeat(64),
@@ -55,6 +57,10 @@ const where = (base: string, over: Partial<GtWhere> = {}): GtWhere => ({
 	...over,
 });
 
+// The steps look for YEN's files in the home folder of the user who runs them.
+const home = mkdtempSync(join(tmpdir(), "gt-home-"));
+afterAll(() => rmSync(home, { recursive: true, force: true }));
+
 function sh(script: string): {
 	status: number | null;
 	kv: Map<string, string>;
@@ -63,6 +69,7 @@ function sh(script: string): {
 	const r = spawnSync("/bin/sh", ["-s"], {
 		input: script,
 		encoding: "utf8",
+		env: { NODE_ENV: "test", PATH: process.env.PATH, HOME: home, TMPDIR: home },
 		maxBuffer: 1 << 28,
 		timeout: 600_000,
 	});
@@ -414,7 +421,7 @@ describe("a run of the tree, tests and after steps on the checkout's product fil
 		expect(r.product[CONTROL_FILE]).not.toBe(
 			expected.product.find((p) => p.tree === CONTROL_FILE)?.sha256,
 		);
-	}, 300_000);
+	});
 
 	test("the contract passes every test of tests/180 and keeps the product unchanged", () => {
 		const file = "tests/180-cli-sessions-subshell-exits.test.ts";
@@ -425,5 +432,5 @@ describe("a run of the tree, tests and after steps on the checkout's product fil
 		expect(gtFacts(r).find((f) => f.fact === file)?.holds).toBe(true);
 		const findings = gtFindings(r, expected);
 		expect(findings.filter((f) => f.includes("product"))).toEqual([]);
-	}, 300_000);
+	});
 });
