@@ -78,7 +78,7 @@ const shellFiles = (folder: string) =>
 		.filter((file) => file.endsWith(".sh"))
 		.map((file) => join(folder, file));
 
-/** The build, the signing path and the gates of a release. */
+/** The build, the signing path and the gates of a release, and the vendor check before it. */
 const SCRIPTS = [
 	".agents/skills/update-yen/scripts/verify-agent-work.sh",
 	"yen-terminal/prepare-engine.sh",
@@ -93,6 +93,7 @@ const SCRIPTS = [
 	"scripts/05-detect-failures.sh",
 	"scripts/12-verify-vendor-audit.sh",
 	"scripts/13-scan-artifact-fingerprints.sh",
+	"scripts/40-vendor-parity-snapshot.sh",
 	...[
 		"build-paths",
 		"bundle-entries",

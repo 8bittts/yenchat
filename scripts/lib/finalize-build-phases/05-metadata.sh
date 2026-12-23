@@ -21,8 +21,6 @@ python3 "$REPO_ROOT/scripts/lib/json-utils.py" update "$VERSION_JSON" \
     "sha256=$DMG_SHA256" \
     "url=$RELEASE_DMG_URL"
 chmod 644 "$VERSION_JSON"
-sync
-sleep 1
 
 # Sign version.json so CLI update checks can verify trusted metadata.
 # 01-preflight.sh checked the tools, the key and the app's public key.
@@ -41,8 +39,6 @@ for VERSION_SIGN_ATTEMPT in 1 2 3; do
     fi
     echo "$VERSION_SIGNATURE" > "$VERSION_SIGNATURE_PATH"
     chmod 644 "$VERSION_SIGNATURE_PATH"
-    sync
-    sleep 1
 
     if [ -z "$(tr -d '[:space:]' < "$VERSION_SIGNATURE_PATH")" ]; then
         echo "  ERROR: version.sig is empty after signing version.json"

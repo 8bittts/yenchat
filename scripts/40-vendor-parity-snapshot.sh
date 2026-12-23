@@ -82,7 +82,7 @@ fi
 
 # Structural floor: the snapshot must actually look like a vendor run. A lock
 # error, a usage message, or a truncated run must never be recorded as parity.
-if ! printf '%s\n' "$raw_output" | grep -q "Summary"; then
+if ! grep -q "Summary" <<< "$raw_output"; then
     echo "ERROR: vendor output has no Summary section — refusing to record it as a parity snapshot." >&2
     printf '%s\n' "$raw_output" | tail -5 >&2
     exit 1
