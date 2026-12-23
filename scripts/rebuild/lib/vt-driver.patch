@@ -1,0 +1,47 @@
+--- a/scripts/rebuild/lib/replay-driver.c
++++ b/scripts/rebuild/lib/replay-driver.c
+@@ -388,14 +388,32 @@
+       sem == GHOSTTY_CELL_SEMANTIC_OUTPUT && !bg_cell)
+     return;
+-  uint8_t text[256];
++  uint8_t local_text[256];
++  uint8_t *text = local_text;
+   size_t tn = 0;
+-  if (cp != 0) tn += utf8_encode(cp, text + tn);
+   if (tag == GHOSTTY_CELL_CONTENT_CODEPOINT_GRAPHEME) {
+-    uint32_t cps[32];
++    uint32_t local_cps[32];
++    uint32_t *cps = local_cps;
++    size_t capacity = sizeof local_cps / sizeof *cps;
+     size_t written = 0;
+-    if (ghostty_grid_ref_graphemes(&ref, cps, 32, &written) == GHOSTTY_SUCCESS) {
+-      // The first codepoint is the cell's own; the rest extend it.
+-      for (size_t i = 1; i < written && tn + 4 < sizeof text; i++) tn += utf8_encode(cps[i], text + tn);
++    GhosttyResult result = ghostty_grid_ref_graphemes(&ref, cps, capacity, &written);
++    if (result == GHOSTTY_OUT_OF_SPACE) {
++      if (written <= capacity || written > SIZE_MAX / sizeof *cps || written > SIZE_MAX / 4)
++        die(2, "invalid grapheme length");
++      capacity = written;
++      cps = malloc(capacity * sizeof *cps);
++      if (!cps) die(2, "grapheme allocation");
++      result = ghostty_grid_ref_graphemes(&ref, cps, capacity, &written);
++      if (written != capacity) die(2, "grapheme length changed");
+     }
++    must(result, "grid_ref_graphemes");
++    if (!written || written > capacity || cps[0] != cp) die(2, "invalid grapheme");
++    if (written > sizeof local_text / 4) {
++      text = malloc(written * 4);
++      if (!text) die(2, "grapheme UTF-8 allocation");
++    }
++    for (size_t i = 0; i < written; i++) tn += utf8_encode(cps[i], text + tn);
++    if (cps != local_cps) free(cps);
++  } else if (cp != 0) {
++    tn = utf8_encode(cp, text);
+   }
+   long link = -1;
+@@ -408,4 +426,5 @@
+   printf("%s[%u,", *first ? "" : ",", x);
+   put_str(text, tn);
++  if (text != local_text) free(text);
+   printf(",%d,%zu,%ld,%d,%d,", (int)wide, styled ? style_index(&style) + 1 : 0, link, prot, (int)sem);
+   if (tag == GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE) printf("\"p%u\"]", bg_palette);

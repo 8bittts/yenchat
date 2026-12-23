@@ -17,11 +17,15 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
 import { REPO_ROOT } from "./lib/host";
+import { cellProbe, checkCellProbe, probeInput } from "./lib/vt-cell-probe";
 import {
+	checkReflowScreen,
 	compareCases,
+	compareReflow,
 	type ExpectedCase,
 	expectedReplies,
 	type ReplayCase,
+	reflowStreams,
 } from "./lib/vt-comparison";
 import { assertCopy, fixtureDigest, verifyInput } from "./lib/vt-inputs";
 
@@ -158,6 +162,7 @@ function intake(root: string, input: string, { release }: Harness) {
 	assert.equal(headerDigest(headers), pin.macos.headers);
 	return { xc, headers, lib, facts, sums: digest(sums), zip: digest(zip) };
 }
+const driverPatch = join(import.meta.dir, "lib/vt-driver.patch");
 const patch = join(import.meta.dir, "lib/vt-reference.patch");
 function restoreMirror(root: string, src: string) {
 	const app = "44849a16b55adeb85fdf7ef3fd8802f7babf747f";
@@ -277,6 +282,13 @@ function driver(
 		engine.lib,
 		engine.rename,
 	);
+	const probe = join(root, "cell.yrp");
+	verifyInput(probe, probeInput);
+	const result = h.run.runDriver(d.binary, probe);
+	assert.equal(result.exit, 0, result.crash ?? "Cell probe failed");
+	verifyInput(probe, probeInput);
+	const state = h.compare.normalizeState(result.stdout);
+	checkCellProbe(state);
 	const info = JSON.parse(exec(d.binary, "info"));
 	const ref = side === "reference";
 	assert.equal(info.version, ref ? "1.0.3-dev" : pin.version);
@@ -303,6 +315,7 @@ function driver(
 			library: digest(engine.lib),
 			headers: headerDigest(engine.headers),
 			driver: digest(d.binary),
+			cell: { input: probeInput, state: h.compare.stateDigest(state) },
 			keyInput: keyDigest,
 			keyOutput: sha256(JSON.stringify(keys)),
 			ghostty: d.defined_ghostty,
@@ -311,16 +324,46 @@ function driver(
 	};
 }
 type Driver = ReturnType<typeof driver>;
-function screen(h: Harness, engine: Driver, path: string, input: string) {
+function screen(
+	h: Harness,
+	engine: Driver,
+	path: string,
+	input: string,
+	reflow?: string,
+) {
 	assert.equal(digest(path), input);
 	const run = h.run.runDriver(engine.binary, path);
 	assert.equal(run.exit, 0, run.crash ?? "VT process failed");
 	assert.equal(digest(path), input);
+	const state = h.compare.normalizeState(run.stdout);
+	if (reflow) checkReflowScreen(reflow, state);
 	return {
 		exit: run.exit,
-		state: h.compare.stateDigest(h.compare.normalizeState(run.stdout)),
+		state: h.compare.stateDigest(state),
 	};
 }
+function runPair(
+	root: string,
+	h: Harness,
+	reference: Driver,
+	candidate: Driver,
+	index: number,
+	name: string,
+	bytes: Uint8Array,
+	reflow?: string,
+) {
+	const path = join(root, `${index}.yrp`);
+	const input = sha256(bytes);
+	writeFileSync(path, bytes, { flag: "wx" });
+	return {
+		name,
+		input,
+		reference: screen(h, reference, path, input, reflow),
+		candidate: screen(h, candidate, path, input, reflow),
+	};
+}
+const reflowDigest =
+	"14fc12b7ea1a870f44ffafeaea6c0c765ce4e3875a7c97824b40a4036a014e16";
 function matrix(
 	root: string,
 	h: Harness,
@@ -354,16 +397,10 @@ function matrix(
 			assert.equal(recorded.exits[c.name], 0);
 			assert.equal(recorded.digests[c.name], state);
 			const bytes = h.chunks.encodeOps(s.cols, s.rows, h.chunks.chunkOps(s, c));
-			const path = join(root, `${actual.length}.yrp`);
-			const input = sha256(bytes);
-			writeFileSync(path, bytes, { flag: "wx" });
-			expected.push({ name, input, state, candidate: reviewed });
-			actual.push({
-				name,
-				input: digest(path),
-				reference: screen(h, reference, path, input),
-				candidate: screen(h, candidate, path, input),
-			});
+			expected.push({ name, input: sha256(bytes), state, candidate: reviewed });
+			actual.push(
+				runPair(root, h, reference, candidate, actual.length, name, bytes),
+			);
 		}
 	}
 	assert.equal(
@@ -373,7 +410,30 @@ function matrix(
 	);
 	const runs = compareCases(expected, actual);
 	assert.equal(runs, 390);
-	return actual;
+	const reflow: ReplayCase[] = [];
+	for (const stream of reflowStreams) {
+		for (const chunk of h.chunks.CHUNKINGS) {
+			const bytes = h.chunks.encodeOps(
+				stream.cols,
+				stream.rows,
+				h.chunks.chunkOps(stream, chunk),
+			);
+			reflow.push(
+				runPair(
+					root,
+					h,
+					reference,
+					candidate,
+					runs + reflow.length,
+					`${stream.name}/${chunk.name}`,
+					bytes,
+					stream.name,
+				),
+			);
+		}
+	}
+	assert.equal(compareReflow(saved.chunkings, reflow, reflowDigest), 20);
+	return { cases: actual, reflow };
 }
 function workspace(parent: string) {
 	const dir = realpathSync(parent);
@@ -406,6 +466,8 @@ async function main() {
 			join(import.meta.dir, "lib/vt-inputs.ts"),
 			join(import.meta.dir, "lib/host.ts"),
 			patch,
+			driverPatch,
+			join(import.meta.dir, "lib/vt-cell-probe.ts"),
 			join(REPO_ROOT, "scripts/lib/rebuild-data.ts"),
 		].map((path) => [path.slice(REPO_ROOT.length + 1), digest(path)]),
 	);
@@ -436,28 +498,50 @@ async function main() {
 			.filter((l: string) => l.startsWith("pub const") && !l.includes("enum")),
 		saved.reference.terminal_options,
 	);
+	execFileSync("/usr/bin/patch", ["-f", "-F", "0", "-p1", "-i", driverPatch], {
+		cwd: root,
+	});
+	const patchedDriver = digest(join(root, driverSource));
+	assert.equal(
+		patchedDriver,
+		"5c75449ef094f036bf3fbc8a5da0a8edf5f5169c9d19882bca1dbc93f99bc273",
+	);
+	writeFileSync(
+		join(root, "cell.yrp"),
+		h.chunks.encodeOps(20, 4, [{ write: cellProbe }]),
+		{ flag: "wx" },
+	);
 	const reference = driver(root, h, built, "reference");
 	const candidate = driver(root, h, release, "candidate");
 	assert.deepEqual(reference.receipt.info, saved.reference.build_info);
 	assert.deepEqual(reference.keys, saved.keys.reference);
 	assert.deepEqual(candidate.keys, reference.keys);
+	assert.deepEqual(candidate.receipt.cell, reference.receipt.cell);
 	assert.equal(reference.receipt.keyInput, candidate.receipt.keyInput);
-	const cases = matrix(root, h, reference, candidate);
+	const { cases, reflow } = matrix(root, h, reference, candidate);
 	for (const [name, hash] of Object.entries(hashes))
-		assert.equal(digest(join(root, name)), hash, name);
+		assert.equal(
+			digest(join(root, name)),
+			name === driverSource ? patchedDriver : hash,
+			name,
+		);
 	for (const [name, hash] of Object.entries(runner))
 		assert.equal(digest(join(REPO_ROOT, name)), hash, name);
 	for (const driver of [reference, candidate])
 		assert.equal(digest(driver.binary), driver.receipt.driver);
+	verifyInput(join(root, "cell.yrp"), probeInput);
 	verifyInput(join(root, "candidate.yrk"), keyDigest);
 	verifyInput(join(root, "reference.yrk"), keyDigest);
-	for (const [index, row] of cases.entries())
+	for (const [index, row] of [...cases, ...reflow].entries())
 		verifyInput(join(root, `${index}.yrp`), row.input);
 	const receipt = {
 		operationsDigest,
+		reflowDigest,
+		reflow,
 		runner,
 		baseline,
 		hashes,
+		patchedDriver,
 		tools,
 		reference: reference.receipt,
 		candidate: candidate.receipt,
@@ -474,7 +558,8 @@ async function main() {
 			cases.length +
 			" key_cells=" +
 			candidate.keys.flat().length +
-			" reviewed=printer-status",
+			" cell=65 reviewed=printer-status reflow=" +
+			reflow.length,
 	);
 }
 if (import.meta.main) await main();

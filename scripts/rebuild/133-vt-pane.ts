@@ -67,7 +67,11 @@ export function verifySuite(log: string, expected: string[]) {
 			(match) => match[1],
 		).sort();
 	assert(
-		expected.length >= 105 && new Set(expected).size === expected.length,
+		expected.length >= 108 &&
+			expected.includes(
+				"issue15462PreservesLongCellsWhenWideningWithoutReflow",
+			) &&
+			new Set(expected).size === expected.length,
 		"Incomplete pane test inventory",
 	);
 	assert.deepEqual(names("skipped"), [...controls].sort());
