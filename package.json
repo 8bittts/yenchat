@@ -3,7 +3,7 @@
 	"version": "2.000",
 	"private": true,
 	"type": "module",
-	"packageManager": "bun@1.4.5",
+	"packageManager": "bun@1.5.0",
 	"engines": {
 		"node": "24.x"
 	},
@@ -41,7 +41,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.10",
 		"@tailwindcss/postcss": "^4.3.5",
-		"@types/bun": "^1.4.5",
+		"@types/bun": "^1.5.0",
 		"@types/jsdom": "^30.0.0",
 		"@types/node": "^26.6.11",
 		"@types/react": "^19.3.3",
