@@ -44,13 +44,18 @@ function strips(
 	const judged = existsSync(gates)
 		? read<{ strip: StripRecord }>(gates).strip.files
 		: [];
-	const facts = { uuid: "U", functions: 9 };
+	const facts = { uuid: "U", spare_names: 9 };
 	return stripList(root).map(
 		(path) =>
 			judged.find((f) => f.path === path) ?? {
 				path,
 				before: { ...facts, sha256: digest(path), paths: 3 },
-				after: { ...facts, sha256: sha256(`stripped ${path}`), paths: 0 },
+				after: {
+					uuid: "U",
+					spare_names: 0,
+					sha256: sha256(`stripped ${path}`),
+					paths: 0,
+				},
 			},
 	);
 }

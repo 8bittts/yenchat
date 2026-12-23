@@ -238,9 +238,9 @@ A build with `--local` or `--build-only` does not sign for release, so it keeps 
 **Path names.** The release image is HFS+, which stores an accented name decomposed (NFD), and a signature seals the bytes of each name.
 An app signed with a composed name verifies in the build folder and is invalid on the image and after a copy from it, so the phase stops on one; `tests/249-bundle-path-names.test.ts` shows both through a real image.
 
-**Strip.** `strip -S` removes the debug map from the files of `STRIPPED_EXECUTABLES` only, because the bytes of the vendored tools and Sparkle are pinned.
-It refuses a file that a certificate signed.
-After the strip it requires the same UUID, the same number of function names, and no home folder path, build root path or other absolute path in the symbol table.
+**Strip.** `strip` removes the debug map and every name that macOS does not need to load the file.
+It changes the files of `STRIPPED_EXECUTABLES` only, because the bytes of the vendored tools and Sparkle are pinned, and it refuses a file that a certificate signed.
+After the strip it requires the same UUID, none of those names, and no home folder path, build root path or other absolute path in the symbol table.
 
 **Archive.** The dSYMs go to `~/Library/Application Support/YEN Release Symbols/<version>-<build>/<app UUID>/` with a `SHA256SUMS` file, and only the owner can read them.
 `YEN_SYMBOL_ARCHIVE_DIR` names another root.
@@ -249,9 +249,9 @@ A second build of one version gets its own folder, so no build replaces the symb
 A dSYM holds the same paths as the debug map: never upload one, and never attach one to a GitHub Release or an issue.
 No script copies the archive to another disk, so it needs its own backup.
 
-**Crash reports.** The strip takes nothing from the report a user sends, because file names and line numbers come from object files or dSYMs that are not on that Mac.
+**Crash reports.** A report from a user's Mac holds addresses and no function name of YEN's executable; the archived dSYM gives the function, the file and the line.
 - A `.yencrash` record holds a minidump and the path, load address and UUID of each loaded image, and no function name (`yen-terminal/ghostty/src/crash/sentry.zig` and its Breakpad backend).
-- An `.ips` report can take function names from the symbol table, which the strip keeps.
+- An `.ips` report shows YEN's frames as the image name and an offset.
 
 Find the archive folder by the app's UUID in the report (`debug_id` in a `.yencrash`, `slice_uuid` in an `.ips`), then give `atos` the app's load address and the addresses of the frames:
 

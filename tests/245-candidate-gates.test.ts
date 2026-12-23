@@ -545,7 +545,10 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 			join(app, "Contents/Info.plist"),
 			'<plist version="1.0"><dict><key>CFBundleExecutable</key><string>yen</string></dict></plist>',
 		);
-		return contextFor(dir, app);
+		const ctx = contextFor(dir, app);
+		mkdirSync(dirname(join(ctx.built, APP)), { recursive: true });
+		copyFileSync(join(app, APP), join(ctx.built, APP));
+		return ctx;
 	}
 
 	const changed = (id: string): string[] => {
@@ -560,6 +563,16 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 
 	test("pass with one engine in the app and one in zmx", () => {
 		expect(runGate("linked-engines", engineBundle())).toEqual([]);
+	});
+
+	test("read the names of a stripped app from the app as it was built", () => {
+		const ctx = engineBundle();
+		must("strip", [join(ctx.app, APP)]);
+		expect(runGate("linked-engines", ctx)).toEqual([]);
+		copyFileSync(stubs[HELPER] as string, join(ctx.built, APP));
+		expect(runGate("linked-engines", ctx)).toEqual([
+			"the gate returned 1 and gave no reason",
+		]);
 	});
 
 	test("fail on two engines in one executable", () => {
@@ -580,7 +593,8 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 	test("fail on an app or a zmx without an engine", () => {
 		for (const rel of [APP, ZMX]) {
 			const ctx = engineBundle();
-			copyFileSync(stubs[HELPER] as string, join(ctx.app, rel));
+			for (const at of rel === APP ? [ctx.app, ctx.built] : [ctx.app])
+				copyFileSync(stubs[HELPER] as string, join(at, rel));
 			expect(runGate("linked-engines", ctx)).toEqual([
 				`${rel}: missing engine`,
 			]);
@@ -682,8 +696,8 @@ describe.skipIf(process.platform !== "darwin")("the strip of the copy", () => {
 		for (const f of strip.files) {
 			expect(f.before.paths).toBeGreaterThan(0);
 			expect(f.after.paths).toBe(0);
-			expect(f.before.functions).toBe(2);
-			expect(f.after.functions).toBe(2);
+			expect(f.before.spare_names).toBe(2);
+			expect(f.after.spare_names).toBe(0);
 			expect(f.after.uuid).toBe(f.before.uuid);
 			expect(f.after.sha256).toBe(sha256(readFileSync(join(app, f.path))));
 		}
@@ -992,12 +1006,12 @@ const STRIPPED = ["Contents/MacOS/yen"];
 
 /** A strip that removed the paths of the app executable and kept all else. */
 function validStrip(): StripRecord {
-	const facts = { uuid: "U", functions: 3 };
+	const facts = { uuid: "U" };
 	return {
 		files: STRIPPED.map((path) => ({
 			path,
-			before: { ...facts, sha256: "a", paths: 2 },
-			after: { ...facts, sha256: "b", paths: 0 },
+			before: { ...facts, sha256: "a", spare_names: 3, paths: 2 },
+			after: { ...facts, sha256: "b", spare_names: 0, paths: 0 },
 		})),
 		changed: [...STRIPPED],
 		as_built: {
@@ -1126,8 +1140,12 @@ describe("the record check", () => {
 						(s) => (first(s).after.uuid = "V"),
 					],
 					[
-						`${APP_FILE}: the strip did not keep the function names`,
-						(s) => (first(s).after.functions = 2),
+						`${APP_FILE}: the strip had no name to remove`,
+						(s) => (first(s).before.spare_names = 0),
+					],
+					[
+						`${APP_FILE}: a name is left after the strip`,
+						(s) => (first(s).after.spare_names = 1),
 					],
 					[
 						"the stripped files are not the release's list",

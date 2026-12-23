@@ -219,19 +219,28 @@ const strip = (app: string, env = {}, setup = ":") =>
 // ------------------------------------------------------------------- strip
 
 mac("the strip", () => {
-	test("removes the debug map and keeps the UUID, the function names and the mode", () => {
+	const NAMES = ["_main", "_kept_global", "_kept_local"];
+	const answer = (file: string) => {
+		const r = spawnSync(file, ["x"], { encoding: "utf8" });
+		return [r.signal, r.status, r.stdout];
+	};
+
+	test("removes the debug map and every name, and keeps the UUID, the mode and what the program does", () => {
 		const b = fresh();
 		const file = join(b.app, APP);
 		chmodSync(file, 0o755);
 		expect(hasDebugMap(file)).toBe(true);
 		expect(readFileSync(file).includes(dirname(original.app))).toBe(true);
+		for (const name of NAMES) expect(symbolsOf(file)).toContain(` ${name}\n`);
+		const before = answer(file);
+		expect(before[0]).toBeNull();
 		const r = strip(b.app);
 		expect(r.status, r.out).toBe(0);
 		expect(r.out).toContain("RAN|strip-build-paths|files=1");
 		expect(readFileSync(file).includes(dirname(original.app))).toBe(false);
 		expect(uuidOf(file)).toBe(uuidOf(join(original.app, APP)));
-		for (const name of ["_main", "_kept_global", "_kept_local"])
-			expect(symbolsOf(file)).toMatch(new RegExp(` [tT] ${name}$`, "m"));
+		for (const name of NAMES) expect(symbolsOf(file)).not.toContain(name);
+		expect(answer(file)).toEqual(before);
 		expect(statSync(file).mode & 0o777).toBe(0o755);
 	});
 
@@ -306,35 +315,31 @@ mac("the strip", () => {
 	test("fails when the UUID is another one", () => {
 		const b = fresh();
 		const other = join(b.app, HELPERS[0] as string);
-		const env = shim(b.dir, "strip", `cp "${other}" "$3"`);
+		const env = shim(b.dir, "strip", `cp "${other}" "$2"`);
 		refused(b, strip(b.app, env), `the strip changed the UUID of ${APP}`);
 	});
 
-	test("fails when function names are gone", () => {
+	test("fails when only the debug map is gone", () => {
 		const b = fresh();
-		const env = shim(b.dir, "strip", '/usr/bin/strip -S -x -o "$3" "$4"');
-		refused(
-			b,
-			strip(b.app, env),
-			`the strip did not keep the function names of ${APP}`,
-		);
+		const env = shim(b.dir, "strip", '/usr/bin/strip -S -o "$2" "$3"');
+		refused(b, strip(b.app, env), `the strip left names in ${APP}`);
 	});
 
-	test("fails on a file with no function name, where only the linker's header symbol is left", () => {
+	test("fails on a file with no name to remove, where only the linker's header symbol is left", () => {
 		const b = fresh();
 		must(["strip", join(b.app, APP)]);
 		const before = digest(join(b.app, APP));
 		expect(symbolsOf(join(b.app, APP))).toContain("__mh_execute_header");
 		expect(symbolsOf(join(b.app, APP))).not.toContain("_main");
 		const r = strip(b.app);
-		expect(r.out).toContain("the strip did not keep the function names");
+		expect(r.out).toContain(`${APP} has no name to remove`);
 		expect(r.status).toBe(1);
 		expect(digest(join(b.app, APP))).toBe(before);
 	});
 
 	test("fails when the paths are still there, and prints none", () => {
 		const b = fresh();
-		const r = strip(b.app, shim(b.dir, "strip", 'cp "$4" "$3"'));
+		const r = strip(b.app, shim(b.dir, "strip", 'cp "$3" "$2"'));
 		refused(b, r, `${APP} still holds a build path: build-path:symbol_table`);
 		expect(r.out).not.toContain(dirname(original.app));
 	});
@@ -383,11 +388,11 @@ mac("the symbol archive", () => {
 
 	test("gives file and line for an address of the stripped app", () => {
 		const b = fresh();
-		expect(archive(b).status).toBe(0);
-		expect(strip(b.app).status).toBe(0);
 		const address = /^(\S+) t _kept_local$/m.exec(
 			must(["nm", "-p", join(b.app, APP)]),
 		)?.[1];
+		expect(archive(b).status).toBe(0);
+		expect(strip(b.app).status).toBe(0);
 		const dwarf = join(
 			folderOf(b),
 			"YEN.app.dSYM/Contents/Resources/DWARF/yen",
@@ -703,6 +708,15 @@ mac("the signing phase", () => {
 		expect(r.status, r.out).toBe(0);
 		expect(r.out).toContain("RAN|strip-build-paths|files=0 already_stripped=1");
 		expect(digest(join(p.app, APP))).toBe(before);
+	});
+
+	test("strips an app that has lost its debug map and not its names", () => {
+		const p = phaseCheckout();
+		must(["strip", "-S", join(p.app, APP)]);
+		const r = p.run();
+		expect(r.status, r.out).toBe(0);
+		expect(r.out).toContain("RAN|strip-build-paths|files=1");
+		expect(symbolsOf(join(p.app, APP))).not.toContain("_kept_local");
 	});
 
 	test("comes before every step that sends a file away", () => {

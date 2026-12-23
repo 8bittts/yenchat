@@ -779,7 +779,7 @@ zmx is the session daemon in the bundle, and it compiles its own copy of the ter
 
 `68` classifies the engine that each executable of a bundle links.
 It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, and an engine in any other file.
-`08` runs it on each candidate as the gate `linked-engines`.
+`08` runs it on each candidate as the gate `linked-engines`, with `--built <YEN.app>` for the app before the strip, because the names in its executable say which engine it links.
 Its controls make the app executable load the released engine library too, and put a copy of zmx in another place.
 
 An update keeps these properties of a daemon that an earlier release started:
@@ -790,7 +790,7 @@ An update keeps these properties of a daemon that an earlier release started:
 - When the recorded copy is gone, the bundled zmx has the wire tags of the old daemon.
 
 ```bash
-bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app>
+bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app> [--built <YEN.app>]
 ```
 
 ### Generated-tree predicates

@@ -643,11 +643,6 @@ describe("a receipt stands only when each of its facts does", () => {
 	const strips: [string, Edit, string[]][] = [
 		["another built file", (r) => (strip(r).before.sha256 = D), [NO_STRIP]],
 		["another UUID", (r) => (strip(r).after.uuid = "V"), [NO_STRIP]],
-		[
-			"a lost function name",
-			(r) => (strip(r).after.functions -= 1),
-			[NO_STRIP],
-		],
 		["a path that is left", (r) => (strip(r).after.paths = 1), [NO_STRIP]],
 		["no path to remove", (r) => (strip(r).before.paths = 0), [NO_STRIP]],
 		[

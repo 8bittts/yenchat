@@ -9,7 +9,9 @@
 // It writes nothing and executes no file of the bundle. `08-candidate-gates.ts`
 // runs it as the `linked-engines` gate and records what it says.
 //
-// Usage: bun scripts/rebuild/68-linked-engines.ts --bundle <App.app>
+// Usage: bun scripts/rebuild/68-linked-engines.ts --bundle <App.app> [--built <App.app>]
+// `--built` is the same app before the release stripped the names of its main
+// executable, which say which engine that file links.
 // Prints RAN|linked-engines|..., or a FAIL line for each problem and exits 1.
 
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
@@ -58,19 +60,32 @@ function walk(root: string, dir = ""): string[] {
 	return out;
 }
 
-/** The facts of one Mach-O file, read from its arm64 slice. */
-function factsOf(path: string, rel: string, role: Role): FileFacts {
+/** The build that a Mach-O file is of. */
+const uuidOf = (path: string): string =>
+	/UUID: (\S+)/.exec(
+		mustRun("dwarfdump", ["--uuid", "--arch=arm64", path]),
+	)?.[1] ?? "none";
+
+/** The facts of one Mach-O file, read from its arm64 slice; `named` is the same file with its names. */
+function factsOf(
+	path: string,
+	rel: string,
+	role: Role,
+	named = path,
+): FileFacts {
+	if (named !== path && uuidOf(named) !== uuidOf(path))
+		throw new Error(`${rel}: the app as built is of another build`);
 	return {
 		path: rel,
 		role,
-		symbols: parseNm(mustRun("nm", ["-g", "-arch", "arm64", path])),
+		symbols: parseNm(mustRun("nm", ["-g", "-arch", "arm64", named])),
 		dylibs: parseOtoolL(mustRun("otool", ["-arch", "arm64", "-L", path])),
 		markers: markersIn(new Uint8Array(readFileSync(path))),
 	};
 }
 
 /** Every Mach-O file of a bundle with its facts. */
-function bundleFacts(app: string): FileFacts[] {
+function bundleFacts(app: string, built: string): FileFacts[] {
 	const info = JSON.parse(
 		mustRun("plutil", [
 			"-convert",
@@ -82,15 +97,18 @@ function bundleFacts(app: string): FileFacts[] {
 	) as { CFBundleExecutable: string };
 	const files = machoFiles(app, walk(app));
 	if (files.length === 0) throw new Error(`${app} holds no Mach-O file`);
-	return files.map((rel) =>
-		factsOf(join(app, rel), rel, roleOf(rel, info.CFBundleExecutable)),
-	);
+	return files.map((rel) => {
+		const role = roleOf(rel, info.CFBundleExecutable);
+		const named = join(role === "app-main" ? built : app, rel);
+		return factsOf(join(app, rel), rel, role, named);
+	});
 }
 
 function main(): void {
 	const app = argValue("--bundle");
 	if (!app) throw new Error("--bundle <App.app> is required");
-	const verdicts = judge(bundleFacts(app), surfaces());
+	const built = argValue("--built") ?? app;
+	const verdicts = judge(bundleFacts(app, built), surfaces());
 	const found = verdicts.flatMap((v) =>
 		v.problems.map((p) => `${v.path}: ${p}`),
 	);

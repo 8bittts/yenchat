@@ -3,10 +3,10 @@
 # _docs/05-infrastructure.md -> Signing and Notarization owns the rules.
 #
 # Xcode links the app with a debug map: one absolute path of the build machine
-# for each source folder and object file. A shipped file does not need the
-# map, because the dSYM holds the same facts.
-# The functions below archive the dSYMs, remove the map, and find a path that
-# is still there. The signing phase (finalize-build-phases/03-sign.sh), the
+# for each source folder and object file. A shipped file needs neither the map
+# nor the names of its functions, because the dSYM holds the same facts.
+# The functions below archive the dSYMs, remove both, and find a path that is
+# still there. The signing phase (finalize-build-phases/03-sign.sh), the
 # fingerprint scan (13) and the candidate gates (rebuild/08-candidate-gates.ts)
 # share them.
 #
@@ -71,11 +71,14 @@ symbol_strings() {
     [ "$(wc -c < "$out" | tr -d ' ')" -eq "$size" ]
 }
 
-# function_count <file>: the function names in the symbol table, without debug
-# entries and the linker's header symbol, which every file has. macOS takes the
-# names in a crash report from them.
-function_count() {
-    nm -p "$1" 2>/dev/null | awk '$2 ~ /^[tT]$/ && $3 !~ /^__mh_/ { n++ } END { print n + 0 }'
+# spare_names <file>: how many names of its own the symbol table holds that macOS
+# does not need to load the file; it needs the weak ones and the linker's header
+# symbol. Fails when the table cannot be read.
+spare_names() {
+    local names
+    names=$(nm -mU "$1" 2>/dev/null) || return 1
+    [ -n "$names" ] || return 1
+    awk '!/^[0-9a-f]+ \([^)]*\) (weak|\[referenced dynamically\]) / { n++ } END { print n + 0 }' <<< "$names"
 }
 
 # macho_uuid <file>: the one UUID of a Mach-O or dSYM file.
@@ -178,15 +181,30 @@ unsigned_or_adhoc() {
     esac
 }
 
+# names_to_strip <app>: the spare names in the files of STRIPPED_EXECUTABLES.
+names_to_strip() {
+    local entry rel count total=0
+    for entry in "${STRIPPED_EXECUTABLES[@]}"; do
+        rel="${entry%%|*}"
+        count=$(spare_names "${1%/}/$rel") || { build_path_error "unreadable names in $rel"; return 1; }
+        total=$((total + count))
+    done
+    echo "$total"
+}
+
 # strip_one <file> <bundle path> <build root> <scratch dir>
 strip_one() {
     local file="$1" rel="$2" root="$3" new="$4/stripped" names="$4/names"
-    local uuid paths functions left message
+    local uuid paths spare left message
     uuid=$(macho_uuid "$file") || { build_path_error "no single UUID in $rel"; return 1; }
     symbol_strings "$file" "$names" || { build_path_error "unreadable symbol table in $rel"; return 1; }
     paths=$(count_in_file -E '^/' "$names") || return 1
-    functions=$(function_count "$file")
-    if ! message=$(strip -S -o "$new" "$file" 2>&1) || [ ! -s "$new" ]; then
+    spare=$(spare_names "$file") || { build_path_error "unreadable names in $rel"; return 1; }
+    if [ "$spare" -eq 0 ]; then
+        build_path_error "$rel has no name to remove"
+        return 1
+    fi
+    if ! message=$(strip -o "$new" "$file" 2>&1) || [ ! -s "$new" ]; then
         build_path_error "strip failed on $rel: $message"
         return 1
     fi
@@ -194,23 +212,23 @@ strip_one() {
         build_path_error "the strip changed the UUID of $rel"
         return 1
     fi
-    if [ "$functions" -eq 0 ] || [ "$(function_count "$new")" -ne "$functions" ]; then
-        build_path_error "the strip did not keep the function names of $rel"
-        return 1
-    fi
     left=$(executable_findings "$new" "$root") || return 1
     if [ -n "$left" ]; then
         build_path_error "$rel still holds a build path: ${left//$'\n'/; }"
         return 1
     fi
+    if [ "$(spare_names "$new")" != 0 ]; then
+        build_path_error "the strip left names in $rel"
+        return 1
+    fi
     chmod "$(stat -f %Lp "$file")" "$new" || return 1
     mv -f "$new" "$file" || return 1
-    echo "STRIPPED|$rel|uuid=$uuid functions=$functions paths_before=$paths paths_after=0"
+    echo "STRIPPED|$rel|uuid=$uuid names_before=$spare names_after=0 paths_before=$paths paths_after=0"
 }
 
 # strip_build_paths <app> <build root>
-# Removes the debug map from each file of STRIPPED_EXECUTABLES. It checks every
-# file before it changes one. The caller signs the app afterwards, because the
+# Removes the debug map and the names from each file of STRIPPED_EXECUTABLES. It
+# checks every file before it changes one. The caller signs the app afterwards, because the
 # strip breaks the ad hoc signature the build made.
 strip_build_paths() {
     local app="${1%/}" root="$2" entry rel work status=0
@@ -420,12 +438,14 @@ unpack_candidate_symbols() {
 # prepare_release_app <app> <folder with the build's dSYMs> <build root>
 # What a release does before its first signature: archive the symbols, strip,
 # and require that no own executable holds a build path. An app that holds none
-# is left as it is, so finalize-build.sh can run again on the app it signed.
+# and has lost its names is left as it is, so finalize-build.sh can run again on
+# the app it signed.
 prepare_release_app() {
-    local app="$1" findings count
+    local app="$1" findings count names
     archive_symbols "$app" "$2" "$(symbol_archive_root)" || return 1
     findings=$(own_executable_findings "$app" "$3") || return 1
-    if [ -z "$findings" ]; then
+    names=$(names_to_strip "$app") || return 1
+    if [ -z "$findings" ] && [ "$names" -eq 0 ]; then
         echo "RAN|strip-build-paths|files=0 already_stripped=${#STRIPPED_EXECUTABLES[@]}"
     else
         strip_build_paths "$app" "$3" || return 1

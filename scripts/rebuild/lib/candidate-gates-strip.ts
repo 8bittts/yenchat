@@ -18,8 +18,8 @@ export const STRIP_LIBRARY = "scripts/lib/build-paths.sh";
 export interface ExecutableFacts {
 	sha256: string;
 	uuid: string;
-	/** Function names in the symbol table, without debug entries. */
-	functions: number;
+	/** Names of its own in the symbol table that macOS does not need to load the file. */
+	spare_names: number;
 	/** Absolute paths in the symbol table. */
 	paths: number;
 }
@@ -69,8 +69,10 @@ export function executableFacts(path: string): ExecutableFacts {
 	return {
 		sha256: sha256(data),
 		uuid: uuids.map((m) => m[1]).join(),
-		functions: (
-			tool("/usr/bin/nm", ["-p", path]).match(/^\S+ [tT] (?!__mh_)/gm) ?? []
+		spare_names: (
+			tool("/usr/bin/nm", ["-mU", path]).match(
+				/^\S+ \([^)]*\) (?!weak |\[referenced dynamically\] )/gm,
+			) ?? []
 		).length,
 		paths: names.filter((n) => n.startsWith("/")).length,
 	};
@@ -129,8 +131,10 @@ function fileFindings({ path, before, after }: StrippedFile): string[] {
 	if (after.paths !== 0) out.push(`${path}: a path is left after the strip`);
 	if (before.uuid === "" || after.uuid !== before.uuid)
 		out.push(`${path}: the strip did not keep the UUID`);
-	if (before.functions === 0 || after.functions !== before.functions)
-		out.push(`${path}: the strip did not keep the function names`);
+	if (before.spare_names === 0)
+		out.push(`${path}: the strip had no name to remove`);
+	if (after.spare_names !== 0)
+		out.push(`${path}: a name is left after the strip`);
 	return out;
 }
 

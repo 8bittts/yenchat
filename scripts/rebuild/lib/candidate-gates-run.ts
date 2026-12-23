@@ -201,8 +201,8 @@ function bash(
 	reason: RegExp,
 	rule?: ExecRule,
 ): GateRun {
-	const named = `ROOT="$1"; APP="$2"; INPUTS="$3"; ALLOWLIST="$4"\n${program}`;
-	const args = [ctx.root, ctx.app, ctx.inputs, ctx.allowlist];
+	const named = `ROOT="$1"; APP="$2"; INPUTS="$3"; ALLOWLIST="$4"; BUILT="$5"\n${program}`;
+	const args = [ctx.root, ctx.app, ctx.inputs, ctx.allowlist, ctx.built];
 	const run = sandboxed(
 		ctx.scratch,
 		["/bin/bash", "-c", named, "gate", ...args],
@@ -452,7 +452,7 @@ export const GATES: Gate[] = [
 			"rebuild/sets.json",
 		],
 		run: shell(
-			`"${process.execPath}" "$ROOT/${ENGINES}" --bundle "$APP"`,
+			`"${process.execPath}" "$ROOT/${ENGINES}" --bundle "$APP" --built "$BUILT"`,
 			FAIL,
 		),
 	},

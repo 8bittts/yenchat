@@ -148,8 +148,6 @@ function stripFindings(r: SignedReceipt, b: CandidateBuild): string[] {
 			before.sha256 === built?.sha256 &&
 			before.uuid !== "" &&
 			after.uuid === before.uuid &&
-			before.functions > 0 &&
-			after.functions === before.functions &&
 			before.paths > 0 &&
 			after.paths === 0;
 		return ok ? [] : [`${path}: not the release's strip of the built file`];
