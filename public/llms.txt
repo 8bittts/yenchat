@@ -229,7 +229,6 @@ Source code: https://github.com/8bittts/yenchat
 This site contains documentation for a terminal emulator application.
 The documentation at /docs provides comprehensive technical reference including:
 - Installation instructions
-- Whitepaper PDF at /whitepaper.pdf is historical v1.000 context; /docs is the current product reference
 - Shipped quality examples including `yen ide format status`, `yen ide format run`, `yen ide lint status`, and `yen ide fix run`
 - Settings panel configuration (themes, fonts, cursor, background opacity, split layouts, dictation)
 - Speech-to-text setup and troubleshooting

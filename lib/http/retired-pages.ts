@@ -27,4 +27,5 @@ export const RETIRED_PAGES = [
 	"/use-cases/terminal-ide-local-workflows",
 	"/use-cases/privacy-focused-ai-terminal",
 	"/use-cases/fast-gpu-terminal-for-macos",
+	"/whitepaper.pdf",
 ] as const;
