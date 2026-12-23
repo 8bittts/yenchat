@@ -117,6 +117,7 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
         self.startTime = CFAbsoluteTimeGetCurrent()
         self.firstPartialTime = nil
         self.reportedError = false
+        self.inputDeviceBinding = .systemDefault
         self.activeSessionLocaleIdentifier = currentLocale().identifier
 
         analyzeTask = Task { [weak self] in
@@ -281,6 +282,8 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
 
         let transcriber = resources.transcriber
         let analyzer = resources.analyzer
+        // Before the microphone, which can take seconds, so that `cancel` finds it.
+        self.analyzer = analyzer
         let (audioStream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
 
         let microphone = try await DictationMicrophone.open(
@@ -306,7 +309,6 @@ final class SpeechAnalyzerRecognizer: DictationRecognizerProtocol {
             DictationMicrophone.close(microphone.tap)
             return
         }
-        self.analyzer = analyzer
         self.audioContinuation = continuation
         audioTap = microphone.tap
         inputDeviceBinding = microphone.binding
