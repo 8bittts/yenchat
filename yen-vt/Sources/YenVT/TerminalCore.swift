@@ -67,13 +67,13 @@ final class TerminalCore: @unchecked Sendable {
         queue = DispatchQueue(label: "yen-vt.terminal.\(label)")
         queue.setSpecific(key: key, value: 1)
         var made: GhosttyTerminal?
-        try vt(ghostty_terminal_new(nil, &made, geometry.cols, geometry.rows), "ghostty_terminal_new")
-        guard let made else { throw VTError.host("ghostty_terminal_new returned no handle") }
+        try vt(ghostty_terminal_new(nil, &made, geometry.cols, geometry.rows), "terminal_new")
+        guard let made else { throw VTError.host("Terminal creation returned no handle") }
         handle = made
         self.geometry = geometry
         try queue.sync {
             try vt(ghostty_terminal_resize(handle, geometry.cols, geometry.rows, geometry.cellWidth,
-                                           geometry.cellHeight), "ghostty_terminal_resize")
+                                           geometry.cellHeight), "terminal_resize")
             try applyScrollback(scrollback)
         }
     }
@@ -130,7 +130,7 @@ final class TerminalCore: @unchecked Sendable {
 
     func resize(_ g: Geometry) throws {
         try perform { t in
-            try vt(ghostty_terminal_resize(t, g.cols, g.rows, g.cellWidth, g.cellHeight), "ghostty_terminal_resize")
+            try vt(ghostty_terminal_resize(t, g.cols, g.rows, g.cellWidth, g.cellHeight), "terminal_resize")
             geometry = g
         }
     }
@@ -139,10 +139,10 @@ final class TerminalCore: @unchecked Sendable {
         try perform { t in
             var bytes = limits.maxBytes
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes),
-                   "ghostty_terminal_set(SCROLLBACK_MAX_BYTES)")
+                   "terminal_set(SCROLLBACK_MAX_BYTES)")
             var lines = limits.maxLines ?? Int.max
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines),
-                   "ghostty_terminal_set(SCROLLBACK_MAX_LINES)")
+                   "terminal_set(SCROLLBACK_MAX_LINES)")
         }
     }
 
@@ -151,7 +151,7 @@ final class TerminalCore: @unchecked Sendable {
         try perform { t in
             var value = 0
             return try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SCROLLBACK_MAX_BYTES, &value),
-                               "ghostty_terminal_get(SCROLLBACK_MAX_BYTES)") ? value : nil
+                               "terminal_get(SCROLLBACK_MAX_BYTES)") ? value : nil
         }
     }
 
@@ -159,13 +159,13 @@ final class TerminalCore: @unchecked Sendable {
         try perform { t in
             var value = 0
             try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SCROLLBACK_ROWS, &value),
-                   "ghostty_terminal_get(SCROLLBACK_ROWS)")
+                   "terminal_get(SCROLLBACK_ROWS)")
             return value
         }
     }
 
     func scrollViewport(_ behavior: GhosttyTerminalScrollViewport) throws {
-        try perform { try vt(ghostty_terminal_scroll_viewport($0, behavior), "ghostty_terminal_scroll_viewport") }
+        try perform { try vt(ghostty_terminal_scroll_viewport($0, behavior), "terminal_scroll_viewport") }
     }
 
     func memory() throws -> MemoryReport {
@@ -173,7 +173,7 @@ final class TerminalCore: @unchecked Sendable {
             var usage = GhosttyTerminalMemoryUsage()
             usage.size = MemoryLayout<GhosttyTerminalMemoryUsage>.size
             try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_MEMORY_USAGE, &usage),
-                   "ghostty_terminal_get(MEMORY_USAGE)")
+                   "terminal_get(MEMORY_USAGE)")
             return MemoryReport(
                 residentBytes: UInt64(usage.primary_resident_bytes) + UInt64(usage.alternate_resident_bytes),
                 virtualBytes: UInt64(usage.primary_virtual_bytes) + UInt64(usage.alternate_virtual_bytes),
@@ -188,7 +188,7 @@ final class TerminalCore: @unchecked Sendable {
         try perform { t in
             var config = GhosttyTerminalModeConfig()
             config.mode = mode
-            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_MODE, &config), "ghostty_terminal_get(MODE)")
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_MODE, &config), "terminal_get(MODE)")
             return config.value
         }
     }
@@ -198,7 +198,7 @@ final class TerminalCore: @unchecked Sendable {
             var config = GhosttyTerminalModeConfig()
             config.mode = mode
             config.value = value
-            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE, &config), "ghostty_terminal_set(MODE)")
+            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE, &config), "terminal_set(MODE)")
         }
     }
 
@@ -212,7 +212,7 @@ final class TerminalCore: @unchecked Sendable {
     func scrollbar() throws -> GhosttyTerminalScrollbar {
         try perform { t in
             var bar = GhosttyTerminalScrollbar()
-            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SCROLLBAR, &bar), "ghostty_terminal_get(SCROLLBAR)")
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SCROLLBAR, &bar), "terminal_get(SCROLLBAR)")
             return bar
         }
     }
@@ -223,22 +223,22 @@ final class TerminalCore: @unchecked Sendable {
     func text(selection: GhosttySelection? = nil, unwrap: Bool = false) throws -> String {
         try perform { t in
             var formatter: GhosttyFormatter?
-            try vt(ghostty_formatter_terminal_new(nil, &formatter, t), "ghostty_formatter_terminal_new")
+            try vt(ghostty_formatter_terminal_new(nil, &formatter, t), "formatter_terminal_new")
             defer { ghostty_formatter_free(formatter) }
             var emit = GHOSTTY_FORMATTER_FORMAT_PLAIN
-            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EMIT, &emit), "ghostty_formatter_set(EMIT)")
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EMIT, &emit), "formatter_set(EMIT)")
             var yes = true
-            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &yes), "ghostty_formatter_set(TRIM)")
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &yes), "formatter_set(TRIM)")
             var unwrapValue = unwrap
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrapValue),
-                   "ghostty_formatter_set(UNWRAP)")
+                   "formatter_set(UNWRAP)")
             if var sel = selection {
                 try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_SELECTION, &sel),
-                       "ghostty_formatter_set(SELECTION)")
+                       "formatter_set(SELECTION)")
             }
             var buf: UnsafeMutablePointer<UInt8>?
             var len = 0
-            try vt(ghostty_formatter_format_alloc(formatter, nil, &buf, &len), "ghostty_formatter_format_alloc")
+            try vt(ghostty_formatter_format_alloc(formatter, nil, &buf, &len), "formatter_format_alloc")
             defer { ghostty_free(nil, buf, len) }
             guard let buf, len > 0 else { return "" }
             return String(decoding: UnsafeBufferPointer(start: buf, count: len), as: UTF8.self)
@@ -252,7 +252,7 @@ final class TerminalCore: @unchecked Sendable {
             var point = GhosttyPoint()
             point.tag = tag
             point.value.coordinate = GhosttyPointCoordinate(x: x, y: y)
-            try vt(ghostty_terminal_grid_ref(t, point, &ref), "ghostty_terminal_grid_ref")
+            try vt(ghostty_terminal_grid_ref(t, point, &ref), "terminal_grid_ref")
             return ref
         }
     }
@@ -262,7 +262,7 @@ final class TerminalCore: @unchecked Sendable {
         try perform { t in
             var sel = GhosttySelection()
             guard try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &sel),
-                              "ghostty_terminal_get(SELECTION)") else { return nil }
+                              "terminal_get(SELECTION)") else { return nil }
             return try text(selection: sel, unwrap: true)
         }
     }
@@ -270,9 +270,9 @@ final class TerminalCore: @unchecked Sendable {
     func setSelection(_ selection: GhosttySelection?) throws {
         try perform { t in
             if var sel = selection {
-                try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, &sel), "ghostty_terminal_set(SELECTION)")
+                try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, &sel), "terminal_set(SELECTION)")
             } else {
-                try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, nil), "ghostty_terminal_set(SELECTION)")
+                try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, nil), "terminal_set(SELECTION)")
             }
         }
     }

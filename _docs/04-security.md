@@ -261,7 +261,13 @@ Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so
 | Path | Category | Why allowed |
 |------|----------|-------------|
 | `Resources/bin/yazi` | `binary:ghostty` | Terminal-brand detection table |
-| `MacOS/yen` | `binary:ghostty` | The name of the engine's default theme |
+| `MacOS/yen` | `binary:ghostty` | The exact default theme name, nine imported type names and the library’s default version reply |
+
+Review each new string in the stripped executable against the pinned library and its Swift bindings.
+The library includes its own version reply even when YEN supplies the response.
+Check both responses in `yen-vt/Tests/YenVTTests/ReplyTests.swift`.
+Keep operation names and result codes in YEN diagnostics without the C library prefix.
+The release permits no matching symbols in the main executable.
 
 A new Go binary built on `tcell` or Bubble Tea will need its own entry.
 The scan runs its `strings` passes in parallel (`YEN_FINGERPRINT_SCAN_JOBS`, default the core count) and stays fail-closed: an unreadable file or a missing worker output becomes a `scan_error` or `scan_incomplete` finding, and `tests/46-artifact-fingerprint-gate.test.ts` requires the same findings with 1 job and with 6.

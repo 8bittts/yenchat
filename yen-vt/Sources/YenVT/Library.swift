@@ -27,7 +27,7 @@ public enum VTLibrary {
             try checkCompatibility()
             let decoder: GhosttySysDecodePngFn = decodePNG
             try vt(ghostty_sys_set(GHOSTTY_SYS_OPT_DECODE_PNG, unsafeBitCast(decoder, to: UnsafeRawPointer.self)),
-                   "ghostty_sys_set(DECODE_PNG)")
+                   "sys_set(DECODE_PNG)")
             return .success(())
         } catch let error as VTError {
             return .failure(error)
@@ -41,10 +41,10 @@ public enum VTLibrary {
     public static func checkCompatibility() throws {
         var major = 0
         var minor = 0
-        try vt(ghostty_build_info(GHOSTTY_BUILD_INFO_VERSION_MAJOR, &major), "ghostty_build_info(MAJOR)")
-        try vt(ghostty_build_info(GHOSTTY_BUILD_INFO_VERSION_MINOR, &minor), "ghostty_build_info(MINOR)")
+        try vt(ghostty_build_info(GHOSTTY_BUILD_INFO_VERSION_MAJOR, &major), "build_info(MAJOR)")
+        try vt(ghostty_build_info(GHOSTTY_BUILD_INFO_VERSION_MINOR, &minor), "build_info(MINOR)")
         guard major == Int(GHOSTTY_VT_VERSION_MAJOR), minor >= Int(GHOSTTY_VT_VERSION_MINOR) else {
-            throw VTError.host("linked libghostty-vt \(major).\(minor) cannot serve headers \(headerVersion)")
+            throw VTError.host("The linked VT library \(major).\(minor) cannot serve headers \(headerVersion)")
         }
         guard linkedVersion == pinnedVersion else {
             throw VTError.host("linked version is \(linkedVersion), the package pins \(pinnedVersion)")
@@ -57,7 +57,7 @@ public enum VTLibrary {
     /// Whether a build-info feature is compiled in.
     public static func feature(_ key: GhosttyBuildInfo) throws -> Bool {
         var on = false
-        try vt(ghostty_build_info(key, &on), "ghostty_build_info")
+        try vt(ghostty_build_info(key, &on), "build_info")
         return on
     }
 }

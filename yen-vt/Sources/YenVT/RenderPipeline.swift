@@ -45,10 +45,10 @@ final class RenderPipeline: @unchecked Sendable {
         var rows: GhosttyRenderStateRowIterator?
         var cells: GhosttyRenderStateRowCells?
         var images: GhosttyRenderStateImageIterator?
-        try vt(ghostty_render_state_new(nil, &s), "ghostty_render_state_new")
-        try vt(ghostty_render_state_row_iterator_new(nil, &rows), "ghostty_render_state_row_iterator_new")
-        try vt(ghostty_render_state_row_cells_new(nil, &cells), "ghostty_render_state_row_cells_new")
-        try vt(ghostty_render_state_image_iterator_new(nil, &images), "ghostty_render_state_image_iterator_new")
+        try vt(ghostty_render_state_new(nil, &s), "render_state_new")
+        try vt(ghostty_render_state_row_iterator_new(nil, &rows), "render_state_row_iterator_new")
+        try vt(ghostty_render_state_row_cells_new(nil, &cells), "render_state_row_cells_new")
+        try vt(ghostty_render_state_image_iterator_new(nil, &images), "render_state_image_iterator_new")
         guard let s, let rows, let cells, let images else { throw VTError.host("render state handles missing") }
         state = s
         rowIterator = rows
@@ -96,7 +96,7 @@ final class RenderPipeline: @unchecked Sendable {
         var mode = GhosttyTerminalModeConfig()
         mode.mode = ghostty_mode_new(2026, false)
         mode.value = false
-        try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE, &mode), "ghostty_terminal_set(MODE 2026)")
+        try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE, &mode), "terminal_set(MODE 2026)")
         renderLock.wait()
         held = false
         holdTimeouts += 1
@@ -117,7 +117,7 @@ final class RenderPipeline: @unchecked Sendable {
                 let r = traced("begin_update") { return ghostty_render_state_begin_update(state, t) }
                 if r != GHOSTTY_SUCCESS {
                     renderLock.signal()
-                    try vt(r, "ghostty_render_state_begin_update")
+                    try vt(r, "render_state_begin_update")
                 }
             }
             if endUpdateOnTerminalQueue { try endUpdate() }
@@ -125,12 +125,12 @@ final class RenderPipeline: @unchecked Sendable {
         defer { renderLock.signal() }
         if !endUpdateOnTerminalQueue { try endUpdate() }
         let frame = try readFrame(cellWidth: cellWidth, cellHeight: cellHeight, held: wasHeld)
-        try vt(traced("clean") { return ghostty_render_state_clean(state) }, "ghostty_render_state_clean")
+        try vt(traced("clean") { return ghostty_render_state_clean(state) }, "render_state_clean")
         return frame
     }
 
     private func endUpdate() throws {
-        try vt(traced("end_update") { return ghostty_render_state_end_update(state) }, "ghostty_render_state_end_update")
+        try vt(traced("end_update") { return ghostty_render_state_end_update(state) }, "render_state_end_update")
     }
 
     /// Note where a render-state call runs, then make it.
@@ -222,7 +222,7 @@ final class RenderPipeline: @unchecked Sendable {
             try vt(ghostty_render_state_row_cells_get(rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &raw),
                    "row_cells_get(RAW)")
             var wide = GHOSTTY_CELL_WIDE_NARROW
-            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "ghostty_cell_get(WIDE)")
+            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "cell_get(WIDE)")
             cells.append(CellModel(text: try cellText(&utf8), foreground: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR),
                                    background: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR),
                                    flags: style.flags, wide: UInt8(wide.rawValue),

@@ -14,5 +14,7 @@
 # Keep these path-scoped and category-scoped to avoid masking broader residue.
 ^binary:ghostty\|[^|]*Contents/Resources/bin/yazi:[0-9]+\|
 
-# The app names the engine's default theme, Ghostty Default Style Dark.
-^binary:ghostty\|[^|]*Contents/MacOS/yen:[0-9]+\|
+# The theme name, imported Swift type metadata and the upstream default version reply.
+^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty Default Style Dark$
+^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty(ClipboardContent|String|Key|Selection|Result|GridRef|ColorRgb|SearchStatus|TerminalScrollbar)$
+^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|libghostty$

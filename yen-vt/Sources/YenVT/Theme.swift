@@ -54,10 +54,10 @@ extension TerminalCore {
             config.mode = ghostty_mode_new(2027, false)
             config.value = graphemeClustering
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE_DEFAULT, &config),
-                   "ghostty_terminal_set(MODE_DEFAULT)")
+                   "terminal_set(MODE_DEFAULT)")
             var blink = cursorBlink ?? true
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK, &blink),
-                   "ghostty_terminal_set(DEFAULT_CURSOR_BLINK)")
+                   "terminal_set(DEFAULT_CURSOR_BLINK)")
         }
     }
 
@@ -68,25 +68,25 @@ extension TerminalCore {
         try perform { t in
             var fg = theme.foreground.ghostty
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, &fg),
-                   "ghostty_terminal_set(COLOR_FOREGROUND)")
+                   "terminal_set(COLOR_FOREGROUND)")
             var bg = theme.background.ghostty
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, &bg),
-                   "ghostty_terminal_set(COLOR_BACKGROUND)")
+                   "terminal_set(COLOR_BACKGROUND)")
             if let cursor = theme.cursor {
                 var c = cursor.ghostty
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, &c),
-                       "ghostty_terminal_set(COLOR_CURSOR)")
+                       "terminal_set(COLOR_CURSOR)")
             }
             guard !theme.palette.isEmpty else { return }
             var palette = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
             try palette.withUnsafeMutableBufferPointer { buf in
                 try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_COLOR_PALETTE_DEFAULT, buf.baseAddress),
-                       "ghostty_terminal_get(COLOR_PALETTE_DEFAULT)")
+                       "terminal_get(COLOR_PALETTE_DEFAULT)")
             }
             for (index, color) in theme.palette { palette[Int(index)] = color.ghostty }
             try palette.withUnsafeMutableBufferPointer { buf in
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, buf.baseAddress),
-                       "ghostty_terminal_set(COLOR_PALETTE)")
+                       "terminal_set(COLOR_PALETTE)")
             }
         }
     }

@@ -270,18 +270,18 @@ struct EffectSwitches: Sendable {
 
 private func on<F>(_ t: GhosttyTerminal, _ option: GhosttyTerminalOption, _ fn: F) throws {
     try vt(ghostty_terminal_set(t, option, unsafeBitCast(fn, to: UnsafeRawPointer.self)),
-           "ghostty_terminal_set(\(option.rawValue))")
+           "terminal_set(\(option.rawValue))")
 }
 
 /// An off decision: the option is cleared, so the library ignores the sequence.
 private func off(_ t: GhosttyTerminal, _ option: GhosttyTerminalOption) throws {
-    try vt(ghostty_terminal_set(t, option, nil), "ghostty_terminal_set(\(option.rawValue))")
+    try vt(ghostty_terminal_set(t, option, nil), "terminal_set(\(option.rawValue))")
 }
 
 /// Register the pty write callback first, then every other effect.
 func installEffects(_ t: GhosttyTerminal, context c: EffectContext, switches: EffectSwitches) throws {
     try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_USERDATA, Unmanaged.passUnretained(c).toOpaque()),
-           "ghostty_terminal_set(USERDATA)")
+           "terminal_set(USERDATA)")
     try on(t, GHOSTTY_TERMINAL_OPT_WRITE_PTY, onWritePty)
     try on(t, GHOSTTY_TERMINAL_OPT_BELL, onBell)
     try on(t, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, onTitleChanged)
@@ -296,7 +296,7 @@ func installEffects(_ t: GhosttyTerminal, context c: EffectContext, switches: Ef
         try name.withUnsafeMutableBufferPointer { buf in
             var s = GhosttyString(ptr: UnsafePointer(buf.baseAddress), len: buf.count)
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_TERMINFO_NAME, &s),
-                   "ghostty_terminal_set(TERMINFO_NAME)")
+                   "terminal_set(TERMINFO_NAME)")
         }
     }
     try on(t, GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, onClipboardWrite)
@@ -309,7 +309,7 @@ func installEffects(_ t: GhosttyTerminal, context c: EffectContext, switches: Ef
     try on(t, GHOSTTY_TERMINAL_OPT_UNKNOWN_SEQUENCE, onUnknownSequence)
     var unknownMax = 2048
     try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES, &unknownMax),
-           "ghostty_terminal_set(UNKNOWN_MAX_BYTES)")
+           "terminal_set(UNKNOWN_MAX_BYTES)")
     if switches.renderHold {
         try on(t, GHOSTTY_TERMINAL_OPT_RENDER_HOLD, onRenderHold)
     }

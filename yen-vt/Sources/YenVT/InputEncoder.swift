@@ -101,11 +101,11 @@ final class InputEncoder: @unchecked Sendable {
         var me: GhosttyMouseEncoder?
         var mv: GhosttyMouseEvent?
         var g: GhosttySelectionGesture?
-        try vt(ghostty_key_encoder_new(nil, &ke), "ghostty_key_encoder_new")
-        try vt(ghostty_key_event_new(nil, &kv), "ghostty_key_event_new")
-        try vt(ghostty_mouse_encoder_new(nil, &me), "ghostty_mouse_encoder_new")
-        try vt(ghostty_mouse_event_new(nil, &mv), "ghostty_mouse_event_new")
-        try vt(ghostty_selection_gesture_new(nil, &g), "ghostty_selection_gesture_new")
+        try vt(ghostty_key_encoder_new(nil, &ke), "key_encoder_new")
+        try vt(ghostty_key_event_new(nil, &kv), "key_event_new")
+        try vt(ghostty_mouse_encoder_new(nil, &me), "mouse_encoder_new")
+        try vt(ghostty_mouse_event_new(nil, &mv), "mouse_event_new")
+        try vt(ghostty_selection_gesture_new(nil, &g), "selection_gesture_new")
         guard let ke, let kv, let me, let mv, let g else { throw VTError.host("encoder handles missing") }
         keyEncoder = ke
         keyEvent = kv
@@ -129,25 +129,25 @@ final class InputEncoder: @unchecked Sendable {
 
     func encode(_ input: KeyInput) throws -> [UInt8] {
         try core.perform { t in
-            try vt(ghostty_key_encoder_set_from_terminal(keyEncoder, t), "ghostty_key_encoder_set_from_terminal")
+            try vt(ghostty_key_encoder_set_from_terminal(keyEncoder, t), "key_encoder_set_from_terminal")
             if reapplyOptionAsAlt {
                 var value = optionAsAlt.value
                 try vt(ghostty_key_encoder_set(keyEncoder, GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT, &value),
-                       "ghostty_key_encoder_set(MACOS_OPTION_AS_ALT)")
+                       "key_encoder_set(MACOS_OPTION_AS_ALT)")
             }
             let action: GhosttyKeyAction = switch input.action {
             case .press: GHOSTTY_KEY_ACTION_PRESS
             case .release: GHOSTTY_KEY_ACTION_RELEASE
             case .repeatPress: GHOSTTY_KEY_ACTION_REPEAT
             }
-            try vt(ghostty_key_event_set_action(keyEvent, action), "ghostty_key_event_set_action")
-            try vt(ghostty_key_event_set_key(keyEvent, input.key), "ghostty_key_event_set_key")
-            try vt(ghostty_key_event_set_mods(keyEvent, input.mods), "ghostty_key_event_set_mods")
+            try vt(ghostty_key_event_set_action(keyEvent, action), "key_event_set_action")
+            try vt(ghostty_key_event_set_key(keyEvent, input.key), "key_event_set_key")
+            try vt(ghostty_key_event_set_mods(keyEvent, input.mods), "key_event_set_mods")
             try vt(ghostty_key_event_set_consumed_mods(keyEvent, input.consumedMods),
-                   "ghostty_key_event_set_consumed_mods")
-            try vt(ghostty_key_event_set_composing(keyEvent, input.composing), "ghostty_key_event_set_composing")
+                   "key_event_set_consumed_mods")
+            try vt(ghostty_key_event_set_composing(keyEvent, input.composing), "key_event_set_composing")
             try vt(ghostty_key_event_set_unshifted_codepoint(keyEvent, input.unshifted),
-                   "ghostty_key_event_set_unshifted_codepoint")
+                   "key_event_set_unshifted_codepoint")
             // The event borrows the text, so encode while the bytes are alive.
             let text = Array(input.text.utf8)
             var out = [UInt8](repeating: 0, count: 128)
@@ -157,8 +157,8 @@ final class InputEncoder: @unchecked Sendable {
                 guard set == GHOSTTY_SUCCESS else { return set }
                 return ghostty_key_encoder_encode(keyEncoder, keyEvent, &out, out.count, &written)
             }
-            try vt(ghostty_key_event_set_utf8(keyEvent, GhosttyString(ptr: nil, len: 0)), "ghostty_key_event_set_utf8")
-            try vt(result, "ghostty_key_encoder_encode")
+            try vt(ghostty_key_event_set_utf8(keyEvent, GhosttyString(ptr: nil, len: 0)), "key_event_set_utf8")
+            try vt(result, "key_encoder_encode")
             return Array(out[0..<written])
         }
     }
@@ -167,7 +167,7 @@ final class InputEncoder: @unchecked Sendable {
 
     func encode(_ input: MouseInput, geometry g: Geometry) throws -> [UInt8] {
         try core.perform { t in
-            try vt(ghostty_mouse_encoder_set_from_terminal(mouseEncoder, t), "ghostty_mouse_encoder_set_from_terminal")
+            try vt(ghostty_mouse_encoder_set_from_terminal(mouseEncoder, t), "mouse_encoder_set_from_terminal")
             var size = GhosttyMouseEncoderSize()
             size.size = MemoryLayout<GhosttyMouseEncoderSize>.size
             size.screen_width = g.widthPixels
@@ -175,29 +175,29 @@ final class InputEncoder: @unchecked Sendable {
             size.cell_width = g.cellWidth
             size.cell_height = g.cellHeight
             try vt(ghostty_mouse_encoder_set(mouseEncoder, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &size),
-                   "ghostty_mouse_encoder_set(SIZE)")
+                   "mouse_encoder_set(SIZE)")
             var pressed = input.anyButtonPressed
             try vt(ghostty_mouse_encoder_set(mouseEncoder, GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED, &pressed),
-                   "ghostty_mouse_encoder_set(ANY_BUTTON_PRESSED)")
+                   "mouse_encoder_set(ANY_BUTTON_PRESSED)")
             let action: GhosttyMouseAction = switch input.action {
             case .press: GHOSTTY_MOUSE_ACTION_PRESS
             case .release: GHOSTTY_MOUSE_ACTION_RELEASE
             case .motion: GHOSTTY_MOUSE_ACTION_MOTION
             }
-            try vt(ghostty_mouse_event_set_action(mouseEvent, action), "ghostty_mouse_event_set_action")
+            try vt(ghostty_mouse_event_set_action(mouseEvent, action), "mouse_event_set_action")
             if let button = input.button {
                 try vt(ghostty_mouse_event_set_button(mouseEvent, GhosttyMouseButton(rawValue: button)),
-                       "ghostty_mouse_event_set_button")
+                       "mouse_event_set_button")
             } else {
-                try vt(ghostty_mouse_event_clear_button(mouseEvent), "ghostty_mouse_event_clear_button")
+                try vt(ghostty_mouse_event_clear_button(mouseEvent), "mouse_event_clear_button")
             }
-            try vt(ghostty_mouse_event_set_mods(mouseEvent, input.mods), "ghostty_mouse_event_set_mods")
+            try vt(ghostty_mouse_event_set_mods(mouseEvent, input.mods), "mouse_event_set_mods")
             try vt(ghostty_mouse_event_set_position(mouseEvent, GhosttyMousePosition(x: input.x, y: input.y)),
-                   "ghostty_mouse_event_set_position")
+                   "mouse_event_set_position")
             var out = [UInt8](repeating: 0, count: 64)
             var written = 0
             try vt(ghostty_mouse_encoder_encode(mouseEncoder, mouseEvent, &out, out.count, &written),
-                   "ghostty_mouse_encoder_encode")
+                   "mouse_encoder_encode")
             return Array(out[0..<written])
         }
     }
@@ -210,7 +210,7 @@ final class InputEncoder: @unchecked Sendable {
         var out = [UInt8](repeating: 0, count: 8)
         var written = 0
         try vt(ghostty_focus_encode(gained ? GHOSTTY_FOCUS_GAINED : GHOSTTY_FOCUS_LOST, &out, out.count, &written),
-               "ghostty_focus_encode")
+               "focus_encode")
         return Array(out[0..<written])
     }
 
@@ -240,8 +240,8 @@ final class InputEncoder: @unchecked Sendable {
             }
         }
         if result == GHOSTTY_REJECTED { return .needsConfirmation }
-        try vt(result, "ghostty_terminal_paste")
-        guard pasted else { throw VTError.host("ghostty_terminal_paste succeeded without pasting") }
+        try vt(result, "terminal_paste")
+        guard pasted else { throw VTError.host("The terminal accepted the paste but sent no text") }
         return .pasted
     }
 
@@ -261,7 +261,7 @@ final class InputEncoder: @unchecked Sendable {
             case .deepPress: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DEEP_PRESS
             }
             var event: GhosttySelectionGestureEvent?
-            try vt(ghostty_selection_gesture_event_new(nil, &event, type), "ghostty_selection_gesture_event_new")
+            try vt(ghostty_selection_gesture_event_new(nil, &event, type), "selection_gesture_event_new")
             defer { ghostty_selection_gesture_event_free(event) }
             let col = UInt16(clamping: Int(max(0, x) / Double(max(g.cellWidth, 1))))
             let row = UInt32(clamping: Int(max(0, y) / Double(max(g.cellHeight, 1))))
@@ -302,7 +302,7 @@ final class InputEncoder: @unchecked Sendable {
             }
             var selection = GhosttySelection()
             return try vtValue(ghostty_selection_gesture_event(gesture, t, event, &selection),
-                               "ghostty_selection_gesture_event") ? selection : nil
+                               "selection_gesture_event") ? selection : nil
         }
     }
 
@@ -310,7 +310,7 @@ final class InputEncoder: @unchecked Sendable {
         try core.perform { t in
             var count: UInt8 = 0
             guard try vtValue(ghostty_selection_gesture_get(gesture, t, GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT,
-                                                            &count), "ghostty_selection_gesture_get(CLICK_COUNT)")
+                                                            &count), "selection_gesture_get(CLICK_COUNT)")
             else { return 0 }
             return Int(count)
         }
