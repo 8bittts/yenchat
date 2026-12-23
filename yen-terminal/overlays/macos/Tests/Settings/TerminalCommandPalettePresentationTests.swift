@@ -102,6 +102,18 @@ struct TerminalCommandPalettePresentationTests {
         #expect(shown["Two"] == "Does one thing. Then another.")
     }
 
+    /// The engine calls a pane a split. The palette finds a command under the name
+    /// the menu and Settings give it.
+    @Test func engineRowsNameAPaneAsTheMenuDoes() throws {
+        let shown = shownRows(of: try TemporaryConfig("command-palette-entry = title:My Split,action:toggle_split_zoom"))
+        let titles = Set(shown.map(\.title))
+
+        #expect(titles.isSuperset(of: ["Select Pane Below", "Select Next Pane", "Zoom Pane", "Equalize Panes", "Split Right"]))
+        #expect(titles.contains("My Split"))
+        let splitAsAThing = /(?i)\b(focus|toggle|equalize|the|previous|next|current|all) splits?\b/
+        #expect(shown.filter { $0.title.contains(splitAsAThing) || $0.description.contains(splitAsAThing) }.map(\.title) == [])
+    }
+
     @Test func aRowTheUserAddsForTheSameActionStays() throws {
         let config = try TemporaryConfig("command-palette-entry = title:Name This Tab,action:prompt_tab_title")
 
