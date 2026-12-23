@@ -1,8 +1,16 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { sha256 } from "../scripts/lib/rebuild-data";
+import { APP_PATH, RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import {
 	endAppScript,
 	FACTS_PL,
@@ -20,6 +28,11 @@ import {
 
 const temp = mkdtempSync(join(tmpdir(), "yen-238-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+function put(path: string, text: string, mode = 0o644): void {
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, text, { mode });
+}
 
 const ZMX = "zmx-0123456789abcdef";
 const AT = "Mon Dec  7 10:00:00 2026";
@@ -47,16 +60,31 @@ function facts(name: string, rows: string[], app: string, session: string) {
 	);
 }
 
-describe("the guest side prints what the proof needs and never the nonce", () => {
-	test("the fragment writes the nonce only through SHA-256", () => {
-		const text = survivalRcFragment("/Users/Shared/yen-run/sv");
-		const uses = text.split("\n").filter((l) => l.includes("$_yen_sv_nonce"));
-		expect(uses.length).toBe(1);
-		for (const line of uses)
-			expect(line).toContain('"$_yen_sv_nonce" | /usr/bin/shasum -a 256');
-		expect(text).toContain("typeset -g _yen_sv_nonce=");
-		expect(text).not.toContain("export _yen_sv_nonce");
-		expect(text).not.toContain("export _yen_sv_digest");
+describe("the guest side prints what the proof needs", () => {
+	test("the fragment leaves the nonce's digest, and gives the nonce to no file and no child", () => {
+		const dir = join(temp, "fragment");
+		put(join(dir, "rc"), survivalRcFragment(dir));
+		const r = spawnSync(
+			"/bin/zsh",
+			[
+				"-f",
+				"-c",
+				'source "$1"; _yen_sv_start; _yen_sv_beat; print -r -- "$_yen_sv_nonce"; /usr/bin/env',
+				"zsh",
+				join(dir, "rc"),
+			],
+			{ encoding: "utf8", env: { NODE_ENV: "test", PATH: "/usr/bin:/bin" } },
+		);
+		const [nonce = "", ...environment] = r.stdout.split("\n");
+		expect(nonce).toMatch(/^[0-9a-f]{32}$/);
+		expect(readFileSync(join(dir, "set.txt"), "utf8")).toMatch(
+			new RegExp(
+				`^${sha256(nonce).replace(/^sha256:/, "")} \\d+ none scalar\\n$`,
+			),
+		);
+		expect(readFileSync(join(dir, "counter.txt"), "utf8")).not.toContain(nonce);
+		expect(environment.join("\n")).toContain("PATH=");
+		expect(environment.join("\n")).not.toContain("_yen_sv");
 	});
 
 	test("the facts reader finds the daemon, the shell and only the session's clients", () => {
@@ -128,57 +156,132 @@ describe("each launch's restore decision comes from AppKit's own log line", () =
 	});
 });
 
+// The scripts run on this Mac against a folder that stands for the guest's: a
+// script that still names the real app or the guest's folder is not started.
 describe("a guest script signals or replaces only after it proved its target", () => {
-	const before = (script: string, guard: string, act: string) => {
-		const lines = script.split("\n");
-		const g = lines.findIndex((l) => l.includes(guard));
-		const a = lines.findIndex((l) => l.includes(act));
-		expect(g).toBeGreaterThanOrEqual(0);
-		expect(a).toBeGreaterThan(g);
-	};
-	test("the app ends only while its PID has the recorded start and runs the app's executable", () => {
-		for (const method of ["quit", "kill"] as const) {
-			const s = endAppScript(method, 12, "x");
-			before(
-				s,
-				`s/^app_start=//p')" = "12"`,
-				method === "kill" ? 'kill -KILL "$app"' : "quit.js",
-			);
-			before(
-				s,
-				'test "$(ps -o comm= -p "$app")" =',
-				method === "kill" ? 'kill -KILL "$app"' : "quit.js",
-			);
-		}
+	const guest = join(temp, "guest");
+	const app = join(guest, "installed/YEN.app");
+	const sv = join(guest, "run/sv");
+	const alive: Bun.Subprocess[] = [];
+	afterAll(() => {
+		for (const child of alive) child.kill("SIGKILL");
 	});
-	test("the trap signal goes only to the recorded shell", () => {
-		const s = trapScript("x", 5);
-		before(
-			s,
-			'if [ "$now_start" = "5" ] && [ "$now_name" = zsh ]; then',
-			'kill -USR1 "$spid"',
+
+	beforeAll(() => {
+		const tool = (name: string, body: string) =>
+			put(join(guest, "bin", name), `#!/bin/sh\n${body}\n`, 0o755);
+		tool(
+			"ps",
+			`case "$*" in *comm=*) echo "$COMM" ;; *) cat "${guest}/table" ;; esac`,
 		);
+		tool("pgrep", 'exit "$NO_APP"');
+		tool("ditto", '[ -z "$NO_COPY" ] || exit 1; exec /bin/cp -R "$@"');
+		tool("sleep", ":");
+		put(join(sv, "facts.pl"), FACTS_PL);
+		put(join(sv, "t0.txt"), `${T0}\n`);
 	});
-	test("the bundle is replaced only while no app runs", () => {
-		const s = replaceScript("candidate");
-		before(
-			s,
-			'if pgrep -x yen > /dev/null; then echo "app_running=yes"; exit 1; fi',
-			"/bin/rm -R",
+
+	/** Run one script as the guest would; `env` says what the stand-in tools answer. */
+	async function run(script: string, env: Record<string, string> = {}) {
+		const text = script
+			.replaceAll(APP_PATH, app)
+			.replaceAll(RUN_DIR, join(guest, "run"));
+		expect(text).not.toMatch(/\/(Applications|Users)\//);
+		const child = Bun.spawn(["/bin/sh", "-s"], {
+			env: {
+				COMM: `${app}/Contents/MacOS/yen`,
+				NO_APP: "1",
+				PATH: `${join(guest, "bin")}:/usr/bin:/bin`,
+				TZ: "UTC",
+				...env,
+			},
+			stderr: "pipe",
+			stdin: new Blob([text]),
+		});
+		const out = await new Response(child.stdout).text();
+		return { code: await child.exited, out };
+	}
+
+	/** A process of this test that a script may end, recorded 5 s after the first launch. */
+	function target(args: string): Bun.Subprocess {
+		const child = Bun.spawn(["/bin/sleep", "60"]);
+		alive.push(child);
+		const start = AT.replace("10:00:00", "10:00:05");
+		put(join(guest, "table"), `${child.pid} 1 ${start} ${args}\n`);
+		put(join(sv, "app-pid.txt"), `${child.pid}\n`);
+		put(join(sv, "set.txt"), `digest ${child.pid} S1 scalar\n`);
+		return child;
+	}
+
+	test("the app ends only while its PID has the recorded start and runs the app's executable", async () => {
+		const child = target(`${app}/Contents/MacOS/yen`);
+		for (const method of ["quit", "kill"] as const)
+			for (const [start, env] of [
+				[4, {}],
+				[5, { COMM: "/bin/other" }],
+			] as const) {
+				const r = await run(endAppScript(method, start, "x"), env);
+				expect(r).toEqual({ code: 1, out: "" });
+			}
+		expect(child.exitCode ?? child.signalCode).toBeNull();
+		const ended = await run(endAppScript("kill", 5, "x"));
+		expect(ended.out).toContain("ended_by=kill\napp_gone=yes\n");
+		await child.exited;
+		expect(child.signalCode).toBe("SIGKILL");
+	});
+
+	test("the trap signal goes only to the recorded shell", async () => {
+		const other = target("/bin/bash");
+		expect((await run(trapScript("x", 5))).out).toContain(
+			"trap_reason=not-the-recorded-shell",
 		);
+		expect(other.exitCode ?? other.signalCode).toBeNull();
+		const shell = target("-zsh");
+		expect((await run(trapScript("x", 4))).out).toContain(
+			"trap_reason=not-the-recorded-shell",
+		);
+		expect(shell.exitCode ?? shell.signalCode).toBeNull();
+		// The stand-in handles no signal, so the one it gets ends it.
+		expect((await run(trapScript("x", 5))).out).toContain(
+			"trap_reason=no-answer",
+		);
+		await shell.exited;
+		expect(shell.signalCode).toBe("SIGUSR1");
 	});
+
 	// The reaper run stopped in this step three times with exit 1 and no text:
 	// a bare test prints nothing, and the guest shell returned no error stream.
-	test("each command that can stop the replace names its reason on the output", () => {
-		const lines = replaceScript("candidate")
-			.split("\n")
-			.filter((l) => /^(test |\/bin\/rm |ditto )/.test(l));
-		expect(lines.length).toBe(4);
-		for (const line of lines)
-			expect(line).toMatch(/ \|\| \{ echo "stopped=[a-z ]+"; exit 1; \}$/);
-		for (const line of lines.filter((l) => !l.startsWith("test ")))
-			expect(line).toContain(" 2>&1 || ");
+	test("the bundle is replaced only while no app runs, and each stop names its reason", async () => {
+		const installed = join(app, "Contents/MacOS/yen");
+		const staged = join(
+			guest,
+			"run/stage/candidate/YEN.app/Contents/MacOS/yen",
+		);
+		const script = replaceScript("candidate");
+		put(installed, "old\n");
+		expect(await run(script)).toEqual({
+			code: 1,
+			out: "stopped=the staged app is absent\n",
+		});
+		put(staged, "new\n");
+		expect(await run(script, { NO_APP: "0" })).toEqual({
+			code: 1,
+			out: "app_running=yes\n",
+		});
+		expect(readFileSync(installed, "utf8")).toBe("old\n");
+		expect((await run(script)).out).toContain("marker=sv-replace-candidate\n");
+		expect(readFileSync(installed, "utf8")).toBe("new\n");
+		expect(await run(script, { NO_COPY: "1" })).toEqual({
+			code: 1,
+			out: "stopped=the copy failed\n",
+		});
+		const absent = await run(script);
+		expect(absent.code).toBe(1);
+		expect(absent.out).toMatch(
+			/No such file or directory\nstopped=the installed app was not removed\n$/,
+		);
 	});
+
 	test("a script refuses a value that is not a label, a PID, a method, a digest or a folder", () => {
 		expect(() => sampleScript("a b")).toThrow("unsafe label");
 		expect(() => sampleScript("x", -1)).toThrow("unsafe daemon pid");
