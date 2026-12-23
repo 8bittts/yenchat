@@ -28,6 +28,7 @@
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"AppleScript Vendor Posture","id":"EDH-04-security.applescript-vendor-posture","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Artifact Fingerprint Allowlist (Release Gate)","id":"EDH-04-security.artifact-fingerprint-allowlist-release-gate","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Bundled Binary Inventory (Resources/bin/)","id":"EDH-04-security.bundled-binary-inventory-resources-bin","kind":"h2","owner":"_docs/04-security.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Community terminal projects","id":"EDH-04-security.community-terminal-projects","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Config Default Overrides","id":"EDH-04-security.config-default-overrides","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Crash records","id":"EDH-04-security.crash-records","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Engine Patches","id":"EDH-04-security.engine-patches","kind":"h3","owner":"_docs/04-security.md"}
@@ -46,6 +47,7 @@
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Sources of truth","id":"EDH-04-security.sources-of-truth","kind":"h2","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Sparkle Executable Pins","id":"EDH-04-security.sparkle-executable-pins","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Swift Overlay Features vs Upstream","id":"EDH-04-security.swift-overlay-features-vs-upstream","kind":"h3","owner":"_docs/04-security.md"}
+{"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Terminal identity","id":"EDH-04-security.terminal-identity","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Third-Party License Notices","id":"EDH-04-security.third-party-license-notices","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Untrusted input","id":"EDH-04-security.untrusted-input","kind":"h3","owner":"_docs/04-security.md"}
 {"doc":"_docs/04-security.md","evidence":"source-inspected","heading":"Upstream API Couplings (No Patch)","id":"EDH-04-security.upstream-api-couplings-no-patch","kind":"h3","owner":"_docs/04-security.md"}

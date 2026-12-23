@@ -175,6 +175,8 @@ This work makes YEN worse if a retired row hides a defect in a feature that ship
 
 Each pending row names what ends it in its `waits_for`: a run, a native suite, a step of the [sitting](16-rebuild.md#one-sitting-at-the-guests-screen) or a [check by hand on this Mac](16-rebuild.md#checks-by-hand-on-this-mac).
 No row is waived.
+Only the live download and signing checks can wait until publication.
+Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
 
 - [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
 - [ ] `signed` Do each run that a row waits for, and record it; [what a person saw](16-rebuild.md#what-a-person-saw) has its own record.
@@ -224,6 +226,7 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
 - [ ] `operator` **Review the website's copy once more at the very end**: read the homepage, the manual, the blog, the release notes, `public/llms.txt`, privacy and terms against the signed app, and change a line only after the operator's pick.
   Ask in the same review whether the pages must warn a `1.313` user about settings and running sessions.
+- [ ] `operator` Correct the statements in the manual and in `public/llms.txt` that YEN cannot read compressed Codex records, and name `yen-zstd` among the bundled tools.
 
 #### Publication
 
@@ -233,7 +236,7 @@ Public changes stay on the rebuild branch until the release.
 
 - [ ] `operator` Merge into `main` and deploy with the release.
   Verify the serving commit and the live pages.
-  Run `bun run test:prod` against the live site.
+  Run `YEN_VERIFY_PUBLISHED_ROWS=1 bun run test:prod` and require the receipt for `EPV-signing-notarization` and `EPV-download-route`.
 
 #### After publication
 
@@ -241,10 +244,21 @@ Public changes stay on the rebuild branch until the release.
   Retire the release worktrees and branches only after checking ownership and preserving unique work.
   Keep `main`, `rebuild` and concurrent work intact, then remove the completed plan.
 
+### Checks of the last changes
+
+These changes are in `2.000`, and a verify copy is enough to check each.
+
+- [ ] Compressed Codex records count in the packaged app, and the decoder is signed and in the [binary inventory](04-security.md#bundled-binary-inventory-resourcesbin).
+- [ ] The palette marks each visible match in bold and in the accent, in both appearances and on the selected row, with ranking and keyboard use unchanged.
+- [ ] Full screen with an update shown, and in Settings: reset, rollback, an outside change, a linked file and a failed save.
+
 ### After 2.000
 
+- [ ] Rehearse the inherited-file merge on the next real upstream pin in a disposable checkout.
 - [ ] Test Dictation with only Accessibility and Microphone on a clean Mac, because Apple's documents say that on-device recognition needs only the microphone.
   Keep the [current permission checks](11-speech-to-text.md#permissions) until the shortcut, the transcript and the insertion work without the Speech Recognition grant.
+- [ ] Compare Settings opening and pane switching with `scripts/manual/41-settings-latency.ts` in signed verify copies on a quiet Mac.
+  Alternate the versions for at least 5 runs each, and report the median, range, load and limiting factor.
 - [ ] `operator` Move the retired local `yen-tunes/` folder to the Desktop.
   It holds a real environment file, so no agent moves or deletes it.
 

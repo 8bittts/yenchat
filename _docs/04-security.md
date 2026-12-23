@@ -158,7 +158,7 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 | `copy-on-select = primary` as the default | Opted out | YEN's `both` also fills the system clipboard; Ghostty's value stays one config line away |
 | `macos-titlebar-style = transparent` as the default | Opted out | Titlebar tabs are a designed YEN surface; Ghostty's style stays available by config |
 | `window-save-state = default` as the default | Opted out | Persistent sessions depend on restored windows |
-| `term = xterm-ghostty` as the default | Opted out | `xterm-yen` works on the Mac and neither ncurses nor macOS has an `xterm-ghostty` entry; the case for a later switch is in [todos.md](todos.md#xterm-ghostty-as-term) |
+| `term = xterm-ghostty` as the default | Opted out | Keep [the bundled terminal identity](#terminal-identity) for existing sessions and SSH compatibility. |
 | `auto-update-channel` | Opted out | YEN publishes one signed stable feed and no tip channel |
 | Option + Space unbound | Opted out | It is the push-to-talk shortcut while Dictation is on; Dictation is off by default |
 | Control + Backtick unbound | Opted out | It toggles the Quick Terminal while YEN is active; Settings can make it work from any app |
@@ -178,6 +178,31 @@ The last `libghostty-vt` release reviewed is `1.0.2`.
 Config Default Overrides and Swift Overlay Features vs Upstream list where YEN changes a default or replaces an upstream surface with its own.
 The table holds the operator's recorded answers.
 The comparison of this version of YEN with a pristine Ghostty build finds each gap, and each is a row above or a line in the backlog ([16-rebuild.md](16-rebuild.md#ghostty-feature-baseline), [todos.md](todos.md#ghostty-feature-baseline-decisions)).
+
+### Community terminal projects
+
+[awesome-libghostty](https://github.com/Uzaaft/awesome-libghostty), which [Ghostty's README](https://github.com/ghostty-org/ghostty#libghostty) recommends, lists libraries, terminals and integrations built on libghostty.
+Each full `/update-yen` run reads its changes for ideas ([vendor check](../.agents/skills/update-yen/references/vendor-check.md#community-project-review)).
+An idea changes no baseline, count or gate, and enters [the backlog](todos.md) only on the operator's word.
+Check a project's source and license before reusing anything from it.
+
+### Terminal identity
+
+Keep `TERM=xterm-yen` as the default (`GFB-config.term`).
+The app bundles this terminfo entry and sets `TERMINFO` for its panes.
+An existing session retains its terminal name when a client reattaches.
+Changing the default would help hosts that already have `xterm-ghostty` but would still leave hosts without either entry.
+A client that ships only the previous entry could then fail to describe a newer session.
+
+For SSH, leave remote changes opt-in.
+The `ssh-terminfo` shell integration feature can install YEN's definition on the host.
+When that installation fails, the helper sets `xterm-256color` for the connection.
+Users who cannot install entries can set `term = xterm-256color` for compatibility.
+
+Reconsider the name if users report SSH errors that these options do not solve, a required application needs the other name, or macOS and ncurses ship an `xterm-ghostty` entry.
+The name is an input of the engine and of `zmx`, so a switch builds both again and needs an allowance in the fingerprint scan.
+Before switching, ship both entries for one release and verify old and new session daemons with both clients.
+Verify that the SSH helper checks the entry actually requested.
 
 ### AppleScript Vendor Posture
 
@@ -229,7 +254,7 @@ Internal engineering documentation and required artifact provenance are outside 
 
 `scripts/13-scan-artifact-fingerprints.sh` runs in `enforce` mode from the signing phase, before anything is uploaded, and again from `scripts/05-detect-failures.sh`.
 Any non-allowlisted `ghostty`, `com.mitchellh.ghostty`, upstream URL or provenance residue fails the release.
-In YEN's 4 own executables, `yen` and the 3 thumbnail helpers (`scripts/lib/build-paths.sh`), the scan also reads the symbol table, and fails on such a name there, on a home folder or build root path anywhere in the file, and on an absolute path in the table.
+In YEN's own executables, `yen`, the history decoder and the three thumbnail helpers (`scripts/lib/build-paths.sh`), the scan also reads the symbol table, and fails on such a name there, on a home folder or build root path anywhere in the file, and on an absolute path in the table.
 Those findings name the file and a count, never the path ([Signing and Notarization](05-infrastructure.md#signing-and-notarization)).
 Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so vendor bumps do not need edits.
 
@@ -311,7 +336,7 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 - **Stale verifier.** When a check fails after a bump, confirm the checked symbol did not just move in a YEN refactor before blaming upstream.
 - **zmx builds against the vendored engine.** `scripts/48-vendor-zmx.sh` points zmx's engine dependency at a clone of `yen-terminal/ghostty`, records the engine commit plus a digest of the tracked YEN inputs that shape the engine sources (`prepare-engine.sh`, `scripts/lib/engine-prep/`, the Zig overlays and the recipe itself) as `build_input_id`, and builds stripped from one fixed path so the output pin reproduces; an engine bump rebuilds zmx and re-records the pin.
   The script also patches zmx to record each session's pty path in `<UUID>.tty` (password detection) and to send soft-wrapped rows unwrapped in its attach snapshot, so a new pane can reflow early output; `tests/164-zmx-snapshot-unwrap.test.ts` runs the vendored binary and fails if a zmx bump undoes the second.
-  A third patch asks a refused session a second time after 50 ms, because zmx binds a session's socket before it listens, and each client deletes the socket of a refused session; `tests/708-session-starting-socket.test.ts` holds that gap open.
+  A third patch asks a refused session a second time after 50 ms, because zmx binds a session's socket before it listens, and each client deletes the socket of a refused session; a second refusal still deletes it, and `tests/708-session-starting-socket.test.ts` holds that gap open.
   `tests/181-zmx-daemon-shutdown.test.ts` ends real sessions of the vendored binary and fails unless every daemon exits 0.
   The rebuilt binary is untracked, so copy it into each other checkout whose gates must pass.
   `14-vendor.sh` compares the recorded id with `48-vendor-zmx.sh --print-input-id`, because the zmx tag alone stays current across an engine bump; `tests/119-vendor-process-guardrails.test.ts` fails when the committed id drifts from the tree.
@@ -370,14 +395,22 @@ One row per binary, name unquoted: `12-verify-vendor-audit.sh` matches `| <name>
 |--------|---------|----------------|
 | yazi | File browser | Interactive UX |
 | zmx | Session persistence | No macOS framework keeps a PTY and its screen state alive after the app exits; built against the vendored engine |
+| yen-zstd | Local Codex history decompression | The system Compression framework lacks zstd. The decoder uses the pinned Zig standard library. |
 | yen-svgthumb | SVG thumbnails, including gzip-compressed `.svgz` | Native (AppKit, Compression) |
 | yen-vidthumb | Video thumbnails | Native (AVFoundation) |
 | yen-pdfthumb | PDF thumbnails | Native (PDFKit) |
 
+The decoder must use the release thumbnail helper’s team and hardened runtime, its own `yen-zstd` identifier and no entitlements.
+The signing comparison derives this requirement from `yen-svgthumb` because 1.313 has no decoder.
+
 Wrapper scripts `browse`, `yen`, `yen-quicklook`, `yen-yazi-edit` and `yen-yazi-extract` also ship here.
 The artifact fingerprint gate force-scans the bundled shell CLI at `Contents/Resources/bin/yen` even though it is not Mach-O.
 
-`Resources/bin` holds 2 vendored binaries, `yazi` and `zmx`, and 3 native helpers, all arm64-only.
+`Resources/bin` holds 2 vendored binaries, `yazi` and `zmx`, and four helpers built from source, all arm64-only.
+The decoder reads a regular file through standard input and returns bytes through a pipe.
+It reads archives that Codex wrote on this Mac, holds one 8 MiB window in memory, and hands each line to the reader as it comes.
+Only a successful exit lets the reader keep the rows of an archive.
+The Zig standard library and runtime license in `ToolLibraries.txt` also covers the decoder.
 
 Deliberately not bundled: `bat`, `delta`, `fd`, `fzf`, `jq`, `resvg`, `rg` and `zoxide`, because nothing in YEN fails without them.
 Text files open in the system `less`, and `yen-svgthumb` inflates `.svgz` itself.

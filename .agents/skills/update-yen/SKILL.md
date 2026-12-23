@@ -22,6 +22,7 @@ Publish mode reads this skill in the checkout of the release branch until Step P
 
 **Process:**
 - 6-layer audit for Ghostty; layers 3-6 for binary and source-built vendors, with an audit log handed to `verify-audit-layers.sh`
+- Every full run reads the changes of the [community project list](../../../_docs/04-security.md#community-terminal-projects) at V1 and puts its ideas in the final summary (`references/vendor-check.md`)
 - Layer 4 reads both upstream projects, the Ghostty compare range and every `libghostty-vt` release since the last one reviewed, gives each upstream addition one disposition, and asks the operator to adopt or opt out of each one YEN lacks, hides or changes; its finding carries the `baseline:` receipt, and `verify-audit-layers.sh` fails without it (`_docs/04-security.md` → Ghostty Feature Baseline)
 - Layer 4 also runs the tracked-host checks against the new pin: `scripts/rebuild/35-inherited-bump.ts` needs a disposition for every changed, renamed, removed or new inherited upstream file, and `scripts/rebuild/36-upstream-surface.ts` needs one for every added config key, keybind action, action tag, CLI action and exported function; the run asks the operator about each addition, and `verify-audit-layers.sh` fails without both `RAN|` receipts (`_docs/16-rebuild.md` → Upstream tracking for the tracked host)
 - Every hard gate must pass before the next phase begins
@@ -54,6 +55,7 @@ Publish mode reads this skill in the checkout of the release branch until Step P
 
 Local mode uses `bash $HOME/Documents/yenchat/scripts/native/01-macos-smoke.sh --local` and never ships or updates packages or vendors. Vendor status alone, with no downloads, is `bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check`; it is a read, not a mode.
 Publish mode follows `references/zip-publish.md` alone, which names each step it borrows from the other references.
+PF-12 checks acceptance before the source push, and RL-06 verifies both deferred rows against the published release.
 The plain command never publishes a rehearsed build: it updates, builds and signs another one, so Step D1 stops when a rehearsed version waits.
 
 **Two routes for a full run.** Step 1b runs `scripts/release-route.sh`. A change of YEN's own engine patches, Sparkle or signing makes a candidate release: it is built, judged and rehearsed in the order of `_docs/16-rebuild.md`, and ships with `/update-yen publish`. Every other release takes the ordinary route through Steps 2 to 12, with no guest run. A Ghostty bump alone stays ordinary, and then the whole native lane runs before the Package step.
