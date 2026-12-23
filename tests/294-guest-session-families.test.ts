@@ -427,16 +427,12 @@ describe("the listings of a dead session's socket", () => {
 			"run scripts/48-vendor-zmx.sh",
 		);
 	/**
-	 * The guest's script on this tree's CLI, free of this Mac's load: the young
-	 * socket is dated a minute ahead, so it stays young, and each limit is long.
+	 * The guest's script on this tree's CLI, free of this Mac's load: each limit
+	 * is long.
 	 */
 	const steady = (control: boolean) => {
 		let text = staleListScript(control);
 		for (const [from, to] of [
-			[
-				'touch -c "$Z/$u"',
-				'touch -c -t "$(date -v+1M +%Y%m%d%H%M.%S)" "$Z/$u"',
-			],
 			[`alarm ${STALE_LIST_SECONDS}`, "alarm 60"],
 			["alarm 20", "alarm 60"],
 			["$i -lt 40", "$i -lt 240"],

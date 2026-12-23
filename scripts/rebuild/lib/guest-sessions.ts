@@ -1099,7 +1099,7 @@ echo "marker=se-loopback"
  * List the socket of a session whose daemon was ended by its recorded PID with
  * the candidate's own CLI, in a home of its own: a session started by the
  * bundled zmx, its build record naming the digest copy as the app writes it.
- * The first listing finds the socket new, the second finds it a minute old. The
+ * The first listing finds a socket dated a minute ahead, which stays new on a slow guest; the second finds it a minute old. The
  * control keeps the daemon until both are done, so its socket is live. Each
  * listing runs under a limit.
  */
@@ -1138,7 +1138,7 @@ list_socket() {
   echo "stale_$1_state=$(awk -F'\t' -v id="$u" '$1 == id { print $2; f = 1 } END { if (!f) print "absent" }' "$O")"
   echo "stale_$1_socket=$([ -S "$Z/$u" ] && echo socket || echo absent)"
 }
-${control ? "" : end}touch -c "$Z/$u"
+${control ? "" : end}touch -c -t "$(date -v+1M +%Y%m%d%H%M.%S)" "$Z/$u"
 list_socket young
 touch -c -t "$(date -v-1M +%Y%m%d%H%M.%S)" "$Z/$u"
 list_socket old

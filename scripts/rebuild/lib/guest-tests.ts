@@ -45,15 +45,13 @@ export const GT_RUNS: Record<string, GtPlan> = {
 };
 
 const CLI = "yen-cli";
-const NOTICES = "yen-terminal/customizations/notices";
-const MARK = "yen-terminal/customizations/icons/YENMenuMark.svg";
 const VERSION = "public/stable/version.json";
 /** The tree folders that hold product files. */
 export const PRODUCT_ROOTS = [CLI, "yen-terminal", "public"];
 
 /** Each eligible test file, in run order, and the product paths it reads. */
 export const GT_FILES: Record<string, string[]> = {
-	"tests/172-cli-sessions-remote.test.ts": [CLI, NOTICES, MARK],
+	"tests/172-cli-sessions-remote.test.ts": [CLI],
 	"tests/176-cli-sessions-remote-contract.test.ts": [CLI],
 	"tests/177-cli-sessions-remote-listing-attach.test.ts": [CLI],
 	"tests/180-cli-sessions-subshell-exits.test.ts": [CLI],
@@ -63,7 +61,7 @@ export const GT_FILES: Record<string, string[]> = {
 	"tests/258-cli-command-contracts.test.ts": [CLI, VERSION],
 };
 
-/** The checkout files the tests need beside themselves: the preload, the fixtures, and the two repository files tests read. */
+/** The checkout files the tests need beside themselves: the preload, the fixtures, and the repository file that a test reads. */
 export const GT_SUPPORT = [
 	"bunfig.toml",
 	"tests/01-preload.ts",
@@ -71,7 +69,6 @@ export const GT_SUPPORT = [
 	"tests/fixtures/fake-ssh.sh",
 	"tests/fixtures/pid.ts",
 	"tests/fixtures/sessions-remote-harness.ts",
-	"scripts/lib/bundle-resource-phases/02-cli-resources.sh",
 	"scripts/lib/privileged-action-surface-baseline.txt",
 ];
 
@@ -105,11 +102,7 @@ const SAFE_PATH = /^[A-Za-z0-9._/-]+$/;
 export function treePathOf(bundle: string): string | null {
 	if (!bundle.startsWith(R)) return null;
 	const x = bundle.slice(R.length);
-	if (/^(commands|lib|fixtures)\//.test(x) || x === "bin/yen")
-		return `${CLI}/${x}`;
-	const notice = /^Notices\/([^/]+\.txt)$/.exec(x);
-	if (notice) return `${NOTICES}/${notice[1]}`;
-	if (x === "YENMenuMark.svg") return MARK;
+	if (/^(commands|lib)\//.test(x) || x === "bin/yen") return `${CLI}/${x}`;
 	if (x === "yen/version.json") return VERSION;
 	return null;
 }
