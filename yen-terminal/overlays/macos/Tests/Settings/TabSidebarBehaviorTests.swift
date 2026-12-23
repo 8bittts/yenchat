@@ -439,6 +439,72 @@ struct TabSidebarBehaviorTests {
         #expect(capped == ["/mid", "/new"])
     }
 
+    // MARK: The list
+
+    /// With more tabs than fit, the list shows the whole selected row, clear of the lines at
+    /// its ends, at first and after each new selection. A refresh leaves the list where a person scrolled it.
+    @Test(arguments: [TabSidebarStyle.floating, .docked])
+    func theListShowsTheSelectedTab(style: TabSidebarStyle) async throws {
+        let tabs = (0..<12).map { _ in NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true) }
+        func rows(selecting selected: Int, title: String = "Tab") -> [TabSidebarItem] {
+            tabs.enumerated().map { row($1, title: title, isSelected: $0 == selected) }
+        }
+        func show(_ rail: NSView, height: CGFloat) -> NSWindow {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: TabSidebarController.panelWidth, height: height),
+                styleMask: [.borderless], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = rail
+            window.orderFront(nil)
+            return window
+        }
+
+        let model = TabSidebarDataSource()
+        model.tabs = rows(selecting: 11)
+        let all = TabSidebarHostingViewFactory.make(model: model, style: style)
+        let tall = show(all, height: 1000)
+        defer { tall.close() }
+        let whole = try await selectedRow(in: all)
+        #expect(whole.count > 40)
+
+        let rail = TabSidebarHostingViewFactory.make(model: model, style: style)
+        let short = show(rail, height: 300)
+        defer { short.close() }
+        #expect(try await selectedRow(in: rail).count == whole.count, "The first view hides the selected tab")
+        let list = try #require(rail.descendants(withClassName: "HostingScrollView").first as? NSScrollView)
+        let clear = list.convert(list.bounds, to: rail).insetBy(dx: 0, dy: 5)
+        for selected in [0, 7, 8, 2] {
+            model.tabs = rows(selecting: selected)
+            let row = try await selectedRow(in: rail)
+            #expect(row.count == whole.count, "Tab \(selected + 1) is not in sight")
+            #expect(CGFloat(row.first ?? 0) >= clear.minY && CGFloat(row.last ?? 0) <= clear.maxY,
+                    "Tab \(selected + 1) touches a line at the end of the list: \(row.first ?? 0) to \(row.last ?? 0) in \(clear)")
+        }
+
+        list.contentView.scroll(to: NSPoint(x: 0, y: 400))
+        list.reflectScrolledClipView(list.contentView)
+        #expect(try await selectedRow(in: rail).isEmpty)
+        model.tabs = rows(selecting: 2, title: "Renamed")
+        #expect(try await selectedRow(in: rail).isEmpty, "A refresh moved the list")
+    }
+
+    /// The rows of points that the selected tab's fill covers in the rail, read beside the
+    /// tab's icon and below the heading. The New Tab button's fill is weaker.
+    private func selectedRow(in rail: NSView) async throws -> [Int] {
+        for _ in 0..<3 {
+            rail.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        let image = try #require(rail.bitmapImageRepForCachingDisplay(in: rail.bounds))
+        rail.cacheDisplay(in: rail.bounds, to: image)
+        let scale = CGFloat(image.pixelsWide) / rail.bounds.width
+        func luminance(_ x: CGFloat, _ y: Int) -> Double {
+            image.colorAt(x: Int(x * scale), y: Int(CGFloat(y) * scale))?.usingColorSpace(.sRGB)?.luminance ?? 0
+        }
+        return (48..<Int(rail.bounds.height)).filter { abs(luminance(YENDesignTokens.contentInset + 4, $0) - luminance(6, $0)) > 0.06 }
+    }
+
     private func row(_ window: NSWindow, title: String, isSelected: Bool) -> TabSidebarItem {
         TabSidebarItem(
             id: ObjectIdentifier(window),
