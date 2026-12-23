@@ -318,8 +318,12 @@ describe("yen usage", () => {
 		write({ day: "2020-01-02", folders: [{ path, tokens: 5 }] });
 		const r = app.run(["usage"], { env: env() });
 		expect(r.status).toBe(0);
-		expect(r.stdout.split("\n")[0]).toBe(
+		expect(r.stdout.split("\n").slice(0, 2)).toEqual([
 			"Report from 2020-01-02; YEN has not read today yet.",
+			expect.stringMatching(/^2020-01-02: [\d,]+ tokens/),
+		]);
+		expect(app.run(["usage", "--here"], { env: env() }).stdout).toContain(
+			" tokens on 2020-01-02 in ",
 		);
 		expect(r.stdout).toContain(" ~/a?]0;title?b\n");
 		expect(r.stdout).not.toContain("\u001b");
