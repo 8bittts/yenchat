@@ -183,6 +183,39 @@ function focusOutline(selector: string): string {
 	return color;
 }
 
+// The app draws the spark on the outline at the outline's own width, with a
+// round glow 5 times as wide and never under 8 points.
+describe("split preview spark", () => {
+	const width = "var(--ph-outline-width)";
+
+	test("the spark and the outline share one width at every weight", () => {
+		const outline = ruleBody('.ph-pane[aria-pressed="true"]');
+		expect(declaration(outline, "outline")).toStartWith(width);
+		expect(declaration(outline, "outline-offset")).toBe(`calc(-1 * ${width})`);
+		expect(declaration(ruleBody(".ph-spark"), "stroke-width")).toBe(width);
+		const rect = ruleBody(".ph-spark rect");
+		expect(declaration(rect, "x")).toBe(`calc(${width} / 2)`);
+		expect(declaration(rect, "y")).toBe(`calc(${width} / 2)`);
+		for (const [weight, px] of [
+			["thin", "1px"],
+			["thick", "3px"],
+		]) {
+			const rule = ruleBody(`.ph-splits[data-weight="${weight}"]`);
+			expect(declaration(rule, "--ph-outline-width")).toBe(px);
+		}
+	});
+
+	test("the glow is wider than the spark, and no other rule narrows it", () => {
+		expect(declaration(ruleBody(".ph-spark"), "--ph-spark-glow")).toBe(
+			`max(5 * ${width}, 8px)`,
+		);
+		expect(css).toMatch(
+			/\.ph-spark-glow-1 \{\s*stroke-width: var\(--ph-spark-glow\)/,
+		);
+		expect(css).not.toMatch(/\.ph-spark rect \{[^}]*stroke-width/);
+	});
+});
+
 // The focus ring takes the text color of the control. A filled button has dark
 // text on a green fill, and its ring sits outside the fill, on a dark ground.
 describe("keyboard focus on filled buttons", () => {

@@ -311,6 +311,36 @@ describe("web client UI smoke", () => {
 		).toBe("true");
 	});
 
+	test("Split preview's spark has the app's tail: 7% of the outline, an even fade, no gap between laps", async () => {
+		await render(<HomeClient version="2.000" />);
+		const strokes = Array.from(
+			document.querySelectorAll("#splits .ph-spark-tail"),
+			(el) => {
+				const [lead = 0, gap = 0, trail = 0] = (
+					el.getAttribute("stroke-dasharray") ?? ""
+				)
+					.split(" ")
+					.map(Number);
+				return {
+					lap: lead + gap + trail,
+					length: lead + trail,
+					opacity: Number(el.getAttribute("stroke-opacity")),
+				};
+			},
+		);
+		// The app fades in steps of 3 points, too small to read as bands.
+		expect(strokes.length).toBeGreaterThanOrEqual(12);
+
+		let covered = 0;
+		for (const [i, { lap, length, opacity }] of strokes.entries()) {
+			// The outline is 100 long: a pattern of any other length jumps where it closes.
+			expect(lap).toBeCloseTo(100, 5);
+			expect(length).toBeCloseTo(7 * (1 - i / strokes.length), 5);
+			covered += (1 - covered) * opacity;
+			expect(covered).toBeCloseTo((i + 1) / strokes.length, 5);
+		}
+	});
+
 	test("Split preview offers the app's Border choices, and each one reaches the panes", async () => {
 		await render(<HomeClient version="1.032" />);
 		const splits = () => document.querySelector("#splits .ph-splits");
