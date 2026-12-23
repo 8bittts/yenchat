@@ -22,10 +22,10 @@ YEN writes the renderer, the font fallback, the configuration reader, the key bi
 
 **The library works on YEN's streams.**
 Release 1.1.0 replays 39 streams at 10 chunkings with no crash, and 38 of them leave the state of the 1.313 engine.
-The one difference is a new answer to the query `ESC[?13n`.
+The printer status query `ESC[?15n` now receives `ESC[?13n`.
 All 672 key cases are equal, and 1.0.2, the control, crashes at all 10 chunkings of one stream.
 The replay says nothing about fonts, drawing, input methods, accessibility, the PTY, speed or memory.
-Its harness is at commit `8ba80871`.
+The [paired replay](#run-the-comparison) uses the original fixtures and C driver at commit `8ba80871`.
 
 **The renderer is YEN's own: Metal with a glyph atlas, and CoreText to shape and rasterize.**
 No maintained library draws the public render state, and Ghostty's own renderer imports the internals that this change leaves.
@@ -80,6 +80,105 @@ The [community directory](04-security.md#community-terminal-projects) lists proj
 [gtkghostty](https://github.com/mfat/gtkghostty) shows input methods and accessibility.
 [TildaZ](https://github.com/ensky0/tildaz) measures its GPU drawing in detail, but its license is AGPL: read its findings and copy no code.
 Code taken from an MIT project needs its notice in `yen-terminal/customizations/notices/`.
+
+#### Run the comparison
+
+Use a full Git checkout with the prepared engine mirror, the pinned Zig compiler, Xcode command line tools and Homebrew Minisign.
+Keep 12 GiB free for the isolated build.
+Set `VT_RELEASE` to a directory containing the [official release files](https://lib.ghostty.org/vt/installing.html).
+It needs `SHA256SUMS`, `ghostty-vt-1.1.0.xcframework.zip` and the corresponding two `.minisig` files.
+
+```sh
+mkdir -p .security-audit/vt-replay
+printf '*\n' > .security-audit/vt-replay/.gitignore
+git check-ignore .security-audit/vt-replay/check
+bun scripts/rebuild/132-vt-replay.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
+```
+
+The [runner](../scripts/rebuild/132-vt-replay.ts) extracts the original harness from Git and verifies both signatures and the signed archive digest before extraction.
+It applies [reference-only changes](../scripts/rebuild/lib/vt-reference.patch) to a private copy of the mirror and restores three overlays from the 1.313 commit.
+The original app inventory determines the required source hashes.
+Never apply this patch to the generated mirror or the shipping app.
+The comparison requires a fresh library build, two independently linked drivers and byte-identical key inputs.
+Keep Git discovery inside the scratch build so the enclosing checkout cannot change the library version.
+The runner checks the encoded operations and key cases against separate input digests before issuing a receipt.
+The original widening case must preserve the linked final cell and both sets of combining characters and family emoji at every chunking.
+Only a successful exit with a new `verified.json` in the printed directory counts.
+A failed build can still leave partial files there.
+
+#### Check the VT pane
+
+Use the same release directory and ignored workspace as the comparison.
+Prepare the YENKit artifact from `yen-app/engine.json` first.
+Both runners use [the same release pin](../yen-vt/vt-inputs.json).
+The 1.1.0 headers add Win32 input mode 9001 and key event accessors.
+Leave that mode disabled on macOS.
+The new mouse shift capture and modifyOtherKeys queries are optional.
+Test their values before using them for input dispatch.
+The pane runner copies trusted package sources into a fresh directory and generates the Swift version there.
+It runs SwiftPM with its nested sandbox disabled and a temporary home.
+Use a Mac that permits PTYs and POSIX shared memory.
+
+```sh
+bun scripts/rebuild/133-vt-pane.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay both
+```
+
+The two static archives define the same sanitizer handlers.
+Keep VT in a separate dynamic library with an explicit export list.
+The Swift pane library exports only `yen_vt_probe`.
+A Swift host reads the YENKit version and checks a carriage return, overwrite and readback on an 80 by 24 VT terminal.
+Use `link` to run only that check.
+Use `strict` or `tsan` to diagnose one mode.
+Keep the release fingerprint checks intact.
+
+Each full pane run needs a successful exit and every regular test in `swift.log`.
+The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
+Each mode then runs its own skipped test alone against the same build and saves the result in `control.log`.
+Strict mode must trap on the monitored descriptor with signal 5.
+ThreadSanitizer must report the race in `EffectContext.saw`.
+A control failure with the expected cause cannot clear a failed regular suite.
+A denied shared memory operation leaves image handling unverified.
+Keep `pane-inputs.json`, `swift.log`, `control.log` and `pane-verified.json` together from each successful run.
+The input record identifies the archive, extracted framework, package files, engine manifest and runner by digest.
+The verified record binds the input record, compiled package sources and both logs to the mode.
+Accept the pair only when `both` prints `VT pane pair verified` after matching input records and compiled files.
+An input record alone identifies an attempt.
+
+#### Check VT at Debug startup
+
+Use the same ignored workspace and release directory as the pane check.
+Choose a new work folder outside the repository under an existing parent.
+The build records a scratch stamp and links the verified library by its absolute path.
+Keep the printed pane directory in place for the lifetime of that build.
+The hardened verify copy requires the external library to be signed by the same team.
+An ad hoc signature on that library does not suffice.
+
+```sh
+bun scripts/rebuild/54-tracked-build.ts --config Debug --action build --work "${VT_WORK:?set VT_WORK}" --vt-release "${VT_RELEASE:?set VT_RELEASE}"
+```
+
+The build checks that the executable contains YENKit and imports the probe from the expected library.
+At launch, the application delegate calls the probe and logs `YEN VT startup passed` with the linked version.
+Verify that message and an interactive engine pane in the same process before accepting startup.
+The probe opens no PTY and leaves pane creation on YENKit.
+Do not use this build for candidate evidence.
+The private Debug library contains upstream type names and ABI metadata.
+The existing fingerprint gate rejects it in `Contents/Frameworks`.
+Keep the library outside the shipping bundle and check the single-engine package with the unchanged gate.
+
+#### Native rendering boundary
+
+The existing Metal renderer reads internal Zig terminal state, including page storage, image placement and viewport flags.
+The public [render state](https://lib.ghostty.org/vt/) supplies data for a renderer.
+Do not cast an opaque VT handle to a private Zig type or maintain a second terminal parser to drive the display.
+Use viewport-relative cursor coordinates for composition and keep marked text in the host until commit.
+Rendering a change to marked text cannot depend on a terminal cell becoming dirty.
+An OSC 8 URI does not uniquely identify a group of cells.
+The public VT formatter preserves explicit link IDs in its VT output, while the grid URI accessor returns the destination.
+Verify separate hover groups for adjacent links with distinct IDs and one destination.
+Validate one disposable pane before changing the tracked app.
+Compare frames, text input, terminal replies, synchronized redraw, accessibility, persistent sessions, resource use and upgrade effort before replacing the host.
+This comparison exercises the app library independently of the zmx build.
 
 ### Host layout
 
@@ -388,7 +487,7 @@ bun scripts/rebuild/84-shell-startup.ts --work <dir> --app <2.000> --app <1.313>
 - The CPU, wakeup and memory numbers are of the app's own process; a session's `zmx` is apart, in the `cores` of each run and in `memory-sessions-10-panes`.
 - A print ends when the terminal answers a query sent after it, so output that sessions still hold counts as time.
 - The keys arrive through the app's scripting dictionary, so the key number leaves out the HID path, the window server and drawing.
-  No runner measures key to screen.
+  Use the [numbered marker](09-quality.md#key-to-screen) separately to include the visible response.
 - The engine adds no shell integration to macOS's bash, so the bash panes of `83` have none; in `84` the startup file sources the app's script, as a user's does.
 
 `83` needs the operator at the Mac, signed in with the screen unlocked, and hands off.

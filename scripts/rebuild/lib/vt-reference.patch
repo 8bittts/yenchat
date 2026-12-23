@@ -1,0 +1,178 @@
+--- a/build.zig
++++ b/build.zig
+@@ -255 +255 @@
+-                // YEN: prepare-engine.sh renames include/ghostty to include/yen.
++                // YEN: apply-overlays.sh renames include/ghostty to include/yen.
+@@ -348,0 +349,8 @@
++
++            // YEN Custom Resources - bundle config, CLI, commands, lib into YEN.app
++            // This replaces the post-build finalize-build.sh modifications
++            const yen_custom = try buildpkg.YENCustomResources.init(b);
++            // Make YEN custom resources run after the macOS app is copied
++            yen_custom.dependOn(&macos_app.copy.step);
++            // Add to install step so it runs as part of `zig build`
++            yen_custom.install();
+@@ -440 +448 @@
+-        // YEN: prepare-engine.sh brands src/build/c_deps.zig, so its header
++        // YEN: apply-overlays.sh brands src/build/c_deps.zig, so its header
+--- a/src/apprt/embedded.zig
++++ b/src/apprt/embedded.zig
+@@ -455 +454,0 @@
+-    cursor_mods: input.Mods = .{},
+@@ -1114,3 +1113,2 @@
+-        const pos_unchanged = @abs(self.cursor_pos.x - pos.x) < 1 and
+-            @abs(self.cursor_pos.y - pos.y) < 1;
+-        if (pos_unchanged and self.cursor_mods.equal(mods)) return;
++        if (@abs(self.cursor_pos.x - pos.x) < 1 and
++            @abs(self.cursor_pos.y - pos.y) < 1) return;
+@@ -1119 +1116,0 @@
+-        self.cursor_mods = mods;
+--- a/src/os/macos.zig
++++ b/src/os/macos.zig
+@@ -145 +145 @@
+-        &.{ base_dir, mainBundleId(), sub_path },
++        &.{ base_dir, build_config.bundle_id, sub_path },
+@@ -147,54 +146,0 @@
+-}
+-
+-/// The identifier of the bundle this process runs from, as the app's
+-/// `Bundle.main.bundleIdentifier`, so a Debug or verify copy keeps its own
+-/// Application Support and Caches folders. Outside a bundle (a test runner) it
+-/// is the compiled identifier. The text belongs to the main bundle's own
+-/// NSString and is copied by the caller's join.
+-fn mainBundleId() []const u8 {
+-    const NSBundle = objc.getClass("NSBundle").?;
+-    const main = NSBundle.msgSend(objc.Object, objc.sel("mainBundle"), .{});
+-    const identifier = main.getProperty(objc.Object, "bundleIdentifier");
+-    if (identifier.value == null) return build_config.bundle_id;
+-    const c_str = identifier.getProperty(?[*:0]const u8, "UTF8String") orelse
+-        return build_config.bundle_id;
+-    return usableBundleId(std.mem.sliceTo(c_str, 0));
+-}
+-
+-/// Only a plain identifier (`[A-Za-z0-9.-]+`, not `.` or `..`) names a
+-/// folder; any other is the compiled one. The CLI's `yen_app_support_dir`
+-/// applies the same rule, so both name the same folder.
+-fn usableBundleId(id: []const u8) []const u8 {
+-    if (id.len == 0 or std.mem.eql(u8, id, ".") or std.mem.eql(u8, id, "..")) {
+-        return build_config.bundle_id;
+-    }
+-    for (id) |c| switch (c) {
+-        'A'...'Z', 'a'...'z', '0'...'9', '.', '-' => {},
+-        else => return build_config.bundle_id,
+-    };
+-    return id;
+-}
+-
+-test "commonDir joins the main bundle identifier" {
+-    if (!builtin.target.os.tag.isDarwin()) return;
+-
+-    const testing = std.testing;
+-    const alloc = testing.allocator;
+-
+-    // A test runner has no bundle identifier, so the compiled one stands in.
+-    try testing.expectEqualStrings(build_config.bundle_id, mainBundleId());
+-    const path = try appSupportDir(alloc, "config.yen");
+-    defer alloc.free(path);
+-    const tail = try alloc.print("/{s}/config.yen", .{mainBundleId()});
+-    defer alloc.free(tail);
+-    try testing.expect(std.mem.endsWith(u8, path, tail));
+-}
+-
+-test "usableBundleId keeps only a plain identifier" {
+-    const testing = std.testing;
+-    for ([_][]const u8{ "com.yenchat.yen.debug", "com.Yen-Chat.v2" }) |id| {
+-        try testing.expectEqualStrings(id, usableBundleId(id));
+-    }
+-    for ([_][]const u8{ "", "../../victim", "com yen chat", "a/b", ".", "..", "caf\xc3\xa9", "x\ny" }) |id| {
+-        try testing.expectEqualStrings(build_config.bundle_id, usableBundleId(id));
+-    }
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -2117,14 +2117,2 @@
+-                    .png => wuffs.png.decode(self.alloc, contents) catch |err| {
+-                        log.warn(
+-                            "error decoding background image file \"{s}\": {},",
+-                            .{ path, err },
+-                        );
+-                        break :load_background;
+-                    },
+-                    .jpeg => wuffs.jpeg.decode(self.alloc, contents) catch |err| {
+-                        log.warn(
+-                            "error decoding background image file \"{s}\": {},",
+-                            .{ path, err },
+-                        );
+-                        break :load_background;
+-                    },
++                    .png => try wuffs.png.decode(self.alloc, contents),
++                    .jpeg => try wuffs.jpeg.decode(self.alloc, contents),
+--- a/src/cli/yen.zig
++++ b/src/cli/yen.zig
+@@ -179 +179 @@
+-                    "Error: +{s} is support-only and hidden by default. Re-run with {s}.\n",
++                    "Error: +{s} is support-only and hidden by default. Re-run with {s}.\\n",
+@@ -183 +183 @@
+-                    "Error: +{s} is internal-only and blocked in release builds. Re-run with {s}.\n",
++                    "Error: +{s} is internal-only and blocked in release builds. Re-run with {s}.\\n",
+--- a/src/config/Config.zig
++++ b/src/config/Config.zig
+@@ -872,3 +872,4 @@
+-/// Note that shell integration can set the cursor to a bar at a prompt,
+-/// regardless of this configuration. That behavior is off by default. You can
+-/// turn it on by specifying `shell-integration-features = cursor`.
++/// Note that shell integration will automatically set the cursor to a bar at
++/// a prompt, regardless of this configuration. You can disable that behavior
++/// by specifying `shell-integration-features = no-cursor` or disabling shell
++/// integration entirely.
+@@ -2776,4 +2777,2 @@
+-/// Note: The default keybind is Ctrl+`, which toggles the quick terminal while
+-/// YEN is the active app. To toggle it from any app, bind it with the `global:`
+-/// prefix, for example `keybind = global:ctrl+backquote=toggle_quick_terminal`;
+-/// a global keybind works once YEN has Accessibility access.
++/// Note: The default keybind is Ctrl+` (global).
++/// This can be customized by rebinding the `toggle_quick_terminal` action.
+@@ -2982,2 +2981 @@
+-///   * `cursor` - Set the cursor to a bar at the prompt. Off by default, so
+-///     the prompt shows the `cursor-style` value.
++///   * `cursor` - Set the cursor to a bar at the prompt.
+@@ -6301,2 +6298,0 @@
+-        // YEN: Core Text refuses a name that is not text, and then no pane opens.
+-        if (!std.unicode.utf8ValidateSlice(value)) return error.InvalidValue;
+@@ -7204 +7200 @@
+-        try self.set.put(
++        try self.set.putFlags(
+@@ -7207,0 +7204 @@
++            .{ .global = true },
+@@ -8306,2 +8302,0 @@
+-        // YEN: Core Text refuses a name that is not text, and then no pane opens.
+-        if (!std.unicode.utf8ValidateSlice(value)) return error.InvalidValue;
+@@ -8779,2 +8773,0 @@
+-        // YEN: Core Text refuses a name that is not text, and then no pane opens.
+-        if (!std.unicode.utf8ValidateSlice(value)) return error.InvalidValue;
+@@ -9004 +8997 @@
+-    cursor: bool = false,
++    cursor: bool = true,
+--- a/src/termio/Exec.zig
++++ b/src/termio/Exec.zig
+@@ -350,3 +350,2 @@
+-    // YEN: read a persistent pane's inner pty when zmx recorded it. The
+-    // descriptor stays open while the timer runs and reopens when the record
+-    // changes or a read fails (yen_session.zig InnerTty).
++    // YEN: read a persistent pane's inner pty when zmx recorded it; the fd is
++    // closed at once so it never keeps that pty alive.
+@@ -354 +353 @@
+-        exec.yen_inner_tty.descriptor(tty_file)
++        @import("yen_session.zig").openInnerTty(tty_file)
+@@ -357 +356,3 @@
+-    defer if (!exec.termios_timer_running) exec.yen_inner_tty.close();
++    defer if (yen_inner_fd) |fd| {
++        _ = posix.system.close(fd);
++    };
+@@ -362 +362,0 @@
+-        if (yen_inner_fd != null) exec.yen_inner_tty.close();
+@@ -563,3 +562,0 @@
+-    /// YEN: the termios poll's descriptor on that inner pty.
+-    yen_inner_tty: @import("yen_session.zig").InnerTty = .{},
+-
+@@ -568 +564,0 @@
+-        self.yen_inner_tty.close();

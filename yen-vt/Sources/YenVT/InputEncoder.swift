@@ -1,0 +1,329 @@
+// Keys, mouse, focus, paste and the selection gesture (guide-input,
+// guide-selection). The encoders and the gesture belong to the terminal queue
+// like the terminal itself. Each encoder is synced from the terminal right
+// before each encode, and option-as-alt is set again after every sync,
+// because the sync resets it.
+import Foundation
+import GhosttyVt
+
+/// The macOS option-as-alt setting, as the reference config names it.
+public enum OptionAsAlt: Sendable, Equatable {
+    case none, both, left, right
+
+    var value: GhosttyOptionAsAlt {
+        switch self {
+        case .none: return GHOSTTY_OPTION_AS_ALT_FALSE
+        case .both: return GHOSTTY_OPTION_AS_ALT_TRUE
+        case .left: return GHOSTTY_OPTION_AS_ALT_LEFT
+        case .right: return GHOSTTY_OPTION_AS_ALT_RIGHT
+        }
+    }
+}
+
+/// One key event from the host, already mapped from AppKit (see KeyMap).
+public struct KeyInput: Sendable, Equatable {
+    public enum Action: Sendable { case press, release, repeatPress }
+    public var key: GhosttyKey
+    public var action: Action
+    /// GHOSTTY_MODS_* bits.
+    public var mods: UInt16
+    public var consumedMods: UInt16
+    /// The text the key produced with the current layout and modifiers.
+    public var text: String
+    /// The key's codepoint with no modifiers on the US layout, or 0.
+    public var unshifted: UInt32
+    public var composing: Bool
+
+    public init(key: GhosttyKey, action: Action = .press, mods: UInt16 = 0, consumedMods: UInt16 = 0,
+                text: String = "", unshifted: UInt32 = 0, composing: Bool = false) {
+        self.key = key
+        self.action = action
+        self.mods = mods
+        self.consumedMods = consumedMods
+        self.text = text
+        self.unshifted = unshifted
+        self.composing = composing
+    }
+}
+
+public struct MouseInput: Sendable, Equatable {
+    public enum Action: Sendable { case press, release, motion }
+    public var action: Action
+    /// GhosttyMouseButton raw value, or nil for motion with no button.
+    public var button: UInt32?
+    public var mods: UInt16
+    /// Surface pixels from the top-left.
+    public var x: Float
+    public var y: Float
+    public var anyButtonPressed: Bool
+
+    public init(action: Action, button: UInt32?, mods: UInt16 = 0, x: Float, y: Float, anyButtonPressed: Bool) {
+        self.action = action
+        self.button = button
+        self.mods = mods
+        self.x = x
+        self.y = y
+        self.anyButtonPressed = anyButtonPressed
+    }
+}
+
+public enum GestureKind: Sendable {
+    case press, drag, release, autoscrollTick, deepPress
+}
+
+public enum PasteOutcome: Sendable, Equatable {
+    case pasted
+    /// The text is unsafe for the current modes; the host must confirm and
+    /// call again with `allowUnsafe` (guide-input: Paste).
+    case needsConfirmation
+}
+
+final class InputEncoder: @unchecked Sendable {
+    private let core: TerminalCore
+    // Owned by the terminal queue.
+    private let keyEncoder: GhosttyKeyEncoder
+    private let keyEvent: GhosttyKeyEvent
+    private let mouseEncoder: GhosttyMouseEncoder
+    private let mouseEvent: GhosttyMouseEvent
+    private let gesture: GhosttySelectionGesture
+    var optionAsAlt: OptionAsAlt
+    /// The longest gap between presses that still counts as a repeat click;
+    /// the app passes the system double-click interval.
+    var repeatIntervalNs: UInt64 = 500_000_000
+    /// False only in the negative control that skips the reapply after sync.
+    var reapplyOptionAsAlt = true
+
+    init(core: TerminalCore, optionAsAlt: OptionAsAlt) throws {
+        self.core = core
+        self.optionAsAlt = optionAsAlt
+        var ke: GhosttyKeyEncoder?
+        var kv: GhosttyKeyEvent?
+        var me: GhosttyMouseEncoder?
+        var mv: GhosttyMouseEvent?
+        var g: GhosttySelectionGesture?
+        try vt(ghostty_key_encoder_new(nil, &ke), "ghostty_key_encoder_new")
+        try vt(ghostty_key_event_new(nil, &kv), "ghostty_key_event_new")
+        try vt(ghostty_mouse_encoder_new(nil, &me), "ghostty_mouse_encoder_new")
+        try vt(ghostty_mouse_event_new(nil, &mv), "ghostty_mouse_event_new")
+        try vt(ghostty_selection_gesture_new(nil, &g), "ghostty_selection_gesture_new")
+        guard let ke, let kv, let me, let mv, let g else { throw VTError.host("encoder handles missing") }
+        keyEncoder = ke
+        keyEvent = kv
+        mouseEncoder = me
+        mouseEvent = mv
+        gesture = g
+    }
+
+    deinit {
+        let (ke, kv, me, mv, g) = (keyEncoder, keyEvent, mouseEncoder, mouseEvent, gesture)
+        core.perform { t in
+            ghostty_selection_gesture_free(g, t)
+            ghostty_mouse_event_free(mv)
+            ghostty_mouse_encoder_free(me)
+            ghostty_key_event_free(kv)
+            ghostty_key_encoder_free(ke)
+        }
+    }
+
+    // MARK: Keys
+
+    func encode(_ input: KeyInput) throws -> [UInt8] {
+        try core.perform { t in
+            try vt(ghostty_key_encoder_set_from_terminal(keyEncoder, t), "ghostty_key_encoder_set_from_terminal")
+            if reapplyOptionAsAlt {
+                var value = optionAsAlt.value
+                try vt(ghostty_key_encoder_set(keyEncoder, GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT, &value),
+                       "ghostty_key_encoder_set(MACOS_OPTION_AS_ALT)")
+            }
+            let action: GhosttyKeyAction = switch input.action {
+            case .press: GHOSTTY_KEY_ACTION_PRESS
+            case .release: GHOSTTY_KEY_ACTION_RELEASE
+            case .repeatPress: GHOSTTY_KEY_ACTION_REPEAT
+            }
+            try vt(ghostty_key_event_set_action(keyEvent, action), "ghostty_key_event_set_action")
+            try vt(ghostty_key_event_set_key(keyEvent, input.key), "ghostty_key_event_set_key")
+            try vt(ghostty_key_event_set_mods(keyEvent, input.mods), "ghostty_key_event_set_mods")
+            try vt(ghostty_key_event_set_consumed_mods(keyEvent, input.consumedMods),
+                   "ghostty_key_event_set_consumed_mods")
+            try vt(ghostty_key_event_set_composing(keyEvent, input.composing), "ghostty_key_event_set_composing")
+            try vt(ghostty_key_event_set_unshifted_codepoint(keyEvent, input.unshifted),
+                   "ghostty_key_event_set_unshifted_codepoint")
+            // The event borrows the text, so encode while the bytes are alive.
+            let text = Array(input.text.utf8)
+            var out = [UInt8](repeating: 0, count: 128)
+            var written = 0
+            let result = text.withUnsafeBufferPointer { buf in
+                let set = ghostty_key_event_set_utf8(keyEvent, GhosttyString(ptr: buf.baseAddress, len: buf.count))
+                guard set == GHOSTTY_SUCCESS else { return set }
+                return ghostty_key_encoder_encode(keyEncoder, keyEvent, &out, out.count, &written)
+            }
+            try vt(ghostty_key_event_set_utf8(keyEvent, GhosttyString(ptr: nil, len: 0)), "ghostty_key_event_set_utf8")
+            try vt(result, "ghostty_key_encoder_encode")
+            return Array(out[0..<written])
+        }
+    }
+
+    // MARK: Mouse
+
+    func encode(_ input: MouseInput, geometry g: Geometry) throws -> [UInt8] {
+        try core.perform { t in
+            try vt(ghostty_mouse_encoder_set_from_terminal(mouseEncoder, t), "ghostty_mouse_encoder_set_from_terminal")
+            var size = GhosttyMouseEncoderSize()
+            size.size = MemoryLayout<GhosttyMouseEncoderSize>.size
+            size.screen_width = g.widthPixels
+            size.screen_height = g.heightPixels
+            size.cell_width = g.cellWidth
+            size.cell_height = g.cellHeight
+            try vt(ghostty_mouse_encoder_set(mouseEncoder, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &size),
+                   "ghostty_mouse_encoder_set(SIZE)")
+            var pressed = input.anyButtonPressed
+            try vt(ghostty_mouse_encoder_set(mouseEncoder, GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED, &pressed),
+                   "ghostty_mouse_encoder_set(ANY_BUTTON_PRESSED)")
+            let action: GhosttyMouseAction = switch input.action {
+            case .press: GHOSTTY_MOUSE_ACTION_PRESS
+            case .release: GHOSTTY_MOUSE_ACTION_RELEASE
+            case .motion: GHOSTTY_MOUSE_ACTION_MOTION
+            }
+            try vt(ghostty_mouse_event_set_action(mouseEvent, action), "ghostty_mouse_event_set_action")
+            if let button = input.button {
+                try vt(ghostty_mouse_event_set_button(mouseEvent, GhosttyMouseButton(rawValue: button)),
+                       "ghostty_mouse_event_set_button")
+            } else {
+                try vt(ghostty_mouse_event_clear_button(mouseEvent), "ghostty_mouse_event_clear_button")
+            }
+            try vt(ghostty_mouse_event_set_mods(mouseEvent, input.mods), "ghostty_mouse_event_set_mods")
+            try vt(ghostty_mouse_event_set_position(mouseEvent, GhosttyMousePosition(x: input.x, y: input.y)),
+                   "ghostty_mouse_event_set_position")
+            var out = [UInt8](repeating: 0, count: 64)
+            var written = 0
+            try vt(ghostty_mouse_encoder_encode(mouseEncoder, mouseEvent, &out, out.count, &written),
+                   "ghostty_mouse_encoder_encode")
+            return Array(out[0..<written])
+        }
+    }
+
+    // MARK: Focus
+
+    /// Focus has no encoder: report only while mode 1004 is on (guide-input).
+    func encodeFocus(_ gained: Bool) throws -> [UInt8] {
+        guard try core.mode(ghostty_mode_new(1004, false)) else { return [] }
+        var out = [UInt8](repeating: 0, count: 8)
+        var written = 0
+        try vt(ghostty_focus_encode(gained ? GHOSTTY_FOCUS_GAINED : GHOSTTY_FOCUS_LOST, &out, out.count, &written),
+               "ghostty_focus_encode")
+        return Array(out[0..<written])
+    }
+
+    // MARK: Paste
+
+    /// guide-input, Paste: the terminal frames the text for its modes and
+    /// writes it through the write_pty effect.
+    func paste(_ text: String, allowUnsafe: Bool) throws -> PasteOutcome {
+        let source = PasteSource(text)
+        let mime: StaticString = "text/plain"
+        var mimes = [GhosttyString(ptr: mime.utf8Start, len: mime.utf8CodeUnitCount)]
+        let (result, pasted) = core.perform { t in
+            withExtendedLifetime(source) {
+                mimes.withUnsafeMutableBufferPointer { buf -> (GhosttyResult, Bool) in
+                    var p = GhosttyPaste()
+                    p.size = MemoryLayout<GhosttyPaste>.size
+                    p.location = GHOSTTY_CLIPBOARD_LOCATION_STANDARD
+                    p.source = GHOSTTY_PASTE_SOURCE_CLIPBOARD
+                    p.mimes = UnsafePointer(buf.baseAddress)
+                    p.mimes_len = buf.count
+                    p.reader = GhosttyMimeReader(read: readPaste, userdata: Unmanaged.passUnretained(source).toOpaque())
+                    p.allow_unsafe = allowUnsafe
+                    var pasted = false
+                    let r = ghostty_terminal_paste(t, &p, &pasted)
+                    return (r, pasted)
+                }
+            }
+        }
+        if result == GHOSTTY_REJECTED { return .needsConfirmation }
+        try vt(result, "ghostty_terminal_paste")
+        guard pasted else { throw VTError.host("ghostty_terminal_paste succeeded without pasting") }
+        return .pasted
+    }
+
+    // MARK: Selection gesture
+
+    /// Feed one pointer event to the selection gesture (guide-selection). The
+    /// gesture decides click counts, word and line behavior, drag and
+    /// autoscroll; the pane installs the selection it returns.
+    func gesture(_ kind: GestureKind, x: Double, y: Double, timeNs: UInt64, geometry g: Geometry,
+                 autoscrollRow: UInt32? = nil) throws -> GhosttySelection? {
+        try core.perform { t in
+            let type: GhosttySelectionGestureEventType = switch kind {
+            case .press: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
+            case .drag: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DRAG
+            case .release: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_RELEASE
+            case .autoscrollTick: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_AUTOSCROLL_TICK
+            case .deepPress: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DEEP_PRESS
+            }
+            var event: GhosttySelectionGestureEvent?
+            try vt(ghostty_selection_gesture_event_new(nil, &event, type), "ghostty_selection_gesture_event_new")
+            defer { ghostty_selection_gesture_event_free(event) }
+            let col = UInt16(clamping: Int(max(0, x) / Double(max(g.cellWidth, 1))))
+            let row = UInt32(clamping: Int(max(0, y) / Double(max(g.cellHeight, 1))))
+            var ref = try core.gridRef(x: min(col, g.cols - 1), y: min(row, UInt32(g.rows) - 1))
+            try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REF, &ref),
+                   "gesture_event_set(REF)")
+            // Position is valid for PRESS, DRAG and AUTOSCROLL_TICK only.
+            if kind != .release && kind != .deepPress {
+                var pos = GhosttySurfacePosition(x: x, y: y)
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_POSITION, &pos),
+                       "gesture_event_set(POSITION)")
+            }
+            // The press time, interval and distance let the gesture count
+            // repeat clicks; the headers document no default for either limit,
+            // so the host states both.
+            if kind == .press {
+                var time = timeNs
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_TIME_NS, &time),
+                       "gesture_event_set(TIME_NS)")
+                var interval = repeatIntervalNs
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_INTERVAL_NS,
+                                                           &interval), "gesture_event_set(REPEAT_INTERVAL_NS)")
+                var distance = Double(g.cellWidth)
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_DISTANCE,
+                                                           &distance), "gesture_event_set(REPEAT_DISTANCE)")
+            }
+            // Drag geometry is accepted only for DRAG and AUTOSCROLL_TICK.
+            if kind == .drag || kind == .autoscrollTick {
+                var geometry = GhosttySelectionGestureGeometry(columns: UInt32(g.cols), cell_width: g.cellWidth,
+                                                               padding_left: 0, screen_height: g.heightPixels)
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_GEOMETRY,
+                                                           &geometry), "gesture_event_set(GEOMETRY)")
+            }
+            if kind == .autoscrollTick {
+                var vp = GhosttyPointCoordinate(x: min(col, g.cols - 1), y: autoscrollRow ?? row)
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_VIEWPORT, &vp),
+                       "gesture_event_set(VIEWPORT)")
+            }
+            var selection = GhosttySelection()
+            return try vtValue(ghostty_selection_gesture_event(gesture, t, event, &selection),
+                               "ghostty_selection_gesture_event") ? selection : nil
+        }
+    }
+
+    func gestureClickCount() throws -> Int {
+        try core.perform { t in
+            var count: UInt8 = 0
+            guard try vtValue(ghostty_selection_gesture_get(gesture, t, GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT,
+                                                            &count), "ghostty_selection_gesture_get(CLICK_COUNT)")
+            else { return 0 }
+            return Int(count)
+        }
+    }
+}
+
+/// The text a paste offers; the pane never reads the system pasteboard.
+private final class PasteSource {
+    let bytes: [UInt8]
+    init(_ text: String) { bytes = Array(text.utf8) }
+}
+
+private let readPaste: GhosttyMimeReaderFn = { userdata, _, writer in
+    let source = Unmanaged<PasteSource>.fromOpaque(userdata!).takeUnretainedValue()
+    return source.bytes.withUnsafeBufferPointer { writer.write(writer.userdata, $0.baseAddress, $0.count) }
+}

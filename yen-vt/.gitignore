@@ -1,0 +1,4 @@
+GhosttyVt.xcframework
+Sources/YenVT/VTRelease.generated.swift
+.build/
+.swiftpm/

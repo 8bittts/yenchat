@@ -5,6 +5,9 @@ import UserNotifications
 import OSLog
 import Sparkle
 import YENKit
+#if DEBUG && YEN_VT_DEBUG
+import YenVTDebug
+#endif
 
 /// The native suite runs only Debug builds, so a Release build is never its host.
 func isRunningUnderXCTest() -> Bool {
@@ -274,6 +277,10 @@ class AppDelegate: NSObject,
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG && YEN_VT_DEBUG
+        guard let version = yen_vt_probe() else { fatalError("VT startup check failed") }
+        NSLog("YEN VT startup passed %@", String(cString: version))
+        #endif
         if !isRunningUnderXCTest() { PersistentSessions.secureUserFolders() }
         // End persistent sessions no pane holds any more, after restore settles.
         PersistentSessionReaper.start()

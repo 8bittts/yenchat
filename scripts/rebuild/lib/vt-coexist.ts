@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+	copyFileSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { REPO_ROOT } from "./host";
+import { verifyDebugHost } from "./vt-debug";
+import { verifyInput } from "./vt-inputs";
+
+function engineSlice(root: string) {
+	const manifest = JSON.parse(
+		readFileSync(join(REPO_ROOT, "yen-app/engine.json"), "utf8"),
+	) as {
+		artifact: string;
+		files: { path: string; size: number; sha256: string }[];
+	};
+	const entries = new Map(manifest.files.map((file) => [file.path, file]));
+	assert.equal(
+		entries.size,
+		manifest.files.length,
+		"Duplicate YENKit manifest path",
+	);
+	const slice = "macos-arm64";
+	const dir = join(root, "engine");
+	mkdirSync(join(dir, slice, "Headers"), { recursive: true });
+	for (const name of [
+		"Info.plist",
+		...["Headers/module.modulemap", "Headers/yen.h", "libyen-internal.a"].map(
+			(file) => join(slice, file),
+		),
+	]) {
+		const entry = entries.get(name);
+		assert(entry, name);
+		const file = join(dir, name);
+		copyFileSync(join(REPO_ROOT, manifest.artifact, name), file);
+		assert.equal(statSync(file).size, entry.size);
+		verifyInput(file, entry.sha256);
+	}
+	return join(dir, slice);
+}
+
+export function coexist(root: string, xc: string, version: string) {
+	const engine = engineSlice(root);
+	const home = join(root, "probe-home");
+	mkdirSync(home);
+	const options = {
+		cwd: root,
+		env: {
+			NODE_ENV: "test" as const,
+			PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+			HOME: home,
+			CFFIXED_USER_HOME: home,
+			TMPDIR: home,
+		},
+	};
+	const vt = join(xc, "macos-arm64_x86_64");
+	const library = join(root, "libYenVT.dylib");
+	const probe = join(root, "coexist");
+	const app = join(root, "yen-vt");
+	const src = join(app, "Sources");
+	const debug = join(app, "Debug");
+	const pty = join(src, "YenVTPTY");
+	const headers = join(pty, "include");
+	writeFileSync(
+		join(headers, "module.modulemap"),
+		'module YenVTPTY { header "yen_vt_pty.h" export * }\n',
+		{ flag: "wx" },
+	);
+	const arch = ["-target", "arm64-apple-macosx27.0"];
+	execFileSync(
+		"/usr/bin/clang",
+		[...arch, "-I", headers, "-c", join(pty, "yen_vt_pty.c"), "-o", "pty.o"],
+		options,
+	);
+	const swift = (...args: string[]) =>
+		execFileSync("/usr/bin/swiftc", [...arch, ...args], options);
+	const pane = join(src, "YenVT");
+	const files = readdirSync(pane)
+		.filter((name) => name.endsWith(".swift"))
+		.sort()
+		.map((name) => join(pane, name));
+	swift(
+		"-swift-version",
+		"6",
+		"-parse-as-library",
+		"-emit-library",
+		"-module-name",
+		"YenVT",
+		"-I",
+		headers,
+		"-I",
+		join(vt, "Headers"),
+		...files,
+		join(debug, "Probe.swift"),
+		"pty.o",
+		join(vt, "libghostty-vt.a"),
+		"-Xlinker",
+		"-exported_symbol",
+		"-Xlinker",
+		"_yen_vt_probe",
+		"-Xlinker",
+		"-install_name",
+		"-Xlinker",
+		library,
+		"-o",
+		library,
+	);
+	assert.equal(
+		execFileSync("/usr/bin/nm", ["-gjU", library], {
+			...options,
+			encoding: "utf8",
+		}).trim(),
+		"_yen_vt_probe",
+	);
+	const frameworks = [
+		"AppKit",
+		"Metal",
+		"CoreText",
+		"CoreGraphics",
+		"QuartzCore",
+		"Foundation",
+		"Carbon",
+		"IOSurface",
+	];
+	swift(
+		"-swift-version",
+		"5",
+		"-I",
+		debug,
+		"-I",
+		join(engine, "Headers"),
+		join(debug, "Host.swift"),
+		join(engine, "libyen-internal.a"),
+		library,
+		"-lc++",
+		...frameworks.flatMap((name) => ["-framework", name]),
+		"-o",
+		probe,
+	);
+	verifyDebugHost(probe, { debug, library });
+	const line = execFileSync(probe, {
+		...options,
+		encoding: "utf8",
+		timeout: 30000,
+	}).trim();
+	assert(line.includes(`, VT ${version}, 80x24 write and read passed`), line);
+	console.log(line);
+	return { debug, library };
+}

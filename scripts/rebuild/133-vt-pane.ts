@@ -1,0 +1,301 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+	closeSync,
+	cpSync,
+	mkdirSync,
+	openSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { sha256 } from "../lib/rebuild-data";
+import { preparePane } from "./132-vt-replay";
+import { REPO_ROOT } from "./lib/host";
+import { coexist } from "./lib/vt-coexist";
+import {
+	fileHashes,
+	frameworkFiles,
+	paneFiles,
+	verifyInput,
+} from "./lib/vt-inputs";
+
+const controlsByMode = {
+	tsan: "negativeControlBypassingTheQueueRaces",
+	strict: "negativeControlClosingAMonitoredDescriptorTraps",
+} as const;
+type Mode = keyof typeof controlsByMode;
+const controls = Object.values(controlsByMode);
+
+export function verifyControl(mode: Mode, status: number | null, log: string) {
+	assert.equal(status, 1);
+	const name = controlsByMode[mode];
+	assert.deepEqual(
+		Array.from(log.matchAll(/^\S+ Test (\w+)\(\) started\./gm), (m) => m[1]),
+		[name],
+	);
+	assert.doesNotMatch(log, /recorded an issue|\(\) skipped|Test run .* failed/);
+	if (mode === "strict") {
+		assert.match(log, /^VT control closing registered descriptor$/m);
+		assert.doesNotMatch(log, /VT control survived descriptor close/);
+		assert.match(
+			log,
+			/^error: Process .*YenVTTests.*exited with unexpected signal code 5$/m,
+		);
+		assert.doesNotMatch(log, /\(\) passed|ThreadSanitizer/);
+		return;
+	}
+	const warnings = log.match(/^WARNING: ThreadSanitizer: /gm)?.length ?? 0;
+	assert(warnings > 0);
+	assert.equal(
+		log.match(
+			/^SUMMARY: ThreadSanitizer: (?:Swift access|data) race .*\bEffectContext\.saw\b/gm,
+		)?.length,
+		warnings,
+	);
+	assert.match(
+		log,
+		new RegExp(`^ThreadSanitizer: reported ${warnings} warnings?$`, "m"),
+	);
+}
+
+export function verifySuite(log: string, expected: string[]) {
+	const names = (result: string) =>
+		Array.from(
+			log.matchAll(new RegExp(`^\\S+ Test (\\w+)\\(\\) ${result}\\b`, "gm")),
+			(match) => match[1],
+		).sort();
+	assert(
+		expected.length >= 105 && new Set(expected).size === expected.length,
+		"Incomplete pane test inventory",
+	);
+	assert.deepEqual(names("skipped"), [...controls].sort());
+	assert.deepEqual(names("passed"), [...expected].sort());
+	assert.match(
+		log,
+		new RegExp(
+			`Test run with ${expected.length + controls.length} tests in [1-9]\\d* suites passed`,
+		),
+	);
+	assert.doesNotMatch(
+		log,
+		/WARNING: ThreadSanitizer|recorded an issue|Test run .* failed/,
+	);
+}
+
+function paneInputs() {
+	return {
+		files: paneFiles(join(REPO_ROOT, "yen-vt")),
+		runner: fileHashes(REPO_ROOT, [
+			"yen-app/engine.json",
+			"yen-vt/vt-inputs.json",
+			"scripts/lib/rebuild-data.ts",
+			"scripts/rebuild/132-vt-replay.ts",
+			"scripts/rebuild/133-vt-pane.ts",
+			...["host", "vt-inputs", "vt-debug", "vt-coexist", "vt-comparison"].map(
+				(name) => `scripts/rebuild/lib/${name}.ts`,
+			),
+		]),
+	};
+}
+
+function copyPackage(
+	root: string,
+	version: string,
+	files: Record<string, string>,
+) {
+	const source = join(REPO_ROOT, "yen-vt");
+	const dest = join(root, "yen-vt");
+	mkdirSync(dest);
+	for (const path of ["Package.swift", "Sources", "Tests", "Debug"])
+		cpSync(join(source, path), join(dest, path), { recursive: true });
+	assert.deepEqual(paneFiles(dest), files, "Pane copy differs from source");
+	writeFileSync(
+		join(dest, "Sources/YenVT/VTRelease.generated.swift"),
+		`enum VTRelease { static let version = "${version}" }\n`,
+		{ flag: "wx" },
+	);
+	const expected: string[] = [];
+	for (const file of new Bun.Glob("Tests/**/*.swift").scanSync({ cwd: dest })) {
+		const text = readFileSync(join(dest, file), "utf8");
+		for (const match of text.matchAll(/^\s*@Test\s+func\s+(\w+)/gm)) {
+			assert(match[1]);
+			expected.push(match[1]);
+		}
+	}
+	return expected;
+}
+
+function run(root: string, mode: Mode) {
+	const dir = (name: string) => {
+		const path = join(root, name);
+		mkdirSync(path);
+		return path;
+	};
+	const home = dir("home");
+	const env = {
+		NODE_ENV: "test" as const,
+		HOME: home,
+		CFFIXED_USER_HOME: home,
+		TMPDIR: dir("tmp"),
+		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+		CLANG_MODULE_CACHE_PATH: dir("cache"),
+		LIBDISPATCH_STRICT: "1",
+		YEN_VT_SCRATCH: dir("tests"),
+		YEN_VT_EVIDENCE: dir("evidence"),
+	};
+	const args = [
+		"test",
+		"--disable-sandbox",
+		"--package-path",
+		"yen-vt",
+		"--scratch-path",
+		"build",
+		...(mode === "tsan" ? ["--sanitize=thread", "--no-parallel"] : []),
+	];
+	function swift(control: boolean) {
+		const path = join(root, control ? "control.log" : "swift.log");
+		const fd = openSync(path, "wx");
+		try {
+			const result = spawnSync(
+				"/usr/bin/swift",
+				control
+					? [...args, "--skip-build", "--filter", controlsByMode[mode]]
+					: args,
+				{
+					cwd: root,
+					stdio: ["ignore", fd, fd],
+					timeout: control ? 60000 : 600000,
+					env: control
+						? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
+						: env,
+				},
+			);
+			if (result.error) throw result.error;
+			return { status: result.status, log: readFileSync(path, "utf8") };
+		} finally {
+			closeSync(fd);
+		}
+	}
+	const suite = swift(false);
+	assert(
+		suite.log.includes(`Test ${controlsByMode[mode]}() skipped.`),
+		"Missing control in swift.log",
+	);
+	const control = swift(true);
+	verifyControl(mode, control.status, control.log);
+	console.log("Verified isolated control", controlsByMode[mode]);
+	assert.equal(
+		suite.status,
+		0,
+		`Swift ${mode} failed, see ${join(root, "swift.log")}`,
+	);
+	return { suite: suite.log, control: control.log };
+}
+
+export async function prepareDebug(input: string, parent: string) {
+	const inputs = paneInputs();
+	const { root, xc, version, zip } = await preparePane(input, parent);
+	console.log(`Pane work ${root}`);
+	const expected = copyPackage(root, version, inputs.files);
+	const framework = frameworkFiles(xc);
+	const manifest = JSON.stringify(
+		{ version, zip, framework, ...inputs },
+		null,
+		2,
+	);
+	writeFileSync(join(root, "pane-inputs.json"), manifest, { flag: "wx" });
+	const target = join(root, "yen-vt/GhosttyVt.xcframework");
+	renameSync(xc, target);
+	const link = coexist(root, target, version);
+	assert.deepEqual(frameworkFiles(target), framework);
+	assert.deepEqual(paneInputs(), inputs);
+	const compiled = paneFiles(join(root, "yen-vt"));
+	for (const [file, hash] of Object.entries(inputs.files))
+		assert.equal(compiled[file], hash, file);
+	return {
+		root,
+		version,
+		expected,
+		link,
+		inputs,
+		compiled,
+		inputDigest: sha256(manifest),
+		framework,
+	};
+}
+
+type PaneProof = {
+	mode: Mode;
+	inputs: string;
+	compiled: Record<string, string>;
+};
+
+export function verifyPair(strict: PaneProof, tsan: PaneProof) {
+	assert.equal(strict.mode, "strict");
+	assert.equal(tsan.mode, "tsan");
+	assert.equal(strict.inputs, tsan.inputs, "Pane inputs changed between modes");
+	assert.deepEqual(
+		strict.compiled,
+		tsan.compiled,
+		"Compiled package changed between modes",
+	);
+}
+
+async function testPane(input: string, parent: string, mode: Mode) {
+	const { root, version, expected, inputs, compiled, inputDigest, framework } =
+		await prepareDebug(input, parent);
+	const pkg = join(root, "yen-vt");
+	const { suite, control } = run(root, mode);
+	verifySuite(suite, expected);
+	assert.deepEqual(paneInputs(), inputs);
+	assert.deepEqual(paneFiles(pkg), compiled);
+	assert.deepEqual(
+		frameworkFiles(join(pkg, "GhosttyVt.xcframework")),
+		framework,
+	);
+	verifyInput(join(root, "pane-inputs.json"), inputDigest);
+	const logs = fileHashes(root, ["swift.log", "control.log"]);
+	assert.equal(logs["swift.log"], sha256(suite));
+	assert.equal(logs["control.log"], sha256(control));
+	const proof = {
+		mode,
+		version,
+		passed: expected.length,
+		control: controlsByMode[mode],
+		compiled,
+		logs,
+		inputs: inputDigest,
+	};
+	writeFileSync(
+		join(root, "pane-verified.json"),
+		JSON.stringify(proof, null, 2),
+		{ flag: "wx" },
+	);
+	console.log(
+		`VT ${version} ${mode} passed ${expected.length} tests, isolated control verified`,
+	);
+	return proof;
+}
+
+if (import.meta.main) {
+	const [input, parent, mode, ...extra] = process.argv.slice(2);
+	assert(
+		input &&
+			parent &&
+			(mode === "strict" ||
+				mode === "tsan" ||
+				mode === "link" ||
+				mode === "both") &&
+			!extra.length,
+		"Expected release-dir audit-dir strict|tsan|link|both",
+	);
+	if (mode === "link") await prepareDebug(input, parent);
+	else if (mode === "both") {
+		const strict = await testPane(input, parent, "strict");
+		const tsan = await testPane(input, parent, "tsan");
+		verifyPair(strict, tsan);
+		console.log("VT pane pair verified", strict.inputs);
+	} else await testPane(input, parent, mode);
+}

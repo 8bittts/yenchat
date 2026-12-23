@@ -6,7 +6,7 @@
 //          [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
-//          [--trace-tools <folder>]
+//          [--trace-tools <folder>] [--vt-release <signed release folder>]
 //
 // The build's PATH holds a wrapper for each host tool the candidate's trace
 // pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
@@ -69,6 +69,13 @@ import {
 } from "./lib/tracked-host";
 import { derivedName } from "./lib/tracked-products";
 import { type ProjectModel, renderProject } from "./lib/tracked-project";
+import {
+	type DebugLink,
+	isolateVTWork,
+	verifyDebugHost,
+	vtRequest,
+	vtSettings,
+} from "./lib/vt-debug";
 
 export const SWIFT_TARGETS = ["YEN", "YENTests"];
 
@@ -154,6 +161,7 @@ export function xcodebuildArgs(
 	work: string,
 	config: string,
 	action: string,
+	link?: DebugLink,
 ): string[] {
 	return [
 		"-project",
@@ -176,6 +184,7 @@ export function xcodebuildArgs(
 		...(action === "build" ? ["CLANG_COVERAGE_MAPPING=NO"] : []),
 		"COMPILER_INDEX_STORE_ENABLE=NO",
 		`YEN_HISTORY_DECODER=${join(work, "yen-zstd")}`,
+		...vtSettings(config, action, link),
 		action,
 	];
 }
@@ -344,6 +353,7 @@ function buildOne(
 	model: ProjectModel,
 	config: string,
 	action: string,
+	link?: DebugLink,
 ): Receipt {
 	const free = diskFreeKb(work);
 	if (free < DISK_FLOOR_KB + buildMarginKb(argValue("--disk-margin-gib")))
@@ -361,7 +371,7 @@ function buildOne(
 			"watchdog",
 			String(DISK_FLOOR_KB),
 			"/usr/bin/xcodebuild",
-			...xcodebuildArgs(work, config, action),
+			...xcodebuildArgs(work, config, action, link),
 		],
 		{
 			cwd: work,
@@ -464,7 +474,11 @@ function stampWork(
 	);
 }
 
-function main(): void {
+async function main() {
+	const release = vtRequest(process.argv.slice(2));
+	const requested = argValue("--work");
+	if (requested && !inRepository(requested))
+		isolateVTWork(requested, !!release);
 	const work = prepareWork(
 		argValue("--work"),
 		process.argv.includes("--clean"),
@@ -477,16 +491,33 @@ function main(): void {
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
+	const link = release
+		? (
+				await (
+					await import("./133-vt-pane")
+				).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
+			).link
+		: undefined;
 	let receipt: Receipt;
 	try {
-		receipt = buildOne(work, model, config, action);
+		receipt = buildOne(work, model, config, action, link);
 		printReceipt(receipt, config, action);
 	} finally {
 		const apps = unregisterUnder(work);
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
 	if (receipt.findings.length > 0) process.exit(1);
-	stampWork(stamp, inputs, action, trace ? "--trace-tools" : null);
+	if (link)
+		verifyDebugHost(
+			join(work, "dd/Build/Products/Debug/YEN.app/Contents/MacOS/yen"),
+			link,
+		);
+	stampWork(
+		stamp,
+		inputs,
+		action,
+		link ? "--vt-release" : trace ? "--trace-tools" : null,
+	);
 }
 
-if (import.meta.main) main();
+if (import.meta.main) await main();

@@ -72,6 +72,7 @@ scripts/lib/*
 # them keeps a rebuild-only commit from counting as deploy-relevant.
 /rebuild/
 /yen-app/
+/yen-vt/
 
 # Unnecessary files
 tsconfig.tsbuildinfo

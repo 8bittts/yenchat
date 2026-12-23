@@ -74,9 +74,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 #### Phases
 
 - [ ] **0. Foundation.** The earlier prototype pane is back in the tree with its tests and passes on 1.1.0, and a Debug build of the app links both libraries and starts.
-  Build the reference core again from the engine pin, and replay the 39 streams, the 672 key cases and one new stream each for upstream issues 15462 and 15464.
-  Review the header differences, and pin the release, its signature and its digests in one file.
-  Decide how both libraries link in one process, and whether the executable may hold `ghostty_*` names, which the `fingerprints` gate refuses today.
+  Run the [paired comparison](16-rebuild.md#run-the-comparison) on a clean checkout with the prepared mirror.
+  Extend the 39 streams and 672 key cases with one regression stream each for upstream issues 15462 and 15464.
+  Keep the original matrix and the new cases independently identifiable.
+  Check the packaged binary against the existing fingerprint gate with [the Debug library kept outside the release](16-rebuild.md#check-vt-at-debug-startup).
   Control: 1.0.2 crashes in the same replay.
   Stop: a new crash, a difference that no upstream commit explains, or no link form that lets both libraries run.
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
@@ -84,7 +85,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Proof: the full gates and lanes pass, and a scan finds `import YENKit` only in the engine's own folder, where 44 files import it today.
   Stop: product code needs an engine type that the interface cannot hide.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  First finish a key-to-screen tool and record stock Ghostty and the current engine with it, because no committed record of that number exists.
+  Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay and record stock Ghostty and the current engine.
   Proof: key to screen, scroll throughput, idle CPU and memory against stock Ghostty and an engine pane in one session on a quiet Mac.
   Controls: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
