@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -101,6 +102,7 @@ describe("the driver acts only on the copy", () => {
 
 	test("the one other app it touches is macOS's menu bar, to show the hidden items", () => {
 		expect(swift.match(/AXUIElementCreateApplication\([^)]*\)/g)).toEqual([
+			"AXUIElementCreateApplication(asker)",
 			"AXUIElementCreateApplication(pid)",
 			"AXUIElementCreateApplication(bar.processIdentifier)",
 		]);
@@ -116,6 +118,46 @@ describe("the driver acts only on the copy", () => {
 		);
 		expect(extras).toContain("items.isEmpty, showHiddenItems()");
 	});
+
+	test("only a notice that another app crashed is no question of macOS", () => {
+		const at = (name: string) => {
+			const start = HELPER.indexOf(`func ${name}(`);
+			expect(start, name).toBeGreaterThan(0);
+			return HELPER.slice(start, HELPER.indexOf("\n}\n", start) + 3);
+		};
+		const read = at("notices");
+		expect(read).not.toMatch(/PerformAction|SetAttributeValue|post/);
+		const more = "Click Report to see more detailed information.";
+		const cases: [string[][], boolean][] = [
+			[[["Superpose quit unexpectedly.", more]], true],
+			[[["YENVerify quit unexpectedly.", more]], false],
+			[[["YEN quit unexpectedly.", more]], false],
+			[[["“Superpose” would like to use the microphone."]], false],
+			[
+				[
+					["Superpose quit unexpectedly.", more],
+					["“YENVerify” would like to access files in your Documents folder."],
+				],
+				false,
+			],
+			[[["Superpose quit unexpectedly.", more], []], false],
+			[[], false],
+		];
+		const program = join(scratch, "notice");
+		writeFileSync(
+			`${program}.swift`,
+			`${at("crashElsewhere")}\nprint([${cases.map(([windows]) => `crashElsewhere(${JSON.stringify(windows)})`).join(", ")}])\n`,
+		);
+		const built = spawnSync(
+			"/usr/bin/xcrun",
+			["swiftc", "-Onone", "-o", program, `${program}.swift`],
+			{ encoding: "utf8" },
+		);
+		expect(built.stderr).toBe("");
+		expect(JSON.parse(spawnSync(program, { encoding: "utf8" }).stdout)).toEqual(
+			cases.map(([, elsewhere]) => elsewhere),
+		);
+	}, 30000);
 
 	test("no source names the clipboard but to count its changes, nor System Events or a screen capture without a window", () => {
 		const counted = swift.replace("NSPasteboard.general.changeCount", "");
