@@ -36,14 +36,32 @@ const tabs = (copy: Copy): number =>
 const section = (copy: Copy): string =>
 	copy.tree("AXButton", CLOSED)[0]?.value ?? "no Hosts row";
 
+/**
+ * The palette's Hosts rows whose own words hold the text. A row's help text names
+ * its Mac while that Mac is still listed, and the sidebar has a row of the session
+ * too, so neither counts.
+ */
+const hostRows = (copy: Copy, row: string): string[] =>
+	copy
+		.tree("AXButton", "Hosts: ")
+		.map((e) => e.title || e.label)
+		.filter((words) => words.startsWith("Hosts: ") && words.includes(row));
+
+/** Open the palette on its Hosts rows and wait until the Macs have answered. */
+async function findHost(copy: Copy, row: string, ms: number): Promise<void> {
+	await copy.palette("hosts", "Hosts: ");
+	if (!(await waitFor(() => hostRows(copy, row).length > 0, ms, 150)))
+		throw new Error(`the palette shows no Hosts row "${row}"`);
+}
+
 /** Choose the row of the palette that names the text, once the Macs have answered. */
 export async function chooseHost(
 	copy: Copy,
 	row: string,
 	ms = 15_000,
 ): Promise<void> {
-	await copy.palette("hosts", row, ms);
-	await copy.press("AXButton", row);
+	await findHost(copy, row, ms);
+	await copy.press("AXButton", `=${hostRows(copy, row)[0]}`);
 }
 
 /** Open the stand-in's session in a tab and wait until the link is up. */
@@ -138,7 +156,7 @@ export async function sectionLooks(
 		await until(() => runs() > 0, 3000);
 		await wait(1000);
 		see("expanded", state());
-		copy.tell("make new tab in window 1");
+		copy.tell("new tab in window 1");
 		await copy.ready();
 	};
 	const firstTab = async (): Promise<string> => {
@@ -152,7 +170,7 @@ export async function sectionLooks(
 	};
 	/** A new window in full screen hides the first one behind its own Space. */
 	const cover = async () => {
-		copy.tell("make new window");
+		copy.tell("new window");
 		await copy.ready();
 		copy.ax("full", copy.window().title, "on");
 		await until(() => copy.windows().some((w) => w.full), 5000, 200);
@@ -554,11 +572,11 @@ const secondMac: Steps = async (notes) => {
 					YEN_REMOTE_APP: `${stage}/Wrap.app`,
 				},
 			});
-			await copy.palette("hosts", "on Second Mac", 20_000);
-			const rows = copy.tree("AXButton", "on Second Mac").length;
+			await findHost(copy, "on Second Mac", 20_000);
+			const rows = hostRows(copy, "on Second Mac").length;
 			notes.see("peer.listed", count(rows, "row"));
 			const before = tabs(copy);
-			await copy.press("AXButton", "on Second Mac");
+			await chooseHost(copy, "on Second Mac");
 			await waitFor(() => tabs(copy) > before, 5000, 150);
 			notes.see(
 				"peer.attached",

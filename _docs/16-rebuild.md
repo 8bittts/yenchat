@@ -797,7 +797,7 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: one row that says `attached`.
 - Do: press Command + , and choose General.
 - See: Keep Sessions Running is on; under Experimental, Show Token Usage and Moving Wallpaper are both off; the menu bar shows only macOS's own items on the right.
-- Do: turn on Open YEN at Login, choose Open Login Items, look, then turn it off again.
+- Do: turn on Open YEN at Login, open System Settings > General > Login Items & Extensions, look, then turn it off again.
 - See: System Settings lists YEN, and the list is without YEN after the second click.
 - Do: press Command + , 2 times, then open the View menu and press it again.
 - See: Settings closes, then opens; there is one Settings window.
@@ -895,7 +895,7 @@ A step that shows something else is a finding: take a picture of the guest's win
 
 - Do: add `focus-follows-mouse = true` to `config.yen`, choose YEN > Reload Configuration, split a pane, choose "Rename Pane…", and move the pointer over the other pane; then do the same with the find bar open (Command + F).
 - See: the text field keeps the keyboard until you press Return or Escape.
-- Do: replace that line with `macos-non-native-fullscreen = true`, reload, choose View > Toggle Full Screen, and press Command + T.
+- Do: replace that line with `macos-non-native-fullscreen = true`, reload, choose Window > Toggle Full Screen, and press Command + T.
 - See: the message about the new tab in that window; its button works and closes it.
 - Do: in Settings > Appearance, choose another font and a background image, then type `grep -E 'font-family|background-image' ~/Library/Application\ Support/com.yenchat.yen/config.yen; cat ~/.config/{ghostty,yen}/config`.
 - See: the pane follows each choice, Image Fills shows below the image, the file holds the font and the image's path, and the last 2 lines are `font-size = 30` and `font-size = 14`.

@@ -243,7 +243,7 @@ export const GROUPS: Record<string, Group> = {
 		app: "verify",
 		rows: {
 			"EWS-appearance-opacity": [
-				f("opacity.file", "background-opacity = 0.8", "config.yen"),
+				f("opacity.file", "background-opacity = 0.80", "config.yen"),
 				f(
 					"opacity.alpha",
 					relation(

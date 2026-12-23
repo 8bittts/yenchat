@@ -264,7 +264,7 @@ async function paneRows(notes: Notes, copy: Copy): Promise<void> {
 async function blinking(
 	copy: Copy,
 ): Promise<{ frames: number; width: number }> {
-	copy.tell("make new window");
+	copy.tell("new window");
 	await copy.ready();
 	await copy.front();
 	const id = copy.windowId(copy.window().frame);
@@ -371,7 +371,7 @@ const settingsEffects: Steps = async (notes) => {
 		copy.ax("set", "AXSlider", "Background Opacity", "0.85");
 		await pause(200);
 		copy.ax("dec", "AXSlider", "Background Opacity");
-		const want = "background-opacity = 0.8";
+		const want = "background-opacity = 0.80";
 		notes.see(
 			"opacity.file",
 			await copy.configSays(want, "background-opacity"),
@@ -439,9 +439,9 @@ const settingsEffects: Steps = async (notes) => {
 		await copy.launch();
 		await copy.split(copy.focused(), "right");
 		await place(copy, 20, 20);
-		copy.tell("make new window");
+		copy.tell("new window");
 		await copy.ready();
-		copy.tell("make new tab in window 1");
+		copy.tell("new tab in window 1");
 		await copy.ready();
 		await place(copy, 160, 90);
 		await copy.settings("Appearance");
