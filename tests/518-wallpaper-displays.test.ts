@@ -1,8 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { SwiftProgram } from "./fixtures/swift-program";
 
 // Runs the real wallpaper manager, state, store and window router against
 // displays described in the driver. The panels, the players and `NSScreen` are
@@ -12,11 +9,7 @@ import { join } from "node:path";
 // can have a new number and new Space ids, and a number with no display
 // has no UUID.
 
-const macos = join(process.cwd(), "yen-terminal/overlays/macos/Sources");
-const wallpaper = join(macos, "Features/MovingWallpaper");
-const root = mkdtempSync(join(tmpdir(), "yen-wallpaper-displays-"));
-const binary = join(root, "displays");
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+const macos = "yen-terminal/overlays/macos/Sources";
 
 const driver = `
 import AppKit
@@ -120,6 +113,11 @@ let builtIn = Display(name: "BUILT-IN", id: 1, frame: NSRect(x: 0, y: 0, width: 
 let external = Display(name: "EXTERNAL", id: 5, frame: NSRect(x: -1920, y: 54, width: 1920, height: 1080), spaces: [709], current: 709)
 let folder = URL(filePath: CommandLine.arguments[2])
 
+/// Many short turns, so a loaded Mac also gives each load its time.
+@MainActor func wait(turns: Int) {
+    for _ in 0..<turns { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+}
+
 @MainActor final class App {
     let suite: String
     var manager: WallpaperManager!
@@ -144,7 +142,7 @@ let folder = URL(filePath: CommandLine.arguments[2])
     func pick(_ name: String, _ type: String = "gif") { manager.setWallpaper(url: file(name, type)) }
     /// The displays whose player is not muted, once every load ended.
     func hear(_ step: String) {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        wait(turns: 10)
         let heard = World.displays.filter { display in
             WallpaperWindowController.open.contains { $0.frame == display.frame && $0.content?.isMuted == false }
         }
@@ -235,10 +233,10 @@ MainActor.assumeIsolated {
     case "demo":
         app.manager.togglePerDesktop()
         World.settings = "EXTERNAL"; app.manager.playDemo(); World.settings = nil
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1)); app.show("Settings closed during the download")
+        wait(turns: 20); app.show("Settings closed during the download")
         World.settings = "EXTERNAL"; app.manager.playDemo()
         app.displays([builtIn]); World.settings = nil
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1)); app.show("display unplugged during the download")
+        wait(turns: 20); app.show("display unplugged during the download")
     case "photos":
         let one = with(builtIn, spaces: [1, 2]), two = with(one, current: 2)
         app.manager.togglePerDesktop(); World.settings = "BUILT-IN"
@@ -246,7 +244,7 @@ MainActor.assumeIsolated {
             app.spaces([start, external])
             app.manager.setPhotosPick(NSItemProvider(), on: app.manager.controlsDisplay)
             app.spaces([end, external])
-            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            wait(turns: 20)
         }
         app.spaces([two, external]); app.pick("b")
         copy(from: one, to: two); app.show("on desktop 2 after the copy")
@@ -302,48 +300,28 @@ MainActor.assumeIsolated {
 }
 `;
 
-beforeAll(() => {
-	const main = join(root, "main.swift");
-	writeFileSync(main, driver);
-	const sources = [
-		"WallpaperManager",
-		"WallpaperState",
-		"WallpaperTypes",
-		"WallpaperPersistenceStore",
-		"WallpaperWindowRouter",
-		"WallpaperRequestCoordinator",
-		"WallpaperControlsInput",
-		"ManagedDisplaySpaces",
-		"PowerStateMonitor",
-		"Log",
-	].map((name) => join(wallpaper, `${name}.swift`));
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			binary,
-			...sources,
-			join(macos, "Helpers/SystemSettingsOpener.swift"),
-			join(
-				process.cwd(),
-				"yen-app/inherited/macos/Sources/Helpers/Private/CGS.swift",
-			),
-			main,
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-}, 300_000);
+const program = new SwiftProgram(
+	[
+		...[
+			"WallpaperManager",
+			"WallpaperState",
+			"WallpaperTypes",
+			"WallpaperPersistenceStore",
+			"WallpaperWindowRouter",
+			"WallpaperRequestCoordinator",
+			"WallpaperControlsInput",
+			"ManagedDisplaySpaces",
+			"PowerStateMonitor",
+			"Log",
+		].map((name) => `${macos}/Features/MovingWallpaper/${name}.swift`),
+		`${macos}/Helpers/SystemSettingsOpener.swift`,
+		"yen-app/inherited/macos/Sources/Helpers/Private/CGS.swift",
+	],
+	() => driver,
+);
 
 function run(scenario: string): string[] {
-	const ran = spawnSync(binary, [scenario, root], { encoding: "utf8" });
-	expect(ran.status, ran.stderr).toBe(0);
-	return ran.stdout.trim().split("\n");
+	return program.run([scenario, program.root]).trim().split("\n");
 }
 
 describe("one wallpaper for all desktops", () => {
@@ -435,6 +413,7 @@ describe("a wallpaper per desktop", () => {
 			"desktop 2 closed during the copy: BUILT-IN=picked EXTERNAL=none panels=1",
 		]);
 	});
+
 	test("goes to the desktop, not to the Space of a full-screen app", () => {
 		expect(run("full-screen")).toEqual([
 			"full screen closed: BUILT-IN=a EXTERNAL=b panels=2",
