@@ -161,7 +161,16 @@ describe("a wait that nothing can end is a finding", () => {
 			"run scripts/rebuild/130-person-checks.ts --group 9",
 			"no group is named 9",
 		],
-		["person: look", '"person: look" is no run, suite or person'],
+		["person", '"person" names no step of the guide'],
+		["person: look", '"person: look" names no step of the guide'],
+		[
+			"person: step 99 of the sitting: look at the window and see the prompt",
+			"the sitting has no step 99",
+		],
+		[
+			"person: check 99 on this Mac: look at the window and see the prompt",
+			"the guide has no check 99 on this Mac",
+		],
 		["the tools base", '"the tools base" is no run, suite or person'],
 	])("%s", (wait, finding) => {
 		expect(waitFindings(wait, root, lanes)).toEqual([finding]);
@@ -169,6 +178,13 @@ describe("a wait that nothing can end is a finding", () => {
 
 	test("but not a group that exists", () => {
 		const wait = "run scripts/rebuild/130-person-checks.ts --group cli";
+		expect(waitFindings(wait, root, lanes)).toEqual([]);
+	});
+
+	test.each([
+		"person: step 2 of the sitting: look at the window and see the prompt",
+		"person: check 1 on this Mac: look at the window and see the prompt",
+	])("but not %s", (wait) => {
 		expect(waitFindings(wait, root, lanes)).toEqual([]);
 	});
 
@@ -180,7 +196,8 @@ describe("a wait that nothing can end is a finding", () => {
 		expect(own({ ...row, waits_for: [] })).toEqual([
 			"EWS-example: pending and waits for nothing",
 		]);
-		expect(own({ ...row, waits_for: ["person"] })).toEqual([
+		const step = "person: step 2 of the sitting: look and see the prompt";
+		expect(own({ ...row, waits_for: [step] })).toEqual([
 			"EWS-example: automated, but only a person can judge it",
 		]);
 	});
@@ -188,7 +205,7 @@ describe("a wait that nothing can end is a finding", () => {
 	test("but not an automated row whose suites passed and left the person's step", () => {
 		const id = "EWS-shortcut-conflicts";
 		const step =
-			"person: click Open Keyboard Settings and see System Settings open there";
+			"person: step 9 of the sitting: open Keyboard Settings from the pane";
 		const left = rows.map((r) =>
 			r.id === id ? { ...r, status: "pending", waits_for: [step] } : r,
 		);
