@@ -336,12 +336,19 @@ Grok uses completed turns, whose output already holds the reasoning, and OpenCod
 OpenCode's store is hundreds of megabytes and changes with every reply, so the query filters on the time column before it parses a message (`TokenOpenCode.source`).
 The menu reads the 89 finished days before today into a scratch index in the temporary folder, and keeps each day’s total per provider in `history.sqlite` beside the day cache.
 It reads history at startup and at the start of each day, even when the analytics view stays closed, because Claude Code deletes transcripts after about 30 days.
-A saved day is never read again, so its total survives the removal of its records.
+A saved total survives the removal of its records and is never recomputed.
 The cache saves a day ten minutes after it ends, and a read covers only the days that are not saved yet.
 Codex compresses older rollouts into `.jsonl.zst` files, and a read of missing days sends each one through the bundled `yen-zstd` helper into the same line reader (`TokenUsageIndex.ingestArchive`).
+YEN identifies a rollout by its UUID or, when absent, its filename without `.jsonl` and `.zst`.
+This lets a request in both files count once.
 The rows of an archive count only when the helper exits with 0, so a damaged archive adds nothing.
 A helper that cannot start fails the whole read, and no day is saved from it.
 A request that Codex writes again after midnight counts once, on its first day.
+For matching requests in the files it reads, the history index keeps the earliest day and hour regardless of file order.
+The scratch index compares all requests in selected Codex rollouts before filtering for missing days.
+An older file is read only if it shares a rollout with a file modified during or after those days.
+This check cannot identify an earlier request absent from the files read.
+The live reader skips compressed files.
 No task awaits a read, because awaiting raises it to the priority of the task that waits (`TokenUsageIndex.inBackground`).
 The menu reads Claude’s account-matched usage cache, Codex’s account limits in token-count events and Grok Build’s latest billing log reading.
 Claude Code writes `cachedUsageUtilization` in `~/.claude.json` only when it fetches usage, such as on `/usage`, so a cached window can expire while the official one is current.

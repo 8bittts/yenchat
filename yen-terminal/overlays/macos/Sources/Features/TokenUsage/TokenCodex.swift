@@ -17,7 +17,8 @@ struct TokenCodex: Codable {
     }
 
     static func rolloutID(_ url: URL) -> String {
-        let name = url.deletingPathExtension().lastPathComponent
+        let rollout = isArchive(url) ? url.deletingPathExtension() : url
+        let name = rollout.deletingPathExtension().lastPathComponent
         let uuid = #"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"#
         return name.range(of: uuid, options: .regularExpression).map { String(name[$0]) } ?? name
     }

@@ -193,8 +193,8 @@ struct TokenUsageIndex: Sendable {
         let db = try SQLiteDatabase(path: scratch)
         try prepareIndex(db)
         _ = try count(tool, db: db, day: interval, changes: nil, live: false)
-        let rows = try db.prepare("SELECT day,hour,SUM(n) FROM events WHERE tool=? GROUP BY day,hour")
-        rows.bind(1, tool.rawValue)
+        let rows = try db.prepare("SELECT day,hour,SUM(n) FROM events WHERE tool=? AND day>=? GROUP BY day,hour")
+        rows.bind(1, tool.rawValue); rows.bind(2, TokenRecord.localDay(interval.start))
         var result: [Int: [Int: Int]] = [:]
         while try rows.step() { result[rows.int(0), default: [:]][rows.int(1)] = rows.int(2) }
         return result
@@ -236,7 +236,7 @@ struct TokenUsageIndex: Sendable {
                                              errorHandler: { _, error in readError = error; return false }) else {
                 throw CocoaError(.fileReadUnknown)
             }
-            var recent: [URL] = [], idle: (url: URL, modified: Date)?
+            var recent: [URL] = [], older: [URL] = [], idle: (url: URL, modified: Date)?
             // Codex compresses a rollout after days without use, so a saved day was read before that.
             func isArchive(_ url: URL) -> Bool { !live && tool == .codex && TokenCodex.isArchive(url) }
             for case let url as URL in walker where tool.accepts(url) || isArchive(url) {
@@ -246,20 +246,31 @@ struct TokenUsageIndex: Sendable {
                 let modified = values.contentModificationDate ?? .distantFuture
                 if modified >= day.start {
                     recent.append(url)
+                } else if !live, tool == .codex {
+                    older.append(url)
                 } else if tool == .codex, !isArchive(url), modified > idle?.modified ?? .distantPast {
                     idle = (url, modified)
                 }
             }
             if let readError { throw readError }
+            if !older.isEmpty && !recent.isEmpty {
+                let rollouts = Set(recent.map(TokenCodex.rolloutID))
+                for url in older {
+                    try Task.checkCancellation()
+                    if rollouts.contains(TokenCodex.rolloutID(url)) { recent.append(url) }
+                }
+            }
             // Codex records its account limits only while it runs, and a weekly window outlives the day.
             files = recent + (idle.map { [$0.url] } ?? [])
         }
+        // The scratch index must resolve repeated requests before filtering out saved days.
+        let window = !live && tool == .codex ? DateInterval(start: .distantPast, end: day.end) : day
         for file in files {
             let file = file.standardizedFileURL.resolvingSymlinksInPath()
             if TokenCodex.isArchive(file) {
-                try ingestArchive(file, day: day, db: db)
+                try ingestArchive(file, day: window, db: db)
             } else {
-                try ingest(file, tool: tool, day: day, db: db)
+                try ingest(file, tool: tool, day: window, db: db)
             }
         }
         var running = 0
@@ -320,12 +331,15 @@ struct TokenUsageIndex: Sendable {
     }
 
     /// Adds records under a label. A record can be in several files, and grow while a reply
-    /// streams: the fullest copy counts.
+    /// streams. Codex repeats a completed request, so its first occurrence counts instead.
     private func saver(_ label: String, db: SQLiteDatabase) throws -> (TokenRecord) throws -> Void {
+        let replace = label == TokenTool.codex.rawValue
+            ? "(excluded.day,excluded.hour)<(day,hour)"
+            : "(excluded.output,excluded.n)>(output,n)"
         let insert = try db.prepare("""
             INSERT INTO events VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(tool,id) DO UPDATE SET n=excluded.n,output=excluded.output,
                 day=excluded.day,hour=excluded.hour,project=excluded.project,session=excluded.session
-                WHERE (excluded.output,excluded.n)>(output,n)
+                WHERE \(replace)
             """)
         return { record in
             insert.reset()
