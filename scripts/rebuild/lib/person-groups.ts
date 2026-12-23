@@ -1122,12 +1122,6 @@ async function tokenMenu(notes: Notes, copy: Copy): Promise<void> {
 	writeUsage(copy.home, new Date());
 	copy.setPref("showTokenUsage", "-bool", "true");
 	copy.setDefault("AppleLocale", "en_US");
-	// macOS hides the newest item of a full menu bar, also from Accessibility; this place is beside the clock.
-	copy.setDefault(
-		"NSStatusItem Preferred Position YENTokenUsage",
-		"-float",
-		"150",
-	);
 	await copy.launch();
 	const item = () =>
 		copy

@@ -92,6 +92,24 @@ describe("the driver acts only on the copy", () => {
 		expect(steps).toEqual(steps.toSorted((a, b) => a - b));
 	});
 
+	test("the one other app it touches is macOS's menu bar, to show the hidden items", () => {
+		expect(swift.match(/AXUIElementCreateApplication\([^)]*\)/g)).toEqual([
+			"AXUIElementCreateApplication(pid)",
+			"AXUIElementCreateApplication(bar.processIdentifier)",
+		]);
+		const start = swift.indexOf("func showHiddenItems()");
+		const show = swift.slice(start, swift.indexOf("\n}\n", start));
+		expect(show).toContain('"com.apple.MenuBarAgent"');
+		expect(show).toContain('== "menu-bar-overflow-indicator"');
+		expect(show.match(/AXUIElementPerformAction\(/g)).toHaveLength(1);
+		// "No item" is said only after the hidden ones were shown.
+		const extras = swift.slice(
+			swift.indexOf('case "extras", "extra":'),
+			swift.indexOf('case "key":'),
+		);
+		expect(extras).toContain("items.isEmpty, showHiddenItems()");
+	});
+
 	test("no source names the clipboard but to count its changes, nor System Events or a screen capture without a window", () => {
 		const counted = swift.replace("NSPasteboard.general.changeCount", "");
 		expect(counted).not.toBe(swift);

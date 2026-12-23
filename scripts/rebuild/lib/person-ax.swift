@@ -295,6 +295,16 @@ func act(_ action: String, _ e: AXUIElement) {
     done(AXUIElementPerformAction(e, action as CFString), "\(action) \(found["role"]!) \(found["title"]!)\(found["label"]!)")
 }
 
+/// macOS puts the newest items of a full menu bar behind a button of its own, and hides them from Accessibility too.
+func showHiddenItems() -> Bool {
+    guard let bar = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.MenuBarAgent").first else { return false }
+    let agent = AXUIElementCreateApplication(bar.processIdentifier)
+    AXUIElementSetMessagingTimeout(agent, 3)
+    let items = get(agent, "AXExtrasMenuBar").map { many($0 as! AXUIElement, kAXChildrenAttribute) } ?? []
+    guard let button = items.first(where: { words($0, kAXIdentifierAttribute) == "menu-bar-overflow-indicator" }) else { return false }
+    return AXUIElementPerformAction(button, kAXPressAction as CFString) == .success
+}
+
 /// The item at a path of titles in the menu bar, found without opening a menu.
 func menuItem(_ path: [String]) -> AXUIElement {
     // Each question waits 3 s, and an app on a busy Mac can need longer.
@@ -410,7 +420,14 @@ case "status":
                      "alpha": w[kCGWindowAlpha as String] as? Double ?? 0, "frame": numbers(b)]
          }])
 case "extras", "extra":
-    let items = get(app, "AXExtrasMenuBar").map { many($0 as! AXUIElement, kAXChildrenAttribute) } ?? []
+    let read = { get(app, "AXExtrasMenuBar").map { many($0 as! AXUIElement, kAXChildrenAttribute) } ?? [] }
+    var items = read()
+    if items.isEmpty, showHiddenItems() {
+        for _ in 0..<15 where items.isEmpty {
+            usleep(100_000)
+            items = read()
+        }
+    }
     if command == "extras" { out(items.map(facts)) } else {
         guard let item = items.first(where: { matches($0, "", args.first ?? "") }) else { stop(1, "no menu bar item") }
         act(kAXPressAction, item)
