@@ -260,6 +260,21 @@ struct TabSidebarMetadataTests {
         }
     }
 
+    /// The sidebar's tab menu offered to close other tabs where there were none.
+    @Test func aRowKnowsWhichTabsItsMenuCanClose() {
+        let windows = (0..<3).map { _ in offScreenWindow() }
+        defer { windows.forEach { $0.close() } }
+        let alone = TabSidebarController.items(for: windows[0])
+        #expect(alone.map(\.hasOtherTabs) == [false])
+        #expect(alone.map(\.hasTabsToTheRight) == [false])
+
+        windows[0].addTabbedWindow(windows[1], ordered: .above)
+        windows[1].addTabbedWindow(windows[2], ordered: .above)
+        let joined = TabSidebarController.items(for: windows[1])
+        #expect(joined.map(\.hasOtherTabs) == [true, true, true])
+        #expect(joined.map(\.hasTabsToTheRight) == [true, true, false])
+    }
+
     @Test func aWindowsPathIsReadOnceUntilTheClockMovesBack() {
         let window = offScreenWindow()
         let otherWindow = offScreenWindow()

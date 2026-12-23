@@ -310,6 +310,21 @@ function menuGroups(title: string): string[][] {
 }
 
 describe("menu groups", () => {
+	test("the palette writes the keys of a shortcut in the menu's order", () => {
+		const menuOrder = ["⌃", "⌥", "⇧", "⌘"];
+		const written = [
+			...read(
+				"Features/Command Palette/TerminalCommandPaletteCatalog.swift",
+			).matchAll(/symbols: \[([^\]]+)\]/g),
+		].map((match) => match[1]?.match(/(?<=")[^",](?=")/gu) ?? []);
+		expect(written.length).toBeGreaterThan(4);
+		for (const keys of written) {
+			const modifiers = keys.filter((key) => menuOrder.includes(key));
+			expect(modifiers, keys.join(" ")).toEqual(
+				menuOrder.filter((key) => modifiers.includes(key)),
+			);
+		}
+	});
 	test("no View menu group holds 1 item", () => {
 		const groups = menuGroups("View");
 		// Toggle Tab Sidebar and Toggle Scratchpad are appended in code to the last group.

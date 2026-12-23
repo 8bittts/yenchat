@@ -32,7 +32,7 @@ struct WorkspaceTabPillTests {
             try accessory(of: tab).install(tab.count, for: window)
             return tab
         }
-        tabs[0].window.addTabbedWindow(tabs[1].window, ordered: .above)
+        for tab in tabs.dropFirst() { tabs[0].window.addTabbedWindow(tab.window, ordered: .above) }
         return tabs
     }
 
@@ -177,5 +177,109 @@ struct WorkspaceTabPillTests {
         #expect(!host.showsCount)
         host.rootView = PaneTabSplitCount(count: 3)
         #expect(host.showsCount)
+    }
+
+    /// The capsule once lay over the title of a window with one tab, and in a
+    /// narrow window the selected tab lay over the capsule. It leads the titlebar
+    /// where the tabs have room after it, and elsewhere the menu badge is the signal.
+    @Test(arguments: [1, 2, 5], [CGFloat(320), 400, 440, 640, 900])
+    func theUpdateCapsuleTouchesNoTitleAndNoTab(tabCount: Int, width: CGFloat) async throws {
+        let titles = (1...tabCount).map { "~/Projects/number-\($0): make" }
+        let tabs = try makeTabs(titles, counts: titles.map { _ in 1 })
+        defer { tabs.forEach { $0.window.close() } }
+        let selected = tabs[tabCount / 2]
+        let updates = UpdateController()
+        updates.settingsModel.show(.available, item: UpdateItemInfo(version: "2.001", date: nil, downloadBytes: nil, notes: nil))
+        updates.settingsModel.windowOrTabOpened()
+        #expect(updates.settingsModel.signalVisible)
+        let status = try #require(UpdateTitlebarStatus(window: selected.window, controller: updates))
+        let root = tabCount == 1 ? try #require(selected.window.contentView?.superview) : try await layOut(tabs, selecting: selected)
+        selected.window.orderFront(nil)
+        // The tab group gives its own size to the tab it selects.
+        selected.window.setContentSize(NSSize(width: width, height: 200))
+
+        func settle() async throws {
+            for _ in 0..<4 {
+                status.attach()
+                try await Task.sleep(for: .milliseconds(40))
+                root.layoutSubtreeIfNeeded()
+            }
+        }
+        func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: root) }
+        func capsule(in view: NSView) -> NSView? {
+            if view.isHidden { return nil }
+            if String(describing: type(of: view)).contains("UpdateTab") { return view }
+            return view.subviews.lazy.compactMap(capsule).first
+        }
+
+        try await settle()
+        #expect(root.frame.width == width)
+        let tabFrames = root.descendants(withClassName: "NSTabButton").map(frame).filter { $0.width > 0 }
+        #expect(tabFrames.isEmpty == (tabCount == 1))
+        #expect(tabFrames.allSatisfy { $0.maxX <= width }, "A tab ends outside the window: \(tabFrames)")
+        if let capsule = capsule(in: root) {
+            let known = frame(capsule)
+            #expect(width > 320, "The capsule takes the room of the tabs at \(known)")
+            #expect(known.maxX <= width)
+            #expect(tabFrames.allSatisfy { $0.minX >= known.maxX }, "The tabs \(tabFrames) reach into the capsule \(known)")
+            let title = selected.window.toolbar?.items.first { $0.itemIdentifier == .title }?.view
+            if tabCount == 1, let title, title.window != nil {
+                #expect(frame(title).minX >= known.maxX, "The title \(frame(title)) reaches into the capsule \(known)")
+            }
+        } else {
+            #expect(width < 440, "A window with room for the capsule shows none")
+        }
+
+        updates.settingsModel.show(.idle, item: nil)
+        try await settle()
+        #expect(capsule(in: root) == nil, "The capsule stays after the update is gone")
+    }
+
+    /// Under a native titlebar the capsule hung to its lower edge and touched the
+    /// tab bar below. Its middle belongs on the line of the window buttons.
+    @Test func theUpdateCapsuleOfANativeTitlebarStandsClearOfItsEdges() async throws {
+        let settings = try #require(AppDelegate.shared?.updateController.settingsModel)
+        defer { settings.show(.idle, item: nil) }
+        settings.show(.available, item: UpdateItemInfo(version: "2.001", date: nil, downloadBytes: nil, notes: nil))
+        settings.windowOrTabOpened()
+        let nib = try #require(NSNib(nibNamed: "Terminal", bundle: Bundle(for: TerminalWindow.self)))
+        let owner = NSWindowController(window: nil)
+        var objects: NSArray?
+        try #require(nib.instantiate(withOwner: owner, topLevelObjects: &objects))
+        let window = try #require(owner.window as? TerminalWindow)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.setContentSize(NSSize(width: 640, height: 200))
+        window.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(200))
+
+        let accessory = try #require(window.titlebarAccessoryViewControllers.first {
+            String(describing: type(of: $0.view)).contains("UpdateAccessoryView")
+        })
+        let root = try #require(window.contentView?.superview)
+        let text = accessory.view.convert(try inkOfText(in: accessory.view), to: root)
+        let titlebar = window.contentLayoutRect.maxY...window.frame.height
+        let middle = (titlebar.lowerBound + titlebar.upperBound) / 2
+        // The text stands in the middle of the capsule, a little low for its descender.
+        #expect(abs(text.midY - middle) <= 1.5, "The text \(text) in the titlebar \(titlebar)")
+        #expect(text.midY - UpdatePill.height / 2 - titlebar.lowerBound >= 3, "The capsule reaches the tab bar")
+    }
+
+    /// The bounds of what `view` draws darker or lighter than nothing.
+    private func inkOfText(in view: NSView) throws -> NSRect {
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        let scale = CGFloat(image.pixelsHigh) / view.bounds.height
+        var rows = IndexSet(), columns = IndexSet()
+        for y in 0..<image.pixelsHigh {
+            for x in 0..<image.pixelsWide where (image.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.6 {
+                rows.insert(y)
+                columns.insert(x)
+            }
+        }
+        let top = CGFloat(try #require(rows.first)) / scale, bottom = CGFloat(try #require(rows.last) + 1) / scale
+        let left = CGFloat(try #require(columns.first)) / scale, right = CGFloat(try #require(columns.last) + 1) / scale
+        let y = view.isFlipped ? top : view.bounds.height - bottom
+        return NSRect(x: view.bounds.minX + left, y: view.bounds.minY + y, width: right - left, height: bottom - top)
     }
 }

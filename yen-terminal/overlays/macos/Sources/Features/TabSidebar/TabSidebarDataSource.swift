@@ -55,6 +55,9 @@ struct TabSidebarItem: Identifiable, Equatable {
     var sessionState: TabSessionState? = nil
     /// Today's agent tokens in the tab's folder, while the token menu runs (`TokenProjectUsage`).
     var tokenSummary: String? = nil
+    /// What the tab menu can close, by the rule of a title bar tab's menu.
+    var hasOtherTabs = false
+    var hasTabsToTheRight = false
 
     static func == (lhs: TabSidebarItem, rhs: TabSidebarItem) -> Bool {
         lhs.id == rhs.id &&
@@ -68,7 +71,9 @@ struct TabSidebarItem: Identifiable, Equatable {
         lhs.statusSummary == rhs.statusSummary &&
         lhs.statusTone == rhs.statusTone &&
         lhs.sessionState == rhs.sessionState &&
-        lhs.tokenSummary == rhs.tokenSummary
+        lhs.tokenSummary == rhs.tokenSummary &&
+        lhs.hasOtherTabs == rhs.hasOtherTabs &&
+        lhs.hasTabsToTheRight == rhs.hasTabsToTheRight
     }
 }
 
