@@ -963,7 +963,6 @@ class SimulatedClone implements Steps {
 		this.seen.cli = { ...this.place(), checks };
 	}
 
-	/** What the collected folder gives a real run: each shell's counter and environment. */
 	/** The CLI runs the copy the record names, or the bundled zmx when it is gone, whose listing cannot reach the session. */
 	build(label: string, stage: string): void {
 		this.advance(3);
@@ -1003,6 +1002,7 @@ class SimulatedClone implements Steps {
 		};
 	}
 
+	/** What the collected folder gives a real run: each shell's counter and environment. */
 	collect(): Observed {
 		for (const s of this.recorded) {
 			const n = Math.floor((s.ended ?? this.t) - s.start);
