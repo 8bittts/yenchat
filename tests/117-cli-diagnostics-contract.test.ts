@@ -6,7 +6,10 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
+	renameSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,6 +70,7 @@ function sandbox(config?: string) {
 		cli,
 		tools,
 		zshrc: join(home, ".zshrc"),
+		configFile: join(configDir, "config.yen"),
 		configFiles: () => readdirSync(configDir).sort(),
 		config: () => readFileSync(join(configDir, "config.yen"), "utf8"),
 		run: (args: string[] = [], env: Record<string, string> = {}) => {
@@ -125,6 +129,18 @@ describe("CLI diagnostics contract", () => {
 		]);
 		expect(out).toContain("Removed invalid 'cli:' entries from config.yen");
 		expect(out).toContain(`Run: "${cli}" init zsh`);
+	});
+
+	test("fix edits the file behind a linked config.yen and keeps the link", () => {
+		const { config, configFile, run } = sandbox(
+			"cli: stale-wrapper\nbell = 1\n",
+		);
+		const kept = join(dirname(dirname(configFile)), "dotfiles.yen");
+		renameSync(configFile, kept);
+		symlinkSync(kept, configFile);
+		expect(run(["--fix"]).status).toBe(0);
+		expect(config()).toBe("bell = 1\n");
+		expect(readlinkSync(configFile)).toBe(kept);
 	});
 
 	test("without --fix an invalid config entry is named and nothing is written", () => {
