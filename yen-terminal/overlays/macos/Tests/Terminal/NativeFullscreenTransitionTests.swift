@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Testing
 @testable import YEN
 
@@ -73,6 +74,20 @@ struct NativeFullscreenTransitionTests {
         controller.toggleFullscreen(mode: .native)
         #expect(window.toggles == 3)
         #expect(!window.yenIsNativeFullscreenTransitioning)
+    }
+
+    /// Non-native full screen takes the title bar away and sends no window event, and the
+    /// window's corners and outline follow the title bar.
+    @Test func theWindowIsDrawnAgainWhenFullscreenChanges() throws {
+        let (controller, window) = try terminalWindow()
+        defer { cleanup(window) }
+        controller.toggleFullscreen(mode: .native)
+        var redraws = 0
+        let subscription = controller.objectWillChange.sink { redraws += 1 }
+        defer { subscription.cancel() }
+
+        controller.fullscreenDidChange()
+        #expect(redraws > 0)
     }
 
     /// Without this AppKit refuses a window that has no title bar.
