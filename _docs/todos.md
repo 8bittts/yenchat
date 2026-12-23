@@ -81,11 +81,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 #### Phases
 
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
-  Verify startup, CLI actions, local and global shortcuts, tab navigation and Quick Terminal against the current engine.
-  Verify focused and closed panes, split actions, configuration reloads and input against the engine in the same build.
-  Verify search, marked text, selection, clipboard approval and denial, resize and display changes with the same panes.
-  Proof: the [phase rules](#rules-of-the-phases) hold, the native lanes pass, and a scan finds `import YENKit` only under `Sources/YEN/`.
-  Stop: product code needs an engine type that the interface cannot hide.
+  Three checks are left, each in the signed verify copy: a global shortcut pressed while another app is in front, a clipboard question answered with Allow, and a pane moved between 2 displays.
+  They do not hold phase 2.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
   Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay and record stock Ghostty and the current engine.
   Proof: key to screen, scroll throughput, idle CPU and memory against stock Ghostty and an engine pane in one session on a quiet Mac.
@@ -99,6 +96,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] `operator` **Commit to phases 4 to 10 or take the fallback**, on the result of phase 3.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Give each of the 214 keys and 89 actions one answer: works, does not exist on macOS, or an opt-out the operator approved.
+  Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
   Proof: both readers load the same files and agree on values and errors, for every bundled theme, include, repeat and generated bad file.
   Control: one changed default fails the comparison.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
