@@ -1,26 +1,26 @@
-import { expect, setDefaultTimeout } from "bun:test";
+import { afterAll, beforeEach, expect, setDefaultTimeout } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	chmodSync,
 	existsSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkedPid, pidIn } from "./pid";
 
 // Shared driver for `yen sessions --host` tests against tests/fixtures/fake-ssh.sh.
 // Each harness owns a root directory; `next()` starts a fresh fake-ssh state
-// directory for one scenario.
+// directory for one scenario, which is also the home of its CLI runs.
 
-// A case may make several CLI calls, each allowed 15 seconds below, so every
-// file that imports the harness gets a limit above that. The import runs
-// before the file's own hooks register, so they take it too; a file may
-// still set its own.
-export const REMOTE_CASE_TIMEOUT_MS = 60_000;
-setDefaultTimeout(REMOTE_CASE_TIMEOUT_MS);
+// A run that hangs is ended after 40 seconds, so every file that imports the
+// harness gets a longer limit for a test. The import runs before the file's own
+// hooks register, so they take it too; a file may still set its own.
+setDefaultTimeout(60_000);
 
 export const repoRoot = join(import.meta.dir, "../..");
 export const yen = join(repoRoot, "yen-cli/bin/yen");
@@ -37,26 +37,41 @@ export const EXIT = {
 	noSession: 14,
 	hostKeyChanged: 15,
 	keyRequired: 16,
+	checkRequired: 17,
 } as const;
 
-/// The environment of a CLI run: the fake ssh, no backoff sleep, and no zmx
-/// session inherited from a YEN pane.
+export const LIST = ["list", "--porcelain", "--host", "mini"];
+export const ATTACH = ["attach", "--host", "mini", sessionID];
+export const DROPPED = "1 255 Connection to mini closed by remote host.";
+export const REFUSED =
+	"0 255 ssh: connect to host mini port 22: Connection refused";
+
+/// The environment of a session run in a home of its own. Every `yen sessions`
+/// call changes the mode of its home's session folder, and a shell it starts
+/// reads its home's startup files, so no run may get the tester's home. A test
+/// run from a YEN pane also inherits that pane's session variables.
+export function sessionEnvironment(
+	home: string,
+	extra: Record<string, string> = {},
+): NodeJS.ProcessEnv {
+	const environment: NodeJS.ProcessEnv = { ...process.env, HOME: home };
+	for (const key of Object.keys(environment)) {
+		if (/^(ZMX_|YEN_|ZDOTDIR$|BASH_ENV$)/.test(key)) delete environment[key];
+	}
+	return { ...environment, ...extra };
+}
+
+/// `sessionEnvironment` with the fake ssh and no backoff sleep.
 export function cliEnvironment(
 	sshDir: string,
 	extra: Record<string, string> = {},
 ): NodeJS.ProcessEnv {
-	const environment: NodeJS.ProcessEnv = {
-		...process.env,
-		YEN_LIB: "",
+	return sessionEnvironment(sshDir, {
 		YEN_SSH_BIN: fakeSSH,
 		YEN_SSH_RETRY_MAX_DELAY: "0",
 		FAKE_SSH_DIR: sshDir,
 		...extra,
-	};
-	for (const key of Object.keys(environment)) {
-		if (key.startsWith("ZMX_")) delete environment[key];
-	}
-	return environment;
+	});
 }
 
 export class RemoteHarness {
@@ -92,8 +107,47 @@ export class RemoteHarness {
 			encoding: "utf8",
 			env: cliEnvironment(this.sshDir, env),
 			input,
-			timeout: 15_000,
+			timeout: 40_000,
 		});
+	}
+
+	/// A CLI run that goes on while the test looks at it or signals it.
+	start(args: string[], env: Record<string, string> = {}) {
+		return Bun.spawn([yen, "sessions", ...args], {
+			env: cliEnvironment(this.sshDir, env),
+			stdin: "pipe",
+			stdout: "pipe",
+			stderr: "pipe",
+		});
+	}
+
+	/// A `sleep` first on PATH: records each delay, then returns at once, or with
+	/// FAKE_SLEEP_HANG=1 records its pid and sleeps for real.
+	fakeSleep(env: Record<string, string> = {}): Record<string, string> {
+		const bin = join(this.sshDir, "bin");
+		mkdirSync(bin);
+		writeFileSync(
+			join(bin, "sleep"),
+			[
+				"#!/bin/bash",
+				'echo "$1" >> "$FAKE_SSH_DIR/sleeps"',
+				'if [[ "${FAKE_SLEEP_HANG:-}" == 1 ]]; then echo "$$" > "$FAKE_SSH_DIR/sleep-pid"; exec /bin/sleep 30; fi',
+				"",
+			].join("\n"),
+			{ mode: 0o755 },
+		);
+		return { PATH: `${bin}:${process.env.PATH}`, ...env };
+	}
+
+	/// The pid a fake left in `name`; a loaded Mac may need long to start it.
+	pid(name: string): Promise<number> {
+		return waitForFile(join(this.sshDir, name), 30);
+	}
+
+	/// The delays the fake `sleep` was asked for.
+	sleeps(): number[] {
+		const text = readFileSync(join(this.sshDir, "sleeps"), "utf8");
+		return text.trim().split("\n").map(Number);
 	}
 
 	calls(): string[][] {
@@ -122,10 +176,47 @@ export class RemoteHarness {
 		const app = join(this.root, `peer-${this.run}`, "YEN.app");
 		const bin = join(app, "Contents/Resources/bin");
 		mkdirSync(bin, { recursive: true });
-		writeFileSync(join(bin, "yen"), `#!/bin/bash\n${script}\n`);
-		chmodSync(join(bin, "yen"), 0o755);
+		writeFileSync(join(bin, "yen"), `#!/bin/bash\n${script}\n`, {
+			mode: 0o755,
+		});
 		return app;
 	}
+}
+
+/// A harness for one test file: a fresh scenario for each test, removed at the end.
+export function remoteHarness(): RemoteHarness {
+	const harness = new RemoteHarness(mkdtempSync(join(tmpdir(), "yen-remote-")));
+	afterAll(() => rmSync(harness.root, { recursive: true, force: true }));
+	beforeEach(() => {
+		harness.next();
+	});
+	return harness;
+}
+
+/// The reconnecting mark and its clear, as `reports` gives them.
+export const MARK = "4;0";
+export const CLEAR = "0";
+
+/// The state and value of every OSC 9;4 report the CLI wrote to its pane.
+export function reports(stdout: string): string[] {
+	const [start, end] = [`${String.fromCharCode(27)}]9;4;`, "\u0007"];
+	return stdout
+		.split(start)
+		.slice(1)
+		.map((rest) => rest.slice(0, Math.max(rest.indexOf(end), 0)));
+}
+
+/// The reports with repeats folded, so a refresh of the same state reads once.
+export const transitions = (stdout: string): string[] =>
+	reports(stdout).filter((state, i, all) => state !== all[i - 1]);
+
+/// How many stderr watchers run for the CLI whose TMPDIR is `tmp`.
+export function watchers(tmp: string): number {
+	return spawnSync("/bin/ps", ["-axww", "-o", "command="], { encoding: "utf8" })
+		.stdout.split("\n")
+		.filter(
+			(line) => line.includes("sessions-remote-watch.sh") && line.includes(tmp),
+		).length;
 }
 
 /// The value of `-o <name>=<value>`, the first one as ssh reads it.
@@ -148,14 +239,14 @@ export function alive(pid: number) {
 
 /// The pid a fake wrote to `path`, read once the file holds one. The fake's
 /// `echo "$$" > file` leaves the file empty for a moment, so a file that
-/// exists is not yet a pid; after five seconds without one this throws.
-export async function waitForFile(path: string) {
-	for (let i = 0; i < 100; i++) {
+/// exists is not yet a pid; after `seconds` without one this throws.
+export async function waitForFile(path: string, seconds = 5) {
+	for (const end = Date.now() + seconds * 1000; Date.now() < end; ) {
 		const text = existsSync(path) ? readFileSync(path, "utf8") : "";
 		if (/^\s*\d+\s*$/.test(text)) return pidIn(text);
 		await Bun.sleep(50);
 	}
-	throw new Error(`no pid in ${path} after 5 seconds`);
+	throw new Error(`no pid in ${path} after ${seconds} seconds`);
 }
 
 /// How `expectGone` looks at and ends a process; a test may pass its own.
