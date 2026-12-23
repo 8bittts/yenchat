@@ -57,6 +57,11 @@ extension ColorScheme {
 @MainActor
 final class WorkspaceTabStrip {
     static let trackHeight: CGFloat = 30
+    /// The space between a titlebar neighbor and the tabs.
+    static let neighborGap: CGFloat = 6
+    /// The least room the tabs need after a neighbor. AppKit's selected tab is never
+    /// narrower than 120 pt, and it moves over what stands before it when room is short.
+    static let minimumWidth: CGFloat = 140
     private static let preferredTabWidth: CGFloat = 240
 
     private weak var host: NSView?
@@ -117,7 +122,7 @@ final class WorkspaceTabStrip {
         clearance.gap = nil
         clearance.view = view
         guard let host, let view, host.ancestorShared(with: view) != nil else { return }
-        let gap = host.leadingAnchor.constraint(greaterThanOrEqualTo: view.trailingAnchor, constant: 6)
+        let gap = host.leadingAnchor.constraint(greaterThanOrEqualTo: view.trailingAnchor, constant: Self.neighborGap)
         gap.isActive = true
         clearance.gap = gap
     }

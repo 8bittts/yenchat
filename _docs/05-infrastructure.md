@@ -424,7 +424,8 @@ The [verify-copy builder](../scripts/manual/18-make-verify-copy.sh) also removes
 If panes look wrong after a test relaunch, compare both PIDs and executable paths, bring the installed instance forward, and confirm its layout before touching saved state.
 Quit only the identified test process after confirming its sessions can close.
 With the default `tabs` titlebar style, a known update leads the titlebar beside the window buttons as a capsule in the row of workspace tabs (`UpdateTitlebarStatus`), and the tabs start after it.
-It is placed in the toolbar's view like the tab bar, not added as a toolbar item, because NSToolbar moves its items into the overflow menu once the tab bar fills the toolbar.
+It is a leading titlebar accessory, so AppKit places the window title after it.
+A toolbar item would move into the overflow menu once the tab bar fills the toolbar.
 The [Updates section](13-desktop-features.md#updates) says what the other titlebar styles and full screen show.
 
 Delta updates: `generate-appcast.sh` downloads the DMGs of up to five prior GitHub Releases, runs the vendored `generate_appcast` in a scratch directory, and splices only `<sparkle:deltas>` into YEN's hand-built appcast item.
