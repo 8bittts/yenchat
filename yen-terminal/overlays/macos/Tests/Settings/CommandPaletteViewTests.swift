@@ -100,6 +100,26 @@ struct CommandPaletteViewTests {
         #expect(ran == ["hosts:session"])
     }
 
+    /// An arrow key chose the third row, and the text typed next kept that row number, so
+    /// Return ran the third match and not the best one.
+    @MainActor
+    @Test func aNewSearchStartsAtItsFirstRow() throws {
+        var ran: [String] = []
+        let feed = CommandPaletteFeed(ran: { ran.append($0) }) { query in
+            query == "pane" ? ["pane:best", "pane:second", "pane:third"] : ["all:a", "all:b", "all:c"]
+        }
+        let palette = try PaletteHarness(feed: feed)
+        defer { palette.close() }
+
+        feed.show(["all:a", "all:b", "all:c"])
+        palette.spin()
+        for _ in 0..<3 { palette.moveDown() }
+        palette.type("pane")
+        palette.pressReturn()
+
+        #expect(ran == ["pane:best"])
+    }
+
     /// The arrow keys move through the rows on screen, including rows that
     /// arrived after the last keystroke.
     @MainActor

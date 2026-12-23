@@ -10,7 +10,14 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct WorkspaceTabPillTests {
+    /// AppKit shows the new-tab button, which takes room from the tabs, only for a
+    /// controller that answers it, as a terminal's does.
+    private final class TabOwner: NSWindowController {
+        override func newWindowForTab(_ sender: Any?) {}
+    }
+
     private struct Tab {
+        let owner: TabOwner
         let window: TitlebarTabsTahoeTerminalWindow
         let count: PaneTabIconAccessory
     }
@@ -21,7 +28,7 @@ struct WorkspaceTabPillTests {
         let groupID = UUID().uuidString
         let nib = try #require(NSNib(nibNamed: "TerminalTabsTitlebarTahoe", bundle: Bundle(for: TerminalWindow.self)))
         let tabs = try zip(titles, counts).map { title, count in
-            let owner = NSWindowController(window: nil)
+            let owner = TabOwner(window: nil)
             var objects: NSArray?
             try #require(nib.instantiate(withOwner: owner, topLevelObjects: &objects))
             let window = try #require(owner.window as? TitlebarTabsTahoeTerminalWindow)
@@ -29,7 +36,7 @@ struct WorkspaceTabPillTests {
             window.tabbingIdentifier = groupID
             window.title = title
             window.setContentSize(NSSize(width: 900, height: 400))
-            let tab = Tab(window: window, count: PaneTabIconAccessory(rootView: PaneTabSplitCount(count: count)))
+            let tab = Tab(owner: owner, window: window, count: PaneTabIconAccessory(rootView: PaneTabSplitCount(count: count)))
             try accessory(of: tab).install(tab.count, for: window)
             return tab
         }
@@ -234,6 +241,45 @@ struct WorkspaceTabPillTests {
         updates.settingsModel.show(.idle, item: nil)
         try await settle()
         #expect(capsule(in: root) == nil, "The capsule stays after the update is gone")
+    }
+
+    /// AppKit gives the selected tab 120 pt and moves it over what stands before it, so
+    /// the capsule must leave as soon as that tab and the new-tab button need its room.
+    @Test(arguments: [UpdateStateKind.available, .downloading(fraction: 0.42), .ready], [false, true])
+    func theUpdateCapsuleLeavesBeforeTheSelectedTabReachesIt(state: UpdateStateKind, hidesButtons: Bool) async throws {
+        let tabs = try makeTabs(["~/Projects/atlas: make", "~/Projects/borealis: make"], counts: [1, 1])
+        defer { tabs.forEach { $0.window.close() } }
+        let window = tabs[1].window
+        if hidesButtons {
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(button)?.isHidden = true
+            }
+        }
+        let updates = UpdateController()
+        updates.settingsModel.show(state, item: UpdateItemInfo(version: "2.001", date: nil, downloadBytes: nil, notes: nil))
+        updates.settingsModel.windowOrTabOpened()
+        let status = try #require(UpdateTitlebarStatus(window: window, controller: updates))
+        let root = try await layOut(tabs, selecting: tabs[1])
+        window.orderFront(nil)
+
+        var shownAt: [CGFloat] = []
+        for width in stride(from: CGFloat(460), through: 320, by: -7) {
+            window.setContentSize(NSSize(width: width, height: 200))
+            for _ in 0..<3 {
+                status.attach()
+                try await Task.sleep(for: .milliseconds(20))
+                root.layoutSubtreeIfNeeded()
+            }
+            guard let capsule = window.titlebarAccessoryViewControllers.first(where: {
+                String(describing: type(of: $0.view)).contains("UpdateTab")
+            })?.view else { continue }
+            shownAt.append(width)
+            let known = capsule.convert(capsule.bounds, to: root)
+            let first = root.descendants(withClassName: "NSTabButton")
+                .map { $0.convert($0.bounds, to: root) }.filter { $0.width > 0 }.map(\.minX).min() ?? 0
+            #expect(first >= known.maxX, "At \(width) pt a tab starts at \(first), the capsule is \(known)")
+        }
+        #expect(shownAt.first == 460, "A window with room for the capsule shows none")
     }
 
     /// Under a native titlebar the capsule hung to its lower edge and touched the
