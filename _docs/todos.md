@@ -61,8 +61,6 @@ Use the signed verify copy and the [native test rules](09-quality.md#native-test
 The operator decided each removal by name ([Decisions](00-foundation.md#decisions)), and a removed name leaves nothing behind; `tests/fixtures/removed-names.ts` lists the ones that could come back by accident.
 Every removal, the IDE features included, is on the rebuild branch, and `yazi` and `zmx` are the only vendored tools.
 
-- [ ] `operator` Propose wording for each tagline a removal makes inaccurate, and change one only after the operator's pick. The README line is picked and changed.
-
 #### Final audits
 
 The operator asked for these audits before `2.000` ships ([Decisions](00-foundation.md#decisions)).
@@ -120,6 +118,7 @@ This work makes YEN worse if a public page or a document describes an app that n
 Public changes stay on the rebuild branch until the release.
 
 - [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
+- [ ] `operator` **Review the website's copy once more at the very end**: read the homepage, the manual, the blog, the release notes, `public/llms.txt`, privacy and terms against the signed app, and change a line only after the operator's pick.
 - [ ] `operator` Merge into `main` and deploy with the release, verify the production commit and the live pages, then remove this plan.
 
 ### Ghostty feature baseline decisions
