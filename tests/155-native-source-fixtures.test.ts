@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -11,10 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const INHERITED = "yen-app/inherited/macos/Sources/YEN/Inherited.swift";
-const OVERLAY = "yen-terminal/overlays/macos/Sources/YEN/Own.swift";
-// Where OverlayTokenLintTests looks for the sources the app compiles.
-const APPLIED = "yen-terminal/ghostty/macos/Sources/YEN";
+const DOCS = ["_docs/12-commands.md", "_docs/13-desktop-features.md"] as const;
 
 const roots: string[] = [];
 afterEach(() => {
@@ -27,16 +23,9 @@ function fixture() {
 	const source = join(root, "source");
 	const copy = join(root, "copy");
 	mkdirSync(copy);
-	for (const path of [
-		INHERITED,
-		OVERLAY,
-		"_docs/12-commands.md",
-		"_docs/13-desktop-features.md",
-	]) {
-		const full = join(source, path);
-		mkdirSync(join(full, ".."), { recursive: true });
-		writeFileSync(full, `source: ${path}\n`);
-	}
+	mkdirSync(join(source, "_docs"), { recursive: true });
+	for (const path of DOCS)
+		writeFileSync(join(source, path), `source: ${path}\n`);
 	const run = (mode: string) =>
 		spawnSync(
 			"python3",
@@ -50,58 +39,34 @@ test("native source snapshots verify exact bytes and detect source or copied-fil
 	const { source, copy, run } = fixture();
 	const prepared = run("prepare");
 	expect(prepared.status, prepared.stderr).toBe(0);
-	expect(prepared.stdout).toContain("files=5 result=PASS");
+	expect(prepared.stdout).toContain("files=2 result=PASS");
 	expect(run("verify").status).toBe(0);
-	for (const [copied, from] of [
-		[`${APPLIED}/Inherited.swift`, INHERITED],
-		[`${APPLIED}/Own.swift`, OVERLAY],
-		[OVERLAY, OVERLAY],
-	] as const)
-		expect(readFileSync(join(copy, copied), "utf8")).toBe(`source: ${from}\n`);
-	const path = "_docs/12-commands.md";
+	for (const path of DOCS)
+		expect(readFileSync(join(copy, path), "utf8")).toBe(`source: ${path}\n`);
+	const [path] = DOCS;
 	writeFileSync(join(copy, path), "tampered");
 	expect(run("verify").status).toBe(1);
 	writeFileSync(join(copy, path), readFileSync(join(source, path)));
+	writeFileSync(join(copy, "_docs/extra.md"), "extra");
+	expect(run("verify").status).toBe(1);
+	rmSync(join(copy, "_docs/extra.md"));
+	expect(run("verify").status).toBe(0);
 	writeFileSync(join(source, path), "new source");
 	expect(run("verify").status).toBe(1);
 });
 
-test("native source snapshots fail on an empty scan or missing required input", () => {
+test("native source snapshots fail on a missing or empty document", () => {
 	const { source, run } = fixture();
-	rmSync(join(source, "_docs/12-commands.md"));
-	expect(run("prepare").status).toBe(1);
-	writeFileSync(join(source, "_docs/12-commands.md"), "restored");
-	for (const path of [INHERITED, OVERLAY]) {
+	for (const path of DOCS) {
 		rmSync(join(source, path));
-		const absent = run("prepare");
-		expect(absent.status).toBe(1);
-		expect(absent.stderr).toContain("no Swift source under");
+		expect(run("prepare").status).toBe(1);
+		writeFileSync(join(source, path), "");
+		const empty = run("prepare");
+		expect(empty.status).toBe(1);
+		expect(empty.stderr).toContain(`empty source fixture: ${path}`);
 		writeFileSync(join(source, path), "restored");
 	}
 	expect(run("prepare").status).toBe(0);
-});
-
-test("native source snapshots never read the generated macOS tree", () => {
-	const { source, copy, run } = fixture();
-	const stale = join(source, APPLIED, "Stale.swift");
-	mkdirSync(join(stale, ".."), { recursive: true });
-	writeFileSync(stale, "generated");
-	expect(run("prepare").stdout).toContain("files=5 result=PASS");
-	expect(existsSync(join(copy, APPLIED, "Stale.swift"))).toBe(false);
-	// A file added to the copy is drift.
-	writeFileSync(join(copy, APPLIED, "Extra.swift"), "extra");
-	expect(run("verify").status).toBe(1);
-});
-
-test("one path in both source folders fails, because the snapshot would hold one of them", () => {
-	const { source, run } = fixture();
-	writeFileSync(
-		join(source, "yen-terminal/overlays/macos/Sources/YEN/Inherited.swift"),
-		"own",
-	);
-	const both = run("prepare");
-	expect(both.status).toBe(1);
-	expect(both.stderr).toContain("YEN/Inherited.swift is in both");
 });
 
 test("the native gate prepares, forwards and verifies source inputs around execution", () => {

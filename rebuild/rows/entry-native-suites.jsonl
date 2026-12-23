@@ -30,7 +30,6 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSPasteboardTests.swift","id":"ENS-NSPasteboardTypeExtensionTests","owner":"_docs/09-quality.md","suite":"NSPasteboardTypeExtensionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/NSScreenTests.swift","id":"ENS-NSScreenExtensionTests","owner":"_docs/09-quality.md","suite":"NSScreenExtensionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/NativeFullscreenTransitionTests.swift","id":"ENS-NativeFullscreenTransitionTests","owner":"_docs/09-quality.md","suite":"NativeFullscreenTransitionTests"}
-{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/OverlayTokenLintTests.swift","id":"ENS-OverlayTokenLintTests","owner":"_docs/09-quality.md","suite":"OverlayTokenLintTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/PersistentSessionReaperTests.swift","id":"ENS-PersistentSessionReaperTests","owner":"_docs/09-quality.md","suite":"PersistentSessionReaperTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/PersistentSessionsTests.swift","id":"ENS-PersistentSessionsTests","owner":"_docs/09-quality.md","suite":"PersistentSessionsTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Sessions/RemoteCloseConfirmationTests.swift","id":"ENS-RemoteCloseConfirmationTests","owner":"_docs/09-quality.md","suite":"RemoteCloseConfirmationTests"}

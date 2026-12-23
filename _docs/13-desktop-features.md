@@ -42,7 +42,7 @@ Shared rules:
 - A new tab that a window cannot take shows a toast there with the reason and one step (`NewTabRefusedToast`): Exit Full Screen in non-native full screen, and New Window in the Quick Terminal or with `window-decoration = none`.
 - Overlay-owned warnings in smoke logs, such as an invalid SF Symbol name, are regressions even when the control renders.
 - Native chrome uses shared tokens, never per-file literals: `YENDesignTokens.terminalFacingCornerRadius` (10pt), `Color.selectionAccent` for selection and `Color.yenBrand` (`#ff5100`) for the brand ([02-design-system.md](02-design-system.md) → Native Accent), `SettingsCornerRadius`, `SettingsSpacing` and `SettingsTypography`.
-- Every text uses a `YENTypography` role (system text styles from 10 to 26 pt), never a point size, so it follows Dynamic Type; a weight never depends on focus or selection, and `OverlayTokenLintTests` refuses a fixed size.
+- Every text uses a `YENTypography` role (system text styles from 10 to 26 pt), never a point size, so it follows Dynamic Type; a weight never depends on focus or selection, and `tests/414-native-design-tokens.test.ts` refuses a fixed size.
 - Overlay transitions use `YENMotion`: `quick` for hover and selection, `standard` for overlays, toasts, borders and split layout changes, easing out on entry and in on exit; edge panels keep the `SlidingUtilityPanel` envelope.
 
 Audit with `rg -n "NSTitlebarAccessory|titlebarAppearsTransparent\\s*=\\s*true|fullSizeContentView|\\.nonactivatingPanel|window\\.level\\s*=" yen-terminal/overlays/macos/Sources`.

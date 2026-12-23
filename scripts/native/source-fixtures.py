@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Snapshot native source-test inputs outside macOS protected folders."""
+"""Snapshot the documents that native tests read, outside macOS protected folders."""
 import hashlib
 import json
 from pathlib import Path
@@ -7,30 +7,7 @@ import shutil
 import sys
 
 
-OVERLAYS = "yen-terminal/overlays/macos/Sources"
-# The folders whose Swift sources yen-app/YEN.xcodeproj compiles.
-HOST_SOURCES = ("yen-app/inherited/macos/Sources", OVERLAYS)
-# The folder OverlayTokenLintTests scans for every source of the app.
-ALL_SOURCES = "yen-terminal/ghostty/macos/Sources"
-OTHER_INPUTS = ("_docs/12-commands.md", "_docs/13-desktop-features.md")
-
-
-def inputs(root):
-    """Map each path of the snapshot to the file it copies."""
-    result = {name: root / name for name in OTHER_INPUTS}
-    for folder in HOST_SOURCES:
-        swift = sorted((root / folder).rglob("*.swift"))
-        if not swift:
-            raise ValueError(f"no Swift source under {folder}")
-        for path in swift:
-            relative = path.relative_to(root / folder)
-            if f"{ALL_SOURCES}/{relative}" in result:
-                raise ValueError(f"{relative} is in both source folders")
-            result[f"{ALL_SOURCES}/{relative}"] = path
-            # YEN's own sources, for lints that must not read upstream files.
-            if folder == OVERLAYS:
-                result[f"{OVERLAYS}/{relative}"] = path
-    return result
+INPUTS = ("_docs/12-commands.md", "_docs/13-desktop-features.md")
 
 
 def digests(files):
@@ -49,7 +26,7 @@ def copied(destination, manifest):
 
 
 def run(mode, root, destination):
-    sources = inputs(root)
+    sources = {name: root / name for name in INPUTS}
     expected = digests(sources)
     manifest = destination / "manifest.json"
     if mode == "prepare":
