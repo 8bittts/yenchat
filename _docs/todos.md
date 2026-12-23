@@ -68,13 +68,8 @@ Every removal, the IDE features included, is on the rebuild branch, and `yazi` a
 The operator asked for these audits before `2.000` ships ([Decisions](00-foundation.md#decisions)).
 This work makes YEN worse if a refactor changes what a user sees or loses without a test that would notice, or if a cleanup of an inherited file makes the next engine bump harder to merge.
 
-- [ ] `build` **Read every line that ships**, with one owner for each file and a list that proves no file was skipped: the app, the CLI and shell integration, the customizations, the release scripts and the website.
-  Look for defects, needless work at launch, on a key press and while idle, duplicated code, dead code, and abstractions with one caller.
-  Check callback order, thread ownership and lifetime against the linked engine under resize, focus changes and teardown.
-  In `yen-app/inherited`, fix defects and delete unused YEN additions only, because every other edit is merged by hand at each engine bump.
-  Read so far: the app, the CLI, the token menu, the website, the rebuild tools, the release scripts, the native tests and the other tests, except the release tests (500 to 599), which are being read.
 - [ ] `build` Run the full gates and native lanes on the combined change of the audits.
-  4 fresh readers attacked it and found no regression; the older faults they found are fixed.
+  Every source file has been read by an owner, and 4 fresh readers attacked the result; the faults they found are fixed.
 - [ ] `build` **Design round** on the running app and the website: every surface in light and dark, with the existing design system only; fix alignment, spacing, wording, contrast, focus and motion faults, then repeat until 2 walks in a row find nothing.
 
 #### Acceptance matrix
