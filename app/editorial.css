@@ -396,6 +396,10 @@ section.ed-creator > h2 {
 	.ed-log > section {
 		row-gap: 8px;
 	}
+	.ed-log > section > h2:has(+ div > .ed-label) {
+		margin-bottom: 0;
+		padding-bottom: 0;
+	}
 	.ed-legal-nav a {
 		padding: 10px 0;
 	}
