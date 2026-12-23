@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
@@ -6,28 +6,19 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join } from "node:path";
+
+setDefaultTimeout(60_000);
 
 // The native suite runs only the Debug configuration, so a member that exists
 // for a test belongs inside `#if DEBUG`, out of the Release build, and so do the
 // two memory benchmarks and their launch hooks.
 
-const repoRoot = process.cwd();
+const repoRoot = join(import.meta.dir, "..");
 const sources = join(repoRoot, "yen-terminal/overlays/macos/Sources");
-
-function swiftFiles(dir: string): string[] {
-	const out: string[] = [];
-	for (const name of readdirSync(dir)) {
-		const path = join(dir, name);
-		if (statSync(path).isDirectory()) out.push(...swiftFiles(path));
-		else if (name.endsWith(".swift")) out.push(path);
-	}
-	return out;
-}
 
 /** Each line with whether it compiles only in Debug. */
 function debugLines(source: string): { line: string; debug: boolean }[] {
@@ -58,21 +49,20 @@ const declaration = new RegExp(
 	`\\b(?:func|var|let)\\s+(\\w*ForTesting\\w*|_test\\w*|testing[A-Z]\\w*|test[A-Z]\\w*|${testOnly.join("|")})\\b`,
 );
 
-const files = swiftFiles(sources);
+const files = (readdirSync(sources, { recursive: true }) as string[]).filter(
+	(file) => file.endsWith(".swift"),
+);
 
 describe("test hooks stay out of the Release build", () => {
-	test("the scan sees the overlay sources", () => {
-		expect(files.length).toBeGreaterThan(150);
-	});
-
 	test("every test-named member compiles only in Debug", () => {
+		expect(files.length).toBeGreaterThan(150);
 		const hits: string[] = [];
 		for (const path of files) {
-			debugLines(readFileSync(path, "utf8")).forEach(
+			debugLines(readFileSync(join(sources, path), "utf8")).forEach(
 				({ line, debug }, index) => {
 					const match = line.match(declaration);
 					if (match && !debug) {
-						hits.push(`${relative(sources, path)}:${index + 1}: ${match[1]}`);
+						hits.push(`${path}:${index + 1}: ${match[1]}`);
 					}
 				},
 			);
