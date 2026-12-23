@@ -47,19 +47,6 @@ const ENGINE_FILES = [
 const sha256 = (path: string) =>
 	createHash("sha256").update(readFileSync(path)).digest("hex");
 
-function bash(script: string, args: string[] = [], cwd = ROOT) {
-	return spawnSync("/bin/bash", ["-c", script, "t", ...args], {
-		cwd,
-		encoding: "utf8",
-		env: {
-			HOME: tmpdir(),
-			NODE_ENV: "test",
-			PATH: "/usr/bin:/bin",
-			TMPDIR: `${tmpdir()}/`,
-		},
-	});
-}
-
 function fixture(run: (root: string) => void) {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "yen-engine-shell-")));
 	try {
@@ -134,10 +121,26 @@ describe("the pinned engine shell files", () => {
 
 describe("the shell bundle phase", () => {
 	const runPhase = (root: string) =>
-		bash(
-			'set -e; PROJECT_ROOT="$1"; YEN_TERMINAL_DIR="$1/yen-terminal"; YEN_CLI_DIR="$2/yen-cli"; APP_PATH="$1/YEN.app"; CUSTOMIZATIONS_DIR="$2/yen-terminal/customizations"; VERSION_JSON="$1/version.json"; cd "$1"; source "$3"; echo shell-phase-complete',
-			[root, ROOT, PHASE],
-			root,
+		spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				'set -e; PROJECT_ROOT="$1"; YEN_TERMINAL_DIR="$1/yen-terminal"; YEN_CLI_DIR="$2/yen-cli"; APP_PATH="$1/YEN.app"; CUSTOMIZATIONS_DIR="$2/yen-terminal/customizations"; VERSION_JSON="$1/version.json"; cd "$1"; source "$3"; echo shell-phase-complete',
+				"phase",
+				root,
+				ROOT,
+				PHASE,
+			],
+			{
+				cwd: root,
+				encoding: "utf8",
+				env: {
+					HOME: root,
+					NODE_ENV: "test",
+					PATH: "/usr/bin:/bin",
+					TMPDIR: `${root}/`,
+				},
+			},
 		);
 	const bundleDir = (root: string) =>
 		join(root, "YEN.app/Contents/Resources/yen/shell-integration");

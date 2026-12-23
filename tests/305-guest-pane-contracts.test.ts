@@ -404,7 +404,7 @@ describe("the version fact against the real CLI", () => {
 				encoding: "utf8",
 				env: {
 					NODE_ENV: "test",
-					HOME: tmpdir(),
+					HOME: "/var/empty",
 					PATH: "/usr/bin:/bin",
 					YEN_BIN_DIR: CLI_BIN,
 				},
