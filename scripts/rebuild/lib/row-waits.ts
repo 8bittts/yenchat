@@ -557,7 +557,7 @@ const WORKSPACE: Record<string, Ruling> = {
 	"EWS-design-tokens": {
 		tests: {
 			"tests/414-native-design-tokens.test.ts": [
-				"the system accent is named only in the definition",
+				"YEN's own views name the system accent only in the definition",
 				"the brand color marks brand surfaces only",
 				"only the border presets, which the user picks from, are hex colors",
 				"text takes its size from a YENTypography role",

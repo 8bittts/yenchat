@@ -52,7 +52,7 @@ function countsOf(pattern: RegExp, among = files): Record<string, number> {
 }
 
 describe("one definition of the selection color", () => {
-	test("the system accent is named only in the definition", () => {
+	test("YEN's own views name the system accent only in the definition", () => {
 		expect(files.length).toBeGreaterThan(100);
 		const systemAccent =
 			/\bColor\.accentColor\b|[^\w.]\.accentColor\b|\bcontrolAccentColor\b/g;

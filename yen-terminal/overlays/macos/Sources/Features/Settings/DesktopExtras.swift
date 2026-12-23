@@ -139,7 +139,7 @@ struct MovingWallpaperPreference: View {
 }
 
 /// The wallpaper commands, shown while Moving Wallpaper is on. Remove sits
-/// beside the file it removes, so every grid row holds 2 buttons (tests/417).
+/// beside the file it removes, so every grid row holds 2 buttons.
 private struct WallpaperControlRows: View {
     let state: WallpaperControlsState
     let run: ((WallpaperControls) -> Void) -> Void
