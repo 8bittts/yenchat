@@ -391,6 +391,21 @@ end`;
 		]);
 	});
 
+	test("a broken PDF whose name reads like that error is asked for once", () => {
+		const path = "/page index out of range: 1 (pages: 5).pdf";
+		expect(
+			peeks(
+				"pdf-native",
+				path,
+				`answer = function() return "", "Error: cannot open ${path}\\n" end`,
+				[0],
+			),
+		).toEqual([
+			`run yen-pdfthumb ${path} /cache --page 0 --max-width 800 --max-height 600`,
+			expect.stringContaining("cannot open"),
+		]);
+	});
+
 	test("a failed SVG render returns the error type that Yazi reads from preload", () => {
 		const out = lua(`${API}
 answer = function() return "", "bad file\\n" end

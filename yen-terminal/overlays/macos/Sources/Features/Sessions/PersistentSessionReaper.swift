@@ -208,12 +208,16 @@ enum PersistentSessionReaper {
                 defaults.set(now, forKey: lastSweepDefaultsKey)
                 return result.kill
             }
-            for name in kill where !PersistentSessions.isTerminating {
-                let binary = UUID(uuidString: name).flatMap {
-                    PersistentSessions.recordedBinary(for: $0, socketDirectory: directory)
-                } ?? zmx
-                _ = await run(binary, ["kill", name], in: directory)
-            }
+            await end(kill, in: directory, helper: helper, zmx: zmx)
+        }
+    }
+
+    nonisolated static func end(_ orphans: [String], in directory: String, helper: String, zmx: String) async {
+        for name in orphans where !PersistentSessions.isTerminating {
+            let binary = UUID(uuidString: name).flatMap {
+                PersistentSessions.recordedBinary(for: $0, socketDirectory: directory)
+            } ?? zmx
+            _ = await run(binary, ["kill", name], in: directory)
         }
     }
 

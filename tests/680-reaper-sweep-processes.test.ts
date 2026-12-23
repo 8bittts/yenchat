@@ -16,6 +16,7 @@ import { join } from "node:path";
 // window holds every session there is nothing to reap, so the sweep must not
 // start the listing helper, bash and one zmx per build. The app's own listing
 // code runs here, against sockets of this test and a stand-in for the helper.
+// So does the code that ends orphans, with a stand-in for zmx.
 
 const root = join(import.meta.dir, "..");
 const sessions = join(
@@ -67,6 +68,10 @@ enum PaneSessionRecords {
 @main struct Driver {
     static func main() async {
         let arguments = CommandLine.arguments
+        if arguments[2].hasSuffix("/attach.sh") {
+            return await PersistentSessionReaper.end(
+                Array(arguments.dropFirst(4)), in: arguments[1], helper: arguments[2], zmx: arguments[3])
+        }
         let listed = await PersistentSessionReaper.listSessions(
             in: arguments[1], held: Set(arguments.dropFirst(3).compactMap(UUID.init(uuidString:))),
             helper: arguments[2], zmx: "/usr/bin/false")
@@ -88,11 +93,11 @@ function sweep(held: string[]) {
 	return { listed: ran.stdout.trim(), helperRan: existsSync(started) };
 }
 
-const listen = (paneID: string) =>
+const listen = (paneID: string, folder = directory) =>
 	new Promise<void>((done) => {
 		const server = createServer();
 		servers.push(server);
-		server.listen(join(directory, paneID), done);
+		server.listen(join(folder, paneID), done);
 	});
 
 beforeAll(() => {
@@ -134,4 +139,31 @@ test("a sweep lists the sessions only when one of them is in no window", async (
 		helperRan: true,
 	});
 	expect(readFileSync(started, "utf8")).toBe(`${directory} 0700  `);
+});
+
+test("a session that someone attaches to before its turn is not ended", async () => {
+	const folder = realpathSync(mkdtempSync("/tmp/yzr-"));
+	const attach = join(work, "attach.sh");
+	const zmx = join(work, "zmx");
+	const ended = join(work, "ended");
+	await listen(inWindow, folder);
+	await listen(orphan, folder);
+	// Someone attaches to the second session while the first one ends.
+	writeFileSync(
+		attach,
+		`printf 'name=${inWindow}\\tclients=0\\n'\n[ -e '${ended}' ] && clients=1\nprintf 'name=${orphan}\\tclients=%s\\n' "\${clients:-0}"\n`,
+	);
+	writeFileSync(zmx, `#!/bin/sh\necho "$1 $2" >> '${ended}'\n`, {
+		mode: 0o755,
+	});
+	try {
+		const ran = spawnSync(binary, [folder, attach, zmx, inWindow, orphan], {
+			encoding: "utf8",
+			timeout: 20_000,
+		});
+		expect(ran.status, ran.stderr).toBe(0);
+		expect(readFileSync(ended, "utf8")).toBe(`kill ${inWindow}\n`);
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
 });
