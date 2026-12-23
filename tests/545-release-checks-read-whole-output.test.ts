@@ -1,8 +1,10 @@
-// Every release check runs under `pipefail`. There, `printf "$out" | grep -q`
-// has the status of the writer, and grep ends at its first match: a writer
-// that still holds text then fails. A present entitlement read as absent, and
-// a forbidden word read as absent too. The rehearsal of a release met it once
-// in 12 runs; these inputs are longer than a pipe holds, so it is certain.
+// Every release script runs under `pipefail`, where a pipe has the status of a
+// writer that SIGPIPE ended, and `grep -q`, `head` and `awk ... exit` stop
+// reading at their first answer. A writer that still holds lines then turns a
+// match into a miss: a present entitlement or a forbidden word reads as absent,
+// and a plain assignment ends the script without a word. The rehearsal of a
+// release met it once in 12 runs. The first test looks for such pipes; the
+// others give a check more text than a pipe holds, so the fault is certain.
 
 import {
 	afterAll,
@@ -18,6 +20,7 @@ import {
 	cpSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -28,7 +31,6 @@ import { dirname, join } from "node:path";
 setDefaultTimeout(180_000);
 
 const repoRoot = join(import.meta.dir, "..");
-const PHASES = "scripts/lib/finalize-build-phases";
 const APP = "work/dd/Build/Products/ReleaseLocal/YEN.app";
 /** Shell text that prints more than a pipe holds. */
 const FILLER =
@@ -71,9 +73,95 @@ function run(command: string[]) {
 	return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
-/** The lines of a finalize phase from one line up to another. */
+const shellFiles = (folder: string) =>
+	readdirSync(join(repoRoot, folder), { recursive: true, encoding: "utf8" })
+		.filter((file) => file.endsWith(".sh"))
+		.map((file) => join(folder, file));
+
+/** The build, the signing path and the gates of a release. */
+const SCRIPTS = [
+	".agents/skills/update-yen/scripts/verify-agent-work.sh",
+	"yen-terminal/prepare-engine.sh",
+	"yen-terminal/customizations/build-release.sh",
+	"yen-terminal/customizations/finalize-build.sh",
+	"yen-terminal/customizations/generate-appcast.sh",
+	...["build-release", "bundle-resource", "finalize-build"].flatMap((name) =>
+		shellFiles(`scripts/lib/${name}-phases`),
+	),
+	"scripts/01-verify-release-target.sh",
+	"scripts/03-verify-components.sh",
+	"scripts/05-detect-failures.sh",
+	"scripts/12-verify-vendor-audit.sh",
+	"scripts/13-scan-artifact-fingerprints.sh",
+	...[
+		"build-paths",
+		"bundle-entries",
+		"component-xcode-regression",
+		"signature-utils",
+		"verify-macos-floor",
+		"verify-signed-file",
+		"xcode-policy",
+	].map((name) => `scripts/lib/${name}.sh`),
+	"scripts/manual/12-check-recent-crashes.sh",
+	"scripts/manual/14-verify-dmg-layout.sh",
+	"scripts/manual/16-verify-applescript-if-needed.sh",
+];
+
+/** Writers that cannot meet the fault: one line, or a few lines of a small
+ * file that sed or grep hands over in one write. */
+const ONE_WRITE = [
+	'echo "$1"',
+	'echo "$FEED_URL"',
+	'echo "$MAIN_VERSION"',
+	'echo "$SNAPSHOT_DATE"',
+	'echo "$VERSION_SEMVER"',
+	'echo "$VERSION_SIG_BODY"',
+	'echo "$base"',
+	'echo "$domain"',
+	'echo "$sync_value"',
+	"printf '%s\\n' \"$finding\"",
+	"printf '%s\\n' \"$pin\"",
+	'ls -ldO "$MOUNT_DIR/.background"',
+	'"$version_json"',
+	'"$DOC_PATH"',
+	'"$YAZI_BASELINE"',
+	'printf "%s" "$raw" | sed',
+	// The size check after it judges what was read, not the status.
+	'tail -c "+$((offset + 1))"',
+];
+
+const EARLY_EXIT =
+	/\|\s*(?:\/usr\/bin\/)?(?:(?:e|f)?grep\s+(?:-\S+\s+)*(?:-[a-zA-Z]*q|--quiet|-m)|head\b|awk\b[^|]*\bexit\b)/;
+
+function earlyExitPipes(text: string): string[] {
+	return (
+		text
+			// `find -exec sh -c '...'` starts a shell without pipefail.
+			.replace(/-exec sh -c '[^']*'/g, "")
+			.replace(/^\s*#.*$/gm, "")
+			.replace(/\\\n\s*/g, "")
+			.split("\n")
+			.filter((line) => EARLY_EXIT.test(line))
+			// `|| true` keeps what the reader printed and drops the status.
+			.filter((line) => !/\|\s*head\b[^|]*\|\| true/.test(line))
+			.filter((line) => !ONE_WRITE.some((writer) => line.includes(writer)))
+			.map((line) => line.trim())
+	);
+}
+
+test("no script of a release has a pipe that its reader can break", () => {
+	expect(SCRIPTS.length).toBeGreaterThan(30);
+	const found = SCRIPTS.flatMap((path) =>
+		earlyExitPipes(readFileSync(join(repoRoot, path), "utf8")).map(
+			(line) => `${path}: ${line}`,
+		),
+	);
+	expect(found).toEqual([]);
+});
+
+/** The lines of a phase script from one line up to another. */
 function slice(phase: string, from: string, to: string): string {
-	const text = readFileSync(join(repoRoot, PHASES, phase), "utf8");
+	const text = readFileSync(join(repoRoot, "scripts/lib", phase), "utf8");
 	const start = text.indexOf(from);
 	const end = text.indexOf(to, start);
 	expect(start, from).toBeGreaterThanOrEqual(0);
@@ -88,7 +176,7 @@ const ENTITLEMENTS = [
 	"com.apple.security.personal-information.speech-recognition",
 ];
 
-describe("a finalize phase reads a long answer to its end", () => {
+describe("a release phase reads a long answer to its end", () => {
 	const entitlements = (keys: string[]) => {
 		put(
 			"bin/codesign",
@@ -105,33 +193,22 @@ echo '-->'
 			`BUILD_PATH=x REPO_ROOT='${repoRoot}' ENTITLEMENTS_PATH='${repoRoot}/yen-app/inherited/macos/YEN.entitlements'
 require_finalize_source() { :; }
 ${slice(
-	"03-sign.sh",
+	"finalize-build-phases/03-sign.sh",
 	"# Verify entitlements actually embedded",
 	"# Verify Sparkle helper entitlements",
 )}`,
 		]);
 	};
 
-	test("an app with the 4 entitlements passes", () => {
-		const r = entitlements(ENTITLEMENTS);
-		expect(r.out).toContain("REACHED");
-		expect(r.status).toBe(0);
+	// tests/547 signs apps with other sets and judges them with Apple's tool.
+	test("an app with the 4 entitlements passes, and one without the last fails", () => {
+		const whole = entitlements(ENTITLEMENTS);
+		expect(whole.out).toContain("REACHED");
+		expect(whole.status).toBe(0);
+		const short = entitlements(ENTITLEMENTS.slice(0, -1));
+		expect(short.out).toContain("are not those of YEN.entitlements");
+		expect(short.status).toBe(1);
 	});
-
-	test.each(ENTITLEMENTS)("an app without %s fails", (missing) => {
-		const r = entitlements(ENTITLEMENTS.filter((key) => key !== missing));
-		expect(r.out).toContain("are not those of YEN.entitlements");
-		expect(r.status).toBe(1);
-	});
-
-	test.each(["cs.disable-library-validation", "get-task-allow"])(
-		"an app that also has %s fails",
-		(extra) => {
-			const r = entitlements([...ENTITLEMENTS, `com.apple.security.${extra}`]);
-			expect(r.out).toContain("are not those of YEN.entitlements");
-			expect(r.status).toBe(1);
-		},
-	);
 
 	const helper = (signature: string) => {
 		mkdirSync(
@@ -147,7 +224,7 @@ ${slice(
 			"/bin/bash",
 			"-c",
 			`BUILD_PATH=Updater TEAM_ID=TEAM\n${slice(
-				"03-sign.sh",
+				"finalize-build-phases/03-sign.sh",
 				"# Verify Sparkle helper entitlements",
 				"# ====",
 			)}`,
@@ -165,7 +242,11 @@ ${slice(
 		return run([
 			"/bin/bash",
 			"-c",
-			slice("04-dmg.sh", "NOTARIZE_STARTED=", "# Staple ticket"),
+			slice(
+				"finalize-build-phases/04-dmg.sh",
+				"NOTARIZE_STARTED=",
+				"# Staple ticket",
+			),
 		]);
 	};
 	test("an accepted notarization passes and an invalid one fails", () => {
@@ -181,13 +262,45 @@ ${slice(
 			`#!/bin/bash\n[ -f signed-once ] && exit 0\ntouch signed-once\n{ echo 'The timestamp service is not available.'; ${FILLER}; } >&2\nexit 1\n`,
 			0o755,
 		);
-		const services = join(repoRoot, PHASES, "02-services.sh");
+		const services = join(
+			repoRoot,
+			"scripts/lib/finalize-build-phases/02-services.sh",
+		);
 		const r = run([
 			"/bin/bash",
 			"-c",
 			`set -eo pipefail; sleep() { :; }; SIGNING_IDENTITY=-; source '${services}'; sign_with_retry x; echo REACHED`,
 		]);
 		expect(r.out).toContain("REACHED");
+		expect(r.status).toBe(0);
+	});
+
+	test("a locale catalog that names Ghostty before a long rest is refused", () => {
+		put("YEN.app/Contents/Resources/locale/de/com.yenchat.yen.mo", "");
+		put("bin/strings", `#!/bin/bash\necho 'Ghostty'\n${FILLER}\n`, 0o755);
+		const check = slice(
+			"bundle-resource-phases/06-locales.sh",
+			"# Fail closed if locale catalogs still contain",
+			"# Fail closed if Ghostty-branded filenames",
+		);
+		const r = run(["/bin/bash", "-c", `APP_PATH=YEN.app\n${check}`]);
+		expect(r.out).toContain("Ghostty branding residue detected");
+		expect(r.status).toBe(1);
+	});
+
+	test("the mounted device is read from a long hdiutil answer", () => {
+		const check = slice(
+			"finalize-build-phases/04-dmg.sh",
+			"MOUNT_DEVICE=$(",
+			"MOUNT_DIR=$(",
+		);
+		const answer = `MOUNT_OUTPUT=$(echo '/dev/disk9 GUID'; ${FILLER})`;
+		const r = run([
+			"/bin/bash",
+			"-c",
+			`${answer}\n${check}\necho "device=$MOUNT_DEVICE"`,
+		]);
+		expect(r.out).toBe("REACHED\ndevice=/dev/disk9\n");
 		expect(r.status).toBe(0);
 	});
 });
