@@ -185,8 +185,6 @@ export interface Status {
 export interface LaunchOptions {
 	/** Bring back the windows of the last quit; a launch forgets them otherwise. */
 	restore?: boolean;
-	/** Leave the app that is in front there. */
-	behind?: boolean;
 	env?: Record<string, string>;
 	args?: string[];
 	/** Start with no window to wait for. */
@@ -433,7 +431,6 @@ export class Copy implements Host {
 			"/usr/bin/open",
 			"-n",
 			...(options.restore ? [] : ["-F"]),
-			...(options.behind ? ["-g"] : []),
 			"-a",
 			this.bundle,
 			...isolatedOpenEnv(SHARED_MAC_ENV, this.home, {

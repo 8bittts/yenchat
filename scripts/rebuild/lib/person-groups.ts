@@ -176,7 +176,7 @@ const launches: Steps = async (notes) => {
 	const copy = theCopy();
 	await notes.row("EPV-untrusted-config", async () => {
 		copy.config("no-such-key = 1");
-		await copy.launch({ behind: true });
+		await copy.launch();
 		const title = "Configuration Errors";
 		await waitFor(
 			() => copy.windows().some((w) => w.title === title),
@@ -204,7 +204,7 @@ const launches: Steps = async (notes) => {
 			chmodSync(dir, 0o755);
 		}
 		notes.see("folders.before", folders.map(mode).join(" "));
-		await copy.launch({ behind: true });
+		await copy.launch();
 		await waitFor(() => folders.every((d) => mode(d) === "700"), 5000, 200);
 		notes.see("folders.after", folders.map(mode).join(" "));
 	});
@@ -217,13 +217,13 @@ const launches: Steps = async (notes) => {
 			return `${count(sockets(dir), "socket")}, under ${zmx ? "zmx" : "the app"}`;
 		};
 		const short = join(copy.home, ".local/state/yen/zmx");
-		await copy.launch({ behind: true });
+		await copy.launch();
 		await waitFor(() => sockets(short) > 0, 4000);
 		notes.see("short.session", held(short));
 		await copy.close();
 		const long = join(copy.home, "long-".repeat(14), "zmx");
 		mkdirSync(long, { recursive: true });
-		await copy.launch({ behind: true, env: { YEN_SESSIONS_DIR: long } });
+		await copy.launch({ env: { YEN_SESSIONS_DIR: long } });
 		await pause(2000);
 		const id = copy.focused();
 		notes.see("long.bytes", Buffer.byteLength(join(long, id)));
