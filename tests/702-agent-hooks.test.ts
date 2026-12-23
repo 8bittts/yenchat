@@ -21,7 +21,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 function run(hook: string, input: object, env: Record<string, string> = {}) {
 	const result = Bun.spawnSync(["/bin/bash", join(hooks, hook)], {
 		stdin: Buffer.from(JSON.stringify(input)),
-		env: { PATH: process.env.PATH ?? "", HOME: tmpdir(), ...env },
+		env: { PATH: process.env.PATH ?? "", HOME: scratch, ...env },
 	});
 	expect(result.exitCode, result.stderr.toString()).toBe(0);
 	return result.stdout.toString();

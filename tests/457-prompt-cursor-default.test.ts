@@ -118,10 +118,7 @@ function shapes(shell: "bash" | "zsh", features: string) {
 		const lines = ["true", "echo reached=yes >> $T_DIR/out", "exit"];
 		const over = { ...env, YEN_SHELL_FEATURES: features };
 		if (shell === "zsh") {
-			writeFileSync(
-				join(dir, "z/.zshrc"),
-				zshrc().replace(/^source .*integration\.zsh"$/m, ""),
-			);
+			writeFileSync(join(dir, "z/.zshrc"), zshrc());
 			writeFileSync(join(dir, "lines"), `${lines.join("\n")}\n`);
 		} else
 			writeFileSync(
