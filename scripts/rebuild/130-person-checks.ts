@@ -52,6 +52,7 @@ import {
 import { type Build, Copy, debugBuild, verifyBuild } from "./lib/person-copy";
 import { driveCopy, STEPS } from "./lib/person-groups";
 import { HOST_STEPS } from "./lib/person-groups-hosts";
+import { OUTSIDE_STEPS } from "./lib/person-groups-outside";
 import { runGroup } from "./lib/person-run";
 import { privateFindings } from "./lib/signed-candidate-check";
 import { readWindowFacts } from "./lib/window-checks";
@@ -139,7 +140,7 @@ async function driven(
 	build: Build,
 	work: string,
 ): Promise<PersonRun> {
-	const steps = STEPS[id] ?? HOST_STEPS[id];
+	const steps = STEPS[id] ?? HOST_STEPS[id] ?? OUTSIDE_STEPS[id];
 	if (!steps) throw new Error(`group ${id} has no steps`);
 	// The driver builds its helper and keeps its backups here; a failed restore leaves them.
 	const scratch = mkdtempSync(join(work, `run-${id}-`));

@@ -38,6 +38,7 @@ import {
 	onSecondMac,
 	sectionLooks,
 } from "../scripts/rebuild/lib/person-groups-hosts";
+import { OUTSIDE_STEPS } from "../scripts/rebuild/lib/person-groups-outside";
 import {
 	MACS,
 	Peer,
@@ -56,9 +57,15 @@ const ROOT = join(import.meta.dir, "..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const TS = [
 	"scripts/rebuild/130-person-checks.ts",
-	...["copy", "groups", "groups-hosts", "peer", "run", "checks"].map(
-		(n) => `scripts/rebuild/lib/person-${n}.ts`,
-	),
+	...[
+		"copy",
+		"groups",
+		"groups-hosts",
+		"groups-outside",
+		"peer",
+		"run",
+		"checks",
+	].map((n) => `scripts/rebuild/lib/person-${n}.ts`),
 ];
 const HELPER = read("scripts/rebuild/lib/person-ax.swift");
 const code = Object.fromEntries(
@@ -371,9 +378,9 @@ test("each group with an app has its steps, and each step its group", () => {
 	const driven = Object.entries(PLAN)
 		.filter(([, g]) => g.app !== "none")
 		.map(([id]) => id);
-	expect(Object.keys({ ...STEPS, ...HOST_STEPS }).sort()).toEqual(
-		driven.sort(),
-	);
+	expect(
+		Object.keys({ ...STEPS, ...HOST_STEPS, ...OUTSIDE_STEPS }).sort(),
+	).toEqual(driven.sort());
 	for (const id of KEY_GROUPS) expect(driven).toContain(id);
 	// Nothing is judged that no step writes.
 	for (const { rows } of Object.values(PLAN))

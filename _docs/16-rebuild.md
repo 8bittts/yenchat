@@ -71,7 +71,7 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for removing the engine |
 
 **What the outside checks need.**
-53 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
+55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
 The new backend must keep what they read: the AppleScript dictionary, `YEN_SURFACE_ID`, a pane's Accessibility role, help text, value and selection, the menu names, the bundle layout, `YEN_CONFIG_PATH`, `+show-config` and `+validate-config`.
 
 **Other projects.**
@@ -730,7 +730,7 @@ bun scripts/rebuild/127-window-checks.ts --check
   When it cannot, it says so and keeps its scratch folder.
   A copy that ended by itself makes the run prove nothing.
 - It signals a process only while the kernel gives the start time and file that were recorded, because `sshd` changes the name that `ps` shows.
-- The groups `5b` and `5c` start an `sshd` on 127.0.0.1 with keys and a known-hosts file in the scratch folder, and end it; that `sshd` reads nothing in `~/.ssh`.
+- Each group from `5a` to `5g` starts an `sshd` on 127.0.0.1 with keys and a known-hosts file in the scratch folder, and ends it; that `sshd` reads nothing in `~/.ssh`.
 - Every group that starts the app takes digests of the operator's YEN state, shell startup files, `~/.ssh/config` and `~/.ssh/known_hosts` before and after, and records none of them.
 - `5e` reads when the Hosts section of the docked sidebar looks for Macs, and `5f` when that of the floating one does.
   The floating one is out of sight in 4 ways: YEN in the background, a minimized window, Settings as the key window, and another window in full screen.
@@ -742,7 +742,9 @@ bun scripts/rebuild/127-window-checks.ts --check
   `7` contacts a second Mac, whose address `YEN_PERSON_PEER` gives, and none of its `ssh` calls adds a key to the operator's known hosts.
 - `6a` runs `leaks` on the Debug build that the window check record uses, because `leaks` cannot read the signed app.
   `6c` reads the `footprint` of the shipped code after each of 6 equal rounds: caches fill in the first ones, and a leak goes on in the last ones.
-  The rise from round 2 to round 3 must not pass the greatest rise of the untouched copy, so the bound is measured in the same run.
+  The last 3 readings must rise by less than 1 page of memory for each cycle between them.
+- `5g` and `8` look from outside at 5 rows that a native test proves too.
+  A native test is built with the terminal's backend, so it cannot compare 2 backends; these groups can.
 - `6b` judges the preference names that the other groups left, so record it after them.
 - A row whose reading is wrong stays open with that reading, and the group goes on.
 - `124` ends a group's wait for each row that `--check` proves again (`tests/645`, `tests/646`, `tests/647`).
@@ -1183,6 +1185,8 @@ A step that shows something else is a finding: take a picture of the guest's win
 - See: the pane moves there.
 - Do: select a word in a pane and paste it in TextEdit; press Command + Shift + J, type a line, select a word of it, and paste that too.
 - See: the Scratchpad shows its helper text first; each word arrives in TextEdit as plain text, and dragging over the line leaves the window in its place.
+- Do: copy a file with a space in its name in Finder, press Command + V in a pane, and press Control + C; then copy a picture in Preview, type `ls -l `, and press Command + V and Return.
+- See: the path of the file with its space escaped; then a `.png` file that starts with `-rw-------`.
 - Do: resize the Scratchpad, press Escape, quit YEN, open it, and press Command + Shift + J.
 - See: the same line at the same size.
 - Do: copy a word, type `printf '\e]52;c;?\a'; read -rs -t 9 -d $'\a' x; print -r -- ${#x}`, and choose Deny; do it again and choose Allow.

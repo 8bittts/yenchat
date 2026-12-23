@@ -180,6 +180,10 @@ const drive = (id: string): Ruling => ({
 	waits: [...halfWaits(id), ...groupsOf(id).map(groupWait)],
 });
 
+/** A row whose native tests are built with the backend of the terminal, so a run also looks at it from outside. */
+const outside = (id: string, by: Ruling): Ruling =>
+	and(by, ...(drive(id).waits ?? []));
+
 const T165 = "tests/165-cli-sessions.test.ts";
 const T172 = "tests/172-cli-sessions-remote.test.ts";
 const T177 = "tests/177-cli-sessions-remote-listing-attach.test.ts";
@@ -280,7 +284,10 @@ const SESSIONS: Record<string, Ruling> = {
 	},
 	"ESS-quit-skips-remote-pane": drive("ESS-quit-skips-remote-pane"),
 	"ESS-reconnecting-mark-tab": drive("ESS-reconnecting-mark-tab"),
-	"ESS-remote-close-no-confirmation": suites("RemoteCloseConfirmationTests"),
+	"ESS-remote-close-no-confirmation": outside(
+		"ESS-remote-close-no-confirmation",
+		suites("RemoteCloseConfirmationTests"),
+	),
 	"ESS-remote-exit-0": remoteExit(
 		T182,
 		"a complete listing is 0 and its stderr is not shown",
@@ -567,11 +574,23 @@ const WORKSPACE: Record<string, Ruling> = {
 	),
 	"EWS-border-rendering": drive("EWS-border-rendering"),
 	"EWS-border-spark-timing": suites("WindowBorderRenderingPolicyTests"),
-	"EWS-chrome-appearance": suites("TerminalChromeAppearanceTests"),
-	"EWS-closed-pane-released": suites("ClosedPaneReleaseTests"),
-	"EWS-cmd-v-paste": suites(
-		"TerminalClipboardImagePasteboardTests",
-		"TerminalClipboardShortcutTests",
+	"EWS-chrome-appearance": outside(
+		"EWS-chrome-appearance",
+		suites("TerminalChromeAppearanceTests"),
+	),
+	"EWS-closed-pane-released": outside(
+		"EWS-closed-pane-released",
+		suites("ClosedPaneReleaseTests"),
+	),
+	"EWS-cmd-v-paste": and(
+		suites(
+			"TerminalClipboardImagePasteboardTests",
+			"TerminalClipboardShortcutTests",
+		),
+		sitting(
+			9,
+			"copy a file and a picture, then press Command + V in a pane and see their paths",
+		),
 	),
 	"EWS-config-merge": suites("SettingsConfigMergeTests"),
 	"EWS-config-path": and(
@@ -814,7 +833,10 @@ const WORKSPACE: Record<string, Ruling> = {
 		2,
 		"press Command + , twice and once with a menu open, and see 1 Settings window at most",
 	),
-	"EWS-shift-optional-symbols": suites("AppMenuShortcutControllerTests"),
+	"EWS-shift-optional-symbols": outside(
+		"EWS-shift-optional-symbols",
+		suites("AppMenuShortcutControllerTests"),
+	),
 	"EWS-shortcut-conflicts": and(
 		suites("ConflictShortcutCacheTests"),
 		sitting(
@@ -851,9 +873,9 @@ const WORKSPACE: Record<string, Ruling> = {
 		"TabSidebarMetadataTests",
 	),
 	"EWS-tab-sidebar-modes": drive("EWS-tab-sidebar-modes"),
-	"EWS-theme-catalog": suites(
-		"SettingsConfigMergeTests",
-		"SettingsThemeCatalogTests",
+	"EWS-theme-catalog": outside(
+		"EWS-theme-catalog",
+		suites("SettingsConfigMergeTests", "SettingsThemeCatalogTests"),
 	),
 	"EWS-theme-preview-cache": suites("ThemePreviewCacheTests"),
 	"EWS-theme-repair": suites("ThemeConfigRepairTests"),

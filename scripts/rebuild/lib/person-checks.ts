@@ -1,8 +1,8 @@
 // The acceptance rows that a script proves by driving the verify copy on this
 // Mac's screen (`_docs/16-rebuild.md` → Person checks): which group proves which
 // row, the value that each reading must have, and the committed record.
-// `person-groups.ts` and `person-groups-hosts.ts` do the steps and only write
-// down what they read; this file alone decides what a reading means, so
+// `person-groups.ts`, `person-groups-hosts.ts` and `person-groups-outside.ts` do
+// the steps and only write down what they read; this file alone decides what a reading means, so
 // `130-person-checks.ts --check` can judge the record again with no app.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -108,6 +108,20 @@ const lock = relation(
 		lower - upper >= 20,
 );
 const near = (a: number, b: number, by = 4): boolean => Math.abs(a - b) <= by;
+/**
+ * 4 colors as red, green and blue: the terminal, then the title bar, the sidebar
+ * and a pane header. The strong channel tells the color of config.yen from the
+ * theme's, and the chrome has the terminal's color, not one that looks like it.
+ */
+const chromeIn = (strong: 0 | 1 | 2) =>
+	relation(12, (...n) => {
+		const pane = n.slice(0, 3);
+		const rest = pane.filter((_, i) => i !== strong);
+		return (
+			rest.every((value) => (pane[strong] ?? 0) - value > 40) &&
+			n.every((value, i) => near(value, pane[i % 3] ?? 0, 6))
+		);
+	});
 
 export const PANES = [
 	"Appearance",
@@ -137,6 +151,8 @@ export const KEY_GROUPS = [
 	"5c",
 	"5e",
 	"5f",
+	"5g",
+	"8",
 ];
 
 export const GROUPS: Record<string, Group> = {
@@ -612,6 +628,36 @@ export const GROUPS: Record<string, Group> = {
 			],
 		},
 	},
+	"5g": {
+		title: "Hosts: closing a pane, a tab and a window on another Mac",
+		seconds: 110,
+		app: "verify",
+		rows: {
+			"ESS-remote-close-no-confirmation": [
+				f(
+					"closing.tab",
+					"no question, 2 tabs > 1 tab",
+					"Close Tab on a tab with only a remote pane",
+				),
+				f("closing.session", "detached", "its session on the other Mac"),
+				f(
+					"closing.mixed",
+					"a question, 2 tabs > 2 tabs",
+					"the control: Close Tab beside a local process, then Cancel",
+				),
+				f(
+					"closing.pane",
+					"no question, 2 panes > 1 pane",
+					"Close on the remote pane of that tab",
+				),
+				f(
+					"closing.window",
+					"no question, 2 windows > 1 window",
+					"Close Window on a window with only a remote pane",
+				),
+			],
+		},
+	},
 	"5d": {
 		title: "Hosts: the rows that only type a command",
 		seconds: 60,
@@ -655,7 +701,7 @@ export const GROUPS: Record<string, Group> = {
 		},
 	},
 	"6c": {
-		title: "Memory over 3 equal rounds, on the shipped code",
+		title: "Memory over 6 equal rounds, on the shipped code",
 		seconds: 340,
 		app: "verify",
 		rows: {
@@ -681,6 +727,59 @@ export const GROUPS: Record<string, Group> = {
 					"the keys read",
 				),
 				f("keys.other", "none", "the keys outside the 2 prefixes and macOS's"),
+			],
+		},
+	},
+	"8": {
+		title: "Closed panes, a shifted sign, chrome colors and themes",
+		seconds: 120,
+		app: "verify",
+		rows: {
+			"EWS-shift-optional-symbols": [
+				f(
+					"sign.columns",
+					relation(3, (start, plus, reset) => plus < start && reset === start),
+					"the columns: at first, after Command + Shift + =, after Command + 0",
+				),
+			],
+			"EWS-closed-pane-released": [
+				f(
+					"closed.focus",
+					"second, third",
+					"the pane with the focus after the first closed, and after the second",
+				),
+				f(
+					"closed.terminals",
+					"3 > 1",
+					"the terminals that the copy holds open: with 3 panes, and once 2 closed ones cannot come back",
+				),
+				f("closed.shells", "0 of 2 left", "the shells of the closed panes"),
+			],
+			"EWS-chrome-appearance": [
+				f(
+					"chrome.start",
+					chromeIn(0),
+					"the terminal, title bar, sidebar and header with a red background over a theme",
+				),
+				f("chrome.reload", chromeIn(1), "the same after a reload to green"),
+			],
+			"EWS-theme-catalog": [
+				f(
+					"themes.first",
+					"YEN, Retro Terminal, CutePretzel",
+					"the first themes of the dock",
+				),
+				f("themes.named", "1", "the themes with the name of the user's copy"),
+				f(
+					"themes.file",
+					"theme = Atom One Dark",
+					"theme and background in config.yen after a click",
+				),
+				f(
+					"themes.color",
+					relation(3, (r, g, b) => b - r > 60 && b - g > 60),
+					"the terminal: the blue of the user's copy, not the gray of the app's",
+				),
 			],
 		},
 	},

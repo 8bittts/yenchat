@@ -123,7 +123,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
 
-Of the 886 checks in the tree, 618 stay as they are, 215 need an edit, 49 must be written new and 4 go with the engine.
+Of the 888 checks in the tree, 620 stay as they are, 215 need an edit, 49 must be written new and 4 go with the engine.
 No passed row keeps its evidence, because each record names an earlier build.
 
 | Set | Stay | Edit | Write new | Go |
@@ -132,12 +132,13 @@ No passed row keeps its evidence, because each record names an earlier build.
 | Native Swift suites | 106 | 27 | 3 | 0 |
 | Acceptance and baseline rows | 196 | 75 | 41 | 0 |
 | Gates and scripts | 46 | 31 | 0 | 0 |
-| Guest runs, person checks, walks and measurements | 74 | 34 | 0 | 0 |
+| Guest runs, person checks, walks and measurements | 76 | 34 | 0 | 0 |
 
-- [ ] **Make the reference before the first direct pane.** Pin the last commit with the engine in its own worktree, make one candidate and one verify copy of it, and run the 53 checks that judge both backends from outside.
-  23 of them have no record today.
+- [ ] **Make the reference before the first direct pane.** The reference app is built from `e8472f12`, the last commit without the new library, and it is unsigned.
+  55 checks judge both backends from outside, and 25 of them have no record yet: 14 person groups, 7 steps of the sitting, `129`, `15`, `12` and `cp-candidate`.
+  Run those on it, but `cp-candidate` only when a signed app exists.
+  The other guest runs keep their records of `e96bf385`, which has the same backend.
   Keep the app and its records in a folder of their own, because the runners write to fixed paths.
-- [ ] Write an outside check for the 6 rows that only a native test covers: `ESS-remote-close-no-confirmation`, `EWS-chrome-appearance`, `EWS-closed-pane-released`, `EWS-cmd-v-paste`, `EWS-shift-optional-symbols` and `EWS-theme-catalog`.
 - [ ] Before phase 2 ends: the 9 families for the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
 - [ ] Before daily use of a direct pane: the 16 families for fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts, and the 41 checks to write new that these phases need.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 checks that are left.

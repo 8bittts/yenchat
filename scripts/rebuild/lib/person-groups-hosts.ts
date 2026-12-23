@@ -453,6 +453,68 @@ const quitAndRestore: Steps = async (notes) => {
 	});
 };
 
+// Group 5g.
+
+/** Choose an item of the File menu that closes something, and say what the copy asked and what is left of it. */
+async function closes(
+	copy: Copy,
+	item: string,
+	left: () => string,
+): Promise<string> {
+	const before = left();
+	const cancel = () => copy.tree("AXButton", "=Cancel").length > 0;
+	copy.item("File", item);
+	await waitFor(() => cancel() || left() !== before, 4000, 150);
+	// A question can come after the close began.
+	await pause(700);
+	const asked = cancel();
+	if (asked) await copy.press("AXButton", "=Cancel");
+	return `${asked ? "a question" : "no question"}, ${before} > ${left()}`;
+}
+
+const remoteCloses: Steps = async (notes) => {
+	const copy = theCopy();
+	const peer = new Peer(copy);
+	copy.config("confirm-close-surface = true");
+	await peer.make("loop");
+	await peer.up();
+	await peer.start();
+	const detached = async () => {
+		await waitFor(() => peer.state() !== "attached", 6000, 300);
+		return peer.state();
+	};
+	const tabsLeft = () => count(tabs(copy), "tab");
+	await notes.row("ESS-remote-close-no-confirmation", async () => {
+		await open(copy, peer);
+		await copy.front();
+		await attach(copy, peer);
+		notes.see("closing.tab", await closes(copy, "Close Tab", tabsLeft));
+		notes.see("closing.session", await detached());
+		const remote = await attach(copy, peer);
+		const local = await copy.split(remote, "right");
+		// It runs until the end, so that the copy then quits without a question.
+		const over = join(copy.home, "out/over");
+		copy.type(local, `until [[ -e ${over} ]]; do sleep 0.2; done`);
+		await pause(1000);
+		notes.see("closing.mixed", await closes(copy, "Close Tab", tabsLeft));
+		copy.tell(`focus terminal id "${remote}"`);
+		await pause(300);
+		const panes = () => count(copy.panes().length, "pane");
+		notes.see("closing.pane", await closes(copy, "Close", panes));
+		await detached();
+		copy.tell("new window");
+		await copy.ready();
+		const first = copy.focused();
+		await attach(copy, peer);
+		copy.tell(`close terminal id "${first}"`);
+		await waitFor(() => tabs(copy) === 1, 4000, 200);
+		const windows = () => count(copy.windows().length, "window");
+		notes.see("closing.window", await closes(copy, "Close Window", windows));
+		writeFileSync(over, "");
+		await pause(1000);
+	});
+};
+
 // Group 5d.
 
 const typedRows: Steps = async (notes) => {
@@ -628,5 +690,6 @@ export const HOST_STEPS: Record<string, Steps> = {
 	"5d": typedRows,
 	"5e": sectionRow("section"),
 	"5f": sectionRow("floating"),
+	"5g": remoteCloses,
 	"7": secondMac,
 };
