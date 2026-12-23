@@ -431,8 +431,8 @@ enum KeybindRegistry {
         entries.append(keybind("text:\\x05", "Move to End of Line", .navigation, cmd: true, key: "right"))
         entries.append(keybind("text:\\x01", "Move to Start of Line", .navigation, cmd: true, key: "left"))
         entries.append(keybind("text:\\x15", "Delete to Start of Line", .navigation, cmd: true, key: "backspace"))
-        entries.append(keybind("esc:b", "Move Backward Word", .navigation, option: true, key: "left"))
-        entries.append(keybind("esc:f", "Move Forward Word", .navigation, option: true, key: "right"))
+        entries.append(keybind("esc:b", "Move to Previous Word", .navigation, option: true, key: "left"))
+        entries.append(keybind("esc:f", "Move to Next Word", .navigation, option: true, key: "right"))
 
         // -- Font --
         entries.append(keybind("increase_font_size:1", "Increase Font Size", .font, cmd: true, key: "equal"))

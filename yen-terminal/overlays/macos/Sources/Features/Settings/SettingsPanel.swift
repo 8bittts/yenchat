@@ -160,14 +160,14 @@ struct SettingsPanel: View {
             // as it does over a terminal window's content.
             SettingsStudioPreviewOutline(controller: controller)
 
-            // A quiet label beside the traffic lights, in the preview's own dim
-            // text color so it reads on light and dark themes. The top safe-area
+            // A quiet label beside the traffic lights, in the preview's own text
+            // color: a dimmer one is too pale on most light themes. The top safe-area
             // inset is the titlebar band the traffic lights are centered in, so
             // centering in it lines the label up with them on every macOS version.
             GeometryReader { proxy in
                 Text("Live Preview")
                     .font(SettingsTypography.caption)
-                    .foregroundStyle(previewTheme.foreground.opacity(0.6))
+                    .foregroundStyle(previewTheme.foreground)
                     .frame(height: proxy.safeAreaInsets.top)
                     .padding(.leading, SettingsSpacing.previewCaptionLeading)
                     .offset(y: -proxy.safeAreaInsets.top)
