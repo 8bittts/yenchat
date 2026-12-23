@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -23,6 +23,8 @@ import {
 	withShellLib,
 } from "./fixtures/engine-shell";
 
+setDefaultTimeout(60_000);
+
 // YEN ships the engine's zsh and bash integration unchanged except for the
 // brand, and one YEN addendum per shell. The engine build emits these scripts
 // unbranded (the engine preparation picks files by extension and they have
@@ -44,19 +46,6 @@ const ENGINE_FILES = [
 
 const sha256 = (path: string) =>
 	createHash("sha256").update(readFileSync(path)).digest("hex");
-
-function bash(script: string, args: string[] = [], cwd = ROOT) {
-	return spawnSync("/bin/bash", ["-c", script, "t", ...args], {
-		cwd,
-		encoding: "utf8",
-		env: {
-			HOME: tmpdir(),
-			NODE_ENV: "test",
-			PATH: "/usr/bin:/bin",
-			TMPDIR: `${tmpdir()}/`,
-		},
-	});
-}
 
 function fixture(run: (root: string) => void) {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "yen-engine-shell-")));
@@ -132,10 +121,26 @@ describe("the pinned engine shell files", () => {
 
 describe("the shell bundle phase", () => {
 	const runPhase = (root: string) =>
-		bash(
-			'set -e; PROJECT_ROOT="$1"; YEN_TERMINAL_DIR="$1/yen-terminal"; YEN_CLI_DIR="$2/yen-cli"; APP_PATH="$1/YEN.app"; CUSTOMIZATIONS_DIR="$2/yen-terminal/customizations"; VERSION_JSON="$1/version.json"; cd "$1"; source "$3"; echo shell-phase-complete',
-			[root, ROOT, PHASE],
-			root,
+		spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				'set -e; PROJECT_ROOT="$1"; YEN_TERMINAL_DIR="$1/yen-terminal"; YEN_CLI_DIR="$2/yen-cli"; APP_PATH="$1/YEN.app"; CUSTOMIZATIONS_DIR="$2/yen-terminal/customizations"; VERSION_JSON="$1/version.json"; cd "$1"; source "$3"; echo shell-phase-complete',
+				"phase",
+				root,
+				ROOT,
+				PHASE,
+			],
+			{
+				cwd: root,
+				encoding: "utf8",
+				env: {
+					HOME: root,
+					NODE_ENV: "test",
+					PATH: "/usr/bin:/bin",
+					TMPDIR: `${root}/`,
+				},
+			},
 		);
 	const bundleDir = (root: string) =>
 		join(root, "YEN.app/Contents/Resources/yen/shell-integration");
@@ -200,6 +205,7 @@ describe("the shell bundle phase", () => {
 		}));
 });
 
+// tests/443 proves that the release gate runs it against the engine build output.
 describe("the release check of the bundled shell integration", () => {
 	const install = (root: string) => {
 		const engine = engineShare(root);
@@ -223,57 +229,34 @@ describe("the release check of the bundled shell integration", () => {
 			expect(r.stdout).toBe("Verified 4 engine shell files\n");
 		}));
 
-	for (const [what, change, message] of [
-		[
-			"a changed engine byte",
-			(out: string) => appendFileSync(join(out, "bash/engine.bash"), "\n"),
-			"shell integration bash/engine.bash differs from the engine's bash/ghostty.bash",
-		],
-		[
-			"an unbranded engine file",
-			(out: string) =>
-				cpSync(join(ENGINE_FIXTURE, "zsh/.zshenv"), join(out, "zsh/.zshenv")),
-			"shell integration zsh/.zshenv differs from the engine's zsh/.zshenv",
-		],
-		[
-			"a missing engine file",
-			(out: string) => rmSync(join(out, "zsh/engine-integration")),
-			"shell integration file missing from the bundle: zsh/engine-integration",
-		],
-		[
-			"an upstream-named file",
-			(out: string) =>
-				writeFileSync(join(out, "zsh/ghostty-integration"), "# stale\n"),
-			"upstream-named shell integration file still bundled: zsh/ghostty-integration",
-		],
-		[
-			"a missing addendum",
-			(out: string) => rmSync(join(out, "bash/yen.bash")),
-			"YEN shell addendum missing: bash/yen.bash",
-		],
-		[
-			"an addendum that is not executable",
-			(out: string) => chmodSync(join(out, "zsh/yen-integration"), 0o644),
-			"YEN shell addendum not executable: zsh/yen-integration",
-		],
-		[
-			"an addendum that does not load the engine",
-			(out: string) =>
-				writeFileSync(
-					join(out, "zsh/yen-integration"),
-					"function y() { :; }\nfunction browse() { :; }\n",
-				),
-			"zsh addendum does not load engine-integration",
-		],
-	] as const)
-		test(`fails on ${what}`, () =>
-			fixture((root) => {
-				const { engine, out } = install(root);
-				change(out);
-				const r = issues(engine, out);
-				expect(r.status).toBe(1);
-				expect(r.stdout).toContain(message);
-			}));
+	test("names each fault of a bundle, and nothing else", () =>
+		fixture((root) => {
+			const { engine, out } = install(root);
+			appendFileSync(join(out, "bash/engine.bash"), "\n");
+			appendFileSync(join(out, "bash/bash-preexec.sh"), "\n");
+			cpSync(join(ENGINE_FIXTURE, "zsh/.zshenv"), join(out, "zsh/.zshenv"));
+			rmSync(join(out, "zsh/engine-integration"));
+			writeFileSync(join(out, "zsh/ghostty-integration"), "# stale\n");
+			rmSync(join(out, "bash/yen.bash"));
+			writeFileSync(join(out, "zsh/yen-integration"), "function y() { :; }\n");
+			chmodSync(join(out, "zsh/yen-integration"), 0o644);
+			const r = issues(engine, out);
+			expect(r.status).toBe(1);
+			expect(r.stdout.trimEnd().split("\n").sort()).toEqual(
+				[
+					"shell integration bash/engine.bash differs from the engine's bash/ghostty.bash for this brand",
+					"shell integration bash/bash-preexec.sh differs from the engine's file",
+					"shell integration zsh/.zshenv differs from the engine's zsh/.zshenv for this brand",
+					"shell integration file missing from the bundle: zsh/engine-integration",
+					"upstream-named shell integration file still bundled: zsh/ghostty-integration",
+					"YEN shell addendum missing: bash/yen.bash",
+					"YEN shell addendum not executable: zsh/yen-integration",
+					"YEN shell addendum defines no browse: zsh/yen-integration",
+					"zsh addendum does not load engine-integration",
+					"no engine shell integration file was compared",
+				].sort(),
+			);
+		}));
 
 	test("fails when the engine build output is missing", () =>
 		fixture((root) => {
@@ -282,17 +265,4 @@ describe("the release check of the bundled shell integration", () => {
 			expect(r.status).toBe(1);
 			expect(r.stdout).toContain("engine shell integration output missing");
 		}));
-
-	test("runs in the release gate against the engine build output", () => {
-		const gate = readFileSync(
-			join(ROOT, "scripts/05-detect-failures.sh"),
-			"utf8",
-		);
-		expect(gate).toContain(
-			'source "$REPO_ROOT/scripts/lib/shell-integration-files.sh"',
-		);
-		expect(gate).toMatch(
-			/shell_integration_issues "\$REPO_ROOT\/yen-terminal\/ghostty\/zig-out\/share\/yen\/shell-integration" "\$RESOURCES\/yen\/shell-integration"/,
-		);
-	});
 });

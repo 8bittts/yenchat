@@ -1,6 +1,7 @@
 // The release gate library names every file YEN.app may hold at the top of
 // each of its folders and every executable file, so a file that a build adds
-// without a decision fails before the app is signed.
+// without a decision fails before the app is signed. tests/443 proves that gate
+// 05 runs both checks, and tests/546 that the first finalize phase does.
 
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -73,33 +74,27 @@ describe("verify_bundle_entries", () => {
 		);
 	});
 
-	test("control: an unlisted plain file at the top of a folder fails, named", () => {
-		for (const path of [
+	test("names each unlisted entry at the top of a folder and each unlisted executable below, and no plain file there", () => {
+		const root = app("unlisted");
+		const top = [
 			"Contents/Extra.txt",
 			"Contents/MacOS/Extra.txt",
-			"Contents/Frameworks/Extra.framework/Extra",
+			"Contents/Frameworks/Extra.framework",
 			"Contents/Resources/.hidden",
 			"Contents/Resources/bin/two words",
-		]) {
-			const root = app(`top-${path.replace(/\W/g, "-")}`);
-			put(root, path, 0o644);
-			const r = check(root);
-			expect(r.status).toBe(1);
-			expect(r.lines).toContain(
-				`ERROR: unlisted entry: ${path.replace(/(framework)\/.*/, "$1")}`,
-			);
-		}
-	});
-
-	test("control: an unlisted executable below a listed folder fails, and a plain file there passes", () => {
-		const root = app("deep");
+		];
+		for (const path of top)
+			put(root, path.replace(/framework$/, "framework/Extra"), 0o644);
 		put(root, "Contents/Resources/commands/core/notes.txt", 0o644);
-		expect(check(root).status).toBe(0);
 		put(root, "Contents/Resources/commands/core/tool", 0o755);
 		const r = check(root);
 		expect(r.status).toBe(1);
-		expect(r.lines).toContain(
-			"ERROR: unlisted executable: Contents/Resources/commands/core/tool",
+		expect(r.lines.sort()).toEqual(
+			[
+				...top.map((path) => `ERROR: unlisted entry: ${path}`),
+				"ERROR: unlisted executable: Contents/Resources/commands/core/tool",
+				`ERROR: 6 bundle entry checks failed; the list is ${LIST}`,
+			].sort(),
 		);
 	});
 
@@ -117,7 +112,9 @@ describe("verify_bundle_entries", () => {
 });
 
 describe("verify_bundle_modes", () => {
-	const PLAIN = "Contents/Resources/commands/core/two words.txt";
+	const CORE = "Contents/Resources/commands/core";
+	const PLAIN = `${CORE}/two words.txt`;
+	const mac = process.platform === "darwin";
 	const plainApp = (name: string) => {
 		const root = app(name);
 		put(root, PLAIN, 0o644);
@@ -133,97 +130,66 @@ describe("verify_bundle_modes", () => {
 	};
 	const run = (...args: string[]) =>
 		expect(spawnSync(args[0] as string, args.slice(1)).status).toBe(0);
+	const mark = (path: string, name: string) =>
+		run(
+			"/usr/bin/xattr",
+			"-wx",
+			name,
+			"01 02 00 00 00 00 00 00 00 00 00",
+			path,
+		);
 
-	test("an app with plain modes passes, with the count of its files", () => {
-		const r = modes(plainApp("modes"));
+	test("an app with plain modes, a plain link and the system's own mark passes, with the count of its files", () => {
+		const root = plainApp("modes");
+		symlinkSync("commands", join(root, "Contents/Resources/link"));
+		if (mac) mark(join(root, PLAIN), "com.apple.provenance");
+		const r = modes(root);
 		expect(r.out).toMatch(/^Verified bundle modes: [1-9]\d* files\.\n$/);
 		expect(r.status).toBe(0);
 	});
 
-	test.each([
-		["set-user-id", 0o4755],
-		["set-group-id", 0o2755],
-		["group-writable", 0o664],
-		["world-writable", 0o646],
-	])("a %s file fails, named", (_, mode) => {
-		const root = plainApp(`mode-${mode}`);
-		chmodSync(join(root, PLAIN), mode);
+	test("names each file and folder with a wrong mode, the app's own folder too", () => {
+		const root = plainApp("wrong");
+		const wrong: [string, number][] = [
+			["set-user-id", 0o4755],
+			["set-group-id", 0o2755],
+			["group-writable", 0o664],
+			["world-writable", 0o646],
+		];
+		for (const [name, mode] of wrong) put(root, `${CORE}/${name}`, mode);
+		chmodSync(join(root, CORE), 0o777);
+		chmodSync(root, 0o777);
 		const r = modes(root);
-		expect(r.out).toContain(`mode or access list: ${PLAIN}\n`);
+		const named = [root, CORE, ...wrong.map(([name]) => `${CORE}/${name}`)];
+		expect(r.out.trimEnd().split("\n").sort()).toEqual(
+			[
+				...named.map((path) => `ERROR: mode or access list: ${path}`),
+				"ERROR: 6 bundle mode checks failed",
+			].sort(),
+		);
 		expect(r.status).toBe(1);
 	});
 
-	test("a folder that others can write fails, the app's own folder too", () => {
-		for (const path of ["Contents/Resources", ""]) {
-			const root = plainApp(`folder-${path.length}`);
-			chmodSync(join(root, path), 0o777);
-			const r = modes(root);
-			expect(r.out).toContain("ERROR: mode or access list: ");
-			expect(r.status).toBe(1);
-		}
-	});
-
-	test.skipIf(process.platform !== "darwin")(
-		"an access list and an unexpected attribute fail, and the system's own mark passes",
+	test.skipIf(!mac)(
+		"names each access list, a link's too, and each attribute, also one that ends as the system's mark does",
 		() => {
-			const listedAccess = plainApp("acl");
-			run(
-				"/bin/chmod",
-				"+a",
-				"everyone allow write",
-				join(listedAccess, PLAIN),
-			);
-			expect(modes(listedAccess).out).toContain(PLAIN);
-			expect(modes(listedAccess).status).toBe(1);
-
-			const quarantined = plainApp("xattr");
-			const mark = "01 02 00 00 00 00 00 00 00 00 00";
-			run(
-				"/usr/bin/xattr",
-				"-wx",
-				"com.apple.provenance",
-				mark,
-				join(quarantined, PLAIN),
-			);
-			expect(modes(quarantined).status).toBe(0);
-			run(
-				"/usr/bin/xattr",
-				"-w",
-				"com.apple.quarantine",
-				"x",
-				join(quarantined, PLAIN),
-			);
-			const r = modes(quarantined);
-			expect(r.out).toContain("ERROR: extended attribute: ");
-			expect(r.out).toContain(`${PLAIN}: com.apple.quarantine`);
-			expect(r.status).toBe(1);
-		},
-	);
-
-	test.skipIf(process.platform !== "darwin")(
-		"a link with an access list fails, and a plain link passes",
-		() => {
-			const root = plainApp("link");
-			const link = join(root, "Contents/Resources/link");
-			symlinkSync("commands", link);
-			expect(modes(root).status).toBe(0);
-			run("/bin/chmod", "-h", "+a", "everyone allow write", link);
-			const r = modes(root);
-			expect(r.out).toContain("mode or access list: Contents/Resources/link\n");
-			expect(r.status).toBe(1);
-		},
-	);
-
-	test.skipIf(process.platform !== "darwin")(
-		"an attribute whose name ends as the system's mark does fails",
-		() => {
-			const root = plainApp("mark");
+			const root = plainApp("lists");
+			const link = "Contents/Resources/link";
+			symlinkSync("commands", join(root, link));
+			run("/bin/chmod", "-h", "+a", "everyone allow write", join(root, link));
+			run("/bin/chmod", "+a", "everyone allow write", join(root, PLAIN));
+			mark(join(root, PLAIN), "com.apple.quarantine");
 			// The same line as a marked file of this name would give.
 			put(root, `${PLAIN}: evil`, 0o644);
-			const name = "evil: com.apple.provenance";
-			run("/usr/bin/xattr", "-w", name, "x", join(root, PLAIN));
+			mark(join(root, PLAIN), "evil: com.apple.provenance");
 			const r = modes(root);
-			expect(r.out).toContain(`extended attribute: ${PLAIN}: ${name}\n`);
+			const lines = r.out.trimEnd().split("\n");
+			expect(lines.filter((l) => l.includes("access list")).sort()).toEqual([
+				`ERROR: mode or access list: ${PLAIN}`,
+				`ERROR: mode or access list: ${link}`,
+			]);
+			for (const name of ["com.apple.quarantine", "evil: com.apple.provenance"])
+				expect(lines).toContain(`ERROR: extended attribute: ${PLAIN}: ${name}`);
 			expect(r.status).toBe(1);
 		},
 	);
@@ -276,34 +242,5 @@ describe("the list", () => {
 
 	test("names every path once", () => {
 		expect(new Set(listed).size).toBe(listed.length);
-	});
-});
-
-describe("the release gate runs the check", () => {
-	test("05-detect-failures fails on it, and on a pass without a count, before the release artifacts", () => {
-		const s = readFileSync(join(REPO, "scripts/05-detect-failures.sh"), "utf8");
-		expect(s).toContain('source "$REPO_ROOT/scripts/lib/bundle-entries.sh"');
-		const call = s.search(
-			/if ! BUNDLE_ENTRIES_OUT=\$\(verify_bundle_entries "\$BUILT_APP" 2>&1\); then\n\s*fail /,
-		);
-		expect(call).toBeGreaterThan(s.indexOf("# Check 1: Build Artifacts"));
-		expect(call).toBeLessThan(s.indexOf("# Release artifacts"));
-		expect(s).toMatch(
-			/\[ -n "\$BUNDLE_ENTRIES_RECEIPT" \] \|\| fail "Bundle entry check passed but printed no count"/,
-		);
-		const modes = s.search(
-			/if ! BUNDLE_MODES_OUT=\$\(verify_bundle_modes "\$BUILT_APP" 2>&1\); then\n\s*fail /,
-		);
-		expect(modes).toBeGreaterThan(call);
-		expect(modes).toBeLessThan(s.indexOf("# Release artifacts"));
-		expect(s).toMatch(
-			/\[ -n "\$BUNDLE_MODES_RECEIPT" \] \|\| fail "Bundle mode check passed but printed no count"/,
-		);
-		expect(s).toMatch(
-			/^gate_unit_ran build-artifacts ".*\$\{BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked\}.*"$/m,
-		);
-		expect(s).toMatch(
-			/^gate_unit_ran build-artifacts ".*\$\{BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked\}.*"$/m,
-		);
 	});
 });

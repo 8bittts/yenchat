@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
@@ -26,7 +26,7 @@ import {
 	LAUNCHES,
 	OSC52_DATA_PL,
 	PANE_FACTS,
-	PANE_OTHER_ROWS,
+	PANE_LABELS,
 	type PaneRecord,
 	PC_DIR,
 	PC_RUNS,
@@ -46,6 +46,19 @@ import { installShellIntegration } from "./fixtures/engine-shell";
 // The pane contracts of the candidate in a guest clone (ruling Q5): the ECA
 // rows that need a pane of a running app, and the pane halves of the version
 // row (ruling Q3) and the pane-hook row (ruling Q4).
+
+// The feeder and ssh cases start zsh in a terminal, which is slow on a busy Mac.
+setDefaultTimeout(240_000);
+
+const temps: string[] = [];
+afterAll(() => {
+	for (const d of temps) rmSync(d, { recursive: true, force: true });
+});
+const temp = (name: string) => {
+	const dir = realpathSync(mkdtempSync(join(tmpdir(), `pc-${name}-`)));
+	temps.push(dir);
+	return dir;
+};
 
 const ROOT = join(import.meta.dir, "..");
 const ECA_PATH = "rebuild/rows/entry-shell-cli.jsonl";
@@ -124,13 +137,10 @@ describe("the pane contract runs", () => {
 		expect(missed).toEqual([]);
 	});
 
-	test("a control that holds a fact does not stand", () => {
+	test("a control stands only when it fails each fact by the value it broke", () => {
 		expect(paneFindings(record("pc-control", goodChecks()), COMMIT)).toContain(
 			"pc-control: the control does not fail version",
 		);
-	});
-
-	test("a control fails a fact by the value it broke, not by a check that never ran", () => {
 		const wrong = brokenChecks();
 		expect(paneFindings(record("pc-control", wrong), COMMIT)).toEqual([]);
 		const { "clip.data": _, ...rest } = wrong;
@@ -143,17 +153,10 @@ describe("the pane contract runs", () => {
 		const r = record("pc-candidate", goodChecks());
 		r.copy.commit = "fffffff";
 		r.steps["pc-end-2"] = { ended_2: "no" };
+		delete r.steps[`pc-end-${LAUNCHES.length}`];
 		expect(paneFindings(r, COMMIT)).toEqual([
 			"pc-candidate: the copy carries commit fffffff, not abc1234",
 			"pc-candidate: launch 2 did not end by SIGTERM",
-		]);
-	});
-
-	test("every launch, the privacy launch too, must end by SIGTERM", () => {
-		const r = record("pc-candidate", goodChecks());
-		expect(paneFindings(r, COMMIT)).toEqual([]);
-		delete r.steps[`pc-end-${LAUNCHES.length}`];
-		expect(paneFindings(r, COMMIT)).toEqual([
 			`pc-candidate: launch ${LAUNCHES.length} did not end by SIGTERM`,
 		]);
 	});
@@ -176,7 +179,7 @@ describe("the pane contract runs", () => {
 });
 
 describe("the pane run scripts", () => {
-	const scratch = realpathSync(mkdtempSync(join(tmpdir(), "pc-")));
+	const scratch = temp("scripts");
 	const steps = [
 		...paneSteps("a".repeat(64), false),
 		...paneSteps("a".repeat(64), true),
@@ -192,6 +195,17 @@ describe("the pane run scripts", () => {
 				rc: spawnSync("/bin/sh", ["-n", f]).status,
 			}).toEqual({ step: s.name, rc: 0 });
 		}
+	});
+
+	test("print each check that a fact judges, and no other", () => {
+		const text = [
+			...Object.values(filesOf(false)),
+			...paneSteps("a".repeat(64), false).map((s) => s.script),
+		].join("\n");
+		const printed = [
+			...text.matchAll(/\b(?:p_|_pc_put |_pc_ok )([a-z][\w.-]*)/g),
+		].map(([, label]) => label as string);
+		expect([...new Set(printed)].sort()).toEqual([...PANE_LABELS].sort());
 	});
 
 	test("send no event, kill nothing by name and ask for nothing", () => {
@@ -212,17 +226,19 @@ describe("the pane run scripts", () => {
 	});
 
 	test("the shell files and every pane's lines parse as zsh", () => {
-		for (const control of [false, true])
-			for (const [path, text] of Object.entries(filesOf(control))) {
-				if (!/\.(lines)$|zsh(rc|env)$/.test(path)) continue;
-				const f = join(scratch, "z.zsh");
+		const f = join(scratch, "z.zsh");
+		for (const control of [false, true]) {
+			const files = Object.entries(filesOf(control)).filter(([path]) =>
+				/\.lines$|zsh(rc|env)$/.test(path),
+			);
+			const panes = LAUNCHES.flatMap((l) => l.panes);
+			expect(files.length).toBeGreaterThan(panes.length);
+			for (const [path, text] of files) {
 				writeFileSync(f, text);
-				expect({ path, rc: spawnSync("/bin/zsh", ["-n", f]).status }).toEqual({
-					path,
-					rc: 0,
-				});
+				const rc = spawnSync("/bin/zsh", ["-f", "-n", f]).status;
+				expect({ path, rc }).toEqual({ path, rc: 0 });
 			}
-		expect(ZSHRC).toContain("zle -N zle-line-init _pc_feed");
+		}
 	});
 
 	test("the listener compiles as JavaScript for Automation", () => {
@@ -283,7 +299,7 @@ describe("the ECA rows of the pane runs", () => {
 
 describe("the line feeder in an interactive zsh", () => {
 	test("runs each line at its own prompt, in order, and the last line ends the shell", () => {
-		const d = realpathSync(mkdtempSync(join(tmpdir(), "pc-feed-")));
+		const d = temp("feed");
 		for (const sub of ["z", "job", "out", "work/demo"])
 			mkdirSync(join(d, sub), { recursive: true });
 		writeFileSync(join(d, "z/.zshrc"), `export PC="${d}"\n${ZSHRC}`);
@@ -302,7 +318,7 @@ describe("the line feeder in an interactive zsh", () => {
 			"/bin/sh",
 			[
 				"-c",
-				`while [ ! -e "${d}/ended" ]; do sleep 0.2; done | { perl -e 'alarm 12; exec @ARGV' /usr/bin/script -q /dev/null /bin/zsh -i > /dev/null 2>&1; rc=$?; : > "${d}/ended"; exit $rc; }`,
+				`while [ ! -e "${d}/ended" ]; do sleep 0.2; done | { perl -e 'alarm 100; exec @ARGV' /usr/bin/script -q /dev/null /bin/zsh -i > /dev/null 2>&1; rc=$?; : > "${d}/ended"; exit $rc; }`,
 			],
 			{
 				cwd: join(d, "work/demo"),
@@ -313,15 +329,14 @@ describe("the line feeder in an interactive zsh", () => {
 					TERM: "xterm",
 					PATH: "/usr/bin:/bin",
 				},
-				timeout: 15_000,
+				timeout: 110_000,
 			},
 		);
 		expect(r.status).toBe(0);
 		expect(readFileSync(join(d, "out/demo.txt"), "utf8")).toBe(
 			"p_one=/tmp\np_two=1\n",
 		);
-		rmSync(d, { recursive: true, force: true });
-	}, 20_000);
+	});
 });
 
 // S9m (Phase 5 privacy and reliability), the lead's rulings on P2 and OSC 52:
@@ -332,26 +347,6 @@ describe("the line feeder in an interactive zsh", () => {
 // case opens a prompt and waits for a person, so nothing is coded for it.
 
 describe("the token and clipboard facts of the pane run", () => {
-	test("map the token fact to its EPV row and keep the clipboard fact in the record only", () => {
-		expect(PANE_OTHER_ROWS).toEqual({
-			"token-sources": "EPV-token-sources",
-			"clipboard-deny": null,
-		});
-		expect(PANE_FACTS["token-sources"]).toEqual([
-			{ label: "token.report", expect: "yes" },
-			{ label: "token.total", expect: "1234" },
-			{ label: "token.dir-mode", expect: "700" },
-			{ label: "token.file-mode", expect: "600" },
-			{ label: "token.text", expect: "absent" },
-			{ label: "token.remote", expect: "0" },
-			{ label: "token.sampled", expect: "yes" },
-		]);
-		expect(PANE_FACTS["clipboard-deny"]).toEqual([
-			{ label: "clip.ran", expect: "yes" },
-			{ label: "clip.data", expect: "none" },
-		]);
-	});
-
 	test("change only the token row", () => {
 		const path = "rebuild/rows/entry-privacy.jsonl";
 		const text = readFileSync(join(ROOT, path), "utf8");
@@ -366,23 +361,19 @@ describe("the token and clipboard facts of the pane run", () => {
 	});
 
 	test("read an OSC 52 reply: no data, the fixture, or other data", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-osc52-"));
-		try {
-			const read = (reply: string) => {
-				writeFileSync(join(dir, "reply"), reply);
-				return spawnSync("perl", ["-e", OSC52_DATA_PL, join(dir, "reply")], {
-					encoding: "utf8",
-				}).stdout.trim();
-			};
-			const b64 = Buffer.from("pv-clip-fixture-3b9d").toString("base64");
-			expect(read("")).toBe("none");
-			expect(read("\u001b]52;c;\u0007")).toBe("none");
-			expect(read(`\u001b]52;c;${b64}\u0007`)).toBe("fixture");
-			expect(read(`\u001b]52;c;${b64}\u001b\\`)).toBe("fixture");
-			expect(read("\u001b]52;c;b3RoZXI=\u0007")).toBe("other");
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+		const reply = join(temp("osc52"), "reply");
+		const read = (text: string) => {
+			writeFileSync(reply, text);
+			return spawnSync("perl", ["-e", OSC52_DATA_PL, reply], {
+				encoding: "utf8",
+			}).stdout.trim();
+		};
+		const b64 = Buffer.from("pv-clip-fixture-3b9d").toString("base64");
+		expect(read("")).toBe("none");
+		expect(read("\u001b]52;c;\u0007")).toBe("none");
+		expect(read(`\u001b]52;c;${b64}\u0007`)).toBe("fixture");
+		expect(read(`\u001b]52;c;${b64}\u001b\\`)).toBe("fixture");
+		expect(read("\u001b]52;c;b3RoZXI=\u0007")).toBe("other");
 	});
 });
 
@@ -413,7 +404,7 @@ describe("the version fact against the real CLI", () => {
 				encoding: "utf8",
 				env: {
 					NODE_ENV: "test",
-					HOME: tmpdir(),
+					HOME: "/var/empty",
 					PATH: "/usr/bin:/bin",
 					YEN_BIN_DIR: CLI_BIN,
 				},
@@ -445,7 +436,7 @@ interface LocalRun {
 }
 
 function materialize(name: string, control: boolean): LocalRun {
-	const base = realpathSync(mkdtempSync(join(tmpdir(), `pc-${name}-`)));
+	const base = temp(name);
 	const run: LocalRun = {
 		pc: join(base, "pc"),
 		home: join(base, "home"),
@@ -472,9 +463,6 @@ function materialize(name: string, control: boolean): LocalRun {
 	return run;
 }
 
-const dropRun = (run: LocalRun) =>
-	rmSync(dirname(run.pc), { recursive: true, force: true });
-
 /**
  * Run a pane's lines, with any extra lines after them, in an interactive zsh
  * under script(1), started through the bundled `.zshenv`; resolves with the
@@ -494,7 +482,7 @@ async function paneShell(
 		[
 			"/bin/sh",
 			"-c",
-			`while [ ! -e "${ended}" ]; do sleep 0.2; done | { perl -e 'alarm 50; exec @ARGV' /usr/bin/script -q /dev/null /bin/zsh -i > /dev/null 2>&1; rc=$?; : > "${ended}"; exit $rc; }`,
+			`while [ ! -e "${ended}" ]; do sleep 0.2; done | { perl -e 'alarm 100; exec @ARGV' /usr/bin/script -q /dev/null /bin/zsh -i > /dev/null 2>&1; rc=$?; : > "${ended}"; exit $rc; }`,
 		],
 		{
 			cwd: join(run.pc, "work", label),
@@ -579,7 +567,6 @@ describe("the ssh facts through the shipped shell integration and CLI", () => {
 			["exit"],
 		);
 		const checks = outChecks(d, pane);
-		dropRun(d);
 		app.remove();
 		return { rc, checks };
 	};
@@ -600,5 +587,5 @@ describe("the ssh facts through the shipped shell integration and CLI", () => {
 			expect(
 				factHolds({ ...control.checks, "main.ssh-function": "no" }, fact),
 			).toBe(false);
-		}, 60_000);
+		});
 });

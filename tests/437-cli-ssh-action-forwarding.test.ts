@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CliBundle } from "./fixtures/cli-bundle";
 import { installShellIntegration } from "./fixtures/engine-shell";
 import { underScript, zshrc } from "./fixtures/scripted-pane";
+
+setDefaultTimeout(60_000);
 
 // The engine's shell integration of every shell wraps `ssh` as
 // `"$YEN_BIN_DIR/yen" +ssh [--forward-env=false] [--terminfo=false] -- ARGS`
@@ -30,19 +32,32 @@ function bundle(): CliBundle {
 	return app;
 }
 
-describe("yen +ssh and +ssh-cache", () => {
-	for (const args of [
-		["+ssh", "--terminfo=false", "--", "mini", "-p", "2222", "uptime"],
-		["+ssh-cache", "--host=user@mini"],
-	])
-		test(`hands ${args.join(" ")} to the app executable unchanged`, () => {
+describe("yen +ssh and every other engine action", () => {
+	test("reach the app executable unchanged, with its status", () => {
+		for (const args of [
+			["+ssh", "--terminfo=false", "--", "mini", "-p", "2222", "uptime"],
+			["+ssh-cache", "--host=user@mini"],
+			["+validate-config", "--config-file=/tmp/a b\n$(id).yen"],
+			["+show-face", "--string=é 漢"],
+			["+not-an-action", "", "+list-fonts"],
+		]) {
 			const app = bundle();
 			const r = app.run(args);
-			expect(r.status).toBe(7);
-			expect(app.calls()).toEqual([["app", ...args]]);
-		});
+			expect([r.status, app.calls()]).toEqual([7, [["app", ...args]]]);
+		}
+	});
 
-	test("fails with a message and runs nothing when the bundle cannot name its executable", () => {
+	test("keep standard input, output and error", () => {
+		const app = bundle();
+		app.script(
+			join(app.contents, "MacOS/yen"),
+			"cat; echo problem >&2; exit 3",
+		);
+		const r = app.run(["+list-colors"], { input: "a\0b\n" });
+		expect([r.status, r.stdout, r.stderr]).toEqual([3, "a\0b\n", "problem\n"]);
+	});
+
+	test("fail with a message and run nothing when the bundle cannot name its executable", () => {
 		const app = new CliBundle();
 		bundles.push(app);
 		const r = app.run(["+ssh", "--", "mini"]);
@@ -51,7 +66,7 @@ describe("yen +ssh and +ssh-cache", () => {
 		expect(app.calls()).toEqual([]);
 	});
 
-	test("and every other action are the privileged-action surface baseline", () => {
+	test("are the privileged-action surface baseline", () => {
 		const out = join(mkdtempSync(join(bundle().root, "surface-")), "s.txt");
 		const r = spawnSync(
 			"/bin/bash",
@@ -78,33 +93,8 @@ describe("yen +ssh and +ssh-cache", () => {
 		expect(snapshot).toContain("cli-case:+*->app-action\n");
 		expect(snapshot).toBe(baseline);
 	});
-});
 
-describe("every engine action", () => {
-	for (const args of [
-		["+list-themes", "--plain"],
-		["+validate-config", "--config-file=/tmp/a b\n$(id).yen"],
-		["+show-face", "--string=é 漢"],
-		["+not-an-action", "", "+list-fonts"],
-	])
-		test(`${args[0]} goes to the app executable unchanged`, () => {
-			const app = bundle();
-			const r = app.run(args);
-			expect(r.status).toBe(7);
-			expect(app.calls()).toEqual([["app", ...args]]);
-		});
-
-	test("keeps standard input, output and error", () => {
-		const app = bundle();
-		app.script(
-			join(app.contents, "MacOS/yen"),
-			"cat; echo problem >&2; exit 3",
-		);
-		const r = app.run(["+list-colors"], { input: "a\0b\n" });
-		expect([r.status, r.stdout, r.stderr]).toEqual([3, "a\0b\n", "problem\n"]);
-	});
-
-	test("is a plus sign and a name of lowercase letters and hyphens", () => {
+	test("are a plus sign and a name of lowercase letters and hyphens", () => {
 		const app = bundle();
 		for (const word of [
 			"+",
@@ -134,10 +124,7 @@ describe("the engine's zsh ssh wrapper in a YEN pane", () => {
 			mkdirSync(join(dir, sub), { recursive: true });
 		const shells = join(app.resources, "yen/shell-integration");
 		installShellIntegration(shells);
-		writeFileSync(
-			join(dir, "z/.zshrc"),
-			zshrc().replace(/^source .*integration\.zsh"$/m, ""),
-		);
+		writeFileSync(join(dir, "z/.zshrc"), zshrc());
 		writeFileSync(join(dir, "lines"), "ssh mini -p 2222\nexit 0\n");
 		const pane = underScript(
 			dir,

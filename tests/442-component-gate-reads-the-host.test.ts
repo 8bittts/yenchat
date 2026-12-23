@@ -122,15 +122,14 @@ describe("terminal prerequisites", () => {
 		expect(r.out).toMatch(/^RAN\|terminal-prereqs\|.*host_inputs=3/m);
 	});
 
-	for (const [path, issue] of [
-		["yen-app/YEN.xcodeproj/project.pbxproj", "YEN.xcodeproj is missing"],
-		["yen-app/engine.json", "yen-app/engine.json is missing"],
-		["yen-app/engine-share.json", "yen-app/engine-share.json is missing"],
-	] as const)
-		test(`fail without ${path}`, () => {
-			const r = without(path, terminal);
-			expect(r.fails.join("\n")).toContain(issue);
-		});
+	test("name each host input that is gone", () => {
+		for (const [path, issue] of [
+			["yen-app/YEN.xcodeproj/project.pbxproj", "YEN.xcodeproj is missing"],
+			["yen-app/engine.json", "yen-app/engine.json is missing"],
+			["yen-app/engine-share.json", "yen-app/engine-share.json is missing"],
+		] as const)
+			expect(without(path, terminal).fails.join("\n")).toContain(issue);
+	});
 });
 
 describe("shell compatibility", () => {
@@ -211,7 +210,7 @@ describe("the Swift source lints", () => {
 		{
 			script: "scripts/42-lint-overlay-recurrence-gates.sh",
 			swift: 'func a() { print("left in") }\n',
-			issue: 'unallowlisted non-DEBUG print: FILE | print("left in")',
+			issue: 'print("left in")',
 		},
 	];
 	let tree = "";
@@ -233,30 +232,30 @@ describe("the Swift source lints", () => {
 		const r = spawnSync("/bin/bash", [join(tree, script)], {
 			cwd: tree,
 			encoding: "utf8",
-			timeout: 60_000,
 		});
 		return { status: r.status, out: `${r.stdout}${r.stderr}` };
 	};
 
-	for (const { script, swift, issue } of lints) {
-		test(`${script} passes on the sources the host compiles`, () => {
-			const r = lint(script);
-			expect([r.status, r.out]).toEqual([
+	for (const { script, swift, issue } of lints)
+		test(`${script} passes on both source folders of the host, and fails on a violation in each and on a lost one`, () => {
+			const clean = lint(script);
+			expect([clean.status, clean.out]).toEqual([
 				0,
 				expect.stringContaining("result=PASS"),
 			]);
-		}, 70_000);
 
-		for (const sources of HOST_SOURCES) {
-			test(`${script} fails on a violation in ${sources}, and without that folder`, () => {
-				const file = `${sources}/Helpers/ZLintControl.swift`;
-				writeFileSync(join(tree, file), swift);
-				const bad = lint(script);
-				rmSync(join(tree, file));
-				expect(bad.status).toBe(1);
-				expect(bad.out).toContain(issue.replace("FILE", file));
+			const files = HOST_SOURCES.map((s) => `${s}/Helpers/ZLintControl.swift`);
+			for (const file of files) writeFileSync(join(tree, file), swift);
+			const bad = lint(script);
+			for (const file of files) rmSync(join(tree, file));
+			expect(bad.status).toBe(1);
+			for (const file of files)
+				expect(bad.out).toMatch(
+					new RegExp(`${RegExp.escape(file)}.*${RegExp.escape(issue)}`),
+				);
 
-				const away = join(tree, "away");
+			const away = join(tree, "away");
+			for (const sources of HOST_SOURCES) {
 				renameSync(join(tree, sources), away);
 				const absent = lint(script);
 				mkdirSync(join(tree, sources));
@@ -268,7 +267,6 @@ describe("the Swift source lints", () => {
 				expect(absent.out).toContain(sources);
 				expect(collapsed.status).toBe(1);
 				expect(collapsed.out).toContain("The scan set collapsed");
-			}, 200_000);
-		}
-	}
+			}
+		}, 400_000);
 });

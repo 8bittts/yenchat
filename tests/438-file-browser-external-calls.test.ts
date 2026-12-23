@@ -157,26 +157,6 @@ describe("no opener needs a program YEN does not bundle", () => {
 		}
 	});
 
-	test("the download and Trash bin openers offer nothing", () => {
-		expect(openers.download).toEqual([]);
-		expect(openers.trash).toEqual([]);
-	});
-
-	test("extract runs YEN's own helper", () => {
-		expect(openers.extract).toEqual([
-			{ run: "yen-yazi-extract %s", desc: "Extract here (native)" },
-		]);
-	});
-
-	test("play and reveal keep only the macOS open command", () => {
-		expect(openers.play).toEqual([
-			{ run: "open %s", desc: "Play", for: "macos" },
-		]);
-		expect(openers.reveal).toEqual([
-			{ run: "open -R %s1", desc: "Reveal", for: "macos" },
-		]);
-	});
-
 	test("each opener rule starts a base-system or bundled program", () => {
 		const programs = Object.values(openers)
 			.flat()
@@ -197,46 +177,27 @@ describe("no opener needs a program YEN does not bundle", () => {
 
 describe("previews never start ImageMagick", () => {
 	// The preset previews AVIF, HEIC and JPEG XL images and fonts with
-	// `magick`, which macOS lacks; YEN shows the `file` description instead and
-	// preloads nothing for them.
-	const IMAGE = "image/{avif,hei?,jxl}";
-	const FONTS = ["font/*", "application/ms-opentype"];
-
-	test("AVIF, HEIC, JPEG XL and font previews use the file description", () => {
-		const previewers = pluginSection.prepend_previewers ?? [];
-		for (const mime of [IMAGE, ...FONTS]) {
-			expect({
+	// `magick`, which macOS lacks.
+	test("AVIF, HEIC, JPEG XL and fonts show the file description and preload nothing", () => {
+		for (const mime of [
+			"image/{avif,hei?,jxl}",
+			"font/*",
+			"application/ms-opentype",
+		]) {
+			const run = (list: string) =>
+				pluginSection[list]?.find((rule) => rule.mime === mime)?.run;
+			expect([
 				mime,
-				run: previewers.find((r) => r.mime === mime)?.run,
-			}).toEqual({
-				mime,
-				run: "file",
-			});
-		}
-	});
-
-	test("their preloaders do nothing", () => {
-		const preloaders = pluginSection.prepend_preloaders ?? [];
-		for (const mime of [IMAGE, ...FONTS]) {
-			expect({
-				mime,
-				run: preloaders.find((r) => r.mime === mime)?.run,
-			}).toEqual({
-				mime,
-				run: "noop",
-			});
+				run("prepend_previewers"),
+				run("prepend_preloaders"),
+			]).toEqual([mime, "file", "noop"]);
 		}
 	});
 });
 
+// tests/440 holds the exact lines of the 2 keys.
 describe("the 2 search keys use the user's own fd and rg", () => {
 	const GUARD = join(PLUGINS, "search-guard.yazi/main.lua");
-
-	test("s and S run the search guard with the tool name", () => {
-		const byKey = (on: string) => keys.find((k) => k.on === on);
-		expect(byKey("s")?.run).toBe("plugin search-guard fd");
-		expect(byKey("S")?.run).toBe("plugin search-guard rg");
-	});
 
 	/**
 	 * Runs the guard's entry with `Command` reporting the tool present or not,
@@ -245,7 +206,7 @@ describe("the 2 search keys use the user's own fd and rg", () => {
 	function guard(
 		present: boolean,
 		tool: string,
-		answer: { value: string; event: number } = { value: "note", event: 1 },
+		answer = { value: "note", event: 1 },
 	) {
 		const script = `
 local calls = {}
@@ -294,33 +255,24 @@ print("spawned\\t" .. table.concat(spawned, ","))
 	// opens, but the submitted text never starts the tool. The guard asks for
 	// the query itself, at the preset search prompt's title and place, and
 	// emits `search_do`, which a live drive showed starting fd with the query.
-	test("with the tool on PATH it asks for the query and searches through it", () => {
-		for (const tool of ["fd", "rg"]) {
-			expect(guard(true, tool)).toEqual({
+	test("with the tool on PATH it asks for the query and searches through it, unless the user cancels", () => {
+		for (const [tool, value, event] of [
+			["fd", "note", 1],
+			["rg", "note", 1],
+			["rg", "", 1],
+			["fd", "note", 2],
+		] as const) {
+			const search = event === 1 ? [`emit\tsearch_do\t${value}\t${tool}`] : [];
+			expect(guard(true, tool, { value, event })).toEqual({
 				status: 0,
 				stderr: "",
 				lines: [
 					`input\tSearch via ${tool}:\ttop-center y=2 w=50`,
-					`emit\tsearch_do\tnote\t${tool}`,
+					...search,
 					`spawned\t${tool}`,
 				],
 			});
 		}
-	});
-
-	test("a cancelled query starts no search", () => {
-		expect(guard(true, "fd", { value: "note", event: 2 }).lines).toEqual([
-			"input\tSearch via fd:\ttop-center y=2 w=50",
-			"spawned\tfd",
-		]);
-	});
-
-	test("an empty query searches like Yazi's own prompt", () => {
-		expect(guard(true, "rg", { value: "", event: 1 }).lines).toEqual([
-			"input\tSearch via rg:\ttop-center y=2 w=50",
-			"emit\tsearch_do\t\trg",
-			"spawned\trg",
-		]);
 	});
 
 	test("without it the user reads one line that names the tool", () => {

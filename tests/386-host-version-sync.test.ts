@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	cpSync,
@@ -10,6 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+
+setDefaultTimeout(60_000);
 
 const root = join(import.meta.dir, "..");
 const MODEL = "rebuild/tracked/project-model.json";
@@ -65,8 +67,9 @@ function sync(dir: string, optOut = false) {
 const read = (dir: string, rel: string) => readFileSync(join(dir, rel), "utf8");
 
 describe("02-sync-versions writes the tracked host's version from version.json", () => {
-	test("a 2.000 version.json sets every host version field to 2.000 and 2000", () => {
+	test("a 2.000 version.json sets every host version field to 2.000 and 2000, and stays as it is", () => {
 		const dir = tree("2.000");
+		const release = read(dir, "public/stable/version.json");
 		const r = sync(dir);
 		expect(r.status, r.out).toBe(0);
 		const project = read(dir, HOST_PROJECT);
@@ -85,23 +88,17 @@ describe("02-sync-versions writes the tracked host's version from version.json",
 		});
 		expect(read(dir, MODEL)).toContain('\t\t\t\t"MARKETING_VERSION": "2.000"');
 		expect(r.out).toContain("RAN|file-sync|");
+		expect(read(dir, "public/stable/version.json")).toBe(release);
 	});
 
-	test("the sync leaves the version.json release fields alone", () => {
-		const dir = tree("2.000");
-		const before = read(dir, "public/stable/version.json");
-		expect(sync(dir).status).toBe(0);
-		expect(read(dir, "public/stable/version.json")).toBe(before);
-	});
-
-	for (const missing of [MODEL, HOST_PROJECT])
-		test(`a missing ${missing} fails, with or without the generated-tree opt-out`, () => {
+	test("a missing host project or model fails, with or without the generated-tree opt-out", () => {
+		for (const missing of [MODEL, HOST_PROJECT])
 			for (const optOut of [false, true]) {
 				const r = sync(tree("2.000", [missing]), optOut);
 				expect(r.status, r.out).not.toBe(0);
 				expect(r.out).toContain(`${missing} is missing`);
 			}
-		});
+	});
 });
 
 describe("the build's second phase", () => {

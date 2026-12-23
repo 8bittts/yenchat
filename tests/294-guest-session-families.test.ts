@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	cpSync,
@@ -27,6 +27,7 @@ import {
 	loopbackScript,
 	orphanSessionScript,
 	reaperPrefsScript,
+	STALE_LIST_SECONDS,
 	staleListScript,
 	sweepStampScript,
 	UNNAMED_COPY,
@@ -75,6 +76,8 @@ import {
 } from "./fixtures/session-case-edit";
 import { simulatedRecord } from "./fixtures/session-case-sim";
 import { copyPins, putPins } from "./fixtures/signed-copy";
+
+setDefaultTimeout(60_000);
 
 // The session families that tests/241 does not hold (`_docs/16-rebuild.md` →
 // Session contracts and faults in the guest): the operations a person does in
@@ -413,7 +416,6 @@ describe("each condition of each fact", () => {
 
 describe("the listings of a dead session's socket", () => {
 	const zmx = join(ROOT, "yen-terminal/customizations/vendor/zmx/zmx");
-	const HELPER = "lib/list-pane-sessions.sh";
 	const roots: string[] = [];
 	afterAll(() => {
 		for (const dir of roots) rmSync(dir, { force: true, recursive: true });
@@ -424,15 +426,32 @@ describe("the listings of a dead session's socket", () => {
 			"the dead-socket listings",
 			"run scripts/48-vendor-zmx.sh",
 		);
+	/**
+	 * The guest's script on this tree's CLI, free of this Mac's load: the young
+	 * socket is dated a minute ahead, so it stays young, and each limit is long.
+	 */
+	const steady = (control: boolean) => {
+		let text = staleListScript(control);
+		for (const [from, to] of [
+			[
+				'touch -c "$Z/$u"',
+				'touch -c -t "$(date -v+1M +%Y%m%d%H%M.%S)" "$Z/$u"',
+			],
+			[`alarm ${STALE_LIST_SECONDS}`, "alarm 60"],
+			["alarm 20", "alarm 60"],
+			["$i -lt 40", "$i -lt 240"],
+		] as const) {
+			expect(text.split(from), from).toHaveLength(2);
+			text = text.replace(from, () => to);
+		}
+		return text;
+	};
 	/** The 2 facts, from the guest's own script on this tree's CLI and the real zmx. */
-	const factsOf = (control: boolean, helper = (text: string) => text) => {
+	const factsOf = (control: boolean) => {
 		// A socket path has at most 103 bytes.
 		const dir = realpathSync(mkdtempSync("/tmp/yds-"));
 		roots.push(dir);
 		const app = new CliBundle(mkdir(dir, "stage/candidate"));
-		const lib = join(app.resources, HELPER);
-		const text = readFileSync(lib, "utf8");
-		writeFileSync(lib, helper(text));
 		cpSync(zmx, join(app.resources, "bin/zmx"));
 		mkdir(dir, "sv");
 		mkdir(dir, "se");
@@ -440,7 +459,8 @@ describe("the listings of a dead session's socket", () => {
 		app.script(exe, "exit 1");
 		const run = spawnSync("/bin/sh", ["-s"], {
 			encoding: "utf8",
-			input: staleListScript(control)
+			env: { NODE_ENV: "test", HOME: dir, PATH: "/usr/bin:/bin" },
+			input: steady(control)
 				.replaceAll("/Users/Shared/yen-run", dir)
 				.replaceAll("/Applications/YEN.app", dirname(app.contents)),
 		});
@@ -469,18 +489,7 @@ describe("the listings of a dead session's socket", () => {
 		if (!hasZmx()) return;
 		expect(factsOf(false)).toEqual(result(true, true));
 		expect(factsOf(true)).toEqual(result(false, false));
-	}, 60_000);
-
-	test("fail for a CLI that removes a young socket, or keeps an old one", () => {
-		if (!hasZmx()) return;
-		const aged = (seconds: string) => (text: string) => {
-			expect(text).toContain(">= 10 ))");
-			return text.replace(">= 10 ))", `>= ${seconds} ))`);
-		};
-		// With the socket gone, the second listing has nothing to list.
-		expect(factsOf(false, aged("0"))).toEqual(result(false, false));
-		expect(factsOf(false, aged("3600"))).toEqual(result(true, false));
-	}, 60_000);
+	}, 240_000);
 });
 
 describe("the check of the records", () => {

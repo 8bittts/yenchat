@@ -58,7 +58,7 @@ import Foundation
 
 @MainActor
 func waitFor(_ what: String, _ condition: () -> Bool) async -> Bool {
-    let deadline = Date().addingTimeInterval(10)
+    let deadline = Date().addingTimeInterval(60)
     while Date() < deadline {
         if condition() { return true }
         try? await Task.sleep(nanoseconds: 10_000_000)
@@ -180,8 +180,15 @@ describe("worktree labels against real git", () => {
 			const work = join(root, "work");
 			const ran = spawnSync(binary, [work], {
 				encoding: "utf8",
-				timeout: 90_000,
-				env: { ...process.env, LIBDISPATCH_STRICT: "1" },
+				timeout: 500_000,
+				env: {
+					NODE_ENV: "test",
+					PATH: process.env.PATH,
+					HOME: root,
+					TMPDIR: root,
+					GIT_CONFIG_NOSYSTEM: "1",
+					LIBDISPATCH_STRICT: "1",
+				},
 			});
 			expect(ran.status, `${ran.stdout}${ran.stderr}`).toBe(0);
 			expect(ran.stdout.trim().split("\n")).toEqual([
@@ -201,7 +208,7 @@ describe("worktree labels against real git", () => {
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
-	}, 240_000);
+	}, 600_000);
 
 	// A descriptor closed while its source still watches it can belong to another
 	// file by then. The run above passes with such a close, so this reads the

@@ -50,14 +50,6 @@ const zsh = (
 		return underScript(dir, { ...env, ...over(dir) }, command);
 	});
 
-/** The user's .zshrc sources the integration itself, after `before`. */
-const sourcing = (before = "") =>
-	zshrc(before).replace(
-		/^source .*integration\.zsh"$/m,
-		'source "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"',
-	);
-/** The user's .zshrc leaves the integration to the engine's .zshenv. */
-const plainZshrc = zshrc().replace(/^source .*integration\.zsh"$/m, "");
 /** The environment of the engine's zsh launch: ZDOTDIR is the bundle's folder. */
 const engineLaunch = (dir: string) => ({
 	ZDOTDIR: join(dir, "res/shell-integration/zsh"),
@@ -74,10 +66,14 @@ describe("an interactive zsh with the integration", () => {
 			`print -r -- "${key}=\${(j:,:)\${(@o)_t_new}}" >> $T_DIR/out`,
 		];
 		const p = zsh(
-			sourcing(
-				["functions", "aliases", "parameters"]
-					.map((t) => `_t_${t}=(\${(k)${t}})`)
-					.join("\n"),
+			// The user's .zshrc sources the integration itself, after these lists.
+			zshrc(
+				[
+					...["functions", "aliases", "parameters"].map(
+						(t) => `_t_${t}=(\${(k)${t}})`,
+					),
+					'source "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"',
+				].join("\n"),
 			),
 			[
 				"cd $T_DIR/work/sub",
@@ -101,7 +97,7 @@ describe("an interactive zsh with the integration", () => {
 
 	test("forks no process at startup, at a prompt or on cd", () => {
 		const p = zsh(
-			plainZshrc,
+			zshrc(),
 			[
 				"cd $T_DIR/work/sub",
 				'print -r -- "marker=${precmd_functions[(r)_yen_precmd]}" >> $T_DIR/out',
@@ -119,7 +115,7 @@ describe("an interactive zsh with the integration", () => {
 
 	test("the same run reports a fork that a typed line makes", () => {
 		const p = zsh(
-			plainZshrc,
+			zshrc(),
 			[
 				'print -r -- "made=$(print x)" >> $T_DIR/out',
 				"print -r -- marker=reached >> $T_DIR/out",

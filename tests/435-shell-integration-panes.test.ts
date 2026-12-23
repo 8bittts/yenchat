@@ -104,7 +104,7 @@ function expectEngineFeatures(tty: string) {
 		new RegExp(`${ESC}\\]7;kitty-shell-cwd://[^${BEL}]*/work/ab${BEL}`),
 	);
 	// Only OSC 7 strips control characters in bash: it prints \w in the title
-	// and \W in the prompt as they are, in the engine as in YEN 1.313.
+	// and \W in the prompt as they are.
 	expect(tty).not.toMatch(
 		new RegExp(`${ESC}\\]7;kitty-shell-cwd://[^${BEL}]*/work/a${BEL}`),
 	);
@@ -139,9 +139,8 @@ const bash =
 
 /** A .zshrc that sources the integration itself, for a pane without the engine's launch. */
 const sourcedZshrc = (before = "", after = "") =>
-	zshrc(before, after).replace(
-		/^source .*integration\.zsh"$/m,
-		'source "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"',
+	zshrc(
+		`${before}\nsource "$YEN_RESOURCES_DIR/shell-integration/zsh/yen-integration"\n${after}`,
 	);
 const SOURCE = 'source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"\n';
 
@@ -157,7 +156,7 @@ describe("a new zsh pane", () => {
 							"mine() { print -r -- user.mine=ran >> $T_DIR/out; }",
 							"alias la='print -r -- user.la=ran >> $T_DIR/out'",
 						].join("\n"),
-					).replace(/^source .*integration\.zsh"$/m, "");
+					);
 					const lines = [
 						'print -r -- "ver=$YEN_VERSION,$TERM_PROGRAM_VERSION" >> $T_DIR/out',
 						'print -r -- "zdotdir=${ZDOTDIR#$T_DIR/}" >> $T_DIR/out',

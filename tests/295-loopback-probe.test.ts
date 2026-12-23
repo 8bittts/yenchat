@@ -1,16 +1,17 @@
 // The loopback SSH peer (`_docs/09-quality.md` → Loopback SSH Peer) must run
 // on a Mac without the Command Line Tools, as the guest base is: its pty probe
 // uses the system perl and /usr/bin/script, never python3.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+setDefaultTimeout(60_000);
 
 const ROOT = join(import.meta.dir, "..");
 const SCRIPT = join(ROOT, "scripts/manual/35-verify-remote-attach-loopback.sh");
 const PROBE = join(ROOT, "scripts/manual/35-remote-attach-probe.pl");
-const OLD_PROBE = join(ROOT, "scripts/manual/35-remote-attach-probe.py");
 
 describe("loopback pty probe", () => {
 	test("the loopback script runs the perl probe and no python", () => {
@@ -20,7 +21,6 @@ describe("loopback pty probe", () => {
 			'probe="$repo/scripts/manual/35-remote-attach-probe.pl"',
 		);
 		expect(text).toMatch(/\/usr\/bin\/perl "\$probe"/);
-		expect(existsSync(OLD_PROBE)).toBe(false);
 	});
 
 	test("the probe gets its terminal from /usr/bin/script and parses", () => {

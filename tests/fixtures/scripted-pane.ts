@@ -36,7 +36,7 @@ export function scratch(prefix: string): {
 	env: NodeJS.ProcessEnv;
 } {
 	const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
-	for (const sub of ["home", "z", "tmp", "res/bin", "work/sub", "shell"])
+	for (const sub of ["home", "z", "tmp", "res/bin", "work/sub"])
 		mkdirSync(join(dir, sub), { recursive: true });
 	const yen = join(dir, "res/bin/yen");
 	writeFileSync(
@@ -97,14 +97,11 @@ export function underScript(
 }
 
 /**
- * A zshrc that sources the integration at `T_DIR/shell/integration.zsh`
- * between `before` and `after`, then feeds each line of `T_DIR/lines` to a
- * prompt through zle with builtins only, so a run with fork(2) denied sees only
- * what the integration starts.
+ * A zshrc that runs `start`, then feeds each line of `T_DIR/lines` to a prompt
+ * through zle with builtins only, so a run with fork(2) denied sees only what
+ * the integration starts.
  */
-export const zshrc = (before = "", after = "") => `${before}
-source "$T_DIR/shell/integration.zsh"
-${after}
+export const zshrc = (start = "") => `${start}
 zmodload zsh/mapfile
 _t_lines=("\${(@f)mapfile[$T_DIR/lines]}")
 _t_n=0

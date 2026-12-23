@@ -137,25 +137,27 @@ function pick(accent: string, group: string, key: string): RGBA {
 	return found;
 }
 
-function expectReadable(
+/** What is wrong with the colors drawn for one accent. */
+function faults(
 	accent: RGBA,
 	text: RGBA,
 	fill: RGBA,
 	background: RGB,
 	label: RGBA,
 	fillOpacity: number,
-) {
-	// Text and thin strokes in the accent keep 4.5:1 on the window background.
-	expect(ratio(rgb(text), background)).toBeGreaterThanOrEqual(4.5);
-	// White label text on a solid accent fill keeps 4.5:1.
-	expect(ratio([1, 1, 1], rgb(fill))).toBeGreaterThanOrEqual(4.5);
-	// The palette's selected row: label text on the accent tint.
+): string[] {
 	const row = over([accent[0], accent[1], accent[2], fillOpacity], background);
-	expect(ratio(over(label, row), row)).toBeGreaterThanOrEqual(4.5);
-	// An accent that already reads stays the accent.
-	if (ratio(rgb(accent), background) >= 4.5) {
-		expect(text).toEqual(accent);
-	}
+	const ratios: [string, number][] = [
+		["text or a thin stroke on the window", ratio(rgb(text), background)],
+		["white on the solid fill", ratio([1, 1, 1], rgb(fill))],
+		["label text on the palette's selected row", ratio(over(label, row), row)],
+	];
+	const low = ratios
+		.filter(([, value]) => !(value >= 4.5))
+		.map(([what, value]) => `${what} has ${value.toFixed(2)}:1`);
+	const changed =
+		ratio(rgb(accent), background) >= 4.5 && String(text) !== String(accent);
+	return changed ? [...low, "a readable accent was changed"] : low;
 }
 
 describe("selection colors under every system accent", () => {
@@ -175,35 +177,35 @@ describe("selection colors under every system accent", () => {
 		expect(pick("Blue", "style", "outline-false-true")[0]).toBe(1);
 	});
 
-	for (const scheme of ["light", "dark"]) {
-		test(`Multicolor, ${scheme}`, () => {
-			expectReadable(
-				pick("Blue", "brand", "yenBrand"),
-				pick("Blue", scheme, "brandText"),
-				pick("Blue", scheme, "brandFill"),
-				rgb(pick("Blue", scheme, "windowBackground")),
-				pick("Blue", scheme, "label"),
-				pick("Blue", "style", "fillOpacity")[0],
-			);
-		});
-	}
-
-	for (const [name] of accents) {
+	test("the selection color is the system accent, and what it draws is readable in light and dark", () => {
+		const found: string[] = [];
 		for (const scheme of ["light", "dark"]) {
-			test(`${name}, ${scheme}`, () => {
-				// The selection color is the system accent itself.
-				expect(pick(name, scheme, "selectionAccent")).toEqual(
-					pick(name, scheme, "controlAccent"),
+			const judge = (name: string, from: string, keys: string[]) => {
+				const [accent = "", text = "", fill = ""] = keys;
+				const at = (key: string) => pick(from, scheme, key);
+				const wrong = faults(
+					name === "Multicolor" ? pick(from, "brand", accent) : at(accent),
+					at(text),
+					at(fill),
+					rgb(at("windowBackground")),
+					at("label"),
+					pick(from, "style", "fillOpacity")[0],
 				);
-				expectReadable(
+				found.push(...wrong.map((w) => `${name}, ${scheme}: ${w}`));
+			};
+			judge("Multicolor", "Blue", ["yenBrand", "brandText", "brandFill"]);
+			for (const [name] of accents) {
+				expect([name, pick(name, scheme, "selectionAccent")]).toEqual([
+					name,
 					pick(name, scheme, "controlAccent"),
-					pick(name, scheme, "selectionAccentText"),
-					pick(name, scheme, "selectionAccentFill"),
-					rgb(pick(name, scheme, "windowBackground")),
-					pick(name, scheme, "label"),
-					pick(name, "style", "fillOpacity")[0],
-				);
-			});
+				]);
+				judge(name, name, [
+					"controlAccent",
+					"selectionAccentText",
+					"selectionAccentFill",
+				]);
+			}
 		}
-	}
+		expect(found).toEqual([]);
+	});
 });

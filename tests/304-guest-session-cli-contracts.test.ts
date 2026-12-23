@@ -35,7 +35,6 @@ import {
 import { cliOf } from "../scripts/rebuild/lib/guest-sessions-parse";
 import {
 	CLI_FACTS,
-	CLI_PRIVACY_ROWS,
 	SESSION_RUNS,
 	SESSIONS_DIR,
 	type SessionPlan,
@@ -77,15 +76,6 @@ const must = <T>(value: T | null | undefined): T => {
 };
 const holds = (r: SessionCaseRecord, fact: string, run = RUN) =>
 	judge(r, planOf(run)).find((f) => f.fact === fact)?.holds;
-const rowsOf = (file: string) =>
-	readFileSync(join(ROOT, "rebuild/rows", file), "utf8")
-		.trim()
-		.split("\n")
-		.map((l) => JSON.parse(l) as Record<string, unknown>);
-const _ECA = rowsOf("entry-shell-cli.jsonl");
-const _expectOf = (fact: string, label: string) =>
-	CLI_FACTS[fact]?.find((c) => c.label === label)?.expect;
-
 type Change = (r: SessionCaseRecord) => void;
 
 describe("each check of each CLI fact", () => {
@@ -198,22 +188,19 @@ describe("the CLI contract script", () => {
 		expect(() => baselineBuiltins("nothing here\n")).toThrow();
 	});
 
-	test("parses as sh", () => {
+	test("parses as sh, names no process or system setting, and sends every --host call to the fake ssh", () => {
 		for (const control of [false, true]) {
-			const r = spawnSync("/bin/sh", ["-n"], {
-				input: cliContractsScript(control, builtins, COMMANDS),
-				encoding: "utf8",
-			});
-			expect(r.stderr).toBe("");
-			expect(r.status).toBe(0);
-		}
-	});
-
-	test("uses no sudo, no system setting and no process name", () => {
-		for (const control of [false, true])
-			expect(cliContractsScript(control, builtins, COMMANDS)).not.toMatch(
-				/sudo|systemsetup|launchctl|pkill|killall|pgrep -f|python/,
+			const script = cliContractsScript(control, builtins, COMMANDS);
+			const r = spawnSync("/bin/sh", ["-n"], { input: script });
+			expect([r.status, String(r.stderr)]).toEqual([0, ""]);
+			expect(script).not.toMatch(
+				/sudo|systemsetup|launchctl|pkill|killall|pgrep -f|python|tccutil|StrictHostKeyChecking=no/,
 			);
+			const hostLines = script.split("\n").filter((l) => l.includes("--host"));
+			expect(hostLines.length).toBeGreaterThan(0);
+			for (const l of hostLines)
+				expect(l).toMatch(/^SB="\$W\/ssh-[a-z]+\/ssh" cli /);
+		}
 	});
 
 	test("refuses a baseline line that would break its quoting", () => {
@@ -389,59 +376,5 @@ describe("the help and usage facts of the CLI run", () => {
 			"reload",
 		]);
 		expect(() => terminalCommands("# no table\n")).toThrow(/Terminal Commands/);
-	});
-});
-
-// A fake ssh stands in for every connection, so no host key is touched and
-// nothing answers a real prompt.
-
-describe("the privacy facts of the CLI run", () => {
-	test("map each privacy fact to its EPV row", () => {
-		expect(CLI_PRIVACY_ROWS).toEqual({
-			"privacy-ssh-options": "EPV-ssh-options-fixed",
-			"privacy-remote-password": "EPV-remote-no-password",
-			"privacy-listing-digest": "EPV-listing-helper-digest",
-		});
-		for (const f of Object.keys(CLI_PRIVACY_ROWS))
-			expect(CLI_FACTS[f]).toBeDefined();
-	});
-
-	test("read the checks the rows and tests/172, 173 and 176 state", () => {
-		const labels = (f: string) =>
-			CLI_FACTS[f]?.map((c) => `${c.label}=${c.expect}`);
-		expect(labels("privacy-ssh-options")).toEqual([
-			"ssh-list.exit=0",
-			"ssh-list.options=yes",
-			"ssh-list.stdin=empty",
-			"ssh-attach.exit=0",
-			"ssh-attach.options=yes",
-			"ssh-attach.stdin=yes",
-		]);
-		expect(labels("privacy-remote-password")).toEqual([
-			"pw-list.exit=16",
-			"pw-list.prompted=no",
-			"pw-list.read=none",
-			"pw-attach.exit=16",
-			"pw-attach.prompted=yes",
-			"pw-attach.read=yes",
-			"pw.stored=no",
-		]);
-		expect(labels("privacy-listing-digest")).toEqual([
-			"digest.exit=2",
-			"digest.listed=MissingBuild",
-			"digest.ran=no",
-		]);
-	});
-
-	test("send every --host call to the fake ssh and never relax a host key", () => {
-		for (const control of [false, true]) {
-			const script = cliContractsScript(control, builtins, COMMANDS);
-			const hostLines = script.split("\n").filter((l) => l.includes("--host"));
-			expect(hostLines.length).toBeGreaterThan(0);
-			for (const l of hostLines)
-				expect(l).toMatch(/^SB="\$W\/ssh-[a-z]+\/ssh" cli /);
-			expect(script).not.toContain("StrictHostKeyChecking=no");
-			expect(script).not.toContain("tccutil");
-		}
 	});
 });

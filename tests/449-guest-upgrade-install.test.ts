@@ -73,108 +73,100 @@ describe("the judge of the upgrade run", () => {
 
 	test.each([
 		[
-			"no record",
-			() => upgradeFindings(null, PINS),
-			"no upgrade record: run 103-guest-upgrade.ts --run",
-		],
-		[
 			"another candidate",
-			() =>
-				findings((r) => {
-					r.pins.candidate.tar_sha256 = "old";
-				}),
+			(r) => {
+				r.pins.candidate.tar_sha256 = "old";
+			},
 			"the record is of another candidate; run again",
 		],
 		[
 			"another release",
-			() =>
-				findings((r) => {
-					r.pins.release.executable_sha256 = "old";
-				}),
+			(r) => {
+				r.pins.release.executable_sha256 = "old";
+			},
 			"the record is of another release; run again",
 		],
 		[
 			"the installed app is not the candidate",
-			() =>
-				findings((r) => {
-					r.installed.exe_sha256 = "rel";
-				}),
+			(r) => {
+				r.installed.exe_sha256 = "rel";
+			},
 			"the installed app is not the candidate",
 		],
 		[
 			"a broken signature",
-			() =>
-				findings((r) => {
-					r.installed.codesign = "failed";
-				}),
+			(r) => {
+				r.installed.codesign = "failed";
+			},
 			"the installed candidate's signature is failed",
 		],
 		[
 			"an app that ran before the launch",
-			() =>
-				findings((r) => {
-					r.launches.candidate.app_before = "yes";
-				}),
+			(r) => {
+				r.launches.candidate.app_before = "yes";
+			},
 			"candidate: a YEN process ran before the launch",
 		],
 		[
 			"another executable",
-			() =>
-				findings((r) => {
-					r.launches.candidate.app_executable = "/tmp/yen";
-				}),
+			(r) => {
+				r.launches.candidate.app_executable = "/tmp/yen";
+			},
 			"candidate: /tmp/yen ran, not the installed app",
 		],
 		[
 			"no pane",
-			() =>
-				findings((r) => {
-					r.launches.candidate.prompts_after = 1;
-				}),
+			(r) => {
+				r.launches.candidate.prompts_after = 1;
+			},
 			"candidate: no new pane reached its prompt",
 		],
 		[
 			"a pane with another TERM",
-			() =>
-				findings((r) => {
-					r.launches.candidate.term = "dumb";
-				}),
+			(r) => {
+				r.launches.candidate.term = "dumb";
+			},
 			"candidate: the pane's TERM is dumb",
 		],
 		[
 			"an app that did not quit",
-			() =>
-				findings((r) => {
-					r.launches.candidate.ended_by = "quit-timeout-kill";
-				}),
+			(r) => {
+				r.launches.candidate.ended_by = "quit-timeout-kill";
+			},
 			"candidate: ended by quit-timeout-kill",
 		],
 		[
 			"a 1.313 that never ran",
-			() =>
-				findings((r) => {
-					r.launches.release.prompts_after = 0;
-				}),
+			(r) => {
+				r.launches.release.prompts_after = 0;
+			},
 			"release: no new pane reached its prompt",
 		],
 		[
 			"a config the candidate refuses",
-			() =>
-				findings((r) => {
-					r.show_config_exit = "1";
-				}),
+			(r) => {
+				r.show_config_exit = "1";
+			},
 			"the candidate's +show-config exited 1 on the 1.313 config",
 		],
 		[
 			"a crash",
-			() =>
-				findings((r) => {
-					r.crash_records.after = 2;
-				}),
+			(r) => {
+				r.crash_records.after = 2;
+			},
 			"1 crash record was added",
 		],
-	] as const)("%s is a finding", (_name, run, text) => {
-		expect(run()).toContain(text);
+	] as [string, (r: UpgradeRecord) => void, string][])(
+		"%s is a finding",
+		(_, change, text) => {
+			expect(findings(change)).toEqual([text]);
+		},
+	);
+
+	test("no record is a finding", () => {
+		expect(upgradeFindings(null, PINS)).toEqual([
+			"no upgrade record: run 103-guest-upgrade.ts --run",
+		]);
 	});
 
 	test("a step that printed no marker is an error and not a pass", () => {

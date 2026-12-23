@@ -1,6 +1,7 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	renameSync,
@@ -14,7 +15,7 @@ import {
 	runBranding,
 } from "./fixtures/branding-tree";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 
 // The app that ships is built from `yen-app/`, which reads
 // `yen-app/inherited/` and `yen-terminal/overlays/macos/`. Gate 04 must read
@@ -26,9 +27,14 @@ const root = brandingTree(repoRoot);
 const terminal = join(root, "yen-terminal");
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const INHERITED = "../yen-app/inherited";
-const HOST_SOURCES = [`${INHERITED}/macos/Sources`, "overlays/macos/Sources"];
+const HOST = "../yen-app/inherited/macos";
+const SHARED = "overlays/macos/Sources";
+const HOST_SOURCES = [`${HOST}/Sources`, SHARED];
 const PROJECT = "../yen-app/YEN.xcodeproj/project.pbxproj";
+const PLIST = `${HOST}/YEN-Info.plist`;
+const MENU = `${SHARED}/App/MainMenu.xib`;
+const PERMISSION = `${SHARED}/Features/App Intents/IntentPermission.swift`;
+const BASE_CONTROLLER = `${HOST}/Sources/Features/Terminal/BaseTerminalController.swift`;
 
 /** The code of a shell file without its comment lines. */
 function shellCode(path: string): string {
@@ -39,308 +45,252 @@ function shellCode(path: string): string {
 }
 
 const hostPaths = () =>
-	declaredPaths(root).filter((p) => !p.path.startsWith("ghostty/"));
+	declaredPaths(root)
+		.map((p) => p.path)
+		.filter((path) => !path.startsWith("ghostty/"));
 
-/** Run the gate with one file changed, then restore the file. */
-function withText(
-	path: string,
-	change: (text: string) => string,
-): { status: number; out: string } {
-	const at = join(terminal, path);
-	const before = readFileSync(at, "utf8");
-	const after = change(before);
-	expect(after, `${path}: the control changed nothing`).not.toBe(before);
-	writeFileSync(at, after);
+/** One change to the tree, and the line the gate must print for it. */
+type Fault = [path: string, change: (text: string) => string, issue: string];
+
+const swap = (from: string, to: string) => (t: string) =>
+	t.replaceAll(from, to);
+const add = (line: string) => (t: string) => `${t}${line}\n`;
+const addKey = (key: string) =>
+	swap("</dict>\n</plist>", `<key>${key}</key><true/></dict>\n</plist>`);
+
+/** Run the gate once on every fault, put the files back, and return the issues it did not print. */
+function unreported(faults: Fault[]): string[] {
+	const undo: (() => void)[] = [];
 	try {
-		return runBranding(root);
-	} finally {
-		writeFileSync(at, before);
-	}
-}
-
-/** Run the gate with one extra file, then remove it. */
-function withFile(path: string): { status: number; out: string } {
-	const at = join(terminal, path);
-	mkdirSync(dirname(at), { recursive: true });
-	writeFileSync(at, "x\n");
-	try {
-		return runBranding(root);
-	} finally {
-		rmSync(at);
-	}
-}
-
-function expectIssue(
-	run: { status: number; out: string },
-	issue: string,
-): void {
-	expect(run.out).toContain(issue);
-	expect(run.out).toMatch(/^RECEIPT gate=04-verify-branding .*result=FAIL/m);
-	expect(run.status).not.toBe(0);
-}
-
-describe("gate 04 reads the tracked host", () => {
-	test("neither the gate nor its path list names the generated macOS tree", () => {
-		for (const file of [
-			"scripts/04-verify-branding.sh",
-			"scripts/lib/ghostty-paths.sh",
-		])
-			expect(
-				shellCode(file).match(/ghostty\/(?:macos|images)[^\s"']*/g) ?? [],
-				file,
-			).toEqual([]);
-	});
-
-	test("it passes on the host sources with no generated macOS tree on disk", () => {
+		for (const [path, change] of faults) {
+			const at = join(terminal, path);
+			const before = existsSync(at) ? readFileSync(at) : undefined;
+			const text = before?.toString("utf8") ?? "";
+			const after = change(text);
+			expect(after, `${path}: the control changed nothing`).not.toBe(text);
+			mkdirSync(dirname(at), { recursive: true });
+			writeFileSync(at, after);
+			undo.unshift(() => (before ? writeFileSync(at, before) : rmSync(at)));
+		}
 		const run = runBranding(root);
-		expect(run.out).toMatch(/^RECEIPT gate=04-verify-branding .*result=PASS/m);
-		expect(run.out).toMatch(
-			/^RAN\|upstream-path-manifest\|resolved=(\d+)\/\1$/m,
-		);
-		expect(run.status).toBe(0);
-	});
+		expect(run.out).toMatch(/^RECEIPT gate=04-verify-branding .*result=FAIL/m);
+		expect(run.status).not.toBe(0);
+		return faults.map((f) => f[2]).filter((issue) => !run.out.includes(issue));
+	} finally {
+		for (const put of undo) put();
+	}
+}
 
-	test("every declared path outside the engine is a source the host builds from", () => {
-		const paths = hostPaths().map((p) => p.path);
-		expect(paths.length).toBeGreaterThan(40);
-		for (const path of paths)
-			expect(path).toMatch(
-				/^(?:\.\.\/yen-app\/|overlays\/macos\/|customizations\/icons\/)/,
-			);
-	});
-
-	test("the path check names each host path that is absent", () => {
-		const missed: string[] = [];
-		for (const { path } of hostPaths()) {
-			const at = resolve(terminal, path);
-			renameSync(at, `${at}.away`);
-			const r = spawnSync(
-				"/bin/bash",
-				[
-					"-c",
-					'source "$1/scripts/lib/ghostty-paths.sh"; ghostty_paths_verify "$1/yen-terminal"',
-					"verify",
-					root,
-				],
-				{ encoding: "utf8" },
-			);
-			renameSync(`${at}.away`, at);
-			if (r.status === 0 || !r.stdout.split("\n").includes(path))
-				missed.push(path);
-		}
-		expect(missed).toEqual([]);
-	});
-
-	test("the gate fails when a host source folder is absent", () => {
-		for (const dir of HOST_SOURCES) {
-			const at = resolve(terminal, dir);
-			renameSync(at, `${at}.away`);
-			const run = runBranding(root);
-			renameSync(`${at}.away`, at);
-			expectIssue(run, `missing (moved or removed): ${dir}`);
-		}
-	}, 60_000);
+test("neither the gate nor its path list names the generated macOS tree", () => {
+	for (const file of [
+		"scripts/04-verify-branding.sh",
+		"scripts/lib/ghostty-paths.sh",
+	])
+		expect(
+			shellCode(file).match(/ghostty\/(?:macos|images)[^\s"']*/g) ?? [],
+			file,
+		).toEqual([]);
 });
 
-describe("gate 04 fails when one checked string of the host changes", () => {
-	const swap = (from: string, to: string) => (t: string) =>
-		t.replaceAll(from, to);
-	const controls: [string, string, (t: string) => string, string][] = [
+test("every declared path outside the engine is a source the host builds from", () => {
+	const paths = hostPaths();
+	expect(paths.length).toBeGreaterThan(40);
+	for (const path of paths)
+		expect(path).toMatch(
+			/^(?:\.\.\/yen-app\/|overlays\/macos\/|customizations\/icons\/)/,
+		);
+});
+
+test("the gate passes on the host sources with no generated macOS tree on disk", () => {
+	const run = runBranding(root);
+	expect(run.out).toMatch(/^RECEIPT gate=04-verify-branding .*result=PASS/m);
+	expect(run.out).toMatch(/^RAN\|upstream-path-manifest\|resolved=(\d+)\/\1$/m);
+	expect(run.status).toBe(0);
+});
+
+test("the path check names each host path that is absent", () => {
+	const missed: string[] = [];
+	for (const path of hostPaths()) {
+		const at = resolve(terminal, path);
+		renameSync(at, `${at}.away`);
+		const r = spawnSync(
+			"/bin/bash",
+			[
+				"-c",
+				'source "$1/scripts/lib/ghostty-paths.sh"; ghostty_paths_verify "$1/yen-terminal"',
+				"verify",
+				root,
+			],
+			{ encoding: "utf8" },
+		);
+		renameSync(`${at}.away`, at);
+		if (r.status === 0 || !r.stdout.split("\n").includes(path))
+			missed.push(path);
+	}
+	expect(missed).toEqual([]);
+});
+
+test("the gate fails when the host source folders are absent", () => {
+	const folders = HOST_SOURCES.map((dir) => resolve(terminal, dir));
+	for (const at of folders) renameSync(at, `${at}.away`);
+	const run = runBranding(root);
+	for (const at of folders) renameSync(`${at}.away`, at);
+	for (const dir of HOST_SOURCES)
+		expect(run.out).toContain(`missing (moved or removed): ${dir}\n`);
+	expect(run.status).not.toBe(0);
+});
+
+test("the gate names each changed string and each retired file of the host", () => {
+	const faults: Fault[] = [
+		// One ghost in each source folder: the gate must count both.
+		[`${HOST}/Sources/Helpers/Fullscreen.swift`, add("// 👻"), "Found 2 ghost"],
+		[`${SHARED}/App/AppDelegate.swift`, add("// 👻"), "Found 2 ghost"],
 		[
-			"the inherited sources gain a ghost emoji",
-			`${INHERITED}/macos/Sources/Helpers/Fullscreen.swift`,
-			(t) => `${t}// 👻\n`,
-			"Found 1 ghost emoji references",
-		],
-		[
-			"the shared sources gain a ghost emoji",
-			"overlays/macos/Sources/App/AppDelegate.swift",
-			(t) => `${t}// 👻\n`,
-			"Found 1 ghost emoji references",
-		],
-		[
-			"the shared sources gain a wrong URL",
-			"overlays/macos/Sources/App/AppDelegate.swift",
-			(t) => `${t}// https://yen.org/x\n`,
+			`${SHARED}/App/AppDelegate.swift`,
+			add("// https://yen.org/x"),
 			"Found 1 incorrect URLs (yen.org)",
 		],
 		[
-			"Info.plist loses a Sparkle key",
-			`${INHERITED}/macos/YEN-Info.plist`,
+			PLIST,
 			swap("SUEnableAutomaticChecks", "SUEnableOther"),
 			"Sparkle update defaults:",
 		],
 		[
-			"Info.plist gains the screen-capture key",
-			`${INHERITED}/macos/YEN-Info.plist`,
-			swap(
-				"<key>SUFeedURL</key>",
-				"<key>NSScreenCaptureUsageDescription</key>",
-			),
+			PLIST,
+			addKey("NSScreenCaptureUsageDescription"),
 			"NSScreenCaptureUsageDescription should be absent",
 		],
 		[
-			"the dictionary names the upstream app",
-			"overlays/macos/YEN.sdef",
-			(t) => `${t}<!-- Ghostty -->\n`,
-			"AppleScript sdef / @objc class wiring mismatch",
+			PLIST,
+			addKey("NSDockTilePlugIn"),
+			"YEN-Info.plist still names a Dock tile plug-in",
 		],
 		[
-			"an AppleScript class loses its Objective-C name",
-			`${INHERITED}/macos/Sources/Features/AppleScript/ScriptTab.swift`,
-			swap("@objc(YENScriptTab)", "@objc(YENOther)"),
-			"AppleScript sdef / @objc class wiring mismatch",
-		],
-		[
-			"an AppleScript runs any action by its name",
-			`${INHERITED}/macos/Sources/Features/AppleScript/AppDelegate+AppleScript.swift`,
-			swap(
-				"guard let resolvedCommand = resolveAutomationCommand(action) else {",
-				"guard let resolvedCommand = anyCommand(action) else {",
-			),
+			`${HOST}/Sources/Features/AppleScript/AppDelegate+AppleScript.swift`,
+			swap("= resolveAutomationCommand(action)", "= anyCommand(action)"),
 			"AppleScript perform action missing shared automation allowlist guard",
 		],
 		[
-			"the automation allowlist stops reading the command palette",
-			"overlays/macos/Sources/Features/App Intents/IntentPermission.swift",
+			PERMISSION,
 			swap("config.commandPaletteEntries", "config.everyAction"),
 			"Shared automation allowlist should resolve command palette entries",
 		],
 		[
-			"the automation allowlist keeps an unsupported command",
-			"overlays/macos/Sources/Features/App Intents/IntentPermission.swift",
+			PERMISSION,
 			swap("commands.filter(\\.isSupported)", "commands"),
 			"Shared automation allowlist should drop unsupported command palette actions",
 		],
 		[
-			"the host project bundles no dictionary",
 			PROJECT,
 			swap("YEN.sdef", "Other.sdef"),
 			"pbxproj missing YEN.sdef AppleScript resource reference",
 		],
 		[
-			"the host project preprocesses Info.plist",
 			PROJECT,
 			swap("INFOPLIST_PREPROCESS = NO", "INFOPLIST_PREPROCESS = YES"),
 			"INFOPLIST_PREPROCESS = NO not found",
 		],
 		[
-			"the host project pins an older Sparkle",
 			PROJECT,
-			swap("version = 2.9.6", "version = 2.5.1"),
+			(t) => t.replace(/version = \d+\.\d+\.\d+;/g, "version = 2.5.1;"),
 			"below the audited floor",
 		],
 		[
-			"the host project names the Dock tile target",
 			PROJECT,
-			(t) => `${t}name = DockTilePlugin;\n`,
+			add("name = DockTilePlugin;"),
 			"DockTilePlugin target is still in the Xcode project",
 		],
 		[
-			"Info.plist names a Dock tile plug-in",
-			`${INHERITED}/macos/YEN-Info.plist`,
-			swap("<key>SUFeedURL</key>", "<key>NSDockTilePlugIn</key>"),
-			"YEN-Info.plist still names a Dock tile plug-in",
-		],
-		[
-			"the menu gains the screenshot action",
-			"overlays/macos/Sources/App/MainMenu.xib",
-			swap('selector="showSettings:"', 'selector="takeScreenshot:"'),
-			"MainMenu.xib still wires the retired takeScreenshot: action",
-		],
-		[
-			"the host project stops reading the shared sources",
 			PROJECT,
-			swap(
-				'path = "../yen-terminal/overlays/macos/Sources"',
-				'path = "../yen-terminal/ghostty/macos/Sources"',
-			),
+			swap("overlays/macos/Sources", "ghostty/macos/Sources"),
 			"does not build from yen-terminal/overlays/macos/Sources",
 		],
 		[
-			"the host project stops reading the inherited sources",
 			PROJECT,
 			swap("path = inherited/macos/Sources;", "path = other/macos/Sources;"),
 			"does not build from inherited/macos/Sources",
 		],
 		[
-			"AppDelegate loses a method another file calls",
-			`${INHERITED}/macos/Sources/Features/Terminal/BaseTerminalController.swift`,
-			(t) => `${t}// appDelegate.noSuchMethod(\n`,
-			"AppDelegate cross-file parity missing method called outside AppDelegate: noSuchMethod",
+			MENU,
+			add('selector="takeScreenshot:"'),
+			"MainMenu.xib still wires the retired takeScreenshot: action",
 		],
 		[
-			"the menu loses the Settings action",
-			"overlays/macos/Sources/App/MainMenu.xib",
+			MENU,
 			swap('selector="showSettings:"', 'selector="other:"'),
 			"MainMenu.xib missing showSettings: action",
 		],
 		[
-			"the surface loses its route key",
-			`${INHERITED}/macos/Sources/YEN/Surface View/SurfaceView.swift`,
+			BASE_CONTROLLER,
+			add("// appDelegate.noSuchMethod("),
+			"AppDelegate cross-file parity missing method called outside AppDelegate: noSuchMethod",
+		],
+		[
+			BASE_CONTROLLER,
+			swap("NSApp.invalidateRestorableState()", ""),
+			"titleOverride does not invalidate app/window restorable state",
+		],
+		[
+			`${HOST}/Sources/YEN/Surface View/SurfaceView.swift`,
 			swap('"YEN_SURFACE_ID"', '"OTHER_ID"'),
 			"Surface route env key missing in SurfaceView.swift",
 		],
 		[
-			"the clipboard helper loses its folder mode",
-			`${INHERITED}/macos/Sources/Helpers/Extensions/NSPasteboard+Extension.swift`,
+			`${HOST}/Sources/Helpers/Extensions/NSPasteboard+Extension.swift`,
 			swap("0o700", "0o755"),
 			"missing temp-root permission hardening",
 		],
+		// The gate reads the size of the art behind the asset catalog's link.
 		[
-			"the tab title stops marking the state",
-			`${INHERITED}/macos/Sources/Features/Terminal/BaseTerminalController.swift`,
-			swap("NSApp.invalidateRestorableState()", ""),
-			"titleOverride does not invalidate app/window restorable state",
+			"customizations/icons/icon_1024.png",
+			() => "x\n",
+			"AppIconImage too small",
+		],
+		...HOST_SOURCES.flatMap((dir) =>
+			[
+				"App/AppDelegate+Screenshot.swift",
+				"App/AppDelegate+Layout.swift",
+				"Features/Custom App Icon/DockTilePlugin.swift",
+			].map(
+				(file): Fault => [
+					`${dir}/${file}`,
+					add("x"),
+					`in the host sources: ${dir}/${file}\n`,
+				],
+			),
+		),
+		[
+			`${HOST}/Assets.xcassets/Alternate Icons`,
+			add("x"),
+			"Retired icon art is still in the asset catalog: Alternate Icons",
+		],
+		[
+			"overlays/macos/Ghostty.sdef",
+			add("x"),
+			"Stale AppleScript dictionary path present (Ghostty.sdef)",
 		],
 	];
-	for (const [what, path, change, issue] of controls)
-		test(what, () => {
-			expectIssue(withText(path, change), issue);
-		}, 30_000);
+	expect(unreported(faults)).toEqual([]);
 });
 
-test("gate 04 fails when the icon behind the asset catalog is a stub", () => {
-	expectIssue(
-		withText("customizations/icons/icon_1024.png", () => "x\n"),
-		"AppIconImage too small",
-	);
-}, 30_000);
-
-describe("gate 04 fails when a retired file returns to the host", () => {
-	const retired: [string, string][] = [
+// Both faults raise the same issue, so each needs its own run.
+test.each<[string, Fault]>([
+	[
+		"the dictionary names the upstream app",
 		[
-			"App/AppDelegate+Screenshot.swift",
-			"Retired AppDelegate+Screenshot.swift in the host sources",
+			"overlays/macos/YEN.sdef",
+			add("<!-- Ghostty -->"),
+			"AppleScript sdef / @objc class wiring mismatch",
 		],
+	],
+	[
+		"an AppleScript class loses its Objective-C name",
 		[
-			"App/AppDelegate+Layout.swift",
-			"Retired AppDelegate+Layout.swift in the host sources",
+			`${HOST}/Sources/Features/AppleScript/ScriptTab.swift`,
+			swap("@objc(YENScriptTab)", "@objc(YENOther)"),
+			"AppleScript sdef / @objc class wiring mismatch",
 		],
-		[
-			"Features/Custom App Icon/DockTilePlugin.swift",
-			"Retired DockTilePlugin.swift in the host sources",
-		],
-	];
-	for (const [path, issue] of retired)
-		test(path, () => {
-			for (const dir of HOST_SOURCES)
-				expectIssue(withFile(`${dir}/${path}`), issue);
-		}, 60_000);
-
-	test("retired icon art and the upstream dictionary", () => {
-		expectIssue(
-			withFile(
-				`${INHERITED}/macos/Assets.xcassets/Alternate Icons/Contents.json`,
-			),
-			"Retired icon art is still in the asset catalog: Alternate Icons",
-		);
-		rmSync(join(terminal, INHERITED, "macos/Assets.xcassets/Alternate Icons"), {
-			recursive: true,
-		});
-		expectIssue(
-			withFile("overlays/macos/Ghostty.sdef"),
-			"Stale AppleScript dictionary path present (Ghostty.sdef)",
-		);
-	}, 60_000);
+	],
+])("the gate fails when %s", (_, fault) => {
+	expect(unreported([fault])).toEqual([]);
 });

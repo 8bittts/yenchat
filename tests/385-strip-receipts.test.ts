@@ -2,13 +2,15 @@
 // (archive, strip, build-path check), each once, with the archived dSYM's UUID
 // equal to the app's (_docs/05-infrastructure.md → Signing and notarization).
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const root = process.cwd();
+setDefaultTimeout(60_000);
+
+const root = join(import.meta.dir, "..");
 const LIBRARY = join(root, "scripts/lib/build-paths.sh");
 const UUID = "0A1B2C3D-4E5F-4061-8293-A4B5C6D7E8F9";
 const OTHER = "FFFFFFFF-4E5F-4061-8293-A4B5C6D7E8F9";
@@ -61,33 +63,38 @@ describe("the strip receipts", () => {
 	});
 
 	test.each([
-		["the archive receipt", "RAN|archive-symbols|"],
-		["the strip receipt", "RAN|strip-build-paths|"],
-		["the build-path receipt", "RAN|release-build-paths|"],
-	])("fail without %s", (_, prefix) => {
-		const r = check(
-			[ARCHIVE(UUID), ...GOOD].filter((l) => !l.startsWith(prefix)),
-		);
-		expect(r.status).not.toBe(0);
-		expect(r.stderr).toContain(`${prefix.slice(4, -1)} receipt`);
-	});
-
-	test("fail on a receipt printed twice", () => {
-		const r = check([ARCHIVE(UUID), ARCHIVE(UUID), ...GOOD]);
-		expect(r.status).not.toBe(0);
-	});
-
-	test("fail when the archived symbols are of another build", () => {
-		const r = check([ARCHIVE(OTHER), ...GOOD]);
-		expect(r.status).not.toBe(0);
-		expect(r.stderr).toContain("of another build");
-	});
-
-	test("fail on a build-path receipt with a finding", () => {
-		const r = check([
-			ARCHIVE(UUID),
-			...GOOD.map((l) => l.replace("findings=0", "findings=1")),
-		]);
+		["no archive receipt", [...GOOD], "archive-symbols receipt"],
+		[
+			"no strip receipt",
+			[ARCHIVE(UUID), ...GOOD.filter((l) => !l.includes("|strip-"))],
+			"strip-build-paths receipt",
+		],
+		[
+			"no build-path receipt",
+			[ARCHIVE(UUID), ...GOOD.slice(0, 2)],
+			"release-build-paths receipt",
+		],
+		[
+			"a receipt printed twice",
+			[ARCHIVE(UUID), ARCHIVE(UUID), ...GOOD],
+			"archive-symbols receipt",
+		],
+		[
+			"the archived symbols of another build",
+			[ARCHIVE(OTHER), ...GOOD],
+			"of another build",
+		],
+		[
+			"a build-path finding",
+			[
+				ARCHIVE(UUID),
+				...GOOD.map((l) => l.replace("findings=0", "findings=1")),
+			],
+			"release-build-paths receipt",
+		],
+	])("fail with %s", (_, lines, reason) => {
+		const r = check(lines);
+		expect(r.stderr).toContain(reason);
 		expect(r.status).not.toBe(0);
 	});
 
