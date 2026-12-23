@@ -209,7 +209,7 @@ const launches: Steps = async (notes) => {
 			chmodSync(dir, 0o755);
 		}
 		notes.see("folders.before", folders.map(mode).join(" "));
-		await copy.launch();
+		await copy.launch({ homeCache: true });
 		await waitFor(() => folders.every((d) => mode(d) === "700"), 5000, 200);
 		notes.see("folders.after", folders.map(mode).join(" "));
 	});
@@ -226,9 +226,10 @@ const launches: Steps = async (notes) => {
 		await waitFor(() => sockets(short) > 0, 4000);
 		notes.see("short.session", held(short));
 		await copy.close();
-		const long = join(copy.home, "long-".repeat(14), "zmx");
-		mkdirSync(long, { recursive: true });
-		await copy.launch({ env: { YEN_SESSIONS_DIR: long } });
+		const home = join(copy.home, "long-".repeat(14));
+		mkdirSync(home);
+		const long = join(home, ".local/state/yen/zmx");
+		await copy.launch({ env: { CFFIXED_USER_HOME: home } });
 		await pause(2000);
 		const id = copy.focused();
 		notes.see("long.bytes", Buffer.byteLength(join(long, id)));
@@ -500,7 +501,6 @@ async function paneStyle(notes: Notes, copy: Copy): Promise<void> {
 		"style.top",
 		python("31-check-pane-top.py", single, shoot(copy, "split").png),
 	);
-	const comfortable = gap(copy);
 	const third = await copy.split(second, "down");
 	const grids = async () => {
 		const all: string[] = [];
@@ -512,7 +512,15 @@ async function paneStyle(notes: Notes, copy: Copy): Promise<void> {
 	copy.tell(`focus terminal id "${third}"`);
 	await pause(400);
 	notes.see("style.grids", `${before} | ${await grids()}`);
-	copy.tell(`close terminal id "${third}"`);
+	await copy.close();
+
+	// A border keeps room for its corner in both styles, so the gap is measured without one.
+	copy.setPref("windowBorder.enabled", "-bool", "false");
+	await copy.launch();
+	await place(copy);
+	await copy.split(copy.focused(), "right");
+	await pause(400);
+	const comfortable = gap(copy);
 	await copy.settings("General");
 	await copy.press("AXRadioButton", "=Compact");
 	await pause(400);

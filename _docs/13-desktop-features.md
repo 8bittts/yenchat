@@ -141,7 +141,7 @@ A config reload that arrives while an edit is still debounced writes that edit f
 A reload while Settings is closed re-reads the config values too, because the Scratchpad and the whole-window background use them.
 `SettingsController.init()` hydrates config-backed state at launch because `ScratchpadView` and `TerminalPresentationSettings` read it.
 That launch read goes through `loadConfigWhileHidden()`, which sets `suppressRealTimeConfigSync`; with no window, each differing key would otherwise trigger a synchronous parse-merge-write of `config.yen` on the main thread.
-Cursor style and blink apply live but show only when the terminal is focused; `background-opacity` needs an app restart; `Cmd + Option + 1-0` is ignored while Settings is key.
+Cursor style and blink apply live but show only when the terminal is focused; `background-opacity` applies live, and a window in full screen stays opaque; `Cmd + Option + 1-0` is ignored while Settings is key.
 
 **Reset.** Reset All Settings (General) and Restore Default Shortcuts (Shortcuts) each confirm in a sheet that names what they remove and that they cannot be undone.
 `SettingsController.performConfigurationReset` runs both as one transaction: capture a rollback snapshot (config file, workspace and window border preferences, the Keep Sessions Running choice, dictation state with the microphone, notification choices), change, save, and restore the snapshot when the save fails.

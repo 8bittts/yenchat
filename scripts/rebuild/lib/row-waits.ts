@@ -255,7 +255,7 @@ const SESSIONS: Record<string, Ruling> = {
 		...drive("ESS-long-socket-path-stays-ephemeral"),
 		text: {
 			fixture:
-				"The candidate as com.yenchat.yen in a disposable user, with HOME so long that the socket path passes 103 bytes; its verify copy with YEN_SESSIONS_DIR of such a length, beside a control with a short one",
+				"The candidate as com.yenchat.yen in a disposable user, with HOME so long that the socket path passes 103 bytes; its verify copy with a home folder of such a length, beside a control with a short one",
 		},
 	},
 	"ESS-password-detection-in-session": {
@@ -504,7 +504,14 @@ const WORKSPACE: Record<string, Ruling> = {
 		suites("SettingsConfigMergeTests", "SettingsAppearanceControlsTests"),
 		...(drive("EWS-appearance-font").waits ?? []),
 	),
-	"EWS-appearance-opacity": drive("EWS-appearance-opacity"),
+	"EWS-appearance-opacity": {
+		...drive("EWS-appearance-opacity"),
+		text: {
+			contract: "background-opacity applies while YEN runs",
+			expected:
+				"config.yen holds `background-opacity = 0.8`; an open window shows 0.8 at once and after a relaunch.",
+		},
+	},
 	"EWS-appearance-padding": suites(
 		"SettingsConfigMergeTests",
 		"SettingsAppearanceControlsTests",
@@ -720,10 +727,16 @@ const WORKSPACE: Record<string, Ruling> = {
 				"18-make-verify-copy.sh copy of the candidate for script 33; 01-macos-smoke.sh takes no app and tests the checkout's own build",
 		},
 	},
-	"EWS-split-layouts": and(
-		suites("LayoutPresetTests"),
-		...(drive("EWS-split-layouts").waits ?? []),
-	),
+	"EWS-split-layouts": {
+		...and(
+			suites("LayoutPresetTests"),
+			...(drive("EWS-split-layouts").waits ?? []),
+		),
+		text: {
+			expected:
+				"Quad turns the focused pane into four, so the window has five, and one undo restores two; Single Pane changes nothing on the first press and collapses on the second; the press while Settings is key is ignored.",
+		},
+	},
 	"EWS-tab-sidebar-metadata": suites(
 		"HelperProcessTests",
 		"TabSidebarMetadataTests",

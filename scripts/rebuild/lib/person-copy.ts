@@ -189,6 +189,8 @@ export interface LaunchOptions {
 	args?: string[];
 	/** Start with no window to wait for. */
 	windowless?: boolean;
+	/** Leave out the fixture's cache folder; the copy then uses the one in the fixture's HOME, as a person's YEN does. */
+	homeCache?: boolean;
 }
 
 type Box = [number, number, number, number];
@@ -419,6 +421,8 @@ export class Copy implements Host {
 		if (this.pid) throw new Error("the copy already runs");
 		this.checkIdle();
 		const user = userInfo().username;
+		const { XDG_CACHE_HOME, ...withoutCache } = SHARED_MAC_ENV;
+		const template = options.homeCache ? withoutCache : SHARED_MAC_ENV;
 		mustRun("/usr/bin/env", [
 			"-i",
 			`HOME=${homedir()}`,
@@ -433,7 +437,7 @@ export class Copy implements Host {
 			...(options.restore ? [] : ["-F"]),
 			"-a",
 			this.bundle,
-			...isolatedOpenEnv(SHARED_MAC_ENV, this.home, {
+			...isolatedOpenEnv(template, this.home, {
 				[TOKEN_VARIABLE]: this.guard.token,
 				// No launch reaches the real Tailscale; only a Hosts group names a stand-in.
 				YEN_TAILSCALE_BIN: join(this.home, "no-tailscale"),

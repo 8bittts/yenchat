@@ -249,7 +249,7 @@ export const GROUPS: Record<string, Group> = {
 					relation(
 						3,
 						(before, after, relaunched) =>
-							before === 255 && after === 255 && near(relaunched, 204),
+							before === 255 && near(after, 204) && near(relaunched, 204),
 					),
 					"the window's alpha: before, after the change, after a relaunch",
 				),
@@ -294,9 +294,9 @@ export const GROUPS: Record<string, Group> = {
 					"style.gap",
 					relation(
 						2,
-						(comfortable, compact) => comfortable >= 4 && compact < comfortable,
+						(comfortable, compact) => comfortable >= 4 && compact <= 1,
 					),
-					"the points between 2 panes: Comfortable, then Compact",
+					"the points between 2 panes without a border: Comfortable, then Compact",
 				),
 				f(
 					"style.divider",
@@ -324,7 +324,7 @@ export const GROUPS: Record<string, Group> = {
 				f("labels.relaunched", "build", "after a relaunch"),
 			],
 			"EWS-split-layouts": [
-				f("layouts.quad", "2 > 4 > 2", "the panes: 2, Quad, one undo"),
+				f("layouts.quad", "2 > 5 > 2", "the panes: 2, Quad in one, one undo"),
 				f("layouts.single", "2 > 2 > 1", "Single Pane pressed 2 times"),
 				f("layouts.settings", "1 > 1", "a layout key while Settings is key"),
 			],

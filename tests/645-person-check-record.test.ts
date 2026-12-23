@@ -37,7 +37,7 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"font.columns": ["100 > 86", "100 > 100"],
 	"cursor.width": ["16 > 2", "16 > 16"],
 	"cursor.steady": ["3 > 0", "3 > 2"],
-	"opacity.alpha": ["255 > 255 > 204", "255 > 204 > 204"],
+	"opacity.alpha": ["255 > 204 > 204", "255 > 255 > 204"],
 	"notice.text": ["Apply failed: You don’t have permission", "Applied"],
 	"notice.warm": ["80", "0"],
 	"windows.layout": [

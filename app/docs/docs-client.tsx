@@ -508,8 +508,8 @@ function SettingsSection() {
 					Shortcuts.
 				</li>
 				<li>
-					Change the setting. The terminal preview shows it at once. Background
-					opacity applies the next time you open YEN.
+					Change the setting. The terminal preview and your open windows show it
+					at once.
 				</li>
 			</Steps>
 			<Shot
@@ -1615,9 +1615,8 @@ function TroubleshootingSection() {
 					block, so click a terminal window to see the new cursor there.
 				</li>
 				<li>
-					<strong>Opacity slider looks unchanged:</strong> Background opacity
-					applies after app restart. Use Border in Appearance for an immediate
-					focus cue.
+					<strong>Opacity slider looks unchanged:</strong> A window in full
+					screen stays opaque. Leave full screen to see the change.
 				</li>
 
 				<li>

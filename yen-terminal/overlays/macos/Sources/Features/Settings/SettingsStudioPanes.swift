@@ -216,7 +216,6 @@ enum SettingsBorderRow: CaseIterable, Identifiable {
 struct SettingsAppearancePane: View {
     @Bindable var controller: SettingsController
 
-    static let opacityFooter = "Opacity applies the next time you open YEN."
     static let fontSizeRange: ClosedRange<Double> = 8...32
     static let opacityRange: ClosedRange<Double> = 0.1...1.0
     static let paddingRange: ClosedRange<Int> = 0...50
@@ -379,8 +378,6 @@ struct SettingsAppearancePane: View {
                 }
             } header: {
                 Text("Window")
-            } footer: {
-                Text(Self.opacityFooter)
             }
 
             // The border has its own group: its toggle names it, and up to
