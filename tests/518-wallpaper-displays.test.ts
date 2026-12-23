@@ -109,7 +109,10 @@ enum PhotosFailure: Equatable { case accessDenied; var message: String { "" } }
 enum PhotosOutcome { case video(URL); case failed(PhotosFailure) }
 enum PhotosService {
     static func shuffle() async -> PhotosOutcome { .failed(.accessDenied) }
-    static func copy(_ pick: NSItemProvider) async -> PhotosOutcome { .failed(.accessDenied) }
+    static func copy(_ pick: NSItemProvider) async -> PhotosOutcome {
+        try? await Task.sleep(for: .milliseconds(20))
+        return .video(URL(filePath: "/picked.gif"))
+    }
 }
 enum WallpaperPresentation { static func announce(_ message: String) {} }
 
@@ -236,6 +239,20 @@ MainActor.assumeIsolated {
         World.settings = "EXTERNAL"; app.manager.playDemo()
         app.displays([builtIn]); World.settings = nil
         RunLoop.main.run(until: Date().addingTimeInterval(0.1)); app.show("display unplugged during the download")
+    case "photos":
+        let one = with(builtIn, spaces: [1, 2]), two = with(one, current: 2)
+        app.manager.togglePerDesktop(); World.settings = "BUILT-IN"
+        @MainActor func copy(from start: Display, to end: Display) {
+            app.spaces([start, external])
+            app.manager.setPhotosPick(NSItemProvider(), on: app.manager.controlsDisplay)
+            app.spaces([end, external])
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        app.spaces([two, external]); app.pick("b")
+        copy(from: one, to: two); app.show("on desktop 2 after the copy")
+        app.spaces([one, external]); app.show("back on desktop 1")
+        app.manager.clearCurrentWallpaper()
+        copy(from: two, to: with(builtIn, spaces: [1])); app.show("desktop 2 closed during the copy")
     case "full-screen":
         app.pick("a"); app.manager.togglePerDesktop()
         app.spaces([builtIn, with(external, spaces: [709, -850], current: -850)])
@@ -275,6 +292,9 @@ MainActor.assumeIsolated {
         }
         World.driveIsOut = true; app.pick("a", "mp4"); state("without the drive")
         World.driveIsOut = false; app.pick("a", "mp4"); state("picked again with the drive")
+        World.driveIsOut = true; app.manager.togglePause(); app.manager.togglePause(); state("the drive leaves")
+        app.displays([external, builtIn]); state("a display change without it")
+        World.driveIsOut = false; app.displays([builtIn, external]); state("a display change with it")
         let views = WallpaperWindowController.open.map { ObjectIdentifier($0.content!) }
         app.pick("a", "mp4"); print("still the same players", views == WallpaperWindowController.open.map { ObjectIdentifier($0.content!) })
     default: fatalError()
@@ -344,10 +364,13 @@ describe("one wallpaper for all desktops", () => {
 });
 
 describe("a video that could not play", () => {
-	test("leaves the desktop picture in view and plays when the same file is chosen again", () => {
+	test("leaves the desktop picture in view and plays, without its message, once the file is there again", () => {
 		expect(run("picked-again")).toEqual([
 			"without the drive: playing=0 panels=0 issue=true",
 			"picked again with the drive: playing=2 panels=2 issue=false",
+			"the drive leaves: playing=0 panels=0 issue=true",
+			"a display change without it: playing=0 panels=0 issue=true",
+			"a display change with it: playing=2 panels=2 issue=false",
 			"still the same players true",
 		]);
 	});
@@ -405,6 +428,13 @@ describe("a wallpaper per desktop", () => {
 		]);
 	});
 
+	test("goes to the desktop where the video was picked", () => {
+		expect(run("photos")).toEqual([
+			"on desktop 2 after the copy: BUILT-IN=b EXTERNAL=none panels=1",
+			"back on desktop 1: BUILT-IN=picked EXTERNAL=none panels=1",
+			"desktop 2 closed during the copy: BUILT-IN=picked EXTERNAL=none panels=1",
+		]);
+	});
 	test("goes to the desktop, not to the Space of a full-screen app", () => {
 		expect(run("full-screen")).toEqual([
 			"full screen closed: BUILT-IN=a EXTERNAL=b panels=2",
