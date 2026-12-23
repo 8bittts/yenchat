@@ -257,8 +257,8 @@ async function paneRows(notes: Notes, copy: Copy): Promise<void> {
 	for (const pane of PANES) {
 		await copy.command(`Settings: ${pane}`);
 		await waitFor(() => copy.settingsTitle() === pane, 4000, 100);
-		// Only Appearance shows a terminal in each theme.
-		const themes = copy.tree("", "Terminal preview").length > 0;
+		// The theme dock counts its themes.
+		const themes = copy.tree("AXStaticText", " themes").length > 0;
 		notes.see(
 			`panes.${pane}`,
 			`${copy.settingsTitle()}, ${themes ? "themes" : "no themes"}`,
@@ -444,10 +444,21 @@ const settingsEffects: Steps = async (notes) => {
 	});
 	await copy.close();
 	await notes.row("EWS-config-window-save-state", async () => {
-		copy.config("window-save-state = never");
 		const read = () =>
 			copy.configLines("window-save-state").replace("window-save-state = ", "");
-		const before = read();
+		const change = async () => {
+			const before = read();
+			await copy.settings("Appearance");
+			await copy.slide("Font Size", 13);
+			await copy.configSays("font-size = 14", "font-size");
+			copy.ax("close", copy.settingsTitle());
+			return `${before || "absent"} > ${read() || "absent"}`;
+		};
+		copy.config("window-save-state = never");
+		await copy.launch();
+		const kept = await change();
+		await copy.close();
+		copy.config();
 		await copy.launch();
 		await copy.split(copy.focused(), "right");
 		await place(copy, 20, 20);
@@ -456,11 +467,7 @@ const settingsEffects: Steps = async (notes) => {
 		copy.tell("new tab in window 1");
 		await copy.ready();
 		await place(copy, 160, 90);
-		await copy.settings("Appearance");
-		await copy.slide("Font Size", 13);
-		await copy.configSays("window-save-state = always", "window-save-state");
-		notes.see("windows.file", `${before} > ${read()}`);
-		copy.ax("close", copy.settingsTitle());
+		notes.see("windows.file", `${kept}, ${await change()}`);
 		await pause(1500);
 		const laid = layout(copy);
 		await copy.close();
@@ -705,7 +712,8 @@ async function borders(notes: Notes, copy: Copy): Promise<void> {
 
 const paneLooks: Steps = async (notes) => {
 	const copy = theCopy();
-	copy.config();
+	// The default cursor has the outline's color.
+	copy.config("cursor-color = #ffffff");
 	border(copy, 2);
 	const rows: [string, (n: Notes, c: Copy) => Promise<void>][] = [
 		["EWS-pane-style", paneStyle],

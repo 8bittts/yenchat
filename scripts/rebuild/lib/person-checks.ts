@@ -273,8 +273,8 @@ export const GROUPS: Record<string, Group> = {
 			"EWS-config-window-save-state": [
 				f(
 					"windows.file",
-					"never > always",
-					"window-save-state, before and after a change in Settings",
+					"never > never, absent > absent",
+					"window-save-state over a change in Settings: with the line, and without it",
 				),
 				f(
 					"windows.layout",

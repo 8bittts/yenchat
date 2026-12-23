@@ -117,7 +117,6 @@ A write changes only the settings the panel changed since the file was last read
 Every other line stays as written, also when it names a managed key, repeats one, or sets a color over the theme, and a missing managed key is not added.
 A line ends at a line feed only, as in the engine (`ManagedConfigDocument.lines(of:)`), so text after another separator in a comment stays a comment.
 Choosing a theme removes the explicit color keys that would hide it; a reset writes the default of every managed key.
-`window-save-state` is the one forced key: every write sets it to `always`.
 `ManagedConfigFile` does every read and write of the file, except the snapshot of a reset: an existing file that cannot be read, or that the user made read-only, fails the write with a status error and stays as it is, and a linked `config.yen` stays a link, also while the file it points to is missing.
 Settings also reads the other config files the engine loads, in the engine's order, so it shows a value set in `~/.config/yen/config`; it writes only `config.yen`, and it does not follow `config-file` includes.
 The engine resolves a relative path from the folder of the file that holds it, so Settings makes each one absolute as it reads (`ManagedConfigFile.readWithAbsolutePaths`).
@@ -470,7 +469,8 @@ Hold Shift to select inside TUIs that capture the mouse.
 **Cmd + V.** Paste goes through the native paste action.
 File URLs paste as paths, and image-only clipboards become private temp files under a pruned YEN-owned root; remapped non-paste bindings are never taken.
 
-**Restoration.** `window-save-state = always`, so every launch restores windows, tabs, splits and positions, not only after a crash.
+**Restoration.** YEN's engine default is `window-save-state = always`, so every launch restores windows, tabs, splits and positions, not only after a crash.
+Settings does not write the key, so `never` in the user's config stays; kept sessions then come back in new windows on the first sweep ([01-architecture.md](01-architecture.md#persistent-sessions)).
 
 **Cursor and config reload.** A config reload always reapplies the configured cursor style, and a successful reload shows a toast.
 Terminal toasts share integral window-ID routing and trimmed message parsing (`TerminalToastPayload`): each source names its window and gives nonempty text.

@@ -219,8 +219,10 @@ func frame(_ e: AXUIElement) -> CGRect {
 }
 func numbers(_ r: CGRect) -> [Int] { [r.minX, r.minY, r.width, r.height].map { Int($0.rounded()) } }
 func facts(_ e: AXUIElement) -> [String: Any] {
-    ["role": words(e, kAXRoleAttribute), "title": words(e, kAXTitleAttribute), "label": words(e, kAXDescriptionAttribute),
-     "value": words(e, kAXValueAttribute), "holder": words(e, kAXPlaceholderValueAttribute), "help": words(e, kAXHelpAttribute), "id": words(e, kAXIdentifierAttribute),
+    // SwiftUI gives the value of a picture or a group as a description.
+    let value = words(e, kAXValueAttribute)
+    return ["role": words(e, kAXRoleAttribute), "title": words(e, kAXTitleAttribute), "label": words(e, kAXDescriptionAttribute),
+     "value": value.isEmpty ? words(e, kAXValueDescriptionAttribute) : value, "holder": words(e, kAXPlaceholderValueAttribute), "help": words(e, kAXHelpAttribute), "id": words(e, kAXIdentifierAttribute),
      "selected": words(e, kAXSelectedTextAttribute), "enabled": get(e, kAXEnabledAttribute) as? Bool ?? true,
      "frame": numbers(frame(e))]
 }

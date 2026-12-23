@@ -545,10 +545,20 @@ const WORKSPACE: Record<string, Ruling> = {
 		"SettingsThemeCatalogTests",
 		"SettingsWindowLifecycleTests",
 	),
-	"EWS-config-window-save-state": and(
-		suites("SettingsConfigMergeTests"),
-		...(drive("EWS-config-window-save-state").waits ?? []),
-	),
+	"EWS-config-window-save-state": {
+		...and(
+			suites("SettingsConfigMergeTests"),
+			...(drive("EWS-config-window-save-state").waits ?? []),
+		),
+		text: {
+			contract:
+				"Windows come back by default, and Settings leaves the user's window-save-state line",
+			fixture:
+				"config.yen with `window-save-state = never` and a Settings save; then a config.yen without the key, a Settings save and a relaunch with two windows",
+			expected:
+				"`never` stays and no line is added; without the key both windows restore with tabs, splits and positions.",
+		},
+	},
 	"EWS-copy-on-select": {
 		...and(
 			suites("CopyOnSelectClipboardTests"),

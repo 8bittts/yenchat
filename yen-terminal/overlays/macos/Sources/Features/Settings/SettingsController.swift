@@ -1710,13 +1710,6 @@ final class SettingsController {
             "window-padding-y", \.windowPaddingY, default: ManagedConfigCodec.defaultWindowPaddingY,
             parse: { Int($0) ?? ManagedConfigCodec.defaultWindowPaddingY }, format: { String($0) }
         ),
-        // Always written and never read (`ManagedConfigDocument.forcedKeys`).
-        ManagedConfigSetting(
-            key: "window-save-state",
-            reset: { _ in },
-            read: { _, _ in },
-            write: { _ in [("window-save-state", "always")] }
-        ),
         // Written with its three fixed companions, and only while an image is set.
         ManagedConfigSetting(
             key: "background-image",

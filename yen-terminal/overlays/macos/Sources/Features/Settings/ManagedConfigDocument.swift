@@ -103,10 +103,6 @@ struct ManagedConfigDocument: Equatable {
         "background-image-repeat",
     ]
 
-    /// Written on every save, whatever the file says: persistent sessions depend
-    /// on restored windows.
-    static let forcedKeys: Set<String> = ["window-save-state"]
-
     /// Config keys that legitimately appear MORE THAN ONCE and accumulate.
     ///
     /// `palette` is also in `themeColorKeys`: choosing a theme removes every
@@ -185,7 +181,7 @@ struct ManagedConfigDocument: Equatable {
         var keys = Set(now.keys.filter { now[$0] == saved[$0] })
         if keys.contains("theme") { keys.formUnion(themeColorKeys) }
         if keys.contains("background-image") { keys.formUnion(backgroundImageManagedKeys) }
-        return keys.subtracting(forcedKeys)
+        return keys
     }
 
     static func key(from line: String) -> String? {
