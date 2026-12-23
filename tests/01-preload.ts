@@ -29,7 +29,7 @@ for (const name of Object.keys(process.env)) {
 // Measured: the real `gh` and `npm` wrote a device id, debug logs and an update check
 // under `$HOME`. Every run of this preload gets its own scratch directory; a test
 // that asserts on state still passes its own.
-// `tests/201-test-home-isolation.test.ts` proves nothing lands under `$HOME`.
+// `tests/201-test-home-isolation.test.ts` proves the `gh` stub and the absent login.
 const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
 // Bun emits no `exit` event here, so a hook removes the directory. Measured: without
 // `--parallel` the preload runs once and the hook fires after the last file; with it, the

@@ -420,7 +420,8 @@ describe("a run of the tree, tests and after steps on the checkout's product fil
 		const file = "tests/180-cli-sessions-subshell-exits.test.ts";
 		const r = runSteps("gt-candidate", [file]);
 		expect(r.files.map((f) => [f.file, f.exit])).toEqual([[file, 0]]);
-		expect(r.files[0]?.tests.length).toBeGreaterThan(5);
+		// The file holds 2 cases, both listings without zmx.
+		expect(r.files[0]?.tests).toHaveLength(2);
 		expect(r.files[0]?.tests.every((t) => t.result === "passed")).toBe(true);
 		expect(gtFacts(r).find((f) => f.fact === file)?.holds).toBe(true);
 		const findings = gtFindings(r, expected);

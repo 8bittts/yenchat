@@ -57,7 +57,7 @@ It also puts a `gh` that always fails first on `PATH`, so a test does not reach 
 Two spawn forms look past it: `Bun.spawn` and `Bun.spawnSync` without `env` find the command on the `PATH` the process started with, and a login shell (`bash -lc`) reorders `PATH` through `path_helper`.
 Spawn such a tool through `node:child_process` or pass `env`, and give a login-shell step a scratch `HOME`.
 The variables reach every child in every form, so a real `gh` reached that way still finds no login.
-`tests/201-test-home-isolation.test.ts` runs the tools with an empty `HOME` and fails if any file lands there.
+`tests/201-test-home-isolation.test.ts` proves the stub and the absent login.
 
 `bun test` evaluates JavaScript in UTC, while a child process it starts, such as `date` or a shell script, uses the machine's local time.
 A test that builds a date tag a shell script will resolve takes it from the same `date` command the script uses, never from `new Date()`; `dateTag()` in `tests/119-vendor-process-guardrails.test.ts` is the pattern.

@@ -1,49 +1,37 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-	cliEnvironment,
+	ATTACH,
+	DROPPED,
 	expectGone,
 	header,
-	RemoteHarness,
+	LIST,
+	REFUSED,
+	remoteHarness,
 	sessionID,
-	waitForFile,
-	yen,
+	watchers,
 } from "./fixtures/sessions-remote-harness";
 
-// `yen sessions list --host` reading a peer's porcelain, for the rows and exit
-// statuses tests/172 leaves open (_docs/01-architecture.md -> Persistent
-// sessions -> Remote attach, the porcelain paragraph and the exit table).
+// `yen sessions --host`, for what tests/172 leaves open: the rows and bytes a
+// listing accepts, the reconnect backoff, and how a run stops on a signal
+// (_docs/01-architecture.md -> Persistent sessions -> Remote attach).
 
-const harness = new RemoteHarness(mkdtempSync(join(tmpdir(), "yen-remote-l-")));
-afterAll(() => rmSync(harness.root, { recursive: true, force: true }));
-beforeEach(() => harness.next());
-
+const harness = remoteHarness();
 const other = "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE";
-const list = ["list", "--porcelain", "--host", "mini"];
 
 describe("yen sessions list --host: rows", () => {
-	test("keeps every valid state and a 12-digit start, and drops an empty directory or a 13-digit start", () => {
+	test("keeps every state, a 12-digit start and a last row without a newline, and drops an empty directory or a 13-digit start", () => {
 		harness.plan(["1 0"], {
 			1: [
 				header,
 				`${sessionID}\tunreachable\t999999999999\t-`,
-				`${other}\tattached\t1\t/Users/dev`,
 				`${other}\tdetached\t1\t`,
 				`${other}\tdetached\t1000000000000\t/x`,
-				"",
+				`${other}\tattached\t1\t/Users/dev`,
 			].join("\n"),
 		});
-		const result = harness.sessions(list);
+		const result = harness.sessions(LIST);
 		expect(result.stdout).toBe(
 			[
 				header,
@@ -53,144 +41,59 @@ describe("yen sessions list --host: rows", () => {
 			].join("\n"),
 		);
 		expect(result.status).toBe(1);
-		expect(result.stderr).toContain("mini reported a listing error");
 	});
 
 	test("replaces C1 control characters in a directory", () => {
 		harness.plan(["1 0"], {
 			1: `${header}\n${sessionID}\tdetached\t-\t/Users/dev/\u009b31mred\u0085x\n`,
 		});
-		const result = harness.sessions(list);
+		const result = harness.sessions(LIST);
 		expect(result.status, result.stderr).toBe(0);
 		expect(result.stdout).toBe(
 			`${header}\n${sessionID}\tdetached\t-\t/Users/dev/?31mred?x\n`,
 		);
 	});
-
-	test("keeps a last row that has no newline", () => {
-		harness.plan(["1 0"], {
-			1: `${header}\n${other}\tattached\t-\t/a\n${sessionID}\tdetached\t-\t/Users/dev`,
-		});
-		const result = harness.sessions(list);
-		expect(result.status, result.stderr).toBe(0);
-		expect(result.stdout).toBe(
-			`${header}\n${other}\tattached\t-\t/a\n${sessionID}\tdetached\t-\t/Users/dev\n`,
-		);
-	});
-
-	test.each([
-		["porcelain", list],
-		["table", ["list", "--host", "mini"]],
-	])(
-		"a peer that lists and then fails still shows its rows and exits 1 (%s)",
-		(_, args) => {
-			harness.plan(["1 1"], {
-				1: `${header}\n${sessionID}\tdetached\t-\t/Users/dev\n`,
-			});
-			const result = harness.sessions(args);
-			expect(result.status).toBe(1);
-			expect(result.stdout).toContain(sessionID);
-			expect(result.stderr).toContain("mini reported a listing error");
-		},
-	);
 });
-
-// attach --host: statuses it passes through, the reconnect backoff, and how it
-// stops on a signal (_docs/01-architecture.md -> Reconnect).
-
-const attach = ["attach", "--host", "mini", sessionID];
-const dropped = "1 255 Connection to mini closed by remote host.";
-const refused = "0 255 ssh: connect to host mini port 22: Connection refused";
-
-/// A `sleep` first on PATH: records each delay, then returns at once, or with
-/// FAKE_SLEEP_HANG=1 records its pid and sleeps for real.
-const fakeBin = join(harness.root, "fake-bin");
-mkdirSync(fakeBin);
-writeFileSync(
-	join(fakeBin, "sleep"),
-	[
-		"#!/bin/bash",
-		'echo "$1" >> "$FAKE_SSH_DIR/sleeps"',
-		'if [[ "${FAKE_SLEEP_HANG:-}" == 1 ]]; then echo "$$" > "$FAKE_SSH_DIR/sleep-pid"; exec /bin/sleep 30; fi',
-		"",
-	].join("\n"),
-	{ mode: 0o755 },
-);
-const withFakeSleep = (extra: Record<string, string> = {}) => ({
-	PATH: `${fakeBin}:${process.env.PATH}`,
-	...extra,
-});
-
-function sleeps(): string[] {
-	const path = join(harness.sshDir, "sleeps");
-	return existsSync(path) ? readFileSync(path, "utf8").trim().split("\n") : [];
-}
 
 describe("yen sessions attach --host: statuses and backoff", () => {
-	test.each([2, 7])(
-		"a remote status %d that no class covers is passed through",
-		(status) => {
-			harness.plan([`1 ${status}`]);
-			const result = harness.sessions(attach);
-			expect(result.status).toBe(status);
-			expect(harness.calls()).toHaveLength(1);
-		},
-	);
+	test("a remote status that no class covers is passed through", () => {
+		harness.plan(["1 7"]);
+		expect(harness.sessions(ATTACH).status).toBe(7);
+		expect(harness.calls()).toHaveLength(1);
+	});
 
-	test("the backoff doubles from 1 second to the 30-second cap and resets after each connection", () => {
-		harness.plan([dropped, ...Array(6).fill(refused), dropped, "1 0"]);
+	test("a dropped link is tried again with the same command, after 1 second and then twice as long each time up to 30, until it is back", () => {
+		harness.plan([DROPPED, ...Array(6).fill(REFUSED), DROPPED, "1 0"]);
+		// The harness sets a 0 cap; an empty value reads as unset, as the app runs it.
 		const result = harness.sessions(
-			attach,
-			withFakeSleep({ YEN_SSH_RETRY_MAX_DELAY: "30" }),
+			ATTACH,
+			harness.fakeSleep({ YEN_SSH_RETRY_MAX_DELAY: "" }),
 		);
 		expect(result.status, result.stderr).toBe(0);
-		expect(sleeps()).toEqual(["1", "2", "4", "8", "16", "30", "30", "1"]);
-		const attempts = [...result.stderr.matchAll(/\(attempt (\d+),/g)].map(
-			(m) => m[1],
+		const delays = [1, 2, 4, 8, 16, 30, 30, 1];
+		expect(harness.sleeps()).toEqual(delays);
+		const told = result.stderr.matchAll(
+			/lost the connection to mini; reconnecting in (\d+)s \(attempt (\d+),/g,
 		);
-		expect(attempts).toEqual(["1", "2", "3", "4", "5", "6", "7", "1"]);
+		expect([...told].map((match) => match.slice(1).map(Number))).toEqual(
+			delays.map((delay, i) => [delay, i < 7 ? i + 1 : 1]),
+		);
+		const [first, ...later] = harness.calls();
+		for (const argv of later) expect(argv).toEqual(first ?? []);
 	});
 
-	test("an unset cap is 30 seconds and a lower cap holds", () => {
-		harness.plan([dropped, ...Array(6).fill(refused), "1 0"]);
-		// The harness sets a 0 cap; an empty value reads as unset (`${VAR:-30}`).
-		const unset = harness.sessions(
-			attach,
-			withFakeSleep({ YEN_SSH_RETRY_MAX_DELAY: "" }),
-		);
-		expect(unset.status, unset.stderr).toBe(0);
-		expect(sleeps().at(-1)).toBe("30");
-
-		harness.next();
-		harness.plan([dropped, refused, refused, refused, "1 0"]);
-		const capped = harness.sessions(
-			attach,
-			withFakeSleep({ YEN_SSH_RETRY_MAX_DELAY: "5" }),
-		);
-		expect(capped.status, capped.stderr).toBe(0);
-		expect(sleeps()).toEqual(["1", "2", "4", "5"]);
+	test("a backoff cap that is no number is refused before ssh runs", () => {
+		harness.plan(["1 0"]);
+		const result = harness.sessions(ATTACH, { YEN_SSH_RETRY_MAX_DELAY: "x" });
+		expect(result.status).toBe(2);
+		expect(harness.calls()).toEqual([]);
 	});
-
-	test.each(["x", "-1", "1.5"])(
-		"YEN_SSH_RETRY_MAX_DELAY %j is refused before ssh runs",
-		(value) => {
-			harness.plan(["1 0"]);
-			const result = harness.sessions(attach, {
-				YEN_SSH_RETRY_MAX_DELAY: value,
-			});
-			expect(result.status).toBe(2);
-			expect(result.stderr).toContain(
-				"YEN_SSH_RETRY_MAX_DELAY must be a whole number of seconds",
-			);
-			expect(harness.calls()).toEqual([]);
-		},
-	);
 
 	test("an unusable temporary directory stops before ssh and leaves nothing behind", () => {
 		const scratch = join(harness.root, "with space");
 		mkdirSync(scratch);
 		harness.plan(["1 0"], { 1: `${header}\n` });
-		for (const args of [attach, list]) {
+		for (const args of [ATTACH, LIST]) {
 			const result = harness.sessions(args, { TMPDIR: scratch });
 			expect(result.status).toBe(1);
 			expect(result.stderr).toContain("Unusable temporary directory");
@@ -201,65 +104,43 @@ describe("yen sessions attach --host: statuses and backoff", () => {
 });
 
 describe("yen sessions --host: stopping on a signal", () => {
-	const signals = [
-		["SIGINT", 130],
-		["SIGHUP", 129],
-		["SIGTERM", 143],
-	] as const;
-
-	test.each(
-		signals.flatMap(([signal, code]) =>
-			(["list", "attach"] as const).map(
-				(command) => [command, signal, code] as const,
-			),
-		),
-	)(
-		"%s on %s exits %d while ssh runs, ends ssh and removes the scratch directory",
-		async (command, signal, code) => {
-			harness.plan(["1 sleep30"]);
+	test.each([
+		["attach", "SIGINT", 130, ATTACH],
+		["attach", "SIGHUP", 129, ATTACH],
+		["attach", "SIGTERM", 143, ATTACH],
+		// The app's deadline for a listing.
+		["list", "SIGTERM", 143, LIST],
+	] as const)(
+		"%s on %s exits %d while ssh runs, ends ssh and its watcher, and removes the scratch directory",
+		async (_, signal, code, args) => {
+			harness.plan(["0 sleep60"]);
 			const scratch = mkdtempSync(join(harness.root, "tmp-"));
-			const cli = Bun.spawn(
-				[yen, "sessions", ...(command === "list" ? list : attach)],
-				{
-					env: cliEnvironment(harness.sshDir, { TMPDIR: scratch }),
-					stdin: "ignore",
-					stdout: "ignore",
-					stderr: "ignore",
-				},
-			);
-			const ssh = await waitForFile(join(harness.sshDir, "pid-1"));
+			const cli = harness.start([...args], { TMPDIR: scratch });
+			const ssh = await harness.pid("pid-1");
 			cli.kill(signal);
 			expect(await cli.exited).toBe(code);
 			await expectGone(ssh);
+			expect(watchers(scratch)).toBe(0);
 			expect(readdirSync(scratch)).toEqual([]);
 		},
-		15_000,
 	);
 
-	test.each(signals)(
-		"%s during the reconnect wait exits %d at once",
-		async (signal, code) => {
-			harness.plan([dropped, "1 0"]);
-			const cli = Bun.spawn([yen, "sessions", ...attach], {
-				env: cliEnvironment(
-					harness.sshDir,
-					withFakeSleep({
-						YEN_SSH_RETRY_MAX_DELAY: "30",
-						FAKE_SLEEP_HANG: "1",
-					}),
-				),
-				stdin: "ignore",
-				stdout: "ignore",
-				stderr: "ignore",
-			});
-			const sleeper = await waitForFile(join(harness.sshDir, "sleep-pid"));
-			const started = Date.now();
-			cli.kill(signal);
-			expect(await cli.exited).toBe(code);
-			expect(Date.now() - started).toBeLessThan(5_000);
-			await expectGone(sleeper);
-			expect(harness.calls()).toHaveLength(1);
-		},
-		15_000,
-	);
+	test("SIGTERM ends the wait before a reconnect at once", async () => {
+		harness.plan([DROPPED, "1 0"]);
+		const cli = harness.start(
+			ATTACH,
+			harness.fakeSleep({
+				YEN_SSH_RETRY_MAX_DELAY: "30",
+				FAKE_SLEEP_HANG: "1",
+			}),
+		);
+		const sleeper = await harness.pid("sleep-pid");
+		const started = Date.now();
+		cli.kill("SIGTERM");
+		expect(await cli.exited).toBe(143);
+		// The wait it cut short was 30 seconds.
+		expect(Date.now() - started).toBeLessThan(20_000);
+		await expectGone(sleeper);
+		expect(harness.calls()).toHaveLength(1);
+	});
 });

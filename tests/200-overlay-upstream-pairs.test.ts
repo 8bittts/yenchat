@@ -172,20 +172,19 @@ describe("overlay_pairs_check", () => {
 		).toBe(2);
 	});
 
-	test("the [3a/5] phase runs this function and fails on its result", () => {
-		const script = readFileSync(vendorScript, "utf8");
-		expect(script).toContain(
-			'source "$REPO_ROOT/scripts/lib/overlay-upstream-pairs.sh"',
+	// tests/692 runs the whole script and stops it on a changed upstream file.
+	// No case there has a lost pair or an absent manifest.
+	test("the [3a/5] phase stops on a lost pair and on a check that did not run", () => {
+		const phase = readFileSync(vendorScript, "utf8").split(
+			'overlay_pairs_check "$OVERLAY_PAIRS" overlays ghostty ||',
+		)[1];
+		// Only lines inside the branch may stand before its exit.
+		expect(phase).toMatch(
+			/OVERLAY_LOST_COUNT" -gt 0 \]; then\n(?: {8}.*\n)*? {12}exit 1\n/,
 		);
-		const phase = script.slice(
-			script.indexOf("[3a/5] Pre-overlay structural diff (upstream"),
+		expect(phase).toMatch(
+			/OVERLAY_PAIRS_STATUS" -eq 2 \]; then\n(?: {8}.*\n)*? {8}exit 1\n/,
 		);
-		expect(phase).toContain(
-			'overlay_pairs_check "$OVERLAY_PAIRS" overlays ghostty || OVERLAY_PAIRS_STATUS=$?',
-		);
-		expect(phase).toMatch(/OVERLAY_LOST_COUNT" -gt 0 \][\s\S]*?exit 1/);
-		expect(phase).toMatch(/OVERLAY_DRIFT_COUNT" -gt 0 \][\s\S]*?exit 1/);
-		expect(phase).toMatch(/OVERLAY_PAIRS_STATUS" -eq 2 \][\s\S]*?exit 1/);
 	});
 });
 

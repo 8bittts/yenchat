@@ -14,11 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import {
-	machinePrivacyContext,
-	privacyFindings,
-	sha256,
-} from "../scripts/lib/rebuild-data";
+import { sha256 } from "../scripts/lib/rebuild-data";
 import {
 	commitPins,
 	inputFindings,
@@ -66,7 +62,7 @@ import { gitShow, mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
 // Clean-root builds and maps (_docs/16-rebuild.md → Clean-root builds and
 // maps): the audit fails each synthetic bad root for its stated reason and
 // passes a good one, a root takes only the engine archive that its commit
-// pins, and no committed file holds a private path or name.
+// pins, and no build record holds a path of a temporary folder.
 
 const temps: string[] = [];
 afterAll(() => {
@@ -421,12 +417,12 @@ describe("the build audit on synthetic roots", () => {
 			[],
 			[],
 		).scanned;
-		for (const [category, n] of Object.entries(scanned)) {
-			if (category === "module-map" || category === "generated-header")
-				continue;
-			expect({ category, n }).toEqual({ category, n: expect.any(Number) });
-			expect(n).toBeGreaterThan(0);
-		}
+		// The synthetic root holds no module map.
+		expect(
+			Object.keys(scanned).filter(
+				(category) => scanned[category as keyof typeof scanned] === 0,
+			),
+		).toEqual(["module-map"]);
 		expect(linkFindings(machos(), PATHS)).toEqual([]);
 	});
 
@@ -491,14 +487,9 @@ describe("the build audit on synthetic roots", () => {
 
 	test("a search path outside the root and the toolchain fails as search-path", () => {
 		const r = goodRoot();
-		const m = join(r.root, DESC, "manifest.json");
-		const data = JSON.parse(readFileSync(m, "utf8"));
-		data.commands.compile.args.push(`-F${join(r.other, "Frameworks")}`);
-		writeFileSync(m, JSON.stringify(data));
-		const reasons = reasonsOf(audit(r));
-		expect(reasons).toContain("search-path");
+		addArgs(r.root, [`-F${join(r.other, "Frameworks")}`]);
 		// The other root's path in the build description fails on its own too.
-		expect(reasons).toEqual(["absolute-path", "search-path"]);
+		expect(reasonsOf(audit(r))).toEqual(["absolute-path", "search-path"]);
 	});
 
 	test("each class of path argument outside the root fails as search-path", () => {
@@ -870,28 +861,23 @@ describe("host tools", () => {
 // ---------------------------------------------------------------- committed records
 
 describe("the committed records", () => {
-	test("no committed file of the slice holds a private path or name", () => {
-		const ctx = machinePrivacyContext();
-		const files = [
-			// Recursive, so the candidate root's records under `candidate/` are read too.
-			...readdirSync(join(REPO_ROOT, "rebuild/build"), {
-				recursive: true,
-				withFileTypes: true,
-			})
-				.filter((e) => e.isFile())
-				.map((e) => relative(REPO_ROOT, join(e.parentPath, e.name))),
-		];
+	// `validate.ts` and tests/190 read every file under `rebuild/` for a home
+	// path or a private name; a temporary folder of a build is this record's own.
+	test("no build record holds a path of a temporary folder", () => {
+		const records = join(REPO_ROOT, "rebuild/build");
+		const files = readdirSync(records, {
+			recursive: true,
+			withFileTypes: true,
+		})
+			.filter((e) => e.isFile())
+			.map((e) => join(e.parentPath, e.name));
 		expect(files.length).toBeGreaterThan(2);
-		for (const f of files) {
-			const text = readFileSync(join(REPO_ROOT, f), "utf8");
-			expect({ f, findings: privacyFindings(text, f, ctx) }).toEqual({
-				f,
-				findings: [],
-			});
-			expect({
-				f,
-				tmp: /\/(private\/)?tmp\/|\/var\/folders\//.test(text),
-			}).toEqual({ f, tmp: false });
-		}
+		expect(
+			files
+				.filter((f) =>
+					/\/(private\/)?tmp\/|\/var\/folders\//.test(readFileSync(f, "utf8")),
+				)
+				.map((f) => relative(records, f)),
+		).toEqual([]);
 	});
 });

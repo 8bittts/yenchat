@@ -71,17 +71,16 @@ function without(
 }
 
 describe("Ghostty feature baseline capture", () => {
-	test.each(REQUIRED_SURFACES)(
-		"surface %s has items for both apps",
-		(surface) => {
-			expect(
-				ghostty.filter((row) => row.surface === surface).length,
-			).toBeGreaterThan(0);
-			expect(
-				yen.filter((row) => row.surface === surface).length,
-			).toBeGreaterThan(0);
-		},
-	);
+	test("every surface has items for both apps", () => {
+		const empty = (rows: Row[]) =>
+			REQUIRED_SURFACES.filter(
+				(surface) => !rows.some((row) => row.surface === surface),
+			);
+		expect({ ghostty: empty(ghostty), yen: empty(yen) }).toEqual({
+			ghostty: [],
+			yen: [],
+		});
+	});
 
 	test("every Ghostty item matches YEN or has exactly one comparison row", () => {
 		expect(coverageFindings(ghostty, yen, gaps)).toEqual([]);
@@ -170,25 +169,18 @@ describe("Ghostty feature baseline opt-outs", () => {
 		expect(optOutFindings(security, JUDGMENTS)).toEqual([]);
 	});
 
-	test("an opt-out with no table row fails", () => {
-		const row = security
-			.split("\n")
-			.find((l) => l.startsWith("| Encoded Shift + Return |"));
-		expect(row).toBeDefined();
-		expect(optOutFindings(security.replace(`${row}\n`, ""), JUDGMENTS)).toEqual(
-			["opt-out Encoded Shift + Return has 0 rows in the baseline table"],
-		);
-	});
-
-	test("a table row with another disposition does not record an opt-out", () => {
-		const other = security.replace(
-			"| Encoded Shift + Return | Opted out |",
+	test("an opt-out with no table row, or with a row of another disposition, fails", () => {
+		const row = "| Encoded Shift + Return | Opted out |";
+		for (const other of [
+			"| Another feature | Opted out |",
 			"| Encoded Shift + Return | Not applicable |",
-		);
-		expect(other).not.toBe(security);
-		expect(optOutFindings(other, JUDGMENTS)).toEqual([
-			"opt-out Encoded Shift + Return has 0 rows in the baseline table",
-		]);
+		]) {
+			const edited = security.replace(row, other);
+			expect(edited).not.toBe(security);
+			expect(optOutFindings(edited, JUDGMENTS), other).toEqual([
+				"opt-out Encoded Shift + Return has 0 rows in the baseline table",
+			]);
+		}
 	});
 
 	test("an opted-out judgment that names no table row fails", () => {
@@ -201,107 +193,103 @@ describe("Ghostty feature baseline opt-outs", () => {
 	});
 });
 
-// Every committed row has its answer, so one row and its line are put back to
-// `adopt`, as they stand between the operator's answer and the port.
-const PORT = "GFB-cli.crash-report";
-const PORT_LINE = `- [ ] List the crash report action. Decision: adopt. \`${PORT}\``;
-const todos = committedTodos.replace(
-	`${BACKLOG_HEADING}\n`,
-	`${BACKLOG_HEADING}\n\n${PORT_LINE}\n`,
-);
-const answered = (decision: string) =>
-	gaps.map((row) => (row.id === PORT ? { ...row, decision } : row));
-const pendingPort = answered("adopt");
-
+// Every committed row has its answer, so one row and its line are put back as
+// they stand between the operator's answer and the port. `/update-yen` records
+// the answer in the backlog: it rewrites the item with `Decision: adopt`, or
+// removes it and adds a baseline table row. The comparison row must carry the
+// same answer, or the next run asks again about a decision already made.
 describe("Ghostty feature baseline backlog", () => {
-	test("each undecided or pending row is named by one line with its decision", () => {
-		expect(backlogFindings(committedTodos, gaps)).toEqual([]);
+	const PORT = "GFB-cli.crash-report";
+	const withLines = (...lines: string[]) =>
+		committedTodos.replace(
+			`${BACKLOG_HEADING}\n`,
+			[BACKLOG_HEADING, "", ...lines, ""].join("\n"),
+		);
+	const line = (decision: string) =>
+		`- [ ] List the crash report action. Decision: ${decision}. \`${PORT}\``;
+	const answered = (decision: string) =>
+		gaps.map((row) => (row.id === PORT ? { ...row, decision } : row));
+
+	test("the committed backlog agrees with the committed rows", () => {
 		expect(committedTodos).toContain(`\n${BACKLOG_HEADING}\n`);
-		expect(backlogFindings(todos, pendingPort)).toEqual([]);
+		expect(backlogFindings(committedTodos, gaps)).toEqual([]);
 	});
 
-	test("a missing backlog line fails for the rows it named", () => {
-		expect(backlogFindings(committedTodos, pendingPort)).toEqual([
-			`adopt row ${PORT} is named by 0 backlog lines`,
-		]);
-	});
-
-	test("a backlog line naming a row that does not exist fails", () => {
-		const extra =
-			"- [ ] Invented feature; recommend adopt. Decision: open. `GFB-config.not-a-real-key`";
-		expect(
-			backlogFindings(
-				todos.replace(PORT_LINE, `${PORT_LINE}\n${extra}`),
-				pendingPort,
-			),
-		).toEqual([
-			"backlog names GFB-config.not-a-real-key, which is not an open comparison row",
-		]);
-	});
-});
-
-// `/update-yen` records the operator's answer in the backlog: it rewrites the
-// item with `Decision: adopt`, or removes it and adds a baseline table row. The
-// comparison row must carry the same answer, or the next run asks again about a
-// decision already made.
-describe("Ghostty feature baseline answers", () => {
-	const openLine = todos.replace(
-		PORT_LINE,
-		PORT_LINE.replace("Decision: adopt", "Decision: open"),
-	);
-
-	test("an open row with its open line stands", () => {
-		expect(openLine).not.toBe(todos);
-		expect(backlogFindings(openLine, answered("open"))).toEqual([]);
-	});
-
-	test("an adopt answer written only in the backlog fails until the row says adopt", () => {
-		expect(backlogFindings(todos, answered("open"))).toEqual([
-			`backlog names ${PORT}, which is not an adopt comparison row`,
-			`open row ${PORT} is named by 0 backlog lines`,
-		]);
-	});
-
-	test("an opted-out row needs no backlog line, and a line that still names it fails", () => {
-		expect(backlogFindings(committedTodos, answered("opted-out"))).toEqual([]);
-		expect(backlogFindings(openLine, answered("opted-out"))).toEqual([
-			`backlog names ${PORT}, which is not an open comparison row`,
-		]);
-	});
-
-	test("an opt-out written only in the backlog fails until the row says opted-out", () => {
-		expect(backlogFindings(committedTodos, answered("open"))).toEqual([
-			`open row ${PORT} is named by 0 backlog lines`,
-		]);
+	test.each<[string, string[], string, string[]]>([
+		["a pending port with its line stands", [line("adopt")], "adopt", []],
+		["an open row with its open line stands", [line("open")], "open", []],
+		["an opted-out row needs no line", [], "opted-out", []],
+		[
+			"a family line names each pending row of its surface",
+			["- [ ] List the actions. Decision: adopt. `GFB-cli.*`"],
+			"adopt",
+			[],
+		],
+		[
+			"a family line of a surface with no pending row",
+			[line("adopt"), "- [ ] Add the menus. Decision: adopt. `GFB-menu.*`"],
+			"adopt",
+			["backlog names GFB-menu.*, which is not an adopt comparison row"],
+		],
+		[
+			"a pending port with no line",
+			[],
+			"adopt",
+			[`adopt row ${PORT} is named by 0 backlog lines`],
+		],
+		[
+			"an open row with no line, as when only the backlog records an opt-out",
+			[],
+			"open",
+			[`open row ${PORT} is named by 0 backlog lines`],
+		],
+		[
+			"a line that names no row",
+			[
+				line("adopt"),
+				"- [ ] Invented feature; recommend adopt. Decision: open. `GFB-config.not-a-real-key`",
+			],
+			"adopt",
+			[
+				"backlog names GFB-config.not-a-real-key, which is not an open comparison row",
+			],
+		],
+		[
+			"an adopt answer written only in the backlog",
+			[line("adopt")],
+			"open",
+			[
+				`backlog names ${PORT}, which is not an adopt comparison row`,
+				`open row ${PORT} is named by 0 backlog lines`,
+			],
+		],
+		[
+			"a line that still names an opted-out row",
+			[line("open")],
+			"opted-out",
+			[`backlog names ${PORT}, which is not an open comparison row`],
+		],
+	])("%s", (_name, lines, decision, findings) => {
+		expect(backlogFindings(withLines(...lines), answered(decision))).toEqual(
+			findings,
+		);
 	});
 });
 
 describe("Ghostty feature baseline negative controls", () => {
-	test("removing one keybind action from the YEN list is reported", () => {
-		const { rows, removed } = without(
-			yen,
-			(row) =>
-				row.surface === "keybind-action" && row.name === "toggle_split_zoom",
-		);
-		const findings = coverageFindings(ghostty, rows, gaps);
-		expect(
-			findings.some((f) =>
-				f.startsWith(`keybind-action ${removed.name}: YEN lacks it`),
-			),
-		).toBe(true);
-	});
-
-	test("removing one config key from the YEN list is reported", () => {
-		const { rows, removed } = without(
-			yen,
-			(row) => row.surface === "config" && row.name === "font-size",
-		);
-		const findings = coverageFindings(ghostty, rows, gaps);
-		expect(
-			findings.some((f) =>
-				f.startsWith(`config ${removed.name}: YEN lacks it`),
-			),
-		).toBe(true);
+	test("removing one keybind action or config key from the YEN list is reported", () => {
+		for (const [surface, name] of [
+			["keybind-action", "toggle_split_zoom"],
+			["config", "font-size"],
+		] as const) {
+			const { rows } = without(
+				yen,
+				(row) => row.surface === surface && row.name === name,
+			);
+			expect(coverageFindings(ghostty, rows, gaps)).toContainEqual(
+				expect.stringContaining(`${surface} ${name}: YEN lacks it`),
+			);
+		}
 	});
 
 	test("removing one comparison row is reported", () => {

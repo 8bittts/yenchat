@@ -119,24 +119,20 @@ describe("proxy on blog.yen.chat", () => {
 		}
 	});
 
-	test("renders an issue from /blog/<friday> with a page CSP", () => {
-		const response = proxy(request("https://blog.yen.chat/2026-03-06"));
-		expect(response.headers.get("x-middleware-rewrite")).toBe(
-			"https://blog.yen.chat/blog/2026-03-06",
-		);
-		expect(response.headers.get("content-security-policy")).toContain(
-			"script-src 'self'",
-		);
-	});
-
-	test("rewrites the feed without a page CSP and sends site pages to yen.chat", () => {
-		const feed = proxy(request("https://blog.yen.chat/feed"));
-		expect(feed.headers.get("x-middleware-rewrite")).toBe(
-			"https://blog.yen.chat/blog/feed",
-		);
-		const docs = proxy(request("https://blog.yen.chat/docs"));
-		expect(docs.status).toBe(308);
-		expect(docs.headers.get("location")).toBe("https://yen.chat/docs");
+	test("renders an issue and the release notes from /blog with a page CSP, and the feed without one", () => {
+		for (const [path, script] of [
+			["/2026-03-06", "script-src 'self'"],
+			["/releases", "script-src 'self'"],
+			["/feed", null],
+		] as const) {
+			const { headers } = proxy(request(`https://blog.yen.chat${path}`));
+			expect(headers.get("x-middleware-rewrite")).toBe(
+				`https://blog.yen.chat/blog${path}`,
+			);
+			const policy = headers.get("content-security-policy");
+			if (script) expect(policy, path).toContain(script);
+			else expect(policy ?? "", path).not.toContain("script-src 'self'");
+		}
 	});
 
 	test("answers router fetches of site links without a cross-origin redirect", () => {
@@ -161,16 +157,6 @@ describe("proxy on blog.yen.chat", () => {
 		expect(response.status).toBe(308);
 		expect(response.headers.get("location")).toBe(
 			"https://blog.yen.chat/skills",
-		);
-	});
-
-	test("renders the release notes from /blog/releases with a page CSP", () => {
-		const response = proxy(request("https://blog.yen.chat/releases"));
-		expect(response.headers.get("x-middleware-rewrite")).toBe(
-			"https://blog.yen.chat/blog/releases",
-		);
-		expect(response.headers.get("content-security-policy")).toContain(
-			"script-src 'self'",
 		);
 	});
 

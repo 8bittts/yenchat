@@ -8,9 +8,9 @@
 # connected=1 runs the LocalCommand option the way ssh does after it
 # authenticates; connected=0 is a connection that never succeeded.
 # status=exec runs the remote command with $FAKE_SSH_LOGIN_SHELL -c, as the
-# peer's login shell would, and exits with its status; $FAKE_SSH_REMOTE_YEN_LIB
-# stands for a YEN_LIB the peer's shell startup files export, and each
-# NAME=VALUE line of $FAKE_SSH_REMOTE_EXPORTS for any other exported variable.
+# peer's login shell would, and exits with its status; each NAME=VALUE line of
+# $FAKE_SSH_REMOTE_EXPORTS stands for a variable that the peer's shell startup
+# files export.
 # status=exec-login does the same through a parent named /usr/bin/login that
 # exits 0 whatever the command's status was, as Tailscale SSH on a macOS peer
 # does: its incubator runs commands under macOS login, which waits for the
@@ -96,7 +96,6 @@ if [[ "$status" == sleep* ]]; then
     exec /bin/sleep "${status#sleep}"
 fi
 if [[ "$status" == exec || "$status" == exec-login ]]; then
-    [[ -z "${FAKE_SSH_REMOTE_YEN_LIB:-}" ]] || export YEN_LIB="$FAKE_SSH_REMOTE_YEN_LIB"
     while IFS= read -r assignment; do
         [[ -n "$assignment" ]] && export "${assignment?}"
     done <<< "${FAKE_SSH_REMOTE_EXPORTS:-}"
