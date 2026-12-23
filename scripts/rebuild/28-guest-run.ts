@@ -413,7 +413,7 @@ export function pullScratch(
 export function screenshot(target: string, clone: string): Buffer | null {
 	const shot = sshBytes(
 		target,
-		`d=$(mktemp -d) && ${LIMACTL} screenshot ${clone} -o "$d/s.png" > /dev/null && cat "$d/s.png" && /bin/rm "$d/s.png" && rmdir "$d"`,
+		`d=$(mktemp -d) || exit 1; ${LIMACTL} screenshot ${clone} -o "$d/s.png" > /dev/null && cat "$d/s.png"; r=$?; /bin/rm -f "$d/s.png"; rmdir "$d"; exit $r`,
 		undefined,
 		120,
 	);
