@@ -13,9 +13,14 @@ class TransparentTitlebarTerminalWindow: TerminalWindow {
     private var tabGroupWindowsObservation: NSKeyValueObservation?
     private var tabBarVisibleObservation: NSKeyValueObservation?
 
+    /// KVO observation that keeps AppKit's titlebar background hidden.
+    private weak var observedTitlebarBackground: NSView?
+    private var titlebarBackgroundObservation: NSKeyValueObservation?
+
     deinit {
         tabGroupWindowsObservation?.invalidate()
         tabBarVisibleObservation?.invalidate()
+        titlebarBackgroundObservation?.invalidate()
     }
 
     // MARK: NSWindow
@@ -86,13 +91,26 @@ class TransparentTitlebarTerminalWindow: TerminalWindow {
 
         // In all cases, we have to hide the background view since this has multiple subviews
         // that force a background color.
-        titlebarBackgroundView?.isHidden = true
+        hideTitlebarBackground()
 
         // Add some delay to cover the cases where:
         // 1. AppKit resets the style after exiting fullscreen
         // 2. AppKit resets the style after adding a new tab
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
             self?.reduceTabBarBackgroundGoldenGate()
+        }
+    }
+
+    private func hideTitlebarBackground() {
+        guard let background = titlebarBackgroundView else { return }
+        background.isHidden = true
+        guard background !== observedTitlebarBackground else { return }
+        observedTitlebarBackground = background
+
+        // AppKit shows it again in the layout after an accessory joins an open window, and
+        // its line at the titlebar's lower edge with it.
+        titlebarBackgroundObservation = background.observe(\.isHidden) { background, _ in
+            if !background.isHidden { background.isHidden = true }
         }
     }
 

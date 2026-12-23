@@ -365,6 +365,7 @@ struct WorkspaceTabPillTests {
             }
             #expect(window.titlebarAccessoryViewControllers.count == accessories)
             #expect(background.isHidden, "\(width)")
+            #expect(background.layer?.isHidden == true, "\(width)")
         }
     }
 

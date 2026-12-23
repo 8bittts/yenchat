@@ -20,9 +20,9 @@ struct TerminalCommandPaletteSearchTests {
             descriptor(id: "a:none", title: "Four", subtitle: "Nothing here", searchTags: ["other"]),
         ]
 
-        // An exact match ranks above a prefix match, and a prefix match above a
-        // contained match; equal scores order by title.
-        #expect(matches("  Verify ", actions) == ["a:tag", "a:subtitle", "a:title", "a:description"])
+        // An exact match of a text or a word of the title ranks above a prefix match, and a
+        // prefix match above a contained match; of equal scores the title's comes first.
+        #expect(matches("  Verify ", actions) == ["a:title", "a:tag", "a:subtitle", "a:description"])
     }
 
     /// Return runs the first row, so a row that shows the typed word comes before one

@@ -40,7 +40,7 @@ extension TerminalCommandPaletteView {
                 title: deepLink.title,
                 description: deepLink.description,
                 leadingIcon: deepLink.leadingIcon,
-                searchTags: ["settings"] + deepLink.title.lowercased().split(separator: " ").map(String.init)
+                searchTags: ["settings"]
             ) {
                 Self.openSettingsDeepLink(deepLink)
             }
@@ -287,7 +287,7 @@ extension TerminalCommandPaletteView {
                 // ObjectIdentifier tie-break is unused. The old AnySortKey(index)
                 // cannot be expressed after upstream 5c952ac/#13872.
                 sortKey: nil,
-                searchTags: ["layout", "split", "workspace"] + layout.displayName.lowercased().split(separator: " ").map(String.init)
+                searchTags: ["split", "workspace"]
             ) {
                 guard let activeTerminalController else { return }
                 SettingsController.shared.applyLayout(layout, controller: activeTerminalController)

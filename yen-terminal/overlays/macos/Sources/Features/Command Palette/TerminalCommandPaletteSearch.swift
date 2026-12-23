@@ -5,21 +5,25 @@ import Foundation
 enum TerminalCommandPaletteSearchEngine {
     typealias Action = TerminalCommandPaletteView.PaletteActionDescriptor
 
-    /// The actions that match a lowercased query, best first.
+    /// The actions that match a lowercased query, best first. Of two that match as well,
+    /// the one that shows the query in its title comes first.
     static func matches(query: String, actions: [Action]) -> [Action] {
         actions
-            .map { (action: $0, score: score(query: query, action: $0)) }
+            .map { (action: $0, score: score(query: query, action: $0), shown: $0.title.lowercased().contains(query)) }
             .filter { $0.score > 0 }
             .sorted { lhs, rhs in
                 if lhs.score != rhs.score { return lhs.score > rhs.score }
+                if lhs.shown != rhs.shown { return lhs.shown }
                 return sortKey(lhs.action) < sortKey(rhs.action)
             }
             .map(\.action)
     }
 
     /// An exact match in any text beats a prefix, and a prefix beats a contained match.
+    /// Each word of the title is such a text, as the hidden search words are.
     private static func score(query: String, action: Action) -> Int {
-        let texts = [action.title, action.subtitle, action.description].compactMap { $0 } + action.searchTags
+        let titleWords = action.title.components(separatedBy: .alphanumerics.inverted)
+        let texts = [action.title, action.subtitle, action.description].compactMap { $0 } + titleWords + action.searchTags
         return texts.map { text in
             let text = text.lowercased()
             if text == query { return 3 }

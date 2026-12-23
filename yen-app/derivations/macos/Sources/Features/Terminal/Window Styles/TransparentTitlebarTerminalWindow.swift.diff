@@ -3,7 +3,14 @@
 @@ -9 +9 @@
 -    private var lastSurfaceConfig: Ghostty.SurfaceView.DerivedConfig?
 +    private var lastSurfaceConfig: YEN.SurfaceView.DerivedConfig?
-@@ -47,12 +46,0 @@
+@@ -15,0 +16,4 @@
++    /// KVO observation that keeps AppKit's titlebar background hidden.
++    private weak var observedTitlebarBackground: NSView?
++    private var titlebarBackgroundObservation: NSKeyValueObservation?
++
+@@ -18,0 +23 @@
++        titlebarBackgroundObservation?.invalidate()
+@@ -47,12 +51,0 @@
 -    override func update() {
 -        super.update()
 -
@@ -16,21 +23,24 @@
 -        }
 -    }
 -
-@@ -61 +49 @@
+@@ -61 +54 @@
 -    override func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
 +    override func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
-@@ -75,5 +63 @@
+@@ -75,5 +68 @@
 -        if #available(macOS 26.0, *) {
 -            syncAppearanceTahoe(surfaceConfig)
 -        } else {
 -            syncAppearanceVentura(surfaceConfig)
 -        }
 +        syncTitlebarBackground()
-@@ -82,2 +66 @@
+@@ -82,2 +71 @@
 -    @available(macOS 26.0, *)
 -    private func syncAppearanceTahoe(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
 +    private func syncTitlebarBackground() {
-@@ -108,7 +91,5 @@
+@@ -106 +94 @@
+-        titlebarBackgroundView?.isHidden = true
++        hideTitlebarBackground()
+@@ -108,7 +96,5 @@
 -        if #available(macOS 27.0, *) {
 -            // Add some delay to cover the cases where:
 -            // 1. AppKit resets the style after exiting fullscreen
@@ -43,13 +53,18 @@
 +        // 2. AppKit resets the style after adding a new tab
 +        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
 +            self?.reduceTabBarBackgroundGoldenGate()
-@@ -116 +96,0 @@
+@@ -116 +101,0 @@
 -
-@@ -119,16 +98,0 @@
+@@ -119,3 +104,5 @@
 -    @available(macOS 13.0, *)
 -    private func syncAppearanceVentura(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
 -        guard let titlebarContainer else { return }
--
++    private func hideTitlebarBackground() {
++        guard let background = titlebarBackgroundView else { return }
++        background.isHidden = true
++        guard background !== observedTitlebarBackground else { return }
++        observedTitlebarBackground = background
+@@ -123,9 +110,5 @@
 -        // Setup the titlebar background color to match ours
 -        titlebarContainer.wantsLayer = true
 -        titlebarContainer.layer?.backgroundColor = preferredBackgroundColor?.cgColor
@@ -59,10 +74,14 @@
 -
 -        // Necessary to not draw the border around the title
 -        titlebarAppearsTransparent = true
--    }
--
++        // AppKit shows it again in the layout after an accessory joins an open window, and
++        // its line at the titlebar's lower edge with it.
++        titlebarBackgroundObservation = background.observe(\.isHidden) { background, _ in
++            if !background.isHidden { background.isHidden = true }
++        }
+@@ -134 +116,0 @@
 -    @available(macOS 27.0, *)
-@@ -218,24 +181,0 @@
+@@ -218,24 +199,0 @@
 -
 -    // MARK: macOS 13 to 15
 -

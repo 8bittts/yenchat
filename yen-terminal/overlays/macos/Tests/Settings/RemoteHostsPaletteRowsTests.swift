@@ -264,9 +264,9 @@ struct RemoteHostsPaletteRowsTests {
         #expect(ids.filter { $0.hasPrefix("hosts:") } == hosts.map(\.id))
         // Every other row ranks where it would without any Hosts row.
         #expect(ids.filter { !$0.hasPrefix("hosts:") } == ranked(others))
-        // And relative to the Hosts block it stays where its title puts it.
-        #expect(ids.first == "a")
-        #expect(ids.last == "z")
-        #expect(ids.firstIndex(of: "h")! < ids.firstIndex(where: { $0.hasPrefix("hosts:") })!)
+        // A row that shows the word stands where its title puts it, beside the Hosts block.
+        #expect(ids.first == "h")
+        // The rows that only carry it as a hidden word follow.
+        #expect(ids.suffix(2) == ["a", "z"])
     }
 }
