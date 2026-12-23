@@ -105,10 +105,11 @@ enum DemoWallpapers {
         return .video(URL(filePath: "/demo.gif"))
     }
 }
-enum PhotosShuffleFailure: Equatable { case accessDenied; var message: String { "" } }
+enum PhotosFailure: Equatable { case accessDenied; var message: String { "" } }
+enum PhotosOutcome { case video(URL); case failed(PhotosFailure) }
 enum PhotosService {
-    enum Outcome { case video(URL); case failed(PhotosShuffleFailure) }
-    static func shuffle() async -> Outcome { .failed(.accessDenied) }
+    static func shuffle() async -> PhotosOutcome { .failed(.accessDenied) }
+    static func copy(_ pick: NSItemProvider) async -> PhotosOutcome { .failed(.accessDenied) }
 }
 enum WallpaperPresentation { static func announce(_ message: String) {} }
 
@@ -343,9 +344,9 @@ describe("one wallpaper for all desktops", () => {
 });
 
 describe("a video that could not play", () => {
-	test("plays when the same file is chosen again", () => {
+	test("leaves the desktop picture in view and plays when the same file is chosen again", () => {
 		expect(run("picked-again")).toEqual([
-			"without the drive: playing=0 panels=2 issue=true",
+			"without the drive: playing=0 panels=0 issue=true",
 			"picked again with the drive: playing=2 panels=2 issue=false",
 			"still the same players true",
 		]);

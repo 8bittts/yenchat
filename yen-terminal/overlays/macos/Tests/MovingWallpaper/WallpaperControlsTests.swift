@@ -26,6 +26,45 @@ struct WallpaperControlsTests {
 
     // MARK: - Demo
 
+    @Test func aPickedVideoIsCopiedAndAFailedCopyGivesItsReason() async throws {
+        let movie = Data("frames".utf8)
+        let source = try fixture.folder.file("clip.mov", movie)
+        let caches = fixture.folder.url.appendingPathComponent("picked")
+        let pick = try #require(NSItemProvider(contentsOf: source))
+
+        guard case .video(let copy) = await PhotosService.copy(pick, to: caches) else {
+            Issue.record("the video was not copied")
+            return
+        }
+        #expect(copy.deletingLastPathComponent().path == caches.path)
+        #expect(copy.pathExtension == "mov")
+        #expect(try Data(contentsOf: copy) == movie)
+
+        #expect(await PhotosService.copy(NSItemProvider(), to: caches) == .failed(.exportFailed))
+    }
+
+    /// The Settings row names the copy while it runs and the failure after it.
+    @Test func aPickShowsItsProgressAndANewerChoiceWins() async throws {
+        let manager = WallpaperManager(persistenceStore: fixture.store)
+        defer { manager.tearDown() }
+        var shown: [WallpaperActivity?] = []
+        manager.onChange = { shown.append(manager.controlsState.activity) }
+
+        manager.setPhotosPick(NSItemProvider(), on: nil)
+        let deadline = Date().addingTimeInterval(10)
+        while manager.controlsState.issue == nil, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(shown.contains(.copyingVideo))
+        #expect(manager.controlsState.issue == .photos(.exportFailed))
+        #expect(manager.controlsState.activity == nil)
+
+        let late = try #require(NSItemProvider(contentsOf: fixture.otherWallpaper))
+        manager.setPhotosPick(late, on: nil)
+        manager.setWallpaper(url: fixture.wallpaper)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(manager.controlsState.fileName == fixture.wallpaper.lastPathComponent)
+        #expect(manager.controlsState.issue == nil)
+    }
+
     @Test func demoPicksEveryOtherClipAndNeverTheSameAgain() {
         var generator = SystemRandomNumberGenerator()
         for current in DemoWallpapers.fileNames {
