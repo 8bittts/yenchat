@@ -77,6 +77,7 @@ struct FakeApp {
 }
 var NSApp = FakeApp()
 
+func isRunningUnderXCTest() -> Bool { false }
 enum YEN {
     struct SurfaceConfiguration {
         var environmentVariables: [String: String] = [:]

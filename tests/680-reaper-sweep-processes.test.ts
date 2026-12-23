@@ -35,6 +35,7 @@ const servers: Server[] = [];
 const DRIVER = `
 import AppKit
 
+func isRunningUnderXCTest() -> Bool { false }
 enum YEN {
     struct SurfaceConfiguration {
         var environmentVariables: [String: String] = [:]
