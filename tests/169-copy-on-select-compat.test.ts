@@ -71,28 +71,17 @@ describe("copy-on-select compatibility gate", () => {
 		});
 	});
 
-	test("fails on upstream's mapping of true to the selection pasteboard", () => {
-		withStandInBinary(
-			engineBody({ true: "primary", false: "none" }),
-			(binary) => {
-				const result = runCheck(binary);
-				expect(result.status).toBe(1);
-				expect(result.stdout).toBe(
-					"copy-on-select = true resolved to 'primary', expected 'both'",
-				);
-			},
-		);
-	});
-
-	test("fails when true resolves to the system clipboard alone", () => {
-		withStandInBinary(
-			engineBody({ true: "clipboard", false: "none" }),
-			(binary) => {
-				const result = runCheck(binary);
-				expect(result.status).toBe(1);
-				expect(result.stdout).toContain("resolved to 'clipboard'");
-			},
-		);
+	test("fails on upstream's mapping of true to the selection pasteboard, and on the system clipboard alone", () => {
+		for (const resolved of ["primary", "clipboard"])
+			withStandInBinary(
+				engineBody({ true: resolved, false: "none" }),
+				(binary) => {
+					expect(runCheck(binary)).toEqual({
+						status: 1,
+						stdout: `copy-on-select = true resolved to '${resolved}', expected 'both'`,
+					});
+				},
+			);
 	});
 
 	test("fails closed when the binary ignores the temporary config", () => {
