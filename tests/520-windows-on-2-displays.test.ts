@@ -284,6 +284,7 @@ spaces.test(
 _ = NSApplication.shared
 func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, times: Int = 1, shared: Bool = false, _ change: () -> Void) {
     activeSpace = 1
+    NSScreen.screens = [laptop, desk]
     shownSpace = [own: 1, other: 716]
     allSpaces = [own: [1, 2, 3], other: [716, 722]]
     if shared { (shownSpace, allSpaces) = (["Main": 1], ["Main": [1, 2, 3]]) }
@@ -297,9 +298,11 @@ func loseKey(_ name: String, _ behavior: QuickTerminalSpaceBehavior = .move, tim
     }
     print(name, controller.visible ? "open" : "closed", shown)
 }
-func go(_ display: String, to space: Int) { (activeSpace, shownSpace[display]) = (space, space) }
+/// The display with the keyboard is the main one, so a move there changes it.
+func use(_ display: String) { NSScreen.screens = display == other ? [desk, laptop] : [laptop, desk] }
+func go(_ display: String, to space: Int) { use(display); (activeSpace, shownSpace[display]) = (space, space) }
 loseKey("click-on-the-same-display") {}
-loseKey("click-on-the-other-display") { activeSpace = 716 }
+loseKey("click-on-the-other-display") { use(other); activeSpace = 716 }
 loseKey("the-other-display-changed-space") { go(other, to: 722) }
 loseKey("its-display-changed-space") { go(own, to: 3) }
 loseKey("then-a-click-there", times: 2) { go(own, to: 3) }
