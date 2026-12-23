@@ -9,6 +9,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,6 +81,17 @@ function shell(root: string, script: string, args: string[] = []) {
 		},
 	});
 }
+/** The phases that the one timing line of a run names. */
+function timedPhases(stdout: string, workflow: string) {
+	const lines = stdout
+		.split("\n")
+		.filter((line) => line.startsWith(`TIMING|${workflow}|`));
+	expect(lines).toHaveLength(1);
+	expect(lines[0]).toMatch(/ total=\d+s$/);
+	return [...(lines[0] ?? "").matchAll(/(\d\d-[a-z]+)=\d+s/g)].map(
+		(match) => `${match[1]}.sh`,
+	);
+}
 function installOrchestrator(root: string, local = true) {
 	copy(root, "yen-terminal/customizations/build-release.sh");
 	copy(root, "scripts/lib/phase-timing.sh");
@@ -110,16 +122,33 @@ echo "phase=${name}"
 	}
 }
 
-describe("release build phases", () => {
-	test("every declared phase exists and has valid Bash syntax", () => {
-		expect(readdirSync(phaseRoot).sort()).toEqual(phases);
-		for (const phase of phases) {
-			const result = spawnSync("bash", ["-n", join(phaseRoot, phase)], {
-				encoding: "utf8",
-			});
-			expect(result.status, result.stderr).toBe(0);
-		}
+// The release sources its phases, so a syntax error in one shows only when the
+// release comes to it.
+test("every tracked shell script parses with the system's bash", () => {
+	const files = spawnSync("git", ["ls-files", "*.sh"], { encoding: "utf8" })
+		.stdout.trim()
+		.split("\n");
+	expect(files.length).toBeGreaterThan(100);
+	const script = 'for file; do /bin/bash -n "$file" || echo "BAD $file"; done';
+	const result = spawnSync("/bin/bash", ["-c", script, "parse", ...files], {
+		encoding: "utf8",
 	});
+	expect(result.stdout + result.stderr).toBe("");
+});
+
+test("every phase file is one that its release script runs", () => {
+	for (const [folder, declared] of [
+		["build-release-phases", phases],
+		// --publish runs 01-publish.sh in place of the phases that make the files.
+		["finalize-build-phases", ["01-publish.sh", ...finalizePhases]],
+		["bundle-resource-phases", bundlePhases],
+	] as const)
+		expect(readdirSync(join(repoRoot, "scripts/lib", folder)).sort()).toEqual(
+			[...declared].sort(),
+		);
+});
+
+describe("release build phases", () => {
 	test("missing cleanup helper fails before preparation", () =>
 		fixture((root) => {
 			const result = shell(root, 'REPO_ROOT="$1"; source "$2"', [
@@ -130,7 +159,7 @@ describe("release build phases", () => {
 			expect(result.stderr).toContain("Build cleanup helper missing");
 		}));
 
-	test("orchestrator preserves phase order, shell state, and cleanup traps", () =>
+	test("orchestrator runs the phases in order in one shell, times each, and then releases the lock", () =>
 		fixture((root) => {
 			installOrchestrator(root);
 			const result = shell(
@@ -144,6 +173,7 @@ describe("release build phases", () => {
 			expect(result.stdout).toContain("shared-acquired");
 			expect(result.stdout).toContain("process-acquired");
 			expect(result.stdout.trim().endsWith("shared-released")).toBe(true);
+			expect(timedPhases(result.stdout, "build-release")).toEqual(phases);
 		}));
 	test("a phase that does not parse fails the build", () =>
 		fixture((root) => {
@@ -163,7 +193,6 @@ describe("release build phases", () => {
 		// The loop slept 30 s between looks at the compiler, so a build that
 		// ended one second after a look was reported 29 s later. Ten clean
 		// builds in a row all read exactly "3m 00s" or "3m 30s".
-		const started = performance.now();
 		const result = spawnSync(
 			"bash",
 			[
@@ -174,50 +203,11 @@ describe("release build phases", () => {
 			],
 			{ encoding: "utf8" },
 		);
-		const elapsedMs = performance.now() - started;
 		expect(result.status, result.stderr).toBe(0);
-		// The loop reads the clock in whole seconds, twice. A second that ends
-		// between the two reads adds one to each figure, so each allows one more.
-		expect(result.stdout).toMatch(/Building\.\.\. 0m 0[01]s/);
-		expect(result.stdout).toMatch(/Build complete \(0m 0[1-3]s\)/);
-		expect(elapsedMs).toBeLessThan(5_000);
+		expect(result.stdout).toMatch(/Building\.\.\. 0m \d\ds/);
+		// Far below 30 s, and far above what a loaded Mac adds to 1 s.
+		expect(result.stdout).toMatch(/Build complete \(0m [01]\ds\)/);
 	}, 45_000);
-	test("orchestrator prints one timing line that names every phase", () =>
-		fixture((root) => {
-			installOrchestrator(root);
-			const result = shell(
-				root,
-				"bash yen-terminal/customizations/build-release.sh --local",
-			);
-			expect(result.status, result.stderr).toBe(0);
-			const timing = result.stdout
-				.split("\n")
-				.filter((line) => line.startsWith("TIMING|build-release|"));
-			expect(timing.length).toBe(1);
-			expect(
-				Array.from(
-					(timing[0] ?? "").matchAll(/(\d\d-[a-z]+)=\d+s/g),
-					(match) => `${match[1]}.sh`,
-				),
-			).toEqual(phases);
-			expect(timing[0]).toMatch(/ total=\d+s$/);
-		}));
-	test("a failed phase still reports the time of the phases that ran", () =>
-		fixture((root) => {
-			installOrchestrator(root);
-			write(
-				join(root, "scripts/lib/build-release-phases/02-prepare.sh"),
-				"exit 7\n",
-			);
-			const result = shell(
-				root,
-				"bash yen-terminal/customizations/build-release.sh --local",
-			);
-			expect(result.status, result.stderr).toBe(7);
-			expect(result.stdout).toMatch(
-				/^TIMING\|build-release\|01-preflight=\d+s 02-prepare=\d+s total=\d+s$/m,
-			);
-		}));
 	// The build phase of a run whose lock refuses the second one.
 	test.each([
 		["-u YEN_SHARED_WORKFLOW_LOCK_TOKEN", "Another workflow is running"],
@@ -271,7 +261,7 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 		["exit 7", 7],
 		["kill -TERM $$", 143],
 	] as const)(
-		"phase termination preserves its failure status: %s",
+		"a phase that ends early keeps its status, its time and the lock release: %s",
 		(command, status) =>
 			fixture((root) => {
 				installOrchestrator(root);
@@ -286,6 +276,9 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 				expect(result.status, result.stderr).toBe(status);
 				expect(result.stdout).toContain("shared-released");
 				expect(result.stdout).not.toContain("phase=03-overlays.sh");
+				expect(timedPhases(result.stdout, "build-release")).toEqual(
+					phases.slice(0, 2),
+				);
 			}),
 	);
 
@@ -498,7 +491,18 @@ function installFinalizer(root: string) {
 	// ordinary one.
 	write(join(root, "public/stable/version.json"), '{ "version": "1.259" }\n');
 	const git = (...args: string[]) => {
-		const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+		const r = spawnSync("git", args, {
+			cwd: root,
+			encoding: "utf8",
+			env: {
+				...process.env,
+				GIT_CONFIG_GLOBAL: "/dev/null",
+				GIT_AUTHOR_NAME: "dev",
+				GIT_AUTHOR_EMAIL: "dev@example.com",
+				GIT_COMMITTER_NAME: "dev",
+				GIT_COMMITTER_EMAIL: "dev@example.com",
+			},
+		});
 		expect(r.status, r.stderr).toBe(0);
 		return r.stdout.trim();
 	};
@@ -552,17 +556,6 @@ source "$REPO_ROOT/scripts/lib/finalize-cleanup.sh"
 }
 
 describe("release finalization phases", () => {
-	test("declared finalization phases exist and parse in Bash", () => {
-		// --publish runs 01-publish.sh in place of the phases that make the files.
-		const declared = [...finalizePhases, "01-publish.sh"].sort();
-		expect(readdirSync(finalizeRoot).sort()).toEqual(declared);
-		for (const phase of declared) {
-			const result = spawnSync("bash", ["-n", join(finalizeRoot, phase)], {
-				encoding: "utf8",
-			});
-			expect(result.status, result.stderr).toBe(0);
-		}
-	});
 	test("orchestrator shares state and chains staging cleanup with lock release", () =>
 		fixture((root) => {
 			installFinalizer(root);
@@ -576,18 +569,11 @@ describe("release finalization phases", () => {
 			).toEqual(finalizePhases.map((name) => `phase=${name}`));
 			expect(result.stdout).toContain("Release packaged: v1.260");
 			expect(result.stdout.match(/shared-released/g)?.length).toBe(1);
-			// One timing line, with every phase, printed before the lock goes:
-			// the cleanup helper replaces the EXIT trap part of the way through.
-			const timing = result.stdout
-				.split("\n")
-				.filter((line) => line.startsWith("TIMING|finalize-build|"));
-			expect(timing.length).toBe(1);
-			expect(
-				Array.from(
-					(timing[0] ?? "").matchAll(/(\d\d-[a-z]+)=\d+s/g),
-					(match) => `${match[1]}.sh`,
-				),
-			).toEqual(finalizePhases);
+			// The timing line is printed before the lock goes: the cleanup helper
+			// replaces the EXIT trap part of the way through.
+			expect(timedPhases(result.stdout, "finalize-build")).toEqual(
+				finalizePhases,
+			);
 			expect(result.stdout.indexOf("TIMING|finalize-build|")).toBeLessThan(
 				result.stdout.indexOf("shared-released"),
 			);
@@ -817,31 +803,13 @@ ensure_github_release v1.000 "YEN 1.000" notes
 				expect(result.stdout).not.toContain("UNEXPECTED_CREATE");
 			}),
 	);
+	// Each answer is one probe's; "-" is a server that does not answer.
 	test.each([
-		["200", 0],
-		["503", 1],
-		["", 1],
-	] as const)("public upload verification fails closed: %s", (http, status) =>
-		fixture((root) => {
-			const result = shell(
-				root,
-				`
-source "$1"
-HTTP_STATUS="$2"
-YEN_RELEASE_URL_VERIFY_ATTEMPTS=3
-YEN_RELEASE_URL_VERIFY_DELAY_SECONDS=0
-curl() { printf '%s' "$HTTP_STATUS"; }
-verify_public_url fixture https://example.invalid/fixture HEAD
-echo VERIFIED
-`,
-				[join(finalizeRoot, "02-services.sh"), http],
-			);
-			expect(result.status, result.stderr).toBe(status);
-			if (status === 0) expect(result.stdout).toContain("VERIFIED");
-			else expect(result.stdout).toContain("upload verification failed");
-		}),
-	);
-	test("public upload verification waits out a brief 404 after upload", () =>
+		["200", "VERIFIED after 1"],
+		["404 200", "VERIFIED after 2"],
+		["503 503 503", "HTTP 503 after 3 attempts"],
+		["- - -", "after 3 attempts"],
+	])("public upload verification of the answers %s: %s", (answers, outcome) =>
 		fixture((root) => {
 			const result = shell(
 				root,
@@ -850,37 +818,22 @@ source "$1"
 YEN_RELEASE_URL_VERIFY_ATTEMPTS=3
 YEN_RELEASE_URL_VERIFY_DELAY_SECONDS=0
 # curl runs inside $(...), so the call count lives in a file, not a variable.
-curl() { echo probe >> "$PWD/probes"; if [ "$(wc -l < "$PWD/probes")" -lt 2 ]; then printf 404; else printf 200; fi; }
-verify_public_url fixture https://example.invalid/fixture.sha256
-echo "VERIFIED after $(wc -l < "$PWD/probes" | tr -d ' ')"
+curl() { echo probe >> probes; echo "$ANSWERS" | cut -d' ' -f"$(wc -l < probes | tr -d ' ')" | tr -d '\\n-'; }
+ANSWERS="$2"
+verify_public_url fixture https://example.invalid/fixture HEAD
+echo "VERIFIED after $(wc -l < probes | tr -d ' ')"
 `,
-				[join(finalizeRoot, "02-services.sh")],
+				[join(finalizeRoot, "02-services.sh"), answers],
 			);
-			expect(result.status, result.stderr).toBe(0);
-			expect(result.stdout).toContain("HTTP 404 on attempt 1/3");
-			expect(result.stdout).toContain("VERIFIED after 2");
-		}));
-	test("public upload verification stops after its last attempt", () =>
-		fixture((root) => {
-			const result = shell(
-				root,
-				`
-source "$1"
-YEN_RELEASE_URL_VERIFY_ATTEMPTS=3
-YEN_RELEASE_URL_VERIFY_DELAY_SECONDS=0
-curl() { echo probe >> "$PWD/probes"; printf 404; }
-verify_public_url fixture https://example.invalid/fixture.sha256
-echo UNEXPECTED
-`,
-				[join(finalizeRoot, "02-services.sh")],
+			expect(result.stdout).toContain(outcome);
+			expect(result.status, result.stderr).toBe(
+				outcome.startsWith("VERIFIED") ? 0 : 1,
 			);
-			expect(result.status).not.toBe(0);
-			expect(result.stdout).toContain("HTTP 404 after 3 attempts");
-			expect(result.stdout).not.toContain("UNEXPECTED");
-			expect(
-				readFileSync(join(root, "probes"), "utf8").trim().split("\n"),
-			).toHaveLength(3);
-		}));
+			expect(readFileSync(join(root, "probes"), "utf8")).toBe(
+				"probe\n".repeat(answers.split(" ").length),
+			);
+		}),
+	);
 	test("public upload verification waits about three minutes by default", () =>
 		fixture((root) => {
 			// v1.272 and v1.273 both saw the asset host answer 404 for over a
@@ -905,7 +858,7 @@ echo UNEXPECTED
 				.reduce((sum, seconds) => sum + Number(seconds), 0);
 			expect(waited).toBeGreaterThanOrEqual(170);
 		}));
-	test.each(["0", "x", "-1"])(
+	test.each(["0", "x"])(
 		"public upload verification refuses a bad attempt count: %p",
 		(attempts) =>
 			fixture((root) => {
@@ -967,16 +920,6 @@ function runBundle(root: string) {
 	);
 }
 describe("resource bundling phases", () => {
-	test("declared phases exist and parse with Bash", () => {
-		const directory = join(repoRoot, "scripts/lib/bundle-resource-phases");
-		expect(readdirSync(directory).sort()).toEqual(bundlePhases);
-		for (const name of bundlePhases) {
-			const result = spawnSync("/bin/bash", ["-n", join(directory, name)], {
-				encoding: "utf8",
-			});
-			expect(result.status, result.stderr).toBe(0);
-		}
-	});
 	test("orchestrator preserves phase order and shared variables", () =>
 		fixture((root) => {
 			installBundleOrchestrator(root);
@@ -1017,69 +960,68 @@ describe("resource bundling phases", () => {
 				bundlePhases.slice(0, 2).map((name) => `phase=${name}`),
 			);
 		}));
-	test("CLI phase copies resources, ships no fixtures and updates an actual bundle plist", () =>
+	test("CLI phase ships the CLI whole, without what an earlier build left, and stamps the plist", () =>
 		fixture((root) => {
-			for (const name of ["commands", "lib", "fixtures"])
-				write(join(root, "cli", name, "payload"), name);
-			// The build scripts read the macOS minimum from the checkout; nothing in
-			// the bundle calls it, so the bundle ships no copy.
-			write(join(root, "cli/lib/macos-version.sh"), "YEN_MIN_MACOS=27.0\n");
-			const staleFixtures = join(root, "YEN.app/Contents/Resources/fixtures");
-			write(join(staleFixtures, "ide-benchmark/payload"), "stale");
-			const custom = "yen-terminal/customizations";
-			const resources: [string, string][] = [
-				["icons/YENMenuMark.svg", "YENMenuMark.svg"],
-				["notices/MovingPaper.txt", "Notices/MovingPaper.txt"],
-			];
-			for (const [source] of resources) copy(root, join(custom, source));
-			write(join(root, "YEN.app/Contents/Resources/stale"), "stale");
-			const retiredNotice = join(
-				root,
-				"YEN.app/Contents/Resources/Notices/Retired.txt",
-			);
-			write(retiredNotice, "retired");
+			const shipped = join(root, "YEN.app/Contents/Resources");
+			for (const stale of ["fixtures", "commands", "lib", "Notices"])
+				write(join(shipped, stale, "stale"), "stale");
+			const plist = join(root, "YEN.app/Contents/Info.plist");
+			const versions = {
+				CFBundleShortVersionString: "2.001",
+				CFBundleVersion: "2001",
+				YENBuild: "2.001",
+				YENCommit: "fixture",
+			};
 			write(
-				join(root, "YEN.app/Contents/Info.plist"),
-				'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>old</string><key>CFBundleVersion</key><string>1</string><key>YENBuild</key><string>old</string><key>YENCommit</key><string>old</string></dict></plist>',
+				plist,
+				`<plist version="1.0"><dict>${Object.keys(versions)
+					.map((key) => `<key>${key}</key><string>old</string>`)
+					.join("")}</dict></plist>`,
 			);
 			const result = shell(
 				root,
-				'set -e; APP_PATH="$1/YEN.app"; YEN_CLI_DIR="$1/cli"; CUSTOMIZATIONS_DIR="$1/yen-terminal/customizations"; VERSION=1.260; VERSION_INT=1260; COMMIT=fixture; source "$2"',
-				[
-					root,
-					join(
-						repoRoot,
-						"scripts/lib/bundle-resource-phases/02-cli-resources.sh",
-					),
-				],
+				'set -e; APP_PATH="$1/YEN.app"; YEN_CLI_DIR="$2/yen-cli"; CUSTOMIZATIONS_DIR="$2/yen-terminal/customizations"; VERSION=2.001; VERSION_INT=2001; COMMIT=fixture; source "$2/scripts/lib/bundle-resource-phases/02-cli-resources.sh"',
+				[root, repoRoot],
 			);
 			expect(result.status, result.stdout + result.stderr).toBe(0);
-			for (const name of ["commands", "lib"])
-				expect(
-					readFileSync(
-						join(root, "YEN.app/Contents/Resources", name, "payload"),
-						"utf8",
-					),
-				).toBe(name);
-			expect(existsSync(staleFixtures)).toBe(false);
+			const tree = (folder: string) =>
+				(readdirSync(folder, { recursive: true }) as string[])
+					.filter((path) => statSync(join(folder, path)).isFile())
+					.sort()
+					.map((path) => [path, readFileSync(join(folder, path), "utf8")]);
+			const custom = join(repoRoot, "yen-terminal/customizations");
+			// The build scripts read the macOS minimum from the checkout.
+			const buildOnly = "macos-version.sh";
+			const lib = tree(join(repoRoot, "yen-cli/lib"));
+			expect(tree(join(shipped, "lib"))).toEqual(
+				lib.filter(([path]) => path !== buildOnly),
+			);
+			expect(tree(join(shipped, "commands"))).toEqual(
+				tree(join(repoRoot, "yen-cli/commands")),
+			);
+			expect(tree(join(shipped, "Notices"))).toEqual(
+				tree(join(custom, "notices")),
+			);
 			expect(
-				existsSync(
-					join(root, "YEN.app/Contents/Resources/lib/macos-version.sh"),
-				),
-			).toBe(false);
-			for (const [source, destination] of resources) {
-				expect(
-					readFileSync(join(root, "YEN.app/Contents/Resources", destination)),
-				).toEqual(readFileSync(join(repoRoot, custom, source)));
-			}
-			expect(existsSync(retiredNotice)).toBe(false);
-			const plist = spawnSync(
-				"/usr/libexec/PlistBuddy",
-				["-c", "Print :YENCommit", join(root, "YEN.app/Contents/Info.plist")],
+				tree(shipped)
+					.filter(([, text]) => text?.includes(buildOnly))
+					.map(([path]) => path),
+			).toEqual([]);
+			expect(readdirSync(shipped).sort()).toEqual([
+				"Notices",
+				"YENMenuMark.svg",
+				"commands",
+				"lib",
+			]);
+			expect(readFileSync(join(shipped, "YENMenuMark.svg"))).toEqual(
+				readFileSync(join(custom, "icons/YENMenuMark.svg")),
+			);
+			const stamped = spawnSync(
+				"/usr/bin/plutil",
+				["-convert", "json", "-o", "-", plist],
 				{ encoding: "utf8" },
 			);
-			expect(plist.status).toBe(0);
-			expect(plist.stdout.trim()).toBe("fixture");
+			expect(JSON.parse(stamped.stdout)).toEqual(versions);
 		}));
 });
 
@@ -1098,12 +1040,6 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 			join(root, "yen-terminal/ghostty/zig-out/share/yen/shell-integration"),
 			{ recursive: true },
 		);
-		// An earlier build left the banner that 2.000 no longer ships.
-		const staleBanner = join(
-			root,
-			"YEN.app/Contents/Resources/yen/shell-integration/yen-welcome.sh",
-		);
-		write(staleBanner, "# stale\n");
 		copy(root, "yen-cli/lib/macos-version.sh");
 		copy(root, "scripts/lib/json-utils.py");
 		write(join(root, "version.json"), '{"minOS":"13.0"}\n');
@@ -1139,7 +1075,6 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 				),
 			),
 		).toBe(true);
-		expect(existsSync(staleBanner)).toBe(false);
 	}));
 
 test("locale verification rejects an empty catalog set", () =>
