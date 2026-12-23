@@ -17,11 +17,8 @@ const APP = "yen-terminal/overlays/macos/Sources";
 const USAGE = `${APP}/Features/TokenUsage`;
 export const PROBE_MAIN = "scripts/rebuild/lib/keychain-probe.swift";
 const GUARD = `${APP}/App/AppDelegate.swift`;
-/** The app's sources that the probe holds; the record names their digests. */
-export const PROBE_SOURCES = [
-	PROBE_MAIN,
+const WHOLE_FILES = [
 	GUEST_ONLY,
-	GUARD,
 	`${USAGE}/TokenPlanConnection.swift`,
 	`${USAGE}/TokenPlanMeter.swift`,
 	`${USAGE}/TokenRecord.swift`,
@@ -29,6 +26,8 @@ export const PROBE_SOURCES = [
 	`${USAGE}/TokenOpenCode.swift`,
 	`${USAGE}/UsageSQLite.swift`,
 ];
+/** The app's sources that the probe holds; the record names their digests. */
+export const PROBE_SOURCES = [PROBE_MAIN, GUARD, ...WHOLE_FILES];
 
 export const BUNDLE_ID = "com.yenchat.yen";
 /** The item that _docs/04-security.md documents. */
@@ -66,7 +65,7 @@ export function compileProbe(root: string, work: string): string {
 	writeFileSync(plist, PLIST);
 	compileForGuest(
 		out,
-		[main, guard, ...PROBE_SOURCES.slice(1).map((path) => join(root, path))],
+		[main, guard, ...WHOLE_FILES.map((path) => join(root, path))],
 		["-sectcreate", "__TEXT", "__info_plist", plist],
 	);
 	return out;
