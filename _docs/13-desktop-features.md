@@ -368,7 +368,7 @@ Git reads for the sidebar and the pane labels use `GitClient` with optional lock
 Sidebar status reads branch metadata through `GitStatusPorcelainV2`; detached names use the shared `GitBranchResolver` helper.
 A read must not run a command that the repository's own configuration names, because it starts as soon as a pane is in the folder: every read turns off `core.fsmonitor` and lazy fetches, changed files inside a submodule do not count as changes, and a repository that configures its own filter, or a Git LFS setting other than the ones Git LFS writes by itself, shows its branch without the changed mark or the ahead and behind counts (`tests/507-sidebar-git-untrusted-repository.test.ts`).
 Split-pane labels resolve a branch only when the worktree folder cannot supply an informative name.
-By default a transient panel slides in over the terminal from the window's left edge; an opt-in persistent mode docks a fixed-width rail inside standard terminal windows and stays hidden in minimized windows and Quick Terminal.
+By default a transient panel slides in over the terminal from the window's left edge; an opt-in persistent mode docks a fixed-width rail inside standard terminal windows and stays hidden in Quick Terminal.
 Native fullscreen has leading controls to toggle the rail for the current tab group and leave fullscreen.
 The fullscreen rail uses the available window width and does not write the windowed visibility preference.
 - Both hosts come from `TabSidebarHostingViewFactory`, which sets `sizingOptions = []`; default content sizing shrinks or centers a short rail.
