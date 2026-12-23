@@ -114,6 +114,15 @@ class Client:
     def numbers(self):
         return [int(x) for x in LINE_RE.findall(bytes(self.got))]
 
+    def repeated(self):
+        """How many lines the terminal holds twice. A redraw starts with a CAN
+        and clears the screen, so the lines on it are not held any more."""
+        first, *redraws = bytes(self.got).split(b"\x18")
+        held = LINE_RE.findall(first)
+        for redraw in redraws:
+            held[-ROWS:] = LINE_RE.findall(redraw)
+        return len(held) - len(set(held))
+
 
 def footprint_mib(pid):
     out = subprocess.run(["footprint", "-f", "bytes", "-p", str(pid)], capture_output=True, text=True).stdout
@@ -332,9 +341,8 @@ def same_state(label, c, want):
 def redrawn_once(label, c):
     if b"\x18" not in c.got:
         fail.append(f"{label} was never redrawn, so this run tested nothing")
-    nums = c.numbers()
-    if len(nums) != len(set(nums)):
-        fail.append(f"{label} got {len(nums) - len(set(nums))} lines twice")
+    if c.repeated():
+        fail.append(f"{label} got {c.repeated()} lines twice")
 
 
 def complete(label, c):
@@ -421,9 +429,8 @@ def run():
             fail.append(f"second client got only {moved} lines while the leader was stopped")
         want = finish([c1, c2])
         for label, c in (("leader", c1), ("second client", c2)):
-            nums = c.numbers()
-            if len(nums) != len(set(nums)):
-                fail.append(f"{label} got {len(nums) - len(set(nums))} lines twice")
+            if c.repeated():
+                fail.append(f"{label} got {c.repeated()} lines twice")
             same_state(label, c, want)
         return
     # lag, end, modes, modes-alt: the second client stops once it has seen
