@@ -513,12 +513,13 @@ class TerminalViewContainer: NSView {
 		guard let expansion = dockedSidebarWindowExpansion else { return }
 		// The frame that comes back after full screen has the room in it.
 		if fillsItsDisplay { return }
+		// The selected tab gives the room back for all of them, and can read it from another.
+		if let selected = window?.tabGroup?.selectedWindow, selected !== window { return }
+		for tab in window?.tabGroup?.windows ?? [] {
+			(tab.contentView as? TerminalViewContainer)?.dockedSidebarWindowExpansion = nil
+		}
 		dockedSidebarWindowExpansion = nil
 		guard expansion.widthDelta > 0, let window else { return }
-		if let selected = window.tabGroup?.selectedWindow, selected !== window { return }
-		for tab in otherTabs {
-			tab.dockedSidebarWindowExpansion = nil
-		}
 
 		let minWidth = max(window.minSize.width, 1)
 		let contractedFrame = DockedSidebarGeometry.contractedFrame(

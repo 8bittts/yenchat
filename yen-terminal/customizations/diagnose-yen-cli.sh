@@ -108,8 +108,8 @@ else
         echo "  ✗ Could not back up config.yen, so nothing was changed"
         fix_failed=1
     # Written through: `sed -i` would put a plain file in the place of a link.
-    elif ! sed '/^cli:/d' "$backup_file" > "$config_file"; then
-        echo "  ✗ Could not edit $config_file; remove its 'cli:' lines by hand"
+    elif ! LC_ALL=C sed '/^cli:/d' "$backup_file" > "$config_file"; then
+        echo "  ✗ Could not edit $config_file; your whole file is in $backup_file"
         fix_failed=1
     else
         echo "  ✓ Removed invalid 'cli:' entries from config.yen; restart YEN to read it"
