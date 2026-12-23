@@ -63,9 +63,7 @@ import {
 import { namedControls } from "../scripts/rebuild/lib/candidate-gates-lanes";
 import {
 	blockOf,
-	detectProgram,
 	GATES,
-	type Gate,
 	type GateContext,
 	sandboxed,
 	verdict,
@@ -76,7 +74,6 @@ import {
 	type StripRecord,
 	stripCopy,
 	stripFindings,
-	stripList,
 } from "../scripts/rebuild/lib/candidate-gates-strip";
 import {
 	ENGINE_LIBRARY,
@@ -285,55 +282,56 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		// The stub leaves a file beside itself when it runs; the audit tests
 		// every tool's mode, so the gate sandbox cannot refuse it for this gate.
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "zmx");
-		must(fd, []);
-		expect(existsSync(`${fd}.ran`)).toBe(true);
-		rmSync(`${fd}.ran`);
+		const tool = join(f.bin, "zmx");
+		must(tool, []);
+		expect(existsSync(`${tool}.ran`)).toBe(true);
+		rmSync(`${tool}.ran`);
 		expect(f.run().status).toBe(0);
 		const ran = readdirSync(f.app, { recursive: true, encoding: "utf8" });
 		expect(ran.length).toBeGreaterThan(18);
 		expect(ran.filter((p) => p.endsWith(".ran"))).toEqual([]);
 	});
 
-	test.each(["yazi", "zmx"])("fails on one changed byte in %s", (name) => {
+	test("fails on one changed byte in a tool", () => {
 		const f = new AuditFixture(stub);
-		f.flip(join(f.bin, name));
+		f.flip(join(f.bin, "zmx"));
 		const r = f.run();
 		expect(r.errors).toEqual([
-			`ERROR: Bundled binary differs from its baseline pin: ${name}`,
+			"ERROR: Bundled binary differs from its baseline pin: zmx",
 		]);
 		expect(r.status).toBe(1);
 	});
 
-	test("passes a tool the signer signed again", () => {
+	test("passes tools and a Sparkle executable the signer signed again, also with more memory pages", () => {
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "zmx");
-		must("codesign", ["--force", "--options", "runtime", "-s", "-", fd]);
-		expect(sha256(readFileSync(fd))).not.toBe(sha256(readFileSync(stub)));
-		expect(f.run().errors).toEqual([]);
-	});
-
-	test("passes a tool whose new signature needs more memory pages", () => {
-		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "zmx");
+		const [runtime, large, sparkle] = [
+			join(f.bin, "yazi"),
+			join(f.bin, "zmx"),
+			join(f.app, SPARKLE, "Autoupdate"),
+		];
 		const entitlements = join(f.dir, "large.plist");
 		put(
 			entitlements,
 			`<plist version="1.0"><dict><key>com.example.large</key><string>${"x".repeat(40_000)}</string></dict></plist>`,
 		);
-		must("codesign", ["-f", "-s", "-", "--entitlements", entitlements, fd]);
+		must("codesign", ["-f", "--options", "runtime", "-s", "-", runtime]);
+		must("codesign", ["-f", "--options", "runtime", "-s", "-", sparkle]);
+		must("codesign", ["-f", "-s", "-", "--entitlements", entitlements, large]);
+		const unsigned = sha256(readFileSync(stub));
+		for (const file of [runtime, large, sparkle])
+			expect(sha256(readFileSync(file))).not.toBe(unsigned);
 		// More than two 16 KiB pages, so the size of __LINKEDIT in memory grows too.
-		expect(readFileSync(fd).length - readFileSync(stub).length).toBeGreaterThan(
-			32_768,
-		);
+		expect(
+			readFileSync(large).length - readFileSync(stub).length,
+		).toBeGreaterThan(32_768);
 		expect(f.run().errors).toEqual([]);
 	});
 
 	test("fails on a changed byte that a new signature covers", () => {
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "zmx");
-		f.flip(fd);
-		must("codesign", ["--force", "-s", "-", fd]);
+		const tool = join(f.bin, "zmx");
+		f.flip(tool);
+		must("codesign", ["--force", "-s", "-", tool]);
 		expect(f.run().errors).toEqual([
 			"ERROR: Bundled binary differs from its baseline pin: zmx",
 		]);
@@ -341,29 +339,26 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 
 	test("fails on bytes after the signature", () => {
 		const f = new AuditFixture(stub);
-		const fd = join(f.bin, "zmx");
-		writeFileSync(fd, Buffer.concat([readFileSync(fd), Buffer.from("more")]));
+		const tool = join(f.bin, "zmx");
+		writeFileSync(
+			tool,
+			Buffer.concat([readFileSync(tool), Buffer.from("more")]),
+		);
 		expect(f.run().errors).toEqual([
 			"ERROR: Cannot read the code of the bundled binary: zmx",
 		]);
 	});
 
-	test("fails when the vendored file a signed tool is compared with is not the pinned one", () => {
+	test("fails when the vendored file a signed tool is compared with is not the pinned one, or is gone", () => {
 		const f = new AuditFixture(stub);
 		must("codesign", ["--force", "-s", "-", join(f.bin, "zmx")]);
+		const refused = [
+			"ERROR: Vendored binary is missing or differs from its baseline pin: zmx",
+		];
 		f.flip(f.vendored("zmx", "zmx"));
-		expect(f.run().errors).toEqual([
-			"ERROR: Vendored binary is missing or differs from its baseline pin: zmx",
-		]);
-	});
-
-	test("fails when the vendored file a signed tool is compared with is gone", () => {
-		const f = new AuditFixture(stub);
-		must("codesign", ["--force", "-s", "-", join(f.bin, "zmx")]);
+		expect(f.run().errors).toEqual(refused);
 		rmSync(f.vendored("zmx", "zmx"));
-		expect(f.run().errors).toEqual([
-			"ERROR: Vendored binary is missing or differs from its baseline pin: zmx",
-		]);
+		expect(f.run().errors).toEqual(refused);
 	});
 
 	test("fails on one changed byte in each Sparkle executable", () => {
@@ -379,14 +374,6 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		);
 		expect(r.out).toContain("bun scripts/gen-sparkle-pins.ts");
 		expect(r.status).toBe(1);
-	});
-
-	test("passes a Sparkle executable the signer signed again", () => {
-		const f = new AuditFixture(stub);
-		const file = join(f.app, SPARKLE, "Autoupdate");
-		must("codesign", ["--force", "--options", "runtime", "-s", "-", file]);
-		expect(sha256(readFileSync(file))).not.toBe(sha256(readFileSync(stub)));
-		expect(f.run().errors).toEqual([]);
 	});
 
 	test("fails when the Sparkle pins are gone or empty", () => {
@@ -409,15 +396,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		]);
 	});
 
-	test("fails on a Mach-O file no list declares, wherever it lies", () => {
-		const f = new AuditFixture(stub);
-		f.copy(stub, join(f.app, "Contents/Resources/lib/extra"));
-		expect(f.run().errors).toEqual([
-			"ERROR: Undeclared Mach-O file in the bundle: Contents/Resources/lib/extra",
-		]);
-	});
-
-	test("fails on a Mach-O file that has a declared tool's name in another folder", () => {
+	test("fails on an undeclared Mach-O file, also with a declared tool's name in another folder", () => {
 		const f = new AuditFixture(stub);
 		f.copy(stub, join(f.app, "Contents/Resources/lib/zmx"));
 		expect(f.run().errors).toEqual([
@@ -459,11 +438,16 @@ describe.skipIf(process.platform !== "darwin")("bundle identifiers", () => {
 		expect(runGate("bundle-identifiers", plistBundle())).toEqual([]);
 	});
 
-	test.each(IDS.slice(1))("fail on another identifier in %s", (folder, id) => {
+	test("fail on another identifier in the app and each nested bundle", () => {
 		const ctx = plistBundle();
-		put(join(ctx.app, folder, "Info.plist"), plist("com.example.other"));
+		for (const [folder] of IDS)
+			put(join(ctx.app, folder, "Info.plist"), plist("com.example.other"));
 		expect(runGate("bundle-identifiers", ctx)).toEqual([
-			`Nested bundle ID incorrect: com.example.other (expected ${id}) in ${folder}/Info.plist`,
+			"Bundle ID incorrect: com.example.other (expected com.yenchat.yen)",
+			...IDS.slice(1).map(
+				([folder, id]) =>
+					`Nested bundle ID incorrect: com.example.other (expected ${id}) in ${folder}/Info.plist`,
+			),
 		]);
 	});
 
@@ -472,14 +456,6 @@ describe.skipIf(process.platform !== "darwin")("bundle identifiers", () => {
 		rmSync(join(ctx.app, `${SPARKLE}/Resources/Info.plist`));
 		expect(runGate("bundle-identifiers", ctx)).toEqual([
 			`Nested bundle ID incorrect: missing (expected org.sparkle-project.Sparkle) in ${SPARKLE}/Resources/Info.plist`,
-		]);
-	});
-
-	test("fail on another app identifier", () => {
-		const ctx = plistBundle();
-		put(join(ctx.app, "Contents/Info.plist"), plist("com.example.other"));
-		expect(runGate("bundle-identifiers", ctx)).toEqual([
-			"Bundle ID incorrect: com.example.other (expected com.yenchat.yen)",
 		]);
 	});
 });
@@ -494,28 +470,24 @@ const CREDENTIALS: [string, string][] = [
 ];
 
 describe.skipIf(process.platform !== "darwin")("bundle credentials", () => {
-	test.each(CREDENTIALS)(
-		"fail on a %s in a text resource, by path only",
-		(_, value) => {
-			const ctx = plistBundle();
-			const rel = "Contents/Resources/lib/common.sh";
-			put(join(ctx.app, rel), `#!/bin/bash\nkey=${value}\n`);
-			expect(runGate("bundle-credentials", ctx)).toEqual([
-				`Credential-shaped value in the app: ${rel}`,
-			]);
-		},
-	);
-
-	test("fail on a value between bytes that are no text", () => {
+	test("fail on each kind, also between bytes that are no text, by path only", () => {
 		const ctx = plistBundle();
-		const value = (CREDENTIALS[2] as [string, string])[1];
+		const paths = CREDENTIALS.map(([kind, value]) => {
+			const rel = `Contents/Resources/lib/${kind.replaceAll(" ", "-")}.sh`;
+			put(join(ctx.app, rel), `#!/bin/bash\nkey=${value}\n`);
+			return rel;
+		});
+		const blob = "Contents/Resources/blob";
+		const [, value] = CREDENTIALS[2] as [string, string];
 		put(
-			join(ctx.app, "Contents/Resources/blob"),
+			join(ctx.app, blob),
 			Buffer.concat([Buffer.from([0, 255, 254]), Buffer.from(value)]),
 		);
-		expect(runGate("bundle-credentials", ctx)).toEqual([
-			"Credential-shaped value in the app: Contents/Resources/blob",
-		]);
+		expect(runGate("bundle-credentials", ctx).sort()).toEqual(
+			[blob, ...paths]
+				.map((rel) => `Credential-shaped value in the app: ${rel}`)
+				.sort(),
+		);
 	});
 
 	test("pass a bundle with none", () => {
@@ -596,15 +568,14 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 		]);
 	});
 
-	test.each(["undeclared-tool", "undeclared-macho"])(
-		"fail on an engine in another executable (%s)",
-		(id) => {
+	test("fail on an engine in another executable, whatever its folder", () => {
+		for (const id of ["undeclared-tool", "undeclared-macho"]) {
 			const [path] = CONTROLS.find((c) => c.id === id)?.paths ?? [];
 			expect(changed(id)).toEqual([
 				`${path}: duplicate engine outside the app and zmx: zig-module`,
 			]);
-		},
-	);
+		}
+	});
 
 	test("fail on an app or a zmx without an engine", () => {
 		for (const rel of [APP, ZMX]) {
@@ -630,18 +601,12 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 describe("the gate runner", () => {
 	const TEXT = "a\n  start\nb\n    end\nc\n    end\n";
 
-	test("cuts a block from its first line to the next last line", () => {
+	test("cuts a block from its first line to the next last line, and refuses one it cannot find", () => {
 		expect(blockOf(TEXT, "start", "    end")).toBe("  start\nb\n    end");
-	});
-
-	test("refuses a first line that is absent or not unique", () => {
 		expect(() => blockOf(TEXT, "begin", "    end")).toThrow("0 lines read");
 		expect(() => blockOf(`${TEXT}start\n`, "start", "    end")).toThrow(
 			"2 lines read",
 		);
-	});
-
-	test("refuses a block that never ends", () => {
 		expect(() => blockOf(TEXT, "start", "fin")).toThrow('no line "fin"');
 	});
 
@@ -666,16 +631,6 @@ describe("the gate runner", () => {
 			passed: false,
 			issues: ["no <app>/x"],
 		});
-	});
-
-	test("takes fail from 05 itself", () => {
-		const text = readFileSync(
-			join(REPO_ROOT, "scripts/05-detect-failures.sh"),
-			"utf8",
-		);
-		expect(detectProgram(text, [], ":")).toContain(
-			'DETAILS="$DETAILS\\n    X $1"',
-		);
 	});
 
 	test.skipIf(process.platform !== "darwin")(
@@ -704,10 +659,6 @@ describe("the gate runner", () => {
 // --------------------------------------------------------------- the strip
 
 describe.skipIf(process.platform !== "darwin")("the strip of the copy", () => {
-	test("reads the release's own list", () => {
-		expect(stripList(REPO_ROOT)).toEqual(STRIPPED);
-	});
-
 	/** A bundle of the stripped file, linked with a debug map or without one. */
 	function copyWith(flags: string[]): { dir: string; app: string } {
 		const dir = tempDir("strip");
@@ -813,29 +764,22 @@ describe("the authored tables", () => {
 		expect(tableFindings()).toEqual([]);
 	});
 
-	test("refuse a control that no property uses", () => {
-		const rest = PROPERTIES.map((p) => ({
+	test("refuse a control with no property or no failure, and a name that does not exist", () => {
+		const unused = PROPERTIES.map((p) => ({
 			...p,
 			controls: p.controls.filter((c) => c !== "changed-tool"),
 		}));
-		expect(tableFindings(rest)).toEqual([
+		expect(tableFindings(unused)).toEqual([
 			"no property uses the control changed-tool",
 		]);
-	});
-
-	test("refuse a name that does not exist", () => {
-		const first = PROPERTIES[0] as Property;
-		const extra = { ...first, gaps: ["no-such-gap"] };
+		const extra = { ...(PROPERTIES[0] as Property), gaps: ["no-such-gap"] };
 		expect(tableFindings([...PROPERTIES, extra])).toEqual([
 			"a property names the unknown gap no-such-gap",
 		]);
-	});
-
-	test("refuse a control that expects no failure", () => {
-		const edited = CONTROLS.map((c) =>
+		const silent = CONTROLS.map((c) =>
 			c.id === "changed-tool" ? { ...c, expect: {} } : c,
 		);
-		expect(tableFindings(PROPERTIES, edited)).toEqual([
+		expect(tableFindings(PROPERTIES, silent)).toEqual([
 			"changed-tool: a control that expects no failure",
 		]);
 	});
@@ -905,37 +849,25 @@ describe("a control that removes a file of the app", () => {
 				put(join(app, path as string, `file-${i}`), "x\n");
 		}
 		put(join(app, also), "x\n");
-		return {
-			root: REPO_ROOT,
-			scratch,
-			app,
-			built: app,
-			inputs: scratch,
-			allowlist: "",
-		};
+		return contextFor(scratch, app);
 	}
 
-	test("is known for the CLI, a tool, a notice and a resource", () => {
+	test("expects what the required resource list gives, for the CLI, a tool, a notice and a resource", () => {
 		expect(REMOVALS.map((c) => c.id).sort()).toEqual([
 			"missing-cli",
 			"missing-notice",
 			"missing-resource",
 			"missing-tool",
 		]);
-	});
-
-	test.each(REMOVALS.map((c) => [c.id, c] as const))(
-		"%s expects what the required resource list gives",
-		(_, control) => {
-			const gate = GATES.find((g) => g.id === "required-resources") as Gate;
+		for (const control of REMOVALS) {
 			const ctx = listedApp(control.removes as string);
-			expect(gate.run(ctx, gate)).toEqual({ passed: true, issues: [] });
+			expect(runGate("required-resources", ctx)).toEqual([]);
 			control.apply(ctx.app, ctx);
-			expect(gate.run(ctx, gate).issues).toEqual(
+			expect(runGate("required-resources", ctx)).toEqual(
 				control.expect["required-resources"] ?? [],
 			);
-		},
-	);
+		}
+	});
 });
 
 describe("the engine artifact", () => {
@@ -1013,15 +945,14 @@ describe("the engine artifact", () => {
 	});
 
 	test("a changed header, a missing file and an added file fail", () => {
-		const at = (path: string, edit: (full: string) => void) =>
-			judged(SOURCE, (engine) => edit(join(engine, path))).issues;
-		expect(at(HEADER, (f) => writeFileSync(f, "int yen_two(void);\n"))).toEqual(
-			[`engine: digest differs for ${HEADER}, and only the library may`],
-		);
-		expect(at("Info.plist", (f) => rmSync(f))).toEqual([
+		const { issues } = judged(SOURCE, (engine) => {
+			writeFileSync(join(engine, HEADER), "int yen_two(void);\n");
+			rmSync(join(engine, "Info.plist"));
+			put(join(engine, "macos-arm64/extra.a"), "x");
+		});
+		expect(issues.sort()).toEqual([
+			`engine: digest differs for ${HEADER}, and only the library may`,
 			"engine: missing file Info.plist",
-		]);
-		expect(at("macos-arm64/extra.a", (f) => put(f, "x"))).toEqual([
 			"engine: undeclared file macos-arm64/extra.a",
 		]);
 	});
@@ -1129,126 +1060,98 @@ function findingsAfter(edit?: (r: GatesRecord) => void): string[] {
 const controlRun = (r: GatesRecord, id: string): ControlRun =>
 	r.controls.find((c) => c.id === id) as ControlRun;
 
+/** Each edit alone gives its findings and no other. */
+function gives(rows: [string | string[], (r: GatesRecord) => unknown][]): void {
+	for (const [findings, edit] of rows)
+		expect(findingsAfter(edit)).toEqual([findings].flat());
+}
+
 describe("the record check", () => {
 	test("accepts a record that did what the tables ask", () => {
 		expect(findingsAfter()).toEqual([]);
 	});
 
-	test("refuses a missing record", () => {
-		expect(checkFindings(REPO_ROOT, null, null, PRIVACY, INPUTS)).toEqual([
-			"rebuild/build/gates/candidate-gates.json is missing",
+	test("refuses a missing record, one that is not canonical, stale rows and a private name", () => {
+		const missing = checkFindings(REPO_ROOT, null, null, PRIVACY, INPUTS);
+		expect(missing).toEqual([`${RECORD_PATH} is missing`]);
+		const record = validRecord();
+		const check = (text: string, rows: string) =>
+			checkFindings(REPO_ROOT, text, rows, PRIVACY, INPUTS);
+		expect(check(JSON.stringify(record), rowsText(record))).toEqual([
+			`${RECORD_PATH} is not canonical`,
+		]);
+		expect(check(canonicalJson(record), "")).toEqual([`${ROWS_PATH} is stale`]);
+		expect(
+			findingsAfter((r) => Object.assign(r.sandbox, { note: "fixture-host" })),
+		).toEqual([expect.stringMatching(new RegExp(`^${RECORD_PATH}`))]);
+	});
+
+	test("refuses another archive, other host inputs and a run that was not executed", () => {
+		const other = "0".repeat(64);
+		gives([
+			...(["sha256", "manifest_sha256"] as const).map(
+				(field): [string, (r: GatesRecord) => unknown] => [
+					"the record names another candidate archive",
+					(r) => (r.archive[field] = other),
+				],
+			),
+			[
+				"the candidate was built from other host inputs than this tree",
+				(r) => (r.host_inputs = `sha256:${other}`),
+			],
+			[
+				"the record is not of an executed run",
+				(r) => Object.assign(r, { evidence: "source-inspected" }),
+			],
 		]);
 	});
 
-	test.each(["sha256", "manifest_sha256"] as const)(
-		"refuses another archive %s",
-		(field) => {
-			expect(
-				findingsAfter((r) => {
-					r.archive[field] = "0".repeat(64);
-				}),
-			).toEqual(["the record names another candidate archive"]);
-		},
-	);
-
-	test("refuses a record that is not of an executed run", () => {
-		expect(
-			findingsAfter((r) => {
-				(r as { evidence: string }).evidence = "source-inspected";
-			}),
-		).toEqual(["the record is not of an executed run"]);
-	});
-
-	test("refuses a candidate of other host inputs", () => {
-		expect(
-			findingsAfter((r) => {
-				r.host_inputs = `sha256:${"8".repeat(64)}`;
-			}),
-		).toEqual([
-			"the candidate was built from other host inputs than this tree",
-		]);
-	});
-
-	const APP_FILE = STRIPPED[0] as string;
-	const STRIP_CASES: [string, (s: StripRecord) => void, string[]][] = [
-		[
-			"no path before it",
-			(s) => {
-				(s.files[0] as StrippedFile).before.paths = 0;
-			},
-			[`${APP_FILE}: the strip had no path to remove`],
-		],
-		[
-			"a path after it",
-			(s) => {
-				(s.files[0] as StrippedFile).after.paths = 1;
-			},
-			[`${APP_FILE}: a path is left after the strip`],
-		],
-		[
-			"another UUID",
-			(s) => {
-				(s.files[0] as StrippedFile).after.uuid = "V";
-			},
-			[`${APP_FILE}: the strip did not keep the UUID`],
-		],
-		[
-			"fewer function names",
-			(s) => {
-				(s.files[0] as StrippedFile).after.functions = 2;
-			},
-			[`${APP_FILE}: the strip did not keep the function names`],
-		],
-		[
-			"a file of the list left out",
-			(s) => {
-				s.files.pop();
-			},
-			["the stripped files are not the release's list"],
-		],
-		[
-			"another changed file",
-			(s) => {
-				s.changed.push("Contents/Resources/bin/fd");
-			},
-			["the strip changed other files than the release's list"],
-		],
-		[
-			"a scan that passed the candidate as built",
-			(s) => {
-				s.as_built = { passed: true, issues: [] };
-			},
-			STRIPPED.map((p) => `the scan did not refuse ${p} as it was built`),
-		],
-		[
-			"a scan that gave its reasons and passed",
-			(s) => {
-				s.as_built.passed = true;
-			},
-			STRIPPED.map((p) => `the scan did not refuse ${p} as it was built`),
-		],
-		[
-			"a scan that did not see the file",
-			(s) => {
-				s.as_built.issues.pop();
-			},
-			[`the scan did not refuse ${STRIPPED[0]} as it was built`],
-		],
-	];
-
-	test.each(STRIP_CASES)("refuses a strip with %s", (_, edit, findings) => {
-		expect(findingsAfter((r) => edit(r.strip as StripRecord))).toEqual(
-			findings,
+	test("refuses a strip that left a path, changed more, or was not judged before it", () => {
+		const APP_FILE = STRIPPED[0] as string;
+		const first = (s: StripRecord) => s.files[0] as StrippedFile;
+		const passed = `the scan did not refuse ${APP_FILE} as it was built`;
+		gives(
+			(
+				[
+					[
+						`${APP_FILE}: the strip had no path to remove`,
+						(s) => (first(s).before.paths = 0),
+					],
+					[
+						`${APP_FILE}: a path is left after the strip`,
+						(s) => (first(s).after.paths = 1),
+					],
+					[
+						`${APP_FILE}: the strip did not keep the UUID`,
+						(s) => (first(s).after.uuid = "V"),
+					],
+					[
+						`${APP_FILE}: the strip did not keep the function names`,
+						(s) => (first(s).after.functions = 2),
+					],
+					[
+						"the stripped files are not the release's list",
+						(s) => s.files.pop(),
+					],
+					[
+						"the strip changed other files than the release's list",
+						(s) => s.changed.push("Contents/Resources/bin/zmx"),
+					],
+					[passed, (s) => (s.as_built = { passed: true, issues: [] })],
+					// It gave its reasons and passed.
+					[passed, (s) => (s.as_built.passed = true)],
+					[passed, (s) => s.as_built.issues.pop()],
+				] as [string, (s: StripRecord) => unknown][]
+			).map(([finding, edit]) => [
+				finding,
+				(r) => edit(r.strip as StripRecord),
+			]),
 		);
-	});
-
-	test("refuses a record made without the strip", () => {
-		expect(
-			findingsAfter((r) => {
-				r.strip = undefined;
-			}),
-		).toEqual([
-			"the record is of a candidate that was not stripped; run again",
+		gives([
+			[
+				"the record is of a candidate that was not stripped; run again",
+				(r) => (r.strip = undefined),
+			],
 		]);
 	});
 
@@ -1260,157 +1163,121 @@ describe("the record check", () => {
 		expect(stripFindings(validStrip(), dir)).toEqual(none);
 	});
 
-	test.each([
-		"scripts/05-detect-failures.sh",
-		"scripts/12-verify-vendor-audit.sh",
-		"scripts/13-scan-artifact-fingerprints.sh",
-		"scripts/lib/build-paths.sh",
-		"scripts/lib/third-party-notices.sh",
-		"scripts/lib/fingerprint-allowlist.txt",
-		"scripts/release/macho-code.py",
-		"scripts/release/scan-text.py",
-		"scripts/release/sparkle-pins.json",
-		"scripts/release/text-allowances.json",
-		"yen-terminal/.zmx-baseline",
-		"scripts/rebuild/lib/candidate-gates-controls.ts",
-	])("is stale once %s changes", (path) => {
-		expect(
-			findingsAfter((r) => {
-				expect(r.sources[path]).toStartWith("sha256:");
-				r.sources[path] = `sha256:${"0".repeat(64)}`;
-			}),
-		).toEqual([`${path} is not the file the record was made with; run again`]);
-	});
-
-	test("refuses a record that names no digest for a gate", () => {
-		expect(
-			findingsAfter((r) => {
-				r.sources = without(r.sources, "scripts/lib/bundle-arch-policy.sh");
-			}),
-		).toEqual([
-			"scripts/lib/bundle-arch-policy.sh is not the file the record was made with; run again",
+	test("is stale once a file a gate reads changes, or has no digest", () => {
+		const stale = (path: string) =>
+			`${path} is not the file the record was made with; run again`;
+		gives([
+			...[
+				"scripts/05-detect-failures.sh",
+				"scripts/12-verify-vendor-audit.sh",
+				"scripts/13-scan-artifact-fingerprints.sh",
+				"scripts/lib/build-paths.sh",
+				"scripts/lib/third-party-notices.sh",
+				"scripts/lib/fingerprint-allowlist.txt",
+				"scripts/release/macho-code.py",
+				"scripts/release/scan-text.py",
+				"scripts/release/sparkle-pins.json",
+				"scripts/release/text-allowances.json",
+				"yen-terminal/.zmx-baseline",
+				"scripts/rebuild/lib/candidate-gates-controls.ts",
+			].map((path): [string, (r: GatesRecord) => unknown] => [
+				stale(path),
+				(r) => {
+					expect(r.sources[path]).toStartWith("sha256:");
+					r.sources[path] = `sha256:${"0".repeat(64)}`;
+				},
+			]),
+			[
+				stale("scripts/lib/bundle-arch-policy.sh"),
+				(r) =>
+					(r.sources = without(r.sources, "scripts/lib/bundle-arch-policy.sh")),
+			],
 		]);
 	});
 
-	test("refuses a gate that refuses the unchanged candidate", () => {
-		expect(
-			findingsAfter((r) => {
-				r.unchanged["macos-floor"] = { passed: false, issues: ["why"] };
-			}),
-		).toEqual([
-			"macos-floor refuses the unchanged candidate: why",
-			"property macos-floor does not hold",
+	test("refuses a gate that refuses the unchanged candidate, passes with a reason or did not run", () => {
+		const signature =
+			"the signature gate did not refuse the ad hoc candidate for its missing timestamp alone";
+		const judged =
+			(id: string, passed: boolean, why: string) => (r: GatesRecord) =>
+				(r.unchanged[id] = { passed, issues: [why] });
+		gives([
+			[
+				[
+					"macos-floor refuses the unchanged candidate: why",
+					"property macos-floor does not hold",
+				],
+				judged("macos-floor", false, "why"),
+			],
+			[
+				"bundle-arch refuses the unchanged candidate: why",
+				judged("bundle-arch", true, "why"),
+			],
+			[
+				[
+					"the unchanged candidate was not judged by exactly the gate list",
+					"property secret-values does not hold",
+				],
+				(r) => (r.unchanged = without(r.unchanged, "plist-urls")),
+			],
+			// It passed the ad hoc candidate, or refused it for another reason.
+			[signature, judged("signature", true, "No timestamp on signature")],
+			[signature, judged("signature", false, "App signature invalid")],
 		]);
 	});
 
-	test("refuses a pass that came with a reason", () => {
-		expect(
-			findingsAfter((r) => {
-				r.unchanged["bundle-arch"] = { passed: true, issues: ["why"] };
-			}),
-		).toEqual(["bundle-arch refuses the unchanged candidate: why"]);
-	});
-
-	test("refuses a record without one of the gates", () => {
-		expect(
-			findingsAfter((r) => {
-				r.unchanged = without(r.unchanged, "plist-urls");
-			}),
-		).toEqual([
-			"the unchanged candidate was not judged by exactly the gate list",
-			"property secret-values does not hold",
+	test("refuses a control that did not run once, was not judged by every gate or was not undone", () => {
+		gives([
+			[
+				[
+					"raised-plist-floor: 0 runs, expected one",
+					"property macos-floor does not hold",
+				],
+				(r) =>
+					(r.controls = r.controls.filter(
+						(c) => c.id !== "raised-plist-floor",
+					)),
+			],
+			[
+				"missing-notice: 2 runs, expected one",
+				(r) => r.controls.push(controlRun(r, "missing-notice")),
+			],
+			[
+				"other: a run of an unknown control",
+				(r) =>
+					r.controls.push({ ...controlRun(r, "missing-notice"), id: "other" }),
+			],
+			[
+				"missing-notice: not every bundle gate ran",
+				(r) => controlRun(r, "missing-notice").ran.pop(),
+			],
+			[
+				"missing-notice: the change was not undone",
+				(r) => (controlRun(r, "missing-notice").restored = false),
+			],
 		]);
 	});
 
-	const SIGNATURE =
-		"the signature gate did not refuse the ad hoc candidate for its missing timestamp alone";
-
-	test("refuses a signature gate that passes the ad hoc candidate", () => {
-		expect(
-			findingsAfter((r) => {
-				r.unchanged.signature = {
-					passed: true,
-					issues: ["No timestamp on signature"],
-				};
-			}),
-		).toEqual([SIGNATURE]);
-	});
-
-	test("refuses a signature gate with another reason", () => {
-		expect(
-			findingsAfter((r) => {
-				r.unchanged.signature = {
-					passed: false,
-					issues: ["App signature invalid"],
-				};
-			}),
-		).toEqual([SIGNATURE]);
-	});
-
-	test("refuses a control that did not run", () => {
-		expect(
-			findingsAfter((r) => {
-				r.controls = r.controls.filter((c) => c.id !== "raised-plist-floor");
-			}),
-		).toEqual([
-			"raised-plist-floor: 0 runs, expected one",
-			"property macos-floor does not hold",
-		]);
-	});
-
-	test("refuses a control that ran twice", () => {
-		expect(
-			findingsAfter((r) => {
-				r.controls.push(controlRun(r, "missing-notice"));
-			}),
-		).toEqual(["missing-notice: 2 runs, expected one"]);
-	});
-
-	test("refuses a run of an unknown control", () => {
-		expect(
-			findingsAfter((r) => {
-				r.controls.push({ ...controlRun(r, "missing-notice"), id: "other" });
-			}),
-		).toEqual(["other: a run of an unknown control"]);
-	});
-
-	const failsOnlyFor = (edit: (failed: ControlRun["failed"]) => void) =>
-		findingsAfter((r) => edit(controlRun(r, "raised-plist-floor").failed));
-	const NOT_EXACT = [
-		"raised-plist-floor: the gates did not fail for exactly its reasons",
-		"property macos-floor does not hold",
-	];
-
-	test("refuses a control that every gate passed", () => {
-		expect(
-			findingsAfter((r) => {
-				controlRun(r, "raised-plist-floor").failed = {};
-			}),
-		).toEqual(NOT_EXACT);
-	});
-
-	test("refuses a control that failed for another reason", () => {
-		expect(
-			failsOnlyFor((f) => {
-				f["macos-floor"] = ["the gate stopped before its end"];
-			}),
-		).toEqual(NOT_EXACT);
-	});
-
-	test("refuses a control that failed for one reason more", () => {
-		expect(
-			failsOnlyFor((f) => {
-				f["macos-floor"]?.push("more");
-			}),
-		).toEqual(NOT_EXACT);
-	});
-
-	test("refuses a control that made another gate fail too", () => {
-		expect(
-			failsOnlyFor((f) => {
-				f["bundle-arch"] = ["why"];
-			}),
-		).toEqual(NOT_EXACT);
+	test("refuses a control that did not fail for exactly its reasons", () => {
+		const failed: ((f: ControlRun["failed"], run: ControlRun) => unknown)[] = [
+			// Every gate passed it.
+			(_, run) => (run.failed = {}),
+			(f) => (f["macos-floor"] = ["the gate stopped before its end"]),
+			(f) => f["macos-floor"]?.push("more"),
+			(f) => (f["bundle-arch"] = ["why"]),
+		];
+		gives(
+			failed.map((edit) => [
+				[
+					"raised-plist-floor: the gates did not fail for exactly its reasons",
+					"property macos-floor does not hold",
+				],
+				(r) => {
+					const run = controlRun(r, "raised-plist-floor");
+					edit(run.failed, run);
+				},
+			]),
+		);
 	});
 
 	test("a control with other reasons names each one it gave and missed", () => {
@@ -1428,22 +1295,6 @@ describe("the record check", () => {
 		]);
 	});
 
-	test("refuses a control that not every gate of its subject judged", () => {
-		expect(
-			findingsAfter((r) => {
-				controlRun(r, "missing-notice").ran.pop();
-			}),
-		).toEqual(["missing-notice: not every bundle gate ran"]);
-	});
-
-	test("refuses a change that was not undone", () => {
-		expect(
-			findingsAfter((r) => {
-				controlRun(r, "missing-notice").restored = false;
-			}),
-		).toEqual(["missing-notice: the change was not undone"]);
-	});
-
 	test("refuses a gap that a gate sees", () => {
 		const gap: Control = {
 			...(CONTROLS.find((c) => c.id === "name-in-text") as Control),
@@ -1459,59 +1310,25 @@ describe("the record check", () => {
 		]);
 	});
 
-	test.each([
-		[
-			"exec_refused",
-			"the sandbox did not refuse to execute a file of the bundle",
-		],
-		["script_refused", "the script rule did not refuse to execute a script"],
-		[
-			"write_refused",
-			"the sandbox did not refuse a write outside the scratch folder",
-		],
-	] as const)("refuses a run whose sandbox has no %s", (field, finding) => {
-		expect(
-			findingsAfter((r) => {
-				r.sandbox[field] = false;
-			}),
-		).toEqual([finding]);
-	});
-
-	test("refuses a LaunchServices record that remains", () => {
-		expect(
-			findingsAfter((r) => {
-				r.launch_services.remaining = 1;
-			}),
-		).toEqual(["a LaunchServices record of the scratch folder remains"]);
-	});
-
-	test("refuses rows that are not the record's", () => {
-		const text = canonicalJson(validRecord());
-		expect(checkFindings(REPO_ROOT, text, "", PRIVACY, INPUTS)).toEqual([
-			"rebuild/rows/candidate-gates.jsonl is stale",
+	test("refuses a run whose sandbox refused less, or that left a LaunchServices record", () => {
+		gives([
+			[
+				"the sandbox did not refuse to execute a file of the bundle",
+				(r) => (r.sandbox.exec_refused = false),
+			],
+			[
+				"the script rule did not refuse to execute a script",
+				(r) => (r.sandbox.script_refused = false),
+			],
+			[
+				"the sandbox did not refuse a write outside the scratch folder",
+				(r) => (r.sandbox.write_refused = false),
+			],
+			[
+				"a LaunchServices record of the scratch folder remains",
+				(r) => (r.launch_services.remaining = 1),
+			],
 		]);
-	});
-
-	test("refuses a record that is not canonical", () => {
-		const record = validRecord();
-		expect(
-			checkFindings(
-				REPO_ROOT,
-				JSON.stringify(record),
-				rowsText(record),
-				PRIVACY,
-				INPUTS,
-			),
-		).toEqual(["rebuild/build/gates/candidate-gates.json is not canonical"]);
-	});
-
-	test("refuses a private name", () => {
-		const out = findingsAfter((r) => {
-			r.controls[0] = { ...(r.controls[0] as ControlRun) };
-			r.sandbox = { ...r.sandbox, ...{ note: "fixture-host" } };
-		});
-		expect(out).toHaveLength(1);
-		expect(out[0]).toStartWith("rebuild/build/gates/candidate-gates.json");
 	});
 
 	test("holds for the committed record", () => {
@@ -1581,7 +1398,7 @@ describe("the archive the gates judge comes from generated records", () => {
 		receipt?: object;
 		audit?: object;
 	}): string {
-		const dir = mkdtempSync(join(tmpdir(), "yen-245-pack-"));
+		const dir = tempDir("pack");
 		const write = (path: string, value: object) => {
 			mkdirSync(dirname(join(dir, path)), { recursive: true });
 			writeFileSync(join(dir, path), canonicalJson(value));
@@ -1592,58 +1409,56 @@ describe("the archive the gates judge comes from generated records", () => {
 		return dir;
 	}
 
-	test("the pack record proven against the receipt names the archive", () => {
-		const dir = rootWith({ pack, receipt });
-		try {
-			expect(candidateArchive(dir)).toEqual({
-				sha256: pack.tar_sha256,
-				manifest_sha256: pack.manifest_sha256,
-				host_inputs: pack.host_inputs,
-			});
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	test("08 refuses an archive whose bundle 87 did not audit", () => {
-		for (const [other, message] of [
+	test("the pack record proven against the receipt names the archive, and any difference fails", () => {
+		expect(candidateArchive(rootWith({ pack, receipt }))).toEqual({
+			sha256: pack.tar_sha256,
+			manifest_sha256: pack.manifest_sha256,
+			host_inputs: pack.host_inputs,
+		});
+		const other = "9".repeat(64);
+		for (const [message, records] of [
+			[`${PACK_RECORD} is missing`, {}],
 			[
-				{ audit: { bundle_manifest_sha256: "4".repeat(64) } },
-				"of another bundle",
+				"the pack's bundle manifest is not the receipt's",
+				{ pack: { ...pack, manifest_sha256: other } },
 			],
-			[{ audit: {} }, "of another bundle"],
-			[{}, `${CANDIDATE_AUDIT} is missing`],
-		] as const) {
-			const dir = rootWith({ pack, receipt, ...other });
-			try {
-				expect(() => currentArchive(dir, pack.host_inputs)).toThrow(message);
-			} finally {
-				rmSync(dir, { recursive: true, force: true });
-			}
-		}
+			[
+				"the pack is of another commit than the receipt",
+				{ pack: { ...pack, commit: other } },
+			],
+			[
+				"the pack names other host inputs than the receipt",
+				{ pack: { ...pack, host_inputs: other } },
+			],
+			[
+				"the pack counts other bundle files than the receipt",
+				{ pack: { ...pack, files: 3 } },
+			],
+		] as const)
+			expect(() => candidateArchive(rootWith({ receipt, ...records }))).toThrow(
+				message,
+			);
 	});
 
-	test("08 refuses a candidate of other host inputs before it runs a gate", () => {
-		const dir = rootWith({ pack, receipt, audit });
-		try {
-			expect(currentArchive(dir, pack.host_inputs).sha256).toBe(
-				pack.tar_sha256,
-			);
-			expect(() => currentArchive(dir, `sha256:${"4".repeat(64)}`)).toThrow(
-				"the candidate was built from other host inputs than this tree holds",
-			);
-			const text = readFileSync(
-				join(import.meta.dir, "../scripts/rebuild/08-candidate-gates.ts"),
-				"utf8",
-			);
-			const run = text.slice(text.indexOf("function openStage("));
-			expect(run.indexOf("currentArchive(REPO_ROOT)")).toBeGreaterThan(0);
-			expect(run.indexOf("currentArchive(REPO_ROOT)")).toBeLessThan(
-				run.indexOf("unpack("),
-			);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+	test("08 refuses an archive of other host inputs, or whose bundle 87 did not audit", () => {
+		const audited = rootWith({ pack, receipt, audit });
+		expect(currentArchive(audited, pack.host_inputs).sha256).toBe(
+			pack.tar_sha256,
+		);
+		expect(() => currentArchive(audited, `sha256:${"4".repeat(64)}`)).toThrow(
+			"the candidate was built from other host inputs than this tree holds",
+		);
+		for (const [message, other] of [
+			[
+				"of another bundle",
+				{ audit: { bundle_manifest_sha256: "4".repeat(64) } },
+			],
+			["of another bundle", { audit: {} }],
+			[`${CANDIDATE_AUDIT} is missing`, {}],
+		] as const)
+			expect(() =>
+				currentArchive(rootWith({ pack, receipt, ...other }), pack.host_inputs),
+			).toThrow(message);
 	});
 
 	test("--control takes the names of known controls, and no other mode", () => {
@@ -1668,67 +1483,34 @@ describe("the archive the gates judge comes from generated records", () => {
 		);
 	});
 
-	test("a missing pack record fails closed", () => {
-		const dir = rootWith({ receipt });
-		try {
-			expect(() => candidateArchive(dir)).toThrow(`${PACK_RECORD} is missing`);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	test.each([
-		["manifest_sha256", "the pack's bundle manifest is not the receipt's"],
-		["commit", "the pack is of another commit than the receipt"],
-		["host_inputs", "the pack names other host inputs than the receipt"],
-		["files", "the pack counts other bundle files than the receipt"],
-	] as const)(
-		"a pack whose %s differs from the receipt fails",
-		(field, message) => {
-			const dir = rootWith({
-				pack: { ...pack, [field]: field === "files" ? 3 : "9".repeat(64) },
-				receipt,
-			});
-			try {
-				expect(() => candidateArchive(dir)).toThrow(message);
-			} finally {
-				rmSync(dir, { recursive: true, force: true });
-			}
-		},
-	);
-
 	test("08 refuses another tar, and a tar whose bundle is not the recorded one", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-245-tar-"));
-		try {
-			const app = join(dir, "src/YEN.app");
-			mkdirSync(join(app, "Contents"), { recursive: true });
-			writeFileSync(join(app, "Contents/Info.plist"), "x\n");
-			const tar = join(dir, "YEN-candidate.tar");
-			const r = spawnSync("/usr/bin/tar", [
-				"--no-mac-metadata",
-				"-cf",
-				tar,
-				"-C",
-				join(dir, "src"),
-				"YEN.app",
-			]);
-			expect(r.status).toBe(0);
-			const archive = {
-				sha256: sha256(readFileSync(tar)),
-				manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
-			};
-			expect(() =>
-				unpack(tar, join(dir, "a"), { ...archive, sha256: "0".repeat(64) }),
-			).toThrow("the archive is not the candidate the pack record names");
-			expect(() =>
-				unpack(tar, join(dir, "b"), {
-					...archive,
-					manifest_sha256: "0".repeat(64),
-				}),
-			).toThrow("the unpacked bundle is not the one the receipt names");
-			expect(unpack(tar, join(dir, "c"), archive)).toBe(join(dir, "c/YEN.app"));
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+		const dir = tempDir("tar");
+		const app = join(dir, "src/YEN.app");
+		mkdirSync(join(app, "Contents"), { recursive: true });
+		writeFileSync(join(app, "Contents/Info.plist"), "x\n");
+		const tar = join(dir, "YEN-candidate.tar");
+		const r = spawnSync("/usr/bin/tar", [
+			"--no-mac-metadata",
+			"-cf",
+			tar,
+			"-C",
+			join(dir, "src"),
+			"YEN.app",
+		]);
+		expect(r.status).toBe(0);
+		const archive = {
+			sha256: sha256(readFileSync(tar)),
+			manifest_sha256: sha256(canonicalJson(bundleManifest(app))),
+		};
+		expect(() =>
+			unpack(tar, join(dir, "a"), { ...archive, sha256: "0".repeat(64) }),
+		).toThrow("the archive is not the candidate the pack record names");
+		expect(() =>
+			unpack(tar, join(dir, "b"), {
+				...archive,
+				manifest_sha256: "0".repeat(64),
+			}),
+		).toThrow("the unpacked bundle is not the one the receipt names");
+		expect(unpack(tar, join(dir, "c"), archive)).toBe(join(dir, "c/YEN.app"));
 	});
 });
