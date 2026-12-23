@@ -1,4 +1,4 @@
-// The five executables YEN links or compiles, as small Mach-O files without a
+// The 4 executables YEN links or compiles, as small Mach-O files without a
 // build path. `13-scan-artifact-fingerprints.sh` reads the symbol table of
 // each, so a fixture app without them fails the scan.
 
@@ -15,7 +15,6 @@ import { dirname, join } from "node:path";
 
 const OWN_EXECUTABLES = [
 	"Contents/MacOS/yen",
-	"Contents/PlugIns/DockTilePlugin.plugin/Contents/MacOS/DockTilePlugin",
 	"Contents/Resources/bin/yen-pdfthumb",
 	"Contents/Resources/bin/yen-svgthumb",
 	"Contents/Resources/bin/yen-vidthumb",

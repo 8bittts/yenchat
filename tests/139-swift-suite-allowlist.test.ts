@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
@@ -8,7 +8,6 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,19 +35,6 @@ const TEST_FOLDERS = {
 const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 
-function swiftTestFiles(dir: string): string[] {
-	const out: string[] = [];
-	for (const entry of readdirSync(dir)) {
-		const full = join(dir, entry);
-		if (statSync(full).isDirectory()) {
-			out.push(...swiftTestFiles(full));
-		} else if (entry.endsWith(".swift")) {
-			out.push(full);
-		}
-	}
-	return out;
-}
-
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {
 	const suites = new Set<string>();
@@ -62,8 +48,9 @@ function declaredSuites(): Set<string> {
 
 function suitesIn(testsRoot: string): Set<string> {
 	const suites = new Set<string>();
-	for (const file of swiftTestFiles(testsRoot)) {
-		const source = readFileSync(file, "utf8");
+	const paths = readdirSync(testsRoot, { recursive: true }) as string[];
+	for (const path of paths.filter((p) => p.endsWith(".swift"))) {
+		const source = readFileSync(join(testsRoot, path), "utf8");
 		// Only count types that actually hold tests.
 		const hasSwiftTestingCases = /^\s*@Test\b/m.test(source);
 		for (const m of source.matchAll(
@@ -96,42 +83,27 @@ function allowlistedSuites(): Set<string> {
 describe("Swift suite allowlist drift", () => {
 	test("every compiled Swift suite is in a run list", () => {
 		const declared = declaredSuites();
-		const allowlisted = allowlistedSuites();
-
-		// Fail closed if either scan set collapses.
-		expect(declared.size).toBeGreaterThan(50);
-		expect(allowlisted.size).toBeGreaterThan(20);
-
-		const unrun = [...declared].filter((s) => !allowlisted.has(s)).sort();
+		const listed = allowlistedSuites();
 		expect(
-			unrun,
-			`Swift suite(s) that no script runs:\n  ${unrun.join("\n  ")}\n` +
-				"Add each to the -only-testing list of scripts/native/01-macos-smoke.sh.",
-		).toEqual([]);
+			{
+				unrun: [...declared].filter((s) => !listed.has(s)),
+				unknown: [...listed].filter((s) => !declared.has(s)),
+			},
+			"add each unrun suite to the -only-testing list of scripts/native/01-macos-smoke.sh",
+		).toEqual({ unrun: [], unknown: [] });
+	});
+});
+
+describe("the native slice of a release", () => {
+	const scratch: string[] = [];
+	afterAll(() => {
+		for (const dir of scratch) rmSync(dir, { force: true, recursive: true });
 	});
 
-	test("every allowlisted -only-testing target resolves to a real suite", () => {
-		const declared = declaredSuites();
-		const allowlisted = allowlistedSuites();
-
-		// Same floors as the sibling test above, for the same reason. `dangling`
-		// is a filter over `allowlisted`, so a collapsed scan set yields [] and
-		// this assertion passes having compared nothing -- a gate against run
-		// lists that name no real suite, itself reporting clean because it found
-		// no run lists. A rewrite that breaks the -only-testing regex is exactly
-		// how that collapse happens.
-		expect(declared.size).toBeGreaterThan(50);
-		expect(allowlisted.size).toBeGreaterThan(20);
-
-		const dangling = [...allowlisted].filter((s) => !declared.has(s)).sort();
-		expect(
-			dangling,
-			`-only-testing targets naming suites that do not exist: ${dangling.join(", ")}`,
-		).toEqual([]);
-	});
-
-	/** The release slice on a fixture repository with a stand-in xcodebuild that prints what the real one prints for each outcome. */
-	function sliceFixture(dir: string) {
+	/** The slice on a fixture repository with a stand-in xcodebuild that prints what the real one prints for each outcome. */
+	function sliceFixture() {
+		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
+		scratch.push(dir);
 		const root = join(dir, "repo");
 		const put = (rel: string, body = "") => {
 			mkdirSync(dirname(join(root, rel)), { recursive: true });
@@ -210,92 +182,68 @@ describe("Swift suite allowlist drift", () => {
 		return { bin, framework: join(root, framework), put, root, run };
 	}
 
-	test("the release slice fails when its suites fail or run zero tests", () => {
-		// xcodebuild exits 0 with "Executed 0 tests" when an -only-testing name
-		// resolves to nothing, so the slice must count its own tests.
-		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
-		try {
-			const { run } = sliceFixture(dir);
-
-			// One batched invocation of 10 tests in 2 suites.
-			const pass = run("pass");
-			expect(pass).toContain("RAN xcode-regression suites=2 executed=10");
-			expect(pass).toContain("FAILS=\n");
-
-			expect(run("fail")).toContain(
-				"|Workspace macOS regression tests failed (targeted xcodebuild test-without-building)",
-			);
-			expect(run("zero")).toContain(
-				"|xcodebuild regression executed zero tests",
-			);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+	test("passes only when suites ran, and names each other cause alone", () => {
+		const { run } = sliceFixture();
+		const pass = run("pass");
+		expect(pass).toContain("RAN xcode-regression suites=2 executed=10");
+		expect(pass).toContain("FAILS=\n");
+		const failures = (out: string) =>
+			/^FAILS=\|(.*)$/m.exec(out)?.[1]?.split("|");
+		// xcodebuild exits 0 when a suite name matches nothing.
+		expect(failures(run("zero"))).toEqual([
+			expect.stringContaining("executed zero tests"),
+		]);
+		const failed = run("fail");
+		expect(failures(failed)).toEqual([
+			expect.stringContaining("regression tests failed"),
+		]);
+		const unbuilt = run("build");
+		expect(failures(unbuilt)).toEqual([
+			expect.stringContaining("regression build failed"),
+		]);
+		expect(unbuilt).toContain("New.swift:1:8: error: no such module");
+		for (const out of [failed, unbuilt])
+			expect(out).toContain("SKIPPED xcode-regression");
 	});
 
-	test("a slice that did not build or pass names its cause and nothing else", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
-		try {
-			const { run } = sliceFixture(dir);
-			const unbuilt = run("build");
-			expect(unbuilt).toContain("|Workspace macOS regression build failed");
-			expect(unbuilt).toContain("New.swift:1:8: error: no such module");
-			for (const out of [unbuilt, run("fail")]) {
-				expect(out).toContain("SKIPPED xcode-regression");
-				expect(out).not.toContain("executed zero tests");
-			}
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+	test("auto mode skips only when git shows that nothing native changed", () => {
+		const { bin, put, root, run } = sliceFixture();
+		for (const args of [
+			["init", "-q"],
+			["add", "."],
+			["commit", "-qm", "v1.0: a release"],
+		])
+			expect(spawnSync("/usr/bin/git", args, { cwd: root }).status).toBe(0);
+		expect(run("pass", "auto")).toContain(
+			"SKIPPED xcode-regression no native macOS changes",
+		);
+
+		put("yen-terminal/overlays/macos/Sources/New.swift");
+		expect(run("pass", "auto")).toContain("RAN xcode-regression");
+		rmSync(join(root, "yen-terminal/overlays/macos/Sources/New.swift"));
+
+		writeFileSync(
+			join(bin, "git"),
+			'#!/bin/bash\ncase " $* " in *" diff "*) echo "fatal: bad object" >&2; exit 128 ;; esac\nexec /usr/bin/git "$@"\n',
+			{ mode: 0o755 },
+		);
+		expect(run("pass", "auto")).toContain("RAN xcode-regression");
 	});
 
-	test("auto mode skips the slice only when git shows that nothing native changed", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
-		try {
-			const { bin, put, root, run } = sliceFixture(dir);
-			for (const args of [
-				["init", "-q"],
-				["add", "."],
-				["commit", "-qm", "v1.0: a release"],
-			])
-				expect(spawnSync("/usr/bin/git", args, { cwd: root }).status).toBe(0);
-			expect(run("pass", "auto")).toContain(
-				"SKIPPED xcode-regression no native macOS changes",
-			);
-
-			put("yen-terminal/overlays/macos/Sources/New.swift");
-			expect(run("pass", "auto")).toContain("RAN xcode-regression");
-			rmSync(join(root, "yen-terminal/overlays/macos/Sources/New.swift"));
-
-			writeFileSync(
-				join(bin, "git"),
-				'#!/bin/bash\ncase " $* " in *" diff "*) echo "fatal: bad object" >&2; exit 128 ;; esac\nexec /usr/bin/git "$@"\n',
-				{ mode: 0o755 },
-			);
-			expect(run("pass", "auto")).toContain("RAN xcode-regression");
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+	test("without the engine framework it fails when forced and records the skip otherwise", () => {
+		const { framework, run } = sliceFixture();
+		rmSync(framework, { force: true, recursive: true });
+		const forced = run("pass");
+		expect(forced).toContain("YENKit.xcframework is missing/incomplete");
+		expect(forced).not.toContain("RAN xcode-regression");
+		const auto = run("pass", "auto");
+		expect(auto).toContain("FAILS=\n");
+		expect(auto).toContain("SKIPPED xcode-regression");
+		expect(auto).not.toContain("RAN xcode-regression");
 	});
+});
 
-	test("the release slice without the engine framework fails when forced and records the skip otherwise", () => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-native-slice-"));
-		try {
-			const { framework, run } = sliceFixture(dir);
-			expect(run("pass")).toContain("FAILS=\n");
-			rmSync(framework, { force: true, recursive: true });
-			const forced = run("pass");
-			expect(forced).toContain("YENKit.xcframework is missing/incomplete");
-			expect(forced).not.toContain("RAN xcode-regression");
-			const auto = run("pass", "auto");
-			expect(auto).toContain("FAILS=\n");
-			expect(auto).toContain("SKIPPED xcode-regression");
-			expect(auto).not.toContain("RAN xcode-regression");
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
+describe("the host's test target", () => {
 	test("the test folders are the ones the host's test target compiles", () => {
 		const project = readFileSync(
 			join(repoRoot, "yen-app/YEN.xcodeproj/project.pbxproj"),

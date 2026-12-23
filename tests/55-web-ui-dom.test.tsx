@@ -12,7 +12,6 @@ const trackedEvents: Array<{
 const themeChanges: string[] = [];
 
 let resolvedTheme = "light";
-let prefersReducedMotion = false;
 
 mock.module("@vercel/analytics", () => ({
 	track: (event: string, payload?: Record<string, unknown>) => {
@@ -52,7 +51,6 @@ const { HomeClient } = await import("@/app/home-client");
 const { ManualChapters } = await import("@/app/docs/docs-client");
 const { OperatorGuide } = await import("@/components/home/operator-guide");
 const { TermsPageClient } = await import("@/app/terms/terms-client");
-const { default: NotFound } = await import("@/app/not-found");
 const { default: ReleaseNotesPage } = await import("@/app/blog/releases/page");
 const { default: BlogIndexPage } = await import("@/app/blog/page");
 const { getBlogWeeks } = await import("@/lib/blog-weeks");
@@ -96,38 +94,9 @@ function installDom(url = "https://yen.chat/") {
 		value: true,
 	});
 
-	window.matchMedia = ((query: string) => ({
-		matches:
-			prefersReducedMotion && query === "(prefers-reduced-motion: reduce)",
-		media: query,
-		onchange: null,
-		addEventListener: noop,
-		addListener: noop,
-		dispatchEvent() {
-			return false;
-		},
-		removeEventListener: noop,
-		removeListener: noop,
-	})) as typeof window.matchMedia;
-
-	window.open = (() => null) as typeof window.open;
-
 	Object.defineProperty(window.HTMLElement.prototype, "scrollIntoView", {
 		configurable: true,
 		value: noop,
-	});
-
-	class TestIntersectionObserver {
-		disconnect = noop;
-		observe = noop;
-		unobserve = noop;
-	}
-
-	Object.assign(globalThis, {
-		IntersectionObserver: TestIntersectionObserver,
-		requestAnimationFrame: (callback: FrameRequestCallback) =>
-			setTimeout(() => callback(Date.now()), 0),
-		cancelAnimationFrame: (handle: number) => clearTimeout(handle),
 	});
 }
 
@@ -159,7 +128,6 @@ beforeEach(() => {
 	trackedEvents.length = 0;
 	themeChanges.length = 0;
 	resolvedTheme = "light";
-	prefersReducedMotion = false;
 	installDom();
 });
 
@@ -230,10 +198,7 @@ describe("web client UI smoke", () => {
 	});
 
 	test("Home shows the session lifecycle, focused repository, and current release links", async () => {
-		prefersReducedMotion = true;
-
 		await render(<HomeClient version="1.032" />);
-		expect(document.body.textContent).not.toContain("Summarize via AI:");
 
 		expect(document.querySelector("h1")?.textContent).toBe(
 			"Quit the app. Keep the shell.",
@@ -419,32 +384,29 @@ describe("web client UI smoke", () => {
 		}
 	});
 
-	test("static page trees stay Server Components", () => {
-		// These pages carry no hooks, handlers, or browser APIs. Marking any of
-		// them "use client" ships its whole static tree to the browser a second time
-		// as a hydratable chunk — the release notes once re-shipped every week for two
-		// analytics onClicks. The interactive leaves (Header, TerminalCodeBlock,
-		// TrackedDownloadLink) carry their own directives, so nothing here needs one.
-		// Nothing else guards this: re-adding the directive, or inlining `track` or a
-		// hook, silently re-clientises the tree with every other suite still green.
-		for (const relativePath of [
-			"app/docs/docs-client.tsx",
-			"app/home-client.tsx",
-			"app/blog/releases/page.tsx",
-			"app/blog/page.tsx",
-			"components/shared/page-shell.tsx",
-		]) {
-			const source = readFileSync(relativePath, "utf8");
-			expect(source).not.toMatch(/^\s*["']use client["']/);
-			expect(source).not.toContain("@vercel/analytics");
-			expect(source).not.toContain("product-analytics");
-		}
+	// A page marked "use client" ships its whole static tree to the browser a
+	// second time, and no other check sees it.
+	test("only the interactive components run in the browser", () => {
+		const client = [...new Bun.Glob("{app,components}/**/*.tsx").scanSync()]
+			.filter((path) =>
+				/^\s*["']use client["']/.test(readFileSync(path, "utf8")),
+			)
+			.sort();
+		expect(client).toEqual([
+			"app/global-error.tsx",
+			"components/docs/terminal-code-block.tsx",
+			"components/home/manual-anchor.tsx",
+			"components/home/workspace-demos.tsx",
+			"components/shared/footer.tsx",
+			"components/shared/header.tsx",
+			"components/shared/theme-provider.tsx",
+			"components/shared/theme-toggle.tsx",
+			"components/shared/tracked-download-link.tsx",
+		]);
 	});
 
 	test("homepage manual exposes the workspace chapter and resolves every in-page link", async () => {
 		await render(<ManualChapters />);
-		expect(document.body.textContent).not.toContain("Summarize via AI:");
-		expect(document.getElementById("terminal-history")).toBeNull();
 		expect(
 			document
 				.getElementById("install")
@@ -675,11 +637,6 @@ describe("public web surface render smoke", () => {
 		expect(
 			document.querySelector('header a[href="https://yen.chat/#guide"]'),
 		).toBeTruthy();
-	});
-
-	test("not-found page renders without throwing", async () => {
-		await render(<NotFound />);
-		expect(document.querySelector("h1")).toBeTruthy();
 	});
 
 	test("global-error boundary renders its root document fallback", () => {

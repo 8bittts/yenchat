@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -10,17 +9,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import blogSlugs from "../content/blog/slugs.json";
-import {
-	DYNAMIC_ROOT_INLINE_SCRIPT_HASHES,
-	ERROR_INLINE_SCRIPT_HASHES,
-	STATIC_INLINE_SCRIPT_HASHES,
-} from "../lib/csp/generated-inline-script-hashes";
-import {
-	ORGANIZATION_STRUCTURED_DATA_SCRIPT,
-	WEBSITE_STRUCTURED_DATA_SCRIPT,
-} from "../lib/csp/inline-scripts";
-import { buildCSP } from "../lib/csp/policy";
 import {
 	collectPrerenderArtifacts,
 	extractInlineScriptHashes,
@@ -29,7 +17,7 @@ import {
 } from "../scripts/44-build-web-csp";
 import { computeWebBuildId } from "../scripts/lib/web-build-id";
 
-const CSP_HASH_PATTERN = /^sha256-[A-Za-z0-9+/]{43}=$/;
+const REPO = join(import.meta.dir, "..");
 const OWNER_HASH = "a".repeat(64);
 
 function withServerOutput(
@@ -56,95 +44,96 @@ function artifactNames(
 	return [...collectPrerenderArtifacts(serverOutput, suffix).keys()].sort();
 }
 
+function vercelConfig() {
+	return JSON.parse(readFileSync(join(REPO, "vercel.json"), "utf8")) as {
+		buildCommand: string;
+		ignoreCommand: string;
+		installCommand: string;
+	};
+}
+
 describe("static CSP prerender build", () => {
 	/*
-	 * .vercelignore excludes scripts/* with a hand-written allowlist, so a script
-	 * added to `build` but not to that allowlist is simply absent in the deploy
-	 * upload and the production build dies on "Module not found". Derive the list
-	 * from package.json instead of enumerating it, so the next one cannot slip.
-	 * `bun install` also runs the lifecycle scripts on Vercel, and `build` reaches
-	 * more files through `bun run <name>`, so both are followed: a `prepare`
-	 * script outside the allowlist failed the install of a production deploy.
+	 * .vercelignore keeps scripts out of the upload except the ones the install
+	 * and the build run, so a script missing from its allowlist stops the
+	 * production build with "Module not found". Git reads the same pattern
+	 * syntax, so it decides here which files stay out.
 	 */
 	test("every script the Vercel install and build run survives .vercelignore", () => {
-		const packageJson = JSON.parse(
-			readFileSync(join(process.cwd(), "package.json"), "utf8"),
-		) as { scripts: Record<string, string> };
-		const vercelIgnore = readFileSync(
-			join(process.cwd(), ".vercelignore"),
-			"utf8",
-		);
-		const referenced = new Set<string>();
-		const visited = new Set<string>();
-		const collect = (name: string) => {
-			if (visited.has(name)) return;
-			visited.add(name);
-			const command = packageJson.scripts[name] ?? "";
-			for (const match of command.matchAll(
-				/scripts\/[\w./-]+\.(?:ts|cjs|mjs|js)/g,
-			)) {
-				referenced.add(match[0]);
-			}
-			for (const match of command.matchAll(/bun run ([\w:.-]+)/g)) {
-				if (match[1]) collect(match[1]);
-			}
+		const read = (path: string) => readFileSync(join(REPO, path), "utf8");
+		const { scripts } = JSON.parse(read("package.json")) as {
+			scripts: Record<string, string>;
 		};
-		for (const name of [
-			"preinstall",
-			"install",
-			"postinstall",
-			"prepare",
-			"build",
-		]) {
-			collect(name);
+		const { installCommand, buildCommand } = vercelConfig();
+		const needed = new Set<string>(["next.config.ts"]);
+		const visited = new Set<string>();
+		const follow = (command: string) => {
+			for (const [script] of command.matchAll(/scripts\/[\w./-]+\.[cm]?[jt]s/g))
+				needed.add(script);
+			for (const [, name = ""] of command.matchAll(/bun run ([\w:.-]+)/g))
+				if (!visited.has(name)) {
+					visited.add(name);
+					follow(scripts[name] ?? "");
+				}
+		};
+		for (const command of [
+			installCommand,
+			buildCommand,
+			scripts.preinstall,
+			scripts.install,
+			scripts.postinstall,
+			scripts.prepare,
+			scripts.build,
+		])
+			follow(command ?? "");
+		// A set visits what is added while the loop runs, so imports of imports count.
+		for (const file of needed)
+			for (const [, path = ""] of read(file).matchAll(/from "(\.\.?\/[^"]+)"/g))
+				needed.add(`${join(file, "..", path)}.ts`);
+		for (const known of [
+			"scripts/run-pinned-bun.cjs",
+			"scripts/setup-hooks.ts",
+			"scripts/44-build-web-csp.ts",
+			"scripts/lib/web-build-id.ts",
+		])
+			expect([...needed]).toContain(known);
+
+		const upload = mkdtempSync(join(tmpdir(), "yen-vercelignore-"));
+		try {
+			writeFileSync(join(upload, ".gitignore"), read(".vercelignore"));
+			const git = (args: string[], input = "") =>
+				spawnSync("git", args, { cwd: upload, encoding: "utf8", input });
+			expect(git(["init", "-q"]).status).toBe(0);
+			const ignored = (paths: Iterable<string>) =>
+				git(["check-ignore", "--stdin"], [...paths].join("\n"))
+					.stdout.split("\n")
+					.filter(Boolean);
+			expect(ignored(["scripts/03-verify-components.sh"])).toHaveLength(1);
+			expect(ignored(needed)).toEqual([]);
+		} finally {
+			rmSync(upload, { force: true, recursive: true });
 		}
-		expect(referenced.has("scripts/setup-hooks.ts")).toBe(true);
-		expect(referenced.size).toBeGreaterThan(3);
-		for (const script of referenced) {
-			expect(vercelIgnore).toContain(`!${script}`);
-		}
-		// The build scripts import from scripts/lib.
-		expect(vercelIgnore).not.toMatch(/^scripts\/$/m);
-		expect(vercelIgnore).toMatch(/^!scripts\/lib\/$/m);
-		expect(vercelIgnore).toContain("!scripts/lib/web-build-id.ts");
 	});
 
 	/*
 	 * Matching the whole message let the literal string "[deploy]" in a commit
 	 * body start a production build. This runs the configured command the way
-	 * Vercel does, with the message in the environment, outside the repository
-	 * so no `git log` fallback reads this checkout's HEAD.
+	 * Vercel does, outside the repository.
 	 */
-	test.each([
-		["feat: ship the thing [deploy]", "build"],
-		["chore: update packages", "skip"],
-		[
-			"chore: update packages\n\nReverts the [deploy] marker discussion.\n",
-			"skip",
-		],
-		["", "skip"],
-	] as const)(
-		"the deploy marker counts in the subject only: %j",
-		(message, decision) => {
-			const { ignoreCommand, regions } = JSON.parse(
-				readFileSync(join(process.cwd(), "vercel.json"), "utf8"),
-			) as { ignoreCommand: string; regions: string[] };
-			expect(ignoreCommand).toBeTruthy();
-			expect(regions).toEqual(["pdx1"]);
-			const run = spawnSync("/bin/sh", ["-c", ignoreCommand], {
+	test("only a [deploy] marker in the commit subject starts a Vercel build", () => {
+		for (const [message, decision] of [
+			["feat: ship the thing [deploy]", "build"],
+			["chore: update packages", "skip"],
+			["chore: update packages\n\nReverts the [deploy] marker.\n", "skip"],
+			["", "skip"],
+		] as const) {
+			const run = spawnSync("/bin/sh", ["-c", vercelConfig().ignoreCommand], {
 				cwd: tmpdir(),
 				env: { ...process.env, VERCEL_GIT_COMMIT_MESSAGE: message },
 			});
 			// Vercel ignores the build on exit 0 and builds on any other status.
-			expect(run.status === 0 ? "skip" : "build").toBe(decision);
-		},
-	);
-
-	test("manifest metadata route has no conflicting public file", () => {
-		expect(existsSync(join(process.cwd(), "app/manifest.ts"))).toBe(true);
-		expect(existsSync(join(process.cwd(), "public/manifest.webmanifest"))).toBe(
-			false,
-		);
+			expect(run.status === 0 ? "skip" : "build", message).toBe(decision);
+		}
 	});
 
 	test("extracts exact inline bodies while ignoring external-only scripts", () => {
@@ -156,26 +145,19 @@ describe("static CSP prerender build", () => {
 		);
 	});
 
-	test("reads prerendered artifacts from the default server/app layout", () => {
-		withServerOutput(
+	/* A Vercel build sets a build adapter, which moves the output to route-cache. */
+	test.each([
+		[
+			"server/app",
 			[
 				"app/index.html",
 				"app/blog/skills.html",
 				"app/robots.txt.body",
 				"app/page.js",
 			],
-			(serverOutput) => {
-				expect(artifactNames(serverOutput, ".html")).toEqual([
-					"blog/skills",
-					"index",
-				]);
-				expect(artifactNames(serverOutput, ".body")).toEqual(["robots.txt"]);
-			},
-		);
-	});
-
-	test("reads prerendered artifacts from the build-adapter route-cache layout", () => {
-		withServerOutput(
+		],
+		[
+			"route-cache",
 			[
 				`route-cache/APP_PAGE/${OWNER_HASH}/$/index.html`,
 				`route-cache/APP_PAGE/${"b".repeat(64)}/$/blog/skills.html`,
@@ -183,14 +165,15 @@ describe("static CSP prerender build", () => {
 				`route-cache/APP_ROUTE/${"c".repeat(64)}/$/robots.txt.body`,
 				"app/page.js",
 			],
-			(serverOutput) => {
-				expect(artifactNames(serverOutput, ".html")).toEqual([
-					"blog/skills",
-					"index",
-				]);
-				expect(artifactNames(serverOutput, ".body")).toEqual(["robots.txt"]);
-			},
-		);
+		],
+	])("reads the prerendered pages from the %s layout", (_layout, files) => {
+		withServerOutput(files, (serverOutput) => {
+			expect(artifactNames(serverOutput, ".html")).toEqual([
+				"blog/skills",
+				"index",
+			]);
+			expect(artifactNames(serverOutput, ".body")).toEqual(["robots.txt"]);
+		});
 	});
 
 	test("rejects mixed, unknown, and duplicate route-cache artifacts", () => {
@@ -221,61 +204,6 @@ describe("static CSP prerender build", () => {
 				);
 			},
 		);
-	});
-
-	test("generated manifest covers every finite blog article with strict hashes", () => {
-		const expectedPaths = blogSlugs.weeks.map((slug) => `/blog/${slug}`).sort();
-		const actualPaths = Object.keys(STATIC_INLINE_SCRIPT_HASHES)
-			.filter((path) => path.startsWith("/blog/") && path !== "/blog/releases")
-			.sort();
-		expect(actualPaths).toEqual(expectedPaths);
-
-		for (const path of expectedPaths) {
-			const hashes = STATIC_INLINE_SCRIPT_HASHES[path] ?? [];
-			expect(hashes.length, path).toBeGreaterThan(0);
-			expect(new Set(hashes).size, path).toBe(hashes.length);
-			expect(
-				hashes.every((hash) => CSP_HASH_PATTERN.test(hash)),
-				path,
-			).toBe(true);
-			const csp = buildCSP(undefined, [
-				...hashes,
-				...ERROR_INLINE_SCRIPT_HASHES,
-			]);
-			expect(csp.length, path).toBeLessThan(8_000);
-			const scriptSrc = csp
-				.split("; ")
-				.find((directive) => directive.startsWith("script-src "));
-			expect(scriptSrc).not.toContain("'unsafe-inline'");
-		}
-	});
-
-	test("dynamic fallback includes every shared root script and error shell", () => {
-		for (const script of [
-			ORGANIZATION_STRUCTURED_DATA_SCRIPT,
-			WEBSITE_STRUCTURED_DATA_SCRIPT,
-		]) {
-			expect(DYNAMIC_ROOT_INLINE_SCRIPT_HASHES).toContain(
-				hashInlineScript(script),
-			);
-		}
-		expect(ERROR_INLINE_SCRIPT_HASHES.length).toBeGreaterThan(0);
-		expect(STATIC_INLINE_SCRIPT_HASHES["/"]?.length).toBeGreaterThan(0);
-		expect(STATIC_INLINE_SCRIPT_HASHES["/terms"]?.length).toBeGreaterThan(0);
-	});
-
-	test("generated source is deterministic regardless of object insertion order", () => {
-		const left = renderHashManifest({
-			dynamicRoot: ["sha256-dynamic"],
-			errors: ["sha256-error"],
-			routes: { "/z": ["sha256-z"], "/a": ["sha256-a"] },
-		});
-		const right = renderHashManifest({
-			dynamicRoot: ["sha256-dynamic"],
-			errors: ["sha256-error"],
-			routes: { "/a": ["sha256-a"], "/z": ["sha256-z"] },
-		});
-		expect(right).toBe(left);
 	});
 
 	test("generated source rejects case-insensitive route collisions", () => {

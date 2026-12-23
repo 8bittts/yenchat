@@ -60,7 +60,7 @@ The variables reach every child in every form, so a real `gh` reached that way s
 `tests/201-test-home-isolation.test.ts` proves the stub and the absent login.
 
 `bun test` evaluates JavaScript in UTC, while a child process it starts, such as `date` or a shell script, uses the machine's local time.
-A test that builds a date tag a shell script will resolve takes it from the same `date` command the script uses, never from `new Date()`; `dateTag()` in `tests/119-vendor-process-guardrails.test.ts` is the pattern.
+A test that builds a date tag a shell script will resolve takes it from the same `date` command the script uses, never from `new Date()`; `day()` in `tests/119-vendor-process-guardrails.test.ts` is the pattern.
 Pinning the clock does not help there, because the child never sees the pinned time.
 
 At a test's time limit Bun sends `SIGTERM` to a `spawnSync` child, so the call returns `status: null`; read that as the limit, not as the command's own result.

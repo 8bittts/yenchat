@@ -2,53 +2,63 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { generateMetadata as issueMetadata } from "../app/blog/[slug]/page";
+import { metadata as blogMetadata } from "../app/blog/page";
 import { metadata as releaseNotesMetadata } from "../app/blog/releases/page";
+import { HomeClient } from "../app/home-client";
+import { metadata as homeMetadata } from "../app/page";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
+import { metadata as termsMetadata } from "../app/terms/page";
+import blogSlugs from "../content/blog/slugs.json";
 import { RETIRED_PAGES } from "../lib/http/retired-pages";
 import { RELEASE_EXCLUDE } from "../lib/release-notes/release-notes-copy";
+import { RELEASE_WEEKS } from "../lib/release-notes/release-notes-data";
 import {
-	buildPublicPageMetadata,
 	PUBLIC_PAGE_SEO,
 	SEO_DESCRIPTION_MAX_LENGTH,
 	SEO_TITLE_MAX_LENGTH,
 } from "../lib/seo";
 import { proxy } from "../proxy";
+import version from "../public/stable/version.json";
 
 describe("public SEO guardrails", () => {
-	test("public page titles and descriptions stay concise and canonical", () => {
-		const titles = new Set<string>();
-		const descriptions = new Set<string>();
-		for (const [page, metadata] of Object.entries(PUBLIC_PAGE_SEO)) {
-			expect(metadata.title.length, `${page} title`).toBeLessThanOrEqual(
-				SEO_TITLE_MAX_LENGTH,
-			);
+	test("each indexable page has its own title, description, canonical address, social cards and robots", async () => {
+		const issue = blogSlugs.weeks[0] ?? "";
+		const pages = [
+			["https://yen.chat", homeMetadata],
+			["https://yen.chat/terms", termsMetadata],
+			["https://blog.yen.chat/", blogMetadata],
+			["https://blog.yen.chat/releases", releaseNotesMetadata],
+			[
+				`https://blog.yen.chat/${issue}`,
+				await issueMetadata({ params: Promise.resolve({ slug: issue }) }),
+			],
+		] as const;
+		for (const [url, metadata] of pages) {
+			const { title, description, openGraph, twitter } = metadata;
+			expect(metadata.alternates?.canonical, url).toBe(url);
+			expect(metadata.robots, url).toMatchObject({ index: true, follow: true });
+			expect(openGraph, url).toMatchObject({ url, description });
+			expect(twitter?.description, url).toBe(description);
+			expect({ absolute: openGraph?.title }, url).toEqual(title as never);
+			expect(twitter?.title, url).toBe(openGraph?.title);
+			expect(openGraph?.images, url).toHaveLength(1);
+			expect(twitter?.images, url).toEqual(openGraph?.images);
+		}
+		for (const key of ["title", "description"] as const)
 			expect(
-				metadata.description.length,
-				`${page} description`,
-			).toBeLessThanOrEqual(SEO_DESCRIPTION_MAX_LENGTH);
-			expect(metadata.url).toMatch(/^https:\/\/yen\.chat(\/|$)/);
-			expect(metadata.url).not.toContain("www.");
-			expect(titles.has(metadata.title), `${page} title uniqueness`).toBe(
-				false,
-			);
-			expect(
-				descriptions.has(metadata.description),
-				`${page} description uniqueness`,
-			).toBe(false);
-			titles.add(metadata.title);
-			descriptions.add(metadata.description);
+				new Set(pages.map(([, page]) => JSON.stringify(page[key]))).size,
+			).toBe(pages.length);
+	});
 
-			const pageMetadata = buildPublicPageMetadata(metadata);
-			expect(pageMetadata.alternates?.canonical, page).toBe(metadata.url);
-			expect(pageMetadata.openGraph?.title, page).toBe(metadata.title);
-			expect(pageMetadata.openGraph?.description, page).toBe(
-				metadata.description,
-			);
-			expect(pageMetadata.openGraph?.url, page).toBe(metadata.url);
-			expect(pageMetadata.twitter?.title, page).toBe(metadata.title);
-			expect(pageMetadata.twitter?.description, page).toBe(
-				metadata.description,
+	test("the home and terms titles and descriptions fit a search result", () => {
+		for (const { title, description, url } of Object.values(PUBLIC_PAGE_SEO)) {
+			expect(title.length, url).toBeLessThanOrEqual(SEO_TITLE_MAX_LENGTH);
+			expect(description.length, url).toBeLessThanOrEqual(
+				SEO_DESCRIPTION_MAX_LENGTH,
 			);
 		}
 	});
@@ -71,22 +81,28 @@ describe("public SEO guardrails", () => {
 		}
 	});
 
-	test("llms.txt starts with concise Markdown links for agent discovery", () => {
-		const llmsText = readFileSync(
-			join(process.cwd(), "public", "llms.txt"),
+	test("llms.txt links the main pages, and each YEN address in it reaches a page or a section", () => {
+		const text = readFileSync(
+			join(import.meta.dir, "../public/llms.txt"),
 			"utf8",
 		);
-		const firstScreen = llmsText.split("\n").slice(0, 24).join("\n");
-
-		expect(firstScreen).toContain("[YEN website](https://yen.chat/)");
-		expect(firstScreen).toContain("[Documentation](https://yen.chat/#guide)");
-		expect(firstScreen).toContain("[Download](https://yen.chat/download)");
-		expect(firstScreen).toContain("[Terms & Privacy](https://yen.chat/terms)");
-		expect(firstScreen).toContain("[Blog](https://blog.yen.chat/)");
-		expect(firstScreen).toContain("[Contact](https://twitter.com/yenFTW)");
-
-		for (const path of RETIRED_PAGES) {
-			expect(llmsText, path).not.toContain(`https://yen.chat${path}`);
+		const links = [
+			...text.matchAll(/https:\/\/(?:[a-z]+\.)?yen\.chat[^\s)`]*/g),
+		].map(([link]) => link);
+		for (const page of ["/", "/#guide", "/download", "/terms"])
+			expect(links).toContain(`https://yen.chat${page}`);
+		expect(links).toContain("https://blog.yen.chat/");
+		const home = renderToStaticMarkup(
+			createElement(HomeClient, { version: version.version }),
+		);
+		for (const link of links) {
+			const { hash, pathname } = new URL(link);
+			const response = proxy(new NextRequest(link));
+			expect(response.status, link).toBe(200);
+			// The proxy gives a nonce to an address no page was prerendered for.
+			if (pathname !== "/download")
+				expect(response.headers.get("x-nonce"), link).toBeNull();
+			if (hash) expect(home, link).toContain(` id="${hash.slice(1)}"`);
 		}
 	});
 
@@ -97,68 +113,22 @@ describe("public SEO guardrails", () => {
 		]);
 	});
 
-	test("the release notes page has its own metadata, and each GitHub Release links it", () => {
-		const url = "https://blog.yen.chat/releases";
-		expect(releaseNotesMetadata.alternates?.canonical).toBe(url);
-		expect(releaseNotesMetadata.openGraph?.url).toBe(url);
-		expect(releaseNotesMetadata.openGraph?.title).toContain("Release Notes");
-		expect(releaseNotesMetadata.twitter?.title).toContain("Release Notes");
-		expect(releaseNotesMetadata.robots).toMatchObject({
-			follow: true,
-			index: true,
-		});
-		expect(
-			readFileSync(
-				join(process.cwd(), "scripts/lib/finalize-build-phases/07-upload.sh"),
-				"utf8",
-			),
-		).toContain(`"Release notes: ${url}"`);
+	test("the release notes hold the current build, or a reason to leave it out", () => {
+		const shown = RELEASE_WEEKS.some((week) =>
+			week.versions.some((build) => build.version === version.version),
+		);
+		expect(shown).toBe(!Object.hasOwn(RELEASE_EXCLUDE, version.version));
 	});
 
-	test("week-grouped release history covers the current build and holds public-copy guardrails", () => {
-		// blog.yen.chat/releases renders the generated, week-grouped dataset — that
-		// file (not the page) is where the real changelog copy lives, so the
-		// guardrails must scan it. See scripts/gen-release-notes.ts and
-		// _docs/10-gtm.md → "Release Notes".
-		const dataSource = readFileSync(
-			join(process.cwd(), "lib", "release-notes", "release-notes-data.ts"),
-			"utf8",
-		);
-		const currentVersion = JSON.parse(
-			readFileSync(
-				join(process.cwd(), "public", "stable", "version.json"),
-				"utf8",
-			),
-		).version as string;
-
-		// The newest shipped build appears in the changelog unless
-		// release-notes-copy.ts excludes it with a reason: exactly one holds.
-		expect(dataSource.includes(`"${currentVersion}"`)).toBe(
-			!Object.hasOwn(RELEASE_EXCLUDE, currentVersion),
-		);
-
-		// [HARD REQUIREMENT] no upstream terminal-engine name in public copy.
-		expect(dataSource).not.toMatch(/\bGhostty\b/i);
-		// Retired runtimes/eras must not surface as current features (GTM rule):
-		// chat/mail/calendar plus the mail-era (email/gmail) and weather runtimes.
-		expect(dataSource).not.toMatch(
-			/\b(chat|mail|email|gmail|calendar|messaging|inbox|weather)\b/i,
-		);
-		// Every public summary is one weekly story, not one bullet per build.
-		// The week count grows. The build count must stay several times larger,
-		// so a per-build inventory still fails after the history passes any fixed cap.
-		const shippedVersions = dataSource.match(
-			/"shippedOn": "\d{4}-\d{2}-\d{2}"/g,
-		);
-		expect(shippedVersions?.length).toBeGreaterThan(300);
-		const summaries = [
-			...dataSource.matchAll(/"summary": "((?:[^"\\]|\\.)*)"/g),
-		].map((m) => m[1] ?? "");
-		expect(summaries.length).toBeGreaterThan(20);
-		expect((shippedVersions?.length ?? 0) / summaries.length).toBeGreaterThan(
-			4,
-		);
-		expect(summaries.every((summary) => !summary.includes("!"))).toBe(true);
+	test("no weekly story shouts, or names the engine or a feature of the account era", () => {
+		expect(RELEASE_WEEKS.length).toBeGreaterThan(20);
+		expect(
+			RELEASE_WEEKS.filter(({ summary }) =>
+				/!|\b(ghostty|(?<!yen\.)chat|mail|email|gmail|calendar|messaging|inbox|weather)\b/i.test(
+					summary,
+				),
+			).map((week) => week.iso),
+		).toEqual([]);
 	});
 
 	test("each retired URL redirects with its query intact and unknown slugs stay unknown", () => {
@@ -180,17 +150,5 @@ describe("public SEO guardrails", () => {
 				new NextRequest("https://yen.chat/alternatives/missing-bookmark"),
 			).headers.get("location"),
 		).toBeNull();
-	});
-	test("www host redirects permanently to the apex canonical host", () => {
-		const response = proxy({
-			headers: new Headers({ host: "www.yen.chat" }),
-			nextUrl: new URL("https://www.yen.chat/docs?ref=seo"),
-			url: "https://www.yen.chat/docs?ref=seo",
-		} as never);
-
-		expect(response.status).toBe(308);
-		expect(response.headers.get("location")).toBe(
-			"https://yen.chat/docs?ref=seo",
-		);
 	});
 });

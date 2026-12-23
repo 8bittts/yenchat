@@ -105,7 +105,7 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
 - `build-release.sh` owns `YENKit.xcframework` recreation and every Zig/Xcode workaround.
   Never substitute raw `zig build`, and never read a missing xcframework as a test regression.
 - The build passes `-Dxcframework-target=native`, so `YENKit.xcframework` holds one arm64 engine library.
-  The universal target compiles a second, x86_64 copy that the arm64-only app never links; `tests/123-release-script-hardening.test.ts` fails if it returns.
+  The universal target compiles a second, x86_64 copy that the arm64-only app never links; `tests/384-host-build-inputs.test.ts` fails if it returns.
 - `03-verify-components.sh` skips its `xcodebuild` slice when the xcframework is incomplete, or when `YEN_COMPONENT_XCODE_REGRESSION_MODE=auto` finds no native macOS change since the latest `[deploy]` release; `off` skips it.
   `always` forces it and fails without the xcframework; `/update-yen` Step 4 sets it for each release.
 - The component gate declares 15 pre-build units in `scripts/lib/units/03-verify-components.units` and ends in `RECEIPT gate=03-verify-components ... result=PASS`, after one `RAN|` or `SKIP|` line per unit.
