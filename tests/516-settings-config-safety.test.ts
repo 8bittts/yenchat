@@ -1,39 +1,67 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { describe, expect, test } from "bun:test";
 import {
 	chmodSync,
+	existsSync,
 	lstatSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
-	rmSync,
 	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SwiftProgram } from "./fixtures/swift-program";
 
-// Builds the config document Settings writes with, and drives it against real
-// files: a write changes only what the panel changed, a file Settings cannot
-// read is never replaced, and a linked config stays a link.
+// The 3 ways YEN writes config.yen, against real files: a Settings change, the
+// repair of the theme line at launch, and a reset that fails and puts the old
+// state back. Each changes only what it must, a file that YEN cannot read or
+// may not write is never replaced, and a linked config stays a link.
 
-const source = join(
-	process.cwd(),
-	"yen-terminal/overlays/macos/Sources/Features/Settings/ManagedConfigDocument.swift",
+const settings = "yen-terminal/overlays/macos/Sources/Features/Settings";
+const reset = readFileSync(
+	join(process.cwd(), settings, "SettingsConfigurationReset.swift"),
+	"utf8",
 );
-const root = mkdtempSync(join(tmpdir(), "yen-settings-config-"));
-const binary = join(root, "config");
-afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const driver = `
-import Foundation
+const program = new SwiftProgram(
+	["ManagedConfigDocument", "SettingsThemeConfigText", "ThemeConfigRepair"].map(
+		(name) => `${settings}/${name}.swift`,
+	),
+	() => `
+${reset.replaceAll("UserDefaults = .standard", "UserDefaults = noDefaults")}
+
+/// What a reset also puts back, which is not the config file.
+final class NoDefaults: UserDefaults {
+    override func object(forKey key: String) -> Any? { nil }
+    override func set(_ value: Any?, forKey key: String) {}
+    override func removeObject(forKey key: String) {}
+}
+let noDefaults = NoDefaults()
+struct WorkspacePreferenceState {}
+struct WindowBorderPreferenceState {}
+enum WindowBorderPreferences {
+    static func state() -> WindowBorderPreferenceState { .init() }
+    static func store(_ state: WindowBorderPreferenceState) {}
+}
+enum PersistentSessions { static let enabledDefaultsKey = "sessions" }
+struct NotificationSoundManager {
+    static let shared = NotificationSoundManager()
+    let soundWhenFocused = false, bannerWhenFocused = false
+    func soundName() -> String { "" }
+}
+enum SettingsController {
+    static func resolveConfigPath(
+        environment: [String: String], homeDirectory: String, bundleIdentifier: String
+    ) -> String { fatalError() }
+}
 
 typealias Entry = ManagedConfigDocument.Entry
 let arguments = CommandLine.arguments
 let path = arguments[2]
 
 /// \`key=value;key=value\` per setting; \`key\` alone is a setting with no line.
-func settings(_ text: String) -> [String: [Entry]] {
+func values(_ text: String) -> [String: [Entry]] {
     var values: [String: [Entry]] = [:]
     for part in text.split(separator: ";") {
         let pair = part.split(separator: "=", maxSplits: 1).map(String.init)
@@ -43,12 +71,12 @@ func settings(_ text: String) -> [String: [Entry]] {
 }
 
 switch arguments[1] {
-case "entry":
-    let entry = ManagedConfigDocument.entry(from: path)
-    print(entry.map { "[\\($0.key)][\\($0.value)]" } ?? "none")
+case "entries":
+    for line in arguments.dropFirst(2) {
+        print(ManagedConfigDocument.entry(from: line).map { "[\\($0.key)][\\($0.value)]" } ?? "none")
+    }
 case "save":
-    let saved = settings(arguments[3])
-    let now = settings(arguments[4])
+    let saved = values(arguments[3]), now = values(arguments[4])
     let document = ManagedConfigDocument(
         settings: now.keys.sorted().flatMap { now[$0]! },
         hasSelectedTheme: !(now["theme"] ?? []).isEmpty,
@@ -57,234 +85,282 @@ case "save":
     )
     do {
         let lines = ManagedConfigDocument.lines(of: try ManagedConfigFile.read(path) ?? "")
-        let merged = document.merged(intoExistingLines: lines).joined(separator: "\\n")
-        try ManagedConfigFile.write(merged, to: path)
+        try ManagedConfigFile.write(document.merged(intoExistingLines: lines).joined(separator: "\\n"), to: path)
         print("written")
-    } catch {
-        print("failed: \\(error.localizedDescription)")
+    } catch { print("failed: \\(error.localizedDescription)") }
+case "launch":
+    print(ThemeConfigRepair.repairConfigFile(in: .init(
+        configPath: path, userThemesDirectory: arguments[3],
+        bundledThemesDirectory: arguments[4], otherConfigPaths: [])) ? "written" : "left")
+case "reset":
+    try MainActor.assumeIsolated {
+        let rollback = SettingsConfigurationReset.captureRollbackState(
+            configPath: path, workspace: .init(),
+            dictation: .init(liveTranscriptPreviewEnabled: false, translateOnDictateEnabled: false,
+                             targetLanguageIdentifier: "", inputDeviceIdentifier: ""))
+        if arguments[3] == "written" { try "reset".write(toFile: path, atomically: true, encoding: .utf8) }
+        SettingsConfigurationReset.restoreStoredState(rollback, configPath: path)
     }
 default: fatalError()
 }
-`;
+`,
+);
 
-beforeAll(() => {
-	const main = join(root, "main.swift");
-	writeFileSync(main, driver);
-	const built = spawnSync(
-		"/usr/bin/xcrun",
-		[
-			"swiftc",
-			"-swift-version",
-			"5",
-			"-module-cache-path",
-			join(root, "modules"),
-			"-o",
-			binary,
-			source,
-			main,
-		],
-		{ encoding: "utf8" },
-	);
-	expect(built.status, built.stderr).toBe(0);
-}, 300_000);
-
-function run(...args: string[]): string {
-	const ran = spawnSync(binary, args, { encoding: "utf8" });
-	expect(ran.status, ran.stderr).toBe(0);
-	return ran.stdout.trim();
+/** A new folder for config.yen, with the themes the user has and YEN ships. */
+function folder() {
+	const at = mkdtempSync(join(program.root, "case-"));
+	const [own, shipped] = [join(at, "dot-config/yen"), join(at, "shipped")];
+	mkdirSync(shipped);
+	mkdirSync(join(at, "dot-config"));
+	writeFileSync(join(shipped, "YEN"), "");
+	return { path: join(at, "config.yen"), own, shipped };
 }
+type Folder = ReturnType<typeof folder>;
 
-let next = 0;
-const file = (contents: string | Uint8Array): string => {
-	const path = join(root, `config-${next++}.yen`);
-	writeFileSync(path, contents);
-	return path;
-};
+const run = (...args: string[]) => program.run(args).trim();
+const save = (path: string, loaded: string, now: string) =>
+	run("save", path, loaded, now);
+const launch = ({ path, own, shipped }: Folder) =>
+	run("launch", path, join(own, "themes"), shipped);
 const text = (path: string) => readFileSync(path, "utf8");
 
-describe("a Settings write", () => {
-	test("replaces the changed setting and leaves every other line alone", () => {
-		const path = file(
-			[
-				"# mine",
-				"font-size = 12.5",
-				"font-size = 13.5",
-				"cursor-style = block_hollow",
-				"theme = Nord",
-				"background = #000000",
-				"palette = 0=#111111",
-				'background-image = "/tmp/a.png"',
-				"background-image-fit = contain",
-				"scrollbar = system",
-				"unknown-key = kept",
-				"",
-			].join("\n"),
-		);
-		const before = text(path);
-		const loaded =
-			"font-size=14;cursor-style=block;theme=Nord;background-image=x;scrollbar=system";
-		expect(
-			run(
-				"save",
-				path,
-				loaded,
-				loaded.replace("scrollbar=system", "scrollbar=never"),
-			),
-		).toBe("written");
-		expect(text(path)).toBe(
-			before.replace("scrollbar = system", "scrollbar = never"),
-		);
-	});
+/** Characters that end a line elsewhere, but not for the engine (`LineIterator` in cli/args.zig). */
+const comments = ["\u2028", "\u2029", "\u0085", "\f", "\v", "\r"]
+	.map((separator) => `# sizes${separator}font-size = 40\n`)
+	.join("");
 
-	test("keeps every line of a key it does not write", () => {
-		// The engine uses the last line, so a dropped one changes the setting.
-		const path = file(
-			[
-				"shell-integration-features = sudo",
-				"font-size = 12",
-				"shell-integration-features = cursor",
-				"",
-			].join("\n"),
-		);
-		expect(run("save", path, "font-size=12", "font-size=14")).toBe("written");
-		expect(text(path)).toBe(
-			[
-				"shell-integration-features = sudo",
-				"font-size = 14",
-				"shell-integration-features = cursor",
-				"",
-			].join("\n"),
-		);
-	});
+describe("a Settings change", () => {
+	const many = [
+		"# mine",
+		"shell-integration-features = sudo",
+		// The panel shows 14 for the last of these.
+		"font-size = 12.5",
+		"font-size = 13.5",
+		"cursor-style = block_hollow",
+		"theme = Nord",
+		"background = #000000",
+		"palette = 0=#111111",
+		'background-image = "/tmp/a.png"',
+		"background-image-fit = contain",
+		"scrollbar = system",
+		"unknown-key = kept",
+		"shell-integration-features = cursor",
+		"",
+	].join("\n");
+	const shown =
+		"font-size=14;cursor-style=block;theme=Nord;background-image=x;scrollbar=";
 
-	test("adds only the changed setting to a file that lacks both", () => {
-		const path = file("# mine\n");
-		run(
-			"save",
-			path,
-			"font-size=13;scrollbar=system",
-			"font-size=13;scrollbar=never",
-		);
-		expect(text(path)).toBe("# mine\n\nscrollbar = never");
-	});
-
-	test("writes a forced key even when nothing else about it changed", () => {
-		const path = file("window-save-state = never\nfont-size = 20");
-		const values = "window-save-state=always;font-size=20";
-		run("save", path, values, values);
-		expect(text(path)).toBe("window-save-state = always\nfont-size = 20");
-	});
-
-	test("keeps an outside change to a setting the panel did not touch", () => {
-		const path = file("font-size = 20\nscrollbar = system");
-		run(
-			"save",
-			path,
-			"font-size=13;scrollbar=system",
-			"font-size=13;scrollbar=never",
-		);
-		expect(text(path)).toBe("font-size = 20\nscrollbar = never");
-	});
-
-	test("writes every setting when nothing was read, as after a reset", () => {
-		const path = file("font-size = 20\nbackground = #000000");
-		run("save", path, "", "font-size=13;theme=YEN");
-		expect(text(path)).toBe("font-size = 13\ntheme = YEN");
-	});
-
-	test("a new theme removes the colors that would hide it", () => {
-		const path = file("theme = Nord\nbackground = #000000\nfont-size = 20");
-		run("save", path, "font-size=20;theme=Nord", "font-size=20;theme=YEN");
-		expect(text(path)).toBe("theme = YEN\nfont-size = 20");
-	});
-
-	test("removing the background image removes its companion keys", () => {
-		const path = file(
+	test.each([
+		[
+			"replaces its own setting and leaves every other line alone",
+			many,
+			[`${shown}system`, `${shown}never`],
+			many.replace("scrollbar = system", "scrollbar = never"),
+		],
+		[
+			"adds only its own setting to a file without settings",
+			"# mine\n",
+			["font-size=13;scrollbar=system", "font-size=13;scrollbar=never"],
+			"# mine\n\nscrollbar = never",
+		],
+		[
+			"writes a forced setting that the panel did not change",
+			"window-save-state = never\nfont-size = 20",
+			["window-save-state=always", "window-save-state=always"],
+			"window-save-state = always\nfont-size = 20",
+		],
+		[
+			"writes every setting after a reset",
+			"font-size = 20\nbackground = #000000",
+			["", "font-size=13;theme=YEN"],
+			"font-size = 13\ntheme = YEN",
+		],
+		[
+			"removes the colors that would hide a new theme",
+			"theme = Nord\nbackground = #000000\nfont-size = 20",
+			["font-size=20;theme=Nord", "font-size=20;theme=YEN"],
+			"theme = YEN\nfont-size = 20",
+		],
+		[
+			"removes what belongs to a removed background image",
 			"background-image = /tmp/a.png\nbackground-image-fit = contain\nfont-size = 20",
-		);
-		run(
-			"save",
-			path,
-			"background-image=x;font-size=20",
-			"background-image;font-size=20",
-		);
-		expect(text(path)).toBe("font-size = 20");
+			["background-image=x;font-size=20", "background-image;font-size=20"],
+			"font-size = 20",
+		],
+		[
+			"reads a comment to its line feed",
+			`${comments}font-size = 20\n`,
+			["font-size=20", "font-size=16"],
+			`${comments}font-size = 16\n`,
+		],
+		[
+			"adds no blank lines to a file with Windows line ends",
+			"# mine\r\nfont-size = 20\r\n",
+			["font-size=20", "font-size=16"],
+			"# mine\nfont-size = 16\n",
+		],
+	])("%s", (_name, before, [loaded, now], after) => {
+		const { path } = folder();
+		writeFileSync(path, before);
+		expect(save(path, loaded as string, now as string)).toBe("written");
+		expect(text(path)).toBe(after);
 	});
 
-	test("never replaces a file it cannot read", () => {
-		const latin = new Uint8Array([0x23, 0xe9, 0x0a, 0x61, 0x3d, 0x62]);
-		const path = file(latin);
-		expect(run("save", path, "", "font-size=13")).toStartWith(
-			"failed: Could not read config-",
-		);
-		expect(new Uint8Array(readFileSync(path))).toEqual(latin);
-
-		const locked = file("theme = Nord");
-		chmodSync(locked, 0o000);
-		expect(run("save", locked, "", "font-size=13")).toStartWith("failed: ");
-		chmodSync(locked, 0o600);
-		expect(text(locked)).toBe("theme = Nord");
-	});
-
-	test("never writes a file the user made read-only", () => {
-		const path = file("font-size = 20");
-		const link = join(root, "linked-read-only.yen");
-		symlinkSync(path, link);
-		chmodSync(path, 0o444);
-		for (const name of [path, link]) {
-			expect(run("save", name, "font-size=20", "font-size=16")).toStartWith(
-				"failed: You don’t have permission",
-			);
-		}
-		expect(text(path)).toBe("font-size = 20");
-		expect(statSync(path).mode & 0o777).toBe(0o444);
-	});
-
-	test("writes through a link and keeps the link", () => {
-		const target = file("font-size = 20");
-		const link = join(root, "linked.yen");
-		symlinkSync(target, link);
-		run("save", link, "font-size=20", "font-size=16");
-		expect(lstatSync(link).isSymbolicLink()).toBe(true);
-		expect(text(target)).toBe("font-size = 16");
-	});
-
-	test("creates a missing file only its owner can read", () => {
-		const path = join(root, "fresh", "config.yen");
-		run("save", path, "", "font-size=16");
-		expect(text(path)).toBe("\nfont-size = 16");
-		expect(statSync(path).mode & 0o777).toBe(0o600);
-	});
-
-	test("keeps a comment that holds a separator the engine does not end a line at", () => {
-		const note = ["\u2028", "\u0085", "\f", "\v", "\r"]
-			.map((separator) => `# sizes${separator}font-size = 40\n`)
-			.join("");
-		const path = file(`${note}font-size = 20\n`);
-		run("save", path, "font-size=20", "font-size=16");
-		expect(text(path)).toBe(`${note}font-size = 16\n`);
-	});
-
-	test("adds no blank lines to a file with Windows line ends", () => {
-		const path = file("# mine\r\nfont-size = 20\r\n");
-		run("save", path, "font-size=20", "font-size=16");
-		expect(text(path)).toBe("# mine\nfont-size = 16\n");
+	// `LineIterator` and `parse` in the engine's cli/args.zig.
+	test("reads each line as the engine does", () => {
+		const lines = {
+			'font-family = "Fira Code"': "[font-family][Fira Code]",
+			'  theme="Nord" ': "[theme][Nord]",
+			"theme = 'Nord'": "[theme]['Nord']",
+			'title = "': '[title]["]',
+			'font-family = ""': "[font-family][]",
+			"font-family =": "[font-family][]",
+			"keybind = ctrl+a=text:x": "[keybind][ctrl+a=text:x]",
+			"font-size": "none",
+			"# font-size = 1": "none",
+		};
+		const read = run("entries", ...Object.keys(lines)).split("\n");
+		expect(
+			Object.fromEntries(Object.keys(lines).map((line, i) => [line, read[i]])),
+		).toEqual(lines);
 	});
 });
 
-describe("a config line", () => {
-	// `LineIterator` and `parse` in the engine's `cli/args.zig`.
+describe("the theme line at launch", () => {
+	const own = "theme = Mine\nfont-size = 15\n";
+	const themes = ({ own }: Folder) => join(own, "themes");
+
 	test.each([
-		['font-family = "Fira Code"', "[font-family][Fira Code]"],
-		['  theme="Nord" ', "[theme][Nord]"],
-		["theme = 'Nord'", "[theme]['Nord']"],
-		['title = "', '[title]["]'],
-		['font-family = ""', "[font-family][]"],
-		["font-family =", "[font-family][]"],
-		["keybind = ctrl+a=text:x", "[keybind][ctrl+a=text:x]"],
-		["font-size", "none"],
-		["# font-size = 1", "none"],
-	])("%s reads as the engine reads it", (line, expected) => {
-		expect(run("entry", line)).toBe(expected);
+		[
+			"stays when the themes folder is a link with no target",
+			own,
+			(at: Folder) => {
+				mkdirSync(at.own);
+				symlinkSync("/nowhere/themes", themes(at));
+			},
+			own,
+		],
+		[
+			"stays when the folder above it is a link with no target",
+			own,
+			(at: Folder) => symlinkSync("/nowhere/yen", at.own),
+			own,
+		],
+		[
+			"stays when the theme file is a link with no target",
+			own,
+			(at: Folder) => {
+				mkdirSync(themes(at), { recursive: true });
+				symlinkSync("/nowhere/Mine", join(themes(at), "Mine"));
+			},
+			own,
+		],
+		[
+			"is replaced when the theme is gone, and a comment ends at its line feed",
+			`theme = Mine\n${comments}`,
+			(at: Folder) => mkdirSync(themes(at), { recursive: true }),
+			`theme = YEN\n${comments}`,
+		],
+		[
+			"never names a default theme that the build does not ship",
+			"font-size = 15\n",
+			(at: Folder) => {
+				symlinkSync("/nowhere/yen", at.own);
+				at.shipped = "/nowhere";
+			},
+			"font-size = 15\n",
+		],
+	])("%s", (_name, before, setUp, after) => {
+		const at = folder();
+		writeFileSync(at.path, before);
+		setUp(at);
+		launch(at);
+		expect(text(at.path)).toBe(after);
+	});
+});
+
+describe("a config.yen that YEN must not replace", () => {
+	/** Each writer, as [name, run]. */
+	const writers: [string, (at: Folder) => string][] = [
+		["a Settings change", ({ path }) => save(path, "", "font-size=16")],
+		["a launch", launch],
+	];
+
+	test.each(writers)("one that cannot be read, by %s", (_name, write) => {
+		const latin = new Uint8Array([0x23, 0xe9, 0x0a, 0x61, 0x3d, 0x62]);
+		const at = folder();
+		writeFileSync(at.path, latin);
+		expect(write(at)).toMatch(/^(left|failed: Could not read config\.yen)/);
+		expect(new Uint8Array(readFileSync(at.path))).toEqual(latin);
+
+		writeFileSync(at.path, "font-size = 20");
+		chmodSync(at.path, 0o000);
+		expect(write(at)).toMatch(/^(left|failed: Could not read config\.yen)/);
+		chmodSync(at.path, 0o600);
+		expect(text(at.path)).toBe("font-size = 20");
+	});
+
+	test.each(writers)("one the user made read-only, by %s", (_name, write) => {
+		const at = folder();
+		writeFileSync(at.path, "font-size = 20", { mode: 0o444 });
+		const link = `${at.path}-link`;
+		symlinkSync(at.path, link);
+		for (const path of [at.path, link])
+			expect(write({ ...at, path })).not.toBe("written");
+		expect(text(at.path)).toBe("font-size = 20");
+		expect(statSync(at.path).mode & 0o777).toBe(0o444);
+	});
+
+	test.each([
+		...writers,
+		["a failed reset", ({ path }: Folder) => run("reset", path, "failed")],
+	] as typeof writers)("a link whose target is away, by %s", (_name, write) => {
+		const at = folder();
+		symlinkSync("dotfiles/config.yen", at.path);
+		expect(write(at)).not.toBe("written");
+		expect(lstatSync(at.path).isSymbolicLink()).toBe(true);
+		expect(existsSync(join(at.path, "../dotfiles"))).toBe(false);
+	});
+});
+
+describe("a config.yen that YEN writes", () => {
+	const writers: [string, (at: Folder) => string, string][] = [
+		[
+			"a Settings change",
+			({ path }) => save(path, "", "theme=YEN"),
+			"theme = YEN",
+		],
+		["a launch", launch, "theme = YEN"],
+	];
+
+	test.each(writers)("stays a link after %s", (_name, write, line) => {
+		const at = folder();
+		const target = `${at.path}-target`;
+		writeFileSync(target, "theme = Gone");
+		symlinkSync(target, at.path);
+		expect(write(at)).toBe("written");
+		expect(lstatSync(at.path).isSymbolicLink()).toBe(true);
+		expect(text(target)).toBe(line);
+	});
+
+	test.each(writers)(
+		"is made for its owner alone by %s",
+		(_name, write, line) => {
+			const at = folder();
+			const path = join(at.own, "config.yen");
+			expect(write({ ...at, path })).toBe("written");
+			expect(text(path).trim()).toBe(line);
+			expect(statSync(path).mode & 0o777).toBe(0o600);
+			expect(statSync(at.own).mode & 0o777).toBe(0o700);
+		},
+	);
+
+	test("has its old text again after a reset that failed, or is gone when there was none", () => {
+		const { path } = folder();
+		run("reset", path, "written");
+		expect(existsSync(path)).toBe(false);
+		writeFileSync(path, "font-size = 20");
+		run("reset", path, "written");
+		expect(text(path)).toBe("font-size = 20");
 	});
 });
