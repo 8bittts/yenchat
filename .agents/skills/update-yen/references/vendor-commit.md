@@ -51,7 +51,7 @@ git -C $HOME/Documents/yenchat fetch -q origin && git -C $HOME/Documents/yenchat
 git -C $HOME/Documents/yenchat push origin main
 ```
 
-On Claude Code the push to `main` needs `dangerouslyDisableSandbox: true` on that one Bash call (per-call override only); on Codex under `--yolo` it needs nothing. Verify with `git ls-remote origin refs/heads/main` equal to `git rev-parse HEAD`, in a separate Bash call: the push guard hook refuses any line that carries a ` -f` argument after the push, and `cut -f1` on the same call trips it.
+On Claude Code the push to `main` needs `dangerouslyDisableSandbox: true` on that one Bash call (per-call override only); on Codex under `--yolo` it needs nothing. Verify with `git ls-remote origin refs/heads/main` equal to `git rev-parse HEAD`.
 
 ## Vendor Summary
 

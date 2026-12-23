@@ -32,7 +32,7 @@ if [ ! -f "$VERSION_JSON" ]; then
 fi
 if [ ! -f "$VERSION_SIG" ]; then
     echo "  X version.sig not found"
-    echo "  Run: ./yen-terminal/customizations/finalize-build.sh"
+    echo "  Publish the release files first: Step 6b of /update-yen, or Step P4 of publish mode"
     gate_unit_skipped staged-artifacts "precondition failed"
     gate_end 1
 fi
@@ -148,9 +148,7 @@ echo ""
 git diff --cached --stat
 
 echo ""
-echo "Ready to commit:"
-echo "  git -C \"$REPO_ROOT\" commit -m \"v${VERSION}: Brief description [deploy]\""
-echo "  git -C \"$REPO_ROOT\" push origin main"
+echo "Next: Step 8 of /update-yen (release notes, gates, then the commit)"
 echo ""
 
 gate_end 0

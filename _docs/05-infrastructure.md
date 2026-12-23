@@ -136,7 +136,7 @@ The agent session and the running `/update-yen` are often hosted inside it, so k
 `yen-terminal/customizations/clear-app-cache.sh` stops every process named `yen` and deletes YEN's preferences, data and caches, so only the operator runs it, and never from inside YEN.
 It brings back the files that the user wrote, the Scratchpad text included, unless it runs with `--fresh`.
 
-**Release-push ordering.** `vercel.json`'s `ignoreCommand` reads only the HEAD commit of a push, so push the `[deploy]` release-notes commit by itself.
+**Release-push ordering.** `vercel.json`'s `ignoreCommand` reads only the HEAD commit of a push, so the `[deploy]` release commit must be the newest commit of its push.
 A production build on Vercel stops when `public/stable/` lacks the checksum of the version in `version.json` (`requireReleaseFiles` in `scripts/44-build-web-csp.ts`), so no site deploy can offer a release before `07-stage-release.sh` staged it.
 `07-stage-release.sh` does not stage baselines, `VENDOR_INFO.txt` or `_docs/04-security.md`; commit a vendor bump before `/update-yen` starts.
 
@@ -179,7 +179,7 @@ The finalizer does not start while its caller exports a `YEN_*` name that `requi
 The list holds the names that a YEN pane gives to its shell and the few that a real run may need.
 Its last receipt is `RAN|finalize-build|uploaded=yes files=<n> sha256=<image> folder=<public/stable>`, as in a run that makes its files.
 
-**Before the first signature.** The upload comes before `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.
+**Before the first signature.** A run without `--publish` never runs `05-detect-failures.sh`, so the finalizer's first phase refuses an app that must not ship.
 It requires the expected commit, version, build number and macOS floor, each path of `scripts/lib/bundle-required-resources.txt`, no file outside `scripts/lib/bundle-entries.txt`, plain file modes and no foreign extended attribute, the vendored tools and Sparkle that `12-verify-vendor-audit.sh` pins, and the public key of the signing key in the keychain.
 macOS adds `com.apple.macl` to an app that someone opened, and the check refuses it: remove it with `xattr -d com.apple.macl` on a copy, and finalize the copy.
 
@@ -230,7 +230,7 @@ The notarization request and the upload are in the later phases `04-dmg.sh` and 
 The feed is made before the upload, for an image that `codesign`, `stapler` and `spctl` accept and `version.json` names.
 Each file is made in a new folder under `tmp/`, and the files replace those of `public/stable` together after the upload, so a run that fails leaves the live release files as they were.
 The folder of a failed run stays, and its path is in the log.
-`05-detect-failures.sh` repeats the scan on the app and the DMG after the upload.
+`05-detect-failures.sh` repeats the scan on the app and the DMG before `--publish` uploads them.
 Its receipt gives the text files that the scan read (`text_files`) and the Sparkle files and slices that match their pins (`sparkle_files=5 sparkle_slices=10`).
 `finalize-build.sh` can run again on the app it signed: the archive is checked, and an app with no build path is not stripped again.
 A build with `--local` or `--build-only` does not sign for release, so it keeps its debug map and needs no archive.

@@ -34,7 +34,7 @@ Read the workflow locks as in Step D1 of `deps-update.md`, then run `eval-phase.
 
 ```bash
 cd $HOME/Documents/yenchat && git fetch origin && git merge --ff-only origin/main
-git merge --ff-only <release branch>
+git merge --ff-only origin/<release branch>
 bun install --frozen-lockfile
 git log -1 --format=%s
 ```
@@ -42,7 +42,17 @@ git log -1 --format=%s
 - Skip the second merge when the build was made on `main`.
 - When it cannot fast-forward, `main` moved. Merge `main` into the release branch there, and start again; PF-08 then says whether the build still belongs to the tree.
 - The newest subject must not carry `[deploy]`, because Step P3 pushes it before the release is public.
-- The gates need the engine mirror (`yen-terminal/ghostty`) and the vendored binaries (`yen-terminal/customizations/vendor`) of this tree's baselines. Git does not carry them, so copy both from the checkout that made the build.
+- The gates need the engine mirror and the vendored tools of this tree's baselines. Git does not carry them, and the old ones stay in the way. Replace them, and remove the caches that Git ignores (leave out a path that does not exist):
+
+  ```bash
+  B=<the checkout that made the build>
+  trash yen-terminal/ghostty yen-terminal/customizations/vendor yen-terminal/overlays/.zig-cache
+  cp -cRp "$B/yen-terminal/ghostty" yen-terminal/ghostty
+  cp -cRp "$B/yen-terminal/customizations/vendor" yen-terminal/customizations/vendor
+  git ls-files --others --ignored --exclude-standard -- yen-terminal/overlays yen-app
+  ```
+
+  The last command must print nothing, because the tests read those folders as they are on disk.
 
 ## Step P2: Prove the Build
 
@@ -51,7 +61,7 @@ PF-09 runs the `AGENTS.md` Required Gates without `test:prod`, which reads the l
 `git status --porcelain` must stay empty after it.
 
 Nothing is public yet.
-On a failure, put local `main` back with `git reset --keep origin/main`, and report which check failed.
+On a failure, put local `main` back with `git reset --keep origin/main`, put the 2 old folders back from the Trash, and report which check failed.
 A failed PF-07 or PF-08 means that these files are not the rehearsed build; only a new build and new guest runs repair that.
 
 ## Step P3: Push the Source
@@ -89,14 +99,24 @@ Then `git ls-remote origin "refs/tags/v<version>"` must print `<commit>`.
 Run these steps of the ordinary release, in this order:
 
 1. Step 7 of `zip-verify.md`, in the checkout that ran VF-05: stage the release files (VF-03) and verify them.
-2. Steps 8a and 8b of `zip-release.md`: write and generate the release notes. Never edit `version.json`: the app holds a copy, and `version.sig` signs it.
+2. Steps 8a and 8b of `zip-release.md`: check the story of the week and generate the release notes. The version's `RELEASE_COPY` line is in the signed feed already, so never change it here. Never edit `version.json`: the app holds a copy, and `version.sig` signs it.
 3. Step 8c with RL-05 in the place of RL-04.
 4. Step 8d: the `v<version>: … [deploy]` commit. It holds only the files that Step 7a staged, the 2 release-notes files and the CSP hashes. The app record of Step 5 is already committed.
 5. Steps 9 to 12, with RL-01 and RL-03. Run RL-06 after `Vercel=success`.
+6. `verify-agent-work.sh release`, then `eval-phase.sh summary update-yen`, which must print `Result: PASS`.
 
 Steps D1 to V4, 0b, 1 to 5 and 6a do not run.
 Their work on this app is in the records that PF-08 judges and in the guest records.
 Keep `<files>` and `<release>` until RL-06 passes.
+
+## Around the Release
+
+Before Step P1, commit on the release branch what must go live with the version: new screenshots, `LEGAL_LAST_UPDATED` and changed public pages. PF-08 then says whether the build still belongs to the tree.
+After RL-06 and the summary:
+
+1. Do the items of `_docs/todos.md` that wait for the release, such as deleting the rehearsal guest, and remove the finished plan in a commit without `[deploy]`.
+2. Keep the signed files of the last release and the candidate's `<pack>` where the operator can reach them, because a bad release is replaced by the last good code with a higher version.
+3. Then move `<files>` and `<release>` to the Trash, and remove the build's worktree and branch when the operator agrees.
 
 ## Stop and Restart
 

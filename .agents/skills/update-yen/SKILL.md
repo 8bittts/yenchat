@@ -6,6 +6,7 @@ description: Full YEN maintenance update and release cut. Update YEN's Bun packa
 # YEN Update Skill
 
 **One skill, one path.** `yenchat/.agents/skills/update-yen` is the file set. Claude discovers it as a project skill inside this repo and reaches it from any other directory through the global pointer command `~/.claude/commands/update-yen.md`; Codex reaches it through the `~/.codex/skills/update-yen` symlink. There is deliberately no `~/.claude/skills/update-yen` link, because a user-scope link into this repo lists the skill twice in the picker here, while a same-name command does not. The pointer carries no workflow content.
+Publish mode reads this skill in the checkout of the release branch until Step P1 has merged it, because the skill on `main` can lack the mode.
 
 **Runs from any directory.** The invoking session may start in any project. Before Step D1, `cd $HOME/Documents/yenchat`; the CWD guard below then holds, and every script and git call already uses that absolute root.
 
@@ -76,7 +77,7 @@ Load only the reference file for the current phase. Do not preload all reference
 Step D2 decides the deps phase: nothing outdated skips Steps D3 to D6 and goes to Step V1. Step V1 decides the vendor phase: exit 0 (all current) skips Steps V2 to V4 and goes straight to Step 0. Recovery patterns live in `references/vendor-troubleshooting.md`, and audit conflict resolution in `references/vendor-audit-decision-matrix.md`; Yazi title recovery follows the `ind-app-title` subscriber, not the retired static key.
 Step 5 compiles the app for arm64 only, the one architecture macOS 27 runs on; a Swift isolation error surfaces there.
 
-**Release notes are a required part of the release commit, not optional docs.** Step 8 writes the version's factual line in `RELEASE_COPY` and creates or refreshes the current Monday-start `RELEASE_WEEK_COPY` story, one theme for the week; do not concatenate every build into a feature inventory. `references/zip-release.md` Step 8 owns how to write it.
+**Release notes are a required part of the release commit, not optional docs.** Step 2 writes the version's factual line in `RELEASE_COPY`, which the signed feed carries, and Step 8 creates or refreshes the current Monday-start `RELEASE_WEEK_COPY` story, one theme for the week; do not concatenate every build into a feature inventory. `references/zip-release.md` Step 8 owns how to write it.
 Step 8 generates the notes against the pending release commit, runs the gates once, and commits the copy, the generated data and the CSP hashes with the release artifacts in the `v<version>` commit. RL-01 and `verify-agent-work.sh release` read the newest matching versioned release commit, not `HEAD`, so a commit on top cannot hide a missing release commit. See `_docs/10-gtm.md` -> "Release Notes".
 Verify the published manual on the homepage and the permanent redirect from the former docs route.
 
@@ -131,8 +132,9 @@ bash "$E" summary update-yen                                        # after Step
 
 Each phase reference owns its checks in an Eval Checks table; run each operation through its check on its first execution, never a second time only to record it.
 On any FAIL, stop the workflow; do not proceed to the next phase.
-Release IDs match `^(PF|BD|VF|RL)-[0-9][0-9]$`, vendor IDs `^(VC|VU|VA|VK)-[0-9][0-9]$` and deps IDs `^DP-[0-9][0-9]$`; each `summary` must print `Result: PASS`; it fails on an empty set, a missing file, or a failure carried over from before local midnight. A check that reads a saved file or a build product (DP-02, DP-05, VC-01, VU-01, BD-03) first tests it `-nt` the run id file `begin` wrote, so an earlier run's artifact cannot pass this one.
-`/update-yen local` runs PF-01 to PF-05 and BD-01 to BD-03 only, so its summary covers fewer IDs, never zero.
+A check can last longer than one foreground call. Start such a check in the background with its output in a file, and read its `[PASS]` or `[FAIL]` line there, never the completion notice. Never end VF-02 or VF-05 yourself.
+Release IDs match `^(PF|BD|VF|RL)-[0-9][0-9]$`, vendor IDs `^(VC|VU|VA|VK)-[0-9][0-9]$` and deps IDs `^DP-[0-9][0-9]$`; each `summary` must print `Result: PASS`; it fails on an empty set, a missing file, or a failure of the same run from before local midnight. A check that reads a saved file or a build product (DP-02, DP-05, VC-01, VU-01, BD-03) first tests it `-nt` the run id file `begin` wrote, so an earlier run's artifact cannot pass this one.
+`/update-yen local` runs PF-01, PF-03 and BD-01 to BD-03 only, so its summary covers fewer IDs, never zero.
 `/update-yen publish` runs PF-01, PF-03, PF-05, PF-07 to PF-10, VF-03, VF-05, RL-01, RL-03, RL-05 and RL-06, and opens no `yen-deps` or `yen-vendor` run.
 The script prints `[RUN]`, a `[RUNNING]` heartbeat (`YEN_SKILL_EVAL_HEARTBEAT_SECONDS`; `0` disables it), and the output tail on failure; its header documents run scoping and JSON rules.
 

@@ -10,6 +10,7 @@ Update `public/stable/version.json`:
 - `is_valid_release_version` in `scripts/lib/version-utils.sh` is the contract; check the current version in `public/stable/version.json` rather than assuming a milestone.
 - Never derive filenames by stripping dots manually. `scripts/lib/version-utils.sh` maps `0.999` -> `0999`, `1.000` -> `1000`, and `1.001` -> `1001`.
 - Update `notes` to a short release note (max 8 words, no upstream technology names).
+- Write the version's line in `RELEASE_COPY` (`lib/release-notes/release-notes-copy.ts`) now, by the rules of Step 8a. The Package step copies it into the signed feed, and an installed YEN shows it. Without it the app shows only `notes`.
 - A bump also resets `url` to the new `yen-<mmmm>.dmg` and both `sha256` and `releaseDate` to `""`; the release fills them, and the app must not ship the day of the version before it. Edit with `jq` into a scratch file, then copy it over, and read the result back with `jq .`.
 - A vendor-only release takes its note from the user-visible effect of the vendor commit's upstream changes, never from the vendor name or commit range.
 

@@ -12,7 +12,7 @@ git diff --cached --stat
 
 The public release notes voice (blog.yen.chat/releases) comes from the hand-curated `lib/release-notes/release-notes-copy.ts`, merged by `scripts/gen-release-notes.ts` over the terse commit line. Builds from before the open-source history come from the frozen `lib/release-notes/release-ledger.ts`, so a regeneration must still report every earlier week; a run that prints far fewer weeks than `/release` shows is the ledger not being read, and `tests/161` fails on it. A maintenance build with no user-facing change goes in `RELEASE_EXCLUDE` instead of `RELEASE_COPY`. See `_docs/10-gtm.md` -> "Release Notes".
 
-1. Write the factual line for `v<version>` in `RELEASE_COPY`; the public SEO gate checks it against the generated weekly history.
+1. Check the line for `v<version>` in `RELEASE_COPY` against the commits. Step 2 wrote it, and the signed feed already carries it, so do not change it here. The public SEO gate checks it against the generated weekly history.
 2. Create or refresh the current Monday-start `RELEASE_WEEK_COPY` story in the same file. Write it for the person considering the update: establish the meaningful theme or user situation, name the most important concrete improvements, and close on why YEN is better to use or worth downloading. Break the story into blank-line-separated paragraphs (a literal `\n\n` in the string) — the page renders one `<p>` per paragraph, so a missing break ships a wall of text; target 2-3 paragraphs for a substantial week, 1-2 for a thin one. Lead with the change a person would feel, address them in the second person, and prefer one concrete detail over a category. Keep it specific and proportional to the evidence; do not concatenate every build into a feature inventory. No invented benefits, emojis, hype, exclamation-mark marketing, upstream engine name, or retired runtimes. Missing copy in either layer fails generation; do not weaken that gate.
    The week is the Monday-start week of the UTC release date (`date -u`), so a release cut on a Sunday evening Pacific time opens a new week and needs its own story.
 
@@ -54,7 +54,7 @@ Stop on it; never skip or loosen them.
 
 ### 8d. Stage and Commit
 
-Stage `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts` and `lib/csp/generated-inline-script-hashes.ts` by path; Step 7a already staged the release artifacts. Also stage the 4 files of Step 5's app record by path: `rebuild/rows/baseline-yen.jsonl`, `rebuild/captures/baseline-capture.json`, `rebuild/rows/ghostty-baseline.jsonl` and `rebuild/ghostty-baseline-summary.json`. Never `git add .` or `git add -A`.
+Stage `lib/release-notes/release-notes-copy.ts`, `lib/release-notes/release-notes-data.ts` and `lib/csp/generated-inline-script-hashes.ts` by path; Step 7a already staged the release artifacts. Also stage the 4 files of Step 5's app record by path: `rebuild/rows/baseline-yen.jsonl`, `rebuild/captures/baseline-capture.json`, `rebuild/rows/ghostty-baseline.jsonl` and `rebuild/ghostty-baseline-summary.json`. Stage `yen-terminal/.applescript-verified` too when Step 6a changed it. Never `git add .` or `git add -A`.
 
 ```bash
 GIT_AUTHOR_DATE="$release_date" git commit -m "$release_subject"
@@ -74,7 +74,7 @@ Commit message rules:
 ## Step 9: The Published Image
 
 Nothing to run: `07-upload.sh` checked the address and the size of the image and its checksum on GitHub, and `07-stage-release.sh` refused a version whose published checksum is not the one in `public/stable`.
-When Step 7a reports that the version is not published, read `tmp/skill-telemetry/update-yen-publish.out` for upload errors and run Step 6b's `--publish` again with the same folder.
+When Step 7a reports that the version is not published, read `tmp/skill-telemetry/update-yen-publish.out` for upload errors and run Step 6b's `--publish` again with the same folder (VF-05 in publish mode).
 Never run the finalizer without `--publish` here, because it makes another image with another digest.
 
 ## Step 10: Push
@@ -84,7 +84,7 @@ git push origin HEAD:main
 ```
 
 Claude Code runners must pass `dangerouslyDisableSandbox: true` on this Bash call. Its sandbox heuristic can block default-branch pushes even when broad permissions are enabled.
-Keep the push on its own Bash call: a guard hook refuses any line that carries a ` -f` argument after the push, so a following `cut -f1` on the same line fails the call.
+Keep the push on its own Bash call, so that its exit status is the push's own.
 
 **The release commit is the HEAD of the push.** `vercel.json`'s `ignoreCommand` evaluates only the **HEAD commit of a push**, not every commit in it. If a commit without `[deploy]` lands on top of the release commit in the same push, Vercel cancels the build, and the new `version.json`, appcast and release notes never reach production. This is silent: the release commit shows `[deploy]`, the push succeeds, and only the live site is wrong. If it does happen, the fix is an empty `[deploy]` commit to re-trigger.
 
@@ -109,7 +109,8 @@ Check that `/stable/appcast.xml` and the homepage return 200.
 Verify that the homepage contains the field guide and the legacy `/docs` URL redirects there.
 A GET to `/download` returns a 302 whose Location matches the GitHub asset URL in the manifest.
 The route records no download.
-Then move the folder of the Package step (`/private/var/tmp/yen-release-<version>`) to the Trash.
+Run RL-06 of `zip-publish.md`; the `test:prod` inside RL-04 read the site of the last release.
+Then move the folder of the Package step (`/private/var/tmp/yen-release-<version>`) to the Trash. In publish mode keep `<files>` and `<release>` until RL-06 passes.
 
 ---
 
@@ -124,7 +125,7 @@ Then move the folder of the Package step (`/private/var/tmp/yen-release-<version
 |----------|---------|
 | Version | <version> |
 | DMG Size | XXM |
-| Build Time | total, compile (04-build) and notarization seconds from the build's TIMING lines |
+| Build Time | total, compile (04-build) and notarization seconds from the build's TIMING lines; in publish mode, `none: published the rehearsed build` |
 | Vendors Updated | [list or "None"] |
 | Changes | [bullet list of what's in this release] |
 ```

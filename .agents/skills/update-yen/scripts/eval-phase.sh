@@ -231,9 +231,7 @@ case "$action" in
         : > "$CARRY_TMP"
 
         # Latest result per check ID, pattern-filtered, as "<id>\t<pass>\t<desc>".
-        # `want_run` scopes to one run: empty means "any run" (used for the
-        # previous day's carry-forward, where the run is by definition a
-        # different one).
+        # `want_run` scopes to one run: empty means "any run".
         latest_per_id() {
             awk -v want_run="${2:-}" '
             {
@@ -281,13 +279,13 @@ case "$action" in
             rm -f "$ALL_TODAY_TMP"
         fi
 
-        # Carry forward ONLY unresolved failures from the previous local day,
-        # and only for check IDs today did not re-run. Passes are deliberately
+        # Carry forward ONLY this run's unresolved failures from the previous
+        # local day, and only for check IDs today did not re-run. Passes are deliberately
         # never carried: importing yesterday's greens would let a run that
         # verified almost nothing today report a full, healthy total -- the
         # same false green this gate exists to prevent, one day displaced.
         if [ -n "$PREV_EVAL_FILE" ] && [ -f "$PREV_EVAL_FILE" ]; then
-            latest_per_id "$PREV_EVAL_FILE" \
+            latest_per_id "$PREV_EVAL_FILE" "$ACTIVE_RUN_ID" \
                 | awk -F '\t' 'NR==FNR { seen[$1]=1; next } $2=="false" && !($1 in seen)' \
                     "$SUMMARY_TMP" - > "$CARRY_TMP"
         fi

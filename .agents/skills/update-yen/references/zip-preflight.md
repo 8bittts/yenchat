@@ -94,8 +94,8 @@ With `ghostty=bumped`, BD-06 runs the whole native lane before the Package step,
 
 `route=candidate`: the build must pass the candidate gates, the guest runs and the update rehearsal before it is public.
 
-1. Do Steps 2 to 4, then commit the version files as `Set version <version>`, and push. A `v<version>:` subject belongs to the release commit alone. The records of a candidate name a commit.
-2. Follow `_docs/16-rebuild.md` from "From a commit to a candidate ready for signing" to "Update rehearsal", and commit the records.
+1. Do Steps 2 to 4, and write the story of the week as in Step 8a. Commit the version files and both layers of copy as `v<version>: <notes>`, without `[deploy]`, because the generator and `tests/121` know a version only by such a subject. Run `bun scripts/gen-release-notes.ts`, commit `lib/release-notes/release-notes-data.ts` as `Generate the notes of v<version>`, and push. Only the release commit has `[deploy]`, and its day is the ship day. The records of a candidate name a commit.
+2. Follow `_docs/16-rebuild.md` from "From a commit to a candidate ready for signing" to "Records of a released candidate". Then run "One command for every guest record" and "Update rehearsal", and commit the records.
 3. Tell the operator that the release waits for `/update-yen publish`, and name the 2 folders. The plain command ends here.
 
 Never pick the ordinary route by hand after a `REASON|` line; only the operator may.
@@ -109,5 +109,5 @@ Never pick the ordinary route by hand after a `REASON|` line; only the operator 
 | PF-03 | No untriaged crashes | `bash $HOME/Documents/yenchat/scripts/manual/12-check-recent-crashes.sh --days 3` |
 | PF-04 | Every vendor current, or Ghostty behind inside the release window, or pinned by rollback | `bash $HOME/Documents/yenchat/scripts/14-vendor.sh --check --release` |
 | PF-05 | GitHub release target public and pushable | `bash $HOME/Documents/yenchat/scripts/01-verify-release-target.sh` |
-| PF-11 | The route is chosen from the changes since the last release (full mode only) | `set -o pipefail; bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/release-route.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-route.out` |
 | PF-06 | Notarization profile and Sparkle key answer (full mode only) | `source $HOME/Documents/yenchat/scripts/lib/signing-constants.sh && test -n "$(xcrun notarytool history --keychain-profile "$NOTARIZATION_PROFILE" --keychain "$NOTARIZATION_KEYCHAIN" 2>/dev/null)" && test -n "$($HOME/Documents/yenchat/tools/sparkle/bin/generate_keys -p 2>/dev/null)"` |
+| PF-11 | The route is chosen from the changes since the last release (full mode only) | `set -o pipefail; bash $HOME/Documents/yenchat/.agents/skills/update-yen/scripts/release-route.sh 2>&1 \| tee $HOME/Documents/yenchat/tmp/skill-telemetry/update-yen-route.out` |
