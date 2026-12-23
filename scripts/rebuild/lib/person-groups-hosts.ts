@@ -201,22 +201,7 @@ export async function sectionLooks(
 		// Either window can be in front now, so the new one is named by its pane.
 		copy.tell(`close terminal id "${covering}"`);
 	};
-	if (kind === "section") {
-		await start();
-		see("background", await quiet());
-		const title = await firstTab();
-		await minimize(title, "on");
-		see("minimized", await quiet());
-		await minimize(title, "off");
-		await cover();
-		see("space", await quiet());
-		await uncover();
-		const before = runs();
-		await until(() => runs() > before, 36_000, 500);
-		see("back", runs() - before);
-		return;
-	}
-	/** The runs while the panel is out of sight, and those just after it is back. */
+	/** The runs while the sidebar is out of sight, and those just after it is back. */
 	const away = async (
 		key: string,
 		leave: () => Promise<void>,
@@ -229,6 +214,24 @@ export async function sectionLooks(
 		await until(() => runs() > before, 5000);
 		see(key, `${looked}, then ${count(runs() - before, "run")}`);
 	};
+	if (kind === "section") {
+		await start();
+		let title = "";
+		await away(
+			"background",
+			() => copy.ready(), // The second tab is in front already.
+			async () => {
+				title = await firstTab();
+			},
+		);
+		await away(
+			"minimized",
+			() => minimize(title, "on"),
+			() => minimize(title, "off"),
+		);
+		await away("space", cover, uncover);
+		return;
+	}
 	// The floating panel opens only when it is asked for.
 	await copy.front();
 	copy.key(B, "command", "shift");

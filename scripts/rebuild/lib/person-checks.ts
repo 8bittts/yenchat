@@ -532,14 +532,9 @@ export const GROUPS: Record<string, Group> = {
 			"ESS-hosts-sidebar-section": [
 				f("section.new", "Collapsed, 0 runs", "a new sidebar"),
 				f("section.expanded", "Expanded, 1 run", "after one press"),
-				f("section.background", "0 runs in 35 s", "in a background tab"),
-				f("section.minimized", "0 runs in 35 s", "in a minimized window"),
-				f("section.space", "0 runs in 35 s", "behind a full screen window"),
-				f(
-					"section.back",
-					relation(1, (n) => n > 0),
-					"the control: the runs once it shows again",
-				),
+				f("section.background", AWAY, "in a background tab, then in front"),
+				f("section.minimized", AWAY, "in a minimized window, then back"),
+				f("section.space", AWAY, "behind a full screen window, then back"),
 			],
 		},
 	},

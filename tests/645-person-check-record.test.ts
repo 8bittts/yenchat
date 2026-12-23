@@ -89,7 +89,6 @@ const READ: Record<string, [good: string, bad: string]> = {
 	"wallpaper.moves": ["5000", "0"],
 	"german.upstream": ["80 rows, 0 named", "80 rows, 1 named"],
 	"looks.open": ["3 in 65 s", "9 in 65 s"],
-	"section.back": ["1", "0"],
 	"floating.tab": ["1 section, 1 run in 35 s", "2 sections, 1 run in 35 s"],
 	"attach.command": [
 		`/bin/bash yen sessions attach --host 192.0.2.10 ${UUID}`,

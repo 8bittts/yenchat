@@ -788,7 +788,8 @@ const open = (group: string, notes: Notes) =>
 /**
  * YEN with a tab sidebar, in virtual time. Every 30 s an expanded Hosts section
  * looks for Macs while its sidebar is on screen; `follows` false is an app whose
- * hidden floating panel goes on.
+ * hidden floating panel goes on, and `keeps` false one whose docked sidebar is a
+ * new one after its window was minimized.
  */
 class SidebarCopy {
 	readonly looks: number[] = [];
@@ -806,6 +807,7 @@ class SidebarCopy {
 	constructor(
 		private readonly floating: boolean,
 		private readonly follows = true,
+		private readonly keeps = true,
 	) {}
 
 	/** Whether the section with the open row is on screen. */
@@ -893,10 +895,14 @@ class SidebarCopy {
 			this.expanded = !this.expanded;
 		});
 	}
+	private minimize(on: boolean): void {
+		this.minimized = on;
+		if (!this.keeps && !this.floating) this.expanded = false;
+	}
 	ax(command: string, ...args: string[]): void {
 		const on = args.at(-1) === "on";
 		this.change(() => {
-			if (command === "minimize") this.minimized = on;
+			if (command === "minimize") this.minimize(on);
 			else if (command === "hide") this.hidden = on;
 			else if (command === "full") this.second = on ? "full" : "open";
 			else if (command === "close" && this.pane && args[0] === this.pane)
@@ -1040,12 +1046,17 @@ describe("the Hosts section of each sidebar", () => {
 	};
 
 	test("looks only while it is open and on screen", async () => {
-		expect(open("5e", await looks(false))).toEqual([]);
+		const docked = await looks(false);
+		expect(open("5e", docked)).toEqual([]);
 		const floating = await looks(true);
 		expect(open("5f", floating)).toEqual([]);
 		// The data is old by then, so the section looks at once when it is back.
 		for (const way of ["background", "minimized", "settings", "space"])
 			expect(floating.values[`floating.${way}`]).toBe(
+				"0 runs in 35 s, then 1 run",
+			);
+		for (const way of ["background", "minimized", "space"])
+			expect(docked.values[`section.${way}`]).toBe(
 				"0 runs in 35 s, then 1 run",
 			);
 		// The one panel goes with the front tab, so it goes on there.
@@ -1058,6 +1069,15 @@ describe("the Hosts section of each sidebar", () => {
 			"floating.minimized",
 			"floating.settings",
 			"floating.space",
+		]);
+	});
+
+	test("leaves the row open when a docked sidebar forgets its open section", async () => {
+		const app = new SidebarCopy(false, true, false);
+		const why = open("5e", await looks(false, true, app));
+		expect(why.map((w) => w.match(/section\.\w+/)?.[0])).toEqual([
+			"section.minimized",
+			"section.space",
 		]);
 	});
 
