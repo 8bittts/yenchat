@@ -99,12 +99,54 @@ The [runner](../scripts/rebuild/132-vt-replay.ts) extracts the original harness 
 It applies [reference-only changes](../scripts/rebuild/lib/vt-reference.patch) to a private copy of the mirror and restores three overlays from the 1.313 commit.
 The original app inventory determines the required source hashes.
 Never apply this patch to the generated mirror or the shipping app.
+The runner checks the historical driver hash before applying the [cell reader patch](../scripts/rebuild/lib/vt-driver.patch) to both scratch builds.
+The receipt records the original and patched source hashes separately.
+Each driver must preserve one cell with 65 code points (257 UTF-8 bytes) and the adjacent marker before the comparison can pass.
+This checks the reader independently of resizing.
 The comparison requires a fresh library build, two independently linked drivers and byte-identical key inputs.
 Keep Git discovery inside the scratch build so the enclosing checkout cannot change the library version.
 The runner checks the encoded operations and key cases against separate input digests before issuing a receipt.
 The original widening case must preserve the linked final cell and both sets of combining characters and family emoji at every chunking.
+The receipt keeps the 390 original comparisons under `cases` and 20 additional comparisons under `reflow`.
+Each group has a separate digest of the encoded operations.
+Widening from 12 to 48 columns preserves 144 combining sequences and the final unlinked marker.
+Narrowing from 48 to 16 columns preserves 96 two-digit links to 48 destinations and the final unlinked marker.
+The historical driver can record 64 distinct destinations.
+These checks cover ordinary reflow.
+They cannot certify the upstream page capacity fixes.
 Only a successful exit with a new `verified.json` in the printed directory counts.
 A failed build can still leave partial files there.
+
+Check page growth independently in the upstream source for [issue 15462](https://github.com/ghostty-org/ghostty/issues/15462).
+Verify the signed checksum list and both source archive digests against `yen-vt/vt-inputs.json`.
+Extract the source and dependencies as siblings in a fresh ignored audit directory.
+From the extracted source, use the pinned Zig version and a new local cache.
+
+```sh
+set -eu
+cache=$(mktemp -d ../vt-test-XXXXXX)
+ZIG_GLOBAL_CACHE_DIR="$PWD/$cache/global" zig build test-lib-vt \
+  --system ../libghostty-vt-1.1.0-deps --cache-dir "$cache/local" \
+  -Demit-lib-vt=true -Dtest-shards=1 -Dtest-filter='graphemes pack worse in row order' \
+  --summary all > "$cache/build.log" 2>&1
+driver=$(find "$cache/local" -type f -name ghostty-vt-test)
+test -x "$driver"
+"$driver" > "$cache/names.log" 2>&1
+for action in 'increaseCapacity' 'resize (no reflow) more cols'
+do
+  grep -F " terminal.PageList.test.PageList $action when graphemes pack worse in row order...OK" "$cache/names.log"
+done
+```
+
+Zig can report success even when the filter matches neither named test.
+Repeat with an unmatched filter in a fresh cache and require the name check to fail.
+These source tests complement the paired streams and cannot certify the framework linked into the app.
+
+Run the [issue 15462 pane stream](../yen-vt/Tests/YenVTTests/RenderTests.swift) against the pinned framework in both pane modes.
+The test writes nine clusters in the order and lengths of the upstream no-reflow case.
+It verifies that wraparound is off and compares each cell byte for byte before and after widening from 10 to 300 columns.
+The pane exposes the text and geometry, while only the source tests force and inspect the internal page capacity.
+Keep this stream separate from the historical engine comparison.
 
 #### Check the VT pane
 
@@ -117,6 +159,15 @@ The new mouse shift capture and modifyOtherKeys queries are optional.
 Test their values before using them for input dispatch.
 The pane runner copies trusted package sources into a fresh directory and generates the Swift version there.
 It runs SwiftPM with its nested sandbox disabled and a temporary home.
+Use the same terminal name for the child’s `TERM` and the `XTGETTCAP TN` reply.
+The host supplies `TERMINFO` in the launch environment so a local shell can find [the bundled entry](04-security.md#terminal-identity).
+An identity check must read both the child environment and the capability reply when the configured name differs from the default.
+
+The direct pane creates a controlling terminal with `forkpty`.
+It uses `POSIX_SPAWN_SETEXEC` to replace that child in place and `POSIX_SPAWN_CLOEXEC_DEFAULT` to pass only standard input, output and error.
+An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
+Run `bun test tests/735-vt-pane.test.ts` to verify both sides of the limit and the child’s foreground terminal.
+
 Use a Mac that permits PTYs and POSIX shared memory.
 
 ```sh
@@ -280,6 +331,9 @@ The clone is blobless and outside the repository: `git clone --filter=blob:none 
 - Before `34` moves the revision of `inherited-files.tsv`, run `bun scripts/rebuild/53-tracked-host.ts --write --to <revision> --ghostty-repo <clone>` in an isolated checkout.
   It compares local copies with the old and new upstream blobs using the engine branding rules for text.
   It checks the entire merge for conflicts before replacing any file.
+  Git can report a conflict on retry when an upstream replacement sits beside a local insertion.
+  The tool accepts that conflict as already applied only if merging the committed YEN copy again produces the exact bytes on disk.
+  A local derivation edit cannot supply that proof.
   Resolve named conflicts explicitly and review the resulting diff.
   This step changes inherited copies only.
   Continue with the upstream dispositions, manifest update and derivation checks.
@@ -783,6 +837,8 @@ zmx is the session daemon in the bundle, and it compiles its own copy of the ter
 `68` classifies the engine that each executable of a bundle links.
 It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, and an engine in any other file.
 `08` runs it on each candidate as the gate `linked-engines`, with `--built <YEN.app>` for the app before the strip, because the names in its executable say which engine it links.
+Before reading symbols from a separate build, require one nonzero arm64 UUID in each app executable and check that they match.
+Two missing UUIDs cannot establish a match.
 Its controls make the app executable load the released engine library too, and put a copy of zmx in another place.
 
 An update keeps these properties of a daemon that an earlier release started:

@@ -75,9 +75,12 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 - [ ] **0. Foundation.** The earlier prototype pane is back in the tree with its tests and passes on 1.1.0, and a Debug build of the app links both libraries and starts.
   Run the [paired comparison](16-rebuild.md#run-the-comparison) on a clean checkout with the prepared mirror.
-  Extend the 39 streams and 672 key cases with one regression stream each for upstream issues 15462 and 15464.
-  Keep the original matrix and the new cases independently identifiable.
+  Verify the 65-code-point cell, 39 original streams, 672 key cases and two separate resize streams on both engines.
+  Verify the named issue 15462 stream in both [pane runs](16-rebuild.md#check-the-vt-pane) alongside the upstream source tests.
+  Add the separate issue 15464 regression stream when the tested release includes its fix.
+  Keep [the upstream page growth checks](16-rebuild.md#run-the-comparison) separate from ordinary resize behavior and packaged verification.
   Check the packaged binary against the existing fingerprint gate with [the Debug library kept outside the release](16-rebuild.md#check-vt-at-debug-startup).
+  Compare the built and stripped app UUIDs and verify the [allowed section strings](04-security.md#artifact-fingerprint-allowlist-release-gate) in the stripped app.
   Control: 1.0.2 crashes in the same replay.
   Stop: a new crash, a difference that no upstream commit explains, or no link form that lets both libraries run.
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
