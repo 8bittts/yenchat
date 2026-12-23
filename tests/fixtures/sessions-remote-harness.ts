@@ -215,8 +215,15 @@ export const transitions = (stdout: string): string[] =>
 
 /// How many stderr watchers run for the CLI whose TMPDIR is `tmp`.
 export function watchers(tmp: string): number {
-	return spawnSync("/bin/ps", ["-axww", "-o", "command="], { encoding: "utf8" })
-		.stdout.split("\n")
+	// The arguments of every process on a busy Mac pass the default limit of
+	// 1 MB, and a listing cut there shows no watcher.
+	const listing = spawnSync("/bin/ps", ["-axww", "-o", "command="], {
+		encoding: "utf8",
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	expect(listing.status, String(listing.error)).toBe(0);
+	return listing.stdout
+		.split("\n")
 		.filter(
 			(line) => line.includes("sessions-remote-watch.sh") && line.includes(tmp),
 		).length;
