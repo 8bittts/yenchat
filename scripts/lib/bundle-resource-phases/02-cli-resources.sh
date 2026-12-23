@@ -14,10 +14,6 @@ cp -Rp "$YEN_CLI_DIR/lib" "$APP_PATH/Contents/Resources/"
 # bundle calls it.
 rm -f "$APP_PATH/Contents/Resources/lib/macos-version.sh"
 
-# The CLI ships no fixtures since the IDE benchmark went; remove the folder an
-# earlier build left so an incremental build cannot ship it.
-rm -rf "$APP_PATH/Contents/Resources/fixtures"
-
 # Update version and commit in Info.plist (YEN-Info.plist holds the Sparkle keys)
 echo "  Updating Info.plist..."
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_PATH/Contents/Info.plist"

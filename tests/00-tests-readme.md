@@ -51,7 +51,7 @@ A test process never holds a live provider credential.
 A test that needs a provider injects a fake client, and a test whose behavior depends on `new Date()` pins the clock with `setSystemTime` — guarding only the assertion still runs the side effect.
 
 A test process never writes into the home directory of whoever runs the suite.
-`tests/01-preload.ts` creates a scratch directory and points `HISTFILE`, `GH_CONFIG_DIR` and the npm cache and user config into it.
+`tests/01-preload.ts` creates a scratch directory and points `HISTFILE` and `GH_CONFIG_DIR` into it.
 Under `--parallel` the preload runs again for each file, so each file gets its own directory, removed after that file; without it, every file in the run shares one.
 It also puts a `gh` that always fails first on `PATH`, so a test does not reach GitHub; a test that needs `gh` puts its own fake earlier on `PATH`.
 Two spawn forms look past it: `Bun.spawn` and `Bun.spawnSync` without `env` find the command on the `PATH` the process started with, and a login shell (`bash -lc`) reorders `PATH` through `path_helper`.

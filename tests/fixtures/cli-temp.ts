@@ -68,8 +68,13 @@ export function createCliTemp(): {
 function killProcessesTouching(dirs: ReadonlySet<string>): void {
 	const listing = spawnSync("/bin/ps", ["-axo", "pid=,ppid=,args="], {
 		encoding: "utf8",
+		// The arguments of every process of a busy Mac pass the default 1 MB.
+		maxBuffer: 64 * 1024 * 1024,
 	});
-	if (!listing.stdout) return;
+	if (listing.status !== 0)
+		throw new Error(
+			`cannot list the processes: ${listing.error ?? listing.stderr}`,
+		);
 	const rows = parseProcessRows(listing.stdout);
 	const victims = findMatchingProcesses(rows, dirs, String(process.pid));
 	expandProcessDescendants(rows, victims, String(process.pid));

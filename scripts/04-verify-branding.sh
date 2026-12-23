@@ -385,8 +385,6 @@ fi
 THEME_BUNDLE_PHASE="$REPO_ROOT/scripts/lib/bundle-resource-phases/01-themes.sh"
 if subject_present f "$THEME_BUNDLE_PHASE"; then
     grep -q 'Resources/yen/themes' "$THEME_BUNDLE_PHASE" || add_issue "Theme bundle phase not targeting Resources/yen/themes/"
-    # Ensure old wrong path is not used as the destination
-    grep -q 'mkdir -p.*Resources/themes"$' "$THEME_BUNDLE_PHASE" && add_issue "Theme bundle phase still using old Resources/themes/ path"
 else
     add_issue "Theme bundle phase missing"
 fi

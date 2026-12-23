@@ -22,10 +22,8 @@ install_shell_integration \
     "$YEN_TERMINAL_DIR/ghostty/zig-out/share/yen/shell-integration" \
     "$CUSTOMIZATIONS_DIR/shell-integration" \
     "$APP_PATH/Contents/Resources/yen/shell-integration" || exit 1
-# 2.000 ships no welcome banner; remove the copy an earlier build left.
-rm -f "$APP_PATH/Contents/Resources/yen/shell-integration/yen-welcome.sh"
 
-# Normalize legacy Ghostty shell-integration filenames to YEN naming.
+# The engine build still gives these 3 files their upstream names.
 if [ -f "$APP_PATH/Contents/Resources/yen/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish" ]; then
     mv -f \
         "$APP_PATH/Contents/Resources/yen/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish" \

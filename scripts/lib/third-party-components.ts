@@ -91,8 +91,10 @@ export function engineDependencyKeys(repoRoot: string): Set<string> {
 		let text: string;
 		try {
 			text = readFileSync(join(engine, file), "utf8");
-		} catch {
-			continue;
+		} catch (error) {
+			// A package folder need not have a manifest of its own.
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+			throw error;
 		}
 		for (const key of zonDependencies(text).keys()) keys.add(key);
 	}

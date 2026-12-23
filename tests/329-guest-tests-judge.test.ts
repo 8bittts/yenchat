@@ -307,7 +307,7 @@ describe("the rows judged from simulated records", () => {
 			`gt-candidate tests.run.${fileOf("177")} fails`,
 		);
 		expect(
-			(rows.find((r) => r.id === "ESS-attach-exit-status") as Row).status,
+			(rows.find((r) => r.id === "ESS-remote-status-in-band") as Row).status,
 		).toBe("pass");
 	});
 

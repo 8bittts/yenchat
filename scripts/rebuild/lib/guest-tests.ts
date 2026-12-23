@@ -837,7 +837,6 @@ const judge = (...files: string[]): EssJudge => ({
 /** The rows this run judges, by rows file: each names the test files whose every test must pass. */
 export const GT_JUDGES: Record<string, Record<string, EssJudge>> = {
 	[ESS_FILE]: {
-		"ESS-attach-exit-status": judge("180"),
 		"ESS-reconnecting-mark-cli": judge("183"),
 		"ESS-remote-attach-failure-under-login": judge("182"),
 		"ESS-remote-command-fixed-text": judge("172"),

@@ -42,10 +42,6 @@ process.env.GH_CONFIG_DIR = join(scratch, "gh-config");
 // Interactive shells inside zmx sessions otherwise append to `~/.bash_history`.
 process.env.HISTFILE = join(scratch, "shell-history");
 process.env.PYTHONDONTWRITEBYTECODE = "1";
-// `npm run` writes debug logs and an update check under its cache, and reads `~/.npmrc`.
-process.env.npm_config_cache = join(scratch, "npm-cache");
-process.env.npm_config_userconfig = join(scratch, "npmrc");
-process.env.npm_config_update_notifier = "false";
 
 installToolShims(join(scratch, "bin"));
 

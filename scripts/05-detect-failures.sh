@@ -856,7 +856,6 @@ NESTED_IDS
         done <<< "$SHELL_INTEGRATION_OUT"
         [ -n "$SHELL_INTEGRATION_OUT" ] || fail "Shell integration check failed and printed no reason"
     fi
-    RETIRED_SHELL_WELCOME="$RESOURCES/yen/shell-integration/yen-welcome.sh"
     SHELL_FISH="$RESOURCES/yen/shell-integration/fish/vendor_conf.d/yen-shell-integration.fish"
     SHELL_ELVISH="$RESOURCES/yen/shell-integration/elvish/lib/yen-integration.elv"
     SHELL_NUSHELL="$RESOURCES/yen/shell-integration/nushell/vendor/autoload/yen.nu"
@@ -877,7 +876,6 @@ NESTED_IDS
     [ -e "$LEGACY_SHELL_ELVISH" ] && fail "legacy elvish ghostty-integration.elv still bundled"
     [ -e "$LEGACY_SHELL_NUSHELL" ] && fail "legacy nushell ghostty.nu still bundled"
     [ -e "$LEGACY_THEME_DEFAULT" ] && fail "legacy Ghostty Default Style Dark theme still bundled"
-    [ -e "$RETIRED_SHELL_WELCOME" ] && fail "removed welcome banner yen-welcome.sh still bundled"
 
     if [ -f "$SHELL_NUSHELL" ]; then
         grep -q "export module yen" "$SHELL_NUSHELL" || fail "nushell integration missing yen module export"

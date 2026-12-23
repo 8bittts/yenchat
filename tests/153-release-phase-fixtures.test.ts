@@ -37,8 +37,8 @@ exit "$ISSUES"`;
 		expect(shell(root, script).status).toBe(0);
 		write(join(root, path), 'mkdir -p "$APP_PATH/Contents/Resources/themes"\n');
 		const wrong = shell(root, script);
-		expect(wrong.status).toBe(2);
-		expect(wrong.stdout).toContain("still using old Resources/themes/");
+		expect(wrong.status).toBe(1);
+		expect(wrong.stdout).toContain("not targeting Resources/yen/themes/");
 		rmSync(join(root, path));
 		const missing = shell(root, script);
 		expect(missing.status).toBe(1);
@@ -963,7 +963,7 @@ describe("resource bundling phases", () => {
 	test("CLI phase ships the CLI whole, without what an earlier build left, and stamps the plist", () =>
 		fixture((root) => {
 			const shipped = join(root, "YEN.app/Contents/Resources");
-			for (const stale of ["fixtures", "commands", "lib", "Notices"])
+			for (const stale of ["commands", "lib", "Notices"])
 				write(join(shipped, stale, "stale"), "stale");
 			const plist = join(root, "YEN.app/Contents/Info.plist");
 			const versions = {

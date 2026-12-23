@@ -177,6 +177,8 @@ const T177 = "tests/177-cli-sessions-remote-listing-attach.test.ts";
 const T182 = "tests/182-cli-sessions-status-dropping-transport.test.ts";
 const T184 = "tests/184-cli-sessions-tailscale-check.test.ts";
 const T568 = "tests/568-session-listing-clauses.test.ts";
+const REAL_ATTACH =
+	"attach ends as zmx does: with 0 once the shell inside ends, whatever its status";
 const REAL_ZMX = "lists pane sessions, ends one, and refuses unusable ids";
 const ONE_SESSION =
 	"attach runs the session's own build, and kill removes its records";
@@ -188,8 +190,19 @@ const remoteExit = (file: string, title: string): Ruling => ({
 });
 
 const SESSIONS: Record<string, Ruling> = {
+	"ESS-attach-exit-status": {
+		tests: {
+			[T165]: [REAL_ATTACH, "attach ends with the status of a zmx that fails"],
+		},
+		text: {
+			fixture:
+				"A session of the vendored zmx whose shell runs `exit 3`, and one whose recorded zmx fails with 7",
+			expected:
+				"`yen sessions attach` in a terminal ends with 0 for the first, as `zmx attach` does, and with 7 for the second.",
+		},
+	},
 	"ESS-cli-attach-local": {
-		tests: { [T165]: [REAL_ZMX], [T568]: [ONE_SESSION] },
+		tests: { [T165]: [REAL_ZMX, REAL_ATTACH], [T568]: [ONE_SESSION] },
 	},
 	"ESS-cli-kill-local": {
 		tests: {
@@ -877,10 +890,7 @@ const TEXT: Record<string, NonNullable<Ruling["text"]>> = {
 		expected:
 			"`+show-config` prints the font, the theme, the keybinding after the invalid line and the value of the include; `+validate-config` names the invalid line; a launch lives and keeps the file.",
 	},
-	"ESS-attach-exit-status": {
-		expected:
-			"Every test of tests/180 passes against the CLI of the candidate bundle.",
-	},
+
 	"ESS-explicit-command-stays-ephemeral": {
 		fixture:
 			"The candidate as com.yenchat.yen in a disposable user with Keep Sessions Running on; AppleScript `new window` with a surface configuration whose command is `/bin/sleep 600`",

@@ -332,7 +332,7 @@ describe("the outcome of a ruling", () => {
 	});
 
 	test("each guest row names its run and its control", () => {
-		expect(runWaits()["ESS-attach-exit-status"]).toEqual([
+		expect(runWaits()["ESS-remote-status-in-band"]).toEqual([
 			"run scripts/rebuild/119-guest-tests.ts --run gt-candidate",
 			"run scripts/rebuild/119-guest-tests.ts --run gt-control",
 		]);
