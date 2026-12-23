@@ -73,6 +73,40 @@ struct SettingsKeyboardStateTests {
         #expect(catalog.entriesByGroup[.splits]?.first?.isReservedFixed == true)
     }
 
+    /// `keybind = super+t=unbind` leaves New Tab without keys, until a later line binds them again.
+    @Test(arguments: [
+        ("keybind = super+t=unbind", false),
+        ("keybind = super+t=unbind\nkeybind = super+t=new_tab", true),
+        ("keybind = super+t=new_tab\nkeybind = super+t=unbind", false),
+        ("keybind = super+t=unbind\nkeybind = super+y=new_tab", true),
+    ])
+    func aShortcutTheUserRemovedShowsNoKeys(config: String, hasKeys: Bool) throws {
+        let settings = try SettingsSandbox(config: config + "\n")
+        defer { settings.end() }
+        settings.controller.keybinds.load()
+        let entry = try #require(settings.controller.keybindEntries.first { $0.action == "new_tab" })
+        #expect(entry.hasKeys == hasKeys)
+    }
+
+    @Test func aRemovedShortcutWorksAgainWhenItsKeysAreRecorded() throws {
+        let settings = try SettingsSandbox(config: "keybind = super+t=unbind\n")
+        defer { settings.end() }
+        let controller = settings.controller
+        controller.keybinds.load()
+        let entry = try #require(controller.keybindEntries.first { $0.action == "new_tab" })
+        var other = try #require(controller.keybindEntries.first { $0.action == "new_window" })
+        other.currentTrigger = entry.defaultTrigger
+        #expect(SettingsKeybindStore.duplicateEntry(of: other, in: controller.keybindEntries) == nil, "the keys are free")
+
+        controller.updateKeybind(stableId: entry.stableId, trigger: entry.defaultTrigger)
+        controller.flushPendingRealTimeConfigSyncForApplicationTermination()
+
+        let lines = try settings.config.split(separator: "\n").filter { $0.hasPrefix("keybind") }
+        #expect(lines == ["keybind = super+t=unbind", "keybind = super+t=new_tab"])
+        controller.keybinds.load()
+        #expect(controller.keybindEntries.first { $0.action == "new_tab" }?.hasKeys == true)
+    }
+
     @Test func shortcutRowsShowRecordedAndResetShortcutsAtOnceAndWarnOnDuplicates() throws {
         let controller = SettingsController.shared
         let originalKeybindEntries = controller.keybindEntries

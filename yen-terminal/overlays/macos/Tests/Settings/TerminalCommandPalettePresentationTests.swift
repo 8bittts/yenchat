@@ -38,8 +38,8 @@ struct TerminalCommandPalettePresentationTests {
         let rows = TerminalCommandPaletteView.rows(query: "s", actions: actions)
 
         #expect(rows.map(\.id) == ["search:action:terminal:usage", "search:action:settings:open"])
-        #expect(rows.map(\.badge) == ["action", "action"])
-        #expect(rows.map(\.leadingIcon) == ["command", "gearshape"])
+        #expect(rows.map(\.badge) == ["1", nil])
+        #expect(rows.map(\.leadingIcon) == [nil, "gearshape"])
         #expect(rows.map(\.subtitle) == [
             "Show today's agent tokens, plan limits and top folders", "Open Settings",
         ])

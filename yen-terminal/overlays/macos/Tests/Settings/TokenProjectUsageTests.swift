@@ -28,6 +28,22 @@ struct TokenProjectUsageTests {
         #expect(try home.index.hours()[12] == 51)
     }
 
+    @Test(arguments: [
+        ("/Users/dev/app", "app"),
+        ("/Users/dev/one/site", "one/site"),
+        ("/Users/dev/two/site", "two/site"),
+        ("/Users/dev/a/web/src", "a/web/src"),
+        ("/Users/dev/b/web/src", "b/web/src"),
+        ("/", "/"),
+    ])
+    func topFoldersWithOneNameShowWhereTheyDiffer(path: String, title: String) {
+        let paths = [
+            "/Users/dev/app", "/Users/dev/one/site", "/Users/dev/two/site",
+            "/Users/dev/a/web/src", "/Users/dev/b/web/src", "/",
+        ]
+        #expect(TokenUsageOverview.folderTitle(path, among: paths) == title)
+    }
+
     @Test func openCodeUsageLandsOnItsSessionFolder() throws {
         let stamp = Int(Home.noon.timeIntervalSince1970 * 1000)
         try home.openCodeStore().execute("""

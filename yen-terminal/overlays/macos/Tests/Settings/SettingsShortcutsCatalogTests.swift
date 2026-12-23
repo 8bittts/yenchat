@@ -94,6 +94,16 @@ struct SettingsShortcutsCatalogTests {
         #expect(catalog.duplicateStableIDs == [first.stableId, second.stableId])
     }
 
+    @Test func aShortcutWithoutKeysSharesThemWithNone() throws {
+        var entries = KeybindRegistry.defaults
+        let first = try #require(entries.firstIndex { $0.action == "new_tab" })
+        let second = try #require(entries.firstIndex { $0.action == "new_window" })
+        entries[second].currentTrigger = entries[first].currentTrigger
+        #expect(SettingsShortcutsCatalog.build(from: entries).duplicateStableIDs.count == 2)
+        entries[first].hasKeys = false
+        #expect(SettingsShortcutsCatalog.build(from: entries).duplicateStableIDs.isEmpty)
+    }
+
     @Test func thePushToTalkRowShowsOnlyWhileDictationIsOn() {
         let pushToTalk = KeybindRegistry.dictationPushToTalkAction
         let on = SettingsShortcutsCatalog.build(from: KeybindRegistry.defaults, dictationEnabled: true)

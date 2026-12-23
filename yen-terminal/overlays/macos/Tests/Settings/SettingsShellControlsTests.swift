@@ -100,7 +100,8 @@ struct SettingsShellControlsTests {
             try settings.lockFolder()
             controller.resetAllSettingsToDefaultsForTesting()
 
-            #expect(controller.statusMessage == "Reset failed: restored previous settings.")
+            #expect(controller.statusMessage.hasPrefix("Reset failed: "))
+            #expect(controller.statusMessage.contains("config.yen"), "the notice says what failed")
             #expect(controller.statusSeverity == .error)
             try #expect(settings.config == saved)
             #expect(controller.fontSize == 17)

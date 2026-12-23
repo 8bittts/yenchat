@@ -45,6 +45,22 @@ struct WallpaperToggleTests {
         #expect(visiblePanels == 0)
     }
 
+    @Test func aWallpaperThatCannotPlayLeavesTheDesktopPictureInView() async throws {
+        let broken = try fixture.folder.file("broken.gif", Data("not a picture".utf8))
+        let manager = WallpaperManager(persistenceStore: fixture.store)
+        defer { manager.tearDown() }
+        manager.setWallpaper(url: broken)
+        #expect(visiblePanels > 0)
+
+        let deadline = Date().addingTimeInterval(10)
+        while manager.controlsState.issue == nil, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(manager.controlsState.issue != nil)
+        #expect(visiblePanels == 0)
+
+        manager.setWallpaper(url: fixture.wallpaper)
+        #expect(visiblePanels > 0)
+    }
+
     /// A file panel, a download or a Photos export can finish after the engine
     /// was stopped. Its result may be saved, but it must not show a wallpaper.
     @Test func aChoiceThatLandsAfterTheSwitchWentOffShowsNothing() {
