@@ -181,7 +181,10 @@ describe("Pane names the thing in every label", () => {
 			// The menu title also spells out the shortcut.
 			toggle_quick_terminal: ["Quick Terminal"],
 			undo: ["Undo", "Reopen Closed Tab"],
-			toggle_fullscreen: ["Toggle Full Screen", "Toggle Full Screen (Alt)"],
+			toggle_fullscreen: [
+				"Toggle Full Screen",
+				"Toggle Full Screen (Alternate)",
+			],
 		};
 		const rows = Array.from(
 			read("Features/Settings/KeybindRegistry.swift").matchAll(
@@ -195,6 +198,37 @@ describe("Pane names the thing in every label", () => {
 			expect(title, action).toBeTruthy();
 			expect(own[action] ?? [title], action).toContain(name);
 		}
+	});
+
+	test("the name of a shortcut that can be recorded names no key", () => {
+		const rows = Array.from(
+			read("Features/Settings/KeybindRegistry.swift").matchAll(
+				/\bkeybind\(\s*"[^"]+",\s*"([^"]+)"([^)]*)\)/g,
+			),
+			(m) => ({ name: m[1] ?? "", fixed: /editable: false/.test(m[2] ?? "") }),
+		);
+		expect(rows.length).toBeGreaterThan(60);
+		const names = (fixed: boolean) =>
+			rows
+				.filter((row) => row.fixed === fixed)
+				.map((row) => row.name)
+				.filter((name) => /\b(Cmd|Ctrl|Alt|Option|Shift)\b/.test(name));
+		expect(names(false)).toEqual([]);
+		expect(names(true)).toEqual([
+			"Previous Prompt (Cmd + Up)",
+			"Next Prompt (Cmd + Down)",
+		]);
+	});
+
+	test("Settings keeps each command that acts on a pane in the group Panes", () => {
+		const groups = Array.from(
+			read("Features/Settings/KeybindRegistry.swift").matchAll(
+				/\bkeybind\(\s*"(\w*split\w*)[^"]*",\s*"[^"]+",\s*\.(\w+)/g,
+			),
+			(m) => [m[1], m[2]],
+		);
+		expect(groups.length).toBeGreaterThan(12);
+		expect(groups.filter(([, group]) => group !== "splits")).toEqual([]);
 	});
 });
 

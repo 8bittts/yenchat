@@ -384,8 +384,7 @@ enum KeybindRegistry {
         entries.append(keybind("close_window", "Close Window", .window, cmd: true, shift: true, key: "w"))
         entries.append(keybind("close_all_windows", "Close All Windows", .window, cmd: true, option: true, shift: true, key: "w"))
         entries.append(keybind("toggle_fullscreen", "Toggle Full Screen", .window, cmd: true, key: "enter"))
-        entries.append(keybind("toggle_fullscreen", "Toggle Full Screen (Alt)", .window, cmd: true, ctrl: true, key: "f"))
-        entries.append(keybind("toggle_split_zoom", "Zoom Pane", .window, cmd: true, shift: true, key: "enter"))
+        entries.append(keybind("toggle_fullscreen", "Toggle Full Screen (Alternate)", .window, cmd: true, ctrl: true, key: "f"))
         entries.append(keybind("toggle_command_palette", "Command Palette", .window, cmd: true, shift: true, key: "p"))
         entries.append(keybind("inspector:toggle", "Terminal Inspector", .window, cmd: true, option: true, key: "i"))
 
@@ -417,6 +416,7 @@ enum KeybindRegistry {
         entries.append(keybind("resize_split:left,10", "Move Divider Left", .splits, cmd: true, ctrl: true, key: "left"))
         entries.append(keybind("resize_split:right,10", "Move Divider Right", .splits, cmd: true, ctrl: true, key: "right"))
         entries.append(keybind("equalize_splits", "Equalize Panes", .splits, cmd: true, ctrl: true, key: "equal"))
+        entries.append(keybind("toggle_split_zoom", "Zoom Pane", .splits, cmd: true, shift: true, key: "enter"))
 
         // -- Navigation --
         entries.append(keybind("scroll_to_top", "Scroll to Top", .navigation, cmd: true, key: "home"))

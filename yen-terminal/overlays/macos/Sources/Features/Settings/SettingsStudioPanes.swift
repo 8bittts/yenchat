@@ -492,16 +492,20 @@ struct SettingsAppearancePane: View {
             }
             .accessibilityLabel("Border Aura")
         case .auraColor:
-            ColorPicker(
-                selection: Binding(
-                    get: { controller.windowBorderEffects.auraColor },
-                    set: { controller.windowBorderAuraColorHex = WindowBorderPreferences.auraColorHex(from: $0) }
-                ),
-                supportsOpacity: false
-            ) {
+            // A color well has no text, so the form's text baseline would put the title above its middle.
+            HStack {
                 SettingsStudioLabel(title: "Aura Color", isChild: true)
+                Spacer()
+                ColorPicker(
+                    "Border Aura Color",
+                    selection: Binding(
+                        get: { controller.windowBorderEffects.auraColor },
+                        set: { controller.windowBorderAuraColorHex = WindowBorderPreferences.auraColorHex(from: $0) }
+                    ),
+                    supportsOpacity: false
+                )
+                .labelsHidden()
             }
-            .accessibilityLabel("Border Aura Color")
         case .auraPulse:
             Picker(
                 selection: $controller.windowBorderAuraPulse
