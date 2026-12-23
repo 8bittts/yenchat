@@ -1500,119 +1500,6 @@ final class SettingsController {
         }
     }
 
-    /// The theme a reset selects: the default theme when this build ships it,
-    /// otherwise none. Removing the `theme` key instead would leave the terminal
-    /// on the engine's built-in colors with no tile selected.
-    private var defaultThemeSelection: String {
-        SettingsThemeCatalog.resolveThemeInfo(
-            named: ThemeConfigRepair.defaultThemeName,
-            in: themeCatalog.currentSnapshot()
-        )?.configReference ?? ""
-    }
-
-    private func restoreDefaultShortcuts() {
-        performConfigurationReset(successMessage: "Default shortcuts restored") {
-            keybinds.restoreDefaults()
-        }
-    }
-
-    private func resetAllSettingsToDefaults() {
-        performConfigurationReset(
-            successMessage: "All settings reset to defaults",
-            postSuccess: {
-                DesktopExtras.shared.setUsage(false)
-                TokenMenuDisplay.reset()
-                TokenPlanConnection.reset()
-                UserDefaults.standard.removeObject(forKey: TokenClaudeUsage.enabledKey)
-                TokenLimitAlerts.reset()
-                DesktopExtras.shared.setWallpaper(false)
-                try? TerminalBackgroundImageStore.cleanupManagedImages()
-                // The login item is system state, so it changes only after
-                // the save succeeded and is not part of the rollback.
-                self.refreshLoginItemStatus()
-                if self.launchAtLogin {
-                    self.launchAtLogin = false
-                }
-                self.resetDictationChoice()
-                self.automaticUpdateChecks = true
-            }
-        ) {
-            resetManagedConfigSettings()
-            selectedTheme = defaultThemeSelection
-            keybinds.restoreDefaults()
-
-            WindowBorderPreferences.store(WindowBorderPreferences.defaultState)
-            loadWindowBorderPreferences()
-            applyWorkspacePreferenceState(WorkspacePreferences.defaultState, persist: true)
-            setPersistentSessionsPreference(nil)
-            dictationLiveTranscriptPreviewEnabled = false
-            translateOnDictateEnabled = false
-            dictationTranslateTargetLanguageIdentifier = DictationTranslationPreferences.normalizeLanguageIdentifier(
-                DictationTranslationPreferences.preferredTargetLanguageIdentifier
-            )
-            dictationSelectedInputDeviceIdentifier = ""
-            notificationSoundSelection = NotificationSoundManager.silentSelectionID
-            soundWhenFocused = true
-            bannerWhenFocused = false
-        }
-    }
-
-    /// Changes settings, saves them, and puts every one back when the save fails.
-    private func performConfigurationReset(
-        successMessage: String,
-        postSuccess: () -> Void = {},
-        mutation: () -> Void
-    ) {
-        withCoalescedSettingsNotifications {
-            let rollback = captureConfigurationRollbackState()
-            withoutRealTimeConfigSync(mutation)
-            guard persistConfig(
-                postReloadNotification: true,
-                successMessage: successMessage,
-                failurePrefix: "Reset failed"
-            ) else {
-                restoreConfigurationRollbackState(rollback)
-                return
-            }
-            postSuccess()
-        }
-    }
-
-    private func captureConfigurationRollbackState() -> SettingsConfigurationRollbackState {
-        SettingsConfigurationReset.captureRollbackState(
-            configPath: configPath,
-            workspace: captureWorkspacePreferenceState(),
-            dictation: .init(
-                liveTranscriptPreviewEnabled: dictationLiveTranscriptPreviewEnabled,
-                translateOnDictateEnabled: translateOnDictateEnabled,
-                targetLanguageIdentifier: dictationTranslateTargetLanguageIdentifier,
-                inputDeviceIdentifier: dictationSelectedInputDeviceIdentifier
-            )
-        )
-    }
-
-    private func restoreConfigurationRollbackState(_ rollback: SettingsConfigurationRollbackState) {
-        SettingsConfigurationReset.restoreStoredState(rollback, configPath: configPath)
-        restoreWorkspacePreferenceState(rollback.workspaceState)
-        dictationLiveTranscriptPreviewEnabled = rollback.dictation.liveTranscriptPreviewEnabled
-        translateOnDictateEnabled = rollback.dictation.translateOnDictateEnabled
-        dictationTranslateTargetLanguageIdentifier = rollback.dictation.targetLanguageIdentifier
-        dictationSelectedInputDeviceIdentifier = rollback.dictation.inputDeviceIdentifier
-        notificationSoundSelection = rollback.notificationSoundSelectionID
-        soundWhenFocused = rollback.soundWhenFocused
-        bannerWhenFocused = rollback.bannerWhenFocused
-        withoutRealTimeConfigSync {
-            loadConfig()
-            loadThemes()
-            loadWindowBorderPreferences()
-            keybinds.load()
-            keybinds.isRecording = false
-        }
-        // Keep Sessions Running is read from the preference, so say it changed.
-        withMutation(keyPath: \.persistentSessionsEnabled) {}
-        reloadTerminalConfigSilently()
-    }
-
     /// Every `config.yen` key Settings manages, declared once, in the order the
     /// writer emits them. The reset, the reader and the writer all come from
     /// this list.
@@ -2518,6 +2405,121 @@ final class SettingsController {
         layoutApplier.apply(layout, controller: controller)
     }
 
+}
+
+extension SettingsController {
+    /// The theme a reset selects: the default theme when this build ships it,
+    /// otherwise none. Removing the `theme` key instead would leave the terminal
+    /// on the engine's built-in colors with no tile selected.
+    private var defaultThemeSelection: String {
+        SettingsThemeCatalog.resolveThemeInfo(
+            named: ThemeConfigRepair.defaultThemeName,
+            in: themeCatalog.currentSnapshot()
+        )?.configReference ?? ""
+    }
+
+    private func restoreDefaultShortcuts() {
+        performConfigurationReset(successMessage: "Default shortcuts restored") {
+            keybinds.restoreDefaults()
+        }
+    }
+
+    private func resetAllSettingsToDefaults() {
+        performConfigurationReset(
+            successMessage: "All settings reset to defaults",
+            postSuccess: {
+                DesktopExtras.shared.setUsage(false)
+                TokenMenuDisplay.reset()
+                TokenPlanConnection.reset()
+                UserDefaults.standard.removeObject(forKey: TokenClaudeUsage.enabledKey)
+                TokenLimitAlerts.reset()
+                DesktopExtras.shared.setWallpaper(false)
+                try? TerminalBackgroundImageStore.cleanupManagedImages()
+                // The login item is system state, so it changes only after
+                // the save succeeded and is not part of the rollback.
+                self.refreshLoginItemStatus()
+                if self.launchAtLogin {
+                    self.launchAtLogin = false
+                }
+                self.resetDictationChoice()
+                self.automaticUpdateChecks = true
+            }
+        ) {
+            resetManagedConfigSettings()
+            selectedTheme = defaultThemeSelection
+            keybinds.restoreDefaults()
+
+            WindowBorderPreferences.store(WindowBorderPreferences.defaultState)
+            loadWindowBorderPreferences()
+            applyWorkspacePreferenceState(WorkspacePreferences.defaultState, persist: true)
+            setPersistentSessionsPreference(nil)
+            dictationLiveTranscriptPreviewEnabled = false
+            translateOnDictateEnabled = false
+            dictationTranslateTargetLanguageIdentifier = DictationTranslationPreferences.normalizeLanguageIdentifier(
+                DictationTranslationPreferences.preferredTargetLanguageIdentifier
+            )
+            dictationSelectedInputDeviceIdentifier = ""
+            notificationSoundSelection = NotificationSoundManager.silentSelectionID
+            soundWhenFocused = true
+            bannerWhenFocused = false
+        }
+    }
+
+    /// Changes settings, saves them, and puts every one back when the save fails.
+    private func performConfigurationReset(
+        successMessage: String,
+        postSuccess: () -> Void = {},
+        mutation: () -> Void
+    ) {
+        withCoalescedSettingsNotifications {
+            let rollback = captureConfigurationRollbackState()
+            withoutRealTimeConfigSync(mutation)
+            guard persistConfig(
+                postReloadNotification: true,
+                successMessage: successMessage,
+                failurePrefix: "Reset failed"
+            ) else {
+                restoreConfigurationRollbackState(rollback)
+                return
+            }
+            postSuccess()
+        }
+    }
+
+    private func captureConfigurationRollbackState() -> SettingsConfigurationRollbackState {
+        SettingsConfigurationReset.captureRollbackState(
+            configPath: configPath,
+            workspace: captureWorkspacePreferenceState(),
+            dictation: .init(
+                liveTranscriptPreviewEnabled: dictationLiveTranscriptPreviewEnabled,
+                translateOnDictateEnabled: translateOnDictateEnabled,
+                targetLanguageIdentifier: dictationTranslateTargetLanguageIdentifier,
+                inputDeviceIdentifier: dictationSelectedInputDeviceIdentifier
+            )
+        )
+    }
+
+    private func restoreConfigurationRollbackState(_ rollback: SettingsConfigurationRollbackState) {
+        SettingsConfigurationReset.restoreStoredState(rollback, configPath: configPath)
+        restoreWorkspacePreferenceState(rollback.workspaceState)
+        dictationLiveTranscriptPreviewEnabled = rollback.dictation.liveTranscriptPreviewEnabled
+        translateOnDictateEnabled = rollback.dictation.translateOnDictateEnabled
+        dictationTranslateTargetLanguageIdentifier = rollback.dictation.targetLanguageIdentifier
+        dictationSelectedInputDeviceIdentifier = rollback.dictation.inputDeviceIdentifier
+        notificationSoundSelection = rollback.notificationSoundSelectionID
+        soundWhenFocused = rollback.soundWhenFocused
+        bannerWhenFocused = rollback.bannerWhenFocused
+        withoutRealTimeConfigSync {
+            loadConfig()
+            loadThemes()
+            loadWindowBorderPreferences()
+            keybinds.load()
+            keybinds.isRecording = false
+        }
+        // Keep Sessions Running is read from the preference, so say it changed.
+        withMutation(keyPath: \.persistentSessionsEnabled) {}
+        reloadTerminalConfigSilently()
+    }
 }
 
 // MARK: - ThemePreviewHost
