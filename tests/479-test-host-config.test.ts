@@ -10,23 +10,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-// The vendor update and the release prepare the engine source with one script,
-// and both native lanes give the test host a config of its own, so a test run
-// never opens or writes the config of the person who runs it.
+// Both native lanes give the test host a config of its own, so a test run never
+// opens or writes the config of the person who runs it.
 
 const root = join(import.meta.dir, "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
-
-describe("the callers of the engine preparation", () => {
-	test("the vendor update and the release run it and stop when it fails", () => {
-		expect(read("scripts/10-update-ghostty.sh")).toMatch(
-			/bash prepare-engine\.sh \|\| \{[\s\S]*?exit 1/,
-		);
-		expect(read("scripts/lib/build-release-phases/03-overlays.sh")).toContain(
-			"bash prepare-engine.sh",
-		);
-	});
-});
 
 describe("the test host's config", () => {
 	const plan = JSON.parse(read("yen-app/inherited/macos/YEN.xctestplan")) as {

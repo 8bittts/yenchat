@@ -1,6 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	DRIVER,
@@ -42,11 +49,18 @@ const read = (root: string, rel: string) =>
 	readFileSync(mirror(root, rel), "utf8");
 
 describe("the engine preparation", () => {
+	const root = tree();
+	/** What the preparation must leave as it is. */
+	const app = () => ({
+		...snapshot(mirror(root, "macos")),
+		...snapshot(mirror(root, "images")),
+	});
+	const upstream = app();
+	const first = prepare(root);
+
 	test("brands and renames the engine sources, and keeps the dependency names", () => {
-		const root = tree();
-		const r = prepare(root);
-		expect(r.status, r.out).toBe(0);
-		expect(r.out).toContain("Engine prepared");
+		expect(first.status, first.out).toBe(0);
+		expect(first.out).toContain("Engine prepared");
 		for (const [from, to] of [
 			["include/ghostty", "include/yen"],
 			["include/ghostty.h", "include/yen.h"],
@@ -81,8 +95,6 @@ describe("the engine preparation", () => {
 	});
 
 	test("installs YEN's Zig sources and every patch of the plan", () => {
-		const root = tree();
-		expect(prepare(root).status).toBe(0);
 		expect(read(root, "build.zig")).toBe(
 			readFileSync(join(REPO, "yen-terminal/overlays/build.zig"), "utf8"),
 		);
@@ -103,22 +115,11 @@ describe("the engine preparation", () => {
 	});
 
 	test("leaves the upstream macOS app and its images as they are", () => {
-		const root = tree();
-		const before = {
-			...snapshot(mirror(root, "macos")),
-			...snapshot(mirror(root, "images")),
-		};
-		expect(Object.keys(before).length).toBe(3);
-		expect(prepare(root).status).toBe(0);
-		expect({
-			...snapshot(mirror(root, "macos")),
-			...snapshot(mirror(root, "images")),
-		}).toEqual(before);
+		expect(Object.keys(upstream).length).toBe(3);
+		expect(app()).toEqual(upstream);
 	});
 
 	test("changes nothing on a prepared mirror", () => {
-		const root = tree();
-		expect(prepare(root).status).toBe(0);
 		const once = snapshot(mirror(root, ""));
 		const again = prepare(root);
 		expect(again.status, again.out).toBe(0);
@@ -149,6 +150,36 @@ describe("the engine preparation", () => {
 		const r = prepare(root);
 		expect(r.status).not.toBe(0);
 		expect(r.out).toContain("no engine mirror");
+	});
+
+	test("a release goes on after a preparation that reached its end, and after no other", () => {
+		const release = mkdtempSync(join(tmpdir(), "yen-release-prep-"));
+		roots.push(release);
+		const phase = readFileSync(
+			join(REPO, "scripts/lib/build-release-phases/03-overlays.sh"),
+			"utf8",
+		).split("assert_su_public_ed_key() {")[0];
+		const script = `${phase}\necho NEXT PHASE`;
+		const cut = first.out.replace("  Engine prepared\n", "");
+		for (const [verbose, out, status, last] of [
+			["0", first.out, 0, "NEXT PHASE"],
+			["0", cut, 0, "prepare-engine.sh printed no patch tally"],
+			["0", first.out, 1, "prepare-engine.sh failed"],
+			["1", first.out, 0, "NEXT PHASE"],
+			["1", first.out, 1, "prepare-engine.sh failed"],
+		] as const) {
+			put(release, "out", out);
+			put(release, "prepare-engine.sh", `cat out\nexit ${status}\n`);
+			const r = spawnSync("/bin/bash", ["-c", script], {
+				cwd: release,
+				encoding: "utf8",
+				env: { ...process.env, YEN_VERBOSE_OVERLAYS: verbose },
+			});
+			const goesOn = last === "NEXT PHASE";
+			expect(r.stdout).toContain(last);
+			expect(r.stdout.includes("NEXT PHASE"), last).toBe(goesOn);
+			expect(r.status, last).toBe(goesOn ? 0 : 1);
+		}
 	});
 });
 
@@ -198,41 +229,39 @@ describe("the engine patch plan", () => {
 					).toBe(false);
 	});
 
-	test("a moved anchor of any edit fails, is named, and writes nothing", () => {
+	test("each moved anchor is named in one run, and nothing is written", () => {
 		const root = anchors();
-		const files = new Map(
-			Object.values(readPlan()).map((e) => [e.target, read(root, e.target)]),
+		const edits = Object.entries(readPlan()).flatMap(([name, entry]) =>
+			Object.keys(entry.edits).map((edit) => ({ ...entry, name, edit })),
 		);
-		let checked = 0;
-		for (const [name, { target, edits }] of Object.entries(readPlan()))
-			for (const edit of Object.keys(edits)) {
-				const whole = files.get(target) as string;
-				put(
-					root,
-					join(MIRROR, target),
-					whole.replace(payload(edit, "old"), () => "moved by upstream"),
-				);
-				const before = snapshot(mirror(root, ""));
-				const r = apply(root);
-				expect(r.status, edit).toBe(1);
-				expect(r.out).toContain(`${name}: ${target}: ${edit}: `);
-				expect(snapshot(mirror(root, ""))).toEqual(before);
-				put(root, join(MIRROR, target), whole);
-				checked++;
-			}
-		expect(checked).toBeGreaterThan(40);
-	}, 60_000);
-
-	test("all moved anchors are reported in one run", () => {
-		const root = anchors();
-		const [first, second] = Object.entries(readPlan());
-		if (!first || !second) throw new Error("the plan has fewer than 2 patches");
-		for (const [, { target }] of [first, second])
-			put(root, join(MIRROR, target), "moved\n");
+		expect(edits.length).toBeGreaterThan(40);
+		for (const { target, edit } of edits)
+			put(
+				root,
+				join(MIRROR, target),
+				read(root, target).replaceAll(
+					payload(edit, "old"),
+					"moved by upstream",
+				),
+			);
+		const before = snapshot(mirror(root, ""));
 		const r = apply(root);
 		expect(r.status).toBe(1);
-		expect(r.out).toContain(`ERROR: ${first[0]}: `);
-		expect(r.out).toContain(`ERROR: ${second[0]}: `);
+		for (const { name, target, edit } of edits)
+			expect(r.out).toContain(`ERROR: ${name}: ${target}: ${edit}: 0 places`);
+		expect(snapshot(mirror(root, ""))).toEqual(before);
+	});
+
+	test("one moved anchor stops every other patch", () => {
+		const root = anchors();
+		const [name, entry] = Object.entries(readPlan()).at(-1) ?? [];
+		if (!name || !entry) throw new Error("empty plan");
+		put(root, join(MIRROR, entry.target), "moved by upstream\n");
+		const before = snapshot(mirror(root, ""));
+		const r = apply(root);
+		expect(r.status).toBe(1);
+		expect(r.out).toContain(`ERROR: ${name}: `);
+		expect(snapshot(mirror(root, ""))).toEqual(before);
 	});
 
 	test("a missing target fails", () => {
@@ -246,25 +275,23 @@ describe("the engine patch plan", () => {
 	});
 
 	test("a half-applied patch fails instead of being completed", () => {
+		const root = anchors();
 		const several = Object.entries(readPlan()).filter(
 			([, e]) => Object.keys(e.edits).length > 1,
 		);
 		expect(several.length).toBeGreaterThan(0);
-		for (const [name, { target, edits }] of several) {
-			const root = anchors();
+		for (const [, { target, edits }] of several) {
 			const [edit] = Object.keys(edits) as [string];
-			put(
-				root,
-				join(MIRROR, target),
-				read(root, target).replaceAll(payload(edit, "old"), () =>
-					payload(edit, "new"),
-				),
+			const done = read(root, target).replaceAll(payload(edit, "old"), () =>
+				payload(edit, "new"),
 			);
-			const r = apply(root, name);
-			expect(r.status, name).toBe(1);
-			expect(r.out).toContain("half patched");
+			put(root, join(MIRROR, target), done);
 		}
-	}, 30_000);
+		const r = apply(root);
+		expect(r.status).toBe(1);
+		for (const [name, { target }] of several)
+			expect(r.out).toContain(`ERROR: ${name}: ${target}: half patched`);
+	});
 
 	for (const [what, text, problem] of [
 		["an empty plan", "{}", "the plan holds no patch"],
