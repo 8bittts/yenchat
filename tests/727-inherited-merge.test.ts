@@ -9,11 +9,11 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { TreeEntry } from "../scripts/rebuild/lib/host-git";
 import type { ManifestEntry } from "../scripts/rebuild/lib/host-inherited";
 import { mergeCopies } from "../scripts/rebuild/lib/inherited-merge";
-import { gitBlobId } from "../scripts/rebuild/lib/tracked-diff";
+import { gitBlobId, makeDiff } from "../scripts/rebuild/lib/tracked-diff";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -29,11 +29,13 @@ function fixture() {
 	const from = new Map<string, TreeEntry>();
 	const to = new Map<string, TreeEntry>();
 	const blobs = new Map<string, Buffer>();
+	const committed = new Map<string, Buffer>();
 	function add(name: string, old: string, current: string, next: string) {
 		const path = `macos/${name}`;
 		const host = `yen-app/inherited/${name}`;
 		const file = join(root, host);
 		writeFileSync(file, current);
+		committed.set(host, Buffer.from(current));
 		function put(tree: Map<string, TreeEntry>, text: string) {
 			const bytes = Buffer.from(text);
 			const blob = gitBlobId(bytes);
@@ -50,7 +52,15 @@ function fixture() {
 		entries,
 		to,
 		blobs,
-		merge: () => mergeCopies(root, entries, from, to, () => blobs),
+		merge: () =>
+			mergeCopies(
+				root,
+				entries,
+				from,
+				to,
+				() => blobs,
+				(host) => committed.get(host) ?? null,
+			),
 	};
 }
 
@@ -68,6 +78,43 @@ test("merge local edits with branded upstream changes and retain missing final n
 		"YEN custom\nkeep\nYEN com.yenchat.yen https://yen.chat github.com/ghostty-org/ghostty",
 	);
 	expect(f.merge()).toBe(0);
+});
+
+test("retry an upstream replacement beside a local insertion only on an exact match", () => {
+	const f = fixture();
+	const old = "before\nold\n\nend\n";
+	const local = "before\nold\n\nlocal\n\nend\n";
+	const next = "before\nnew\n\nend\n";
+	const file = f.add("Tabs.swift", old, local, next);
+	const diff = makeDiff(
+		Buffer.from(old),
+		Buffer.from(local),
+		"macos/Tabs.swift",
+		"yen-app/inherited/Tabs.swift",
+	);
+	const dir = join(dirname(file), "../derivations");
+	mkdirSync(dir);
+	writeFileSync(join(dir, "Tabs.swift.diff"), diff ?? "");
+	expect(f.merge()).toBe(1);
+	const merged = "before\nnew\n\nlocal\n\nend\n";
+	expect(readFileSync(file, "utf8")).toBe(merged);
+	expect(f.merge()).toBe(0);
+	expect(readFileSync(file, "utf8")).toBe(merged);
+	const unrecorded = merged.replace("local", "other");
+	writeFileSync(file, unrecorded);
+	const changedDiff = makeDiff(
+		Buffer.from(old),
+		Buffer.from(local.replace("local", "other")),
+		"macos/Tabs.swift",
+		"yen-app/inherited/Tabs.swift",
+	);
+	writeFileSync(join(dir, "Tabs.swift.diff"), changedDiff ?? "");
+	expect(f.merge).toThrow(/Tabs.swift.*conflict/);
+	expect(readFileSync(file, "utf8")).toBe(unrecorded);
+	const edited = merged.replace("new", "another edit");
+	writeFileSync(file, edited);
+	expect(f.merge).toThrow(/Tabs.swift.*conflict/);
+	expect(readFileSync(file, "utf8")).toBe(edited);
 });
 
 test("a later conflict names the copy and leaves every file untouched", () => {
