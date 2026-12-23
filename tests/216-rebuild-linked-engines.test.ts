@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { surfaces } from "../scripts/rebuild/68-linked-engines";
+import { arm64UUID, surfaces } from "../scripts/rebuild/68-linked-engines";
+import { heldAs } from "../scripts/rebuild/lib/candidate-gates";
+import { CONTROLS } from "../scripts/rebuild/lib/candidate-gates-controls";
 import {
 	classify,
 	ENGINE_MARKERS,
@@ -94,10 +96,25 @@ describe("linked-engine verifier", () => {
 		).toEqual(ALL_MARKERS);
 	});
 
+	test("engine strings alone cannot identify the app engine", () => {
+		const unknown = facts(app.path, "app-main", "", OTOOL_SYSTEM, ALL_MARKERS);
+		expect(problems([unknown, zmx])).toEqual([
+			"Contents/MacOS/yen: missing engine API symbols",
+		]);
+	});
+
 	test("the shipped shape passes: one internal engine in the app, the Zig module in zmx", () => {
 		expect(classify(app, SURFACES).families).toEqual(["internal-framework"]);
 		expect(classify(zmx, SURFACES).families).toEqual(["zig-module"]);
 		expect(problems([app, zmx])).toEqual([]);
+	});
+
+	test("the bundle requires one zmx executable even when the main engine is present", () => {
+		for (const copies of [[], [zmx, zmx]]) {
+			expect(problems([app, ...copies])).toEqual([
+				`(bundle): expected one zmx executable, found ${copies.length}`,
+			]);
+		}
 	});
 
 	test("the released library beside the Zig module is a second engine, by its import or its link alone", () => {
@@ -189,4 +206,43 @@ describe("linked-engine verifier", () => {
 			"(bundle): expected one app main executable, found 0",
 		]);
 	});
+});
+
+test("the second-engine control requires the exact static or embedded pair", () => {
+	const control = CONTROLS.find((item) => item.id === "second-engine");
+	if (!control) throw new Error("missing second-engine control");
+	const reason = (pair: string) =>
+		`Contents/MacOS/yen: two engines in one executable: ${pair}`;
+	const run = (pair: string) => ({
+		id: control.id,
+		ran: ["linked-engines"],
+		failed: { "linked-engines": [reason(pair)] },
+		restored: true,
+	});
+	const direct = run("release-static, release-dynamic");
+	expect(heldAs(control, direct)).toBe(true);
+	expect(heldAs(control, run("internal-framework, release-dynamic"))).toBe(
+		true,
+	);
+	expect(heldAs(control, run("internal-framework, release-static"))).toBe(
+		false,
+	);
+	expect(heldAs(control, { ...direct, expected: direct.failed })).toBe(false);
+	expect(heldAs(control, { ...direct, failed: {} })).toBe(false);
+	direct.failed["linked-engines"].push("unexpected");
+	expect(heldAs(control, direct)).toBe(false);
+});
+
+test("the app build identity needs one nonzero arm64 UUID", () => {
+	const uuid = "D9456011-FAFA-42FB-A15D-78CC6C501B3B";
+	const line = `UUID: ${uuid} (arm64) /a path/yen\n`;
+	expect(arm64UUID(line)).toBe(uuid);
+	for (const bad of [
+		"",
+		line + line,
+		line.replace("arm64", "x86_64"),
+		line.replace(uuid, "00000000-0000-0000-0000-000000000000"),
+		line.replace(uuid, "invalid"),
+	])
+		expect(() => arm64UUID(bad)).toThrow("expected one arm64 UUID");
 });

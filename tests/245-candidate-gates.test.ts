@@ -590,6 +590,82 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 		}
 	});
 
+	function checkEngines(app: string, built?: string) {
+		return spawnSync(
+			process.execPath,
+			[
+				join(REPO_ROOT, "scripts/rebuild/68-linked-engines.ts"),
+				"--bundle",
+				app,
+				...(built ? ["--built", built] : []),
+			],
+			{ encoding: "utf8" },
+		);
+	}
+
+	test("an explicit build argument cannot silently fall back to the packaged app", () => {
+		const { app } = engineBundle();
+		for (const args of [
+			["--built"],
+			["--built", ""],
+			["--built", app, "--built", app],
+			[`--built=${app}/missing`],
+		]) {
+			const result = spawnSync(
+				process.execPath,
+				[
+					join(REPO_ROOT, "scripts/rebuild/68-linked-engines.ts"),
+					"--bundle",
+					app,
+					...args,
+				],
+				{ encoding: "utf8" },
+			);
+			expect(result.status, args.join(" ")).toBe(1);
+		}
+	});
+
+	test("missing UUIDs cannot link the packaged app to another build's symbols", () => {
+		const { app, built } = engineBundle();
+		must("strip", [join(app, APP)]);
+		const matched = checkEngines(app, built);
+		expect(matched.status, matched.stderr).toBe(0);
+		expect(matched.stdout).toContain("RAN|linked-engines|files=3 problems=0");
+		const compile = (root: string, source: string) => {
+			must(
+				"xcrun",
+				[
+					"clang",
+					"-arch",
+					"arm64",
+					"-Wl,-no_uuid",
+					"-xc",
+					"-",
+					"-o",
+					join(root, APP),
+				],
+				source,
+			);
+		};
+		compile(app, "int main(void) { return 0; }");
+		compile(
+			built,
+			"void yen_app_new(void) {} int main(void) { yen_app_new(); return 0; }",
+		);
+		const result = checkEngines(app, built);
+		expect(result.status, result.stdout).toBe(1);
+		expect(result.stderr).toContain("expected one arm64 UUID");
+	});
+
+	test("count actual binaries and reject a missing session executable", () => {
+		const { app } = engineBundle();
+		rmSync(join(app, ZMX));
+		const result = checkEngines(app);
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain("expected one zmx executable, found 0");
+		expect(result.stderr).toContain("FAIL|linked-engines|files=2 problems=1");
+	});
+
 	test("fail on an app or a zmx without an engine", () => {
 		for (const rel of [APP, ZMX]) {
 			const ctx = engineBundle();
