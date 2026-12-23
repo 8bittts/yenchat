@@ -12,6 +12,11 @@ const releaseNotes = "https://blog.yen.chat/releases";
 const repository = "https://github.com/8bittts/yenchat";
 const milestones = [
 	[
+		"2.000",
+		"Less app. Same running shells.",
+		"The extras are gone, so a command you type is the one you installed. Updates wait for your click, and Dictation runs only on your Mac.",
+	],
+	[
 		"1.286",
 		"Cleaner tabs, status by the buttons.",
 		"Tab names use the standard 13-point face, the pane count sits alone on the right, and update status waits beside the window buttons.",
@@ -35,11 +40,6 @@ const milestones = [
 		"1.282",
 		"An outline all the way around.",
 		"The active border follows the header and both bottom corners. Rounded gutters and a compact divider give you two ways to separate panes.",
-	],
-	[
-		"1.279",
-		"Move the pane by its name.",
-		"Drag a split by its header. Click the pencil to call it “server” and keep that name as you rearrange the window.",
 	],
 ];
 

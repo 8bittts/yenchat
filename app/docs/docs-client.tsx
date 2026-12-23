@@ -395,7 +395,9 @@ function AgentTokenUsageSection() {
 				<li>
 					Click the chart button to see the last 7, 30, and 90 days and your
 					busiest hours of the week. The first 90-day read can take half a
-					minute.
+					minute. Codex compresses records older than about a
+					week, which YEN cannot read, so days from before you turned this on
+					can show too few Codex tokens.
 				</li>
 				<li>
 					Right-click the menu bar item to refresh, check for updates, or quit
