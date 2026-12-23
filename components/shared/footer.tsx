@@ -14,10 +14,10 @@ interface FooterProps {
 export function Footer({ siteOrigin = "" }: FooterProps) {
 	return (
 		<footer className="relative z-10 bg-background border-t border-border pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:py-4">
-			<div className="container-page flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<div className="container-page flex flex-wrap items-center justify-between gap-3">
 				{/* Navigation links */}
 				<nav
-					className="flex flex-wrap items-center gap-3 md:gap-6"
+					className="-ml-2 flex flex-wrap items-center gap-3 md:gap-6"
 					aria-label="Footer navigation"
 				>
 					<a
@@ -46,10 +46,7 @@ export function Footer({ siteOrigin = "" }: FooterProps) {
 						Terms
 					</Link>
 				</nav>
-				<p
-					className="text-body-xs self-end sm:self-auto"
-					suppressHydrationWarning
-				>
+				<p className="text-body-xs" suppressHydrationWarning>
 					YEN © {new Date().getFullYear()}
 				</p>
 			</div>

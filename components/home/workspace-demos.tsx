@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 export function SessionDemo() {
 	const [attached, setAttached] = useState(true);
@@ -88,26 +88,35 @@ const panes = [
 	},
 ] as const;
 
-// Strokes that share one head. Each is shorter and brighter than the last,
-// so together they draw a tail that fades.
-const sparkStrokes = [
-	"ph-spark-glow",
-	"ph-spark-tail-1",
-	"ph-spark-tail-2",
-	"ph-spark-tail-3",
-	"ph-spark-tail-4",
-	"ph-spark-tail-5",
-	"ph-spark-tail-6",
-	"ph-spark-head",
-] as const;
+const sparkGlow = [1, 2, 3, 4];
+// Stacked from the longest to the shortest, strokes that each cover 1/n of what
+// still shows add up to an even fade.
+const sparkTail = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const sparkTailLength = 7;
 
 /** The light that travels around the focused pane: a glowing head and a fading tail. */
 function Spark() {
 	return (
 		<svg className="ph-spark" aria-hidden="true" focusable="false">
-			{sparkStrokes.map((stroke) => (
-				<rect key={stroke} className={stroke} pathLength={100} />
+			{sparkGlow.map((ring) => (
+				<rect
+					key={ring}
+					className={`ph-spark-glow ph-spark-glow-${ring}`}
+					pathLength={100}
+				/>
 			))}
+			{sparkTail.map((n) => {
+				const length = (sparkTailLength * n) / sparkTail.length;
+				return (
+					<rect
+						key={n}
+						className="ph-spark-tail"
+						pathLength={100}
+						strokeDasharray={`0 ${100 - length} ${length} 0`}
+						strokeOpacity={1 / n}
+					/>
+				);
+			})}
 		</svg>
 	);
 }
@@ -142,7 +151,8 @@ function Choice<T extends string>({
 }) {
 	return (
 		<fieldset className="ph-setting">
-			<legend>{label}</legend>
+			<legend className="sr-only">{label}</legend>
+			<span aria-hidden="true">{label}</span>
 			<div className="ph-segment">
 				{options.map((option) => (
 					<button
@@ -198,7 +208,7 @@ export function SplitDemo({ version }: { version: string }) {
 	const effects = [
 		spark ? `Spark ${sparkSpeed}` : null,
 		aura ? `Aura ${auraPulse}` : null,
-	].filter(Boolean);
+	].filter((effect) => effect !== null);
 	return (
 		<div className="ph-demo">
 			<div className="ph-demo-bar">
@@ -274,7 +284,8 @@ export function SplitDemo({ version }: { version: string }) {
 				{aura ? (
 					<>
 						<fieldset className="ph-setting">
-							<legend>Aura Color</legend>
+							<legend className="sr-only">Aura Color</legend>
+							<span aria-hidden="true">Aura Color</span>
 							<div className="ph-swatches">
 								{auraColors.map((color) => (
 									<button
@@ -305,7 +316,12 @@ export function SplitDemo({ version }: { version: string }) {
 				<span>Outline</span>
 				<span>
 					{weight}
-					{effects.length > 0 ? ` · ${effects.join(" · ")}` : ""}
+					{effects.map((effect) => (
+						<Fragment key={effect}>
+							{" · "}
+							<span className="whitespace-nowrap">{effect}</span>
+						</Fragment>
+					))}
 				</span>
 			</div>
 		</div>

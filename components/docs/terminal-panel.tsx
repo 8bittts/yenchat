@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  */
 export function TerminalPanel({ children }: { children: ReactNode }) {
 	return (
-		<div className="terminal-window mb-6">
+		<div className="terminal-window">
 			<div className="terminal-header">
 				<div className="terminal-dots" aria-hidden="true">
 					<div className="terminal-dot bg-terminal-dot-red" />

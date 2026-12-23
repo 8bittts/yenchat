@@ -311,6 +311,36 @@ describe("web client UI smoke", () => {
 		).toBe("true");
 	});
 
+	test("Split preview's spark has the app's tail: 7% of the outline, an even fade, no gap between laps", async () => {
+		await render(<HomeClient version="2.000" />);
+		const strokes = Array.from(
+			document.querySelectorAll("#splits .ph-spark-tail"),
+			(el) => {
+				const [lead = 0, gap = 0, trail = 0] = (
+					el.getAttribute("stroke-dasharray") ?? ""
+				)
+					.split(" ")
+					.map(Number);
+				return {
+					lap: lead + gap + trail,
+					length: lead + trail,
+					opacity: Number(el.getAttribute("stroke-opacity")),
+				};
+			},
+		);
+		// The app fades in steps of 3 points, too small to read as bands.
+		expect(strokes.length).toBeGreaterThanOrEqual(12);
+
+		let covered = 0;
+		for (const [i, { lap, length, opacity }] of strokes.entries()) {
+			// The outline is 100 long: a pattern of any other length jumps where it closes.
+			expect(lap).toBeCloseTo(100, 5);
+			expect(length).toBeCloseTo(7 * (1 - i / strokes.length), 5);
+			covered += (1 - covered) * opacity;
+			expect(covered).toBeCloseTo((i + 1) / strokes.length, 5);
+		}
+	});
+
 	test("Split preview offers the app's Border choices, and each one reaches the panes", async () => {
 		await render(<HomeClient version="1.032" />);
 		const splits = () => document.querySelector("#splits .ph-splits");
@@ -367,6 +397,26 @@ describe("web client UI smoke", () => {
 		);
 		expect(row("Aura Pulse")).toBeNull();
 		expect(row("Aura Color")).toBeNull();
+	});
+
+	test("Split preview draws each group's name as a row label, not as a legend", async () => {
+		// Safari paints a visible legend on the top line of its fieldset, even when
+		// the legend floats, and the choices then drop to a second line.
+		await render(<HomeClient version="2.000" />);
+		const groups = Array.from(document.querySelectorAll("#splits fieldset"));
+		expect(groups).toHaveLength(5);
+		for (const group of groups) {
+			const legend = group.querySelector("legend");
+			expect(legend?.textContent).toBeTruthy();
+			expect(legend?.classList.contains("sr-only")).toBe(true);
+		}
+		const rows = groups.filter((el) => el.classList.contains("ph-setting"));
+		expect(rows).toHaveLength(4);
+		for (const row of rows) {
+			const label = row.querySelector(":scope > span");
+			expect(label?.textContent).toBe(row.querySelector("legend")?.textContent);
+			expect(label?.getAttribute("aria-hidden")).toBe("true");
+		}
 	});
 
 	test("static page trees stay Server Components", () => {
@@ -429,6 +479,31 @@ describe("web client UI smoke", () => {
 	}
 });
 
+describe("product manual markup", () => {
+	function manual(): Document {
+		return new JSDOM(renderToStaticMarkup(<ManualChapters />)).window.document;
+	}
+
+	test("every disclosure shows the sign that says it opens", () => {
+		const summaries = [...manual().querySelectorAll("summary")];
+		expect(summaries.length).toBeGreaterThan(13);
+		expect(
+			summaries
+				.filter((summary) => !summary.querySelector(".ph-disclosure"))
+				.map((summary) => summary.textContent),
+		).toEqual([]);
+	});
+
+	test("each command in a terminal block has its own prompt", () => {
+		const block = [...manual().querySelectorAll("pre")].find((pre) =>
+			pre.textContent?.includes("yen sessions attach"),
+		);
+		expect(block?.textContent).toBe(
+			"$ yen sessions list --host studio\n$ yen sessions attach --host studio <id>",
+		);
+	});
+});
+
 describe("public web surface render smoke", () => {
 	test("the terms page states the licenses, the privacy text and its date", async () => {
 		await render(<TermsPageClient />);
@@ -475,6 +550,19 @@ describe("public web surface render smoke", () => {
 			stillShipping,
 		);
 	}
+
+	// _docs/10-gtm.md: the page says when the current week's issue comes out. An
+	// older week without an issue would promise a Friday that is already past.
+	test("only the newest release week names a coming issue", async () => {
+		await render(<ReleaseNotesPage />);
+
+		const waiting = Array.from(document.querySelectorAll("main section"))
+			.filter((week) => week.textContent?.includes("issue comes out Friday"))
+			.map((week) => week.id);
+		const newest = `w-${RELEASE_WEEKS[0]?.iso}`;
+		expect(document.getElementById(newest)).toBeTruthy();
+		expect(waiting.filter((id) => id !== newest)).toEqual([]);
+	});
 
 	test("release notes render shared landmarks and both download CTAs", async () => {
 		await render(<ReleaseNotesPage />);

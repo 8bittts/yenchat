@@ -67,7 +67,7 @@ function Shot({
 				width={width}
 				height={height}
 				sizes={sizes}
-				className={className}
+				className={`media-border ${className}`}
 			/>
 			<figcaption className="media-caption">{caption}</figcaption>
 		</figure>
@@ -203,7 +203,7 @@ function TerminalIDESection() {
 function ClipboardSection() {
 	return (
 		<DocSection id="clipboard" title="Clipboard & Paste">
-			<p className="text-body mb-4">
+			<p className="text-body">
 				With the default bindings,{" "}
 				<code className="inline-code-brand">Cmd + C</code> copies the terminal
 				selection and <code className="inline-code-brand">Cmd + V</code> uses
@@ -462,8 +462,9 @@ function AgentTokenUsageSection() {
 				</li>
 			</ul>
 			<details>
-				<summary className="text-body cursor-pointer focus-ring">
+				<summary className="text-body">
 					What each tool counts
+					<span className="ph-disclosure" aria-hidden="true" />
 				</summary>
 				<ul className="list-disc list-outside pl-5 space-y-2 text-body">
 					<li>
@@ -536,7 +537,7 @@ function SettingsSection() {
 					caption="Shortcuts: click a shortcut, then press the new keys."
 				/>
 			</div>
-			<ul className="list-disc pl-6 space-y-3 text-body">
+			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
 					<strong>Appearance:</strong> the theme, font, cursor, opacity,
 					padding, a PNG or JPEG background image, and a border. To outline the
@@ -573,7 +574,7 @@ function SettingsSection() {
 					shortcuts are locked.
 				</li>
 			</ul>
-			<h3 id="moving-wallpaper" className="text-heading-sm">
+			<h3 id="moving-wallpaper" className="text-heading-sm mb-3">
 				Experimental moving wallpaper
 			</h3>
 			<Steps title="Set a moving wallpaper">
@@ -620,40 +621,44 @@ function SettingsSection() {
 				YEN asks before it runs a file.
 			</p>
 			<details>
-				<summary className="text-body cursor-pointer focus-ring">
+				<summary className="text-body">
 					Advanced configuration
+					<span className="ph-disclosure" aria-hidden="true" />
 				</summary>
-				<TerminalCodeBlock
-					title="Config file"
-					wrap
-					code="~/Library/Application Support/com.yenchat.yen/config.yen"
-				/>
-				<p className="text-body my-3">
-					This file does not hold every Settings preference. Window border,
-					workspace, notification, and dictation choices are stored in macOS
-					preferences for YEN.
-				</p>
-				<p className="text-body my-3">
-					The theme dock shows a curated set. Every other bundled theme works by
-					name: <code className="inline-code-brand">theme = Zenburn</code>. Run{" "}
-					<code className="inline-code-brand">yen +list-themes</code> for the
-					names.
-				</p>
-				<p className="text-body my-3">
-					To hear the macOS alert sound when a program rings the terminal bell,
-					add <code className="inline-code-brand">bell-features = system</code>.
-					To hear your own audio file, add these lines:
-				</p>
-				<TerminalCodeBlock
-					title="config.yen"
-					code={`bell-features = audio
+				<div className="space-y-6">
+					<TerminalCodeBlock
+						title="Config file"
+						wrap
+						code="~/Library/Application Support/com.yenchat.yen/config.yen"
+					/>
+					<p className="text-body">
+						This file does not hold every Settings preference. Window border,
+						workspace, notification, and dictation choices are stored in macOS
+						preferences for YEN.
+					</p>
+					<p className="text-body">
+						The theme dock shows a curated set. Every other bundled theme works
+						by name: <code className="inline-code-brand">theme = Zenburn</code>.
+						Run <code className="inline-code-brand">yen +list-themes</code> for
+						the names.
+					</p>
+					<p className="text-body">
+						To hear the macOS alert sound when a program rings the terminal
+						bell, add{" "}
+						<code className="inline-code-brand">bell-features = system</code>.
+						To hear your own audio file, add these lines:
+					</p>
+					<TerminalCodeBlock
+						title="config.yen"
+						code={`bell-features = audio
 bell-audio-path = ~/Music/bell.wav
 bell-audio-volume = 0.5`}
-				/>
-				<p className="text-body my-3">
-					The volume goes from 0 to 1. YEN stays silent when it cannot read the
-					file or the file is larger than 32 MB.
-				</p>
+					/>
+					<p className="text-body">
+						The volume goes from 0 to 1. YEN stays silent when it cannot read
+						the file or the file is larger than 32 MB.
+					</p>
+				</div>
 			</details>
 		</DocSection>
 	);
@@ -702,8 +707,9 @@ function TabSidebarSection() {
 				for that window, and the arrows beside it exit fullscreen. Quick
 				Terminal cannot dock the sidebar. The gear opens General settings, and
 				New Tab opens a tab. Tabs share the titlebar by default; set{" "}
-				<code className="inline-code-brand">
-					macos-titlebar-style = transparent
+				<code className="inline-code-brand whitespace-normal">
+					<span className="whitespace-nowrap">macos-titlebar-style</span> =
+					transparent
 				</code>{" "}
 				to put them below it.
 			</p>
@@ -802,7 +808,7 @@ function PersistentSessionsSection() {
 				others. A detached session that no window holds ends after YEN has
 				watched it for a day.
 			</p>
-			<h3 id="remote-sessions" className="text-heading-sm">
+			<h3 id="remote-sessions" className="text-heading-sm mb-3">
 				Remote sessions
 			</h3>
 			<p className="text-body">
@@ -826,7 +832,7 @@ function PersistentSessionsSection() {
 					already shows it.
 				</li>
 			</Steps>
-			<ul className="list-disc pl-5 space-y-2 text-body">
+			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
 					<strong>Both Macs:</strong> YEN, and Tailscale signed in to the same
 					Tailscale account. YEN lists only your own Macs that run the Tailscale
@@ -1065,17 +1071,16 @@ function FileBrowserSection() {
 function AutomationSection() {
 	return (
 		<DocSection id="automation" title="macOS Automation">
-			<p className="text-body mb-4">
-				YEN also exposes actions in Apple Shortcuts. The
-				<code className="inline-code-brand"> macos-shortcuts</code> config
-				accepts
-				<code className="inline-code-brand"> ask</code>,
-				<code className="inline-code-brand"> allow</code>, or
-				<code className="inline-code-brand"> deny</code>. The default asks for
+			<p className="text-body">
+				YEN also exposes actions in Apple Shortcuts. The{" "}
+				<code className="inline-code-brand">macos-shortcuts</code> config
+				accepts <code className="inline-code-brand">ask</code>,{" "}
+				<code className="inline-code-brand">allow</code>, or{" "}
+				<code className="inline-code-brand">deny</code>. The default asks for
 				permission by action scope. Action invocation is limited to YEN&apos;s
 				approved command catalog.
 			</p>
-			<p className="text-body mb-4">
+			<p className="text-body">
 				YEN ships a branded AppleScript dictionary for local macOS automation.
 				It is enabled by default and can be disabled in{" "}
 				<code className="inline-code-brand">config.yen</code> with{" "}
@@ -1155,14 +1160,14 @@ function AutomationSection() {
 				</table>
 			</TerminalPanel>
 
-			<p className="text-body mb-4">
+			<p className="text-body">
 				AppleScript can create windows, tabs, and splits with an initial working
 				directory and input. YEN-native overlays such as layout presets,
 				scratchpad, and tab sidebar remain command-palette or config-driven
 				instead of being cloned into a second scripting model.
 			</p>
 
-			<p className="text-body mb-4">
+			<p className="text-body">
 				<code className="inline-code-brand">send key</code> translates each key
 				once through your active keyboard layout, and a dead key does not
 				combine with the next key. Use{" "}
@@ -1196,11 +1201,11 @@ end tell`}
 function CommandsSection() {
 	return (
 		<DocSection id="commands" title="Commands & Shortcuts">
-			<p className="text-body mb-4">
+			<p className="text-body">
 				Default shortcuts are listed below. Editable bindings can change in
 				Settings &gt; Shortcuts.
 			</p>
-			<h3 className="text-heading-sm mb-3">Keyboard shortcuts:</h3>
+			<h3 className="text-heading-sm mb-3">Keyboard shortcuts</h3>
 			<TerminalPanel>
 				<table className="w-full min-w-[36rem] text-body table-fixed">
 					<thead>
@@ -1376,8 +1381,8 @@ function CommandsSection() {
 				</table>
 			</TerminalPanel>
 
-			<h3 className="text-heading-sm mb-3">CLI commands:</h3>
-			<p id="shell-setup" className="text-body mb-4">
+			<h3 className="text-heading-sm mb-3">CLI commands</h3>
+			<p id="shell-setup" className="text-body">
 				YEN-launched bash and zsh shells define{" "}
 				<code className="inline-code-brand">y</code> and{" "}
 				<code className="inline-code-brand">browse</code>, and nothing else. In
@@ -1391,8 +1396,10 @@ function CommandsSection() {
 				<code className="inline-code-brand">~/.config/fish/config.fish</code>),
 				then restart the shell. The command does not edit those files. If yen is
 				not on PATH, invoke{" "}
-				<code className="inline-code-brand">
-					/Applications/YEN.app/Contents/Resources/bin/yen
+				<code className="inline-code-brand whitespace-normal">
+					/Applications/YEN.app/Contents/
+					<wbr />
+					Resources/bin/yen
 				</code>
 				.
 			</p>
@@ -1537,15 +1544,15 @@ function CommandsSection() {
 				</table>
 			</TerminalPanel>
 
-			<p className="text-body mb-4">
+			<p className="text-body">
 				Need the complete command reference? Run{" "}
 				<code className="inline-code-brand">yen help</code>. For full file
 				browser shortcuts, press <code className="inline-code-brand">?</code>{" "}
 				inside the file browser.
 			</p>
 
-			<h3 className="text-heading-sm mb-3">Custom keybindings:</h3>
-			<p className="text-body mb-4">
+			<h3 className="text-heading-sm mb-3">Custom keybindings</h3>
+			<p className="text-body">
 				Shortcut editing lives in <strong>Settings {">"} Shortcuts</strong>. For
 				advanced changes, edit the config file directly.
 			</p>
@@ -1557,7 +1564,7 @@ function CommandsSection() {
 function TroubleshootingSection() {
 	return (
 		<DocSection id="troubleshooting" title="Troubleshooting">
-			<ul className="list-disc list-outside pl-5 space-y-3 text-body mb-6">
+			<ul className="list-disc list-outside pl-5 space-y-3 text-body">
 				<li>
 					<strong>App won&apos;t open:</strong> Open System Settings &gt;
 					Privacy & Security and click Open Anyway.
@@ -1572,7 +1579,7 @@ function TroubleshootingSection() {
 					<code className="inline-code-brand">browse</code> as bare commands
 					require bash or zsh. YEN cannot set up macOS&apos;s own{" "}
 					<code className="inline-code-brand">/bin/bash</code> for you: add{" "}
-					<code className="inline-code-brand">
+					<code className="inline-code-brand whitespace-normal">
 						{
 							'[ -n "$YEN_RESOURCES_DIR" ] && source "$YEN_RESOURCES_DIR/shell-integration/bash/yen.bash"'
 						}
@@ -1629,7 +1636,7 @@ function TroubleshootingSection() {
 			</ul>
 
 			<h3 className="text-heading-sm mb-3">
-				Back up config.yen before resetting terminal settings:
+				Back up config.yen before resetting terminal settings
 			</h3>
 			<TerminalCodeBlock
 				code={
@@ -1638,7 +1645,7 @@ function TroubleshootingSection() {
 				title="Terminal"
 				showPrompt
 			/>
-			<p className="text-body mt-2">
+			<p className="text-body">
 				Quit YEN before moving the file, then reopen it. This removes the
 				overrides stored in{" "}
 				<code className="inline-code-brand">config.yen</code> (font, cursor,

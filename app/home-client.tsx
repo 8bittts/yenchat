@@ -24,12 +24,12 @@ const milestones = [
 	[
 		"1.284",
 		"Older agent sessions count, too.",
-		"The menu bar can read OpenCode’s older session counters when assistant usage is missing. This release requires Apple silicon and macOS 27.",
+		"The menu bar can read OpenCode’s older session counters when assistant usage is missing. This release requires Apple silicon and macOS\u00a027.",
 	],
 	[
 		"1.283",
 		"Today’s agent usage, one click away.",
-		"An optional menu bar counter reads local agent records. Moving Wallpaper brings video behind the desktop icons on macOS 27.",
+		"An optional menu bar counter reads local agent records. Moving Wallpaper brings video behind the desktop icons on macOS\u00a027.",
 	],
 	[
 		"1.282",
@@ -49,9 +49,9 @@ function Monitor() {
 			<div className="ph-crt">
 				<div className="ph-face">
 					<Image
-						src="/yen-logo-square-512.png"
-						width={512}
-						height={512}
+						src="/yen-logo-square-1024.png"
+						width={1024}
+						height={1024}
 						sizes="(max-width: 700px) 65vw, 440px"
 						alt="YEN’s green phosphor mark on a CRT screen"
 						loading="eager"

@@ -1,5 +1,6 @@
 /* The journal and policy use the same Phosphor paper, ink and type as the field guide. */
 .ph-site main.ed-page {
+	--ph-focus: var(--ph-ink);
 	flex: 1;
 	background: var(--ph-paper);
 	color: var(--ph-ink);
@@ -26,6 +27,7 @@
 	text-wrap: balance;
 }
 .ed-cover {
+	--ph-focus: var(--ph-text);
 	color: var(--ph-text);
 	background: var(--ph-night);
 	border-bottom: 1px solid var(--ph-line);
@@ -89,6 +91,17 @@
 }
 .ed-night-link {
 	color: var(--ph-text);
+}
+/* As on the homepage: 24px or more for the pointer, no change to the layout. */
+.ed-text-link,
+.ed-archive-head a,
+.ed-cover a.ph-kicker {
+	padding-block: 4px;
+	margin-block: -4px;
+}
+.ed-cover a.ph-kicker {
+	width: fit-content;
+	min-height: 24px;
 }
 .ed-sheet,
 .ed-story,
@@ -167,7 +180,7 @@
 }
 .ed-index summary {
 	cursor: pointer;
-	padding: 14px 4px;
+	padding: 14px 0;
 	font-size: 0.86rem;
 	font-weight: 600;
 }
@@ -175,7 +188,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px 18px;
-	padding: 4px 4px 18px;
+	padding: 4px 0 18px;
 }
 .ed-index a {
 	padding: 4px 0;
@@ -223,7 +236,8 @@
 	max-width: 20ch;
 	margin-block: 22px;
 }
-.ed-story-head .ed-label {
+.ed-story-head a.ed-label {
+	padding-block: 5px;
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
 }
@@ -255,6 +269,7 @@
 	border-top: 2px solid var(--ph-ink);
 	padding-block: 30px;
 	display: grid;
+	justify-items: start;
 	gap: 16px;
 	margin-top: 3rem;
 }
@@ -352,6 +367,8 @@ section.ed-creator > h2 {
 	letter-spacing: -0.025em;
 }
 .ed-policy .inline-code-brand {
+	padding-inline: 0;
+	white-space: normal;
 	background: transparent;
 	color: var(--ph-ink);
 	font-family: var(--ph-mono);
@@ -379,8 +396,19 @@ section.ed-creator > h2 {
 	.ed-log > section {
 		row-gap: 8px;
 	}
+	.ed-log > section > h2:has(+ div > .ed-label) {
+		margin-bottom: 0;
+		padding-bottom: 0;
+	}
 	.ed-legal-nav a {
 		padding: 10px 0;
+	}
+}
+/* Phones: the four links sit in two aligned columns, as the homepage's do. */
+@media (max-width: 639px) {
+	.ed-legal-nav .ph-wrap {
+		display: grid;
+		grid-template-columns: repeat(2, max-content);
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -393,6 +421,14 @@ section.ed-creator > h2 {
 	padding-top: 0;
 }
 
+.ed-night-link:hover,
+.ed-text-link:hover,
+.ed-next a:hover,
+.ed-archive-head a:hover,
+.ed-index a:hover,
+.ed-legal-nav a:hover {
+	text-decoration-thickness: 2px;
+}
 .ed-row a:hover h3,
 .ed-lead a:hover {
 	text-decoration: underline;
@@ -408,6 +444,9 @@ section.ed-creator > h2 {
 	background: hsl(var(--card-content));
 	border-left: 3px solid hsl(var(--brand-dark));
 	padding-inline: clamp(14px, 2vw, 24px);
+}
+.ed-row.ed-row-personal a {
+	padding-top: 20px;
 }
 .ed-row-personal + .ed-row,
 .ed-row + .ed-row-personal {
@@ -437,10 +476,18 @@ section.ed-creator > h2 {
 }
 .ed-story-head .ed-kind {
 	margin-top: 18px;
-	text-decoration: none;
+}
+.ed-updates > .ed-label {
+	margin-top: 0.5rem;
+}
+section.ed-creator > h2 {
+	margin-top: 6px;
 }
 .ed-updates > .blog-prose {
 	margin-top: 1rem;
+}
+.ed-updates > .blog-prose + p {
+	margin-top: 1.25rem;
 }
 .ed-updates > p:last-of-type .ed-text-link {
 	font-family: var(--ph-mono);

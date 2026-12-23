@@ -39,7 +39,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 
 					{/* Desktop navigation */}
 					<nav
-						className="hidden md:flex gap-6 items-center"
+						className="hidden md:flex gap-6 items-center -mr-2.5"
 						aria-label="Primary navigation"
 					>
 						<Link
@@ -70,14 +70,14 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 
 					{/* Mobile navigation */}
 					<nav
-						className="md:hidden flex items-center gap-2"
+						className="md:hidden flex items-center gap-2 -mr-2.5"
 						aria-label="Mobile primary navigation"
 					>
 						<ThemeToggle />
 						<button
 							type="button"
 							onClick={() => setMobileNavOpen(!mobileNavOpen)}
-							className="p-2.5 text-text-primary hover:bg-card-header rounded-md transition focus-ring"
+							className="cursor-pointer p-2.5 text-text-primary hover:bg-card-header rounded-md transition focus-ring"
 							aria-label="Toggle navigation menu"
 							aria-expanded={mobileNavOpen}
 							aria-controls="mobile-site-nav"
@@ -116,7 +116,7 @@ export function Header({ siteOrigin = "" }: HeaderProps) {
 				className="mobile-menu-dropdown"
 				hidden={!mobileNavOpen}
 			>
-				<div className="mobile-menu-container">
+				<div className="container-page py-3">
 					<div className="text-sm text-text-muted flex items-center gap-6 flex-wrap">
 						<Link
 							href={`${siteOrigin}/#guide`}

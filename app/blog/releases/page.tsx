@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DocSection } from "@/components/docs/doc-section";
 import { PageShell } from "@/components/shared/page-shell";
 import { TrackedDownloadLink } from "@/components/shared/tracked-download-link";
-import { BLOG_TITLE, BLOG_URL } from "@/lib/blog";
+import { BLOG_TITLE, BLOG_URL, formatBlogDate } from "@/lib/blog";
 import { RELEASES_PATH, releaseWeekId } from "@/lib/blog-archive";
 import {
 	addDays,
@@ -11,7 +11,10 @@ import {
 	getBlogWeekForRelease,
 	weekKindLabel,
 } from "@/lib/blog-weeks";
-import { RELEASE_WEEKS } from "@/lib/release-notes/release-notes-data";
+import {
+	RELEASE_WEEKS,
+	type ReleaseWeek,
+} from "@/lib/release-notes/release-notes-data";
 import { buildPublicPageMetadata, SITE_URL } from "@/lib/seo";
 
 // Served at https://blog.yen.chat/releases by proxy.ts; yen.chat/release redirects here.
@@ -38,6 +41,45 @@ const NAV_ITEMS = (() => {
 	return items;
 })();
 
+/** "Week of Dec 21–27, 2026", with the days on one line in a narrow column. */
+function WeekTitle({ label }: { label: string }) {
+	const [, start, days, end] = label.match(/^(Week of )(.+?)(, \d{4})$/) ?? [];
+	if (!days) return label;
+	return (
+		<>
+			{start}
+			<span className="whitespace-nowrap">{days}</span>
+			{end}
+		</>
+	);
+}
+
+/** Links the week's issue, or says when the newest week's issue comes out. */
+function WeekIssue({ week }: { week: ReleaseWeek }) {
+	const issue = getBlogWeekForRelease(week);
+	if (!issue && week !== RELEASE_WEEKS[0]) return null;
+	return (
+		<p className="text-body-sm text-text-muted">
+			{issue ? (
+				<>
+					{weekKindLabel(issue)}:{" "}
+					<Link href={`/${issue.slug}`} className="link-brand">
+						{issue.title}
+					</Link>
+				</>
+			) : (
+				<>
+					This week’s issue comes out Friday,{" "}
+					<span className="whitespace-nowrap">
+						{formatBlogDate(`${addDays(week.iso, 4)}T17:00:00.000Z`)}
+					</span>
+					.
+				</>
+			)}
+		</p>
+	);
+}
+
 export default function ReleaseNotesPage() {
 	return (
 		<PageShell siteOrigin={SITE_URL} mainClassName="ed-page">
@@ -50,7 +92,7 @@ export default function ReleaseNotesPage() {
 						What changed in <em>YEN</em>
 					</h1>
 					<p className="ph-hero-lede">
-						The build log, one week at a time. Each Friday the week's changes
+						The build log, one week at a time. Each Friday the week’s changes
 						roll up into an issue of the journal.
 					</p>
 					<div className="ph-actions">
@@ -59,7 +101,7 @@ export default function ReleaseNotesPage() {
 							className="ph-download"
 							siteOrigin={SITE_URL}
 						>
-							Download for macOS ↓
+							Download for macOS <span aria-hidden="true">↓</span>
 						</TrackedDownloadLink>
 						<a className="ed-night-link" href="#release-log">
 							Read the log ↓
@@ -79,43 +121,29 @@ export default function ReleaseNotesPage() {
 					</nav>
 				</details>
 				<div className="ed-log">
-					{RELEASE_WEEKS.map((week) => {
-						const issue = getBlogWeekForRelease(week);
-						return (
-							<DocSection
-								key={week.iso}
-								id={releaseWeekId(week)}
-								title={week.label}
-							>
-								<p className="ed-label">{describeWeekBuilds(week)}</p>
-								{/* Weekly stories are authored as blank-line-separated paragraphs in
+					{RELEASE_WEEKS.map((week) => (
+						<DocSection
+							key={week.iso}
+							id={releaseWeekId(week)}
+							title={<WeekTitle label={week.label} />}
+						>
+							<p className="ed-label">{describeWeekBuilds(week)}</p>
+							{/* Weekly stories are authored as blank-line-separated paragraphs in
 						    lib/release-notes/release-notes-copy.ts so a long week reads as a
 						    few short beats. See _docs/10-gtm.md → "Release Notes". */}
-								<div className="space-y-4">
-									{week.summary.split("\n\n").map((paragraph) => (
-										<p
-											key={`${week.iso}-${paragraph.slice(0, 32)}`}
-											className="text-body-sm text-text-muted"
-										>
-											{paragraph}
-										</p>
-									))}
-								</div>
-								<p className="text-body-sm text-text-muted">
-									{issue ? (
-										<>
-											{weekKindLabel(issue)}:{" "}
-											<Link href={`/${issue.slug}`} className="link-brand">
-												{issue.title}
-											</Link>
-										</>
-									) : (
-										`This week's issue comes out Friday, ${addDays(week.iso, 4)}.`
-									)}
-								</p>
-							</DocSection>
-						);
-					})}
+							<div className="space-y-4">
+								{week.summary.split("\n\n").map((paragraph) => (
+									<p
+										key={`${week.iso}-${paragraph.slice(0, 32)}`}
+										className="text-body-sm text-text-muted"
+									>
+										{paragraph}
+									</p>
+								))}
+							</div>
+							<WeekIssue week={week} />
+						</DocSection>
+					))}
 
 					<DocSection id="try-yen" title="Ready to try it?">
 						<p className="text-body-sm text-text-muted">
@@ -129,10 +157,7 @@ export default function ReleaseNotesPage() {
 								className="ph-download"
 								siteOrigin={SITE_URL}
 							>
-								<span>Download YEN for macOS</span>
-								<span className="ml-2" aria-hidden="true">
-									↓
-								</span>
+								Download YEN for macOS <span aria-hidden="true">↓</span>
 							</TrackedDownloadLink>
 							<Link href={`${SITE_URL}/#guide`} className="ed-text-link">
 								Read the docs

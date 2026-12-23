@@ -28,6 +28,7 @@
 
 @layer base {
 	:root {
+		--squiggle: url("/squiggle.svg");
 		/* Site chrome: the header, footer and homepage are always this dark. */
 		--ph-night: #0a110e;
 
@@ -67,6 +68,7 @@
 	   ========================================================================= */
 
 	.dark {
+		--squiggle: url("/squiggle-dark.svg");
 		--background: 136 26% 8%;
 		--foreground: 0 0% 93%;
 
@@ -259,9 +261,7 @@
 	   --------------------------------------------------------------------------- */
 
 	.link-brand {
-		@apply transition rounded focus:outline-hidden focus:ring-2 focus:ring-offset-2;
-		--tw-ring-color: hsl(var(--ring));
-		--tw-ring-offset-color: hsl(var(--background));
+		@apply transition rounded;
 		color: hsl(var(--brand-dark));
 		padding-bottom: 0.125rem;
 	}
@@ -269,7 +269,7 @@
 	.link-brand:hover {
 		/* Animation exception: keep subtle squiggle underline motion for branded link affordance. */
 		color: hsl(var(--brand-dark));
-		background-image: url("/squiggle.svg");
+		background-image: var(--squiggle);
 		background-repeat: repeat-x;
 		background-position: bottom left;
 		background-origin: content-box;
@@ -279,21 +279,19 @@
 
 	.nav-link {
 		color: hsl(var(--text-muted));
-		@apply text-sm transition rounded px-2 py-1 focus:outline-hidden focus:ring-2 focus:ring-offset-2;
+		@apply text-sm transition rounded px-2 py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2;
 		--tw-ring-color: hsl(var(--ring));
 		--tw-ring-offset-color: hsl(var(--background));
-		padding-bottom: 0.125rem;
 	}
 
 	.nav-link:hover {
 		/* Animation exception: keep subtle squiggle underline motion for interactive navigation feedback. */
 		color: hsl(var(--text-primary));
-		background-image: url("/squiggle.svg");
+		background-image: var(--squiggle);
 		background-repeat: repeat-x;
 		background-position: bottom left;
 		background-origin: content-box;
 		background-size: 5px 0.5rem;
-		padding-bottom: 0.125rem;
 	}
 
 	/* ---------------------------------------------------------------------------
@@ -323,8 +321,10 @@
 	   Code Blocks
 	   --------------------------------------------------------------------------- */
 
+	/* A label moves to the next line whole, so a flag never splits after its
+	   dashes. A label longer than a phone's line also needs whitespace-normal. */
 	.inline-code-brand {
-		@apply px-1.5 py-0.5 rounded-md font-mono;
+		@apply px-1.5 py-0.5 rounded-md font-mono whitespace-nowrap box-decoration-clone;
 		font-size: inherit;
 		background-color: hsl(var(--brand) / 0.1);
 		color: hsl(var(--text-primary));
@@ -396,20 +396,16 @@
 		border-bottom: 1px solid hsl(var(--border));
 	}
 
-	.mobile-menu-container {
-		@apply max-w-7xl mx-auto px-4 sm:px-6 py-3;
-	}
-
 	.mobile-menu-link {
 		color: hsl(var(--text-primary));
 		transition: color 0.2s ease;
-		padding-bottom: 0.125rem;
+		padding-block: 0.125rem;
 	}
 
 	.mobile-menu-link:hover {
 		/* Animation exception: keep subtle squiggle underline motion for mobile nav hover parity. */
 		color: hsl(var(--brand-dark));
-		background-image: url("/squiggle.svg");
+		background-image: var(--squiggle);
 		background-repeat: repeat-x;
 		background-position: bottom left;
 		background-origin: content-box;
@@ -435,7 +431,7 @@
 	}
 
 	.focus-ring {
-		@apply focus:outline-hidden focus:ring-2 focus:ring-offset-2;
+		@apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2;
 		--tw-ring-color: hsl(var(--ring));
 		--tw-ring-offset-color: hsl(var(--background));
 	}
@@ -477,6 +473,10 @@
 		@apply underline underline-offset-4;
 	}
 
+	.blog-prose a:hover {
+		text-decoration-thickness: 2px;
+	}
+
 	.blog-prose ul {
 		@apply list-disc pl-6 space-y-2;
 	}
@@ -495,7 +495,7 @@
 	}
 
 	.blog-prose code {
-		@apply px-1.5 py-0.5 rounded-md font-mono text-sm;
+		@apply px-1.5 py-0.5 rounded-md font-mono text-sm whitespace-nowrap;
 		background-color: hsl(var(--brand) / 0.1);
 		color: hsl(var(--text-primary));
 		overflow-wrap: break-word;
@@ -509,7 +509,7 @@
 
 	/* The focusable pre scrolls, not its code, so keyboard users can reach it. */
 	.blog-prose pre code {
-		@apply p-0;
+		@apply p-0 whitespace-pre;
 		background-color: transparent;
 		overflow-wrap: normal;
 		overflow-x: visible;
@@ -525,6 +525,10 @@
 	.blog-prose figcaption {
 		color: hsl(var(--text-muted));
 		@apply text-sm mt-3;
+	}
+
+	.blog-prose .blog-embed-card a {
+		@apply py-0.5;
 	}
 
 	.blog-prose .blog-embed iframe {
@@ -543,6 +547,7 @@
 	--ph-ink: #17261b;
 	--ph-secondary: #4a5b4e;
 	--ph-reader-line: #b8c9ba;
+	--ph-focus: var(--ph-text);
 	--ph-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 .dark .ph-site {
@@ -552,6 +557,7 @@
 	--ph-reader-line: #354c3b;
 }
 .ph-site :is(header.bg-background, footer, #mobile-site-nav) {
+	--squiggle: url("/squiggle-dark.svg");
 	--background: 149 26% 5%;
 	--foreground: 130 20% 93%;
 	--text-primary: 130 20% 93%;
@@ -568,7 +574,7 @@
 	--color-card-header: #263a2d;
 	--color-brand-dark: var(--ph-green);
 }
-.ph-site :is(header, footer) .container-page,
+.ph-site :is(header, footer, #mobile-site-nav) .container-page,
 .ph-wrap {
 	width: min(calc(100% - clamp(44px, 12vw, 200px)), 1440px);
 	max-width: none;
@@ -691,6 +697,13 @@
 	text-underline-offset: 5px;
 	text-decoration-thickness: 1px;
 }
+/* A link outside a sentence is at least 24px tall for the pointer. The equal
+   negative margin keeps the layout where the text alone would put it. */
+.ph-text-link,
+.ph-verify a {
+	padding-block: 4px;
+	margin-block: -4px;
+}
 .ph-text-link {
 	font-size: 14px;
 	font-weight: 500;
@@ -799,6 +812,10 @@
 .ph-instrument .ph-wrap {
 	padding-block: 14px;
 }
+.ph-instrument a {
+	padding-block: 6px;
+	margin-block: -6px;
+}
 .ph-chapters {
 	border-bottom: 1px solid var(--ph-line);
 	background: #101b14;
@@ -825,6 +842,9 @@
 	letter-spacing: -0.065em;
 	line-height: 1.01;
 	font-weight: 520;
+}
+.ph-section :is(h2, h3),
+.ph-final h2 {
 	text-wrap: balance;
 }
 .ph-feature-grid,
@@ -884,7 +904,7 @@
 	display: grid;
 	align-content: start;
 	min-height: 220px;
-	padding: 22px;
+	padding: 22px clamp(13px, 1.45vw, 24px);
 	background: #0b1510;
 	font: 14px / 1.7 var(--ph-mono);
 }
@@ -898,6 +918,7 @@
 }
 .ph-requests p {
 	display: flex;
+	align-items: baseline;
 	gap: 20px;
 }
 .ph-requests small {
@@ -961,6 +982,7 @@
 	color: var(--ph-muted);
 }
 .ph-splits {
+	--ph-outline-width: 2px;
 	--ph-splits-pad: 12px;
 	--ph-splits-gap: 10px;
 	display: grid;
@@ -970,6 +992,8 @@
 	background: #0a110e;
 }
 .ph-pane {
+	position: relative;
+	isolation: isolate;
 	overflow: hidden;
 	display: block;
 	min-width: 0;
@@ -981,8 +1005,8 @@
 	color: var(--ph-text);
 }
 .ph-pane[aria-pressed="true"] {
-	outline: 2px solid var(--ph-green);
-	outline-offset: -2px;
+	outline: var(--ph-outline-width) solid var(--ph-green);
+	outline-offset: calc(-1 * var(--ph-outline-width));
 }
 /* A slot holds one pane and the effects drawn over its outline. */
 .ph-pane-slot {
@@ -992,22 +1016,38 @@
 }
 .ph-pane-slot.ph-aura::after {
 	content: "";
+	opacity: 0.8;
 	position: absolute;
 	inset: 0;
 	border-radius: 7px;
-	box-shadow:
-		0 0 14px color-mix(in srgb, var(--ph-aura, #a2ffad) 44%, transparent),
-		inset 0 0 14px color-mix(in srgb, var(--ph-aura, #a2ffad) 44%, transparent);
+	box-shadow: 0 0 14px
+		color-mix(in srgb, var(--ph-aura, #a2ffad) 44%, transparent);
 	pointer-events: none;
 }
-/* The spark runs on the outline itself: a two-pixel stroke inside the pane
-   edge. Its strokes share one head. The app's tail is 7% of the outline and
-   fades evenly from the head, so six stacked tail strokes of falling length
-   build that fade, and a wider stroke glows around the head. White has too
+/* The app draws the aura behind the outline. Over it, an orange aura turns
+   the green outline yellow. */
+.ph-aura .ph-pane::before {
+	content: "";
+	opacity: 0.8;
+	position: absolute;
+	z-index: -1;
+	inset: -1px;
+	border-radius: inherit;
+	box-shadow: inset 0 0 14px
+		color-mix(in srgb, var(--ph-aura, #a2ffad) 44%, transparent);
+	pointer-events: none;
+}
+/* The spark runs on the outline itself, at the outline's width. Its strokes
+   share one head and lap an outline that is 100 long. The app's tail is 7% of
+   the outline and fades evenly from the head; its round glow is 5 times the
+   outline's width, never under 8px, trails the tip by about 3px, and fades from
+   55% at its center to nothing, so 4 stacked strokes build it. White has too
    little contrast on the pale green outline, so the spark takes the app's
-   fallback: the outline color deepened 65% toward black. Reduced motion
-   leaves it hidden, as the app does. */
+   fallback: the outline color deepened 65% toward black. Reduced motion leaves
+   it hidden, as the app does. */
 .ph-spark {
+	--ph-spark-glow: max(5 * var(--ph-outline-width), 8px);
+	--ph-spark-lag: 0px;
 	display: none;
 	position: absolute;
 	inset: 0;
@@ -1015,51 +1055,37 @@
 	height: 100%;
 	overflow: visible;
 	pointer-events: none;
-}
-.ph-spark rect {
-	x: 1px;
-	y: 1px;
-	width: calc(100% - 2px);
-	height: calc(100% - 2px);
-	rx: 6px;
 	fill: none;
 	stroke: color-mix(in srgb, var(--ph-green) 35%, black);
-	stroke-width: 2px;
-	stroke-dasharray: var(--ph-spark-length) 100px;
-	stroke-dashoffset: var(--ph-spark-length);
+	stroke-width: var(--ph-outline-width);
+}
+.ph-spark rect {
+	x: calc(var(--ph-outline-width) / 2);
+	y: calc(var(--ph-outline-width) / 2);
+	width: calc(100% - var(--ph-outline-width));
+	height: calc(100% - var(--ph-outline-width));
+	rx: calc(7px - var(--ph-outline-width) / 2);
 }
 .ph-spark-glow {
-	--ph-spark-length: 0.01px;
-	stroke-width: 10px;
+	--ph-spark-lag: 0.5px;
+	stroke-dasharray: 0.01px 99.99px;
 	stroke-linecap: round;
-	stroke-opacity: 0.55;
 }
-.ph-spark-tail-1 {
-	--ph-spark-length: 7px;
-	stroke-opacity: 0.25;
+.ph-spark-glow-1 {
+	stroke-width: var(--ph-spark-glow);
+	stroke-opacity: 0.07;
 }
-.ph-spark-tail-2 {
-	--ph-spark-length: 5.83px;
-	stroke-opacity: 0.25;
+.ph-spark-glow-2 {
+	stroke-width: calc(0.75 * var(--ph-spark-glow));
+	stroke-opacity: 0.15;
 }
-.ph-spark-tail-3 {
-	--ph-spark-length: 4.67px;
-	stroke-opacity: 0.25;
+.ph-spark-glow-3 {
+	stroke-width: calc(0.5 * var(--ph-spark-glow));
+	stroke-opacity: 0.17;
 }
-.ph-spark-tail-4 {
-	--ph-spark-length: 3.5px;
-	stroke-opacity: 0.25;
-}
-.ph-spark-tail-5 {
-	--ph-spark-length: 2.33px;
-	stroke-opacity: 0.25;
-}
-.ph-spark-tail-6 {
-	--ph-spark-length: 1.17px;
-	stroke-opacity: 0.25;
-}
-.ph-spark-head {
-	--ph-spark-length: 1.5px;
+.ph-spark-glow-4 {
+	stroke-width: calc(0.25 * var(--ph-spark-glow));
+	stroke-opacity: 0.21;
 }
 .ph-pane-title {
 	display: flex;
@@ -1137,6 +1163,11 @@
 .ph-splits-compact .ph-spark rect {
 	rx: 0;
 }
+/* Safari does not join a dash where the outline closes. Square ends fill that
+   corner; a rounded pane closes on its straight top edge. */
+.ph-splits-compact .ph-spark-tail {
+	stroke-linecap: square;
+}
 .ph-splits .ph-pane:focus-visible {
 	outline: 3px dashed white;
 	outline-offset: -4px;
@@ -1182,10 +1213,6 @@
 	border-top: 1px solid var(--ph-line);
 	padding-top: 4px;
 }
-.ph-setting legend {
-	float: left;
-	padding: 0;
-}
 .ph-switch {
 	position: relative;
 	width: 38px;
@@ -1193,6 +1220,17 @@
 	border-radius: 11px;
 	background: var(--ph-line);
 	cursor: pointer;
+}
+/* The switch and the swatches look 22px tall and take a click 30px tall. A
+   swatch measures from inside its 2px border. */
+.ph-switch::after,
+.ph-swatches button::after {
+	content: "";
+	position: absolute;
+	inset: -4px 0;
+}
+.ph-swatches button::after {
+	inset: -6px;
 }
 .ph-switch-knob {
 	position: absolute;
@@ -1212,9 +1250,12 @@
 }
 .ph-swatches {
 	display: flex;
+	align-items: center;
 	gap: 8px;
+	min-height: 34px;
 }
 .ph-swatches button {
+	position: relative;
 	width: 22px;
 	height: 22px;
 	border-radius: 50%;
@@ -1252,19 +1293,11 @@
 	--ph-aura: #b69cff;
 }
 /* Weight: the app's Thin, Regular and Thick strokes. */
-.ph-splits[data-weight="thin"] .ph-pane[aria-pressed="true"] {
-	outline-width: 1px;
-	outline-offset: -1px;
+.ph-splits[data-weight="thin"] {
+	--ph-outline-width: 1px;
 }
-.ph-splits[data-weight="thick"] .ph-pane[aria-pressed="true"] {
-	outline-width: 3px;
-	outline-offset: -3px;
-}
-.ph-splits[data-weight="thin"] .ph-spark rect {
-	stroke-width: 1px;
-}
-.ph-splits[data-weight="thick"] .ph-spark rect {
-	stroke-width: 3px;
+.ph-splits[data-weight="thick"] {
+	--ph-outline-width: 3px;
 }
 .ph-guide {
 	background: var(--ph-paper);
@@ -1277,20 +1310,20 @@
 	color: var(--ph-secondary);
 }
 .ph-guide .ph-lede,
-.ph-topics details > div {
+.ph-manual-chapter > div {
 	color: var(--ph-secondary);
 }
 .ph-topics details {
 	border-top: 1px solid var(--ph-reader-line);
 }
-.ph-topics details:last-child {
+.ph-topics > details:last-child {
 	border-bottom: 1px solid var(--ph-reader-line);
 }
 .ph-topics summary {
 	display: flex;
 	align-items: center;
 	gap: 13px;
-	padding: 18px 2px;
+	padding: 18px 0;
 	list-style: none;
 	cursor: pointer;
 	font-weight: 530;
@@ -1318,14 +1351,14 @@
 .ph-disclosure:after {
 	transform: rotate(90deg);
 }
-details[open] .ph-disclosure:after {
+details[open] > summary .ph-disclosure:after {
 	transform: none;
 }
-.ph-topics details > div {
+.ph-manual-chapter > div {
 	padding: 0 0 22px;
 	line-height: 1.65;
 }
-.ph-topics details > div > * + * {
+.ph-manual-chapter > div > * + * {
 	margin-top: 12px;
 }
 .ph-releases {
@@ -1350,6 +1383,7 @@ details[open] .ph-disclosure:after {
 .ph-releases li {
 	display: grid;
 	grid-template-columns: 0.43fr 1fr 1.4fr;
+	align-items: baseline;
 	gap: 26px;
 	padding: 21px 0;
 	border-top: 1px solid var(--ph-line);
@@ -1358,12 +1392,15 @@ details[open] .ph-disclosure:after {
 	font-family: var(--ph-mono);
 	font-size: 12px;
 	color: var(--ph-green);
-	align-self: start;
+	justify-self: start;
 	white-space: nowrap;
+	padding-block: 4px;
+	margin-block: -4px;
 }
 .ph-releases h3 {
 	font-weight: 530;
 	font-size: 21px;
+	line-height: 1.15;
 	letter-spacing: -0.04em;
 }
 .ph-final {
@@ -1412,6 +1449,9 @@ details[open] .ph-disclosure:after {
 	.ph-instruction {
 		font-size: 15px;
 	}
+	.ph-pane-title {
+		--ph-title-pad-x: 8px;
+	}
 	.ph-pane-code {
 		--ph-code-pad-x: 8px;
 		padding: 12px var(--ph-code-pad-x);
@@ -1421,7 +1461,7 @@ details[open] .ph-disclosure:after {
 	}
 }
 @media (max-width: 700px) {
-	.ph-site :is(header, footer) .container-page,
+	.ph-site :is(header, footer, #mobile-site-nav) .container-page,
 	.ph-wrap {
 		width: calc(100% - 40px);
 	}
@@ -1530,7 +1570,6 @@ details[open] .ph-disclosure:after {
 		font-size: 19px;
 	}
 	.ph-pane-title {
-		--ph-title-pad-x: 8px;
 		padding: 8px var(--ph-title-pad-x);
 		font-size: 11px;
 	}
@@ -1566,7 +1605,8 @@ details[open] .ph-disclosure:after {
 	.ph-pane {
 		transition: outline-color 0.16s ease;
 	}
-	.ph-pane-slot.ph-aura::after {
+	.ph-pane-slot.ph-aura::after,
+	.ph-aura .ph-pane::before {
 		animation: ph-aura 1.8s ease-in-out infinite alternate;
 	}
 	.ph-spark {
@@ -1589,10 +1629,12 @@ details[open] .ph-disclosure:after {
 		animation-duration: 0.6s;
 	}
 	/* Aura Pulse: the app's half periods, 3s, 1.8s and 0.9s. */
-	.ph-splits[data-aura-pulse="slow"] .ph-pane-slot.ph-aura::after {
+	.ph-splits[data-aura-pulse="slow"] .ph-pane-slot.ph-aura::after,
+	.ph-splits[data-aura-pulse="slow"] .ph-aura .ph-pane::before {
 		animation-duration: 3s;
 	}
-	.ph-splits[data-aura-pulse="fast"] .ph-pane-slot.ph-aura::after {
+	.ph-splits[data-aura-pulse="fast"] .ph-pane-slot.ph-aura::after,
+	.ph-splits[data-aura-pulse="fast"] .ph-aura .ph-pane::before {
 		animation-duration: 0.9s;
 	}
 	.ph-switch-knob {
@@ -1612,8 +1654,11 @@ details[open] .ph-disclosure:after {
 	}
 }
 @keyframes ph-spark {
+	from {
+		stroke-dashoffset: calc(100px + var(--ph-spark-lag));
+	}
 	to {
-		stroke-dashoffset: calc(var(--ph-spark-length) - 100px);
+		stroke-dashoffset: var(--ph-spark-lag);
 	}
 }
 @keyframes ph-warmup {
@@ -1660,6 +1705,10 @@ details[open] .ph-disclosure:after {
 	font: 11px / 1.5 var(--ph-mono);
 	color: var(--ph-muted);
 }
+.ph-native figcaption a {
+	padding-block: 4px;
+	margin-block: -4px;
+}
 .ph-text-link:hover,
 .ph-verify a:hover {
 	text-decoration-thickness: 2px;
@@ -1677,13 +1726,25 @@ details[open] .ph-disclosure:after {
 }
 .ph-native .ph-text-link {
 	display: inline-block;
-	margin-top: 20px;
+	margin-top: 16px;
 }
 .ph-site main a:focus-visible,
 .ph-site main button:focus-visible,
 .ph-site main summary:focus-visible {
 	outline: 3px solid currentColor;
 	outline-offset: 4px;
+}
+/* A filled button's dark text color would hide the ring on the dark ground
+   around it, so the ring takes the text color of that ground. */
+.ph-site main .ph-download:focus-visible,
+.ph-site main .ph-primary:focus-visible,
+.ph-site main .ph-segment button[aria-pressed="true"]:focus-visible {
+	outline-color: var(--ph-focus);
+}
+/* The frame around a scroller clips, so the ring sits inside its edge. */
+.ph-site main :is(section, pre)[tabindex="0"]:focus-visible {
+	outline: 3px solid currentColor;
+	outline-offset: -3px;
 }
 @media (max-width: 700px) {
 	.ph-native-grid {
@@ -1722,6 +1783,7 @@ details[open] .ph-disclosure:after {
 	border-top: 1px solid var(--ph-line);
 }
 .ph-wallpaper h3 {
+	font-weight: 520;
 	font-size: clamp(30px, 3vw, 52px);
 	line-height: 1.06;
 	letter-spacing: -0.05em;
@@ -1732,7 +1794,7 @@ details[open] .ph-disclosure:after {
 }
 #experiments .ph-text-link {
 	display: inline-block;
-	margin-top: 20px;
+	margin-top: 16px;
 	color: var(--ph-green);
 }
 .ph-manual-chapter {
@@ -1741,7 +1803,7 @@ details[open] .ph-disclosure:after {
 .ph-manual-chapter .ph-disclosure {
 	margin-left: auto;
 }
-.ph-topics details > div {
+.ph-manual-chapter > div {
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
@@ -1774,6 +1836,7 @@ details[open] .ph-disclosure:after {
 }
 
 .ph-site main.ed-error {
+	--ph-focus: var(--ph-ink);
 	background: var(--ph-paper);
 	color: var(--ph-ink);
 	padding-block: 48px;

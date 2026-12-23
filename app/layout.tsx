@@ -93,13 +93,12 @@ export default function RootLayout({
 		process.env.NODE_ENV === "development" ? DEVELOPMENT_CSP_NONCE : undefined;
 
 	return (
-		<html lang="en" className="scroll-smooth" suppressHydrationWarning>
+		<html lang="en" suppressHydrationWarning>
 			<head>
 				{/* The header and footer are dark in every theme, so the browser
 				    chrome stays dark too. */}
 				<meta name="theme-color" content={COLORS.chrome} />
 				<link rel="sitemap" type="application/xml" href="/sitemap.xml" />
-				<link rel="author" href="/llms.txt" />
 				{/* JSON-LD Structured Data for SEO and LLMs. Content is static JSON.stringify output, no user input. */}
 				{/* react-doctor-disable-next-line react/no-danger */}
 				<script
