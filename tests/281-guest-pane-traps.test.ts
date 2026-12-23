@@ -1,5 +1,4 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -21,7 +20,7 @@ import { survivalRcFragment } from "../scripts/rebuild/lib/guest-survival";
 // `sched` runs once a second. These tests run each fragment in a real
 // interactive zsh in a pseudo-terminal, with no app.
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(120_000);
 
 const temp = mkdtempSync(join(tmpdir(), "yen-pane-traps-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
@@ -42,19 +41,23 @@ function pane(fragment: (dir: string) => string): string {
 }
 
 type Action = (string | number)[];
-function drive(dir: string, actions: Action[]): unknown[] {
-	const r = spawnSync(
-		"/usr/bin/python3",
+async function drive(dir: string, actions: Action[]): Promise<unknown[]> {
+	const r = Bun.spawn(
 		[
+			"/usr/bin/python3",
 			join(import.meta.dir, "fixtures", "pane-pty.py"),
 			join(dir, "zdot"),
 			dir,
 			JSON.stringify(actions),
 		],
-		{ encoding: "utf8", timeout: 50_000 },
+		{ stderr: "pipe", timeout: 110_000 },
 	);
-	expect(r.stderr).toBe("");
-	return JSON.parse(r.stdout);
+	const [said, failed] = await Promise.all([
+		new Response(r.stdout).text(),
+		new Response(r.stderr).text(),
+	]);
+	expect(failed).toBe("");
+	return JSON.parse(said);
 }
 
 const answerOf = (line: string) => line.split(" ").slice(0, 2).join(" ");
@@ -62,9 +65,9 @@ const setOf = (dir: string, file: string) =>
 	readFileSync(join(dir, file), "utf8").split(" ").slice(0, 2).join(" ");
 
 describe("the session fragment", () => {
-	test("counts each second, answers a look once, and runs a command, all at the prompt", () => {
+	test("counts each second, answers a look once, and runs a command, all at the prompt", async () => {
 		const dir = pane(sessionsRcFragment);
-		const [ready, answered, done, answers, counter] = drive(dir, [
+		const [ready, answered, done, answers, counter] = (await drive(dir, [
 			["ready", "{p}/counter.txt", 2],
 			["usr1"],
 			["write", "{p}/cmd.txt", "5 info\n"],
@@ -74,7 +77,7 @@ describe("the session fragment", () => {
 			["sleep", 1.2],
 			["lines", "{p}/answers.txt"],
 			["lines", "{p}/counter.txt"],
-		]) as [boolean, boolean, boolean, string[], string[]];
+		])) as [boolean, boolean, boolean, string[], string[]];
 		expect([ready, answered, done]).toEqual([true, true, true]);
 		const shells = readdirSync(join(dir, "p"));
 		expect(shells).toHaveLength(1);
@@ -85,7 +88,7 @@ describe("the session fragment", () => {
 		expect(ns).toEqual(ns.map((_, i) => i + 1));
 	});
 
-	test("a look and a command sent during a foreground command are answered once the prompt returns, once each", () => {
+	test("a look and a command sent during a foreground command are answered once the prompt returns, once each", async () => {
 		const dir = pane(sessionsRcFragment);
 		const [
 			ready,
@@ -96,7 +99,7 @@ describe("the session fragment", () => {
 			after,
 			doneAfter,
 			status,
-		] = drive(dir, [
+		] = (await drive(dir, [
 			["ready", "{p}/counter.txt", 1],
 			["type", "/bin/sleep 3; print FG-OVE''R\r"],
 			["sleep", 0.7],
@@ -114,7 +117,7 @@ describe("the session fragment", () => {
 			["write", "{p}/cmd.txt", "7 exit\n"],
 			["usr2"],
 			["exit"],
-		]) as [
+		])) as [
 			boolean,
 			string[] | null,
 			string[] | null,
@@ -143,17 +146,17 @@ describe("the session fragment", () => {
 // gets the work done anyway. The harness waits 5 s for an answer or a command.
 type Burst = { looks: number[]; cmds: [string, number, number | null][] };
 const WAIT = 5;
-function burstLooks(
+async function burstLooks(
 	dir: string,
 	kind: "winch" | "usr1",
 	answers: string,
 	done: string,
 ) {
-	const [ready, burst, rows] = drive(dir, [
+	const [ready, burst, rows] = (await drive(dir, [
 		["ready", answers.replace("answers", "counter"), 1],
 		["burst", 10, kind, done],
 		["lines", answers],
-	]) as [boolean, Burst, string[] | null];
+	])) as [boolean, Burst, string[] | null];
 	expect(ready).toBe(true);
 	const times = (rows ?? []).map((l) => Number(l.split(" ")[2]));
 	expect(burst.looks.length).toBeGreaterThan(3);
@@ -163,53 +166,50 @@ function burstLooks(
 	});
 }
 
+// Each burst lasts 15 s and mostly waits, so the 4 run beside each other.
 describe("a burst of signals", () => {
-	test("the session fragment answers every look sent during a SIGWINCH burst once, in time", () => {
+	test.concurrent("the session fragment answers every look sent during a SIGWINCH burst once, in time", () =>
 		burstLooks(
 			pane(sessionsRcFragment),
 			"winch",
 			"{p}/answers.txt",
 			"{p}/done.txt",
-		);
-	});
+		));
 
-	test("the session fragment answers every look of a burst of looks once, in time", () => {
+	test.concurrent("the session fragment answers every look of a burst of looks once, in time", () =>
 		burstLooks(
 			pane(sessionsRcFragment),
 			"usr1",
 			"{p}/answers.txt",
 			"{p}/done.txt",
-		);
-	});
+		));
 
-	test("the session fragment runs every command sent during a SIGWINCH burst in time", () => {
-		const dir = pane(sessionsRcFragment);
-		const [ready, burst] = drive(dir, [
+	test.concurrent("the session fragment runs every command sent during a SIGWINCH burst in time", async () => {
+		const [ready, burst] = (await drive(pane(sessionsRcFragment), [
 			["ready", "{p}/counter.txt", 1],
 			["burst", 10, "cmd", "{p}/done.txt"],
-		]) as [boolean, Burst];
+		])) as [boolean, Burst];
 		expect(ready).toBe(true);
 		expect(burst.cmds.length).toBeGreaterThan(2);
 		for (const [seq, sent, seen] of burst.cmds)
 			expect([seq, seen !== null && seen - sent <= WAIT]).toEqual([seq, true]);
 	});
 
-	test("the survival fragment answers every look sent during a SIGWINCH burst once, in time", () => {
-		burstLooks(pane(survivalRcFragment), "winch", "answers.txt", "done.txt");
-	});
+	test.concurrent("the survival fragment answers every look sent during a SIGWINCH burst once, in time", () =>
+		burstLooks(pane(survivalRcFragment), "winch", "answers.txt", "done.txt"));
 });
 
 describe("the survival fragment", () => {
-	test("counts each second and answers a look with the digest of set.txt", () => {
+	test("counts each second and answers a look with the digest of set.txt", async () => {
 		const dir = pane(survivalRcFragment);
-		const [ready, answered, answers, counter] = drive(dir, [
+		const [ready, answered, answers, counter] = (await drive(dir, [
 			["ready", "counter.txt", 2],
 			["usr1"],
 			["ready", "answers.txt", 1],
 			["sleep", 1.2],
 			["lines", "answers.txt"],
 			["lines", "counter.txt"],
-		]) as [boolean, boolean, string[], string[]];
+		])) as [boolean, boolean, string[], string[]];
 		expect([ready, answered]).toEqual([true, true]);
 		expect(answers.map(answerOf)).toEqual([setOf(dir, "set.txt")]);
 		const ns = counter.map((l) => Number(l.split(" ")[0]));
