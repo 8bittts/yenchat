@@ -285,7 +285,10 @@ func act(_ action: String, _ e: AXUIElement) {
 
 /// The item at a path of titles in the menu bar, found without opening a menu.
 func menuItem(_ path: [String]) -> AXUIElement {
-    guard let bar = get(app, kAXMenuBarAttribute) else { stop(1, "no menu bar") }
+    // Each question waits 3 s, and an app on a busy Mac can need longer.
+    var answer: CFTypeRef?
+    for _ in 0..<5 where answer == nil { answer = get(app, kAXMenuBarAttribute) }
+    guard let bar = answer else { stop(1, "no menu bar") }
     var at = bar as! AXUIElement
     for (depth, title) in path.enumerated() {
         let items = depth == 0 ? many(at, kAXChildrenAttribute)
