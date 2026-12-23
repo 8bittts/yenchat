@@ -49,6 +49,7 @@ function run(command: string[], cwd = dir, env: Record<string, string> = {}) {
 		timeout: 170_000,
 		env: {
 			...process.env,
+			TMPDIR: dir,
 			YEN_HOST_WORK: join(dir, "no-host-build"),
 			...env,
 		},
@@ -126,7 +127,7 @@ mac("the app in the release image", () => {
 		const r = issue(image(app, "same"));
 		expect(r.out).toMatch(/^RAN\|release-image-app\|cdhash=[0-9a-f]{40}\n$/);
 		expect(r.status).toBe(0);
-		expect(run(["/sbin/mount"]).out).not.toContain("yen-release-image.");
+		expect(run(["/sbin/mount"]).out).not.toContain(dir);
 	});
 
 	test("fails when the image holds another signed app", () => {

@@ -169,20 +169,11 @@ XML
 	});
 
 	test.each(["", "2026-12-21", "21 December"])(
-		"has a publication date when version.json holds %p",
-		(date) => {
-			expect(generate("delta".length, date).feed).toMatch(
-				/<pubDate>\w{3}, \d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}<\/pubDate>/,
-			);
-		},
-	);
-
-	test.each(["", "2026-12-21"])(
-		"names the day and the month in English when version.json holds %p",
+		"has a publication date in English when version.json holds %p",
 		(date) => {
 			locale = "de_DE.UTF-8";
 			expect(generate("delta".length, date).feed).toMatch(
-				/<pubDate>(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} /,
+				/<pubDate>(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}<\/pubDate>/,
 			);
 		},
 	);

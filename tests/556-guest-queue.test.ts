@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	hostLoad,
 	LOAD_LIMIT,
 	type QueueRun,
 	type QueueStep,
@@ -565,7 +564,6 @@ describe("the load reading", () => {
 	};
 
 	test("is the 1-minute load, and nothing when ssh fails or hangs", () => {
-		expect(hostLoad).toBeFunction();
 		expect(read("load-ok", "echo '{ 3.21 4.00 5.00 }'")).toEqual([0, "3.21"]);
 		expect(read("load-odd", "echo hello")).toEqual([0, "null"]);
 		expect(read("load-refused", "exit 1")).toEqual([0, "null"]);
