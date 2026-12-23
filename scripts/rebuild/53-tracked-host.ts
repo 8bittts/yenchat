@@ -4,7 +4,11 @@
 // project and, when the engine artifact exists, the engine declarations.
 //
 // Usage: bun scripts/rebuild/53-tracked-host.ts --write [--ghostty-repo <blobless upstream clone>]
+//        bun scripts/rebuild/53-tracked-host.ts --write --to <revision> --ghostty-repo <clone>
 //        bun scripts/rebuild/53-tracked-host.ts --check
+//
+// --to only merges inherited copies. Leave the old manifest for 35, then
+// refresh the pin with 34 and run plain --write to derive against that pin.
 //
 // --write needs no generated tree: each derivation is the diff from the
 // pinned upstream blob to the copy, and the blob's bytes come from the
@@ -35,8 +39,9 @@ import { canonicalJson } from "../lib/rebuild-data";
 import { admitEngine, ENGINE_LIBRARY } from "./lib/candidate-root";
 import { writeChecked } from "./lib/checked-write";
 import { argValue, REPO_ROOT } from "./lib/host";
-import { readBlobs } from "./lib/host-git";
+import { listTree, readBlobs, resolveCommit } from "./lib/host-git";
 import { MANIFEST_TSV, parseManifestTsv } from "./lib/host-inherited";
+import { mergeCopies } from "./lib/inherited-merge";
 import { applyDiff, gitBlobId, makeDiff } from "./lib/tracked-diff";
 import {
 	agreementFindings,
@@ -395,7 +400,41 @@ function check(root: string): void {
 	if (findings.length > 0) process.exit(1);
 }
 
+function mergeRevision(root: string, repo: string, revision: string): void {
+	const manifest = parseManifestTsv(
+		readFileSync(join(root, MANIFEST_TSV), "utf8"),
+	);
+	const from = resolveCommit(repo, manifest.revision);
+	const to = resolveCommit(repo, revision);
+	const written = mergeCopies(
+		root,
+		manifest.entries,
+		listTree(repo, from),
+		listTree(repo, to),
+		(ids) => readBlobs(repo, ids),
+	);
+	console.log(
+		`RAN|tracked-host|merge from=${from} to=${to} written=${written}`,
+	);
+}
+
 function main(): void {
+	if (process.argv.some((a) => a === "--to" || a.startsWith("--to="))) {
+		const args = process.argv.slice(2);
+		const repo = argValue("--ghostty-repo");
+		const to = argValue("--to");
+		if (
+			args.length !== 5 ||
+			!args.includes("--write") ||
+			!repo ||
+			repo.startsWith("-") ||
+			!to ||
+			to.startsWith("-")
+		)
+			throw new Error("usage: --write --to <revision> --ghostty-repo <clone>");
+		mergeRevision(REPO_ROOT, repo, to);
+		return;
+	}
 	if (process.argv.includes("--write")) {
 		writeHost(REPO_ROOT, argValue("--ghostty-repo") ?? null);
 		return;
