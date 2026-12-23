@@ -55,9 +55,11 @@ function universeRows(tree: SourceTree): Row[] {
 	return [...universeTexts(tree).values()].flatMap(parseRows);
 }
 
+const tracked = gitTree(repoRoot);
+const trackedRows = universeRows(tracked);
+
 /** The tracked tree, with yen-cli/ served from a fixture copy that a test may edit. */
 function cliFixtureTree(edit: (dir: string) => void): SourceTree {
-	const tracked = gitTree(repoRoot);
 	const dir = mkdtempSync(join(tmpdir(), "yen-entry-cli-"));
 	temps.push(dir);
 	for (const path of tracked.list("yen-cli")) {
@@ -87,7 +89,7 @@ function problemsFor(data: EntryData): string[] {
 
 describe("entry-point universe", () => {
 	test("each generated set equals what the tracked sources produce", () => {
-		const texts = universeTexts(gitTree(repoRoot));
+		const texts = universeTexts(tracked);
 		expect(texts.size).toBe(UNIVERSE_SETS.length);
 		for (const [path, text] of texts) {
 			expect(readFileSync(join(repoRoot, path), "utf8")).toBe(text);
@@ -95,15 +97,14 @@ describe("entry-point universe", () => {
 	});
 
 	test("extraction reads tracked files only, never the generated engine mirror", () => {
-		const tree = gitTree(repoRoot);
-		expect(tree.list("yen-terminal/ghostty")).toEqual([]);
-		expect(tree.list("yen-cli/commands/core")).toContain(
+		expect(tracked.list("yen-terminal/ghostty")).toEqual([]);
+		expect(tracked.list("yen-cli/commands/core")).toContain(
 			"yen-cli/commands/core/sessions",
 		);
 	});
 
 	test("the universe holds the public commands of 2.000 and no other", () => {
-		const commands = universeRows(gitTree(repoRoot))
+		const commands = trackedRows
 			.filter((row) => row.kind === "command")
 			.map((row) => String(row.name));
 		// 12-commands → Terminal Commands lists the public ones; `commands` is
@@ -125,7 +126,7 @@ describe("entry-point universe", () => {
 			"usage",
 			"version",
 		]);
-		const ids = new Set(universeRows(gitTree(repoRoot)).map((r) => r.id));
+		const ids = new Set(trackedRows.map((r) => r.id));
 		expect(ids.has("ECL-sessions.--porcelain")).toBe(true);
 	});
 
@@ -137,10 +138,9 @@ describe("entry-point universe", () => {
 				`${readFileSync(path, "utf8")}\nif [[ "\${1:-}" == "prune" ]]; then usage; fi\n`,
 			);
 		});
-		const ids = (from: SourceTree) =>
-			universeRows(from).map((r) => String(r.id));
-		expect(ids(tree)).toContain("ECL-sessions.prune");
-		expect(ids(gitTree(repoRoot))).not.toContain("ECL-sessions.prune");
+		const ids = (rows: Row[]) => rows.map((r) => String(r.id));
+		expect(ids(universeRows(tree))).toContain("ECL-sessions.prune");
+		expect(ids(trackedRows)).not.toContain("ECL-sessions.prune");
 	});
 });
 
@@ -155,9 +155,7 @@ describe("entry-point acceptance coverage", () => {
 		const identity = readEntryData(repoRoot).acceptance.filter((r) =>
 			String(r.id).startsWith("EID-"),
 		);
-		const text = (r: Row) => `${r.contract} ${r.expected}`;
-		const named = (word: string) =>
-			identity.filter((r) => text(r).includes(word));
+		const texts = identity.map((r) => `${r.contract} ${r.expected}`);
 		const required = [
 			"TERM ",
 			"TERMINFO",
@@ -173,9 +171,9 @@ describe("entry-point acceptance coverage", () => {
 			"YEN_SURFACE_ID",
 			"YEN_VERSION",
 		];
-		for (const word of required) {
-			expect(named(word).length).toBeGreaterThan(0);
-		}
+		expect(
+			required.filter((word) => !texts.some((text) => text.includes(word))),
+		).toEqual([]);
 		for (const row of identity) {
 			expect(String(row.notes)).not.toContain("Provisional");
 			expect(row.candidate_evidence).toBe(
@@ -337,37 +335,35 @@ describe("entry rows of the bundled shell files", () => {
 	// items come from every zsh and bash file the bundle ships: YEN's two addenda
 	// and the engine's own scripts.
 
-	const root = join(import.meta.dir, "..");
-	describe("the shell items", () => {
-		const shell = UNIVERSE_SETS.find((set) => set.name === "entry-shell");
-		if (!shell) throw new Error("no shell set");
-		const tree = gitTree(root);
-		const ids = (from: SourceTree) => shell.extract(from).map((row) => row.id);
+	const shell = UNIVERSE_SETS.find((set) => set.name === "entry-shell");
+	if (!shell) throw new Error("no shell set");
+	const ids = (from: SourceTree) => shell.extract(from).map((row) => row.id);
 
-		test("hold YEN's commands and every feature and wrapper of the engine's scripts", () => {
-			expect(ids(tree)).toEqual(
-				expect.arrayContaining([
-					"ESH-function.y",
-					"ESH-function.browse",
-					"ESH-function.ssh",
-					"ESH-function.sudo",
-					"ESH-feature.cursor",
-					"ESH-feature.path",
-					"ESH-feature.ssh-env",
-					"ESH-feature.ssh-terminfo",
-					"ESH-feature.sudo",
-					"ESH-feature.title",
-				]),
-			);
-			expect(ids(tree).filter((id) => /ghostty/i.test(String(id)))).toEqual([]);
-		});
+	test("the shell items hold YEN's commands and every feature and wrapper of the engine's scripts", () => {
+		expect(ids(tracked)).toEqual(
+			expect.arrayContaining([
+				"ESH-function.y",
+				"ESH-function.browse",
+				"ESH-function.ssh",
+				"ESH-function.sudo",
+				"ESH-feature.cursor",
+				"ESH-feature.path",
+				"ESH-feature.ssh-env",
+				"ESH-feature.ssh-terminfo",
+				"ESH-feature.sudo",
+				"ESH-feature.title",
+			]),
+		);
+		expect(ids(tracked).filter((id) => /ghostty/i.test(String(id)))).toEqual(
+			[],
+		);
+	});
 
-		test("an extraction without the engine's scripts fails", () => {
-			const without: SourceTree = {
-				...tree,
-				list: (dir) => (dir.includes("engine-shell") ? [] : tree.list(dir)),
-			};
-			expect(() => ids(without)).toThrow("no engine shell file found");
-		});
+	test("an extraction without the engine's scripts fails", () => {
+		const without: SourceTree = {
+			...tracked,
+			list: (dir) => (dir.includes("engine-shell") ? [] : tracked.list(dir)),
+		};
+		expect(() => ids(without)).toThrow("no engine shell file found");
 	});
 });
