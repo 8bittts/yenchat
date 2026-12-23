@@ -25,12 +25,23 @@ export const DISK_FLOOR_EXIT = 75;
  * and the script exits 75. It signals until the group is empty, because a child
  * that starts during a signal misses it, and uses KILL after 5 s. Otherwise the
  * script exits with the command's status, as soon as the command does.
+ * A TERM to the script itself ends the group too, with KILL after 2 s: a
+ * watchdog around this one signals only the script, and kills it after 5 s.
  */
 export const DISK_WATCHDOG = `floor=$1; shift
 flag=$(/usr/bin/mktemp -t disk-floor)
 set -m
 "$@" & pid=$!
 set +m
+stop() {
+  for n in $(/usr/bin/seq 50); do
+    signal=TERM; [ "$n" -gt "$1" ] && signal=KILL
+    kill -s "$signal" -- -"$pid" 2>/dev/null || return 0
+    /bin/sleep 0.2
+  done
+  echo "DISK_FLOOR group $pid still runs" >&2
+}
+trap 'stop 10; /bin/rm -f "$flag"; exit 143' TERM
 (
   s=
   trap 'kill "$s" 2>/dev/null; exit 0' TERM
@@ -39,12 +50,7 @@ set +m
     if [ "$free" -lt "$floor" ]; then
       echo "DISK_FLOOR free_kb=$free floor_kb=$floor" >&2
       echo stopped > "$flag"
-      for n in $(/usr/bin/seq 50); do
-        signal=TERM; [ "$n" -gt 25 ] && signal=KILL
-        kill -s "$signal" -- -"$pid" 2>/dev/null || exit 0
-        /bin/sleep 0.2
-      done
-      echo "DISK_FLOOR group $pid still runs" >&2
+      stop 25
       exit 0
     fi
     /bin/sleep 3 & s=$!
