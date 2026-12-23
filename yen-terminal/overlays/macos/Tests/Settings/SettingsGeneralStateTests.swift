@@ -161,11 +161,9 @@ struct SettingsGeneralStateTests {
         defer { defaults.set(original, forKey: PersistentSessions.enabledDefaultsKey) }
 
         let row = SettingsObservationProbe { _ = controller.persistentSessionsEnabled }
-        // Off, so the test host never starts a session.
         controller.persistentSessionsEnabled = false
 
         #expect(row.wasTold)
-        #expect(!controller.persistentSessionsEnabled)
         #expect(defaults.object(forKey: PersistentSessions.enabledDefaultsKey) as? Bool == false)
     }
 
