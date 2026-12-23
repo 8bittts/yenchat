@@ -15,6 +15,7 @@
 {"evidence":"source-inspected","file":"scripts/manual/31-check-pane-top.py","id":"EMC-31-check-pane-top.py","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/32-check-pane-clearance.py","id":"EMC-32-check-pane-clearance.py","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/33-check-native-launch-defaults.py","id":"EMC-33-check-native-launch-defaults.py","owner":"_docs/09-quality.md"}
+{"evidence":"source-inspected","file":"scripts/manual/34-key-marker.swift","id":"EMC-34-key-marker.swift","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/34-measure-key-latency.swift","id":"EMC-34-measure-key-latency.swift","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/35-remote-attach-probe.pl","id":"EMC-35-remote-attach-probe.pl","owner":"_docs/09-quality.md"}
 {"evidence":"source-inspected","file":"scripts/manual/35-verify-remote-attach-loopback.sh","id":"EMC-35-verify-remote-attach-loopback.sh","owner":"_docs/09-quality.md"}

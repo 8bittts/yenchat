@@ -4,13 +4,13 @@ import CoreMedia
 import Foundation
 import ScreenCaptureKit
 
-// Measure key-to-frame latency of a running YEN copy.
+// The screen mode requires a numbered response from a dedicated terminal target.
+// The original run mode accepts any changed frame and remains diagnostic only.
 //
-// Posts a key to one process and reports the time until the next frame of one of its windows
-// whose pixels changed reaches the display (ScreenCaptureKit display times).
-//
-// Build:  swiftc -O -parse-as-library -o key-latency scripts/manual/34-measure-key-latency.swift
-// Usage:  key-latency probe
+// Build:  swiftc -O -parse-as-library -o key-latency scripts/manual/34-*.swift
+// Usage:  key-latency target <delay-us>
+//         key-latency screen <pid> <window-id> <count> <new-output.json> <delay-us>
+//         key-latency probe
 //         key-latency list <pid>
 //         key-latency run <pid> <window-id> <count> <out-file> [prelude]
 //
@@ -33,7 +33,23 @@ final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Senda
     private var times: [UInt64] = []
     private var previous = Data()
     private(set) var delivered = 0
-    private(set) var stopped: Error?
+    private var failure: Error?
+    private var sequence: KeySequence?
+    private var scanRow: Int?
+
+    init(delay: UInt16?) {
+        sequence = delay.map(KeySequence.init)
+        super.init()
+    }
+
+    var stopped: Error? { lock.lock(); defer { lock.unlock() }; return failure }
+
+    func snapshot() throws -> KeySequence {
+        lock.lock(); defer { lock.unlock() }
+        if let failure { throw failure }
+        guard let sequence, !sequence.invalid else { throw KeyMarker.Failure.sequence }
+        return sequence
+    }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen,
@@ -42,13 +58,31 @@ final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Senda
               let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
               let shown = info[.displayTime] as? UInt64,
               let pixels = CMSampleBufferGetImageBuffer(buffer) else { return }
-        // The focused window presents a frame on every refresh, so a new frame alone says nothing.
-        // Keep only the frames whose pixels differ from the frame before.
-        CVPixelBufferLockBaseAddress(pixels, .readOnly)
+        guard CVPixelBufferLockBaseAddress(pixels, .readOnly) == kCVReturnSuccess else { return }
         defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(pixels) else { return }
         let rowBytes = CVPixelBufferGetBytesPerRow(pixels), height = CVPixelBufferGetHeight(pixels)
         let used = CVPixelBufferGetWidth(pixels) * 4
+        if sequence != nil {
+            // Once calibrated, sample only the marker row to keep the capture cost independent of window height.
+            let start = scanRow ?? 0
+            let end = scanRow.map { min($0 + 1, height) } ?? height
+            guard used <= rowBytes else { return }
+            for row in stride(from: start, to: end, by: 4) {
+                let line = UnsafeBufferPointer(start: base.advanced(by: row * rowBytes).assumingMemoryBound(to: UInt8.self), count: used)
+                if let marker = KeyMarker.decode(line) {
+                    scanRow = row
+                    lock.lock()
+                    sequence?.observe(marker, at: shown)
+                    lock.unlock()
+                    return
+                }
+            }
+            lock.lock()
+            sequence?.missing()
+            lock.unlock()
+            return
+        }
         var current = Data(capacity: used * height)
         for row in 0..<height { current.append(base.advanced(by: row * rowBytes).assumingMemoryBound(to: UInt8.self), count: used) }
         lock.lock()
@@ -60,7 +94,7 @@ final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Senda
         lock.unlock()
     }
 
-    func stream(_ stream: SCStream, didStopWithError error: Error) { lock.lock(); stopped = error; lock.unlock() }
+    func stream(_ stream: SCStream, didStopWithError error: Error) { lock.lock(); failure = error; lock.unlock() }
 
     /// The first frame shown at or after `start`, if one has arrived.
     func first(after start: UInt64) -> UInt64? {
@@ -90,13 +124,65 @@ func key(_ code: CGKeyCode, to pid: pid_t, flags: CGEventFlags = []) {
     }
 }
 
+struct ScreenRun: Encodable {
+    struct Sample: Encodable {
+        let index: Int
+        let posted: UInt64
+        let displayed: UInt64
+    }
+    let delayMicroseconds: UInt16
+    let numer = timebase.numer
+    let denom = timebase.denom
+    var samples: [Sample] = []
+}
+
+func measureScreen(pid: pid_t, count: Int, delay: UInt16, frames: Frames, frontmost: () -> Bool) throws -> ScreenRun {
+    let waiting = mach_absolute_time()
+    while try !frames.snapshot().ready || !frontmost() {
+        if milliseconds(mach_absolute_time() - waiting) > 10_000 {
+            throw frontmost() ? KeyMarker.Failure.capture : KeyMarker.Failure.focus
+        }
+        sleepMs(20)
+    }
+    guard let source = CGEventSource(stateID: .hidSystemState) else { throw KeyMarker.Failure.event }
+    var result = ScreenRun(delayMicroseconds: delay)
+    for index in 1...count {
+        sleepMs(Double.random(in: 90...210))
+        guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
+        else { throw KeyMarker.Failure.event }
+        down.flags = []
+        up.flags = []
+        guard frontmost() else { throw KeyMarker.Failure.focus }
+        guard try frames.snapshot().canPost(index) else { throw KeyMarker.Failure.sequence }
+        let start = mach_absolute_time()
+        down.postToPid(pid)
+        up.postToPid(pid)
+        while true {
+            if let shown = try frames.snapshot().response(to: index, since: start) {
+                guard shown > start, milliseconds(shown - start) <= 1000 else { throw KeyMarker.Failure.timeout }
+                guard frontmost() else { throw KeyMarker.Failure.focus }
+                result.samples.append(.init(index: index, posted: start, displayed: shown))
+                break
+            }
+            guard milliseconds(mach_absolute_time() - start) <= 1000 else { throw KeyMarker.Failure.timeout }
+            sleepMs(1)
+        }
+    }
+    return result
+}
+
 @main
 struct Latency {
     static func main() async {
         let args = CommandLine.arguments
-        // A command-line tool has no window server connection until something asks for one.
-        _ = CGMainDisplayID()
         do {
+            if args.dropFirst().first == "target" {
+                guard args.count == 3, let delay = UInt16(args[2]) else { throw KeyMarker.Failure.input }
+                try KeyMarker.target(delay: delay)
+                return
+            }
+            _ = CGMainDisplayID()
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             if args.count >= 2, args[1] == "probe" {
                 print("screen capture allowed: windows=\(content.windows.count) trusted=\(AXIsProcessTrusted())")
@@ -108,8 +194,17 @@ struct Latency {
                 }
                 return
             }
-            guard args.count >= 6, args[1] == "run", let pid = pid_t(args[2]), let windowID = UInt32(args[3]), let count = Int(args[4]) else {
-                print("usage: key-latency run <pid> <window-id> <count> <out-file> [prelude]"); exit(2)
+            let screen = args.dropFirst().first == "screen"
+            guard args.count >= 6, screen || args[1] == "run", let pid = pid_t(args[2]), let windowID = UInt32(args[3]), let count = Int(args[4]) else {
+                print("usage: key-latency screen <pid> <window-id> <count> <new-output.json> <delay-us> or run <pid> <window-id> <count> <out-file> [prelude]")
+                exit(2)
+            }
+            var delay: UInt16?
+            if screen {
+                guard args.count == 7, let us = UInt16(args[6]), (1...255).contains(count),
+                      pid > 0, CGPreflightPostEventAccess(), !FileManager.default.fileExists(atPath: args[5])
+                else { throw KeyMarker.Failure.input }
+                delay = us
             }
             guard let window = content.windows.first(where: { $0.windowID == windowID && $0.owningApplication?.processID == pid }) else {
                 print("ERROR window \(windowID) of pid \(pid) not found"); exit(1)
@@ -124,18 +219,33 @@ struct Latency {
             config.minimumFrameInterval = CMTime(value: 1, timescale: 240)
             config.queueDepth = 8
             config.showsCursor = false
-            let frames = Frames()
+            let frames = Frames(delay: delay)
             let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: frames)
             try stream.addStreamOutput(frames, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames", qos: .userInteractive))
             try await stream.startCapture()
-            sleepMs(800)
+            if !screen { sleepMs(800) }
 
             // The frontmost app owns the first normal-level window in front-to-back order. A tool
             // without a run loop cannot trust NSWorkspace's cached answer.
             func frontmost() -> Bool {
                 let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
                 let front = list.first { ($0[kCGWindowLayer as String] as? Int) == 0 }
-                return (front?[kCGWindowOwnerPID as String] as? pid_t) == pid
+                return (front?[kCGWindowOwnerPID as String] as? pid_t) == pid &&
+                    (front?[kCGWindowNumber as String] as? UInt32) == windowID
+            }
+            if let delay {
+                do {
+                    let run = try measureScreen(pid: pid, count: count, delay: delay, frames: frames, frontmost: frontmost)
+                    try await stream.stopCapture()
+                    guard try frames.snapshot().canPost(count + 1) else { throw KeyMarker.Failure.sequence }
+                    let bytes = try JSONEncoder().encode(run)
+                    try bytes.write(to: URL(fileURLWithPath: args[5]), options: .withoutOverwriting)
+                    print("Verified marker responses", run.samples.count)
+                } catch {
+                    try? await stream.stopCapture()
+                    throw error
+                }
+                return
             }
             func quiet(_ ms: Double) {
                 // Wait until no frame has been shown for `ms`.

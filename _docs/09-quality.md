@@ -19,8 +19,7 @@ A release build is checked without focus in the verify copy: launch it in the ba
 - Concurrent writes: append records the way the tool does, open, write and close for each one; the total rises in whole records and ends exact.
 - Locked stores: hold `BEGIN EXCLUSIVE` on the fixture OpenCode database, then on the copy's `today.sqlite`; the locked source drops out, the others stay, and it returns after the lock clears.
 - Day rollover: launch the copy with `TZ` set to a zone whose midnight is minutes away; at that midnight the total resets, and only records stamped in the new day count.
-`scripts/manual/34-measure-key-latency.swift` measures key-to-frame latency in a frontmost copy: it posts a key to that process only and reads the display time of the next frame whose pixels changed.
-Run the two sides in alternating order, at least 5 runs of 150 keys each, with `cat` in the pane so every key echoes at once; the mean of a 150-key run ranged from 17.9 to 19.8 ms across ten identical runs, so a smaller gap is no difference.
+Use [key to screen](#key-to-screen) for the delay between posting a key and displaying its numbered response.
 A launch argument the engine does not know, such as `-ApplePersistenceIgnoreState`, opens a Configuration Errors window that takes the keys, so pass only `-com.yenchat.yen.*` arguments.
 Check the token panel toggle with repeated clicks at the center and both vertical edges of the menu bar item.
 On a notched display, macOS sends clicks above and below the drawn button to the item.
@@ -138,6 +137,40 @@ See [11-speech-to-text.md](11-speech-to-text.md) for the audio tap contract.
 
 The native lanes build and test the tracked host, and `scripts/rebuild/50-native-lanes.ts` records what each lane ran ([Native test record](16-rebuild.md#native-test-record)).
 Build its test targets with `scripts/rebuild/54-tracked-build.ts --config Debug --action build-for-testing`; running them starts the Debug test host, which opens windows, so a native run needs a dedicated session on the operator's screen.
+
+### Key to screen
+
+Build the tool in an ignored audit folder with `swiftc -O -parse-as-library -o "$AUDIT/key-latency" scripts/manual/34-*.swift`.
+Use the same executable for the target and observer.
+The observer needs screen recording and event posting access.
+Use `probe` to check capture and `list <pid>` to identify the terminal window.
+The legacy `run` command counts unrelated redraws and cannot supply this measurement.
+
+Use a disposable window with one tab, one pane, at least 52 columns and six rows, an English keyboard layout and opaque true color.
+The window check cannot tell which split or text field has focus.
+Close overlays, leave no other input field open and keep hands off during sampling.
+Use a fresh target for each run.
+
+1. Run `exec "$AUDIT/key-latency" target 0` in the disposable pane.
+2. From another terminal run `"$AUDIT/key-latency" screen "$PID" "$WINDOW_ID" 150 "$AUDIT/run-1.json" 0` with a new output path.
+3. Bring the target window to the front within ten seconds and wait for the observer to finish.
+4. After the observer exits, press `q` in the target to restore its terminal settings and exit.
+5. Repeat with the same delay in microseconds in both commands, rounded from one refresh interval of the fixed-rate display.
+
+The marker encodes the requested delay and an 8-bit key count.
+A missing response, incorrect order, changed target or lost window focus invalidates the run.
+Keep each process exit and error log with the result.
+Require exit zero and 150 consecutive responses.
+For each sample calculate milliseconds as `(displayed - posted) * numer / denom / 1000000`.
+This measures a synthetic key through the terminal, PTY, target response and window server presentation.
+It excludes physical keyboard and display hardware latency.
+The receipt retains timestamps and counts without screenshots or text.
+
+Use the same display, font, dimensions, refresh rate and release settings on a quiet Mac.
+Record host load and core count, alternate at least five runs per side and compare the ranges of run means.
+First compare zero delay with one added frame on the same app.
+Overlapping ranges or a control that fails to measure slower leave the result inconclusive.
+Keep the earlier changed-frame measurements separate.
 
 ## zmx Daemon Shutdown
 
