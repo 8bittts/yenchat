@@ -299,6 +299,13 @@ describe("a row", () => {
 	});
 });
 
+test("the opacity is asked for with the 2 decimals that Settings writes", () => {
+	const wants = GROUPS["2b"].rows["EWS-appearance-opacity"];
+	expect(wants?.find((w) => w.key === "opacity.file")?.want).toBe(
+		`background-opacity = ${(0.8).toFixed(2)}`,
+	);
+});
+
 test("a row that 2 groups prove keeps the wait for the one that is open", () => {
 	const both = {
 		commit: facts.commit,

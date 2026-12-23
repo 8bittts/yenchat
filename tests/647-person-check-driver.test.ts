@@ -33,6 +33,7 @@ import {
 	writeUsage,
 } from "../scripts/rebuild/lib/person-groups";
 import {
+	chooseHost,
 	HOST_STEPS,
 	onSecondMac,
 	sectionLooks,
@@ -110,6 +111,25 @@ describe("the driver acts only on the copy", () => {
 		expect(others).not.toMatch(/osascript|"\/usr\/bin\/open"/);
 		// Every other process ends through the driver, which knows it again first.
 		expect(others.match(/process\.kill\(/g)).toBeNull();
+	});
+
+	test("each line of AppleScript is a command of the app's dictionary", () => {
+		const commands = [
+			...read("yen-terminal/overlays/macos/YEN.sdef").matchAll(
+				/<command name="([^"]+)"/g,
+			),
+		].map(([, name]) => `${name} `);
+		const lines = TS.flatMap((path) => [
+			...read(path).matchAll(/\.tell\(\s*[`"]([^`]*?)[`"]\s*[,)]/g),
+		]).map(([, line]) => `${line} `);
+
+		expect(commands.length).toBeGreaterThan(15);
+		expect(lines.length).toBeGreaterThan(25);
+		expect(
+			lines.filter(
+				(line) => !["get ", ...commands].some((name) => line.startsWith(name)),
+			),
+		).toEqual([]);
 	});
 
 	test("a line of AppleScript is refused while another copy of the same app runs", () => {
@@ -791,16 +811,69 @@ class SidebarCopy {
 	}
 	tell(statement: string): void {
 		this.change(() => {
-			if (statement === "make new tab in window 1") {
+			if (statement === "new tab in window 1") {
 				this.tabs += 1;
 				this.tab = this.tabs;
 			} else if (statement === "select tab (tab 1 of window 1)") this.tab = 1;
-			else if (statement === "make new window") this.second = "open";
+			else if (statement === "new window") this.second = "open";
 			else if (statement === "close window 1") this.second = "none";
 			else throw new Error(statement);
 		});
 	}
 }
+
+/** The buttons of a window with the palette open: each entry is what one more look finds. */
+class PaletteCopy {
+	pressed = "";
+	private looks = 0;
+	constructor(private readonly shown: { label: string; help?: string }[][]) {}
+	tree(_role: string, text: string) {
+		const now = this.shown[Math.min(this.looks, this.shown.length - 1)] ?? [];
+		this.looks += 1;
+		return now
+			.map(({ label, help = "" }) => ({ title: "", label, help }))
+			.filter(({ label, help }) =>
+				text.startsWith("=")
+					? label === text.slice(1)
+					: `${label}\n${help}`.includes(text),
+			);
+	}
+	async palette(_query: string, row: string): Promise<void> {
+		if (this.tree("AXButton", row).length === 0) throw new Error(`no ${row}`);
+	}
+	async press(role: string, text: string): Promise<void> {
+		const [found] = this.tree(role, text);
+		if (!found) throw new Error(`no ${text}`);
+		this.pressed = found.label;
+	}
+}
+
+describe("the choice of a Hosts row in the palette", () => {
+	const loading = {
+		label: "Hosts: Loop Mac, Loading sessions",
+		help: "Listing the sessions on Loop Mac",
+	};
+	const session = { label: "Hosts: ~/work on Loop Mac, attached" };
+	const sidebar = { label: "Remote session on Loop Mac" };
+	const choose = (copy: PaletteCopy) =>
+		chooseHost(copy as unknown as Copy, "on Loop Mac", 1000);
+
+	test("waits for the session while its Mac is still listed", async () => {
+		const copy = new PaletteCopy([[loading], [loading], [loading], [session]]);
+		await choose(copy);
+		expect(copy.pressed).toBe(session.label);
+	});
+
+	test("never presses the sidebar's row of the same session", async () => {
+		const both = new PaletteCopy([[sidebar, session]]);
+		await choose(both);
+		expect(both.pressed).toBe(session.label);
+
+		const without = new PaletteCopy([[sidebar, loading]]);
+		await expect(choose(without)).rejects.toThrow('no Hosts row "on Loop Mac"');
+		expect(without.pressed).toBe("");
+	});
+});
 
 describe("the Hosts section of each sidebar", () => {
 	const looks = async (

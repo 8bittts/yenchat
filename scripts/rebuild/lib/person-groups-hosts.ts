@@ -37,8 +37,12 @@ const section = (copy: Copy): string =>
 	copy.tree("AXButton", CLOSED)[0]?.value ?? "no Hosts row";
 
 /** Choose the row of the palette that names the text, once the Macs have answered. */
-async function chooseHost(copy: Copy, row: string): Promise<void> {
-	await copy.palette("hosts", row, 15_000);
+export async function chooseHost(
+	copy: Copy,
+	row: string,
+	ms = 15_000,
+): Promise<void> {
+	await copy.palette("hosts", row, ms);
 	await copy.press("AXButton", row);
 }
 
