@@ -14,6 +14,7 @@ import {
 	extractInlineScriptHashes,
 	hashInlineScript,
 	renderHashManifest,
+	requireReleaseFiles,
 } from "../scripts/44-build-web-csp";
 import { computeWebBuildId } from "../scripts/lib/web-build-id";
 
@@ -133,6 +134,25 @@ describe("static CSP prerender build", () => {
 			});
 			// Vercel ignores the build on exit 0 and builds on any other status.
 			expect(run.status === 0 ? "skip" : "build", message).toBe(decision);
+		}
+	});
+
+	test("a production build needs the checksum of the release that the site offers", () => {
+		const root = mkdtempSync(join(tmpdir(), "yen-release-files-"));
+		const stable = join(root, "public/stable");
+		mkdirSync(stable, { recursive: true });
+		writeFileSync(join(stable, "version.json"), '{"version":"2.001"}');
+		writeFileSync(join(stable, "yen-2000.dmg.sha256"), OWNER_HASH);
+		try {
+			expect(() => requireReleaseFiles(root, "production")).toThrow(
+				"public/stable/yen-2001.dmg.sha256",
+			);
+			requireReleaseFiles(root, "preview");
+			requireReleaseFiles(root, undefined);
+			writeFileSync(join(stable, "yen-2001.dmg.sha256"), OWNER_HASH);
+			requireReleaseFiles(root, "production");
+		} finally {
+			rmSync(root, { force: true, recursive: true });
 		}
 	});
 

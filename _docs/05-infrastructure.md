@@ -137,6 +137,7 @@ The agent session and the running `/update-yen` are often hosted inside it, so k
 It brings back the files that the user wrote, the Scratchpad text included, unless it runs with `--fresh`.
 
 **Release-push ordering.** `vercel.json`'s `ignoreCommand` reads only the HEAD commit of a push, so push the `[deploy]` release-notes commit by itself.
+A production build stops when `public/stable/` lacks the checksum of the version in `version.json` (`requireReleaseFiles` in `scripts/44-build-web-csp.ts`), so no site deploy can offer a release before `07-stage-release.sh` staged it.
 `07-stage-release.sh` does not stage baselines, `VENDOR_INFO.txt` or `_docs/04-security.md`; commit a vendor bump before `/update-yen` starts.
 
 ## Signing and Notarization

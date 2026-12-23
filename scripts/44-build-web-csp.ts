@@ -15,6 +15,7 @@ import {
 	WEBSITE_STRUCTURED_DATA_SCRIPT,
 } from "@/lib/csp/inline-scripts";
 import { buildCSP } from "@/lib/csp/policy";
+import { getVersionFilename } from "@/lib/version-format";
 
 const REPO_ROOT = join(import.meta.dir, "..");
 const NEXT_OUTPUT = join(REPO_ROOT, ".next");
@@ -585,7 +586,25 @@ function runNextBuild(label: string): void {
 	}
 }
 
+/** Refuses a production build that would offer a release whose files are not staged yet. */
+export function requireReleaseFiles(
+	root: string,
+	target: string | undefined,
+): void {
+	if (target !== "production") return;
+	const stable = join(root, "public/stable");
+	const { version } = JSON.parse(
+		readFileSync(join(stable, "version.json"), "utf8"),
+	) as { version: string };
+	const checksum = `yen-${getVersionFilename(version)}.dmg.sha256`;
+	if (!existsSync(join(stable, checksum)))
+		throw new Error(
+			`public/stable/${checksum} is missing: stage YEN ${version} before a production deploy`,
+		);
+}
+
 async function main(): Promise<void> {
+	requireReleaseFiles(REPO_ROOT, process.env.VERCEL_ENV);
 	runNextBuild("build pass 1");
 	const generated = renderHashManifest(await collectHashManifest());
 	const current = existsSync(GENERATED_MANIFEST)
