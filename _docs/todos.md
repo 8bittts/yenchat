@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Now.** The [faults on either backend](#faults-on-either-backend), phase 0, the key-to-screen tool and the session program.
+1. **Now.** The [faults on either backend](#faults-on-either-backend), the rest of phase 0, phase 1 and the key-to-screen tool.
 2. **Phases 1 to 9.** Phases 0 to 3 run one after the other, because they hold the largest unknown. Phases 4, 5 and 6 can then run side by side.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
@@ -73,15 +73,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 #### Phases
 
-- [ ] **0. Foundation.** The earlier prototype pane is back in the tree with its tests and passes on 1.1.0, and a Debug build of the app links both libraries and starts.
-  Run the [paired comparison](16-rebuild.md#run-the-comparison) on a clean checkout with the prepared mirror.
-  Verify the 65-code-point cell, 39 original streams, 672 key cases and two separate resize streams on both engines.
-  Verify the named issue 15462 stream in both [pane runs](16-rebuild.md#check-the-vt-pane) alongside the upstream source tests.
-  Add the separate issue 15464 regression stream when the tested release includes its fix.
-  Keep [the upstream page growth checks](16-rebuild.md#run-the-comparison) separate from ordinary resize behavior and packaged verification.
-  Check the packaged binary against the existing fingerprint gate with [the Debug library kept outside the release](16-rebuild.md#check-vt-at-debug-startup).
-  Compare the built and stripped app UUIDs and verify the [allowed section strings](04-security.md#artifact-fingerprint-allowlist-release-gate) in the stripped app.
-  Control: 1.0.2 crashes in the same replay.
+- [ ] **0. Foundation.** The library passes [the comparison](16-rebuild.md#run-the-comparison) and [both pane runs](16-rebuild.md#check-the-vt-pane), and today's engine passes the stricter engine and string checks after the strip.
+  Left: start [the Debug build with both libraries](16-rebuild.md#check-vt-at-debug-startup) with the pane as it is now, and read its startup line beside an engine pane that works.
+  Repeat the comparison and both pane runs after each change of the library, the pane or their runners.
   Stop: a new crash, a difference that no upstream commit explains, or no link form that lets both libraries run.
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
   Close the 30 reads of the raw handle in 6 product files, the 13 methods of `YEN.App` that take one, and the direct engine calls.
@@ -117,7 +111,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Proof: captures of image pages against stock Ghostty, and memory that returns after images are cleared.
 - [ ] `operator` **Answer for custom shaders and the terminal inspector** in phase 8: build each one or record an opt-out in [the feature baseline](04-security.md#ghostty-feature-baseline).
 - [ ] **9. Switch and remove.** Direct panes become the default with the engine behind a developer switch, and then the engine goes: `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend and the interface with one implementation.
-  Entry: the linked release holds the fix of upstream issue 15464, or the operator accepts the risk in writing.
+  Entry: the linked release holds the fix of upstream issue 15464 and a stream of that issue passes in the comparison and in both pane runs, or the operator accepts the risk in writing.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
   Control: `YENKit` back in the link step fails the check.
 - [ ] `operator` **Give the word to delete the engine**, after daily use of the direct default with no open defect.
