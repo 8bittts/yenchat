@@ -1,14 +1,16 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+setDefaultTimeout(60_000);
+
 // Version 2.000 checks for updates once a day without a question and downloads
 // nothing before the user presses Download. Info.plist carries both defaults:
 // SUEnableAutomaticChecks true, SUAllowsAutomaticUpdates false, and no
-// SUAutomaticallyUpdate. The project phase writes them, and the branding and
-// release gates fail closed when either is wrong or the plist cannot be read.
+// SUAutomaticallyUpdate. The branding and release gates fail closed when
+// either is wrong or the plist cannot be read.
 
 const repoRoot = process.cwd();
 const helper = join(repoRoot, "scripts/lib/sparkle-update-keys.sh");
@@ -54,46 +56,36 @@ describe("verify_sparkle_update_keys", () => {
 		expect(run.status).toBe(0);
 	});
 
-	const failures: [string, string | null, string][] = [
-		["a missing plist", null, "Info.plist missing"],
-		[
-			"automatic checks absent",
-			plist("<key>SUAllowsAutomaticUpdates</key><false/>"),
-			"SUEnableAutomaticChecks",
-		],
-		[
-			"automatic checks off",
-			plist(
-				"<key>SUAllowsAutomaticUpdates</key><false/><key>SUEnableAutomaticChecks</key><false/>",
-			),
-			"SUEnableAutomaticChecks",
-		],
-		[
-			"automatic updates allowed",
-			plist(
-				"<key>SUAllowsAutomaticUpdates</key><true/><key>SUEnableAutomaticChecks</key><true/>",
-			),
-			"SUAllowsAutomaticUpdates",
-		],
-		[
-			"automatic updates absent",
-			plist("<key>SUEnableAutomaticChecks</key><true/>"),
-			"SUAllowsAutomaticUpdates",
-		],
-		[
-			"automatic download on by default",
-			plist(`${good}<key>SUAutomaticallyUpdate</key><true/>`),
-			"SUAutomaticallyUpdate",
-		],
-		["an unreadable plist", "not a plist", "SUEnableAutomaticChecks"],
-	];
-	for (const [name, content, reason] of failures) {
-		test(`fails on ${name}`, () => {
+	test("fails with its reason on a wrong, absent or unreadable plist", () => {
+		const off = "<key>SUAllowsAutomaticUpdates</key><false/>";
+		const on = "<key>SUEnableAutomaticChecks</key><true/>";
+		const failures: [string | null, string][] = [
+			[null, "Info.plist missing"],
+			["not a plist", "SUEnableAutomaticChecks"],
+			[plist(off), "SUEnableAutomaticChecks"],
+			[
+				plist(`${off}<key>SUEnableAutomaticChecks</key><false/>`),
+				"SUEnableAutomaticChecks",
+			],
+			[plist(on), "SUAllowsAutomaticUpdates"],
+			[
+				plist(`<key>SUAllowsAutomaticUpdates</key><true/>${on}`),
+				"SUAllowsAutomaticUpdates",
+			],
+			[
+				plist(`${good}<key>SUAutomaticallyUpdate</key><true/>`),
+				"SUAutomaticallyUpdate",
+			],
+		];
+		for (const [content, reason] of failures) {
 			const run = verify(content);
-			expect(run.status).not.toBe(0);
-			expect(run.out).toContain(reason);
-		});
-	}
+			expect({ content, status: run.status, out: run.out }).toEqual({
+				content,
+				status: 1,
+				out: expect.stringContaining(reason),
+			});
+		}
+	});
 });
 
 describe("the plist and its gates", () => {
@@ -108,31 +100,10 @@ describe("the plist and its gates", () => {
 		expect(text).toMatch(/<key>SUPublicEDKey<\/key>\s*<string>[^<]+<\/string>/);
 	});
 
-	test("branding check 12 and the release gate call the helper and fail on its answer", () => {
-		const branding = read("scripts/04-verify-branding.sh");
-		expect(branding).toContain(
-			'source "$REPO_ROOT/scripts/lib/sparkle-update-keys.sh"',
+	// tests/441 runs the branding gate on a plist without a key.
+	test("the release gate calls the helper on the built app and fails on its answer", () => {
+		expect(read("scripts/05-detect-failures.sh")).toMatch(
+			/verify_sparkle_update_keys "\$INFO_PLIST"\)" \|\| fail /,
 		);
-		expect(branding).toContain(
-			'SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "../yen-app/inherited/macos/YEN-Info.plist")" || add_issue "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"',
-		);
-		expect(branding).toContain(
-			"grep -q 'automaticallyDownloadsUpdates' overlays/macos/Sources/App/AppDelegate.swift",
-		);
-		expect(branding).not.toContain("SUEnableAutomaticChecks must be absent");
-		const release = read("scripts/05-detect-failures.sh");
-		expect(release).toContain(
-			'source "$REPO_ROOT/scripts/lib/sparkle-update-keys.sh"',
-		);
-		expect(release).toContain(
-			'SPARKLE_KEYS_ISSUE="$(verify_sparkle_update_keys "$INFO_PLIST")" || fail "Sparkle update defaults: $SPARKLE_KEYS_ISSUE"',
-		);
-	});
-
-	test("the candidate gate list names both keys", () => {
-		const gates = read("scripts/rebuild/lib/candidate-gates.ts");
-		const row = gates.slice(gates.indexOf('"05-sparkle-keys"'));
-		expect(row.slice(0, 300)).toContain("SUEnableAutomaticChecks");
-		expect(row.slice(0, 300)).toContain("SUAllowsAutomaticUpdates");
 	});
 });

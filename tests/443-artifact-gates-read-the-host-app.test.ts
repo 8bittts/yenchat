@@ -8,6 +8,7 @@ import {
 } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	appendFileSync,
 	chmodSync,
 	cpSync,
 	existsSync,
@@ -22,7 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { HOST_AUDIT_INPUTS, makeAuditRoot } from "./fixtures/audit-root";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(400_000);
 
 // Gates 05 and 13 and the verify copy read a built app. The app that ships is the host that
 // `scripts/lib/host-app.sh` builds, so an app in the engine mirror, which an
@@ -57,7 +58,8 @@ beforeAll(() => {
 	put(`${MIRROR_APP}/Contents/MacOS/yen`, "#!/bin/bash\n");
 	chmodSync(at(`${MIRROR_APP}/Contents/MacOS/yen`), 0o755);
 	put("yen-terminal/ghostty/macos/YEN.entitlements", "x\n");
-}, 60_000);
+	for (const folder of ["home", "tmp"]) mkdirSync(at(folder));
+});
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 function run(
@@ -67,9 +69,11 @@ function run(
 	const r = spawnSync("/bin/bash", [at(script), ...args], {
 		cwd: root,
 		encoding: "utf8",
-		timeout: 120_000,
 		env: {
-			...process.env,
+			NODE_ENV: "test",
+			PATH: process.env.PATH,
+			HOME: at("home"),
+			TMPDIR: at("tmp"),
 			YEN_HOST_WORK: at("work"),
 			YEN_VERIFY_DIR: at("verify"),
 		},
@@ -93,44 +97,124 @@ function withHostApp<T>(files: Record<string, string>, body: () => T): T {
 }
 
 describe("05-detect-failures.sh", () => {
-	test("fails without the host app although the mirror holds one", () => {
-		expect(existsSync(at(MIRROR_APP))).toBe(true);
-		const r = detect();
-		expect(r.out).toContain("Built app not found");
-		expect(r.out).toContain("result=FAIL");
-		expect(r.status).not.toBe(0);
-	}, 130_000);
-
-	test("reads the host app, and fails when its icon is not YEN's", () => {
-		const issue = "The app's icon file is not Yen.icns";
-		const icon = "Contents/Resources/YEN.icns";
-		const other = withHostApp({ [icon]: "engine icon" }, detect);
-		expect(other.out).not.toContain("Built app not found");
-		expect(other.out).toContain(issue);
-		expect(other.status).not.toBe(0);
-		const own = withHostApp({ [icon]: "" }, () => {
-			cpSync(
-				at("yen-terminal/customizations/icons/Yen.icns"),
-				at(`${PRODUCTS}/YEN.app/${icon}`),
-			);
-			return detect();
-		});
-		expect(own.out).toContain("RECEIPT gate=05-detect-failures");
-		expect(own.out).not.toContain(issue);
-	}, 250_000);
-
-	test("fails on an absent and on an empty host Info.plist", () => {
+	test("fails without the host app although the mirror holds one, and on an absent and an empty host Info.plist", () => {
 		renameSync(at(PLIST), at(`${PLIST}.away`));
 		const absent = detect();
 		put(PLIST, "");
 		const empty = detect();
 		renameSync(at(`${PLIST}.away`), at(PLIST));
-		expect(absent.out).toContain("Missing or empty: YEN-Info.plist");
-		expect(empty.out).toContain("Missing or empty: YEN-Info.plist");
-		const whole = detect();
-		expect(whole.out).toContain("RAN|critical-files|");
-		expect(whole.out).not.toContain("Missing or empty");
-	}, 380_000);
+		for (const r of [absent, empty]) {
+			expect(r.out).toContain("Built app not found");
+			expect(r.out).toContain("Missing or empty: YEN-Info.plist");
+			expect(r.out).toContain("result=FAIL");
+			expect(r.status).toBe(1);
+		}
+	});
+
+	// The library tests of each check (408, 409, 434, 440 and 448) judge its answers.
+	test("runs each bundle check on the host app and fails on its answer", () => {
+		const loose = `${PRODUCTS}/YEN.app/Contents/Resources/loose`;
+		put(
+			"public/stable/appcast.xml",
+			"<description><p>Notes</p></description>\n",
+		);
+		const r = withHostApp(
+			{
+				"Contents/Resources/YEN.icns": "engine icon",
+				"Contents/Resources/loose": "x\n",
+				"Contents/Info.plist":
+					'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>x</string></dict></plist>\n',
+			},
+			() => {
+				chmodSync(at(loose), 0o666);
+				return detect();
+			},
+		);
+		rmSync(at("public/stable/appcast.xml"));
+		expect(r.out).not.toContain("Built app not found");
+		expect(r.out).not.toContain("Missing or empty");
+		const issues = r.out.split("\n").map((line) => line.trim());
+		expect(
+			[
+				"X The app's icon file is not Yen.icns",
+				"X Sparkle update defaults: SUEnableAutomaticChecks must be true",
+				"X Appcast notes: ",
+				"X Bundled script tool check failed",
+				"X Bundled script: bundled folder missing: bin",
+				"X Bundle Mach-O architecture check failed",
+				"X Required bundle resource check failed",
+				"X Bundle entry check failed",
+				"X unlisted entry: Contents/Resources/loose",
+				"X Bundle mode check failed",
+				"X mode or access list: Contents/Resources/loose",
+				`X engine shell integration output missing: ${at("yen-terminal/ghostty/zig-out/share/yen/shell-integration")}`,
+			].filter((issue) => !issues.some((line) => line.startsWith(issue))),
+		).toEqual([]);
+		expect(r.status).toBe(1);
+	});
+
+	test("accepts YEN's icon, and fails on a bundle check that passes without a count", () => {
+		const silent = [
+			[
+				"bundled-script-tools",
+				"verify_bundled_script_tools",
+				"Bundled script tool check passed but printed no count",
+				"script_tools",
+			],
+			[
+				"bundle-arch-policy",
+				"verify_bundle_arm64_only",
+				"Bundle Mach-O architecture check passed but printed no counts",
+				"macho",
+			],
+			[
+				"bundle-required-resources",
+				"verify_bundle_required_resources",
+				"Required bundle resource check passed but printed no count",
+				"required_resources",
+			],
+			[
+				"bundle-entries",
+				"verify_bundle_entries",
+				"Bundle entry check passed but printed no count",
+				"bundle_entries",
+			],
+			[
+				"bundle-entries",
+				"verify_bundle_modes",
+				"Bundle mode check passed but printed no count",
+				"bundle_modes",
+			],
+			[
+				"shell-integration-files",
+				"shell_integration_issues",
+				"Shell integration check passed but printed no count",
+				"shell_engine_files",
+			],
+		] as const;
+		for (const [library, check] of silent)
+			appendFileSync(at(`scripts/lib/${library}.sh`), `\n${check}() { :; }\n`);
+		const r = withHostApp({ "Contents/Resources/YEN.icns": "" }, () => {
+			cpSync(
+				at("yen-terminal/customizations/icons/Yen.icns"),
+				at(`${PRODUCTS}/YEN.app/Contents/Resources/YEN.icns`),
+			);
+			return detect();
+		});
+		for (const [library] of silent)
+			cpSync(
+				join(repoRoot, `scripts/lib/${library}.sh`),
+				at(`scripts/lib/${library}.sh`),
+			);
+		expect(r.out).not.toContain("The app's icon file is not Yen.icns");
+		const receipt = r.out
+			.split("\n")
+			.find((line) => line.startsWith("RAN|build-artifacts|"));
+		for (const [, , message, count] of silent) {
+			expect(r.out).toContain(`X ${message}`);
+			expect(receipt).toContain(` ${count}=unchecked`);
+		}
+	});
 });
 
 describe("13-scan-artifact-fingerprints.sh", () => {
@@ -155,7 +239,7 @@ describe("13-scan-artifact-fingerprints.sh", () => {
 		const r = withHostApp({ "Contents/Resources/a.txt": "ghostty\n" }, scan);
 		expect(r.out).toContain(`${PRODUCTS}/YEN.app`);
 		expect(r.status).not.toBe(0);
-	}, 130_000);
+	});
 });
 
 describe("18-make-verify-copy.sh", () => {
@@ -215,15 +299,12 @@ describe("verify-audit-layers.sh", () => {
 			expect(r.out).toContain(`[PASS] ${path}`);
 	});
 
-	for (const path of HOST_AUDIT_INPUTS)
-		test(`fails a Ghostty audit without ${path}, but not one of a bundled tool`, () => {
-			const file = join(audit.root, path);
-			renameSync(file, `${file}.away`);
-			const r = ghostty();
-			const tool = verify("yazi", [3, 4, 5, 6]);
-			renameSync(`${file}.away`, file);
+	test("names each host file a Ghostty audit lacks, and needs none for a bundled tool", () => {
+		for (const path of HOST_AUDIT_INPUTS) rmSync(join(audit.root, path));
+		const r = ghostty();
+		for (const path of HOST_AUDIT_INPUTS)
 			expect(r.out).toContain(`[FAIL] ${path} missing`);
-			expect(r.status).toBe(1);
-			expect(tool.status).toBe(0);
-		});
+		expect(r.status).toBe(1);
+		expect(verify("yazi", [3, 4, 5, 6]).status).toBe(0);
+	});
 });

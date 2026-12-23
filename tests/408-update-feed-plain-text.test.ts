@@ -1,9 +1,11 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RELEASE_COPY } from "../lib/release-notes/release-notes-copy";
+
+setDefaultTimeout(60_000);
 
 // The Updates section shows the feed's notes as plain text, never in a web
 // view, so the appcast carries `<description sparkle:format="plain-text">`
@@ -45,7 +47,7 @@ function verify(path: string) {
 }
 
 function feed(description: string): string {
-	const path = join(scratch, `${crypto.randomUUID()}.xml`);
+	const path = join(scratch, "appcast.xml");
 	writeFileSync(
 		path,
 		`<?xml version="1.0" encoding="utf-8"?>
@@ -88,62 +90,27 @@ describe("the feed notes come from the release copy", () => {
 	});
 });
 
-describe("a feed passes only with a plain-text description", () => {
-	test("a non-empty plain-text description passes", () => {
-		const run = verify(
-			feed(
-				'<description sparkle:format="plain-text"><![CDATA[Sessions survive a restart.]]></description>',
-			),
-		);
-		expect(run.status, run.stdout).toBe(0);
-	});
-
-	const rejected: [string, string][] = [
-		[
-			"an HTML description",
-			"<description><![CDATA[<h2>YEN</h2><p>Notes</p>]]></description>",
-		],
-		[
-			"an empty plain-text description",
-			'<description sparkle:format="plain-text"><![CDATA[   ]]></description>',
-		],
-		["an item with no description", ""],
-		[
-			"a style block",
-			'<description sparkle:format="plain-text"><![CDATA[<style>p{}</style>Notes]]></description>',
-		],
-	];
-	for (const [name, description] of rejected) {
-		test(`${name} fails`, () => {
-			expect(verify(feed(description)).status).toBe(1);
-		});
-	}
-
-	test("a missing feed fails", () => {
-		expect(verify(join(scratch, "absent.xml")).status).toBe(1);
-	});
+test("a feed passes only with a plain-text description that is not empty", () => {
+	const plain = (text: string) =>
+		`<description sparkle:format="plain-text"><![CDATA[${text}]]></description>`;
+	const run = verify(feed(plain("Sessions survive a restart.")));
+	expect(run.status, run.stdout).toBe(0);
+	for (const refused of [
+		"<description><![CDATA[<h2>YEN</h2><p>Notes</p>]]></description>",
+		plain("   "),
+		"",
+		plain("<style>p{}</style>Notes"),
+	])
+		expect([refused, verify(feed(refused)).status]).toEqual([refused, 1]);
+	expect(verify(join(scratch, "absent.xml")).status).toBe(1);
 });
 
-describe("the generator and the failure scan use the rule", () => {
-	test("the generator writes a plain-text description from the helper", () => {
-		const text = read(generator);
-		expect(text).toContain(`source "$REPO_ROOT/${notesLib}"`);
-		expect(text).toContain(`bun "$REPO_ROOT/${helper}" "$VERSION" "$NOTES"`);
-		expect(text).toContain(
-			'<description sparkle:format="plain-text"><![CDATA[',
-		);
-		expect(text).toContain('verify_appcast_plain_notes "$APPCAST_FILE"');
-		expect(text).toContain("command -v bun");
-		for (const gone of ["<style", 'class="quip"', "<h2>"]) {
-			expect(text, gone).not.toContain(gone);
-		}
-	});
-
-	test("the failure scan checks the feed notes", () => {
-		const text = read(scan);
-		expect(text).toContain(`source "$REPO_ROOT/${notesLib}"`);
-		expect(text).toMatch(
-			/verify_appcast_plain_notes "\$APPCAST_XML"\)" \|\| fail "Appcast notes: /,
-		);
-	});
+// tests/548 runs the generator, so its feed passes the rule while these calls stand.
+test("the generator takes the notes from the helper, and it and the release gate check the feed", () => {
+	const text = read(generator);
+	expect(text).toContain(`bun "$REPO_ROOT/${helper}" "$VERSION" "$NOTES"`);
+	expect(text).toContain('verify_appcast_plain_notes "$APPCAST_FILE"');
+	expect(read(scan)).toMatch(
+		/verify_appcast_plain_notes "\$APPCAST_XML"\)" \|\| fail /,
+	);
 });
