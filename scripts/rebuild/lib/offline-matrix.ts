@@ -128,6 +128,7 @@ export const PRODUCT_ROOTS = [
 
 /** The sources that a build compiles; the host inputs bind them to the candidate. */
 export const COMPILED_ROOTS = [
+	"scripts/lib/yen-zstd.zig",
 	"yen-pdfthumb",
 	"yen-svgthumb",
 	"yen-terminal/overlays",

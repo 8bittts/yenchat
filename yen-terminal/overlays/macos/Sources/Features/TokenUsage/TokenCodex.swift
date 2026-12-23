@@ -4,11 +4,17 @@ import Foundation
 struct TokenCodex: Codable {
     /// The rollout's working folder, from its session header and each turn's context.
     private var cwd: String?
+    /// Codex can write a request again after midnight; it belongs to the day it was made.
+    private var lastRequestBeforeWindow: String?
     private var previousReading: TokenPlanReading?
     private(set) var plan: TokenPlanReading?
 
     /// Lines the Codex reader parses: token counts, and the two records that name the working folder.
     static let markers = ["\"token_count\"", "\"turn_context\"", "\"session_meta\""]
+
+    static func isArchive(_ url: URL) -> Bool {
+        url.lastPathComponent.hasPrefix("rollout-") && url.lastPathComponent.hasSuffix(".jsonl.zst")
+    }
 
     static func rolloutID(_ url: URL) -> String {
         let name = url.deletingPathExtension().lastPathComponent
@@ -32,14 +38,20 @@ struct TokenCodex: Codable {
             plan = reading.isRollingPlaceholder(after: previousReading) ? nil : reading
             previousReading = reading
         }
-        guard stamp >= day.start, stamp < day.end, let info = payload["info"] as? TokenRecord.Object,
+        guard stamp < day.end, let info = payload["info"] as? TokenRecord.Object,
               let total = info["total_token_usage"] as? TokenRecord.Object,
               let last = info["last_token_usage"] as? TokenRecord.Object else { return nil }
         // Cached input is part of the input, and reasoning is part of the output.
         func tokens(_ usage: TokenRecord.Object) -> Int {
             TokenRecord.number(usage["input_tokens"]) + TokenRecord.number(usage["output_tokens"])
         }
-        return TokenRecord(key: TokenRecord.key(rollout, String(tokens(total))), count: tokens(last),
+        let key = TokenRecord.key(rollout, String(tokens(total)))
+        if stamp < day.start {
+            lastRequestBeforeWindow = key
+            return nil
+        }
+        guard key != lastRequestBeforeWindow else { return nil }
+        return TokenRecord(key: key, count: tokens(last),
                            output: TokenRecord.number(last["output_tokens"]), day: TokenRecord.localDay(stamp),
                            hour: TokenRecord.localHour(stamp), project: cwd)
     }

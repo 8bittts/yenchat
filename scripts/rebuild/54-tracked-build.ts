@@ -47,6 +47,7 @@ import { type Admission, admitEngine } from "./lib/candidate-root";
 import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
 import { DISK_FLOOR_KB, DISK_WATCHDOG, diskFreeKb } from "./lib/disk-guard";
 import { requireGeneratedPath } from "./lib/generated-tree";
+import { buildHistoryDecoder } from "./lib/history-decoder";
 import { argValue, REPO_ROOT, run } from "./lib/host";
 import {
 	type HostInputs,
@@ -174,6 +175,7 @@ export function xcodebuildArgs(
 		// a plain build too, so an app build would ship coverage counters.
 		...(action === "build" ? ["CLANG_COVERAGE_MAPPING=NO"] : []),
 		"COMPILER_INDEX_STORE_ENABLE=NO",
+		`YEN_HISTORY_DECODER=${join(work, "yen-zstd")}`,
 		action,
 	];
 }
@@ -350,6 +352,7 @@ function buildOne(
 		);
 	const log = join(work, "logs", `${config}-${action}.log`);
 	mkdirSync(dirname(log), { recursive: true });
+	buildHistoryDecoder(work);
 	const r = run(
 		"/bin/bash",
 		[

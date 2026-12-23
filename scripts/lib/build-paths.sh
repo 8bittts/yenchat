@@ -18,12 +18,12 @@ STRIPPED_EXECUTABLES=(
     "Contents/MacOS/yen|YEN.app.dSYM"
 )
 
-# The helpers scripts/lib/build-thumb.sh compiles. They have no debug map and no
-# dSYM, so nothing strips them, and the checks read them.
+# These helpers ship without a debug map or dSYM, so the checks read them without stripping.
 HELPER_EXECUTABLES=(
     "Contents/Resources/bin/yen-pdfthumb"
     "Contents/Resources/bin/yen-svgthumb"
     "Contents/Resources/bin/yen-vidthumb"
+    "Contents/Resources/bin/yen-zstd"
 )
 
 # The dSYMs that rebuild/86-candidate-root.ts --pack puts beside the packed app.

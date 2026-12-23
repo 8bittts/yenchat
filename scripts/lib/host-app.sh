@@ -15,6 +15,15 @@ YEN_HOST_WORK="${YEN_HOST_WORK:-$HOME/Library/Developer/YEN/host-build/$(printf 
 YEN_HOST_PRODUCTS="$YEN_HOST_WORK/dd/Build/Products/ReleaseLocal"
 YEN_HOST_APP="$YEN_HOST_PRODUCTS/YEN.app"
 
+yen_build_for_testing() (
+    local work
+    work=$(mktemp -d "${TMPDIR:-/tmp}/yen-test-decoder.XXXXXX") || exit 1
+    trap '/bin/rm -rf "$work"' EXIT
+    work=$(cd "$work" && pwd -P) || exit 1
+    bun "$REPO_ROOT/scripts/rebuild/lib/history-decoder.ts" "$work" || exit 1
+    xcodebuild "$@" "YEN_HISTORY_DECODER=$work/yen-zstd" build-for-testing
+)
+
 # yen_build_engine <semver>: the engine library and its resources for this
 # Mac's architecture, without the generated app. Run it in yen-terminal/ghostty.
 yen_build_engine() {

@@ -55,6 +55,7 @@ cli-resources   dir  Contents/Resources/lib 6
 locales         dir  Contents/Resources/locale 34
 
 bundled-tools   file Contents/Resources/bin/yazi
+bundled-tools   file Contents/Resources/bin/yen-zstd
 bundled-tools   file Contents/Resources/bin/zmx
 
 updater         file Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate

@@ -15,7 +15,7 @@ Each component builds and ships independently; never mix concerns between them.
 | App | `yen-app/` | The Xcode project of `YEN.app`, and its copies of upstream app files | `16-rebuild` |
 | Native customizations | `yen-terminal/overlays/`, `yen-terminal/customizations/`, `scripts/lib/engine-prep/` | Branding, overlays, engine patches, shell integration, bundled resources | `13-desktop-features`, `05-infrastructure` |
 | CLI | `yen-cli/` | The `yen` command, bundled at `Contents/Resources/bin/yen` | `12-commands` |
-| Native helpers | `yen-vidthumb/`, `yen-pdfthumb/`, `yen-svgthumb/`, `yen-thumbcommon/` | arm64 Swift thumbnailers built from source for file-browser previews | `14-file-browser` |
+| Native helpers | `yen-vidthumb/`, `yen-pdfthumb/`, `yen-svgthumb/`, `yen-thumbcommon/`, `scripts/lib/yen-zstd.zig` | arm64 thumbnailers for file-browser previews and the decoder of compressed Codex records, built from source | `14-file-browser`, `04-security` |
 
 Hard boundaries:
 
@@ -335,12 +335,14 @@ Codex counts each request by its own usage (`last_token_usage`), because the run
 Grok uses completed turns, whose output already holds the reasoning, and OpenCode includes all gateways in its store.
 OpenCode's store is hundreds of megabytes and changes with every reply, so the query filters on the time column before it parses a message (`TokenOpenCode.source`).
 The menu reads the 89 finished days before today into a scratch index in the temporary folder, and keeps each day’s total per provider in `history.sqlite` beside the day cache.
-It does so when it starts and at each new day, whether or not anyone opens the analytics view, because Claude Code deletes transcripts after about 30 days and Codex compresses rollouts after about 7 (`.jsonl.zst`, which macOS cannot read).
-A saved day is never read again, so its total survives the removal of its source records.
-A day is saved only 10 minutes after it ends, so its last reply is in it.
-Only a gap in the saved days starts a new read, from the first missing day.
+It reads history at startup and at the start of each day, even when the analytics view stays closed, because Claude Code deletes transcripts after about 30 days.
+A saved day is never read again, so its total survives the removal of its records.
+The cache saves a day ten minutes after it ends, and a read covers only the days that are not saved yet.
+Codex compresses older rollouts into `.jsonl.zst` files, and a read of missing days sends each one through the bundled `yen-zstd` helper into the same line reader (`TokenUsageIndex.ingestArchive`).
+The rows of an archive count only when the helper exits with 0, so a damaged archive adds nothing.
+A helper that cannot start fails the whole read, and no day is saved from it.
+A request that Codex writes again after midnight counts once, on its first day.
 No task awaits a read, because awaiting raises it to the priority of the task that waits (`TokenUsageIndex.inBackground`).
-A read runs on one core at utility priority, costs about 2 seconds of CPU time for each gigabyte of records, measured on a busy Mac, and peaks near 60 MB; with every day saved it takes a few milliseconds.
 The menu reads Claude’s account-matched usage cache, Codex’s account limits in token-count events and Grok Build’s latest billing log reading.
 Claude Code writes `cachedUsageUtilization` in `~/.claude.json` only when it fetches usage, such as on `/usage`, so a cached window can expire while the official one is current.
 That cache holds the plan-wide windows and the per-model ones, such as Fable, and it is the only source of Claude's limits: YEN never writes to the user's Claude Code status line script.

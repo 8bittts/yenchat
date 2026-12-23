@@ -33,6 +33,10 @@ repo_named="$(cd "$SRCROOT/.." && pwd)"
 app="$TARGET_BUILD_DIR/$WRAPPER_NAME"
 view="$DERIVED_FILE_DIR/bundle-view"
 receipt="$DERIVED_FILE_DIR/tracked-bundle.receipt"
+/bin/rm -f "$receipt"
+decoder="${YEN_HISTORY_DECODER:-}"
+[ -f "$decoder" ] && [ ! -L "$decoder" ] && [ -s "$decoder" ] && [ -x "$decoder" ] ||
+    fail "missing or invalid history decoder"
 [ -d "$app" ] || fail "the built app is missing at $app"
 
 # The driver runs with a cleared environment. Its PATH is the phase's PATH
@@ -59,17 +63,21 @@ esac
 # The declared inputs, as repository paths; the script itself is one. The
 # phase also declares the products it edits, so Xcode orders it after the
 # tasks that write them; those are not view entries.
+decoder_declared=0
 declared=()
 for ((i = 0; i < SCRIPT_INPUT_FILE_COUNT; i++)); do
     name="SCRIPT_INPUT_FILE_$i"
     full="${!name}"
     case "$full" in
+        "$decoder") decoder_declared=1 ;;
         # A product the driver edits in place; declared only to order the phase.
         "$TARGET_BUILD_DIR/"*) ;;
         "$repo_named/"*) declared+=("${full#"$repo_named/"}") ;;
         *) fail "declared input outside the repository: $full" ;;
     esac
 done
+
+[ "$decoder_declared" = 1 ] || fail "history decoder is not a declared input"
 
 is_declared() {
     local p
@@ -126,6 +134,9 @@ env -i \
     DEVELOPER_DIR="$DEVELOPER_DIR" \
     NODE_OPTIONS=--preserve-symlinks-main \
     /bin/bash "$view/yen-terminal/customizations/bundle-yen-resources.sh" "$app"
+
+/usr/bin/install -m 755 "$decoder" "$app/Contents/Resources/bin/yen-zstd"
+/usr/bin/cmp -s "$decoder" "$app/Contents/Resources/bin/yen-zstd" || fail "history decoder copy differs"
 
 printf 'RAN|tracked-bundle|view=%s inputs=%s app=%s\n' \
     "${#used[@]}" "${#declared[@]}" "$WRAPPER_NAME" > "$receipt"

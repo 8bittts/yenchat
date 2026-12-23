@@ -5,7 +5,11 @@
 	},
 	"bundled-tools": {
 		"dirs": [],
-		"files": ["Contents/Resources/bin/yazi", "Contents/Resources/bin/zmx"]
+		"files": [
+			"Contents/Resources/bin/yazi",
+			"Contents/Resources/bin/yen-zstd",
+			"Contents/Resources/bin/zmx"
+		]
 	},
 	"cli-resources": {
 		"dirs": [],

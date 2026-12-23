@@ -371,6 +371,7 @@ describe("macOS 27", () => {
 		compile(app, "arm64-apple-macos27.0");
 		for (const name of ["pdf", "svg", "vid"])
 			copyFileSync(app, join(bin, `yen-${name}thumb`));
+		copyFileSync(app, join(bin, "yen-zstd"));
 		const verify = () =>
 			bash('/bin/bash "$REPO/scripts/lib/verify-macos-floor.sh" "$1"', [root]);
 		const refused = (reason: string) => {

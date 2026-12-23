@@ -141,7 +141,7 @@ const PINNED = [
 	["yazi", "yazi", "output_sha256"],
 	["zmx", "zmx", "output_sha256"],
 ] as const;
-const HELPERS = ["yen-vidthumb", "yen-pdfthumb", "yen-svgthumb"];
+const HELPERS = ["yen-vidthumb", "yen-pdfthumb", "yen-svgthumb", "yen-zstd"];
 const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B";
 const OTHER_MACHO = [
 	"Contents/MacOS/yen",
@@ -274,7 +274,7 @@ int main(int c, char **v) { char p[4096]; snprintf(p, sizeof p, "%s.ran", v[0]);
 		expect(r.errors).toEqual([]);
 		expect(r.status).toBe(0);
 		expect(r.out).toContain(
-			"verified_bins=5/5 pinned_bins=2 macho=11 sparkle_files=5 sparkle_slices=5",
+			"verified_bins=6/6 pinned_bins=2 macho=12 sparkle_files=5 sparkle_slices=5",
 		);
 	});
 

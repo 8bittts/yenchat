@@ -49,7 +49,6 @@ describe("the test host's config", () => {
 			for (const rel of [
 				"scripts/41-lint-swift-view-modifiers.sh",
 				"scripts/42-lint-overlay-recurrence-gates.sh",
-				"scripts/native/source-fixtures.py",
 				"yen-app/YEN.xcodeproj/project.pbxproj",
 				"yen-terminal/ghostty/macos/YENKit.xcframework/Info.plist",
 				"yen-terminal/ghostty/macos/YENKit.xcframework/libyen.a",
@@ -60,8 +59,22 @@ describe("the test host's config", () => {
 			))
 				put(String(m[1]), "");
 			put(
+				"bin/python3",
+				'#!/bin/bash\n[[ "$1" == */scripts/native/source-fixtures.py && ( "$2" == prepare || "$2" == verify ) && -d "$3" && -d "$4" ]]\n',
+			);
+			put(
+				"bin/bun",
+				'#!/bin/bash\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
+			);
+			put(
 				"bin/xcodebuild",
 				`#!/bin/bash
+if [[ "$*" == *build-for-testing* ]]; then
+    for arg in "$@"; do
+        case "$arg" in YEN_HISTORY_DECODER=*) decoder=\${arg#*=} ;; esac
+    done
+    [[ -x "$decoder" && "$(cat "$decoder")" == fixture ]] || { echo "missing test decoder"; exit 88; }
+fi
 { cat "${moved}/${config.slice(dirname(config).length + 1)}" 2>/dev/null || echo absent; } >> "${dir}/seen"
 echo "Test run with 2 tests in 1 suite passed"
 echo "** TEST EXECUTE SUCCEEDED **"

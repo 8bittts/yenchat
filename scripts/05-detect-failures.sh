@@ -774,6 +774,7 @@ NESTED_IDS
     [ ! -f "$RESOURCES/bin/zmx" ] || [ ! -x "$RESOURCES/bin/zmx" ] && fail "zmx binary not bundled"
     [ ! -f "$RESOURCES/bin/yen-vidthumb" ] || [ ! -x "$RESOURCES/bin/yen-vidthumb" ] && fail "yen-vidthumb binary not bundled"
     [ ! -f "$RESOURCES/bin/yen-pdfthumb" ] || [ ! -x "$RESOURCES/bin/yen-pdfthumb" ] && fail "yen-pdfthumb binary not bundled"
+    [ ! -f "$RESOURCES/bin/yen-zstd" ] || [ ! -x "$RESOURCES/bin/yen-zstd" ] && fail "yen-zstd binary not bundled"
     [ ! -f "$RESOURCES/bin/yen-svgthumb" ] || [ ! -x "$RESOURCES/bin/yen-svgthumb" ] && fail "yen-svgthumb binary not bundled"
     [ -e "$RESOURCES/bin/gh" ] && fail "Removed GitHub CLI binary reintroduced at Resources/bin/gh"
     [ -e "$RESOURCES/bin/yen-weather" ] && fail "Deprecated weather helper binary still bundled"

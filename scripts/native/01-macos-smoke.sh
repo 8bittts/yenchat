@@ -257,7 +257,7 @@ case "$MODE" in
             )
 
             echo "YEN macOS fast smoke"
-            xcodebuild "${XCODE_TEST_ARGS[@]}" build-for-testing
+            yen_build_for_testing "${XCODE_TEST_ARGS[@]}"
 
             # xcodebuild exits 0 for a run that executed no test, so the result is
             # read from the count that it prints.

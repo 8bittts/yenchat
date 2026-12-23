@@ -53,7 +53,16 @@ export function hostInputPaths(root: string): string[] {
 	const view = model.bundle.scripts
 		.flatMap((s) => s.view.map((v) => v.from))
 		.filter((p) => p !== ".git" && !`${p}/`.startsWith(`${REF_TREE}/`));
-	return [...new Set([HOST_DIR, OVERLAYS, BUNDLE_PHASE, ...view])].sort();
+	return [
+		...new Set([
+			HOST_DIR,
+			OVERLAYS,
+			BUNDLE_PHASE,
+			"scripts/lib/yen-zstd.zig",
+			"scripts/rebuild/lib/history-decoder.ts",
+			...view,
+		]),
+	].sort();
 }
 
 /** One digest over `[path, content digest]` pairs, whatever their order. */

@@ -11,7 +11,7 @@ for plist in "$contents/Info.plist"; do
     fi
 done
 for binary in "$contents/MacOS/yen" \
-              "$contents/Resources/bin/yen-pdfthumb" "$contents/Resources/bin/yen-svgthumb" "$contents/Resources/bin/yen-vidthumb"; do
+              "$contents/Resources/bin/yen-pdfthumb" "$contents/Resources/bin/yen-svgthumb" "$contents/Resources/bin/yen-vidthumb" "$contents/Resources/bin/yen-zstd"; do
     arches=$(lipo -archs "$binary")
     [[ " $arches " == *" arm64 "* ]] || { echo "ERROR: Missing arm64 in $binary" >&2; exit 1; }
     for arch in $arches; do
@@ -22,4 +22,4 @@ for binary in "$contents/MacOS/yen" \
         fi
     done
 done
-echo "Verified macOS $YEN_MIN_MACOS for YEN and all three thumbnail helpers."
+echo "Verified macOS $YEN_MIN_MACOS for YEN and the thumbnail and history helpers."

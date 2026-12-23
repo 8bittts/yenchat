@@ -1,4 +1,4 @@
-// The 4 executables YEN links or compiles, as small Mach-O files without a
+// The executables YEN links or compiles, as small Mach-O files without a
 // build path. `13-scan-artifact-fingerprints.sh` reads the symbol table of
 // each, so a fixture app without them fails the scan.
 
@@ -18,6 +18,7 @@ const OWN_EXECUTABLES = [
 	"Contents/Resources/bin/yen-pdfthumb",
 	"Contents/Resources/bin/yen-svgthumb",
 	"Contents/Resources/bin/yen-vidthumb",
+	"Contents/Resources/bin/yen-zstd",
 ];
 
 const compiled = new Map<string, Buffer>();

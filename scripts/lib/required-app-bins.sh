@@ -6,6 +6,7 @@ set_required_app_bins() {
     REQUIRED_APP_BINS=(
         "yazi"
         "zmx"
+        "yen-zstd"
         "yen-vidthumb"
         "yen-pdfthumb"
         "yen-svgthumb"

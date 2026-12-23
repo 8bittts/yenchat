@@ -45,9 +45,12 @@ const LIBRARY = join(REPO_ROOT, "scripts/lib/build-paths.sh");
 const SCAN = join(REPO_ROOT, "scripts/13-scan-artifact-fingerprints.sh");
 const APP = "Contents/MacOS/yen";
 const BIN = "Contents/Resources/bin";
-const HELPERS = ["yen-pdfthumb", "yen-svgthumb", "yen-vidthumb"].map(
-	(n) => `${BIN}/${n}`,
-);
+const HELPERS = [
+	"yen-pdfthumb",
+	"yen-svgthumb",
+	"yen-vidthumb",
+	"yen-zstd",
+].map((n) => `${BIN}/${n}`);
 const OWN = [APP, ...HELPERS];
 const VENDORED = `${BIN}/zmx`;
 const SPARKLE = "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate";
@@ -643,7 +646,7 @@ mac("the signing phase", () => {
 		const r = p.run();
 		expect(r.status, r.out).toBe(0);
 		expect(r.out).toContain("PHASE-END");
-		expect(r.out).toContain("RAN|release-build-paths|executables=4 findings=0");
+		expect(r.out).toContain("RAN|release-build-paths|executables=5 findings=0");
 		expect(r.out).toMatch(
 			/^RAN\|strip-receipts\|receipts=3 uuid=[0-9A-F-]{36}$/m,
 		);
@@ -749,7 +752,7 @@ mac("the fingerprint scan", () => {
 	test("passes a stripped app and counts the symbol tables it read", () => {
 		const r = scan(stripped().app);
 		expect(found(r)).toEqual([]);
-		expect(r.out).toContain("symbol_tables=4 ");
+		expect(r.out).toContain("symbol_tables=5 ");
 		expect(r.status).toBe(0);
 	});
 
@@ -848,7 +851,7 @@ mac("the fingerprint scan", () => {
 		expect(found(r)).toEqual([
 			`symbols:unreadable|app:${APP}|the symbol table could not be read`,
 		]);
-		expect(r.out).toContain("symbol_tables=3 ");
+		expect(r.out).toContain("symbol_tables=4 ");
 		expect(r.status).toBe(2);
 	});
 
@@ -858,7 +861,7 @@ mac("the fingerprint scan", () => {
 			["/bin/bash", SCAN, "--app", b.app],
 			shim(b.dir, name, "exit 1"),
 		);
-		expect(found(r).length).toBe(4);
+		expect(found(r).length).toBe(5);
 		expect(r.out).toContain("symbol_tables=0 ");
 		expect(r.status).toBe(2);
 	});

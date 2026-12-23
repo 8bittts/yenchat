@@ -237,14 +237,16 @@ struct TokenUsageIndex: Sendable {
                 throw CocoaError(.fileReadUnknown)
             }
             var recent: [URL] = [], idle: (url: URL, modified: Date)?
-            for case let url as URL in walker where tool.accepts(url) {
+            // Codex compresses a rollout after days without use, so a saved day was read before that.
+            func isArchive(_ url: URL) -> Bool { !live && tool == .codex && TokenCodex.isArchive(url) }
+            for case let url as URL in walker where tool.accepts(url) || isArchive(url) {
                 try Task.checkCancellation()
                 let values = try url.resourceValues(forKeys: Set(keys))
                 guard values.isRegularFile == true else { continue }
                 let modified = values.contentModificationDate ?? .distantFuture
                 if modified >= day.start {
                     recent.append(url)
-                } else if tool == .codex, modified > idle?.modified ?? .distantPast {
+                } else if tool == .codex, !isArchive(url), modified > idle?.modified ?? .distantPast {
                     idle = (url, modified)
                 }
             }
@@ -252,7 +254,14 @@ struct TokenUsageIndex: Sendable {
             // Codex records its account limits only while it runs, and a weekly window outlives the day.
             files = recent + (idle.map { [$0.url] } ?? [])
         }
-        for file in files { try ingest(file.standardizedFileURL.resolvingSymlinksInPath(), tool: tool, day: day, db: db) }
+        for file in files {
+            let file = file.standardizedFileURL.resolvingSymlinksInPath()
+            if TokenCodex.isArchive(file) {
+                try ingestArchive(file, day: day, db: db)
+            } else {
+                try ingest(file, tool: tool, day: day, db: db)
+            }
+        }
         var running = 0
         if tool == .grok, live {
             // A failed read of the shell log leaves only the running turns out; completed turns still count.
@@ -378,6 +387,33 @@ struct TokenUsageIndex: Sendable {
         }
     }
 
+    /// Reads a compressed Codex rollout. A damaged one adds nothing and does not hold back the
+    /// other files; a decoder that does not start fails the read, so no day is saved without it.
+    private func ingestArchive(_ url: URL, day: DateInterval, db: SQLiteDatabase) throws {
+        struct Damaged: Error {}
+        guard let resources = Bundle.main.resourceURL else { throw CocoaError(.fileNoSuchFile) }
+        let archive = try FileHandle(forReadingFrom: url), decoder = Process(), output = Pipe()
+        decoder.executableURL = resources.appendingPathComponent("bin/yen-zstd")
+        decoder.environment = [:]
+        decoder.standardInput = archive
+        decoder.standardOutput = output
+        decoder.standardError = FileHandle.nullDevice
+        try decoder.run()
+        defer { decoder.terminate(); decoder.waitUntilExit() }
+        do {
+            try db.transaction {
+                let save = try saver(TokenTool.codex.rawValue, db: db)
+                var codex = TokenCodex()
+                let rollout = TokenCodex.rolloutID(url)
+                _ = try stream(output.fileHandleForReading, containing: TokenTool.codex.markers, limit: TokenTool.codex.recordLimit) { bytes in
+                    if let request = codex.record(bytes, rollout: rollout, day: day) { try save(request) }
+                }
+                decoder.waitUntilExit()
+                guard decoder.terminationStatus == 0 else { throw Damaged() }
+            }
+        } catch is Damaged {}
+    }
+
     private func checkpoint(_ handle: FileHandle, offset: Int) throws -> String {
         let length = min(offset, 128)
         try handle.seek(toOffset: UInt64(offset - length))
@@ -387,22 +423,30 @@ struct TokenUsageIndex: Sendable {
     }
 
     /// Calls `consume` with each complete line that holds one of `markers` and is no longer than
-    /// `limit`, and returns the offset after the last complete line.
+    /// `limit`, and returns the offset after the last complete line. Without `size`, the handle is
+    /// a pipe and is read to its end.
     /// One buffer serves the whole file. It grows only for a line that fits the limit; a longer
     /// line is passed over without being held.
-    private func stream(_ handle: FileHandle, from start: Int, through size: Int, containing markers: [String], limit: Int,
+    private func stream(_ handle: FileHandle, from start: Int = 0, through size: Int? = nil, containing markers: [String], limit: Int,
                         consume: (Data) throws -> Void) throws -> Int {
         let needles = markers.map { Array($0.utf8) }
-        var buffer = [UInt8](repeating: 0, count: min(1 << 20, max(size - start, 1)))
+        var buffer = [UInt8](repeating: 0, count: min(1 << 20, max((size ?? .max) - start, 1)))
         // `held` bytes at the front of the buffer are the start of an unfinished line.
         var position = start, committed = start, held = 0, skipping = false
-        while position < size {
+        var ended = false
+        while !ended, position < size ?? .max {
             try Task.checkCancellation()
             if held == buffer.count { buffer += [UInt8](repeating: 0, count: held) }
             try buffer.withUnsafeMutableBytes { raw in
                 let base = raw.baseAddress!
-                let got = pread(handle.fileDescriptor, base + held, min(raw.count - held, size - position), off_t(position))
-                guard got > 0 else { throw CocoaError(.fileReadUnknown) }
+                let room = raw.count - held
+                let got = if let size {
+                    pread(handle.fileDescriptor, base + held, min(room, size - position), off_t(position))
+                } else {
+                    Darwin.read(handle.fileDescriptor, base + held, room)
+                }
+                ended = got == 0 && size == nil
+                guard got > 0 || ended else { throw CocoaError(.fileReadUnknown) }
                 position += got
                 let end = held + got
                 var line = 0, search = held

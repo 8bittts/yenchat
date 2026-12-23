@@ -309,12 +309,13 @@ export function bundleScriptText(s: BundleScript): string {
 	return `exec /bin/bash "$SRCROOT/../${BUNDLE_SCRIPT}"${args}\n`;
 }
 
-/** The declared inputs of a bundle script phase: the script and each view entry's repository path. */
+/** The declared inputs of a bundle script phase: the driver view, decoder and products edited in place. */
 export function bundleScriptInputs(s: BundleScript): string[] {
 	return [
 		...[BUNDLE_SCRIPT, ...s.view.map((v) => v.from)].map(
 			(p) => `$(SRCROOT)/../${p}`,
 		),
+		"$(YEN_HISTORY_DECODER)",
 		...s.edits,
 	];
 }

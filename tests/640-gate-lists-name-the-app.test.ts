@@ -77,6 +77,7 @@ function toolHasSource(name: string): boolean {
 		`${CUSTOM}/bin/${name}`,
 		`yen-cli/bin/${name}`,
 		`${name}/build.sh`,
+		`scripts/lib/${name}.zig`,
 		`yen-terminal/.${name}-baseline`,
 	].some((path) => files.has(path));
 }

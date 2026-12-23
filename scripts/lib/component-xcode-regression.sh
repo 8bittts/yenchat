@@ -126,7 +126,7 @@ run_component_xcode_regression() {
     # that macOS guards with a prompt.
     mkdir -p /tmp/YEN
     [ -f /tmp/YEN/testing_config.yen ] || echo "working-directory = /tmp/YEN" > /tmp/YEN/testing_config.yen
-    if ! output=$(xcodebuild "${XCODE_TEST_ARGS[@]}" build-for-testing 2>&1); then
+    if ! output=$(yen_build_for_testing "${XCODE_TEST_ARGS[@]}" 2>&1); then
         fail "Workspace macOS regression build failed (targeted xcodebuild build-for-testing)"
         DETAILS="$DETAILS\n$(grep -m 10 -F 'error:' <<< "$output" || true)"
         gate_unit_skipped xcode-regression "the test build failed"

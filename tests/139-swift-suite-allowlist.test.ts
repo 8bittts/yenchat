@@ -131,6 +131,11 @@ describe("the native slice of a release", () => {
 		const bin = join(dir, "bin");
 		mkdirSync(bin);
 		writeFileSync(
+			join(bin, "bun"),
+			'#!/bin/bash\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
+			{ mode: 0o755 },
+		);
+		writeFileSync(
 			join(bin, "xcodebuild"),
 			[
 				"#!/bin/bash",

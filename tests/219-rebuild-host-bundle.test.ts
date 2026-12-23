@@ -32,10 +32,11 @@ describe("bundle phase script", () => {
 			"scripts/rebuild/lib",
 			"yen-terminal/customizations",
 			"data",
-			"products/YEN.app",
+			"products/YEN.app/Contents/Resources/bin",
 		])
 			mkdirSync(join(dir, d), { recursive: true });
 		copyFileSync(script, join(dir, "scripts/rebuild/lib/tracked-bundle.sh"));
+		writeFileSync(join(dir, "yen-zstd"), "fixture", { mode: 0o755 });
 		writeFileSync(join(dir, "data/a.txt"), "a\n");
 		writeFileSync(
 			join(dir, "yen-terminal/customizations/bundle-yen-resources.sh"),
@@ -52,6 +53,7 @@ describe("bundle phase script", () => {
 	) {
 		const env: NodeJS.ProcessEnv = {
 			NODE_ENV: "test",
+			YEN_HISTORY_DECODER: join(dir, "yen-zstd"),
 			PATH: path,
 			SRCROOT: join(dir, "yen-app"),
 			DERIVED_FILE_DIR: join(dir, "derived"),
@@ -74,7 +76,28 @@ describe("bundle phase script", () => {
 			},
 		);
 	}
+	test("the host declares the external decoder to the sandboxed bundle phase", () => {
+		const result = spawnSync(
+			"/usr/bin/plutil",
+			[
+				"-convert",
+				"json",
+				"-o",
+				"-",
+				join(root, "yen-app/YEN.xcodeproj/project.pbxproj"),
+			],
+			{ encoding: "utf8" },
+		);
+		expect(result.status, result.stderr).toBe(0);
+		const objects: Record<string, { name?: string; inputPaths?: string[] }> =
+			JSON.parse(result.stdout).objects;
+		const bundle = Object.values(objects).find(
+			(o) => o.name === "Bundle YEN resources",
+		);
+		expect(bundle?.inputPaths).toContain("$(YEN_HISTORY_DECODER)");
+	});
 	const declared = [
+		"yen-zstd",
 		"scripts/rebuild/lib/tracked-bundle.sh",
 		"yen-terminal/customizations",
 		"data/a.txt",
@@ -98,6 +121,44 @@ describe("bundle phase script", () => {
 			"cleared|a|/usr/bin:/bin\n",
 		);
 		expect(existsSync(join(dir, "derived/tracked-bundle.receipt"))).toBe(true);
+	});
+
+	test("a decoder outside the declared inputs cannot produce a receipt", () => {
+		const dir = repo("undeclared-decoder");
+		const result = run(
+			dir,
+			view,
+			declared.filter((p) => p !== "yen-zstd"),
+		);
+		expect(result.status).not.toBe(0);
+		expect(result.stderr).toContain("history decoder");
+		expect(existsSync(join(dir, "derived/tracked-bundle.receipt"))).toBe(false);
+	});
+
+	test("the decoder must be present, executable and nonempty before a receipt", () => {
+		const dir = repo("decoder");
+		const helper = join(dir, "yen-zstd");
+		expect(run(dir, view, declared).status).toBe(0);
+		expect(
+			readFileSync(
+				join(dir, "products/YEN.app/Contents/Resources/bin/yen-zstd"),
+				"utf8",
+			),
+		).toBe("fixture");
+		for (const [data, mode] of [
+			["", 0o755],
+			["fixture", 0o644],
+			[null, 0],
+		] as const) {
+			rmSync(helper);
+			if (data !== null) writeFileSync(helper, data, { mode });
+			const result = run(dir, view, declared);
+			expect(result.status).not.toBe(0);
+			expect(result.stderr).toContain("history decoder");
+			expect(existsSync(join(dir, "derived/tracked-bundle.receipt"))).toBe(
+				false,
+			);
+		}
 	});
 
 	test("an undeclared entry, an unviewed input, a nested entry or a PATH without /usr/bin fails", () => {

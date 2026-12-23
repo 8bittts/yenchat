@@ -40,6 +40,7 @@ Contents/Resources/bin/yen-svgthumb
 Contents/Resources/bin/yen-vidthumb
 Contents/Resources/bin/yen-yazi-edit
 Contents/Resources/bin/yen-yazi-extract
+Contents/Resources/bin/yen-zstd
 Contents/Resources/bin/zmx
 Contents/Resources/commands
 Contents/Resources/commands/core/config
