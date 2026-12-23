@@ -17,12 +17,11 @@ struct NativeFullscreenTransitionTests {
         )
         func appKitPosts(_ name: Notification.Name) -> Notification { Notification(name: name, object: window) }
 
-        // Entering, before and after AppKit reports the start.
+        // AppKit reports the start before `toggleFullScreen` returns.
+        window.onToggle = { controller.windowWillEnterFullScreen(appKitPosts(NSWindow.willEnterFullScreenNotification)) }
         controller.handleToggleFullscreenNotification(toggle)
         #expect(window.toggles == 1)
         #expect(window.yenNativeFullscreenTransitionPhase == .entering)
-        controller.handleToggleFullscreenNotification(toggle)
-        controller.windowWillEnterFullScreen(appKitPosts(NSWindow.willEnterFullScreenNotification))
         controller.handleToggleFullscreenNotification(toggle)
         #expect(window.toggles == 1)
 
@@ -39,12 +38,10 @@ struct NativeFullscreenTransitionTests {
         #expect(window.yenIsEffectivelyFullscreen)
         #expect(window.titlebarSeparatorStyle == .none)
 
-        // Leaving, before and after AppKit reports the start.
+        window.onToggle = { controller.windowWillExitFullScreen(appKitPosts(NSWindow.willExitFullScreenNotification)) }
         controller.handleToggleFullscreenNotification(toggle)
         #expect(window.toggles == 3)
         #expect(window.yenNativeFullscreenTransitionPhase == .exiting)
-        controller.handleToggleFullscreenNotification(toggle)
-        controller.windowWillExitFullScreen(appKitPosts(NSWindow.willExitFullScreenNotification))
         controller.handleToggleFullscreenNotification(toggle)
         #expect(window.toggles == 3)
 
@@ -60,6 +57,31 @@ struct NativeFullscreenTransitionTests {
         controller.windowDidExitFullScreen(appKitPosts(NSWindow.didExitFullScreenNotification))
         #expect(!window.yenIsEffectivelyFullscreen)
         #expect(window.titlebarSeparatorStyle == .automatic)
+    }
+
+    /// AppKit ignores the request while a sheet is open, and reports no failure.
+    @Test func aRequestThatAppKitIgnoresLeavesTheWindowAsItWas() throws {
+        let (controller, window) = try terminalWindow()
+        defer { cleanup(window) }
+        controller.toggleFullscreen(mode: .native)
+        #expect(window.toggles == 1)
+        #expect(!window.yenIsEffectivelyFullscreen)
+        controller.toggleFullscreen(mode: .native)
+        #expect(window.toggles == 2)
+
+        window.isSettledFullscreen = true
+        controller.toggleFullscreen(mode: .native)
+        #expect(window.toggles == 3)
+        #expect(!window.yenIsNativeFullscreenTransitioning)
+    }
+
+    /// Without this AppKit refuses a window that has no title bar.
+    @Test func everyTerminalWindowMayGoFullscreen() throws {
+        let nib = try #require(NSNib(nibNamed: "Terminal", bundle: Bundle(for: TerminalWindow.self)))
+        let owner = NSWindowController(window: nil)
+        try #require(nib.instantiate(withOwner: owner, topLevelObjects: nil))
+        let window = try #require(owner.window as? TerminalWindow)
+        #expect(window.collectionBehavior.contains(.fullScreenPrimary))
     }
 
     // CSI 8 t (`vt-window-resize-allowed`) reaches `resizeWindow`, whose upstream
@@ -101,6 +123,7 @@ struct NativeFullscreenTransitionTests {
 
     private func cleanup(_ window: FullscreenTestWindow) {
         window.yenNativeFullscreenTransitionPhase = .none
+        window.onToggle = {}
         window.isSettledFullscreen = false
         window.contentView = nil
         window.orderOut(nil)
@@ -114,6 +137,8 @@ private var retainedFullscreenTestControllers: [BaseTerminalController] = []
 /// which AppKit lets no one set outside a real transition.
 private final class FullscreenTestWindow: NSWindow {
     var toggles = 0
+    /// What AppKit does with an accepted request; it ignores the others.
+    var onToggle: () -> Void = {}
     var isSettledFullscreen = false
 
     override var styleMask: NSWindow.StyleMask {
@@ -132,5 +157,6 @@ private final class FullscreenTestWindow: NSWindow {
 
     override func toggleFullScreen(_ sender: Any?) {
         toggles += 1
+        onToggle()
     }
 }
