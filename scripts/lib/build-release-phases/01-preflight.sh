@@ -14,6 +14,8 @@ else
 fi
 
 if [ "$BUILD_ONLY" != true ]; then
+    source "$REPO_ROOT/scripts/lib/release-files.sh"
+    require_full_gates || exit 1
     echo ""
     echo "  Verifying keychain access (saves 10+ min if locked)..."
     if [ ! -r "$REPO_ROOT/scripts/lib/signing-constants.sh" ]; then
