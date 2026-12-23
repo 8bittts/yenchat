@@ -83,7 +83,6 @@ git push origin HEAD:main
 ```
 
 Claude Code runners must pass `dangerouslyDisableSandbox: true` on this Bash call. Its sandbox heuristic can block default-branch pushes even when broad permissions are enabled.
-Keep the push on its own Bash call: a guard hook refuses any line that carries a ` -f` argument after the push, so a following `cut -f1` on the same line fails the call.
 
 **The release commit is the HEAD of the push.** `vercel.json`'s `ignoreCommand` evaluates only the **HEAD commit of a push**, not every commit in it. If a commit without `[deploy]` lands on top of the release commit in the same push, Vercel cancels the build, and the new `version.json`, appcast and release notes never reach production. This is silent: the release commit shows `[deploy]`, the push succeeds, and only the live site is wrong. If it does happen, the fix is an empty `[deploy]` commit to re-trigger.
 
