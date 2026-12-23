@@ -719,6 +719,7 @@ bun scripts/rebuild/127-window-checks.ts --check
 
 - A group starts only when nobody has touched the Mac for 5 minutes and no privacy prompt is open.
   It looks again before each key, click and activation, and it stops when somebody is back or a prompt opens; it answers no prompt.
+  A notice that another app crashed is no prompt; one about YEN, and any text the helper does not know, stops the group.
 - It refuses a copy whose code is not the candidate's.
 - Keys go only to the process that the group started.
   A click sent to one process reaches no view on macOS 27, so the 2 clicks, in groups `3a` and `3c`, are real ones: only at a point where the copy is on top, and the pointer goes back at once.

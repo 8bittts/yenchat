@@ -154,8 +154,22 @@ func windowList(_ options: CGWindowListOption) -> [[String: Any]] {
 /// The processes in whose windows macOS asks the user for something.
 let ASKERS: Set<String> = ["UserNotificationCenter", "CoreServicesUIAgent", "SecurityAgent", "universalAccessAuthWarn",
                            "LocalAuthenticationRemoteService", "coreautha"]
+/// The texts of each window of a process that asks.
+func notices(_ asker: pid_t) -> [[String]] {
+    many(AXUIElementCreateApplication(asker), kAXWindowsAttribute).map { many($0, kAXChildrenAttribute).map { words($0, kAXValueAttribute) } }
+}
+/// Whether every window only says that another app crashed; a text it does not know is a question.
+func crashElsewhere(_ notices: [[String]]) -> Bool {
+    !notices.isEmpty && notices.allSatisfy { notice in
+        guard let title = notice.first(where: { !$0.isEmpty }) else { return false }
+        return title.hasSuffix(" quit unexpectedly.") && !title.hasPrefix("YEN") && !title.hasPrefix("yen")
+    }
+}
 func prompt() -> String? {
-    windowList([.optionOnScreenOnly]).compactMap { $0[kCGWindowOwnerName as String] as? String }.first { ASKERS.contains($0) }
+    windowList([.optionOnScreenOnly]).first {
+        ASKERS.contains($0[kCGWindowOwnerName as String] as? String ?? "")
+            && !crashElsewhere(notices($0[kCGWindowOwnerPID as String] as? pid_t ?? 0))
+    }?[kCGWindowOwnerName as String] as? String
 }
 /// The UUID of the main display, by which the app keeps a wallpaper.
 func mainDisplay() -> String {
