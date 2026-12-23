@@ -79,8 +79,12 @@ final class WallpaperWindowRouter {
 
     private func install(_ plan: Plan, in controller: WallpaperWindowController) {
         let fail: (URL, String) -> Void = { [weak self, weak controller] url, message in
-            // The file can play later, so choosing it again must load it again.
-            controller?.currentURL = nil
+            // Without its panel the desktop picture shows, and choosing the file again loads it again.
+            if let self, let controller, let id = controllers.first(where: { $0.value === controller })?.key {
+                controllers.removeValue(forKey: id)
+                controller.close()
+                updateSound()
+            }
             self?.onPlaybackFailure?(url, message)
         }
         switch plan.type {

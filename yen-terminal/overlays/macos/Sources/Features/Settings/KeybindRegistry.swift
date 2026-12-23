@@ -236,6 +236,8 @@ struct KeybindEntry {
     let defaultTrigger: KeyTrigger
     var currentTrigger: KeyTrigger
     var isUserOverride: Bool
+    /// False when `config.yen` unbinds the default keys and binds no others.
+    var hasKeys = true
     var isEditable: Bool         // false for layout shortcuts and duplicate-action entries
     var lockDescription: String? // shown when isEditable is false
     var isReservedFixed: Bool    // true for app-owned shortcuts that the recorder must not assign

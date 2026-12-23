@@ -438,8 +438,8 @@ retired_host_source "App/AppDelegate+Layout.swift"
 
 # Check 26: Quick Terminal shortcut in MainMenu.xib (Ctrl+`)
 if subject_present f "overlays/macos/Sources/App/MainMenu.xib"; then
-    grep -q 'title="Quick Terminal — ⌃`" keyEquivalent="`"' overlays/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing Quick Terminal keyEquivalent (Ctrl+\`)"
-    grep -A2 'title="Quick Terminal — ⌃`"' overlays/macos/Sources/App/MainMenu.xib | grep -q 'control="YES"' || add_issue "MainMenu.xib missing control modifier for Quick Terminal"
+    grep -q 'title="Quick Terminal" keyEquivalent="`"' overlays/macos/Sources/App/MainMenu.xib || add_issue "MainMenu.xib missing Quick Terminal keyEquivalent (Ctrl+\`)"
+    grep -A2 'title="Quick Terminal"' overlays/macos/Sources/App/MainMenu.xib | grep -q 'control="YES"' || add_issue "MainMenu.xib missing control modifier for Quick Terminal"
 fi
 
 # Check 27: Quick Terminal default keybind in Config.zig (Ctrl+`, without the global flag)

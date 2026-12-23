@@ -79,9 +79,9 @@ extension TerminalCommandPaletteView {
                 subtitle: subtitle ?? description,
                 description: description,
                 symbols: symbols,
-                leadingIcon: leadingIcon ?? "command",
+                leadingIcon: leadingIcon,
                 leadingColor: leadingColor,
-                badge: "action",
+                badge: badge,
                 emphasis: emphasis,
                 action: execute
             )
@@ -169,7 +169,8 @@ extension TerminalCommandPaletteView {
     static func shouldSuppressSurfaceRefocusOnDismiss(for optionID: String) -> Bool {
         let actionID = canonicalActionID(for: optionID)
         switch actionID {
-        case "workspace:rename-split-label", "workspace:toggle-scratchpad", RemoteHostsPaletteRows.staticRow.id:
+        case "workspace:rename-split-label", "terminal:rename-tab-title", "workspace:toggle-scratchpad",
+             RemoteHostsPaletteRows.staticRow.id:
             return true
         default:
             return false

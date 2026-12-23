@@ -464,11 +464,15 @@ private struct CommandRow: View {
                         .frame(width: 8, height: 8)
                 }
 
-                if let icon = option.leadingIcon {
-                    Image(systemName: icon)
-                        .foregroundStyle(option.emphasis ? Color.selectionAccent : .secondary)
-                        .font(YENTypography.body.weight(.medium))
+                // A row without an icon keeps the column, so every title starts at one edge.
+                ZStack {
+                    if let icon = option.leadingIcon {
+                        Image(systemName: icon)
+                            .foregroundStyle(option.emphasis ? Color.selectionAccent : .secondary)
+                            .font(YENTypography.body.weight(.medium))
+                    }
                 }
+                .frame(width: 20)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(option.title)

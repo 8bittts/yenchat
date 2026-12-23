@@ -154,6 +154,13 @@ final class SettingsKeybindStore {
             // If no editable candidate, the line is preserved in config but not applied to any entry
         }
 
+        // As in the engine, the last line about the keys decides.
+        for index in loaded.indices
+        where loaded[index].isEditable && loaded[index].currentTrigger == loaded[index].defaultTrigger {
+            let last = userOverrides.last { $0.trigger == loaded[index].defaultTrigger }
+            loaded[index].hasKeys = last?.action != "unbind"
+        }
+
         YEN.logger.info("SettingsKeybindStore: loaded \(userOverrides.count) keybind override(s) from config.yen")
 
         // Detect conflicts with system and app shortcuts
@@ -203,7 +210,9 @@ final class SettingsKeybindStore {
 
         var entry = entries[index]
         entry.currentTrigger = trigger
-        entry.isUserOverride = (trigger != entry.defaultTrigger)
+        // Default keys that the file unbinds need a line of their own.
+        entry.isUserOverride = trigger != entry.defaultTrigger || !entry.hasKeys
+        entry.hasKeys = true
 
         // Re-run conflict detection for the edited row using cached shortcuts.
         let cache = currentConflictShortcutCache()
@@ -239,7 +248,9 @@ final class SettingsKeybindStore {
 
     /// The first other entry bound to the same trigger, by key text or key code.
     static func duplicateEntry(of entry: KeybindEntry, in entries: [KeybindEntry]) -> KeybindEntry? {
-        entries.first { $0.stableId != entry.stableId && $0.currentTrigger.conflicts(with: entry.currentTrigger) }
+        entries.first {
+            $0.hasKeys && $0.stableId != entry.stableId && $0.currentTrigger.conflicts(with: entry.currentTrigger)
+        }
     }
 
     /// Reset a keybind to its default trigger, identified by stableId. Re-runs conflict detection.
@@ -262,10 +273,12 @@ final class SettingsKeybindStore {
 
     private struct SavedShortcut: Equatable {
         let trigger: String
+        let hasKeys: Bool
         let isGlobal: Bool
 
         init(_ entry: KeybindEntry) {
             trigger = entry.currentTrigger.configString
+            hasKeys = entry.hasKeys
             isGlobal = entry.isGlobal
         }
     }

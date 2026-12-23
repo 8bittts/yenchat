@@ -56,7 +56,7 @@ enum ConflictDetector {
 
     /// Apply conflict detection to one entry using cached scan results.
     static func applyConflicts(to entry: inout KeybindEntry, using cache: CachedShortcuts) {
-        entry.conflicts = conflicts(for: entry.currentTrigger, using: cache)
+        entry.conflicts = entry.hasKeys ? conflicts(for: entry.currentTrigger, using: cache) : []
     }
 
     /// Return conflicts for a single trigger.

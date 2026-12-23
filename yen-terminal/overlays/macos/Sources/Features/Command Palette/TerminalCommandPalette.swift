@@ -181,7 +181,7 @@ struct TerminalCommandPaletteView: View {
     func presentTabTitleRenamePrompt() {
         guard let activeTerminalController else { return }
         restoreSurfaceFocusThen {
-            activeTerminalController.promptTabTitle()
+            activeTerminalController.changeTabTitle(surfaceView)
         }
     }
 

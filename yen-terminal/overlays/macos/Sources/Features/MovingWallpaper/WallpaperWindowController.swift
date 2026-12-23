@@ -15,8 +15,8 @@ protocol WallpaperContentView: NSView {
 @MainActor
 final class WallpaperWindowController {
     private let panel: WallpaperPanel
-    /// The file the panel shows; nil after it failed to play.
-    var currentURL: URL?
+    /// The file the panel shows.
+    private(set) var currentURL: URL?
     private var contentView: (any WallpaperContentView)?
     private var occlusionObserver: Any?
     private var isOccluded = false

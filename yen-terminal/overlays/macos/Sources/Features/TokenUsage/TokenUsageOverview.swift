@@ -227,6 +227,18 @@ struct TokenUsageOverview: View {
             .sorted { ($0.1, $1.0) > ($1.1, $0.0) }.prefix(folderLimit).map { (path: $0.0, tokens: $0.1) }
     }
 
+    /// The folder's name, with as many parent folders as tell it from the others.
+    static func folderTitle(_ path: String, among paths: [String]) -> String {
+        func title(_ path: String, _ count: Int) -> String {
+            NSString.path(withComponents: Array((path as NSString).pathComponents.suffix(count)))
+        }
+        let depth = (path as NSString).pathComponents.count
+        let count = (1..<max(depth, 1)).first { count in
+            !paths.contains { $0 != path && title($0, count) == title(path, count) }
+        }
+        return title(path, count ?? depth)
+    }
+
     @ViewBuilder private var folders: some View {
         let top = Self.topFolders(snapshot.projects)
         if !top.isEmpty {
@@ -235,7 +247,7 @@ struct TokenUsageOverview: View {
                 Text("Top folders today").font(YENTypography.secondary).foregroundStyle(.secondary)
                 ForEach(top, id: \.path) { folder in
                     HStack {
-                        Text((folder.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
+                        Text(Self.folderTitle(folder.path, among: top.map(\.path))).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 8)
                         Text(folder.tokens.formatted(Self.compact)).monospacedDigit()
                     }
@@ -305,6 +317,16 @@ struct TokenUsageOverview: View {
             .buttonStyle(.borderless).help(title).accessibilityLabel(title)
     }
 
+    private var canConnect: Bool {
+        !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !connection.loading
+    }
+
+    private func connect() {
+        guard canConnect else { return }
+        connection.connect(apiKey)
+        apiKey = ""
+    }
+
     /// The optional Cursor key: the one credential the menu keeps and the one host it asks
     /// (`TokenPlanConnection`). Its pools show in Grok's row.
     private var connectionForm: some View {
@@ -318,9 +340,8 @@ struct TokenUsageOverview: View {
                 Text("Connect a personal Cursor API key to read your Cursor and Grok Bot plan usage from Cursor. YEN saves the key in your Keychain.")
                     .font(YENTypography.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    SecureField("Cursor API key", text: $apiKey).accessibilityLabel("Cursor API key")
-                    Button("Connect") { connection.connect(apiKey); apiKey = "" }
-                        .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || connection.loading)
+                    SecureField("Cursor API key", text: $apiKey).accessibilityLabel("Cursor API key").onSubmit(connect)
+                    Button("Connect", action: connect).disabled(!canConnect)
                 }
                 TokenLinkLabel(title: "Get a Cursor API key ↗", site: "Cursor’s API key page",
                                address: "https://cursor.com/dashboard/api").font(YENTypography.caption)

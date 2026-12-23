@@ -376,7 +376,7 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="Vkj-tP-dMZ"/>
-                            <menuItem title="Quick Terminal — ⌃`" keyEquivalent="`" id="1pv-LF-NBJ">
+                            <menuItem title="Quick Terminal" keyEquivalent="`" id="1pv-LF-NBJ">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES"/>
                                 <connections>
                                     <action selector="toggleQuickTerminal:" target="bbz-4X-AYv" id="qDV-sz-Agc"/>

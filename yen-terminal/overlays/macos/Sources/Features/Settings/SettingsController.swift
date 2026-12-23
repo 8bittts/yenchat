@@ -1570,7 +1570,6 @@ final class SettingsController {
                 failurePrefix: "Reset failed"
             ) else {
                 restoreConfigurationRollbackState(rollback)
-                showStatus("Reset failed: restored previous settings.", severity: .error)
                 return
             }
             postSuccess()

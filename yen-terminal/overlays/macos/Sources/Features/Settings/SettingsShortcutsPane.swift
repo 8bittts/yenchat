@@ -62,6 +62,7 @@ struct SettingsShortcutsCatalog {
             entriesByGroup[SettingsShortcutGroup(category: entry.category), default: []].append(entry)
             if !entry.conflicts.isEmpty { conflictCount += 1 }
             if !entry.isEditable { lockedCount += 1 }
+            guard entry.hasKeys else { continue }
 
             let trigger = entry.currentTrigger
             let textIdentity = TriggerTextIdentity(modifiers: trigger.modifiers, key: trigger.key.lowercased())
@@ -164,14 +165,7 @@ struct SettingsShortcutsPane: View {
 
             if let summary = catalog.attentionSummary {
                 Section {
-                    Label {
-                        Text(summary)
-                            .font(SettingsTypography.note)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color(NSColor.systemOrange))
-                    }
+                    SettingsStudioCaution(text: summary)
                 }
             }
 
@@ -327,7 +321,7 @@ private struct SettingsShortcutRow: View {
                     KeyRecorderButton(
                         isRecording: isRecording,
                         actionName: entry.displayName,
-                        shortcutTitle: entry.currentTrigger.glyphString,
+                        shortcutTitle: entry.hasKeys ? entry.currentTrigger.glyphString : "",
                         onRecord: { trigger in
                             controller.updateKeybind(stableId: entry.stableId, trigger: trigger)
                         },
@@ -351,40 +345,21 @@ private struct SettingsShortcutRow: View {
             }
 
             if isDuplicate {
-                SettingsShortcutNote(text: "Another shortcut uses these keys.")
+                SettingsStudioCaution(text: "Another shortcut uses these keys.")
             }
 
             ForEach(entry.conflicts) { conflict in
                 HStack(alignment: .firstTextBaseline, spacing: SettingsSpacing.iconTextSpacing) {
-                    SettingsShortcutNote(text: conflict.description)
+                    SettingsStudioCaution(text: conflict.description)
                     if case .macOS = conflict.source {
                         Button("Open Keyboard Settings…") {
                             SystemSettingsOpener.open(.keyboardShortcuts)
                         }
                         .buttonStyle(.link)
-                        .font(SettingsTypography.caption)
+                        .font(SettingsTypography.note)
                     }
                 }
             }
         }
-    }
-}
-
-/// A caution under a shortcut row. The symbol carries the color; the text
-/// stays a label color so it reads in both appearances.
-private struct SettingsShortcutNote: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: SettingsSpacing.iconTextSpacing) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Color(NSColor.systemOrange))
-                .accessibilityHidden(true)
-            Text(text)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(SettingsTypography.caption)
-        .accessibilityElement(children: .combine)
     }
 }
