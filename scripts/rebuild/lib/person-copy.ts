@@ -182,6 +182,9 @@ export interface Status {
 	}[];
 }
 
+/** The palette's field, by the words it shows while it is empty. */
+export const PALETTE_FIELD = "Execute a command…";
+
 export interface LaunchOptions {
 	/** Bring back the windows of the last quit; a launch forgets them otherwise. */
 	restore?: boolean;
@@ -823,7 +826,7 @@ export class Copy implements Host {
 		// The palette belongs to a terminal window, so Settings must not be the key window.
 		if (this.settingsTitle() && this.build.events)
 			this.tell(`focus terminal id "${this.focused()}"`);
-		const field = "Execute a command…";
+		const field = PALETTE_FIELD;
 		if (this.tree("AXTextField", field).length === 0)
 			this.item("View", "Command Palette*");
 		await this.find("AXTextField", field);

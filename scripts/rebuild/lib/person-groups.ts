@@ -22,6 +22,7 @@ import {
 	type AxWindow,
 	type Copy,
 	type Element,
+	PALETTE_FIELD,
 } from "./person-copy";
 import type { Notes, Steps } from "./person-run";
 import { procInfo } from "./run-guard-proc";
@@ -1262,7 +1263,7 @@ async function german(notes: Notes, copy: Copy): Promise<void> {
 			found.push(title);
 	}
 	for (const query of ["Fenster", "Tab", "teilen", "Schrift", "Ghostty"]) {
-		copy.tries("set", "AXTextField", "Execute a command…", query);
+		copy.tries("set", "AXTextField", PALETTE_FIELD, query);
 		await pause(700);
 		for (const e of copy.tree("AXButton")) {
 			const title = (e.title || e.label).split(", ")[0];
@@ -1300,7 +1301,7 @@ const ownClasses = (): string[] => {
 
 /** Open and close a split, the palette, the sidebar and Settings once; a step that does not happen ends the row. */
 async function openAndClose(copy: Copy): Promise<void> {
-	const field = "Execute a command…";
+	const field = PALETTE_FIELD;
 	const until = async (what: string, check: () => boolean) => {
 		if (!(await waitFor(check, 4000, 60))) throw new Error(`no ${what}`);
 	};

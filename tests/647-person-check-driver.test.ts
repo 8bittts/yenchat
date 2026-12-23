@@ -156,7 +156,7 @@ describe("the driver acts only on the copy", () => {
 			status: () => ({}),
 			running: () => [7, 8],
 		};
-		const close = () => Copy.prototype.tell.call(copy, "close window 1");
+		const close = () => Copy.prototype.tell.call(copy, "close window (window 1)");
 		expect(close).toThrow("PATH-TELL");
 	});
 
@@ -838,7 +838,7 @@ class SidebarCopy {
 				this.tab = this.tabs;
 			} else if (statement === "select tab (tab 1 of window 1)") this.tab = 1;
 			else if (statement === "new window") this.second = "open";
-			else if (statement === "close window 1") this.second = "none";
+			else if (statement === "close window (window 1)") this.second = "none";
 			else throw new Error(statement);
 		});
 	}
@@ -848,8 +848,15 @@ class SidebarCopy {
 class PaletteCopy {
 	pressed = "";
 	private looks = 0;
-	constructor(private readonly shown: { label: string; help?: string }[][]) {}
-	tree(_role: string, text: string) {
+	/** `gone` presses meet a row that was drawn again; `closes` is a palette that closes under the press. */
+	constructor(
+		private readonly shown: { label: string; help?: string }[][],
+		private gone = 0,
+		private readonly closes = false,
+	) {}
+	tree(role: string, text: string) {
+		if (role === "AXTextField")
+			return this.pressed ? [] : [{ title: "", label: text, help: "" }];
 		const now = this.shown[Math.min(this.looks, this.shown.length - 1)] ?? [];
 		this.looks += 1;
 		return now
@@ -863,10 +870,11 @@ class PaletteCopy {
 	async palette(_query: string, row: string): Promise<void> {
 		if (this.tree("AXButton", row).length === 0) throw new Error(`no ${row}`);
 	}
-	async press(role: string, text: string): Promise<void> {
+	tries(command: string, role: string, text: string): boolean {
 		const [found] = this.tree(role, text);
-		if (!found) throw new Error(`no ${text}`);
+		if (command !== "press" || !found || this.gone-- > 0) return false;
 		this.pressed = found.label;
+		return !this.closes;
 	}
 }
 
@@ -911,6 +919,25 @@ describe("the choice of a Hosts row in the palette", () => {
 		await choose(copy);
 		expect(copy.pressed).toBe(session.label);
 	});
+
+	test("presses again when the row was drawn again, and takes a closed palette for a press", async () => {
+		const runs = [21, 22, 23].map((s) => [
+			{
+				label: `Hosts: ~/work on Loop Mac, Detached · started ${s} seconds ago`,
+			},
+		]);
+		const again = new PaletteCopy(runs, 1);
+		await choose(again);
+		expect(again.pressed).toContain("~/work on Loop Mac");
+
+		const closed = new PaletteCopy(runs, 0, true);
+		await choose(closed);
+		expect(closed.pressed).toContain("~/work on Loop Mac");
+
+		await expect(choose(new PaletteCopy(runs, 9))).rejects.toThrow(
+			'did not take the row "on Loop Mac"',
+		);
+	}, 15_000);
 
 	test("never presses the sidebar's row of the same session", async () => {
 		const both = new PaletteCopy([[sidebar, session]]);

@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { mustRun, run } from "./host";
 import { pause, waitFor } from "./interrupt";
-import type { Copy, LaunchOptions } from "./person-copy";
+import { type Copy, type LaunchOptions, PALETTE_FIELD } from "./person-copy";
 import { count, headers, theCopy } from "./person-groups";
 import { MACS, Peer, tailscaleStatus } from "./person-peer";
 import type { Notes, Steps } from "./person-run";
@@ -61,7 +61,15 @@ export async function chooseHost(
 	ms = 15_000,
 ): Promise<void> {
 	await findHost(copy, row, ms);
-	await copy.press("AXButton", `=${hostRows(copy, row)[0]}`);
+	// The row says how long its session runs and is drawn again each second, so
+	// it is named without that, and a press that met an old row is done again.
+	const [words = ""] = (hostRows(copy, row)[0] ?? "").split(" · ");
+	const closed = () => copy.tree("AXTextField", PALETTE_FIELD).length === 0;
+	for (let left = 3; left > 0; left--) {
+		if (copy.tries("press", "AXButton", words)) return pause(300);
+		if (await waitFor(closed, 1500, 150)) return;
+	}
+	throw new Error(`the palette did not take the row "${row}"`);
 }
 
 /** Open the stand-in's session in a tab and wait until the link is up. */
@@ -181,7 +189,8 @@ export async function sectionLooks(
 		copy.ax("full", full.title, "off");
 		await until(() => !copy.windows().some((w) => w.full), 5000, 200);
 		await wait(1500);
-		copy.tell("close window 1");
+		// "close window" is a command of its own, so the window needs its brackets.
+		copy.tell("close window (window 1)");
 	};
 	if (kind === "section") {
 		await start();
