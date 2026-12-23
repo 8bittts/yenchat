@@ -213,5 +213,15 @@
 		"week": "2026-11-16",
 		"title": "Quit the App, Keep the Shell",
 		"deck": "Persistent sessions, an outline all the way around the focused pane, and agent usage in the menu bar."
+	},
+	{
+		"week": "2026-11-23",
+		"title": "Your Other Mac's Sessions",
+		"deck": "Type hosts in the command palette and pick up the shell you left running on another Mac."
+	},
+	{
+		"week": "2026-11-30",
+		"title": "Return Runs What You See",
+		"deck": "The palette runs the row you highlighted, and updates stop getting stuck on Installing."
 	}
 ]
