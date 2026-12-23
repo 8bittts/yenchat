@@ -435,8 +435,11 @@ def run():
         if not before["alt"] or before["modes"][1000] is not True or before["modes"][25] is not False:
             fail.append(f"second client never saw the program enter the alternate screen: {before}")
             return
-    hold = 3.0 if case == "end" else HOLD  # end: under the 5 s the daemon waits for a stopped reader
-    pump([c1], hold, watch={"stalled": c2.pid, "daemon": d})
+    # end: the daemon waits 5 s for a stopped reader, so the second client reads
+    # again once the leader has the last line, however long a loaded Mac takes.
+    last = b"L%d y" % (TOTAL - 1)
+    hold, over = (READ_LIMIT, lambda: c1.has(last)) if case == "end" else (HOLD, lambda: False)
+    pump([c1], hold, until=over, watch={"stalled": c2.pid, "daemon": d})
     if case == "end":
         pump([c1, c2], READ_LIMIT, until=lambda: not c1.open and not c2.open)
         complete("leader", c1)
