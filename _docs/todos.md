@@ -84,7 +84,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   One check is left, in the signed verify copy: a pane moved between 2 displays.
   It does not hold phase 2.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  Verify partial Metal redraws against full Metal and CoreGraphics frames, then integrate the render thread.
+  Integrate the render thread and stop the display link when idle.
+  Test a delayed drawable, an expired render hold and recovery after a failed GPU command.
+  Verify that a frame too large for the atlas keeps the pane usable.
+  Check that the bar cursor in column zero extends into the pane padding.
   Check the [row redraw rules](16-rebuild.md#terminal-backend) against a full redraw after skipped frames, scrolling, cursor movement, selection and display changes.
   Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay and record stock Ghostty and the current engine.
   Proof: key to screen, scroll throughput, idle CPU and memory against stock Ghostty and an engine pane in one session on a quiet Mac.
@@ -92,6 +95,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] `operator` **Read the numbers of phase 2** before phase 3 starts.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
+  Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
   Read the font keys from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
   Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails.

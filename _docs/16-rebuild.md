@@ -48,12 +48,22 @@ Each page uses one font and display scale.
 The key uses the original UTF-8 bytes and font traits so true-color text reuses a single mask per glyph and style.
 The mask uses one byte of coverage per pixel, and intrinsic color glyphs use a separate premultiplied RGBA texture.
 Both textures can double independently up to 4096 pixels per side and preserve earlier tile coordinates.
+When a page fills, retry once using only the glyphs in the visible frame.
+Replace the page only if that layout fits, then upload the visible tiles and redraw every row.
+If the visible frame itself cannot fit, report the capacity error.
 The reference drawer and atlas disable font smoothing to match the engine’s default of no font thickening.
 Antialiasing stays on.
 The isolated [Metal glyph pass](../yen-vt/Sources/YenVT/GlyphPass.swift) reads the previous pixel for overlapping glyphs in cell order.
 It blends text with the rasterized coverage and preserves the intrinsic colors of emoji.
-The [row layout](../yen-vt/Sources/YenVT/GlyphLayout.swift) caches text, cell backgrounds and selection by row position, identity and revision.
-It draws the cursor last and clips neighboring ink to each band of damaged rows.
+The [row layout](../yen-vt/Sources/YenVT/GlyphLayout.swift) stores glyphs and backgrounds relative to each row.
+Look up a moved row by identity and check its selection before reuse.
+When a scroll refreshes all revisions, compare exact UTF-8 bytes and cell styles before reusing the layout.
+A full refresh still redraws every row.
+Draw each damaged band in order, starting with backgrounds, then the block cursor, then text, then other cursor shapes.
+Clip neighboring ink to the band.
+The [cursor](../yen-vt/Sources/YenVT/CursorPaint.swift) spans both cells of a wide character even when it starts on the trailing cell.
+The default stroke is one physical pixel.
+The bar sits just before the cell boundary, clamped to the bitmap at the left edge.
 Use the last successful presentation for the same texture and page, and discard both after a failed command.
 The isolated pass rejects frames with images, marked text, unsupported decorations or a render hold.
 A tile's signed offsets locate its ink relative to the cell's top left in physical pixels.
