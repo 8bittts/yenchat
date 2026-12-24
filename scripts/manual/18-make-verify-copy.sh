@@ -75,7 +75,6 @@ check_destination_idle() {
         fi
     done
 }
-check_destination_idle
 
 # The release entitlements are the host's tracked file. A local build is
 # signed ad hoc with another configuration's, so never read them from the binary.
@@ -85,6 +84,7 @@ ENTITLEMENTS="$YEN_HOST_ENTITLEMENTS"
 	exit 1
 }
 
+check_destination_idle
 /bin/mkdir -p "$DEST_DIR"
 lock="$DEST_DIR/.verify-copy.lock"
 if ! /usr/bin/shlock -p "$$" -f "$lock"; then
