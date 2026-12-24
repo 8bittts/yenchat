@@ -552,11 +552,12 @@ async function paneStyle(notes: Notes, copy: Copy): Promise<void> {
 	const end = (columns ?? 0) - 3;
 	const cells = [at(1, 1), at(1, end), at(rows ?? 0, 1), at(rows ?? 0, end)];
 	// The shell holds the labels until the picture is read, however slow the Mac is.
+	// Their color is a fixed one, because a theme sets its own cyan.
 	const drawn = join(copy.home, "out/corners-drawn");
 	const seen = join(copy.home, "out/corners-seen");
 	copy.type(
 		right,
-		`printf '\\033[2J\\033[?25l\\033[30;46m${cells.join("")}\\033[0m'; : > ${drawn}; until [ -e ${seen} ]; do sleep 0.2; done`,
+		`printf '\\033[2J\\033[?25l\\033[30;48;2;0;255;255m${cells.join("")}\\033[0m'; : > ${drawn}; until [ -e ${seen} ]; do sleep 0.2; done`,
 	);
 	await waitFor(() => existsSync(drawn), 10000, 150);
 	const look = () =>
@@ -703,10 +704,12 @@ async function borders(notes: Notes, copy: Copy): Promise<void> {
 
 	// Last, because a click is the one step here that no earlier run has proved.
 	const out = join(copy.home, "out/click");
+	const hears = join(copy.home, "out/click-heard");
 	copy.type(
 		right,
-		`printf '\\033[?1000h\\033[?1006h'; IFS= read -rs -d M x; printf '\\033[?1000l'; print -r -- "\${x#*<}" > ${out}`,
+		`printf '\\033[?1000h\\033[?1006h'; : > ${hears}; IFS= read -rs -d M x; printf '\\033[?1000l'; print -r -- "\${x#*<}" > ${out}`,
 	);
+	await waitFor(() => existsSync(hears), 10000, 150);
 	await pause(600);
 	const pane = copy.terminals().at(-1)?.frame;
 	if (!pane) throw new Error("no pane");
