@@ -55,6 +55,7 @@ class TerminalRestorableState: TerminalRestorable {
     let remotePanes: RemotePanes.SavedIdentities?
     /// The part of the frame macOS restores that is room for the docked sidebar.
     let dockedSidebarExpansion: DockedSidebarWindowExpansion?
+    var isSelectedTab: Bool? { nil }
 
     enum CodingKeys: String, CodingKey {
         case focusedSurface
@@ -210,6 +211,8 @@ class TerminalWindowRestoration: NSObject, NSWindowRestoration {
         // to minimise any visible frame changes.
         c.toggleFullscreen(mode: mode)
     }
+
+    static func willRestore(_ window: NSWindow, isSelectedTab: Bool) {}
 
     /// This restores the focus state of the surfaceview within the given window. When restoring,
     /// the view isn't immediately attached to the window since we have to wait for SwiftUI to

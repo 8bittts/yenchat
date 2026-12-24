@@ -22,6 +22,7 @@ private struct SavedValue: TerminalRestorable, Equatable {
 struct TerminalRestorableVersionTests {
     // Closing a live window in a test can restart the test host.
     private static var retainedController: TerminalController?
+    private static var retainedTabs: [TerminalController] = []
 
     /// State saved without a version reads as version 0.
     @Test(arguments: [(0, false), (1, true), (4, true), (5, true), (6, false)])
@@ -65,6 +66,94 @@ struct TerminalRestorableVersionTests {
         #expect(restored.splitPaneLabels == [pane.id.uuidString: "Scratch"])
         #expect(restored.titleOverride == "Build Logs")
         #expect(restored.dockedSidebarExpansion == room)
+    }
+
+    @Test func theWindowSavesWhichOfItsTabsIsSelected() throws {
+        let tabs = try makeTabs(3)
+        let group = try #require(tabs[0].window?.tabGroup)
+
+        for selected in tabs {
+            group.selectedWindow = selected.window
+            for tab in tabs {
+                let saved = try savedAndReadWithoutPanes(TerminalRestorableState(from: tab))
+                #expect(saved.isSelectedTab == (tab === selected))
+            }
+        }
+    }
+
+    /// The save that a crash or a forced quit leaves behind is the last one macOS asked for.
+    @Test func anotherSelectedTabSavesBothTabsAgain() throws {
+        let tabs = try makeTabs(2)
+        let windows = tabs.compactMap(\.window)
+        let group = try #require(windows[0].tabGroup)
+        group.selectedWindow = windows[0]
+
+        let saved = try windowsToSaveAgain { group.selectedWindow = windows[1] }
+
+        #expect(windows.allSatisfy { saved.contains(ObjectIdentifier($0)) })
+    }
+
+    /// macOS puts the tabs of a window behind another one back with the first tab selected.
+    @Test(arguments: [0, 1, 2])
+    func theSavedTabIsSelectedOnceEveryWindowIsBack(saved: Int) throws {
+        let tabs = try makeTabs(3)
+        let windows = tabs.compactMap(\.window)
+        let group = try #require(windows[0].tabGroup)
+        group.selectedWindow = windows[0]
+
+        for (index, window) in windows.enumerated() {
+            TerminalWindowRestoration.willRestore(window, isSelectedTab: index == saved)
+        }
+        #expect(group.selectedWindow === windows[0])
+        NotificationCenter.default.post(name: NSApplication.didFinishRestoringWindowsNotification, object: NSApp)
+        #expect(group.selectedWindow === windows[saved])
+    }
+
+    /// `open -a YEN <folder>` can add a tab to a window that macOS is still putting back.
+    @Test func aTabThatOpensDuringTheRestoreStaysSelected() throws {
+        let tabs = try makeTabs(3)
+        let windows = tabs.compactMap(\.window)
+        let group = try #require(windows[0].tabGroup)
+
+        TerminalWindowRestoration.willRestore(windows[0], isSelectedTab: false)
+        TerminalWindowRestoration.willRestore(windows[1], isSelectedTab: true)
+        group.selectedWindow = windows[2]
+        NotificationCenter.default.post(name: NSApplication.didFinishRestoringWindowsNotification, object: NSApp)
+
+        #expect(group.selectedWindow === windows[2])
+    }
+
+    private func makeTabs(_ count: Int) throws -> [TerminalController] {
+        let app = try #require(NSApp.delegate as? AppDelegate)
+        var config = YEN.SurfaceConfiguration()
+        config.command = "/bin/sleep 600"
+        let tabs = (0 ..< count).map { _ in TerminalController(app.yen, withBaseConfig: config) }
+        Self.retainedTabs += tabs
+        let windows = tabs.compactMap(\.window)
+        try #require(windows.count == count)
+        for window in windows.dropFirst() { windows[0].addTabbedWindow(window, ordered: .above) }
+        try #require(windows[0].tabGroup?.windows.count == count)
+        return tabs
+    }
+
+    private func windowsToSaveAgain(during change: () -> Void) throws -> Set<ObjectIdentifier> {
+        let selector = #selector(NSResponder.invalidateRestorableState)
+        let method = try #require(class_getInstanceMethod(NSWindow.self, selector))
+        let original = method_getImplementation(method)
+        typealias Invalidate = @convention(c) (AnyObject, Selector) -> Void
+        var windows: Set<ObjectIdentifier> = []
+        let record: @convention(block) (AnyObject) -> Void = { responder in
+            windows.insert(ObjectIdentifier(responder))
+            unsafeBitCast(original, to: Invalidate.self)(responder, selector)
+        }
+        let replacement = imp_implementationWithBlock(record)
+        method_setImplementation(method, replacement)
+        defer {
+            method_setImplementation(method, original)
+            imp_removeBlock(replacement)
+        }
+        change()
+        return windows
     }
 
     /// Reading a pane tree starts every pane in it with the login shell, and with persistent
