@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Now.** The three remaining hands-on checks of phase 1, and the renderer and key-to-screen tool of phase 2.
+1. **Now.** The last hands-on check of phase 1, and the renderer and key-to-screen tool of phase 2.
 2. **Phases 1 to 9.** Phases 1 to 3 run one after the other, because they hold the largest unknown. Phases 4, 5 and 6 can then run side by side.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
@@ -81,8 +81,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 #### Phases
 
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
-  Three checks are left, each in the signed verify copy: a global shortcut pressed while another app is in front, a clipboard question answered with Allow, and a pane moved between 2 displays.
-  They do not hold phase 2.
+  One check is left, in the signed verify copy: a pane moved between 2 displays.
+  It does not hold phase 2.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
   Check the [row redraw rules](16-rebuild.md#terminal-backend) against a full redraw after skipped frames, scrolling, cursor movement, selection and display changes.
   Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay and record stock Ghostty and the current engine.
