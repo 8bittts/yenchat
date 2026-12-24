@@ -19,6 +19,7 @@ struct GlyphUpload {
 
 /// One font and scale per page. Only the render thread owns the page and its textures.
 final class GlyphPage {
+    struct Full: Error {}
     private struct Key: Hashable {
         // Swift String equality folds canonically equivalent scalar sequences.
         let utf8: [UInt8]
@@ -44,7 +45,7 @@ final class GlyphPage {
                     return GlyphTile(x: left, y: top, width: w, height: h, dx: Int(rect.minX),
                                      dy: Int(rect.minY), intrinsicColor: colored)
                 }
-                guard side < limit else { throw VTError.host("Glyph page full") }
+                guard side < limit else { throw Full() }
                 side = min(limit, side * 2)
             }
         }
@@ -144,8 +145,8 @@ final class MetalGlyphAtlas {
     private(set) var masks: any MTLTexture
     private(set) var colors: any MTLTexture
 
-    init(device: any MTLDevice, font: FontSpec, scale: Int, side: Int = 1024) throws {
-        let page = try GlyphPage(font: font, scale: scale, side: side, maximum: 4096)
+    init(device: any MTLDevice, font: FontSpec, scale: Int, side: Int = 1024, maximum: Int = 4096) throws {
+        let page = try GlyphPage(font: font, scale: scale, side: side, maximum: maximum)
         self.page = page
         masks = try Self.texture(device, .r8Unorm, page.maskSide)
         colors = try Self.texture(device, .rgba8Unorm, page.colorSide)

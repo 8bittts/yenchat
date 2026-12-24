@@ -53,14 +53,19 @@ struct CursorStyleTests {
         #expect(pixels.count == frame.cellWidth * frame.cellHeight)
     }
 
-    @Test func barCursorIsAThinLeftEdge() throws {
+    @Test func barCursorCoversOnePixelBeforeTheCell() throws {
         let pane = try cursorPane()
         defer { pane.close() }
-        let (frame, pixels) = try cursorInk(pane, "\(esc)[6 q")
-        #expect(frame.cursor?.style == GHOSTTY_CURSOR_STYLE_BAR.rawValue)
-        #expect(!pixels.isEmpty)
-        #expect(pixels.allSatisfy { $0.x < frame.cellWidth / 3 })
-        #expect(Set(pixels.map(\.y)).count == frame.cellHeight)
+        pane.writeOutput("\(esc)[2J\(esc)[6 q")
+        let frame = try pane.capture()
+        let cursor = try #require(frame.cursor)
+        #expect(cursor.style == GHOSTTY_CURSOR_STYLE_BAR.rawValue)
+        let image = try pane.draw(frame)
+        let x = cursor.x * frame.cellWidth - 1
+        for y in 0..<frame.cellHeight {
+            let columns = (0..<image.width).filter { image.pixel(x: $0, y: y) != frame.background }
+            #expect(columns == [x])
+        }
     }
 
     @Test func underlineCursorIsAThinBottomEdge() throws {

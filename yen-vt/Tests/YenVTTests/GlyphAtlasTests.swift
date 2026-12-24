@@ -38,7 +38,7 @@ struct GlyphAtlasTests {
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
             do {
                 placed[String(letter)] = try page.tile(String(letter), flags: 0)
-            } catch VTError.host("Glyph page full") {
+            } catch is GlyphPage.Full {
                 filled = true
                 break
             }
