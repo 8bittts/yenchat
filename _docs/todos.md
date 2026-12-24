@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Now.** The [faults on either backend](#faults-on-either-backend), phase 1 and the key-to-screen tool.
+1. **Now.** Phase 1 and the key-to-screen tool.
 2. **Phases 1 to 9.** Phases 1 to 3 run one after the other, because they hold the largest unknown. Phases 4, 5 and 6 can then run side by side.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
@@ -146,12 +146,6 @@ No passed row keeps its evidence, because each record names an earlier build.
 
 Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
 For 23 of the 27 families the current app or its printed list is the reference.
-
-#### Faults on either backend
-
-- [ ] Restore the selected tab when an AppleScript inside a pane quits YEN.
-  A quit from the menu and one from outside YEN bring the selected tab back, and no session is lost.
-  Reproduce it in a signed verify copy, compare the selection before the split closes, right after and after the restart, and fix the first divergence.
 
 #### 2.000 trim
 

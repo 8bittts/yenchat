@@ -479,6 +479,7 @@ Hold Shift to select inside TUIs that capture the mouse.
 File URLs paste as paths, and image-only clipboards become private temp files under a pruned YEN-owned root; remapped non-paste bindings are never taken.
 
 **Restoration.** YEN's engine default is `window-save-state = always`, so every launch restores windows, tabs, splits and positions, not only after a crash.
+macOS saves the group and the place of each tab but not the selected one, so YEN saves it with each window and selects it once every window is back.
 Settings does not write the key, so `never` in the user's config stays; kept sessions then come back in new windows on the first sweep ([01-architecture.md](01-architecture.md#persistent-sessions)).
 
 **Cursor and config reload.** A config reload always reapplies the configured cursor style, and a successful reload shows a toast.

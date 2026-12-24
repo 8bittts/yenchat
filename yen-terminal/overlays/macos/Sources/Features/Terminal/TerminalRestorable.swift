@@ -1,4 +1,5 @@
 import Cocoa
+import Combine
 
 protocol TerminalRestorable: Codable {
     static var selfKey: String { get }
@@ -55,7 +56,8 @@ class TerminalRestorableState: TerminalRestorable {
     let remotePanes: RemotePanes.SavedIdentities?
     /// The part of the frame macOS restores that is room for the docked sidebar.
     let dockedSidebarExpansion: DockedSidebarWindowExpansion?
-    var isSelectedTab: Bool? { nil }
+    /// macOS saves the group and the place of a tab, but not which one is selected.
+    let isSelectedTab: Bool?
 
     enum CodingKeys: String, CodingKey {
         case focusedSurface
@@ -66,6 +68,7 @@ class TerminalRestorableState: TerminalRestorable {
         case splitPaneLabels
         case remotePanes
         case dockedSidebarExpansion
+        case isSelectedTab
     }
 
     init(from controller: TerminalController) {
@@ -78,6 +81,9 @@ class TerminalRestorableState: TerminalRestorable {
         self.splitPaneLabels = labels.isEmpty ? nil : labels
         self.remotePanes = RemotePanes.snapshot(for: controller.surfaceTree).map(RemotePanes.SavedIdentities.init)
         self.dockedSidebarExpansion = controller.terminalViewContainer?.dockedSidebarWindowExpansion
+        self.isSelectedTab = controller.window.flatMap { window in
+            window.tabGroup.map { $0.selectedWindow === window }
+        }
     }
 
     required init(copy other: TerminalRestorableState) {
@@ -89,6 +95,7 @@ class TerminalRestorableState: TerminalRestorable {
         self.splitPaneLabels = other.splitPaneLabels
         self.remotePanes = other.remotePanes
         self.dockedSidebarExpansion = other.dockedSidebarExpansion
+        self.isSelectedTab = other.isSelectedTab
     }
 
     required init(from decoder: Decoder) throws {
@@ -107,6 +114,7 @@ class TerminalRestorableState: TerminalRestorable {
         self.splitPaneLabels = try container.decodeIfPresent([String: String].self, forKey: .splitPaneLabels)
         self.dockedSidebarExpansion = try container.decodeIfPresent(
             DockedSidebarWindowExpansion.self, forKey: .dockedSidebarExpansion)
+        self.isSelectedTab = try container.decodeIfPresent(Bool.self, forKey: .isSelectedTab)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -119,6 +127,7 @@ class TerminalRestorableState: TerminalRestorable {
         try container.encodeIfPresent(splitPaneLabels, forKey: .splitPaneLabels)
         try container.encodeIfPresent(remotePanes, forKey: .remotePanes)
         try container.encodeIfPresent(dockedSidebarExpansion, forKey: .dockedSidebarExpansion)
+        try container.encodeIfPresent(isSelectedTab, forKey: .isSelectedTab)
     }
 }
 
@@ -202,6 +211,7 @@ class TerminalWindowRestoration: NSObject, NSWindowRestoration {
             }
         }
 
+        willRestore(window, isSelectedTab: state.isSelectedTab == true)
         completionHandler(window, nil)
         guard let mode = state.effectiveFullscreenMode, mode != .native else {
             // We let AppKit handle native fullscreen
@@ -212,7 +222,28 @@ class TerminalWindowRestoration: NSObject, NSWindowRestoration {
         c.toggleFullscreen(mode: mode)
     }
 
-    static func willRestore(_ window: NSWindow, isSelectedTab: Bool) {}
+    private static var restoredTabs: [(window: NSWindow, isSelected: Bool)] = []
+    private static var restoreEnd: AnyCancellable?
+
+    /// Selects the saved tab when macOS has put every window and its tabs back.
+    static func willRestore(_ window: NSWindow, isSelectedTab: Bool) {
+        restoredTabs.append((window, isSelectedTab))
+        guard restoreEnd == nil else { return }
+        restoreEnd = NotificationCenter.default
+            .publisher(for: NSApplication.didFinishRestoringWindowsNotification)
+            .sink { _ in selectSavedTabs() }
+    }
+
+    private static func selectSavedTabs() {
+        for tab in restoredTabs where tab.isSelected {
+            // A tab that was opened during the restore stays in front.
+            guard let group = tab.window.tabGroup,
+                  restoredTabs.contains(where: { $0.window === group.selectedWindow }) else { continue }
+            group.selectedWindow = tab.window
+        }
+        restoredTabs = []
+        restoreEnd = nil
+    }
 
     /// This restores the focus state of the surfaceview within the given window. When restoring,
     /// the view isn't immediately attached to the window since we have to wait for SwiftUI to

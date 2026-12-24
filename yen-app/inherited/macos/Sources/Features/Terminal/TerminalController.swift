@@ -41,6 +41,9 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     /// re-showing a tab/window that was already closed.
     private var pendingInitialPresentation: DispatchWorkItem?
 
+    /// macOS saves a window again only on request, and a change of tab concerns the old and the new one.
+    private var selectedTabObservation: NSKeyValueObservation?
+
     /// This is set to false by init if the window managed by this controller should not be restorable.
     /// For example, terminals executing custom scripts are not restorable.
     private var restorable: Bool = true
@@ -1148,6 +1151,9 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         let config = yen.config
 
         syncRestoration(config)
+        selectedTabObservation = window.observe(\.tabGroup?.selectedWindow) { window, _ in
+            MainActor.assumeIsolated { window.invalidateRestorableState() }
+        }
 
         // If we have only a single surface (no splits) and there is a default size then
         // we should resize to that default size.

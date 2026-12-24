@@ -17,10 +17,14 @@
 -            "TerminalTabsTitlebarVentura"
 -#endif
 +        case .tabs: "TerminalTabsTitlebarTahoe"
-@@ -58 +48 @@
+@@ -53,0 +44,3 @@
++    /// macOS saves a window again only on request, and a change of tab concerns the old and the new one.
++    private var selectedTabObservation: NSKeyValueObservation?
++
+@@ -58 +51 @@
 -    /// The configuration derived from the Ghostty config so we don't need to rely on references.
 +    /// The configuration derived from the YEN config so we don't need to rely on references.
-@@ -61,6 +51,3 @@
+@@ -61,6 +54,3 @@
 -    /// The notification cancellable for focused surface property changes.
 -    private var surfaceAppearanceCancellables: Set<AnyCancellable> = []
 -
@@ -30,52 +34,52 @@
 +    init(_ yen: YEN.App,
 +         withBaseConfig base: YEN.SurfaceConfiguration? = nil,
 +         withSurfaceTree tree: SplitTree<YEN.SurfaceView>? = nil,
-@@ -77 +64 @@
+@@ -77 +67 @@
 -        self.derivedConfig = DerivedConfig(ghostty.config)
 +        self.derivedConfig = DerivedConfig(yen.config)
-@@ -79 +66 @@
+@@ -79 +69 @@
 -        super.init(ghostty, baseConfig: base, surfaceTree: tree)
 +        super.init(yen, baseConfig: base, surfaceTree: tree)
-@@ -86 +73 @@
+@@ -86 +76 @@
 -            name: Ghostty.Notification.ghosttyToggleFullscreen,
 +            name: YEN.Notification.yenToggleFullscreen,
-@@ -91 +78 @@
+@@ -91 +81 @@
 -            name: .ghosttyMoveTab,
 +            name: .yenMoveTab,
-@@ -96 +83 @@
+@@ -96 +86 @@
 -            name: Ghostty.Notification.ghosttyGotoTab,
 +            name: YEN.Notification.yenGotoTab,
-@@ -101 +88 @@
+@@ -101 +91 @@
 -            name: .ghosttyCloseTab,
 +            name: .yenCloseTab,
-@@ -106 +93 @@
+@@ -106 +96 @@
 -            name: .ghosttyCloseOtherTabs,
 +            name: .yenCloseOtherTabs,
-@@ -111 +98 @@
+@@ -111 +101 @@
 -            name: .ghosttyCloseTabsOnTheRight,
 +            name: .yenCloseTabsOnTheRight,
-@@ -116 +103 @@
+@@ -116 +106 @@
 -            name: .ghosttyResetWindowSize,
 +            name: .yenResetWindowSize,
-@@ -121,2 +108,2 @@
+@@ -121,2 +111,2 @@
 -            selector: #selector(ghosttyConfigDidChange(_:)),
 -            name: .ghosttyConfigDidChange,
 +            selector: #selector(yenConfigDidChange(_:)),
 +            name: .yenConfigDidChange,
-@@ -133 +120 @@
+@@ -133 +123 @@
 -            name: .ghosttyCloseWindow,
 +            name: .yenCloseWindow,
-@@ -171 +158 @@
+@@ -171 +161 @@
 -    override func surfaceTreeDidChange(from: SplitTree<Ghostty.SurfaceView>, to: SplitTree<Ghostty.SurfaceView>) {
 +    override func surfaceTreeDidChange(from: SplitTree<YEN.SurfaceView>, to: SplitTree<YEN.SurfaceView>) {
-@@ -190,3 +177,3 @@
+@@ -190,3 +180,3 @@
 -        _ newTree: SplitTree<Ghostty.SurfaceView>,
 -        moveFocusTo newView: Ghostty.SurfaceView? = nil,
 -        moveFocusFrom oldView: Ghostty.SurfaceView? = nil,
 +        _ newTree: SplitTree<YEN.SurfaceView>,
 +        moveFocusTo newView: YEN.SurfaceView? = nil,
 +        moveFocusFrom oldView: YEN.SurfaceView? = nil,
-@@ -218,4 +205,4 @@
+@@ -218,4 +208,4 @@
 -    // Keep track of the last point that our window was launched at so that new
 -    // windows "cascade" over each other and don't just launch directly on top
 -    // of each other.
@@ -84,7 +88,7 @@
 +    /// window is now, past any window that already stands there.
 +    private static func applyCascade(to window: NSWindow, from parent: NSWindow?, hasFixedPos: Bool) {
 +        guard !hasFixedPos, let parent, parent !== window, parent.isVisible else { return }
-@@ -223,9 +210,10 @@
+@@ -223,9 +213,10 @@
 -    private static func applyCascade(to window: NSWindow, hasFixedPos: Bool) {
 -        if hasFixedPos { return }
 -
@@ -104,15 +108,15 @@
 +                return other.frame.minX == window.frame.minX && other.frame.maxY == window.frame.maxY
 +            }
 +            if !taken { return }
-@@ -250,2 +238,2 @@
+@@ -250,2 +241,2 @@
 -        _ ghostty: Ghostty.App,
 -        withBaseConfig baseConfig: Ghostty.SurfaceConfiguration? = nil,
 +        _ yen: YEN.App,
 +        withBaseConfig baseConfig: YEN.SurfaceConfiguration? = nil,
-@@ -254 +242 @@
+@@ -254 +245 @@
 -        let c = TerminalController.init(ghostty, withBaseConfig: baseConfig)
 +        let c = TerminalController.init(yen, withBaseConfig: baseConfig)
-@@ -263 +251,10 @@
+@@ -263 +254,10 @@
 -        if let parent, parent.styleMask.contains(.fullScreen) {
 +        // Full screen fills the display the window is on, so go to the parent's first.
 +        func goFullscreen(mode: FullscreenMode) {
@@ -124,94 +128,94 @@
 +        }
 +
 +        if let parent, parent.yenIsEffectivelyFullscreen {
-@@ -269,2 +266,2 @@
+@@ -269,2 +269,2 @@
 -            c.toggleFullscreen(mode: .native)
 -        } else if let fullscreenMode = ghostty.config.windowFullscreen {
 +            goFullscreen(mode: .native)
 +        } else if let fullscreenMode = yen.config.windowFullscreen {
-@@ -275 +272 @@
+@@ -275 +275 @@
 -                c.toggleFullscreen(mode: .native)
 +                goFullscreen(mode: .native)
-@@ -281 +278 @@
+@@ -281 +281 @@
 -                    c.toggleFullscreen(mode: fullscreenMode)
 +                    goFullscreen(mode: fullscreenMode)
-@@ -292 +289 @@
+@@ -292 +292 @@
 -            // - Creating a window via `New Ghostty Window Here` service.
 +            // - Creating a window via `New YEN Window Here` service.
-@@ -297 +294 @@
+@@ -297 +297 @@
 -                if !window.styleMask.contains(.fullScreen) {
 +                if !window.yenIsEffectivelyFullscreen {
-@@ -299 +296 @@
+@@ -299 +299 @@
 -                    // We're dispatching this async because otherwise the lastCascadePoint doesn't
 +                    // We're dispatching this async because otherwise the cascade doesn't
-@@ -303 +300 @@
+@@ -303 +303 @@
 -                        Self.applyCascade(to: window, hasFixedPos: hasFixedPos)
 +                        Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)
-@@ -327 +324 @@
+@@ -327 +327 @@
 -                    withTarget: ghostty,
 +                    withTarget: yen,
-@@ -329 +326 @@
+@@ -329 +329 @@
 -                ) { ghostty in
 +                ) { yen in
-@@ -331 +328 @@
+@@ -331 +331 @@
 -                        ghostty,
 +                        yen,
-@@ -344 +341 @@
+@@ -344 +344 @@
 -    ///   - ghostty: The Ghostty app instance.
 +    ///   - yen: The YEN app instance.
-@@ -347 +344 @@
+@@ -347 +347 @@
 -    ///               If nil, the window will cascade from the last cascade point.
 +    ///               If nil, the window will cascade from the preferred parent.
-@@ -349,2 +346,2 @@
+@@ -349,2 +349,2 @@
 -        _ ghostty: Ghostty.App,
 -        tree: SplitTree<Ghostty.SurfaceView>,
 +        _ yen: YEN.App,
 +        tree: SplitTree<YEN.SurfaceView>,
-@@ -357,0 +355 @@
+@@ -357,0 +358 @@
 +        let parent = preferredParent?.window
-@@ -359 +357 @@
+@@ -359 +360 @@
 -        let c = TerminalController.init(ghostty, withSurfaceTree: tree)
 +        let c = TerminalController.init(yen, withSurfaceTree: tree)
-@@ -369,0 +368,2 @@
+@@ -369,0 +371,2 @@
 +                let target = position.flatMap { NSScreen.at($0) }
 +
-@@ -371,0 +372,2 @@
+@@ -371,0 +375,2 @@
 +                    // The size of a pane has no room for the docked sidebar.
 +                    c.terminalViewContainer?.dockedSidebarWindowExpansion = nil
-@@ -373 +375 @@
+@@ -373 +378 @@
 -                    window.constrainToScreen()
 +                    window.constrainToScreen(target)
-@@ -376 +378 @@
+@@ -376 +381 @@
 -                if !window.styleMask.contains(.fullScreen) {
 +                if !window.yenIsEffectivelyFullscreen {
-@@ -379 +381 @@
+@@ -379 +384 @@
 -                        window.constrainToScreen()
 +                        window.constrainToScreen(target)
-@@ -382 +384 @@
+@@ -382 +387 @@
 -                        Self.applyCascade(to: window, hasFixedPos: hasFixedPos)
 +                        Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)
-@@ -404 +406 @@
+@@ -404 +409 @@
 -                    withTarget: ghostty,
 +                    withTarget: yen,
-@@ -406 +408 @@
+@@ -406 +411 @@
 -                ) { ghostty in
 +                ) { yen in
-@@ -408 +410 @@
+@@ -408 +413 @@
 -                        ghostty,
 +                        yen,
-@@ -420 +422 @@
+@@ -420 +425 @@
 -        _ ghostty: Ghostty.App,
 +        _ yen: YEN.App,
-@@ -422 +424 @@
+@@ -422 +427 @@
 -        withBaseConfig baseConfig: Ghostty.SurfaceConfiguration? = nil
 +        withBaseConfig baseConfig: YEN.SurfaceConfiguration? = nil
-@@ -428 +430 @@
+@@ -428 +433 @@
 -            return newWindow(ghostty, withBaseConfig: baseConfig, withParent: parent)
 +            return newWindow(yen, withBaseConfig: baseConfig, withParent: parent)
-@@ -432 +434 @@
+@@ -432 +437 @@
 -        // See: https://github.com/mitchellh/ghostty/issues/392
 +        // See: https://github.com/mitchellh/yen/issues/392
-@@ -435,6 +437 @@
+@@ -435,6 +440 @@
 -            let alert = NSAlert()
 -            alert.messageText = "Cannot Create New Tab"
 -            alert.informativeText = "New tabs are unsupported while in non-native fullscreen. Exit fullscreen and try again."
@@ -219,106 +223,106 @@
 -            alert.alertStyle = .warning
 -            alert.beginSheetModal(for: parent)
 +            NewTabRefusal.fullScreen.post(in: parent)
-@@ -445 +442 @@
+@@ -445 +445 @@
 -        let controller = TerminalController.init(ghostty, withBaseConfig: baseConfig)
 +        let controller = TerminalController.init(yen, withBaseConfig: baseConfig)
-@@ -469 +466 @@
+@@ -469 +469 @@
 -            switch ghostty.config.windowNewTabPosition {
 +            switch yen.config.windowNewTabPosition {
-@@ -502 +499 @@
+@@ -502 +502 @@
 -        // We're dispatching this async because otherwise the lastCascadePoint doesn't
 +        // We're dispatching this async because otherwise the cascade doesn't
-@@ -507 +504 @@
+@@ -507 +507 @@
 -            if !window.styleMask.contains(.fullScreen) &&
 +            if !window.yenIsEffectivelyFullscreen &&
-@@ -510 +507 @@
+@@ -510 +510 @@
 -                Self.applyCascade(to: window, hasFixedPos: hasFixedPos)
 +                Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)
-@@ -540 +537 @@
+@@ -540 +540 @@
 -                    withTarget: ghostty,
 +                    withTarget: yen,
-@@ -542 +539 @@
+@@ -542 +542 @@
 -                ) { ghostty in
 +                ) { yen in
-@@ -544 +541 @@
+@@ -544 +544 @@
 -                        ghostty,
 +                        yen,
-@@ -556 +553 @@
+@@ -556 +556 @@
 -    @objc private func ghosttyConfigDidChange(_ notification: Notification) {
 +    @objc private func yenConfigDidChange(_ notification: Notification) {
-@@ -559,2 +556,2 @@
+@@ -559,2 +559,2 @@
 -            Notification.Name.GhosttyConfigChangeKey
 -        ] as? Ghostty.Config else { return }
 +            Notification.Name.YENConfigChangeKey
 +        ] as? YEN.Config else { return }
-@@ -578 +575 @@
+@@ -578 +578 @@
 -        /// ``Ghostty/Ghostty/SurfaceView/derivedConfig`` then
 +        /// ``YEN/YEN/SurfaceView/derivedConfig`` then
-@@ -583 +580 @@
+@@ -583 +583 @@
 -    private func syncRestoration(_ config: Ghostty.Config) {
 +    private func syncRestoration(_ config: YEN.Config) {
-@@ -609 +606 @@
+@@ -609 +609 @@
 -                if let equiv = ghostty.config.keyboardShortcut(for: "goto_tab:\(tab)") {
 +                if let equiv = yen.config.keyboardShortcut(for: "goto_tab:\(tab)") {
-@@ -652 +649 @@
+@@ -652 +652 @@
 -    private func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
 +    private func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
-@@ -668 +665 @@
+@@ -668 +668 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: window.preferredBackgroundColor)
 +        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: window.preferredBackgroundColor)
-@@ -685 +682 @@
+@@ -685 +685 @@
 -        safeOrigin.x = min(max(safeOrigin.x, vf.minX), vf.maxX - frame.width)
 +        safeOrigin.x = max(min(safeOrigin.x, vf.maxX - frame.width), vf.minX)
-@@ -696 +693 @@
+@@ -696 +696 @@
 -        _ node: SplitTree<Ghostty.SurfaceView>.Node,
 +        _ node: SplitTree<YEN.SurfaceView>.Node,
-@@ -738 +735 @@
+@@ -738 +738 @@
 -                withTarget: ghostty,
 +                withTarget: yen,
-@@ -740,2 +737,2 @@
+@@ -740,2 +740,2 @@
 -            ) { ghostty in
 -                let newController = TerminalController(ghostty, with: undoState)
 +            ) { yen in
 +                let newController = TerminalController(yen, with: undoState)
-@@ -764 +761 @@
+@@ -764 +764 @@
 -        guard ghostty.config.windowCloseTabFocus == .left,
 +        guard yen.config.windowCloseTabFocus == .left,
-@@ -809,0 +807,2 @@
+@@ -809,0 +810,2 @@
 +                // Each tab shows itself on the next turn and takes the front, so
 +                // wait for the turn after that.
-@@ -811 +810,3 @@
+@@ -811 +813,3 @@
 -                    target.window?.makeKeyAndOrderFront(nil)
 +                    DispatchQueue.main.async {
 +                        target.window?.makeKeyAndOrderFront(nil)
 +                    }
-@@ -850,0 +852,2 @@
+@@ -850,0 +855,2 @@
 +                // Each tab shows itself on the next turn and takes the front, so
 +                // wait for the turn after that.
-@@ -852 +855,3 @@
+@@ -852 +858,3 @@
 -                    target.window?.makeKeyAndOrderFront(nil)
 +                    DispatchQueue.main.async {
 +                        target.window?.makeKeyAndOrderFront(nil)
 +                    }
-@@ -905,2 +910,2 @@
+@@ -905,2 +913,2 @@
 -                    withTarget: ghostty,
 -                    expiresAfter: undoExpiration) { ghostty in
 +                    withTarget: yen,
 +                    expiresAfter: undoExpiration) { yen in
-@@ -908 +913 @@
+@@ -908 +916 @@
 -                        let newController = TerminalController(ghostty, with: undoState)
 +                        let newController = TerminalController(yen, with: undoState)
-@@ -961 +966 @@
+@@ -961 +969 @@
 -            withTarget: ghostty,
 +            withTarget: yen,
-@@ -963 +968 @@
+@@ -963 +971 @@
 -        ) { ghostty in
 +        ) { yen in
-@@ -966 +971 @@
+@@ -966 +974 @@
 -                TerminalController(ghostty, with: undoState)
 +                TerminalController(yen, with: undoState)
-@@ -969 +973,0 @@
+@@ -969 +976,0 @@
 -            // The first controller becomes the parent window for all tabs.
-@@ -974,6 +978,8 @@
+@@ -974,6 +981,8 @@
 -            // Add all subsequent controllers as tabs to the first window
 -            for controller in controllers.dropFirst() {
 -                controller.showWindow(nil)
@@ -333,9 +337,9 @@
 +                    if let window = previous.window, let newWindow = controller.window {
 +                        window.addTabbedWindowSafely(newWindow, ordered: .above)
 +                    }
-@@ -981 +986,0 @@
+@@ -981 +989,0 @@
 -            }
-@@ -983,6 +988,7 @@
+@@ -983,6 +991,7 @@
 -            // Make the appropriate window key. If we had a key window, restore it.
 -            // Otherwise, make the last window key.
 -            if let keyWindowIndex, keyWindowIndex < controllers.count {
@@ -349,20 +353,20 @@
 +                } else {
 +                    controllers.last?.window?.makeKeyAndOrderFront(nil)
 +                }
-@@ -1044 +1050,2 @@
+@@ -1044 +1053,2 @@
 -        let surfaceTree: SplitTree<Ghostty.SurfaceView>
 +        let dockedSidebarExpansion: DockedSidebarWindowExpansion?
 +        let surfaceTree: SplitTree<YEN.SurfaceView>
-@@ -1048,0 +1056 @@
+@@ -1048,0 +1059 @@
 +        let titleOverride: String?
-@@ -1051,2 +1059,4 @@
+@@ -1051,2 +1062,4 @@
 -    convenience init(_ ghostty: Ghostty.App, with undoState: UndoState) {
 -        self.init(ghostty, withSurfaceTree: undoState.surfaceTree)
 +    convenience init(_ yen: YEN.App, with undoState: UndoState) {
 +        self.init(yen, withSurfaceTree: undoState.surfaceTree)
 +        queueUndoneWindow(undoState)
 +    }
-@@ -1054 +1064,12 @@
+@@ -1054 +1067,12 @@
 -        // Show the window and restore its frame
 +    /// Show on the next turn. This window's tabbing mode is `.preferred` until
 +    /// the turn `awakeFromNib` queued, and showing it now makes AppKit tab it
@@ -376,51 +380,55 @@
 +    /// Show a window restored by undo once AppKit will leave it as a window.
 +    private func finishUndoneWindow(_ undoState: UndoState) {
 +        titleOverride = undoState.titleOverride
-@@ -1057 +1078,4 @@
+@@ -1057 +1081,4 @@
 -            window.setFrame(undoState.frame, display: true)
 +            // A tab takes the room for the docked sidebar from the tabs it goes back to.
 +            let isTab = undoState.tabGroup?.windows.isEmpty == false
 +            terminalViewContainer?.dockedSidebarWindowExpansion = isTab ? nil : undoState.dockedSidebarExpansion
 +            window.setFrame(YENGeometryClamp.reachable(undoState.frame), display: true)
-@@ -1081 +1105 @@
+@@ -1081 +1108 @@
 -                    Ghostty.moveFocus(to: focusTarget, from: nil)
 +                    YEN.moveFocus(to: focusTarget, from: nil)
-@@ -1088 +1112 @@
+@@ -1088 +1115 @@
 -                    Ghostty.moveFocus(to: focusedSurface, from: nil)
 +                    YEN.moveFocus(to: focusedSurface, from: nil)
-@@ -1099,0 +1124 @@
+@@ -1099,0 +1127 @@
 +            dockedSidebarExpansion: terminalViewContainer?.dockedSidebarWindowExpansion,
-@@ -1104 +1129,2 @@
+@@ -1104 +1132,2 @@
 -            tabColor: (window as? TerminalWindow)?.tabColor ?? .none)
 +            tabColor: (window as? TerminalWindow)?.tabColor ?? .none,
 +            titleOverride: titleOverride)
-@@ -1119 +1145 @@
+@@ -1119 +1148 @@
 -        // I regularly audit our codebase for "ghostty.config" access because generally
 +        // I regularly audit our codebase for "yen.config" access because generally
-@@ -1122 +1148 @@
+@@ -1122 +1151 @@
 -        let config = ghostty.config
 +        let config = yen.config
-@@ -1136 +1162 @@
+@@ -1124,0 +1154,3 @@
++        selectedTabObservation = window.observe(\.tabGroup?.selectedWindow) { window, _ in
++            MainActor.assumeIsolated { window.invalidateRestorableState() }
++        }
+@@ -1136 +1168 @@
 -            TerminalView(ghostty: ghostty, viewModel: self, delegate: self)
 +            TerminalView(yen: yen, viewModel: self, delegate: self)
-@@ -1145,0 +1172 @@
+@@ -1145,0 +1178 @@
 +        PaneTabIconAccessory.install(for: self, in: window)
-@@ -1159 +1186 @@
+@@ -1159 +1192 @@
 -        // In various situations, macOS automatically tabs new windows. Ghostty handles
 +        // In various situations, macOS automatically tabs new windows. YEN handles
-@@ -1179 +1206 @@
+@@ -1179 +1212 @@
 -           !window.styleMask.contains(.fullScreen) {
 +           !window.yenIsEffectivelyFullscreen {
-@@ -1181 +1208 @@
+@@ -1181 +1214 @@
 -            // Since Ghostty manages tabbing manually this will never be more than one
 +            // Since YEN manages tabbing manually this will never be more than one
-@@ -1226,3 +1253,2 @@
+@@ -1226,3 +1259,2 @@
 -        // Trigger the ghostty core event logic for a new tab.
 -        guard let surface = self.focusedSurface?.surface else { return }
 -        ghostty.newTab(surface: surface)
 +        // Trigger the yen core event logic for a new tab.
 +        self.focusedSurface?.surfaceModel?.send(.newTab)
-@@ -1255,29 +1280,0 @@
+@@ -1255,29 +1286,0 @@
 -
 -        // If we remove a window, we reset the cascade point to the key window so that
 -        // the next window cascade's from that one.
@@ -450,26 +458,26 @@
 -            let frame = focusedWindow.frame
 -            Self.lastCascadePoint = NSPoint(x: frame.minX, y: frame.maxY)
 -        }
-@@ -1334,2 +1331 @@
+@@ -1334,2 +1337 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.newWindow(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.newWindow)
-@@ -1339,2 +1335 @@
+@@ -1339,2 +1341 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.newTab(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.newTab)
-@@ -1433 +1428 @@
+@@ -1433 +1434 @@
 -    func resizeWindow(_ surfaceView: Ghostty.SurfaceView, to size: NSSize) -> Bool {
 +    func resizeWindow(_ surfaceView: YEN.SurfaceView, to size: NSSize) -> Bool {
-@@ -1438,0 +1434 @@
+@@ -1438,0 +1440 @@
 +              !window.yenIsEffectivelyFullscreen,
-@@ -1520,3 +1516,2 @@
+@@ -1520,3 +1522,2 @@
 -    @IBAction func toggleGhosttyFullScreen(_ sender: Any?) {
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.toggleFullscreen(surface: surface)
 +    @IBAction func toggleYENFullScreen(_ sender: Any?) {
 +        focusedSurface?.surfaceModel?.send(.toggleFullscreen)
-@@ -1526,36 +1521 @@
+@@ -1526,36 +1527 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.toggleTerminalInspector(surface: surface)
 -    }
@@ -507,13 +515,13 @@
 -            self.syncAppearance(surface.derivedConfig)
 -        }
 +        focusedSurface?.surfaceModel?.send(.toggleInspector)
-@@ -1567 +1527 @@
+@@ -1567 +1533 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1572 +1532 @@
+@@ -1572 +1538 @@
 -        guard let action = notification.userInfo?[Notification.Name.GhosttyMoveTabKey] as? Ghostty.Action.MoveTab else { return }
 +        guard let action = notification.userInfo?[Notification.Name.YENMoveTabKey] as? YEN.Action.MoveTab else { return }
-@@ -1603,15 +1563,8 @@
+@@ -1603,15 +1569,8 @@
 -        if #available(macOS 26, *) {
 -            if window is TitlebarTabsTahoeTerminalWindow {
 -                // Move the tabs we pass over to the other side of our tab
@@ -537,7 +545,7 @@
 +                for passed in tabbedWindows[finalIndex..<selectedIndex].reversed() {
 +                    tabGroup.removeWindow(passed)
 +                    selectedWindow.addTabbedWindowSafely(passed, ordered: .above)
-@@ -1619,2 +1572,5 @@
+@@ -1619,2 +1578,5 @@
 -
 -                return
 +            } else {
@@ -545,13 +553,13 @@
 +                    tabGroup.removeWindow(passed)
 +                    selectedWindow.addTabbedWindowSafely(passed, ordered: .below)
 +                }
-@@ -1621,0 +1578,2 @@
+@@ -1621,0 +1584,2 @@
 +
 +            return
-@@ -1639 +1597 @@
+@@ -1639 +1603 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1643,7 +1601,2 @@
+@@ -1643,7 +1607,2 @@
 -        // Get the tab index from the notification
 -        guard let tabEnumAny = notification.userInfo?[Ghostty.Notification.GotoTabKey] else { return }
 -        guard let tabEnum = tabEnumAny as? ghostty_action_goto_tab_e else { return }
@@ -561,7 +569,7 @@
 -        guard let tabGroup = windowController.window?.tabGroup else { return }
 +        guard let destination = notification.userInfo?[YEN.Notification.GotoTabKey] as? TabDestination,
 +              let tabGroup = window.windowController?.window?.tabGroup else { return }
-@@ -1651,35 +1604,2 @@
+@@ -1651,35 +1610,2 @@
 -
 -        // This will be the index we want to actual go to
 -        let finalIndex: Int
@@ -599,22 +607,22 @@
 -        guard finalIndex >= 0 else { return }
 +        let selected = tabGroup.selectedWindow.flatMap { tabbedWindows.firstIndex(of: $0) }
 +        guard let finalIndex = destination.index(count: tabbedWindows.count, selected: selected) else { return }
-@@ -1691 +1611 @@
+@@ -1691 +1617 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1697 +1617 @@
+@@ -1697 +1623 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1703 +1623 @@
+@@ -1703 +1629 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1709 +1629 @@
+@@ -1709 +1635 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1715 +1635 @@
+@@ -1715 +1641 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1721,14 +1641 @@
+@@ -1721,14 +1647 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 -        guard target == self.focusedSurface else { return }
 -
@@ -630,14 +638,14 @@
 -
 -        toggleFullscreen(mode: fullscreenMode)
 +        handleToggleFullscreenNotification(notification)
-@@ -1739,2 +1646,2 @@
+@@ -1739,2 +1652,2 @@
 -        let macosWindowButtons: Ghostty.MacOSWindowButtons
 -        let macosTitlebarStyle: Ghostty.Config.MacOSTitlebarStyle
 +        let macosWindowButtons: YEN.MacOSWindowButtons
 +        let macosTitlebarStyle: YEN.Config.MacOSTitlebarStyle
-@@ -1754 +1661 @@
+@@ -1754 +1667 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {
-@@ -1779 +1686 @@
+@@ -1779 +1692 @@
 -            if window.styleMask.contains(.fullScreen) {
 +            if window.yenIsEffectivelyFullscreen {
