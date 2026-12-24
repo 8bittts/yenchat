@@ -43,6 +43,15 @@ To be as fast as Ghostty the renderer does these things:
 - It draws on its own thread, and never waits for a drawable.
 - It stops the display link when nothing changes, and honors a render hold with a timeout.
 
+The [render worker](../yen-vt/Sources/YenVT/RenderWorker.swift) captures the first frame after idle without waiting for a display tick.
+Shell output, selection and resize request a frame.
+While a command is in flight, requests merge into one draw on the next display tick.
+A held frame schedules a wake at the terminal's deadline.
+Only the first completion for each draw counts.
+A failed draw gets one automatic retry.
+The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas and backing texture if encoding or submission fails.
+The pane host supplies the display tick and the output destination.
+
 The [glyph atlas](../yen-vt/Sources/YenVT/GlyphAtlas.swift) is part of the isolated pane package.
 Each page uses one font and display scale.
 The key uses the original UTF-8 bytes and font traits so true-color text reuses a single mask per glyph and style.

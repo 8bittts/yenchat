@@ -84,7 +84,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   One check is left, in the signed verify copy: a pane moved between 2 displays.
   It does not hold phase 2.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  Integrate the render thread and stop the display link when idle.
+  Connect the render worker and presenter to the pane view.
+  Draw the first frame after idle without a display tick and pace bursts with the display link.
+  Stop the link when idle and release the textures while hidden.
   Test a delayed drawable, an expired render hold and recovery after a failed GPU command.
   Verify that a frame too large for the atlas keeps the pane usable.
   Check that the bar cursor in column zero extends into the pane padding.
