@@ -19,6 +19,10 @@ struct GlyphQuad {
     let origin: SIMD2<Int32>
     var color: SIMD4<UInt8>
 
+    func placed(at offset: Int) -> GlyphQuad {
+        GlyphQuad(rect: rect &+ .init(0, Int32(offset), 0, 0), origin: origin, color: color)
+    }
+
     func clipped(to band: Range<Int32>) -> GlyphQuad? {
         let top = max(rect.y, band.lowerBound)
         let end = min(rect.y + rect.w, band.upperBound)
@@ -33,7 +37,11 @@ struct GlyphLayout {
     struct Row {
         var backgrounds = [GlyphQuad]()
         var glyphs = [(column: Int, quad: GlyphQuad)]()
-        var ink: ClosedRange<Int>
+        var ink = 0...0
+
+        func extent(at row: Int) -> ClosedRange<Int> {
+            (row + ink.lowerBound)...(row + ink.upperBound)
+        }
     }
     let shapedRows: Int
     let frame: FrameModel
@@ -54,15 +62,19 @@ struct GlyphLayout {
         let prior = previous?.page === page ? previous : nil
         let old = prior?.frame
         let canReuse =
-            frame.dirty != "full" && old?.cellWidth == frame.cellWidth && old?.cellHeight == frame.cellHeight
+            old?.cellWidth == frame.cellWidth && old?.cellHeight == frame.cellHeight
             && old?.foreground == frame.foreground && old?.background == frame.background && old?.cols == frame.cols
+        var positions = [[UInt64]: Int]()
+        if canReuse, let old {
+            for (index, line) in old.lines.enumerated() { positions[line.id] = index }
+        }
         var shaped = 0
         var built = [Row]()
         for (row, line) in frame.lines.enumerated() {
-            if canReuse, let prior, prior.layout.indices.contains(row) {
-                let before = prior.frame.lines[row]
-                if before.id == line.id && before.revision == line.revision && before.selection == line.selection {
-                    built.append(prior.layout[row])
+            if let prior, let index = positions[line.id] {
+                let before = prior.frame.lines[index]
+                if before.selection == line.selection && Self.sameCells(before, line, full: frame.dirty == "full") {
+                    built.append(prior.layout[index])
                     continue
                 }
             }
@@ -73,17 +85,25 @@ struct GlyphLayout {
         shapedRows = shaped
         layout = built
         rows = frame.rowsToDraw(after: old) { _, row in
-            let now = built[row].ink
+            let now = built[row].extent(at: row)
             guard let prior else { return now }
-            let then = prior.layout[row].ink
+            let then = prior.layout[row].extent(at: row)
             return min(now.lowerBound, then.lowerBound)...max(now.upperBound, then.upperBound)
+        }
+    }
+
+    private static func sameCells(_ lhs: RowModel, _ rhs: RowModel, full: Bool) -> Bool {
+        if !full && lhs.revision == rhs.revision { return true }
+        // Scrolling can refresh every revision. Canonically equivalent strings can shape differently.
+        return lhs.cells.elementsEqual(rhs.cells) { a, b in
+            a == b && a.text.utf8.elementsEqual(b.text.utf8)
         }
     }
 
     private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage) throws -> Row {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
-        var result = Row(ink: row...row)
+        var result = Row()
         let line = frame.lines[row]
         for (col, cell) in line.cells.enumerated() where cell.wide != 2 {
             guard cell.flags & ~(StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible) == 0 else {
@@ -93,15 +113,15 @@ struct GlyphLayout {
             var bg = cell.background ?? frame.background
             if (cell.flags & StyleBit.inverse != 0) != (line.selection?.contains(col) ?? false) { swap(&fg, &bg) }
             if bg != frame.background {
-                result.backgrounds.append(.fill(col * w, row * h, cell.wide == 1 ? 2 * w : w, h, bg))
+                result.backgrounds.append(.fill(col * w, 0, cell.wide == 1 ? 2 * w : w, h, bg))
             }
             if cell.flags & StyleBit.invisible != 0 || cell.text.isEmpty || cell.text == " " { continue }
             let tile = try page.tile(cell.text, flags: cell.flags)
-            let y = row * h + tile.dy
-            let lo = min(result.ink.lowerBound, max(0, y) / h)
+            let y = tile.dy
+            let lo = min(result.ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
             let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)
             result.ink = lo...hi
-            result.glyphs.append((col, .glyph(tile, at: col * w, row * h, color: fg)))
+            result.glyphs.append((col, .glyph(tile, at: col * w, 0, color: fg)))
         }
         return result
     }
@@ -122,13 +142,15 @@ struct GlyphLayout {
             let band = Int32(first * height)..<Int32((last + 1) * height)
             result.append(
                 .fill(0, first * height, frame.cols * frame.cellWidth * page.scale, band.count, frame.background))
-            for line in layout[first...last] { result.append(contentsOf: line.backgrounds) }
+            for row in first...last {
+                for item in layout[row].backgrounds { result.append(item.placed(at: row * height)) }
+            }
             let active = cursor.flatMap { (first...last).contains($0.row) ? $0 : nil }
             if let active, active.block { appendCursor(active, to: &result) }
             // Neighboring ink must be clipped to avoid blending outside the band twice.
-            for (row, line) in layout.enumerated() where line.ink.overlaps(first...last) {
+            for (row, line) in layout.enumerated() where line.extent(at: row).overlaps(first...last) {
                 for (column, item) in line.glyphs {
-                    guard var part = item.clipped(to: band) else { continue }
+                    guard var part = item.placed(at: row * height).clipped(to: band) else { continue }
                     if let cursor, cursor.block, row == cursor.row, column == cursor.column {
                         let bg = frame.background
                         part.color = .init(bg.r, bg.g, bg.b, part.color.w)
