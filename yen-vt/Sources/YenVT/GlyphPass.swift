@@ -26,7 +26,7 @@ final class GlyphPass {
             throw VTError.host("Glyph target does not match frame")
         }
         let prior = previous?.target === target ? previous?.layout : nil
-        let layout = try GlyphLayout(frame, page: atlas.page, previous: prior)
+        let layout = try atlas.layout(frame, previous: prior)
         let presentation = GlyphPresentation(target: target, layout: layout)
         let items = layout.batches()
         guard !items.isEmpty else { return presentation }

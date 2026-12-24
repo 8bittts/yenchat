@@ -1,4 +1,4 @@
-import GhosttyVt
+import CoreGraphics
 
 /// The vertex layout must match Quad in the Metal library.
 struct GlyphQuad {
@@ -17,7 +17,7 @@ struct GlyphQuad {
 
     let rect: SIMD4<Int32>
     let origin: SIMD2<Int32>
-    let color: SIMD4<UInt8>
+    var color: SIMD4<UInt8>
 
     func clipped(to band: Range<Int32>) -> GlyphQuad? {
         let top = max(rect.y, band.lowerBound)
@@ -31,13 +31,14 @@ struct GlyphQuad {
 
 struct GlyphLayout {
     struct Row {
-        var items = [GlyphQuad]()
+        var backgrounds = [GlyphQuad]()
+        var glyphs = [(column: Int, quad: GlyphQuad)]()
         var ink: ClosedRange<Int>
     }
     let frame: FrameModel
     let page: GlyphPage
     private let layout: [Row]
-    private let cursor: [GlyphQuad]
+    private let cursor: CursorPaint?
     let rows: [Int]
     private let height: Int
 
@@ -65,25 +66,14 @@ struct GlyphLayout {
             }
             built.append(try Self.shape(frame, row, page))
         }
-        let overlay = try Self.cursorItems(frame, page)
-        cursor = overlay
+        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont)
         layout = built
         rows = frame.rowsToDraw(after: old) { _, row in
-            let now = Self.ink(built[row], cursor: frame.cursor?.y == row ? overlay : [], height: h)
+            let now = built[row].ink
             guard let prior else { return now }
-            let then = Self.ink(prior.layout[row], cursor: old?.cursor?.y == row ? prior.cursor : [], height: h)
+            let then = prior.layout[row].ink
             return min(now.lowerBound, then.lowerBound)...max(now.upperBound, then.upperBound)
         }
-    }
-
-    private static func ink(_ row: Row, cursor: [GlyphQuad], height: Int) -> ClosedRange<Int> {
-        var bounds = row.ink
-        for item in cursor {
-            let lo = min(bounds.lowerBound, Int(item.rect.y) / height)
-            let hi = max(bounds.upperBound, Int(item.rect.y + item.rect.w - 1) / height)
-            bounds = lo...hi
-        }
-        return bounds
     }
 
     private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage) throws -> Row {
@@ -99,7 +89,7 @@ struct GlyphLayout {
             var bg = cell.background ?? frame.background
             if (cell.flags & StyleBit.inverse != 0) != (line.selection?.contains(col) ?? false) { swap(&fg, &bg) }
             if bg != frame.background {
-                result.items.append(.fill(col * w, row * h, cell.wide == 1 ? 2 * w : w, h, bg))
+                result.backgrounds.append(.fill(col * w, row * h, cell.wide == 1 ? 2 * w : w, h, bg))
             }
             if cell.flags & StyleBit.invisible != 0 || cell.text.isEmpty || cell.text == " " { continue }
             let tile = try page.tile(cell.text, flags: cell.flags)
@@ -107,43 +97,14 @@ struct GlyphLayout {
             let lo = min(result.ink.lowerBound, max(0, y) / h)
             let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)
             result.ink = lo...hi
-            result.items.append(.glyph(tile, at: col * w, row * h, color: fg))
+            result.glyphs.append((col, .glyph(tile, at: col * w, row * h, color: fg)))
         }
         return result
     }
 
-    private static func cursorItems(_ frame: FrameModel, _ page: GlyphPage) throws -> [GlyphQuad] {
-        guard let c = frame.cursor, c.visible, frame.lines.indices.contains(c.y),
-            !(frame.focused && c.blinking && !frame.cursorBlinkOn)
-        else { return [] }
-        let scale = page.scale
-        let w = frame.cellWidth * scale
-        let h = frame.cellHeight * scale
-        let x = c.x * w
-        let y = c.y * h
-        let color = frame.cursorColor ?? frame.foreground
-        let thin = max(1, Int((Double(frame.cellWidth) / 8).rounded())) * scale
-        switch frame.focused ? c.style : GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW.rawValue {
-        case GHOSTTY_CURSOR_STYLE_BAR.rawValue:
-            return [.fill(x, y, thin, h, color)]
-        case GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue:
-            return [.fill(x, y + h - thin, w, thin, color)]
-        case GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW.rawValue:
-            return [
-                .fill(x, y, w, scale, color), .fill(x, y + h - scale, w, scale, color),
-                .fill(x, y, scale, h, color), .fill(x + w - scale, y, scale, h, color),
-            ]
-        default:
-            var items: [GlyphQuad] = [.fill(x, y, w, h, color)]
-            let cells = frame.lines[c.y].cells
-            if cells.indices.contains(c.x) {
-                let cell = cells[c.x]
-                if cell.wide != 2 && !cell.text.isEmpty {
-                    let tile = try page.tile(cell.text, flags: cell.flags)
-                    items.append(.glyph(tile, at: x, y, color: frame.background))
-                }
-            }
-            return items
+    private func appendCursor(_ cursor: CursorPaint, to result: inout [GlyphQuad]) {
+        for rect in cursor.rectangles {
+            result.append(.fill(Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height), cursor.color))
         }
     }
 
@@ -157,13 +118,21 @@ struct GlyphLayout {
             let band = Int32(first * height)..<Int32((last + 1) * height)
             result.append(
                 .fill(0, first * height, frame.cols * frame.cellWidth * page.scale, band.count, frame.background))
-            // An unchanged row can send ink into a cleared band. Clip it to avoid blending outside the band twice.
-            for line in layout where line.ink.overlaps(first...last) {
-                for item in line.items {
-                    if let part = item.clipped(to: band) { result.append(part) }
+            for line in layout[first...last] { result.append(contentsOf: line.backgrounds) }
+            let active = cursor.flatMap { (first...last).contains($0.row) ? $0 : nil }
+            if let active, active.block { appendCursor(active, to: &result) }
+            // Neighboring ink must be clipped to avoid blending outside the band twice.
+            for (row, line) in layout.enumerated() where line.ink.overlaps(first...last) {
+                for (column, item) in line.glyphs {
+                    guard var part = item.clipped(to: band) else { continue }
+                    if let cursor, cursor.block, row == cursor.row, column == cursor.column {
+                        let bg = frame.background
+                        part.color = .init(bg.r, bg.g, bg.b, part.color.w)
+                    }
+                    result.append(part)
                 }
             }
-            for item in cursor { if let part = item.clipped(to: band) { result.append(part) } }
+            if let active, !active.block { appendCursor(active, to: &result) }
             index += 1
         }
         return result

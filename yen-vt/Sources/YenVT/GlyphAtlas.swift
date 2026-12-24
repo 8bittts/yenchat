@@ -57,6 +57,7 @@ final class GlyphPage {
     var maskSide: Int { masks.side }
     var colorSide: Int { colors.side }
     let scale: Int
+    var regularFont: CTFont { fonts[0] }
     private let fonts: [CTFont]
     private let baseline: CGFloat
     var tileCount: Int { tiles.count }
@@ -75,6 +76,24 @@ final class GlyphPage {
         self.scale = scale
         fonts = (0..<4).map { font.font(bold: $0 & 1 != 0, italic: $0 & 2 != 0) }
         baseline = CGFloat(font.cellSize().height) - CTFontGetDescent(fonts[0])
+    }
+
+    private init(replacing other: GlyphPage) {
+        limit = other.limit
+        masks = Shelf(side: other.maskSide)
+        colors = Shelf(side: other.colorSide)
+        scale = other.scale
+        fonts = other.fonts
+        baseline = other.baseline
+    }
+
+    func layout(_ frame: FrameModel, previous: GlyphLayout?) throws -> GlyphLayout {
+        let hadTiles = !tiles.isEmpty
+        do {
+            return try GlyphLayout(frame, page: self, previous: previous)
+        } catch is Full where hadTiles {
+            return try GlyphLayout(frame, page: GlyphPage(replacing: self), previous: nil)
+        }
     }
 
     func tile(_ text: String, flags: UInt16) throws -> GlyphTile {
@@ -141,7 +160,7 @@ final class GlyphPage {
 }
 
 final class MetalGlyphAtlas {
-    let page: GlyphPage
+    private(set) var page: GlyphPage
     private(set) var masks: any MTLTexture
     private(set) var colors: any MTLTexture
 
@@ -150,6 +169,12 @@ final class MetalGlyphAtlas {
         self.page = page
         masks = try Self.texture(device, .r8Unorm, page.maskSide)
         colors = try Self.texture(device, .rgba8Unorm, page.colorSide)
+    }
+
+    func layout(_ frame: FrameModel, previous: GlyphLayout?) throws -> GlyphLayout {
+        let layout = try page.layout(frame, previous: previous)
+        page = layout.page
+        return layout
     }
 
     private static func texture(_ device: any MTLDevice, _ format: MTLPixelFormat, _ side: Int) throws -> any MTLTexture {

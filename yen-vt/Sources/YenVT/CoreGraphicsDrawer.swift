@@ -58,13 +58,29 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         ctx.setShouldSmoothFonts(false)
         ctx.scaleBy(x: scale, y: scale)
         fill(ctx, frame.background, CGRect(x: 0, y: 0, width: CGFloat(frame.cols * frame.cellWidth), height: height))
-        let metrics = LineMetrics(font.font(bold: false, italic: false))
+        let regular = font.font(bold: false, italic: false)
+        let metrics = LineMetrics(regular)
+        let cursor = CursorPaint(frame, scale: scale, font: regular)
         let shaped = caches.shapedRows(frame.lines, caching: caching) { shape($0) }
         for (y, line) in frame.lines.enumerated() {
-            drawRow(ctx, frame, line, shaped[y], bottom: height - CGFloat(y + 1) * ch, metrics: metrics)
+            let bottom = height - CGFloat(y + 1) * ch
+            let cw = CGFloat(frame.cellWidth)
+            for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
+                let selected = line.selection?.contains(x) ?? false
+                let inverse = (cell.flags & StyleBit.inverse != 0) != selected
+                let bg = inverse ? cell.foreground ?? frame.foreground : cell.background ?? frame.background
+                if bg != frame.background {
+                    fill(ctx, bg, CGRect(x: CGFloat(x) * cw, y: bottom, width: cw * (cell.wide == 1 ? 2 : 1), height: ch))
+                }
+            }
+        }
+        if let cursor, cursor.block { drawCursor(ctx, cursor, height: height, scale: scale) }
+        for (y, line) in frame.lines.enumerated() {
+            let block = cursor?.row == y && cursor?.block == true ? cursor?.column : nil
+            drawRow(ctx, frame, line, shaped[y], bottom: height - CGFloat(y + 1) * ch, metrics: metrics, block: block)
         }
         drawImages(ctx, frame, images, height: height)
-        drawCursor(ctx, frame, shaped, height: height, metrics: metrics)
+        if let cursor, !cursor.block { drawCursor(ctx, cursor, height: height, scale: scale) }
         drawPreedit(ctx, frame, height: height, metrics: metrics)
         ctx.restoreGState()
     }
@@ -90,7 +106,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
     }
 
     private func drawRow(_ ctx: CGContext, _ frame: FrameModel, _ line: RowModel, _ shaped: ShapedRow,
-                         bottom: CGFloat, metrics: LineMetrics) {
+                         bottom: CGFloat, metrics: LineMetrics, block: Int?) {
         let cw = CGFloat(frame.cellWidth)
         for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
             let rect = CGRect(x: CGFloat(x) * cw, y: bottom, width: cw * (cell.wide == 1 ? 2 : 1),
@@ -99,7 +115,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
             var fg = cell.foreground ?? frame.foreground
             var bg = cell.background ?? frame.background
             if (cell.flags & StyleBit.inverse != 0) != selected { swap(&fg, &bg) }
-            if bg != frame.background { fill(ctx, bg, rect) }
+            if block == x { fg = frame.background }
             guard cell.flags & StyleBit.invisible == 0 else { continue }
             if x < shaped.count, let text = shaped[x] {
                 let alpha: CGFloat = cell.flags & StyleBit.faint != 0 ? 0.5 : 1
@@ -204,36 +220,10 @@ public struct CoreGraphicsDrawer: FrameDrawing {
 
     // MARK: Cursor and marked text
 
-    /// The cursor in its style; a hollow block while unfocused, as the
-    /// reference draws it; hidden in the off phase of a blinking style.
-    private func drawCursor(_ ctx: CGContext, _ frame: FrameModel, _ shaped: [ShapedRow], height: CGFloat,
-                            metrics: LineMetrics) {
-        guard let c = frame.cursor, c.visible, c.y < frame.rows else { return }
-        if frame.focused && c.blinking && !frame.cursorBlinkOn { return }
-        let cw = CGFloat(frame.cellWidth)
-        let ch = CGFloat(frame.cellHeight)
-        let rect = CGRect(x: CGFloat(c.x) * cw, y: height - CGFloat(c.y + 1) * ch, width: cw, height: ch)
-        let color = cg(frame.cursorColor ?? frame.foreground, alpha: 1)
-        let style = frame.focused ? c.style : GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW.rawValue
-        let thin = max(1, (cw / 8).rounded())
-        switch style {
-        case GHOSTTY_CURSOR_STYLE_BAR.rawValue:
-            fill(ctx, color, CGRect(x: rect.minX, y: rect.minY, width: thin, height: ch))
-        case GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue:
-            fill(ctx, color, CGRect(x: rect.minX, y: rect.minY, width: cw, height: thin))
-        case GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW.rawValue:
-            ctx.setFillColor(color)
-            ctx.beginPath()
-            ctx.addRect(rect)
-            if cw > 2 && ch > 2 { ctx.addRect(rect.insetBy(dx: 1, dy: 1)) }
-            ctx.fillPath(using: .evenOdd)
-        default:
-            fill(ctx, color, rect)
-            // The glyph under a block cursor shows in the background color.
-            if c.y < shaped.count, c.x < shaped[c.y].count, let text = shaped[c.y][c.x] {
-                drawText(ctx, text, color: cg(frame.background, alpha: 1),
-                         at: CGPoint(x: rect.minX, y: rect.minY + metrics.descent))
-            }
+    private func drawCursor(_ ctx: CGContext, _ cursor: CursorPaint, height: CGFloat, scale: CGFloat) {
+        for rect in cursor.rectangles {
+            fill(ctx, cursor.color, CGRect(x: rect.minX / scale, y: height - rect.maxY / scale,
+                                           width: rect.width / scale, height: rect.height / scale))
         }
     }
 
