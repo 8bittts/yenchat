@@ -43,6 +43,14 @@ To be as fast as Ghostty the renderer does these things:
 - It draws on its own thread, and never waits for a drawable.
 - It stops the display link when nothing changes, and honors a render hold with a timeout.
 
+The [glyph atlas](../yen-vt/Sources/YenVT/GlyphAtlas.swift) is part of the isolated pane package.
+Each page uses one font and display scale.
+It stores premultiplied RGBA pixels and indexes the original UTF-8 bytes and font traits.
+A tile's signed offsets locate its ink relative to the cell's top left in physical pixels.
+The render thread must encode uploads before sampling on the same queue.
+Discard the page after a failed submission, since an encoded upload can still fail to reach the GPU.
+The pane tests need a Metal device to read back new and previously uploaded tiles.
+
 **The seam.**
 Every pane of the app passes one creation call, `yen_surface_new` in `SurfaceView_AppKit.swift`, so that call chooses the backend and each pane can use either one.
 Product code uses `YEN.Surface` through the view's `surfaceModel` for input, commands, process information and presentation changes.
