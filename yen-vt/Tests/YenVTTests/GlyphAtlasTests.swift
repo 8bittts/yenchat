@@ -16,7 +16,7 @@ struct GlyphAtlasTests {
             #expect(a != bold)
             #expect(accent.dy < 0)
             #expect(page.pending.count == 3)
-            #expect(page.pending.allSatisfy { $0.rgba.contains(where: { $0 != 0 }) })
+            #expect(page.pending.allSatisfy { $0.pixels.contains(where: { $0 != 0 }) })
         }
     }
 
@@ -61,7 +61,7 @@ struct GlyphAtlasTests {
                 let frame = try pane.capture()
                 let cell = frame.lines[2].cells[3]
                 let tile = try page.tile(cell.text, flags: cell.flags)
-                let bytes = try #require(page.pending.first { $0.tile == tile }).rgba
+                let bytes = try #require(page.pending.first { $0.tile == tile }).pixels
                 let target = FrameModel(cols: frame.cols, rows: frame.rows,
                     cellWidth: frame.cellWidth, cellHeight: frame.cellHeight,
                     background: RGB(0,0,0), foreground: RGB(255,255,255), cursorColor: nil,
@@ -75,7 +75,8 @@ struct GlyphAtlasTests {
                         let x = 3 * frame.cellWidth * scale + tile.dx + px
                         let y = 2 * frame.cellHeight * scale + tile.dy + py
                         let start = 4 * (y * reference.width + x)
-                        for c in 0..<3 { output[start+c] = bytes[(py*tile.width+px)*4+c] }
+                        let offset = (py * tile.width + px) * tile.depth
+                        for c in 0..<3 { output[start+c] = bytes[offset + (tile.intrinsicColor ? c : 0)] }
                     }
                 }
                 #expect(output.elementsEqual(reference.rgba), "Glyph \(glyph) scale \(scale)")
@@ -86,19 +87,24 @@ struct GlyphAtlasTests {
     @Test func atlasTextureContainsTheRasterizedGlyphs() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let queue = try #require(device.makeCommandQueue())
-        let atlas = try MetalGlyphAtlas(device: device, font: .systemMonospaced, scale: 2, side: 128)
+        let atlas = try MetalGlyphAtlas(device: device, font: .systemMonospaced, scale: 2, side: 32)
         let page = atlas.page
         var expected = [GlyphUpload]()
-        for text in ["A", "한", "🙂", "B"] {
+        for text in ["A", "한", "🙂", "B", "🧩", "😺", "W", "金", "🔥"] {
             _ = try page.tile(text, flags: 0)
             expected.append(contentsOf: page.pending)
             let commands = try #require(queue.makeCommandBuffer())
             try atlas.encodeUploads(into: commands)
-            let readback = try #require(device.makeBuffer(length: 128 * 128 * 4, options: .storageModeShared))
+            let masks = atlas.masks, colors = atlas.colors
+            let base = masks.width * masks.height
+            let length = base + colors.width * colors.height * 4
+            let readback = try #require(device.makeBuffer(length: length, options: .storageModeShared))
             let blit = try #require(commands.makeBlitCommandEncoder())
-            blit.copy(from: atlas.texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(),
-                      sourceSize: MTLSize(width: 128, height: 128, depth: 1), to: readback,
-                      destinationOffset: 0, destinationBytesPerRow: 512, destinationBytesPerImage: 0)
+            for (texture, offset, depth) in [(masks, 0, 1), (colors, base, 4)] {
+                blit.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(),
+                          sourceSize: MTLSize(width: texture.width, height: texture.height, depth: 1), to: readback,
+                          destinationOffset: offset, destinationBytesPerRow: texture.width * depth, destinationBytesPerImage: 0)
+            }
             blit.endEncoding()
             commands.commit()
             commands.waitUntilCompleted()
@@ -108,11 +114,15 @@ struct GlyphAtlasTests {
             for upload in expected {
                 let tile = upload.tile
                 for row in 0..<tile.height {
-                    let width = tile.width * 4
-                    let offset = (tile.y + row) * 512 + tile.x * 4
-                    #expect(bytes[offset..<(offset + width)].elementsEqual(upload.rgba[(row * width)..<((row + 1) * width)]))
+                    let width = tile.width * tile.depth
+                    let side = tile.intrinsicColor ? colors.width : masks.width
+                    let offset = (tile.intrinsicColor ? base : 0) + ((tile.y + row) * side + tile.x) * tile.depth
+                    #expect(bytes[offset..<(offset + width)].elementsEqual(upload.pixels[(row * width)..<((row + 1) * width)]))
                 }
             }
         }
+        #expect(atlas.masks.width > 32 && atlas.colors.width > 32)
+        #expect(atlas.masks.pixelFormat == .r8Unorm)
+        #expect(atlas.colors.pixelFormat == .rgba8Unorm)
     }
 }
