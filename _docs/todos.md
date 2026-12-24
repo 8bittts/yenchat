@@ -49,11 +49,12 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Now.** The last hands-on check of phase 1, and the renderer and key-to-screen tool of phase 2.
-2. **Phases 1 to 9.** Phases 1 to 3 run one after the other, because they hold the largest unknown. Phases 4, 5 and 6 can then run side by side.
+1. **On resume.** Investigate the phase 2 child exit timeout first. Keep the engine as the default.
+2. **Phases 1 to 9.** The remaining phase 1 display check can run alongside phase 2. Review phase 2 measurements before starting phase 3. After the phase 3 decision, phases 4 and 6 can overlap. Phase 5 needs the key binding work from phase 4.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
-On hold until phase 9 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the speed measurement and the screenshots.
+On hold until phase 9 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the final speed measurement and the screenshots.
+The phase 2 and 3 comparisons still run before their respective decisions.
 An item marked `signed` needs the signed build, and one marked `operator` waits for a person.
 For each item, trace the changed contracts to their source commits, tests and raw evidence, and repeat the affected runs after any input change.
 A missing result, an empty suite or an unexplained skip keeps the item open.
@@ -82,34 +83,44 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 - [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
   One check is left, in the signed verify copy: a pane moved between 2 displays.
-  It does not hold phase 2.
+  Moving a pane between connected displays and unplugging a display are separate checks.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  Connect the render worker and presenter to the pane view.
-  Draw the first frame after idle without a display tick and pace bursts with the display link.
-  Stop the link when idle and release the textures while hidden.
-  Test a delayed drawable, an expired render hold and recovery after a failed GPU command.
-  Verify that a frame too large for the atlas keeps the pane usable.
-  Check that the bar cursor in column zero extends into the pane padding.
-  Check the [row redraw rules](16-rebuild.md#terminal-backend) against a full redraw after skipped frames, scrolling, cursor movement, selection and display changes.
-  Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay and record stock Ghostty and the current engine.
-  Proof: key to screen, scroll throughput, idle CPU and memory against stock Ghostty and an engine pane in one session on a quiet Mac.
-  Controls: one added frame of delay measures slower, and a pane that redraws every row costs more.
+  - [ ] Resolve the strict native timeout in `environmentIsExactlyWhatThePaneGives` before integrating frame pacing.
+    Compare the same short-lived child on the worker checkpoint and the pacing patch under load.
+    Verify exit notification and output delivery without relaxing the timeout, then repeat both native modes and their controls.
+  - [ ] Finish burst pacing and redraw requests for quiet panes, including scroll, search, focus, cursor blink and color scheme changes.
+    Require a clean display tick before returning to idle and avoid repeated captures during a render hold.
+  - [ ] Connect the worker and presenter to the pane view and compare its Metal output with a full redraw at both display scales.
+  - [ ] Route a developer split to the direct pane through the Swift interface.
+    Keep normal panes on the engine and verify Debug startup opens no extra shell.
+  - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.
+    Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
+    Check the bar cursor in column zero against the pane padding.
+    Check the [row redraw rules](16-rebuild.md#terminal-backend) after skipped frames, scrolling, cursor movement, selection, resize and display changes.
+  - [ ] Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
+  - [ ] Compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
+
+  Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] `operator` **Read the numbers of phase 2** before phase 3 starts.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
   Read the font keys from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
-  Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails.
-- [ ] `operator` **Commit to phases 4 to 10 or take the fallback**, on the result of phase 3.
+  Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
+- [ ] `operator` **Decide after phase 3 whether to continue through phases 4 to 9 and release or keep the current engine.**
+  Keeping the engine requires revising the release decision and ship criteria.
+  In that case, fix the working directory leak in the engine's `newSurfaceOptions` and repeat the split, tab and window leak checks.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Give each of the 214 keys and 89 actions one answer: works, does not exist on macOS, or an opt-out the operator approved.
   Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
   Proof: both readers load the same files and agree on values and errors, for every bundled theme, include, repeat and generated bad file.
   Control: one changed default fails the comparison.
+  Stop if a setting written by Settings or a default binding has no working implementation.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
   Proof: the same bytes reach the PTY for one key matrix, the accessibility text and ranges are equal, and a person checks VoiceOver and the candidate window.
-  Control: `macos-option-as-alt` turned over changes the bytes.
+  Control: `macos-option-as-alt` reversed changes the bytes.
+  Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
   Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
   Control: without the session's tty record the password check fails.
@@ -120,37 +131,36 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, the kept `+actions` of the executable and crash records work without the engine.
   Proof: captures of image pages against stock Ghostty, and memory that returns after images are cleared.
+  Stop if a retained feature still requires an engine import.
 - [ ] `operator` **Answer for custom shaders and the terminal inspector** in phase 8: build each one or record an opt-out in [the feature baseline](04-security.md#ghostty-feature-baseline).
 - [ ] **9. Switch and remove.** Direct panes become the default with the engine behind a developer switch, and then the engine goes: `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend and the interface with one implementation.
   Entry: the linked release holds the fix of upstream issue 15464 and a stream of that issue passes in the comparison and in both pane runs, or the operator accepts the risk in writing.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
   Control: `YENKit` back in the link step fails the check.
+  Stop for operator review if a regression falls outside overlapping measurement ranges.
 - [ ] `operator` **Give the word to delete the engine**, after daily use of the direct default with no open defect.
 
 #### Tests of the new backend
 
 This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
 
-Of the 888 checks in the tree, 620 stay as they are, 215 need an edit, 49 must be written new and 4 go with the engine.
-No passed row keeps its evidence, because each record names an earlier build.
-
-| Set | Stay | Edit | Write new | Go |
-|-----|------|------|-----------|----|
-| Bun test files | 196 | 48 | 5 | 4 |
-| Native Swift suites | 106 | 27 | 3 | 0 |
-| Acceptance and baseline rows | 196 | 75 | 41 | 0 |
-| Gates and scripts | 46 | 31 | 0 | 0 |
-| Guest runs, person checks, walks and measurements | 76 | 34 | 0 | 0 |
-
-- [ ] **Make the reference before the first direct pane.** The reference app is built from `e8472f12`, the last commit without the new library, and it is unsigned.
-  55 checks judge both backends from outside, and 25 of them have no record yet: 14 person groups, 7 steps of the sitting, `129`, `15`, `12` and `cp-candidate`.
-  Run those on it, but `cp-candidate` only when a signed app exists.
+- [ ] Reconcile the test inventory with the current tree before switching backends.
+  Include new Bun files, native suites, acceptance rows, scripts and manual checks.
+  Classify each as unchanged, adapted, rewritten or retired with the engine.
+  Preserve each behavior and its negative control until its requirement changes.
+  Repeat all release evidence on the final build.
+- [ ] Before the first direct pane, port `KeyEventSynthesizeTests` and finish collecting comparison inputs from the unsigned reference at `e8472f12`.
+  Reconcile the 55 reference checks with their records, including person groups, sitting steps, render comparison (`129`), AppleScript (`15`) and crash review (`12`).
+  Separate missing runs from observed reference defects and record the expected outcome for each difference.
+  Defer checks that require a signed build, including `cp-candidate`, until that build exists.
   The other guest runs keep their records of `e96bf385`, which has the same backend.
   Keep the app and its records in a folder of their own, because the runners write to fixed paths.
-- [ ] Before phase 2 ends: the 9 families for the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
-- [ ] Before daily use of a direct pane: the 16 families for fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts, and the 41 checks to write new that these phases need.
-- [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 checks that are left.
-- [ ] Turn the gates round: `linked-engines` accepts only the public release, `08`, `53`, `54`, `68`, `86`, `87` and `88` read the pinned release instead of the engine build, and `04` keeps no check that reads the mirror.
+- [ ] Before phase 2 ends: verify coverage and failing controls across the 9 families for the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
+- [ ] Before daily use of a direct pane: the 16 families for fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts, and the 40 planned rewrites due at this stage.
+- [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
+- [ ] Before daily use, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
+  Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
+- [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
 
 Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
 For 23 of the 27 families the current app or its printed list is the reference.
@@ -167,6 +177,7 @@ This work makes YEN worse if a refactor changes what a user sees or loses withou
 
 - [ ] After phase 9, read every line of the new backend for defects, optimizations and duplicated code, and run the full gates and native lanes on the combined change.
 - [ ] After phase 9, **finish the second, independent audit of `2.000`**: an independent reviewer reads every change made since the first audit, and each finding closes before the build.
+  Check [the agreed removals](00-foundation.md#decisions) against `tests/fixtures/removed-names.ts` and the final bundle.
 - [ ] After phase 9, **design round** on the running app and the website: every surface in light and dark, with the existing design system only; fix alignment, spacing, wording, contrast, focus and motion faults, then repeat until 2 walks in a row find nothing.
   Known: accent text is tuned to the white window background, so on the palette's light gray it reaches about 4.2:1 of the 4.5:1 it needs.
 
@@ -196,6 +207,7 @@ This work makes YEN worse if the signed build comes from another path than the t
 
 From the new build until it is published, change no host input; `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` lists them.
 Never open the signed app or the image's app; macOS then marks it, and the finalizer refuses it.
+The release hold takes precedence over any earlier approval to repeat signing.
 The approval of 2026-12-21 covers a repeat with a new build when a test finds a defect, and no upload to GitHub, no change of the live update feed, no push to `main` and no deploy.
 For a repeat, follow the [signing order](16-rebuild.md#from-a-commit-to-a-candidate-ready-for-signing) from step 1, using the reviewed commit.
 
@@ -263,7 +275,8 @@ These changes are in `2.000`, and a verify copy is enough to check each.
 
 ### Ghostty feature baseline decisions
 
-No decision is open and no adopted port is missing.
+Track current-engine baseline decisions here.
+The direct backend decisions for custom shaders and the inspector belong to [phase 8](#phases).
 A new line states its decision and names the [baseline rows](../rebuild/rows/ghostty-baseline.jsonl) it answers.
 
 ---
