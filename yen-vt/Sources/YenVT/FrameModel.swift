@@ -98,3 +98,38 @@ public struct FrameModel: Sendable {
 
     public var text: [String] { lines.map(\.text) }
 }
+
+extension FrameModel {
+    /// Compare with the backing texture, since a skipped capture can consume a dirty flag.
+    /// Pass nil when replacing the texture, changing scale or loading a new font.
+    /// Ink can extend past the cell in either frame, even when the new glyph is blank.
+    func rowsToDraw(after previous: FrameModel?, redrawAll: Bool = false,
+                    inkRows: (FrameModel, Int) -> ClosedRange<Int>) -> [Int] {
+        guard !redrawAll, let previous, dirty != "full",
+              cols == previous.cols, rows == previous.rows,
+              cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
+              foreground == previous.foreground, background == previous.background,
+              images == previous.images, lines.count == previous.lines.count
+        else { return Array(lines.indices) }
+
+        let overlayChanged = cursor != previous.cursor || cursorColor != previous.cursorColor
+            || focused != previous.focused || preedit != previous.preedit
+            || (cursor?.blinking == true && focused && cursorBlinkOn != previous.cursorBlinkOn)
+        let changed = lines.indices.filter { y in
+            if overlayChanged && (cursor?.y == y || previous.cursor?.y == y) { return true }
+            let current = lines[y]
+            let old = previous.lines[y]
+            return current.revision != old.revision || current.id != old.id || current.selection != old.selection
+        }
+        if changed.isEmpty || changed.count == lines.count { return changed }
+        var damage = Array(repeating: false, count: lines.count)
+        for y in changed {
+            let before = inkRows(previous, y)
+            let after = inkRows(self, y)
+            let top = max(0, min(y, before.lowerBound, after.lowerBound))
+            let bottom = min(lines.count - 1, max(y, before.upperBound, after.upperBound))
+            for row in top...bottom { damage[row] = true }
+        }
+        return lines.indices.filter { damage[$0] }
+    }
+}

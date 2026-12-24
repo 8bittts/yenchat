@@ -35,6 +35,11 @@ To be as fast as Ghostty the renderer does these things:
 
 - It holds the terminal lock only for `ghostty_render_state_begin_update()`.
 - It redraws only dirty rows, and keys the shaped-text cache on row identity.
+  Compare each row with the backing texture, since a skipped frame can consume a dirty flag.
+  A selection can change without a new row revision.
+  Redraw both the previous and current cursor rows when the cursor moves.
+  Include the rows touched by both the old and new glyph bounds, since marks can extend beyond their cells.
+  Discard the previous frame when the texture, font or display scale changes.
 - It draws on its own thread, and never waits for a drawable.
 - It stops the display link when nothing changes, and honors a render hold with a timeout.
 
