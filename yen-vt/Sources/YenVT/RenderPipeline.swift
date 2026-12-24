@@ -85,6 +85,12 @@ final class RenderPipeline: @unchecked Sendable {
         held = nowHeld
     }
 
+    var holdDeadline: DispatchTime? {
+        renderLock.wait()
+        defer { renderLock.signal() }
+        return held ? holdStarted + holdTimeout : nil
+    }
+
     /// End a hold that outlived the timeout, by resetting mode 2026 on the
     /// terminal queue before the render lock is taken.
     private func expireHold(_ t: GhosttyTerminal) throws {

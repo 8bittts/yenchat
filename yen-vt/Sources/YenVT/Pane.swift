@@ -85,6 +85,7 @@ public final class Pane: @unchecked Sendable {
     /// Images whose pixels were copied out of the terminal; owned by imageLock.
     private(set) var imagePixelCopies = 0
     private let imageLock = NSLock()
+    let display = PaneDisplay()
     private let ended = DispatchSemaphore(value: 0)
     private let exited = DispatchSemaphore(value: 0)
 
@@ -132,7 +133,10 @@ public final class Pane: @unchecked Sendable {
         let exitedSignal = exited
         process = try PTYProcess(
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
-            onOutput: { core.write($0) },
+            onOutput: { [display] bytes in
+                core.write(bytes)
+                display.request()
+            },
             onEnd: {
                 sink.send(.outputEnded)
                 endedSignal.signal()
@@ -255,8 +259,10 @@ public final class Pane: @unchecked Sendable {
         // gestures). A press with no selection clears the old one.
         if let sel = try input.gesture(kind, x: x, y: y, timeNs: timeNs, geometry: g) {
             try core.setSelection(sel)
+            display.request()
         } else if kind == .press {
             try core.setSelection(nil)
+            display.request()
         }
         return try core.selectionText()
     }
@@ -282,6 +288,7 @@ public final class Pane: @unchecked Sendable {
             effects.geometry = g
             return g
         }
+        display.request()
         try process.resize(g)
     }
 

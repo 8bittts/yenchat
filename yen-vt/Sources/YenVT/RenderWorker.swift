@@ -1,0 +1,127 @@
+import Dispatch
+import Synchronization
+
+final class PaneDisplay: Sendable {
+    private struct Target: Sendable { weak var worker: RenderWorker? }
+    private let target = Mutex(Target())
+
+    func attach(_ worker: RenderWorker) {
+        target.withLock { $0.worker = worker }
+        worker.request()
+    }
+
+    func request() {
+        target.withLock { $0.worker }?.request()
+    }
+}
+
+final class RenderWorker: Sendable {
+    private enum State { case idle, requested, drawing, pending, stopped }
+    private let state = Mutex(State.idle)
+    private let queue = DispatchQueue(label: "yen.render", qos: .userInteractive)
+    private let alarm = Mutex<DispatchTime?>(nil)
+    private let pane: Pane
+    private let requestDisplay: @Sendable () -> Void
+    private let failed: @Sendable (Error) -> Void
+
+    typealias Draw = @Sendable (FrameModel, @escaping Completion) throws -> Void
+    private let draw: Draw
+
+    init(pane: Pane, requestDisplay: @escaping @Sendable () -> Void, failed: @escaping @Sendable (Error) -> Void,
+         draw: @escaping Draw) {
+        self.draw = draw
+        self.pane = pane
+        self.requestDisplay = requestDisplay
+        self.failed = failed
+        pane.display.attach(self)
+    }
+
+    func request() {
+        let wake = state.withLock { status in
+            switch status {
+            case .idle: status = .requested; return true
+            case .drawing: status = .pending
+            default: break
+            }
+            return false
+        }
+        if wake { _ = offer() }
+    }
+
+    typealias Completion = @Sendable (Error?) -> Void
+    private let retried = Mutex(false)
+
+    func offer() -> Bool {
+        let accepted = state.withLock { status in
+            guard status == .requested else { return false }
+            status = .drawing
+            return true
+        }
+        guard accepted else { return false }
+        queue.async { [self] in
+            let consumed = Mutex(false)
+            let complete: Completion = { [weak self] error in
+                guard consumed.withLock({ flag in
+                    if flag { return false }
+                    flag = true
+                    return true
+                }) else { return }
+                self?.queue.async { [weak self] in self?.completed(error) }
+            }
+            guard state.withLock({ $0 != .stopped }) else { return }
+            do {
+                let frame = try pane.capture()
+                guard state.withLock({ $0 != .stopped }) else { return }
+                if frame.held {
+                    if let deadline = pane.renderer.holdDeadline { schedule(deadline) }
+                    else { request() }
+                    finish()
+                } else {
+                    alarm.withLock { $0 = nil }
+                    try draw(frame, complete)
+                }
+            } catch { complete(error) }
+        }
+        return true
+    }
+
+    private func completed(_ error: Error?) {
+        guard state.withLock({ $0 != .stopped }) else { return }
+        if let error {
+            failed(error)
+            if retried.withLock({ value in defer { value = true }; return !value }) {
+                request()
+            }
+        } else {
+            retried.withLock { $0 = false }
+        }
+        finish()
+    }
+
+    private func schedule(_ deadline: DispatchTime) {
+        let changed = alarm.withLock { current in
+            guard current != deadline else { return false }
+            current = deadline
+            return true
+        }
+        guard changed else { return }
+        queue.asyncAfter(deadline: deadline) { [weak self] in
+            guard let self, alarm.withLock({ $0 == deadline }) else { return }
+            alarm.withLock { $0 = nil }
+            if pane.renderer.holdDeadline == deadline { request() }
+        }
+    }
+
+    private func finish() {
+        let wake = state.withLock { status in
+            guard status != .stopped else { return false }
+            status = status == .pending ? .requested : .idle
+            return status == .requested
+        }
+        if wake { requestDisplay() }
+    }
+
+    func stop() {
+        state.withLock { $0 = .stopped }
+    }
+}

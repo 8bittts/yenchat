@@ -1,0 +1,93 @@
+import Metal
+import Synchronization
+
+final class FrameStore<Backing>: Sendable {
+    final class Ticket: Sendable {}
+    private struct State {
+        var backing: Backing?
+        var pending: Ticket?
+    }
+    private let state = Mutex(State())
+
+    func encode(_ body: (inout Backing?) throws -> Void) throws -> Ticket {
+        try state.withLock { state in
+            guard state.pending == nil else { throw VTError.host("Previous draw is still in flight") }
+            let ticket = Ticket()
+            do {
+                try body(&state.backing)
+                state.pending = ticket
+                return ticket
+            } catch {
+                state.backing = nil
+                throw error
+            }
+        }
+    }
+
+    @discardableResult
+    func finish(_ ticket: Ticket, success: Bool) -> Bool {
+        state.withLock { state in
+            guard state.pending === ticket else { return false }
+            state.pending = nil
+            if !success { state.backing = nil }
+            return true
+        }
+    }
+}
+
+final class GlyphPresenter: Sendable {
+    private struct Backing {
+        let atlas: MetalGlyphAtlas
+        let pass: GlyphPass
+        let target: any MTLTexture
+        var previous: GlyphPresentation?
+    }
+    private let store = FrameStore<Backing>()
+    private let queue: any MTLCommandQueue
+    private let font: FontSpec
+
+    init(device: any MTLDevice, font: FontSpec) throws {
+        guard let queue = device.makeCommandQueue() else { throw VTError.host("Missing Metal queue") }
+        self.queue = queue
+        self.font = font
+    }
+
+    func submit(_ frame: FrameModel, scale: Int,
+                output: (any MTLTexture, any MTLCommandBuffer) throws -> Void,
+                complete: @escaping RenderWorker.Completion) throws {
+        guard let commands = queue.makeCommandBuffer() else { throw VTError.host("Missing Metal command buffer") }
+        let ticket = try store.encode { current in
+            guard scale == 1 || scale == 2, frame.cols > 0, frame.rows > 0 else {
+                throw VTError.host("Unsupported frame geometry")
+            }
+            let width = frame.cols * frame.cellWidth * scale
+            let height = frame.rows * frame.cellHeight * scale
+            if current?.atlas.page.scale != scale || current?.target.width != width || current?.target.height != height {
+                let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width,
+                                                                          height: height, mipmapped: false)
+                descriptor.usage = [.renderTarget, .shaderRead]
+                descriptor.storageMode = .private
+                guard let target = queue.device.makeTexture(descriptor: descriptor) else { throw VTError.host("Missing backing texture") }
+                let pass = try current?.pass ?? GlyphPass(device: queue.device)
+                let atlas: MetalGlyphAtlas
+                if let existing = current?.atlas, existing.page.scale == scale {
+                    atlas = existing
+                } else {
+                    atlas = try MetalGlyphAtlas(device: queue.device, font: font, scale: scale)
+                }
+                current = Backing(atlas: atlas, pass: pass, target: target)
+            }
+            guard var backing = current else { throw VTError.host("Missing frame backing") }
+            backing.previous = try backing.pass.encode(frame, atlas: backing.atlas, into: backing.target,
+                                                       commands: commands, previous: backing.previous)
+            try output(backing.target, commands)
+            current = backing
+        }
+        commands.addCompletedHandler { [store] buffer in
+            let success = buffer.status == .completed
+            guard store.finish(ticket, success: success) else { return }
+            complete(success ? nil : (buffer.error ?? VTError.host("Metal draw failed")))
+        }
+        commands.commit()
+    }
+}
