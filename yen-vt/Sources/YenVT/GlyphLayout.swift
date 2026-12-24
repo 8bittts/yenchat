@@ -35,6 +35,7 @@ struct GlyphLayout {
         var glyphs = [(column: Int, quad: GlyphQuad)]()
         var ink: ClosedRange<Int>
     }
+    let shapedRows: Int
     let frame: FrameModel
     let page: GlyphPage
     private let layout: [Row]
@@ -55,6 +56,7 @@ struct GlyphLayout {
         let canReuse =
             frame.dirty != "full" && old?.cellWidth == frame.cellWidth && old?.cellHeight == frame.cellHeight
             && old?.foreground == frame.foreground && old?.background == frame.background && old?.cols == frame.cols
+        var shaped = 0
         var built = [Row]()
         for (row, line) in frame.lines.enumerated() {
             if canReuse, let prior, prior.layout.indices.contains(row) {
@@ -64,9 +66,11 @@ struct GlyphLayout {
                     continue
                 }
             }
+            shaped += 1
             built.append(try Self.shape(frame, row, page))
         }
         cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont)
+        shapedRows = shaped
         layout = built
         rows = frame.rowsToDraw(after: old) { _, row in
             let now = built[row].ink
