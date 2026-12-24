@@ -8,7 +8,7 @@ The desktop app and the website send no email.
 - Cloudflare is authoritative DNS for `yen.chat` (`ssl` `strict`, `always_use_https` `on`, `min_tls_version` `1.2`, `email_obfuscation` `off`, `DNSSEC` `disabled`) and runs receive-only Email Routing: apex MX `route1/2/3.mx.cloudflare.net`, subaddressing on, zero custom rules, and the zone catch-all forwarding `support@yen.chat` and any other local part to the operator's Gmail.
   `yen.chat`, `www.yen.chat` (`df66c444acef2c64.vercel-dns-016.com`), and `files.yen.chat` stay DNS-only to Vercel (no Cloudflare Worker sits in front of `files.yen.chat`).
   There is no mailbox and no Cloudflare SMTP.
-- Resend receiving is also enabled on `yen.chat`, but because the public MX points at Cloudflare, no mail ever reaches Resend inbound for this domain; leave it unused or disable it in Resend, and never build an inbound handler that assumes it.
+- Resend receiving is disabled on `yen.chat`, and the public MX points at Cloudflare, so no mail reaches Resend inbound for this domain; never build an inbound handler that assumes it.
 - Replies go out through Gmail "Send mail as" over Resend SMTP: `smtp.resend.com`, port `587`, user `resend`, a Resend API key as password, TLS.
   A typo'd `smtp.<domain>` host is the usual failure.
 - This works only while `yen.chat` is a verified Resend domain; its DKIM, SPF, return-path (`send.yen.chat`), and `mail.yen.chat -> send.forge.rmta.net` CNAME records stay DNS-only in Cloudflare.
