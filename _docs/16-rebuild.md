@@ -45,7 +45,14 @@ To be as fast as Ghostty the renderer does these things:
 
 The [glyph atlas](../yen-vt/Sources/YenVT/GlyphAtlas.swift) is part of the isolated pane package.
 Each page uses one font and display scale.
-It stores premultiplied RGBA pixels and indexes the original UTF-8 bytes and font traits.
+The key uses the original UTF-8 bytes and font traits so true-color text reuses a single mask per glyph and style.
+The mask uses one byte of coverage per pixel, and intrinsic color glyphs use a separate premultiplied RGBA texture.
+Both textures can double independently up to 4096 pixels per side and preserve earlier tile coordinates.
+The reference drawer and atlas disable font smoothing to match the engine’s default of no font thickening.
+Antialiasing stays on.
+The isolated [Metal glyph pass](../yen-vt/Sources/YenVT/GlyphPass.swift) reads the previous pixel for overlapping glyphs in cell order.
+It blends text with the rasterized coverage and preserves the intrinsic colors of emoji.
+It accepts only undecorated text on a uniform background without a cursor, marked text or images.
 A tile's signed offsets locate its ink relative to the cell's top left in physical pixels.
 The render thread must encode uploads before sampling on the same queue.
 Discard the page after a failed submission, since an encoded upload can still fail to reach the GPU.

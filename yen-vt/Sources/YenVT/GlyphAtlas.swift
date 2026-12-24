@@ -7,14 +7,17 @@ struct GlyphTile: Equatable {
     let x, y, width, height: Int
     /// Physical pixels relative to the top left of the terminal cell.
     let dx, dy: Int
+    let intrinsicColor: Bool
+    var depth: Int { intrinsicColor ? 4 : 1 }
 }
 
 struct GlyphUpload {
     let tile: GlyphTile
-    let rgba: [UInt8]
+    let pixels: [UInt8]
+    var alignedSize: Int { (pixels.count + 3) & ~3 }
 }
 
-/// One font and scale per page. Only the render thread owns the page and its texture.
+/// One font and scale per page. Only the render thread owns the page and its textures.
 final class GlyphPage {
     private struct Key: Hashable {
         // Swift String equality folds canonically equivalent scalar sequences.
@@ -22,22 +25,52 @@ final class GlyphPage {
         let traits: UInt16
     }
 
-    let side: Int
+    private struct Shelf {
+        var side: Int
+        var x = 0
+        var y = 0
+        var height = 0
+
+        mutating func place(_ rect: CGRect, colored: Bool, limit: Int) throws -> GlyphTile {
+            let w = Int(rect.width), h = Int(rect.height)
+            while true {
+                let wrap = x + w > side
+                let left = wrap ? 0 : x
+                let top = wrap ? y + height : y
+                if w <= side && top + h <= side {
+                    x = left + w
+                    y = top
+                    height = wrap ? h : max(height, h)
+                    return GlyphTile(x: left, y: top, width: w, height: h, dx: Int(rect.minX),
+                                     dy: Int(rect.minY), intrinsicColor: colored)
+                }
+                guard side < limit else { throw VTError.host("Glyph page full") }
+                side = min(limit, side * 2)
+            }
+        }
+    }
+
+    private var masks: Shelf
+    private var colors: Shelf
+    private let limit: Int
+    var maskSide: Int { masks.side }
+    var colorSide: Int { colors.side }
     let scale: Int
     private let fonts: [CTFont]
     private let baseline: CGFloat
+    var tileCount: Int { tiles.count }
     private var tiles: [Key: GlyphTile] = [:]
     private(set) var pending: [GlyphUpload] = []
-    private var x = 0
-    private var y = 0
-    private var shelfHeight = 0
 
-    init(font: FontSpec, scale: Int, side: Int = 1024) throws {
-        guard (1...4).contains(scale), (1...4096).contains(side),
+    init(font: FontSpec, scale: Int, side: Int = 1024, maximum: Int? = nil) throws {
+        let limit = maximum ?? side
+        guard side <= limit, limit <= 4096, (1...4).contains(scale), (1...4096).contains(side),
               font.size.isFinite, font.size > 0, font.size <= 512 else {
             throw VTError.host("Invalid glyph page dimensions")
         }
-        self.side = side
+        self.limit = limit
+        masks = Shelf(side: side)
+        colors = Shelf(side: min(256, side))
         self.scale = scale
         fonts = (0..<4).map { font.font(bold: $0 & 1 != 0, italic: $0 & 2 != 0) }
         baseline = CGFloat(font.cellSize().height) - CTFontGetDescent(fonts[0])
@@ -53,18 +86,18 @@ final class GlyphPage {
         ]
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
         let rect = try bounds(line)
-        let w = Int(rect.width), h = Int(rect.height)
-        let wrap = x + w > side
-        let left = wrap ? 0 : x
-        let top = wrap ? y + shelfHeight : y
-        guard top + h <= side else { throw VTError.host("Glyph page full") }
-        let tile = GlyphTile(x: left, y: top, width: w, height: h, dx: Int(rect.minX), dy: Int(rect.minY))
-        let rgba = try rasterize(line, tile: tile)
-        pending.append(GlyphUpload(tile: tile, rgba: rgba))
+        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+        let colored = runs.contains { run in
+            let attributes = CTRunGetAttributes(run) as NSDictionary
+            guard let value = attributes[kCTFontAttributeName] else { return false }
+            return CTFontGetSymbolicTraits(value as! CTFont).contains(.traitColorGlyphs)
+        }
+        var shelf = colored ? colors : masks
+        let tile = try shelf.place(rect, colored: colored, limit: limit)
+        let pixels = try rasterize(line, tile: tile)
+        if colored { colors = shelf } else { masks = shelf }
+        pending.append(GlyphUpload(tile: tile, pixels: pixels))
         tiles[key] = tile
-        x = left + w
-        y = top
-        shelfHeight = wrap ? h : max(shelfHeight, h)
         return tile
     }
 
@@ -76,26 +109,28 @@ final class GlyphPage {
         let rect = CGRect(x: ink.minX * factor, y: (baseline - ink.maxY) * factor,
                           width: ink.width * factor, height: ink.height * factor)
             .integral.insetBy(dx: -1, dy: -1)
-        guard rect.width <= CGFloat(side), rect.height <= CGFloat(side),
-              abs(rect.minX) <= CGFloat(side), abs(rect.minY) <= CGFloat(side) else {
+        guard rect.width <= CGFloat(limit), rect.height <= CGFloat(limit),
+              abs(rect.minX) <= CGFloat(limit), abs(rect.minY) <= CGFloat(limit) else {
             throw VTError.host("Glyph exceeds page dimensions")
         }
         return rect
     }
 
     private func rasterize(_ line: CTLine, tile: GlyphTile) throws -> [UInt8] {
-        var bytes = [UInt8](repeating: 0, count: tile.width * tile.height * 4)
+        var bytes = [UInt8](repeating: 0, count: tile.width * tile.height * tile.depth)
         try bytes.withUnsafeMutableBytes { raw in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let alpha: CGImageAlphaInfo = tile.intrinsicColor ? .premultipliedLast : .alphaOnly
+            guard let space = CGColorSpace(name: tile.intrinsicColor ? CGColorSpace.sRGB : CGColorSpace.linearGray),
                   let context = CGContext(data: raw.baseAddress, width: tile.width, height: tile.height,
-                    bitsPerComponent: 8, bytesPerRow: tile.width * 4, space: space,
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                    bitsPerComponent: 8, bytesPerRow: tile.width * tile.depth, space: space,
+                    bitmapInfo: alpha.rawValue) else {
                 throw VTError.host("Cannot allocate glyph bitmap")
             }
             context.translateBy(x: CGFloat(-tile.dx), y: CGFloat(tile.height + tile.dy))
             context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
             context.textPosition = CGPoint(x: 0, y: -baseline)
-            context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            context.setShouldSmoothFonts(false)
+            context.setFillColor(gray: 1, alpha: 1)
             CTLineDraw(line, context)
         }
         return bytes
@@ -106,43 +141,59 @@ final class GlyphPage {
 
 final class MetalGlyphAtlas {
     let page: GlyphPage
-    let texture: any MTLTexture
+    private(set) var masks: any MTLTexture
+    private(set) var colors: any MTLTexture
 
     init(device: any MTLDevice, font: FontSpec, scale: Int, side: Int = 1024) throws {
-        let page = try GlyphPage(font: font, scale: scale, side: side)
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
-            width: page.side, height: page.side, mipmapped: false)
+        let page = try GlyphPage(font: font, scale: scale, side: side, maximum: 4096)
+        self.page = page
+        masks = try Self.texture(device, .r8Unorm, page.maskSide)
+        colors = try Self.texture(device, .rgba8Unorm, page.colorSide)
+    }
+
+    private static func texture(_ device: any MTLDevice, _ format: MTLPixelFormat, _ side: Int) throws -> any MTLTexture {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: side, height: side, mipmapped: false)
         descriptor.storageMode = .private
         descriptor.usage = .shaderRead
         guard let texture = device.makeTexture(descriptor: descriptor) else {
             throw VTError.host("Cannot allocate glyph texture")
         }
-        self.texture = texture
-        self.page = page
+        return texture
+    }
+
+    private func grow(_ old: any MTLTexture, side: Int, encoder: any MTLBlitCommandEncoder) throws -> any MTLTexture {
+        guard old.width < side else { return old }
+        let next = try Self.texture(old.device, old.pixelFormat, side)
+        encoder.copy(from: old, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(),
+                     sourceSize: MTLSize(width: old.width, height: old.height, depth: 1),
+                     to: next, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin())
+        return next
     }
 
     /// Submit on the drawing queue before sampling. Discard the atlas if submission fails.
     func encodeUploads(into commands: any MTLCommandBuffer) throws {
         guard !page.pending.isEmpty else { return }
-        let size = page.pending.reduce(0) { $0 + $1.rgba.count }
-        guard let buffer = texture.device.makeBuffer(length: size, options: .storageModeShared),
+        let size = page.pending.reduce(0) { $0 + $1.alignedSize }
+        guard let buffer = masks.device.makeBuffer(length: size, options: .storageModeShared),
               let encoder = commands.makeBlitCommandEncoder() else {
             throw VTError.host("Cannot stage glyph uploads")
         }
+        defer { encoder.endEncoding() }
+        masks = try grow(masks, side: page.maskSide, encoder: encoder)
+        colors = try grow(colors, side: page.colorSide, encoder: encoder)
         var offset = 0
         for entry in page.pending {
             let tile = entry.tile
-            entry.rgba.withUnsafeBytes { bytes in
+            entry.pixels.withUnsafeBytes { bytes in
                 buffer.contents().advanced(by: offset).copyMemory(from: bytes.baseAddress!, byteCount: bytes.count)
             }
-            encoder.copy(from: buffer, sourceOffset: offset, sourceBytesPerRow: tile.width * 4,
+            encoder.copy(from: buffer, sourceOffset: offset, sourceBytesPerRow: tile.width * tile.depth,
                          sourceBytesPerImage: 0,
                          sourceSize: MTLSize(width: tile.width, height: tile.height, depth: 1),
-                         to: texture, destinationSlice: 0, destinationLevel: 0,
+                         to: tile.intrinsicColor ? colors : masks, destinationSlice: 0, destinationLevel: 0,
                          destinationOrigin: MTLOrigin(x: tile.x, y: tile.y, z: 0))
-            offset += entry.rgba.count
+            offset += entry.alignedSize
         }
-        encoder.endEncoding()
         page.uploaded()
     }
 }

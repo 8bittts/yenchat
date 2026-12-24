@@ -55,6 +55,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         let ch = CGFloat(frame.cellHeight)
         let height = CGFloat(frame.rows) * ch
         ctx.saveGState()
+        ctx.setShouldSmoothFonts(false)
         ctx.scaleBy(x: scale, y: scale)
         fill(ctx, frame.background, CGRect(x: 0, y: 0, width: CGFloat(frame.cols * frame.cellWidth), height: height))
         let metrics = LineMetrics(font.font(bold: false, italic: false))
