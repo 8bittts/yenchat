@@ -9,7 +9,7 @@ import Foundation
 import GhosttyVt
 
 /// GhosttyStyleFlags bits the drawer reads (style.h).
-private enum StyleBit {
+enum StyleBit {
     static let bold: UInt16 = 0x1
     static let italic: UInt16 = 0x2
     static let faint: UInt16 = 0x4
@@ -222,9 +222,11 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         case GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue:
             fill(ctx, color, CGRect(x: rect.minX, y: rect.minY, width: cw, height: thin))
         case GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW.rawValue:
-            ctx.setStrokeColor(color)
-            ctx.setLineWidth(1)
-            ctx.stroke(rect.insetBy(dx: 0.5, dy: 0.5))
+            ctx.setFillColor(color)
+            ctx.beginPath()
+            ctx.addRect(rect)
+            if cw > 2 && ch > 2 { ctx.addRect(rect.insetBy(dx: 1, dy: 1)) }
+            ctx.fillPath(using: .evenOdd)
         default:
             fill(ctx, color, rect)
             // The glyph under a block cursor shows in the background color.

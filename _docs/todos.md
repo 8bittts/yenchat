@@ -84,7 +84,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   One check is left, in the signed verify copy: a pane moved between 2 displays.
   It does not hold phase 2.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  Verify the isolated Metal glyph pass against CoreGraphics, then integrate it with row damage and the render thread.
+  Verify partial Metal redraws against full Metal and CoreGraphics frames, then integrate the render thread.
   Check the [row redraw rules](16-rebuild.md#terminal-backend) against a full redraw after skipped frames, scrolling, cursor movement, selection and display changes.
   Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay and record stock Ghostty and the current engine.
   Proof: key to screen, scroll throughput, idle CPU and memory against stock Ghostty and an engine pane in one session on a quiet Mac.

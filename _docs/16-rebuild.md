@@ -52,7 +52,10 @@ The reference drawer and atlas disable font smoothing to match the engine’s de
 Antialiasing stays on.
 The isolated [Metal glyph pass](../yen-vt/Sources/YenVT/GlyphPass.swift) reads the previous pixel for overlapping glyphs in cell order.
 It blends text with the rasterized coverage and preserves the intrinsic colors of emoji.
-It accepts only undecorated text on a uniform background without a cursor, marked text or images.
+The [row layout](../yen-vt/Sources/YenVT/GlyphLayout.swift) caches text, cell backgrounds and selection by row position, identity and revision.
+It draws the cursor last and clips neighboring ink to each band of damaged rows.
+Use the last successful presentation for the same texture and page, and discard both after a failed command.
+The isolated pass rejects frames with images, marked text, unsupported decorations or a render hold.
 A tile's signed offsets locate its ink relative to the cell's top left in physical pixels.
 The render thread must encode uploads before sampling on the same queue.
 Discard the page after a failed submission, since an encoded upload can still fail to reach the GPU.
