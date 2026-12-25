@@ -3,6 +3,7 @@
 import Darwin
 import Foundation
 import GhosttyVt
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -93,8 +94,6 @@ struct ProcessTests {
         #expect(kill(pid, 0) == -1 && errno == ESRCH)
     }
 
-    // Backpressure: while the terminal queue is busy, the reader holds the
-    // chunk it has and reads nothing more, so a fast child blocks on the pty.
     @Test func readerStopsWhileTheTerminalIsBusy() throws {
         let pane = try Fixture.pane(Fixture.command("exec /usr/bin/yes yen"), cols: 40, rows: 10)
         defer { pane.close() }
@@ -113,6 +112,88 @@ struct ProcessTests {
         release.signal()
         #expect(held <= PTYProcess.chunkSize)
         #expect(waitUntil { pane.bytesRead > start + PTYProcess.chunkSize })
+    }
+
+    @Test func exitArrivesWhileOutputIsBackpressured() throws {
+        let reading = DispatchSemaphore(value: 0)
+        let resume = DispatchGroup()
+        resume.enter()
+        let output = Mutex<[UInt8]>([])
+        let exited = DispatchSemaphore(value: 0)
+        let ended = DispatchSemaphore(value: 0)
+        let process = try PTYProcess(
+            spec: Fixture.command("print ready; read -r line; print final; exit 23"),
+            geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16), label: "exit",
+            onOutput: { bytes in
+                output.withLock { $0.append(contentsOf: bytes) }
+                reading.signal()
+                _ = resume.wait(timeout: .now() + 15)
+            },
+            onEnd: { ended.signal() },
+            onExit: { _ in exited.signal() })
+        defer { process.terminate() }
+        process.startReading()
+        try #require(reading.wait(timeout: .now() + 10) == .success)
+        process.write([13])
+        #expect(exited.wait(timeout: .now() + 10) == .success)
+        #expect(process.exit?.code == 23)
+        resume.leave()
+        #expect(ended.wait(timeout: .now() + 10) == .success)
+        #expect(output.withLock { String(decoding: $0, as: UTF8.self) }.contains("final"))
+    }
+
+
+    @Test func shortChildrenReportExitAndDrainOutput() throws {
+        for _ in 0..<20 {
+            var panes: [Pane] = []
+            defer { for pane in panes { pane.close() } }
+            for index in 0..<6 {
+                let spec = LaunchSpec(executable: "/usr/bin/env", arguments: [],
+                                      environment: ["ONLY": "child-\(index)"], workingDirectory: Fixture.home)
+                panes.append(try Fixture.pane(spec))
+            }
+            for (index, pane) in panes.enumerated() {
+                try #require(pane.waitForExit(timeout: 10))
+                try #require(pane.waitForOutputEnd(timeout: 10))
+                #expect(pane.exitStatus?.code == 0)
+                #expect(try pane.screenText().contains("ONLY=child-\(index)"))
+            }
+        }
+    }
+
+    @Test func shortChildKeepsOutputUntilReaderStarts() throws {
+        let output = Mutex<[UInt8]>([])
+        let ended = DispatchSemaphore(value: 0)
+        let exited = DispatchSemaphore(value: 0)
+        let process = try PTYProcess(
+            spec: Fixture.command("print early"),
+            geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16), label: "late-reader",
+            onOutput: { bytes in output.withLock { $0.append(contentsOf: bytes) } },
+            onEnd: { ended.signal() },
+            onExit: { _ in exited.signal() })
+        defer { process.terminate() }
+        #expect(exited.wait(timeout: .now() + 10) == .success)
+        process.startReading()
+        try #require(ended.wait(timeout: .now() + 10) == .success)
+        #expect(output.withLock { String(decoding: $0, as: UTF8.self) }.contains("early"))
+    }
+
+    @Test func terminateBeforeDeliveryReportsExitOnce() throws {
+        let statuses = Mutex<[ProcessExit]>([])
+        let process = try PTYProcess(
+            spec: Fixture.command("exec sleep 60"),
+            geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16), label: "cancel",
+            onOutput: { _ in }, onEnd: {},
+            onExit: { status in statuses.withLock { $0.append(status) } })
+        let other = try PTYProcess(
+            spec: Fixture.command("exec sleep 60"),
+            geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16), label: "other",
+            onOutput: { _ in }, onEnd: {}, onExit: { _ in })
+        defer { other.terminate(grace: 0) }
+        let result = try #require(process.terminate(grace: 0))
+        #expect(process.terminate(grace: 0) == result)
+        try #require(waitUntil { !process.descriptorIsOpen && statuses.withLock { !$0.isEmpty } })
+        #expect(statuses.withLock { $0 } == [result])
     }
 
     @Test func outputEndsAfterExit() throws {

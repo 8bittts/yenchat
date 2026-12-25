@@ -48,6 +48,8 @@ struct RenderWorkerTests {
         let worker = display.worker(pane)
         defer { worker.stop() }
         #expect(try display.frame() == "READY")
+        try #require(display.wake.wait(timeout: .now() + 3) == .success)
+        #expect(!worker.offer())
         #expect(display.wake.wait(timeout: .now() + 0.1) == .timedOut)
         try pane.type("a")
         #expect(try display.frame() == "READYa")
@@ -129,5 +131,124 @@ struct RenderWorkerTests {
         #expect(store.finish(second, success: false))
         let third = try store.encode { #expect($0 == nil) }
         #expect(store.finish(third, success: true))
+    }
+}
+
+extension RenderWorkerTests {
+    @Test func fastCompletionsStayPacedUntilCleanTick() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let count = Mutex(0)
+        let wake = DispatchSemaphore(value: 0)
+        let first = DispatchSemaphore(value: 0)
+        let worker = RenderWorker(pane: pane, requestDisplay: { wake.signal() },
+            failed: { _ in Issue.record("unexpected draw failure") }) { _, finish in
+                count.withLock { $0 += 1 }
+                finish(nil)
+                first.signal()
+            }
+        defer { worker.stop() }
+        try #require(first.wait(timeout: .now() + 3) == .success)
+        for _ in 0..<100 {
+            Thread.sleep(forTimeInterval: 0.001)
+            worker.request()
+        }
+        #expect(count.withLock { $0 } == 1)
+        try #require(wake.wait(timeout: .now() + 1) == .success)
+        try #require(worker.offer())
+        try #require(wake.wait(timeout: .now() + 1) == .success)
+        #expect(!worker.offer())
+        #expect(count.withLock { $0 } == 2)
+        #expect(wake.wait(timeout: .now() + 0.05) == .timedOut)
+    }
+
+    private func checkWake(_ change: (Pane) throws -> Void) throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 20, rows: 3)
+        defer { pane.close() }
+        pane.writeOutput("first\r\nsecond\r\nthird\r\nlast")
+        let display = Display()
+        let worker = display.worker(pane)
+        defer { worker.stop() }
+        let finish = try display.next()
+        try change(pane)
+        finish(nil)
+        try display.tick(worker)
+        _ = try display.frame()
+    }
+
+    @Test func scrollTopRequestsDisplay() throws { try checkWake { try $0.scrollToTop() } }
+    @Test func scrollBottomRequestsDisplay() throws { try checkWake { try $0.scrollToBottom() } }
+    @Test func searchRequestsDisplay() throws { try checkWake { _ = try $0.search("first") } }
+    @Test func focusRequestsDisplay() throws { try checkWake { try $0.focus(false) } }
+    @Test func blinkRequestsDisplay() throws { try checkWake { $0.cursorBlinkOn = false } }
+    @Test func schemeRequestsDisplay() throws { try checkWake { $0.colorScheme = .light } }
+}
+
+extension RenderWorkerTests {
+    @Test func heldBurstCapturesOnceUntilRelease() throws {
+        let probe = ExecutorProbe()
+        var switches = PaneTestSwitches()
+        switches.probe = probe
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 5, switches: switches)
+        defer { pane.close() }
+        pane.writeOutput("\u{1b}[?2026hstart")
+        let display = Display()
+        let worker = display.worker(pane)
+        defer { worker.stop() }
+        try #require(waitUntil(2) { probe.all.contains { $0.call == "clean" } })
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.003)
+            worker.request()
+        }
+        #expect(probe.all.filter { $0.call == "clean" }.count == 1)
+        pane.writeOutput("end\u{1b}[?2026l")
+        worker.request()
+        #expect(try display.frame() == "startend")
+    }
+}
+
+extension RenderWorkerTests {
+    @Test func heldBurstBeforeFirstCaptureWaitsForRelease() throws {
+        let probe = ExecutorProbe()
+        var switches = PaneTestSwitches()
+        switches.probe = probe
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 5, switches: switches)
+        defer { pane.close() }
+        pane.writeOutput("\u{1b}[?2026hfirst")
+        let display = Display()
+        let worker = pane.core.queue.sync {
+            let worker = display.worker(pane)
+            worker.request()
+            return worker
+        }
+        defer { worker.stop() }
+        try #require(waitUntil(2) { probe.all.contains { $0.call == "clean" } })
+        #expect(display.wake.wait(timeout: .now() + 0.1) == .timedOut)
+        pane.writeOutput("last\u{1b}[?2026l")
+        worker.request()
+        #expect(try display.frame() == "firstlast")
+    }
+}
+
+extension RenderWorkerTests {
+    @Test func scrollingRefreshesIdleAndPacedFrames() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 20, rows: 3)
+        defer { pane.close() }
+        pane.writeOutput("first\r\nsecond\r\nthird\r\nlast")
+        let display = Display()
+        let worker = display.worker(pane)
+        defer { worker.stop() }
+        #expect(try display.frame() == "second")
+        try #require(display.wake.wait(timeout: .now() + 3) == .success)
+        #expect(!worker.offer())
+        try pane.scrollToTop()
+        #expect(try display.frame() == "first")
+        try #require(display.wake.wait(timeout: .now() + 3) == .success)
+        try pane.scrollToBottom()
+        try #require(worker.offer())
+        #expect(try display.frame() == "second")
+        try #require(display.wake.wait(timeout: .now() + 3) == .success)
+        #expect(!worker.offer())
+        #expect(display.drawn.wait(timeout: .now()) == .timedOut)
     }
 }
