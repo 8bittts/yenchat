@@ -3,8 +3,8 @@
 // operations product code calls (rebuild/rows/adapter-operations.jsonl);
 // rebuild/vt-pane/adapter-coverage.json records which ones it provides.
 //
-// Data flow: the pty reader hands each chunk to the terminal queue
-// synchronously (backpressure), the parser runs the effects inside
+// Data flow: the pty reader buffers at most one window of bytes
+// for the terminal queue, the parser runs the effects inside
 // ghostty_terminal_vt_write(), the write_pty effect queues replies on the pty
 // writer, and capture() updates the render state and copies a frame out.
 import CoreGraphics
@@ -228,6 +228,7 @@ public final class Pane: @unchecked Sendable {
     @discardableResult
     public func focus(_ gained: Bool) throws -> [UInt8] {
         core.perform { _ in _focused = gained }
+        display.request()
         let bytes = try input.encodeFocus(gained)
         process.write(bytes)
         return bytes
@@ -307,7 +308,10 @@ public final class Pane: @unchecked Sendable {
 
     public var colorScheme: ColorScheme {
         get { core.perform { _ in effects.colorScheme } }
-        set { core.perform { _ in effects.colorScheme = newValue } }
+        set {
+            core.perform { _ in effects.colorScheme = newValue }
+            display.request()
+        }
     }
 
     public func effectCounts() -> [String: Int] {
@@ -322,16 +326,19 @@ public final class Pane: @unchecked Sendable {
 
     public func scrollToTop() throws {
         try core.scrollViewport(GhosttyTerminalScrollViewport(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_TOP, value: .init()))
+        display.request()
     }
 
     public func scrollToBottom() throws {
         try core.scrollViewport(GhosttyTerminalScrollViewport(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM, value: .init()))
+        display.request()
     }
 
     // MARK: Search (events.search)
 
     public func search(_ needle: String) throws -> SearchResult {
-        try PaneSearch(core: core, probe: switches.probe, tickOnTerminalQueue: switches.searchTickOnTerminalQueue)
+        defer { display.request() }
+        return try PaneSearch(core: core, probe: switches.probe, tickOnTerminalQueue: switches.searchTickOnTerminalQueue)
             .find(needle)
     }
 
@@ -357,7 +364,10 @@ public final class Pane: @unchecked Sendable {
     /// cursor style is drawn only while it is on.
     public var cursorBlinkOn: Bool {
         get { core.perform { _ in _cursorBlinkOn } }
-        set { core.perform { _ in _cursorBlinkOn = newValue } }
+        set {
+            core.perform { _ in _cursorBlinkOn = newValue }
+            display.request()
+        }
     }
 
     /// Whether the pane has focus, as the host last reported through focus(_:).

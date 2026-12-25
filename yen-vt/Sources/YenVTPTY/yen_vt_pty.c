@@ -20,7 +20,7 @@ static pthread_mutex_t spawn_lock = PTHREAD_MUTEX_INITIALIZER;
 pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        unsigned short width_px, unsigned short height_px,
                        const char *path, char *const argv[], char *const envp[],
-                       const char *cwd) {
+                       const char *cwd, const int ready[2]) {
   struct winsize ws = {
       .ws_row = rows, .ws_col = cols, .ws_xpixel = width_px, .ws_ypixel = height_px};
   // An open descriptor can exceed the current file limit. Let the kernel
@@ -72,6 +72,16 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
     sigset_t none;
     sigemptyset(&none);
     sigprocmask(SIG_SETMASK, &none, NULL);
+    if (ready != NULL) {
+      close(ready[1]);
+      char byte;
+      ssize_t n;
+      do {
+        n = read(ready[0], &byte, 1);
+      } while (n < 0 && errno == EINTR);
+      close(ready[0]);
+      if (n != 1 || byte == 0) _exit(126);
+    }
     if (cwd != NULL && chdir(cwd) != 0) _exit(126);
     posix_spawn(NULL, path, &actions, &attrs, argv, envp);
     _exit(127);

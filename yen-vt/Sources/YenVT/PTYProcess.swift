@@ -59,8 +59,40 @@ private final class Descriptor: @unchecked Sendable {
     }
 }
 
+// Only the reader queue changes the window. A slow parser must not leave
+// the last short write in the tty when Darwin closes the slave.
+private final class OutputWindow: @unchecked Sendable {
+    private let parser: DispatchQueue
+    private let source: DispatchSourceRead
+    private let reader: DispatchQueue
+    private(set) var available = PTYProcess.chunkSize
+
+    init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue) {
+        self.parser = parser
+        self.source = source
+        self.reader = reader
+    }
+
+    func deliver(_ bytes: [UInt8], to consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
+        available -= bytes.count
+        if available == 0 { source.suspend() }
+        parser.async { [self] in
+            bytes.withUnsafeBytes(consume)
+            reader.async { [self] in
+                let paused = available == 0
+                available += bytes.count
+                if paused { source.resume() }
+            }
+        }
+    }
+
+    func finish(_ end: @escaping @Sendable () -> Void) {
+        parser.async(execute: end)
+    }
+}
+
 final class PTYProcess: @unchecked Sendable {
-    /// The largest chunk the reader hands to the parser before it waits.
+    /// The maximum number of bytes awaiting the parser, including its active chunk.
     static let chunkSize = 64 * 1024
 
     let pid: pid_t
@@ -74,6 +106,10 @@ final class PTYProcess: @unchecked Sendable {
     private let sources = DispatchGroup()
     private let onOutput: @Sendable (UnsafeRawBufferPointer) -> Void
     private let onEnd: @Sendable () -> Void
+    private let delivery = DispatchQueue(label: "yen-vt.pty.output")
+    private var started = false
+    private let onExit: @Sendable (ProcessExit) -> Void
+    private let reapLock = NSLock()
     private var readSource: DispatchSourceRead?
     private var exitSource: DispatchSourceProcess?
     // Owned by writeQueue.
@@ -85,10 +121,8 @@ final class PTYProcess: @unchecked Sendable {
     private var closed = false
     private var bytesRead = 0
 
-    /// Start the child. Nothing is read until `startReading()`. `onOutput`
-    /// runs on the read queue and must consume the bytes before it returns;
-    /// the reader reads nothing more until it does, which is the
-    /// backpressure. `onExit` runs once with the wait status.
+    /// Start the child. Nothing reaches the parser until `startReading()`. `onOutput`
+    /// consumes the bytes in order before the end notification. `onExit` runs once with the wait status.
     init(spec: LaunchSpec, geometry: Geometry, label: String, term: String = IdentityEnvironment.term,
          onOutput: @escaping @Sendable (UnsafeRawBufferPointer) -> Void,
          onEnd: @escaping @Sendable () -> Void,
@@ -102,10 +136,20 @@ final class PTYProcess: @unchecked Sendable {
             cArgs.forEach { free($0) }
             cEnv.forEach { free($0) }
         }
+        // A fast child can exit and lose its buffered output before the
+        // master has a reader. Start it only after dispatch registers the fd.
+        var ready: [Int32] = [-1, -1]
+        guard Darwin.pipe(&ready) == 0 else { throw VTError.host("PTY pipe failed: errno \(errno)") }
+        defer { Darwin.close(ready[0]) }
+        let launchWriter = FileHandle(fileDescriptor: ready[1], closeOnDealloc: true)
+        guard ready.allSatisfy({ $0 > STDERR_FILENO && fcntl($0, F_SETFD, FD_CLOEXEC) == 0 }),
+              fcntl(ready[1], F_SETNOSIGPIPE, 1) == 0 else {
+            throw VTError.host("Cannot configure the PTY launch pipe")
+        }
         var fd: Int32 = -1
         let child = spec.workingDirectory.withOptionalCString { cwd in
             yen_vt_pty_spawn(&fd, geometry.cols, geometry.rows, UInt16(clamping: geometry.widthPixels),
-                             UInt16(clamping: geometry.heightPixels), spec.executable, &cArgs, &cEnv, cwd)
+                             UInt16(clamping: geometry.heightPixels), spec.executable, &cArgs, &cEnv, cwd, ready)
         }
         guard child > 0 else { throw VTError.host("forkpty failed: errno \(-child)") }
         guard fd >= 0 else { throw VTError.host("forkpty returned no master descriptor") }
@@ -113,11 +157,16 @@ final class PTYProcess: @unchecked Sendable {
         descriptor = Descriptor(fd)
         self.onOutput = onOutput
         self.onEnd = onEnd
-        startExitWatch(onExit)
+        self.onExit = onExit
+        // The reader must be registered independently of the host wiring the reply path.
+        delivery.suspend()
+        installReader(launchWriter)
+        startExitWatch()
     }
 
     deinit {
         exitSource?.cancel()
+        if !started { delivery.resume() }
         // A pane always terminates first; this covers a process dropped
         // without it. Nothing else can reach the sources by now.
         guard !closed else { return }
@@ -152,18 +201,29 @@ final class PTYProcess: @unchecked Sendable {
     func startReading() {
         lock.lock()
         defer { lock.unlock() }
-        guard readSource == nil, !closed else { return }
+        guard !started else { return }
+        started = true
+        delivery.resume()
+    }
+
+    private func installReader(_ writer: FileHandle) {
         let source = DispatchSource.makeReadSource(fileDescriptor: descriptor.number, queue: readQueue)
+        source.setRegistrationHandler { [weak self] in
+            var byte: UInt8 = self?.isClosed == false ? 1 : 0
+            while Darwin.write(writer.fileDescriptor, &byte, 1) == -1 && errno == EINTR {}
+            try? writer.close()
+        }
+        let window = OutputWindow(source: source, reader: readQueue, parser: delivery)
         let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: Self.chunkSize, alignment: 1)
         source.setEventHandler { [weak self, descriptor, onOutput] in
             // A closed descriptor reads as the end of the output.
             let (n, code) = descriptor.use { fd -> (Int, Int32) in
-                let n = read(fd, buffer.baseAddress, buffer.count)
+                let n = read(fd, buffer.baseAddress, window.available)
                 return (n, errno)
             } ?? (0, 0)
             if n > 0 {
                 self?.countRead(n)
-                onOutput(UnsafeRawBufferPointer(rebasing: buffer[0..<n]))
+                window.deliver(Array(buffer[0..<n]), to: onOutput)
                 return
             }
             if n < 0 && (code == EAGAIN || code == EINTR) { return }
@@ -173,8 +233,10 @@ final class PTYProcess: @unchecked Sendable {
         sources.enter()
         source.setCancelHandler { [sources, onEnd] in
             buffer.deallocate()
-            onEnd()
-            sources.leave()
+            window.finish {
+                onEnd()
+                sources.leave()
+            }
         }
         readSource = source
         source.resume()
@@ -272,6 +334,8 @@ final class PTYProcess: @unchecked Sendable {
 
     /// Signal the child this pane started, and nothing else.
     func signal(_ sig: Int32) throws {
+        reapLock.lock()
+        defer { reapLock.unlock() }
         guard exit == nil else { return }
         if Darwin.kill(pid, sig) != 0 { throw VTError.host("kill(\(sig)) failed: errno \(errno)") }
     }
@@ -282,33 +346,44 @@ final class PTYProcess: @unchecked Sendable {
         isClosed ? -1 : descriptor.use { yen_vt_pty_foreground($0) } ?? -1
     }
 
-    private func startExitWatch(_ onExit: @escaping @Sendable (ProcessExit) -> Void) {
-        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: readQueue)
+    private func startExitWatch() {
+        let exitQueue = DispatchQueue(label: "yen-vt.pty.exit")
+        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: exitQueue)
         source.setEventHandler { [weak self] in
-            guard let self, let status = reap(blocking: false) else { return }
-            source.cancel()
-            onExit(status)
+            // Darwin can deliver the only exit event before the status is waitable.
+            _ = self?.reap(blocking: true)
         }
         exitSource = source
         source.resume()
         // A child that exits before the source exists still gets reaped.
-        readQueue.async { [weak self] in
-            guard let self, let status = reap(blocking: false) else { return }
-            exitSource?.cancel()
-            onExit(status)
+        exitQueue.async { [weak self] in
+            _ = self?.reap(blocking: false)
         }
     }
 
     /// waitpid on our own pid only. Returns the status once.
-    private func reap(blocking: Bool) -> ProcessExit? {
-        lock.lock()
-        defer { lock.unlock() }
-        if exitStatus != nil { return nil }
+    private func reap(blocking: Bool, force: Bool = false) -> ProcessExit? {
+        reapLock.lock()
+        guard exit == nil else {
+            reapLock.unlock()
+            return nil
+        }
+        if force { Darwin.kill(pid, SIGKILL) }
         var status: Int32 = 0
-        let r = waitpid(pid, &status, blocking ? 0 : WNOHANG)
-        guard r == pid else { return nil }
-        exitStatus = ProcessExit(waitStatus: status)
-        return exitStatus
+        var r: pid_t
+        repeat { r = waitpid(pid, &status, blocking ? 0 : WNOHANG) } while r == -1 && errno == EINTR
+        guard r == pid else {
+            reapLock.unlock()
+            return nil
+        }
+        let result = ProcessExit(waitStatus: status)
+        lock.lock()
+        exitStatus = result
+        lock.unlock()
+        reapLock.unlock()
+        exitSource?.cancel()
+        onExit(result)
+        return result
     }
 
     /// Close the descriptor once every dispatch source on it has finished
@@ -330,6 +405,7 @@ final class PTYProcess: @unchecked Sendable {
         let reader = readSource
         lock.unlock()
         if !wasClosed {
+            startReading()
             reader?.cancel()
             writeQueue.sync {
                 // A cancelled source runs its cancel handler only when it is
@@ -348,8 +424,7 @@ final class PTYProcess: @unchecked Sendable {
             if let status = reap(blocking: false) { return status }
             usleep(10_000)
         }
-        Darwin.kill(pid, SIGKILL)
-        return reap(blocking: true) ?? exit
+        return reap(blocking: true, force: true) ?? exit
     }
 }
 

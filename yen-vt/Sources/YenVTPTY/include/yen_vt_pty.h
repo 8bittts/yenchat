@@ -7,10 +7,11 @@
 // not NULL, with exactly `envp` as its environment and a new session whose
 // controlling terminal is the pty. Returns the child pid, or a negative errno,
 // and stores the non-blocking, close-on-exec master in *master_fd.
+// If ready is a pipe, the child waits for one byte before exec.
 pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        unsigned short width_px, unsigned short height_px,
                        const char *path, char *const argv[], char *const envp[],
-                       const char *cwd);
+                       const char *cwd, const int ready[2]);
 
 // Tell the kernel, and so the child, the new window size. Returns 0 or -1.
 int yen_vt_pty_resize(int master_fd, unsigned short cols, unsigned short rows,

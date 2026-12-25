@@ -34,8 +34,13 @@ int main(int argc, char **argv) {
     char *args[] = {argv[0], "child", NULL};
     char *env[] = {NULL};
     int master, status;
-    pid_t pid = yen_vt_pty_spawn(&master, 80, 24, 0, 0, argv[0], args, env, NULL);
-    if (pid <= 0 || waitpid(pid, &status, 0) != pid || !WIFEXITED(status)) return 8;
+    int ready[2];
+    if (pipe(ready)) return 10;
+    pid_t pid = yen_vt_pty_spawn(&master, 80, 24, 0, 0, argv[0], args, env, NULL, ready);
+    close(ready[0]);
+    if (pid <= 0 || write(ready[1], "x", 1) != 1) return 11;
+    close(ready[1]);
+    if (waitpid(pid, &status, 0) != pid || !WIFEXITED(status)) return 8;
     close(master);
     if (limit(256) || fcntl(low, F_GETFD) != 0 || fcntl(high, F_GETFD) != 0) return 9;
     printf("PTY child status %d (4 = inherited low fd, 5 = inherited high fd)\n", WEXITSTATUS(status));

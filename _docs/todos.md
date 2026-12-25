@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **On resume.** Investigate the phase 2 child exit timeout first. Keep the engine as the default.
+1. **On resume.** Verify the phase 2 process and render changes on the Mac first. Keep the engine as the default.
 2. **Phases 1 to 9.** The remaining phase 1 display check can run alongside phase 2. Review phase 2 measurements before starting phase 3. After the phase 3 decision, phases 4 and 6 can overlap. Phase 5 needs the key binding work from phase 4.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
@@ -85,11 +85,12 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   One check is left, in the signed verify copy: a pane moved between 2 displays.
   Moving a pane between connected displays and unplugging a display are separate checks.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Resolve the strict native timeout in `environmentIsExactlyWhatThePaneGives` before integrating frame pacing.
-    Compare the same short-lived child on the worker checkpoint and the pacing patch under load.
-    Verify exit notification and output delivery without relaxing the timeout, then repeat both native modes and their controls.
-  - [ ] Finish burst pacing and redraw requests for quiet panes, including scroll, search, focus, cursor blink and color scheme changes.
-    Require a clean display tick before returning to idle and avoid repeated captures during a render hold.
+  - [ ] Verify the child exit and output fixes under load in both native modes with their controls.
+    Check short launches, delayed parser startup, blocked output and cancellation during another launch.
+    Require one exit event, complete output and no descriptor leaks without relaxing timeouts.
+    Investigate any recurrence of `forkpty` returning `ENXIO`.
+  - [ ] Verify burst pacing, release of synchronized output and redraws from idle on the same revision.
+    Check the first capture, the clean tick and changes to scrolling, search, focus, cursor blink and color scheme.
   - [ ] Connect the worker and presenter to the pane view and compare its Metal output with a full redraw at both display scales.
   - [ ] Route a developer split to the direct pane through the Swift interface.
     Keep normal panes on the engine and verify Debug startup opens no extra shell.

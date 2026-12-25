@@ -16,7 +16,7 @@ final class PaneDisplay: Sendable {
 }
 
 final class RenderWorker: Sendable {
-    private enum State { case idle, requested, drawing, pending, stopped }
+    private enum State { case idle, paced, requested, drawing, pending, stopped }
     private let state = Mutex(State.idle)
     private let queue = DispatchQueue(label: "yen.render", qos: .userInteractive)
     private let alarm = Mutex<DispatchTime?>(nil)
@@ -37,9 +37,13 @@ final class RenderWorker: Sendable {
     }
 
     func request() {
+        if let deadline = alarm.withLock({ $0 }), deadline > .now(), pane.renderer.holdDeadline == deadline {
+            return
+        }
         let wake = state.withLock { status in
             switch status {
             case .idle: status = .requested; return true
+            case .paced: status = .requested
             case .drawing: status = .pending
             default: break
             }
@@ -53,6 +57,7 @@ final class RenderWorker: Sendable {
 
     func offer() -> Bool {
         let accepted = state.withLock { status in
+            if status == .paced { status = .idle; return false }
             guard status == .requested else { return false }
             status = .drawing
             return true
@@ -73,9 +78,14 @@ final class RenderWorker: Sendable {
                 let frame = try pane.capture()
                 guard state.withLock({ $0 != .stopped }) else { return }
                 if frame.held {
-                    if let deadline = pane.renderer.holdDeadline { schedule(deadline) }
-                    else { request() }
-                    finish()
+                    // A release can race the capture. Recheck after returning to idle
+                    // so an earlier pending request cannot swallow the release.
+                    state.withLock { if $0 != .stopped { $0 = .idle } }
+                    if let deadline = pane.renderer.holdDeadline {
+                        schedule(deadline)
+                    } else {
+                        request()
+                    }
                 } else {
                     alarm.withLock { $0 = nil }
                     try draw(frame, complete)
@@ -95,7 +105,7 @@ final class RenderWorker: Sendable {
         } else {
             retried.withLock { $0 = false }
         }
-        finish()
+        finish(paced: error == nil)
     }
 
     private func schedule(_ deadline: DispatchTime) {
@@ -112,11 +122,11 @@ final class RenderWorker: Sendable {
         }
     }
 
-    private func finish() {
+    private func finish(paced: Bool = false) {
         let wake = state.withLock { status in
             guard status != .stopped else { return false }
-            status = status == .pending ? .requested : .idle
-            return status == .requested
+            status = status == .pending ? .requested : (paced ? .paced : .idle)
+            return status != .idle
         }
         if wake { requestDisplay() }
     }

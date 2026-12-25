@@ -44,9 +44,10 @@ To be as fast as Ghostty the renderer does these things:
 - It stops the display link when nothing changes, and honors a render hold with a timeout.
 
 The [render worker](../yen-vt/Sources/YenVT/RenderWorker.swift) captures the first frame after idle without waiting for a display tick.
-Shell output, selection and resize request a frame.
+Shell output, selection, resize, scrolling, search, focus, cursor blink and color scheme changes request a frame.
+After a successful draw, the next display tick either draws pending work or returns the worker to idle.
 While a command is in flight, requests merge into one draw on the next display tick.
-A held frame schedules a wake at the terminal's deadline.
+A held frame schedules a wake at the terminal's deadline and suppresses captures until release or expiration.
 Only the first completion for each draw counts.
 A failed draw gets one automatic retry.
 The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas and backing texture if encoding or submission fails.
@@ -214,6 +215,13 @@ The host supplies `TERMINFO` in the launch environment so a local shell can find
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
 The direct pane creates a controlling terminal with `forkpty`.
+The child waits for the master reader to register before starting the requested executable.
+The reader buffers up to 64 KiB while the terminal parser catches up.
+Parsing starts only after the pane wires the reply path.
+The final output callback precedes the end-of-output notification.
+A separate queue watches child exit because a busy parser can delay output delivery.
+The first successful wait reports the exit status exactly once, including during teardown.
+Wait for both exit and end of output before reading the final screen.
 It uses `POSIX_SPAWN_SETEXEC` to replace that child in place and `POSIX_SPAWN_CLOEXEC_DEFAULT` to pass only standard input, output and error.
 An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Run `bun test tests/735-vt-pane.test.ts` to verify both sides of the limit and the child’s foreground terminal.
