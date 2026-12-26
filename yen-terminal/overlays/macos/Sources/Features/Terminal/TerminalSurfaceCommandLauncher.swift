@@ -104,6 +104,12 @@ enum TerminalSurfaceCommandLauncher {
     static func resolvedSurface(in window: NSWindow?) -> YEN.SurfaceView? {
         guard let window else { return nil }
         let fallback = (window.windowController as? BaseTerminalController)?.focusedSurface
+        #if DEBUG && YEN_VT_DEBUG
+        if let owner = window.windowController as? TerminalController,
+           fallback?.isDeveloperSplit == true || owner.surfaceTree.contains(where: { $0.developerHasFocus }) {
+            return nil
+        }
+        #endif
         return resolvedTarget(firstResponder: window.firstResponder, fallback: fallback)
     }
 

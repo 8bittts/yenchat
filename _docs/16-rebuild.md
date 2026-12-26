@@ -132,7 +132,11 @@ Discard the page after a failed submission, since an encoded upload can still fa
 The pane tests need a Metal device to read back new and previously uploaded tiles.
 
 **The seam.**
-Every app pane uses the current engine through `yen_surface_new` in `SurfaceView_AppKit.swift`.
+Default panes use the current engine through `yen_surface_new` in `SurfaceView_AppKit.swift`.
+The [Debug split](#check-vt-at-debug-startup) mounts a direct child through the same pane factory without creating an engine surface.
+Its [Swift route](../yen-terminal/overlays/macos/Sources/YEN/DeveloperPaneRoute.swift) checks the owning controller and leaf before forwarding input or focus.
+It implements only the developer session contract.
+Keep engine-only operations unavailable on these leaves until their behavior has a direct implementation.
 Product code uses `YEN.Surface` through the view's `surfaceModel` for input, commands, process information and presentation changes.
 Only `YEN.EngineSurface` implements it and owns the native surface handle.
 Views use the Swift interface for search, text, selection, mouse input, focus and grid size.
@@ -380,7 +384,7 @@ Treat every other nil result as a launch failure.
 On success the factory transfers one retained reference to the caller on the main actor.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
 It uses the pinned 16-point face at both scales.
-The app still binds only the startup probe.
+The opt-in Debug app binds the probe and the same pane factory.
 The view detaches immediately on close.
 The [close callback](../yen-vt/Sources/YenVT/PaneLifetime.swift) waits for child exit, output end and the worker's matching close result.
 A late observer gets the same answer.
@@ -389,6 +393,11 @@ Use `strict` or `tsan` to diagnose one mode.
 Keep the release fingerprint checks intact.
 
 Each full pane run needs a successful exit and every regular test in `swift.log`.
+The sanitizer runs `ProcessTests` in a fresh process before the other suites.
+This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
+The second process reuses the sanitized build and runs the exact complement.
+Require each process to exit successfully and match its test list and total.
+Keep both raw outputs in order in `swift.log`.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
 Each mode then runs its own skipped test alone against the same build and saves the result in `control.log`.
 Strict mode must trap on the monitored descriptor with signal 5.
@@ -417,11 +426,25 @@ An ad hoc signature on that library does not suffice.
 bun scripts/rebuild/54-tracked-build.ts --config Debug --action build --work "${VT_WORK:?set VT_WORK}" --vt-release "${VT_RELEASE:?set VT_RELEASE}"
 ```
 
-The build requires the executable to contain YENKit and bind only the probe to the verified VT library.
-The pane factory is available only to the test host.
+The executable must contain YENKit and bind both strong VT symbols to the verified library.
+Keep the pinned JetBrains Mono font beside that library.
+The build verifies its digest and the app checks it again before opening a direct pane.
 At launch, the application delegate calls the probe and logs `YEN VT startup passed` with the linked version.
 Verify that message and an interactive engine pane in the same process before accepting startup.
-The probe opens no PTY and leaves pane creation on YENKit.
+The probe opens no PTY.
+Normal windows, tabs and splits still use YENKit.
+
+For the [developer split](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift), turn off Keep Sessions Running.
+Focus a live local engine pane in a regular terminal window.
+Choose File > Split Right with Direct VT.
+The command is available only in the opt-in Debug build.
+The pane waits for an attached view and enough room for one complete cell before starting a local `/bin/zsh -f -i`.
+The shell uses a minimal environment and does not attach to a persistent session.
+The direct child owns the first responder while its pane is active.
+Verify its shell ID, first grid, rendered text and keyboard input separately from its engine neighbor.
+Check close, Undo and quit with a pending split and a running child.
+A canceled launch must stay canceled.
+
 Do not use this build for candidate evidence.
 The private Debug library contains upstream type names and ABI metadata.
 The existing fingerprint gate rejects it in `Contents/Frameworks`.

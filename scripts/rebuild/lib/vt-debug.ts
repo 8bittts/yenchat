@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { basename, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { verifyInput } from "./vt-inputs";
+
+export const fontName = "JetBrainsMono-Regular.ttf";
+export const fontDigest =
+	"a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f";
 
 export type DebugLink = { debug: string; library: string };
 const marker = ".vt-debug-only";
@@ -107,10 +111,14 @@ export function verifyVTExports(text: string, definitions: string) {
 
 export function verifyVTBindings(
 	library: string,
-	caller: Caller,
+	caller: Caller | "probe",
 	evidence: HostEvidence,
 ) {
-	assert(caller === "app" || caller === "coexist", "Unknown VT caller");
+	assert(
+		caller === "app" || caller === "coexist" || caller === "probe",
+		"Unknown VT caller",
+	);
+	const expected = caller === "probe" ? [probe] : exportsV2;
 	assert(
 		isAbsolute(library) && basename(library) === "libYenVT.dylib",
 		"Invalid VT install path",
@@ -125,7 +133,6 @@ export function verifyVTBindings(
 		"Expected a single verified VT dependency",
 	);
 
-	const expected = caller === "app" ? [probe] : exportsV2;
 	const definitions = lines(evidence.definitions);
 	const imports = lines(evidence.imports);
 	assert(
@@ -163,7 +170,9 @@ export function verifyDebugHost(
 	link: DebugLink & { digest: string },
 	caller: Caller = "app",
 ) {
+	assert(caller === "app" || caller === "coexist", "Unknown VT host");
 	verifyInput(link.library, link.digest);
+	verifyInput(join(dirname(link.library), fontName), fontDigest);
 	const read = (tool: string, flag: string) =>
 		execFileSync(tool, [flag, executable], {
 			encoding: "utf8",

@@ -458,26 +458,33 @@
 -            let frame = focusedWindow.frame
 -            Self.lastCascadePoint = NSPoint(x: frame.minX, y: frame.maxY)
 -        }
-@@ -1334,2 +1337 @@
+@@ -1327,0 +1331,6 @@
++        #if DEBUG && YEN_VT_DEBUG
++        if data.surfaceTree.isEmpty, surfaceTree.contains(where: { $0.isDeveloperSplit }) {
++            state.encode(true, forKey: TerminalWindowRestoration.directOnlyKey)
++            return
++        }
++        #endif
+@@ -1334,2 +1343 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.newWindow(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.newWindow)
-@@ -1339,2 +1341 @@
+@@ -1339,2 +1347 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.newTab(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.newTab)
-@@ -1433 +1434 @@
+@@ -1433 +1440 @@
 -    func resizeWindow(_ surfaceView: Ghostty.SurfaceView, to size: NSSize) -> Bool {
 +    func resizeWindow(_ surfaceView: YEN.SurfaceView, to size: NSSize) -> Bool {
-@@ -1438,0 +1440 @@
+@@ -1438,0 +1446 @@
 +              !window.yenIsEffectivelyFullscreen,
-@@ -1520,3 +1522,2 @@
+@@ -1520,3 +1528,2 @@
 -    @IBAction func toggleGhosttyFullScreen(_ sender: Any?) {
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.toggleFullscreen(surface: surface)
 +    @IBAction func toggleYENFullScreen(_ sender: Any?) {
 +        focusedSurface?.surfaceModel?.send(.toggleFullscreen)
-@@ -1526,36 +1527 @@
+@@ -1526,26 +1533 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.toggleTerminalInspector(surface: surface)
 -    }
@@ -504,8 +511,8 @@
 -            .dropFirst()
 -            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
 -            .store(in: &surfaceAppearanceCancellables)
--    }
--
++        focusedSurface?.surfaceModel?.send(.toggleInspector)
+@@ -1554,10 +1535,0 @@
 -    private func syncAppearanceOnPropertyChange(_ surface: Ghostty.SurfaceView?) {
 -        guard let surface else { return }
 -        DispatchQueue.main.async { [weak self, weak surface] in
@@ -514,14 +521,15 @@
 -            guard self.focusedSurface == surface else { return }
 -            self.syncAppearance(surface.derivedConfig)
 -        }
-+        focusedSurface?.surfaceModel?.send(.toggleInspector)
-@@ -1567 +1533 @@
+-    }
+-
+@@ -1567 +1539 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1572 +1538 @@
+@@ -1572 +1544 @@
 -        guard let action = notification.userInfo?[Notification.Name.GhosttyMoveTabKey] as? Ghostty.Action.MoveTab else { return }
 +        guard let action = notification.userInfo?[Notification.Name.YENMoveTabKey] as? YEN.Action.MoveTab else { return }
-@@ -1603,15 +1569,8 @@
+@@ -1603,15 +1575,8 @@
 -        if #available(macOS 26, *) {
 -            if window is TitlebarTabsTahoeTerminalWindow {
 -                // Move the tabs we pass over to the other side of our tab
@@ -545,7 +553,7 @@
 +                for passed in tabbedWindows[finalIndex..<selectedIndex].reversed() {
 +                    tabGroup.removeWindow(passed)
 +                    selectedWindow.addTabbedWindowSafely(passed, ordered: .above)
-@@ -1619,2 +1578,5 @@
+@@ -1619,2 +1584,5 @@
 -
 -                return
 +            } else {
@@ -553,13 +561,13 @@
 +                    tabGroup.removeWindow(passed)
 +                    selectedWindow.addTabbedWindowSafely(passed, ordered: .below)
 +                }
-@@ -1621,0 +1584,2 @@
+@@ -1621,0 +1590,2 @@
 +
 +            return
-@@ -1639 +1603 @@
+@@ -1639 +1609 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1643,7 +1607,2 @@
+@@ -1643,7 +1613,2 @@
 -        // Get the tab index from the notification
 -        guard let tabEnumAny = notification.userInfo?[Ghostty.Notification.GotoTabKey] else { return }
 -        guard let tabEnum = tabEnumAny as? ghostty_action_goto_tab_e else { return }
@@ -569,7 +577,7 @@
 -        guard let tabGroup = windowController.window?.tabGroup else { return }
 +        guard let destination = notification.userInfo?[YEN.Notification.GotoTabKey] as? TabDestination,
 +              let tabGroup = window.windowController?.window?.tabGroup else { return }
-@@ -1651,35 +1610,2 @@
+@@ -1651,35 +1616,2 @@
 -
 -        // This will be the index we want to actual go to
 -        let finalIndex: Int
@@ -607,22 +615,22 @@
 -        guard finalIndex >= 0 else { return }
 +        let selected = tabGroup.selectedWindow.flatMap { tabbedWindows.firstIndex(of: $0) }
 +        guard let finalIndex = destination.index(count: tabbedWindows.count, selected: selected) else { return }
-@@ -1691 +1617 @@
+@@ -1691 +1623 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1697 +1623 @@
+@@ -1697 +1629 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1703 +1629 @@
+@@ -1703 +1635 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1709 +1635 @@
+@@ -1709 +1641 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1715 +1641 @@
+@@ -1715 +1647 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1721,14 +1647 @@
+@@ -1721,14 +1653 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 -        guard target == self.focusedSurface else { return }
 -
@@ -638,14 +646,14 @@
 -
 -        toggleFullscreen(mode: fullscreenMode)
 +        handleToggleFullscreenNotification(notification)
-@@ -1739,2 +1652,2 @@
+@@ -1739,2 +1658,2 @@
 -        let macosWindowButtons: Ghostty.MacOSWindowButtons
 -        let macosTitlebarStyle: Ghostty.Config.MacOSTitlebarStyle
 +        let macosWindowButtons: YEN.MacOSWindowButtons
 +        let macosTitlebarStyle: YEN.Config.MacOSTitlebarStyle
-@@ -1754 +1667 @@
+@@ -1754 +1673 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {
-@@ -1779 +1692 @@
+@@ -1779 +1698 @@
 -            if window.styleMask.contains(.fullScreen) {
 +            if window.yenIsEffectivelyFullscreen {

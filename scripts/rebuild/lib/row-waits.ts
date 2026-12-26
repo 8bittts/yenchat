@@ -580,7 +580,11 @@ const WORKSPACE: Record<string, Ruling> = {
 	),
 	"EWS-closed-pane-released": outside(
 		"EWS-closed-pane-released",
-		suites("ClosedPaneReleaseTests"),
+		suites(
+			"ClosedPaneReleaseTests",
+			"DeveloperPaneLifetimeTests",
+			"DeveloperPaneRouteTests",
+		),
 	),
 	"EWS-cmd-v-paste": and(
 		suites(

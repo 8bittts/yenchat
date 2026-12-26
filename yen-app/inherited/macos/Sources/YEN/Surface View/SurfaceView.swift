@@ -596,6 +596,12 @@ extension YEN {
         }
 
         func updateNSView(_ scrollView: SurfaceScrollView, context: Context) {
+            #if DEBUG && YEN_VT_DEBUG
+            if view.isDeveloperSplit {
+                scrollView.updateDirectTarget(size)
+                return
+            }
+            #endif
             // SwiftUI may defer frame updates under system load (e.g., memory
             // pressure, heavy I/O) or when external window managers trigger rapid
             // layout changes. When that happens, the scroll view's bounds can
@@ -1143,6 +1149,14 @@ extension YEN {
                 moveFocus(to: to, from: from, delay: nextDelay)
                 return
             }
+
+            #if DEBUG && YEN_VT_DEBUG
+            if to.isDeveloperSplit {
+                // The insertion command waits for its child before moving focus.
+                if from == nil { to.restoreDirectFocus(in: window) }
+                return
+            }
+            #endif
 
             // If we had a previously focused node and its not where we're sending
             // focus, make sure that we explicitly tell it to lose focus. In theory

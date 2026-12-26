@@ -126,6 +126,11 @@ private func focusRoundTrip(_ cwd: String, _ version: String) async {
           let view = pane.view else { requireCheck(false, "managed pane"); return }
     let receipt = Receipt()
     receipt.watch(pane)
+    guard view is YENVTManagedKeys else {
+        pane.closePane()
+        requireCheck(false, "managed keys")
+        return
+    }
     defer { pane.closePane() }
     await waitFor("focus reporting") { pane.screenText?.contains("READY!") == true }
     pane.manageFocus { requireCheck(false, "managed focus event") }
@@ -143,7 +148,56 @@ private func focusRoundTrip(_ cwd: String, _ version: String) async {
     pane.closePane()
     requireCheck(!view.becomeFirstResponder(), "closed view cannot reclaim focus")
     await waitFor("focus teardown") { masters().isEmpty && noChildren() && pipes() == initialPipes }
+    await commandRoundTrip(cwd, version)
     print("Hosted focus transitions and teardown passed")
+}
+
+@MainActor
+private func commandRoundTrip(_ cwd: String, _ version: String) async {
+    let script = #"""
+    /bin/stty raw -echo || exit 51
+    printf '\033[>3uREADY!'
+    expected=$(printf '\033[1;9:1A\033[1;1:2A\033[1;1:3A\033[1;9:1A\033[1;9:1A!')
+    events=$(/bin/dd bs=1 count="${#expected}" 2>/dev/null)
+    [ "$events" = "$expected" ] || exit 52
+    exit 23
+    """#
+    guard let pane = pointPane("/bin/sh", ["-c", script], [:], cwd, cwd, version),
+          let view = pane.view, let keys = view as? YENVTManagedKeys else {
+        requireCheck(false, "command pane"); return
+    }
+    defer { pane.closePane() }
+    let receipt = Receipt()
+    receipt.watch(pane)
+    await waitFor("command reporting") { pane.screenText?.contains("READY!") == true }
+    pane.manageFocus { requireCheck(false, "command input") }
+    pane.updateFocus(true)
+    requireCheck(view.becomeFirstResponder(), "command responder")
+    func arrow(_ type: NSEvent.EventType, command: Bool = false, repeating: Bool = false) -> NSEvent {
+        NSEvent.keyEvent(with: type, location: .zero, modifierFlags: command ? [.function, .command] : [.function],
+                         timestamp: 0, windowNumber: 0, context: nil, characters: "\u{f700}",
+                         charactersIgnoringModifiers: "\u{f700}", isARepeat: repeating, keyCode: 126)!
+    }
+    view.keyDown(with: arrow(.keyDown, command: true))
+    view.keyDown(with: arrow(.keyDown, repeating: true))
+    requireCheck(keys.ownsCommandKey(126), "command lifted during repeat")
+    pane.updateFocus(false)
+    view.keyUp(with: arrow(.keyUp))
+    requireCheck(!keys.ownsCommandKey(126), "command consumed")
+    view.keyUp(with: arrow(.keyUp))
+    pane.updateFocus(true)
+    for all in [false, true] {
+        view.keyDown(with: arrow(.keyDown, command: true))
+        requireCheck(keys.ownsCommandKey(126), "command press")
+        if all { keys.forgetAllKeys() } else { keys.forgetKey(126) }
+        requireCheck(!keys.ownsCommandKey(126), "command cancellation")
+        view.keyUp(with: arrow(.keyUp))
+    }
+    requireCheck(pane.pasteText(String(repeating: "!", count: 41)), "command sentinel")
+    await waitFor("command completion") { receipt.count == 1 }
+    requireCheck(receipt.code == 23 && pane.exitCode?.intValue == 23, "command bytes")
+    pane.closePane()
+    await waitFor("command teardown") { masters().isEmpty && noChildren() && pipes() == initialPipes }
 }
 
 @MainActor
@@ -181,6 +235,11 @@ private func physicalRoundTrip(_ cwd: String, _ version: String) async {
         guard let pane = launch(font, scale) else { requireCheck(false, "physical factory \(scale)x"); return }
         let receipt = Receipt()
         receipt.watch(pane)
+        guard pane.view is YENVTManagedKeys else {
+            pane.closePane()
+            requireCheck(false, "managed keys")
+            return
+        }
         defer { pane.closePane() }
         requireCheck(pane.childPID > 1 && pane.columns == columns && pane.rows == 9,
                      "physical grid \(scale)x")

@@ -12,7 +12,7 @@ public final class PaneView: NSView {
     private var inputInvalidated = false
     // Releases may cross focus changes. Repeats belong to the original focus interval.
     private var focusGeneration: UInt64 = 0
-    private var sentKeys: [UInt16: UInt64] = [:]
+    private var sentKeys: [UInt16: (generation: UInt64, command: Bool)] = [:]
     private var acceptsKeyboard: Bool {
         !inputInvalidated && (hostActive == nil || (hostActive == true && firstResponder))
     }
@@ -106,7 +106,7 @@ public final class PaneView: NSView {
         let generation = focusGeneration
         if hostActive != nil {
             if event.isARepeat {
-                guard sentKeys[event.keyCode] == generation else { return }
+                guard sentKeys[event.keyCode]?.generation == generation else { return }
             } else {
                 // A peer may have received the previous release for this key.
                 sentKeys[event.keyCode] = nil
@@ -123,7 +123,9 @@ public final class PaneView: NSView {
         func send() {
             forward {
                 let bytes = try pane.send(key: key)
-                if hostActive != nil && !bytes.isEmpty { sentKeys[event.keyCode] = generation }
+                if hostActive != nil && !event.isARepeat && !bytes.isEmpty {
+                    sentKeys[event.keyCode] = (generation, event.modifierFlags.contains(.command))
+                }
             }
         }
         if !committed.isEmpty {
@@ -137,6 +139,10 @@ public final class PaneView: NSView {
         key.composing = wasComposing || hasMarkedText()
         send()
     }
+
+    func commandWasSent(_ code: UInt16) -> Bool { sentKeys[code]?.command == true }
+    func discardKey(_ code: UInt16) { sentKeys[code] = nil }
+    func discardKeys() { sentKeys.removeAll() }
 
     public override func keyUp(with event: NSEvent) {
         guard !inputInvalidated, hostActive == nil || sentKeys.removeValue(forKey: event.keyCode) != nil else { return }
@@ -223,7 +229,7 @@ public final class PaneView: NSView {
 
     private func detachInput() {
         firstResponder = false
-        sentKeys.removeAll()
+        discardKeys()
         sentLeftPress = false
         pressedButtons = 0
         if pane.isFocused { forward { try pane.focus(false) } }

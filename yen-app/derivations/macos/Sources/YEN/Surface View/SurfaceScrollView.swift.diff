@@ -15,13 +15,20 @@
 @@ -56 +56 @@
 -        // so that our primary Ghostty renderer only needs to render the viewport.
 +        // so that our primary YEN renderer only needs to render the viewport.
-@@ -78 +78 @@
+@@ -62,0 +63,6 @@
++        #if DEBUG && YEN_VT_DEBUG
++        if surfaceView.isDeveloperSplit {
++            surfaceView.directScroll = self
++            updateDirectTarget(contentSize)
++        }
++        #endif
+@@ -78 +84 @@
 -        // Listen for scrollbar updates from Ghostty
 +        // Listen for scrollbar updates from YEN
-@@ -80 +80 @@
+@@ -80 +86 @@
 -            forName: .ghosttyDidUpdateScrollbar,
 +            forName: .yenDidUpdateScrollbar,
-@@ -123,14 +123 @@
+@@ -123,14 +129 @@
 -        // Listen for frame change events on macOS 26.0. See the docstring for
 -        // handleFrameChangeForNSScrollPocket for why this is necessary.
 -        if #unavailable(macOS 26.1) { if #available(macOS 26.0, *) {
@@ -37,10 +44,59 @@
 -            })
 -        }}
 +        // macOS 27 handles scroll pocket geometry without a frame observer.
-@@ -300 +287 @@
+@@ -180,0 +174,6 @@
++        #if DEBUG && YEN_VT_DEBUG
++        if surfaceView.isDeveloperSplit {
++            queueDirectLayout()
++            return
++        }
++        #endif
+@@ -181,0 +181,35 @@
++    }
++
++    #if DEBUG && YEN_VT_DEBUG
++    private var directQueue = DeveloperLayoutQueue()
++
++    func updateDirectTarget(_ size: CGSize) {
++        guard directQueue.target != size || bounds.size != size else { return }
++        directQueue.update(size)
++        needsLayout = true
++    }
++
++    func requestDirectLayout() {
++        directQueue.invalidate()
++        needsLayout = true
++    }
++
++    private var directContent: CGSize {
++        CGSize(width: scrollView.contentSize.width, height: surfaceView.frame.height)
++    }
++
++    private func queueDirectLayout() {
++        directQueue.invalidate()
++        let token = directQueue.generation
++        let size = directContent
++        guard let window else { return }
++        let scale = window.backingScaleFactor
++        DispatchQueue.main.async { [weak self, weak window] in
++            guard let self, let window, self.window === window,
++                  self.surfaceView.directScroll === self else { return }
++            self.surfaceView.acceptDirectLayout(size, window: window, scale: scale) {
++                self.surfaceView.directScroll === self && self.window === window
++                    && self.directQueue.accepts(token, bounds: self.bounds.size, content: size, scale: scale)
++                    && self.directContent == size && self.surfaceView.superview === self.documentView
++            }
++        }
+@@ -182,0 +217 @@
++    #endif
+@@ -208,0 +244,3 @@
++        #if DEBUG && YEN_VT_DEBUG
++        if surfaceView.isDeveloperSplit { return requestDirectLayout() }
++        #endif
+@@ -300 +338 @@
 -        guard let scrollbar = notification.userInfo?[SwiftUI.Notification.Name.ScrollbarKey] as? Ghostty.Action.Scrollbar else {
 +        guard let scrollbar = notification.userInfo?[SwiftUI.Notification.Name.ScrollbarKey] as? YEN.Action.Scrollbar else {
-@@ -307,44 +293,0 @@
+@@ -307,44 +344,0 @@
 -    /// Handles a change in the frame of NSScrollPocket styling overlays
 -    ///
 -    /// NSScrollView instances are set up with a subview hierarchy which, as far

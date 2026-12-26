@@ -152,6 +152,13 @@ final class ScriptTerminal: NSObject {
     @objc(handleFocusCommand:)
     func handleFocus(_ command: NSScriptCommand) -> Any? {
         guard NSApp.validateScript(command: command) else { return nil }
+        #if DEBUG && YEN_VT_DEBUG
+        if surfaceView?.isDeveloperSplit == true {
+            command.scriptErrorNumber = errAEEventFailed
+            command.scriptErrorString = "Scripted focus is unavailable for the developer pane."
+            return nil
+        }
+        #endif
 
         guard let surfaceView else {
             command.scriptErrorNumber = errAEEventFailed

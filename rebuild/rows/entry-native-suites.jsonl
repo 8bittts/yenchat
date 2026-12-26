@@ -10,6 +10,8 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Ghostty/ConfigTests.swift","id":"ENS-ConfigTests","owner":"_docs/09-quality.md","suite":"ConfigTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/ConflictShortcutCacheTests.swift","id":"ENS-ConflictShortcutCacheTests","owner":"_docs/09-quality.md","suite":"ConflictShortcutCacheTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Helpers/CopyOnSelectClipboardTests.swift","id":"ENS-CopyOnSelectClipboardTests","owner":"_docs/09-quality.md","suite":"CopyOnSelectClipboardTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DeveloperPaneLifetimeTests.swift","id":"ENS-DeveloperPaneLifetimeTests","owner":"_docs/09-quality.md","suite":"DeveloperPaneLifetimeTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DeveloperPaneRouteTests.swift","id":"ENS-DeveloperPaneRouteTests","owner":"_docs/09-quality.md","suite":"DeveloperPaneRouteTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationAudioDeviceMonitorTests.swift","id":"ENS-DictationAudioDeviceMonitorTests","owner":"_docs/09-quality.md","suite":"DictationAudioDeviceMonitorTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationAudioDeviceTests.swift","id":"ENS-DictationAudioDeviceTests","owner":"_docs/09-quality.md","suite":"DictationAudioDeviceTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationAudioDeviceMonitorTests.swift","id":"ENS-DictationAudioEngineTapConfigurationTests","owner":"_docs/09-quality.md","suite":"DictationAudioEngineTapConfigurationTests"}

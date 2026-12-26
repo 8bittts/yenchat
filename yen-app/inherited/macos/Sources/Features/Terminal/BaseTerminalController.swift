@@ -259,6 +259,9 @@ class BaseTerminalController: NSWindowController,
         to newTree: SplitTree<YEN.SurfaceView>
     ) {
         for surface in oldTree where !newTree.contains(surface) {
+            #if DEBUG && YEN_VT_DEBUG
+            surface.detachDirect(from: controller)
+            #endif
             if surfaceControllers.object(forKey: surface) === controller {
                 surfaceControllers.removeObject(forKey: surface)
             }
@@ -266,6 +269,11 @@ class BaseTerminalController: NSWindowController,
 
         for surface in newTree {
             surfaceControllers.setObject(controller, forKey: surface)
+            #if DEBUG && YEN_VT_DEBUG
+            if surface.isDeveloperSplit, !oldTree.contains(surface) {
+                surface.mountDirect(in: controller)
+            }
+            #endif
         }
     }
 
@@ -276,12 +284,31 @@ class BaseTerminalController: NSWindowController,
         direction: SplitTree<YEN.SurfaceView>.NewDirection,
         baseConfig config: YEN.SurfaceConfiguration? = nil
     ) -> YEN.SurfaceView? {
-        // We can only create new splits for surfaces in our tree.
-        guard surfaceTree.root?.node(view: oldView) != nil else { return nil }
-
-        // Create a new surface view
         guard let factory = yen.paneFactory else { return nil }
-        let newView = factory.make(config)
+        #if DEBUG && YEN_VT_DEBUG
+        guard !oldView.isDeveloperSplit else { return nil }
+        #endif
+        return insertSplit(at: oldView, direction: direction) { factory.make(config) }
+    }
+
+    func insertSplit(
+        at oldView: YEN.SurfaceView,
+        direction: SplitTree<YEN.SurfaceView>.NewDirection,
+        make: () throws -> YEN.SurfaceView
+    ) rethrows -> YEN.SurfaceView? {
+        guard surfaceTree.root?.node(view: oldView) != nil else { return nil }
+        let newView = try make()
+        #if DEBUG && YEN_VT_DEBUG
+        if newView.isDeveloperSplit {
+            guard case .right = direction,
+                  let app = NSApp.delegate as? AppDelegate,
+                  let (owner, anchor) = app.directSplitTarget,
+                  owner === self, anchor === oldView else {
+                newView.cancelDirect()
+                return nil
+            }
+        }
+        #endif
 
         // Do the split
         let newTree: SplitTree<YEN.SurfaceView>
@@ -295,6 +322,12 @@ class BaseTerminalController: NSWindowController,
             // and return. The new view we created will be deinitialized, which
             // does not end its session.
             YEN.logger.warning("failed to insert split: \(error, privacy: .public)")
+            #if DEBUG && YEN_VT_DEBUG
+            if newView.isDeveloperSplit {
+                newView.cancelDirect()
+                return nil
+            }
+            #endif
             PersistentSessions.paneLeftTree(newView.id, undoExpiration: .zero)
             return nil
         }
@@ -329,6 +362,9 @@ class BaseTerminalController: NSWindowController,
     func surfaceTreeDidChange(from: SplitTree<YEN.SurfaceView>, to: SplitTree<YEN.SurfaceView>) {
         for surfaceView in from where !to.contains(surfaceView) {
             cancelPendingClipboardConfirmation(for: surfaceView)
+            #if DEBUG && YEN_VT_DEBUG
+            if surfaceView.isDeveloperSplit { continue }
+            #endif
             PersistentSessions.paneLeftTree(surfaceView.id, clientEnded: surfaceView.processExited, undoExpiration: undoExpiration)
 
             // Focus syncs only over the tree, so a closed pane would keep its
@@ -376,6 +412,13 @@ class BaseTerminalController: NSWindowController,
         for surfaceView in surfaceTree {
             // Our focus state requires that this window is key and our currently
             // focused surface is the surface in this view.
+            #if DEBUG && YEN_VT_DEBUG
+            if surfaceView.isDeveloperSplit {
+                surfaceView.focusDidChange(window?.isKeyWindow == true &&
+                    surfaceView === focusedSurface && surfaceView.developerHasFocus)
+                continue
+            }
+            #endif
             let focused: Bool = (window?.isKeyWindow ?? false) &&
                 surfaceView == focusedSurface &&
                 surfaceView.isFirstResponder
@@ -794,6 +837,12 @@ class BaseTerminalController: NSWindowController,
     @objc private func yenSurfaceDragEndedNoTarget(_ notification: Notification) {
         guard let target = notification.object as? YEN.SurfaceView else { return }
         guard let targetNode = surfaceTree.root?.node(view: target) else { return }
+        #if DEBUG && YEN_VT_DEBUG
+        if target.isDeveloperSplit {
+            NSSound.beep()
+            return
+        }
+        #endif
 
         // If our tree isn't split, then we never create a new window, because
         // it is already a single split.
@@ -979,6 +1028,12 @@ class BaseTerminalController: NSWindowController,
         destination: YEN.SurfaceView,
         zone: TerminalSplitDropZone
     ) {
+        #if DEBUG && YEN_VT_DEBUG
+        if source.isDeveloperSplit || destination.isDeveloperSplit {
+            NSSound.beep()
+            return
+        }
+        #endif
         // Map drop zone to split direction
         let direction: SplitTree<YEN.SurfaceView>.NewDirection = switch zone {
         case .top: .up
@@ -1238,7 +1293,14 @@ class BaseTerminalController: NSWindowController,
         for surfaceView in surfaceTree {
             cancelPendingClipboardConfirmation(for: surfaceView)
         }
+        #if DEBUG && YEN_VT_DEBUG
+        // Window undo retains the tree without going through surfaceTreeDidChange.
+        for pane in surfaceTree where pane.isDeveloperSplit { pane.detachDirect(from: self) }
+        let sessionPanes = surfaceTree.filter { !$0.isDeveloperSplit }
+        PersistentSessions.panesLeftClosingWindow(sessionPanes.map { ($0.id, $0.processExited) }, undoExpiration: undoExpiration)
+        #else
         PersistentSessions.panesLeftClosingWindow(surfaceTree.map { ($0.id, $0.processExited) }, undoExpiration: undoExpiration)
+        #endif
 
         // Emit a final bell-state transition so any observers can clear state
         // without separately tracking NSWindow lifecycle events.
@@ -1323,6 +1385,24 @@ class BaseTerminalController: NSWindowController,
     // MARK: First Responder
 
     @IBAction func close(_ sender: Any) {
+        #if DEBUG && YEN_VT_DEBUG
+        if let wrapper = window?.firstResponder as? YEN.SurfaceView,
+           wrapper.isDeveloperSplit, wrapper.window === window,
+           Self.controller(owning: wrapper) === self, surfaceTree.contains(wrapper) {
+            wrapper.closeSurface(sender)
+            return
+        }
+        if let direct = surfaceTree.first(where: { $0.developerHasFocus }) {
+            direct.closeSurface(sender)
+            return
+        }
+        // The wrapper can be first responder before its deferred handoff updates focusedSurface.
+        if focusedSurface?.isDeveloperSplit == true ||
+            (window?.firstResponder as? YEN.SurfaceView)?.isDeveloperSplit == true {
+            NSSound.beep()
+            return
+        }
+        #endif
         focusedSurface?.surfaceModel?.send(.requestClose)
     }
 
@@ -1497,6 +1577,25 @@ class BaseTerminalController: NSWindowController,
 
 extension BaseTerminalController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        #if DEBUG && YEN_VT_DEBUG
+        if focusedSurface?.isDeveloperSplit == true {
+            switch item.action {
+            case #selector(splitRight(_:)), #selector(splitLeft(_:)), #selector(splitUp(_:)),
+                 #selector(splitDown(_:)), #selector(splitZoom(_:)), #selector(equalizeSplits(_:)),
+                 #selector(splitMoveFocusPrevious(_:)), #selector(splitMoveFocusNext(_:)),
+                 #selector(splitMoveFocusAbove(_:)), #selector(splitMoveFocusBelow(_:)),
+                 #selector(splitMoveFocusLeft(_:)), #selector(splitMoveFocusRight(_:)),
+                 #selector(moveSplitDividerUp(_:)), #selector(moveSplitDividerDown(_:)),
+                 #selector(moveSplitDividerLeft(_:)), #selector(moveSplitDividerRight(_:)),
+                 #selector(increaseFontSize(_:)), #selector(decreaseFontSize(_:)), #selector(resetFontSize(_:)),
+                 #selector(find(_:)), #selector(findNext(_:)), #selector(findPrevious(_:)),
+                 #selector(scrollToSelection(_:)), #selector(selectionForFind(_:)), #selector(resetTerminal(_:)):
+                return false
+            default:
+                break
+            }
+        }
+        #endif
         switch item.action {
         case #selector(findHide):
             return focusedSurface?.searchState != nil

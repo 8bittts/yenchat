@@ -34,6 +34,13 @@ NS_SWIFT_UI_ACTOR
 - (void)updateFocus:(BOOL)active;
 @end
 
+NS_SWIFT_UI_ACTOR
+@protocol YENVTManagedKeys <NSObject>
+- (BOOL)ownsCommandKey:(uint16_t)code NS_SWIFT_NAME(ownsCommandKey(_:));
+- (void)forgetKey:(uint16_t)code NS_SWIFT_NAME(forgetKey(_:));
+- (void)forgetAllKeys;
+@end
+
 typedef struct {
     double widthPoints, heightPoints;
     double topPoints, leftPoints, bottomPoints, rightPoints;

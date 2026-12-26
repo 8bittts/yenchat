@@ -4,6 +4,9 @@ import SwiftUI
 import CoreText
 import UserNotifications
 import YENKit
+#if DEBUG && YEN_VT_DEBUG
+import YenVTDebug
+#endif
 
 extension YEN {
     /// The NSView implementation for a terminal surface.
@@ -142,13 +145,19 @@ extension YEN {
         // Returns true if quit confirmation is required for this surface to
         // exit safely.
         var needsConfirmQuit: Bool {
+            #if DEBUG && YEN_VT_DEBUG
+            if let developerSurface { return developerSurface.life.requiresConfirmation }
+            #endif
             guard let surfaceModel else { return false }
             return RemotePanes.closeNeedsConfirmation(paneID: id, engineNeedsConfirm: surfaceModel.needsConfirmQuit)
         }
 
         // Returns true if the process in this surface has exited.
         var processExited: Bool {
-            surfaceModel?.processExited ?? true
+            #if DEBUG && YEN_VT_DEBUG
+            if let physicalLeaf { return developerSurface?.processExited ?? physicalLeaf.closed }
+            #endif
+            return surfaceModel?.processExited ?? true
         }
 
         // Returns the inspector instance for this surface, or nil if the
@@ -167,6 +176,157 @@ extension YEN {
         }
 
         private var engineSurface: YEN.EngineSurface?
+        #if DEBUG && YEN_VT_DEBUG
+        typealias DirectRoute = DeveloperPaneRoute<TerminalController, YEN.SurfaceView, YEN.DirectSurface>
+        private var developerSurface: YEN.DirectSurface?
+        private var directRoute: DirectRoute?
+        private var ticket: DirectRoute.Ticket?
+        private weak var directOwner: TerminalController?
+
+        var developerHasFocus: Bool {
+            guard let child = developerSurface?.view else { return false }
+            return window?.firstResponder === child
+        }
+
+        typealias PhysicalLeaf = DeveloperPhysicalLeaf<YEN.DirectSurface>
+        private static let pendingDirect = NSHashTable<YEN.SurfaceView>.weakObjects()
+        private var physicalLeaf: PhysicalLeaf?
+        private var physicalTicket: PhysicalLeaf.Ticket?
+        private var physicalFont: Data?
+        private var layoutCurrent: (() -> Bool)?
+        weak var directScroll: SurfaceScrollView?
+
+        static func cancelPendingDeveloperSplits() {
+            for leaf in pendingDirect.allObjects { leaf.cancelDirect() }
+        }
+
+        private func invalidateDirectMount() {
+            if let physicalTicket { physicalLeaf?.detach(physicalTicket) }
+            physicalTicket = nil
+            (developerSurface?.view as? YENVTManagedKeys)?.forgetAllKeys()
+            if let ticket { directRoute?.detach(ticket) }
+            ticket = nil
+            directScroll?.requestDirectLayout()
+        }
+
+        func detachDirect(from owner: BaseTerminalController) {
+            guard directOwner === owner else { return }
+            directOwner = nil
+            invalidateDirectMount()
+            focusDidChange(false)
+        }
+
+        func mountDirect(in owner: BaseTerminalController) {
+            guard isDeveloperSplit, let owner = owner as? TerminalController,
+                  owner.surfaceTree.contains(self) else { return }
+            if directOwner !== owner { invalidateDirectMount() }
+            directOwner = owner
+            directScroll?.requestDirectLayout()
+        }
+
+        private func directCurrent(_ id: UUID, _ owner: AnyObject, _ window: AnyObject, _ scale: Double) -> Bool {
+            guard let controller = directOwner, controller === owner,
+                  let w = self.window, w === window, w.windowController === controller, controller.window === w,
+                  w.backingScaleFactor == scale, self.id == id, controller.surfaceTree.contains(self),
+                  BaseTerminalController.controller(owning: self) === controller, surfaceModel == nil,
+                  PaneSessionState.of(paneID: id) == .local,
+                  DirectSurface.shutdown.allowsLayout(developerSurface?.life, persistent: PersistentSessions.isEnabled)
+            else { return false }
+            return layoutCurrent?() == true
+        }
+
+        func acceptDirectLayout(_ size: CGSize, window: NSWindow, scale: CGFloat,
+                                current: @escaping () -> Bool) {
+            guard let physicalLeaf, !physicalLeaf.closed, let owner = directOwner, current(), self.window === window,
+                  window.backingScaleFactor == scale else { return }
+            layoutCurrent = current
+            defer { layoutCurrent = nil }
+            guard directCurrent(id, owner, window, scale),
+                  let key = physicalLeaf.mount(owner: owner, window: window, scale: scale) else { return }
+            physicalTicket = key
+            if let physicalFont { physicalLeaf.font(physicalFont, for: key) }
+            physicalLeaf.layout(width: size.width, height: size.height, for: key)
+            if physicalLeaf.closed {
+                setTitle("Direct VT (unavailable)")
+                return cancelDirect()
+            }
+            guard physicalTicket === key, ticket != nil, directCurrent(id, owner, window, scale),
+                  let child = developerSurface?.view, child.frame.size != size else { return }
+            child.setFrameSize(size)
+        }
+
+        private func attachDirect(_ direct: DirectSurface, key: PhysicalLeaf.Ticket) {
+            guard physicalTicket === key, let owner = directOwner else { return cancelDirect() }
+            if developerSurface == nil {
+                developerSurface = direct
+                physicalFont = nil
+                Self.pendingDirect.remove(self)
+                directRoute = DirectRoute(direct, for: self)
+                direct.wrapper = self
+                direct.updateTitle()
+                addSubview(direct.view)
+            }
+            guard physicalTicket === key, directOwner === owner, let directRoute else { return }
+            do {
+                ticket = try directRoute.mount(owner: owner, leaf: self)
+            } catch {
+                return cancelDirect()
+            }
+            if window?.firstResponder === self { focusDirect(previous: owner.focusedSurface) }
+        }
+
+        func inputDirect(_ text: String) throws {
+            guard let directRoute, let ticket else { throw YEN.DirectSurface.Failure.unavailable }
+            try directRoute.input(text, via: ticket, addressedTo: self)
+        }
+
+        func cancelDirect() {
+            Self.pendingDirect.remove(self)
+            physicalFont = nil
+            invalidateDirectMount()
+            physicalLeaf?.close()
+            directRoute?.close()
+        }
+
+        // A vetoed quit leaves the wrapper in the tree after closePane removed its child.
+        func discardStoppedDeveloperSplit(from owner: BaseTerminalController) -> Bool {
+            guard let direct = developerSurface, direct.id == id, direct.wrapper === self,
+                  directOwner === owner, surfaceModel == nil, PaneSessionState.of(paneID: id) == .local,
+                  DirectSurface.shutdown.canDiscard(direct.life),
+                  direct.view.superview == nil, direct.view.window == nil,
+                  BaseTerminalController.controller(owning: self) === owner, owner.surfaceTree.contains(self),
+                  let window, owner.window === window, window.windowController === owner,
+                  window.isKeyWindow, window.attachedSheet == nil, window.firstResponder === self
+            else { return false }
+            owner.closeSurface(self, withConfirmation: false)
+            return true
+        }
+
+        private func focusDirect(previous: YEN.SurfaceView?) {
+            guard let owner = directOwner, let ticket, let route = directRoute,
+                  let window, window.windowController === owner, window.isKeyWindow,
+                  window.attachedSheet == nil, owner.surfaceTree.contains(self),
+                  window.firstResponder === self else { return }
+            do {
+                try route.focus(via: ticket, addressedTo: self, previous: previous)
+            } catch {
+                YEN.logger.error("Developer pane focus refused")
+                NSSound.beep()
+            }
+        }
+
+        func restoreDirectFocus(in window: NSWindow) {
+            guard let owner = directOwner, owner.window === window, window.isKeyWindow,
+                  window.attachedSheet == nil, owner.surfaceTree.contains(self),
+                  owner.focusedSurface == nil || owner.focusedSurface === self,
+                  window.firstResponder === window || window.firstResponder == nil else { return }
+            window.makeFirstResponder(self)
+        }
+
+        private(set) var canHostDeveloperSplit = false
+        var isDeveloperSplit: Bool { physicalLeaf != nil }
+        #endif
+
         override var surfaceModel: (any YEN.Surface)? { engineSurface }
 
         /// Current scrollbar state, cached here for persistence across rebuilds
@@ -214,7 +374,7 @@ extension YEN {
         // We need to support being a first responder so that we can get input events
         override var acceptsFirstResponder: Bool { return true }
 
-        init(_ app: yen_app_t, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
+        private init(uuid: UUID?, additionalEvents: NSEvent.EventTypeMask = []) {
             self.markedText = NSMutableAttributedString()
 
             // Our initial config always is our application wide config.
@@ -326,7 +486,7 @@ extension YEN {
             // Listen for local events that we need to know of outside of
             // single surface handlers.
             self.eventMonitor = NSEvent.addLocalMonitorForEvents(
-                matching: [
+                matching: additionalEvents.union([
                     // We need keyUp because command+key events don't trigger keyUp.
                     .keyUp,
 
@@ -336,9 +496,30 @@ extension YEN {
                     // event and encode the event to the pty which we want to avoid.
                     // (Issue 2595)
                     .leftMouseDown,
-                ]
+                ])
             ) { [weak self] event in self?.localEventHandler(event) }
+        }
 
+        #if DEBUG && YEN_VT_DEBUG
+        convenience init(physicalFont: Data, makeV2: @escaping PhysicalLeaf.FactoryV2) {
+            weak var wrapper: YEN.SurfaceView?
+            let leaf = PhysicalLeaf(current: { id, owner, window, scale in
+                wrapper?.directCurrent(id, owner, window, scale) == true
+            }, makeV2: makeV2, attach: { session, key in
+                wrapper?.attachDirect(session, key: key)
+            }, dispose: { $0.close() })
+            self.init(uuid: leaf.id, additionalEvents: .keyDown)
+            wrapper = self
+            focused = false
+            physicalLeaf = leaf
+            self.physicalFont = physicalFont
+            Self.pendingDirect.add(self)
+            setTitle("Direct VT (pending)")
+        }
+        #endif
+
+        convenience init(_ app: yen_app_t, baseConfig: SurfaceConfiguration? = nil, uuid: UUID? = nil) {
+            self.init(uuid: uuid)
             // Setup our surface. This will also initialize all the terminal IO.
             var surface_cfg = baseConfig ?? SurfaceConfiguration()
             surface_cfg.setRouteEnvironmentID(self.id)
@@ -351,6 +532,9 @@ extension YEN {
                 return
             }
             self.engineSurface = YEN.EngineSurface(cSurface: surface)
+            #if DEBUG && YEN_VT_DEBUG
+            canHostDeveloperSplit = uuid == nil && baseConfig?.command == nil && baseConfig?.initialInput == nil
+            #endif
 
             // Setup our tracking area so we get mouse moved events
             updateTrackingAreas()
@@ -401,6 +585,14 @@ extension YEN {
         }
 
         override func focusDidChange(_ focused: Bool) {
+            #if DEBUG && YEN_VT_DEBUG
+            if let developerSurface {
+                developerSurface.updateFocus(focused)
+                if focused && !self.focused { focusInstant = ContinuousClock.now }
+                self.focused = focused
+                return
+            }
+            #endif
             guard let surfaceModel else { return }
             guard self.focused != focused else { return }
             self.focused = focused
@@ -437,6 +629,9 @@ extension YEN {
         }
 
         override func sizeDidChange(_ size: CGSize) {
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit { return }
+            #endif
             // YEN wants to know the actual framebuffer size... It is very important
             // here that we use "size" and NOT the view frame. If we're in the middle of
             // an animation (i.e. a fullscreen animation), the frame will not yet be updated.
@@ -614,6 +809,10 @@ extension YEN {
 
         private func localEventHandler(_ event: NSEvent) -> NSEvent? {
             return switch event.type {
+            #if DEBUG && YEN_VT_DEBUG
+            case .keyDown:
+                observePress(event)
+            #endif
             case .keyUp:
                 localEventKeyUp(event)
 
@@ -646,6 +845,16 @@ extension YEN {
                 eventLocationInWindow: event.locationInWindow
             ) else { return event }
 
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit {
+                if developerHasFocus { return event }
+                guard let owner = directOwner, owner.surfaceTree.contains(self),
+                      window.windowController === owner, window.attachedSheet == nil,
+                      window.makeFirstResponder(self) else { NSSound.beep(); return nil }
+                // AppKit still needs the press to activate the window. The child filters the gesture.
+                return event
+            }
+            #endif
             // We always assume that we're resetting our mouse suppression
             // unless we see the specific scenario below to set it.
             suppressLeftMouseUntilRelease = false
@@ -673,7 +882,29 @@ extension YEN {
             return event
         }
 
+        #if DEBUG && YEN_VT_DEBUG
+        private func observePress(_ event: NSEvent) -> NSEvent {
+            // Menus can consume a fresh press before the child sees it.
+            if !event.isARepeat, let window, event.window === window {
+                (developerSurface?.view as? YENVTManagedKeys)?.forgetKey(event.keyCode)
+            }
+            return event
+        }
+
+        private func releaseDirectCommand(_ event: NSEvent) -> Bool {
+            guard let ticket, let directRoute else { return false }
+            return (try? directRoute.releaseCommand(event, via: ticket, addressedTo: self)) == true
+        }
+        #endif
+
         private func localEventKeyUp(_ event: NSEvent) -> NSEvent? {
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit { return releaseDirectCommand(event) ? nil : event }
+            // The engine monitor may run before the child that sent this press.
+            if focused, event.modifierFlags.contains(.command), let window, event.window === window,
+               let owner = window.windowController as? TerminalController,
+               owner.surfaceTree.contains(where: { $0.releaseDirectCommand(event) }) { return nil }
+            #endif
             // We only care about events with "command" because all others will
             // trigger the normal responder chain.
             if !event.modifierFlags.contains(.command) { return event }
@@ -800,11 +1031,28 @@ extension YEN {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit { invalidateDirectMount() }
+            #endif
             updateDisplayID()
         }
 
         override func becomeFirstResponder() -> Bool {
+            #if DEBUG && YEN_VT_DEBUG
+            let previous = directOwner?.focusedSurface
+            #endif
             let result = super.becomeFirstResponder()
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit {
+                if result, let pending = ticket {
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.ticket === pending else { return }
+                        self.focusDirect(previous: previous)
+                    }
+                }
+                return result
+            }
+            #endif
             if result { focusDidChange(true) }
             return result
         }
@@ -843,6 +1091,9 @@ extension YEN {
 
         override func viewDidChangeBackingProperties() {
             super.viewDidChangeBackingProperties()
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit { directScroll?.requestDirectLayout() }
+            #endif
 
             // The Core Animation compositing engine uses the layer's contentsScale property
             // to determine whether to scale its contents during compositing. When the window
@@ -1060,6 +1311,12 @@ extension YEN {
         }
 
         override func keyDown(with event: NSEvent) {
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit {
+                NSSound.beep()
+                return
+            }
+            #endif
             guard let surfaceModel else {
                 self.interpretKeyEvents([event])
                 return
@@ -1226,6 +1483,11 @@ extension YEN {
         }
 
         override func keyUp(with event: NSEvent) {
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit {
+                return
+            }
+            #endif
             _ = keyAction(YEN_ACTION_RELEASE, event: event)
         }
 
@@ -1292,6 +1554,9 @@ extension YEN {
 
         /// Special case handling for some control keys
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit { return false }
+            #endif
             // We only care about key down events. It might not even be possible
             // to receive any other event type here.
             guard event.type == .keyDown else { return false }
@@ -1427,6 +1692,11 @@ extension YEN {
         }
 
         override func flagsChanged(with event: NSEvent) {
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit {
+                return
+            }
+            #endif
             let mod: UInt32
             switch event.keyCode {
             case 0x39: mod = YEN_MODS_CAPS.rawValue
@@ -1690,6 +1960,32 @@ extension YEN {
         }
 
         @IBAction func closeSurface(_ sender: Any?) {
+            #if DEBUG && YEN_VT_DEBUG
+            if isDeveloperSplit {
+                if let owner = directOwner, discardStoppedDeveloperSplit(from: owner) { return }
+                if developerSurface == nil, let owner = directOwner,
+                   BaseTerminalController.controller(owning: self) === owner, owner.surfaceTree.contains(self),
+                   let window, owner.window === window, window.windowController === owner,
+                   window.isKeyWindow, window.attachedSheet == nil, window.firstResponder === self {
+                    cancelDirect()
+                    owner.closeSurface(self, withConfirmation: false)
+                    return
+                }
+                guard let owner = directOwner, let ticket, let directRoute else {
+                    NSSound.beep()
+                    return
+                }
+                do {
+                    try directRoute.shortcut(via: ticket, addressedTo: self) { _ in
+                        owner.closeSurface(self, withConfirmation: needsConfirmQuit)
+                    }
+                } catch {
+                    YEN.logger.error("Developer pane close refused")
+                    NSSound.beep()
+                }
+                return
+            }
+            #endif
             performBinding("close_surface")
         }
 
@@ -1826,6 +2122,10 @@ extension YEN {
             let isUserSetTitle = try container.decodeIfPresent(Bool.self, forKey: .isUserSetTitle) ?? false
 
             self.init(app, baseConfig: config, uuid: uuid)
+            #if DEBUG && YEN_VT_DEBUG
+            // A malformed saved UUID still identifies a restoration.
+            canHostDeveloperSplit = false
+            #endif
 
             // Restore the saved title after initialization
             if let title = savedTitle {
@@ -1838,6 +2138,9 @@ extension YEN {
         }
 
         func encode(to encoder: Encoder) throws {
+            #if DEBUG && YEN_VT_DEBUG
+            guard !isDeveloperSplit else { throw YEN.DirectSurface.Failure.notRestorable }
+            #endif
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(pwd, forKey: .pwd)
             try container.encode(id.uuidString, forKey: .uuid)
@@ -2111,6 +2414,9 @@ extension YEN.SurfaceView: NSServicesMenuRequestor {
 
 extension YEN.SurfaceView: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        #if DEBUG && YEN_VT_DEBUG
+        if isDeveloperSplit { return item.action == #selector(closeSurface(_:)) }
+        #endif
         switch item.action {
         case #selector(pasteSelection):
             let pb = NSPasteboard.yenSelection

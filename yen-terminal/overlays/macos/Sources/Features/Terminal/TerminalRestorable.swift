@@ -72,14 +72,25 @@ class TerminalRestorableState: TerminalRestorable {
     }
 
     init(from controller: TerminalController) {
-        self.focusedSurface = controller.focusedSurface?.id.uuidString
-        self.surfaceTree = controller.surfaceTree
+        #if DEBUG && YEN_VT_DEBUG
+        var tree = controller.surfaceTree
+        var focus = controller.focusedSurface
+        for pane in controller.surfaceTree where pane.isDeveloperSplit {
+            tree = tree.removing(.leaf(view: pane))
+        }
+        if focus?.isDeveloperSplit == true { focus = tree.first }
+        #else
+        let tree = controller.surfaceTree
+        let focus = controller.focusedSurface
+        #endif
+        self.focusedSurface = focus?.id.uuidString
+        self.surfaceTree = tree
         self.effectiveFullscreenMode = controller.fullscreenStyle?.fullscreenMode
         self.tabColor = (controller.window as? TerminalWindow)?.tabColor ?? .none
         self.titleOverride = controller.titleOverride
-        let labels = SplitPaneLabelPersistence.snapshot(for: controller.surfaceTree)
+        let labels = SplitPaneLabelPersistence.snapshot(for: tree)
         self.splitPaneLabels = labels.isEmpty ? nil : labels
-        self.remotePanes = RemotePanes.snapshot(for: controller.surfaceTree).map(RemotePanes.SavedIdentities.init)
+        self.remotePanes = RemotePanes.snapshot(for: tree).map(RemotePanes.SavedIdentities.init)
         self.dockedSidebarExpansion = controller.terminalViewContainer?.dockedSidebarWindowExpansion
         self.isSelectedTab = controller.window.flatMap { window in
             window.tabGroup.map { $0.selectedWindow === window }
@@ -141,6 +152,9 @@ enum TerminalRestoreError: Error {
 /// The NSWindowRestoration implementation that is called when a terminal window needs to be restored.
 /// The encoding of a terminal window is handled elsewhere (usually NSWindowDelegate).
 class TerminalWindowRestoration: NSObject, NSWindowRestoration {
+    #if DEBUG && YEN_VT_DEBUG
+    static let directOnlyKey = "YENDeveloperWindowWithoutRestorablePanes"
+    #endif
     static func restoreWindow(
         withIdentifier identifier: NSUserInterfaceItemIdentifier,
         state: NSCoder,
@@ -167,6 +181,13 @@ class TerminalWindowRestoration: NSObject, NSWindowRestoration {
             completionHandler(nil, nil)
             return
         }
+
+        #if DEBUG && YEN_VT_DEBUG
+        if state.containsValue(forKey: directOnlyKey), state.decodeBool(forKey: directOnlyKey) {
+            completionHandler(nil, nil)
+            return
+        }
+        #endif
 
         // Decode the state. If we can't decode the state, then we can't restore.
         guard let state = TerminalRestorableState(coder: state) else {

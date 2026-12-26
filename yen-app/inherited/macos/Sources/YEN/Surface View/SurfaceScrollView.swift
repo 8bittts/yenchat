@@ -60,6 +60,12 @@ class SurfaceScrollView: NSView {
 
         // Our scroll view is our only view
         addSubview(scrollView)
+        #if DEBUG && YEN_VT_DEBUG
+        if surfaceView.isDeveloperSplit {
+            surfaceView.directScroll = self
+            updateDirectTarget(contentSize)
+        }
+        #endif
 
         // Apply initial scrollbar settings
         synchronizeAppearance()
@@ -165,8 +171,50 @@ class SurfaceScrollView: NSView {
         // When our scrollview changes make sure our scroller and surface views are synchronized
         synchronizeScrollView()
         synchronizeSurfaceView()
+        #if DEBUG && YEN_VT_DEBUG
+        if surfaceView.isDeveloperSplit {
+            queueDirectLayout()
+            return
+        }
+        #endif
         synchronizeCoreSurface()
     }
+
+    #if DEBUG && YEN_VT_DEBUG
+    private var directQueue = DeveloperLayoutQueue()
+
+    func updateDirectTarget(_ size: CGSize) {
+        guard directQueue.target != size || bounds.size != size else { return }
+        directQueue.update(size)
+        needsLayout = true
+    }
+
+    func requestDirectLayout() {
+        directQueue.invalidate()
+        needsLayout = true
+    }
+
+    private var directContent: CGSize {
+        CGSize(width: scrollView.contentSize.width, height: surfaceView.frame.height)
+    }
+
+    private func queueDirectLayout() {
+        directQueue.invalidate()
+        let token = directQueue.generation
+        let size = directContent
+        guard let window else { return }
+        let scale = window.backingScaleFactor
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let self, let window, self.window === window,
+                  self.surfaceView.directScroll === self else { return }
+            self.surfaceView.acceptDirectLayout(size, window: window, scale: scale) {
+                self.surfaceView.directScroll === self && self.window === window
+                    && self.directQueue.accepts(token, bounds: self.bounds.size, content: size, scale: scale)
+                    && self.directContent == size && self.surfaceView.superview === self.documentView
+            }
+        }
+    }
+    #endif
 
     // MARK: Scrolling
 
@@ -193,6 +241,9 @@ class SurfaceScrollView: NSView {
     /// frame because we do want to render the whole thing, but it will prevent our
     /// rows/cols from going into the non-content area.
     private func synchronizeCoreSurface() {
+        #if DEBUG && YEN_VT_DEBUG
+        if surfaceView.isDeveloperSplit { return requestDirectLayout() }
+        #endif
         // Only update the pty if we have a valid (non-zero) content size. The content size
         // can be zero when this is added early to a view, or to an invisible hierarchy.
         // Practically, this happened in the quick terminal.

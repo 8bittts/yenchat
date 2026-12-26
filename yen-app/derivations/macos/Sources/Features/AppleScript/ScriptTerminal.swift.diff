@@ -23,9 +23,17 @@
 @@ -122 +122 @@
 -                baseConfig = try Ghostty.SurfaceConfiguration(scriptRecord: scriptRecord)
 +                baseConfig = try YEN.SurfaceConfiguration(scriptRecord: scriptRecord)
-@@ -213 +213 @@
+@@ -154,0 +155,7 @@
++        #if DEBUG && YEN_VT_DEBUG
++        if surfaceView?.isDeveloperSplit == true {
++            command.scriptErrorNumber = errAEEventFailed
++            command.scriptErrorString = "Scripted focus is unavailable for the developer pane."
++            return nil
++        }
++        #endif
+@@ -213 +220 @@
 -/// Converts four-character codes from the `split direction` enumeration in `Ghostty.sdef`
 +/// Converts four-character codes from the `split direction` enumeration in `YEN.sdef`
-@@ -231 +231 @@
+@@ -231 +238 @@
 -    var splitDirection: SplitTree<Ghostty.SurfaceView>.NewDirection {
 +    var splitDirection: SplitTree<YEN.SurfaceView>.NewDirection {

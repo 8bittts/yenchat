@@ -9,3 +9,16 @@
 @@ -9 +9 @@
 -@objc(GhosttyScriptInputTextCommand)
 +@objc(YENScriptInputTextCommand)
+@@ -31,0 +32,12 @@
++        #if DEBUG && YEN_VT_DEBUG
++        if surfaceView.isDeveloperSplit {
++            do {
++                try surfaceView.inputDirect(text)
++            } catch {
++                scriptErrorNumber = errAEEventFailed
++                scriptErrorString = "The developer pane refused the input."
++            }
++            return nil
++        }
++        #endif
++

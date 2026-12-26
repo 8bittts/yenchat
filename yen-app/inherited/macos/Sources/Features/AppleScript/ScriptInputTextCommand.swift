@@ -29,6 +29,18 @@ final class ScriptInputTextCommand: NSScriptCommand {
             return nil
         }
 
+        #if DEBUG && YEN_VT_DEBUG
+        if surfaceView.isDeveloperSplit {
+            do {
+                try surfaceView.inputDirect(text)
+            } catch {
+                scriptErrorNumber = errAEEventFailed
+                scriptErrorString = "The developer pane refused the input."
+            }
+            return nil
+        }
+        #endif
+
         guard let surface = surfaceView.surfaceModel else {
             scriptErrorNumber = errAEEventFailed
             scriptErrorString = "Terminal surface model is not available."

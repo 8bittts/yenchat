@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Phase 2.** Open a developer split on the direct backend. Keep the engine as the default. The remaining phase 1 display check can run alongside this work.
+1. **Phase 2.** Verify the direct developer split and measure it beside an engine pane. Keep the engine as the default. The remaining phase 1 display check can run alongside this work.
 2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and the operator's decision after phase 3.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
@@ -81,19 +81,20 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 #### Phases
 
-- [ ] **1. The seam.** Product code talks to one Swift interface, and the current engine is its only implementation.
+- [ ] **1. The seam.** The current engine implements the product surface interface.
   One check is left, in the signed verify copy: a pane moved between 2 displays.
   Moving a pane between connected displays and unplugging a display are separate checks.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     Investigate any recurrence of `forkpty` returning `ENXIO`.
-  - [ ] Route a developer split to the direct pane through the Swift interface.
-    Require both Debug symbols in the app when it starts using the [pane factory](16-rebuild.md#check-the-vt-pane).
-    Keep normal panes on the engine and verify Debug startup opens no extra shell.
-    Connect the split to the [Debug factory](16-rebuild.md#check-the-vt-pane) with its physical font, scale, insets and final bounds.
-    Forward window activation and split selection to the managed view and check that a closed view cannot reclaim focus.
-    Wait for an attached window, current leaf ownership and room for a whole cell.
-    Cancel a pending launch on close or quit and prevent a second launch after resize or Undo.
+  - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
+    Check that startup uses the engine and opens no extra shell.
+    Open a direct pane beside a live local engine pane and confirm each receives only its own input.
+    Check that a pending launch waits for attachment and a whole cell before opening one shell.
+    Close or quit during that wait, then confirm Undo cannot start the canceled shell.
+    Check that resize and remount keep the existing child after the sessions setting changes.
+    Confirm that a closed view cannot reclaim focus.
+    Check that a held Command key releases once after changing display scale.
     Verify the shell sees the fitted grid on its first read without an intermediate default size.
     Check that focus follows the selected pane across clicks, sheets and window changes.
     Verify that held keys, releases and input method text reach only the intended pane.

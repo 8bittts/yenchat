@@ -64,6 +64,14 @@ final class SettingsLayoutApplier {
             return
         }
 
+        #if DEBUG && YEN_VT_DEBUG
+        if focusedSurface.isDeveloperSplit {
+            clearPendingLayoutConfirmation(for: controller)
+            showLayoutStatus("Layouts require an engine pane", severity: .info, duration: 3, targetWindow: controller.window)
+            return
+        }
+        #endif
+
         // Single Pane: replace entire tree with just the focused surface
         if layout == .singlePane {
             guard controller.surfaceTree.isSplit else {

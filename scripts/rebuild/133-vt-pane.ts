@@ -14,6 +14,7 @@ import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
 import { coexist } from "./lib/vt-coexist";
+import { fontDigest, fontName } from "./lib/vt-debug";
 import {
 	fileHashes,
 	frameworkFiles,
@@ -68,12 +69,33 @@ export function verifyControl(mode: Mode, status: number | null, log: string) {
 	);
 }
 
-export function verifySuite(log: string, expected: string[]) {
+function verifyResults(log: string, expected: string[], skips: string[]) {
 	const names = (result: string) =>
 		Array.from(
 			log.matchAll(new RegExp(`^\\S+ Test (\\w+)\\(\\) ${result}\\b`, "gm")),
 			(match) => match[1],
 		).sort();
+	assert(expected.length > 0);
+	assert.deepEqual(names("skipped"), [...skips].sort());
+	assert.deepEqual(names("passed"), [...expected].sort());
+	const totals = Array.from(
+		log.matchAll(
+			/^\S+ Test run with (\d+) tests? in [1-9]\d* suites? passed after /gm,
+		),
+		(match) => Number(match[1]),
+	);
+	assert.deepEqual(totals, [expected.length + skips.length]);
+	assert.doesNotMatch(
+		log,
+		/WARNING: ThreadSanitizer|recorded an issue|Test run .* failed/,
+	);
+}
+
+export function verifySuite(
+	log: string,
+	expected: string[],
+	isolated?: { log: string; expected: string[] },
+) {
 	assert(
 		expected.length >= 108 &&
 			expected.includes(
@@ -82,18 +104,14 @@ export function verifySuite(log: string, expected: string[]) {
 			new Set(expected).size === expected.length,
 		"Incomplete pane test inventory",
 	);
-	assert.deepEqual(names("skipped"), [...controls].sort());
-	assert.deepEqual(names("passed"), [...expected].sort());
-	assert.match(
-		log,
-		new RegExp(
-			`Test run with ${expected.length + controls.length} tests in [1-9]\\d* suites passed`,
-		),
-	);
-	assert.doesNotMatch(
-		log,
-		/WARNING: ThreadSanitizer|recorded an issue|Test run .* failed/,
-	);
+	if (!isolated) return verifyResults(log, expected, controls);
+	const separate = new Set(isolated.expected);
+	assert(separate.has("shortChildrenReportExitAndDrainOutput"));
+	assert.equal(separate.size, isolated.expected.length);
+	const rest = expected.filter((name) => !separate.has(name));
+	assert.equal(rest.length + separate.size, expected.length);
+	verifyResults(isolated.log, isolated.expected, []);
+	verifyResults(log, rest, controls);
 }
 
 function paneInputs() {
@@ -130,19 +148,18 @@ function copyPackage(
 		{ flag: "wx" },
 	);
 	const expected: string[] = [];
+	const processes: string[] = [];
 	for (const file of new Bun.Glob("Tests/**/*.swift").scanSync({ cwd: dest })) {
 		const text = readFileSync(join(dest, file), "utf8");
 		for (const match of text.matchAll(/^\s*@Test\s+func\s+(\w+)/gm)) {
 			assert(match[1]);
 			expected.push(match[1]);
+			if (file === "Tests/YenVTTests/ProcessTests.swift")
+				processes.push(match[1]);
 		}
 	}
-	return expected;
+	return { expected, processes };
 }
-
-const fontName = "JetBrainsMono-Regular.ttf";
-const fontDigest =
-	"a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f";
 
 function stagePaneFont(scratch: string) {
 	const reference = JSON.parse(
@@ -194,45 +211,51 @@ function run(root: string, mode: Mode) {
 		"build",
 		...(mode === "tsan" ? ["--sanitize=thread", "--no-parallel"] : []),
 	];
-	function swift(control: boolean) {
+	// The sanitizer can stall in Objective-C fork preparation when a LaunchServices
+	// thread needs the same sanitizer locks. Keep PTY stress in its own process.
+	const children = "YenVTTests\\.ProcessTests/";
+	function swift(group: "all" | "children" | "others" | "control") {
+		const control = group === "control";
+		const flags = {
+			all: [],
+			children: ["--filter", children],
+			others: ["--skip-build", "--skip", children],
+			control: ["--skip-build", "--filter", controlsByMode[mode]],
+		};
 		const path = join(root, control ? "control.log" : "swift.log");
-		const fd = openSync(path, "wx");
+		const fd = openSync(path, group === "others" ? "a" : "wx");
 		try {
-			const result = spawnSync(
-				"/usr/bin/swift",
-				control
-					? [...args, "--skip-build", "--filter", controlsByMode[mode]]
-					: args,
-				{
-					cwd: root,
-					stdio: ["ignore", fd, fd],
-					timeout: control ? 60000 : 600000,
-					env: control
-						? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
-						: env,
-				},
-			);
+			const result = spawnSync("/usr/bin/swift", [...args, ...flags[group]], {
+				cwd: root,
+				stdio: ["ignore", fd, fd],
+				timeout: control ? 60000 : 600000,
+				env: control
+					? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
+					: env,
+			});
 			if (result.error) throw result.error;
+			if (!control)
+				assert.equal(
+					result.status,
+					0,
+					`Swift ${mode} ${group} failed, see ${path}`,
+				);
 			return { status: result.status, log: readFileSync(path, "utf8") };
 		} finally {
 			closeSync(fd);
 		}
 	}
-	const suite = swift(false);
+	const isolated = mode === "tsan" ? swift("children").log : undefined;
+	const suite = swift(isolated === undefined ? "all" : "others");
 	assert(
 		suite.log.includes(`Test ${controlsByMode[mode]}() skipped.`),
 		"Missing control in swift.log",
 	);
-	const control = swift(true);
+	const control = swift("control");
 	verifyControl(mode, control.status, control.log);
 	verifyInput(font, fontDigest);
 	console.log("Verified isolated control", controlsByMode[mode]);
-	assert.equal(
-		suite.status,
-		0,
-		`Swift ${mode} failed, see ${join(root, "swift.log")}`,
-	);
-	return { suite: suite.log, control: control.log };
+	return { suite: suite.log, control: control.log, isolated };
 }
 
 export async function prepareDebug(
@@ -243,7 +266,7 @@ export async function prepareDebug(
 	const inputs = paneInputs();
 	const { root, xc, version, zip } = await preparePane(input, parent);
 	console.log(`Pane work ${root}`);
-	const expected = copyPackage(root, version, inputs.files);
+	const { expected, processes } = copyPackage(root, version, inputs.files);
 	const framework = frameworkFiles(xc);
 	const manifest = JSON.stringify(
 		{ version, zip, framework, ...inputs },
@@ -253,9 +276,9 @@ export async function prepareDebug(
 	writeFileSync(join(root, "pane-inputs.json"), manifest, { flag: "wx" });
 	const target = join(root, "yen-vt/GhosttyVt.xcframework");
 	renameSync(xc, target);
-	const font = proof === "native" ? stagePaneFont(root) : undefined;
+	const font = stagePaneFont(root);
 	const link = coexist(root, target, version, proof);
-	if (font) verifyInput(font, fontDigest);
+	verifyInput(font, fontDigest);
 	assert.deepEqual(frameworkFiles(target), framework);
 	assert.deepEqual(paneInputs(), inputs);
 	const compiled = paneFiles(join(root, "yen-vt"));
@@ -265,6 +288,7 @@ export async function prepareDebug(
 		root,
 		version,
 		expected,
+		processes,
 		link,
 		inputs,
 		compiled,
@@ -291,11 +315,27 @@ export function verifyPair(strict: PaneProof, tsan: PaneProof) {
 }
 
 async function testPane(input: string, parent: string, mode: Mode) {
-	const { root, version, expected, inputs, compiled, inputDigest, framework } =
-		await prepareDebug(input, parent, "native");
+	const {
+		root,
+		version,
+		expected,
+		processes,
+		inputs,
+		compiled,
+		inputDigest,
+		framework,
+	} = await prepareDebug(input, parent, "native");
 	const pkg = join(root, "yen-vt");
-	const { suite, control } = run(root, mode);
-	verifySuite(suite, expected);
+	const { suite, control, isolated } = run(root, mode);
+	if (mode === "tsan") {
+		assert(isolated && suite.startsWith(isolated));
+		verifySuite(suite.slice(isolated.length), expected, {
+			log: isolated,
+			expected: processes,
+		});
+	} else {
+		verifySuite(suite, expected);
+	}
 	assert.deepEqual(paneInputs(), inputs);
 	assert.deepEqual(paneFiles(pkg), compiled);
 	assert.deepEqual(

@@ -1,6 +1,12 @@
 import AppKit
 import YenVTDebug
 
+extension PaneView: YENVTManagedKeys {
+    public func ownsCommandKey(_ code: UInt16) -> Bool { commandWasSent(code) }
+    public func forgetKey(_ code: UInt16) { discardKey(code) }
+    public func forgetAllKeys() { discardKeys() }
+}
+
 private typealias CloseHandler = (Bool, NSNumber?, NSNumber?) -> Void
 
 @MainActor

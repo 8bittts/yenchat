@@ -1328,6 +1328,12 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     // window controller.
     func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
         let data = TerminalRestorableState(from: self)
+        #if DEBUG && YEN_VT_DEBUG
+        if data.surfaceTree.isEmpty, surfaceTree.contains(where: { $0.isDeveloperSplit }) {
+            state.encode(true, forKey: TerminalWindowRestoration.directOnlyKey)
+            return
+        }
+        #endif
         data.encode(with: state)
     }
 

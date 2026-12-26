@@ -13,3 +13,8 @@
 @@ -27 +23 @@
 -            throw GhosttyIntentError.surfaceNotFound
 +            throw YENIntentError.surfaceNotFound
+@@ -29,0 +26,4 @@
++        #if DEBUG && YEN_VT_DEBUG
++        guard !surfaceView.isDeveloperSplit else { throw YENIntentError.actionNotAllowed }
++        #endif
++

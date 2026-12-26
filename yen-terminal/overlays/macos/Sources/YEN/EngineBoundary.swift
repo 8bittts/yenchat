@@ -30,6 +30,14 @@ extension YEN {
         @MainActor func make(_ config: SurfaceConfiguration?, uuid: UUID? = nil) -> SurfaceView {
             SurfaceView(app, baseConfig: config, uuid: uuid)
         }
+
+        #if DEBUG && YEN_VT_DEBUG
+        @MainActor func makeDeveloperSplit() throws -> SurfaceView {
+            let plan = try DirectSurface.preparePhysical()
+            guard !plan.font.isEmpty else { throw DirectSurface.Failure.missingResources }
+            return SurfaceView(physicalFont: plan.font, makeV2: plan.makeV2)
+        }
+        #endif
     }
 }
 
@@ -167,3 +175,144 @@ extension NSPasteboard {
         }
     }
 }
+
+#if DEBUG && YEN_VT_DEBUG
+import Foundation
+
+@MainActor
+final class DeveloperPhysicalLeaf<Session: AnyObject> {
+    struct Fit: Equatable {
+        let widthPoints, heightPoints: Double
+        let backingScale: UInt32
+    }
+
+    @MainActor final class Ticket {
+        fileprivate weak var owner: AnyObject?
+        fileprivate weak var window: AnyObject?
+        fileprivate let scale: Double
+        fileprivate var fit: Fit?
+        fileprivate var font: Data?
+        fileprivate var attempted: Fit?
+        fileprivate var attached = false
+
+        fileprivate init(_ owner: AnyObject, _ window: AnyObject, _ scale: Double) {
+            self.owner = owner
+            self.window = window
+            self.scale = scale
+        }
+    }
+
+    // Capture immutable launch arguments, insets and point size in the host adapter.
+    typealias FactoryV2 = @MainActor (UUID, Fit, Data, inout UInt8) -> Session?
+    typealias Current = @MainActor (UUID, AnyObject, AnyObject, Double) -> Bool
+    let id = UUID()
+    private let current: Current
+    private let makeV2: FactoryV2
+    private let attach: @MainActor (Session, Ticket) -> Void
+    private let dispose: @MainActor (Session) -> Void
+    private var ticket: Ticket?
+    private var session: Session?
+    private var opening = false
+    private(set) var closed = false
+
+    init(current: @escaping Current, makeV2: @escaping FactoryV2,
+         attach: @escaping @MainActor (Session, Ticket) -> Void,
+         dispose: @escaping @MainActor (Session) -> Void) {
+        self.current = current
+        self.makeV2 = makeV2
+        self.attach = attach
+        self.dispose = dispose
+    }
+
+    isolated deinit { close() }
+
+    func mount(owner: AnyObject, window: AnyObject, scale: Double) -> Ticket? {
+        guard !closed else { return nil }
+        guard scale == 1 || scale == 2 else { ticket = nil; return nil }
+        if let ticket, ticket.owner === owner, ticket.window === window, ticket.scale == scale { return ticket }
+        ticket = Ticket(owner, window, scale)
+        return ticket
+    }
+
+    func detach(_ source: Ticket) {
+        if ticket === source { ticket = nil }
+    }
+
+    func close() {
+        closed = true
+        ticket = nil
+        let child = session
+        session = nil
+        if let child { dispose(child) }
+    }
+
+    func font(_ data: Data, for source: Ticket) {
+        guard ticket === source, session == nil, source.font == nil, !data.isEmpty else { return }
+        source.font = data
+        advance()
+    }
+
+    func layout(width: Double, height: Double, for source: Ticket) {
+        guard ticket === source else { return }
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else { source.fit = nil; return }
+        source.fit = Fit(widthPoints: width, heightPoints: height, backingScale: UInt32(source.scale))
+        advance()
+    }
+
+    private func eligible(_ source: Ticket, _ fit: Fit) -> Bool {
+        guard let owner = source.owner, let window = source.window else { return false }
+        return current(id, owner, window, source.scale) && ticket === source && source.fit == fit
+    }
+
+    private func advance() {
+        guard !opening else { return }
+        opening = true
+        defer { opening = false }
+        while let source = ticket, !source.attached, let fit = source.fit {
+            guard eligible(source, fit) else { return }
+            if let session {
+                source.attached = true
+                attach(session, source)
+                continue
+            }
+            guard let font = source.font, source.attempted != fit else { return }
+            source.attempted = fit
+            var needsLayout = UInt8.max
+            guard let child = makeV2(id, fit, font, &needsLayout) else {
+                if needsLayout == 1 { continue }
+                return close()
+            }
+            guard needsLayout == 0, eligible(source, fit) else {
+                close()
+                return dispose(child)
+            }
+            session = child
+            source.attached = true
+            attach(child, source)
+        }
+    }
+}
+#endif
+
+#if DEBUG && YEN_VT_DEBUG
+struct DeveloperLayoutQueue {
+    private(set) var target: CGSize = .zero
+    private(set) var generation = UUID()
+
+    mutating func invalidate() { generation = UUID() }
+
+    mutating func update(_ size: CGSize) {
+        guard size != target else { return }
+        target = size
+        invalidate()
+    }
+
+    func accepts(_ token: UUID, bounds: CGSize, content: CGSize, scale: CGFloat) -> Bool {
+        guard token == generation, scale == 1 || scale == 2,
+              [target.width, target.height, bounds.width, bounds.height, content.width, content.height]
+                .allSatisfy({ $0.isFinite && $0 > 0 }) else { return false }
+        return (bounds.width * scale).rounded() == (target.width * scale).rounded()
+            && (bounds.height * scale).rounded() == (target.height * scale).rounded()
+    }
+}
+#endif

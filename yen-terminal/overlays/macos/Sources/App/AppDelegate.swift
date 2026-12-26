@@ -272,9 +272,19 @@ class AppDelegate: NSObject,
         ])
     }
 
+    #if DEBUG && YEN_VT_DEBUG
+    @MainActor private lazy var directSplitMenu = DeveloperSplitMenu()
+
+    @MainActor var directSplitTarget: (TerminalController, YEN.SurfaceView)? {
+        directSplitMenu.directSplitTarget
+    }
+    #endif
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG && YEN_VT_DEBUG
+        YEN.DirectSurface.shutdown.cancelPending = YEN.SurfaceView.cancelPendingDeveloperSplits
         YEN.verifyVTStartup()
+        if !isRunningUnderXCTest() { directSplitMenu.install(after: menuSplitRight) }
         #endif
         if !isRunningUnderXCTest() { PersistentSessions.secureUserFolders() }
         // End persistent sessions no pane holds any more, after restore settles.
@@ -491,9 +501,27 @@ class AppDelegate: NSObject,
         return derivedConfig.shouldQuitAfterLastWindowClosed
     }
 
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    @MainActor func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        #if DEBUG && YEN_VT_DEBUG
+        if YEN.DirectSurface.shutdown.draining { return .terminateCancel }
+        #endif
+        func approved() -> NSApplication.TerminateReply {
+            #if DEBUG && YEN_VT_DEBUG
+            YEN.DirectSurface.shutdown.cancelUnstarted()
+            if YEN.DirectSurface.shutdown.pending {
+                finishDeveloperShutdown { NSApp.reply(toApplicationShouldTerminate: $0) }
+                return .terminateLater
+            }
+            #endif
+            return .terminateNow
+        }
+
         let windows = NSApplication.shared.windows
-        if (windows.isEmpty) { return .terminateNow }
+        #if DEBUG && YEN_VT_DEBUG
+        if windows.isEmpty && !YEN.DirectSurface.needsConfirmation { return approved() }
+        #else
+        if windows.isEmpty { return approved() }
+        #endif
         
         // If we've already accepted to install an update, then we don't need to
         // confirm quit. The user is already expecting the update to happen.
@@ -505,7 +533,7 @@ class AppDelegate: NSObject,
         // Only a manually-triggered install skips the confirmation, because
         // `confirmRestart` asked the same question before it began.
         if updateController.shouldTerminateWithoutWarning {
-            return .terminateNow
+            return approved()
         }
 
         // If the user is shutting down, restarting, or logging out, we don't confirm quit.
@@ -524,7 +552,7 @@ class AppDelegate: NSObject,
                     fallthrough
 
                 case kAEReallyLogOut:
-                    return .terminateNow
+                    return approved()
 
                 default:
                     break
@@ -533,12 +561,25 @@ class AppDelegate: NSObject,
         }
 
         // If our app says we don't need to confirm, we can exit now.
-        if (!yen.needsConfirmQuit) { return .terminateNow }
+        if !needsTerminalConfirmation { return approved() }
 
+        #if DEBUG && YEN_VT_DEBUG
+        let decision = terminate { allowed in
+            guard allowed else { NSApp.reply(toApplicationShouldTerminate: false); return }
+            YEN.DirectSurface.shutdown.cancelUnstarted()
+            self.finishDeveloperShutdown { NSApp.reply(toApplicationShouldTerminate: $0) }
+        }
+        return decision == .terminateNow ? approved() : decision
+        #else
         return terminate()
+        #endif
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        #if DEBUG && YEN_VT_DEBUG
+        YEN.DirectSurface.shutdown.cancelUnstarted()
+        YEN.DirectSurface.terminate()
+        #endif
         DesktopExtras.shared.stop()
         // A pane the user closed moments ago still waits for its undo window;
         // end its session now, while a close still counts as a close.
@@ -1529,14 +1570,43 @@ extension AppDelegate: NSMenuItemValidation {
 // MARK: - Termination Flow
 
 extension AppDelegate {
+    @MainActor private var needsTerminalConfirmation: Bool {
+        #if DEBUG && YEN_VT_DEBUG
+        if YEN.DirectSurface.needsConfirmation { return true }
+        #endif
+        return yen.needsConfirmQuit
+    }
+
+    #if DEBUG && YEN_VT_DEBUG
+    @MainActor private func finishDeveloperShutdown(_ reply: @escaping @MainActor (Bool) -> Void) {
+        YEN.DirectSurface.shutdown.drainForTermination(close: YEN.DirectSurface.terminate) { ok in
+            if !ok { Self.logger.error("Developer pane shutdown failed or timed out") }
+            reply(ok)
+        }
+    }
+    #endif
+
     /// Asks what a quit asks, then runs `restart` unless the user cancels.
-    func confirmRestart(_ restart: @escaping () -> Void) {
-        guard yen.needsConfirmQuit else { return restart() }
-        if terminate(reply: { if $0 { restart() } }) == .terminateNow { restart() }
+    @MainActor func confirmRestart(_ restart: @escaping () -> Void) {
+        #if DEBUG && YEN_VT_DEBUG
+        guard !YEN.DirectSurface.shutdown.draining else { return }
+        #endif
+        @MainActor func approved() {
+            #if DEBUG && YEN_VT_DEBUG
+            YEN.DirectSurface.shutdown.cancelUnstarted()
+            if YEN.DirectSurface.shutdown.pending {
+                finishDeveloperShutdown { if $0 { restart() } }
+                return
+            }
+            #endif
+            restart()
+        }
+        guard needsTerminalConfirmation else { return approved() }
+        if terminate(reply: { if $0 { approved() } }) == .terminateNow { approved() }
     }
 
     /// `reply` gets the answer after a `.terminateLater`.
-    func terminate(
+    @MainActor func terminate(
         reply: @escaping @MainActor (Bool) -> Void = { NSApp.reply(toApplicationShouldTerminate: $0) }
     ) -> NSApplication.TerminateReply {
         // A pane in a persistent session keeps running after quit, so only an
@@ -1546,9 +1616,46 @@ extension AppDelegate {
             .filter { controller in
                 guard !controller.windowCanBeClosedWithoutConfirmation() else { return false }
                 return controller.surfaceTree.contains { surface in
-                    PersistentSessions.quitKillsProcess(needsConfirmQuit: surface.needsConfirmQuit, paneID: surface.id)
+                    #if DEBUG && YEN_VT_DEBUG
+                    if surface.isDeveloperSplit { return surface.needsConfirmQuit }
+                    #endif
+                    return PersistentSessions.quitKillsProcess(needsConfirmQuit: surface.needsConfirmQuit, paneID: surface.id)
                 }
             }
+
+        #if DEBUG && YEN_VT_DEBUG
+        let requested = YEN.DirectSurface.confirmationIDs
+        @MainActor func attached() -> Set<UUID> {
+            var ids = Set<UUID>()
+            for controller in controllersNeedConfirmation {
+                guard let window = controller.window, window.windowController === controller,
+                      NSApp.windows.contains(where: { $0 === window }) else { continue }
+                for pane in controller.surfaceTree where pane.isDeveloperSplit { ids.insert(pane.id) }
+            }
+            return ids
+        }
+        let detached = requested.subtracting(attached())
+        if !detached.isEmpty {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Quit YEN?"
+            alert.informativeText = "Developer panes outside open windows may still be running. Quitting ends them."
+            alert.addButton(withTitle: "Terminate")
+            alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+        }
+
+        @MainActor func stillCovered() -> Bool {
+            let live = YEN.DirectSurface.confirmationIDs
+            return live.isSubset(of: requested) && live.subtracting(detached).isSubset(of: attached())
+        }
+        let checkedReply: @MainActor (Bool) -> Void = { approved in
+            reply(approved && stillCovered())
+        }
+        guard stillCovered() else { return .terminateCancel }
+        #else
+        let checkedReply = reply
+        #endif
 
         guard !controllersNeedConfirmation.isEmpty else {
             return .terminateNow
@@ -1562,7 +1669,7 @@ extension AppDelegate {
                     confirmButtonTitle: "Terminate",
                 )
 
-                await reply([.OK, .alertFirstButtonReturn].contains(response))
+                checkedReply([.OK, .alertFirstButtonReturn].contains(response))
             }
 
             return .terminateLater
@@ -1573,9 +1680,12 @@ extension AppDelegate {
 
             switch alert.runModal() {
             case .alertFirstButtonReturn:
-                reviewWindows(controllersNeedConfirmation, reply: reply)
+                reviewWindows(controllersNeedConfirmation, reply: checkedReply)
                 return .terminateLater
             case .alertSecondButtonReturn:
+                #if DEBUG && YEN_VT_DEBUG
+                guard stillCovered() else { return .terminateCancel }
+                #endif
                 return .terminateNow
             default:
                 return .terminateCancel
