@@ -64,7 +64,7 @@ export function vtSettings(config: string, action: string, link?: DebugLink) {
 }
 
 const probe = "_yen_vt_probe";
-const exportsV1 = ["_yen_vt_make_pane_v1", probe];
+const exportsV2 = ["_yen_vt_make_pane_v2", probe];
 type Caller = "app" | "coexist";
 type HostEvidence = {
 	dependencies: string;
@@ -80,12 +80,29 @@ function lines(text: string) {
 		.filter(Boolean);
 }
 
-export function verifyVTExports(text: string) {
+export function vtExportFlags() {
+	return exportsV2.flatMap((name) => [
+		"-Xlinker",
+		"-exported_symbol",
+		"-Xlinker",
+		name,
+	]);
+}
+
+export function verifyVTExports(text: string, definitions: string) {
 	assert.deepEqual(
 		lines(text).sort(),
-		exportsV1,
+		exportsV2,
 		"Unexpected VT dylib exports",
 	);
+	const strong = lines(definitions).map((line) => {
+		const match = /^[\da-fA-F]+\s+\(__TEXT,__text\)\s+external\s+(\S+)$/.exec(
+			line,
+		);
+		assert(match, "Expected a strong VT text export");
+		return match[1];
+	});
+	assert.deepEqual(strong.sort(), exportsV2, "Unexpected VT definitions");
 }
 
 export function verifyVTBindings(
@@ -108,7 +125,7 @@ export function verifyVTBindings(
 		"Expected a single verified VT dependency",
 	);
 
-	const expected = caller === "app" ? [probe] : exportsV1;
+	const expected = caller === "app" ? [probe] : exportsV2;
 	const definitions = lines(evidence.definitions);
 	const imports = lines(evidence.imports);
 	assert(
@@ -187,7 +204,8 @@ export function verifyVTOutput(
 			"Rejected 7 invalid requests without a child or PTY\n" +
 			"PTY input, PONG 27 91, exit 23, close and ownership passed\n" +
 			"Live child release and reaping passed\n" +
-			"Natural, late, implicit and forced close callbacks passed\n",
+			"Natural, late, implicit and forced close callbacks passed\n" +
+			"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n",
 		"Incomplete VT pane round trip",
 	);
 }

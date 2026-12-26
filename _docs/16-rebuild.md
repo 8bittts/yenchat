@@ -59,7 +59,8 @@ The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the wo
 It creates a fresh [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) for each visible grid size and display scale.
 Hiding the pane, covering the window or shrinking the view to zero stops the worker and detaches the layer.
 Keep the last complete layer until its replacement has a presenter and a destination.
-A transient setup error gets one retry even on a quiet pane.
+A transient setup error gets one retry even on a quiet pane, including after an explicit resize.
+The child reports the fitted cell and pixel dimensions before and after an explicit resize.
 Hiding the pane cancels that retry.
 While the old layer and new grid disagree, suppress pointer events and input method rectangles.
 After a collapse, an outstanding render hold delays the new fit until the child releases it or the deadline expires.
@@ -348,13 +349,24 @@ bun scripts/rebuild/133-vt-pane.ts "${VT_RELEASE:?set VT_RELEASE}" .security-aud
 
 The two static archives define the same sanitizer handlers.
 Keep VT in a separate dynamic library with an explicit export list.
-The [Debug library](../yen-vt/Debug/YenVTDebug.h) exports only `yen_vt_probe` and `yen_vt_make_pane_v1`.
+The [Debug library](../yen-vt/Debug/YenVTDebug.h) exports only `yen_vt_probe` and `yen_vt_make_pane_v2`.
+Both must be strong code symbols.
+The pane object still uses the `YENVTDebugPaneV1` protocol.
 The [test host](../yen-vt/Debug/Host.swift) binds both symbols and reads the YENKit version.
 At startup it checks carriage return, overwrite and readback on an 80 by 24 VT terminal without opening a PTY or starting a child.
 Use `link` for the startup check alone.
 Before either native suite, the host also opens an isolated test pane and checks paste, resize, final output and teardown.
 The factory takes an absolute executable path, literal arguments, an explicit environment, a working directory, the resource directory and the app version.
-It transfers one retained reference to the caller on the main actor.
+The physical request adds the leaf size and four insets in points, a backing scale of 1 or 2, a font size and borrowed font bytes.
+The library copies the bytes and uses one fit for the initial PTY and view.
+A nil physical request selects the point defaults.
+If a valid request lacks room for a cell, the factory sets `needsLayout` to 1 and starts no child.
+Wait for new layout before retrying that request.
+Treat every other nil result as a launch failure.
+On success the factory transfers one retained reference to the caller on the main actor.
+The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
+It uses the pinned 16-point face at both scales.
+The app still binds only the startup probe.
 The view detaches immediately on close.
 The [close callback](../yen-vt/Sources/YenVT/PaneLifetime.swift) waits for child exit, output end and the worker's matching close result.
 A late observer gets the same answer.

@@ -27,11 +27,24 @@ NS_SWIFT_UI_ACTOR
 - (void)closePane;
 @end
 
+typedef struct {
+    double widthPoints, heightPoints;
+    double topPoints, leftPoints, bottomPoints, rightPoints;
+    double fontPoints;
+    uint32_t backingScale;
+    const uint8_t * _Nonnull fontBytes;
+    size_t fontLength;
+} YENVTPhysicalLaunchV2;
+
 // Arguments exclude argv[0]. Pass the bundle's Resources/yen directory.
+// A null physical request selects the point defaults. Font bytes are borrowed for this call.
+// Set needsLayout to 1 only for an otherwise valid request awaiting room for a whole cell.
+// That result returns nil without spawning. Set needsLayout to 0 in every other case.
 NS_SWIFT_UI_ACTOR
-id<YENVTDebugPaneV1> _Nullable yen_vt_make_pane_v1(
+id<YENVTDebugPaneV1> _Nullable yen_vt_make_pane_v2(
     NSString *executable, NSArray<NSString *> *arguments, NSDictionary<NSString *, NSString *> *environment,
-    NSString *workingDirectory, NSString *resourcesDirectory, NSString *appVersion) NS_RETURNS_RETAINED;
+    NSString *workingDirectory, NSString *resourcesDirectory, NSString *appVersion,
+    const YENVTPhysicalLaunchV2 * _Nullable physical, uint8_t * _Nonnull needsLayout) NS_RETURNS_RETAINED;
 
 NS_ASSUME_NONNULL_END
 #endif

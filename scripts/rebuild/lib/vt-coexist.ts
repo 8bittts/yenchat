@@ -11,7 +11,12 @@ import {
 import { join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 import { REPO_ROOT } from "./host";
-import { verifyDebugHost, verifyVTExports, verifyVTOutput } from "./vt-debug";
+import {
+	verifyDebugHost,
+	verifyVTExports,
+	verifyVTOutput,
+	vtExportFlags,
+} from "./vt-debug";
 import { verifyInput } from "./vt-inputs";
 
 function engineSlice(root: string) {
@@ -109,14 +114,7 @@ export function coexist(
 		join(debug, "Probe.swift"),
 		"pty.o",
 		join(vt, "libghostty-vt.a"),
-		"-Xlinker",
-		"-exported_symbol",
-		"-Xlinker",
-		"_yen_vt_probe",
-		"-Xlinker",
-		"-exported_symbol",
-		"-Xlinker",
-		"_yen_vt_make_pane_v1",
+		...vtExportFlags(),
 		"-Xlinker",
 		"-install_name",
 		"-Xlinker",
@@ -125,12 +123,12 @@ export function coexist(
 		library,
 	);
 	const link = { debug, library, digest: sha256(readFileSync(library)) };
-	verifyVTExports(
-		execFileSync("/usr/bin/nm", ["-gjU", library], {
+	const symbols = (flag: string) =>
+		execFileSync("/usr/bin/nm", [flag, library], {
 			...options,
 			encoding: "utf8",
-		}),
-	);
+		});
+	verifyVTExports(symbols("-gjU"), symbols("-gmU"));
 	const frameworks = [
 		"AppKit",
 		"Metal",

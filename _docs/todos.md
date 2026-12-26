@@ -90,8 +90,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   - [ ] Route a developer split to the direct pane through the Swift interface.
     Require both Debug symbols in the app when it starts using the [pane factory](16-rebuild.md#check-the-vt-pane).
     Keep normal panes on the engine and verify Debug startup opens no extra shell.
-    Pass the physical font, scale, insets and final split bounds to the Debug factory.
-    Defer launch until a whole cell fits.
+    Pass the physical font, scale, insets and final split bounds to the [Debug factory](16-rebuild.md#check-the-vt-pane).
+    Wait for an attached window, current leaf ownership and room for a whole cell.
+    Cancel a pending launch on close or quit and prevent a second launch after resize or Undo.
     Verify the shell sees the fitted grid on its first read without an intermediate default size.
     Check quit and restart while Undo still holds a running direct pane.
     Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
@@ -165,8 +166,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Classify each as unchanged, adapted, rewritten or retired with the engine.
   Preserve each behavior and its negative control until its requirement changes.
   Repeat all release evidence on the final build.
-- [ ] Refresh affected [reference checks](16-rebuild.md#terminal-backend) whenever a comparison input changes.
-  Keep all 55 checks accounted for, including AppleScript and rendering.
+- [ ] Before the first direct app pane, verify all 55 [reference checks](16-rebuild.md#terminal-backend) are accounted for, including AppleScript and rendering.
+  Close every applicable unsigned gap and repeat affected checks when comparison inputs change.
   Preserve `e8472f12` and the matching guest records from `e96bf385` outside the runners’ fixed output paths.
   Separate unsigned results from signed, guest, operator and later checks.
   Track invalid configuration, restored tab selection and leak growth separately from missing evidence.

@@ -19,12 +19,20 @@ public final class PaneView: NSView {
     /// The cursor cell of the last refresh, for the candidate window.
     var lastCursor: (x: Int, y: Int)?
 
-    private(set) var physical: (data: Data, points: CGFloat, font: PhysicalFont, insets: NSEdgeInsets)?
+    typealias PhysicalFace = (data: Data, points: CGFloat, font: PhysicalFont, insets: NSEdgeInsets)
+    private(set) var physical: PhysicalFace?
     private(set) var projection: PhysicalViewGeometry?
     private var cursorGeometry: Geometry?
     private var deferredScale: Int?
     private var releaseWorker: (id: UUID, worker: RenderWorker)?
     private var retry: Task<Void, Never>?
+
+    convenience init(pane: Pane, initial: PhysicalPaneLayout) {
+        self.init(pane: pane)
+        super.setFrameSize(initial.size)
+        physical = (initial.data, initial.points, initial.font, initial.insets)
+        projection = initial.geometry
+    }
 
     public convenience init(pane: Pane, physicalData: Data, points: CGFloat, scale: Int,
                             size: CGSize, insets: NSEdgeInsets = .init()) throws {
@@ -178,16 +186,39 @@ public final class PaneView: NSView {
         if physical != nil { reconcileSurface() }
     }
 
-    func fitPhysical(scale: Int) throws {
-        guard var face = physical else { return }
-        if face.font.displayScale != scale {
-            face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale)
+    func resizePhysical(columns: UInt16, rows: UInt16) -> Bool {
+        guard columns > 0, rows > 0, let current = physical else { return false }
+        do {
+            let face = try measured(current, scale: display?.scale ?? deferredScale ?? current.font.displayScale)
+            let scale = CGFloat(face.font.displayScale)
+            let inset = face.insets
+            let size = CGSize(
+                width: CGFloat(columns) * CGFloat(face.font.width) / scale + (inset.left + inset.right),
+                height: CGFloat(rows) * CGFloat(face.font.height) / scale + (inset.top + inset.bottom))
+            let rect = CGRect(origin: bounds.origin, size: size)
+            guard var next = try PhysicalViewGeometry.fitting(bounds: rect, insets: inset, font: face.font),
+                  next.grid.cols == columns, next.grid.rows == rows, try next.commit(to: pane) else { return false }
+            super.setFrameSize(size)
+            installFit(next, face: face)
+            reconcileSurface()
+            return true
+        } catch {
+            onError?(error)
+            return false
         }
-        let inset = face.insets
-        let content = CGRect(x: bounds.minX + inset.left, y: bounds.minY + inset.top,
-                             width: bounds.width - inset.left - inset.right,
-                             height: bounds.height - inset.top - inset.bottom)
-        guard var next = try PhysicalViewGeometry.fitting(content, font: face.font) else {
+    }
+
+    private func measured(_ current: PhysicalFace, scale: Int) throws -> PhysicalFace {
+        guard current.font.displayScale != scale else { return current }
+        var face = current
+        face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale)
+        return face
+    }
+
+    func fitPhysical(scale: Int) throws {
+        guard let current = physical else { return }
+        let face = try measured(current, scale: scale)
+        guard var next = try PhysicalViewGeometry.fitting(bounds: bounds, insets: face.insets, font: face.font) else {
             deferredScale = nil
             physical = face
             projection = nil
@@ -200,8 +231,12 @@ public final class PaneView: NSView {
             pane.display.request()
             return
         }
+        installFit(next, face: face)
+    }
+
+    private func installFit(_ next: PhysicalViewGeometry, face: PhysicalFace) {
         deferredScale = nil
-        if projection?.grid != next.grid || projection?.layerFrame != next.layerFrame || projection?.scale != scale {
+        if projection?.grid != next.grid || projection?.layerFrame != next.layerFrame || projection?.scale != next.scale {
             lastCursor = nil
         }
         physical = face

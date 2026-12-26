@@ -1,5 +1,32 @@
 import Foundation
 
+struct PhysicalPaneLayout {
+    let data: Data
+    let points: CGFloat
+    let font: PhysicalFont
+    let size: CGSize
+    let insets: NSEdgeInsets
+    let geometry: PhysicalViewGeometry
+
+    init?(data: Data, points: CGFloat, scale: Int, size: CGSize, insets: NSEdgeInsets) throws {
+        guard [size.width, size.height, insets.top, insets.left, insets.bottom, insets.right]
+            .allSatisfy({ $0.isFinite && $0 >= 0 }) else {
+            throw VTError.host("Invalid physical pane bounds")
+        }
+        let face = try PhysicalFont(data: data, points: points, scale: scale)
+        let bounds = CGRect(origin: .zero, size: size)
+        guard let fit = try PhysicalViewGeometry.fitting(bounds: bounds, insets: insets, font: face) else {
+            return nil
+        }
+        self.data = data
+        self.points = points
+        font = face
+        self.size = size
+        self.insets = insets
+        geometry = fit
+    }
+}
+
 /// The content rectangle is in flipped view points after leading and top insets.
 /// The font must have been measured at the supplied backing scale.
 struct PhysicalViewGeometry: Equatable, Sendable {
@@ -12,36 +39,52 @@ struct PhysicalViewGeometry: Equatable, Sendable {
     let padding: CGSize
 
     init(content: CGRect, font: PhysicalFont, scale: Int) throws {
+        guard let fit = try Self(fitting: content, font: font, scale: scale) else {
+            throw VTError.host("The physical view needs at least one cell")
+        }
+        self = fit
+    }
+
+    private init?(fitting content: CGRect, font: PhysicalFont, scale: Int) throws {
         guard scale == 1 || scale == 2, scale == font.displayScale,
               content.origin.x.isFinite, content.origin.y.isFinite else {
             throw VTError.host("Invalid physical view origin or scale")
         }
         let factor = CGFloat(scale)
         func fit(_ points: CGFloat, cell: Int) throws -> UInt16 {
-            guard let pixels = Int(exactly: (points * factor).rounded(.down)), pixels >= cell,
+            guard let pixels = Int(exactly: (points * factor).rounded(.down)),
                   pixels / cell <= Int(UInt16.max) / cell else {
                 throw VTError.host("Physical grid does not fit the view or PTY winsize")
             }
-            return UInt16(pixels / cell)
+            return UInt16(clamping: pixels / cell)
         }
+        let cols = try fit(content.size.width, cell: font.width)
+        let rows = try fit(content.size.height, cell: font.height)
+        guard cols > 0, rows > 0 else { return nil }
         self.scale = scale
-        grid = try Geometry(cols: fit(content.size.width, cell: font.width),
-                            rows: fit(content.size.height, cell: font.height),
-                            cellWidth: UInt32(font.width), cellHeight: UInt32(font.height))
+        grid = Geometry(cols: cols, rows: rows, cellWidth: UInt32(font.width), cellHeight: UInt32(font.height))
         drawableSize = CGSize(width: CGFloat(grid.widthPixels), height: CGFloat(grid.heightPixels))
         let size = CGSize(width: drawableSize.width / factor, height: drawableSize.height / factor)
         layerFrame = CGRect(origin: content.origin, size: size)
         padding = CGSize(width: content.size.width - size.width, height: content.size.height - size.height)
     }
 
-    static func fitting(_ content: CGRect, font: PhysicalFont) throws -> Self? {
-        guard content.size.width.isFinite, content.size.height.isFinite else {
-            throw VTError.host("Invalid physical content size")
+    static func fitting(bounds: CGRect, insets: NSEdgeInsets, font: PhysicalFont) throws -> Self? {
+        func usable(_ length: CGFloat, minus margin: CGFloat) -> CGFloat {
+            let exact = length - margin
+            let scale = CGFloat(font.displayScale)
+            let snapped = (exact * scale).rounded() / scale
+            // Recover an exact pixel boundary only when the original outer length round-trips.
+            return snapped + margin == length ? snapped : exact
         }
-        let factor = CGFloat(font.displayScale)
-        guard content.size.width * factor >= CGFloat(font.width),
-              content.size.height * factor >= CGFloat(font.height) else { return nil }
-        return try Self(content: content, font: font, scale: font.displayScale)
+        let content = CGRect(x: bounds.minX + insets.left, y: bounds.minY + insets.top,
+                             width: usable(bounds.width, minus: insets.left + insets.right),
+                             height: usable(bounds.height, minus: insets.top + insets.bottom))
+        return try fitting(content, font: font)
+    }
+
+    static func fitting(_ content: CGRect, font: PhysicalFont) throws -> Self? {
+        try Self(fitting: content, font: font, scale: font.displayScale)
     }
 
     mutating func commit(to pane: Pane) throws -> Bool {

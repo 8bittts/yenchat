@@ -30,11 +30,17 @@ private final class DebugPane: NSObject, YENVTDebugPaneV1 {
     private let pane: Pane
     private var content: PaneView?
 
-    init(_ configuration: PaneConfiguration) throws {
-        (session, pane) = try PaneLifetime.open(configuration) { [notice] status in
+    init(_ configuration: PaneConfiguration, initial: PhysicalPaneLayout?) throws {
+        let finish: @Sendable (ProcessExit?) -> Void = { [notice] status in
             MainActor.assumeIsolated { notice.complete(status) }
         }
-        content = PaneView(pane: pane)
+        if let initial {
+            (session, pane) = try PaneLifetime.open(configuration, initialFit: initial.geometry, finish: finish)
+            content = PaneView(pane: pane, initial: initial)
+        } else {
+            (session, pane) = try PaneLifetime.open(configuration, finish: finish)
+            content = PaneView(pane: pane)
+        }
         super.init()
     }
 
@@ -60,6 +66,7 @@ private final class DebugPane: NSObject, YENVTDebugPaneV1 {
 
     func resize(columns: UInt16, rows: UInt16) -> Bool {
         guard let content, !processExited, columns > 0, rows > 0 else { return false }
+        if content.physical != nil { return content.resizePhysical(columns: columns, rows: rows) }
         let cell = pane.geometry
         let width = UInt32(columns) * cell.cellWidth
         let height = UInt32(rows) * cell.cellHeight
@@ -89,10 +96,13 @@ private func accessible(_ path: String, directory: Bool) -> Bool {
 }
 
 @MainActor
-@_cdecl("yen_vt_make_pane_v1")
+@_cdecl("yen_vt_make_pane_v2")
 public func makeDebugPane(_ executable: NSString?, _ arguments: NSArray?, _ environment: NSDictionary?,
                           _ workingDirectory: NSString?, _ resourcesDirectory: NSString?,
-                          _ appVersion: NSString?) -> UnsafeMutableRawPointer? {
+                          _ appVersion: NSString?,
+                          _ physical: UnsafePointer<YENVTPhysicalLaunchV2>?,
+                          _ needsLayout: UnsafeMutablePointer<UInt8>) -> UnsafeMutableRawPointer? {
+    needsLayout.pointee = 0
     guard let path = executable as String?, let args = arguments as? [String],
           let env = environment as? [String: String], let cwd = workingDirectory as String?,
           let resources = resourcesDirectory as String?, let version = appVersion as String?,
@@ -103,6 +113,22 @@ public func makeDebugPane(_ executable: NSString?, _ arguments: NSArray?, _ envi
     guard (try? launch.validate()) != nil else { return nil }
     let config = PaneConfiguration(launch: launch, identity: .yen(version: version))
         .withTerminalEnvironment(resourcesDirectory: resources, terminalProgramVersion: version)
-    guard let owner = try? DebugPane(config) else { return nil }
+    var initial: PhysicalPaneLayout?
+    if let spec = physical?.pointee {
+        guard spec.fontLength > 0, UInt32(exactly: spec.fontLength) != nil else { return nil }
+        let insets = NSEdgeInsets(top: spec.topPoints, left: spec.leftPoints,
+                                  bottom: spec.bottomPoints, right: spec.rightPoints)
+        do {
+            initial = try PhysicalPaneLayout(
+                data: Data(bytes: spec.fontBytes, count: spec.fontLength),
+                points: spec.fontPoints, scale: Int(spec.backingScale),
+                size: CGSize(width: spec.widthPoints, height: spec.heightPoints), insets: insets)
+        } catch { return nil }
+        guard initial != nil else {
+            needsLayout.pointee = 1
+            return nil
+        }
+    }
+    guard let owner = try? DebugPane(config, initial: initial) else { return nil }
     return Unmanaged.passRetained(owner).toOpaque()
 }

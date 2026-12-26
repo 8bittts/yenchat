@@ -253,7 +253,9 @@ export async function prepareDebug(
 	writeFileSync(join(root, "pane-inputs.json"), manifest, { flag: "wx" });
 	const target = join(root, "yen-vt/GhosttyVt.xcframework");
 	renameSync(xc, target);
+	const font = proof === "native" ? stagePaneFont(root) : undefined;
 	const link = coexist(root, target, version, proof);
+	if (font) verifyInput(font, fontDigest);
 	assert.deepEqual(frameworkFiles(target), framework);
 	assert.deepEqual(paneInputs(), inputs);
 	const compiled = paneFiles(join(root, "yen-vt"));
