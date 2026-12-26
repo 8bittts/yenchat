@@ -137,7 +137,9 @@ final class GlyphPage {
                 CTFontDrawGlyphs(font, &glyph, &position, 1, context)
             }
         }
-        if let physical, !wide, let strokes = Self.boxStrokes(text, grid: physical) {
+        if let physical, !wide,
+           let strokes = Self.boxStrokes(text, width: physical.width, height: physical.height,
+                                         light: physical.underline.count) {
             let bounds = strokes.reduce(CGRect.null) { $0.union($1) }
             return try store(key, bitmap: bounds, colored: false) { context in
                 // Cell coordinates start at the top left of the cell. The bitmap starts at the crop's bottom left.
@@ -166,36 +168,6 @@ final class GlyphPage {
             return tile
         }
         return try store(key, ink: CTLineGetImageBounds(line, nil), colored: colored) { CTLineDraw(line, $0) }
-    }
-
-    private static func boxStrokes(_ text: String, grid: PhysicalFont) -> [CGRect]? {
-        guard let first = text.unicodeScalars.first, (0x2500...0x253C).contains(first.value) else { return nil }
-        // Ghostty defaults box thickness to underline thickness and floors the leading edge.
-        let thickness = grid.underline.count * (text == "━" || text == "┃" ? 2 : 1)
-        let w = grid.width, h = grid.height
-        let dx = min(w, thickness), dy = min(h, thickness)
-        let x = (w - dx) / 2, y = (h - dy) / 2
-        let horizontal = CGRect(x: 0, y: y, width: w, height: dy)
-        let vertical = CGRect(x: x, y: 0, width: dx, height: h)
-        // Overlap at the center is equivalent to stopping at the through stroke only for opaque light arms.
-        let left = CGRect(x: 0, y: y, width: x + dx, height: dy)
-        let right = CGRect(x: x, y: y, width: w - x, height: dy)
-        let up = CGRect(x: x, y: 0, width: dx, height: y + dy)
-        let down = CGRect(x: x, y: y, width: dx, height: h - y)
-        switch text {
-        case "─", "━": return [horizontal]
-        case "│", "┃": return [vertical]
-        case "┌": return [right, down]
-        case "┐": return [left, down]
-        case "└": return [right, up]
-        case "┘": return [left, up]
-        case "├": return [vertical, right]
-        case "┤": return [vertical, left]
-        case "┬": return [horizontal, down]
-        case "┴": return [horizontal, up]
-        case "┼": return [horizontal, vertical]
-        default: return nil
-        }
     }
 
     private static func missingEmojiFace(_ text: String, runs: [CTRun]) -> Bool {

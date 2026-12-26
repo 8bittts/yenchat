@@ -111,7 +111,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] `operator` **Review the phase 2 measurements** before deciding whether to continue after phase 3.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
-  Complete font fallback, variations, mixed and curved box lines and the remaining underline styles.
+  Complete font fallback, variations, rounded corners, diagonals and the remaining underline styles.
+  Compare the mixed, dashed and double lines with stock Ghostty in the running pane.
   Shape each mixed emoji cluster with one covering face when available.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Read the font keys from the user's file, because the engine's getter gives no list-type key.

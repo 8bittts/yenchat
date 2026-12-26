@@ -89,7 +89,10 @@ The key includes the original UTF-8 bytes, font traits, any contextual glyph sub
 The [feature list](../yen-vt/Sources/YenVT/PaneFontFeatures.swift) keeps the last setting for each tag.
 The caller applies the list to the pane.
 Changing the list invalidates the previous atlas even if the grid size stays the same.
-The physical path draws light junctions, straight light and heavy lines, single underlines and strikethroughs.
+The physical path draws single underlines and strikethroughs.
+[Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
+The sprite can extend into the padded canvas when a stroke is wider than the cell.
+Curves and diagonals still use the font.
 A wide color emoji with one run, one glyph and usable `sbix` bounds fits within two cells.
 For a wide emoji with mixed color runs, check whether any run font covers the whole cluster.
 Draw a replacement when none does.
