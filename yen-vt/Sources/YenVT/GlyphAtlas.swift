@@ -137,6 +137,14 @@ final class GlyphPage {
                 CTFontDrawGlyphs(font, &glyph, &position, 1, context)
             }
         }
+        if let physical, !wide, let (rect, pixels) = try Self.sampledBox(text, grid: physical, limit: limit) {
+            var shelf = masks
+            let tile = try shelf.place(rect, colored: false, limit: limit)
+            masks = shelf
+            pending.append(GlyphUpload(tile: tile, pixels: pixels))
+            tiles[key] = tile
+            return tile
+        }
         if let physical, !wide,
            let strokes = Self.boxStrokes(text, width: physical.width, height: physical.height,
                                          light: physical.underline.count) {

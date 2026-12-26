@@ -114,8 +114,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] `operator` **Review the phase 2 measurements** before deciding whether to continue after phase 3.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
-  Complete font fallback, variations, rounded corners, diagonals and the remaining underline styles.
-  Compare the mixed, dashed and double lines with stock Ghostty in the running pane.
+  Complete font fallback, variations and the remaining underline styles.
+  Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
+  Check diagonal endpoints, clipped corner joins, thick strokes in narrow cells and font fallback for large corners.
   Shape each mixed emoji cluster with one covering face when available.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Read the font keys from the user's file, because the engine's getter gives no list-type key.
@@ -170,13 +171,13 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Classify each as unchanged, adapted, rewritten or retired with the engine.
   Preserve each behavior and its negative control until its requirement changes.
   Repeat all release evidence on the final build.
-- [ ] Before the first direct app pane, verify all 55 [reference checks](16-rebuild.md#terminal-backend) are accounted for, including AppleScript and rendering.
-  Close every applicable unsigned gap and repeat affected checks when comparison inputs change.
-  Preserve `e8472f12` and the matching guest records from `e96bf385` outside the runners’ fixed output paths.
+- [ ] Repeat affected [reference checks](16-rebuild.md#terminal-backend) when comparison inputs change.
+  Keep all 55 checks mapped, including AppleScript and rendering.
+  Preserve the `e8472f12` archive and the matching `e96bf385` guest records outside the runners’ fixed output paths.
   Separate unsigned results from signed, guest, operator and later checks.
-  Track invalid configuration, restored tab selection and leak growth separately from missing evidence.
-  For a fresh crash comparison, verify the archived copy in an isolated guest while the operator is away.
-  Run `12` on both fresh report folders and match new macOS headers to the archived YEN and zmx binary IDs.
+  Track invalid configuration, restored tab selection and leak growth separately.
+  Repeat crash comparisons in an isolated guest while the operator is away.
+  Run `12` on both fresh report folders and compare new macOS headers with the archived YEN and zmx binary IDs.
   Reject new private reports and keep ambiguous or missing evidence open.
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
