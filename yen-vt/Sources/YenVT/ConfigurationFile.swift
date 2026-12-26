@@ -15,14 +15,14 @@ public struct ConfigurationFile: Sendable {
             case optionAsAlt(OptionAsAltSetting.Diagnostic)
             case fontFeatureValueRequired
             case lineTooLong
+            case invalidUTF8(key: String)
         }
 
         public let origin: Origin
         public let issue: Issue
     }
 
-    /// Ordered tokens include undecoded settings and invalid assignments.
-    /// Diagnostics cover only line length and the typed settings decoded here.
+    /// Entries retain all UTF-8 assignments in source order, including unsupported settings.
     public private(set) var entries: [Entry] = []
     public private(set) var diagnostics: [Diagnostic] = []
     public private(set) var fontFeatures = FontFeatureSetting()
@@ -30,43 +30,41 @@ public struct ConfigurationFile: Sendable {
 
     /// The source is a label. No paths are opened, including config-file values.
     public init(_ text: String, source: String) {
-        let bom = text.utf8.starts(with: [0xef, 0xbb, 0xbf]) ? 3 : 0
-        var line: [UInt8] = []
-        var number = 1
-        for byte in text.utf8.dropFirst(bom) {
-            if byte == 0x0a {
-                consume(line[...], origin: Origin(source: source, line: number))
-                number += 1
-                line.removeAll(keepingCapacity: true)
-            } else if line.count == 4094 {
-                // The engine's 4096-byte LineIterator reserves two bytes for "--".
-                diagnostics.append(Diagnostic(origin: Origin(source: source, line: number), issue: .lineTooLong))
-                return
-            } else {
-                line.append(byte)
-            }
-        }
-        consume(line[...], origin: Origin(source: source, line: number))
+        self.init(bytes: text.utf8, source: source)
     }
 
-    private mutating func consume(_ bytes: ArraySlice<UInt8>, origin: Origin) {
-        let line = Self.trim(bytes, includingCR: true)
-        guard !line.isEmpty, line.first != UInt8(ascii: "#") else { return }
-        let separator = line.firstIndex(of: UInt8(ascii: "="))
-        let key = Self.trim(line[..<(separator ?? line.endIndex)])
-        let value = separator.map { index in
-            var token = Self.trim(line[(index + 1)...])
-            if token.count >= 2, token.first == 0x22, token.last == 0x22 {
-                token = token.dropFirst().dropLast()
+    /// Malformed tokens cannot form entries. Only recognized font and Option values get diagnostics.
+    public init(bytes: some Collection<UInt8>, source: String) {
+        var input = Optional(bytes)
+        let status = ConfigurationScanner.scan(source: source, read: {
+            defer { input = nil }
+            return input
+        }, emit: { token in
+            switch token {
+            case .entry(let entry):
+                consume(entry)
+            case .malformed(let origin, let key, _):
+                guard let name = String(validating: key, as: UTF8.self) else { return }
+                switch name {
+                case "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
+                     "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
+                     "font-feature", "font-size", "font-codepoint-map", "macos-option-as-alt":
+                    diagnostics.append(Diagnostic(origin: origin, issue: .invalidUTF8(key: name)))
+                default: break
+                }
             }
-            return String(decoding: token, as: UTF8.self)
+        })
+        if case .lineTooLong(let origin) = status {
+            diagnostics.append(Diagnostic(origin: origin, issue: .lineTooLong))
         }
-        let entry = Entry(origin: origin, key: String(decoding: key, as: UTF8.self), value: value)
+    }
+
+    private mutating func consume(_ entry: Entry) {
         entries.append(entry)
         switch entry.key {
         case "font-feature":
-            guard let value else {
-                diagnostics.append(Diagnostic(origin: origin, issue: .fontFeatureValueRequired))
+            guard let value = entry.value else {
+                diagnostics.append(Diagnostic(origin: entry.origin, issue: .fontFeatureValueRequired))
                 return
             }
             fontFeatures.assign(value)
@@ -74,19 +72,9 @@ public struct ConfigurationFile: Sendable {
             do {
                 try optionAsAlt.assign(entry.value)
             } catch {
-                diagnostics.append(Diagnostic(origin: origin, issue: .optionAsAlt(error)))
+                diagnostics.append(Diagnostic(origin: entry.origin, issue: .optionAsAlt(error)))
             }
         default: break
         }
-    }
-
-    private static func trim(_ bytes: ArraySlice<UInt8>, includingCR: Bool = false) -> ArraySlice<UInt8> {
-        func space(_ byte: UInt8) -> Bool {
-            byte == 0x20 || byte == 0x09 || (includingCR && byte == 0x0d)
-        }
-        var result = bytes
-        while let byte = result.first, space(byte) { result = result.dropFirst() }
-        while let byte = result.last, space(byte) { result = result.dropLast() }
-        return result
     }
 }

@@ -112,6 +112,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   In that case, fix the working directory leak in the engine's `newSurfaceOptions` and repeat the split, tab and window leak checks.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Compare file loading, invalid UTF-8, includes and final font features with the pinned engine.
+  Resolve include paths from the original bytes and distinguish invalid variation values from four-byte font tags.
   Give each of the 214 keys and 89 actions one answer: works, does not exist on macOS, or an opt-out the operator approved.
   Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
   Proof: both readers load the same files and agree on values and errors, for every bundled theme, include, repeat and generated bad file.
@@ -150,12 +151,13 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Classify each as unchanged, adapted, rewritten or retired with the engine.
   Preserve each behavior and its negative control until its requirement changes.
   Repeat all release evidence on the final build.
-- [ ] Before the first direct pane, port `KeyEventSynthesizeTests` and finish collecting comparison inputs from the unsigned reference at `e8472f12`.
-  Reconcile the 55 reference checks with their records, including person groups, sitting steps, render comparison (`129`), AppleScript (`15`) and crash review (`12`).
-  Separate missing runs from observed reference defects and record the expected outcome for each difference.
-  Defer checks that require a signed build, including `cp-candidate`, until that build exists.
-  The other guest runs keep their records of `e96bf385`, which has the same backend.
-  Keep the app and its records in a folder of their own, because the runners write to fixed paths.
+- [ ] Before the first direct pane, finish the unsigned comparison baseline for `e8472f12`.
+  Obtain a verdict from `12` for both crash report formats tied to that binary.
+  Keep the reference app and its records separate from new runs because the runners write to fixed paths.
+  Use `e96bf385` for the other guest records with the same backend.
+  Keep the three known differences in group 6a and the [acceptance matrix](#acceptance-matrix) separate from missing evidence.
+- [ ] Repeat all four leak checks in group 6a on the matching Debug build.
+  Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] Before phase 2 ends: verify coverage and failing controls across the 9 families for the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
 - [ ] Before daily use of a direct pane: the 16 families for fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts, and the 40 planned rewrites due at this stage.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
@@ -195,8 +197,13 @@ Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
 - [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
 - [ ] `signed` Do each run that a row waits for, and record it; [what a person saw](16-rebuild.md#what-a-person-saw) has its own record.
   Renew the config guest record with `scripts/rebuild/98-guest-config.ts` and rerun `tests/240-guest-config.test.ts`.
-  The old malformed font fixture opened no pane.
-  Require a validation error, an open pane and unchanged user bytes.
+  For malformed UTF-8 in `font-family`, require validation to name the setting and exit 1.
+  Require successful configuration display, an open pane and unchanged user bytes.
+  For scripted quit, verify the second tab stays selected before closing the split, after closing it and on return.
+  Require the split to stay closed and the no-save control to change.
+  Run the five `cp-candidate` path cases with the signed build.
+  In group 5d on the authorized virtual Mac, stage four commands, execute none and stage nothing with remote focus.
+  Repeat that check in step 4 of the sitting.
 - [ ] `signed` **Attach to another Mac with the app that ships.** The guest runs prove the `ssh` path to the same computer only; nothing has opened a pane from Hosts, lost and regained the link, or restored a remote pane with `2.000` between 2 Macs.
 
 #### The build that ships

@@ -234,8 +234,13 @@ Use the same terminal name for the child’s `TERM` and the `XTGETTCAP TN` reply
 Pass the bundle's `Resources/yen` directory and host version to [withTerminalEnvironment](../yen-vt/Sources/YenVT/LaunchEnvironment.swift).
 It sets `YEN_RESOURCES_DIR`, points `TERMINFO` to the sibling directory for [the bundled entry](04-security.md#terminal-identity) and removes inherited `VTE_VERSION`.
 Without resources the helper selects `xterm-256color` for both answers and leaves explicit paths alone.
-The [configuration reader](../yen-vt/Sources/YenVT/ConfigurationFile.swift) takes one UTF-8 string and a source label.
-It opens no files and retains unknown keys, repeats and source lines in order.
+The [configuration reader](../yen-vt/Sources/YenVT/ConfigurationFile.swift) accepts bytes or a UTF-8 string and a source label.
+It opens no files and preserves every valid entry, including unknown keys, repeated assignments and their source lines.
+The [scanner](../yen-vt/Sources/YenVT/ConfigurationScanner.swift) preserves malformed tokens as bytes until the reader decides how to handle them.
+The reader drops undecodable entries without replacing bytes with text.
+It reports the line for invalid UTF-8 in font families, styles, size, features, codepoint maps and the Option setting.
+Surrounding valid assignments still apply.
+A raw include path needs a separate resolver before conversion to text.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 The first overlong line stops the reader with a diagnostic.
@@ -244,6 +249,15 @@ The shaper’s defaults stay separate from that list.
 The [Option key setting](../yen-vt/Sources/YenVT/OptionAsAltSetting.swift) accepts one decoded value at a time.
 An empty value resets the override and an invalid assignment preserves the previous value.
 The default maps both Option keys to Alt for US and US International layouts only.
+For [programmatic keys](../yen-vt/Sources/YenVT/KeyInputSynthesis.swift), supply both the physical modifiers and the modifiers that remain after Option translation.
+Keep Control and Command available to the encoder.
+A release retains the unshifted code point and carries no text.
+Navigation keys, F1 through F20 and unknown keys bypass layout translation.
+Programmatic volume keys retain their layout codes without registering hardware media keys.
+Keep private-use characters from the layout outside AppKit's function key range.
+AppKit marks arrows as numeric pad events even when Num Lock is off.
+Only the physical Num Lock key selects that key code.
+Compare each encoded sequence and the complete PTY transcript, including keys silent in one protocol.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
 Use [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift) with the resolved account and its hushlogin setting.
