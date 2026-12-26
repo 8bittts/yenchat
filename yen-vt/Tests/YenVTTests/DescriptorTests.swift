@@ -1,0 +1,117 @@
+import Darwin
+import Dispatch
+import Foundation
+import Synchronization
+import Testing
+@testable import YenVT
+
+struct DescriptorTests {
+    @Test func concurrentLaunchesReleaseMastersAndPipes() async throws {
+        if let runtime = (0..<_dyld_image_count()).compactMap({ _dyld_get_image_name($0) })
+            .map({ String(cString: $0) }).first(where: { $0.hasSuffix("/libclang_rt.tsan_osx_dynamic.dylib") }) {
+            try Self.sanitizedChild(runtime)
+        } else {
+            await #expect(processExitsWith: .success) { try DescriptorTests.checkDescriptors() }
+        }
+    }
+
+    // Swift Testing's exit helper loses the sanitizer preload before the test bundle loads.
+    private static func sanitizedChild(_ runtime: String) throws {
+        let marker = "YEN_VT_DESCRIPTOR_CHILD"
+        let receipt = "Verified sanitized PTY descriptors"
+        if ProcessInfo.processInfo.environment[marker] == "1" {
+            try checkDescriptors()
+            print(receipt)
+            return
+        }
+        let args = CommandLine.arguments
+        let index = try #require(args.firstIndex(of: "--test-bundle-path"))
+        let bundle = try #require(args.dropFirst(index + 1).first)
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: args[0])
+        child.arguments = ["--test-bundle-path", bundle, "--no-parallel", "--filter", "DescriptorTests",
+                           bundle, "--testing-library", "swift-testing"]
+        var env = ProcessInfo.processInfo.environment
+        env[marker] = "1"
+        env["DYLD_INSERT_LIBRARIES"] = runtime
+        child.environment = env
+        let output = Pipe()
+        child.standardOutput = output
+        child.standardError = output
+        try child.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        child.waitUntilExit()
+        let log = String(decoding: data, as: UTF8.self)
+        try #require(child.terminationReason == .exit && child.terminationStatus == 0, "\(log)")
+        try #require(!log.contains("WARNING: ThreadSanitizer"), "\(log)")
+        try #require(log.split(separator: "\n").contains(Substring(receipt)), "\(log)")
+        print(receipt)
+    }
+
+    private static func checkDescriptors() throws {
+        let baseline = try descriptors()
+        for _ in 0..<9 {
+            try batch()
+            var current = Set<Int32>()
+            try waitUntil {
+                current = try descriptors()
+                return current == baseline
+            }
+            try #require(current == baseline)
+        }
+    }
+
+    private static func descriptors() throws -> Set<Int32> {
+        let entries = try FileManager.default.contentsOfDirectory(atPath: "/dev/fd")
+        try #require(!entries.isEmpty)
+        var result = Set<Int32>()
+        for fd in entries.compactMap(Int32.init) where fd > STDERR_FILENO {
+            var info = stat()
+            guard fstat(fd, &info) == 0 else {
+                // The directory stream itself has closed by now.
+                try #require(errno == EBADF)
+                continue
+            }
+            let kind = info.st_mode & mode_t(S_IFMT)
+            if kind == mode_t(S_IFCHR) || kind == mode_t(S_IFIFO) { result.insert(fd) }
+        }
+        return result
+    }
+
+    private static func batch() throws {
+        let launched = Mutex<[Result<PTYProcess, Error>]>([])
+        let ready = DispatchGroup()
+        let start = DispatchSemaphore(value: 0)
+        let done = DispatchGroup()
+        for index in 0..<6 {
+            ready.enter()
+            done.enter()
+            Thread.detachNewThread {
+                defer { done.leave() }
+                ready.leave()
+                start.wait()
+                let result = Result {
+                    let short = index.isMultiple(of: 2)
+                    let process = try PTYProcess(
+                        spec: Fixture.command(short ? "exit 23" : "exec sleep 60"),
+                        geometry: TeardownTests.geometry, label: "fd-\(index)",
+                        onOutput: { _ in }, onEnd: {}, onExit: { _ in })
+                    defer { process.terminate(grace: 0) }
+                    if short {
+                        process.startReading()
+                        try #require(waitUntil { process.exit?.code == 23 })
+                    }
+                    return process
+                }
+                launched.withLock { $0.append(result) }
+            }
+        }
+        let waiting = ready.wait(timeout: .now() + 10)
+        for _ in 0..<6 { start.signal() }
+        try #require(waiting == .success)
+        try #require(done.wait(timeout: .now() + 10) == .success)
+        let children = try launched.withLock { try $0.map { try $0.get() } }
+        try #require(children.count == 6)
+        try #require(waitUntil { children.allSatisfy { !$0.descriptorIsOpen && $0.exit != nil } })
+    }
+}

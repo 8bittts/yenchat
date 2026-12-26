@@ -40,6 +40,28 @@ struct RenderWorkerTests {
         }
     }
 
+    @Test func returningToAPacedPaneWithoutDisplayTicks() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let target = PaneOutput<Int>(request: pane.display.resume)
+        let wake = DispatchSemaphore(value: 0)
+        target.show(scale: 1, acquire: { 1 }) { _, _, _, complete in complete(nil) }
+        let worker = RenderWorker(pane: pane, requestDisplay: { wake.signal() },
+            failed: { _ in Issue.record("Unexpected display failure") }, draw: target.draw)
+        defer { worker.stop() }
+        try #require(wake.wait(timeout: .now() + 3) == .success)
+        target.hide()
+        pane.writeOutput("while hidden")
+        let drawn = DispatchSemaphore(value: 0)
+        target.show(scale: 2, acquire: { 2 }) { frame, scale, destination, complete in
+            #expect(frame.text.first == "while hidden")
+            #expect(scale == 2 && destination == 2)
+            complete(nil)
+            drawn.signal()
+        }
+        #expect(drawn.wait(timeout: .now() + 3) == .success)
+    }
+
     @Test func shellOutputWakesIdleDisplay() throws {
         let pane = try Fixture.pane(Fixture.command("stty -echo; printf READY; while read -r line; do printf '%s' $line; done"))
         defer { pane.close() }
