@@ -254,10 +254,12 @@ The new mouse shift capture and modifyOtherKeys queries are optional.
 Test their values before using them for input dispatch.
 The pane runner copies trusted package sources into a fresh directory and generates the Swift version there.
 It runs SwiftPM with its nested sandbox disabled and a temporary home.
-Use the same terminal name for the child’s `TERM` and the `XTGETTCAP TN` reply.
+Use the same default for the child’s `TERM` and the `XTGETTCAP TN` reply.
+An explicit child override changes the environment only.
+The terminal still reports its own capabilities.
 Pass the bundle's `Resources/yen` directory and host version to [withTerminalEnvironment](../yen-vt/Sources/YenVT/LaunchEnvironment.swift).
 It sets `YEN_RESOURCES_DIR`, points `TERMINFO` to the sibling directory for [the bundled entry](04-security.md#terminal-identity) and removes inherited `VTE_VERSION`.
-Without resources the helper selects `xterm-256color` for both answers and leaves explicit paths alone.
+Without resources the helper defaults both to `xterm-256color` and leaves explicit paths alone.
 The [configuration reader](../yen-vt/Sources/YenVT/ConfigurationFile.swift) accepts bytes or a UTF-8 string and a source label.
 It opens no files and preserves every valid entry, including unknown keys, repeated assignments and their source lines.
 The [scanner](../yen-vt/Sources/YenVT/ConfigurationScanner.swift) preserves malformed tokens as bytes until the reader decides how to handle them.
@@ -297,7 +299,17 @@ Only the physical Num Lock key selects that key code.
 Compare each encoded sequence and the complete PTY transcript, including keys silent in one protocol.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
+[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) is opt-in for a resolved local executable with literal arguments.
+Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
+Use the same account home for Bash history and the child.
+Prepare the inner command once, before adding a login or session wrapper.
+The default detector leaves Apple's `/bin/bash` alone.
+For other eligible Bash commands it preserves the original environment and startup options for the loader.
+For zsh it saves any prior `ZDOTDIR` and for fish it prepends the integration directory to the data paths.
+Apply explicit settings after those defaults and set `PWD` from the selected working directory.
+
 Use [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift) with the resolved account and its hushlogin setting.
+For a prepared child, use `wrappingLocalLogin` on the existing launch specification to retain explicit settings.
 Pass trusted shell syntax as a shell command and literal arguments as a direct command.
 With an account, both use `login -flp` to keep the selected directory.
 Only the shell form uses Bash to supply a login shell.

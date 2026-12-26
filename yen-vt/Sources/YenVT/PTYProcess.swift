@@ -13,6 +13,8 @@ public struct LaunchSpec: Sendable, Equatable {
     public var arguments: [String]
     public var environment: [String: String]
     public var workingDirectory: String?
+    /// Nil before preparation. Even a shell without overrides must be prepared only once.
+    var shellIdentityOverrides: Set<String>?
 
     public init(executable: String, arguments: [String], environment: [String: String],
                 workingDirectory: String?) {
@@ -44,12 +46,15 @@ public struct LaunchSpec: Sendable, Equatable {
         }
     }
 
-    /// The identity variables every pane child gets, on top of `environment`.
+    /// Apply identity defaults to inherited values at the final child boundary.
     func resolvedEnvironment(term: String) -> [String] {
         var env = environment
         env["TERM"] = term
         env["TERM_PROGRAM"] = IdentityEnvironment.termProgram
         env["COLORTERM"] = IdentityEnvironment.colorTerm
+        for key in shellIdentityOverrides ?? [] {
+            if let configured = environment[key] { env[key] = configured }
+        }
         return env.keys.sorted().map { "\($0)=\(env[$0]!)" }
     }
 }

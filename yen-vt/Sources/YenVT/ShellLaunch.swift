@@ -29,9 +29,15 @@ extension LaunchSpec {
             program = executable
             arguments = argv
         }
-        var spec = Self(executable: program, arguments: arguments, environment: environment,
+        let spec = Self(executable: program, arguments: arguments, environment: environment,
                         workingDirectory: workingDirectory)
-        try spec.validate()
+        return try spec.wrappingLocalLogin(loginName: loginName, hushLogin: hushLogin)
+    }
+
+    /// Wrap the existing command so explicit environment settings survive login.
+    func wrappingLocalLogin(loginName: String?, hushLogin: Bool) throws -> Self {
+        try validate()
+        var spec = self
         if let workingDirectory { spec.environment["PWD"] = workingDirectory }
         guard let loginName else { return spec }
         guard !loginName.isEmpty, loginName.utf8.first != UInt8(ascii: "-"), !loginName.utf8.contains(0) else {
@@ -39,7 +45,7 @@ extension LaunchSpec {
         }
         // login -l preserves the requested directory.
         spec.executable = "/usr/bin/login"
-        spec.arguments = (hushLogin ? ["-q"] : []) + ["-flp", loginName, program] + arguments
+        spec.arguments = (hushLogin ? ["-q"] : []) + ["-flp", loginName, executable] + arguments
         return spec
     }
 }

@@ -15,7 +15,7 @@ public struct Identity: Sendable, Equatable {
     public var da1ClipboardFeature: UInt16
     /// DA2 device type, firmware version and ROM number (EID-da2).
     public var da2: (UInt16, UInt16, UInt16)
-    /// The terminfo name the child sees in TERM and the XTGETTCAP TN answer.
+    /// The XTGETTCAP TN answer and the default TERM before explicit child overrides.
     public var terminfoName: String
     /// Whether to register the identity callbacks at all. False answers with
     /// the library's defaults; only the negative control uses it.
