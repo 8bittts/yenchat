@@ -5,7 +5,12 @@ import Testing
 
 @Suite("VT colored glyph pass")
 struct GlyphPassTests {
+    // Release the Metal objects before the next test forks a PTY under ThreadSanitizer.
     @Test func trueColorScreenSharesOneMask() throws {
+        try autoreleasepool(invoking: drawTrueColorScreen)
+    }
+
+    private func drawTrueColorScreen() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let pass = try GlyphPass(device: device)
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 120, rows: 40)
@@ -33,6 +38,10 @@ struct GlyphPassTests {
     }
 
     @Test func adjacentGlyphsMatchCoreGraphics() throws {
+        try autoreleasepool(invoking: compareAdjacentGlyphs)
+    }
+
+    private func compareAdjacentGlyphs() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let queue = try #require(device.makeCommandQueue())
         let pass = try GlyphPass(device: device)
