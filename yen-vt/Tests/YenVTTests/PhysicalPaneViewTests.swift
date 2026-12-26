@@ -20,6 +20,85 @@ struct PhysicalPaneViewTests {
                                                windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
     }
 
+    @Test func detachedResizeReplacesDeferredLayoutAfterHold() throws {
+        for scale in [1, 2] {
+            let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
+            defer { pane.close() }
+            let view = try physicalTestView(pane, scale: 1)
+            let before = try #require(view.projection)
+            pane.writeOutput("\u{1b}[?2026hhold")
+            view.setFrameSize(CGSize(width: 410, height: 190))
+            try view.fitPhysical(scale: scale)
+            #expect(view.projection == before && !view.resizePhysical(columns: 38, rows: 8))
+            pane.writeOutput("\u{1b}[?2026l")
+            try #require(!pane.renderHoldActive)
+            #expect(view.resizePhysical(columns: 38, rows: 8))
+            let next = try #require(view.projection)
+            #expect(next.scale == scale && next.grid == pane.geometry)
+            #expect(next.grid.revision == before.grid.revision + 1)
+            #expect(next.grid.cols == 38 && next.grid.rows == 8)
+            #expect(view.frame.size == CGSize(width: scale == 1 ? 384 : 365, height: 174))
+        }
+    }
+
+    @Test func physicalResizeRoundTripsFractionalInsets() throws {
+        let path = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        let data = try Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let insets = NSEdgeInsets(top: 3.25, left: 6.4, bottom: 3.25, right: 6.4)
+        let size = CGSize(width: 22.8, height: 27.5)
+        let layout = try PhysicalPaneLayout(data: data, points: 16, scale: 1, size: size, insets: insets)
+        #expect(layout?.geometry.grid == Geometry(cols: 1, rows: 1, cellWidth: 10, cellHeight: 21))
+        let smaller = CGSize(width: size.width.nextDown, height: size.height)
+        #expect(try PhysicalPaneLayout(data: data, points: 16, scale: 1, size: smaller, insets: insets) == nil)
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let view = try PaneView(pane: pane, physicalData: data, points: 16, scale: 1,
+                                size: CGSize(width: 104, height: 70), insets: insets)
+        #expect(view.resizePhysical(columns: 1, rows: 1))
+        #expect(view.frame.size == size && view.projection?.grid == pane.geometry)
+        #expect(pane.geometry.cols == 1 && pane.geometry.rows == 1)
+    }
+
+    @Test func physicalResizeUsesPointsAndCommitsOnce() throws {
+        for (scale, width): (Int, CGFloat) in [(1, 404), (2, 384)] {
+            let pane = try Fixture.pane(resizeProbe(), holdTimeout: 60)
+            defer { pane.close() }
+            try #require(waitUntil { pane.title == "ready" })
+            let view = try physicalTestView(pane, scale: scale)
+            try checkChild(pane, "a", scale == 1 ? "3,10,100,63:21;10:63;100" : "3,10,190,126:42;19:126;190")
+            let before = try #require(view.projection)
+            let frame = view.frame
+            pane.writeOutput("\u{1b}[?2026hhold")
+            try #require(pane.renderHoldActive)
+            #expect(!view.resizePhysical(columns: 40, rows: 8))
+            #expect(view.frame == frame && view.projection == before && pane.geometry == before.grid)
+            pane.writeOutput("\u{1b}[?2026l")
+            #expect(view.resizePhysical(columns: 40, rows: 8))
+            #expect(view.frame.size == CGSize(width: width, height: 174))
+            let after = try #require(view.projection)
+            #expect(after.grid == pane.geometry)
+            #expect(after.grid.cols == 40 && after.grid.rows == 8)
+            #expect(after.grid.revision == before.grid.revision + 1)
+            try checkChild(pane, "b", scale == 1 ? "8,40,400,168:21;10:168;400" : "8,40,760,336:42;19:336;760")
+            #expect(view.resizePhysical(columns: 40, rows: 8))
+            #expect(view.projection == after)
+        }
+    }
+
+    @Test func physicalResizeFailureKeepsViewAndGrid() throws {
+        var switches = PaneTestSwitches()
+        switches.resizeError = { $0.cols == 40 ? EIO : nil }
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), switches: switches)
+        defer { pane.close() }
+        let view = try physicalTestView(pane)
+        let before = try #require(view.projection)
+        let frame = view.frame
+        for (columns, rows): (UInt16, UInt16) in [(0, 8), (40, 8), (.max, 8), (40, .max)] {
+            #expect(!view.resizePhysical(columns: columns, rows: rows))
+            #expect(view.frame == frame && view.projection == before && pane.geometry == before.grid)
+        }
+    }
+
     @Test func scaleAndSubcellBounds() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
         defer { pane.close() }
@@ -167,17 +246,15 @@ extension PhysicalPaneViewTests {
         }
     }
 
-    @Test func deferredFitSurvivesTransientResizeFailure() throws {
-        let fail = Mutex(true)
-        var switches = PaneTestSwitches()
-        switches.resizeError = { g in
-            guard g.cellWidth == 19 else { return nil }
-            return fail.withLock { pending in
-                defer { pending = false }
-                return pending ? EIO : nil
-            }
-        }
-        let script = #"""
+    private func checkChild(_ pane: Pane, _ tag: String, _ expected: String) throws {
+        try pane.type(tag, enter: false)
+        try #require(waitUntil { pane.title.hasPrefix(tag + ":") })
+        let reply = pane.title
+        #expect(reply == tag + ":" + expected, "Child replied \(reply)")
+    }
+
+    private func resizeProbe() -> LaunchSpec {
+        Fixture.command(#"""
         stty raw -echo
         printf '\033]2;ready\007'
         while read -rk1 tag; do
@@ -191,8 +268,20 @@ extension PhysicalPaneViewTests {
             IFS= read -r -d t area
             printf '\033]2;%s:%s:%s:%s\007' "$tag" "$size" "${cell[5,-1]}" "${area[5,-1]}"
         done
-        """#
-        let pane = try Fixture.pane(Fixture.command(script), holdTimeout: 60, switches: switches)
+        """#)
+    }
+
+    @Test func deferredFitSurvivesTransientResizeFailure() throws {
+        let fail = Mutex(true)
+        var switches = PaneTestSwitches()
+        switches.resizeError = { g in
+            guard g.cellWidth == 19 else { return nil }
+            return fail.withLock { pending in
+                defer { pending = false }
+                return pending ? EIO : nil
+            }
+        }
+        let pane = try Fixture.pane(resizeProbe(), holdTimeout: 60, switches: switches)
         defer { pane.close() }
         try #require(waitUntil { pane.title == "ready" })
         let view = try physicalTestView(pane, scale: 1)
@@ -200,10 +289,7 @@ extension PhysicalPaneViewTests {
         var errors = [VTError]()
         view.onError = { if let error = $0 as? VTError { errors.append(error) } }
         func check(_ tag: String, _ expected: String, fitted: Bool = true) throws {
-            try pane.type(tag, enter: false)
-            try #require(waitUntil { pane.title.hasPrefix(tag + ":") })
-            let reply = pane.title
-            #expect(reply == tag + ":" + expected, "Child replied \(reply)")
+            try checkChild(pane, tag, expected)
             if fitted { #expect(view.projection?.grid == pane.geometry) }
         }
 

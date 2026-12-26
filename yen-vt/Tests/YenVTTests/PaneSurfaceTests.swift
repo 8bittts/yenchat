@@ -326,3 +326,79 @@ extension PaneSurfaceTests {
         #expect(layers().isEmpty && current.superlayer == nil)
     }
 }
+
+extension PaneSurfaceTests {
+    @Test func explicitResizeRetriesFailedSurfaceAfterCollapse() async throws {
+        try await retryAfterCollapse(held: false)
+    }
+
+    @Test func heldResizeRetriesFailedSurfaceOnRelease() async throws {
+        try await retryAfterCollapse(held: true)
+    }
+
+    private func retryAfterCollapse(held: Bool) async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let probe = ExecutorProbe()
+        var switches = PaneTestSwitches()
+        switches.probe = probe
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60, switches: switches)
+        defer { pane.close() }
+        let view = try physicalTestView(pane, scale: 1)
+        let old = Readback(), next = Readback()
+        var layers = [CAMetalLayer]()
+        let failure = VTError.host("Injected explicit resize setup failure")
+        var errors = [VTError]()
+        view.onError = { error in
+            if let error = error as? VTError { errors.append(error) }
+            else { Issue.record("Unexpected error: \(error)") }
+        }
+        try view.showSurface(device: device, scale: 1) { layer in
+            layers.append(layer)
+            if layers.count == 2 { throw failure }
+            let sink = layers.count == 1 ? old : next
+            let output = try MetalDrawable(device: device, layer: layer)
+            return { { source, commands in try sink.encode(output, source, commands) } }
+        }
+        let ready = ContinuousClock.now + .seconds(5)
+        while view.lastCursor == nil && ContinuousClock.now < ready {
+            view.displayTick()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(view.lastCursor != nil && layers.count == 1)
+        view.setFrameSize(.zero)
+        try #require(layers[0].superlayer == nil && view.projection == nil)
+        let count = old.frames.withLock { $0.count }
+        let before = pane.geometry
+        try #require(view.resizePhysical(columns: 12, rows: 4))
+        let committed = pane.geometry
+        try #require(errors == [failure] && layers.count == 2)
+        #expect(committed.cols == 12 && committed.rows == 4 && committed.revision == before.revision + 1)
+        #expect(view.frame.size == CGSize(width: 124, height: 90) && view.projection?.grid == committed)
+        #expect(layers[1].superlayer == nil && view.lastCursor == nil)
+        if held {
+            let offset = probe.all.count
+            pane.writeOutput("\u{1b}[?2026hX")
+            try #require(pane.renderHoldActive)
+            let deadline = ContinuousClock.now + .seconds(5)
+            while !probe.all.dropFirst(offset).contains(where: { $0.call == "clean" }) && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            try #require(probe.all.dropFirst(offset).contains { $0.call == "clean" })
+            #expect(layers.count == 2 && next.frames.withLock { $0.isEmpty })
+            pane.writeOutput("\u{1b}[?2026l")
+            pane.display.request()
+        }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while view.lastCursor == nil && ContinuousClock.now < deadline {
+            view.displayTick()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(layers.count == 3)
+        #expect(view.lastCursor?.x == (held ? 1 : 0))
+        #expect(errors == [failure] && pane.geometry == committed && view.projection?.grid == committed)
+        #expect(layers[2].drawableSize == CGSize(width: 120, height: 84))
+        #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } == [layers[2]])
+        #expect(next.frames.withLock { !$0.isEmpty && $0.allSatisfy { $0.count == 120 * 84 * 4 } })
+        #expect(old.frames.withLock { $0.count } == count)
+    }
+}

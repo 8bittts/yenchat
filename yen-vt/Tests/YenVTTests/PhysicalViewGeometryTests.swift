@@ -78,6 +78,24 @@ struct PhysicalViewGeometryTests {
         }
     }
 
+    @Test func initialLayoutDefersOnlyAnOtherwiseValidGrid() throws {
+        let path = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        let data = try Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        func prepare(_ width: CGFloat, _ height: CGFloat, _ left: CGFloat = 0) throws -> PhysicalPaneLayout? {
+            try PhysicalPaneLayout(data: data, points: 16, scale: 2, size: CGSize(width: width, height: height),
+                                   insets: NSEdgeInsets(top: 0, left: left, bottom: 0, right: 0))
+        }
+        #expect(try prepare(12, 21, 2.51) == nil)
+        #expect(try prepare(0, 0) == nil)
+        let fit = try #require(try prepare(12, 21, 2.5))
+        #expect(fit.geometry.grid == Geometry(cols: 1, rows: 1, cellWidth: 19, cellHeight: 42))
+        #expect(fit.geometry.layerFrame == CGRect(x: 2.5, y: 0, width: 9.5, height: 21))
+        #expect(throws: VTError.self) { try prepare(0, 0, -1) }
+        #expect(throws: VTError.self) { try prepare(0, 0, .nan) }
+        #expect(throws: VTError.self) { try prepare(0, 40000) }
+        #expect(throws: VTError.self) { try prepare(40000, 0) }
+    }
+
     @Test func rejectsInvalidOrUnrepresentableFits() throws {
         let path = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
         let data = try Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("JetBrainsMono-Regular.ttf"))

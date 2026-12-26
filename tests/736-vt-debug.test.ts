@@ -89,7 +89,8 @@ test("app build flags cannot select a PTY or smuggle a second VT option", () => 
 });
 
 const probe = "_yen_vt_probe";
-const factory = "_yen_vt_make_pane_v1";
+const factory = "_yen_vt_make_pane_v2";
+const legacy = "_yen_vt_make_pane_v1";
 function evidence(names: string[]) {
 	return {
 		dependencies:
@@ -105,17 +106,69 @@ function evidence(names: string[]) {
 	};
 }
 
+function definitions(names: string[]) {
+	return names
+		.map((name) => `0000000000004080 (__TEXT,__text) external ${name}`)
+		.join("\n");
+}
+
 test("only the probe and versioned pane factory may escape the dylib", () => {
-	vt.verifyVTExports(`${factory}\n${probe}\n`);
-	for (const names of [
+	expect(vt.vtExportFlags()).toEqual([
+		"-Xlinker",
+		"-exported_symbol",
+		"-Xlinker",
+		factory,
+		"-Xlinker",
+		"-exported_symbol",
+		"-Xlinker",
+		probe,
+	]);
+});
+
+test("both export inventories must independently match v2", () => {
+	const names = [factory, probe].join("\n");
+	const details = definitions([probe, factory]);
+	vt.verifyVTExports(names, details);
+	for (const invalid of [
 		[],
 		[probe],
 		[factory],
 		[factory, probe, probe],
 		[factory, probe, "_ghostty_version"],
-		[probe, "_yen_vt_make_pane_v2"],
+		[probe, legacy],
+		[probe, legacy, factory],
+		[probe, "_yen_vt_make_pane_v3"],
 	]) {
-		expect(() => vt.verifyVTExports(names.join("\n"))).toThrow();
+		expect(() => vt.verifyVTExports(invalid.join("\n"), details)).toThrow();
+		expect(() => vt.verifyVTExports(names, definitions(invalid))).toThrow();
+	}
+});
+
+test("legacy and mixed factories cannot satisfy either caller", () => {
+	for (const names of [
+		[probe, legacy],
+		[probe, legacy, factory],
+	]) {
+		expect(() =>
+			vt.verifyVTExports(names.join("\n"), definitions(names)),
+		).toThrow();
+		for (const caller of ["app", "coexist"] as const)
+			expect(() =>
+				vt.verifyVTBindings(link.library, caller, evidence(names)),
+			).toThrow();
+	}
+});
+
+test("weak or non-code definitions cannot satisfy a matching name list", () => {
+	const names = [probe, factory];
+	for (const name of names) {
+		for (const section of ["(__TEXT,__text) weak", "(__DATA,__data)"]) {
+			const details = definitions(names).replace(
+				`(__TEXT,__text) external ${name}`,
+				`${section} external ${name}`,
+			);
+			expect(() => vt.verifyVTExports(names.join("\n"), details)).toThrow();
+		}
 	}
 });
 
@@ -123,6 +176,12 @@ test("the app binds only the startup probe and coexist binds both strong symbols
 	const app = evidence([probe]);
 	const both = evidence([probe, factory]);
 	vt.verifyVTBindings(link.library, "app", app);
+	expect(() =>
+		vt.verifyVTBindings(link.library, "app", {
+			...app,
+			bindings: app.bindings.replace("external", "weak external"),
+		}),
+	).toThrow();
 	vt.verifyVTBindings(link.library, "coexist", both);
 	expect(() => vt.verifyVTBindings(link.library, "app", both)).toThrow();
 	expect(() => vt.verifyVTBindings(link.library, "coexist", app)).toThrow();
@@ -186,7 +245,8 @@ const roundtrip =
 	startup +
 	"Rejected 7 invalid requests without a child or PTY\n" +
 	"PTY input, PONG 27 91, exit 23, close and ownership passed\nLive child release and reaping passed\n" +
-	"Natural, late, implicit and forced close callbacks passed\n";
+	"Natural, late, implicit and forced close callbacks passed\n" +
+	"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n";
 
 test("startup proves zero PTYs and the native proof requires the exact round trip", () => {
 	vt.verifyVTOutput("1.1.0", "startup", startup);
@@ -210,6 +270,8 @@ test("startup proves zero PTYs and the native proof requires the exact round tri
 		"",
 		startup,
 		roundtrip + roundtrip,
+		roundtrip.slice(0, roundtrip.indexOf("Physical startup")),
+		roundtrip.replace("43x9", "41x9"),
 		roundtrip.replace("1.3.1-dev", "1.3.2"),
 		roundtrip.replace("exit 23", "exit 0"),
 		roundtrip.replace("27 91", "91 27"),
