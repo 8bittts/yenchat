@@ -130,6 +130,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Connect the byte reader to default file discovery and reload without losing source lines.
   Compare root failures, malformed UTF-8, includes, resets and final font features with the pinned engine.
   Distinguish invalid variation values from four-byte font tags.
+  Connect parsed bindings to the [single-table lookup](16-rebuild.md#terminal-backend) and preserve the original trigger spelling.
+  Check action availability, sequences, release consumption and dispatch against the engine.
   Give each of the 214 keys and 89 actions one answer: works, does not exist on macOS, or an opt-out the operator approved.
   Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
   Proof: both readers load the same files and agree on values and errors, for every bundled theme, include, repeat and generated bad file.

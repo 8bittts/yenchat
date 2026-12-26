@@ -146,8 +146,23 @@ The application creates panes through `YEN.PaneFactory` and receives typed split
 Keep YENKit and Debug VT imports, native calls and C types under `Sources/YEN/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 The direct backend will implement the same protocol, and `YEN.App.action` will separate reading an engine event from applying a typed one.
-Until phase 4 a direct pane has only the menu's shortcuts, because the engine finds a binding and encodes the key in one call.
-Two libraries in one process are for Debug builds only; a candidate always links one.
+The direct pane still relies on menu shortcuts until the host connects key lookup to action dispatch.
+Only a Debug build can load both libraries.
+Each release candidate links one.
+
+**Key bindings.**
+The [lookup](../yen-vt/Sources/YenVT/BindingTrigger.swift) selects one entry from a single table.
+It checks the physical key, one translated scalar, the unshifted scalar, a catch-all with the held modifiers and a plain catch-all in order.
+Event lookup ignores lock and side bits, but preserves the held Shift, Control, Option and Command modifiers.
+A key release cannot start an action.
+The caller must still decide whether to consume it.
+Keep the original trigger spelling for display.
+
+The [generator](../scripts/rebuild/lib/vt-binding-fold.ts) reads the pinned engine's Unicode case folding data and the project's notice.
+Verify the engine pin, package hash, Unicode data digest and notice before regenerating the table after an update.
+Run `bun scripts/rebuild/lib/vt-binding-fold.ts` and compare its output with `yen-vt/Sources/YenVT/BindingFold.swift`.
+The table groups individual scalars whose full case folding mappings match.
+It does not turn a string of several input scalars into a single trigger.
 
 **Rules for the library.**
 

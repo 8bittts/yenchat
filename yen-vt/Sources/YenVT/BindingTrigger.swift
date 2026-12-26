@@ -1,0 +1,43 @@
+import GhosttyVt
+
+/// Lookup identity for one binding set. Keep the original spelling separately for display.
+struct BindingTrigger: Hashable, Sendable {
+    private enum Key: Hashable, Sendable {
+        case physical(UInt32)
+        case folded(UInt32)
+        case catchAll
+    }
+
+    private let key: Key
+    private let mods: UInt16
+
+    static func physical(_ key: GhosttyKey, mods: UInt16) -> Self {
+        Self(key: .physical(key.rawValue), mods: mods)
+    }
+
+    static func unicode(_ scalar: Unicode.Scalar, mods: UInt16) -> Self {
+        Self(key: .folded(BindingFold.representative(scalar)), mods: mods)
+    }
+
+    static func catchAll(mods: UInt16) -> Self {
+        Self(key: .catchAll, mods: mods)
+    }
+}
+
+extension KeyInput {
+    /// Select an entry before checking its action's availability. Release consumption belongs to the caller.
+    func binding<Entry>(in table: [BindingTrigger: Entry]) -> Entry? {
+        guard action != .release else { return nil }
+        let mask = UInt16(GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_CTRL | GHOSTTY_MODS_ALT | GHOSTTY_MODS_SUPER)
+        let held = mods & mask
+        if let hit = table[.physical(key, mods: held)] { return hit }
+
+        var scalars = text.unicodeScalars.makeIterator()
+        if let scalar = scalars.next(), scalars.next() == nil,
+           let hit = table[.unicode(scalar, mods: held)] { return hit }
+        if unshifted != 0, let base = Unicode.Scalar(unshifted),
+           let hit = table[.unicode(base, mods: held)] { return hit }
+        if let hit = table[.catchAll(mods: held)] { return hit }
+        return held == 0 ? nil : table[.catchAll(mods: 0)]
+    }
+}
