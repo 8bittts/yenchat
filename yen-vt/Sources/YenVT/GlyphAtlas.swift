@@ -24,6 +24,7 @@ final class GlyphPage {
         // Swift String equality folds canonically equivalent scalar sequences.
         let utf8: [UInt8]
         let traits: UInt16
+        let substitution: CGGlyph?
     }
 
     private struct Shelf {
@@ -96,33 +97,50 @@ final class GlyphPage {
         }
     }
 
-    func tile(_ text: String, flags: UInt16) throws -> GlyphTile {
+    func substitutions(_ row: RowModel, cursor: Int?) -> [Int: CGGlyph] {
+        GlyphRun.substitutions(row, cursor: cursor) { text, flags in
+            GlyphRun.shape(text, font: fonts[Int(flags & 3)])
+        }
+    }
+
+    func tile(_ text: String, flags: UInt16, substitution: CGGlyph? = nil) throws -> GlyphTile {
         guard !text.isEmpty, text.utf8.count <= 4096 else { throw VTError.host("Invalid glyph text") }
-        let key = Key(utf8: Array(text.utf8), traits: flags & 3)
+        let key = Key(utf8: Array(text.utf8), traits: flags & 3, substitution: substitution)
         if let hit = tiles[key] { return hit }
+        let font = fonts[Int(key.traits)]
+        if var glyph = substitution {
+            let ink = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &glyph, nil, 1)
+            return try store(key, ink: ink, colored: false) { context in
+                var position = CGPoint.zero
+                CTFontDrawGlyphs(font, &glyph, &position, 1, context)
+            }
+        }
         let attributes: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): fonts[Int(key.traits)],
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
         ]
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-        let rect = try bounds(line)
         let runs = CTLineGetGlyphRuns(line) as! [CTRun]
         let colored = runs.contains { run in
             let attributes = CTRunGetAttributes(run) as NSDictionary
             guard let value = attributes[kCTFontAttributeName] else { return false }
             return CTFontGetSymbolicTraits(value as! CTFont).contains(.traitColorGlyphs)
         }
+        return try store(key, ink: CTLineGetImageBounds(line, nil), colored: colored) { CTLineDraw(line, $0) }
+    }
+
+    private func store(_ key: Key, ink: CGRect, colored: Bool, draw: (CGContext) -> Void) throws -> GlyphTile {
+        let rect = try bounds(ink)
         var shelf = colored ? colors : masks
         let tile = try shelf.place(rect, colored: colored, limit: limit)
-        let pixels = try rasterize(line, tile: tile)
+        let pixels = try rasterize(tile, draw: draw)
         if colored { colors = shelf } else { masks = shelf }
         pending.append(GlyphUpload(tile: tile, pixels: pixels))
         tiles[key] = tile
         return tile
     }
 
-    private func bounds(_ line: CTLine) throws -> CGRect {
-        let ink = CTLineGetImageBounds(line, nil)
+    private func bounds(_ ink: CGRect) throws -> CGRect {
         let factor = CGFloat(scale)
         if ink.isNull || ink.isEmpty { return CGRect(x: 0, y: 0, width: 1, height: 1) }
         // Include the antialiasing fringe after aligning the baseline to the cell.
@@ -136,7 +154,7 @@ final class GlyphPage {
         return rect
     }
 
-    private func rasterize(_ line: CTLine, tile: GlyphTile) throws -> [UInt8] {
+    private func rasterize(_ tile: GlyphTile, draw: (CGContext) -> Void) throws -> [UInt8] {
         var bytes = [UInt8](repeating: 0, count: tile.width * tile.height * tile.depth)
         try bytes.withUnsafeMutableBytes { raw in
             let alpha: CGImageAlphaInfo = tile.intrinsicColor ? .premultipliedLast : .alphaOnly
@@ -151,7 +169,7 @@ final class GlyphPage {
             context.textPosition = CGPoint(x: 0, y: -baseline)
             context.setShouldSmoothFonts(false)
             context.setFillColor(gray: 1, alpha: 1)
-            CTLineDraw(line, context)
+            draw(context)
         }
         return bytes
     }

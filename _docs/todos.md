@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Phase 2.** Connect the worker and presenter to the pane view. Keep the engine as the default. The remaining phase 1 display check can run alongside this work.
+1. **Phase 2.** Open a developer split on the direct backend. Keep the engine as the default. The remaining phase 1 display check can run alongside this work.
 2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and the operator's decision after phase 3.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
@@ -85,12 +85,11 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   One check is left, in the signed verify copy: a pane moved between 2 displays.
   Moving a pane between connected displays and unplugging a display are separate checks.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Check for leaked descriptors during concurrent launches and cancel a pane while another launch is in progress.
+  - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     Investigate any recurrence of `forkpty` returning `ENXIO`.
-    Measure the cost of copying and dispatching small PTY reads under load.
-  - [ ] Connect the worker and presenter to the pane view and compare its Metal output with a full redraw at both display scales.
   - [ ] Route a developer split to the direct pane through the Swift interface.
     Keep normal panes on the engine and verify Debug startup opens no extra shell.
+    Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
   - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.
     Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
     Check the bar cursor in column zero against the pane padding.
@@ -159,6 +158,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Before daily use, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
   Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
+  Supply the verified JetBrains Mono test font independently of the engine cache before removing the mirror.
 
 Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
 For 23 of the 27 families the current app or its printed list is the reference.

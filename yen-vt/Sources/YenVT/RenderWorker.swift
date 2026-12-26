@@ -60,7 +60,7 @@ final class RenderWorker: Sendable {
     }
 
     typealias Completion = @Sendable (Error?) -> Void
-    private let retried = Mutex(false)
+    private let retries = Mutex(0)
 
     func offer() -> Bool {
         let accepted = state.withLock { status in
@@ -106,11 +106,14 @@ final class RenderWorker: Sendable {
         guard state.withLock({ $0 != .stopped }) else { return }
         if let error {
             failed(error)
-            if retried.withLock({ value in defer { value = true }; return !value }) {
-                request()
-            }
+            let limit = error is NoPaneDrawable ? 2 : 1
+            if retries.withLock({ count in
+                guard count < limit else { return false }
+                count += 1
+                return true
+            }) { request() }
         } else {
-            retried.withLock { $0 = false }
+            retries.withLock { $0 = 0 }
         }
         finish(paced: error == nil)
     }

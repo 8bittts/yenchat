@@ -68,10 +68,14 @@ struct GlyphLayout {
         if canReuse, let old {
             for (index, line) in old.lines.enumerated() { positions[line.id] = index }
         }
+        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont)
         var shaped = 0
         var built = [Row]()
         for (row, line) in frame.lines.enumerated() {
-            if let prior, let index = positions[line.id] {
+            // The viewport cursor breaks runs even when terminal visibility or blinking hides its paint.
+            let split = GlyphRun.split(frame, row: row)
+            if let prior, let index = positions[line.id],
+               split == GlyphRun.split(prior.frame, row: index) {
                 let before = prior.frame.lines[index]
                 if before.selection == line.selection && Self.sameCells(before, line, full: frame.dirty == "full") {
                     built.append(prior.layout[index])
@@ -79,9 +83,8 @@ struct GlyphLayout {
                 }
             }
             shaped += 1
-            built.append(try Self.shape(frame, row, page))
+            built.append(try Self.shape(frame, row, page, cursor: split))
         }
-        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont)
         shapedRows = shaped
         layout = built
         rows = frame.rowsToDraw(after: old) { _, row in
@@ -100,11 +103,12 @@ struct GlyphLayout {
         }
     }
 
-    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage) throws -> Row {
+    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?) throws -> Row {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
         var result = Row()
         let line = frame.lines[row]
+        let substitutions = page.substitutions(line, cursor: cursor)
         for (col, cell) in line.cells.enumerated() where cell.wide != 2 {
             guard cell.flags & ~(StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible) == 0 else {
                 throw VTError.host("Unsupported decoration")
@@ -116,7 +120,7 @@ struct GlyphLayout {
                 result.backgrounds.append(.fill(col * w, 0, cell.wide == 1 ? 2 * w : w, h, bg))
             }
             if cell.flags & StyleBit.invisible != 0 || cell.text.isEmpty || cell.text == " " { continue }
-            let tile = try page.tile(cell.text, flags: cell.flags)
+            let tile = try page.tile(cell.text, flags: cell.flags, substitution: substitutions[col])
             let y = tile.dy
             let lo = min(result.ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
             let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)

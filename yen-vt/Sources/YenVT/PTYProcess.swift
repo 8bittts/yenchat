@@ -111,7 +111,7 @@ final class PTYProcess: @unchecked Sendable {
     private let onExit: @Sendable (ProcessExit) -> Void
     private let reapLock = NSLock()
     private var readSource: DispatchSourceRead?
-    private var exitSource: DispatchSourceProcess?
+    private let exitSource: DispatchSourceProcess
     // Owned by writeQueue.
     private var pending: [UInt8] = []
     private var writeSource: DispatchSourceWrite?
@@ -158,14 +158,16 @@ final class PTYProcess: @unchecked Sendable {
         self.onOutput = onOutput
         self.onEnd = onEnd
         self.onExit = onExit
+        let exitQueue = DispatchQueue(label: "yen-vt.pty.exit")
+        exitSource = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: exitQueue)
         // The reader must be registered independently of the host wiring the reply path.
         delivery.suspend()
         installReader(launchWriter)
-        startExitWatch()
+        startExitWatch(on: exitQueue)
     }
 
     deinit {
-        exitSource?.cancel()
+        exitSource.cancel()
         if !started { delivery.resume() }
         // A pane always terminates first; this covers a process dropped
         // without it. Nothing else can reach the sources by now.
@@ -346,15 +348,12 @@ final class PTYProcess: @unchecked Sendable {
         isClosed ? -1 : descriptor.use { yen_vt_pty_foreground($0) } ?? -1
     }
 
-    private func startExitWatch() {
-        let exitQueue = DispatchQueue(label: "yen-vt.pty.exit")
-        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: exitQueue)
-        source.setEventHandler { [weak self] in
+    private func startExitWatch(on exitQueue: DispatchQueue) {
+        exitSource.setEventHandler { [weak self] in
             // Darwin can deliver the only exit event before the status is waitable.
             _ = self?.reap(blocking: true)
         }
-        exitSource = source
-        source.resume()
+        exitSource.resume()
         // A child that exits before the source exists still gets reaped.
         exitQueue.async { [weak self] in
             _ = self?.reap(blocking: false)
@@ -381,7 +380,7 @@ final class PTYProcess: @unchecked Sendable {
         exitStatus = result
         lock.unlock()
         reapLock.unlock()
-        exitSource?.cancel()
+        exitSource.cancel()
         onExit(result)
         return result
     }

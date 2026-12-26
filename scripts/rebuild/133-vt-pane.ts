@@ -92,6 +92,7 @@ function paneInputs() {
 	return {
 		files: paneFiles(join(REPO_ROOT, "yen-vt")),
 		runner: fileHashes(REPO_ROOT, [
+			"rebuild/reference.json",
 			"yen-app/engine.json",
 			"yen-vt/vt-inputs.json",
 			"scripts/lib/rebuild-data.ts",
@@ -131,6 +132,32 @@ function copyPackage(
 	return expected;
 }
 
+const fontName = "JetBrainsMono-Regular.ttf";
+const fontDigest =
+	"a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f";
+
+function stagePaneFont(scratch: string) {
+	const reference = JSON.parse(
+		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
+	) as { engine: { dependencies: { name: string; hash: string | null }[] } };
+	const pin = reference.engine.dependencies.find(
+		(dep) => dep.name === "jetbrains_mono",
+	)?.hash;
+	assert(pin && /^[\w-]+$/.test(pin), "Missing JetBrains Mono pin");
+	const path = join(
+		REPO_ROOT,
+		"yen-terminal/ghostty/zig-pkg",
+		pin,
+		"fonts/ttf",
+		fontName,
+	);
+	verifyInput(path, fontDigest);
+	const target = join(scratch, fontName);
+	writeFileSync(target, readFileSync(path), { flag: "wx" });
+	verifyInput(target, fontDigest);
+	return target;
+}
+
 function run(root: string, mode: Mode) {
 	const dir = (name: string) => {
 		const path = join(root, name);
@@ -149,6 +176,7 @@ function run(root: string, mode: Mode) {
 		YEN_VT_SCRATCH: dir("tests"),
 		YEN_VT_EVIDENCE: dir("evidence"),
 	};
+	const font = stagePaneFont(env.YEN_VT_SCRATCH);
 	const args = [
 		"test",
 		"--disable-sandbox",
@@ -189,6 +217,7 @@ function run(root: string, mode: Mode) {
 	);
 	const control = swift(true);
 	verifyControl(mode, control.status, control.log);
+	verifyInput(font, fontDigest);
 	console.log("Verified isolated control", controlsByMode[mode]);
 	assert.equal(
 		suite.status,

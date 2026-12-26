@@ -1,8 +1,3 @@
-// The AppKit view that hosts a pane's surface and forwards events. It owns
-// no terminal state: it maps AppKit events to the pane's input calls and
-// shows the latest drawn frame as its layer's contents. Showing it needs a
-// window, which this package's proof never opens (needs-window rows in
-// rebuild/rows/vt-pane-wiring.jsonl).
 import AppKit
 import GhosttyVt
 
@@ -12,6 +7,10 @@ public final class PaneView: NSView {
     /// Errors from forwarded events, for the host to surface.
     public var onError: ((Error) -> Void)?
     private var pressedButtons = 0
+    private let output: MetalPaneOutput
+    private var surface: PaneSurface?
+    private let pipelines = MetalDrawable.Pipelines()
+    private var display: PaneScreen?
     /// Input-method state: the marked text and its selection.
     var markedText: String?
     var markedSelection = NSRange(location: NSNotFound, length: 0)
@@ -22,6 +21,7 @@ public final class PaneView: NSView {
 
     public init(pane: Pane) {
         self.pane = pane
+        output = MetalPaneOutput(request: pane.display.resume)
         let g = pane.geometry
         super.init(frame: NSRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels)))
         wantsLayer = true
@@ -34,8 +34,7 @@ public final class PaneView: NSView {
     public override var acceptsFirstResponder: Bool { true }
     public override var isFlipped: Bool { true }
 
-    /// Capture, draw offscreen and show the frame. The app calls this when an
-    /// `events.render` tick arrives.
+    /// The offscreen reference and input method tests use the bitmap drawer.
     @discardableResult
     public func refresh() throws -> FrameModel {
         let scale = window?.backingScaleFactor ?? 1
@@ -43,8 +42,10 @@ public final class PaneView: NSView {
         frame.preedit = markedText
         lastCursor = frame.cursor.map { (x: $0.x, y: $0.y) }
         let bitmap = try pane.draw(frame, scale: scale)
-        layer?.contentsScale = scale
-        layer?.contents = bitmap.image()
+        if surface == nil {
+            layer?.contentsScale = scale
+            layer?.contents = bitmap.image()
+        }
         return frame
     }
 
@@ -119,8 +120,97 @@ public final class PaneView: NSView {
         let g = pane.geometry
         let cols = UInt16(clamping: max(1, Int(newSize.width) / Int(max(g.cellWidth, 1))))
         let rows = UInt16(clamping: max(1, Int(newSize.height) / Int(max(g.cellHeight, 1))))
-        guard cols != g.cols || rows != g.rows else { return }
-        forward { try pane.resize(cols: cols, rows: rows) }
+        if cols != g.cols || rows != g.rows {
+            hideSurface()
+            forward { try pane.resize(cols: cols, rows: rows) }
+        }
+        reconcileSurface()
+    }
+
+    public override func viewWillMove(toWindow newWindow: NSWindow?) {
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        display = nil
+        hideSurface()
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window {
+            NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged(_:)),
+                name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        }
+        updateSurface()
+    }
+
+    public override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateSurface()
+    }
+
+    public override func viewDidHide() {
+        super.viewDidHide()
+        hideSurface()
+    }
+
+    public override func viewDidUnhide() {
+        super.viewDidUnhide()
+        reconcileSurface()
+    }
+
+    @objc private func occlusionChanged(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
+        updateSurface()
+    }
+
+    private func updateSurface() {
+        guard let window, window.occlusionState.contains(.visible) else {
+            display = nil
+            return hideSurface()
+        }
+        if let display, CGFloat(display.scale) == window.backingScaleFactor {
+            return reconcileSurface()
+        }
+        display = nil
+        hideSurface()
+        forward {
+            guard let device = MTLCreateSystemDefaultDevice(), let scale = Int(exactly: window.backingScaleFactor) else {
+                throw VTError.host("No supported pane display")
+            }
+            try showSurface(device: device, scale: scale) { [pipelines] layer in
+                let drawable = try MetalDrawable(device: device, layer: layer, pipelines: pipelines)
+                return drawable.acquire
+            }
+        }
+    }
+
+    func showSurface(device: any MTLDevice, scale: Int, destination: @escaping PaneScreen.Destination) throws {
+        hideSurface()
+        guard scale == 1 || scale == 2 else { throw VTError.host("Unsupported pane display") }
+        display = PaneScreen(device: device, scale: scale, destination: destination)
+        try installSurface()
+    }
+
+    func reconcileSurface() {
+        forward { try installSurface() }
+    }
+
+    private func installSurface() throws {
+        guard let layer, let display, !isHiddenOrHasHiddenAncestor,
+              bounds.width > 0, bounds.height > 0 else { return hideSurface() }
+        let geometry = pane.geometry
+        guard surface?.geometry != geometry else { return }
+        hideSurface()
+        surface = try PaneSurface(view: self, host: layer, screen: display, geometry: geometry, output: output)
+    }
+
+    private func hideSurface() {
+        surface?.stop()
+        surface = nil
+    }
+
+    func displayTick() {
+        surface?.tick()
     }
 
     private func forward(_ body: () throws -> Void) {

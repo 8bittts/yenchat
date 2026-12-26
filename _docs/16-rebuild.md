@@ -49,18 +49,30 @@ After a successful draw, the next display tick either draws pending work or retu
 While a command is in flight, requests merge into one draw on the next display tick.
 A held frame schedules a wake at the terminal's deadline and suppresses captures until release or expiration.
 Only the first completion for each draw counts.
-A failed draw gets one automatic retry.
+An encoding or command failure gets one automatic retry.
+A missing drawable permits two retries on display ticks.
+Further failures leave the pane idle until the next request.
 The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas and backing texture if encoding or submission fails.
-The pane host must supply the display tick and the output destination.
-The [output adapter](../yen-vt/Sources/YenVT/MetalPaneOutput.swift) acquires a destination off the render queue.
-Hiding invalidates outstanding acquisitions and releases the presenter.
-On return, supply a fresh presenter and call `PaneDisplay.resume()` through the adapter's request callback.
-The worker can then draw even if the display link stopped before the clean tick.
-The current pane view still uses the offscreen path.
+
+The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the worker to a display link and a Metal layer.
+It creates a fresh [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) for each visible grid size and display scale.
+Hiding the pane, covering the window or shrinking the view to zero stops the worker and detaches the layer.
+The [output adapter](../yen-vt/Sources/YenVT/MetalPaneOutput.swift) limits drawable acquisition to two waits off the render queue.
+A replacement can proceed past one stalled wait.
+Only the current surface can accept a new draw.
+The [final pass](../yen-vt/Sources/YenVT/MetalDrawable.swift) copies the RGBA backing texture to the layer's BGRA drawable at native resolution.
+The bitmap drawer remains the offscreen reference.
+Compare Metal readback at both scales and verify the visible pane separately in the signed verification copy.
 
 The [glyph atlas](../yen-vt/Sources/YenVT/GlyphAtlas.swift) is part of the isolated pane package.
 Each page uses one font and display scale.
-The key uses the original UTF-8 bytes and font traits so true-color text reuses a single mask per glyph and style.
+The key includes the original UTF-8 bytes, font traits and any contextual glyph substitution.
+Text colors share the same mask.
+[CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.
+Spaces, the viewport cursor, wide cells and hidden text break a run.
+The cursor still splits a run while its paint blinks off.
+Only substitutions that preserve one glyph per column, the font, order and grid positions use this path.
+Other text uses the individual cell drawer.
 The mask uses one byte of coverage per pixel, and intrinsic color glyphs use a separate premultiplied RGBA texture.
 Both textures can double independently up to 4096 pixels per side and preserve earlier tile coordinates.
 When a page fills, retry once using only the glyphs in the visible frame.
@@ -208,6 +220,9 @@ Keep this stream separate from the historical engine comparison.
 
 Use the same release directory and ignored workspace as the comparison.
 Prepare the YENKit artifact from `yen-app/engine.json` first.
+Keep the pinned JetBrains Mono package in the engine’s Zig cache for the contextual glyph test.
+The runner checks the font digest, copies the file into test storage and checks it again after testing.
+Core Text reads the file without registering the font on the Mac.
 Both runners use [the same release pin](../yen-vt/vt-inputs.json).
 The 1.1.0 headers add Win32 input mode 9001 and key event accessors.
 Leave that mode disabled on macOS.
@@ -216,11 +231,18 @@ Test their values before using them for input dispatch.
 The pane runner copies trusted package sources into a fresh directory and generates the Swift version there.
 It runs SwiftPM with its nested sandbox disabled and a temporary home.
 Use the same terminal name for the child’s `TERM` and the `XTGETTCAP TN` reply.
-The host supplies `TERMINFO` in the launch environment so a local shell can find [the bundled entry](04-security.md#terminal-identity).
+Pass the bundle's `Resources/yen` directory and host version to [withTerminalEnvironment](../yen-vt/Sources/YenVT/LaunchEnvironment.swift).
+It sets `YEN_RESOURCES_DIR`, points `TERMINFO` to the sibling directory for [the bundled entry](04-security.md#terminal-identity) and removes inherited `VTE_VERSION`.
+Without resources the helper selects `xterm-256color` for both answers and leaves explicit paths alone.
+The [Option key setting](../yen-vt/Sources/YenVT/OptionAsAltSetting.swift) accepts one decoded value at a time.
+An empty value resets the override and an invalid assignment preserves the previous value.
+The default maps both Option keys to Alt for US and US International layouts only.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
 The direct pane creates a controlling terminal with `forkpty`.
 The child waits for the master reader to register before starting the requested executable.
+The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
+It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
 The reader buffers up to 64 KiB while the terminal parser catches up.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
