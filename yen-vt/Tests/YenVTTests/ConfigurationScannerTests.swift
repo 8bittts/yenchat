@@ -70,6 +70,34 @@ struct ConfigurationScannerTests {
         #expect(file.entries.map(Scanner.Token.entry) == expected)
     }
 
+    @Test func splitBOMAndMultibyteLimitAtExactEOF() {
+        let bom: [UInt8] = [0xef, 0xbb, 0xbf]
+        let value = String(repeating: "x", count: 4090) + "é"
+        let exact = Array(("k=" + value).utf8)
+        let over = Array(("k=x" + value).utf8)
+        #expect(exact.count == 4094)
+        #expect(over.count == 4095)
+        for step in [1, 2, 2048] {
+            let (accepted, end) = scan(bom + exact, step: step)
+            #expect(accepted == [entry(1, "k", value)])
+            #expect(end == .endOfFile)
+
+            let (rejected, overflow) = scan(bom + over, step: step)
+            #expect(rejected.isEmpty)
+            #expect(overflow == .lineTooLong(origin(1)))
+        }
+    }
+
+    @Test func multibyteLimitCountsCRButNotLF() {
+        let value = String(repeating: "é", count: 2046)
+        let line = "k=" + value
+        #expect(line.utf8.count == 4094)
+        let bytes = Array((line + "\n" + line + "\r\nignored=1").utf8)
+        let (tokens, status) = scan(bytes, step: 3)
+        #expect(tokens == [entry(1, "k", value)])
+        #expect(status == .lineTooLong(origin(2)))
+    }
+
     @Test func byteLimitPrecedesCRTrimmingAndFurtherReads() {
         let exact = "k=" + String(repeating: "x", count: 4091)
         let bytes = Array((exact + "\r\n" + exact + "x\r").utf8)

@@ -70,6 +70,18 @@ test("a failed subprocess alone cannot certify the pane controls", () => {
 	const trapped = [trap, strict, closing].join("\n");
 	verifyControl("strict", 1, trapped);
 	verifyControl("tsan", 1, report);
+	const twice = [
+		race,
+		"WARNING: ThreadSanitizer: Swift access race (pid=42)",
+		"SUMMARY: ThreadSanitizer: Swift access race Effects.swift in EffectContext.saw(_:)",
+		"WARNING: ThreadSanitizer: Swift access race (pid=42)",
+		"    #5 Foundationerror: Process 'YenVTTests' exited with unexpected signal code 6",
+		"SUMMARY: ThreadSanitizer: Swift access race Effects.swift in EffectContext.saw(_:)",
+		pass,
+		complete,
+		"ThreadSanitizer: reported 2 warnings",
+	].join("\n");
+	verifyControl("tsan", 1, twice);
 	for (const status of [0, null, 124]) {
 		expect(() => verifyControl("strict", status, trapped)).toThrow();
 		expect(() => verifyControl("tsan", status, report)).toThrow();
@@ -91,6 +103,10 @@ test("a failed subprocess alone cannot certify the pane controls", () => {
 		report.replace("EffectContext.saw", "Other.run"),
 		report.replace("WARNING:", ""),
 		report.replace("reported 1", "reported 2"),
+		twice.replace("code 6", "code 11"),
+		twice.replace("code 6", "code 60"),
+		twice.replace("EffectContext.saw", "Other.run"),
+		twice.replace(complete, ""),
 		report.replace(pass, ""),
 		report.replace(complete, ""),
 		`${report}\nlibc++abi: terminating due to uncaught exception of type NSException`,

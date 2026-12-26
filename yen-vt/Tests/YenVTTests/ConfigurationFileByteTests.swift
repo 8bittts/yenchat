@@ -76,6 +76,19 @@ struct ConfigurationFileByteTests {
             + "macos-option-as-alt=right\r\nmacos-option-as-alt=\nfont-family=\u{fffd}\nfont-feature"
         let plain = ConfigurationFile(text, source: source)
         let bytes = ConfigurationFile(bytes: Array(text.utf8), source: source)
+        #expect(bytes.entries.map(\.origin.line) == Array(1...8))
+        #expect(bytes.entries.map(\.key) == [
+            "\u{feff}x", "font-feature", "font-feature", "font-feature",
+            "macos-option-as-alt", "macos-option-as-alt", "font-family", "font-feature"
+        ])
+        #expect(bytes.entries.map(\.value) == ["y", "+liga", "", "-kern", "right", "", "\u{fffd}", nil])
+        #expect(bytes.diagnostics == [.init(origin: .init(source: source, line: 8),
+                                            issue: .fontFeatureValueRequired)])
+        let features = bytes.fontFeatures.resolved(includingDefaults: false)
+        #expect(features.map(\.tag) == [Array("kern".utf8)])
+        #expect(features.map(\.value) == [0])
+        #expect(bytes.optionAsAlt.resolved(layoutID: nil) == .none)
+        #expect(bytes.optionAsAlt.resolved(layoutID: "com.apple.keylayout.US") == .both)
         #expect(bytes.entries == plain.entries)
         #expect(bytes.diagnostics == plain.diagnostics)
         #expect(bytes.fontFeatures.resolved() == plain.fontFeatures.resolved())
