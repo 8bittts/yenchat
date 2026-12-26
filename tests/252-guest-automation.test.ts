@@ -1041,15 +1041,32 @@ describe("every control can pass", () => {
 			return set(shellStep(family), `${family}.terminfo_unset`, "0");
 		return asShell(family, x.control.split(".")[0] ?? "");
 	}
-	test.each([
+	for (const [run, family] of [
 		[SHELL, "shell"],
 		[SCRIPT, "script"],
-	] as const)("%s: a control that passes is a finding", (run, family) => {
-		for (const x of FACTS[family])
-			expect(broken(run, passing(x) as Change)).toContain(
-				`the control of ${x.value} passed: ${x.want}`,
-			);
-	});
+	] as const) {
+		const facts = FACTS[family];
+		test(`${run}: a control that passes is a finding`, () => {
+			expect(facts.length).toBeGreaterThan(0);
+			expect(new Set(facts.map((x) => x.value)).size).toBe(facts.length);
+			for (const x of facts) {
+				const result = factsOf(family, { [x.control]: x.want }).find(
+					(fact) => fact.value === x.value,
+				);
+				expect(result).toMatchObject({
+					control_got: x.want,
+					control_fails: false,
+				});
+			}
+		});
+		for (const x of facts) {
+			test(`${run}: a control that passes is a finding: ${x.value}`, () => {
+				expect(broken(run, passing(x) as Change)).toContain(
+					`the control of ${x.value} passed: ${x.want}`,
+				);
+			});
+		}
+	}
 
 	test("a control without a result is not one that failed", () => {
 		for (const family of ["shell", "script"] as const)

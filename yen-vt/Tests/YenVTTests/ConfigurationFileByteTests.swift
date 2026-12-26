@@ -1,0 +1,93 @@
+import Testing
+@testable import YenVT
+
+struct ConfigurationFileByteTests {
+    private let source = "generated/config.yen"
+
+    @Test func malformedFamilyRetainsBothNeighbors() {
+        let bytes = Array("\u{feff}font-family=One\r\nfont-family = Men".utf8)
+            + [0xff, 0xfe] + Array("lo\r\nfont-family=Two".utf8)
+        let file = ConfigurationFile(bytes: bytes, source: source)
+        #expect(file.entries.map(\.value) == ["One", "Two"])
+        #expect(file.entries.map(\.origin.line) == [1, 3])
+        #expect(file.diagnostics == [.init(origin: .init(source: source, line: 2),
+                                           issue: .invalidUTF8(key: "font-family"))])
+    }
+
+    @Test func invalidFeatureRejectsTheEntireAssignmentAndKeepsEarlierFeatures() {
+        var bytes = Array("font-feature=+liga\nfont-feature=-kern,abcd".utf8)
+        bytes += [0xed, 0xa0, 0x80]
+        bytes += Array(",+ss01\nfont-feature=-calt".utf8)
+        let file = ConfigurationFile(bytes: bytes, source: source)
+        let features = file.fontFeatures.resolved(includingDefaults: false)
+        #expect(features.map(\.tag) == [Array("liga".utf8), Array("calt".utf8)])
+        #expect(features.map(\.value) == [1, 0])
+        #expect(file.diagnostics.map(\.issue) == [.invalidUTF8(key: "font-feature")])
+    }
+
+    @Test func invalidOptionNeitherResetsNorBlocksTheNextAssignment() {
+        let prefix = Array("macos-option-as-alt=left\nmacos-option-as-alt=".utf8) + [0xc0, 0x80]
+        let first = ConfigurationFile(bytes: prefix, source: source)
+        #expect(first.optionAsAlt.resolved(layoutID: nil) == .left)
+        #expect(first.diagnostics.map(\.issue) == [.invalidUTF8(key: "macos-option-as-alt")])
+        let bytes = prefix + Array("\nmacos-option-as-alt=right\nmacos-option-as-alt=\u{fffd}".utf8)
+        let file = ConfigurationFile(bytes: bytes, source: source)
+        #expect(file.optionAsAlt.resolved(layoutID: nil) == .right)
+        #expect(file.diagnostics.map(\.origin.line) == [2, 4])
+        #expect(file.diagnostics.map(\.issue) == [
+            .invalidUTF8(key: "macos-option-as-alt"), .optionAsAlt(.invalidValue("\u{fffd}"))
+        ])
+    }
+
+    @Test func diagnosticsStayInOrderAndOverflowStopsScanning() {
+        var bytes = Array("font-feature\n#".utf8)
+        bytes += [255]
+        bytes += Array("\nfont-style-bold=\"".utf8)
+        bytes += [0xe2, 0x82]
+        bytes += Array("\"\nmacos-option-as-alt=bad\n".utf8)
+        bytes += Array(repeating: 32, count: 4095)
+        bytes += Array("\nfont-family=ignored".utf8)
+        let file = ConfigurationFile(bytes: bytes, source: source)
+        #expect(file.entries.map(\.origin.line) == [1, 4])
+        #expect(file.diagnostics.map(\.origin.line) == [1, 3, 4, 5])
+        #expect(file.diagnostics.map(\.issue) == [
+            .fontFeatureValueRequired, .invalidUTF8(key: "font-style-bold"),
+            .optionAsAlt(.invalidValue("bad")), .lineTooLong
+        ])
+    }
+
+    @Test func rejectsMalformedFontNames() {
+        let keys = [
+            "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
+            "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
+            "font-codepoint-map"
+        ]
+        for key in keys {
+            let prefix = key == "font-codepoint-map" ? "U+0041=" : ""
+            let bytes = Array("\(key)=\(prefix)Men".utf8) + [255]
+            let file = ConfigurationFile(bytes: bytes, source: source)
+            #expect(file.entries.isEmpty)
+            #expect(file.diagnostics.map(\.issue) == [.invalidUTF8(key: key)])
+        }
+    }
+
+    @Test func validBytesMatchTextIncludingSecondBOMAndReset() {
+        let text = "\u{feff}\u{feff}x=y\nfont-feature=+liga\nfont-feature=\nfont-feature=-kern\n"
+            + "macos-option-as-alt=right\r\nmacos-option-as-alt=\nfont-family=\u{fffd}\nfont-feature"
+        let plain = ConfigurationFile(text, source: source)
+        let bytes = ConfigurationFile(bytes: Array(text.utf8), source: source)
+        #expect(bytes.entries == plain.entries)
+        #expect(bytes.diagnostics == plain.diagnostics)
+        #expect(bytes.fontFeatures.resolved() == plain.fontFeatures.resolved())
+        #expect(bytes.optionAsAlt.resolved(layoutID: nil) == plain.optionAsAlt.resolved(layoutID: nil))
+    }
+
+    @Test func malformedSizeKeepsPreviousSizeAndFollowingFamily() {
+        let bytes = Array("font-size=14\nfont-size=1".utf8) + [0xff] + Array("\nfont-family=Two\n".utf8)
+        let file = ConfigurationFile(bytes: bytes, source: source)
+        #expect(file.entries.map(\.value) == ["14", "Two"])
+        #expect(file.entries.map(\.origin.line) == [1, 3])
+        #expect(file.diagnostics == [.init(origin: .init(source: source, line: 2),
+                                           issue: .invalidUTF8(key: "font-size"))])
+    }
+}
