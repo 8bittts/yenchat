@@ -186,3 +186,43 @@ test.skipIf(process.platform !== "darwin")(
 	},
 	30000,
 );
+
+const processes = [
+	"shortChildrenReportExitAndDrainOutput",
+	"exitStatusIsReported",
+];
+const group = [
+	...processes.map((name) => `✔ Test ${name}() passed after 1 second.`),
+	"✔ Test run with 2 tests in 1 suite passed after 1 second.",
+].join("\n");
+const both = [...cases, ...processes];
+
+test("the sanitizer requires the isolated process suite and its exact complement", () => {
+	verifySuite(log, both, { log: group, expected: processes });
+	for (const broken of [
+		"",
+		group.replace("2 tests", "1 test"),
+		group.replace("exitStatusIsReported", "pane10"),
+		group.replace(
+			"exitStatusIsReported",
+			"shortChildrenReportExitAndDrainOutput",
+		),
+		`${group}\n➜ Test unexpected() skipped.`,
+		`${group}\nWARNING: ThreadSanitizer: data race`,
+		`${group}\n✔ Test run with 2 tests in 1 suite passed after 1 second.`,
+	]) {
+		expect(() =>
+			verifySuite(log, both, { log: broken, expected: processes }),
+		).toThrow();
+	}
+	const swapped = log.replace("pane10()", "exitStatusIsReported()");
+	const wrong = group.replace("exitStatusIsReported()", "pane10()");
+	expect(() =>
+		verifySuite(swapped, both, { log: wrong, expected: processes }),
+	).toThrow();
+	expect(() =>
+		verifySuite(log, cases, { log: group, expected: processes }),
+	).toThrow();
+	expect(() => verifySuite(log, both)).toThrow();
+	expect(() => verifySuite(log, both, { log: group, expected: [] })).toThrow();
+});

@@ -363,6 +363,28 @@ struct IntentPermissionTests {
         }
     }
 
+    #if DEBUG && YEN_VT_DEBUG
+    @Test func allowedFocusIntentRejectsDeveloperPane() async throws {
+        try await withTerminal(policy: "allow") { anchor in
+            let owner = try #require(BaseTerminalController.controller(owning: anchor))
+            let original = owner.surfaceTree
+            let leaf = YEN.SurfaceView(physicalFont: Data([1])) { _, _, _, _ in nil }
+            defer {
+                owner.surfaceTree = original
+                leaf.cancelDirect()
+            }
+            owner.surfaceTree = try original.inserting(view: leaf, at: anchor, direction: .right)
+            let intent = FocusTerminalIntent()
+            intent.terminal = TerminalEntity(withoutDetailsOf: leaf)
+            try #require(intent.terminal.surfaceView === leaf)
+            try #require(BaseTerminalController.controller(owning: leaf) === owner)
+            await #expect(throws: YENIntentError.actionNotAllowed) {
+                _ = try await intent.perform()
+            }
+        }
+    }
+    #endif
+
     /// A script and a shortcut run the palette commands that YEN supports, and nothing else.
     @Test func scriptsAndShortcutsRunOnlyTheSupportedPaletteCommands() async throws {
         let cases: [(action: String, runs: Bool)] = [

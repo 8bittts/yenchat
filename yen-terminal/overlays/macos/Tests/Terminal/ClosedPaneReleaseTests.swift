@@ -45,6 +45,79 @@ struct ClosedPaneReleaseTests {
         #expect(controller.focusedSurface === panes[2])
     }
 
+    #if DEBUG && YEN_VT_DEBUG
+    @Test func developerSplitRejectsCommandPaneBeforeMount() throws {
+        let (controller, panes) = try threePanes()
+        let before = controller.surfaceTree.map(\.id)
+        let anchor = panes[0]
+        #expect(!anchor.canHostDeveloperSplit)
+        var launches = 0
+        let pending = YEN.SurfaceView(physicalFont: Data([1])) { _, _, _, _ in
+            launches += 1
+            return nil
+        }
+        defer { pending.cancelDirect() }
+        let result = controller.insertSplit(at: anchor, direction: .right) { pending }
+        #expect(result == nil)
+        #expect(controller.surfaceTree.map(\.id) == before)
+        #expect(launches == 0)
+    }
+    #endif
+
+    @Test func splitRejectsStaleTargetsAndDoesNotRetryFailedCreation() throws {
+        let (controller, panes) = try threePanes()
+        let anchor = panes[0]
+        let stale = panes[2]
+        controller.surfaceTree = controller.surfaceTree.removing(try #require(controller.surfaceTree.find(id: stale.id)))
+        let before = controller.surfaceTree.map(\.id)
+        var attempts = 0
+        enum Failure: Error { case refused }
+        func refuse() throws -> YEN.SurfaceView {
+            attempts += 1
+            throw Failure.refused
+        }
+        let rejected = try controller.insertSplit(at: stale, direction: .right, make: refuse)
+        #expect(rejected == nil)
+        #expect(attempts == 0)
+        do {
+            _ = try controller.insertSplit(at: anchor, direction: .right, make: refuse)
+            Issue.record("A failed launch must reach the caller")
+        } catch Failure.refused {}
+        #expect(attempts == 1)
+        #expect(controller.surfaceTree.map(\.id) == before)
+        #expect(controller.focusedSurface === anchor)
+    }
+
+    @Test func splitUndoAndRedoReuseOneViewAndReleaseItAfterExpiration() async throws {
+        let controller = try threePanes().controller
+        let anchor = try #require(controller.focusedSurface)
+        let before = controller.surfaceTree.map(\.id)
+        let manager = try #require(controller.undoManager)
+        let factory = try #require(controller.yen.paneFactory)
+        var launches = 0
+        let weakPane = try autoreleasepool {
+            let result = controller.insertSplit(at: anchor, direction: .right) {
+                launches += 1
+                var config = YEN.SurfaceConfiguration()
+                config.command = "/bin/sleep 600"
+                return factory.make(config)
+            }
+            let pane = try #require(result)
+            #expect(controller.surfaceTree.map(\.id) == [anchor.id, pane.id] + Array(before.dropFirst()))
+            return Weak(pane)
+        }
+        manager.undo()
+        #expect(controller.surfaceTree.map(\.id) == before)
+        let id = try #require(weakPane.value?.id)
+        manager.redo()
+        #expect(controller.surfaceTree.contains { $0 === weakPane.value && $0.id == id })
+        #expect(launches == 1)
+        manager.undo()
+        manager.removeAllActions(withTarget: controller)
+        await Self.waitUntil { weakPane.value == nil }
+        #expect(weakPane.value == nil)
+    }
+
     @Test func aClosedPaneDoesNotStayFocused() async throws {
         let (controller, panes) = try threePanes()
         panes[0].focusDidChange(true)

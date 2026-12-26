@@ -323,6 +323,42 @@ describe("a wait that nothing can end is a finding", () => {
 	});
 });
 
+test("closed pane release requires all three suites and the external check", () => {
+	const id = "EWS-closed-pane-released";
+	const outside = "run scripts/rebuild/130-person-checks.ts --group 8";
+	const suites = [
+		"ClosedPaneReleaseTests",
+		"DeveloperPaneLifetimeTests",
+		"DeveloperPaneRouteTests",
+	];
+	const result = (missing?: string, observed = true) => {
+		const tests = suites
+			.filter((s) => s !== missing)
+			.map((suite) => ({
+				suite,
+				test: "holds()",
+				result: "passed" as const,
+				reason: null,
+			}));
+		const native = nativeRecord("a".repeat(40), `sha256:${"b".repeat(64)}`, [
+			{ lane: "native-fast", tests },
+		]);
+		return waitRows(
+			[{ id, status: "pending" }],
+			native,
+			observed ? { [outside]: { file: "fixture", by: "group 8" } } : {},
+		)[0];
+	};
+	for (const suite of suites) {
+		expect(result(suite)).toMatchObject({
+			status: "pending",
+			waits_for: [`suite ${suite}`],
+		});
+	}
+	expect(result(undefined, false)?.waits_for).toEqual([outside]);
+	expect(result()?.status).toBe("pass");
+});
+
 describe("the outcome of a ruling", () => {
 	const ruling: Ruling = {
 		tests: { "tests/a.test.ts": ["it holds"] },

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sha256 } from "../scripts/lib/rebuild-data";
 import { xcodebuildArgs } from "../scripts/rebuild/54-tracked-build";
 import * as vt from "../scripts/rebuild/lib/vt-debug";
 
@@ -46,6 +47,7 @@ test("VT flags never reach a candidate or test action", () => {
 		xcodebuildArgs("/scratch", "Debug", "build-for-testing", link),
 	).toThrow();
 	const debug = xcodebuildArgs("/scratch", "Debug", "build", link);
+	expect(debug).toContain("ENABLE_DEBUG_DYLIB=NO");
 	expect(debug).toContain(
 		'OTHER_LDFLAGS=$(inherited) "/test folder/libYenVT.dylib"',
 	);
@@ -144,6 +146,8 @@ test("both export inventories must independently match v2", () => {
 	}
 });
 
+const callers = ["app", "coexist"] as const;
+
 test("legacy and mixed factories cannot satisfy either caller", () => {
 	for (const names of [
 		[probe, legacy],
@@ -152,7 +156,7 @@ test("legacy and mixed factories cannot satisfy either caller", () => {
 		expect(() =>
 			vt.verifyVTExports(names.join("\n"), definitions(names)),
 		).toThrow();
-		for (const caller of ["app", "coexist"] as const)
+		for (const caller of callers)
 			expect(() =>
 				vt.verifyVTBindings(link.library, caller, evidence(names)),
 			).toThrow();
@@ -173,22 +177,42 @@ test("weak or non-code definitions cannot satisfy a matching name list", () => {
 });
 
 test("the app binds only the startup probe and coexist binds both strong symbols", () => {
+	// Keep the pre-split app as a separate fixture. Live app verification always requires both imports.
 	const app = evidence([probe]);
-	const both = evidence([probe, factory]);
-	vt.verifyVTBindings(link.library, "app", app);
+	vt.verifyVTBindings(link.library, "probe", app);
 	expect(() =>
-		vt.verifyVTBindings(link.library, "app", {
+		vt.verifyVTBindings(link.library, "probe", evidence([probe, factory])),
+	).toThrow();
+	expect(() =>
+		vt.verifyVTBindings(link.library, "probe", {
 			...app,
 			bindings: app.bindings.replace("external", "weak external"),
 		}),
 	).toThrow();
-	vt.verifyVTBindings(link.library, "coexist", both);
-	expect(() => vt.verifyVTBindings(link.library, "app", both)).toThrow();
-	expect(() => vt.verifyVTBindings(link.library, "coexist", app)).toThrow();
+	vt.verifyVTBindings(link.library, "coexist", evidence([probe, factory]));
+});
+
+test("the split Debug app and test host require both strong VT imports", () => {
+	const both = evidence([probe, factory]);
+	for (const caller of callers) {
+		vt.verifyVTBindings(link.library, caller, both);
+		for (const names of [
+			[],
+			[probe],
+			[factory],
+			[probe, factory, factory],
+			[probe, factory, "_yen_vt_private"],
+		])
+			expect(() =>
+				vt.verifyVTBindings(link.library, caller, evidence(names)),
+			).toThrow();
+	}
 	for (const name of [probe, factory]) {
 		const without = evidence([name === probe ? factory : probe]);
 		for (const patch of [
 			{ imports: without.imports },
+			{ imports: both.imports.replace(name, legacy) },
+			{ bindings: both.bindings.replace(name, legacy) },
 			{ bindings: without.bindings },
 			{
 				bindings: both.bindings.replace(
@@ -205,9 +229,10 @@ test("the app binds only the startup probe and coexist binds both strong symbols
 			{ bindings: `${both.bindings}\n${evidence([name]).bindings}` },
 			{ definitions: both.definitions + name },
 		])
-			expect(() =>
-				vt.verifyVTBindings(link.library, "coexist", { ...both, ...patch }),
-			).toThrow();
+			for (const caller of callers)
+				expect(() =>
+					vt.verifyVTBindings(link.library, caller, { ...both, ...patch }),
+				).toThrow();
 	}
 });
 
@@ -234,9 +259,10 @@ test("reject foreign paths, missing engine, and leaked native interfaces", () =>
 				"\n(undefined) external _yen_vt_private (from libYenVT)",
 		},
 	])
-		expect(() =>
-			vt.verifyVTBindings(link.library, "coexist", { ...valid, ...patch }),
-		).toThrow();
+		for (const caller of callers)
+			expect(() =>
+				vt.verifyVTBindings(link.library, caller, { ...valid, ...patch }),
+			).toThrow();
 });
 
 const startup =
@@ -310,5 +336,22 @@ test("native evidence needs both startup checks and every lifetime step in order
 				`${reordered.join("\n")}\n`,
 			),
 		).toThrow();
+	}
+});
+
+test("Debug verification requires the pinned font next to the linked library", () => {
+	const root = mkdtempSync(join(tmpdir(), "yen-vt-font-"));
+	try {
+		const library = join(root, "libYenVT.dylib");
+		const font = join(root, "JetBrainsMono-Regular.ttf");
+		writeFileSync(library, "fixture");
+		const digest = sha256("fixture");
+		const verify = () =>
+			vt.verifyDebugHost(join(root, "unused"), { ...link, library, digest });
+		expect(verify).toThrow(/JetBrainsMono-Regular\.ttf/);
+		writeFileSync(font, "wrong bytes");
+		expect(verify).toThrow(/VT input changed: .*JetBrainsMono-Regular\.ttf/);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
 	}
 });

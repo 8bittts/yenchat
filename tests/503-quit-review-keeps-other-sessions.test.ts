@@ -136,7 +136,7 @@ ${header}
     static var shared: AppDelegate?
     let updateController = UpdateController()
     let yen = Engine()
-${part(delegate, "    func applicationShouldTerminate(_ sender: NSApplication)", "\n    }\n")}
+${part(delegate, "    @MainActor func applicationShouldTerminate(_ sender: NSApplication)", "\n    }\n")}
 }
 ${part(delegate, "// MARK: - Termination Flow", "\n}\n")}
 

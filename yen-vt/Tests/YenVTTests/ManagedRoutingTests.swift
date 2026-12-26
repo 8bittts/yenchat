@@ -4,8 +4,8 @@ import Testing
 
 @MainActor
 struct ManagedRoutingTests {
-    private func arrow(_ type: NSEvent.EventType, repeatKey: Bool = false) throws -> NSEvent {
-        try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [.function],
+    private func arrow(_ type: NSEvent.EventType, repeatKey: Bool = false, command: Bool = false) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: command ? [.function, .command] : [.function],
             timestamp: 0, windowNumber: 0, context: nil, characters: "\u{f700}",
             charactersIgnoringModifiers: "\u{f700}", isARepeat: repeatKey, keyCode: 126))
     }
@@ -245,5 +245,49 @@ struct ManagedRoutingTests {
         #expect(view.markedRange() == NSRange(location: 0, length: 3))
         view.insertText("done", replacementRange: range)
         try checkBytes(pane, "done")
+    }
+}
+
+extension ManagedRoutingTests {
+    @Test func commandOwnershipFollowsPressAcrossRepeatsAndBlur() throws {
+        let pane = try readyHexPane("\\e[>3u")
+        defer { pane.close() }
+        let view = managed(pane)
+        view.keyDown(with: try arrow(.keyDown, command: true))
+        view.keyDown(with: try arrow(.keyDown, repeatKey: true))
+        #expect(view.commandWasSent(126))
+        view.updateFocus(false)
+        view.updateFocus(true)
+        view.keyDown(with: try arrow(.keyDown, repeatKey: true))
+        #expect(view.commandWasSent(126))
+        view.keyUp(with: try arrow(.keyUp))
+        #expect(!view.commandWasSent(126))
+        view.keyUp(with: try arrow(.keyUp))
+        view.keyDown(with: try arrow(.keyDown))
+        view.keyDown(with: try arrow(.keyDown, repeatKey: true, command: true))
+        #expect(!view.commandWasSent(126))
+        view.keyUp(with: try arrow(.keyUp))
+        try checkBytes(pane, "\u{1b}[1;9:1A\u{1b}[1;1:2A\u{1b}[1;1:3A\u{1b}[1;1:1A\u{1b}[1;9:2A\u{1b}[1;1:3A")
+    }
+
+    @Test func cancellationDropsRepeatsAndReleasesOnlyForCancelledKeys() throws {
+        let pane = try readyHexPane("\\e[>3u")
+        defer { pane.close() }
+        let view = managed(pane)
+        let down = try arrow(.keyDown, command: true)
+        view.keyDown(with: down)
+        view.discardKey(125)
+        #expect(view.commandWasSent(126))
+        view.discardKey(126)
+        #expect(!view.commandWasSent(126))
+        view.keyDown(with: try arrow(.keyDown, repeatKey: true))
+        view.keyUp(with: try arrow(.keyUp))
+        view.keyDown(with: down)
+        #expect(view.commandWasSent(126))
+        view.discardKeys()
+        #expect(!view.commandWasSent(126))
+        view.keyDown(with: try arrow(.keyDown, repeatKey: true, command: true))
+        view.keyUp(with: try arrow(.keyUp))
+        try checkBytes(pane, "\u{1b}[1;9:1A\u{1b}[1;9:1A")
     }
 }
