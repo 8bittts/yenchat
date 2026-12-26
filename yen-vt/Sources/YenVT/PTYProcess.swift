@@ -4,6 +4,7 @@
 import Darwin
 import Dispatch
 import Foundation
+import Synchronization
 import YenVTPTY
 
 /// What to start. The child gets exactly `environment`: nothing is inherited.
@@ -113,6 +114,27 @@ private final class OutputWindow: @unchecked Sendable {
     }
 }
 
+// Registration may overlap another forkpty. Objective-C method lookup on a
+// FileHandle can stall against the runtime's fork preparation under TSan.
+private final class LaunchWriter: Sendable {
+    private let descriptor: Atomic<Int32>
+
+    init(_ fd: Int32) { descriptor = Atomic(fd) }
+
+    deinit {
+        let fd = descriptor.load(ordering: .relaxed)
+        if fd >= 0 { Darwin.close(fd) }
+    }
+
+    func signal(start: Bool) {
+        let fd = descriptor.exchange(-1, ordering: .relaxed)
+        guard fd >= 0 else { return }
+        var byte: UInt8 = start ? 1 : 0
+        while Darwin.write(fd, &byte, 1) == -1 && errno == EINTR {}
+        Darwin.close(fd)
+    }
+}
+
 final class PTYProcess: @unchecked Sendable {
     /// The maximum number of bytes awaiting the parser, including its active chunk.
     static let chunkSize = 64 * 1024
@@ -172,7 +194,7 @@ final class PTYProcess: @unchecked Sendable {
         var ready: [Int32] = [-1, -1]
         guard Darwin.pipe(&ready) == 0 else { throw VTError.host("PTY pipe failed: errno \(errno)") }
         defer { Darwin.close(ready[0]) }
-        let launchWriter = FileHandle(fileDescriptor: ready[1], closeOnDealloc: true)
+        let launchWriter = LaunchWriter(ready[1])
         guard ready.allSatisfy({ $0 > STDERR_FILENO && fcntl($0, F_SETFD, FD_CLOEXEC) == 0 }),
               fcntl(ready[1], F_SETNOSIGPIPE, 1) == 0 else {
             throw VTError.host("Cannot configure the PTY launch pipe")
@@ -239,12 +261,10 @@ final class PTYProcess: @unchecked Sendable {
         delivery.resume()
     }
 
-    private func installReader(_ writer: FileHandle) {
+    private func installReader(_ writer: LaunchWriter) {
         let source = DispatchSource.makeReadSource(fileDescriptor: descriptor.number, queue: readQueue)
         source.setRegistrationHandler { [weak self] in
-            var byte: UInt8 = self?.isClosed == false ? 1 : 0
-            while Darwin.write(writer.fileDescriptor, &byte, 1) == -1 && errno == EINTR {}
-            try? writer.close()
+            writer.signal(start: self?.isClosed == false)
         }
         let window = OutputWindow(source: source, reader: readQueue, parser: delivery)
         let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: Self.chunkSize, alignment: 1)
@@ -265,6 +285,7 @@ final class PTYProcess: @unchecked Sendable {
         }
         sources.enter()
         source.setCancelHandler { [sources, onEnd] in
+            writer.signal(start: false)
             buffer.deallocate()
             window.finish {
                 onEnd()

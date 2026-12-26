@@ -227,7 +227,11 @@ function run(root: string, mode: Mode) {
 	return { suite: suite.log, control: control.log };
 }
 
-export async function prepareDebug(input: string, parent: string) {
+export async function prepareDebug(
+	input: string,
+	parent: string,
+	proof: "startup" | "native" = "startup",
+) {
 	const inputs = paneInputs();
 	const { root, xc, version, zip } = await preparePane(input, parent);
 	console.log(`Pane work ${root}`);
@@ -241,7 +245,7 @@ export async function prepareDebug(input: string, parent: string) {
 	writeFileSync(join(root, "pane-inputs.json"), manifest, { flag: "wx" });
 	const target = join(root, "yen-vt/GhosttyVt.xcframework");
 	renameSync(xc, target);
-	const link = coexist(root, target, version);
+	const link = coexist(root, target, version, proof);
 	assert.deepEqual(frameworkFiles(target), framework);
 	assert.deepEqual(paneInputs(), inputs);
 	const compiled = paneFiles(join(root, "yen-vt"));
@@ -278,7 +282,7 @@ export function verifyPair(strict: PaneProof, tsan: PaneProof) {
 
 async function testPane(input: string, parent: string, mode: Mode) {
 	const { root, version, expected, inputs, compiled, inputDigest, framework } =
-		await prepareDebug(input, parent);
+		await prepareDebug(input, parent, "native");
 	const pkg = join(root, "yen-vt");
 	const { suite, control } = run(root, mode);
 	verifySuite(suite, expected);

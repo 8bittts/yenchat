@@ -9,6 +9,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <util.h>
 
@@ -91,6 +92,9 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
       fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
     int saved = errno;
     close(fd);
+    // The caller gets no pid on error and may still hold the launch pipe open.
+    kill(child, SIGKILL);
+    while (waitpid(child, NULL, 0) == -1 && errno == EINTR) {}
     return -saved;
   }
   *master_fd = fd;

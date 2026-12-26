@@ -9,8 +9,9 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { sha256 } from "../../lib/rebuild-data";
 import { REPO_ROOT } from "./host";
-import { verifyDebugHost } from "./vt-debug";
+import { verifyDebugHost, verifyVTExports, verifyVTOutput } from "./vt-debug";
 import { verifyInput } from "./vt-inputs";
 
 function engineSlice(root: string) {
@@ -45,7 +46,12 @@ function engineSlice(root: string) {
 	return join(dir, slice);
 }
 
-export function coexist(root: string, xc: string, version: string) {
+export function coexist(
+	root: string,
+	xc: string,
+	version: string,
+	mode: "startup" | "native" = "startup",
+) {
 	const engine = engineSlice(root);
 	const home = join(root, "probe-home");
 	mkdirSync(home);
@@ -96,7 +102,10 @@ export function coexist(root: string, xc: string, version: string) {
 		headers,
 		"-I",
 		join(vt, "Headers"),
+		"-I",
+		debug,
 		...files,
+		join(debug, "DebugPane.swift"),
 		join(debug, "Probe.swift"),
 		"pty.o",
 		join(vt, "libghostty-vt.a"),
@@ -105,18 +114,22 @@ export function coexist(root: string, xc: string, version: string) {
 		"-Xlinker",
 		"_yen_vt_probe",
 		"-Xlinker",
+		"-exported_symbol",
+		"-Xlinker",
+		"_yen_vt_make_pane_v1",
+		"-Xlinker",
 		"-install_name",
 		"-Xlinker",
 		library,
 		"-o",
 		library,
 	);
-	assert.equal(
+	const link = { debug, library, digest: sha256(readFileSync(library)) };
+	verifyVTExports(
 		execFileSync("/usr/bin/nm", ["-gjU", library], {
 			...options,
 			encoding: "utf8",
-		}).trim(),
-		"_yen_vt_probe",
+		}),
 	);
 	const frameworks = [
 		"AppKit",
@@ -143,13 +156,23 @@ export function coexist(root: string, xc: string, version: string) {
 		"-o",
 		probe,
 	);
-	verifyDebugHost(probe, { debug, library });
-	const line = execFileSync(probe, {
-		...options,
-		encoding: "utf8",
-		timeout: 30000,
-	}).trim();
-	assert(line.includes(`, VT ${version}, 80x24 write and read passed`), line);
-	console.log(line);
-	return { debug, library };
+	verifyDebugHost(probe, link, "coexist");
+	const run = (args: string[]) => {
+		verifyInput(library, link.digest);
+		return execFileSync(probe, args, {
+			...options,
+			encoding: "utf8",
+			timeout: 30000,
+		});
+	};
+	const startup = run([]);
+	verifyVTOutput(version, "startup", startup);
+	console.log(startup.trimEnd());
+	if (mode === "native") {
+		const roundtrip = run(["--pane-roundtrip"]);
+		verifyVTOutput(version, mode, startup, roundtrip);
+		console.log(roundtrip.trimEnd());
+	} else assert.equal(mode, "startup");
+	verifyInput(library, link.digest);
+	return link;
 }

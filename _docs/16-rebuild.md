@@ -254,8 +254,12 @@ Without an account the shell form uses `/bin/sh -c` and the direct form uses the
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane creates a controlling terminal with `forkpty`.
 The child waits for the master reader to register before starting the requested executable.
+Registration and cancellation share one pipe writer.
+Only the first callback sends a decision and closes the pipe.
+If setup fails after the fork, the parent closes the master and reaps the child before returning the error.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
+While a shell stays open, the master must be the only extra PTY or pipe descriptor.
 The reader buffers up to 64 KiB while the terminal parser catches up.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
@@ -277,9 +281,17 @@ bun scripts/rebuild/133-vt-pane.ts "${VT_RELEASE:?set VT_RELEASE}" .security-aud
 
 The two static archives define the same sanitizer handlers.
 Keep VT in a separate dynamic library with an explicit export list.
-The Swift pane library exports only `yen_vt_probe`.
-A Swift host reads the YENKit version and checks a carriage return, overwrite and readback on an 80 by 24 VT terminal.
-Use `link` to run only that check.
+The [Debug library](../yen-vt/Debug/YenVTDebug.h) exports only `yen_vt_probe` and `yen_vt_make_pane_v1`.
+The [test host](../yen-vt/Debug/Host.swift) binds both symbols and reads the YENKit version.
+At startup it checks carriage return, overwrite and readback on an 80 by 24 VT terminal without opening a PTY or starting a child.
+Use `link` for the startup check alone.
+Before either native suite, the host also opens an isolated test pane and checks paste, resize, final output and teardown.
+The factory takes an absolute executable path, literal arguments, an explicit environment, a working directory, the resource directory and the app version.
+It transfers one retained reference to the caller on the main actor.
+The view detaches immediately on close.
+The [close callback](../yen-vt/Sources/YenVT/PaneLifetime.swift) waits for child exit, output end and the worker's matching close result.
+A late observer gets the same answer.
+Check the open descriptors separately because a callback can precede descriptor reclamation.
 Use `strict` or `tsan` to diagnose one mode.
 Keep the release fingerprint checks intact.
 
@@ -309,7 +321,8 @@ An ad hoc signature on that library does not suffice.
 bun scripts/rebuild/54-tracked-build.ts --config Debug --action build --work "${VT_WORK:?set VT_WORK}" --vt-release "${VT_RELEASE:?set VT_RELEASE}"
 ```
 
-The build checks that the executable contains YENKit and imports the probe from the expected library.
+The build requires the executable to contain YENKit and bind only the probe to the verified VT library.
+The pane factory is available only to the test host.
 At launch, the application delegate calls the probe and logs `YEN VT startup passed` with the linked version.
 Verify that message and an interactive engine pane in the same process before accepting startup.
 The probe opens no PTY and leaves pane creation on YENKit.

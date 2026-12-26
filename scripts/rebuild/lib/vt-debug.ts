@@ -1,37 +1,42 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
+import { verifyInput } from "./vt-inputs";
 
 export type DebugLink = { debug: string; library: string };
 const marker = ".vt-debug-only";
 
 export function vtRequest(args: string[]) {
-	const index = args.indexOf("--vt-release");
-	if (index < 0) return;
-	const release = args[index + 1];
 	assert(
-		release &&
-			!release.startsWith("-") &&
-			index === args.lastIndexOf("--vt-release"),
-		"--vt-release requires one release directory",
+		!args.some((arg) => arg.startsWith("--vt-release=")),
+		"Use --vt-release <directory>",
 	);
-	for (const [flag, value] of [
-		["--config", "Debug"],
-		["--action", "build"],
-	] as const) {
-		const at = args.indexOf(flag);
+	if (!args.includes("--vt-release")) return;
+	const allowed = new Set([
+		"--config",
+		"--action",
+		"--work",
+		"--vt-release",
+		"--disk-margin-gib",
+	]);
+	const options = new Map<string, string>();
+	for (let i = 0; i < args.length; i += 2) {
+		const key = args[i];
+		const value = args[i + 1];
 		assert(
-			at >= 0 && at === args.lastIndexOf(flag) && args[at + 1] === value,
-			"VT requires explicit --config Debug --action build",
+			key && allowed.has(key) && !options.has(key),
+			"Unknown or duplicate VT build option",
 		);
+		assert(value && !value.startsWith("-"), "Missing VT build option value");
+		options.set(key, value);
 	}
 	assert(
-		!["--trace-tools", "--admit-rebuilt-engine", "--clean"].some((name) =>
-			args.includes(name),
-		),
-		"VT needs an independent work directory and the declared engine",
+		options.get("--config") === "Debug" && options.get("--action") === "build",
+		"VT requires explicit --config Debug --action build",
 	);
+	const release = options.get("--vt-release");
+	assert(release, "--vt-release requires one release directory");
 	return release;
 }
 
@@ -58,42 +63,131 @@ export function vtSettings(config: string, action: string, link?: DebugLink) {
 	];
 }
 
-export function verifyDebugHost(executable: string, link: DebugLink) {
+const probe = "_yen_vt_probe";
+const exportsV1 = ["_yen_vt_make_pane_v1", probe];
+type Caller = "app" | "coexist";
+type HostEvidence = {
+	dependencies: string;
+	bindings: string;
+	definitions: string;
+	imports: string;
+};
+
+function lines(text: string) {
+	return text
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean);
+}
+
+export function verifyVTExports(text: string) {
+	assert.deepEqual(
+		lines(text).sort(),
+		exportsV1,
+		"Unexpected VT dylib exports",
+	);
+}
+
+export function verifyVTBindings(
+	library: string,
+	caller: Caller,
+	evidence: HostEvidence,
+) {
+	assert(caller === "app" || caller === "coexist", "Unknown VT caller");
+	assert(
+		isAbsolute(library) && basename(library) === "libYenVT.dylib",
+		"Invalid VT install path",
+	);
+	const dependencies = lines(evidence.dependencies)
+		.slice(1)
+		.map((line) => line.split(" (compatibility version ")[0])
+		.filter((path) => path && basename(path) === "libYenVT.dylib");
+	assert.deepEqual(
+		dependencies,
+		[library],
+		"Expected a single verified VT dependency",
+	);
+
+	const expected = caller === "app" ? [probe] : exportsV1;
+	const definitions = lines(evidence.definitions);
+	const imports = lines(evidence.imports);
+	assert(
+		definitions.includes("_yen_init"),
+		"Debug host does not contain YENKit",
+	);
+	assert(
+		![...imports, ...definitions].some((s) => s.startsWith("_ghostty_")),
+		"Unexpected direct VT import",
+	);
+	const vtName = (s: string) => s.startsWith("_yen_vt_");
+	assert.deepEqual(definitions.filter(vtName), [], "Host defines VT symbols");
+	assert.deepEqual(
+		imports.filter(vtName).sort(),
+		expected,
+		"Unexpected VT imports",
+	);
+	const bindings = lines(evidence.bindings)
+		.filter(
+			(line) =>
+				/(?:^|\s)_(?:yen_vt|ghostty)_/.test(line) ||
+				line.endsWith("(from libYenVT)"),
+		)
+		.map((line) => line.replace(/\s+/g, " "))
+		.sort();
+	assert.deepEqual(
+		bindings,
+		expected.map((name) => `(undefined) external ${name} (from libYenVT)`),
+		"VT imports require strong bindings to libYenVT",
+	);
+}
+
+export function verifyDebugHost(
+	executable: string,
+	link: DebugLink & { digest: string },
+	caller: Caller = "app",
+) {
+	verifyInput(link.library, link.digest);
 	const read = (tool: string, flag: string) =>
 		execFileSync(tool, [flag, executable], {
 			encoding: "utf8",
 			maxBuffer: 32 * 1024 * 1024,
 		});
-	const dependencies = read("/usr/bin/otool", "-L")
-		.split("\n")
-		.slice(1)
-		.map((line) => line.trim().split(" (compatibility version ")[0])
-		.filter((path) => path && basename(path) === "libYenVT.dylib");
-	assert.deepEqual(
-		dependencies,
-		[link.library],
-		"Expected a single verified VT dependency",
-	);
-	const bindings = read("/usr/bin/nm", "-mu")
-		.split("\n")
-		.filter((line) => line.includes(" _yen_vt_probe "));
-	assert(
-		bindings.length === 1 &&
-			bindings[0]?.endsWith(" _yen_vt_probe (from libYenVT)"),
-		"VT startup must resolve to libYenVT",
-	);
-	const definitions = read("/usr/bin/nm", "-gjU").split("\n");
-	assert(
-		definitions.includes("_yen_init"),
-		"Debug host does not contain YENKit",
-	);
-	const imports = read("/usr/bin/nm", "-guj").split("\n");
-	assert(
-		imports.includes("_yen_vt_probe"),
-		"Debug host lacks its VT startup call",
-	);
-	assert(
-		![...imports, ...definitions].some((s) => s.startsWith("_ghostty_")),
-		"Unexpected direct VT import",
+	verifyVTBindings(link.library, caller, {
+		dependencies: read("/usr/bin/otool", "-L"),
+		bindings: read("/usr/bin/nm", "-mu"),
+		definitions: read("/usr/bin/nm", "-gjU"),
+		imports: read("/usr/bin/nm", "-guj"),
+	});
+}
+
+export function verifyVTOutput(
+	version: string,
+	mode: "startup" | "native",
+	startup: string,
+	roundtrip?: string,
+) {
+	const engine = /^YENKit ([0-9][0-9A-Za-z.+_-]*), VT /.exec(startup)?.[1];
+	assert(engine, "Missing YENKit version");
+	const prefix =
+		"YENKit " +
+		engine +
+		", VT " +
+		version +
+		", 80x24 write and read passed\n" +
+		"Startup verified zero children and zero PTY masters\n";
+	assert.equal(startup, prefix, "Unexpected VT startup output");
+	if (mode === "startup") {
+		assert.equal(roundtrip, undefined, "Unexpected PTY run during startup");
+		return;
+	}
+	assert.equal(mode, "native");
+	assert.equal(
+		roundtrip,
+		prefix +
+			"Rejected 7 invalid requests without a child or PTY\n" +
+			"PTY input, PONG 27 91, exit 23, close and ownership passed\n" +
+			"Live child release and reaping passed\n" +
+			"Natural, late, implicit and forced close callbacks passed\n",
+		"Incomplete VT pane round trip",
 	);
 }

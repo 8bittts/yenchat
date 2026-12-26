@@ -88,7 +88,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     Investigate any recurrence of `forkpty` returning `ENXIO`.
   - [ ] Route a developer split to the direct pane through the Swift interface.
+    Require both Debug symbols in the app when it starts using the [pane factory](16-rebuild.md#check-the-vt-pane).
     Keep normal panes on the engine and verify Debug startup opens no extra shell.
+    Check quit and restart while Undo still holds a running direct pane.
     Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
   - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.
     Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
