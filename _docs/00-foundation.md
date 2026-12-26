@@ -36,6 +36,7 @@ Dates are the evidence in this doc; the owner docs carry none.
 - 2026-12-21: the operator asks for one view per task: a permission is asked for in the Settings pane that owns the feature, not in a window of its own, followed by a full design review of the trimmed app.
 - 2026-12-22: the operator decides that YEN never writes to the user's Claude Code status line script; Claude's limits come only from Claude Code's own usage answer.
 - 2026-12-23: the operator puts the direct `libghostty-vt` backend into `2.000`, and `2.000` waits for it.
+- 2026-12-26: the operator settles the open questions of the direct backend: continue by measurement, drop no Ghostty feature that works on a Mac, delete the engine when every check passes, hold the release for the fix of issue 15464, and do every hands-on check in one session at the end.
 
 ## Remote session validation
 
@@ -90,6 +91,9 @@ Dates are the evidence in this doc; the owner docs carry none.
   The library has a versioned public C API, while the internal engine needs patches, a generated tree and a rebuild for each change.
   The price is more code of YEN's own: no maintained library draws the terminal, and a Ghostty feature in that code no longer arrives with an engine update.
   The app on the current engine stays the fallback until the engine is removed ([16-rebuild.md](16-rebuild.md#terminal-backend), [todos.md](todos.md#phases)).
+- **The new backend goes to the end by measurement, not by approval.** The work continues past the text phase when the text matches stock Ghostty and the speed ranges overlap or beat it, and the engine is deleted when every check passes on the new backend (Timeline, 2026-12-26).
+  `2.000` still waits for a signed library release with the fix of upstream issue 15464.
+  Custom shaders, the terminal inspector and every setting and key action that works in Ghostty on a Mac stay, although YEN must build each one itself ([todos.md](todos.md#phases)).
 - **`2.000` ships after a full audit.** Every line that ships is read for defects, optimizations and duplicated code, and a design round closes on the running app, before the operator starts the release; the operator decided it on 2026-12-22 ([todos.md](todos.md#final-audits)).
 - **YEN bundles only what a terminal needs.** `2.000` removes `lazygit`, `btop`, `fastfetch`, the file browser's `ya`, `fd` and `rg`, the native browser, the window capture, `yen update`, the wallpaper's YouTube source, the welcome banner, the short wrapper names and the custom app icon, and Dictation starts only when the user turns it on (Timeline, 2026-12-21).
   A user installs such a tool in one command, and macOS already provides the rest; `zmx` stays because sessions fail without it, and `yazi` stays as the file browser ([04-security.md](04-security.md#bundled-binary-inventory-resourcesbin)).
