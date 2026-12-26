@@ -353,3 +353,53 @@ extension PhysicalPaneViewTests {
         #expect(try pane.hexScreen() == hex("\u{1b}[<0;40;30M"))
     }
 }
+
+extension PhysicalPaneViewTests {
+    @Test func hostedFocusNeedsBothWindowAndFirstResponder() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close() }
+        let view = try physicalTestView(pane)
+        try #require(view.resizePhysical(columns: 60, rows: 6))
+        pane.writeOutput("\u{1b}[?1004h")
+        view.manageFocus { Issue.record("Focus delivery failed") }
+        #expect(!pane.isFocused)
+        view.updateFocus(true)
+        #expect(!pane.isFocused)
+        #expect(view.becomeFirstResponder())
+        view.updateFocus(true)
+        #expect(pane.isFocused)
+        view.updateFocus(false)
+        #expect(view.resignFirstResponder())
+        #expect(view.becomeFirstResponder())
+        #expect(!pane.isFocused)
+        view.updateFocus(true)
+        #expect(view.resignFirstResponder())
+        #expect(!pane.isFocused)
+        try pane.type("!", enter: false)
+        try #require(waitUntil { (try? pane.hexScreen().hasSuffix("21")) == true })
+        #expect(try pane.hexScreen() == hex("\u{1b}[O\u{1b}[I\u{1b}[O\u{1b}[I\u{1b}[O!"))
+    }
+
+    @Test func activationPressCannotLeaveAnOrphanDragOrRelease() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close() }
+        let view = try physicalTestView(pane)
+        try #require(view.resizePhysical(columns: 60, rows: 6))
+        pane.writeOutput("\u{1b}[?1002h\u{1b}[?1016h")
+        view.manageFocus { Issue.record("Mouse delivery failed") }
+        let press = try event(view, .leftMouseDown, x: 12.5, y: 7.5)
+        let drag = try event(view, .leftMouseDragged, x: 22, y: 7.5)
+        let release = try event(view, .leftMouseUp, x: 22, y: 7.5)
+        view.mouseDown(with: press)
+        view.updateFocus(true)
+        #expect(view.becomeFirstResponder())
+        view.mouseDragged(with: drag)
+        view.mouseUp(with: release)
+        view.mouseDown(with: press)
+        view.updateFocus(false)
+        view.mouseUp(with: release)
+        try pane.type("!", enter: false)
+        try #require(waitUntil { (try? pane.hexScreen().hasSuffix("21")) == true })
+        #expect(try pane.hexScreen() == hex("\u{1b}[<0;21;9M\u{1b}[<0;40;9m!"))
+    }
+}

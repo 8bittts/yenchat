@@ -246,7 +246,8 @@ const roundtrip =
 	"Rejected 7 invalid requests without a child or PTY\n" +
 	"PTY input, PONG 27 91, exit 23, close and ownership passed\nLive child release and reaping passed\n" +
 	"Natural, late, implicit and forced close callbacks passed\n" +
-	"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n";
+	"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n" +
+	"Hosted focus transitions and teardown passed\n";
 
 test("startup proves zero PTYs and the native proof requires the exact round trip", () => {
 	vt.verifyVTOutput("1.1.0", "startup", startup);
@@ -271,6 +272,7 @@ test("startup proves zero PTYs and the native proof requires the exact round tri
 		startup,
 		roundtrip + roundtrip,
 		roundtrip.slice(0, roundtrip.indexOf("Physical startup")),
+		roundtrip.slice(0, roundtrip.indexOf("Hosted focus")),
 		roundtrip.replace("43x9", "41x9"),
 		roundtrip.replace("1.3.1-dev", "1.3.2"),
 		roundtrip.replace("exit 23", "exit 0"),
