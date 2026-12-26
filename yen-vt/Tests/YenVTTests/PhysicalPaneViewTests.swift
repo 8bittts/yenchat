@@ -1,0 +1,269 @@
+import Synchronization
+import AppKit
+import Testing
+@testable import YenVT
+
+@MainActor
+func physicalTestView(_ pane: Pane, scale: Int = 2) throws -> PaneView {
+    let size = CGSize(width: 104.25, height: 69.75)
+    let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+    let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+    return try PaneView(pane: pane, physicalData: data, points: 16, scale: scale, size: size,
+                        insets: NSEdgeInsets(top: 3, left: 2, bottom: 3, right: 2))
+}
+
+@MainActor
+struct PhysicalPaneViewTests {
+    private func event(_ view: PaneView, _ type: NSEvent.EventType, x: CGFloat, y: CGFloat) throws -> NSEvent {
+        let point = view.convert(CGPoint(x: x, y: y), to: nil)
+        return try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 1,
+                                               windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+    }
+
+    @Test func scaleAndSubcellBounds() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let view = try physicalTestView(pane)
+        let g = pane.geometry
+        #expect(g.cols == 10 && g.rows == 3)
+        #expect(g.cellWidth == 19 && g.cellHeight == 42)
+        view.setFrameSize(CGSize(width: 13, height: 27))
+        #expect(pane.geometry == g)
+        #expect(view.projection == nil)
+        #expect(candidate(view) == .zero)
+        view.setFrameSize(CGSize(width: 13.5, height: 27))
+        #expect(view.projection?.grid == pane.geometry)
+        #expect(pane.geometry.cols == 1 && pane.geometry.rows == 1)
+    }
+
+    @Test func selectionUsesFractionalCells() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let view = try physicalTestView(pane)
+        pane.writeOutput("abcde")
+        view.mouseDown(with: try event(view, .leftMouseDown, x: 2.5, y: 4))
+        view.mouseDragged(with: try event(view, .leftMouseDragged, x: 16.25, y: 4))
+        #expect(try pane.selectionText() == "a")
+        view.mouseDragged(with: try event(view, .leftMouseDragged, x: 17, y: 4))
+        #expect(try pane.selectionText() == "ab")
+    }
+
+    @Test func mouseUsesPhysicalPixels() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close() }
+        let view = try physicalTestView(pane)
+        pane.writeOutput("\u{1b}[?1002h\u{1b}[?1016h")
+        view.mouseDown(with: try event(view, .leftMouseDown, x: 12.5, y: 7.5))
+        try #require(waitUntil { (try? pane.hexScreen().hasSuffix("4d")) == true })
+        #expect(try pane.hexScreen() == hex("\u{1b}[<0;21;9M"))
+    }
+
+    private func candidate(_ view: PaneView) -> CGRect {
+        view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
+    }
+
+    @Test func completedCursorFollowsCommittedScaleOnly() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let view = try physicalTestView(pane, scale: 1)
+        let single = try #require(view.projection)
+        #expect(single.grid == pane.geometry)
+        #expect(single.drawableSize == CGSize(width: 100, height: 63))
+        pane.writeOutput("\u{1b}[2;4H")
+        let first = try pane.capture()
+        view.completed(first, projection: single, success: true)
+        #expect(candidate(view) == CGRect(x: 32, y: 24, width: 10, height: 21))
+        try view.fitPhysical(scale: 2)
+        let double = try #require(view.projection)
+        #expect(double.grid == pane.geometry)
+        #expect(double.drawableSize == CGSize(width: 190, height: 126))
+        #expect(double.layerFrame == CGRect(x: 2, y: 3, width: 95, height: 63))
+        #expect(view.lastCursor == nil)
+        view.completed(first, projection: single, success: true)
+        #expect(candidate(view) == CGRect(x: 2, y: 3, width: 9.5, height: 21))
+        pane.writeOutput("\u{1b}[2;4H")
+        let latest = try pane.capture()
+        view.completed(latest, projection: double, success: true)
+        view.completed(first, projection: single, success: true)
+        #expect(candidate(view) == CGRect(x: 30.5, y: 24, width: 9.5, height: 21))
+        try pane.resize(cellWidth: 12, cellHeight: 22)
+        view.completed(latest, projection: double, success: true)
+        #expect(candidate(view) == .zero)
+        #expect(view.lastCursor == nil)
+        view.mouseDown(with: try event(view, .leftMouseDown, x: 4, y: 5))
+        #expect(try pane.gestureClickCount() == 0)
+    }
+
+    @Test func failedScaleChangeKeepsProjection() throws {
+        var switches = PaneTestSwitches()
+        switches.resizeError = { $0.cellWidth == 19 ? EIO : nil }
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), switches: switches)
+        defer { pane.close() }
+        let view = try physicalTestView(pane, scale: 1)
+        let before = try #require(view.projection)
+        #expect(throws: VTError.host("TIOCSWINSZ failed: errno \(EIO)")) { try view.fitPhysical(scale: 2) }
+        #expect(view.projection == before)
+        #expect(pane.geometry == before.grid)
+        #expect(view.physical?.font.displayScale == 1)
+    }
+
+    @Test func liveCompletionRetriesDeferredOriginWithoutGridChange() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
+        defer { pane.close() }
+        let view = try physicalTestView(pane)
+        let old = try #require(view.projection)
+        pane.writeOutput("\u{1b}[?2026hword")
+        view.setBoundsOrigin(CGPoint(x: 1.5, y: 4))
+        #expect(view.projection == old)
+        #expect(pane.renderHoldActive)
+        pane.writeOutput("\u{1b}[?2026l")
+        let live = try pane.capture()
+        view.completed(live, projection: old, success: true)
+        #expect(view.projection?.layerFrame.origin == CGPoint(x: 3.5, y: 7))
+        #expect(pane.geometry == old.grid)
+        #expect(view.lastCursor == nil)
+        view.completed(live, projection: view.projection, success: true)
+        #expect(candidate(view).origin == CGPoint(x: 41.5, y: 7))
+    }
+
+    @Test func heldScaleChangeSurvivesFailedDrawAndRejectsEarlierRevision() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
+        defer { pane.close() }
+        let view = try physicalTestView(pane, scale: 1)
+        let original = try #require(view.projection)
+        pane.writeOutput("abc")
+        let earlier = try pane.capture()
+        pane.writeOutput("\u{1b}[?2026hdef")
+        try view.fitPhysical(scale: 2)
+        #expect(view.projection == original)
+        #expect(pane.renderHoldActive)
+        pane.writeOutput("\u{1b}[?2026l")
+        view.completed(try pane.capture(), projection: original, success: false)
+        #expect(view.projection?.scale == 2)
+        #expect(view.lastCursor == nil)
+        try view.fitPhysical(scale: 1)
+        let current = try #require(view.projection)
+        #expect(current.grid.revision > original.grid.revision)
+        view.completed(try pane.capture(), projection: current, success: true)
+        view.completed(earlier, projection: original, success: true)
+        #expect(view.lastCursor?.x == 6)
+    }
+}
+
+extension PhysicalPaneViewTests {
+    @Test func invalidInsetsCannotCreatePermanentlyUnfittedView() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let before = pane.geometry
+        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        for right in [CGFloat.nan, CGFloat.infinity] {
+            #expect(throws: VTError.self) {
+                _ = try PaneView(pane: pane, physicalData: data, points: 16, scale: 2,
+                                 size: CGSize(width: 104, height: 70),
+                                 insets: NSEdgeInsets(top: 0, left: 0, bottom: 0, right: right))
+            }
+            #expect(pane.geometry == before)
+        }
+    }
+
+    @Test func deferredFitSurvivesTransientResizeFailure() throws {
+        let fail = Mutex(true)
+        var switches = PaneTestSwitches()
+        switches.resizeError = { g in
+            guard g.cellWidth == 19 else { return nil }
+            return fail.withLock { pending in
+                defer { pending = false }
+                return pending ? EIO : nil
+            }
+        }
+        let script = #"""
+        stty raw -echo
+        printf '\033]2;ready\007'
+        while read -rk1 tag; do
+            size=$(/usr/bin/perl -e '
+                my $s = pack("S4",0,0,0,0);
+                ioctl(STDIN,\#(TIOCGWINSZ),$s) or die;
+                print join(",", unpack("S4",$s))
+            ')
+            printf '\033[16t\033[14t'
+            IFS= read -r -d t cell
+            IFS= read -r -d t area
+            printf '\033]2;%s:%s:%s:%s\007' "$tag" "$size" "${cell[5,-1]}" "${area[5,-1]}"
+        done
+        """#
+        let pane = try Fixture.pane(Fixture.command(script), holdTimeout: 60, switches: switches)
+        defer { pane.close() }
+        try #require(waitUntil { pane.title == "ready" })
+        let view = try physicalTestView(pane, scale: 1)
+        let old = try #require(view.projection)
+        var errors = [VTError]()
+        view.onError = { if let error = $0 as? VTError { errors.append(error) } }
+        func check(_ tag: String, _ expected: String, fitted: Bool = true) throws {
+            try pane.type(tag, enter: false)
+            try #require(waitUntil { pane.title.hasPrefix(tag + ":") })
+            let reply = pane.title
+            #expect(reply == tag + ":" + expected, "Child replied \(reply)")
+            if fitted { #expect(view.projection?.grid == pane.geometry) }
+        }
+
+        pane.writeOutput("\u{1b}[?2026h")
+        try view.fitPhysical(scale: 2)
+        view.setFrameSize(CGSize(width: 109, height: 70))
+        view.setBoundsOrigin(CGPoint(x: 1.5, y: 4))
+        #expect(view.projection == old)
+        try #require(pane.renderHoldActive)
+        pane.writeOutput("\u{1b}[?2026l")
+        view.completed(try pane.capture(), projection: old, success: true)
+        #expect(errors == [.host("TIOCSWINSZ failed: errno \(EIO)")])
+        #expect(view.projection == old)
+        try check("a", "3,10,100,63:21;10:63;100")
+
+        pane.writeOutput("next")
+        view.completed(try pane.capture(), projection: old, success: true)
+        try check("b", "3,11,209,126:42;19:126;209")
+        #expect(view.projection?.scale == 2)
+        #expect(candidate(view) == CGRect(x: 3.5, y: 7, width: 9.5, height: 21))
+        view.setFrameSize(CGSize(width: 13, height: 27))
+        #expect(view.projection == nil)
+        #expect(candidate(view) == .zero)
+        try check("c", "3,11,209,126:42;19:126;209", fitted: false)
+        view.setFrameSize(CGSize(width: 13.5, height: 27))
+        try check("d", "1,1,19,42:42;19:42;19")
+        #expect(errors.count == 1)
+    }
+}
+
+extension PhysicalPaneViewTests {
+    @Test func translatedOriginKeepsOddPixelGridAligned() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close() }
+        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let view = try PaneView(pane: pane, physicalData: data, points: 11, scale: 2,
+                                size: CGSize(width: 74.25, height: 46.5),
+                                insets: NSEdgeInsets(top: 0.75, left: 1.25, bottom: 2.25, right: 1.5))
+        let parent = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 250))
+        parent.addSubview(view)
+        let grid = pane.geometry
+        view.setFrameOrigin(CGPoint(x: 10.25, y: 20.75))
+        view.translateOrigin(to: CGPoint(x: -3.75, y: 6.25))
+        let fit = try #require(view.projection)
+        #expect(pane.geometry == grid && fit.grid == grid)
+        #expect(fit.drawableSize == CGSize(width: 143, height: 87))
+        #expect(view.convert(fit.layerFrame, to: parent) == CGRect(x: 11.5, y: 23, width: 71.5, height: 43.5))
+
+        pane.writeOutput("\u{1b}[2;4H")
+        view.completed(try pane.capture(), projection: fit, success: true)
+        #expect(view.convert(candidate(view), to: parent) == CGRect(x: 31, y: 37.5, width: 6.5, height: 14.5))
+
+        pane.writeOutput("\u{1b}[H\u{1b}[?1002h\u{1b}[?1016h")
+        let location = parent.convert(CGPoint(x: 31.5, y: 51.5), to: nil)
+        let click = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: location, modifierFlags: [],
+                                                    timestamp: 1, windowNumber: 0, context: nil, eventNumber: 1,
+                                                    clickCount: 1, pressure: 1))
+        view.mouseDown(with: click)
+        try #require(waitUntil { (try? pane.hexScreen().hasSuffix("4d")) == true })
+        #expect(try pane.hexScreen() == hex("\u{1b}[<0;40;30M"))
+    }
+}

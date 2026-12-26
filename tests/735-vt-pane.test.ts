@@ -55,10 +55,15 @@ test("a failed subprocess alone cannot certify the pane controls", () => {
 	const race = "◇ Test negativeControlBypassingTheQueueRaces() started.";
 	const trap =
 		"error: Process 'YenVTTests' exited with unexpected signal code 5";
+	const pass =
+		"✔ Test negativeControlBypassingTheQueueRaces() passed after 1 second.";
+	const complete = "✔ Test run with 1 test in 1 suite passed after 1 second.";
 	const report = [
 		race,
 		"WARNING: ThreadSanitizer: Swift access race (pid=42)",
 		"SUMMARY: ThreadSanitizer: Swift access race in YenVT.EffectContext.saw(Swift.String)",
+		pass,
+		complete,
 		"ThreadSanitizer: reported 1 warnings",
 	].join("\n");
 	const closing = "VT control closing registered descriptor";
@@ -86,6 +91,9 @@ test("a failed subprocess alone cannot certify the pane controls", () => {
 		report.replace("EffectContext.saw", "Other.run"),
 		report.replace("WARNING:", ""),
 		report.replace("reported 1", "reported 2"),
+		report.replace(pass, ""),
+		report.replace(complete, ""),
+		`${report}\nlibc++abi: terminating due to uncaught exception of type NSException`,
 		`${report}\n➜ Test other() skipped.`,
 	]) {
 		expect(() => verifyControl("tsan", 1, bad)).toThrow();

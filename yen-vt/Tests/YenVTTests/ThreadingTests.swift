@@ -5,6 +5,7 @@ import Darwin
 import Dispatch
 import Foundation
 import GhosttyVt
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -57,9 +58,16 @@ struct ThreadingTests {
         let pane = try Fixture.pane(Fixture.command("sleep 10"))
         defer { pane.close() }
         let effects = pane.effects
-        DispatchQueue.concurrentPerform(iterations: 2) { _ in
-            for _ in 0..<2000 { effects.saw("negative-control") }
+        // A relaxed flag staggers the writers without establishing happens-before.
+        // Overlapping Dictionary insertions can trap before TSan reports the race.
+        final class Progress: Sendable { let wrote = Atomic<Bool>(false) }
+        let progress = Progress()
+        Thread.detachNewThread {
+            effects.saw("negative-control")
+            progress.wrote.store(true, ordering: .relaxed)
         }
+        try #require(waitUntil { progress.wrote.load(ordering: .relaxed) })
+        effects.saw("negative-control")
     }
 }
 

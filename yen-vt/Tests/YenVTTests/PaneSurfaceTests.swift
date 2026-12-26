@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Metal
 import Synchronization
 import Testing
@@ -128,5 +129,200 @@ struct PaneSurfaceTests {
             for i in stride(from: 0, to: bytes.count, by: 4) { bytes.swapAt(i, i + 2) }
             return bytes
         }
+    }
+}
+
+extension PaneSurfaceTests {
+    @Test func physicalSurfacePresentsOnceScaledPixelsAndDeferredOrigin() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
+        defer { pane.close() }
+        let view = try physicalTestView(pane, scale: 1)
+        view.onError = { Issue.record("Physical presentation failed: \($0)") }
+        pane.writeOutput("Grid")
+        func layer() throws -> CAMetalLayer {
+            try #require(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer }.first)
+        }
+        for scale in [1, 2] {
+            let sink = Readback()
+            try view.showSurface(device: device, scale: scale) { layer in
+                let drawable = try MetalDrawable(device: device, layer: layer)
+                return { { source, commands in try sink.encode(drawable, source, commands) } }
+            }
+            let installed = try layer()
+            let pixels = scale == 1 ? CGSize(width: 100, height: 63) : CGSize(width: 190, height: 126)
+            #expect(installed.contentsScale == CGFloat(scale))
+            #expect(installed.drawableSize == pixels)
+            #expect(installed.frame == CGRect(x: 2, y: 3, width: scale == 1 ? 100 : 95, height: 63))
+            let deadline = ContinuousClock.now + .seconds(5)
+            while view.lastCursor == nil && ContinuousClock.now < deadline {
+                view.displayTick()
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            try #require(view.lastCursor != nil)
+            let image = try #require(sink.frames.withLock { $0.last })
+            #expect(image.count == Int(pixels.width * pixels.height) * 4)
+            #expect(Set(stride(from: 0, to: image.count, by: 4).map { image[$0] }).count > 1)
+        }
+        let previous = try layer()
+        pane.writeOutput("\u{1b}[?2026hXY")
+        view.setBoundsOrigin(CGPoint(x: 1.5, y: 4))
+        #expect(try layer() === previous)
+        pane.writeOutput("\u{1b}[?2026l")
+        pane.display.request()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while (previous.superlayer != nil || view.lastCursor?.x != 6) && ContinuousClock.now < deadline {
+            view.displayTick()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(previous.superlayer == nil)
+        #expect(try layer().frame.origin == CGPoint(x: 3.5, y: 7))
+        #expect(view.lastCursor?.x == 6)
+    }
+}
+
+extension PaneSurfaceTests {
+    enum TransitionFailure: Equatable, Sendable { case resize, destination }
+
+    @Test func physicalResizeRecoversOnNextSize() async throws {
+        try await recoverAfterFailure(.resize)
+    }
+
+    @Test func physicalDestinationRecoversOnNextSize() async throws {
+        try await recoverAfterFailure(.destination)
+    }
+
+    private func recoverAfterFailure(_ failure: TransitionFailure) async throws {
+        let failResize = Mutex(failure == .resize)
+        var switches = PaneTestSwitches()
+        switches.resizeError = { grid in
+            guard grid.cellWidth == 19 else { return nil }
+            return failResize.withLock { pending in
+                defer { pending = false }
+                return pending ? EIO : nil
+            }
+        }
+        let script = #"""
+        stty raw -echo
+        printf '\033]2;ready\007'
+        read -rk1 tag
+        size=$(/usr/bin/perl -e '
+            my $s = pack("S4",0,0,0,0);
+            ioctl(STDIN,\#(TIOCGWINSZ),$s) or die;
+            print join(",", unpack("S4",$s))
+        ')
+        printf '\033]2;%s\007\033[2;4HX' "$size"
+        exec /bin/sleep 60
+        """#
+        weak var retired: Pane?
+        do {
+            let pane = try Fixture.pane(Fixture.command(script), switches: switches)
+            retired = pane
+            defer { pane.close() }
+            try #require(waitUntil { pane.title == "ready" })
+            try await exerciseReplacement(pane, failure: failure)
+        }
+        // A surviving RenderWorker owns its pane even after the view has gone.
+        let deadline = ContinuousClock.now + .seconds(5)
+        while retired != nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(retired == nil)
+    }
+
+    private func exerciseReplacement(_ pane: Pane, failure: TransitionFailure) async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let view = try physicalTestView(pane, scale: 1)
+        view.onError = { Issue.record("Unexpected display failure: \($0)") }
+        func pressCell() throws {
+            let point = view.convert(CGPoint(x: 11, y: 8), to: nil)
+            let press = try #require(NSEvent.mouseEvent(
+                with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 1,
+                windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+            ))
+            view.mouseDown(with: press)
+        }
+        func layers() -> [CAMetalLayer] {
+            view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } ?? []
+        }
+        func presented(_ sink: Readback, column: Int, after count: Int = 0) async throws -> [UInt8] {
+            let deadline = ContinuousClock.now + .seconds(5)
+            while (view.lastCursor?.x != column || sink.frames.withLock({ $0.count <= count }))
+                && ContinuousClock.now < deadline {
+                view.displayTick()
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            try #require(view.lastCursor?.x == column)
+            return try #require(sink.frames.withLock { $0.count > count ? $0.last : nil })
+        }
+
+        let first = Readback()
+        try view.showSurface(device: device, scale: 1) { layer in
+            let output = try MetalDrawable(device: device, layer: layer)
+            return { { source, commands in try first.encode(output, source, commands) } }
+        }
+        let initial = try await presented(first, column: 0)
+        try #require(initial.count == 100 * 63 * 4)
+        let old = try #require(layers().first)
+        let before = pane.geometry
+        let next = Readback()
+        let setupError = VTError.host("Injected destination setup failure")
+        var rejected: CAMetalLayer?
+        do {
+            try view.showSurface(device: device, scale: 2) { layer in
+                if failure == .destination && rejected == nil {
+                    rejected = layer
+                    throw setupError
+                }
+                let output = try MetalDrawable(device: device, layer: layer)
+                return { { source, commands in try next.encode(output, source, commands) } }
+            }
+            Issue.record("Expected the first 2x transition to fail")
+        } catch let error as VTError {
+            let expected = failure == .resize ? VTError.host("TIOCSWINSZ failed: errno \(EIO)") : setupError
+            #expect(error == expected)
+        }
+        if failure == .resize {
+            #expect(pane.geometry == before)
+            #expect(view.projection?.grid == before)
+            #expect(view.projection?.scale == 1)
+        } else {
+            #expect(rejected != nil)
+            #expect(rejected?.superlayer == nil)
+            let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
+            #expect(rect == .zero)
+            try pressCell()
+            #expect(try pane.gestureClickCount() == 0)
+        }
+        #expect(layers().count == 1 && layers().first === old)
+
+        view.setFrameSize(CGSize(width: 109, height: 70))
+        let grid = pane.geometry
+        #expect(grid.cols == 11 && grid.rows == 3)
+        #expect(grid.cellWidth == 19 && grid.cellHeight == 42)
+        if failure == .resize { #expect(grid.revision == before.revision + 1) }
+        #expect(view.projection?.grid == grid && view.projection?.scale == 2)
+        #expect(old.superlayer == nil && rejected?.superlayer == nil)
+        try #require(layers().count == 1)
+        let current = try #require(layers().first)
+        try #require(current.contentsScale == 2 && current.drawableSize == CGSize(width: 209, height: 126))
+        let recovered = try await presented(next, column: 0)
+        #expect(recovered.count == 209 * 126 * 4)
+        let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
+        #expect(rect == CGRect(x: 2, y: 3, width: 9.5, height: 21))
+
+        let oldCount = first.frames.withLock { $0.count }
+        let count = next.frames.withLock { $0.count }
+        try pane.type("a", enter: false)
+        let updated = try await presented(next, column: 4, after: count)
+        #expect(pane.title == "3,11,209,126")
+        #expect(view.lastCursor?.y == 1)
+        #expect(updated != recovered)
+        #expect(first.frames.withLock { $0.count } == oldCount)
+        #expect(layers().count == 1 && layers().first === current)
+        try pressCell()
+        #expect(try pane.gestureClickCount() == 1)
+        view.isHidden = true
+        #expect(layers().isEmpty && current.superlayer == nil)
     }
 }
