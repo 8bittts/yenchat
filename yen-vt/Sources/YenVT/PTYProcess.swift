@@ -21,6 +21,28 @@ public struct LaunchSpec: Sendable, Equatable {
         self.workingDirectory = workingDirectory
     }
 
+    /// Check the caller's strings before identity overrides and C string conversion.
+    public func validate(term: String = IdentityEnvironment.term) throws {
+        guard !executable.isEmpty else { throw VTError.host("Missing launch executable") }
+        guard !executable.utf8.contains(0), workingDirectory?.utf8.contains(0) != true else {
+            throw VTError.host("A launch path cannot contain a null byte")
+        }
+        guard !arguments.contains(where: { $0.utf8.contains(0) }) else {
+            throw VTError.host("A launch argument cannot contain a null byte")
+        }
+        guard !term.isEmpty, !term.utf8.contains(0) else {
+            throw VTError.host("The terminal name cannot be empty or contain a null byte")
+        }
+        for (key, value) in environment {
+            guard !key.isEmpty, !key.utf8.contains(0), !key.utf8.contains(UInt8(ascii: "=")) else {
+                throw VTError.host("An environment name cannot be empty or contain = or a null byte")
+            }
+            guard !value.utf8.contains(0) else {
+                throw VTError.host("An environment value cannot contain a null byte")
+            }
+        }
+    }
+
     /// The identity variables every pane child gets, on top of `environment`.
     func resolvedEnvironment(term: String) -> [String] {
         var env = environment
@@ -124,18 +146,27 @@ final class PTYProcess: @unchecked Sendable {
     /// Start the child. Nothing reaches the parser until `startReading()`. `onOutput`
     /// consumes the bytes in order before the end notification. `onExit` runs once with the wait status.
     init(spec: LaunchSpec, geometry: Geometry, label: String, term: String = IdentityEnvironment.term,
+         duplicate: (String) -> UnsafeMutablePointer<CChar>? = { strdup($0) },
          onOutput: @escaping @Sendable (UnsafeRawBufferPointer) -> Void,
          onEnd: @escaping @Sendable () -> Void,
          onExit: @escaping @Sendable (ProcessExit) -> Void) throws {
+        try spec.validate(term: term)
         readQueue = DispatchQueue(label: "yen-vt.pty.read.\(label)")
         writeQueue = DispatchQueue(label: "yen-vt.pty.write.\(label)")
-        var cArgs = ([spec.executable.split(separator: "/").last.map(String.init) ?? spec.executable]
-            + spec.arguments).map { strdup($0) } + [nil]
-        var cEnv = spec.resolvedEnvironment(term: term).map { strdup($0) } + [nil]
+        // An initial combining mark in the filename can join the preceding slash.
+        let name = spec.executable.utf8.split(separator: UInt8(ascii: "/")).last
+        let argv0 = name.map { String(decoding: $0, as: UTF8.self) } ?? spec.executable
+        var cArgs = ([argv0] + spec.arguments).map(duplicate)
+        var cEnv = spec.resolvedEnvironment(term: term).map(duplicate)
         defer {
             cArgs.forEach { free($0) }
             cEnv.forEach { free($0) }
         }
+        guard !cArgs.contains(nil), !cEnv.contains(nil) else {
+            throw VTError.host("Cannot allocate the PTY arguments or environment")
+        }
+        cArgs.append(nil)
+        cEnv.append(nil)
         // A fast child can exit and lose its buffered output before the
         // master has a reader. Start it only after dispatch registers the fd.
         var ready: [Int32] = [-1, -1]
@@ -325,13 +356,14 @@ final class PTYProcess: @unchecked Sendable {
 
     // MARK: Size, signals, exit
 
-    func resize(_ g: Geometry) throws {
-        guard !isClosed else { return }
-        let code = descriptor.use { fd -> Int32 in
+    func resize(_ g: Geometry, injectedError: Int32? = nil) throws {
+        guard !isClosed else { throw VTError.host("Cannot resize a closed PTY") }
+        let code = injectedError ?? descriptor.use { fd -> Int32 in
             yen_vt_pty_resize(fd, g.cols, g.rows, UInt16(clamping: g.widthPixels),
                               UInt16(clamping: g.heightPixels)) == 0 ? 0 : errno
         }
-        if let code, code != 0 { throw VTError.host("TIOCSWINSZ failed: errno \(code)") }
+        guard let code else { throw VTError.host("Cannot resize a closed PTY") }
+        if code != 0 { throw VTError.host("TIOCSWINSZ failed: errno \(code)") }
     }
 
     /// Signal the child this pane started, and nothing else.

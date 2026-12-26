@@ -234,11 +234,24 @@ Use the same terminal name for the child’s `TERM` and the `XTGETTCAP TN` reply
 Pass the bundle's `Resources/yen` directory and host version to [withTerminalEnvironment](../yen-vt/Sources/YenVT/LaunchEnvironment.swift).
 It sets `YEN_RESOURCES_DIR`, points `TERMINFO` to the sibling directory for [the bundled entry](04-security.md#terminal-identity) and removes inherited `VTE_VERSION`.
 Without resources the helper selects `xterm-256color` for both answers and leaves explicit paths alone.
+The [configuration reader](../yen-vt/Sources/YenVT/ConfigurationFile.swift) takes one UTF-8 string and a source label.
+It opens no files and retains unknown keys, repeats and source lines in order.
+The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
+A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
+The first overlong line stops the reader with a diagnostic.
+The [font feature list](../yen-vt/Sources/YenVT/FontFeatureSetting.swift) keeps repeated tags in order and clears configured features on an empty assignment.
+The shaper’s defaults stay separate from that list.
 The [Option key setting](../yen-vt/Sources/YenVT/OptionAsAltSetting.swift) accepts one decoded value at a time.
 An empty value resets the override and an invalid assignment preserves the previous value.
 The default maps both Option keys to Alt for US and US International layouts only.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
+Use [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift) with the resolved account and its hushlogin setting.
+Pass trusted shell syntax as a shell command and literal arguments as a direct command.
+With an account, both use `login -flp` to keep the selected directory.
+Only the shell form uses Bash to supply a login shell.
+Without an account the shell form uses `/bin/sh -c` and the direct form uses the resolved executable path.
+The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane creates a controlling terminal with `forkpty`.
 The child waits for the master reader to register before starting the requested executable.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
@@ -247,6 +260,9 @@ The reader buffers up to 64 KiB while the terminal parser catches up.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
 A separate queue watches child exit because a busy parser can delay output delivery.
+The terminal queue serializes grid changes with PTY resizes.
+Resize the PTY first because reversing terminal reflow cannot restore discarded text.
+If the terminal rejects a size, restore the previous PTY size and report the failure.
 The first successful wait reports the exit status exactly once, including during teardown.
 Wait for both exit and end of output before reading the final screen.
 It uses `POSIX_SPAWN_SETEXEC` to replace that child in place and `POSIX_SPAWN_CLOEXEC_DEFAULT` to pass only standard input, output and error.

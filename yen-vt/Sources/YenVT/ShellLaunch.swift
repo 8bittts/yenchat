@@ -1,0 +1,45 @@
+extension LaunchSpec {
+    public enum LocalCommand: Sendable {
+        /// The host resolves the trusted command or default shell. A missing shell falls back to sh.
+        case shell(String?)
+        /// The host resolves the executable path. Arguments stay literal, even under login.
+        case direct(executable: String, arguments: [String])
+    }
+
+    /// Supply the local account and its hushlogin decision, or nil if account lookup failed.
+    public static func local(command: LocalCommand, loginName: String?, hushLogin: Bool,
+                             environment: [String: String], workingDirectory: String?) throws -> Self {
+        let program: String
+        let arguments: [String]
+        switch command {
+        case .shell(let value):
+            let shell = value ?? "sh"
+            guard shell.contains(where: { !$0.isWhitespace }) else {
+                throw VTError.host("A shell command must contain text")
+            }
+            if loginName == nil {
+                program = "/bin/sh"
+                arguments = ["-c", shell]
+            } else {
+                // Bash exec -l supplies the login argv[0] without a parent shell.
+                program = "/bin/bash"
+                arguments = ["--noprofile", "--norc", "-c", "exec -l " + shell]
+            }
+        case .direct(let executable, let argv):
+            program = executable
+            arguments = argv
+        }
+        var spec = Self(executable: program, arguments: arguments, environment: environment,
+                        workingDirectory: workingDirectory)
+        try spec.validate()
+        if let workingDirectory { spec.environment["PWD"] = workingDirectory }
+        guard let loginName else { return spec }
+        guard !loginName.isEmpty, loginName.utf8.first != UInt8(ascii: "-"), !loginName.utf8.contains(0) else {
+            throw VTError.host("Invalid local login name")
+        }
+        // login -l preserves the requested directory.
+        spec.executable = "/usr/bin/login"
+        spec.arguments = (hushLogin ? ["-q"] : []) + ["-flp", loginName, program] + arguments
+        return spec
+    }
+}

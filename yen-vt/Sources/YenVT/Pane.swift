@@ -63,6 +63,8 @@ public struct PaneConfiguration: Sendable {
 /// Switches for the negative controls. They are internal, so only the
 /// package's own tests can turn a rule off.
 struct PaneTestSwitches: Sendable {
+    var resizeTerminal: @Sendable (TerminalCore, Geometry) throws -> Void = { try $0.resize($1) }
+    var resizeError: (@Sendable (Geometry) -> Int32?)?
     var registerRenderHold = true
     var reapplyOptionAsAlt = true
     /// Records where render-state and search calls run.
@@ -281,16 +283,25 @@ public final class Pane: @unchecked Sendable {
     public var geometry: Geometry { core.perform { _ in core.geometry } }
 
     public func resize(cols: UInt16, rows: UInt16) throws {
-        let g = try core.perform { _ -> Geometry in
-            var g = core.geometry
+        guard cols > 0, rows > 0 else {
+            throw VTError.result(call: "terminal_resize", code: GHOSTTY_INVALID_VALUE.rawValue)
+        }
+        try core.perform { _ in
+            let previous = core.geometry
+            var g = previous
             g.cols = cols
             g.rows = rows
-            try core.resize(g)
+            // Reversing terminal reflow cannot restore lost cells or a render hold.
+            try process.resize(g, injectedError: switches.resizeError?(g))
+            do {
+                try switches.resizeTerminal(core, g)
+            } catch {
+                try process.resize(previous)
+                throw error
+            }
             effects.geometry = g
-            return g
         }
         display.request()
-        try process.resize(g)
     }
 
     // MARK: Terminal state (events.terminal)
