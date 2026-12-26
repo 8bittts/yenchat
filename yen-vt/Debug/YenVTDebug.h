@@ -27,6 +27,13 @@ NS_SWIFT_UI_ACTOR
 - (void)closePane;
 @end
 
+NS_SWIFT_UI_ACTOR
+@protocol YENVTDebugPaneV2 <YENVTDebugPaneV1>
+// Register before mounting the view. The handler must not retain the pane.
+- (void)manageFocusOnError:(void (^)(void))report NS_SWIFT_NAME(manageFocus(onError:));
+- (void)updateFocus:(BOOL)active;
+@end
+
 typedef struct {
     double widthPoints, heightPoints;
     double topPoints, leftPoints, bottomPoints, rightPoints;
@@ -41,7 +48,7 @@ typedef struct {
 // Set needsLayout to 1 only for an otherwise valid request awaiting room for a whole cell.
 // That result returns nil without spawning. Set needsLayout to 0 in every other case.
 NS_SWIFT_UI_ACTOR
-id<YENVTDebugPaneV1> _Nullable yen_vt_make_pane_v2(
+id<YENVTDebugPaneV2> _Nullable yen_vt_make_pane_v2(
     NSString *executable, NSArray<NSString *> *arguments, NSDictionary<NSString *, NSString *> *environment,
     NSString *workingDirectory, NSString *resourcesDirectory, NSString *appVersion,
     const YENVTPhysicalLaunchV2 * _Nullable physical, uint8_t * _Nonnull needsLayout) NS_RETURNS_RETAINED;

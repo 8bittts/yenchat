@@ -7,6 +7,16 @@ public final class PaneView: NSView {
     /// Errors from forwarded events, for the host to surface.
     public var onError: ((Error) -> Void)?
     private var pressedButtons = 0
+    private var hostActive: Bool?
+    private var firstResponder = false
+    private var inputInvalidated = false
+    // Releases may cross focus changes. Repeats belong to the original focus interval.
+    private var focusGeneration: UInt64 = 0
+    private var sentKeys: [UInt16: UInt64] = [:]
+    private var acceptsKeyboard: Bool {
+        !inputInvalidated && (hostActive == nil || (hostActive == true && firstResponder))
+    }
+    private var sentLeftPress = false
     private let output: MetalPaneOutput
     private var surface: PaneSurface?
     private let pipelines = MetalDrawable.Pipelines()
@@ -15,7 +25,10 @@ public final class PaneView: NSView {
     var markedText: String?
     var markedSelection = NSRange(location: NSNotFound, length: 0)
     /// Text the input context committed during the current keyDown.
-    var keyTextAccumulator: [String]?
+    private var interpretation: (generation: UInt64, commits: [String])?
+    private var acceptsIME: Bool {
+        acceptsKeyboard && (interpretation == nil || interpretation?.generation == focusGeneration)
+    }
     /// The cursor cell of the last refresh, for the candidate window.
     var lastCursor: (x: Int, y: Int)?
 
@@ -55,7 +68,7 @@ public final class PaneView: NSView {
     @available(*, unavailable)
     public required init?(coder: NSCoder) { nil }
 
-    public override var acceptsFirstResponder: Bool { true }
+    public override var acceptsFirstResponder: Bool { !inputInvalidated }
     public override var isFlipped: Bool { true }
 
     /// The offscreen reference and input method tests use the bitmap drawer.
@@ -85,24 +98,50 @@ public final class PaneView: NSView {
     /// which the encoder turns into no bytes. With no input context (no
     /// window) the key goes straight to the encoder.
     public override func keyDown(with event: NSEvent) {
+        routeKey(event) { _ = inputContext?.handleEvent(event) }
+    }
+
+    func routeKey(_ event: NSEvent, interpret: () -> Void) {
+        guard acceptsKeyboard else { return }
+        let generation = focusGeneration
+        if hostActive != nil {
+            if event.isARepeat {
+                guard sentKeys[event.keyCode] == generation else { return }
+            } else {
+                // A peer may have received the previous release for this key.
+                sentKeys[event.keyCode] = nil
+            }
+        }
         let wasComposing = hasMarkedText()
-        keyTextAccumulator = []
-        defer { keyTextAccumulator = nil }
-        _ = inputContext?.handleEvent(event)
-        let committed = keyTextAccumulator ?? []
+        let previous = interpretation
+        interpretation = (generation, [])
+        defer { interpretation = previous }
+        interpret()
+        guard acceptsKeyboard, generation == focusGeneration else { return }
+        let committed = interpretation?.commits ?? []
         var key = KeyMap.input(event)
+        func send() {
+            forward {
+                let bytes = try pane.send(key: key)
+                if hostActive != nil && !bytes.isEmpty { sentKeys[event.keyCode] = generation }
+            }
+        }
         if !committed.isEmpty {
             for text in committed {
+                guard generation == focusGeneration else { return }
                 key.text = text
-                forward { try pane.send(key: key) }
+                send()
             }
             return
         }
         key.composing = wasComposing || hasMarkedText()
-        forward { try pane.send(key: key) }
+        send()
     }
 
-    public override func keyUp(with event: NSEvent) { forward { try pane.send(key: KeyMap.input(event)) } }
+    public override func keyUp(with event: NSEvent) {
+        guard !inputInvalidated, hostActive == nil || sentKeys.removeValue(forKey: event.keyCode) != nil else { return }
+        forward { try pane.send(key: KeyMap.input(event)) }
+    }
 
     // MARK: Mouse: reported to the program when it asked, else a selection
 
@@ -122,8 +161,15 @@ public final class PaneView: NSView {
     }
 
     private func pointer(_ event: NSEvent, _ action: MouseInput.Action, button: UInt32) {
-        if action == .release { pressedButtons = max(0, pressedButtons - 1) }
+        guard !inputInvalidated else { return }
         let projection = inputProjection
+        if button == 1, hostActive != nil {
+            // A press that activated this split cannot start a drag or end a click in the child.
+            if action == .press { sentLeftPress = pane.isFocused && (physical == nil || projection != nil) }
+            guard sentLeftPress else { return }
+            if action == .release { sentLeftPress = false }
+        }
+        if action == .release { pressedButtons = max(0, pressedButtons - 1) }
         guard physical == nil || projection != nil else { return }
         let p = convert(event.locationInWindow, from: nil)
         if action == .press { pressedButtons += 1 }
@@ -152,13 +198,60 @@ public final class PaneView: NSView {
 
     // MARK: Focus
 
+    func manageFocus(_ report: @escaping () -> Void) {
+        guard !inputInvalidated, hostActive == nil else { return }
+        onError = { _ in report() }
+        hostActive = false
+        updateFocus(false)
+    }
+
+    func updateFocus(_ active: Bool) {
+        guard !inputInvalidated, hostActive != nil else { return }
+        hostActive = active
+        let desired = active && firstResponder
+        guard desired != pane.isFocused else { return }
+        forward { try pane.focus(desired) }
+        if !desired { endInputInterval() }
+    }
+
+    private func endInputInterval() {
+        focusGeneration &+= 1
+        guard hasMarkedText() else { return }
+        clearMarkedText()
+        inputContext?.discardMarkedText()
+    }
+
+    private func detachInput() {
+        firstResponder = false
+        sentKeys.removeAll()
+        sentLeftPress = false
+        pressedButtons = 0
+        if pane.isFocused { forward { try pane.focus(false) } }
+        endInputInterval()
+    }
+
+    func invalidateInput() {
+        guard !inputInvalidated else { return }
+        inputInvalidated = true
+        onError = nil
+        detachInput()
+    }
+
+    private func responderChanged(_ gained: Bool) {
+        guard !inputInvalidated else { return }
+        firstResponder = gained
+        if let hostActive { updateFocus(hostActive) }
+        else { forward { try pane.focus(gained) } }
+    }
+
     public override func becomeFirstResponder() -> Bool {
-        forward { try pane.focus(true) }
+        guard !inputInvalidated else { return false }
+        responderChanged(true)
         return true
     }
 
     public override func resignFirstResponder() -> Bool {
-        forward { try pane.focus(false) }
+        responderChanged(false)
         return true
     }
 
@@ -254,6 +347,9 @@ public final class PaneView: NSView {
     }
 
     public override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if hostActive != nil, !inputInvalidated, newWindow == nil || window != nil {
+            detachInput()
+        }
         NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: window)
         display = nil
         hideSurface()
@@ -414,23 +510,26 @@ public final class PaneView: NSView {
 // text on its own.
 extension PaneView: @preconcurrency NSTextInputClient {
     public func insertText(_ string: Any, replacementRange: NSRange) {
+        guard acceptsIME else { return }
         let text = plainText(string)
         clearMarkedText()
         guard !text.isEmpty else { return }
-        if keyTextAccumulator != nil {
-            keyTextAccumulator?.append(text)
+        if interpretation != nil {
+            interpretation?.commits.append(text)
             return
         }
         forward { try pane.send(key: KeyInput(key: GHOSTTY_KEY_UNIDENTIFIED, text: text)) }
     }
 
     public func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        guard acceptsIME else { return }
         let text = plainText(string)
         markedText = text.isEmpty ? nil : text
         markedSelection = selectedRange
     }
 
     public func unmarkText() {
+        guard acceptsIME else { return }
         clearMarkedText()
     }
 

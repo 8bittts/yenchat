@@ -90,10 +90,13 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   - [ ] Route a developer split to the direct pane through the Swift interface.
     Require both Debug symbols in the app when it starts using the [pane factory](16-rebuild.md#check-the-vt-pane).
     Keep normal panes on the engine and verify Debug startup opens no extra shell.
-    Pass the physical font, scale, insets and final split bounds to the [Debug factory](16-rebuild.md#check-the-vt-pane).
+    Connect the split to the [Debug factory](16-rebuild.md#check-the-vt-pane) with its physical font, scale, insets and final bounds.
+    Forward window activation and split selection to the managed view and check that a closed view cannot reclaim focus.
     Wait for an attached window, current leaf ownership and room for a whole cell.
     Cancel a pending launch on close or quit and prevent a second launch after resize or Undo.
     Verify the shell sees the fitted grid on its first read without an intermediate default size.
+    Check that focus follows the selected pane across clicks, sheets and window changes.
+    Verify that held keys, releases and input method text reach only the intended pane.
     Check quit and restart while Undo still holds a running direct pane.
     Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
   - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.

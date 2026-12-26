@@ -205,7 +205,8 @@ export function verifyVTOutput(
 			"PTY input, PONG 27 91, exit 23, close and ownership passed\n" +
 			"Live child release and reaping passed\n" +
 			"Natural, late, implicit and forced close callbacks passed\n" +
-			"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n",
+			"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n" +
+			"Hosted focus transitions and teardown passed\n",
 		"Incomplete VT pane round trip",
 	);
 }

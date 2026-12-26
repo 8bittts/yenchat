@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import YenVTDebug
 import YENKit
@@ -105,11 +106,44 @@ private final class Receipt {
 
 @MainActor
 private func pointPane(_ executable: String, _ arguments: [String], _ environment: [String: String],
-                       _ cwd: String, _ resources: String, _ version: String) -> (any YENVTDebugPaneV1)? {
+                       _ cwd: String, _ resources: String, _ version: String) -> (any YENVTDebugPaneV2)? {
     var needsLayout: UInt8 = .max
     let pane = yen_vt_make_pane_v2(executable, arguments, environment, cwd, resources, version, nil, &needsLayout)
     requireCheck(needsLayout == 0, "point layout flag")
     return pane
+}
+
+@MainActor
+private func focusRoundTrip(_ cwd: String, _ version: String) async {
+    let script = #"""
+    /bin/stty raw -echo || exit 51
+    printf '\033[?1004hREADY!'
+    events=$(/bin/dd bs=1 count=16 2>/dev/null)
+    [ "$events" = "$(printf '\033[O\033[I\033[O\033[I\033[O!')" ] || exit 52
+    exit 23
+    """#
+    guard let pane = pointPane("/bin/sh", ["-c", script], [:], cwd, cwd, version),
+          let view = pane.view else { requireCheck(false, "managed pane"); return }
+    let receipt = Receipt()
+    receipt.watch(pane)
+    defer { pane.closePane() }
+    await waitFor("focus reporting") { pane.screenText?.contains("READY!") == true }
+    pane.manageFocus { requireCheck(false, "managed focus event") }
+    pane.updateFocus(true)
+    requireCheck(view.becomeFirstResponder(), "initial responder")
+    pane.updateFocus(true)
+    pane.updateFocus(false)
+    requireCheck(view.resignFirstResponder() && view.becomeFirstResponder(), "inactive responder")
+    pane.updateFocus(true)
+    requireCheck(view.resignFirstResponder(), "active responder")
+    pane.updateFocus(false)
+    requireCheck(pane.pasteText(String(repeating: "!", count: 16)), "focus sentinel")
+    await waitFor("focus completion") { receipt.count == 1 }
+    requireCheck(receipt.code == 23 && pane.exitCode?.intValue == 23 && pane.exitSignal == nil, "focus bytes")
+    pane.closePane()
+    requireCheck(!view.becomeFirstResponder(), "closed view cannot reclaim focus")
+    await waitFor("focus teardown") { masters().isEmpty && noChildren() && pipes() == initialPipes }
+    print("Hosted focus transitions and teardown passed")
 }
 
 @MainActor
@@ -256,9 +290,23 @@ private func roundTrip() async {
         forced.watch(pane)
         await waitFor("armed") { pane.screenText?.contains("ARMED") == true }
         requireCheck(!pane.processExited && view != nil && masters().count == 1, "armed live")
+        guard let retained = pane.view, let client = retained as? NSTextInputClient else {
+            pane.closePane()
+            requireCheck(false, "text client")
+            return
+        }
+        pane.manageFocus { requireCheck(false, "forced input") }
+        pane.updateFocus(true)
+        requireCheck(retained.becomeFirstResponder(), "armed responder")
+        let range = NSRange(location: NSNotFound, length: 0)
+        client.setMarkedText("ka", selectedRange: range, replacementRange: range)
+        requireCheck(client.hasMarkedText(), "active preedit")
         pane.closePane()
         pane.closePane()
         requireCheck(pane.view == nil && !pane.pasteText("late"), "forced detach")
+        requireCheck(!retained.becomeFirstResponder() && !client.hasMarkedText(), "closed responder")
+        client.setMarkedText("stale", selectedRange: range, replacementRange: range)
+        requireCheck(!client.hasMarkedText(), "closed preedit")
         var responsive = false
         DispatchQueue.main.async { responsive = !pane.processExited }
         await waitFor("main queue during close") { responsive || pane.processExited }
@@ -270,6 +318,7 @@ private func roundTrip() async {
     requireCheck([natural, late, implicit, forced].allSatisfy { $0.count == 1 }, "close counts")
     print("Natural, late, implicit and forced close callbacks passed")
     await physicalRoundTrip(cwd, version)
+    await focusRoundTrip(cwd, version)
 }
 
 requireCheck(noChildren() && masters().isEmpty && pipes() == initialPipes, "startup baseline")

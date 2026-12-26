@@ -24,7 +24,7 @@ private final class CloseNotice {
 }
 
 @MainActor
-private final class DebugPane: NSObject, YENVTDebugPaneV1 {
+private final class DebugPane: NSObject, YENVTDebugPaneV2 {
     private let session: PaneLifetime
     private let notice = CloseNotice()
     private let pane: Pane
@@ -59,6 +59,14 @@ private final class DebugPane: NSObject, YENVTDebugPaneV1 {
         notice.observe(handler)
     }
 
+    func manageFocus(onError report: @escaping () -> Void) {
+        content?.manageFocus(report)
+    }
+
+    func updateFocus(_ active: Bool) {
+        content?.updateFocus(active)
+    }
+
     func pasteText(_ text: String) -> Bool {
         guard content != nil, !processExited, !text.isEmpty, !text.utf8.contains(0) else { return false }
         return (try? pane.paste(text)) == .pasted
@@ -83,6 +91,7 @@ private final class DebugPane: NSObject, YENVTDebugPaneV1 {
     func closePane() {
         guard let content else { return }
         self.content = nil
+        content.invalidateInput()
         content.removeFromSuperview()
         session.requestClose()
     }

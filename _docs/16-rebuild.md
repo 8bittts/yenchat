@@ -354,11 +354,19 @@ The two static archives define the same sanitizer handlers.
 Keep VT in a separate dynamic library with an explicit export list.
 The [Debug library](../yen-vt/Debug/YenVTDebug.h) exports only `yen_vt_probe` and `yen_vt_make_pane_v2`.
 Both must be strong code symbols.
-The pane object still uses the `YENVTDebugPaneV1` protocol.
+The pane object implements `YENVTDebugPaneV2`, which adds host focus control to `YENVTDebugPaneV1`.
+A host that calls `manageFocus` before mounting must forward active pane changes through `updateFocus`.
+A managed view accepts key presses, marked text and text commits only while active and first responder.
+A repeat needs a matching press in the same focus interval.
+A release can follow its press across focus changes only once.
+Focus loss clears marked text and discards pending commits from the earlier input context.
+Closing a pane stops input before the view detaches.
+The unmanaged host keeps its existing responder behavior.
 The [test host](../yen-vt/Debug/Host.swift) binds both symbols and reads the YENKit version.
 At startup it checks carriage return, overwrite and readback on an 80 by 24 VT terminal without opening a PTY or starting a child.
 Use `link` for the startup check alone.
-Before either native suite, the host also opens an isolated test pane and checks paste, resize, final output and teardown.
+Before either native suite, the host opens isolated test panes and checks paste, resize, reported focus transitions, final output and teardown.
+It keeps a reference to a closed view and checks that the view rejects focus and marked text.
 The factory takes an absolute executable path, literal arguments, an explicit environment, a working directory, the resource directory and the app version.
 The physical request adds the leaf size and four insets in points, a backing scale of 1 or 2, a font size and borrowed font bytes.
 The library copies the bytes and uses one fit for the initial PTY and view.
