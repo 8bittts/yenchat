@@ -110,37 +110,55 @@ test("pane acceptance needs different modes with identical inputs and compiled f
 	}
 });
 
+const ptySource = join(import.meta.dir, "../yen-vt/Sources/YenVTPTY");
+
+function checkChild(...files: string[]) {
+	const dir = mkdtempSync(join(tmpdir(), "yen-pty-"));
+	try {
+		const program = join(dir, "probe");
+		const build = spawnSync(
+			"/usr/bin/clang",
+			[
+				"-Wall",
+				"-Wextra",
+				"-Werror",
+				"-I",
+				join(ptySource, "include"),
+				...files,
+				"-o",
+				program,
+			],
+			{ encoding: "utf8" },
+		);
+		expect(build.status, build.stderr).toBe(0);
+		const result = spawnSync(program, [], {
+			encoding: "utf8",
+			timeout: 10000,
+		});
+		expect(result.status, result.stdout + result.stderr).toBe(0);
+		return result.stdout;
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
 test.skipIf(process.platform !== "darwin")(
 	"PTY child keeps its terminal and inherits no files after a limit change",
 	() => {
-		const dir = mkdtempSync(join(tmpdir(), "yen-pty-"));
-		try {
-			const program = join(dir, "probe");
-			const source = join(import.meta.dir, "../yen-vt/Sources/YenVTPTY");
-			const build = spawnSync(
-				"/usr/bin/clang",
-				[
-					"-Wall",
-					"-Wextra",
-					"-Werror",
-					"-I",
-					join(source, "include"),
-					join(source, "yen_vt_pty.c"),
-					join(import.meta.dir, "735-vt-pty.c"),
-					"-o",
-					program,
-				],
-				{ encoding: "utf8" },
-			);
-			expect(build.status, build.stderr).toBe(0);
-			const result = spawnSync(program, [], {
-				encoding: "utf8",
-				timeout: 10000,
-			});
-			expect(result.status, result.stdout + result.stderr).toBe(0);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+		const result = checkChild(
+			join(ptySource, "yen_vt_pty.c"),
+			join(import.meta.dir, "735-vt-pty.c"),
+		);
+		expect(result).toContain("PTY child status 0");
+	},
+	30000,
+);
+
+test.skipIf(process.platform !== "darwin")(
+	"PTY setup failure closes the master and reaps the waiting child",
+	() => {
+		const result = checkChild(join(import.meta.dir, "735-vt-pty-failure.c"));
+		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(3);
 	},
 	30000,
 );

@@ -20,6 +20,9 @@ struct DescriptorTests {
         let marker = "YEN_VT_DESCRIPTOR_CHILD"
         let receipt = "Verified sanitized PTY descriptors"
         if ProcessInfo.processInfo.environment[marker] == "1" {
+            // A lock cycle in the fork handlers prevents even the Swift deadline from running.
+            alarm(120)
+            defer { alarm(0) }
             try checkDescriptors()
             print(receipt)
             return
@@ -59,6 +62,21 @@ struct DescriptorTests {
             }
             try #require(current == baseline)
         }
+        try registrationReleasesPipeWhileShellLives(baseline)
+    }
+
+    private static func registrationReleasesPipeWhileShellLives(_ baseline: Set<Int32>) throws {
+        let pane = try Fixture.pane(Fixture.command("printf connected; read -r line; exit 23"))
+        defer { pane.close(grace: 0) }
+        try #require(try waitUntil { try pane.screenText().contains("connected") })
+        let held = try descriptors()
+        try #require(held.isSuperset(of: baseline))
+        try #require(held.subtracting(baseline).count == 1)
+        try #require(pane.exitStatus == nil)
+        try pane.type("", enter: true)
+        try #require(waitUntil { pane.exitStatus?.code == 23 })
+        pane.close()
+        try #require(try waitUntil { try descriptors() == baseline })
     }
 
     private static func descriptors() throws -> Set<Int32> {
