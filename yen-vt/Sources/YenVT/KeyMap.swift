@@ -61,17 +61,33 @@ public enum KeyMap {
         return m
     }
 
+    private static func printable(_ characters: String?) -> String {
+        guard let characters, characters.unicodeScalars.allSatisfy({
+            $0.value >= 0x20 && $0.value != 0x7F && !(0xF700...0xF8FF).contains($0.value)
+        }) else { return "" }
+        return characters
+    }
+
     /// The key event AppKit delivered, as the encoder needs it.
     @MainActor
     public static func input(_ event: NSEvent) -> KeyInput {
         let mods = mods(event.modifierFlags)
-        let unshifted = event.charactersIgnoringModifiers.flatMap { $0.lowercased().unicodeScalars.first?.value } ?? 0
-        let text = event.type == .keyDown ? (event.characters ?? "") : ""
-        // Text that is only a control character comes from the encoder, not AppKit.
-        let printable = text.unicodeScalars.allSatisfy { $0.value >= 0x20 && !(0xF700...0xF8FF).contains($0.value) }
+        // charactersIgnoringModifiers retains Shift, including shifted punctuation.
+        let base = printable(event.characters(byApplyingModifiers: []))
+        var text = event.type == .keyDown ? (event.characters ?? "") : ""
+        if event.modifierFlags.contains(.control), text.unicodeScalars.count == 1,
+           let scalar = text.unicodeScalars.first, scalar.value < 0x20 || scalar.value == 0x7F {
+            if scalar.value == 0x7F, event.charactersIgnoringModifiers == "?" {
+                text = "?"
+            } else {
+                text = event.characters(byApplyingModifiers: event.modifierFlags.subtracting(.control)) ?? ""
+            }
+        }
         let action: KeyInput.Action = event.type == .keyUp ? .release : (event.isARepeat ? .repeatPress : .press)
+        let translated = printable(text)
+        let consumesShift = action == .release ? !base.isEmpty : !translated.isEmpty
         return KeyInput(key: key(forKeyCode: event.keyCode), action: action, mods: mods,
-                        consumedMods: printable && !text.isEmpty ? mods & UInt16(GHOSTTY_MODS_SHIFT) : 0,
-                        text: printable ? text : "", unshifted: unshifted)
+                        consumedMods: consumesShift ? mods & UInt16(GHOSTTY_MODS_SHIFT) : 0,
+                        text: translated, unshifted: base.unicodeScalars.first?.value ?? 0)
     }
 }

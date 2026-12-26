@@ -49,8 +49,8 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **On resume.** Verify the phase 2 process and render changes on the Mac first. Keep the engine as the default.
-2. **Phases 1 to 9.** The remaining phase 1 display check can run alongside phase 2. Review phase 2 measurements before starting phase 3. After the phase 3 decision, phases 4 and 6 can overlap. Phase 5 needs the key binding work from phase 4.
+1. **Phase 2.** Connect the worker and presenter to the pane view. Keep the engine as the default. The remaining phase 1 display check can run alongside this work.
+2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and the operator's decision after phase 3.
 3. **The release.** Every item marked `signed`, then the operator's sitting, then ship on the operator's word.
 
 On hold until phase 9 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the final speed measurement and the screenshots.
@@ -85,12 +85,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   One check is left, in the signed verify copy: a pane moved between 2 displays.
   Moving a pane between connected displays and unplugging a display are separate checks.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Verify the child exit and output fixes under load in both native modes with their controls.
-    Check short launches, delayed parser startup, blocked output and cancellation during another launch.
-    Require one exit event, complete output and no descriptor leaks without relaxing timeouts.
+  - [ ] Check for leaked descriptors during concurrent launches and cancel a pane while another launch is in progress.
     Investigate any recurrence of `forkpty` returning `ENXIO`.
-  - [ ] Verify burst pacing, release of synchronized output and redraws from idle on the same revision.
-    Check the first capture, the clean tick and changes to scrolling, search, focus, cursor blink and color scheme.
+    Measure the cost of copying and dispatching small PTY reads under load.
   - [ ] Connect the worker and presenter to the pane view and compare its Metal output with a full redraw at both display scales.
   - [ ] Route a developer split to the direct pane through the Swift interface.
     Keep normal panes on the engine and verify Debug startup opens no extra shell.
@@ -103,13 +100,13 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
-- [ ] `operator` **Read the numbers of phase 2** before phase 3 starts.
+- [ ] `operator` **Review the phase 2 measurements** before deciding whether to continue after phase 3.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
   Read the font keys from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
   Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
-- [ ] `operator` **Decide after phase 3 whether to continue through phases 4 to 9 and release or keep the current engine.**
+- [ ] `operator` **Decide after phase 3 whether to finish the direct backend through phase 9 or keep the current engine.**
   Keeping the engine requires revising the release decision and ship criteria.
   In that case, fix the working directory leak in the engine's `newSurfaceOptions` and repeat the split, tab and window leak checks.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.

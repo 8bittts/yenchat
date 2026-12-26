@@ -170,6 +170,11 @@ Use the same display, font, dimensions, refresh rate and release settings on a q
 Record host load and core count, alternate at least five runs per side and compare the ranges of run means.
 First compare zero delay with one added frame on the same app.
 Overlapping ranges or a control that fails to measure slower leave the result inconclusive.
+Use `bun scripts/rebuild/134-key-screen-control.ts < session.json` to compare the alternating runs.
+Supply the fixed refresh rate `hz`, logical core count `cores`, host load `load` and a `runs` array in capture order.
+Start with zero delay and include each pair of process exit codes as `targetExit` and `observerExit` alongside the unmodified screen JSON as `receipt`.
+Exit 0 means the delayed range lies above the baseline, 1 means inconclusive and 2 means invalid evidence.
+The reported shift in frames measures sensitivity to the delay.
 Keep the earlier changed-frame measurements separate.
 
 ## zmx Daemon Shutdown

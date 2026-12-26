@@ -10,6 +10,13 @@ final class PaneDisplay: Sendable {
         worker.request()
     }
 
+    func resume() {
+        guard let worker = target.withLock({ $0.worker }) else { return }
+        // A hidden pane may have missed the tick that consumes a paced request.
+        worker.request()
+        _ = worker.offer()
+    }
+
     func request() {
         target.withLock { $0.worker }?.request()
     }

@@ -51,7 +51,12 @@ A held frame schedules a wake at the terminal's deadline and suppresses captures
 Only the first completion for each draw counts.
 A failed draw gets one automatic retry.
 The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas and backing texture if encoding or submission fails.
-The pane host supplies the display tick and the output destination.
+The pane host must supply the display tick and the output destination.
+The [output adapter](../yen-vt/Sources/YenVT/MetalPaneOutput.swift) acquires a destination off the render queue.
+Hiding invalidates outstanding acquisitions and releases the presenter.
+On return, supply a fresh presenter and call `PaneDisplay.resume()` through the adapter's request callback.
+The worker can then draw even if the display link stopped before the clean tick.
+The current pane view still uses the offscreen path.
 
 The [glyph atlas](../yen-vt/Sources/YenVT/GlyphAtlas.swift) is part of the isolated pane package.
 Each page uses one font and display scale.

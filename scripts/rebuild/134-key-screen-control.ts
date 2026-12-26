@@ -1,0 +1,140 @@
+// bun scripts/rebuild/134-key-screen-control.ts < session.json
+// Supply {hz, cores, load, runs: [{targetExit, observerExit, receipt}, ...]}.
+// Embed each unmodified screen JSON in capture order. Keep stderr logs separately.
+// Exit 0 detects a slower control, 1 is inconclusive, 2 rejects invalid evidence.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+function record(value: unknown): asserts value is Record<string, unknown> {
+	assert(
+		value && typeof value === "object" && !Array.isArray(value),
+		"expected JSON object",
+	);
+}
+
+function positive(value: unknown, name: string, max = Number.MAX_SAFE_INTEGER) {
+	assert(
+		typeof value === "number" &&
+			Number.isSafeInteger(value) &&
+			value > 0 &&
+			value <= max,
+		name,
+	);
+	return value;
+}
+
+function measure(receipt: unknown, delay: number, previous: number) {
+	record(receipt);
+	assert(receipt.delayMicroseconds === delay, "unexpected marker delay");
+	const numer = positive(receipt.numer, "numer", 0xffffffff);
+	const denom = positive(receipt.denom, "denom", 0xffffffff);
+	const samples = receipt.samples;
+	assert(
+		Array.isArray(samples) && samples.length === 150,
+		"expected 150 responses",
+	);
+	let last = previous;
+	let ticks = 0n;
+	for (const [i, sample] of samples.entries()) {
+		record(sample);
+		assert(sample.index === i + 1, "nonconsecutive response");
+		const posted = positive(sample.posted, "posted");
+		const displayed = positive(sample.displayed, "displayed");
+		assert(posted > last && displayed > posted, "out-of-order timestamps");
+		const elapsed = BigInt(displayed - posted);
+		assert(
+			elapsed * BigInt(numer) <= 1000000000n * BigInt(denom),
+			"response timeout",
+		);
+		ticks += elapsed;
+		last = displayed;
+	}
+	return {
+		last,
+		numer,
+		denom,
+		mean: Number(ticks * BigInt(numer)) / (denom * 150 * 1e6),
+	};
+}
+
+function summarize(values: number[]) {
+	let low = Infinity;
+	let high = -Infinity;
+	let sum = 0;
+	for (const value of values) {
+		low = Math.min(low, value);
+		high = Math.max(high, value);
+		sum += value;
+	}
+	return { low, high, mean: sum / values.length };
+}
+
+function compare(input: unknown) {
+	record(input);
+	const { hz, load, runs } = input;
+	const cores = positive(input.cores, "core count");
+	assert(
+		typeof hz === "number" && Number.isFinite(hz) && hz > 0,
+		"fixed refresh rate",
+	);
+	const delayMicroseconds = positive(
+		Math.round(1e6 / hz),
+		"one-frame delay",
+		65535,
+	);
+	assert(
+		typeof load === "number" && Number.isFinite(load) && load >= 0,
+		"host load",
+	);
+	assert(
+		Array.isArray(runs) && runs.length >= 10 && runs.length % 2 === 0,
+		"expected at least five pairs",
+	);
+	const baseline: number[] = [];
+	const delayed: number[] = [];
+	let previous: ReturnType<typeof measure> | undefined;
+	for (const [i, run] of runs.entries()) {
+		record(run);
+		assert(
+			run.targetExit === 0 && run.observerExit === 0,
+			"both processes must exit zero",
+		);
+		const result = measure(
+			run.receipt,
+			i % 2 ? delayMicroseconds : 0,
+			previous?.last ?? 0,
+		);
+		if (previous)
+			assert(
+				result.numer === previous.numer && result.denom === previous.denom,
+				"changed timebase",
+			);
+		(i % 2 ? delayed : baseline).push(result.mean);
+		previous = result;
+	}
+	const a = summarize(baseline);
+	const b = summarize(delayed);
+	return {
+		verdict: b.low > a.high ? "slower" : "inconclusive",
+		hz,
+		cores,
+		load,
+		delayMicroseconds,
+		runsPerSide: baseline.length,
+		baselineMs: [a.low, a.high],
+		delayedMs: [b.low, b.high],
+		shiftFrames: ((b.mean - a.mean) * hz) / 1000,
+	};
+}
+
+try {
+	const result = compare(JSON.parse(readFileSync(0, "utf8")));
+	console.log(JSON.stringify(result));
+	process.exitCode = result.verdict === "slower" ? 0 : 1;
+} catch (error) {
+	console.error(
+		"Invalid key-to-screen session",
+		error instanceof assert.AssertionError ? error.message : "expected JSON",
+	);
+	process.exitCode = 2;
+}

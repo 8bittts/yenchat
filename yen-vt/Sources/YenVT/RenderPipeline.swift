@@ -23,7 +23,7 @@ final class RenderPipeline: @unchecked Sendable {
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
-    private(set) var holdTimeouts = 0
+    private var expiredHolds = 0
 
     /// How long a program may hold the screen before the pane ends the hold
     /// itself; the terminal has no clock (guide-rendering: Render holds).
@@ -61,6 +61,12 @@ final class RenderPipeline: @unchecked Sendable {
         ghostty_render_state_row_cells_free(rowCells)
         ghostty_render_state_row_iterator_free(rowIterator)
         ghostty_render_state_free(state)
+    }
+
+    var holdTimeouts: Int {
+        renderLock.wait()
+        defer { renderLock.signal() }
+        return expiredHolds
     }
 
     var isHeld: Bool {
@@ -105,7 +111,7 @@ final class RenderPipeline: @unchecked Sendable {
         try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE, &mode), "terminal_set(MODE 2026)")
         renderLock.wait()
         held = false
-        holdTimeouts += 1
+        expiredHolds += 1
         renderLock.signal()
         sink.send(.renderHoldTimedOut)
     }
