@@ -16,6 +16,20 @@ final class PaneLifetime: @unchecked Sendable {
 
     static func open(
         _ configuration: PaneConfiguration,
+        initialFit: PhysicalViewGeometry,
+        host: DispatchQueue = .main,
+        finish: @escaping @Sendable (ProcessExit?) -> Void
+    ) throws -> (PaneLifetime, Pane) {
+        let grid = initialFit.grid
+        var startup = configuration
+        startup.cols = grid.cols
+        startup.rows = grid.rows
+        startup.initialCellPixels = (grid.cellWidth, grid.cellHeight)
+        return try open(startup, host: host, finish: finish)
+    }
+
+    static func open(
+        _ configuration: PaneConfiguration,
         host: DispatchQueue = .main,
         worker: DispatchQueue = .global(qos: .utility),
         observe: @escaping @Sendable (PaneEvent) -> Void = { _ in },

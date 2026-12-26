@@ -74,6 +74,8 @@ Compare Metal readback at both scales and verify the visible pane separately in 
 
 In the isolated package the [physical font](../yen-vt/Sources/YenVT/PhysicalFont.swift) reads a monospaced face from bytes without registering it.
 Measure the face at 1× or 2× and pass the initial cell dimensions to the PTY before the child starts.
+The library’s [pane factory](../yen-vt/Sources/YenVT/PaneLifetime.swift) accepts an initial fit and uses its rows, columns and cell pixels for the first PTY size.
+The host must wait for the split to lay out and fit the content inside its insets before calling that overload.
 The [view geometry](../yen-vt/Sources/YenVT/PhysicalViewGeometry.swift) fits whole cells in physical pixels and leaves unused space on the right and bottom.
 Map pointer locations and input method rectangles through the same origin and scale.
 The frame retains its original cell dimensions and grid revision across resize.
@@ -123,7 +125,7 @@ Discard the page after a failed submission, since an encoded upload can still fa
 The pane tests need a Metal device to read back new and previously uploaded tiles.
 
 **The seam.**
-Every pane of the app passes one creation call, `yen_surface_new` in `SurfaceView_AppKit.swift`, so that call chooses the backend and each pane can use either one.
+Every app pane uses the current engine through `yen_surface_new` in `SurfaceView_AppKit.swift`.
 Product code uses `YEN.Surface` through the view's `surfaceModel` for input, commands, process information and presentation changes.
 Only `YEN.EngineSurface` implements it and owns the native surface handle.
 Views use the Swift interface for search, text, selection, mouse input, focus and grid size.
@@ -147,7 +149,8 @@ Two libraries in one process are for Debug builds only; a candidate always links
 - Pin one release for the app and `zmx` in one file, with its signature and digests, and compare the header version with the linked version at start.
 
 **Sessions.**
-`zmx` builds from the same signed source release, as a Zig module, because 3 of its 18 needs have no C function.
+Today [zmx builds with the prepared engine](#zmx-and-linked-engines).
+In phase 6, build its Zig module from the same signed source release as the app because 3 of its 18 needs have no C function.
 The app and a running session never need equal versions: the app starts the `zmx` copy that created the session, and that copy sends VT text.
 Never pass the library's snapshot bytes between `zmx` and the app, because the format has no compatibility promise.
 Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 15464: a clean end of one session is better than undefined behavior.
@@ -259,7 +262,8 @@ An explicit child override changes the environment only.
 The terminal still reports its own capabilities.
 Pass the bundle's `Resources/yen` directory and host version to [withTerminalEnvironment](../yen-vt/Sources/YenVT/LaunchEnvironment.swift).
 It sets `YEN_RESOURCES_DIR`, points `TERMINFO` to the sibling directory for [the bundled entry](04-security.md#terminal-identity) and removes inherited `VTE_VERSION`.
-Without resources the helper defaults both to `xterm-256color` and leaves explicit paths alone.
+A nil resource directory sets the default to `xterm-256color` and leaves explicit paths alone.
+A supplied path preserves the configured name (default `xterm-yen`) without checking whether the terminfo entry is usable.
 The [configuration reader](../yen-vt/Sources/YenVT/ConfigurationFile.swift) accepts bytes or a UTF-8 string and a source label.
 It opens no files and preserves every valid entry, including unknown keys, repeated assignments and their source lines.
 The [scanner](../yen-vt/Sources/YenVT/ConfigurationScanner.swift) preserves malformed tokens as bytes until the reader decides how to handle them.

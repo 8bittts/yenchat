@@ -90,7 +90,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   - [ ] Route a developer split to the direct pane through the Swift interface.
     Require both Debug symbols in the app when it starts using the [pane factory](16-rebuild.md#check-the-vt-pane).
     Keep normal panes on the engine and verify Debug startup opens no extra shell.
-    Pass the physical font and scale to the developer pane before the first PTY size reaches the shell.
+    Pass the physical font, scale, insets and final split bounds to the Debug factory.
+    Defer launch until a whole cell fits.
+    Verify the shell sees the fitted grid on its first read without an intermediate default size.
     Check quit and restart while Undo still holds a running direct pane.
     Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
   - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.
@@ -134,6 +136,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Connect shell setup to the host's verified resources and account home before wrapping the command.
   Preserve explicit child settings through login and session attachment.
   Compare forced integration modes and Bash startup options with the engine.
+  Test option-like script arguments on both sides of the Bash `--` separator.
   Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
   Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
   Control: without the session's tty record the password check fails.
@@ -162,17 +165,15 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Classify each as unchanged, adapted, rewritten or retired with the engine.
   Preserve each behavior and its negative control until its requirement changes.
   Repeat all release evidence on the final build.
-- [ ] Before the first direct pane, finish the unsigned comparison baseline for `e8472f12`.
-  Keep the [55 checks](16-rebuild.md#terminal-backend) accounted for when refreshing the reference, including the AppleScript and render comparisons.
-  Separate the signed, guest, operator and later checks from the unsigned results.
-  Rerun the archived reference in an isolated home while the operator is away.
-  Verify the copy against the archive and run `12` on its two fresh report folders.
-  Reject any new private report and check new macOS report headers against the archived YEN and zmx binary IDs.
-  Keep missing or ambiguous evidence open.
-  Repeat `12` separately on the installed signed release after its walkthrough.
-  Keep the reference app and its records separate from new runs because the runners write to fixed paths.
-  Use `e96bf385` for the other guest records with the same backend.
-  Keep the three known differences in group 6a and the [acceptance matrix](#acceptance-matrix) separate from missing evidence.
+- [ ] Refresh affected [reference checks](16-rebuild.md#terminal-backend) whenever a comparison input changes.
+  Keep all 55 checks accounted for, including AppleScript and rendering.
+  Preserve `e8472f12` and the matching guest records from `e96bf385` outside the runners’ fixed output paths.
+  Separate unsigned results from signed, guest, operator and later checks.
+  Track invalid configuration, restored tab selection and leak growth separately from missing evidence.
+  For a fresh crash comparison, verify the archived copy in an isolated guest while the operator is away.
+  Run `12` on both fresh report folders and match new macOS headers to the archived YEN and zmx binary IDs.
+  Reject new private reports and keep ambiguous or missing evidence open.
+- [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
 - [ ] Before phase 2 ends: verify coverage and failing controls across the 9 families for the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
