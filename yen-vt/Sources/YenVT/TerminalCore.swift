@@ -12,6 +12,7 @@ public struct Geometry: Sendable, Equatable {
     public var rows: UInt16
     public var cellWidth: UInt32
     public var cellHeight: UInt32
+    public internal(set) var revision: UInt64 = 0
 
     public init(cols: UInt16, rows: UInt16, cellWidth: UInt32, cellHeight: UInt32) {
         self.cols = cols

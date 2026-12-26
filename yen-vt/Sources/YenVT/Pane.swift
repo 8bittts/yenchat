@@ -11,12 +11,15 @@ import CoreGraphics
 import Dispatch
 import Foundation
 import GhosttyVt
+import Synchronization
 
 public struct PaneConfiguration: Sendable {
     public var launch: LaunchSpec
     public var cols: UInt16
     public var rows: UInt16
     public var font: FontSpec
+    /// Physical cell size for the initial PTY and terminal. Nil uses the font's point metrics.
+    public var initialCellPixels: (width: UInt32, height: UInt32)?
     public var scrollback: ScrollbackLimits
     public var identity: Identity
     public var optionAsAlt: OptionAsAlt
@@ -65,6 +68,7 @@ public struct PaneConfiguration: Sendable {
 struct PaneTestSwitches: Sendable {
     var resizeTerminal: @Sendable (TerminalCore, Geometry) throws -> Void = { try $0.resize($1) }
     var resizeError: (@Sendable (Geometry) -> Int32?)?
+    var liveCaptureError: (@Sendable () -> VTError?)?
     var registerRenderHold = true
     var reapplyOptionAsAlt = true
     /// Records where render-state and search calls run.
@@ -75,7 +79,26 @@ struct PaneTestSwitches: Sendable {
 
 public final class Pane: @unchecked Sendable {
     public let configuration: PaneConfiguration
-    public let drawer: FrameDrawing
+    private let customDrawer: FrameDrawing?
+    private let fontDrawer: Mutex<CoreGraphicsDrawer>
+    public var drawer: FrameDrawing { customDrawer ?? fontDrawer.withLock { $0 } }
+    var currentFont: FontSpec { fontDrawer.withLock { $0.font } }
+
+    /// Replace the complete feature list. An empty list restores the launch font.
+    public func applyFontFeatures(_ setting: FontFeatureSetting) throws(FontFeatureError) {
+        var next = configuration.font
+        if let features = try PaneFontFeatures(setting) {
+            guard customDrawer == nil else { throw .customDrawer }
+            next.features = features
+        }
+        let changed = fontDrawer.withLock { current in
+            guard current.font != next else { return false }
+            current = CoreGraphicsDrawer(font: next)
+            return true
+        }
+        if changed { display.request() }
+    }
+
     let core: TerminalCore
     let effects: EffectContext
     let renderer: RenderPipeline
@@ -107,9 +130,16 @@ public final class Pane: @unchecked Sendable {
         configuration = c
         switches = testSwitches
         self.sink = sink
-        self.drawer = drawer ?? CoreGraphicsDrawer(font: c.font)
-        let cell = c.font.cellSize()
-        let geometry = Geometry(cols: c.cols, rows: c.rows, cellWidth: UInt32(cell.width), cellHeight: UInt32(cell.height))
+        customDrawer = drawer
+        fontDrawer = Mutex(CoreGraphicsDrawer(font: c.font))
+        let geometry: Geometry
+        if let cell = c.initialCellPixels {
+            geometry = Geometry(cols: c.cols, rows: c.rows, cellWidth: cell.width, cellHeight: cell.height)
+            try Self.validateWinsize(geometry)
+        } else {
+            let cell = c.font.cellSize()
+            geometry = Geometry(cols: c.cols, rows: c.rows, cellWidth: UInt32(cell.width), cellHeight: UInt32(cell.height))
+        }
         core = try TerminalCore(geometry: geometry, scrollback: c.scrollback, label: c.label)
         try core.applyStartModes(graphemeClustering: c.graphemeClustering, cursorBlink: c.cursorBlink)
         try core.applyTheme(c.theme)
@@ -283,14 +313,38 @@ public final class Pane: @unchecked Sendable {
     public var geometry: Geometry { core.perform { _ in core.geometry } }
 
     public func resize(cols: UInt16, rows: UInt16) throws {
-        guard cols > 0, rows > 0 else {
+        try updateGeometry {
+            $0.cols = cols
+            $0.rows = rows
+        }
+    }
+
+    /// Physical pixels per cell. Omitted grid dimensions retain their values at commit time.
+    public func resize(cols: UInt16? = nil, rows: UInt16? = nil, cellWidth: UInt32, cellHeight: UInt32) throws {
+        try updateGeometry {
+            if let cols { $0.cols = cols }
+            if let rows { $0.rows = rows }
+            $0.cellWidth = cellWidth
+            $0.cellHeight = cellHeight
+        }
+    }
+
+    private static func validateWinsize(_ g: Geometry) throws {
+        // The PTY winsize must represent the same pixel totals as the terminal.
+        guard g.cols > 0, g.rows > 0, g.cellWidth > 0, g.cellHeight > 0,
+              g.cellWidth <= UInt32(UInt16.max / g.cols),
+              g.cellHeight <= UInt32(UInt16.max / g.rows) else {
             throw VTError.result(call: "terminal_resize", code: GHOSTTY_INVALID_VALUE.rawValue)
         }
+    }
+
+    private func updateGeometry(_ change: (inout Geometry) -> Void) throws {
         try core.perform { _ in
             let previous = core.geometry
             var g = previous
-            g.cols = cols
-            g.rows = rows
+            change(&g)
+            try Self.validateWinsize(g)
+            if g != previous { g.revision &+= 1 }
             // Reversing terminal reflow cannot restore lost cells or a render hold.
             try process.resize(g, injectedError: switches.resizeError?(g))
             do {
@@ -357,8 +411,8 @@ public final class Pane: @unchecked Sendable {
 
     /// Update the render state, copy the frame, and clean.
     public func capture() throws -> FrameModel {
-        let g = geometry
-        var frame = try renderer.capture(cellWidth: Int(g.cellWidth), cellHeight: Int(g.cellHeight))
+        var frame = try renderer.capture()
+        if !frame.held, let error = switches.liveCaptureError?() { throw error }
         core.perform { _ in
             frame.focused = _focused
             frame.cursorBlinkOn = _cursorBlinkOn

@@ -8,7 +8,7 @@ struct CursorPaint {
     let color: RGB
     let rectangles: [CGRect]
 
-    init?(_ frame: FrameModel, scale: CGFloat, font: CTFont) {
+    init?(_ frame: FrameModel, scale: CGFloat, font: CTFont, underlineTop: Int? = nil) {
         guard let cursor = frame.cursor, cursor.visible,
               !(frame.focused && cursor.blinking && !frame.cursorBlinkOn),
               frame.lines.indices.contains(cursor.y) else { return nil }
@@ -29,7 +29,7 @@ struct CursorPaint {
             rectangles = [CGRect(x: max(0, x - 1), y: y, width: 1, height: h)]
         case GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue:
             let drop = CTFontGetDescent(font) + CTFontGetUnderlinePosition(font)
-            let top = min(h - 1, max(0, (h - drop * scale).rounded()))
+            let top = underlineTop.map { CGFloat($0) } ?? min(h - 1, max(0, (h - drop * scale).rounded()))
             rectangles = [CGRect(x: x, y: y + top, width: w, height: 1)]
         case GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW.rawValue:
             rectangles = [

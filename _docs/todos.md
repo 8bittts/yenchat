@@ -90,10 +90,14 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   - [ ] Route a developer split to the direct pane through the Swift interface.
     Require both Debug symbols in the app when it starts using the [pane factory](16-rebuild.md#check-the-vt-pane).
     Keep normal panes on the engine and verify Debug startup opens no extra shell.
+    Pass the physical font and scale to the developer pane before the first PTY size reaches the shell.
     Check quit and restart while Undo still holds a running direct pane.
     Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
   - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.
     Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
+    Collapse and restore a split during synchronized output, then check both explicit release and timeout.
+    Check recovery after a failed display scale change, a failed layer replacement and a failed capture on release.
+    Check that stale layers ignore clicks and that input method rectangles return on recovery.
     Check the bar cursor in column zero against the pane padding.
     Check the [row redraw rules](16-rebuild.md#terminal-backend) after skipped frames, scrolling, cursor movement, selection, resize and display changes.
   - [ ] Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
@@ -104,6 +108,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] `operator` **Review the phase 2 measurements** before deciding whether to continue after phase 3.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
+  Complete font fallback, variations, mixed and curved box lines and the remaining underline styles.
+  Shape each mixed emoji cluster with one covering face when available.
+  Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Read the font keys from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
   Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
@@ -152,7 +159,13 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Preserve each behavior and its negative control until its requirement changes.
   Repeat all release evidence on the final build.
 - [ ] Before the first direct pane, finish the unsigned comparison baseline for `e8472f12`.
-  Obtain a verdict from `12` for both crash report formats tied to that binary.
+  Keep the [55 checks](16-rebuild.md#terminal-backend) accounted for when refreshing the reference, including the AppleScript and render comparisons.
+  Separate the signed, guest, operator and later checks from the unsigned results.
+  Rerun the archived reference in an isolated home while the operator is away.
+  Verify the copy against the archive and run `12` on its two fresh report folders.
+  Reject any new private report and check new macOS report headers against the archived YEN and zmx binary IDs.
+  Keep missing or ambiguous evidence open.
+  Repeat `12` separately on the installed signed release after its walkthrough.
   Keep the reference app and its records separate from new runs because the runners write to fixed paths.
   Use `e96bf385` for the other guest records with the same backend.
   Keep the three known differences in group 6a and the [acceptance matrix](#acceptance-matrix) separate from missing evidence.

@@ -12,12 +12,14 @@ struct PaneScreen {
 @MainActor
 final class PaneSurface {
     let geometry: Geometry
+    let projection: PhysicalViewGeometry?
     let layer = CAMetalLayer()
     private let output: MetalPaneOutput
     private var worker: RenderWorker?
     private var link: CADisplayLink?
 
-    init(view: PaneView, host: CALayer, screen: PaneScreen, geometry g: Geometry, output: MetalPaneOutput) throws {
+    init(view: PaneView, host: CALayer, screen: PaneScreen, geometry g: Geometry,
+         output: MetalPaneOutput, replacing previous: PaneSurface?) throws {
         self.output = output
         self.geometry = g
         let pane = view.pane
@@ -26,10 +28,24 @@ final class PaneSurface {
         layer.device = device
         layer.pixelFormat = .bgra8Unorm
         layer.contentsScale = CGFloat(scale)
-        layer.frame = CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
-        layer.drawableSize = CGSize(width: Int(g.widthPixels) * scale, height: Int(g.heightPixels) * scale)
-        let presenter = try GlyphPresenter(device: device, font: pane.configuration.font)
+        let projection = view.projection
+        self.projection = projection
+        let presenter: GlyphPresenter
+        if let face = view.physical {
+            guard let projection, projection.grid == g, projection.scale == scale else {
+                throw VTError.host("Stale physical surface")
+            }
+            layer.frame = projection.layerFrame
+            layer.drawableSize = projection.drawableSize
+            presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points, pane: pane)
+        } else {
+            layer.frame = CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
+            layer.drawableSize = CGSize(width: Int(g.widthPixels) * scale, height: Int(g.heightPixels) * scale)
+            presenter = try GlyphPresenter(device: device, pane: pane)
+        }
         let acquire = try screen.destination(layer)
+        // Keep the last complete layer until the replacement can submit a frame.
+        previous?.stop()
         host.contents = nil
         host.addSublayer(layer)
         let draw = output.show(presenter: presenter, scale: scale, acquire: acquire)
@@ -47,24 +63,37 @@ final class PaneSurface {
                 view?.onError?(error)
             }
         }, draw: { [weak self, weak view] frame, complete in
-            guard frame.cols == g.cols && frame.rows == g.rows else {
+            guard PaneSurface.accepts(frame, for: g) else {
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
                     view?.reconcileSurface()
                 }
                 return complete(nil)
             }
-            let cursor = frame.cursor
             try draw(frame) { [weak self, weak view] error in
-                if error == nil {
-                    DispatchQueue.main.async { [weak self, weak view] in
-                        guard self?.worker != nil else { return }
-                        view?.lastCursor = cursor.map { (x: $0.x, y: $0.y) }
-                    }
+                let success = error == nil
+                DispatchQueue.main.async { [weak self, weak view] in
+                    guard self?.worker != nil else { return }
+                    view?.completed(frame, projection: projection, success: success)
                 }
                 complete(error)
             }
         })
+    }
+
+    nonisolated static func accepts(_ frame: FrameModel, for g: Geometry) -> Bool {
+        frame.geometryRevision == g.revision && frame.cols == g.cols && frame.rows == g.rows
+            && frame.cellWidth == g.cellWidth && frame.cellHeight == g.cellHeight
+    }
+
+    nonisolated static func replacement(for installed: Geometry?, in pane: Pane, moved: Bool = false) -> Geometry? {
+        pane.core.perform { _ in
+            let geometry = pane.core.geometry
+            guard moved || installed != geometry else { return nil }
+            // The worker skips held frames. Keep the last layer until a live frame requests replacement.
+            if installed != nil && pane.renderHoldActive { return nil }
+            return geometry
+        }
     }
 
     func tick() {

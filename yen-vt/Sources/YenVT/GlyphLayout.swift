@@ -55,6 +55,7 @@ struct GlyphLayout {
         guard frame.images.isEmpty, frame.preedit == nil, !frame.held else {
             throw VTError.host("Glyph pass requires a plain text frame")
         }
+        try page.raster.validate(frame)
         self.frame = frame
         self.page = page
         let h = frame.cellHeight * page.scale
@@ -68,7 +69,8 @@ struct GlyphLayout {
         if canReuse, let old {
             for (index, line) in old.lines.enumerated() { positions[line.id] = index }
         }
-        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont)
+        cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont,
+                             underlineTop: page.physical?.underline.lowerBound)
         var shaped = 0
         var built = [Row]()
         for (row, line) in frame.lines.enumerated() {
@@ -109,23 +111,37 @@ struct GlyphLayout {
         var result = Row()
         let line = frame.lines[row]
         let substitutions = page.substitutions(line, cursor: cursor)
+        let single: UInt16 = 1 << 8
+        let physical = page.physical
+        let decorations: UInt16 = physical == nil ? 0 : single | StyleBit.strikethrough
+        let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
         for (col, cell) in line.cells.enumerated() where cell.wide != 2 {
-            guard cell.flags & ~(StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible) == 0 else {
+            guard cell.flags & ~supported == 0 else {
                 throw VTError.host("Unsupported decoration")
             }
             var fg = cell.foreground ?? frame.foreground
             var bg = cell.background ?? frame.background
             if (cell.flags & StyleBit.inverse != 0) != (line.selection?.contains(col) ?? false) { swap(&fg, &bg) }
+            let width = cell.wide == 1 ? 2 * w : w
             if bg != frame.background {
-                result.backgrounds.append(.fill(col * w, 0, cell.wide == 1 ? 2 * w : w, h, bg))
+                result.backgrounds.append(.fill(col * w, 0, width, h, bg))
             }
-            if cell.flags & StyleBit.invisible != 0 || cell.text.isEmpty || cell.text == " " { continue }
-            let tile = try page.tile(cell.text, flags: cell.flags, substitution: substitutions[col])
-            let y = tile.dy
-            let lo = min(result.ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
-            let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)
-            result.ink = lo...hi
-            result.glyphs.append((col, .glyph(tile, at: col * w, 0, color: fg)))
+            if cell.flags & StyleBit.invisible != 0 { continue }
+            if cell.flags & single != 0, let rows = physical?.underline {
+                result.glyphs.append((col, .fill(col * w, rows.lowerBound, width, rows.count, cell.underlineColor ?? fg)))
+            }
+            if !cell.text.isEmpty && cell.text != " " {
+                let tile = try page.tile(cell.text, flags: cell.flags, substitution: substitutions[col],
+                                         wide: cell.wide == 1)
+                let y = tile.dy
+                let lo = min(result.ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
+                let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)
+                result.ink = lo...hi
+                result.glyphs.append((col, .glyph(tile, at: col * w, 0, color: fg)))
+            }
+            if cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike {
+                result.glyphs.append((col, .fill(col * w, rows.lowerBound, width, rows.count, fg)))
+            }
         }
         return result
     }

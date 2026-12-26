@@ -89,6 +89,7 @@ public struct FrameModel: Sendable {
     public let rowsReused: Int
     /// Whether the frame came from a render hold.
     public let held: Bool
+    public internal(set) var geometryRevision: UInt64 = 0
     /// Whether the pane has focus; an unfocused cursor is a hollow block.
     public var focused: Bool = true
     /// The host's blink phase; a blinking cursor is hidden while it is off.

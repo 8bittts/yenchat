@@ -46,6 +46,12 @@ export function verifyControl(mode: Mode, status: number | null, log: string) {
 		assert.doesNotMatch(log, /\(\) passed|ThreadSanitizer/);
 		return;
 	}
+	assert.match(
+		log,
+		/^\S+ Test negativeControlBypassingTheQueueRaces\(\) passed after /m,
+	);
+	assert.match(log, /^\S+ Test run with 1 test in 1 suite passed after /m);
+	assert.doesNotMatch(log, /uncaught exception|Fatal error:/);
 	const warnings = log.match(/^WARNING: ThreadSanitizer: /gm)?.length ?? 0;
 	assert(warnings > 0);
 	assert.equal(

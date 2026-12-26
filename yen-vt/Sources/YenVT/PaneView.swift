@@ -19,6 +19,22 @@ public final class PaneView: NSView {
     /// The cursor cell of the last refresh, for the candidate window.
     var lastCursor: (x: Int, y: Int)?
 
+    private(set) var physical: (data: Data, points: CGFloat, font: PhysicalFont, insets: NSEdgeInsets)?
+    private(set) var projection: PhysicalViewGeometry?
+    private var cursorGeometry: Geometry?
+    private var deferredScale: Int?
+    private var releaseWorker: (id: UUID, worker: RenderWorker)?
+    private var retry: Task<Void, Never>?
+
+    public convenience init(pane: Pane, physicalData: Data, points: CGFloat, scale: Int,
+                            size: CGSize, insets: NSEdgeInsets = .init()) throws {
+        let font = try PhysicalFont(data: physicalData, points: points, scale: scale)
+        self.init(pane: pane)
+        super.setFrameSize(size)
+        physical = (physicalData, points, font, insets)
+        try fitPhysical(scale: scale)
+    }
+
     public init(pane: Pane) {
         self.pane = pane
         output = MetalPaneOutput(request: pane.display.resume)
@@ -40,8 +56,13 @@ public final class PaneView: NSView {
         let scale = window?.backingScaleFactor ?? 1
         var frame = try pane.capture()
         frame.preedit = markedText
-        lastCursor = frame.cursor.map { (x: $0.x, y: $0.y) }
+        if physical != nil {
+            // The reference bitmap drawer assumes point cells.
+            pane.display.request()
+            return frame
+        }
         let bitmap = try pane.draw(frame, scale: scale)
+        completed(frame, projection: nil, success: true)
         if surface == nil {
             layer?.contentsScale = scale
             layer?.contents = bitmap.image()
@@ -83,21 +104,41 @@ public final class PaneView: NSView {
     public override func rightMouseDown(with event: NSEvent) { pointer(event, .press, button: 2) }
     public override func rightMouseUp(with event: NSEvent) { pointer(event, .release, button: 2) }
 
+    private var inputProjection: PhysicalViewGeometry? {
+        guard let projection else { return nil }
+        // Setup can fail after the PTY resized, while the old layer is still visible.
+        if let installed = surface?.projection,
+           installed.grid != projection.grid || installed.layerFrame != projection.layerFrame
+            || installed.scale != projection.scale { return nil }
+        return projection
+    }
+
     private func pointer(_ event: NSEvent, _ action: MouseInput.Action, button: UInt32) {
+        if action == .release { pressedButtons = max(0, pressedButtons - 1) }
+        let projection = inputProjection
+        guard physical == nil || projection != nil else { return }
         let p = convert(event.locationInWindow, from: nil)
         if action == .press { pressedButtons += 1 }
-        if action == .release { pressedButtons = max(0, pressedButtons - 1) }
+        let flags = event.modifierFlags
+        let mods = KeyMap.mods(flags)
+        let time = UInt64(event.timestamp * 1_000_000_000)
+        let down = pressedButtons > 0
+        let pane = pane
         forward {
-            let tracking = try pane.mode(1000) || pane.mode(1002) || pane.mode(1003)
-            if tracking && !event.modifierFlags.contains(.shift) {
-                try pane.send(mouse: MouseInput(action: action, button: button, mods: KeyMap.mods(event.modifierFlags),
-                                                x: Float(p.x), y: Float(p.y), anyButtonPressed: pressedButtons > 0))
-                return
+            try pane.core.perform { _ in
+                if let projection, projection.grid != pane.core.geometry { return }
+                let tracking = try pane.mode(1000) || pane.mode(1002) || pane.mode(1003)
+                if tracking && !flags.contains(.shift) {
+                    let xy = try projection?.mousePoint(p) ?? (x: Float(p.x), y: Float(p.y))
+                    try pane.send(mouse: MouseInput(action: action, button: button, mods: mods,
+                                                    x: xy.x, y: xy.y, anyButtonPressed: down))
+                    return
+                }
+                guard button == 1 else { return }
+                let kind: GestureKind = action == .press ? .press : action == .release ? .release : .drag
+                let xy = try projection?.selectionPoint(p) ?? p
+                try pane.selectionGesture(kind, x: xy.x, y: xy.y, timeNs: time)
             }
-            guard button == 1 else { return }
-            let kind: GestureKind = action == .press ? .press : action == .release ? .release : .drag
-            let ns = UInt64(event.timestamp * 1_000_000_000)
-            try pane.selectionGesture(kind, x: Double(p.x), y: Double(p.y), timeNs: ns)
         }
     }
 
@@ -117,14 +158,64 @@ public final class PaneView: NSView {
 
     public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        if physical != nil { return reconcileSurface() }
         let g = pane.geometry
         let cols = UInt16(clamping: max(1, Int(newSize.width) / Int(max(g.cellWidth, 1))))
         let rows = UInt16(clamping: max(1, Int(newSize.height) / Int(max(g.cellHeight, 1))))
         if cols != g.cols || rows != g.rows {
-            hideSurface()
             forward { try pane.resize(cols: cols, rows: rows) }
         }
         reconcileSurface()
+    }
+
+    public override func setBoundsOrigin(_ newOrigin: NSPoint) {
+        super.setBoundsOrigin(newOrigin)
+        if physical != nil { reconcileSurface() }
+    }
+
+    public override func translateOrigin(to translation: NSPoint) {
+        super.translateOrigin(to: translation)
+        if physical != nil { reconcileSurface() }
+    }
+
+    func fitPhysical(scale: Int) throws {
+        guard var face = physical else { return }
+        if face.font.displayScale != scale {
+            face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale)
+        }
+        let inset = face.insets
+        let content = CGRect(x: bounds.minX + inset.left, y: bounds.minY + inset.top,
+                             width: bounds.width - inset.left - inset.right,
+                             height: bounds.height - inset.top - inset.bottom)
+        guard var next = try PhysicalViewGeometry.fitting(content, font: face.font) else {
+            deferredScale = nil
+            physical = face
+            projection = nil
+            lastCursor = nil
+            return hideSurface()
+        }
+        guard try next.commit(to: pane) else {
+            // A live frame can still match the old grid when only the content origin changed.
+            deferredScale = scale
+            pane.display.request()
+            return
+        }
+        deferredScale = nil
+        if projection?.grid != next.grid || projection?.layerFrame != next.layerFrame || projection?.scale != scale {
+            lastCursor = nil
+        }
+        physical = face
+        projection = next
+    }
+
+    func completed(_ frame: FrameModel, projection drawn: PhysicalViewGeometry?, success: Bool) {
+        if deferredScale != nil && !frame.held { reconcileSurface() }
+        guard success else { return }
+        let geometry = pane.geometry
+        guard PaneSurface.accepts(frame, for: geometry), projection?.layerFrame == drawn?.layerFrame,
+              projection?.scale == drawn?.scale else { return }
+        lastCursor = frame.cursor.map { (x: $0.x, y: $0.y) }
+        cursorGeometry = geometry
     }
 
     public override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -171,8 +262,10 @@ public final class PaneView: NSView {
         if let display, CGFloat(display.scale) == window.backingScaleFactor {
             return reconcileSurface()
         }
-        display = nil
-        hideSurface()
+        if physical == nil {
+            display = nil
+            hideSurface()
+        }
         forward {
             guard let device = MTLCreateSystemDefaultDevice(), let scale = Int(exactly: window.backingScaleFactor) else {
                 throw VTError.host("No supported pane display")
@@ -185,26 +278,86 @@ public final class PaneView: NSView {
     }
 
     func showSurface(device: any MTLDevice, scale: Int, destination: @escaping PaneScreen.Destination) throws {
-        hideSurface()
         guard scale == 1 || scale == 2 else { throw VTError.host("Unsupported pane display") }
+        if physical == nil { hideSurface() }
         display = PaneScreen(device: device, scale: scale, destination: destination)
-        try installSurface()
+        try updateFit()
     }
 
     func reconcileSurface() {
-        forward { try installSurface() }
+        forward { try updateFit() }
+    }
+
+    private func updateFit() throws {
+        do {
+            if let physical { try fitPhysical(scale: display?.scale ?? deferredScale ?? physical.font.displayScale) }
+            try installSurface()
+        } catch {
+            // A quiet pane may have no worker or layout event to retry a transient failure.
+            if display != nil && retry == nil {
+                retry = Task { @MainActor [weak self] in
+                    guard !Task.isCancelled else { return }
+                    self?.reconcileSurface()
+                    self?.retry = nil
+                }
+            }
+            throw error
+        }
+    }
+
+    private func waitForRelease() {
+        guard surface == nil, releaseWorker == nil else { return }
+        // A collapsed pane has no drawable worker to observe release or the hold deadline.
+        let id = UUID()
+        let worker = RenderWorker(pane: pane, requestDisplay: { [weak self] in
+            // The release observer has no display link to service a capture retry.
+            DispatchQueue.main.async { [weak self] in
+                guard let current = self?.releaseWorker, current.id == id else { return }
+                _ = current.worker.offer()
+            }
+        }, failed: { [weak self] error in
+            DispatchQueue.main.async { [weak self] in
+                guard self?.releaseWorker?.id == id else { return }
+                self?.onError?(error)
+            }
+        }, draw: { [weak self] _, complete in
+            DispatchQueue.main.async { [weak self] in
+                guard let self, releaseWorker?.id == id else { return }
+                stopWaiting()
+                reconcileSurface()
+            }
+            complete(nil)
+        })
+        releaseWorker = (id, worker)
+    }
+
+    private func stopWaiting() {
+        releaseWorker?.worker.stop()
+        releaseWorker = nil
     }
 
     private func installSurface() throws {
         guard let layer, let display, !isHiddenOrHasHiddenAncestor,
               bounds.width > 0, bounds.height > 0 else { return hideSurface() }
-        let geometry = pane.geometry
-        guard surface?.geometry != geometry else { return }
-        hideSurface()
-        surface = try PaneSurface(view: self, host: layer, screen: display, geometry: geometry, output: output)
+        guard deferredScale == nil else { return waitForRelease() }
+        stopWaiting()
+        guard physical == nil || projection != nil else { return hideSurface() }
+        let moved = surface?.projection?.layerFrame != projection?.layerFrame
+            || surface?.projection?.scale != projection?.scale
+        guard let geometry = PaneSurface.replacement(for: surface?.geometry, in: pane, moved: moved) else {
+            // A hold can begin between committing the fit and replacing the layer.
+            if moved { deferredScale = display.scale }
+            return
+        }
+        if let projection, projection.grid != geometry { return }
+        surface = try PaneSurface(view: self, host: layer, screen: display, geometry: geometry,
+                                  output: output, replacing: surface)
     }
 
     private func hideSurface() {
+        retry?.cancel()
+        retry = nil
+        stopWaiting()
         surface?.stop()
         surface = nil
     }
@@ -270,9 +423,17 @@ extension PaneView: @preconcurrency NSTextInputClient {
     /// The cursor cell of the last drawn frame, where the candidate window goes.
     public func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
         let g = pane.geometry
+        if cursorGeometry != g { lastCursor = nil }
         let cursor = lastCursor ?? (x: 0, y: 0)
-        let rect = NSRect(x: cursor.x * Int(g.cellWidth), y: cursor.y * Int(g.cellHeight),
+        let rect: NSRect
+        if physical != nil {
+            guard let projection = inputProjection, projection.grid == g,
+                  let cell = projection.imeRect(column: cursor.x, row: cursor.y) else { return .zero }
+            rect = cell
+        } else {
+            rect = NSRect(x: cursor.x * Int(g.cellWidth), y: cursor.y * Int(g.cellHeight),
                           width: Int(g.cellWidth), height: Int(g.cellHeight))
+        }
         guard let window else { return rect }
         return window.convertToScreen(convert(rect, to: nil))
     }

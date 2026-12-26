@@ -20,6 +20,15 @@ public protocol FrameDrawing: Sendable {
 }
 
 public struct FontSpec: Sendable, Equatable {
+    var features: PaneFontFeatures?
+    private var face: Data?
+
+    init?(face: Data, size: CGFloat) {
+        guard let provider = CGDataProvider(data: face as CFData), CGFont(provider) != nil else { return nil }
+        self.init(name: "", size: size)
+        self.face = face
+    }
+
     public var name: String
     public var size: CGFloat
 
@@ -32,14 +41,24 @@ public struct FontSpec: Sendable, Equatable {
     public static let systemMonospaced = FontSpec(name: "", size: 13)
 
     func font(bold: Bool, italic: Bool) -> CTFont {
-        var base: CTFont = name.isEmpty
-            ? CTFontCreateUIFontForLanguage(.userFixedPitch, size, nil) ?? CTFontCreateWithName("Menlo" as CFString, size, nil)
-            : CTFontCreateWithName(name as CFString, size, nil)
+        var base: CTFont
+        if let face, let provider = CGDataProvider(data: face as CFData), let graphics = CGFont(provider) {
+            base = CTFontCreateWithGraphicsFont(graphics, size, nil, nil)
+        } else {
+            base = name.isEmpty
+                ? CTFontCreateUIFontForLanguage(.userFixedPitch, size, nil) ?? CTFontCreateWithName("Menlo" as CFString, size, nil)
+                : CTFontCreateWithName(name as CFString, size, nil)
+        }
+        base = Self.styled(base, size: size, bold: bold, italic: italic)
+        return features?.applying(to: base) ?? base
+    }
+
+    static func styled(_ base: CTFont, size: CGFloat, bold: Bool, italic: Bool) -> CTFont {
         var traits = CTFontSymbolicTraits()
         if bold { traits.insert(.traitBold) }
         if italic { traits.insert(.traitItalic) }
         if !traits.isEmpty, let styled = CTFontCreateCopyWithSymbolicTraits(base, size, nil, traits, traits) {
-            base = styled
+            return styled
         }
         return base
     }
@@ -54,6 +73,26 @@ public struct FontSpec: Sendable, Equatable {
         _ = CTFontGetAdvancesForGlyphs(f, .horizontal, &glyph, &advance, 1)
         let height = CTFontGetAscent(f) + CTFontGetDescent(f) + CTFontGetLeading(f)
         return (Int(advance.width.rounded(.up)), Int(height.rounded(.up)))
+    }
+}
+
+/// A physical frame and its font are already in backing pixels.
+enum GlyphRaster: Equatable {
+    case points(FontSpec, scale: Int)
+    case physical(PhysicalFont)
+
+    var scale: Int {
+        switch self {
+        case .points(_, let scale): scale
+        case .physical: 1
+        }
+    }
+
+    func validate(_ frame: FrameModel) throws {
+        if case .physical(let face) = self,
+           frame.cellWidth != face.width || frame.cellHeight != face.height {
+            throw VTError.host("Physical frame and font metrics differ")
+        }
     }
 }
 

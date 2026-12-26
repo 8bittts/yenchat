@@ -33,7 +33,8 @@ A renderer on CoreGraphics layers redraws the whole pane on the main actor, so i
 The largest open projects that draw this API need about 9,700 lines for ligatures and images; a design that passes that size stops for a review.
 To be as fast as Ghostty the renderer does these things:
 
-- It holds the terminal lock only for `ghostty_render_state_begin_update()`.
+- For a normal frame it calls `ghostty_render_state_begin_update()` on the terminal queue and finishes on the render worker.
+  Entering synchronized output takes a full snapshot in the terminal callback.
 - It redraws only dirty rows, and keys the shaped-text cache on row identity.
   Compare each row with the backing texture, since a skipped frame can consume a dirty flag.
   A selection can change without a new row revision.
@@ -57,16 +58,39 @@ The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas
 The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the worker to a display link and a Metal layer.
 It creates a fresh [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) for each visible grid size and display scale.
 Hiding the pane, covering the window or shrinking the view to zero stops the worker and detaches the layer.
+Keep the last complete layer until its replacement has a presenter and a destination.
+A transient setup error gets one retry even on a quiet pane.
+Hiding the pane cancels that retry.
+While the old layer and new grid disagree, suppress pointer events and input method rectangles.
+After a collapse, an outstanding render hold delays the new fit until the child releases it or the deadline expires.
+With no display link, the waiting worker must schedule its own retry after a capture error.
 The [output adapter](../yen-vt/Sources/YenVT/MetalPaneOutput.swift) limits drawable acquisition to two waits off the render queue.
 A replacement can proceed past one stalled wait.
 Only the current surface can accept a new draw.
 The [final pass](../yen-vt/Sources/YenVT/MetalDrawable.swift) copies the RGBA backing texture to the layer's BGRA drawable at native resolution.
-The bitmap drawer remains the offscreen reference.
+The bitmap drawer is the offscreen reference for point cells.
+Check physical cells against known font metrics, glyph masks and Metal readback.
 Compare Metal readback at both scales and verify the visible pane separately in the signed verification copy.
+
+In the isolated package the [physical font](../yen-vt/Sources/YenVT/PhysicalFont.swift) reads a monospaced face from bytes without registering it.
+Measure the face at 1× or 2× and pass the initial cell dimensions to the PTY before the child starts.
+The [view geometry](../yen-vt/Sources/YenVT/PhysicalViewGeometry.swift) fits whole cells in physical pixels and leaves unused space on the right and bottom.
+Map pointer locations and input method rectangles through the same origin and scale.
+The frame retains its original cell dimensions and grid revision across resize.
+A physical frame already includes the backing scale.
+Only the point-based path multiplies pixel dimensions at presentation.
 
 The [glyph atlas](../yen-vt/Sources/YenVT/GlyphAtlas.swift) is part of the isolated pane package.
 Each page uses one font and display scale.
-The key includes the original UTF-8 bytes, font traits and any contextual glyph substitution.
+The key includes the original UTF-8 bytes, font traits, any contextual glyph substitution and the physical wide-cell flag.
+The [feature list](../yen-vt/Sources/YenVT/PaneFontFeatures.swift) keeps the last setting for each tag.
+The caller applies the list to the pane.
+Changing the list invalidates the previous atlas even if the grid size stays the same.
+The physical path draws light junctions, straight light and heavy lines, single underlines and strikethroughs.
+A wide color emoji with one run, one glyph and usable `sbix` bounds fits within two cells.
+For a wide emoji with mixed color runs, check whether any run font covers the whole cluster.
+Draw a replacement when none does.
+Otherwise draw the original CoreText line.
 Text colors share the same mask.
 [CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.
 Spaces, the viewport cursor, wide cells and hidden text break a run.
@@ -81,7 +105,7 @@ If the visible frame itself cannot fit, report the capacity error.
 The reference drawer and atlas disable font smoothing to match the engine’s default of no font thickening.
 Antialiasing stays on.
 The isolated [Metal glyph pass](../yen-vt/Sources/YenVT/GlyphPass.swift) reads the previous pixel for overlapping glyphs in cell order.
-It blends text with the rasterized coverage and preserves the intrinsic colors of emoji.
+It blends text with the rasterized coverage and samples color glyphs from their own texture.
 The [row layout](../yen-vt/Sources/YenVT/GlyphLayout.swift) stores glyphs and backgrounds relative to each row.
 Look up a moved row by identity and check its selection before reuse.
 When a scroll refreshes all revisions, compare exact UTF-8 bytes and cell styles before reusing the layout.
@@ -314,6 +338,8 @@ The regular suite skips exactly two tests that deliberately misuse a descriptor 
 Each mode then runs its own skipped test alone against the same build and saves the result in `control.log`.
 Strict mode must trap on the monitored descriptor with signal 5.
 ThreadSanitizer must report the race in `EffectContext.saw`.
+Require the isolated Swift test and its suite to finish before accepting that report.
+A relaxed flag separates the writes in time without ordering them for the sanitizer.
 A control failure with the expected cause cannot clear a failed regular suite.
 A denied shared memory operation leaves image handling unverified.
 Keep `pane-inputs.json`, `swift.log`, `control.log` and `pane-verified.json` together from each successful run.

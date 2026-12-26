@@ -20,6 +20,7 @@ final class RenderPipeline: @unchecked Sendable {
     private let rowIterator: GhosttyRenderStateRowIterator
     private let rowCells: GhosttyRenderStateRowCells
     private let imageIterator: GhosttyRenderStateImageIterator
+    private var snapshotGeometry: Geometry
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
@@ -37,6 +38,7 @@ final class RenderPipeline: @unchecked Sendable {
     init(core: TerminalCore, holdTimeout: TimeInterval, sink: EventSink, probe: ExecutorProbe? = nil,
          endUpdateOnTerminalQueue: Bool = false) throws {
         self.core = core
+        snapshotGeometry = core.perform { _ in core.geometry }
         self.holdTimeout = holdTimeout
         self.sink = sink
         self.probe = probe
@@ -85,6 +87,7 @@ final class RenderPipeline: @unchecked Sendable {
             // A failed update leaves unfinished rows dirty (1.0.1 notes), so
             // the next capture rebuilds them; nothing else to do here.
             if ghostty_render_state_update(state, terminal) == GHOSTTY_SUCCESS {
+                snapshotGeometry = core.geometry
                 holdStarted = .now()
             }
         }
@@ -119,7 +122,7 @@ final class RenderPipeline: @unchecked Sendable {
     /// Update (unless held), copy the frame out, and clean. The order is the
     /// guide's: update, draw, clean. Only begin_update runs on the terminal
     /// queue; end_update, the reads and clean run on the capturing thread.
-    func capture(cellWidth: Int, cellHeight: Int) throws -> FrameModel {
+    func capture() throws -> FrameModel {
         var wasHeld = false
         try core.perform { t in
             try expireHold(t)
@@ -131,12 +134,13 @@ final class RenderPipeline: @unchecked Sendable {
                     renderLock.signal()
                     try vt(r, "render_state_begin_update")
                 }
+                snapshotGeometry = core.geometry
             }
             if endUpdateOnTerminalQueue { try endUpdate() }
         }
         defer { renderLock.signal() }
         if !endUpdateOnTerminalQueue { try endUpdate() }
-        let frame = try readFrame(cellWidth: cellWidth, cellHeight: cellHeight, held: wasHeld)
+        let frame = try readFrame(held: wasHeld)
         try vt(traced("clean") { return ghostty_render_state_clean(state) }, "render_state_clean")
         return frame
     }
@@ -157,7 +161,7 @@ final class RenderPipeline: @unchecked Sendable {
         try vt(ghostty_render_state_get(state, key, value), call)
     }
 
-    private func readFrame(cellWidth: Int, cellHeight: Int, held: Bool) throws -> FrameModel {
+    private func readFrame(held: Bool) throws -> FrameModel {
         var cols: UInt16 = 0
         var rows: UInt16 = 0
         var dirty = GHOSTTY_RENDER_STATE_DIRTY_FALSE
@@ -170,13 +174,14 @@ final class RenderPipeline: @unchecked Sendable {
         let palette = withUnsafeBytes(of: colors.palette) { Array($0.bindMemory(to: GhosttyColorRgb.self)).map(rgb) }
         let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
         return FrameModel(
-            cols: Int(cols), rows: Int(rows), cellWidth: cellWidth, cellHeight: cellHeight,
+            cols: Int(cols), rows: Int(rows),
+            cellWidth: Int(snapshotGeometry.cellWidth), cellHeight: Int(snapshotGeometry.cellHeight),
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
             lines: lines, cursor: try readCursor(), images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
-            rowsRebuilt: rebuilt, rowsReused: reused, held: held)
+            rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshotGeometry.revision)
     }
 
     private func readRows(full: Bool, palette: [RGB]) throws -> ([RowModel], Int, Int) {
