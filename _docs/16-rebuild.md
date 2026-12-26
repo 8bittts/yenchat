@@ -264,10 +264,23 @@ The [scanner](../yen-vt/Sources/YenVT/ConfigurationScanner.swift) preserves malf
 The reader drops undecodable entries without replacing bytes with text.
 It reports the line for invalid UTF-8 in font families, styles, size, features, codepoint maps and the Option setting.
 Surrounding valid assignments still apply.
-A raw include path needs a separate resolver before conversion to text.
+The [file loader](../yen-vt/Sources/YenVT/ConfigurationFileLoader.swift) starts from explicit absolute path bytes.
+It reads regular files in chunks and closes them even when the scanner stops early.
+The [include queue](../yen-vt/Sources/YenVT/ConfigurationTraversal.swift) expands relative entries from the declaring directory.
+Resolve the open descriptor before comparing path bytes so symlinks take effect before parent segments.
+Only a missing relative target permits lexical resolution.
+If the declaring directory cannot be opened, reject the relative path without consulting the process working directory.
+The explicit root still permits independent absolute includes.
+A failed directory open during recursive loading stops the remaining queue.
+An unreadable target in an accessible directory affects only that entry.
+Record every resolved include attempt before opening it, even an optional missing file.
+A reset replaces the list without rewinding the index of the next include.
+An empty explicit file adds no settings error.
+The library reads no defaults or user file until a caller supplies a root.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
-The first overlong line stops the reader with a diagnostic.
+An overlong line stops that file and retains its origin as a warning.
+Count setting errors separately, as the engine excludes this warning from its diagnostics list.
 The [font feature list](../yen-vt/Sources/YenVT/FontFeatureSetting.swift) keeps repeated tags in order and clears configured features on an empty assignment.
 The shaper’s defaults stay separate from that list.
 The [Option key setting](../yen-vt/Sources/YenVT/OptionAsAltSetting.swift) accepts one decoded value at a time.
@@ -340,6 +353,7 @@ Strict mode must trap on the monitored descriptor with signal 5.
 ThreadSanitizer must report the race in `EffectContext.saw`.
 Require the isolated Swift test and its suite to finish before accepting that report.
 A relaxed flag separates the writes in time without ordering them for the sanitizer.
+A signal other than the sanitizer’s abort invalidates its control even after a matching report.
 A control failure with the expected cause cannot clear a failed regular suite.
 A denied shared memory operation leaves image handling unverified.
 Keep `pane-inputs.json`, `swift.log`, `control.log` and `pane-verified.json` together from each successful run.

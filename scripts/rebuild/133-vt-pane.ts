@@ -52,6 +52,8 @@ export function verifyControl(mode: Mode, status: number | null, log: string) {
 	);
 	assert.match(log, /^\S+ Test run with 1 test in 1 suite passed after /m);
 	assert.doesNotMatch(log, /uncaught exception|Fatal error:/);
+	// The sanitizer can abort after its report. SwiftPM may interleave this with a stack frame.
+	assert.doesNotMatch(log, /unexpected signal code (?!6(?:\s|$))/);
 	const warnings = log.match(/^WARNING: ThreadSanitizer: /gm)?.length ?? 0;
 	assert(warnings > 0);
 	assert.equal(

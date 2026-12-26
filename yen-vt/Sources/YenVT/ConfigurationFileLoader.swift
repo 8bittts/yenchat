@@ -1,0 +1,98 @@
+import Darwin
+
+extension ConfigurationTraversal {
+    static func load(rootBytes: [UInt8], homeBytes: [UInt8]? = nil) -> Self {
+        Self(rootBytes: rootBytes, homeBytes: homeBytes,
+             resolveRelative: ConfigurationInput.resolve, open: ConfigurationInput.open)
+    }
+}
+
+final class ConfigurationInput {
+    typealias Failure = ConfigurationTraversal.Failure
+
+    private let descriptor: Int32
+
+    private init(_ descriptor: Int32) {
+        self.descriptor = descriptor
+    }
+
+    // The scanner can stop on a long line without asking the reader for EOF.
+    deinit { _ = Darwin.close(descriptor) }
+
+    static func open(_ path: [UInt8]) -> Result<ConfigurationTraversal.Reader, Failure> {
+        acquire(path).flatMap { input in
+            var info = stat()
+            while Darwin.fstat(input.descriptor, &info) != 0 {
+                let code = errno
+                if code != EINTR { return .failure(failure(code)) }
+            }
+            guard info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG) else {
+                return .failure(.notFile)
+            }
+            return .success(input.read)
+        }
+    }
+
+    private func read() throws -> [UInt8]? {
+        var chunk = [UInt8](repeating: 0, count: 2048)
+        while true {
+            let count = chunk.withUnsafeMutableBytes { Darwin.read(descriptor, $0.baseAddress!, $0.count) }
+            if count > 0 {
+                chunk.removeLast(chunk.count - count)
+                return chunk
+            }
+            if count == 0 { return nil }
+            let code = errno
+            if code != EINTR { throw Self.failure(code) }
+        }
+    }
+
+    static func resolve(_ directory: [UInt8], _ relative: [UInt8]) -> Result<[UInt8], Failure> {
+        // The engine opens a relative target before adding it to the cycle set.
+        // realpath alone can resolve a file the user cannot read.
+        switch acquire(directory, flags: O_DIRECTORY) {
+        case .success(let parent):
+            return acquire(relative, parent: parent).flatMap { $0.resolvedPath() }
+        case .failure(.missing):
+            return .failure(.missingDirectory)
+        case .failure:
+            return .failure(.inaccessibleDirectory)
+        }
+    }
+
+    private func resolvedPath() -> Result<[UInt8], Failure> {
+        var bytes = [UInt8](repeating: 0, count: Int(PATH_MAX))
+        while bytes.withUnsafeMutableBytes({ Darwin.fcntl(descriptor, F_GETPATH, $0.baseAddress!) }) < 0 {
+            let code = errno
+            if code != EINTR { return .failure(Self.failure(code)) }
+        }
+        guard let end = bytes.firstIndex(of: 0) else { return .failure(.other) }
+        return .success(Array(bytes[..<end]))
+    }
+
+    private static func acquire(
+        _ path: [UInt8], parent: ConfigurationInput? = nil, flags: Int32 = 0
+    ) -> Result<ConfigurationInput, Failure> {
+        guard !path.isEmpty, !path.contains(0),
+              (path.first == UInt8(ascii: "/")) == (parent == nil) else { return .failure(.other) }
+        let options = O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY | flags
+        var name = path.map { CChar(bitPattern: $0) }
+        name.append(0)
+        return name.withUnsafeBufferPointer { name in
+            var fd: Int32
+            repeat {
+                fd = Darwin.openat(parent?.descriptor ?? AT_FDCWD, name.baseAddress!, options)
+            } while fd < 0 && errno == EINTR
+            guard fd >= 0 else { return .failure(failure(errno)) }
+            return .success(ConfigurationInput(fd))
+        }
+    }
+
+    private static func failure(_ code: Int32) -> Failure {
+        switch code {
+        case ENOENT: .missing
+        case EACCES, EPERM: .denied
+        default: .other
+        }
+    }
+}

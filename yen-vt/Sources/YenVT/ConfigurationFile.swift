@@ -28,6 +28,9 @@ public struct ConfigurationFile: Sendable {
     public private(set) var fontFeatures = FontFeatureSetting()
     public private(set) var optionAsAlt = OptionAsAltSetting()
 
+    /// The engine logs oversized lines without adding them to its settings errors.
+    public var errors: [Diagnostic] { diagnostics.filter { $0.issue != .lineTooLong } }
+
     /// The source is a label. No paths are opened, including config-file values.
     public init(_ text: String, source: String) {
         self.init(bytes: text.utf8, source: source)
@@ -36,10 +39,19 @@ public struct ConfigurationFile: Sendable {
     /// Malformed tokens cannot form entries. Only recognized font and Option values get diagnostics.
     public init(bytes: some Collection<UInt8>, source: String) {
         var input = Optional(bytes)
-        let status = ConfigurationScanner.scan(source: source, read: {
+        _ = append(source: source, read: {
             defer { input = nil }
             return input
-        }, emit: { token in
+        }, observe: { _ in })
+    }
+
+    init() {}
+
+    mutating func append<Chunk: Collection<UInt8>>(
+        source: String, read: () throws -> Chunk?, observe: (ConfigurationScanner.Token) -> Void
+    ) -> ConfigurationScanner.Status {
+        let status = ConfigurationScanner.scan(source: source, read: read, emit: { token in
+            observe(token)
             switch token {
             case .entry(let entry):
                 consume(entry)
@@ -57,6 +69,7 @@ public struct ConfigurationFile: Sendable {
         if case .lineTooLong(let origin) = status {
             diagnostics.append(Diagnostic(origin: origin, issue: .lineTooLong))
         }
+        return status
     }
 
     private mutating func consume(_ entry: Entry) {

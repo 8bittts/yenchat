@@ -118,8 +118,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Keeping the engine requires revising the release decision and ship criteria.
   In that case, fix the working directory leak in the engine's `newSurfaceOptions` and repeat the split, tab and window leak checks.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
-  Compare file loading, invalid UTF-8, includes and final font features with the pinned engine.
-  Resolve include paths from the original bytes and distinguish invalid variation values from four-byte font tags.
+  Connect the byte reader to default file discovery and reload without losing source lines.
+  Compare root failures, malformed UTF-8, includes, resets and final font features with the pinned engine.
+  Distinguish invalid variation values from four-byte font tags.
   Give each of the 214 keys and 89 actions one answer: works, does not exist on macOS, or an opt-out the operator approved.
   Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
   Proof: both readers load the same files and agree on values and errors, for every bundled theme, include, repeat and generated bad file.
