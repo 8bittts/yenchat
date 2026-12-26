@@ -1,6 +1,6 @@
 // A zmx build stops at the first patch that does not apply. The patch step of
 // `scripts/48-vendor-zmx.sh` runs here as the build runs it, with a `python3`
-// that fails at one call.
+// function that fails at one call. A process per patch can exhaust the test timeout.
 
 import { afterAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -23,16 +23,18 @@ const functionText = (name: string) =>
 function patchesUntil(failing: number) {
 	const calls = join(dir, "calls");
 	writeFileSync(calls, "");
-	writeFileSync(
-		join(dir, "python3"),
-		`#!/bin/bash\ncat > /dev/null\necho call >> '${calls}'\n[ "$(wc -l < '${calls}')" -ne ${failing} ]\n`,
-		{ mode: 0o755 },
-	);
 	const r = spawnSync(
 		"/bin/bash",
 		[
 			"-c",
 			`set -e
+patch_calls=0
+call_file="$2"
+python3() {
+    printf '%s\\n' call >> "$call_file"
+    patch_calls=$((patch_calls + 1))
+    [ "$patch_calls" -ne ${failing} ]
+}
 ${functionText("patch_anchor")}
 ${functionText("patch_zmx_source")}
 build() { patch_zmx_source "$1" || return 1; echo built; }
@@ -40,8 +42,9 @@ built=$(build "$1") || exit 1
 echo "$built"`,
 			"_",
 			dir,
+			calls,
 		],
-		{ encoding: "utf8", env: { ...process.env, PATH: `${dir}:/usr/bin:/bin` } },
+		{ encoding: "utf8", env: { ...process.env, PATH: "/usr/bin:/bin" } },
 	);
 	const count = readFileSync(calls, "utf8").split("\n").length - 1;
 	return { status: r.status, out: r.stdout, count };
