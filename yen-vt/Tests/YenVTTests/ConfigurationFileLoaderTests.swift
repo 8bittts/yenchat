@@ -326,3 +326,26 @@ struct ConfigurationFileLoaderTests {
         }
     }
 }
+
+extension ConfigurationFileLoaderTests {
+    @Test func variationResetAndErrorInAnIncludePreserveLaterSiblings() throws {
+        try withScratch { base in
+            let root = base + "/root"
+            let child = base + "/child"
+            try write("""
+                font-variation=wght=100
+                font-variation-bold=wght=700
+                config-file=child
+                config-file=sibling
+                """, to: root)
+            try write("font-variation=\nfont-variation=wght=oops\nfont-variation=wdth=80", to: child)
+            try write("font-variation=wdth=95", to: base + "/sibling")
+            let load = ConfigurationTraversal.load(rootBytes: Array(root.utf8))
+            #expect(load.diagnostics.isEmpty)
+            #expect(load.file.errors == [.init(origin: .init(source: child, line: 2),
+                                               issue: .fontVariation(.regular, .invalidValue))])
+            #expect(load.file.fontVariations[.regular].map(\.value) == [80, 95])
+            #expect(load.file.fontVariations[.bold].map(\.value) == [700])
+        }
+    }
+}
