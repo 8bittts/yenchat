@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import GhosttyVt
 import Testing
@@ -50,15 +51,20 @@ struct InitialGridTests {
     private func check(_ config: PaneConfiguration, width: Int, height: Int) throws {
         let pane = try Pane(configuration: config, sink: EventRecorder().sink)
         defer { pane.close() }
+        try verify(pane, cols: 40, rows: 8, width: width, height: height)
+    }
+
+    private func verify(_ pane: Pane, cols: Int, rows: Int, width: Int, height: Int) throws {
         try #require(pane.waitForExit(timeout: 5))
         try #require(pane.waitForOutputEnd(timeout: 5))
         try #require(pane.exitStatus?.code == 0)
-        let words: [UInt16] = [8, 40, UInt16(40 * width), UInt16(8 * height)]
+        let words: [UInt16] = [UInt16(rows), UInt16(cols), UInt16(cols * width), UInt16(rows * height)]
         let bytes = words.withUnsafeBytes { $0.map { String(format: "%02x", $0) }.joined() }
         let observed = pane.title
         #expect(observed == "\(bytes):\(width)x\(height)")
-        #expect(pane.geometry == Geometry(cols: 40, rows: 8, cellWidth: UInt32(width), cellHeight: UInt32(height)))
+        #expect(pane.geometry == Geometry(cols: UInt16(cols), rows: UInt16(rows), cellWidth: UInt32(width), cellHeight: UInt32(height)))
         let frame = try pane.capture()
+        #expect(frame.cols == cols && frame.rows == rows)
         #expect(frame.geometryRevision == 0)
         #expect(frame.cellWidth == width && frame.cellHeight == height)
     }
@@ -76,7 +82,27 @@ struct InitialGridTests {
             var config = base
             config.initialCellPixels = (UInt32(face.width), UInt32(face.height))
             try check(config, width: width, height: height)
+            try checkFactory(launch, face: face, width: width, height: height)
         }
+    }
+
+    private func checkFactory(_ launch: LaunchSpec, face: PhysicalFont, width: Int, height: Int) throws {
+        let content = CGRect(x: 3.5, y: 4, width: 413.25, height: 198.75)
+        let fit = try PhysicalViewGeometry(content: content, font: face, scale: face.displayScale)
+        let single = face.displayScale == 1
+        #expect(fit.padding == CGSize(width: single ? 3.25 : 4.75, height: 9.75))
+        var base = PaneConfiguration(launch: launch, identity: Fixture.identity)
+        base.initialCellPixels = (1, 1)
+        let closed = DispatchSemaphore(value: 0)
+        let host = DispatchQueue(label: "initial-grid.host")
+        let (session, pane) = try PaneLifetime.open(base, initialFit: fit, host: host) { status in
+            if status?.code == 0 { closed.signal() }
+        }
+        defer { session.requestClose() }
+        try verify(pane, cols: single ? 41 : 43, rows: 9, width: width, height: height)
+        try #require(closed.wait(timeout: .now() + 5) == .success)
+        #expect(base.cols == 80 && base.rows == 24)
+        #expect(base.initialCellPixels?.width == 1 && base.initialCellPixels?.height == 1)
     }
 
     @Test func invalidPhysicalGridRejectedBeforeLaunchValidation() throws {
