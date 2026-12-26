@@ -115,7 +115,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] `operator` **Review the phase 2 measurements** before deciding whether to continue after phase 3.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
-  Complete font fallback, variations and the remaining underline styles.
+  Complete font fallback and the remaining underline styles.
+  Apply parsed variation coordinates to the matching face.
+  Check unsupported axes, out-of-range values and nonfinite coordinates before passing any values to CoreText.
+  Compare weight, slant and optical size with stock Ghostty.
   Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
   Check diagonal endpoints, clipped corner joins, thick strokes in narrow cells and font fallback for large corners.
   Shape each mixed emoji cluster with one covering face when available.
@@ -129,7 +132,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Connect the byte reader to default file discovery and reload without losing source lines.
   Compare root failures, malformed UTF-8, includes, resets and final font features with the pinned engine.
-  Distinguish invalid variation values from four-byte font tags.
+  Compare final variation lists across includes and reloads for regular, bold, italic and bold italic faces.
   Connect parsed bindings to the [single-table lookup](16-rebuild.md#terminal-backend) and preserve the original trigger spelling.
   Check action availability, sequences, release consumption and dispatch against the engine.
   Give each of the 214 keys and 89 actions one answer: works, does not exist on macOS, or an opt-out the operator approved.

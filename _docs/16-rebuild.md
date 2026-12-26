@@ -293,7 +293,7 @@ A supplied path preserves the configured name (default `xterm-yen`) without chec
 The [configuration reader](../yen-vt/Sources/YenVT/ConfigurationFile.swift) accepts bytes or a UTF-8 string and a source label.
 It opens no files and preserves every valid entry, including unknown keys, repeated assignments and their source lines.
 The [scanner](../yen-vt/Sources/YenVT/ConfigurationScanner.swift) preserves malformed tokens as bytes until the reader decides how to handle them.
-The reader drops undecodable entries without replacing bytes with text.
+The text entry list omits undecodable tokens and never substitutes replacement characters.
 It reports the line for invalid UTF-8 in font families, styles, size, features, codepoint maps and the Option setting.
 Surrounding valid assignments still apply.
 The [file loader](../yen-vt/Sources/YenVT/ConfigurationFileLoader.swift) starts from explicit absolute path bytes.
@@ -315,6 +315,14 @@ An overlong line stops that file and retains its origin as a warning.
 Count setting errors separately, as the engine excludes this warning from its diagnostics list.
 The [font feature list](../yen-vt/Sources/YenVT/FontFeatureSetting.swift) keeps repeated tags in order and clears configured features on an empty assignment.
 The shaper’s defaults stay separate from that list.
+The [font variation reader](../yen-vt/Sources/YenVT/FontVariationSetting.swift) accepts four raw bytes for the axis tag, including bytes outside UTF-8.
+It parses the number separately and preserves repeated coordinates in order for each face.
+An empty assignment resets that face alone.
+A missing or invalid value reports its origin and leaves earlier coordinates intact.
+The reader preserves nonfinite values that the engine accepts.
+Compare hexadecimal coordinates with more than 16 significant digits against the pinned engine when updating Zig.
+Its rounding can differ from Swift’s by one representable value.
+The direct renderer does not yet use these coordinates.
 The [Option key setting](../yen-vt/Sources/YenVT/OptionAsAltSetting.swift) accepts one decoded value at a time.
 An empty value resets the override and an invalid assignment preserves the previous value.
 The default maps both Option keys to Alt for US and US International layouts only.

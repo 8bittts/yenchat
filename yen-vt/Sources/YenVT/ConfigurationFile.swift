@@ -14,6 +14,7 @@ public struct ConfigurationFile: Sendable {
         public enum Issue: Equatable, Sendable {
             case optionAsAlt(OptionAsAltSetting.Diagnostic)
             case fontFeatureValueRequired
+            case fontVariation(FontVariationSetting.Face, FontVariationSetting.Diagnostic)
             case lineTooLong
             case invalidUTF8(key: String)
         }
@@ -26,6 +27,7 @@ public struct ConfigurationFile: Sendable {
     public private(set) var entries: [Entry] = []
     public private(set) var diagnostics: [Diagnostic] = []
     public private(set) var fontFeatures = FontFeatureSetting()
+    public private(set) var fontVariations = FontVariationSetting()
     public private(set) var optionAsAlt = OptionAsAltSetting()
 
     /// The engine logs oversized lines without adding them to its settings errors.
@@ -55,8 +57,12 @@ public struct ConfigurationFile: Sendable {
             switch token {
             case .entry(let entry):
                 consume(entry)
-            case .malformed(let origin, let key, _):
+            case .malformed(let origin, let key, let value):
                 guard let name = String(validating: key, as: UTF8.self) else { return }
+                if let face = FontVariationSetting.Face(rawValue: name) {
+                    consumeVariation(value, face: face, origin: origin)
+                    return
+                }
                 switch name {
                 case "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
                      "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
@@ -72,8 +78,20 @@ public struct ConfigurationFile: Sendable {
         return status
     }
 
+    private mutating func consumeVariation(_ token: [UInt8]?, face: FontVariationSetting.Face, origin: Origin) {
+        do {
+            try fontVariations.assign(token, to: face)
+        } catch {
+            diagnostics.append(Diagnostic(origin: origin, issue: .fontVariation(face, error)))
+        }
+    }
+
     private mutating func consume(_ entry: Entry) {
         entries.append(entry)
+        if let face = FontVariationSetting.Face(rawValue: entry.key) {
+            consumeVariation(entry.value.map { Array($0.utf8) }, face: face, origin: entry.origin)
+            return
+        }
         switch entry.key {
         case "font-feature":
             guard let value = entry.value else {
