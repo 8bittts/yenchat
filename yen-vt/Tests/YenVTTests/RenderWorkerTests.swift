@@ -273,4 +273,24 @@ extension RenderWorkerTests {
         #expect(!worker.offer())
         #expect(display.drawn.wait(timeout: .now()) == .timedOut)
     }
+
+    @Test func persistentDrawableFailureReturnsToIdleAndNewInputCanWakeIt() throws {
+        let pane = try Fixture.pane(Fixture.command("stty -echo; printf READY; while read -r line; do printf '%s' $line; done"))
+        defer { pane.close() }
+        try #require(try waitUntil { try pane.screenText().contains("READY") })
+        let display = Display()
+        let worker = display.worker(pane)
+        defer { worker.stop() }
+
+        for attempt in 0..<3 {
+            if attempt > 0 { try display.tick(worker) }
+            let finish = try display.next()
+            finish(NoPaneDrawable())
+            try #require(display.failed.wait(timeout: .now() + 3) == .success)
+        }
+        #expect(display.wake.wait(timeout: .now() + 0.1) == .timedOut)
+        #expect(display.drawn.wait(timeout: .now()) == .timedOut)
+        try pane.type("after")
+        #expect(try display.frame() == "READYafter")
+    }
 }

@@ -97,4 +97,82 @@ struct MetalPaneOutputTests {
         target.hide()
         #expect(try draw(target) == nil)
     }
+
+    private final class Retired {
+        weak var pixels: Pixels?
+        init(_ pixels: Pixels) { self.pixels = pixels }
+    }
+
+    @Test func blockedReplacementsKeepOnlyBoundedDestinationsAndDrawLatest() throws {
+        let target = Target(request: {})
+        let started = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let retired = Mutex(0)
+        var layers: [Retired] = []
+        defer {
+            for _ in layers { release.signal() }
+            target.hide()
+        }
+
+        for index in 0..<16 {
+            let pixels = Pixels()
+            layers.append(Retired(pixels))
+            target.show(scale: 1, acquire: {
+                started.signal()
+                if release.wait(timeout: .now() + 5) != .success { Issue.record("Acquisition never released") }
+                return pixels
+            }) { _, _, _, complete in
+                Issue.record("Submitted a retired destination")
+                complete(nil)
+            }
+            target.draw(frame) { error in
+                #expect(error == nil)
+                retired.withLock { $0 += 1 }
+            }
+            if index < 2 {
+                try #require(started.wait(timeout: .now() + 1) == .success)
+            }
+            target.hide()
+        }
+
+        let retained = layers.filter { $0.pixels != nil }.count
+        #expect(retained <= 2)
+        #expect(retired.withLock { $0 } == layers.count)
+        let latest = Pixels()
+        target.show(scale: 2, acquire: { latest }) { _, scale, destination, complete in
+            #expect(scale == 2 && destination === latest)
+            destination.bytes.withLock { $0 = [42] }
+            complete(nil)
+        }
+        let done = DispatchSemaphore(value: 0)
+        target.draw(frame) { error in
+            #expect(error == nil)
+            done.signal()
+        }
+        release.signal()
+        try #require(done.wait(timeout: .now() + 1) == .success)
+        #expect(latest.bytes.withLock { $0 } == [42])
+    }
+
+    @Test func retiredWorkerCannotDrawToNewSurface() throws {
+        let target = Target(request: {})
+        let retired = target.show(scale: 1, acquire: { Pixels() }, submit: Fake().submit)
+        let pixels = Pixels()
+        let acquired = Mutex(0)
+        target.show(scale: 2, acquire: {
+            acquired.withLock { $0 += 1 }
+            return pixels
+        }, submit: Fake().submit)
+
+        let done = DispatchSemaphore(value: 0)
+        try retired(frame) { error in
+            #expect(error == nil)
+            done.signal()
+        }
+        try #require(done.wait(timeout: .now() + 3) == .success)
+        #expect(acquired.withLock { $0 } == 0)
+        #expect(pixels.bytes.withLock { $0.isEmpty })
+        #expect(try draw(target) == nil)
+        #expect(acquired.withLock { $0 } == 1)
+    }
 }

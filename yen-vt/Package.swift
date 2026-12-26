@@ -19,7 +19,7 @@ let package = Package(
         .target(name: "YenVTTestSupport", path: "Tests/YenVTTestSupport"),
         .testTarget(
             name: "YenVTTests",
-            dependencies: ["YenVT", "GhosttyVt", "YenVTTestSupport"],
+            dependencies: ["YenVT", "GhosttyVt", "YenVTTestSupport", "YenVTPTY"],
             path: "Tests/YenVTTests"
         ),
         .binaryTarget(name: "GhosttyVt", path: "GhosttyVt.xcframework"),

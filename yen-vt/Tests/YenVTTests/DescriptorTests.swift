@@ -51,7 +51,7 @@ struct DescriptorTests {
     private static func checkDescriptors() throws {
         let baseline = try descriptors()
         for _ in 0..<9 {
-            try batch()
+            try cancelDuringLaunch()
             var current = Set<Int32>()
             try waitUntil {
                 current = try descriptors()
@@ -78,7 +78,7 @@ struct DescriptorTests {
         return result
     }
 
-    private static func batch() throws {
+    static func batch(cancelling pane: Pane) throws {
         let launched = Mutex<[Result<PTYProcess, Error>]>([])
         let ready = DispatchGroup()
         let start = DispatchSemaphore(value: 0)
@@ -108,8 +108,11 @@ struct DescriptorTests {
         }
         let waiting = ready.wait(timeout: .now() + 10)
         for _ in 0..<6 { start.signal() }
-        try #require(waiting == .success)
+        let cancelled = pane.close(grace: 0)
         try #require(done.wait(timeout: .now() + 10) == .success)
+        try #require(waiting == .success)
+        try #require(cancelled?.signal == SIGKILL || cancelled?.signal == SIGHUP)
+        try #require(pane.waitForOutputEnd(timeout: 10))
         let children = try launched.withLock { try $0.map { try $0.get() } }
         try #require(children.count == 6)
         try #require(waitUntil { children.allSatisfy { !$0.descriptorIsOpen && $0.exit != nil } })
