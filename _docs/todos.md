@@ -134,7 +134,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Compare weight, slant and optical size with stock Ghostty.
   Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
   Check diagonal endpoints, clipped corner joins, thick strokes in narrow cells and font fallback for large corners.
-  Shape each mixed emoji cluster with one covering face when available.
+  Check fallback beyond the initial CoreText runs when no run font covers the whole emoji.
+  Position multi-glyph clusters without painting over the next cell.
+  Compare presentation selectors and zero-width joiners in the running pane.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Read the font keys from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.

@@ -111,6 +111,9 @@ Rounded corners use the font when either cell dimension exceeds 128 pixels or th
 A wide color emoji with one run, one glyph and usable `sbix` bounds fits within two cells.
 For a wide emoji with mixed color runs, check whether any run font covers the whole cluster.
 Draw a replacement when none does.
+When a font covers the cluster, shape it again on that face without the presentation selectors.
+Keep the zero-width joiners and the original bytes in the atlas key.
+Fit the result to two cells if it forms a single bitmap glyph on the same face.
 Otherwise draw the original CoreText line.
 Text colors share the same mask.
 [CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.

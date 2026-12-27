@@ -165,32 +165,44 @@ final class GlyphPage {
             guard let value = attributes[kCTFontAttributeName] else { return false }
             return CTFontGetSymbolicTraits(value as! CTFont).contains(.traitColorGlyphs)
         }
-        if key.fitWide, colored, runs.count > 1, Self.missingEmojiFace(text, runs: runs) {
-            // Ghostty's run iterator substitutes once when no face covers the whole grapheme.
-            return try tile("\u{FFFD}", flags: flags)
-        }
-        if key.fitWide, colored, runs.count == 1, let physical,
-           let tile = try wideBitmap(key, run: runs[0], grid: physical) {
-            return tile
+        if key.fitWide, colored, let physical {
+            var single = runs.count == 1 ? runs.first : nil
+            if runs.count > 1, text.unicodeScalars.first?.properties.isEmoji == true {
+                guard let face = Self.coveringEmojiFace(text, runs: runs) else {
+                    return try tile("\u{FFFD}", flags: flags)
+                }
+                single = Self.joinedEmojiRun(text, font: physical.settings?.applying(to: face) ?? face)
+            }
+            if let single, let tile = try wideBitmap(key, run: single, grid: physical) { return tile }
         }
         return try store(key, ink: CTLineGetImageBounds(line, nil), colored: colored) { CTLineDraw(line, $0) }
     }
 
-    private static func missingEmojiFace(_ text: String, runs: [CTRun]) -> Bool {
-        let scalars = text.unicodeScalars
-        guard scalars.first?.properties.isEmoji == true else { return false }
-        let presentation = scalars.dropFirst().first
+    private static func coveringEmojiFace(_ text: String, runs: [CTRun]) -> CTFont? {
+        let presentation = text.unicodeScalars.dropFirst().first
         // A presentation selector applies to the base. Neither it nor the joiner needs a glyph.
         let units = text.utf16.filter { $0 != 0x200D && $0 != 0xFE0E && $0 != 0xFE0F }
         var glyphs = [CGGlyph](repeating: 0, count: units.count)
         for run in runs {
-            guard let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { return false }
+            guard let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { continue }
             let face = value as! CTFont
             let color = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
             if presentation == "\u{FE0F}" && !color || presentation == "\u{FE0E}" && color { continue }
-            if CTFontGetGlyphsForCharacters(face, units, &glyphs, units.count) { return false }
+            if CTFontGetGlyphsForCharacters(face, units, &glyphs, units.count) { return face }
         }
-        return true
+        return nil
+    }
+
+    private static func joinedEmojiRun(_ text: String, font: CTFont) -> CTRun? {
+        // The pinned shaper drops presentation selectors after face selection but keeps each ZWJ.
+        let units = text.utf16.filter { $0 != 0xFE0E && $0 != 0xFE0F }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: String(decoding: units, as: UTF16.self),
+            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+        guard runs.count == 1, let run = runs.first,
+              let face = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName],
+              CFEqual(face as! CTFont, font) else { return nil }
+        return run
     }
 
     private func wideBitmap(_ key: Key, run: CTRun, grid: PhysicalFont) throws -> GlyphTile? {
