@@ -48,7 +48,9 @@ public struct CellModel: Sendable, Equatable {
         if selected { return (frame.background, frame.foreground) }
         let fg = foreground ?? frame.foreground
         let bg = background ?? frame.background
-        return flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+        if flags & StyleBit.inverse != 0 { return (bg, fg) }
+        // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
+        return background != nil && text.unicodeScalars.first == "\u{2588}" ? (fg, fg) : (fg, bg)
     }
 }
 

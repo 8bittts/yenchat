@@ -1,5 +1,6 @@
 import AppKit
 import Metal
+import Synchronization
 
 @MainActor
 struct PaneScreen {
@@ -9,47 +10,42 @@ struct PaneScreen {
     let destination: Destination
 }
 
+/// Draws one pane while it is visible. A resize keeps the worker, the glyphs and the layer.
 @MainActor
 final class PaneSurface {
-    let geometry: Geometry
-    let projection: PhysicalViewGeometry?
-    let layer = CAMetalLayer()
+    private struct Installed: Sendable {
+        let geometry: Geometry
+        let projection: PhysicalViewGeometry?
+        let draw: RenderWorker.Draw
+    }
+
+    private(set) var geometry: Geometry
+    private(set) var projection: PhysicalViewGeometry?
+    let device: any MTLDevice
+    let presenter: GlyphPresenter
+    private let layer: CAMetalLayer
     private let output: MetalPaneOutput
+    private let installed = Mutex<Installed?>(nil)
     private var worker: RenderWorker?
     private var link: CADisplayLink?
 
-    init(view: PaneView, host: CALayer, screen: PaneScreen, geometry g: Geometry,
-         output: MetalPaneOutput, replacing previous: PaneSurface?) throws {
+    init(view: PaneView, layer: CAMetalLayer, screen: PaneScreen, geometry: Geometry, output: MetalPaneOutput) throws {
+        self.layer = layer
         self.output = output
-        self.geometry = g
+        self.geometry = geometry
+        device = screen.device
         let pane = view.pane
-        let scale = screen.scale
-        let device = screen.device
-        layer.device = device
-        layer.pixelFormat = .bgra8Unorm
-        layer.contentsScale = CGFloat(scale)
-        let projection = view.projection
-        self.projection = projection
-        let presenter: GlyphPresenter
         if let face = view.physical {
-            guard let projection, projection.grid == g, projection.scale == scale else {
-                throw VTError.host("Stale physical surface")
-            }
-            layer.frame = projection.layerFrame
-            layer.drawableSize = projection.drawableSize
             presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points,
                                            settings: face.font.settings, styles: face.font.styles, pane: pane)
         } else {
-            layer.frame = CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
-            layer.drawableSize = CGSize(width: Int(g.widthPixels) * scale, height: Int(g.heightPixels) * scale)
             presenter = try GlyphPresenter(device: device, pane: pane)
         }
-        let acquire = try screen.destination(layer)
-        // Keep the last complete layer until the replacement can submit a frame.
-        previous?.stop()
-        host.contents = nil
-        host.addSublayer(layer)
-        let draw = output.show(presenter: presenter, scale: scale, acquire: acquire)
+        if layer.device !== device {
+            layer.device = device
+            layer.pixelFormat = .bgra8Unorm
+        }
+        try install(geometry, projection: view.projection, screen: screen)
         if view.window != nil {
             let clock = view.displayLink(target: Tick(view: view), selector: #selector(Tick.fire))
             clock.isPaused = true
@@ -64,22 +60,47 @@ final class PaneSurface {
                 view?.onError?(error)
             }
         }, draw: { [weak self, weak view] frame, complete in
-            guard PaneSurface.accepts(frame, for: g) else {
+            guard let current = self?.installed.withLock({ $0 }), PaneSurface.accepts(frame, for: current.geometry) else {
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
                     view?.reconcileSurface()
                 }
                 return complete(nil)
             }
-            try draw(frame) { [weak self, weak view] error in
+            try current.draw(frame) { [weak self, weak view] error in
                 let success = error == nil
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
-                    view?.completed(frame, projection: projection, success: success)
+                    view?.completed(frame, projection: current.projection, success: success)
                 }
                 complete(error)
             }
         })
+    }
+
+    /// Fit the layer to another grid. Its contents stay until the next frame replaces them.
+    func install(_ g: Geometry, projection: PhysicalViewGeometry?, screen: PaneScreen) throws {
+        if let projection, projection.grid != g || projection.scale != screen.scale {
+            throw VTError.host("Stale physical surface")
+        }
+        let acquire = try screen.destination(layer)
+        // A frame of the old grid must not take a drawable of the new size.
+        installed.withLock { $0 = nil }
+        output.hide()
+        let factor = projection == nil ? screen.scale : 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.contentsScale = CGFloat(screen.scale)
+        layer.frame = projection?.layerFrame ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
+        layer.drawableSize = CGSize(width: Int(g.widthPixels) * factor, height: Int(g.heightPixels) * factor)
+        CATransaction.commit()
+        geometry = g
+        self.projection = projection
+        // `show` asks the worker for a frame, which must wait for the new entry.
+        installed.withLock {
+            $0 = Installed(geometry: g, projection: projection,
+                           draw: output.show(presenter: presenter, scale: screen.scale, acquire: acquire))
+        }
     }
 
     nonisolated static func accepts(_ frame: FrameModel, for g: Geometry) -> Bool {
@@ -107,8 +128,8 @@ final class PaneSurface {
         worker = nil
         link?.invalidate()
         link = nil
+        installed.withLock { $0 = nil }
         output.hide()
-        layer.removeFromSuperlayer()
     }
 
     isolated deinit {

@@ -105,9 +105,7 @@ struct GlyphLayout {
     private let height: Int
 
     init(_ frame: FrameModel, page: GlyphPage, previous: GlyphLayout?) throws {
-        guard frame.images.isEmpty, frame.preedit == nil, !frame.held else {
-            throw VTError.host("Glyph pass requires a plain text frame")
-        }
+        guard !frame.held else { throw VTError.host("Glyph pass requires a live frame") }
         try page.raster.validate(frame)
         self.frame = frame
         self.page = page

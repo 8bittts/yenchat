@@ -128,7 +128,8 @@ final class RenderWorker: Sendable {
         queue.asyncAfter(deadline: deadline) { [weak self] in
             guard let self, alarm.withLock({ $0 == deadline }) else { return }
             alarm.withLock { $0 = nil }
-            if pane.renderer.holdDeadline == deadline { request() }
+            // Another capture may have ended the hold already, and nothing else asks for its frame.
+            request()
         }
     }
 

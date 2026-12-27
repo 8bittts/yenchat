@@ -69,10 +69,12 @@ struct RenderReferenceTests {
         try view.showSurface(device: device, scale: 1, destination: sink.destination(device))
         _ = try #require(try await wait(view, sink) { _ in true })
         let shown = try #require(layers(view).first)
+        let presenter = try #require(view.surface?.presenter)
         let columns = pane.geometry.cols
         view.setFrameSize(CGSize(width: view.frame.width + 40, height: view.frame.height))
         try #require(pane.geometry.cols > columns)
         #expect(layers(view).contains { $0 === shown }, "Only a layer that never presented is left")
+        #expect(view.surface?.presenter === presenter, "The resize would rasterize every glyph again")
     }
 
     // Ghostty draws text and images in one frame (renderer/generic.zig drawFrame).
