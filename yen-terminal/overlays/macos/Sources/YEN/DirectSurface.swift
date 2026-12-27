@@ -48,7 +48,11 @@ extension YEN {
             guard let image = class_getImageName(HostPane.self) else { throw YEN.Error.apiFailed }
             let font = URL(fileURLWithPath: String(cString: image)).deletingLastPathComponent()
                 .appendingPathComponent("JetBrainsMono-Regular.ttf")
-            return HostSettings(font: try Data(contentsOf: font))
+            let fallbacks = try FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
+                YEN.logger.error("The app lacks the font \(name, privacy: .public)")
+                throw YEN.Error.apiFailed
+            }
+            return HostSettings(font: try Data(contentsOf: font), fallbacks: fallbacks)
         }
     }
 }

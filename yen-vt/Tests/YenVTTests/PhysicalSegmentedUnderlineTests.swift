@@ -276,7 +276,8 @@ extension PhysicalSegmentedUnderlineTests {
                 let other = UInt8((dst + 2 + (dst >> 8)) >> 8)
                 return RGB(UInt8((src + dst + 2 + (src >> 8) + (dst >> 8)) >> 8), other, other)
             }
-            #expect(screen.previous?.layout.batches().count == 4)
+            // Two strips, the letter and its mark. The mark is its own glyph.
+            #expect(screen.previous?.layout.batches().count == 5)
         }
     }
 
