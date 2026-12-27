@@ -246,4 +246,17 @@ struct ReferenceInputTests {
         view.mouseDown(with: try pointer(view, .leftMouseDown, column: 2, row: 1, .shift))
         try check(pane, "\(esc)[<4;3;2M")
     }
+
+    @Test func clickInThePaddingReportsTheNearestCell() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close(grace: 0) }
+        let view = try physicalTestView(pane)
+        try #require(view.resizePhysical(columns: 60, rows: 6))
+        pane.writeOutput("\(esc)[?1000h\(esc)[?1006h")
+        let point = view.convert(CGPoint(x: 1, y: 7.5), to: nil)
+        view.mouseDown(with: try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 1, windowNumber: 0, context: nil,
+            eventNumber: 1, clickCount: 1, pressure: 1)))
+        try check(pane, "\(esc)[<0;1;1M")
+    }
 }
