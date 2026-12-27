@@ -329,28 +329,32 @@ describe("verify_bundle_required_resources", () => {
 });
 
 test("the fingerprint scan fails on an app bundle with no locale catalog to read", () => {
+	checkMissingLocale("empty", "no .mo catalog to scan");
+});
+
+test("the fingerprint scan fails on an app bundle with no locale folder", () => {
+	checkMissingLocale("missing", "no locale folder to scan");
+});
+
+function checkMissingLocale(folder: "missing" | "empty", reason: string): void {
 	withTempDir((dir) => {
 		const app = join(dir, "YEN.app");
 		addOwnExecutables(app);
 		// The scan also fails an app bundle with no text file to read.
 		writeFileSync(join(app, "Contents/Info.plist"), "<plist/>");
-		const scan = () => {
-			const r = spawnSync(
-				"bash",
-				[SCANNER, "--app", app, "--gate-mode", "enforce", "--skip-codesig"],
-				{ cwd: repoRoot, encoding: "utf8" },
-			);
-			return `${r.status} ${r.stdout}`;
-		};
-		const finding = "locale:missing|app:Contents/Resources/locale|";
-		const none = scan();
-		expect(none).toStartWith("2 ");
-		expect(none).toContain(`${finding}no locale folder to scan`);
-		mkdirSync(join(app, "Contents/Resources/locale/de/LC_MESSAGES"), {
-			recursive: true,
-		});
-		const empty = scan();
-		expect(empty).toStartWith("2 ");
-		expect(empty).toContain(`${finding}no .mo catalog to scan`);
+		if (folder === "empty") {
+			mkdirSync(join(app, "Contents/Resources/locale/de/LC_MESSAGES"), {
+				recursive: true,
+			});
+		}
+		const result = spawnSync(
+			"bash",
+			[SCANNER, "--app", app, "--gate-mode", "enforce", "--skip-codesig"],
+			{ cwd: repoRoot, encoding: "utf8" },
+		);
+		expect(result.status).toBe(2);
+		expect(result.stdout).toContain(
+			`locale:missing|app:Contents/Resources/locale|${reason}`,
+		);
 	});
-});
+}
