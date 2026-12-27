@@ -205,12 +205,18 @@ struct ConfigurationBoundsTests {
         #expect(tokens == count)
     }
 
-    @Test func vtSequenceAsLongAsALineFitsAThread() throws {
-        let keys = Array(repeating: "a", count: 2000).joined(separator: ">")
-        let text = "keybind = \(keys)=quit\nkeybind = \(keys)=unbind\nkeybind = \(keys)>b=quit"
-        let bindings = try bounded { ConfigurationBindings(ConfigurationFile(text, source: "x")) }
-        #expect(bindings.diagnostics.isEmpty)
-        #expect(bindings.root.entries.count == BindingTable.macOSDefaults.entries.count + 1)
+    /// The thread of `bounded` has 512 KB of stack, and each key of a sequence nests one table.
+    @Test(arguments: [(512, true), (513, false), (2000, false)])
+    func vtLongSequenceFitsAThread(_ count: Int, _ loads: Bool) throws {
+        let keys = Array(repeating: "a", count: count).joined(separator: ">")
+        let text = "keybind = \(keys)=quit\nkeybind = \(keys)=unbind\nkeybind = \(keys)=quit"
+        let (added, wrong) = try bounded {
+            let bindings = ConfigurationBindings(ConfigurationFile(text, source: "x"))
+            let added = bindings.root.entries.count - BindingTable.macOSDefaults.entries.count
+            return (added, bindings.diagnostics.map(\.origin.line))
+        }
+        #expect(added == (loads ? 1 : 0))
+        #expect(wrong == (loads ? [] : [1, 2, 3]))
     }
 
     // MARK: Generated files

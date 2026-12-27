@@ -156,8 +156,9 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] CF-5: repair a theme name in single quotes, which the engine does not accept.
 - [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
 - [ ] CF-8: keep one token list and remove the paths that only tests use.
-- [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
-  The new reader does not. Report it upstream, and decide on a `1.313.x` fix.
+- [ ] CF-1: the current engine can hang or stop at launch when a file or a theme starts with `keybind = chain=...`.
+  The new reader loads these files, and `ConfigurationBoundsTests` locks that.
+  This line closes when the app itself loads the new reader.
 
 **Processes**
 

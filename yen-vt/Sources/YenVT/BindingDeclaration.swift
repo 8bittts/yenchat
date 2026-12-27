@@ -32,6 +32,8 @@ struct BindingDeclaration: Sendable {
 
         let parts = lhs.split(separator: UInt8(ascii: ">"), omittingEmptySubsequences: false)
         if parts.count > 1 && (flags.contains(.global) || flags.contains(.all)) { throw .invalidFormat }
+        // Each key nests one table, and freeing about 2000 of them overflows the stack of a thread.
+        guard parts.count <= 512 else { throw .invalidFormat }
         var triggers: [BindingTrigger.Parsed] = []
         for part in parts {
             do { triggers.append(try BindingTrigger.parse(bytes: part)) }
