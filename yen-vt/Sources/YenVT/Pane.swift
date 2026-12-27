@@ -452,7 +452,9 @@ public final class Pane: @unchecked Sendable {
 
     // MARK: Search (events.search)
 
-    public func search(_ needle: String) throws -> SearchResult {
+    /// A long scrollback takes many steps, so the search leaves the caller's actor and stops when its task is cancelled.
+    @concurrent
+    public func search(_ needle: String) async throws -> SearchResult {
         defer { display.request() }
         return try PaneSearch(core: core, probe: switches.probe, tickOnTerminalQueue: switches.searchTickOnTerminalQueue)
             .find(needle)

@@ -96,16 +96,19 @@ struct PanePointerTests {
         #expect(bytes == hex("\(esc)[<39;3;2M"))
     }
 
-    @Test func aClickInThePaddingReportsTheNearestCell() throws {
+    @Test func thePaddingShiftsTheReportedCell() throws {
         let bytes = try reports("\(esc)[?1000h\(esc)[?1006h") { pane in
             let g = pane.geometry
             pane.area = PaneArea(width: g.widthPixels + 9, height: g.heightPixels + 11, left: 4, top: 5)
             try pane.movePointer(x: 1, y: 2, mods: 0)
             _ = try pane.press(left, down: true, mods: 0)
+            // The last pixel of the first cell.
+            try pane.movePointer(x: Double(g.cellWidth) + 3, y: Double(g.cellHeight) + 4, mods: 0)
+            _ = try pane.press(left, down: false, mods: 0)
             try pane.movePointer(x: Double(g.widthPixels) + 8, y: Double(g.heightPixels) + 10, mods: 0)
             _ = try pane.press(left, down: false, mods: 0)
         }
-        #expect(bytes == hex("\(esc)[<0;1;1M\(esc)[<0;80;24m"))
+        #expect(bytes == hex("\(esc)[<0;1;1M\(esc)[<0;1;1m\(esc)[<0;80;24m"))
     }
 
     @Test func aReportedPressClearsTheSelectionAndTheGesture() throws {
