@@ -82,3 +82,6 @@ ba31bceeca14b768e6afb68bcac1ab3a58f81fff:rebuild/tracked/bundle-snapshot.json:ge
 41fec3c6c561d9e1f505cab5ee9bd3c0c84de1be:rebuild/guest/sessions/se-contracts-candidate.json:generic-api-key:300
 # The digest of the 672 keyboard cases that the VT replay encodes
 6aa838f16d1baa4ed65c04342e31d80fff3b23b5:scripts/rebuild/132-vt-replay.ts:generic-api-key:29
+# Generated key bindings with `chain=`, recorded with the engine's answers
+42820b23d2df7a7342bb069d552c44329334bc11:yen-vt/Tests/YenVTTests/ConfigurationAnswers.json:generic-api-key:10382
+42820b23d2df7a7342bb069d552c44329334bc11:yen-vt/Tests/YenVTTests/ConfigurationAnswers.json:generic-api-key:11950
