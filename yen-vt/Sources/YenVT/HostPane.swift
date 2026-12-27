@@ -14,6 +14,8 @@ public protocol HostPaneDelegate: AnyObject {
 public final class HostPane {
     public let view: NSView = HostPaneView()
     public weak var delegate: (any HostPaneDelegate)?
+    /// Only the app's first pane runs `initial-command`.
+    static var isFirst = true
 
     let launch: HostLaunch
     var settings: HostSettings
