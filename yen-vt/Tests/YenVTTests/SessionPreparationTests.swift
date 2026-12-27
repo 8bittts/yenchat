@@ -7,12 +7,12 @@ import Testing
 
 struct SessionPreparationTests {
     private typealias Prepared = (launch: LaunchSpec, ttyFile: String?)
-    private let nameKey = "YEN_PERSISTENT_SESSION"
+    let nameKey = "YEN_PERSISTENT_SESSION"
     private let binaryKey = "YEN_PERSISTENT_SESSION_ZMX"
-    private let name = "01234567-89AB-4CDE-8FAB-0123456789AB"
-    private let words = ["-i", "--", "", "two words", "$HOME", "*", "a'b", "é", ""]
+    let name = "01234567-89AB-4CDE-8FAB-0123456789AB"
+    let words = ["-i", "--", "", "two words", "$HOME", "*", "a'b", "é", ""]
 
-    private struct Paths {
+    struct Paths {
         let root: String
         var child: String { root + "/inner command" }
         var recorded: String { root + "/state/old build" }
@@ -21,7 +21,7 @@ struct SessionPreparationTests {
         var resources: ShellResources { ShellResources(directory: root + "/Resources/yen", verified: []) }
     }
 
-    private func withObservers(_ body: (Paths) throws -> Void) throws {
+    func withObservers(_ body: (Paths) throws -> Void) throws {
         let scratch = try #require(getenv("YEN_VT_SCRATCH"))
         let path = try #require(String(validatingCString: scratch))
         let base = URL(filePath: path, directoryHint: .isDirectory).resolvingSymlinksInPath()
@@ -56,7 +56,7 @@ struct SessionPreparationTests {
     }
 
     private func session(_ input: LaunchSpec, resources: ShellResources?) throws -> Prepared {
-        try input.preparingDirectSession(resources: resources)
+        try input.preparingLocalSession(resources: resources, loginName: nil, hushLogin: false)
     }
 
     private func prepare(_ paths: Paths, _ overrides: [String: String], resources: ShellResources?,
@@ -216,7 +216,7 @@ struct SessionPreparationTests {
         return try capture(launch)
     }
 
-    private func capture(_ launch: LaunchSpec) throws -> [UInt8] {
+    func capture(_ launch: LaunchSpec) throws -> [UInt8] {
         let bytes = Mutex([UInt8]())
         let ended = DispatchSemaphore(value: 0)
         let exited = DispatchSemaphore(value: 0)
@@ -272,7 +272,7 @@ struct SessionPreparationTests {
 
     private func launchShell(_ input: LaunchSpec, _ paths: Paths, login: String?,
                              hush: Bool = false) throws -> Prepared {
-        try input.preparingShellSession(resources: paths.resources, loginName: login, hushLogin: hush)
+        try input.preparingLocalSession(resources: paths.resources, loginName: login, hushLogin: hush)
     }
 
     private func checkShell(_ paths: Paths, text: String?, recorded: Bool, login: String?, hush: Bool) throws {
