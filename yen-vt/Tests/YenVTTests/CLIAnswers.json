@@ -1670,5 +1670,768 @@
 		"status": 1,
 		"out": "",
 		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 0,
+		"out": "_x (resources)\napple (user)\nMid (resources)\nZed (user)\nzed two (resources)\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--path"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 0,
+		"out": "_x (resources) $HOME/res/themes/_x\napple (user) $HOME/.config/yen/themes/apple\nMid (resources) $HOME/res/themes/Mid\nZed (user) $HOME/.config/yen/themes/Zed\nzed two (resources) $HOME/res/themes/zed two\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--color=dark"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 0,
+		"out": "_x (resources)\napple (user)\nzed two (resources)\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--color=light",
+			"--plain"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 0,
+		"out": "Mid (resources)\nZed (user)\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--color=x"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--color"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--color="
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 0,
+		"out": "_x (resources)\napple (user)\nMid (resources)\nZed (user)\nzed two (resources)\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--path=false",
+			"--nope"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/themes/Zed": "background = #ffffff\n",
+			".config/yen/themes/apple": "foreground = red\n",
+			".config/yen/themes/.DS_Store": "x",
+			".config/yen/themes/folder/inner": "x",
+			"res/themes/zed two": "background = 111111\n",
+			"res/themes/Mid": "background = #fff\nbad = 1\n",
+			"res/themes/_x": "background = zz\n"
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes"
+		],
+		"files": {
+			".config/yen/themes/a": "title = a\n"
+		},
+		"status": 0,
+		"out": "a (user)\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			"res/themes/a": "",
+			"res/themes/b": "title = b"
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Menlo"
+		],
+		"status": 0,
+		"out": "Menlo\n  Menlo Regular\n  Menlo Bold\n  Menlo Italic\n  Menlo Bold Italic\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Menlo",
+			"--bold"
+		],
+		"status": 0,
+		"out": "Menlo\n  Menlo Bold\n  Menlo Bold Italic\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Menlo",
+			"--italic",
+			"--bold"
+		],
+		"status": 0,
+		"out": "Menlo\n  Menlo Bold Italic\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Menlo",
+			"--style=light italic"
+		],
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Helvetica Neue"
+		],
+		"status": 0,
+		"out": "Helvetica Neue\n  Helvetica Neue\n  Helvetica Neue Thin\n  Helvetica Neue Light\n  Helvetica Neue Medium\n  Helvetica Neue UltraLight\n  Helvetica Neue Bold\n  Helvetica Neue Condensed Bold\n  Helvetica Neue Condensed Black\n  Helvetica Neue Italic\n  Helvetica Neue Thin Italic\n  Helvetica Neue Light Italic\n  Helvetica Neue Medium Italic\n  Helvetica Neue UltraLight Italic\n  Helvetica Neue Bold Italic\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Helvetica Neue",
+			"--bold"
+		],
+		"status": 0,
+		"out": "Helvetica Neue\n  Helvetica Neue Bold\n  Helvetica Neue Condensed Bold\n  Helvetica Neue Condensed Black\n  Helvetica Neue Bold Italic\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Helvetica Neue",
+			"--italic",
+			"--bold"
+		],
+		"status": 0,
+		"out": "Helvetica Neue\n  Helvetica Neue Bold Italic\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Helvetica Neue",
+			"--style=light italic"
+		],
+		"status": 0,
+		"out": "Helvetica Neue\n  Helvetica Neue Light Italic\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Apple Color Emoji"
+		],
+		"status": 0,
+		"out": "Apple Color Emoji\n  Apple Color Emoji\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Apple Color Emoji",
+			"--bold"
+		],
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Apple Color Emoji",
+			"--italic",
+			"--bold"
+		],
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family=Apple Color Emoji",
+			"--style=light italic"
+		],
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--nope"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--family"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--bold=x"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-window"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--title=a"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--class=x"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--class=",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `new-window` will use native platform IPC to open up a new window in a\nrunning instance of YEN.\n\nIf the `--class` flag is not set, the `new-window` command will try and\nconnect to a running instance of YEN based on what optimizations the\nYEN CLI was compiled with. Otherwise the `new-window` command will try\nand contact a running YEN instance that was configured with the same\n`class` as was given on the command line.\n\nAll of the arguments after the `+new-window` argument (except for the\n`--class` flag) will be sent to the remote YEN instance and will be\nparsed as command line flags. These flags will override certain settings\nwhen creating the first surface in the new window. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute path\nrelative to the current working directory that the `yen +new-window`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-window` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new window, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--command`: The command to be executed in the first surface of the new window.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new window. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new window instead of the\n    default command.\n\nAvailable since: 1.2.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-window",
+			"-e",
+			"top",
+			"--help"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"word"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--title=a",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `new-window` will use native platform IPC to open up a new window in a\nrunning instance of YEN.\n\nIf the `--class` flag is not set, the `new-window` command will try and\nconnect to a running instance of YEN based on what optimizations the\nYEN CLI was compiled with. Otherwise the `new-window` command will try\nand contact a running YEN instance that was configured with the same\n`class` as was given on the command line.\n\nAll of the arguments after the `+new-window` argument (except for the\n`--class` flag) will be sent to the remote YEN instance and will be\nparsed as command line flags. These flags will override certain settings\nwhen creating the first surface in the new window. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute path\nrelative to the current working directory that the `yen +new-window`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-window` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new window, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--command`: The command to be executed in the first surface of the new window.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new window. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new window instead of the\n    default command.\n\nAvailable since: 1.2.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-window",
+			"--working-directory=home"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--working-directory=no"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.FileNotFound\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--working-directory=~/tmp"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--working-directory=tmp"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--class"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--surface-id=0x1_f"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--surface-id=x"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--surface-id=-1"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--surface-id=99999999999999999999"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--surface-id="
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--surface-id"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-window is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--working-directory="
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.FileNotFound\n"
+	},
+	{
+		"args": [
+			"+new-tab"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--title=a"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--class=x"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--class=",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `new-tab` will use native platform IPC to open up a new tab in a running\ninstance of YEN.\n\nIf the `--class` flag is not set, the `new-tab` command will try and connect\nto a running instance of YEN based on what optimizations the YEN\nCLI was compiled with. Otherwise the `new-tab` command will try and contact\na running YEN instance that was configured with the same `class` as was\ngiven on the command line.\n\nAll of the arguments after the `+new-tab` argument (except for the `--class`\nand `--surface-id` flag) will be sent to the remote YEN instance and\nwill be parsed as command line flags. These flags will override certain\nsettings when creating the first surface in the new tab. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute\npath relative to the current working directory that the `yen +new-tab`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-tab` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new tab, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--surface-id=<surface id>`: If set, specifies a YEN surface ID.\n    This is used to identify the window that the new tab will be added to.\n    If the surface ID is not specified or is `0` the currently focused\n    surface will be used.\n\n  * `--command`: The command to be executed in the first surface of the new tab.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new tab. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new tab instead of the\n    default command.\n\nAvailable since: 1.4.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-tab",
+			"-e",
+			"top",
+			"--help"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"word"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--title=a",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `new-tab` will use native platform IPC to open up a new tab in a running\ninstance of YEN.\n\nIf the `--class` flag is not set, the `new-tab` command will try and connect\nto a running instance of YEN based on what optimizations the YEN\nCLI was compiled with. Otherwise the `new-tab` command will try and contact\na running YEN instance that was configured with the same `class` as was\ngiven on the command line.\n\nAll of the arguments after the `+new-tab` argument (except for the `--class`\nand `--surface-id` flag) will be sent to the remote YEN instance and\nwill be parsed as command line flags. These flags will override certain\nsettings when creating the first surface in the new tab. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute\npath relative to the current working directory that the `yen +new-tab`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-tab` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new tab, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--surface-id=<surface id>`: If set, specifies a YEN surface ID.\n    This is used to identify the window that the new tab will be added to.\n    If the surface ID is not specified or is `0` the currently focused\n    surface will be used.\n\n  * `--command`: The command to be executed in the first surface of the new tab.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new tab. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new tab instead of the\n    default command.\n\nAvailable since: 1.4.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--working-directory=home"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--working-directory=no"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.FileNotFound\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--working-directory=~/tmp"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--working-directory=tmp"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--class"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--surface-id=0x1_f"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--surface-id=x"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.InvalidCharacter\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--surface-id=-1"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.InvalidCharacter\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--surface-id=99999999999999999999"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.Overflow\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--surface-id="
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.InvalidCharacter\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--surface-id"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+new-tab is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--working-directory="
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.FileNotFound\n"
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+toggle-quick-terminal is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal",
+			"--class=x"
+		],
+		"status": 1,
+		"out": "",
+		"err": "+toggle-quick-terminal is not supported on this platform.\n"
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal",
+			"--class"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.ValueRequired\n"
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal",
+			"--nope"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.InvalidField\n"
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal",
+			"word"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Error parsing args: error.InvalidField\n"
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal",
+			"--class="
+		],
+		"status": 1,
+		"out": "",
+		"err": "+toggle-quick-terminal is not supported on this platform.\n"
 	}
 ]

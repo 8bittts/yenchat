@@ -211,7 +211,61 @@ const keybinds = [
 	configured("+list-keybinds --docs=x", ""),
 ];
 
+const THEMES = {
+	".config/yen/themes/Zed": "background = #ffffff\n",
+	".config/yen/themes/apple": "foreground = red\n",
+	".config/yen/themes/.DS_Store": "x",
+	".config/yen/themes/folder/inner": "x",
+	"res/themes/zed two": "background = 111111\n",
+	"res/themes/Mid": "background = #fff\nbad = 1\n",
+	"res/themes/_x": "background = zz\n",
+};
+const themed = (line: string, files: Record<string, string> = THEMES) =>
+	run(line, { env: resources, files });
+
+const themes = [
+	...["", " --path", " --color=dark", " --color=light --plain", " --color=x"]
+		.concat(" --color", " --color=", " --path=false --nope")
+		.map((options) => themed(`+list-themes${options}`)),
+	themed("+list-themes", {}),
+	run("+list-themes", { files: { ".config/yen/themes/a": "title = a\n" } }),
+	run("+list-themes"),
+	themed("+list-themes", { "res/themes/a": "", "res/themes/b": "title = b" }),
+];
+
+/** Only families that are part of macOS: another name can open a download question, and a list would name the user's fonts. */
+const fonts = [
+	...["Menlo", "Helvetica Neue", "Apple Color Emoji"].flatMap((name) =>
+		[[], ["--bold"], ["--italic", "--bold"], ["--style=light italic"]].map(
+			(options) => ({ args: ["+list-fonts", `--family=${name}`, ...options] }),
+		),
+	),
+	run("+list-fonts --nope"),
+	run("+list-fonts --family"),
+	run("+list-fonts --bold=x"),
+];
+
+const windows = ["+new-window", "+new-tab"].flatMap((action) =>
+	[
+		...["", "--title=a", "--class=x", "--class= -h", "-e top --help", "word"],
+		...["--title=a -h", "--working-directory=home", "--working-directory=no"],
+		...["--working-directory=~/tmp", "--working-directory=tmp", "--class"],
+		...["--surface-id=0x1_f", "--surface-id=x", "--surface-id=-1"],
+		...["--surface-id=99999999999999999999", "--surface-id=", "--surface-id"],
+		"--working-directory=",
+	].map((options) => run(`${action} ${options}`.trim())),
+);
+const quick = [
+	"",
+	" --class=x",
+	" --class",
+	" --nope",
+	" word",
+	" --class=",
+].map((options) => run(`+toggle-quick-terminal${options}`));
+
 export const CLI_CASES: CliCase[] = [
 	...[...basics, ...tiers, ...help],
 	...[...edit, ...validate, ...show, ...explain, ...keybinds],
+	...[...themes, ...fonts, ...windows, ...quick],
 ];
