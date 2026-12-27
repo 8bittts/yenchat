@@ -253,6 +253,18 @@ esac`,
 		).toMatchObject({ lines_kept: false });
 	}, 180_000);
 
+	test("the launch step fails when it cannot read a crash folder", () => {
+		const g = guest("unread");
+		g.place();
+		g.opens('chmod 000 "$HOME/.local/state/yen/crash"');
+		const crash = join(g.dir, "home/.local/state/yen/crash");
+		mkdirSync(crash, { recursive: true });
+		const r = g.run(launchScript(PREFS_LAUNCH));
+		chmodSync(crash, 0o700);
+		expect(r.stdout).not.toContain("crash_new=");
+		expect(r.status).not.toBe(0);
+	}, 60_000);
+
 	test("the launch step reports a pane, a missing pane and a crash record", () => {
 		const good = launch("prefs", PREFS_LAUNCH, "true");
 		expect(good.facts).toEqual({

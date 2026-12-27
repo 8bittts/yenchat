@@ -22,6 +22,11 @@ struct BindingTrigger: Hashable, Sendable {
     static func catchAll(mods: UInt16) -> Self {
         Self(key: .catchAll, mods: mods)
     }
+
+    var physicalKey: UInt32? {
+        guard case .physical(let key) = key else { return nil }
+        return key
+    }
 }
 
 extension KeyInput {

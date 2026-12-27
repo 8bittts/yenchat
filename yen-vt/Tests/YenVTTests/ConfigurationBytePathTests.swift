@@ -85,16 +85,4 @@ struct ConfigurationBytePathTests {
         #expect(load.file.entries.last?.value == "after")
         #expect(load.diagnostics.map(\.issue) == [.unsupportedPathBytes, .cycle("bytes:2F682FFF")])
     }
-
-    @Test func legacyURLReaderStillRejectsOpaqueIncludes() {
-        let input = Array("config-file=/".utf8) + [255]
-        var opened: [String] = []
-        let load = Load(root: URL(string: "file:///cfg/root")!,
-            resolveRelative: { _, _ in .failure(.missing) }) { url in
-            opened.append(url.path(percentEncoded: false))
-            return .success(reader(input))
-        }
-        #expect(opened == ["/cfg/root"])
-        #expect(load.diagnostics.map(\.issue) == [.unsupportedPathBytes])
-    }
 }

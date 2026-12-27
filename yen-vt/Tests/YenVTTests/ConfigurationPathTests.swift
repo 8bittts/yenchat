@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 @testable import YenVT
 
@@ -10,9 +9,7 @@ struct ConfigurationPathTests {
             "/cfg/child": "keybind=x=copy"
         ]
         var calls: [String] = []
-        let result = ConfigurationTraversal(root: URL(string: "file:///cfg/root")!,
-            resolveRelative: { _, _ in .failure(.missing) }) { url in
-            let path = url.path(percentEncoded: false)
+        let result = ConfigurationTraversal(root: "/cfg/root") { path in
             calls.append(path)
             guard let text = files[path] else { return .failure(.missing) }
             var chunks = [Array(text.utf8)].makeIterator()
@@ -30,9 +27,7 @@ extension ConfigurationPathTests {
         for source in ["/cfg/./child", "/cfg/../../child"] {
             let files = [source: "config-file=?../missing\nconfig-file=/missing"]
             var calls: [String] = []
-            let load = ConfigurationTraversal(root: URL(string: "file://" + source)!,
-                resolveRelative: { _, _ in .failure(.missing) }) { url in
-                let label = url.path(percentEncoded: false)
+            let load = ConfigurationTraversal(root: source) { label in
                 calls.append(label)
                 guard let value = files[label] else { return .failure(.missing) }
                 var chunks = [Array(value.utf8)].makeIterator()
@@ -43,16 +38,14 @@ extension ConfigurationPathTests {
         }
     }
 
-    @Test func absoluteAliasesStayDistinctAndMalformedOptionalDoesNotReachReader() {
+    @Test func absoluteAliasesStayDistinctAndOptionalWithAZeroByteDoesNotReachReader() {
         let aliases = ["/virtual/link": "/target/file"]
         let files = [
-            "/cfg/root": Array("config-file=?".utf8) + [255] + Array("\nconfig-file=/virtual/link\nconfig-file=/target/file\nconfig-file=?/virtual/link".utf8),
+            "/cfg/root": Array("config-file=?\0\nconfig-file=/virtual/link\nconfig-file=/target/file\nconfig-file=?/virtual/link".utf8),
             "/target/file": Array("keybind=x=copy".utf8)
         ]
         var calls: [String] = []
-        let load = ConfigurationTraversal(root: URL(string: "file:///cfg/root")!,
-            resolveRelative: { _, _ in .failure(.missing) }) { url in
-            let label = url.path(percentEncoded: false)
+        let load = ConfigurationTraversal(root: "/cfg/root") { label in
             calls.append(label)
             guard let bytes = files[aliases[label] ?? label] else { return .failure(.missing) }
             var chunks = [bytes].makeIterator()

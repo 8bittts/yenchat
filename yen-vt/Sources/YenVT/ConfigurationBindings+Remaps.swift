@@ -65,6 +65,17 @@ extension ConfigurationBindings {
             if right { rules.insert(rule, at: 0) } else { rules.append(rule) }
         }
 
+        /// The rules in the engine's own words and order.
+        var lines: [String] {
+            let sides = [("shift", GHOSTTY_MODS_SHIFT, GHOSTTY_MODS_SHIFT_SIDE), ("ctrl", GHOSTTY_MODS_CTRL, GHOSTTY_MODS_CTRL_SIDE),
+                         ("alt", GHOSTTY_MODS_ALT, GHOSTTY_MODS_ALT_SIDE), ("super", GHOSTTY_MODS_SUPER, GHOSTTY_MODS_SUPER_SIDE)]
+            func name(_ mods: UInt16) -> String {
+                guard let side = sides.first(where: { mods & UInt16($0.1) != 0 }) else { return "" }
+                return (mods & UInt16(side.2) != 0 ? "right_" : "left_") + side.0
+            }
+            return rules.map { name($0.source) + "=" + name($0.destination) }
+        }
+
         func apply(_ mods: UInt16) -> UInt16 {
             for rule in rules where mods & rule.mask == rule.source {
                 return (mods & ~rule.source) | rule.destination

@@ -28,6 +28,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .childExited(let exit, let runtime): childExited(exit, runtime, in: view)
         case .cellSize(let width, let height):
             view.cellSize = view.convertFromBacking(NSSize(width: Int(width), height: Int(height)))
+            if let size = host.configuredSize { view.initialSize = size }
         case .resizeWindow(let width, let height):
             _ = (controller as? TerminalController)?
                 .resizeWindow(view, to: NSSize(width: Int(width), height: Int(height)))

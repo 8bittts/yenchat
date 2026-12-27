@@ -26,6 +26,20 @@ extension HostPane {
     public var fontSize: CGFloat? { points }
     var points: CGFloat { chosenSize ?? launchSize ?? settings.resolved(scheme).face.points }
 
+    /// The view size, in points, that shows the configured rows and columns; nil without both settings.
+    /// Unlike src/Surface.zig recomputeInitialSize, it adds the padding in points, so the grid is exact at 2x.
+    public var configuredSize: CGSize? {
+        let resolved = settings.resolved(scheme)
+        let (columns, rows) = (resolved.values.windowWidth, resolved.values.windowHeight)
+        guard columns > 0, rows > 0,
+              let font = try? resolved.face.settings.measure(data: resolved.face.data, points: points, scale: scale)
+        else { return nil }
+        let padding = resolved.padding
+        return CGSize(
+            width: (CGFloat(columns) * CGFloat(font.width) / CGFloat(scale)).rounded(.up) + padding.left + padding.right,
+            height: (CGFloat(rows) * CGFloat(font.height) / CGFloat(scale)).rounded(.up) + padding.top + padding.bottom)
+    }
+
     /// Without a setting for the Option key, the layout decides.
     func keyboardLayoutChanged() { pane?.optionAsAlt = settings.resolved(scheme).optionAsAlt }
 
@@ -60,12 +74,14 @@ private extension Pane {
         try core.perform { _ in
             try core.applyCursorStyle(settings.values.cursorStyle)
             try core.applyCursorBlink(settings.cursorBlink)
+            // YEN's engine takes the cursor back from the program here. The library has only the sequence for it.
+            core.atGround { [weak core] in core?.write(Array("\u{1B}[0 q".utf8)) }
             try core.applyTheme(settings.theme)
             try core.applyImageStorageLimit(UInt64(settings.values.imageStorageLimit))
             effects.colorScheme = scheme
             effects.enquiryReply = ReplyBytes(settings.values.enquiryResponse.string)
             // A program that asked for reports learns that its colors can have changed.
-            if try mode(2031) { write(try schemeReport(scheme)) }
+            if try mode(2031) { reply(try schemeReport(scheme)) }
         }
         display.request()
     }

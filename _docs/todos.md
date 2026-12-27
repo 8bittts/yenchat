@@ -149,8 +149,10 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] CF-5: repair a theme name in single quotes, which the engine does not accept.
 - [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
 - [ ] CF-8: keep one token list and remove the paths that only tests use.
-- [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
-  The new reader does not, so 2.000 fixes it. The operator decided: no `1.313.x` fix and no upstream report.
+- [ ] CF-1: the current engine can hang or stop at launch when a file or a theme starts with `keybind = chain=...`.
+  The new reader loads these files, and `ConfigurationBoundsTests` locks that, so 2.000 fixes it.
+  The operator decided: no `1.313.x` fix and no upstream report.
+  This line closes when the app itself loads the new reader.
 
 **Processes**
 
@@ -178,10 +180,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Moving a pane between connected displays and unplugging a display are separate checks.
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add these cases to `ExitTailTests`.
-    With a stalled parser, require all 131,073 and all 131,076 bytes after it resumes, then repeat with one byte of credit returned first.
-    Cancel while both buffers are full.
-    Read for the first time after the child exits.
+  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add this case to `ExitTailTests`.
     Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
   - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.

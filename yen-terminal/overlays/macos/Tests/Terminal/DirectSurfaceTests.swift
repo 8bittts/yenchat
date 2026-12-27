@@ -283,6 +283,24 @@ struct DirectSurfaceTests {
         try #require((NSApp.delegate as? AppDelegate)?.yen).reloadConfig()
     }
 
+    /// src/Surface.zig recomputeInitialSize: at the start, and again when the cell size changes.
+    @Test func theWindowSizeComesFromTheConfiguration() async throws {
+        defer { try? load("") }
+        let grid = "window-width = 61\nwindow-height = 17\n"
+        try load(grid + "font-size = 13\n")
+        let pane = try Pane("/bin/sleep 60")
+        let first = try #require(pane.view.initialSize)
+        pane.view.sizeDidChange(first)
+        #expect(await pane.until { pane.view.surfaceSize?.columns == 61 && pane.view.surfaceSize?.rows == 17 })
+        try load(grid + "font-size = 26\n")
+        let second = try #require(pane.view.initialSize)
+        #expect(second.width > first.width && second.height > first.height)
+        // The engine sends no size without both settings, so the last one stays.
+        try load("window-width = 61\nfont-size = 13\n")
+        #expect(pane.view.initialSize == second)
+        #expect(try Pane("/bin/sleep 60").view.initialSize == nil)
+    }
+
     /// A pane reads the configuration files when it opens, and again on each reload of the app.
     @Test func aReloadChangesALivePane() async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)

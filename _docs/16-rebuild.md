@@ -296,6 +296,32 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 | No value tells what a shell wants from a click at its prompt | YEN reads the option from the prompt mark in the output |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
 
+**Every setting and action has one answer.**
+[`vt-config-usage.json`](../rebuild/vt-config-usage.json) holds the 214 settings and [`vt-action-usage.json`](../rebuild/vt-action-usage.json) the 89 actions, for a pane without the engine.
+An answer is `works` with the file and symbol that applies it, `not on macOS`, `opted out`, or `open` with an owner.
+Phase 4 ends when no answer is `open`.
+After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and run `bun scripts/rebuild/lib/vt-config-usage.ts`.
+`tests/755` fails when a `works` has no code or an `open` already has some.
+The search proves that code reads a setting, not that the pane shows it: the tests of the pane prove that.
+
+**Known differences of the configuration reader.**
+
+| YEN | Engine | Reason |
+|-----|--------|--------|
+| `--font-family` always replaces the families of the files | It replaces them without a theme, and joins them with one | The documented meaning is to replace |
+| `-e vim +10` runs `vim +10` | It drops each word that starts with `+` | The program must get its own arguments |
+| An error in a user's file keeps its file and line with a theme | A theme makes it lose them | A person must find the line |
+| A bad `background-blur` keeps the value before it | The value becomes radius 0 | A line with an error changes nothing |
+| A file or theme that starts with `keybind = chain=` loads, and extends the last default, Option+Right | It extends the same key, but the launch can hang or stop | The app must start with any file |
+| The files together end at 4 MB, and a theme at 4 MB, with an error; a file counts as its size and 4 KB | No limit: 2 links to their own folder hang it | Includes through such links, and a file that grows, must not hang the launch |
+| A key sequence of more than 512 keys is an error on its line | No limit | A sequence of 2000 keys overflowed the stack of a thread in the new reader, and nobody presses so many |
+| `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
+| The first configuration file and the theme preview name `https://yen.chat/#guide` | They name `/docs/config` and `/docs/config/reference` | Those pages do not exist |
+| The theme preview shows the errors of a theme with their line and key | It draws them from memory that it used again, so they are not readable | A person must read them |
+| The theme preview fills the whole row of the selected theme, and removes control characters from names and paths | It counts bytes, so a name such as "Café" leaves a gap | A theme file can come from anywhere |
+| The theme preview needs a terminal for its input too, and `w` says why it cannot write | It checks only the output, and says nothing | Its keys come from the input |
+| A theme that does not open stays in the preview with its error | It ends the preview | 1 broken link must not hide the other themes |
+
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
 The new backend must keep what they read: the AppleScript dictionary, `YEN_SURFACE_ID`, a pane's Accessibility role, help text, value and selection, the menu names, the bundle layout, `YEN_CONFIG_PATH`, `+show-config` and `+validate-config`.

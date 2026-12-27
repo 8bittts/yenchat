@@ -159,10 +159,10 @@ extension HostPane {
 
     /// `config/string.zig` parse.
     private static func unescaped(_ data: [UInt8]) -> [UInt8]? {
-        var tail = data[...], bytes: [UInt8] = []
-        while let byte = tail.popFirst() {
-            guard byte == UInt8(ascii: "\\") else { bytes.append(byte); continue }
-            guard let escape = ConfigurationTheme.Reference.escape(&tail, decoding: true) else { return nil }
+        var index = 0, bytes: [UInt8] = []
+        while index < data.count {
+            guard data[index] == UInt8(ascii: "\\") else { bytes.append(data[index]); index += 1; continue }
+            guard let escape = try? ConfigurationRecord.escape(data[...], &index).bytes else { return nil }
             bytes += escape
         }
         return bytes
