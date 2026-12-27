@@ -25,6 +25,7 @@ public final class HostPane {
     private var size: CGSize?
     private(set) var scale: Int
     private var focused = true
+    var reports = HostReports()
     var commandStarted: ContinuousClock.Instant?
     var passwordPrompt = false
     private var passwordWatch: Task<Void, Never>?

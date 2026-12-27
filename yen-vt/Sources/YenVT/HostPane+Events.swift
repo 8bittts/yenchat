@@ -3,9 +3,10 @@ import GhosttyVt
 
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
-        guard let event = translated(event, started: started) else { return }
-        delegate?.paneSent(event)
-        if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
+        for event in reported(event, started: started) {
+            delegate?.paneSent(event)
+            if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
+        }
     }
 
     /// A pane's own command always waits for a key (src/apprt/embedded.zig Surface.init, src/Surface.zig childExited).
@@ -15,19 +16,26 @@ extension HostPane {
             && !settings.waitAfterCommand && !launch.waitAfterCommand && launch.command == nil
     }
 
+    private func reported(_ event: PaneEvent, started: ContinuousClock.Instant) -> [HostEvent] {
+        switch event {
+        case .bell: return reports.bell()
+        case .title(let title): return reports.title(title)
+        case .workingDirectory(let report): return reports.folder(report)
+        case .notification(let title, let body):
+            return settings.resolved(scheme).notifications ? HostReports.notification(title: title, body: body) : []
+        default: return translated(event, started: started).map { [$0] } ?? []
+        }
+    }
+
     private func translated(_ event: PaneEvent, started: ContinuousClock.Instant) -> HostEvent? {
         switch event {
-        case .bell: return .bell
-        case .title(let title): return .title(title)
-        case .workingDirectory(let path): return .workingDirectory(path)
-        case .notification(let title, let body): return .notification(title: title, body: body)
         case .progress(let state, let percent): return .progress(state: state, percent: percent)
         case .semanticPrompt(let kind, let code): return commandEvent(kind, code)
         case .resizeWindowRequest(let columns, let rows): return resizeEvent(UInt32(columns), UInt32(rows))
         case .childExited(let exit):
             let runtime = (ContinuousClock.now - started) / .milliseconds(1)
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
-        case .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
+        case .bell, .title, .workingDirectory, .notification, .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
              .clipboardWritten, .clipboardRead, .outputEnded: return nil
         }
     }
