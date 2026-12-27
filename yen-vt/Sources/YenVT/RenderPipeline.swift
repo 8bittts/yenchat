@@ -35,6 +35,7 @@ final class RenderPipeline: @unchecked Sendable {
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
     private var expiredHolds = 0
+    private var reported: [PaneEvent] = [.scrollbar(total: 0, offset: 0, visible: 0), .pointerShape("text")]
 
     /// How long a program may hold the screen before the pane ends the hold
     /// itself; the terminal has no clock (guide-rendering: Render holds).
@@ -147,6 +148,10 @@ final class RenderPipeline: @unchecked Sendable {
                     try vt(r, "render_state_begin_update")
                 }
                 snapshot = Snapshot(core)
+                do { try reportScreen() } catch {
+                    renderLock.signal()
+                    throw error
+                }
             }
             if endUpdateOnTerminalQueue {
                 do { try endUpdate() } catch {
@@ -159,6 +164,15 @@ final class RenderPipeline: @unchecked Sendable {
         var frame = try finishFrame(held: wasHeld)
         frame.imagePixels = try imageCapture.pixels(for: frame.images, from: capturedImages)
         return frame
+    }
+
+    /// Tell the host what it shows beside the cells, when it changed (renderer/generic.zig, scrollbar_dirty).
+    private func reportScreen() throws {
+        let bar = try core.scrollbar()
+        let screen: [PaneEvent] = [.scrollbar(total: bar.total, offset: bar.offset, visible: bar.len),
+                                   .pointerShape(try core.pointerShape())]
+        for (new, old) in zip(screen, reported) where new != old { sink.send(new) }
+        reported = screen
     }
 
     private func finishFrame(held wasHeld: Bool) throws -> FrameModel {

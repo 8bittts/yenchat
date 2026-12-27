@@ -13,9 +13,20 @@ struct PanePointer {
     /// When the last press that the gesture took happened.
     var pressTime: UInt64?
     var autoscroll: DispatchSourceTimer?
+    var forcePressed = false
+    /// Scrolled pixels that do not make a cell yet.
+    var restX = 0.0, restY = 0.0
 
     var leftPressed: Bool { pressed.contains(GHOSTTY_MOUSE_BUTTON_LEFT.rawValue) }
     var shift: Bool { mods & UInt16(GHOSTTY_MODS_SHIFT) != 0 }
+
+    /// Add a scroll distance and take whole cells. The engine drops what is left after them.
+    mutating func cells(_ rest: WritableKeyPath<Self, Double>, _ distance: Double, cell: UInt32) -> Int {
+        let total = self[keyPath: rest] + distance
+        let cells = Int((total / Double(cell)).rounded(.towardZero))
+        self[keyPath: rest] = cells == 0 ? total : 0
+        return cells
+    }
 }
 
 extension Pane {
@@ -26,8 +37,9 @@ extension Pane {
     }
 
     /// A press or release of a button where the pointer is. Answers whether the pane used it.
-    func press(_ button: UInt32, down: Bool, mods: UInt16,
-               timeNs: UInt64 = DispatchTime.now().uptimeNanoseconds) throws -> Bool {
+    /// `released` runs when the left button ends a gesture, before the program hears of it.
+    func press(_ button: UInt32, down: Bool, mods: UInt16, timeNs: UInt64 = DispatchTime.now().uptimeNanoseconds,
+               released: () throws -> Void = {}) throws -> Bool {
         try core.perform { _ in
             if down { pointer.pressed.insert(button) } else { pointer.pressed.remove(button) }
             pointer.mods = mods
@@ -36,7 +48,10 @@ extension Pane {
                 try pointerMoved()
                 return true
             }
-            if left, !down { try gesture(.release, timeNs: timeNs) }
+            if left, !down {
+                try gesture(.release, timeNs: timeNs)
+                try released()
+            }
             if try reportsPointer(), try !pointer.shift || programGetsShift() {
                 try clearSelection()
                 input.resetGesture()
@@ -64,6 +79,68 @@ extension Pane {
         }
         guard pointer.leftPressed, try input.gestureClickCount() > 0, try input.gestureHasAnchor() else { return }
         try gesture(.drag)
+    }
+
+    /// A force press on the left button selects the word under it and ends the drag.
+    func setPressure(deep: Bool) throws {
+        try core.perform { _ in
+            guard deep != pointer.forcePressed else { return }
+            pointer.forcePressed = deep
+            if deep, pointer.leftPressed { try gesture(.deepPress) }
+        }
+    }
+
+    // MARK: Scroll
+
+    /// Positive distances are up and left: pixels when precise, else ticks of a wheel.
+    func scroll(x: Double, y: Double, precise: Bool) throws {
+        try core.perform { _ in
+            let grid = core.geometry, factor = input.settings.scrollMultiplier
+            // macOS reports a slow tick as 0.1, and it must still scroll.
+            let ticks = y == 0 ? 0 : y > 0 ? max(y, 1) : min(y, -1)
+            let up = pointer.cells(\.restY, precise ? y * factor.precise : ticks * Double(grid.cellHeight) * factor.discrete,
+                                   cell: grid.cellHeight)
+            let left = precise ? pointer.cells(\.restX, x, cell: grid.cellWidth) : Int(x.rounded())
+            let reports = try reportsPointer()
+            if reports { try clearSelection() }
+            if try scrollsWithArrows() { return try sendArrows(up) }
+            if reports {
+                try reportWheel(up, GHOSTTY_MOUSE_BUTTON_FOUR, GHOSTTY_MOUSE_BUTTON_FIVE)
+                return try reportWheel(left, GHOSTTY_MOUSE_BUTTON_SIX, GHOSTTY_MOUSE_BUTTON_SEVEN)
+            }
+            if up != 0 { try scroll(by: -up) }
+        }
+    }
+
+    /// Mode 1007 on the alternate screen, for a program that does not track the mouse.
+    private func scrollsWithArrows() throws -> Bool {
+        guard try core.onAlternateScreen(), try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) != true else { return false }
+        return try mode(1007)
+    }
+
+    private func sendArrows(_ up: Int) throws {
+        guard up != 0 else { return }
+        try clearSelection()
+        let key = (try mode(1) ? "\u{1b}O" : "\u{1b}[") + (up > 0 ? "A" : "B")
+        write(Array(String(repeating: key, count: abs(up)).utf8))
+    }
+
+    private func reportWheel(_ cells: Int, _ positive: GhosttyMouseButton, _ negative: GhosttyMouseButton) throws {
+        for _ in 0..<abs(cells) { try report(.press, button: (cells > 0 ? positive : negative).rawValue) }
+    }
+
+    // MARK: Shape
+
+    /// The shape that shows what a drag does while modifier keys are down (surface_mouse.zig, keyToMouseShape).
+    func pointerShape(after key: KeyInput) throws -> String? {
+        try core.perform { _ in
+            pointer.mods = key.mods
+            guard KeyMap.isModifier(key.key) else { return nil }
+            let rectangle = key.mods & UInt16(GHOSTTY_MODS_ALT) != 0
+            let tracks = try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true
+            if rectangle, !tracks || pointer.shift { return "crosshair" }
+            return pointer.shift ? "text" : try core.pointerShape()
+        }
     }
 
     // MARK: Reports
@@ -107,8 +184,9 @@ extension Pane {
         case .release: true
         // A repeat click with nothing under it keeps what the first click left.
         case .press: selection == nil && clicks > 1
+        case .deepPress: selection == nil
         case .autoscrollTick: clicks == 0
-        case .drag, .deepPress: false
+        case .drag: false
         }
         if keeps { return }
         try core.setSelection(selection)

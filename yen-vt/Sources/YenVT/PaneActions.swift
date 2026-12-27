@@ -20,10 +20,8 @@ extension Pane {
     /// Remove the scrollback and the rows above the cursor, or at a prompt the whole screen, which the shell then
     /// draws again (termio/Termio.zig clearScreen). False on the alternate screen.
     func clearScreen() throws -> Bool {
-        try core.perform { t in
-            var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
-            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen), "terminal_get(ACTIVE_SCREEN)")
-            guard screen == GHOSTTY_TERMINAL_SCREEN_PRIMARY else { return false }
+        try core.perform { _ in
+            guard try !core.onAlternateScreen() else { return false }
             // The library erases only through sequences, and those must not land inside a program's own.
             core.atGround { [weak self] in
                 guard let self else { return }
@@ -123,6 +121,11 @@ extension Pane {
                                  try content("text/html", GHOSTTY_FORMATTER_FORMAT_HTML, screenColors: false)]
             }
         }
+    }
+
+    /// A finished selection, or nil when `copy-on-select` is off.
+    func copyOnSelect() throws -> [ClipboardContent]? {
+        try core.perform { _ in input.settings.copyOnSelect == .none ? nil : try copySelection(.mixed) }
     }
 
     /// A part of the screen with every written space, or nil when it is empty.

@@ -36,6 +36,11 @@ public enum PaneEvent: Sendable, Equatable {
     case renderHoldTimedOut
     case clipboardWritten(location: Int32, mimes: [String])
     case clipboardRead(location: Int32, mimes: [String])
+    case selectionChanged
+    /// Rows of the screen and its history.
+    case scrollbar(total: UInt64, offset: UInt64, visible: UInt64)
+    /// The W3C cursor name the program selected with OSC 22.
+    case pointerShape(String)
     case childExited(ProcessExit)
     case outputEnded
 }

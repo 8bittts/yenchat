@@ -50,7 +50,7 @@ struct HostPointerTests {
             #expect(host.pane.press(button, down: false, mods: 0))
         }
         #expect(host.recorder.actions.isEmpty)
-        #expect(try await host.received()
+        #expect(try await host.received().filter { !$0.isNewline }
             == "^[[<0;3;2M^[[<0;3;2m^[[<2;3;2M^[[<2;3;2m^[[<1;3;2M^[[<1;3;2m")
     }
 
@@ -169,7 +169,8 @@ struct HostPointerTests {
         host.pane.scroll(x: 0, y: -Double(grid.cellHeight), precise: true, momentum: 0)
         host.pane.scroll(x: Double(grid.cellWidth), y: 0, precise: true, momentum: 0)
         host.pane.scroll(x: -1.2, y: 0, precise: false, momentum: 0)
-        #expect(try await host.received() == "^[[<64;1;1M^[[<64;1;1M^[[<65;1;1M^[[<66;1;1M^[[<67;1;1M")
+        #expect(try await host.received().filter { !$0.isNewline }
+            == "^[[<64;1;1M^[[<64;1;1M^[[<65;1;1M^[[<66;1;1M^[[<67;1;1M")
     }
 
     @Test func theWheelMovesTheCursorOfAFullScreenProgram() async throws {
@@ -266,6 +267,8 @@ struct HostPointerTests {
                 { try move(host, 1, 1) }, { _ = host.pane.press(.left, down: true, mods: 0) },
                 { host.pane.scroll(x: 0, y: 0, precise: true, momentum: 0) }, { host.pane.setFocused(false) },
             ]
+            try move(host, 0, 0)
+            #expect(visibility() == (hides ? [.mouseVisible(true)] : []))
             for show in shows {
                 _ = host.pane.send(.letter("a"))
                 try show()

@@ -62,6 +62,8 @@ final class TerminalCore: @unchecked Sendable {
     private var callbackContext: AnyObject?
     /// True while ghostty_terminal_vt_write() runs; owned by `queue`.
     private var writing = false
+    /// Runs on `queue` after the host changed the selection.
+    var selectionChanged: (() -> Void)?
     /// Work that waits until the program's present sequence is complete; owned by `queue`.
     private var groundWork: [() -> Void] = []
     /// Writes refused because a callback made them from inside a write; a
@@ -238,6 +240,32 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    func onAlternateScreen() throws -> Bool {
+        try perform { t in
+            var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen), "terminal_get(ACTIVE_SCREEN)")
+            return screen != GHOSTTY_TERMINAL_SCREEN_PRIMARY
+        }
+    }
+
+    /// The W3C cursor name the program selected with OSC 22.
+    func pointerShape() throws -> String {
+        try perform { t in
+            var shape = GHOSTTY_MOUSE_SHAPE_TEXT
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_MOUSE_SHAPE, &shape), "terminal_get(MOUSE_SHAPE)")
+            let name = Int(shape.rawValue)
+            return Self.pointerShapes.indices.contains(name) ? Self.pointerShapes[name] : "default"
+        }
+    }
+
+    /// In the order of `GhosttyMouseShape`.
+    private static let pointerShapes = [
+        "default", "context-menu", "help", "pointer", "progress", "wait", "cell", "crosshair", "text", "vertical-text",
+        "alias", "copy", "move", "no-drop", "not-allowed", "grab", "grabbing", "all-scroll", "col-resize", "row-resize",
+        "n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize", "se-resize", "sw-resize", "ew-resize",
+        "ns-resize", "nesw-resize", "nwse-resize", "zoom-in", "zoom-out",
+    ]
+
     func scrollbar() throws -> GhosttyTerminalScrollbar {
         try perform { t in
             var bar = GhosttyTerminalScrollbar()
@@ -305,11 +333,22 @@ final class TerminalCore: @unchecked Sendable {
 
     func setSelection(_ selection: GhosttySelection?) throws {
         try perform { t in
+            let changed = try selectionDiffers(from: selection)
+            defer { if changed { selectionChanged?() } }
             if var sel = selection {
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, &sel), "terminal_set(SELECTION)")
             } else {
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, nil), "terminal_set(SELECTION)")
             }
+        }
+    }
+
+    private func selectionDiffers(from selection: GhosttySelection?) throws -> Bool {
+        try perform { t in
+            guard var old = try self.selection(), var new = selection else { return try self.selection() != nil || selection != nil }
+            var equal = false
+            try vt(ghostty_terminal_selection_equal(t, &old, &new, &equal), "terminal_selection_equal")
+            return !equal
         }
     }
 }
