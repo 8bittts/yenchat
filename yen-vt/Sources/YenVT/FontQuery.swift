@@ -28,6 +28,11 @@ struct FontQuery {
         if let scalar = Unicode.Scalar(scalar), scalar.value > 0 {
             attributes[kCTFontCharacterSetAttribute] = CharacterSet(charactersIn: scalar...scalar) as CFCharacterSet
         }
+        var traits = CTFontSymbolicTraits()
+        if bold { traits.insert(.traitBold) }
+        if italic { traits.insert(.traitItalic) }
+        // A family without the wanted style gives no font.
+        if !traits.isEmpty { attributes[kCTFontTraitsAttribute] = [kCTFontSymbolicTrait: traits.rawValue] as CFDictionary }
         if points > 0 { attributes[kCTFontSizeAttribute] = Int32(points.rounded()) }
         let wanted = CTFontDescriptorCreateWithAttributes(attributes as CFDictionary)
         let collection = CTFontCollectionCreateWithFontDescriptors([wanted] as CFArray, nil)

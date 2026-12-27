@@ -40,6 +40,9 @@ struct PhysicalFont: Equatable {
         let family: String
     }
 
+    /// The text styles by their flag bits.
+    static let roles: [FontVariationSetting.Face] = [.regular, .bold, .italic, .boldItalic]
+
     let points: CGFloat
     let metrics: FaceMetrics
     let displayScale: Int
@@ -108,22 +111,32 @@ struct PhysicalFont: Equatable {
         return CTFontCreateCopyWithAttributes(font, Self.pixels(Float(points) * factor, scale: displayScale), nil, nil)
     }
 
-    /// The order is completeStyles in the engine's font/Collection.zig.
+    /// The first family's face for a style.
     func styled(_ role: FontVariationSetting.Face) throws -> TextFace {
         if role == .regular || styles.disabled.contains(role) { return TextFace(font: font) }
-        if let own = try member(role) { return TextFace(font: own) }
-        guard styles.synthetic.contains(role) else { return TextFace(font: font) }
-        switch role {
-        case .regular, .bold: return .thickened(font, points: points)
-        case .italic: return .slanted(font)
-        case .boldItalic:
-            if let bold = try member(.bold) { return .slanted(bold) }
-            return try .thickened(styled(.italic).font, points: points)
+        let own = try Self.roles.map { try member($0).map { [TextFace(font: $0)] } ?? [] }
+        return completed(own)[Self.roles.firstIndex(of: role)!][0]
+    }
+
+    /// Fills each style that no family has, as completeStyles in the engine's font/Collection.zig. A style that is
+    /// turned off can still be the base of another one.
+    func completed(_ faces: [[TextFace]]) -> [[TextFace]] {
+        let regular = TextFace(font: font), bold = faces[1].first
+        func missing(_ role: FontVariationSetting.Face, _ face: @autoclosure () -> TextFace) -> [TextFace] {
+            [styles.synthetic.contains(role) ? face() : regular]
         }
+        var result = faces
+        if faces[1].isEmpty { result[1] = missing(.bold, .thickened(font, points: points)) }
+        if faces[2].isEmpty { result[2] = missing(.italic, .slanted(font)) }
+        if faces[3].isEmpty {
+            result[3] = missing(.boldItalic, bold.map { .slanted($0.font) } ?? .thickened(result[2][0].font, points: points))
+        }
+        return result
     }
 
     /// The family's own face for a style, or the regular face when it has axis values for that style.
-    private func member(_ role: FontVariationSetting.Face) throws -> CTFont? {
+    func member(_ role: FontVariationSetting.Face) throws -> CTFont? {
+        if role == .regular { return font }
         let data = role == .bold ? styles.bold : role == .italic ? styles.italic : styles.boldItalic
         // Symbolic trait lookup can carry the regular face's coordinates into the selected style.
         let size = CTFontGetSize(unvaried)

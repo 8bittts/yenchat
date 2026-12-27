@@ -4,7 +4,7 @@ extension SpriteCanvas {
     private enum Edge: Int { case right, left, bottom, top }
 
     /// Strokes sit one pixel up or left when they cannot split the cell evenly.
-    private var middle: (x: Int, y: Int) { ((width - light) / 2, (height - light) / 2) }
+    private var middle: (x: Int, y: Int) { (max(0, width - light) / 2, max(0, height - light) / 2) }
     mutating func levelLine() { box(0, middle.y, width, middle.y + light) }
     mutating func uprightLine() { box(middle.x, 0, middle.x + light, height) }
 
@@ -56,7 +56,7 @@ extension SpriteCanvas {
         if filled {
             fill(circle(center.x, center.y, radius))
         } else {
-            draw(circle(center.x, center.y, max(0, radius - half)))
+            draw(circle(center.x, center.y, radius - half))
         }
     }
 

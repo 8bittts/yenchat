@@ -75,7 +75,7 @@ struct SpriteCanvas {
     func circle(_ x: Double, _ y: Double, _ radius: Double) -> SpritePath {
         var shape = path(x + radius, y)
         // One cubic for each half turn stays within the tolerance up to this radius, two do above it.
-        let count = radius < 5.4 ? 2 : 4
+        let count = abs(radius) < 5.4 ? 2 : 4
         let step = 2 * Double.pi / Double(count), h = 4 / 3 * tan(step / 4)
         for i in 0..<count {
             let a = Double(i) * step, b = Double(i + 1) * step

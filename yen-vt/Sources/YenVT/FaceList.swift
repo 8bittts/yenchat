@@ -35,8 +35,6 @@ final class FaceList {
         let presentation: Presentation?
     }
 
-    /// The text styles by their flag bits.
-    private static let roles: [FontVariationSetting.Face] = [.regular, .bold, .italic, .boldItalic]
     private let grid: PhysicalFont
     private var entries: [[Entry]]
     private var known: [Query: Index?] = [:]
@@ -44,12 +42,18 @@ final class FaceList {
 
     init(_ grid: PhysicalFont) throws {
         self.grid = grid
-        entries = try Self.roles.map { [Entry(try grid.styled($0), fallback: false)] }
-        for style in 0..<4 {
-            let bold = style & 1 != 0, italic = style & 2 != 0
-            for family in grid.styles.families {
-                add(FontQuery(family: family, bold: bold, italic: italic).fonts().first.map(sized), to: style, fallback: false)
+        func traits(_ style: Int) -> (bold: Bool, italic: Bool) { (style & 1 != 0, style & 2 != 0) }
+        let own = try PhysicalFont.roles.enumerated().map { style, role in
+            let (bold, italic) = traits(style)
+            let others = grid.styles.families.compactMap { FontQuery(family: $0, bold: bold, italic: italic).fonts().first }
+            return try (grid.member(role).map { [TextFace(font: $0)] } ?? []) + others.map { font in
+                let sized = CTFontCreateCopyWithAttributes(font, CTFontGetSize(grid.font), nil, nil)
+                return TextFace(font: grid.settings?.applying(to: sized) ?? sized)
             }
+        }
+        entries = grid.completed(own).map { $0.map { Entry($0, fallback: false) } }
+        for style in 0..<4 {
+            let (bold, italic) = traits(style)
             add(grid.styles.fallbacks.text(bold: bold, italic: italic).map(grid.matching), to: style)
         }
         add(grid.styles.fallbacks.symbols().map(sized))
@@ -87,7 +91,7 @@ final class FaceList {
     }
 
     func index(_ scalar: UInt32, style: Int, presentation: Presentation?) -> Index? {
-        let style = grid.styles.disabled.contains(Self.roles[style]) ? 0 : style
+        let style = grid.styles.disabled.contains(PhysicalFont.roles[style]) ? 0 : style
         let query = Query(scalar: scalar, style: style, presentation: presentation)
         if let hit = known[query] { return hit }
         let result = find(query)
@@ -95,8 +99,9 @@ final class FaceList {
         return result
     }
 
+    /// Whether a face can draw a character of a cluster. A sprite stands only for a character without marks.
     func covers(_ index: Index, _ scalar: UInt32, _ wanted: Presentation?) -> Bool {
-        guard case .face(let style, let position) = index else { return Self.isSprite(scalar) }
+        guard case .face(let style, let position) = index else { return false }
         return entries[style][position].covers(scalar, wanted)
     }
 

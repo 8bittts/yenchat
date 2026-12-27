@@ -242,7 +242,8 @@ final class GlyphPage {
                                             light: physical.grid.boxThickness) else {
             throw VTError.host("Unknown sprite")
         }
-        let bounds = strokes.reduce(CGRect.null) { $0.union($1) }
+        // Two lines of a double box can both lie outside a small cell.
+        let bounds = strokes.isEmpty ? CGRect(x: 0, y: 0, width: 1, height: 1) : strokes.reduce(CGRect.null) { $0.union($1) }
         return try store(key, bitmap: bounds, colored: false) { context in
             // Cell coordinates start at the top left of the cell. The bitmap starts at the crop's bottom left.
             context.translateBy(x: -bounds.minX, y: bounds.maxY)

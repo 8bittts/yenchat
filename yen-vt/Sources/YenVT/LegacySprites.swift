@@ -108,7 +108,9 @@ extension SpriteCanvas {
     }
 
     private mutating func hatch(descending: Bool) {
-        let count = max(1, width / (2 * light)), step = (size.x / Double(count)).rounded()
+        let count = width / (2 * light)
+        guard count > 0 else { return }
+        let step = (size.x / Double(count)).rounded()
         for i in -count...count {
             let x = Double(i) * step
             line(P(descending ? x : size.x + x, 0), P(descending ? size.x + x : x, size.y))
@@ -138,7 +140,7 @@ extension SpriteCanvas {
         if filled {
             fill(circle(center.x, center.y, radius))
         } else {
-            draw(circle(center.x, center.y, max(0, radius - stroke / 2)))
+            draw(circle(center.x, center.y, radius - stroke / 2))
         }
         clip()
     }
