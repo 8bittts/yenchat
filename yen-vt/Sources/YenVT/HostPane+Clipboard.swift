@@ -16,7 +16,10 @@ extension HostPane {
         guard access != .deny else { return reply(request.reply(.refused)) }
         // OSC 52 reads the standard clipboard whatever it names.
         guard !request.reportsStatus || request.place != nil else { return reply(request.reply(.unsupported)) }
-        let wanted = mimes.map { ClipboardRequest.textTypes.contains($0) ? "text/plain" : $0 }
+        let wanted = mimes.reduce(into: [String]()) { wanted, mime in
+            let type = ClipboardRequest.textTypes.contains(mime) ? "text/plain" : mime
+            if !wanted.contains(type) { wanted.append(type) }
+        }
         guard let (contents, available) = delegate?.paneReads(mimes: wanted, list: list) else {
             return reply(request.reply(.failed))
         }

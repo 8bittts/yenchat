@@ -129,7 +129,11 @@ struct HostClipboardTests {
         defer { host.pane.close() }
         #expect(await host.until { host.recorder.actions == [.copy([yen], place)] })
         #expect(await shows("^[[0n", host))
-        #expect(reply.isEmpty || host.pane.text(visibleOnly: true).contains(reply))
+        if reply.isEmpty {
+            #expect(!host.pane.text(visibleOnly: true).contains("52;"))
+        } else {
+            #expect(await shows(reply, host))
+        }
         #expect(host.recorder.questions.isEmpty)
     }
 
