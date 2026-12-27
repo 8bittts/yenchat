@@ -10,6 +10,8 @@ struct CLIAnswersTests {
         let args: [String]
         let env: [String: String]?
         let files: [String: String]?
+        /// How many seconds ago a file changed.
+        let ages: [String: Double]?
         let status: Int32?
         let out: String
         let err: String
@@ -31,6 +33,7 @@ struct CLIAnswersTests {
     @Test(arguments: cases) func vtCLIActionAnswersAsTheEngine(_ sample: Case) throws {
         let home = try CLIHome(sample.files ?? [:])
         defer { home.remove() }
+        for (name, age) in sample.ages ?? [:] { try home.age(name, age) }
         let found = home.run(sample.args, sample.env ?? [:])
         #expect(found.status == sample.status)
         #expect(found.err == sample.err)
@@ -68,6 +71,11 @@ struct CLIHome {
         }
     }
 
+    func age(_ name: String, _ seconds: Double) throws {
+        let time = Date(timeIntervalSinceNow: -seconds)
+        try FileManager.default.setAttributes([.modificationDate: time], ofItemAtPath: "\(path)/\(name)")
+    }
+
     func remove() { try? FileManager.default.removeItem(atPath: path) }
 
     func text(_ name: String) -> String? {
@@ -82,6 +90,7 @@ struct CLIHome {
         text.replacing(path, with: "$HOME").replacing("click-repeat-interval = 321\n", with: "click-repeat-interval = $CLICK\n")
             .replacing(/yen-ssh-[\w-]{22}/, with: "yen-ssh-ID").replacing(/\|(1[789]|9)\d{8}\|/, with: "|$NOW|")
             .replacing(/20[0-4]\d-\d\d-\d\dT[\d:]{8}Z/, with: "$DATE")
+            .replacing(/\ \d+s ago\)/, with: " $S ago)")
     }
 
     /// Runs the program that would replace this one, in the private home.

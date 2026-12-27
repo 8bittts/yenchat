@@ -5100,5 +5100,104 @@
 		"after": {
 			".local/state/yen/ssh_cache": "\n ann@example.com|$NOW|b \nalone\nann@[::1]:22|253402300800\nann@example.com|0|a\nann@example.com|5|c\nbob@example.com:2222|-9223372036854775808|a\nbroken|soon|a\nexample.com|4102444800|a\nhour|$NOW|a\nlater|$NOW|a\nleap|4107542399|a\nweeks|$NOW|a\n||x@y|9223372036854775807|a|b"
 		}
+	},
+	{
+		"args": [
+			"+crash-report"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"files": {
+			".local/state/yen/crash/b.yencrash": "x",
+			".local/state/yen/crash/a.yencrash": "x",
+			".local/state/yen/crash/minute": "x",
+			".local/state/yen/crash/later": "x",
+			".local/state/yen/crash/folder/inner": "x"
+		},
+		"ages": {
+			".local/state/yen/crash/b.yencrash": 40000030,
+			".local/state/yen/crash/a.yencrash": 700030,
+			".local/state/yen/crash/minute": 90,
+			".local/state/yen/crash/later": -9000
+		},
+		"status": 0,
+		"out": "later (now)\nminute (1m $S ago)\na.yencrash (1w 1d 2h 27m $S ago)\nb.yencrash (1y 13w 6d 23h 7m $S ago)\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+crash-report",
+			"--nope"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"files": {
+			".local/state/yen/crash/b.yencrash": "x",
+			".local/state/yen/crash/a.yencrash": "x",
+			".local/state/yen/crash/minute": "x",
+			".local/state/yen/crash/later": "x",
+			".local/state/yen/crash/folder/inner": "x"
+		},
+		"ages": {
+			".local/state/yen/crash/b.yencrash": 40000030,
+			".local/state/yen/crash/a.yencrash": 700030,
+			".local/state/yen/crash/minute": 90,
+			".local/state/yen/crash/later": -9000
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+crash-report",
+			"word"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"files": {
+			".local/state/yen/crash/b.yencrash": "x",
+			".local/state/yen/crash/a.yencrash": "x",
+			".local/state/yen/crash/minute": "x",
+			".local/state/yen/crash/later": "x",
+			".local/state/yen/crash/folder/inner": "x"
+		},
+		"ages": {
+			".local/state/yen/crash/b.yencrash": 40000030,
+			".local/state/yen/crash/a.yencrash": 700030,
+			".local/state/yen/crash/minute": 90,
+			".local/state/yen/crash/later": -9000
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+crash-report"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+crash-report"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"files": {
+			".local/state/yen/crash": "a file"
+		},
+		"status": 0,
+		"out": "",
+		"err": ""
 	}
 ]

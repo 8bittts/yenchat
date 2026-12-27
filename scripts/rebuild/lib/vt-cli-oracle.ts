@@ -8,6 +8,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { availableParallelism, tmpdir, userInfo } from "node:os";
@@ -55,7 +56,8 @@ const steady = (text: string) =>
 		)
 		.replace(/yen-ssh-[\w-]{22}/g, "yen-ssh-ID")
 		.replace(/\|(1[789]|9)\d{8}\|/g, "|$NOW|")
-		.replace(/20[0-4]\d-\d\d-\d\dT[\d:]{8}Z/g, "$DATE");
+		.replace(/20[0-4]\d-\d\d-\d\dT[\d:]{8}Z/g, "$DATE")
+		.replace(/ \d+s ago\)/g, " $S ago)");
 
 /** The engine writes its cache in the order of a hash map. */
 const ordered = (name: string, text: string) =>
@@ -115,6 +117,10 @@ export class CliOracle {
 			writeFileSync(join(home, name), aged(text.replaceAll("$HOME", home)), {
 				mode: text.startsWith("#!") ? 0o755 : 0o644,
 			});
+		}
+		for (const [name, age] of Object.entries(input.ages ?? {})) {
+			const time = Date.now() / 1000 - age;
+			utimesSync(join(home, name), time, time);
 		}
 		const expand = (text: string) => text.replaceAll("$HOME", home);
 		const account = userInfo().homedir;
