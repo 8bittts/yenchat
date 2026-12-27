@@ -514,7 +514,15 @@ Launch errors identify preparation, `forkpty` or master setup and preserve the o
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
 While a shell stays open, the master must be the only extra PTY or pipe descriptor.
-The reader buffers up to 64 KiB while the terminal parser catches up.
+The parser queue holds up to 64 KiB including its active chunk.
+Darwin can discard unread PTY output while closing the slave, before the parent can collect the exit status.
+When the queue is full, check the child every 50 ms on the reader queue.
+If its process group lookup returns `ESRCH` before reaping, try one final read into the existing 64 KiB buffer.
+The two buffers can then hold up to 128 KiB of output together.
+Count those bytes as read immediately, then hand them to the parser in order as space returns.
+A lookup never replaces `waitpid` or proves end of output.
+The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift) cover a stalled parser, short reads and cancellation.
+A last descriptor closed before process exit or a reader delayed through the entire close can still lose output.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
 A separate queue watches child exit because a busy parser can delay output delivery.

@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Phase 2.** Prioritize the last write on exit.
+1. **Phase 2.** Check the last write during redraw.
    Verify the direct developer split and measure it beside an engine pane.
    Keep the engine as the default.
 2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and a passed phase 3 decision.
@@ -74,6 +74,8 @@ Leave system prompts to the operator and check again before retrying.
 Assess the second Mac with its attached display first.
 Require two independent displays and verify both backing scales before comparing scale changes.
 Check screen recording and input access without prompting or changing preferences.
+Verify the capture command on a separate test window before using that Mac for a visual comparison.
+Two screens at the same scale cover the move between displays only.
 Run the three terminal comparisons on one quiet Mac with no guest or build running.
 
 #### Rules of the phases
@@ -105,13 +107,12 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Moving a pane between connected displays and unplugging a display are separate checks.
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Preserve the last write when a command exits with a full 64 KiB reader window.
-    Pause parsing and print 65,536 bytes followed by `DONE`.
-    Confirm the reader reaches 65,536 bytes and the child exits before resuming the parser.
-    Resume parsing and wait for output completion.
+  - [ ] Verify the [last write](16-rebuild.md#terminal-backend) during redraw with 48 placements of one 512 × 512 RGB image in a running pane.
+    Print 65,536 bytes followed by `DONE` and exit with the parser queue full.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
-    Separately, repeat the exit with 48 placements of one 512 × 512 RGB image in a running pane.
-    Require the same final output while the pane redraws.
+    Check a live child that closes its last terminal descriptor before exiting.
+    Check a reader that cannot run until after the child exits.
+    If Darwin discards output before the final read, bring the reproducer and the tradeoff to the operator.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
   - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
@@ -215,9 +216,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
   Pass the selected [bundle inventory](16-rebuild.md#terminal-backend) and account home to shell setup before wrapping the command.
   Verify that a missing optional loader leaves the other shells and the child environment usable through the host.
-  Rehearse remote attach between two physical Macs over the existing trusted connection.
-  Use an isolated test session, interrupt only its connection, then reconnect and confirm output continuity.
-  Keep the rehearsal separate from [signed acceptance](#acceptance-matrix).
+  In [signed acceptance](#acceptance-matrix), use two physical Macs and the existing trusted connection.
+  Isolate one test session and stall only its link.
+  Check the output produced while detached, a fresh reply from the same process and remote pane restoration.
+  A command-line disconnect rehearsal leaves the signed Hosts checks open.
   For Fish and Nushell, compare startup with readable and search-only discovery directories.
   Preserve explicit child settings through login and session attachment.
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
@@ -393,7 +395,9 @@ Use a verification copy for these checks.
 
 - [ ] Before `2.000`, try Dictation with only Accessibility and Microphone if a clean, isolated guest is available.
   If no suitable guest is available, defer the trial until after release.
-  Verify microphone input in the guest first and test both the on-device recognizer and its fallback.
+  Verify microphone input in the guest first.
+  Test on-device recognition, insertion and recovery of partial text after an error.
+  Check the unavailable state when the language model is missing.
   Keep the [current permission checks](11-speech-to-text.md#permissions) until the shortcut, the transcript and the insertion work without the Speech Recognition grant.
   Test first use with YEN active and in the background.
   Check that only the active app can ask for an undetermined permission.

@@ -87,31 +87,95 @@ private final class Descriptor: @unchecked Sendable {
     }
 }
 
-// Only the reader queue changes the window. A slow parser must not leave
-// the last short write in the tty when Darwin closes the slave.
+// Only the reader queue changes the window. A full window suspends
+// the source until the parser has returned space for the next read.
 private final class OutputWindow: @unchecked Sendable {
     private let parser: DispatchQueue
     private let source: DispatchSourceRead
     private let reader: DispatchQueue
-    private(set) var available = PTYProcess.chunkSize
+    private let descriptor: Descriptor
+    private weak var process: PTYProcess?
+    private let consume: @Sendable (UnsafeRawBufferPointer) -> Void
+    private let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: PTYProcess.chunkSize, alignment: 1)
+    private var available = PTYProcess.chunkSize
+    private var exitTail = 0..<0
+    private enum ExitCheck { case idle, pending, done }
+    private var exitCheck = ExitCheck.idle
 
-    init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue) {
+    init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue,
+         descriptor: Descriptor, process: PTYProcess,
+         consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
         self.parser = parser
         self.source = source
         self.reader = reader
+        self.descriptor = descriptor
+        self.process = process
+        self.consume = consume
     }
 
-    func deliver(_ bytes: [UInt8], to consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
-        available -= bytes.count
-        if available == 0 { source.suspend() }
-        parser.async { [self] in
-            bytes.withUnsafeBytes(consume)
-            reader.async { [self] in
-                let paused = available == 0
-                available += bytes.count
-                if paused { source.resume() }
+    deinit { buffer.deallocate() }
+
+    func readAvailable() {
+        let count = read(upTo: available)
+        if count == 0 {
+            source.cancel()
+        } else if count > 0 {
+            deliver(0..<count)
+            if available == 0 {
+                source.suspend()
+                checkExitLater()
             }
         }
+    }
+
+    private func read(upTo limit: Int) -> Int {
+        let count = descriptor.use { fd in
+            let n = Darwin.read(fd, buffer.baseAddress, limit)
+            if n < 0 && errno != EAGAIN && errno != EINTR { return 0 }
+            return n
+        } ?? 0
+        if count > 0 { process?.countRead(count) }
+        return count
+    }
+
+    // Darwin can discard the tty's final bytes before waitpid returns.
+    // While suspended the existing read buffer is free for one last chunk.
+    private func checkExitLater() {
+        guard exitCheck == .idle, !source.isCancelled else { return }
+        exitCheck = .pending
+        reader.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
+            guard let self else { return }
+            exitCheck = .idle
+            guard available == 0, !source.isCancelled, let process, process.exit == nil else { return }
+            guard process.isExiting else { return checkExitLater() }
+            let count = read(upTo: buffer.count)
+            if count < 0 { return checkExitLater() }
+            exitCheck = .done
+            exitTail = 0..<count
+        }
+    }
+
+    private func deliver(_ range: Range<Int>) {
+        let count = range.count
+        assert(count > 0 && count <= available)
+        let bytes = Array(buffer[range])
+        available -= count
+        parser.async { [self] in
+            bytes.withUnsafeBytes(consume)
+            reader.async { [self] in returnCredit(count) }
+        }
+    }
+
+    private func returnCredit(_ count: Int) {
+        let paused = available == 0
+        available += count
+        guard paused else { return }
+        if !exitTail.isEmpty {
+            let part = exitTail.prefix(available)
+            exitTail = exitTail.dropFirst(part.count)
+            deliver(part)
+        }
+        if available > 0 { source.resume() }
     }
 
     func finish(_ end: @escaping @Sendable () -> Void) {
@@ -141,7 +205,7 @@ private final class LaunchWriter: Sendable {
 }
 
 final class PTYProcess: @unchecked Sendable {
-    /// The maximum number of bytes awaiting the parser, including its active chunk.
+    /// The parser queue limit, including its active chunk. The read buffer is separate.
     static let chunkSize = 64 * 1024
 
     let pid: pid_t
@@ -284,27 +348,12 @@ final class PTYProcess: @unchecked Sendable {
         source.setRegistrationHandler { [weak self] in
             writer.signal(start: self?.isClosed == false)
         }
-        let window = OutputWindow(source: source, reader: readQueue, parser: delivery)
-        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: Self.chunkSize, alignment: 1)
-        source.setEventHandler { [weak self, descriptor, onOutput] in
-            // A closed descriptor reads as the end of the output.
-            let (n, code) = descriptor.use { fd -> (Int, Int32) in
-                let n = read(fd, buffer.baseAddress, window.available)
-                return (n, errno)
-            } ?? (0, 0)
-            if n > 0 {
-                self?.countRead(n)
-                window.deliver(Array(buffer[0..<n]), to: onOutput)
-                return
-            }
-            if n < 0 && (code == EAGAIN || code == EINTR) { return }
-            // EOF, or EIO once the child side is gone.
-            source.cancel()
-        }
+        let window = OutputWindow(source: source, reader: readQueue, parser: delivery,
+                                  descriptor: descriptor, process: self, consume: onOutput)
+        source.setEventHandler { window.readAvailable() }
         sources.enter()
         source.setCancelHandler { [sources, onEnd] in
             writer.signal(start: false)
-            buffer.deallocate()
             window.finish {
                 onEnd()
                 sources.leave()
@@ -314,7 +363,15 @@ final class PTYProcess: @unchecked Sendable {
         source.resume()
     }
 
-    private func countRead(_ n: Int) {
+    // Once exit starts Darwin can no longer find the child's group, even
+    // while the tty is draining. Never query a pid after it has been reaped.
+    fileprivate var isExiting: Bool {
+        guard reapLock.try() else { return false }
+        defer { reapLock.unlock() }
+        return exit == nil && getpgid(pid) == -1 && errno == ESRCH
+    }
+
+    fileprivate func countRead(_ n: Int) {
         lock.lock()
         bytesRead += n
         lock.unlock()
