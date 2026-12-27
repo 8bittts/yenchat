@@ -1,5 +1,8 @@
 import AppKit
 import YENKit
+#if DEBUG && YEN_VT_DEBUG
+import YenVT
+#endif
 
 extension YEN {
     static func initialize(count: Int, arguments: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Bool {
@@ -61,8 +64,12 @@ extension YEN.App {
     }
 
     @MainActor func blurBackground(of window: NSWindow) {
+        #if DEBUG && YEN_VT_DEBUG
+        WindowBlur.set(config.settings.values(config.scheme), on: window)
+        #else
         guard let app else { return }
         yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
+        #endif
     }
 }
 

@@ -1,11 +1,14 @@
 --- a/macos/Sources/App/main.swift
 +++ b/macos/Sources/App/main.swift
-@@ -3 +2,0 @@
+@@ -3 +3,3 @@
 -import GhosttyKit
-@@ -5 +4 @@
++#if DEBUG && YEN_VT_DEBUG
++import YenVT
++#endif
+@@ -5 +7 @@
 -// Initialize Ghostty global state. We do this once right away because the
 +// Initialize YEN global state. We do this once right away because the
-@@ -8,2 +7,26 @@
+@@ -8,2 +10,33 @@
 -if ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) != GHOSTTY_SUCCESS {
 -    Ghostty.logger.critical("ghostty_init failed")
 +let arguments = CommandLine.arguments
@@ -27,6 +30,13 @@
 +    engineArguments.append(CommandLine.unsafeArgv[index])
 +    index += 1
 +}
++#if DEBUG && YEN_VT_DEBUG
++if let status = CLIAction.run(CLISystem(
++    arguments: engineArguments.dropFirst().compactMap { $0.map { String(cString: $0) } },
++    version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", channel: .stable)) {
++    exit(status)
++}
++#endif
 +let engineCount = engineArguments.count
 +engineArguments.append(nil)
 +// The engine retains argv for configuration reloads. AppKit receives the original argv.
@@ -34,16 +44,16 @@
 +engineArgv.initialize(from: engineArguments, count: engineArguments.count)
 +if !YEN.initialize(count: engineCount, arguments: engineArgv) {
 +    YEN.logger.critical("yen_init failed")
-@@ -12 +35 @@
+@@ -12 +45 @@
 -    switch Ghostty.launchSource {
 +    switch YEN.launchSource {
-@@ -16 +39 @@
+@@ -16 +49 @@
 -            "Ghostty failed to initialize! If you're executing Ghostty from the command line\n" +
 +            "YEN failed to initialize! If you're executing YEN from the command line\n" +
-@@ -19 +42 @@
+@@ -19 +52 @@
 -            "View all available actions by running `ghostty +help`.\n")
 +            "View all available actions by running `yen +help`.\n")
-@@ -30,2 +53,2 @@
+@@ -30,2 +63,2 @@
 -// action is a command starting with a `+`, such as `ghostty +boo`.
 -ghostty_cli_try_action()
 +// action is a command starting with a `+`, such as `yen +boo`.
