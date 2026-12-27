@@ -241,8 +241,6 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
   Check automatic detection, forced modes and disabled integration through the host.
   Include Bash script arguments on both sides of `--` and check the final data path after module loading.
-  Fix Nushell cleanup when the integration path comes last in `XDG_DATA_DIRS` or also ends another entry.
-  Preserve unrelated entries and their order.
   Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
   Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
   Control: without the session's tty record the password check fails.
