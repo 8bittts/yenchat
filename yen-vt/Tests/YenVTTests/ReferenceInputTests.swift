@@ -291,6 +291,14 @@ struct ReferenceInputTests {
         try checkSelection(pane, "alpha bravo")
     }
 
+    @Test func optionDragSelectsARectangle() throws {
+        let (pane, view) = try quiet("abcdef\r\nghijkl")
+        defer { pane.close(grace: 0) }
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 0.8, row: 0, .option))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 3.3, row: 1, .option))
+        try checkSelection(pane, "bcd\nhij")
+    }
+
     @Test func dragAboveTheTopScrollsAndExtends() throws {
         let (pane, view) = try quiet((0..<40).map { "row \($0)" }.joined(separator: "\r\n"))
         defer { pane.close(grace: 0) }
