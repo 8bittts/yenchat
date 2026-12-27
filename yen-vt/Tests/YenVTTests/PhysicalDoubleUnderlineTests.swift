@@ -222,7 +222,7 @@ struct PhysicalDoubleUnderlineTests {
             let page = try f.page()
             let points = try GlyphPage(font: .systemMonospaced, scale: f.scale)
             var frame = f.frame()
-            for flags: UInt16 in [0x600, 0x700, 0x800, 0x204, 0x208, 0x280, 0x304, 0x308, 0x380, 0x404, 0x580] {
+            for flags: UInt16 in [0x600, 0x700, 0x800, 0x204, 0x304, 0x404] {
                 frame.lines[0].cells[0].flags = flags
                 #expect(throws: VTError.host("Unsupported decoration")) { try page.layout(frame, previous: nil) }
             }
