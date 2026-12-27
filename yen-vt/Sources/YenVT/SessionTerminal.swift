@@ -1,47 +1,4 @@
 import Darwin
-import Foundation
-
-/// A pane that runs in the bundled `zmx`, so its shell outlives the app. The engine's half of this is
-/// yen-terminal/overlays/src/termio/yen_session.zig; both kinds of pane must attach the same session.
-struct PaneSession {
-    static let nameKey = "YEN_PERSISTENT_SESSION"
-    static let helperKey = "YEN_PERSISTENT_SESSION_ZMX"
-    /// `zmx` sets this inside a session and refuses to attach while it is set.
-    static let insideKey = "ZMX_SESSION"
-
-    let name: String
-    let helper: String
-    /// The file in which the helper names the session's own terminal.
-    let record: String?
-
-    /// Take the session the app asks for out of the child's environment, which never keeps the request.
-    init?(takenFrom environment: inout [String: String], bundle: String?) {
-        environment.removeValue(forKey: Self.insideKey)
-        let saved = environment.removeValue(forKey: Self.helperKey)
-        guard let name = environment.removeValue(forKey: Self.nameKey), Self.valid(name) else { return nil }
-        let candidates = [saved.flatMap { $0.hasPrefix("/") ? $0 : nil }, bundle.map { $0 + "/bin/zmx" }]
-        guard let helper = candidates.compactMap({ $0 }).first(where: { access($0, F_OK) == 0 }) else { return nil }
-        self.name = name
-        self.helper = helper
-        record = environment["ZMX_DIR"].map { "\($0)/\(name).tty" }
-    }
-
-    /// The name enters a shell line without quotes.
-    static func valid(_ name: String) -> Bool {
-        (1...64).contains(name.utf8.count) && name.utf8.allSatisfy {
-            switch $0 {
-            case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
-                 UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "-"): true
-            default: false
-            }
-        }
-    }
-
-    /// The shell in the session starts as `login` starts one without a session.
-    func wrapping(_ line: String) -> String {
-        "\(ShellWord.quoted(helper)) attach \(name) /bin/bash --noprofile --norc -c \(ShellWord.quoted("exec -l " + line))"
-    }
-}
 
 /// The session's own terminal. The pane's terminal belongs to the helper, which keeps it raw,
 /// so only this one tells that a program reads a password.
@@ -106,9 +63,8 @@ final class SessionTerminal {
         var text = bytes.prefix(count)
         while text.last == UInt8(ascii: "\n") { text.removeLast() }
         let path = String(decoding: text, as: UTF8.self)
-        guard path.hasPrefix("/dev/tty"), path.utf8.dropFirst("/dev/".utf8.count).allSatisfy({
-            $0 != UInt8(ascii: "-") && PaneSession.valid(String(UnicodeScalar($0)))
-        }) else { return nil }
+        let name = path.dropFirst("/dev/".count)
+        guard path.hasPrefix("/dev/tty"), name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
         return path
     }
 }

@@ -92,13 +92,13 @@ extension LaunchSpec {
     static func hosted(line: String?, resources: ShellResources?, integration: ShellIntegration = .detect,
                        features: String = "path,title", account: (name: String, home: String)?, hushLogin: Bool,
                        environment: [String: String], overrides: [String: String],
-                       workingDirectory: String?) throws -> (launch: Self, sessionRecord: String?) {
+                       workingDirectory: String?) throws -> (launch: Self, ttyFile: String?) {
         var line = line ?? "sh"
         let words = ShellWord.split(line)
         var inner = Self(executable: words.first?.value ?? "", arguments: [], environment: environment,
                          workingDirectory: workingDirectory)
         // An inherited request names the session of the pane that started the app.
-        for key in ["YEN_LOG", "YEN_MAC_LAUNCH_SOURCE", PaneSession.nameKey, PaneSession.helperKey] {
+        for key in ["YEN_LOG", "YEN_MAC_LAUNCH_SOURCE", "YEN_PERSISTENT_SESSION", "YEN_PERSISTENT_SESSION_ZMX"] {
             inner.environment.removeValue(forKey: key)
         }
         if !features.isEmpty { inner.environment["YEN_SHELL_FEATURES"] = features }
@@ -111,13 +111,8 @@ extension LaunchSpec {
             }
         }
         try inner.applyShellOverrides(overrides)
-        let bundle = resources.map { String($0.directory.dropLast("/yen".count)) }
-        let session = PaneSession(takenFrom: &inner.environment, bundle: bundle)
-        var launch = try local(command: .shell(session?.wrapping(line) ?? line), loginName: account?.name,
-                               hushLogin: hushLogin, environment: inner.environment,
-                               workingDirectory: workingDirectory)
-        launch.shellIdentityOverrides = inner.shellIdentityOverrides
-        return (launch, session?.record)
+        (inner.executable, inner.arguments, inner.commandForm) = ("/bin/sh", ["-c", line], .shellText)
+        return try inner.preparingLocalSession(resources: resources, loginName: account?.name, hushLogin: hushLogin)
     }
 
     fileprivate static func resolved(_ path: String) -> Bool {

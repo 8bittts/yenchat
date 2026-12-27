@@ -9,11 +9,7 @@ struct ShellWord: Equatable {
     }
 
     init(literal: String) {
-        self.init(value: literal, source: Self.quoted(literal))
-    }
-
-    static func quoted(_ text: String) -> String {
-        "'" + text.replacing("'", with: "'\\''") + "'"
+        self.init(value: literal, source: LaunchSpec.shellQuote(literal))
     }
 
     /// Split on blanks outside quotes. The shell still parses the sources, so expansions stay unread in `value`.
