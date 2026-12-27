@@ -151,4 +151,19 @@ describe("public SEO guardrails", () => {
 			).headers.get("location"),
 		).toBeNull();
 	});
+	test("each address that a released app opens reaches the page it means", () => {
+		for (const [path, target] of [
+			["/docs/config", "https://yen.chat/#guide"],
+			["/docs/config/reference", "https://yen.chat/#guide"],
+			["/docs/install/release-notes/1-0-313", "https://blog.yen.chat/releases"],
+			["/docs/install/release-notes/2-0-0", "https://blog.yen.chat/releases"],
+			["/docs/install/release-notes/", null],
+			["/docs/install/release-notes/1-0-313/more", null],
+			["/docs/config/unknown", null],
+		] as const) {
+			const response = proxy(new NextRequest(`https://yen.chat${path}`));
+			expect(response.headers.get("location"), path).toBe(target);
+			if (target) expect(response.status, path).toBe(308);
+		}
+	});
 });
