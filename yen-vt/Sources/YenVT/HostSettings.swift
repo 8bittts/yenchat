@@ -45,9 +45,12 @@ public struct HostSettings: Sendable {
 
     /// The engine's defaults with one regular face.
     public init(font: Data, points: CGFloat = 13, fallbacks: FallbackFonts) {
-        var face = Face(data: font, points: points)
-        face.settings.styles.fallbacks = fallbacks
-        let resolved = Resolved(face: face)
+        var values = ConfigurationValues()
+        // A file's settings get the system's double-click time here.
+        values.clickRepeatInterval = 500
+        var resolved = Resolved(ConfigurationFile(), values: values, fallbacks: fallbacks)
+        (resolved.face.data, resolved.face.points) = (font, points)
+        resolved.face.settings.styles.chosen = nil
         self.init(light: resolved, dark: resolved)
     }
 

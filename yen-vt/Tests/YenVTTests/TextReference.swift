@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import Testing
 @testable import YenVT
@@ -21,18 +22,14 @@ struct TextReference {
 
         /// The pane's settings from the same lines that the engine read. The font of the group is the first family.
         func settings() throws -> PhysicalPaneSettings {
-            let file = ConfigurationFile(config.map { $0.dropFirst(2) + "\n" }.joined(), source: name)
+            let first = "font-family=\(try #require(TextReference.registered[font]))\n"
+            let file = ConfigurationFile(first + config.map { $0.dropFirst(2) + "\n" }.joined(), source: name)
             try #require(file.diagnostics.isEmpty)
             let host = ConfigurationValues.Host(home: [], accountShell: nil, accountHome: nil, shell: nil,
                                                 startedFromCommandLine: false, clickInterval: 500, channel: .stable)
             var result = PhysicalPaneSettings(configuration: file,
                                               values: ConfigurationValues.resolve(file, themesDiffer: false, host: host).values)
-            var chosen = file.fonts.installed(file.fontVariations)
-            if config.first != "--font-family=" {
-                let own = try InstalledFace(font: PhysicalFont.load(TextReference.font(font), size: 12))
-                chosen[.regular, default: []].insert(own, at: 0)
-            }
-            result.styles.chosen = chosen
+            result.styles.chosen = file.fonts.installed(file.fontVariations)
             result.styles.fallbacks = TextReference.fallbacks
             return result
         }
@@ -70,6 +67,15 @@ struct TextReference {
         }
         return root.appending(path: place)
     }()
+
+    /// The family of each renamed font. The search finds it in this process only, as in `reference.zig`.
+    private static let registered: [String: String] = ["JetBrainsMono-Regular.ttf", "GeistMono-Regular.ttf"].reduce(into: [:]) { result, name in
+        let file = Fixture.scratch.appendingPathComponent("\(UUID().uuidString)-\(name)")
+        guard let data = try? font(name), (try? data.write(to: file)) != nil,
+              CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil),
+              let face = try? PhysicalFont.load(data, size: 12) else { return }
+        result[name] = CTFontCopyFamilyName(face) as String
+    }
 
     /// The font under a name that no Mac has, as in `136-text-reference.ts`, so an installed family cannot answer.
     static func font(_ name: String) throws -> Data {

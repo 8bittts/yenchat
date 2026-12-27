@@ -10,6 +10,8 @@ struct FontQuery {
     var bold = false, italic = false
     /// The name of a style. It takes the place of the bold and italic search.
     var style: String?
+    /// Only fonts of one width.
+    var monospace = false
 
     /// The fonts for one character, best first. CoreText knows the user's language, so it picks the Han faces.
     static func fonts(covering scalar: UInt32, points: CGFloat, near primary: CTFont) -> [CTFont] {
@@ -34,6 +36,7 @@ struct FontQuery {
         var traits = CTFontSymbolicTraits()
         if bold { traits.insert(.traitBold) }
         if italic { traits.insert(.traitItalic) }
+        if monospace { traits.insert(.traitMonoSpace) }
         // A family without the wanted style gives no font.
         if !traits.isEmpty { attributes[kCTFontTraitsAttribute] = [kCTFontSymbolicTrait: traits.rawValue] as CFDictionary }
         if points > 0 { attributes[kCTFontSizeAttribute] = Int32(points.rounded()) }
@@ -49,6 +52,17 @@ struct FontQuery {
         }.sorted { $0.score > $1.score }.map(\.font)
     }
 
+    /// The axis values of a font by the names of the axes. The engine compares names, not tags.
+    private static func axes(_ font: CTFont) -> [String: Double] {
+        guard let values = CTFontCopyVariation(font) as? [UInt32: Double],
+              let axes = CTFontCopyVariationAxes(font) as? [[CFString: Any]] else { return [:] }
+        return axes.reduce(into: [:]) { result, axis in
+            guard let name = axis[kCTFontVariationAxisNameKey] as? String,
+                  let id = axis[kCTFontVariationAxisIdentifierKey] as? UInt32 else { return }
+            result[name] = values[id] ?? axis[kCTFontVariationAxisDefaultValueKey] as? Double ?? 0
+        }
+    }
+
     private func score(_ font: CTFont, _ match: CTFontDescriptor) -> Int {
         let stated = CTFontDescriptorCopyAttribute(match, kCTFontTraitsAttribute) as? [String: Any]
         let traits = CTFontSymbolicTraits(rawValue: stated?[kCTFontSymbolicTrait as String] as? UInt32 ?? 0)
@@ -57,8 +71,11 @@ struct FontQuery {
             return table[byte] & mask != 0
         }
         // The style bits of `head` and `OS/2` also count, because some fonts set only those.
-        let isBold = traits.contains(.traitBold) || bit(0x68656164, 45, 1) || bit(0x4F532F32, 63, 0x20)
-        let isItalic = traits.contains(.traitItalic) || bit(0x68656164, 45, 2) || bit(0x4F532F32, 63, 1)
+        var isBold = traits.contains(.traitBold) || bit(0x68656164, 45, 1) || bit(0x4F532F32, 63, 0x20)
+        var isItalic = traits.contains(.traitItalic) || bit(0x68656164, 45, 2) || bit(0x4F532F32, 63, 1)
+        let axes = Self.axes(font)
+        if let weight = axes["wght"] { isBold = weight > 600 }
+        if let slant = axes["ital"].map({ $0 > 0.5 }) ?? axes["slnt"].map({ $0 <= -5 }) { isItalic = slant }
         let name = (CTFontDescriptorCopyAttribute(match, kCTFontStyleNameAttribute) as? String ?? "").lowercased()
         let usual = switch (bold, italic) {
         case (true, true): ["bold italic", "bold", "italic", "oblique"]
