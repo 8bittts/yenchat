@@ -653,9 +653,10 @@ The comparison covers the shape and place of each glyph, and not its color or th
 The size and place of each icon come from the engine's Nerd Font table.
 After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
 
-One difference is accepted: more ink outside the engine's glyph box.
-CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
-The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
+A glyph's ink ends at the engine's box: the whole pixels around the outline, with one more on each side for `font-thicken`.
+CoreText can draw antialiased pixels outside that box at 1x, and the engine cuts them off.
+The pane does the same, although they are part of the glyph, because the engine is the reference and an accepted difference could hide a later defect (decided under the delegated rebuild rulings).
+The outline triangles have their own test, which allows one antialiasing sample of 16 for each pixel.
 
 #### Check VT at Debug startup
 
