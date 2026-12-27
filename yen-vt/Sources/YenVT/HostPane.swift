@@ -6,8 +6,8 @@ public protocol HostPaneDelegate: AnyObject {
     func paneSent(_ event: HostEvent)
     func panePerform(_ action: HostAction) -> Bool
     func paneAsks(_ question: HostQuestion)
-    /// What the standard clipboard holds of these types, and the names of all its types when `list` is true.
-    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String])
+    /// What a clipboard holds of these types, and the names of all its types when `list` is true.
+    func paneReads(_ clipboard: HostClipboard, mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String])
 }
 
 /// The only type of this module that the app drives. The app's view keeps focus, keys, input methods,

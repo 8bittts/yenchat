@@ -15,12 +15,12 @@ extension HostPane {
         let access = settings.resolved(scheme).clipboardRead
         guard access != .deny else { return reply(request.reply(.refused)) }
         // OSC 52 reads the standard clipboard whatever it names.
-        guard !request.reportsStatus || request.place != nil else { return reply(request.reply(.unsupported)) }
+        guard let place = request.reportsStatus ? request.place : .standard else { return reply(request.reply(.unsupported)) }
         let wanted = mimes.reduce(into: [String]()) { wanted, mime in
             let type = ClipboardRequest.textTypes.contains(mime) ? "text/plain" : mime
             if !wanted.contains(type) { wanted.append(type) }
         }
-        guard let (contents, available) = delegate?.paneReads(mimes: wanted, list: list) else {
+        guard let (contents, available) = delegate?.paneReads(place, mimes: wanted, list: list) else {
             return reply(request.reply(.failed))
         }
         let serve = { [weak self] in

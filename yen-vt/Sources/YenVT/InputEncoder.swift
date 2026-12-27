@@ -73,6 +73,10 @@ struct InputSettings: Sendable, Equatable {
     var clearsSelectionOnTyping = true
     /// `scroll-to-bottom = keystroke`
     var scrollsToBottomOnKeystroke = true
+    /// `clipboard-paste-protection`: unsafe text asks first.
+    var protectsPaste = true
+    /// `clipboard-paste-bracketed-safe`: text in a bracketed paste is safe.
+    var trustsBracketedPaste = true
     /// `scroll-to-bottom = output`
     var scrollsToBottomOnOutput = false
     /// `vt-kam-allowed`
