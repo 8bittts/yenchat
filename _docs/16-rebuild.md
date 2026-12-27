@@ -307,6 +307,7 @@ The search proves that code reads a setting, not that the pane shows it: the tes
 | The files together end at 4 MB, and a theme at 4 MB, with an error; a file counts as its size and 4 KB | No limit: 2 links to their own folder hang it | Includes through such links, and a file that grows, must not hang the launch |
 | A key sequence of more than 512 keys is an error on its line | No limit | A sequence of 2000 keys overflowed the stack of a thread in the new reader, and nobody presses so many |
 | `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
+| The first configuration file and the theme preview name `https://yen.chat/#guide` | They name `/docs/config` and `/docs/config/reference` | Those pages do not exist |
 
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
