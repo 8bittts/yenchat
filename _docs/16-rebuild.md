@@ -354,9 +354,17 @@ An identity check must read both the child environment and the capability reply 
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
 Use the same account home for Bash history and the child.
 Prepare the inner command once, before adding a login or session wrapper.
-The default detector leaves Apple's `/bin/bash` alone.
-For other eligible Bash commands it preserves the original environment and startup options for the loader.
-For zsh it saves any prior `ZDOTDIR` and for fish it prepends the integration directory to the data paths.
+Select detection, a specific shell or no integration.
+Only inject a loader after the host verifies the selected component.
+Detection leaves Apple's `/bin/bash` alone.
+Forcing Bash prepares the environment even there, but that shell can ignore the POSIX startup file.
+Bash scans options through script names until a standalone `-` or `--`.
+The loader receives the startup flags and the file selected by the last `--rcfile` or `--init-file`.
+An explicit POSIX mode or a command option cancels the rewrite.
+For zsh, save any prior `ZDOTDIR`.
+For fish, Elvish and Nushell, prepend the shared integration directory to `XDG_DATA_DIRS`.
+Nushell also imports the module at startup, except in command and language server modes.
+Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
 
 Use [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift) with the resolved account and its hushlogin setting.
@@ -368,6 +376,8 @@ Without an account the shell form uses `/bin/sh -c` and the direct form uses the
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane creates a controlling terminal with `forkpty`.
 The child waits for the master reader to register before starting the requested executable.
+It replaces itself with `POSIX_SPAWN_SETEXEC` and passes only standard input, output and error through `POSIX_SPAWN_CLOEXEC_DEFAULT`.
+An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Registration and cancellation share one pipe writer.
 Only the first callback sends a decision and closes the pipe.
 If setup fails after the fork, the parent closes the master and reaps the child before returning the error.
@@ -381,10 +391,11 @@ A separate queue watches child exit because a busy parser can delay output deliv
 The terminal queue serializes grid changes with PTY resizes.
 Resize the PTY first because reversing terminal reflow cannot restore discarded text.
 If the terminal rejects a size, restore the previous PTY size and report the failure.
-The first successful wait reports the exit status exactly once, including during teardown.
+The process observer queues only exit and end-of-output events, so terminal traffic cannot delay cleanup with unrelated callbacks.
+Other subscribers still receive the full event stream.
+The host receives one exit event, including during teardown.
+A successful `waitForExit` means the event has entered the queue, though its handler may still be waiting.
 Wait for both exit and end of output before reading the final screen.
-It uses `POSIX_SPAWN_SETEXEC` to replace that child in place and `POSIX_SPAWN_CLOEXEC_DEFAULT` to pass only standard input, output and error.
-An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Run `bun test tests/735-vt-pane.test.ts` to verify both sides of the limit and the child’s foreground terminal.
 
 Use a Mac that permits PTYs and POSIX shared memory.

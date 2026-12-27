@@ -48,7 +48,7 @@ final class PaneLifetime: @unchecked Sendable {
     }
 
     private func connect(_ config: PaneConfiguration) throws -> Pane {
-        let sink = EventSink(queue: host) { [self] event in
+        let sink = EventSink(queue: host, processOnly: true) { [self] event in
             switch event {
             case .childExited(let exit): status = exit
             case .outputEnded: ended = true

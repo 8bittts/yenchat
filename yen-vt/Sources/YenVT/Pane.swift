@@ -210,9 +210,8 @@ public final class Pane: @unchecked Sendable {
     public var bytesRead: Int { process.totalBytesRead }
     public var foregroundProcessGroup: pid_t { process.foregroundProcessGroup }
 
-    /// Wait for the child to exit; false on timeout.
+    /// Wait until the exit status is available and its event is queued. Output can still be in flight.
     public func waitForExit(timeout: TimeInterval) -> Bool {
-        if process.exit != nil { return true }
         let ok = exited.wait(timeout: .now() + timeout) == .success
         if ok { exited.signal() }
         return ok

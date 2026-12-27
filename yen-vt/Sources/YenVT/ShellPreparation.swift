@@ -1,21 +1,25 @@
 /// The host verifies the branded loaders and their dependencies before declaring them available.
 struct ShellResources: Sendable {
-    enum Component: Sendable { case bin, zsh, fish, bash }
+    enum Component: Sendable { case bin, zsh, fish, bash, elvish, nushell }
     let directory: String
     let verified: Set<Component>
 }
 
+enum ShellIntegration: String, Sendable {
+    case none, detect, bash, fish, zsh, elvish, nushell
+}
+
 extension LaunchSpec {
     /// Run once on a resolved local executable, before any command wrapping.
-    func preparingShell(resources: ShellResources?, home: String? = nil,
-                        overrides: [String: String] = [:]) throws -> Self {
+    func preparingShell(resources: ShellResources?, integration: ShellIntegration = .detect,
+                        home: String? = nil, overrides: [String: String] = [:]) throws -> Self {
         guard shellIdentityOverrides == nil else { throw VTError.host("Repeated shell setup") }
         try validate()
         var result = self
         result.environment["YEN_SHELL_FEATURES"] = "path,title"
         if let resources {
             try result.addBundlePaths(resources)
-            try result.injectShell(resources, home: home)
+            try result.injectShell(resources, integration: integration, home: home)
         }
         result.environment.merge(overrides) { _, configured in configured }
         result.shellIdentityOverrides = Set(overrides.keys).intersection(["TERM", "TERM_PROGRAM", "COLORTERM"])
@@ -54,21 +58,59 @@ extension LaunchSpec {
         environment["MANPATH", default: ""] += ":" + root + "/../man"
     }
 
-    private mutating func injectShell(_ resources: ShellResources, home: String?) throws {
-        guard Self.resolved(executable),
-              let name = executable.utf8.split(separator: UInt8(ascii: "/")).last else { return }
-        let base = resources.directory + "/shell-integration"
+    private var detectedShell: ShellIntegration {
+        // Apple's Bash ignores POSIX ENV even when Bash integration is forced.
+        guard executable != "/bin/bash",
+              let name = executable.utf8.split(separator: UInt8(ascii: "/")).last else { return .none }
         switch String(decoding: name, as: UTF8.self) {
-        case "zsh" where resources.verified.contains(.zsh):
+        case "nu": return .nushell
+        case "bash": return .bash
+        case "zsh": return .zsh
+        case "elvish": return .elvish
+        case "fish": return .fish
+        default: return .none
+        }
+    }
+
+    private mutating func injectShell(_ resources: ShellResources, integration: ShellIntegration,
+                                      home: String?) throws {
+        guard Self.resolved(executable) else { return }
+        let base = resources.directory + "/shell-integration"
+        switch integration == .detect ? detectedShell : integration {
+        case .zsh where resources.verified.contains(.zsh):
             if let prior = environment["ZDOTDIR"] { environment["YEN_ZSH_ZDOTDIR"] = prior }
             environment["ZDOTDIR"] = base + "/zsh"
-        case "fish" where resources.verified.contains(.fish):
-            environment["YEN_SHELL_INTEGRATION_XDG_DIR"] = base
-            environment["XDG_DATA_DIRS"] = base + ":" + (environment["XDG_DATA_DIRS"] ?? "")
-        case "bash" where executable != "/bin/bash" && resources.verified.contains(.bash):
+        case .elvish where resources.verified.contains(.elvish),
+             .fish where resources.verified.contains(.fish):
+            addIntegrationDirectory(base)
+        case .nushell where resources.verified.contains(.nushell):
+            addIntegrationDirectory(base)
+            if canLoadNushell { arguments.insert(contentsOf: ["--execute", "use yen *"], at: 0) }
+        case .bash where resources.verified.contains(.bash):
             try injectBash(script: base + "/bash/yen.bash", home: home)
         default: break
         }
+    }
+
+    private mutating func addIntegrationDirectory(_ base: String) {
+        environment["YEN_SHELL_INTEGRATION_XDG_DIR"] = base
+        environment["XDG_DATA_DIRS"] = base + ":" + (environment["XDG_DATA_DIRS"] ?? "")
+    }
+
+    // Noninteractive nu still discovers the module for explicit use.
+    private var canLoadNushell: Bool {
+        for arg in arguments {
+            if arg == "-" || arg == "--" { break }
+            if arg == "--command" || arg == "--lsp" { return false }
+            if Self.hasCommandFlag(arg) { return false }
+        }
+        return true
+    }
+
+    private static func hasCommandFlag(_ argument: String) -> Bool {
+        let bytes = argument.utf8
+        return bytes.first == UInt8(ascii: "-") && !bytes.starts(with: "--".utf8)
+            && bytes.contains(UInt8(ascii: "c"))
     }
 
     private mutating func injectBash(script: String, home: String?) throws {
@@ -88,9 +130,7 @@ extension LaunchSpec {
                 rewritten.append(contentsOf: args)
                 break options
             default:
-                let bytes = arg.utf8
-                if bytes.first == UInt8(ascii: "-"), !bytes.starts(with: "--".utf8),
-                   bytes.contains(UInt8(ascii: "c")) { return }
+                if Self.hasCommandFlag(arg) { return }
                 rewritten.append(arg)
             }
         }
@@ -109,9 +149,9 @@ extension LaunchSpec {
 extension PaneConfiguration {
     /// Opt in once with a resolved local executable and the host's vetted child environment.
     /// Prepare the inner command before session or login wrapping.
-    func preparingShellChild(resources: ShellResources?, terminalProgramVersion: String,
-                             surfaceID: UInt64, home: String? = nil,
-                             overrides: [String: String] = [:]) throws -> Self {
+    func preparingShellChild(resources: ShellResources?, integration: ShellIntegration = .detect,
+                             terminalProgramVersion: String, surfaceID: UInt64,
+                             home: String? = nil, overrides: [String: String] = [:]) throws -> Self {
         guard surfaceID != 0, !terminalProgramVersion.isEmpty else {
             throw VTError.host("Invalid shell identity")
         }
@@ -121,7 +161,8 @@ extension PaneConfiguration {
         result.launch.environment.removeValue(forKey: "YEN_LOG")
         let digits = String(surfaceID, radix: 16)
         result.launch.environment["YEN_SURFACE_ID"] = "0x" + String(repeating: "0", count: 16 - digits.count) + digits
-        result.launch = try result.launch.preparingShell(resources: resources, home: home, overrides: overrides)
+        result.launch = try result.launch.preparingShell(resources: resources, integration: integration,
+                                                         home: home, overrides: overrides)
         if let cwd = result.launch.workingDirectory { result.launch.environment["PWD"] = cwd }
         return result
     }

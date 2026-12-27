@@ -45,13 +45,25 @@ public enum PaneEvent: Sendable, Equatable {
 public final class EventSink: @unchecked Sendable {
     private let queue: DispatchQueue
     private let handler: @Sendable (PaneEvent) -> Void
+    private let processOnly: Bool
 
-    public init(queue: DispatchQueue = .main, handler: @escaping @Sendable (PaneEvent) -> Void) {
+    public convenience init(queue: DispatchQueue = .main, handler: @escaping @Sendable (PaneEvent) -> Void) {
+        self.init(queue: queue, processOnly: false, handler: handler)
+    }
+
+    init(queue: DispatchQueue, processOnly: Bool, handler: @escaping @Sendable (PaneEvent) -> Void) {
         self.queue = queue
+        self.processOnly = processOnly
         self.handler = handler
     }
 
     func send(_ event: PaneEvent) {
+        if processOnly {
+            switch event {
+            case .childExited, .outputEnded: break
+            default: return
+            }
+        }
         let handler = handler
         queue.async { handler(event) }
     }

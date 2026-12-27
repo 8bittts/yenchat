@@ -157,8 +157,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
   Connect shell setup to the host's verified resources and account home before wrapping the command.
   Preserve explicit child settings through login and session attachment.
-  Compare forced integration modes and Bash startup options with the engine.
-  Test option-like script arguments on both sides of the Bash `--` separator.
+  Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
+  Check automatic detection, forced modes and disabled integration through the host.
+  Include Bash script arguments on both sides of `--` and check the final data path after module loading.
   Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
   Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
   Control: without the session's tty record the password check fails.
