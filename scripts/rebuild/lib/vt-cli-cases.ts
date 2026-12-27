@@ -1,3 +1,5 @@
+import { SSH_CASES } from "./vt-cli-ssh-cases";
+
 /** One run of the app's executable in a private home. `$HOME` stands for that home everywhere. */
 export interface CliCase {
 	args: string[];
@@ -267,5 +269,5 @@ const quick = [
 export const CLI_CASES: CliCase[] = [
 	...[...basics, ...tiers, ...help],
 	...[...edit, ...validate, ...show, ...explain, ...keybinds],
-	...[...themes, ...fonts, ...windows, ...quick],
+	...[...themes, ...fonts, ...windows, ...quick, ...SSH_CASES],
 ];

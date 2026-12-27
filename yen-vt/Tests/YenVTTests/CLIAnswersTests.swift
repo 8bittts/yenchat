@@ -61,7 +61,9 @@ struct CLIHome {
         for (name, text) in files {
             let file = URL(filePath: path).appending(path: name)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(text.replacing("$HOME", with: path).utf8).write(to: file)
+            let now = Int(Date().timeIntervalSince1970)
+            let aged = text.replacing("$HOME", with: path).replacing(/\$NOW-(\d+)/) { "\(now - (Int($0.1) ?? 0))" }
+            try Data(aged.utf8).write(to: file)
             if text.hasPrefix("#!") { chmod(file.path, 0o755) }
         }
     }
@@ -69,11 +71,17 @@ struct CLIHome {
     func remove() { try? FileManager.default.removeItem(atPath: path) }
 
     func text(_ name: String) -> String? {
-        (try? String(contentsOfFile: "\(path)/\(name)", encoding: .utf8)).map(plain)
+        guard let text = try? String(contentsOfFile: "\(path)/\(name)", encoding: .utf8) else { return nil }
+        // The engine writes its cache in the order of a hash map.
+        guard name.hasSuffix("/ssh_cache") else { return plain(text) }
+        return plain(text).split(separator: "\n", omittingEmptySubsequences: false)
+            .sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }.joined(separator: "\n")
     }
 
     func plain(_ text: String) -> String {
         text.replacing(path, with: "$HOME").replacing("click-repeat-interval = 321\n", with: "click-repeat-interval = $CLICK\n")
+            .replacing(/yen-ssh-[\w-]{22}/, with: "yen-ssh-ID").replacing(/\|(1[789]|9)\d{8}\|/, with: "|$NOW|")
+            .replacing(/20[0-4]\d-\d\d-\d\dT[\d:]{8}Z/, with: "$DATE")
     }
 
     /// Runs the program that would replace this one, in the private home.

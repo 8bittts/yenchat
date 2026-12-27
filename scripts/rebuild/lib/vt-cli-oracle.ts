@@ -39,6 +39,28 @@ const kept = (text: string) =>
 		? text
 		: `sha256:${createHash("sha256").update(text).digest("hex")}`;
 
+/** `$NOW-60` is the time of one minute ago. */
+const aged = (text: string) =>
+	text.replace(/\$NOW-(\d+)/g, (_, age) =>
+		String(Math.floor(Date.now() / 1000) - Number(age)),
+	);
+
+/** Takes the parts that change with each run out of an answer. */
+const steady = (text: string) =>
+	text
+		// This one follows the mouse settings of the account.
+		.replace(
+			/^(click-repeat-interval = )[1-9]\d*$/m,
+			(_, key) => `${key}$CLICK`,
+		)
+		.replace(/yen-ssh-[\w-]{22}/g, "yen-ssh-ID")
+		.replace(/\|(1[789]|9)\d{8}\|/g, "|$NOW|")
+		.replace(/20[0-4]\d-\d\d-\d\dT[\d:]{8}Z/g, "$DATE");
+
+/** The engine writes its cache in the order of a hash map. */
+const ordered = (name: string, text: string) =>
+	name.endsWith("/ssh_cache") ? text.split("\n").sort().join("\n") : text;
+
 /** The `+actions` of the pinned engine, linked as the host app links it. */
 export class CliOracle {
 	readonly root = realpathSync(mkdtempSync(join(tmpdir(), "yen-cli-")));
@@ -90,7 +112,7 @@ export class CliOracle {
 		mkdirSync(join(home, "tmp"), { recursive: true });
 		for (const [name, text] of Object.entries(input.files ?? {})) {
 			mkdirSync(dirname(join(home, name)), { recursive: true });
-			writeFileSync(join(home, name), text.replaceAll("$HOME", home), {
+			writeFileSync(join(home, name), aged(text.replaceAll("$HOME", home)), {
 				mode: text.startsWith("#!") ? 0o755 : 0o644,
 			});
 		}
@@ -138,14 +160,11 @@ export class CliOracle {
 		assert(status !== null, `A signal ended ${input.args.join(" ")}`);
 		// Foundation drops the /private of a temporary folder.
 		const plain = (text: string) =>
-			text
-				.replaceAll(home, "$HOME")
-				.replaceAll(home.replace(/^\/private/, ""), "$HOME")
-				// This one follows the mouse settings of the account.
-				.replace(
-					/^(click-repeat-interval = )[1-9]\d*$/m,
-					(_, key) => `${key}$CLICK`,
-				);
+			steady(
+				text
+					.replaceAll(home, "$HOME")
+					.replaceAll(home.replace(/^\/private/, ""), "$HOME"),
+			);
 		const answer: CliAnswer = {
 			status: status === NO_ACTION ? null : status,
 			out: plain(Buffer.concat(out).toString("utf8")),
@@ -157,7 +176,9 @@ export class CliOracle {
 					const path = join(home, name);
 					return [
 						name,
-						existsSync(path) ? plain(readFileSync(path, "utf8")) : null,
+						existsSync(path)
+							? ordered(name, plain(readFileSync(path, "utf8")))
+							: null,
 					];
 				}),
 			);

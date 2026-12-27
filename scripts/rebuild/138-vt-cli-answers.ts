@@ -1,5 +1,5 @@
 // bun scripts/rebuild/138-vt-cli-answers.ts [--app <executable>]
-// Writes the engine's `+action` answers that CLIAnswersTests.swift compares, and its help texts.
+// Writes the engine's `+action` answers that CLIAnswersTests.swift compares, its help texts and its terminfo entry.
 // With --app it writes nothing: it names each case in which that app answers differently.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { REPO_ROOT } from "./lib/host";
 import { CLI_CASES } from "./lib/vt-cli-cases";
 import { HELP_FILE, helpText } from "./lib/vt-cli-help";
 import { CliOracle } from "./lib/vt-cli-oracle";
+import { TERMINFO_FILE, terminfoText } from "./lib/vt-cli-ssh-cases";
 
 export const CLI_ANSWERS_FILE = "yen-vt/Tests/YenVTTests/CLIAnswers.json";
 
@@ -20,6 +21,7 @@ export async function cliFiles() {
 		return {
 			[CLI_ANSWERS_FILE]: `${JSON.stringify(answers, null, "\t")}\n`,
 			[HELP_FILE]: await helpText(oracle),
+			[TERMINFO_FILE]: terminfoText(answers),
 		};
 	} finally {
 		oracle.close();
