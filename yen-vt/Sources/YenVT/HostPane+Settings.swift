@@ -27,7 +27,18 @@ extension HostPane {
     var points: CGFloat { chosenSize ?? launchSize ?? settings.resolved(scheme).face.points }
 
     /// The view size, in points, that shows the configured rows and columns; nil without both settings.
-    public var configuredSize: CGSize? { nil }
+    /// Unlike src/Surface.zig recomputeInitialSize, it adds the padding in points, so the grid is exact at 2x.
+    public var configuredSize: CGSize? {
+        let resolved = settings.resolved(scheme)
+        let (columns, rows) = (resolved.values.windowWidth, resolved.values.windowHeight)
+        guard columns > 0, rows > 0,
+              let font = try? resolved.face.settings.measure(data: resolved.face.data, points: points, scale: scale)
+        else { return nil }
+        let padding = resolved.padding
+        return CGSize(
+            width: (CGFloat(columns) * CGFloat(font.width) / CGFloat(scale)).rounded(.up) + padding.left + padding.right,
+            height: (CGFloat(rows) * CGFloat(font.height) / CGFloat(scale)).rounded(.up) + padding.top + padding.bottom)
+    }
 
     /// Without a setting for the Option key, the layout decides.
     func keyboardLayoutChanged() { pane?.optionAsAlt = settings.resolved(scheme).optionAsAlt }

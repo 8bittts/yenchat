@@ -121,7 +121,9 @@ extension HostPane {
     public func paste(_ text: String) {
         guard !text.isEmpty, let pane = start(), !processExited else { return }
         attempt {
-            guard try pane.paste(text) == .needsConfirmation else { return }
+            let values = settings.resolved(scheme).values
+            guard try pane.paste(text, allowUnsafe: !values.clipboardPasteProtection,
+                                 trustsBrackets: values.clipboardPasteBracketedSafe) == .needsConfirmation else { return }
             delegate?.paneAsks(HostQuestion(kind: .unsafePaste, text: text) { [weak self] allow in
                 if allow { self?.send(text: text) }
             })
