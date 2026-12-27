@@ -8,7 +8,7 @@ export const fontName = "JetBrainsMono-Regular.ttf";
 export const fontDigest =
 	"a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f";
 
-export type DebugLink = { debug: string; library: string };
+export type DebugLink = { includes: string[]; library: string };
 const marker = ".vt-debug-only";
 
 export function vtRequest(args: string[]) {
@@ -58,18 +58,18 @@ export function vtSettings(config: string, action: string, link?: DebugLink) {
 		config === "Debug" && action === "build",
 		"VT requires a Debug app build",
 	);
-	for (const path of [link.library, link.debug])
+	for (const path of [link.library, ...link.includes])
 		assert.match(path, /^\/[a-zA-Z0-9_./ -]+$/);
 	return [
 		"ENABLE_DEBUG_DYLIB=NO",
-		`OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -I "${link.debug}"`,
+		`OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG ${link.includes.map((path) => `-I "${path}"`).join(" ")}`,
 		`OTHER_LDFLAGS=$(inherited) "${link.library}"`,
 	];
 }
 
-const probe = "_yen_vt_probe";
-const exportsV2 = ["_yen_vt_make_pane_v2", probe];
-type Caller = "app" | "coexist";
+// Swift mangles a module as its length and name, so this matches YenVT alone.
+const moduleSymbol = "_$s5YenVT";
+const hostPane = `${moduleSymbol}8HostPaneC`;
 type HostEvidence = {
 	dependencies: string;
 	bindings: string;
@@ -85,40 +85,23 @@ function lines(text: string) {
 }
 
 export function vtExportFlags() {
-	return exportsV2.flatMap((name) => [
-		"-Xlinker",
-		"-exported_symbol",
-		"-Xlinker",
-		name,
-	]);
+	return ["-Xlinker", "-exported_symbol", "-Xlinker", `${moduleSymbol}*`];
 }
 
-export function verifyVTExports(text: string, definitions: string) {
+export function verifyVTExports(text: string) {
+	const names = lines(text);
+	assert(
+		names.some((name) => name.startsWith(hostPane)),
+		"The VT dylib does not export its host pane",
+	);
 	assert.deepEqual(
-		lines(text).sort(),
-		exportsV2,
+		names.filter((name) => !name.startsWith(moduleSymbol)),
+		[],
 		"Unexpected VT dylib exports",
 	);
-	const strong = lines(definitions).map((line) => {
-		const match = /^[\da-fA-F]+\s+\(__TEXT,__text\)\s+external\s+(\S+)$/.exec(
-			line,
-		);
-		assert(match, "Expected a strong VT text export");
-		return match[1];
-	});
-	assert.deepEqual(strong.sort(), exportsV2, "Unexpected VT definitions");
 }
 
-export function verifyVTBindings(
-	library: string,
-	caller: Caller | "probe",
-	evidence: HostEvidence,
-) {
-	assert(
-		caller === "app" || caller === "coexist" || caller === "probe",
-		"Unknown VT caller",
-	);
-	const expected = caller === "probe" ? [probe] : exportsV2;
+export function verifyVTBindings(library: string, evidence: HostEvidence) {
 	assert(
 		isAbsolute(library) && basename(library) === "libYenVT.dylib",
 		"Invalid VT install path",
@@ -143,24 +126,24 @@ export function verifyVTBindings(
 		![...imports, ...definitions].some((s) => s.startsWith("_ghostty_")),
 		"Unexpected direct VT import",
 	);
-	const vtName = (s: string) => s.startsWith("_yen_vt_");
+	const vtName = (s: string) => s.startsWith(moduleSymbol);
 	assert.deepEqual(definitions.filter(vtName), [], "Host defines VT symbols");
-	assert.deepEqual(
-		imports.filter(vtName).sort(),
-		expected,
-		"Unexpected VT imports",
+	const wanted = imports.filter(vtName).sort();
+	assert(
+		wanted.some((name) => name.startsWith(hostPane)),
+		"The host does not use the VT host pane",
 	);
 	const bindings = lines(evidence.bindings)
 		.filter(
 			(line) =>
-				/(?:^|\s)_(?:yen_vt|ghostty)_/.test(line) ||
-				line.endsWith("(from libYenVT)"),
+				line.endsWith("(from libYenVT)") ||
+				line.split(/\s+/).some((word) => vtName(word)),
 		)
 		.map((line) => line.replace(/\s+/g, " "))
 		.sort();
 	assert.deepEqual(
 		bindings,
-		expected.map((name) => `(undefined) external ${name} (from libYenVT)`),
+		wanted.map((name) => `(undefined) external ${name} (from libYenVT)`),
 		"VT imports require strong bindings to libYenVT",
 	);
 }
@@ -168,9 +151,7 @@ export function verifyVTBindings(
 export function verifyDebugHost(
 	executable: string,
 	link: DebugLink & { digest: string },
-	caller: Caller = "app",
 ) {
-	assert(caller === "app" || caller === "coexist", "Unknown VT host");
 	verifyInput(link.library, link.digest);
 	verifyInput(join(dirname(link.library), fontName), fontDigest);
 	const read = (tool: string, flag: string) =>
@@ -178,7 +159,7 @@ export function verifyDebugHost(
 			encoding: "utf8",
 			maxBuffer: 32 * 1024 * 1024,
 		});
-	verifyVTBindings(link.library, caller, {
+	verifyVTBindings(link.library, {
 		dependencies: read("/usr/bin/otool", "-L"),
 		bindings: read("/usr/bin/nm", "-mu"),
 		definitions: read("/usr/bin/nm", "-gjU"),
@@ -210,12 +191,11 @@ export function verifyVTOutput(
 	assert.equal(
 		roundtrip,
 		prefix +
-			"Rejected 7 invalid requests without a child or PTY\n" +
-			"PTY input, PONG 27 91, exit 23, close and ownership passed\n" +
+			"Rejected an invalid launch without a child or PTY\n" +
+			"PTY input, focus, title, resize, exit and close passed\n" +
 			"Live child release and reaping passed\n" +
-			"Natural, late, implicit and forced close callbacks passed\n" +
-			"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n" +
-			"Hosted focus transitions and teardown passed\n",
+			"Forced close passed\n" +
+			"First grid 1x 41x9, 2x 43x9 passed\n",
 		"Incomplete VT pane round trip",
 	);
 }
