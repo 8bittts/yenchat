@@ -208,7 +208,7 @@ final class RenderPipeline: @unchecked Sendable {
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
             selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
-            lines: lines, cursor: try readCursor(), images: try readImages(),
+            palette: palette, lines: lines, cursor: try readCursor(), images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
             rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshot.geometry.revision)

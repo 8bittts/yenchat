@@ -200,6 +200,8 @@ public struct FrameModel: Sendable {
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
     var searchColors = SearchColors()
+    /// The 256 colors, for custom shaders.
+    var palette: [RGB] = []
     public var lines: [RowModel]
     public let cursor: CursorModel?
     public let images: [ImagePlacementModel]
