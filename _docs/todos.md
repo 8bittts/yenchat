@@ -184,10 +184,6 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
     Read for the first time after the child exits.
     Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
-  - [ ] Check a live child that closes its last terminal descriptor before exiting.
-    Preserve all 66,304 bytes when the child closes its terminal while still alive.
-    Keep live read-ahead off while it can move the loss to the second boundary.
-    Keep the 64 KiB parser cap and use only the existing read buffer.
   - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.
     Compare the bar cursor in columns zero and one, with and without left padding.
     Compare the grid edge and the padding beside it over a faint underline and a wide character.
