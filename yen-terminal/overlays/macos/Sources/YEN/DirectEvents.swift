@@ -129,8 +129,8 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .clipboardRead: .osc_52_read
         case .clipboardWrite: .osc_52_write
         }
-        view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind) { _, allow, _ in
-            question.answer(allow: allow)
+        view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind) { _, allow, remember in
+            question.answer(allow: allow, remember: remember)
         }
     }
 

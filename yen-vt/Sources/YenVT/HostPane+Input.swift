@@ -122,7 +122,7 @@ extension HostPane {
         guard !text.isEmpty, let pane = start(), !processExited else { return }
         attempt {
             guard try pane.paste(text) == .needsConfirmation else { return }
-            delegate?.paneAsks(HostQuestion(kind: .unsafePaste, text: text) { [weak self] allow in
+            delegate?.paneAsks(HostQuestion(kind: .unsafePaste, text: text) { [weak self] allow, _ in
                 if allow { self?.send(text: text) }
             })
         }

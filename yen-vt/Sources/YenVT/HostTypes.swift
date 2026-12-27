@@ -133,19 +133,26 @@ public final class HostQuestion {
     public enum Kind: Sendable { case unsafePaste, clipboardRead, clipboardWrite }
     public let kind: Kind
     public let text: String
-    private var reply: ((Bool) -> Void)?
+    /// What a program would get or write, for a picture of it.
+    public let contents: [ClipboardContent]
+    /// The program sent a password, so a yes can hold for its later requests of this kind.
+    public let canRemember: Bool
+    private var reply: ((_ allow: Bool, _ remember: Bool) -> Void)?
 
-    init(kind: Kind, text: String, reply: @escaping (Bool) -> Void) {
+    init(kind: Kind, text: String, contents: [ClipboardContent] = [], canRemember: Bool = false,
+         reply: @escaping (_ allow: Bool, _ remember: Bool) -> Void) {
         self.kind = kind
         self.text = text
+        self.contents = contents
+        self.canRemember = canRemember
         self.reply = reply
     }
 
-    public func answer(allow: Bool) {
+    public func answer(allow: Bool, remember: Bool = false) {
         let reply = reply
         self.reply = nil
-        reply?(allow)
+        reply?(allow, remember)
     }
 
-    isolated deinit { reply?(false) }
+    isolated deinit { reply?(false, false) }
 }

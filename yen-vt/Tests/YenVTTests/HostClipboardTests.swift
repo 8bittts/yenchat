@@ -175,4 +175,76 @@ struct HostClipboardTests {
         defer { host.pane.close() }
         #expect(await shows("^[[?62;22\(feature)c", host))
     }
+
+    // MARK: Remembered decisions
+
+    private func request(_ kind: String, _ password: String, _ text: String = "yen") -> [UInt8] {
+        func base64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
+        let head = "\u{1b}]5522;type=\(kind):pw=\(base64(password)):name=\(base64("editor"))"
+        guard kind == "write" else { return Array("\(head);\(plain)\u{1b}\\".utf8) }
+        return Array("\(head)\u{7}\u{1b}]5522;type=wdata:mime=\(plain);\(base64(text))\u{7}\u{1b}]5522;type=wdata\u{7}".utf8)
+    }
+
+    /// How many questions stand after a request and the answer to a later query.
+    private func questions(_ host: HostFixture, after output: [UInt8]) async throws -> Int {
+        let core = try #require(host.pane.pane).core
+        core.write(Array("\u{1b}[2J\u{1b}[H".utf8) + output + Array("\u{1b}[5n".utf8))
+        try #require(await shows("^[[0n", host))
+        // Requests and their answers pass the main queue.
+        try await Task.sleep(for: .milliseconds(50))
+        return host.recorder.questions.count
+    }
+
+    // src/Surface.zig completeClipboardRequest and src/terminal/kitty/clipboard_grants.zig: a grant belongs to
+    // one password and one direction, and a full reset drops it.
+    @Test(arguments: ["read", "write"])
+    func aRememberedYesCoversLaterRequestsWithThePassword(_ kind: String) async throws {
+        let host = try asking("READY", clipboard: [yen]) { $0.values.clipboardWrite = .ask }
+        defer { host.pane.close() }
+        #expect(await shows("READY", host))
+        #expect(try await questions(host, after: request(kind, "one")) == 1)
+        let question = try #require(host.recorder.questions.first)
+        #expect(question.canRemember && question.contents == [yen])
+        question.answer(allow: true)
+        #expect(await shows("status=DONE", host))
+        #expect(try await questions(host, after: request(kind, "one")) == 2)
+        host.recorder.questions.last?.answer(allow: true, remember: true)
+        #expect(try await questions(host, after: request(kind, "one")) == 2)
+        #expect(await shows("status=DONE", host))
+        #expect(try await questions(host, after: request(kind, "two")) == 3)
+        #expect(try await questions(host, after: request(kind == "read" ? "write" : "read", "one")) == 4)
+        #expect(try await questions(host, after: Array("\u{1b}c".utf8) + request(kind, "one")) == 5)
+    }
+
+    // The bytes arrive in any pieces, and controls inside a sequence do not count.
+    @Test func thePasswordIsFoundInSplitOutput() async throws {
+        let host = try asking("READY", clipboard: [yen])
+        defer { host.pane.close() }
+        #expect(await shows("READY", host))
+        _ = try await questions(host, after: request("read", "one"))
+        host.recorder.questions.last?.answer(allow: true, remember: true)
+        let core = try #require(host.pane.pane).core
+        for byte in request("read", "one") { core.write([byte, 0]) }
+        #expect(try await questions(host, after: []) == 1)
+    }
+
+    // The library starts a sequence at a C1 byte too, which must not inherit the password of the request before it.
+    @Test func aRequestWithoutAReadablePasswordAsks() async throws {
+        let host = try asking("READY", clipboard: [yen]) { $0.values.clipboardWrite = .ask }
+        defer { host.pane.close() }
+        #expect(await shows("READY", host))
+        _ = try await questions(host, after: request("write", "one"))
+        host.recorder.questions.last?.answer(allow: true, remember: true)
+        let begun = request("write", "one").prefix { $0 != 7 } + [7]
+        let other = Array("\u{1b}[".utf8) + [0x9d] + request("write", "two").dropFirst(2)
+        #expect(try await questions(host, after: begun + other) == 2)
+        #expect(host.recorder.questions.last?.canRemember == false)
+    }
+
+    @Test func aRequestWithoutAPasswordCannotBeRemembered() async throws {
+        let host = try asking(#"\033]52;c;?\033\\"#, clipboard: [image, yen])
+        defer { host.pane.close() }
+        #expect(await host.until { host.recorder.questions.count == 1 })
+        #expect(host.recorder.questions.first?.canRemember == false)
+    }
 }

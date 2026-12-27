@@ -33,7 +33,7 @@ extension HostPane {
         } else if access == .allow {
             serve()
         } else {
-            delegate?.paneAsks(HostQuestion(kind: .clipboardRead, text: Self.summary(contents)) { [weak self] allow in
+            delegate?.paneAsks(HostQuestion(kind: .clipboardRead, text: Self.summary(contents)) { [weak self] allow, _ in
                 if allow { serve() } else { self?.reply(request.refusal) }
             })
         }
@@ -49,7 +49,7 @@ extension HostPane {
             reply(request.reply(done ? .done : .failed))
         }
         guard access == .ask else { return commit() }
-        delegate?.paneAsks(HostQuestion(kind: .clipboardWrite, text: Self.summary(contents)) { [weak self] allow in
+        delegate?.paneAsks(HostQuestion(kind: .clipboardWrite, text: Self.summary(contents)) { [weak self] allow, _ in
             if allow { commit() } else { self?.reply(request.refusal) }
         })
     }
