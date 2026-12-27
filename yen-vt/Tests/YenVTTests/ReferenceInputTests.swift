@@ -226,6 +226,12 @@ struct ReferenceInputTests {
         #expect(try pane.capture().text.last == "row 39")
     }
 
+    @Test func emptyPasteIsNotAnError() throws {
+        let (pane, _) = try quiet("")
+        defer { pane.close(grace: 0) }
+        #expect(throws: Never.self) { try pane.paste("") }
+    }
+
     @Test func composingClearsTheSelection() throws {
         let (pane, view) = try quiet("alpha bravo")
         defer { pane.close(grace: 0) }
