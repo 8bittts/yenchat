@@ -590,4 +590,18 @@ extension ConfigurationRootsTests {
             #expect(long.diagnostics == [.init(origin: .init(source: source, line: 2), issue: .lineTooLong)])
         }
     }
+
+    @Test func vtThemeFileReportsItsOwnInvalidThemeAndBareIncludeLines() throws {
+        try withHome { home in
+            let paths = themePaths(home)
+            let source = paths.user + "/Sea"
+            try write("theme=Sea", to: home + "/.config/yen/config")
+            try write("background=#123456\ntheme=light:Other\nconfig-file", to: source)
+            let result = roots(home).read().resolvingTheme(.light, paths: paths)
+            // Config.loadTheme parses the file with the same field parser as a root file.
+            let origins = result.diagnostics.map(\.origin) + result.traversalDiagnostics.map(\.origin)
+            #expect(origins == [.init(source: source, line: 2), .init(source: source, line: 3)])
+            #expect(result.entries.contains { $0.key == "background" && $0.value == "#123456" })
+        }
+    }
 }
