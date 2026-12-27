@@ -64,7 +64,8 @@ struct ConfigurationColorsTests {
         #expect(colors.selectionBackground == .rgb(rgb(0, 250, 154)))
         #expect(colors.paneTheme == PaneTheme(
             foreground: rgb(34, 139, 34), background: rgb(255, 127, 0), cursor: nil,
-            palette: [1: rgb(0, 0, 0), 7: rgb(51, 68, 85), 15: rgb(10, 11, 12), 255: rgb(124, 252, 0)]
+            palette: [1: rgb(0, 0, 0), 7: rgb(51, 68, 85), 15: rgb(10, 11, 12), 255: rgb(124, 252, 0)],
+            selectionColors: SelectionColors(foreground: .rgb(rgb(127, 160, 0)), background: .rgb(rgb(0, 250, 154)))
         ))
     }
 
@@ -125,7 +126,8 @@ struct ConfigurationColorsTests {
         #expect(day.colors.paneTheme.cursor == rgb(255, 81, 0))
         #expect(day.colors.palette[2] == rgb(255, 255, 255))
         #expect(night.colors.paneTheme == PaneTheme(
-            foreground: rgb(0, 255, 0), background: rgb(0, 0, 0), cursor: nil, palette: [1: rgb(0, 0, 255)]
+            foreground: rgb(0, 255, 0), background: rgb(0, 0, 0), cursor: nil, palette: [1: rgb(0, 0, 255)],
+            selectionColors: SelectionColors(foreground: .cellBackground, background: .cellForeground)
         ))
         #expect(night.colors.selectionForeground == .cellBackground && night.colors.selectionBackground == .cellForeground)
         #expect(night.colors.origins[.background] == .init(source: "/package/Night", line: 1))
