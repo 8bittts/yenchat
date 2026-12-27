@@ -10,6 +10,9 @@ extension YEN {
         static let settingKey = "YENDirectPanes"
         static var isEnabled: Bool { UserDefaults.yen.bool(forKey: settingKey) }
 
+        private static let live = NSHashTable<DirectSurface>.weakObjects()
+        static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }
+
         let host: HostPane
         private(set) weak var view: SurfaceView?
         private var scale: Int
@@ -33,6 +36,7 @@ extension YEN {
             host.delegate = self
             host.view.autoresizingMask = .minYMargin
             view.addSubview(host.view)
+            Self.live.add(self)
         }
 
         /// The Debug library ships its font beside it.
@@ -88,7 +92,9 @@ extension YEN.DirectSurface: YEN.Surface {
 
     func inherited(_ context: yen_surface_context_e) -> YEN.SurfaceConfiguration {
         var config = YEN.SurfaceConfiguration()
-        config.workingDirectory = view?.pwd
+        if (NSApp.delegate as? AppDelegate)?.yen.config.inheritsWorkingDirectory(context) == true {
+            config.workingDirectory = view?.pwd
+        }
         config.context = context
         return config
     }
@@ -159,6 +165,19 @@ extension YEN.DirectSurface: YEN.Surface {
         case .requestClose: panePerform(.closePane)
         }
         if !done { YEN.logger.warning("A pane command was not performed") }
+    }
+}
+
+private extension YEN.Config {
+    func inheritsWorkingDirectory(_ context: yen_surface_context_e) -> Bool {
+        guard let config else { return false }
+        let key = switch context {
+        case YEN_SURFACE_CONTEXT_TAB: "tab-inherit-working-directory"
+        case YEN_SURFACE_CONTEXT_SPLIT: "split-inherit-working-directory"
+        default: "window-inherit-working-directory"
+        }
+        var inherits = false
+        return yen_config_get(config, &inherits, key, UInt(key.utf8.count)) && inherits
     }
 }
 

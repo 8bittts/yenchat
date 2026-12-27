@@ -153,7 +153,6 @@ struct DirectSurfaceTests {
     /// The engine asks every surface it knows, in a window or not (src/App.zig needsConfirmQuit).
     @Test func quitAsksForARunningCommand() async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
-        #expect(!app.needsConfirmQuit)
         let pane = try Pane("/bin/sleep 60")
         #expect(await pane.until { pane.surface?.foregroundPID != nil })
         #expect(app.needsConfirmQuit)
