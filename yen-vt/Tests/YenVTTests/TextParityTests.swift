@@ -121,4 +121,15 @@ struct TextParityTests {
         let page = try GlyphPage(raster: .physical(font), side: 1024, maximum: 4096)
         #expect(throws: Never.self) { try page.layout(model, previous: nil) }
     }
+
+    // sprite/draw/block.zig: the full block fills the cell and the shades are flat 25, 50 and 75%.
+    @Test func blockElementsFillTheCell() throws {
+        for f in try InkFixture.cases() {
+            for (text, value) in [("█", 0xFF), ("░", 0x40), ("▒", 0x80), ("▓", 0xC0)] as [(String, UInt8)] {
+                let (tile, bytes) = try pixels(text, try f.page())
+                #expect(tile.dx == 0 && tile.dy == 0 && tile.width == f.w && tile.height == f.h)
+                #expect(bytes.allSatisfy { $0 == value })
+            }
+        }
+    }
 }
