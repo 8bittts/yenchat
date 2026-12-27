@@ -86,6 +86,46 @@ struct LaunchEnvironmentTests {
         ])
     }
 
+    @Test func shellChildDropsOnlyInheritedMacLaunchSource() throws {
+        let key = "YEN_MAC_LAUNCH_SOURCE"
+        func metadata(_ config: PaneConfiguration) throws -> [String] {
+            try childLines(config).filter { $0.hasPrefix(key + "=") || $0.hasPrefix("LANGUAGE=") }
+        }
+
+        for source in ["cli", ""] {
+            var input = configuration()
+            input.launch.environment[key] = source
+            input.launch.environment["LANGUAGE"] = "fr"
+            #expect(try metadata(input) == ["LANGUAGE=fr", "\(key)=\(source)"])
+            let clean = try input.preparingShellChild(resources: nil, terminalProgramVersion: "2.0.7", surfaceID: 1)
+            #expect(try metadata(clean) == ["LANGUAGE=fr"])
+            for value in ["zig_run", ""] {
+                let explicit = try input.preparingShellChild(resources: nil, terminalProgramVersion: "2.0.7",
+                                                             surfaceID: 1, overrides: [key: value])
+                #expect(try metadata(explicit) == ["LANGUAGE=fr", "\(key)=\(value)"])
+            }
+        }
+    }
+
+    @Test func shellChildUsesOnlyTheSelectedPanesSessionMarkers() throws {
+        let session = "YEN_PERSISTENT_SESSION"
+        let helper = "YEN_PERSISTENT_SESSION_ZMX"
+        var input = configuration()
+        input.launch.environment[session] = "old"
+        input.launch.environment[helper] = "/old/zmx"
+        func markers(_ spec: PaneConfiguration) throws -> [String] {
+            try childLines(spec).filter { $0.hasPrefix("YEN_PERSISTENT_SESSION") }
+        }
+        try #require(try markers(input) == [session + "=old", helper + "=/old/zmx"])
+        let settings = [[:], [session: "new"], [helper: "/new/zmx"], [session: "new", helper: "/new/zmx"]]
+        for overrides in settings {
+            let child = try input.preparingShellChild(resources: nil, terminalProgramVersion: "2.0.7",
+                                                       surfaceID: 1, overrides: overrides)
+            let expected = overrides.map { "\($0.key)=\($0.value)" }.sorted()
+            #expect(try markers(child) == expected)
+        }
+    }
+
     @Test func hostVersionReplacesStaleIdentityOnlyOnOptIn() throws {
         var input = configuration()
         input.launch.environment["TERM_PROGRAM_VERSION"] = "old"
