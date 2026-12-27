@@ -226,4 +226,16 @@ struct ReferenceInputTests {
         view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 3.2, row: 1))
         try check(pane, "\(esc)[<0;3;2M\(esc)[<32;4;2M")
     }
+
+    @Test func reportedPressClearsTheSelection() throws {
+        let (pane, view) = try quiet("alpha bravo")
+        defer { pane.close(grace: 0) }
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 0, row: 0))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 5, row: 0))
+        view.mouseUp(with: try pointer(view, .leftMouseUp, column: 5, row: 0))
+        try #require(try pane.selectionText() != nil)
+        pane.writeOutput("\(esc)[?1000h")
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 2, row: 1, time: 5))
+        try checkSelection(pane, nil)
+    }
 }
