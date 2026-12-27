@@ -213,6 +213,10 @@ struct SessionPreparationTests {
     private func observe(_ launch: LaunchSpec, in paths: Paths) throws -> [UInt8] {
         try #require([paths.child, paths.recorded, paths.bundled].contains(launch.executable))
         try #require(launch.workingDirectory == paths.root)
+        return try capture(launch)
+    }
+
+    private func capture(_ launch: LaunchSpec) throws -> [UInt8] {
         let bytes = Mutex([UInt8]())
         let ended = DispatchSemaphore(value: 0)
         let exited = DispatchSemaphore(value: 0)
@@ -249,6 +253,153 @@ struct SessionPreparationTests {
             try check([nameKey: name, binaryKey: "state/old build", "ZMX_SESSION": "explicit",
                        "YEN_MAC_LAUNCH_SOURCE": "", "COLORTERM": ""],
                       ["bundled", "attach", name, paths.child], ["set:", "xterm-yen", "yen", ""])
+        }
+    }
+
+    private func shellInput(_ paths: Paths, text: String?, name: String?, recorded: String?) throws -> LaunchSpec {
+        let env = ["HOME": paths.root, "PATH": paths.root, "LC_ALL": "C", "ZMX_SESSION": "outer",
+                   "SHELL": "/bin/false", "ZMX_DIR": paths.socket, "ZMX_DIR_MODE": "0700",
+                   "ZMX_NO_DETACH_KEY": "1"]
+        let source = try LaunchSpec.local(command: .shell(text), loginName: nil, hushLogin: false,
+                                          environment: env, workingDirectory: paths.root)
+        var overrides = ["TERM": "vt100", "TERM_PROGRAM": "child", "COLORTERM": ""]
+        overrides[nameKey] = name
+        overrides[binaryKey] = recorded
+        let pane = PaneConfiguration(launch: source, identity: .yen(version: "2.0.7"))
+        return try pane.preparingShellChild(resources: paths.resources, integration: .none,
+                                            terminalProgramVersion: "2.0.7", surfaceID: 1, overrides: overrides).launch
+    }
+
+    private func launchShell(_ input: LaunchSpec, _ paths: Paths, login: String?,
+                             hush: Bool = false) throws -> Prepared {
+        (try input.wrappingLocalLogin(loginName: login, hushLogin: hush), nil)
+    }
+
+    private func checkShell(_ paths: Paths, text: String?, recorded: Bool, login: String?, hush: Bool) throws {
+        let original = try shellInput(paths, text: text, name: name, recorded: recorded ? paths.recorded : nil)
+        let result = try launchShell(original, paths, login: login, hush: hush)
+        #expect(original.environment[nameKey] == name)
+        #expect(original.environment["ZMX_SESSION"] == "outer")
+        #expect(original.executable == "/bin/sh")
+        #expect(original.arguments == ["-c", text ?? "sh"])
+        #expect(result.ttyFile == paths.socket + "/" + name + ".tty")
+        var launch = result.launch
+        if let login {
+            let prefix = (hush ? ["-q"] : []) + ["-flp", login]
+            try #require(launch.executable == "/usr/bin/login")
+            try #require(launch.arguments.starts(with: prefix))
+            launch.arguments.removeFirst(prefix.count)
+            try #require(!launch.arguments.isEmpty)
+            launch.executable = launch.arguments.removeFirst()
+        }
+        #expect(launch.executable == (login == nil ? "/bin/sh" : "/bin/bash"))
+        if login == nil {
+            #expect(launch.arguments.count == 2 && launch.arguments.first == "-c")
+        } else {
+            #expect(launch.arguments.count == 4)
+            #expect(launch.arguments.starts(with: ["--noprofile", "--norc", "-c"]))
+            #expect(launch.arguments.last?.hasPrefix("exec -l ") == true)
+        }
+        let role = recorded ? "recorded" : "bundled"
+        let argv = [role, "attach", name, "/bin/bash", "--noprofile", "--norc", "-c", "exec -l " + (text ?? "sh")]
+        let state = ["", "", "", paths.socket, "0700", "1", paths.root, "", "vt100", "child", ""]
+        let expected = (argv + state).joined(separator: "\0") + "\0"
+        try #require(["/bin/sh", "/bin/bash", paths.recorded, paths.bundled].contains(launch.executable))
+        try #require(launch.workingDirectory == paths.root)
+        let actual = try capture(launch)
+        #expect(actual == Array(expected.utf8))
+    }
+
+    @Test func shellSessionKeepsTheLoginCommandInOneArgument() throws {
+        try withObservers { paths in
+            try checkShell(paths, text: "printf '%s' 'my rc'", recorded: true, login: "testuser", hush: true)
+            try checkShell(paths, text: "/bin/zsh -f", recorded: false, login: "testuser", hush: false)
+            try checkShell(paths, text: nil, recorded: false, login: "testuser", hush: false)
+        }
+    }
+
+    @Test func shellSessionPreservesLiteralBytesWithoutAnAccount() throws {
+        try withObservers { paths in
+            try checkShell(paths, text: "printf '%s' '* $HOME' ''", recorded: false, login: nil, hush: false)
+            try checkShell(paths, text: "printf '%s' '\u{301}abc' 'x'", recorded: true, login: nil, hush: true)
+        }
+    }
+
+    @Test func shellSessionWithoutAUsableNameKeepsTheOriginalShellForm() throws {
+        try withObservers { paths in
+            let text = "printf '%s' 'my rc'"
+            for missing in [nil, "", "bad/name"] as [String?] {
+                let input = try shellInput(paths, text: text, name: missing, recorded: paths.recorded)
+                let direct = try launchShell(input, paths, login: nil)
+                #expect(direct.ttyFile == nil)
+                #expect(direct.launch.executable == "/bin/sh")
+                #expect(direct.launch.arguments == ["-c", text])
+                for key in [nameKey, binaryKey, "ZMX_SESSION"] { #expect(direct.launch.environment[key] == nil) }
+                let account = try launchShell(input, paths, login: "testuser", hush: true)
+                #expect(account.ttyFile == nil)
+                #expect(account.launch.executable == "/usr/bin/login")
+                #expect(account.launch.arguments == ["-q", "-flp", "testuser", "/bin/bash",
+                                                     "--noprofile", "--norc", "-c", "exec -l " + text])
+            }
+        }
+    }
+
+    @Test func shellSessionRejectsAnInvalidShellInvocation() throws {
+        try withObservers { paths in
+            let input = try shellInput(paths, text: "true", name: name, recorded: nil)
+            for arguments in [[], ["-c"], ["-l", "true"], ["-c", ""], ["-c", " \t "],
+                              ["-c", "true\0false"], ["-c", "true", "extra"]] {
+                var invalid = input
+                invalid.arguments = arguments
+                #expect(throws: VTError.self) { try launchShell(invalid, paths, login: nil) }
+            }
+            var executable = input
+            executable.executable = "/bin/bash"
+            #expect(throws: VTError.self) { try launchShell(executable, paths, login: nil) }
+            #expect(throws: VTError.self) { try launchShell(input, paths, login: "-bad") }
+        }
+    }
+
+    @Test func shellSessionFallsBackWhenTheSessionProgramsAreMissing() throws {
+        try withObservers { paths in
+            let text = "/bin/zsh -f"
+            let input = try shellInput(paths, text: text, name: name, recorded: paths.recorded)
+            for file in [paths.bundled, paths.recorded] { try FileManager.default.removeItem(atPath: file) }
+            let result = try launchShell(input, paths, login: nil)
+            #expect(result.ttyFile == nil)
+            #expect(result.launch.executable == "/bin/sh")
+            #expect(result.launch.arguments == ["-c", text])
+            for key in [nameKey, binaryKey, "ZMX_SESSION"] { #expect(result.launch.environment[key] == nil) }
+            let login = try launchShell(input, paths, login: "testuser")
+            #expect(login.ttyFile == nil)
+            #expect(login.launch.arguments == ["-flp", "testuser", "/bin/bash",
+                                               "--noprofile", "--norc", "-c", "exec -l " + text])
+        }
+    }
+
+    @Test func shellSessionExpandsTheCommandOnlyInsideTheSession() throws {
+        try withObservers { paths in
+            let forward = #"""
+            #!/bin/sh
+            set -eu
+            [ "$1" = attach ] && [ "$3" = /bin/bash ] || exit 41
+            shift 2
+            export WORD="expanded inside"
+            exec "$@"
+            """#
+            try Data((forward + "\n").utf8).write(to: URL(filePath: paths.bundled))
+            try #require(chmod(paths.bundled, 0o700) == 0)
+            let text = #""$HOME/inner command" "$WORD" 'two words' "" '$WORD' '*'"#
+            let original = try shellInput(paths, text: text, name: name, recorded: paths.root + "/missing")
+            let result = try launchShell(original, paths, login: nil)
+            try #require(result.launch.workingDirectory == paths.root)
+            try #require(result.launch.environment["HOME"] == paths.root)
+            try #require(["/bin/sh", paths.bundled].contains(result.launch.executable))
+            let argv = ["inner", "expanded inside", "two words", "", "$WORD", "*"]
+            let state = ["", "", "", paths.socket, "0700", "1", paths.root, "", "vt100", "child", ""]
+            let expected = (argv + state).joined(separator: "\0") + "\0"
+            let actual = try capture(result.launch)
+            #expect(actual == Array(expected.utf8))
         }
     }
 }
