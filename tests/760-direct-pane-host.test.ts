@@ -89,9 +89,13 @@ for pane in [left, next] {
 controller.surfaceTree.views = [left, next]
 controller.focusedSurface = left
 controller.window!.makeFirstResponder(left)
-controller.yenDidFocusSplit(.init(name: .init("focus"), object: left, userInfo: [
-    YEN.Notification.SplitDirectionKey: YEN.SplitFocusDirection()
-]))
+if CommandLine.arguments[2] == "present" {
+    YEN.moveFocus(to: next)
+} else {
+    controller.yenDidFocusSplit(.init(name: .init("focus"), object: left, userInfo: [
+        YEN.Notification.SplitDirectionKey: YEN.SplitFocusDirection()
+    ]))
+}
 RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
 print(controller.window!.firstResponder === next ? "next" : "stayed")
 `,
@@ -99,11 +103,16 @@ print(controller.window!.firstResponder === next ? "next" : "stayed")
 );
 
 test("Next Split moves the keyboard to an engine pane", () => {
-	expect(navigation.run(["engine"]).trim()).toBe("next");
+	expect(navigation.run(["engine", "next"]).trim()).toBe("next");
 });
 
 test("Next Split moves the keyboard to a direct pane", () => {
-	expect(navigation.run(["direct"]).trim()).toBe("next");
+	expect(navigation.run(["direct", "next"]).trim()).toBe("next");
+});
+
+test("A jump from the palette or a notification moves the keyboard to its pane", () => {
+	expect(navigation.run(["engine", "present"]).trim()).toBe("next");
+	expect(navigation.run(["direct", "present"]).trim()).toBe("next");
 });
 
 const actions = [
