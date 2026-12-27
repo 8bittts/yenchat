@@ -17,8 +17,8 @@ public struct ClipboardContent: Sendable, Equatable {
 }
 
 public protocol PaneClipboard: AnyObject, Sendable {
-    /// Whether writes are allowed at all; DA1 reports clipboard access only
-    /// when they are, as the reference does.
+    /// Whether a write can succeed, now or after the person agrees; DA1 reports
+    /// clipboard access unless writes are denied, as the reference does.
     var allowsWrite: Bool { get }
     /// Commit every representation together, or refuse. Called on the
     /// terminal queue: never block.
@@ -95,7 +95,7 @@ public final class DecidedClipboard: PaneClipboard, @unchecked Sendable {
     public var allowsWrite: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return writeDecision == .allow
+        return writeDecision != .deny
     }
 
     public func write(location: Int32, contents: [ClipboardContent], granted: Bool) -> Bool {
