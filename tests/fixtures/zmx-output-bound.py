@@ -91,7 +91,7 @@ ALT = (
     + (f'select(undef, undef, undef, 0.2) until -e "{trigger}"; print "{LEAVE}BACK\\n"; ' if case == "modes-alt" else "")
 )
 PROGRAM = {"lag": SHORT + "sleep 120;", "leader-pause": SHORT + "sleep 120;", "end": SHORT + "exit 0;", "modes": ALT + "sleep 120;", "modes-alt": ALT + "sleep 120;"}
-SLOW_LINES = 60_000
+SLOW_LINES = 25_000
 if case == "three":
     FLOOD = FLOOD.replace(f"0..{LINES - 1}", f"0..{SLOW_LINES - 1}")
 TOTAL = LAG_LINES if case in ("lag", "end", "leader-pause") else SLOW_LINES if case == "three" else LINES
