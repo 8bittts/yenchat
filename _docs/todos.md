@@ -76,6 +76,8 @@ Require two independent displays and verify both backing scales before comparing
 Check screen recording and input access without prompting or changing preferences.
 Verify the capture command on a separate test window before using that Mac for a visual comparison.
 Two screens at the same scale cover the move between displays only.
+If capture or scale coverage is missing on the second Mac, assess the first Mac for that check.
+Keep scale changes open until one host can demonstrate both scales.
 Run the three terminal comparisons on one quiet Mac with no guest or build running.
 
 #### Rules of the phases
@@ -112,7 +114,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
     Check a live child that closes its last terminal descriptor before exiting.
     Check a reader that cannot run until after the child exits.
-    If Darwin discards output before the final read, bring the reproducer and the tradeoff to the operator.
+    Test bounded reads ahead of the parser while the child runs.
+    Use only the existing read buffer and keep the parser queue at 64 KiB.
+    Before adopting the change, compare output order, writer stalls, CPU, memory and cleanup against the exit-only reader.
+    Include partial credits, a full second buffer, cancellation and the last close before exit.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
   - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
@@ -367,9 +372,6 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `signed` **Finish the website's copy**: read the homepage, the manual, the blog, the release notes, `public/llms.txt`, privacy and terms against the signed app, and correct and rewrite them.
   The operator approved this without a pick for each line, and decided that no page and no release note warns a `1.313` user about settings or running sessions.
 - [ ] `operator` Look at the finished pages once before the release.
-- [ ] Correct the manual and `public/llms.txt` on the rebuild branch for compressed Codex history and the bundled `yen-zstd` helper.
-  Distinguish local history from live readings and explain incomplete totals when records are missing or damaged.
-  Leave homepage and upgrade wording unchanged.
 
 #### Publication
 

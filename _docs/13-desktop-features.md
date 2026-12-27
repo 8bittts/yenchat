@@ -227,6 +227,9 @@ Each bar shows the last reported percentage for its named plan pool: Claude Week
 A connected Cursor key adds the Cursor billing-cycle pools and Grok Bot weekly to Grok’s row, after its own reading.
 OpenCode appears after it records tokens today.
 The analytics table includes tools with recorded tokens during its 90-day range.
+The [history reader](01-architecture.md#optional-desktop-integrations) can fill past days from compressed Codex records on this Mac.
+Live readings skip those files.
+Missing or damaged records can leave the chart incomplete.
 Claude Plan Limits, below Show Token Usage, keeps Claude's bars current: while it is on, the menu asks Claude Code for usage in the background, about every 15 minutes while Claude Code is in use (`TokenClaudeUsage`).
 It is off by default, and the bars then show what Claude Code last fetched for itself, such as on `/usage`.
 A plan reading stays until its reset time.
