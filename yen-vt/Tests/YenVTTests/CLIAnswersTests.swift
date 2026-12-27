@@ -75,7 +75,11 @@ struct CLIAnswersTests {
         let size = Geometry(cols: columns, rows: 1000, cellWidth: 8, cellHeight: 16)
         let screen = try TerminalCore(geometry: size, scrollback: .reference, label: "cli")
         screen.write(Array(text.utf8))
-        return try screen.perform { terminal in
+        return try lines(of: screen)
+    }
+
+    static func lines(of screen: TerminalCore) throws -> [String] {
+        try screen.perform { terminal in
             var formatter: GhosttyFormatter?
             try vt(ghostty_formatter_terminal_new(nil, &formatter, terminal), "formatter_terminal_new")
             defer { ghostty_formatter_free(formatter) }
@@ -243,7 +247,7 @@ struct CLIHome {
     }
 
     func run(
-        _ arguments: [String], _ extra: [String: String] = [:], output: Int32? = nil
+        _ arguments: [String], _ extra: [String: String] = [:], input: Int32? = nil, output: Int32? = nil
     ) -> (status: Int32?, out: String, err: String) {
         var environment = ["CFFIXED_USER_HOME": path, "HOME": path, "PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh",
                            "TMPDIR": "\(path)/tmp", "XDG_CACHE_HOME": "\(path)/.cache",
@@ -258,11 +262,12 @@ struct CLIHome {
             support: "\(path)/Library/Application Support", resources: environment["YEN_RESOURCES_DIR"]
         )
         system.directory = path
-        system.input = open("/dev/null", O_RDONLY)
+        let nothing = open("/dev/null", O_RDONLY)
+        system.input = input ?? nothing
         let file = open("\(path)/tmp/out", O_CREAT | O_TRUNC | O_WRONLY | O_APPEND, 0o600)
         system.error = open("\(path)/tmp/err", O_CREAT | O_TRUNC | O_WRONLY | O_APPEND, 0o600)
         system.output = output ?? file
-        defer { [system.input, file, system.error].forEach { close($0) } }
+        defer { [nothing, file, system.error].forEach { close($0) } }
         system.replaceProcess = { command in run(command, environment) }
         let status = CLIAction.run(system)
         return (status, text("tmp/out") ?? "", text("tmp/err") ?? "")
