@@ -85,7 +85,7 @@ public final class PaneView: NSView {
     public func refresh() throws -> FrameModel {
         let scale = window?.backingScaleFactor ?? 1
         var frame = try pane.capture()
-        frame.preedit = markedText
+        frame.preedit = markedText ?? frame.preedit
         if physical != nil {
             // The reference bitmap drawer assumes point cells.
             pane.display.request()

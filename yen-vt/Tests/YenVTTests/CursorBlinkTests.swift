@@ -49,3 +49,30 @@ struct CursorBlinkTests {
         #expect(phases.allSatisfy { $0 } && phases.count <= 2, "\(phases)")
     }
 }
+
+extension CursorBlinkTests {
+    @Test func thePhaseFollowsTheTimeSinceTheCursorWasShown() {
+        let blink = CursorBlink()
+        let start = DispatchTime.now()
+        blink.restart(at: start)
+        for (milliseconds, on, until) in [(0, true, 600), (599, true, 600), (600, false, 1200), (1200, true, 1800)] {
+            let phase = blink.phase(at: start + .milliseconds(milliseconds))
+            #expect(phase.on == on && phase.until == start + .milliseconds(until), "after \(milliseconds) ms")
+        }
+    }
+
+    // termio/Termio.zig processOutputLocked and renderer/Thread.zig .focus.
+    @Test func outputAndFocusShowTheCursorAtOnce() throws {
+        let pane = try Fixture.pane(Fixture.command("read -r line; printf done; exec /bin/sleep 60"))
+        defer { pane.close() }
+        let old = DispatchTime.now() - .seconds(60)
+        pane.blink.restart(at: old)
+        try pane.focus(false)
+        #expect(pane.blink.phase(at: old).until == old + .milliseconds(600))
+        try pane.focus(true)
+        #expect(pane.blink.phase(at: old + .seconds(1)).on, "Focus left the old phase")
+        pane.blink.restart(at: old)
+        _ = try pane.paste("x\n", allowUnsafe: true)
+        #expect(waitUntil(5) { pane.blink.phase(at: old + .milliseconds(700)).on })
+    }
+}

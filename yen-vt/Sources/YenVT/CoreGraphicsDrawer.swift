@@ -54,8 +54,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
             let bottom = height - CGFloat(y + 1) * ch
             let cw = CGFloat(frame.cellWidth)
             for (x, cell) in line.cells.enumerated() {
-                let selected = line.selection?.contains(cell.leadingColumn(x)) ?? false
-                let bg = cell.colors(in: frame, selected: selected).background
+                let bg = cell.colors(in: frame, mark: line.mark(cell.leadingColumn(x))).background
                 if bg != frame.background {
                     fill(ctx, bg, CGRect(x: CGFloat(x) * cw, y: bottom, width: cw, height: ch))
                 }
@@ -98,8 +97,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
             let rect = CGRect(x: CGFloat(x) * cw, y: bottom, width: cw * (cell.wide == 1 ? 2 : 1),
                               height: CGFloat(frame.cellHeight))
-            let selected = line.selection?.contains(x) ?? false
-            let fg = block == x ? frame.background : cell.colors(in: frame, selected: selected).foreground
+            let fg = block == x ? frame.background : cell.colors(in: frame, mark: line.mark(x)).foreground
             guard cell.flags & StyleBit.invisible == 0 else { continue }
             if x < shaped.count, let text = shaped[x] {
                 let alpha: CGFloat = cell.flags & StyleBit.faint != 0 ? 0.5 : 1

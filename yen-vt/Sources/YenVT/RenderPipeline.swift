@@ -19,6 +19,9 @@ final class RenderPipeline: @unchecked Sendable {
     private var snapshotGeometry: Geometry
     private let imageCapture: ImageCapture
     var imagePixelCopies: Int { imageCapture.copyCount }
+    /// Set once, before the first capture. The pane owns it.
+    weak var search: LiveSearch?
+    private var highlights: [Int: [SearchHighlight]] = [:]
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
@@ -135,6 +138,7 @@ final class RenderPipeline: @unchecked Sendable {
                     try vt(r, "render_state_begin_update")
                 }
                 snapshotGeometry = core.geometry
+                highlights = search?.highlights() ?? [:]
             }
             if endUpdateOnTerminalQueue {
                 do { try endUpdate() } catch {
@@ -152,7 +156,8 @@ final class RenderPipeline: @unchecked Sendable {
     private func finishFrame(held wasHeld: Bool) throws -> FrameModel {
         defer { renderLock.signal() }
         if !endUpdateOnTerminalQueue { try endUpdate() }
-        let frame = try readFrame(held: wasHeld)
+        var frame = try readFrame(held: wasHeld)
+        for (row, marks) in highlights where frame.lines.indices.contains(row) { frame.lines[row].highlights = marks }
         try vt(traced("clean") { return ghostty_render_state_clean(state) }, "render_state_clean")
         return frame
     }

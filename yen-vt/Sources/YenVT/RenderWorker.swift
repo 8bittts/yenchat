@@ -26,7 +26,11 @@ final class RenderWorker: Sendable {
     private enum State { case idle, paced, requested, drawing, pending, stopped }
     private let state = Mutex(State.idle)
     private let queue = DispatchQueue(label: "yen.render", qos: .userInteractive)
-    private let alarm = Mutex<DispatchTime?>(nil)
+    private struct Alarm: Equatable {
+        let time: DispatchTime
+        let endsHold: Bool
+    }
+    private let alarm = Mutex<Alarm?>(nil)
     private let pane: Pane
     private let requestDisplay: @Sendable () -> Void
     private let failed: @Sendable (Error) -> Void
@@ -44,7 +48,8 @@ final class RenderWorker: Sendable {
     }
 
     func request() {
-        if let deadline = alarm.withLock({ $0 }), deadline > .now(), pane.renderer.holdDeadline == deadline {
+        if let alarm = alarm.withLock({ $0 }), alarm.endsHold, alarm.time > .now(),
+           pane.renderer.holdDeadline == alarm.time {
             return
         }
         let wake = state.withLock { status in
@@ -89,13 +94,14 @@ final class RenderWorker: Sendable {
                     // so an earlier pending request cannot swallow the release.
                     state.withLock { if $0 != .stopped { $0 = .idle } }
                     if let deadline = pane.renderer.holdDeadline {
-                        schedule(deadline)
+                        schedule(Alarm(time: deadline, endsHold: true))
                     } else {
                         request()
                     }
                 } else {
                     alarm.withLock { $0 = nil }
                     try draw(frame, complete)
+                    if let change = frame.changes { schedule(Alarm(time: change, endsHold: false)) }
                 }
             } catch { complete(error) }
         }
@@ -118,15 +124,15 @@ final class RenderWorker: Sendable {
         finish(paced: error == nil)
     }
 
-    private func schedule(_ deadline: DispatchTime) {
+    private func schedule(_ next: Alarm) {
         let changed = alarm.withLock { current in
-            guard current != deadline else { return false }
-            current = deadline
+            guard current != next else { return false }
+            current = next
             return true
         }
         guard changed else { return }
-        queue.asyncAfter(deadline: deadline) { [weak self] in
-            guard let self, alarm.withLock({ $0 == deadline }) else { return }
+        queue.asyncAfter(deadline: next.time) { [weak self] in
+            guard let self, alarm.withLock({ $0 == next }) else { return }
             alarm.withLock { $0 = nil }
             // Another capture may have ended the hold already, and nothing else asks for its frame.
             request()
