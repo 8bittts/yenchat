@@ -1,4 +1,0 @@
-module YenVTDebug {
-    header "YenVTDebug.h"
-    export *
-}

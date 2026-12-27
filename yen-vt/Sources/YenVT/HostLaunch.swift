@@ -1,0 +1,47 @@
+import CoreGraphics
+import Darwin
+import Foundation
+
+/// What one pane starts. The pane adds the terminal identity, the bundle paths and the login wrapper.
+public struct HostLaunch: Sendable {
+    /// A shell command line for this pane only; nil runs the account's shell.
+    public var command: String?
+    public var workingDirectory: String?
+    /// The app's own environment.
+    public var inherited: [String: String]
+    /// Variables that replace anything the pane sets itself.
+    public var overrides: [String: String]
+    public var initialInput: String?
+    public var waitAfterCommand = false
+    /// Points; nil uses the configured size.
+    public var fontSize: CGFloat?
+    /// The bundle's `Resources` folder.
+    public var resources: String?
+    public var version: String
+    /// Backing scale of the screen the pane opens on.
+    public var scale: Int
+
+    public init(inherited: [String: String], overrides: [String: String] = [:], resources: String?,
+                version: String, scale: Int) {
+        self.inherited = inherited
+        self.overrides = overrides
+        self.resources = resources
+        self.version = version
+        self.scale = scale
+    }
+
+    func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
+        let account = getpwuid(getuid())?.pointee
+        let shell = command ?? account.map { String(cString: $0.pw_shell) }
+        let home = account.map { String(cString: $0.pw_dir) }
+        let spec = try LaunchSpec.local(
+            command: .shell(shell), loginName: account.map { String(cString: $0.pw_name) },
+            hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
+            environment: inherited.merging(overrides) { $1 }, workingDirectory: workingDirectory ?? home)
+        let pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
+                                     identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
+                                     colorScheme: scheme, theme: settings.theme, cursorBlink: settings.cursorBlink)
+        return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
+                                            terminalProgramVersion: version)
+    }
+}

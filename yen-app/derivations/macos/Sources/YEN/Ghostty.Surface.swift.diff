@@ -17,7 +17,7 @@
 -    ///
 -    /// Wraps a `ghostty_surface_t`
 +extension YEN {
-@@ -13,3 +8,34 @@
+@@ -13,3 +8,37 @@
 -    final class Surface {
 -        /// Nonisolated because `deinit` is nonisolated and must read this to free the surface.
 -        nonisolated(unsafe) private let surface: ghostty_surface_t
@@ -44,7 +44,10 @@
 +        func sendText(_ text: String)
 +        func pasteText(_ text: String)
 +        func keyTranslationMods(_ mods: Input.Mods) -> Input.Mods
-+        func sendKeyEvent(_ event: Input.KeyEvent)
++        /// Answers whether the pane used the key.
++        @discardableResult func send(_ key: Input.RawKey) -> Bool
++        /// The binding this key would run now, without running it.
++        func binding(for key: Input.RawKey) -> Input.BindingFlags?
 +        @discardableResult func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool
 +        func sendMousePos(_ event: Input.MousePosEvent)
 +        func sendMouseScroll(_ event: Input.MouseScrollEvent)
@@ -55,7 +58,7 @@
 +        func apply(_ config: YEN.Config)
 +        func splitConfiguration() -> YEN.SurfaceConfiguration
 +    }
-@@ -17,5 +43,4 @@
+@@ -17,5 +46,4 @@
 -        /// Read the underlying C value for this surface. This is unsafe because the value will be
 -        /// freed when the Surface class is deinitialized.
 -        var unsafeCValue: ghostty_surface_t {
@@ -65,64 +68,91 @@
 +    final class EngineSurface {
 +        /// Deinitialization and synchronous engine callbacks use the immutable handle.
 +        nonisolated(unsafe) private let surface: yen_surface_t
-@@ -24 +49 @@
+@@ -24 +52 @@
 -        init(cSurface: ghostty_surface_t) {
 +        init(cSurface: yen_surface_t) {
-@@ -33 +58 @@
+@@ -33 +61 @@
 -                ghostty_surface_free(surface)
 +                yen_surface_free(surface)
-@@ -37 +62 @@
+@@ -37 +65 @@
 -            // calls into libghostty must happen there so we capture the surface
 +            // calls into libyen must happen there so we capture the surface
-@@ -43 +68 @@
+@@ -43 +71 @@
 -                ghostty_surface_free(surface)
 +                yen_surface_free(surface)
-@@ -56 +81 @@
+@@ -56 +84 @@
 -                ghostty_surface_text(surface, ptr, UInt(len - 1))
 +                yen_surface_text(surface, ptr, UInt(len - 1))
-@@ -69 +94 @@
+@@ -69 +97 @@
 -                ghostty_surface_paste_text(surface, ptr, UInt(len - 1))
 +                yen_surface_paste_text(surface, ptr, UInt(len - 1))
-@@ -80 +105 @@
+@@ -80 +108 @@
 -            Input.Mods(cMods: ghostty_surface_key_translation_mods(surface, mods.cMods))
 +            Input.Mods(cMods: yen_surface_key_translation_mods(surface, mods.cMods))
-@@ -92 +117 @@
+@@ -83,11 +111,4 @@
+-        /// Send a key event to the terminal.
+-        ///
+-        /// This sends the full key event including modifiers, action type, and text to the terminal.
+-        /// Unlike `sendText`, this method processes keyboard shortcuts, key bindings, and terminal
+-        /// encoding based on the complete key event information.
+-        ///
+-        /// - Parameter event: The key event to send to the terminal
+-        func sendKeyEvent(_ event: Input.KeyEvent) {
+-            event.withCValue { cEvent in
 -                ghostty_surface_key(surface, cEvent)
-+                yen_surface_key(surface, cEvent)
-@@ -103,3 +128,3 @@
+-            }
++        /// Send a key event, with keyboard shortcuts, key bindings and terminal encoding.
++        /// Unlike `sendText`, this uses the complete key event.
++        func send(_ key: Input.RawKey) -> Bool {
++            key.withCValue { yen_surface_key(surface, $0) }
+@@ -96,10 +117,3 @@
+-        /// Check if a key event matches a keybinding.
+-        ///
+-        /// This checks whether the given key event would trigger a keybinding in the terminal.
+-        /// If it matches, returns the binding flags indicating properties of the matched binding.
+-        ///
+-        /// - Parameter event: The key event to check
+-        /// - Returns: The binding flags if a binding matches, or nil if no binding matches
 -        func keyIsBinding(_ event: ghostty_input_key_s) -> Input.BindingFlags? {
 -            var flags = ghostty_binding_flags_e(0)
 -            guard ghostty_surface_key_is_binding(surface, event, &flags) else { return nil }
-+        func keyIsBinding(_ event: yen_input_key_s) -> Input.BindingFlags? {
++        func binding(for key: Input.RawKey) -> Input.BindingFlags? {
 +            var flags = yen_binding_flags_e(0)
-+            guard yen_surface_key_is_binding(surface, event, &flags) else { return nil }
-@@ -109 +134 @@
++            guard key.withCValue({ yen_surface_key_is_binding(surface, $0, &flags) }) else { return nil }
+@@ -109,5 +122,0 @@
 -        /// See `keyIsBinding(_ event: ghostty_input_key_s)`.
-+        /// See `keyIsBinding(_ event: yen_input_key_s)`.
-@@ -120 +145 @@
+-        func keyIsBinding(_ event: Input.KeyEvent) -> Input.BindingFlags? {
+-            event.withCValue { keyIsBinding($0) }
+-        }
+-
+@@ -120 +129 @@
 -            ghostty_surface_mouse_captured(surface)
 +            yen_surface_mouse_captured(surface)
-@@ -125 +150 @@
+@@ -125 +134 @@
 -            let pid = ghostty_surface_foreground_pid(surface)
 +            let pid = yen_surface_foreground_pid(surface)
-@@ -132 +157 @@
+@@ -132 +141 @@
 -            let ttyName = AllocatedString(ghostty_surface_tty_name(surface)).string
 +            let ttyName = AllocatedString(yen_surface_tty_name(surface)).string
-@@ -143,2 +168,2 @@
+@@ -143,2 +152,2 @@
 -        func sendMouseButton(_ event: Input.MouseButtonEvent) {
 -            ghostty_surface_mouse_button(
 +        @discardableResult func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool {
 +            yen_surface_mouse_button(
-@@ -159 +184 @@
+@@ -159 +168 @@
 -            ghostty_surface_mouse_pos(
 +            yen_surface_mouse_pos(
-@@ -174 +199 @@
+@@ -174 +183 @@
 -            ghostty_surface_mouse_scroll(
 +            yen_surface_mouse_scroll(
-@@ -191 +216 @@
+@@ -191 +200 @@
 -                ghostty_surface_binding_action(surface, cString, UInt(len - 1))
 +                yen_surface_binding_action(surface, cString, UInt(len - 1))
-@@ -195,0 +221,240 @@
+@@ -195,0 +205,240 @@
++
++extension YEN.Surface {
++    func sendKeyEvent(_ event: YEN.Input.KeyEvent) { send(YEN.Input.RawKey(event)) }
++}
 +
 +enum TerminalCommand {
 +    enum Direction { case up, down, left, right }
@@ -305,10 +335,6 @@
 +
 +    func sendPressure(stage: UInt32, pressure: Double) {
 +        yen_surface_mouse_pressure(surface, stage, pressure)
-+    }
-+
-+    func sendNativeKey(_ event: yen_input_key_s) -> Bool {
-+        yen_surface_key(surface, event)
 +    }
 +
 +    var hasSelection: Bool { yen_surface_has_selection(surface) }

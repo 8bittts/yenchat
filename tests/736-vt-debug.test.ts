@@ -15,7 +15,7 @@ const args = [
 	"signed",
 ];
 const link = {
-	debug: "/test folder/includes",
+	includes: ["/test folder/modules", "/test folder/headers"],
 	library: "/test folder/libYenVT.dylib",
 };
 test("only an explicit isolated Debug app build can request VT", () => {
@@ -52,7 +52,7 @@ test("VT flags never reach a candidate or test action", () => {
 		'OTHER_LDFLAGS=$(inherited) "/test folder/libYenVT.dylib"',
 	);
 	expect(debug).toContain(
-		'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -I "/test folder/includes"',
+		'OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG -I "/test folder/modules" -I "/test folder/headers"',
 	);
 	expect(() =>
 		xcodebuildArgs("/scratch", "Debug", "build", {
@@ -90,9 +90,8 @@ test("app build flags cannot select a PTY or smuggle a second VT option", () => 
 	expect(() => vt.vtRequest(["--vt-release=other"])).toThrow();
 });
 
-const probe = "_yen_vt_probe";
-const factory = "_yen_vt_make_pane_v2";
-const legacy = "_yen_vt_make_pane_v1";
+const pane = "_$s5YenVT8HostPaneCMa";
+const event = "_$s5YenVT9HostEventOMa";
 function evidence(names: string[]) {
 	return {
 		dependencies:
@@ -108,137 +107,56 @@ function evidence(names: string[]) {
 	};
 }
 
-function definitions(names: string[]) {
-	return names
-		.map((name) => `0000000000004080 (__TEXT,__text) external ${name}`)
-		.join("\n");
-}
-
-test("only the probe and versioned pane factory may escape the dylib", () => {
+test("only the symbols of the YenVT module may escape the dylib", () => {
 	expect(vt.vtExportFlags()).toEqual([
 		"-Xlinker",
 		"-exported_symbol",
 		"-Xlinker",
-		factory,
-		"-Xlinker",
-		"-exported_symbol",
-		"-Xlinker",
-		probe,
+		"_$s5YenVT*",
 	]);
-});
-
-test("both export inventories must independently match v2", () => {
-	const names = [factory, probe].join("\n");
-	const details = definitions([probe, factory]);
-	vt.verifyVTExports(names, details);
+	vt.verifyVTExports(`${pane}\n${event}\n`);
 	for (const invalid of [
 		[],
-		[probe],
-		[factory],
-		[factory, probe, probe],
-		[factory, probe, "_ghostty_version"],
-		[probe, legacy],
-		[probe, legacy, factory],
-		[probe, "_yen_vt_make_pane_v3"],
-	]) {
-		expect(() => vt.verifyVTExports(invalid.join("\n"), details)).toThrow();
-		expect(() => vt.verifyVTExports(names, definitions(invalid))).toThrow();
-	}
+		[event],
+		[pane, "_ghostty_version"],
+		[pane, "_yen_vt_pty_spawn"],
+		// A longer module name has another length prefix.
+		[pane, "_$s8YenVTPTY3fooyyF"],
+	])
+		expect(() => vt.verifyVTExports(invalid.join("\n"))).toThrow();
 });
 
-const callers = ["app", "coexist"] as const;
-
-test("legacy and mixed factories cannot satisfy either caller", () => {
-	for (const names of [
-		[probe, legacy],
-		[probe, legacy, factory],
-	]) {
+test("the host binds the pane strongly to the verified dylib", () => {
+	const both = evidence([pane, event]);
+	vt.verifyVTBindings(link.library, both);
+	for (const names of [[], [event]])
+		expect(() => vt.verifyVTBindings(link.library, evidence(names))).toThrow();
+	const without = evidence([pane]);
+	for (const patch of [
+		{ imports: without.imports },
+		{ bindings: without.bindings },
+		{
+			bindings: both.bindings.replace(
+				`${event} (from libYenVT)`,
+				`${event} (from libOther)`,
+			),
+		},
+		{
+			bindings: both.bindings.replace(
+				`external ${event}`,
+				`weak external ${event}`,
+			),
+		},
+		{ bindings: `${both.bindings}\n${evidence([event]).bindings}` },
+		{ definitions: both.definitions + event },
+	])
 		expect(() =>
-			vt.verifyVTExports(names.join("\n"), definitions(names)),
+			vt.verifyVTBindings(link.library, { ...both, ...patch }),
 		).toThrow();
-		for (const caller of callers)
-			expect(() =>
-				vt.verifyVTBindings(link.library, caller, evidence(names)),
-			).toThrow();
-	}
-});
-
-test("weak or non-code definitions cannot satisfy a matching name list", () => {
-	const names = [probe, factory];
-	for (const name of names) {
-		for (const section of ["(__TEXT,__text) weak", "(__DATA,__data)"]) {
-			const details = definitions(names).replace(
-				`(__TEXT,__text) external ${name}`,
-				`${section} external ${name}`,
-			);
-			expect(() => vt.verifyVTExports(names.join("\n"), details)).toThrow();
-		}
-	}
-});
-
-test("the app binds only the startup probe and coexist binds both strong symbols", () => {
-	// Keep the pre-split app as a separate fixture. Live app verification always requires both imports.
-	const app = evidence([probe]);
-	vt.verifyVTBindings(link.library, "probe", app);
-	expect(() =>
-		vt.verifyVTBindings(link.library, "probe", evidence([probe, factory])),
-	).toThrow();
-	expect(() =>
-		vt.verifyVTBindings(link.library, "probe", {
-			...app,
-			bindings: app.bindings.replace("external", "weak external"),
-		}),
-	).toThrow();
-	vt.verifyVTBindings(link.library, "coexist", evidence([probe, factory]));
-});
-
-test("the split Debug app and test host require both strong VT imports", () => {
-	const both = evidence([probe, factory]);
-	for (const caller of callers) {
-		vt.verifyVTBindings(link.library, caller, both);
-		for (const names of [
-			[],
-			[probe],
-			[factory],
-			[probe, factory, factory],
-			[probe, factory, "_yen_vt_private"],
-		])
-			expect(() =>
-				vt.verifyVTBindings(link.library, caller, evidence(names)),
-			).toThrow();
-	}
-	for (const name of [probe, factory]) {
-		const without = evidence([name === probe ? factory : probe]);
-		for (const patch of [
-			{ imports: without.imports },
-			{ imports: both.imports.replace(name, legacy) },
-			{ bindings: both.bindings.replace(name, legacy) },
-			{ bindings: without.bindings },
-			{
-				bindings: both.bindings.replace(
-					`${name} (from libYenVT)`,
-					`${name} (from libOther)`,
-				),
-			},
-			{
-				bindings: both.bindings.replace(
-					`external ${name}`,
-					`weak external ${name}`,
-				),
-			},
-			{ bindings: `${both.bindings}\n${evidence([name]).bindings}` },
-			{ definitions: both.definitions + name },
-		])
-			for (const caller of callers)
-				expect(() =>
-					vt.verifyVTBindings(link.library, caller, { ...both, ...patch }),
-				).toThrow();
-	}
 });
 
 test("reject foreign paths, missing engine, and leaked native interfaces", () => {
-	const valid = evidence([factory, probe]);
-	vt.verifyVTBindings(link.library, "coexist", valid);
+	const valid = evidence([pane, event]);
 	for (const patch of [
 		{ dependencies: "" },
 		{ dependencies: valid.dependencies.repeat(2) },
@@ -247,33 +165,22 @@ test("reject foreign paths, missing engine, and leaked native interfaces", () =>
 		{
 			bindings: `${valid.bindings}\n(undefined) external _other (from libYenVT)`,
 		},
-		{
-			bindings: `${valid.bindings}\n(undefined) external _ghostty_version (from foreign)`,
-		},
 		{ definitions: "_yen_init\n_ghostty_init" },
 		{ imports: `${valid.imports}\n_ghostty_version` },
-		{ imports: `${valid.imports}\n_yen_vt_private` },
-		{
-			bindings:
-				valid.bindings +
-				"\n(undefined) external _yen_vt_private (from libYenVT)",
-		},
 	])
-		for (const caller of callers)
-			expect(() =>
-				vt.verifyVTBindings(link.library, caller, { ...valid, ...patch }),
-			).toThrow();
+		expect(() =>
+			vt.verifyVTBindings(link.library, { ...valid, ...patch }),
+		).toThrow();
 });
 
 const startup =
 	"YENKit 1.3.1-dev, VT 1.1.0, 80x24 write and read passed\nStartup verified zero children and zero PTY masters\n";
 const roundtrip =
 	startup +
-	"Rejected 7 invalid requests without a child or PTY\n" +
-	"PTY input, PONG 27 91, exit 23, close and ownership passed\nLive child release and reaping passed\n" +
-	"Natural, late, implicit and forced close callbacks passed\n" +
-	"Physical startup 1x 41x9, 2x 43x9, layout flags and teardown passed\n" +
-	"Hosted focus transitions and teardown passed\n";
+	"Rejected an invalid launch without a child or PTY\n" +
+	"PTY input, focus, title, resize, exit and close passed\nLive child release and reaping passed\n" +
+	"Forced close passed\n" +
+	"First grid 1x 41x9, 2x 43x9 passed\n";
 
 test("startup proves zero PTYs and the native proof requires the exact round trip", () => {
 	vt.verifyVTOutput("1.1.0", "startup", startup);
@@ -297,13 +204,9 @@ test("startup proves zero PTYs and the native proof requires the exact round tri
 		"",
 		startup,
 		roundtrip + roundtrip,
-		roundtrip.slice(0, roundtrip.indexOf("Physical startup")),
-		roundtrip.slice(0, roundtrip.indexOf("Hosted focus")),
+		roundtrip.slice(0, roundtrip.indexOf("First grid")),
 		roundtrip.replace("43x9", "41x9"),
 		roundtrip.replace("1.3.1-dev", "1.3.2"),
-		roundtrip.replace("exit 23", "exit 0"),
-		roundtrip.replace("27 91", "91 27"),
-		roundtrip.replace("Rejected 7", "Rejected 0"),
 		roundtrip.split("Live child")[0],
 	]) {
 		expect(() =>

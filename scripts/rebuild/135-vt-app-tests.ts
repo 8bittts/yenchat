@@ -1,0 +1,179 @@
+// Run the app's direct pane tests (`DirectSurfaceTests`) without launching the app.
+// It links the app's own Swift sources, YENKit and the direct library into one test
+// tool, so a pane there runs behind the same view, factory and delegate as in the app.
+//
+// Usage: bun scripts/rebuild/135-vt-app-tests.ts <release-dir> <ignored-audit-dir> [filter]
+//
+// The tool has its own home, configuration and preferences, never activates and keeps
+// its windows off the screen. SPARKLE_DIR names the folder of Sparkle.framework
+// (default `tools/sparkle`).
+
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { prepareDebug } from "./133-vt-pane";
+import { unregisterUnder } from "./lib/app-registration";
+import { REPO_ROOT } from "./lib/host";
+
+const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
+const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
+const SUITE = join(OVERLAYS, "Tests/Terminal/DirectSurfaceTests.swift");
+const FEATURES = [
+	"DisableOutwardActorInference",
+	"GlobalActorIsolatedTypesUsability",
+	"InferIsolatedConformances",
+	"InferSendableFromCaptures",
+	"NonisolatedNonsendingByDefault",
+];
+const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.yenchat.vt-app-tests</string>
+<key>CFBundleExecutable</key><string>tests</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>2.0.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+`;
+
+/** The macOS app's Swift files, without its entry point. */
+export function appSources() {
+	const files = [INHERITED, join(OVERLAYS, "Sources")].flatMap((dir) =>
+		[...new Bun.Glob("**/*.swift").scanSync({ cwd: dir })]
+			.filter((file) => !/(^|\/)iOS\/|UIKit|^App\/main\.swift$/.test(file))
+			.map((file) => join(dir, file)),
+	);
+	assert(files.length > 300, `Only ${files.length} app sources`);
+	return files.sort();
+}
+
+function toolFlags(root: string, includes: string[], sparkle: string) {
+	return [
+		...["-swift-version", "5", "-target", "arm64-apple-macosx27.0", "-Onone"],
+		...["-D", "DEBUG", "-D", "YEN_VT_DEBUG", "-enable-bare-slash-regex"],
+		...FEATURES.flatMap((name) => ["-enable-upcoming-feature", name]),
+		...["-module-cache-path", join(root, "app-cache")],
+		"-import-objc-header",
+		join(INHERITED, "App/yen-bridging-header.h"),
+		...[...includes, join(root, "engine/macos-arm64/Headers")].flatMap(
+			(path) => ["-I", path],
+		),
+		...["-I", join(INHERITED, "Helpers"), "-F", sparkle],
+	];
+}
+
+function build(root: string, link: { includes: string[]; library: string }) {
+	const sparkle = resolve(
+		process.env.SPARKLE_DIR ?? join(REPO_ROOT, "tools/sparkle"),
+	);
+	assert(
+		existsSync(join(sparkle, "Sparkle.framework")),
+		"Set SPARKLE_DIR to the folder of Sparkle.framework",
+	);
+	const developer = execFileSync("/usr/bin/xcode-select", ["-p"], {
+		encoding: "utf8",
+	}).trim();
+	const platform = join(developer, "Platforms/MacOSX.platform/Developer");
+	const contents = join(root, "AppTests.app/Contents");
+	const binary = join(contents, "MacOS/tests");
+	mkdirSync(join(contents, "MacOS"), { recursive: true });
+	writeFileSync(join(contents, "Info.plist"), PLIST);
+	const flags = toolFlags(root, link.includes, sparkle);
+	const run = (tool: string, args: string[]) =>
+		execFileSync(tool, args, { cwd: root, stdio: ["ignore", "inherit", 2] });
+	const list = join(root, "app-sources.rsp");
+	writeFileSync(
+		list,
+		appSources()
+			.map((file) => `"${file}"\n`)
+			.join(""),
+	);
+	run("/usr/bin/clang", [
+		...["-target", "arm64-apple-macosx27.0", "-fobjc-arc"],
+		...["-c", join(INHERITED, "Helpers/ObjCExceptionCatcher.m")],
+		...["-o", "objc.o"],
+	]);
+	run("/usr/bin/swiftc", [
+		...flags,
+		...["-parse-as-library", "-enable-testing", "-suppress-warnings"],
+		...["-module-name", "YEN", "-emit-library", "-static", "-emit-module"],
+		...["-emit-module-path", "YEN.swiftmodule", "-o", "libYEN.a", `@${list}`],
+	]);
+	run("/usr/bin/swiftc", [
+		...flags,
+		...["-module-name", "AppTests", "-I", root, "-L", root, "-lYEN"],
+		...["-F", join(platform, "Library/Frameworks")],
+		...["-I", join(platform, "usr/lib"), "-plugin-path"],
+		join(
+			developer,
+			"Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
+		),
+		SUITE,
+		join(root, "main.swift"),
+		"objc.o",
+		join(root, "engine/macos-arm64/libyen-internal.a"),
+		link.library,
+		...["-lc++", "-lsqlite3"],
+		...["Sparkle", "Testing", "Carbon"].flatMap((f) => ["-framework", f]),
+		...[
+			sparkle,
+			join(platform, "Library/Frameworks"),
+			join(platform, "usr/lib"),
+		].flatMap((path) => ["-Xlinker", "-rpath", "-Xlinker", path]),
+		...["-o", binary],
+	]);
+	return binary;
+}
+
+export function verifyAppTests(log: string, expected: number) {
+	const total = /^\S+ Test run with (\d+) tests? in 1 suite passed after /m;
+	assert.equal(Number(total.exec(log)?.[1]), expected, "Incomplete app tests");
+}
+
+function runTests(root: string, binary: string, filter?: string) {
+	const home = join(root, "app-home");
+	mkdirSync(home);
+	const config = join(home, "config.yen");
+	writeFileSync(config, "");
+	const result = spawnSync(binary, filter ? ["--filter", filter] : [], {
+		cwd: root,
+		encoding: "utf8",
+		timeout: 300000,
+		env: {
+			NODE_ENV: "test",
+			PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+			HOME: home,
+			CFFIXED_USER_HOME: home,
+			TMPDIR: home,
+			SHELL: "/bin/zsh",
+			YEN_CONFIG_PATH: config,
+			// The delegate repairs the configuration only outside a test host.
+			XCTestBundlePath: "none",
+		},
+	});
+	const log = `${result.stdout}${result.stderr}`;
+	writeFileSync(join(root, "app-tests.log"), log);
+	console.log(log.trimEnd());
+	assert.equal(result.status, 0, `App tests failed, see ${root}/app-tests.log`);
+	return log;
+}
+
+if (import.meta.main) {
+	const [input, parent, filter, ...extra] = process.argv.slice(2);
+	assert(
+		input && parent && !extra.length,
+		"Expected release-dir audit-dir [filter]",
+	);
+	const { root, link } = await prepareDebug(input, parent);
+	writeFileSync(
+		join(root, "main.swift"),
+		readFileSync(join(REPO_ROOT, "yen-vt/Debug/AppTests.swift")),
+	);
+	try {
+		const log = runTests(root, build(root, link), filter);
+		const expected = readFileSync(SUITE, "utf8").match(/^\s*@Test\b/gm);
+		if (!filter) verifyAppTests(log, expected?.length ?? 0);
+	} finally {
+		unregisterUnder(root);
+	}
+}

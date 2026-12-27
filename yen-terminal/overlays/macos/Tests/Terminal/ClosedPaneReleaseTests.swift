@@ -45,25 +45,6 @@ struct ClosedPaneReleaseTests {
         #expect(controller.focusedSurface === panes[2])
     }
 
-    #if DEBUG && YEN_VT_DEBUG
-    @Test func developerSplitRejectsCommandPaneBeforeMount() throws {
-        let (controller, panes) = try threePanes()
-        let before = controller.surfaceTree.map(\.id)
-        let anchor = panes[0]
-        #expect(!anchor.canHostDeveloperSplit)
-        var launches = 0
-        let pending = YEN.SurfaceView(physicalFont: Data([1])) { _, _, _, _ in
-            launches += 1
-            return nil
-        }
-        defer { pending.cancelDirect() }
-        let result = controller.insertSplit(at: anchor, direction: .right) { pending }
-        #expect(result == nil)
-        #expect(controller.surfaceTree.map(\.id) == before)
-        #expect(launches == 0)
-    }
-    #endif
-
     @Test func splitRejectsStaleTargetsAndDoesNotRetryFailedCreation() throws {
         let (controller, panes) = try threePanes()
         let anchor = panes[0]
