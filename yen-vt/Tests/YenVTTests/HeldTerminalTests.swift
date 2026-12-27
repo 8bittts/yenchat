@@ -1,8 +1,10 @@
 import Darwin
 import Dispatch
 import Foundation
+import Synchronization
 import Testing
 @testable import YenVT
+import YenVTPTY
 
 /// While the parser stalls, the backend keeps a descriptor of its own on the child's
 /// terminal. Nothing the child or the user can see may change because of it.
@@ -56,6 +58,33 @@ struct HeldTerminalTests {
             #expect(stall.text("after") == stall.text("before"))
         }
     }
+
+    // Without its own descriptor the pane still shows everything a program writes before it
+    // exits, and everything a running program writes. It says so once, not once per read.
+    @Test(arguments: ["exit 7", "exec /bin/sleep 30"])
+    func aTerminalThatCannotBeHeldKeepsItsText(ending: String) throws {
+        let opens = Mutex(0), failures = Mutex<[String]>([])
+        let stall = try StalledTerminal(
+            bytes: 200_000, script: "/bin/cat input; : > written; \(ending)",
+            openChildSide: { _ in
+                opens.withLock { $0 += 1 }
+                errno = EMFILE
+                return -1
+            },
+            onFailure: { text in failures.withLock { $0.append(text) } })
+        defer { stall.finish() }
+        try stall.whileStalled { try #require(waitUntil(5) { opens.withLock { $0 } > 0 }) }
+        try #require(waitUntil(10) { stall.process.totalBytesRead == 200_000 })
+        if ending == "exit 7" {
+            try #require(stall.ended.wait(timeout: .now() + 5) == .success)
+            #expect(waitUntil { stall.process.exit?.code == 7 })
+        } else {
+            #expect(stall.process.terminate()?.signal == SIGHUP)
+            try #require(stall.ended.wait(timeout: .now() + 5) == .success)
+        }
+        #expect(opens.withLock { $0 } > 1)
+        #expect(failures.withLock { $0 } == ["Cannot hold the terminal of a busy program: errno 24"])
+    }
 }
 
 /// A child whose output waits for a parser that does not run.
@@ -65,13 +94,16 @@ struct StalledTerminal {
     let ended = DispatchSemaphore(value: 0)
     private let gate = DispatchGroup()
 
-    init(bytes: Int, script: String) throws {
+    init(bytes: Int, script: String,
+         openChildSide: @escaping @Sendable (Int32) -> Int32 = { yen_vt_pty_open_child_side($0) },
+         onFailure: @escaping @Sendable (String) -> Void = { _ in }) throws {
         root = Fixture.scratch.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         try Data(repeating: 65, count: bytes).write(to: root.appendingPathComponent("input"))
         process = try PTYProcess(
             spec: Fixture.command("stty raw -echo; " + script, cwd: root.path),
-            geometry: TeardownTests.geometry, label: "stalled",
+            geometry: TeardownTests.geometry, label: "stalled", openChildSide: openChildSide,
+            onFailure: onFailure,
             onOutput: { [gate] _ in
                 if gate.wait(timeout: .now() + 20) != .success { Issue.record("Parser gate expired") }
             },

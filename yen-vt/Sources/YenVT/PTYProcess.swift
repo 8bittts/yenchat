@@ -100,6 +100,7 @@ private final class OutputWindow: @unchecked Sendable {
     private let users: DispatchGroup
     private weak var process: PTYProcess?
     private let consume: @Sendable (UnsafeRawBufferPointer) -> Void
+    private let openChildSide: @Sendable (Int32) -> Int32
     private let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: PTYProcess.chunkSize, alignment: 1)
     private var waiting: [UInt8] = []
     private var parsing = 0
@@ -109,6 +110,7 @@ private final class OutputWindow: @unchecked Sendable {
 
     init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue,
          descriptor: Descriptor, users: DispatchGroup, process: PTYProcess,
+         openChildSide: @escaping @Sendable (Int32) -> Int32,
          consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
         self.parser = parser
         self.source = source
@@ -116,6 +118,7 @@ private final class OutputWindow: @unchecked Sendable {
         self.descriptor = descriptor
         self.users = users
         self.process = process
+        self.openChildSide = openChildSide
         self.consume = consume
     }
 
@@ -158,7 +161,7 @@ private final class OutputWindow: @unchecked Sendable {
         opening = true
         users.enter()
         DispatchQueue.global().async { [self] in
-            let fd = yen_vt_pty_open_child_side(descriptor.number)
+            let fd = openChildSide(descriptor.number)
             users.leave()
             reader.async { [self] in opened(fd) }
         }
@@ -260,6 +263,8 @@ final class PTYProcess: @unchecked Sendable {
     private let sources = DispatchGroup()
     private let onOutput: @Sendable (UnsafeRawBufferPointer) -> Void
     private let onEnd: @Sendable () -> Void
+    private let openChildSide: @Sendable (Int32) -> Int32
+    private let onFailure: @Sendable (String) -> Void
     private let delivery = DispatchQueue(label: "yen-vt.pty.output")
     private var started = false
     private let onExit: @Sendable (ProcessExit) -> Void
@@ -278,10 +283,13 @@ final class PTYProcess: @unchecked Sendable {
     private var closed = false
     private var bytesRead = 0
 
+    /// `onFailure` tells about a fault that does not stop the pane.
     /// Start the child. Nothing reaches the parser until `startReading()`. `onOutput`
     /// consumes the bytes in order before the end notification. `onExit` runs once with the wait status.
     init(spec: LaunchSpec, geometry: Geometry, label: String, term: String = IdentityEnvironment.term,
          duplicate: (String) -> UnsafeMutablePointer<CChar>? = { strdup($0) },
+         openChildSide: @escaping @Sendable (Int32) -> Int32 = { yen_vt_pty_open_child_side($0) },
+         onFailure: @escaping @Sendable (String) -> Void = { _ in },
          onOutput: @escaping @Sendable (UnsafeRawBufferPointer) -> Void,
          onEnd: @escaping @Sendable () -> Void,
          onExit: @escaping @Sendable (ProcessExit) -> Void) throws {
@@ -326,6 +334,8 @@ final class PTYProcess: @unchecked Sendable {
         self.onOutput = onOutput
         self.onEnd = onEnd
         self.onExit = onExit
+        self.openChildSide = openChildSide
+        self.onFailure = onFailure
         let exitQueue = DispatchQueue(label: "yen-vt.pty.exit")
         exitSource = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: exitQueue)
         // The reader must be registered independently of the host wiring the reply path.
@@ -394,7 +404,8 @@ final class PTYProcess: @unchecked Sendable {
             writer.signal(start: self?.isClosed == false)
         }
         let window = OutputWindow(source: source, reader: readQueue, parser: delivery,
-                                  descriptor: descriptor, users: sources, process: self, consume: onOutput)
+                                  descriptor: descriptor, users: sources, process: self,
+                                  openChildSide: openChildSide, consume: onOutput)
         source.setEventHandler { window.readAvailable() }
         sources.enter()
         source.setCancelHandler { [sources, onEnd] in
