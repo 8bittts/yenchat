@@ -96,6 +96,8 @@ struct InputSettings: Sendable, Equatable {
     var scrollMultiplier = ScrollMultiplier()
     /// `mouse-hide-while-typing`
     var hidesPointerWhileTyping = false
+    /// `cursor-click-to-move`
+    var movesCursorOnClick = true
     /// `link-url`
     var matchesURLs = true
     /// `link-osc8`
