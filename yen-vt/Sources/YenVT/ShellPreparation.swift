@@ -95,14 +95,21 @@ extension LaunchSpec {
         try validate()
     }
 
-    /// Prepare a shell command line in the engine's order (src/termio/Exec.zig Subprocess.init):
+    /// Prepare a command in the engine's order (src/termio/Exec.zig Subprocess.init):
     /// bundle paths, shell setup, the app's overrides, the session, then login.
-    static func hosted(line: String?, resources: ShellResources?, integration: ShellIntegration = .detect,
+    static func hosted(command: LocalCommand, resources: ShellResources?, integration: ShellIntegration = .detect,
                        features: String = "path,title", account: (name: String, home: String)?, hushLogin: Bool,
                        environment: [String: String], overrides: [String: String],
                        workingDirectory: String?) throws -> (launch: Self, ttyFile: String?) {
-        var line = line ?? "sh"
-        let words = ShellWord.split(line)
+        let words: [ShellWord], plain: (String, [String], CommandForm)
+        switch command {
+        case .shell(let text):
+            words = ShellWord.split(text ?? "sh")
+            plain = ("/bin/sh", ["-c", text ?? "sh"], .shellText)
+        case .direct(let executable, let arguments):
+            words = ([executable] + arguments).map(ShellWord.init(literal:))
+            plain = (executable, arguments, .direct)
+        }
         var inner = Self(executable: words.first?.value ?? "", arguments: [], environment: environment,
                          workingDirectory: workingDirectory)
         // An inherited request names the session of the pane that started the app.
@@ -110,16 +117,15 @@ extension LaunchSpec {
             inner.environment.removeValue(forKey: key)
         }
         if !features.isEmpty { inner.environment["YEN_SHELL_FEATURES"] = features }
-        if let resources, let shell = words.first {
+        var arguments = Array(words.dropFirst())
+        if let resources {
             try inner.addBundlePaths(resources)
-            var arguments = Array(words.dropFirst())
             try inner.injectShell(resources, integration: integration, home: account?.home, arguments: &arguments)
-            if arguments != Array(words.dropFirst()) {
-                line = ([shell] + arguments).map(\.source).joined(separator: " ")
-            }
         }
         try inner.applyShellOverrides(overrides)
-        (inner.executable, inner.arguments, inner.commandForm) = ("/bin/sh", ["-c", line], .shellText)
+        // Shell setup that adds arguments turns either form into shell text.
+        (inner.executable, inner.arguments, inner.commandForm) = arguments == Array(words.dropFirst()) ? plain
+            : ("/bin/sh", ["-c", (words.prefix(1) + arguments).map(\.source).joined(separator: " ")], .shellText)
         return try inner.preparingLocalSession(resources: resources, loginName: account?.name, hushLogin: hushLogin)
     }
 

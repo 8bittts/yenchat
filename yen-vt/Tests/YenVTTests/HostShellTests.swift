@@ -169,4 +169,24 @@ struct HostShellTests {
             #expect(try bundle.child("zsh") { $0 = settings }.environment["YEN_SHELL_FEATURES"] == features, "\(text)")
         }
     }
+
+    /// src/termio/shell_integration.zig setup, yen_session.zig wrap and Exec.zig execCommand on a `direct` command.
+    @Test func aDirectCommandKeepsItsWordsUntilShellSetupAddsToThem() throws {
+        let bundle = try HostBundle(), files = try SettingsFixture()
+        func arguments(_ command: String, session: String? = nil) throws -> [String] {
+            var launch = HostLaunch(inherited: [:], resources: bundle.resources, version: "2.0.0", scale: 2)
+            launch.workingDirectory = Fixture.home
+            if let session { launch.overrides = ["YEN_PERSISTENT_SESSION": session] }
+            let settings = try files.load("command = direct:\(command)\n").resolved(.dark)
+            let all = try launch.configuration(settings, scheme: .dark).launch.arguments
+            let user = try #require(all.firstIndex(of: String(cString: getpwuid(getuid()).pointee.pw_name)))
+            return Array(all[(user + 1)...])
+        }
+        #expect(try arguments("/bin/echo <$OWNER> *") == ["/bin/echo", "<$OWNER>", "*"])
+        #expect(try arguments("/bin/echo *", session: "one")
+            == [bundle.resources + "/bin/zmx", "attach", "one", "/bin/echo", "*"])
+        #expect(try arguments("/opt/bin/fish *") == ["/opt/bin/fish", "*"])
+        #expect(try arguments("/opt/bin/nu *") == ["/bin/bash", "--noprofile", "--norc", "-c",
+                                                   "exec -l '/opt/bin/nu' --execute 'use yen *' '*'"])
+    }
 }

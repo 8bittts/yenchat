@@ -41,7 +41,7 @@ final class EffectContext: @unchecked Sendable {
     weak var renderer: RenderPipeline?
     var prompts: PromptClicks?
     let xtversionReply: ReplyBytes
-    let enquiryReply: ReplyBytes
+    var enquiryReply: ReplyBytes
     private(set) var effectsSeen: [String: Int] = [:]
 
     init(sink: EventSink, writePTY: @escaping @Sendable ([UInt8]) -> Void, clipboard: PaneClipboard,
