@@ -82,3 +82,17 @@ ba31bceeca14b768e6afb68bcac1ab3a58f81fff:rebuild/tracked/bundle-snapshot.json:ge
 41fec3c6c561d9e1f505cab5ee9bd3c0c84de1be:rebuild/guest/sessions/se-contracts-candidate.json:generic-api-key:300
 # The digest of the 672 keyboard cases that the VT replay encodes
 6aa838f16d1baa4ed65c04342e31d80fff3b23b5:scripts/rebuild/132-vt-replay.ts:generic-api-key:29
+# Key bindings that close a tab, in the recorded configuration answers
+42820b23d2df7a7342bb069d552c44329334bc11:yen-vt/Tests/YenVTTests/ConfigurationAnswers.json:generic-api-key:10382
+42820b23d2df7a7342bb069d552c44329334bc11:yen-vt/Tests/YenVTTests/ConfigurationAnswers.json:generic-api-key:11950
+# A binding that ignores every key, in the recorded answers of the command-line tool
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1325
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1328
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1560
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1575
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1578
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1592
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1595
+4b1d831b958c45d248ba88d9eddf5c8dc3e5aadd:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:1652
+a93520bf0efa2052d9c6182a85d0c7c7a4e9e490:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:5270
+a9f05ad48854c64139a22536c044f3d2db7a94c7:yen-vt/Tests/YenVTTests/CLIAnswers.json:generic-api-key:5270
