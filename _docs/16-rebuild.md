@@ -287,6 +287,22 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
 
+**Every setting and action has one answer.**
+[`vt-config-usage.json`](../rebuild/vt-config-usage.json) holds the 214 settings and [`vt-action-usage.json`](../rebuild/vt-action-usage.json) the 89 actions, for a pane without the engine.
+An answer is `works` with the file and symbol that applies it, `not on macOS`, `opted out`, or `open` with an owner.
+Phase 4 ends when no answer is `open`.
+After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and run `bun scripts/rebuild/lib/vt-config-usage.ts`.
+`tests/755` fails when a `works` has no code or an `open` already has some.
+The search proves that code reads a setting, not that the pane shows it: the tests of the pane prove that.
+
+**Known differences of the configuration reader.**
+
+| YEN | Engine | Reason |
+|-----|--------|--------|
+| `--font-family` always replaces the families of the files | It replaces them without a theme, and joins them with one | The documented meaning is to replace |
+| `-e vim +10` runs `vim +10` | It drops each word that starts with `+` | The program must get its own arguments |
+| An error in a user's file keeps its file and line with a theme | A theme makes it lose them | A person must find the line |
+
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
 The new backend must keep what they read: the AppleScript dictionary, `YEN_SURFACE_ID`, a pane's Accessibility role, help text, value and selection, the menu names, the bundle layout, `YEN_CONFIG_PATH`, `+show-config` and `+validate-config`.
