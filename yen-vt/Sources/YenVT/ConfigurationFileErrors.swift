@@ -25,6 +25,7 @@ extension ConfigurationTraversal.Diagnostic: CustomStringConvertible {
         case .homeUnavailable, .homePathTooLong: " error expanding home directory for path"
         case .invalidArgument(let argument): "\(String(decoding: argument, as: UTF8.self)): invalid field"
         case .missingCommand: " missing command after -e"
+        case .tooLarge: " the configuration is too large, and the rest of it is not read"
         }
     }
 }
@@ -44,6 +45,7 @@ extension ConfigurationTheme.Diagnostic: CustomStringConvertible {
             return " theme \"\(subject)\" cannot include path separators unless it is an absolute path"
         case .readFailure: return " the theme stopped before its end"
         case .lineTooLong: return " the line is too long"
+        case .tooLarge: return " the theme is too large, and the rest of it is not read"
         case .open(let bytes, let failure):
             let path = String(decoding: bytes, as: UTF8.self)
             let isPath = subject.hasPrefix("/") || subject.hasPrefix("~/")

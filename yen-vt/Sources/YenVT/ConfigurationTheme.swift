@@ -17,7 +17,7 @@ struct ConfigurationTheme: Sendable {
         enum Issue: Equatable, Sendable {
             case valueRequired, invalidValue, named(String), invalidPath
             case open([UInt8], ConfigurationTraversal.Failure)
-            case readFailure, lineTooLong
+            case readFailure, lineTooLong, tooLarge
         }
 
         let origin: ConfigurationFile.Origin

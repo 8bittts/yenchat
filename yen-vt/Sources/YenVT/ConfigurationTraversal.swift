@@ -10,7 +10,7 @@ struct ConfigurationTraversal {
         enum Issue: Equatable {
             case cycle(String), resolve(String, Failure), open(String, Failure), readFailure, valueRequired
             case unsupportedPathBytes, invalidURL, homeUnavailable, homePathTooLong
-            case invalidArgument([UInt8]), missingCommand
+            case invalidArgument([UInt8]), missingCommand, tooLarge
         }
         let origin: ConfigurationFile.Origin
         let issue: Issue
