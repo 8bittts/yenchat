@@ -21,9 +21,10 @@ struct GlyphQuad {
     let rect: SIMD4<Int32>
     let origin: SIMD2<Int32>
     var color: SIMD4<UInt8>
+    var opacity: UInt8 = 255
 
     func placed(at offset: Int) -> GlyphQuad {
-        GlyphQuad(rect: rect &+ .init(0, Int32(offset), 0, 0), origin: origin, color: color)
+        GlyphQuad(rect: rect &+ .init(0, Int32(offset), 0, 0), origin: origin, color: color, opacity: opacity)
     }
 
     func clipped(to band: Range<Int32>) -> GlyphQuad? {
@@ -32,7 +33,7 @@ struct GlyphQuad {
         guard top < end else { return nil }
         return GlyphQuad(
             rect: .init(rect.x, top, rect.z, end - top),
-            origin: .init(origin.x, origin.y + (top - rect.y)), color: color)
+            origin: .init(origin.x, origin.y + (top - rect.y)), color: color, opacity: opacity)
     }
 }
 
@@ -171,7 +172,7 @@ struct GlyphLayout {
         let physical = page.physical
         // The reference keeps text steady under SGR 5. Only the cursor blinks.
         let decorations: UInt16 = physical == nil ? 0
-            : (7 << 8) | StyleBit.strikethrough | StyleBit.overline | StyleBit.blink
+            : (7 << 8) | StyleBit.strikethrough | StyleBit.overline | StyleBit.blink | StyleBit.faint
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
         for (col, cell) in line.cells.enumerated() {
             let underline = StyleBit.underline(cell.flags)
@@ -188,6 +189,7 @@ struct GlyphLayout {
                 result.backgrounds.append(.fill(x, 0, w, h, bg))
             }
             if cell.flags & StyleBit.invisible != 0 { continue }
+            let firstInk = result.glyphs.count
             let color = cell.underlineColor ?? fg
             if underline == 1, let rows = physical?.underline {
                 result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, color)))
@@ -221,6 +223,11 @@ struct GlyphLayout {
             if cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike {
                 result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, fg)))
             }
+            if cell.flags & StyleBit.faint != 0 {
+                for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
+                    result.glyphs[index].quad.opacity = 128
+                }
+            }
         }
         return result
     }
@@ -235,13 +242,16 @@ struct GlyphLayout {
     // Merge only consecutive paint operations, after clipping and cursor recoloring.
     private func appendInk(_ quad: GlyphQuad, to result: inout [GlyphQuad]) {
         if quad.color.w == GlyphQuad.pattern, let patterns, patterns.padding == 0,
-           let prior = result.last, prior.color == quad.color, prior.origin == quad.origin,
+           let prior = result.last, prior.color == quad.color, prior.opacity == quad.opacity,
+           prior.origin == quad.origin,
            prior.rect.y == quad.rect.y, prior.rect.w == quad.rect.w {
             let spill = quad.rect.z % Int32(patterns.pitch)
-            if prior.rect.x + prior.rect.z == quad.rect.x + spill {
+            // A faint dash blends twice where the right cap overlaps the next cell.
+            if (spill == 0 || quad.opacity == 255) && prior.rect.x + prior.rect.z == quad.rect.x + spill {
                 var rect = prior.rect
                 rect.z += quad.rect.z - spill
-                result[result.count - 1] = GlyphQuad(rect: rect, origin: quad.origin, color: quad.color)
+                result[result.count - 1] = GlyphQuad(rect: rect, origin: quad.origin, color: quad.color,
+                                                   opacity: quad.opacity)
                 return
             }
         }
@@ -269,6 +279,7 @@ struct GlyphLayout {
                     if let cursor, cursor.block, row == cursor.row, column == cursor.column {
                         let bg = frame.background
                         part.color = .init(bg.r, bg.g, bg.b, part.color.w)
+                        part.opacity = 255
                     }
                     appendInk(part, to: &result)
                 }

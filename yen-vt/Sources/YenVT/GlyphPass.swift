@@ -11,6 +11,9 @@ final class GlyphPass {
     private let pipeline: any MTLRenderPipelineState
 
     init(device: any MTLDevice) throws {
+        guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28 else {
+            throw VTError.host("Unexpected Metal quad layout")
+        }
         let library = try device.makeLibrary(source: Self.source, options: nil)
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "glyphVertex")
@@ -80,28 +83,31 @@ final class GlyphPass {
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Quad { int4 rect; int2 origin; uchar4 color; };
+    struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; };
     struct Vertex {
         float4 position [[position]];
         int2 offset [[flat]];
         uint4 color [[flat]];
+        uint opacity [[flat]];
     };
     vertex Vertex glyphVertex(uint v [[vertex_id]], uint i [[instance_id]],
                               device const Quad *items [[buffer(0)]], constant float2 &size [[buffer(1)]]) {
         Quad q = items[i];
         int2 pixel = q.rect.xy + int2(v & 1, v >> 1) * q.rect.zw;
         float2 clip = float2(pixel) / size * float2(2,-2) + float2(-1,1);
-        return {float4(clip,0,1), q.origin - q.rect.xy, uint4(q.color)};
+        return {float4(clip,0,1), q.origin - q.rect.xy, uint4(q.color), q.opacity};
     }
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],
                                   texture2d<float> patterns [[texture(2)]],
                                   texture2d<float> curl [[texture(3)]],
                                   float4 previous [[color(0)]]) {
-        if (in.color.a == 2) return float4(float3(in.color.rgb) / 255.0f, 1);
+        if (in.color.a == 2 && in.opacity == 255) return float4(float3(in.color.rgb) / 255.0f, 1);
         uint2 uv = uint2(int2(in.position.xy) + in.offset);
         uint4 ink;
-        if (in.color.a == \(GlyphQuad.pattern)) {
+        if (in.color.a == 2) {
+            ink = uint4(0, 0, 0, 255);
+        } else if (in.color.a == \(GlyphQuad.pattern)) {
             uv.x %= patterns.get_width();
             ink = uint4(0, 0, 0, uint(round(patterns.read(uv).r * 255.0f)));
         } else if (in.color.a == \(GlyphQuad.curl)) {
@@ -109,6 +115,12 @@ final class GlyphPass {
         } else {
             ink = in.color.a == 1 ? uint4(round(colors.read(uv) * 255.0f))
                                   : uint4(0, 0, 0, uint(round(masks.read(uv).r * 255.0f)));
+        }
+        if (in.opacity != 255) {
+            uint coverage = ink.a * in.opacity;
+            uint3 prior = uint3(round(previous.rgb * 255.0f));
+            uint3 mixed = (in.color.rgb * coverage + prior * (65025u - coverage) + 32512u) / 65025u;
+            return float4(float3(mixed) / 255.0f, 1);
         }
         uint3 dst = uint3(round(previous.rgb * 255.0f)) * (255u - ink.a);
         uint3 src = in.color.rgb * ink.a;

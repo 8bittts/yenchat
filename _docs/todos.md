@@ -129,7 +129,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
     Hide a pane after natural exit, then restore it at both scales and verify the final text and cursor.
     Compare narrowing and widening with a live pane on the primary and alternate screens.
     Check that stale layers ignore clicks and that input method rectangles return on recovery.
-    Check the bar cursor in column zero against the pane padding.
+    Compare the bar cursor in columns zero and one with and without left padding at both display scales.
+    Check the grid edge and adjacent padding over a faint underline and a wide character.
     Check the [row redraw rules](16-rebuild.md#terminal-backend) after skipped frames, scrolling, cursor movement, selection, resize and display changes.
   - [ ] Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
     Use a fresh trial ID for each paired target and observer.
@@ -148,6 +149,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Verify double, curly, dotted and dashed underlines in the running pane, including wide cells, the cursor and ink outside the cell.
   Repaint the row below a wave, then erase it and check for stray pixels at both scales.
   Compare overlines with a block cursor on a wide character and check steady text under SGR 5.
+  Check faint text, underlines that extend into the next row and emoji under a block cursor.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
   Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
@@ -181,6 +183,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Confirm that startup still repairs a user theme missing its `.yen` suffix.
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
   Send the resolved palette to the live pane after launch and reload.
+  Read and apply `faint-opacity` and font metric adjustments, including their limits and resets.
   Compare legacy inversion flags and later overrides with the engine across both appearances.
   Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.

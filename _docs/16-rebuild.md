@@ -103,6 +103,9 @@ Paint the overline at the top of each cell in its foreground color, using the un
 Draw the leading overline before the glyph and the trailing overline after it.
 Text marked for blinking stays visible like the reference.
 Cursor blinking remains independent.
+The physical path uses the engine's default faint opacity of 128 out of 255 for text masks and decorations.
+Backgrounds, intrinsic color glyphs and block cursor text retain their opacity.
+Where the caps of two faint dashes overlap, blend both in order.
 Each [curly underline](../yen-vt/Sources/YenVT/CurlyUnderline.swift) repeats once per cell, twice across a wide glyph.
 Trim transparent margins before recording the affected rows.
 Blend overlapping caps in column order and apply the trailing cell’s strike after its wave.
