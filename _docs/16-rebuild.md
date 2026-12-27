@@ -623,6 +623,9 @@ The script builds the engine's font code in a clone of the mirror and gives each
 Fallback text uses the fonts of macOS, so a failed fallback test names the macOS build that drew the fixture.
 The comparison covers the shape and place of each glyph, and not its color or the Metal output.
 
+The size and place of each icon come from the engine's Nerd Font table.
+After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
+
 One difference is accepted: more ink outside the engine's glyph box.
 CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
 The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
