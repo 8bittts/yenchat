@@ -260,9 +260,7 @@
 @@ -409 +303 @@
 -                    ghostty_surface_deny_clipboard_request(surface, state)
 +                    surface.denyClipboardRequest(state)
-@@ -413,56 +306,0 @@
--        }
--
+@@ -415,56 +308,0 @@
 -        private static func completeClipboardRequest(
 -            _ surface: ghostty_surface_t,
 -            contents: [Ghostty.ClipboardContent],
@@ -317,6 +315,8 @@
 -                    ghostty_surface_complete_clipboard_request(surface, &complete, state)
 -                }
 -            }
+-        }
+-
 @@ -473,2 +311,2 @@
 -            location: ghostty_clipboard_e,
 -            content: UnsafePointer<ghostty_clipboard_content_s>,
@@ -554,8 +554,10 @@
 @@ -790 +626 @@
 -            _ app: ghostty_app_t
 +            _ app: yen_app_t
-@@ -798 +634 @@
+@@ -797,2 +633,2 @@
+-        private static func openURL(
 -            _ v: ghostty_action_open_url_s
++        static func openURL(
 +            _ v: yen_action_open_url_s
 @@ -800 +636 @@
 -            let action = Ghostty.Action.OpenURL(c: v)
@@ -906,10 +908,12 @@
 @@ -1374 +1207 @@
 -                        name: Notification.ghosttyFocusSplit,
 +                        name: Notification.yenFocusSplit,
-@@ -1390,3 +1223,3 @@
+@@ -1389,4 +1222,4 @@
+-        private static func gotoWindow(
 -            _ app: ghostty_app_t,
 -            target: ghostty_target_s,
 -            direction: ghostty_action_goto_window_e
++        static func gotoWindow(
 +            _ app: yen_app_t,
 +            target: yen_target_s,
 +            direction: yen_action_goto_window_e

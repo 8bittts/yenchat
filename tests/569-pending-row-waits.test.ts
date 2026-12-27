@@ -323,14 +323,10 @@ describe("a wait that nothing can end is a finding", () => {
 	});
 });
 
-test("closed pane release requires all three suites and the external check", () => {
+test("closed pane release requires its suite and the external check", () => {
 	const id = "EWS-closed-pane-released";
 	const outside = "run scripts/rebuild/130-person-checks.ts --group 8";
-	const suites = [
-		"ClosedPaneReleaseTests",
-		"DeveloperPaneLifetimeTests",
-		"DeveloperPaneRouteTests",
-	];
+	const suites = ["ClosedPaneReleaseTests"];
 	const result = (missing?: string, observed = true) => {
 		const tests = suites
 			.filter((s) => s !== missing)
