@@ -62,6 +62,8 @@ final class TerminalCore: @unchecked Sendable {
     private var callbackContext: AnyObject?
     /// True while ghostty_terminal_vt_write() runs; owned by `queue`.
     private var writing = false
+    /// Work that waits until the program's present sequence is complete; owned by `queue`.
+    private var groundWork: [() -> Void] = []
     /// Writes refused because a callback made them from inside a write; a
     /// callback must never write to its own terminal (guide-effects).
     private(set) var refusedNestedWrites = 0
@@ -120,9 +122,25 @@ final class TerminalCore: @unchecked Sendable {
                 return
             }
             writing = true
-            defer { writing = false }
             ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
+            writing = false
+            if !groundWork.isEmpty { runGroundWork() }
         }
+    }
+
+    /// Run `work` at once, or after the write that completes a sequence the program is in the middle of.
+    func atGround(_ work: @escaping () -> Void) {
+        perform { _ in
+            groundWork.append(work)
+            runGroundWork()
+        }
+    }
+
+    private func runGroundWork() {
+        guard (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true else { return }
+        let work = groundWork
+        groundWork = []
+        for work in work { work() }
     }
 
     func write(_ bytes: [UInt8]) {
@@ -212,6 +230,14 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// Nil when the terminal has no value for `data`.
+    func flag(_ data: GhosttyTerminalData) throws -> Bool? {
+        try perform { t in
+            var value = false
+            return try vtValue(ghostty_terminal_get(t, data, &value), "terminal_get(\(data.rawValue))") ? value : nil
+        }
+    }
+
     func scrollbar() throws -> GhosttyTerminalScrollbar {
         try perform { t in
             var bar = GhosttyTerminalScrollbar()
@@ -223,15 +249,18 @@ final class TerminalCore: @unchecked Sendable {
     /// Plain text of the screen, or of a selection, through the formatter
     /// (guide-selection: Copying it out). The formatter borrows the terminal,
     /// so it lives and dies inside this queue call.
-    func text(selection: GhosttySelection? = nil, unwrap: Bool = false) throws -> String {
+    func text(selection: GhosttySelection? = nil, unwrap: Bool = false, trim: Bool = true,
+              emit: GhosttyFormatterFormat = GHOSTTY_FORMATTER_FORMAT_PLAIN) throws -> String {
         try perform { t in
             var formatter: GhosttyFormatter?
             try vt(ghostty_formatter_terminal_new(nil, &formatter, t), "formatter_terminal_new")
             defer { ghostty_formatter_free(formatter) }
-            var emit = GHOSTTY_FORMATTER_FORMAT_PLAIN
+            var emit = emit
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EMIT, &emit), "formatter_set(EMIT)")
-            var yes = true
-            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &yes), "formatter_set(TRIM)")
+            var trim = trim
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &trim), "formatter_set(TRIM)")
+            var extras: GhosttyFormatterExtras = 0
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EXTRAS, &extras), "formatter_set(EXTRAS)")
             var unwrapValue = unwrap
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrapValue),
                    "formatter_set(UNWRAP)")
@@ -262,11 +291,15 @@ final class TerminalCore: @unchecked Sendable {
 
     /// The installed selection's text, as the clipboard would get it.
     func selectionText() throws -> String? {
+        try perform { _ in try selection().map { try text(selection: $0, unwrap: true) } }
+    }
+
+    /// The installed selection; its references are valid until the next change.
+    func selection() throws -> GhosttySelection? {
         try perform { t in
-            var sel = GhosttySelection()
-            guard try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &sel),
-                              "terminal_get(SELECTION)") else { return nil }
-            return try text(selection: sel, unwrap: true)
+            var selection = GhosttySelection()
+            return try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &selection),
+                               "terminal_get(SELECTION)") ? selection : nil
         }
     }
 

@@ -67,6 +67,43 @@ public struct MouseInput: Sendable, Equatable {
     }
 }
 
+/// Settings of keys and the pointer, with the reference's defaults (Config.zig).
+struct InputSettings: Sendable, Equatable {
+    /// `selection-clear-on-typing`
+    var clearsSelectionOnTyping = true
+    /// `scroll-to-bottom = keystroke`
+    var scrollsToBottomOnKeystroke = true
+    /// `click-repeat-interval`: the longest gap between presses that counts as a repeat click.
+    /// The host passes the system double-click interval.
+    var clickIntervalNs: UInt64 = 500_000_000
+    /// `selection-word-chars`; nil keeps the library's list, which is the reference's default.
+    var wordBoundaries: [UInt32]?
+    /// `mouse-reporting`
+    var reportsMouse = true
+    /// `mouse-shift-capture`
+    var shiftCapture = ShiftCapture.whenRequested
+    /// `clipboard-trim-trailing-spaces`
+    var trimsCopiedSpaces = true
+    /// `selection-clear-on-copy`
+    var clearsSelectionOnCopy = false
+    /// `copy-on-select`
+    var copyOnSelect = CopyOnSelect.both
+
+    /// Whether a program that tracks the mouse also gets clicks made with Shift.
+    enum ShiftCapture: Sendable, Equatable {
+        case never, whenRequested, unlessRefused, always
+    }
+
+    enum CopyOnSelect: Sendable, Equatable {
+        case none, primary, clipboard, both
+    }
+}
+
+/// Physical pixels of the area the host gives the pane, and the first cell's offset in it.
+struct PaneArea: Sendable, Equatable {
+    var width, height, left, top: UInt32
+}
+
 public enum GestureKind: Sendable {
     case press, drag, release, autoscrollTick, deepPress
 }
@@ -87,9 +124,9 @@ final class InputEncoder: @unchecked Sendable {
     private let mouseEvent: GhosttyMouseEvent
     private let gesture: GhosttySelectionGesture
     var optionAsAlt: OptionAsAlt
-    /// The longest gap between presses that still counts as a repeat click;
-    /// the app passes the system double-click interval.
-    var repeatIntervalNs: UInt64 = 500_000_000
+    var settings = InputSettings()
+    /// Nil is the cell grid alone.
+    var area: PaneArea?
     /// False only in the negative control that skips the reapply after sync.
     var reapplyOptionAsAlt = true
 
@@ -112,6 +149,9 @@ final class InputEncoder: @unchecked Sendable {
         mouseEncoder = me
         mouseEvent = mv
         gesture = g
+        var track = true
+        try vt(ghostty_mouse_encoder_set(me, GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL, &track),
+               "mouse_encoder_set(TRACK_LAST_CELL)")
     }
 
     deinit {
@@ -174,8 +214,14 @@ final class InputEncoder: @unchecked Sendable {
             try vt(ghostty_mouse_encoder_set_from_terminal(mouseEncoder, t), "mouse_encoder_set_from_terminal")
             var size = GhosttyMouseEncoderSize()
             size.size = MemoryLayout<GhosttyMouseEncoderSize>.size
-            size.screen_width = g.widthPixels
-            size.screen_height = g.heightPixels
+            let area = area(g)
+            size.screen_width = area.width
+            size.screen_height = area.height
+            size.padding_left = area.left
+            size.padding_top = area.top
+            // The encoder divides what the padding leaves into cells, so the rest is padding too.
+            size.padding_right = area.width - min(area.width, area.left + g.widthPixels)
+            size.padding_bottom = area.height - min(area.height, area.top + g.heightPixels)
             size.cell_width = g.cellWidth
             size.cell_height = g.cellHeight
             try vt(ghostty_mouse_encoder_set(mouseEncoder, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &size),
@@ -251,12 +297,17 @@ final class InputEncoder: @unchecked Sendable {
 
     // MARK: Selection gesture
 
+    private func area(_ g: Geometry) -> PaneArea {
+        area ?? PaneArea(width: g.widthPixels, height: g.heightPixels, left: 0, top: 0)
+    }
+
     /// Feed one pointer event to the selection gesture (guide-selection). The
     /// gesture decides click counts, word and line behavior, drag and
     /// autoscroll; the pane installs the selection it returns.
-    func gesture(_ kind: GestureKind, x: Double, y: Double, timeNs: UInt64, geometry g: Geometry,
-                 autoscrollRow: UInt32? = nil) throws -> GhosttySelection? {
+    func gesture(_ kind: GestureKind, x: Double, y: Double, mods: UInt16 = 0, timeNs: UInt64,
+                 geometry g: Geometry) throws -> GhosttySelection? {
         try core.perform { t in
+            let area = area(g)
             let type: GhosttySelectionGestureEventType = switch kind {
             case .press: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
             case .drag: GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DRAG
@@ -267,11 +318,14 @@ final class InputEncoder: @unchecked Sendable {
             var event: GhosttySelectionGestureEvent?
             try vt(ghostty_selection_gesture_event_new(nil, &event, type), "selection_gesture_event_new")
             defer { ghostty_selection_gesture_event_free(event) }
-            let col = UInt16(clamping: Int(max(0, x) / Double(max(g.cellWidth, 1))))
-            let row = UInt32(clamping: Int(max(0, y) / Double(max(g.cellHeight, 1))))
-            var ref = try core.gridRef(x: min(col, g.cols - 1), y: min(row, UInt32(g.rows) - 1))
-            try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REF, &ref),
-                   "gesture_event_set(REF)")
+            let col = UInt16(clamping: Int(max(0, x - Double(area.left)) / Double(max(g.cellWidth, 1))))
+            let row = UInt32(clamping: Int(max(0, y - Double(area.top)) / Double(max(g.cellHeight, 1))))
+            // A tick names its cell after the scroll, and a deep press takes the cell of the press.
+            if kind != .autoscrollTick && kind != .deepPress {
+                var ref = try core.gridRef(x: min(col, g.cols - 1), y: min(row, UInt32(g.rows) - 1))
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REF, &ref),
+                       "gesture_event_set(REF)")
+            }
             // Position is valid for PRESS, DRAG and AUTOSCROLL_TICK only.
             if kind != .release && kind != .deepPress {
                 var pos = GhosttySurfacePosition(x: x, y: y)
@@ -285,28 +339,69 @@ final class InputEncoder: @unchecked Sendable {
                 var time = timeNs
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_TIME_NS, &time),
                        "gesture_event_set(TIME_NS)")
-                var interval = repeatIntervalNs
+                var interval = settings.clickIntervalNs
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_INTERVAL_NS,
                                                            &interval), "gesture_event_set(REPEAT_INTERVAL_NS)")
                 var distance = Double(g.cellWidth)
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_DISTANCE,
                                                            &distance), "gesture_event_set(REPEAT_DISTANCE)")
+                let output = mods & UInt16(GHOSTTY_MODS_CTRL | GHOSTTY_MODS_SUPER) != 0
+                var behaviors = GhosttySelectionGestureBehaviors(
+                    single_click: GHOSTTY_SELECTION_GESTURE_BEHAVIOR_CELL,
+                    double_click: GHOSTTY_SELECTION_GESTURE_BEHAVIOR_WORD,
+                    triple_click: output ? GHOSTTY_SELECTION_GESTURE_BEHAVIOR_OUTPUT
+                        : GHOSTTY_SELECTION_GESTURE_BEHAVIOR_LINE)
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_BEHAVIORS,
+                                                           &behaviors), "gesture_event_set(BEHAVIORS)")
+            }
+            if kind != .release, let words = settings.wordBoundaries {
+                try words.withUnsafeBufferPointer { buf in
+                    var codepoints = GhosttyCodepoints(ptr: buf.baseAddress, len: buf.count)
+                    try vt(ghostty_selection_gesture_event_set(
+                        event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_WORD_BOUNDARY_CODEPOINTS, &codepoints),
+                        "gesture_event_set(WORD_BOUNDARY_CODEPOINTS)")
+                }
             }
             // Drag geometry is accepted only for DRAG and AUTOSCROLL_TICK.
             if kind == .drag || kind == .autoscrollTick {
                 var geometry = GhosttySelectionGestureGeometry(columns: UInt32(g.cols), cell_width: g.cellWidth,
-                                                               padding_left: 0, screen_height: g.heightPixels)
+                                                               padding_left: area.left, screen_height: area.height)
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_GEOMETRY,
                                                            &geometry), "gesture_event_set(GEOMETRY)")
+                var rectangle = mods & UInt16(GHOSTTY_MODS_ALT) != 0
+                try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_RECTANGLE,
+                                                           &rectangle), "gesture_event_set(RECTANGLE)")
             }
             if kind == .autoscrollTick {
-                var vp = GhosttyPointCoordinate(x: min(col, g.cols - 1), y: autoscrollRow ?? row)
+                var vp = GhosttyPointCoordinate(x: min(col, g.cols - 1), y: min(row, UInt32(g.rows) - 1))
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_VIEWPORT, &vp),
                        "gesture_event_set(VIEWPORT)")
             }
             var selection = GhosttySelection()
             return try vtValue(ghostty_selection_gesture_event(gesture, t, event, &selection),
                                "selection_gesture_event") ? selection : nil
+        }
+    }
+
+    func resetGesture() {
+        core.perform { t in ghostty_selection_gesture_reset(gesture, t) }
+    }
+
+    /// Whether the press that started the gesture still lies on the active screen.
+    func gestureHasAnchor() throws -> Bool {
+        try core.perform { t in
+            var ref = GhosttyGridRef()
+            return try vtValue(ghostty_selection_gesture_get(gesture, t, GHOSTTY_SELECTION_GESTURE_DATA_ANCHOR, &ref),
+                               "selection_gesture_get(ANCHOR)")
+        }
+    }
+
+    func gestureAutoscrolls() throws -> Bool {
+        try core.perform { t in
+            var direction = GHOSTTY_SELECTION_GESTURE_AUTOSCROLL_NONE
+            try vt(ghostty_selection_gesture_get(gesture, t, GHOSTTY_SELECTION_GESTURE_DATA_AUTOSCROLL, &direction),
+                   "selection_gesture_get(AUTOSCROLL)")
+            return direction != GHOSTTY_SELECTION_GESTURE_AUTOSCROLL_NONE
         }
     }
 
