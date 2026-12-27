@@ -199,9 +199,16 @@ struct PhysicalSegmentedUnderlineTests {
                 }
                 for kind in [4, 5] {
                     try screen.draw("\r\u{1b}[0;4:\(kind);58:2::255:0:0m" + text) { x, y in
-                        let a = max(mask.alpha(kind, x, y, f), mask.alpha(kind, x - f.w, y, f))
-                        if x >= 2 * f.w && a == 255 { return RGB(255, 0, 0) }
-                        return backgrounds[a]!.pixel(x: x, y: y)
+                        let lead = mask.alpha(kind, x, y, f)
+                        let ink = backgrounds[lead]!.pixel(x: x, y: y)
+                        let tail = Int(mask.alpha(kind, x - f.w, y, f))
+                        guard tail != 0 else { return ink }
+                        if tail == 255 { return RGB(255, 0, 0) }
+                        func blend(_ source: Int, _ base: UInt8) -> UInt8 {
+                            let src = source * tail, dst = Int(base) * (255 - tail)
+                            return UInt8((src + dst + 2 + src / 256 + dst / 256) / 256)
+                        }
+                        return RGB(blend(255, ink.r), blend(0, ink.g), blend(0, ink.b))
                     }
                 }
             }

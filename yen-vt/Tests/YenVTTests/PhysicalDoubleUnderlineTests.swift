@@ -111,10 +111,11 @@ struct PhysicalDoubleUnderlineTests {
                 let ink = (0..<(2 * f.w * f.h)).map { plain.pixel(x: $0 % (2 * f.w), y: $0 / (2 * f.w)) }
                 try #require(ink.contains { $0 != black })
                 #expect(ink.contains { $0.r != $0.b } == (text == "🙂"))
-                // A stroke under the glyph must match that glyph on a solid red background at these rows.
+                // The lead stroke is a backdrop. The spacer stroke covers the fallback glyph.
                 let filled = try screen.readback("\r\u{1b}[48;2;255;0;0m" + text)
                 try screen.draw("\r\u{1b}[0;4:2;58:2::255:0:0m" + text) { x, y in
-                    (rows.contains(y) ? filled : plain).pixel(x: x, y: y)
+                    guard rows.contains(y), x < 2 * f.w else { return plain.pixel(x: x, y: y) }
+                    return x < f.w ? filled.pixel(x: x, y: y) : red
                 }
             }
         }
