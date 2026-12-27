@@ -114,19 +114,19 @@ const OWN_TYPES: [RegExp, RegExp][] = [
 	[/^font-(family|style)/, /\b(file|configuration)\.fonts\b/],
 	[/^font-feature$/, /\.fontFeatures\b/],
 	[/^font-variation/, /\.fontVariations\b/],
-	[/^(background|foreground|palette)$/, /\bcolors\.paneTheme\b/],
+	[
+		/^(background|foreground|palette|cursor-(color|text)|selection-(fore|back)ground)$/,
+		/\bcolors\.paneTheme\b/,
+	],
 	[/^(keybind|key-remap)$/, /\bConfigurationBindings\((?!ConfigurationFile)/],
-	[/^link(-url)?$/, /\bvalues\.link\b/],
+	[/^link(-url)?$/, /\bvalues\.linkUrl\b/],
 	[/^macos-option-as-alt$/, /\bfile\.optionAsAlt\b/],
 ];
 
 function paneRead(key: string) {
 	const own = OWN_TYPES.find(([keys]) => keys.test(key));
 	if (own) return own[1];
-	const group = /^(cursor-(color|text)|selection-(fore|back)ground)$/.test(key)
-		? "colors"
-		: "values";
-	return new RegExp(`\\b${group}\\.${camel(key)}\\b`);
+	return new RegExp(`\\bvalues\\.${camel(key)}\\b`);
 }
 
 /** The property of the app's configuration that reads this key. */
@@ -153,7 +153,9 @@ function appliedBy(
 	if (/^(theme|config-)/.test(key))
 		return places(swift.loader, new RegExp(names[0] ?? ""));
 	// The window opens in full screen, whichever engine its pane has.
-	if (!use.includes("pane") || key === "fullscreen") return app;
+	// The engine turns `link-url` into a link while it loads.
+	const drawn = use.includes("pane") || key === "link-url";
+	if (!drawn || key === "fullscreen") return app;
 	const direct = app.filter((place) => DIRECT.test(place.split(" ")[0] ?? ""));
 	return [...places(swift.pane, paneRead(key)), ...direct];
 }

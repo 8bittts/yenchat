@@ -1,0 +1,196 @@
+// Links under the pointer (Surface.zig: linkAtPos, linkAtPin, mouseRefreshLinks).
+import Foundation
+import GhosttyVt
+
+struct PaneLink {
+    let kind: HostLinkKind
+    let text: String
+    let range: GhosttySelection
+}
+
+/// What changed for the app when the pointer or the modifier keys moved.
+enum LinkHover: Equatable {
+    /// Nil text shows no preview.
+    case over(preview: String?)
+    /// Off a link, with the pointer shape to go back to.
+    case off(shape: String)
+}
+
+extension Pane {
+    /// Follow the pointer to a link. Answers nil when nothing changed.
+    func followLink() throws -> LinkHover? {
+        try core.perform { _ in
+            let was = pointer.overLink
+            pointer.overLink = false
+            guard let link = try hoveredLink() else {
+                if was { display.request() }
+                return was ? .off(shape: try core.pointerShape()) : nil
+            }
+            pointer.overLink = true
+            display.request()
+            let previews = input.settings.linkPreviews
+            return .over(preview: previews == .all || previews == .hyperlinks && link.kind == .osc8 ? link.text : nil)
+        }
+    }
+
+    func shownLink() throws -> PaneLink? {
+        try core.perform { _ in pointer.overLink ? try pointedLink() : nil }
+    }
+
+    func clickedLink() throws -> PaneLink? {
+        try core.perform { _ in try input.gestureDragged() ? nil : try shownLink() }
+    }
+
+    private func hoveredLink() throws -> PaneLink? {
+        guard pointer.x >= 0, pointer.y >= 0 else { return nil }
+        if try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true {
+            guard try pointer.shift && !programGetsShift() else { return nil }
+        }
+        // A drag cancels the click, so it shows no link either.
+        if pointer.leftPressed, let anchor = try input.gestureAnchor(), try !isPointed(anchor) { return nil }
+        return try pointedLink()
+    }
+
+    private func isPointed(_ ref: GhosttyGridRef) throws -> Bool {
+        try core.perform { t in
+            var ref = ref, point = GhosttyPointCoordinate()
+            let cell = input.cell(x: pointer.x, y: pointer.y, core.geometry)
+            return try vtValue(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_VIEWPORT, &point),
+                               "terminal_point_from_grid_ref") && point.x == cell.x && point.y == cell.y
+        }
+    }
+
+    /// The link that a click with the present modifier keys opens.
+    private func pointedLink() throws -> PaneLink? {
+        try core.perform { _ in
+            var mods = pointer.mods & UInt16(GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_CTRL | GHOSTTY_MODS_ALT | GHOSTTY_MODS_SUPER)
+            // Shift that only frees the pointer from the program does not count.
+            if try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true, try !programGetsShift() {
+                mods &= ~UInt16(GHOSTTY_MODS_SHIFT)
+            }
+            guard mods == UInt16(GHOSTTY_MODS_SUPER) else { return nil }
+            let cell = input.cell(x: pointer.x, y: pointer.y, core.geometry)
+            let ref = try core.gridRef(x: cell.x, y: cell.y)
+            if input.settings.followsHyperlinks, let uri = try core.hyperlink(at: ref) {
+                return PaneLink(kind: .osc8, text: uri, range: GhosttySelection(start: ref, end: ref, rectangle: false))
+            }
+            guard let range = try pointedURL() else { return nil }
+            return PaneLink(kind: .unknown, text: try core.text(selection: range, unwrap: true, trim: false), range: range)
+        }
+    }
+
+    /// The URL or path under the pointer in its line, whatever keys are down.
+    func pointedURL() throws -> GhosttySelection? {
+        try core.perform { _ in
+            guard input.settings.matchesURLs else { return nil }
+            let cell = input.cell(x: pointer.x, y: pointer.y, core.geometry)
+            guard let (text, cells) = try core.line(at: core.gridRef(x: cell.x, y: cell.y)) else { return nil }
+            let target = try core.screenPoint(of: core.gridRef(x: cell.x, y: cell.y))
+            let matches = LinkPattern.expression.matches(in: text, range: NSRange(location: 0, length: cells.count))
+            for match in matches where match.range.length > 0 {
+                let first = cells[match.range.location], last = cells[match.range.upperBound - 1]
+                guard (first.y, first.x) <= (target.y, target.x), (target.y, target.x) <= (last.y, last.x) else { continue }
+                return GhosttySelection(start: try core.gridRef(x: first.x, y: first.y, tag: GHOSTTY_POINT_TAG_SCREEN),
+                                        end: try core.gridRef(x: last.x, y: last.y, tag: GHOSTTY_POINT_TAG_SCREEN),
+                                        rectangle: false)
+            }
+            return nil
+        }
+    }
+
+    /// Columns to underline in each viewport row while the pointer is over a link.
+    func linkColumns() throws -> [Int: [Int]] {
+        try core.perform { _ in
+            guard let link = try shownLink() else { return [:] }
+            return link.kind == .osc8 ? try core.cells(linkedTo: link.text) : try core.viewportCells(of: link.range)
+        }
+    }
+}
+
+extension InputEncoder {
+    /// The viewport cell nearest to a position in the area.
+    func cell(x: Double, y: Double, _ g: Geometry) -> (x: UInt16, y: UInt32) {
+        let area = area(g)
+        let column = UInt16(clamping: Int(max(0, x - Double(area.left)) / Double(max(g.cellWidth, 1))))
+        let row = UInt32(clamping: Int(max(0, y - Double(area.top)) / Double(max(g.cellHeight, 1))))
+        return (min(column, g.cols - 1), min(row, UInt32(g.rows) - 1))
+    }
+}
+
+private extension TerminalCore {
+    func hyperlink(at ref: GhosttyGridRef) throws -> String? {
+        var ref = ref, length = 0
+        let status = ghostty_grid_ref_hyperlink_uri(&ref, nil, 0, &length)
+        if status != GHOSTTY_OUT_OF_SPACE { try vt(status, "grid_ref_hyperlink_uri") }
+        guard length > 0 else { return nil }
+        var uri = [UInt8](repeating: 0, count: length)
+        try vt(ghostty_grid_ref_hyperlink_uri(&ref, &uri, length, &length), "grid_ref_hyperlink_uri")
+        return String(decoding: uri, as: UTF8.self)
+    }
+
+    /// The text of a line across its soft wraps, and the screen cell of each UTF-16 unit.
+    /// A prompt and the text beside it are separate lines.
+    func line(at ref: GhosttyGridRef) throws -> (text: String, cells: [GhosttyPointCoordinate])? {
+        try perform { t in
+            var options = GhosttyTerminalSelectLineOptions()
+            options.size = MemoryLayout<GhosttyTerminalSelectLineOptions>.size
+            options.ref = ref
+            options.semantic_prompt_boundary = true
+            var line = GhosttySelection()
+            guard try vtValue(ghostty_terminal_select_line(t, &options, &line), "terminal_select_line") else { return nil }
+            let start = try screenPoint(of: line.start), end = try screenPoint(of: line.end)
+            var text = "", cells: [GhosttyPointCoordinate] = []
+            for y in start.y...max(start.y, end.y) {
+                for x in (y == start.y ? start.x : 0)...(y == end.y ? end.x : geometry.cols - 1) {
+                    guard let cell = try cellText(at: gridRef(x: x, y: y, tag: GHOSTTY_POINT_TAG_SCREEN)) else { continue }
+                    text += cell
+                    cells += Array(repeating: GhosttyPointCoordinate(x: x, y: y), count: cell.utf16.count)
+                }
+            }
+            return (text, cells)
+        }
+    }
+
+    /// Nil for the empty half of a wide character.
+    private func cellText(at ref: GhosttyGridRef) throws -> String? {
+        var ref = ref, scalars = [UInt32](repeating: 0, count: 8), count = 0
+        var status = ghostty_grid_ref_graphemes(&ref, &scalars, scalars.count, &count)
+        if status == GHOSTTY_OUT_OF_SPACE {
+            scalars = [UInt32](repeating: 0, count: count)
+            status = ghostty_grid_ref_graphemes(&ref, &scalars, scalars.count, &count)
+        }
+        try vt(status, "grid_ref_graphemes")
+        if count > 0 { return String(String.UnicodeScalarView(scalars.prefix(count).compactMap(Unicode.Scalar.init))) }
+        var cell: GhosttyCell = 0, wide = GHOSTTY_CELL_WIDE_NARROW
+        try vt(ghostty_grid_ref_cell(&ref, &cell), "grid_ref_cell")
+        try vt(ghostty_cell_get(cell, GHOSTTY_CELL_DATA_WIDE, &wide), "cell_get(WIDE)")
+        return wide == GHOSTTY_CELL_WIDE_NARROW ? " " : nil
+    }
+
+    /// The library names no link identity, so links with one address count as one.
+    func cells(linkedTo uri: String) throws -> [Int: [Int]] {
+        try perform { _ in
+            var found: [Int: [Int]] = [:]
+            for y in 0..<UInt32(geometry.rows) {
+                var ref = try gridRef(x: 0, y: y), row: GhosttyRow = 0, linked = false
+                try vt(ghostty_grid_ref_row(&ref, &row), "grid_ref_row")
+                try vt(ghostty_row_get(row, GHOSTTY_ROW_DATA_HYPERLINK, &linked), "row_get(HYPERLINK)")
+                guard linked else { continue }
+                found[Int(y)] = try (0..<geometry.cols).filter { try hyperlink(at: gridRef(x: $0, y: y)) == uri }.map(Int.init)
+            }
+            return found
+        }
+    }
+
+    func viewportCells(of range: GhosttySelection) throws -> [Int: [Int]] {
+        try perform { _ in
+            let start = try screenPoint(of: range.start), end = try screenPoint(of: range.end)
+            let top = try screenPoint(of: gridRef(x: 0, y: 0)).y
+            var found: [Int: [Int]] = [:]
+            for y in max(start.y, top)...max(start.y, top, min(end.y, top + UInt32(geometry.rows) - 1)) {
+                found[Int(y - top)] = Array(Int(y == start.y ? start.x : 0)...Int(y == end.y ? end.x : geometry.cols - 1))
+            }
+            return found
+        }
+    }
+}

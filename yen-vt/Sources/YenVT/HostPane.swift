@@ -6,6 +6,8 @@ public protocol HostPaneDelegate: AnyObject {
     func paneSent(_ event: HostEvent)
     func panePerform(_ action: HostAction) -> Bool
     func paneAsks(_ question: HostQuestion)
+    /// What the standard clipboard holds of these types, and the names of all its types when `list` is true.
+    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String])
 }
 
 /// The only type of this module that the app drives. The app's view keeps focus, keys, input methods,
@@ -14,6 +16,8 @@ public protocol HostPaneDelegate: AnyObject {
 public final class HostPane {
     public let view: NSView = HostPaneView()
     public weak var delegate: (any HostPaneDelegate)?
+    /// Only the app's first pane runs `initial-command`.
+    static var isFirst = true
 
     let launch: HostLaunch
     var settings: HostSettings
@@ -30,9 +34,13 @@ public final class HostPane {
     var passwordPrompt = false
     private var passwordWatch: Task<Void, Never>?
     private var ended = false
+    /// Points the person chose, and points inherited at the start until the next reload.
+    var chosenSize, launchSize: CGFloat?
+    private var layoutObserver: (any NSObjectProtocol)?
     private var deadline: Task<Void, Never>?
-    /// The person changed the font size, so a new configuration must not.
-    var fontAdjusted = false
+    var pointerHidden = false
+    /// Where the app last put the pointer; negative outside the pane.
+    var pointer = CGPoint(x: -1, y: -1)
     lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
@@ -44,6 +52,10 @@ public final class HostPane {
         self.scheme = scheme
         self.closed = closed
         scale = launch.scale
+        launchSize = launch.fontSize
+        layoutObserver = NotificationCenter.default.addObserver(
+            forName: NSTextInputContext.keyboardSelectionDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.keyboardLayoutChanged() } }
         (view as? HostPaneView)?.attached = { [weak self] in self?.startIfLaidOut() }
         // A restored background tab gets no layout, but its shell must run.
         deadline = Task { [weak self] in
@@ -53,7 +65,10 @@ public final class HostPane {
         }
     }
 
-    isolated deinit { close() }
+    isolated deinit {
+        if let layoutObserver { NotificationCenter.default.removeObserver(layoutObserver) }
+        close()
+    }
 
     /// Prove that the linked library is the verified one and parses text. Answers its version.
     public static func verifyLibrary() throws -> String {
@@ -78,13 +93,15 @@ public final class HostPane {
     @discardableResult
     func start() -> Pane? {
         guard pane == nil, !ended else { return pane }
-        let points = size ?? CGSize(width: 800 / CGFloat(scale), height: 600 / CGFloat(scale))
+        let area = size ?? CGSize(width: 800 / CGFloat(scale), height: 600 / CGFloat(scale))
         do {
             let resolved = settings.resolved(scheme)
             guard let layout = try PhysicalPaneLayout(
-                data: resolved.face.data, points: launch.fontSize ?? resolved.face.points, scale: scale,
-                size: points, insets: resolved.padding, settings: resolved.face.settings) else { return nil }
-            try open(launch.configuration(resolved, scheme: scheme), layout: layout)
+                data: resolved.face.data, points: points, scale: scale, size: area, insets: resolved.padding,
+                balance: resolved.values.windowPaddingBalance, settings: resolved.face.settings) else { return nil }
+            let input = try launch.input(resolved.values)
+            try open(launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst), layout: layout, input: input)
+            Self.isFirst = false
         } catch {
             end()
             delegate?.paneSent(.launchFailed(String(describing: error)))
@@ -92,7 +109,7 @@ public final class HostPane {
         return pane
     }
 
-    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout) throws {
+    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout, input: [UInt8]) throws {
         let started = ContinuousClock.now
         let observe: @Sendable (PaneEvent) -> Void = { [weak self] event in
             MainActor.assumeIsolated { self?.received(event, started: started) }
@@ -115,12 +132,15 @@ public final class HostPane {
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()
         content.onError = { [weak self] error in self?.delegate?.paneSent(.failed(String(describing: error))) }
+        content.onCell = { [weak self] in self?.delegate?.paneSent(.cellSize(width: $0, height: $1)) }
+        content.onHealth = { [weak self] healthy in self?.delegate?.paneSent(.rendererHealthy(healthy)) }
         self.content = content
         view.frame.size = layout.size
         view.addSubview(content)
         if focused { attempt { _ = try pane.focus(true) } }
-        if let input = launch.initialInput { pane.write(Array(input.utf8)) }
+        if !input.isEmpty { pane.write(input) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
+        sendConfiguredTitle()
         watchPasswordPrompt()
     }
 
@@ -182,13 +202,9 @@ public final class HostPane {
     public func setFocused(_ focused: Bool) {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
+        showPointer()
         attempt { _ = try pane.focus(focused) }
         watchPasswordPrompt()
-    }
-
-    public func setScheme(_ scheme: ColorScheme) {
-        self.scheme = scheme
-        pane?.colorScheme = scheme
     }
 
     public func setVisible(_ visible: Bool) { view.isHidden = !visible }

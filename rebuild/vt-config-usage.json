@@ -16,12 +16,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-family-bold": {
 		"use": [
@@ -30,12 +29,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-family-italic": {
 		"use": [
@@ -44,12 +42,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-family-bold-italic": {
 		"use": [
@@ -58,12 +55,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-style": {
 		"use": [
@@ -72,12 +68,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-style-bold": {
 		"use": [
@@ -87,12 +82,11 @@
 			"font/SharedGridSet.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-style-italic": {
 		"use": [
@@ -102,12 +96,11 @@
 			"font/SharedGridSet.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-style-bold-italic": {
 		"use": [
@@ -117,12 +110,11 @@
 			"font/SharedGridSet.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-text",
-		"need": "Find the font by its name or style."
+		]
 	},
 	"font-synthetic-style": {
 		"use": [
@@ -131,10 +123,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"font-feature": {
 		"use": [
@@ -143,12 +135,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "b-values",
-		"need": "Merge part 2: no pane is built from a file's settings yet."
+		]
 	},
 	"font-size": {
 		"use": [
@@ -157,10 +147,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"font-variation": {
 		"use": [
@@ -169,12 +159,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "b-values",
-		"need": "Merge part 2: no pane is built from a file's settings yet."
+		]
 	},
 	"font-variation-bold": {
 		"use": [
@@ -183,12 +172,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "b-values",
-		"need": "Merge part 2: no pane is built from a file's settings yet."
+		]
 	},
 	"font-variation-italic": {
 		"use": [
@@ -197,12 +185,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "b-values",
-		"need": "Merge part 2: no pane is built from a file's settings yet."
+		]
 	},
 	"font-variation-bold-italic": {
 		"use": [
@@ -211,12 +198,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "b-values",
-		"need": "Merge part 2: no pane is built from a file's settings yet."
+		]
 	},
 	"font-codepoint-map": {
 		"use": [
@@ -225,10 +211,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"clipboard-codepoint-map": {
 		"use": [
@@ -249,10 +235,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"font-thicken-strength": {
 		"use": [
@@ -261,10 +247,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"font-shaping-break": {
 		"use": [
@@ -273,10 +259,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"alpha-blending": {
 		"use": [
@@ -297,10 +283,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-cell-height": {
 		"use": [
@@ -309,10 +295,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-font-baseline": {
 		"use": [
@@ -321,10 +307,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-underline-position": {
 		"use": [
@@ -333,10 +319,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-underline-thickness": {
 		"use": [
@@ -345,10 +331,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-strikethrough-position": {
 		"use": [
@@ -357,10 +343,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-strikethrough-thickness": {
 		"use": [
@@ -369,10 +355,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-overline-position": {
 		"use": [
@@ -381,10 +367,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-overline-thickness": {
 		"use": [
@@ -393,10 +379,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-cursor-thickness": {
 		"use": [
@@ -405,10 +391,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-cursor-height": {
 		"use": [
@@ -417,10 +403,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-box-thickness": {
 		"use": [
@@ -429,10 +415,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-icon-height": {
 		"use": [
@@ -441,10 +427,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-text",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"grapheme-width-method": {
 		"use": [
@@ -489,10 +475,10 @@
 			"termio/Termio.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"foreground": {
 		"use": [
@@ -502,10 +488,10 @@
 			"renderer/generic.zig",
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"background-image": {
 		"use": [
@@ -516,8 +502,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"owner": "b-drafts",
+		"need": "Merge b-effects-c020, then paint with the typed value."
 	},
 	"background-image-opacity": {
 		"use": [
@@ -530,8 +516,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"owner": "b-drafts",
+		"need": "Merge b-effects-c020, then paint with the typed value."
 	},
 	"background-image-position": {
 		"use": [
@@ -542,8 +528,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"owner": "b-drafts",
+		"need": "Merge b-effects-c020, then paint with the typed value."
 	},
 	"background-image-fit": {
 		"use": [
@@ -554,8 +540,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"owner": "b-drafts",
+		"need": "Merge b-effects-c020, then paint with the typed value."
 	},
 	"background-image-repeat": {
 		"use": [
@@ -566,8 +552,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"owner": "b-drafts",
+		"need": "Merge b-effects-c020, then paint with the typed value."
 	},
 	"selection-foreground": {
 		"use": [
@@ -576,10 +562,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"selection-background": {
 		"use": [
@@ -588,10 +574,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"selection-clear-on-typing": {
 		"use": [
@@ -600,10 +586,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"selection-clear-on-copy": {
 		"use": [
@@ -612,10 +598,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"selection-word-chars": {
 		"use": [
@@ -624,10 +610,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"minimum-contrast": {
 		"use": [
@@ -648,10 +634,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"palette-generate": {
 		"use": [
@@ -660,10 +646,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"palette-harmonious": {
 		"use": [
@@ -672,10 +658,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"cursor-color": {
 		"use": [
@@ -685,10 +671,10 @@
 			"renderer/generic.zig",
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"cursor-opacity": {
 		"use": [
@@ -709,10 +695,11 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration",
+			"HostPane+Settings.swift apply"
+		]
 	},
 	"cursor-style-blink": {
 		"use": [
@@ -722,10 +709,10 @@
 			"Surface.zig",
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"cursor-text": {
 		"use": [
@@ -734,10 +721,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"cursor-click-to-move": {
 		"use": [
@@ -746,10 +733,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"mouse-hide-while-typing": {
 		"use": [
@@ -758,10 +745,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"scroll-to-bottom": {
 		"use": [
@@ -772,7 +759,9 @@
 			"renderer/generic.zig"
 		],
 		"answer": "open",
-		"by": [],
+		"by": [
+			"HostSettings.swift init"
+		],
 		"owner": "a-keys",
 		"need": "Apply the `output` part; `keystroke` only needs the value."
 	},
@@ -783,10 +772,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"mouse-reporting": {
 		"use": [
@@ -795,10 +784,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"mouse-scroll-multiplier": {
 		"use": [
@@ -807,10 +796,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"background-opacity": {
 		"use": [
@@ -965,10 +954,10 @@
 			"Surface.zig",
 			"apprt/embedded.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuredCommand"
+		]
 	},
 	"initial-command": {
 		"use": [
@@ -977,10 +966,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuredCommand"
+		]
 	},
 	"notify-on-command-finish": {
 		"use": [
@@ -1032,10 +1021,10 @@
 			"Surface.zig",
 			"apprt/embedded.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuredOverrides"
+		]
 	},
 	"input": {
 		"use": [
@@ -1045,10 +1034,10 @@
 			"apprt/embedded.zig",
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift input"
+		]
 	},
 	"wait-after-command": {
 		"use": [
@@ -1058,10 +1047,10 @@
 			"Surface.zig",
 			"apprt/embedded.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"abnormal-command-exit-runtime": {
 		"use": [
@@ -1074,6 +1063,7 @@
 		],
 		"answer": "works",
 		"by": [
+			"HostSettings.swift limit",
 			"DirectEvents.swift childExited"
 		]
 	},
@@ -1084,10 +1074,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"scrollback-limit-lines": {
 		"use": [
@@ -1096,10 +1086,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"scrollback-compression": {
 		"use": [
@@ -1111,7 +1101,7 @@
 		"answer": "open",
 		"by": [],
 		"owner": "a-process",
-		"need": "The library has no option for it: do it in YEN, or record a gap."
+		"need": "Check what the library does by itself; bring proof if nothing can apply the value."
 	},
 	"scrollbar": {
 		"use": [
@@ -1135,20 +1125,20 @@
 			"Surface.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"link-url": {
 		"use": [
 			"loading"
 		],
 		"read": [],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"link-osc8": {
 		"use": [
@@ -1157,10 +1147,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"link-previews": {
 		"use": [
@@ -1169,10 +1159,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"maximize": {
 		"use": [
@@ -1209,10 +1199,11 @@
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostPane+Events.swift received",
+			"HostPane+Settings.swift sendConfiguredTitle"
+		]
 	},
 	"class": {
 		"use": [
@@ -1243,10 +1234,10 @@
 			"apprt/embedded.zig",
 			"apprt/surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuredFolder"
+		]
 	},
 	"keybind": {
 		"use": [
@@ -1257,10 +1248,10 @@
 			"Surface.zig",
 			"apprt/embedded.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"key-remap": {
 		"use": [
@@ -1269,10 +1260,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"window-padding-x": {
 		"use": [
@@ -1281,10 +1272,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"window-padding-y": {
 		"use": [
@@ -1293,10 +1284,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"window-padding-balance": {
 		"use": [
@@ -1305,10 +1296,11 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostPane+Settings.swift applyFont",
+			"HostPane.swift start"
+		]
 	},
 	"window-padding-color": {
 		"use": [
@@ -1451,10 +1443,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-surface",
-		"need": "Use the typed value where a pane or its window asks."
+		"answer": "works",
+		"by": [
+			"HostPane+Settings.swift configuredSize"
+		]
 	},
 	"window-width": {
 		"use": [
@@ -1463,10 +1455,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-surface",
-		"need": "Use the typed value where a pane or its window asks."
+		"answer": "works",
+		"by": [
+			"HostPane+Settings.swift configuredSize"
+		]
 	},
 	"window-position-x": {
 		"use": [
@@ -1640,10 +1632,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-surface",
-		"need": "Use the typed value where a pane or its window asks."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"clipboard-write": {
 		"use": [
@@ -1653,10 +1645,10 @@
 			"Surface.zig",
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-surface",
-		"need": "Use the typed value where a pane or its window asks."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"clipboard-write-limit-bytes": {
 		"use": [
@@ -1677,10 +1669,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"clipboard-paste-protection": {
 		"use": [
@@ -1689,10 +1681,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-surface",
-		"need": "Use the typed value where a pane or its window asks."
+		"answer": "works",
+		"by": [
+			"HostPane+Input.swift paste"
+		]
 	},
 	"clipboard-paste-bracketed-safe": {
 		"use": [
@@ -1701,10 +1693,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-surface",
-		"need": "Use the typed value where a pane or its window asks."
+		"answer": "works",
+		"by": [
+			"HostPane+Input.swift paste"
+		]
 	},
 	"title-report": {
 		"use": [
@@ -1725,10 +1717,11 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration",
+			"HostPane+Settings.swift apply"
+		]
 	},
 	"copy-on-select": {
 		"use": [
@@ -1737,10 +1730,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"right-click-action": {
 		"use": [
@@ -1749,10 +1742,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"middle-click-action": {
 		"use": [
@@ -1761,10 +1754,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"click-repeat-interval": {
 		"use": [
@@ -1773,10 +1766,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"config-file": {
 		"use": [
@@ -1806,10 +1799,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-surface",
-		"need": "Use the typed value where a pane or its window asks."
+		"answer": "works",
+		"by": [
+			"HostPane+Text.swift needsConfirmQuit"
+		]
 	},
 	"quit-after-last-window-closed": {
 		"use": [
@@ -2009,7 +2002,7 @@
 		"answer": "open",
 		"by": [],
 		"owner": "a-process",
-		"need": "The library has no option for it: do it in YEN, or record a gap."
+		"need": "Write the color of each reply in the configured form, in YEN."
 	},
 	"vt-kam-allowed": {
 		"use": [
@@ -2030,10 +2023,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"vt-xt-checksum-report": {
 		"use": [
@@ -2068,8 +2061,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"owner": "b-drafts",
+		"need": "Merge b-effects-c020, then paint with the typed value."
 	},
 	"custom-shader-animation": {
 		"use": [
@@ -2080,8 +2073,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"owner": "b-drafts",
+		"need": "Merge b-effects-c020, then paint with the typed value."
 	},
 	"bell-features": {
 		"use": [
@@ -2206,10 +2199,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"macos-window-shadow": {
 		"use": [
@@ -2497,10 +2490,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift limit"
+		]
 	},
 	"progress-style": {
 		"use": [
@@ -2546,10 +2539,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		]
 	},
 	"enquiry-response": {
 		"use": [
@@ -2558,10 +2551,11 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-values",
-		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration",
+			"HostPane+Settings.swift apply"
+		]
 	},
 	"async-backend": {
 		"use": [

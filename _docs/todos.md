@@ -189,15 +189,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   - [ ] Verify the [last write](16-rebuild.md#terminal-backend) during redraw with 48 placements of one 512 × 512 RGB image in a running pane.
     Print 65,536 bytes followed by `DONE` and exit with the parser queue full.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
-    Check a live child that closes its last terminal descriptor before exiting.
-    Check a reader that cannot run until after the child exits.
-    Preserve all 66,304 bytes when the child closes its terminal while still alive.
-    With a stalled parser, require all 131,076 bytes after it resumes.
-    Repeat with 131,073 bytes and return one byte of credit first.
-    Keep live read-ahead off while it can move the loss to the second boundary.
-    Keep the 64 KiB parser cap and use only the existing read buffer.
-    Compare ordering, writer stalls, CPU, memory and cleanup on a quiet host.
-    Check cancellation with partial and full buffers.
+    Compare CPU and memory during a parser stall with an engine pane on a quiet host.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
   - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.

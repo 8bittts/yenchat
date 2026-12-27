@@ -6,6 +6,7 @@ import GhosttyVt
 
 extension RGBColor {
     var ghostty: GhosttyColorRgb { GhosttyColorRgb(r: red, g: green, b: blue) }
+    init(_ color: GhosttyColorRgb) { self.init(red: color.r, green: color.g, blue: color.b) }
 }
 
 /// Only fixed terminal defaults answer OSC color queries. Cell-relative colors belong to the renderer.
@@ -21,6 +22,10 @@ public struct PaneTheme: Sendable, Equatable {
     /// Palette entries the theme names; every other entry of the 256 keeps
     /// the library's default palette, as the reference's `palette` does.
     public var palette: [UInt8: RGBColor]
+    /// Fill the other entries from the named ones (`palette-generate`); nil keeps the library's.
+    var generation: Generation?
+
+    enum Generation: Sendable { case darkToLight, harmonious }
 
     public var selectionColors: SelectionColors
 
@@ -57,9 +62,37 @@ extension TerminalCore {
             config.value = graphemeClustering
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE_DEFAULT, &config),
                    "terminal_set(MODE_DEFAULT)")
-            var blink = cursorBlink ?? true
+            try applyCursorBlink(cursorBlink)
+        }
+    }
+
+    func applyCursorBlink(_ cursorBlink: Bool?) throws {
+        var blink = cursorBlink ?? true
+        try perform { t in
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_BLINK, &blink),
                    "terminal_set(DEFAULT_CURSOR_BLINK)")
+        }
+    }
+
+    /// The shape while no program selected another one.
+    func applyCursorStyle(_ style: ConfigurationValues.CursorStyle) throws {
+        var value = switch style {
+        case .bar: GHOSTTY_CURSOR_STYLE_BAR
+        case .block: GHOSTTY_CURSOR_STYLE_BLOCK
+        case .underline: GHOSTTY_CURSOR_STYLE_UNDERLINE
+        case .blockHollow: GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW
+        }
+        try perform { t in
+            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_STYLE, &value),
+                   "terminal_set(DEFAULT_CURSOR_STYLE)")
+        }
+    }
+
+    func applyImageStorageLimit(_ bytes: UInt64?) throws {
+        guard var bytes else { return }
+        try perform { t in
+            try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &bytes),
+                   "terminal_set(KITTY_IMAGE_STORAGE_LIMIT)")
         }
     }
 
@@ -87,6 +120,14 @@ extension TerminalCore {
             var palette = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
             palette.withUnsafeMutableBufferPointer { ghostty_color_palette_default($0.baseAddress) }
             for (index, color) in theme.palette { palette[Int(index)] = color.ghostty }
+            if let generation = theme.generation, !theme.palette.isEmpty {
+                var kept = GhosttyColorPaletteMask()
+                withUnsafeMutableBytes(of: &kept) { bytes in
+                    let words = bytes.bindMemory(to: UInt64.self)
+                    for index in theme.palette.keys { words[Int(index) / 64] |= 1 << UInt64(index % 64) }
+                }
+                ghostty_color_palette_generate(palette, &kept, &bg, &fg, generation == .harmonious, &palette)
+            }
             try palette.withUnsafeMutableBufferPointer { buf in
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, buf.baseAddress),
                        "terminal_set(COLOR_PALETTE)")

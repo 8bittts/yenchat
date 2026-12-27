@@ -10,8 +10,9 @@ struct PhysicalFont: Equatable {
         var synthetic: Set<FontVariationSetting.Face> = [.bold, .italic, .boldItalic]
         /// The styles that the user turned off. They use the regular faces.
         var disabled: Set<FontVariationSetting.Face> = []
-        /// The families after the first one, in the user's order.
-        var families = [String]()
+        /// The installed faces of the user's families, in the user's order. Nil when the pane's font data is the family.
+        /// Without a regular one, the font data is YEN's own font.
+        var chosen: [FontVariationSetting.Face: [InstalledFace]]?
         var fallbacks = FallbackFonts.none
         var adjustments = GridMetrics.Adjustments()
         /// The strength of font smoothing, or nil for the plain outline.
@@ -23,7 +24,7 @@ struct PhysicalFont: Equatable {
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             guard lhs.synthetic == rhs.synthetic, lhs.disabled == rhs.disabled, lhs.breaksAtCursor == rhs.breaksAtCursor,
-                  lhs.families == rhs.families, lhs.adjustments == rhs.adjustments,
+                  lhs.chosen == rhs.chosen, lhs.adjustments == rhs.adjustments,
                   lhs.thicken == rhs.thicken, lhs.codepoints == rhs.codepoints, lhs.fallbacks === rhs.fallbacks,
                   lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
             // A parsed NaN must compare equal to itself when deciding whether to keep an atlas.
@@ -79,8 +80,10 @@ struct PhysicalFont: Equatable {
         self.styles = styles
         let size = Self.pixels(Float(points), scale: scale)
         guard size > 0 else { throw VTError.host("Font size underflow") }
-        unvaried = try Self.load(data, size: size)
-        let varied = Self.applying(styles.variations[role], to: unvaried)
+        let chosen = styles.chosen?[role]?.first.map { CTFontCreateCopyWithAttributes($0.font, size, nil, nil) }
+        unvaried = try chosen ?? Self.load(data, size: size)
+        // The user's axis values are for the user's family.
+        let varied = chosen != nil || styles.chosen == nil ? Self.applying(styles.variations[role], to: unvaried) : unvaried
         let face = settings?.applying(to: varied) ?? varied
         metrics = FaceMetrics(face)
         grid = GridMetrics(metrics, adjusting: styles.adjustments)
@@ -114,14 +117,30 @@ struct PhysicalFont: Equatable {
     /// The first family's face for a style.
     func styled(_ role: FontVariationSetting.Face) throws -> TextFace {
         if role == .regular || styles.disabled.contains(role) { return TextFace(font: font) }
-        let own = try Self.roles.map { try member($0).map { [TextFace(font: $0)] } ?? [] }
-        return completed(own)[Self.roles.firstIndex(of: role)!][0]
+        return try faces()[Self.roles.firstIndex(of: role)!].first ?? TextFace(font: font)
+    }
+
+    /// The user's faces for each style, best first.
+    func faces() throws -> [[TextFace]] {
+        guard let chosen = styles.chosen else {
+            return completed(try Self.roles.map { try member($0).map { [TextFace(font: $0)] } ?? [] })
+        }
+        return completed(Self.roles.map { role in
+            (chosen[role] ?? []).map { face in
+                let sized = CTFontCreateCopyWithAttributes(face.font, CTFontGetSize(unvaried), nil, nil)
+                let varied = Self.applying(styles.variations[role], to: sized)
+                return TextFace(font: settings?.applying(to: varied) ?? varied)
+            }
+        })
     }
 
     /// Fills each style that no family has, as completeStyles in the engine's font/Collection.zig. A style that is
-    /// turned off can still be the base of another one.
-    func completed(_ faces: [[TextFace]]) -> [[TextFace]] {
-        let regular = TextFace(font: font), bold = faces[1].first
+    /// turned off can still be the base of another one. A font of only color glyphs has no text to slant.
+    private func completed(_ faces: [[TextFace]]) -> [[TextFace]] {
+        guard let regular = faces[0].first(where: {
+            !CTFontGetSymbolicTraits($0.font).contains(.traitColorGlyphs) || $0.font.glyph(0x41) != nil
+        }) else { return faces }
+        let font = regular.font, bold = faces[1].first
         func missing(_ role: FontVariationSetting.Face, _ face: @autoclosure () -> TextFace) -> [TextFace] {
             [styles.synthetic.contains(role) ? face() : regular]
         }
@@ -135,7 +154,7 @@ struct PhysicalFont: Equatable {
     }
 
     /// The family's own face for a style, or the regular face when it has axis values for that style.
-    func member(_ role: FontVariationSetting.Face) throws -> CTFont? {
+    private func member(_ role: FontVariationSetting.Face) throws -> CTFont? {
         if role == .regular { return font }
         let data = role == .bold ? styles.bold : role == .italic ? styles.italic : styles.boldItalic
         // Symbolic trait lookup can carry the regular face's coordinates into the selected style.

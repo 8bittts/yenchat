@@ -1,12 +1,10 @@
 import CoreGraphics
 
-/// One change to a measure of the grid, as Modifier in the engine's font/Metrics.zig.
-enum MetricModifier: Equatable, Sendable {
-    /// The new size for each unit of the old one, so 1.2 is 20 percent more.
-    case percent(Double)
-    case absolute(Int32)
+typealias MetricModifier = ConfigurationValues.MetricModifier
 
-    fileprivate func apply(_ value: CGFloat) -> CGFloat {
+/// Modifier in the engine's font/Metrics.zig.
+private extension MetricModifier {
+    func apply(_ value: CGFloat) -> CGFloat {
         switch self {
         case .percent(let factor): value * (factor > 0 ? factor : 0)
         case .absolute(let pixels): value + CGFloat(pixels)

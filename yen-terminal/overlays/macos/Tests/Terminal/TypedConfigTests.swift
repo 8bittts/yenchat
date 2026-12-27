@@ -1,0 +1,218 @@
+#if DEBUG && YEN_VT_DEBUG
+import AppKit
+import SwiftUI
+import Testing
+import YenVT
+@testable import YEN
+
+/// The typed settings beside the engine's answers for the same file.
+@MainActor
+struct TypedConfigTests {
+    private struct Typed: YEN.TypedConfig {
+        let typed: ConfigurationValues
+        let typedBackground: YenVT.RGBColor
+
+        @MainActor init(_ path: String) {
+            let settings = HostSettings.load(fallbacks: FallbackFonts(nil) { _ in }, resources: nil, bundleIdentifier: nil,
+                                             environment: ["YEN_CONFIG_PATH": path, "HOME": NSHomeDirectory()])
+            typed = settings.values(.light)
+            typedBackground = settings.background(.light)
+        }
+    }
+
+    /// Every setting the app reads, as text, so that one list serves both sides.
+    private static func words(_ value: Any) -> String {
+        switch value {
+        case let color as Color: words(NSColor(color))
+        case let color as NSColor:
+            color.usingColorSpace(.sRGB).map {
+                String(format: "#%.4f %.4f %.4f %.4f", $0.redComponent, $0.greenComponent, $0.blueComponent, $0.alphaComponent)
+            } ?? "no color"
+        case let colors as [NSColor]: colors.map(words).description
+        case let commands as [YEN.Command]:
+            commands.map { "\($0.title)|\($0.description)|\($0.action)|\($0.actionKey)" }.joined(separator: "\n")
+        default: String(describing: value)
+        }
+    }
+
+    private struct Read {
+        let name: String
+        let engine: (YEN.Config) -> Any
+        let typed: (Typed) -> Any
+    }
+
+    private static let reads: [Read] = [
+        Read(name: "bellFeatures", engine: { $0.bellFeatures as Any }, typed: { $0.bellFeatures as Any }),
+        Read(name: "bellAudioPath", engine: { $0.bellAudioPath as Any }, typed: { $0.bellAudioPath as Any }),
+        Read(name: "bellAudioVolume", engine: { $0.bellAudioVolume as Any }, typed: { $0.bellAudioVolume as Any }),
+        Read(name: "notifyOnCommandFinish", engine: { $0.notifyOnCommandFinish as Any }, typed: { $0.notifyOnCommandFinish as Any }),
+        Read(name: "notifyOnCommandFinishAction", engine: { $0.notifyOnCommandFinishAction as Any }, typed: { $0.notifyOnCommandFinishAction as Any }),
+        Read(name: "notifyOnCommandFinishAfter", engine: { $0.notifyOnCommandFinishAfter as Any }, typed: { $0.notifyOnCommandFinishAfter as Any }),
+        Read(name: "progressStyle", engine: { $0.progressStyle as Any }, typed: { $0.progressStyle as Any }),
+        Read(name: "abnormalCommandExitRuntime", engine: { $0.abnormalCommandExitRuntime as Any }, typed: { $0.abnormalCommandExitRuntime as Any }),
+        Read(name: "initialWindow", engine: { $0.initialWindow as Any }, typed: { $0.initialWindow as Any }),
+        Read(name: "shouldQuitAfterLastWindowClosed", engine: { $0.shouldQuitAfterLastWindowClosed as Any }, typed: { $0.shouldQuitAfterLastWindowClosed as Any }),
+        Read(name: "title", engine: { $0.title as Any }, typed: { $0.title as Any }),
+        Read(name: "windowSaveState", engine: { $0.windowSaveState as Any }, typed: { $0.windowSaveState as Any }),
+        Read(name: "windowPositionX", engine: { $0.windowPositionX as Any }, typed: { $0.windowPositionX as Any }),
+        Read(name: "windowPositionY", engine: { $0.windowPositionY as Any }, typed: { $0.windowPositionY as Any }),
+        Read(name: "windowNewTabPosition", engine: { $0.windowNewTabPosition as Any }, typed: { $0.windowNewTabPosition as Any }),
+        Read(name: "windowDecorations", engine: { $0.windowDecorations as Any }, typed: { $0.windowDecorations as Any }),
+        Read(name: "windowTheme", engine: { $0.windowTheme as Any }, typed: { $0.windowTheme as Any }),
+        Read(name: "windowStepResize", engine: { $0.windowStepResize as Any }, typed: { $0.windowStepResize as Any }),
+        Read(name: "windowTitleFontFamily", engine: { $0.windowTitleFontFamily as Any }, typed: { $0.windowTitleFontFamily as Any }),
+        Read(name: "windowCloseTabFocus", engine: { $0.windowCloseTabFocus as Any }, typed: { $0.windowCloseTabFocus as Any }),
+        Read(name: "maximize", engine: { $0.maximize as Any }, typed: { $0.maximize as Any }),
+        Read(name: "windowFullscreen", engine: { $0.windowFullscreen as Any }, typed: { $0.windowFullscreen as Any }),
+        Read(name: "windowFullscreenMode", engine: { $0.windowFullscreenMode as Any }, typed: { $0.windowFullscreenMode as Any }),
+        Read(name: "macosWindowButtons", engine: { $0.macosWindowButtons as Any }, typed: { $0.macosWindowButtons as Any }),
+        Read(name: "macosWindowShadow", engine: { $0.macosWindowShadow as Any }, typed: { $0.macosWindowShadow as Any }),
+        Read(name: "macosTitlebarStyle", engine: { $0.macosTitlebarStyle as Any }, typed: { $0.macosTitlebarStyle as Any }),
+        Read(name: "macosTitlebarProxyIcon", engine: { $0.macosTitlebarProxyIcon as Any }, typed: { $0.macosTitlebarProxyIcon as Any }),
+        Read(name: "backgroundColor", engine: { $0.backgroundColor as Any }, typed: { $0.backgroundColor as Any }),
+        Read(name: "backgroundOpacity", engine: { $0.backgroundOpacity as Any }, typed: { $0.backgroundOpacity as Any }),
+        Read(name: "backgroundBlur", engine: { $0.backgroundBlur as Any }, typed: { $0.backgroundBlur as Any }),
+        Read(name: "backgroundImageOpacity", engine: { $0.backgroundImageOpacity as Any }, typed: { $0.backgroundImageOpacity as Any }),
+        Read(name: "splitPreserveZoom", engine: { $0.splitPreserveZoom as Any }, typed: { $0.splitPreserveZoom as Any }),
+        Read(name: "unfocusedSplitOpacity", engine: { $0.unfocusedSplitOpacity as Any }, typed: { $0.unfocusedSplitOpacity as Any }),
+        Read(name: "unfocusedSplitFill", engine: { $0.unfocusedSplitFill as Any }, typed: { $0.unfocusedSplitFill as Any }),
+        Read(name: "splitDividerColor", engine: { $0.splitDividerColor as Any }, typed: { $0.splitDividerColor as Any }),
+        Read(name: "dragHandle", engine: { $0.dragHandle as Any }, typed: { $0.dragHandle as Any }),
+        Read(name: "focusFollowsMouse", engine: { $0.focusFollowsMouse as Any }, typed: { $0.focusFollowsMouse as Any }),
+        Read(name: "scrollbar", engine: { $0.scrollbar as Any }, typed: { $0.scrollbar as Any }),
+        Read(name: "resizeOverlay", engine: { $0.resizeOverlay as Any }, typed: { $0.resizeOverlay as Any }),
+        Read(name: "resizeOverlayPosition", engine: { $0.resizeOverlayPosition as Any }, typed: { $0.resizeOverlayPosition as Any }),
+        Read(name: "resizeOverlayDuration", engine: { $0.resizeOverlayDuration as Any }, typed: { $0.resizeOverlayDuration as Any }),
+        Read(name: "quickTerminalPosition", engine: { $0.quickTerminalPosition as Any }, typed: { $0.quickTerminalPosition as Any }),
+        Read(name: "quickTerminalScreen", engine: { $0.quickTerminalScreen as Any }, typed: { $0.quickTerminalScreen as Any }),
+        Read(name: "quickTerminalAnimationDuration", engine: { $0.quickTerminalAnimationDuration as Any }, typed: { $0.quickTerminalAnimationDuration as Any }),
+        Read(name: "quickTerminalAutoHide", engine: { $0.quickTerminalAutoHide as Any }, typed: { $0.quickTerminalAutoHide as Any }),
+        Read(name: "quickTerminalSpaceBehavior", engine: { $0.quickTerminalSpaceBehavior as Any }, typed: { $0.quickTerminalSpaceBehavior as Any }),
+        Read(name: "quickTerminalSize", engine: { $0.quickTerminalSize as Any }, typed: { $0.quickTerminalSize as Any }),
+        Read(name: "undoTimeout", engine: { $0.undoTimeout as Any }, typed: { $0.undoTimeout as Any }),
+        Read(name: "autoUpdate", engine: { $0.autoUpdate as Any }, typed: { $0.autoUpdate as Any }),
+        Read(name: "autoUpdateChannel", engine: { $0.autoUpdateChannel as Any }, typed: { $0.autoUpdateChannel as Any }),
+        Read(name: "autoSecureInput", engine: { $0.autoSecureInput as Any }, typed: { $0.autoSecureInput as Any }),
+        Read(name: "secureInputIndication", engine: { $0.secureInputIndication as Any }, typed: { $0.secureInputIndication as Any }),
+        Read(name: "macosAppleScript", engine: { $0.macosAppleScript as Any }, typed: { $0.macosAppleScript as Any }),
+        Read(name: "macosShortcuts", engine: { $0.macosShortcuts as Any }, typed: { $0.macosShortcuts as Any }),
+        Read(name: "macosHidden", engine: { $0.macosHidden as Any }, typed: { $0.macosHidden as Any }),
+        Read(name: "macosDockDropBehavior", engine: { $0.macosDockDropBehavior as Any }, typed: { $0.macosDockDropBehavior as Any }),
+        Read(name: "macosIcon", engine: { $0.macosIcon as Any }, typed: { $0.macosIcon as Any }),
+        Read(name: "macosCustomIcon", engine: { $0.macosCustomIcon as Any }, typed: { $0.macosCustomIcon as Any }),
+        Read(name: "macosIconFrame", engine: { $0.macosIconFrame as Any }, typed: { $0.macosIconFrame as Any }),
+        Read(name: "macosIconGhostColor", engine: { $0.macosIconGhostColor as Any }, typed: { $0.macosIconGhostColor as Any }),
+        Read(name: "macosIconScreenColor", engine: { $0.macosIconScreenColor as Any }, typed: { $0.macosIconScreenColor as Any }),
+        Read(name: "commandPaletteEntries", engine: { $0.commandPaletteEntries as Any }, typed: { $0.commandPaletteEntries as Any }),
+    ]
+
+    private func differences(_ text: String) throws -> [String] {
+        let path = NSTemporaryDirectory() + "typed-\(UUID().uuidString).yen"
+        try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+        defer { unlink(path) }
+        let engine = YEN.Config(at: path)
+        try #require(engine.loaded)
+        let typed = Typed(path)
+        return Self.reads.compactMap { read in
+            let expected = Self.words(read.engine(engine)), actual = Self.words(read.typed(typed))
+            return expected == actual ? nil : "\(read.name): engine \(expected), typed \(actual)"
+        }
+    }
+
+    @Test func theDefaultsAreTheEngineDefaults() throws {
+        #expect(try differences("") == [])
+    }
+
+    /// Each value of the settings differs from its default, so a getter of the wrong key shows.
+    private static let changed = """
+        abnormal-command-exit-runtime = 41
+        auto-update = check
+        auto-update-channel = tip
+        background = #102030
+        background-blur = 17
+        background-image-opacity = 0.35
+        background-opacity = 0.45
+        bell-audio-path = ?/tmp/bell.aiff
+        bell-audio-volume = 0.25
+        bell-features = audio,no-attention,border
+        command-palette-entry = clear
+        command-palette-entry = title:First,description:"One, two",action:goto_split:left
+        command-palette-entry = title:Second,action:new_tab
+        drag-handle = always
+        focus-follows-mouse = true
+        fullscreen = non-native-visible-menu
+        initial-window = false
+        macos-applescript = false
+        macos-auto-secure-input = false
+        macos-custom-icon = ~/Icons/one.icns
+        macos-dock-drop-behavior = new-window
+        macos-hidden = always
+        macos-icon = custom-style
+        macos-icon-frame = chrome
+        macos-icon-ghost-color = #405060
+        macos-icon-screen-color = #010203,#040506
+        macos-non-native-fullscreen = padded-notch
+        macos-secure-input-indication = false
+        macos-shortcuts = deny
+        macos-titlebar-proxy-icon = hidden
+        macos-titlebar-style = hidden
+        macos-window-buttons = hidden
+        macos-window-shadow = false
+        maximize = true
+        notify-on-command-finish = unfocused
+        notify-on-command-finish-action = no-bell,notify
+        notify-on-command-finish-after = 1m30s
+        progress-style = false
+        quick-terminal-animation-duration = 0.75
+        quick-terminal-autohide = false
+        quick-terminal-position = center
+        quick-terminal-screen = macos-menu-bar
+        quick-terminal-size = 35%,420px
+        quick-terminal-space-behavior = remain
+        quit-after-last-window-closed = true
+        resize-overlay = never
+        resize-overlay-duration = 1s250ms
+        resize-overlay-position = bottom-left
+        scrollbar = never
+        split-divider-color = #708090
+        split-preserve-zoom = navigation
+        title = A title
+        undo-timeout = 7s
+        unfocused-split-fill = #a0b0c0
+        unfocused-split-opacity = 0.55
+        window-close-tab-focus = left
+        window-decoration = none
+        window-new-tab-position = end
+        window-position-x = -30
+        window-position-y = 40
+        window-save-state = never
+        window-step-resize = true
+        window-theme = dark
+        window-title-font-family = Menlo
+        """
+
+    @Test func changedSettingsAreTheEngineValues() throws {
+        #expect(try differences(Self.changed) == [])
+        let engine = YEN.Config(at: nil), path = NSTemporaryDirectory() + "typed-all.yen"
+        try Data(Self.changed.utf8).write(to: URL(fileURLWithPath: path))
+        defer { unlink(path) }
+        let changed = YEN.Config(at: path)
+        let same = Self.reads.filter { Self.words($0.engine(engine)) == Self.words($0.engine(changed)) }
+        #expect(same.map(\.name) == [])
+    }
+
+    @Test(arguments: [
+        "background-blur = macos-glass-regular", "background-blur = macos-glass-clear", "background-blur = true",
+        "background = #f0f0f0", "background = #000000\nunfocused-split-fill =", "unfocused-split-opacity = 0",
+        "fullscreen = true", "fullscreen = non-native", "fullscreen = non-native-padded-notch",
+        "macos-non-native-fullscreen = true", "macos-non-native-fullscreen = visible-menu",
+        "bell-audio-path = relative.aiff", "bell-features = false", "bell-features = true", "title =",
+        "quick-terminal-size = 300px", "quick-terminal-screen = mouse", "macos-custom-icon =",
+        "undo-timeout = 100d", "command-palette-entry =", "window-theme = ghostty", "window-decoration = client",
+        "macos-titlebar-style =", "maximize", "auto-update = off", "window-position-x = 99999",
+    ])
+    func edgesAreTheEngineValues(_ line: String) throws {
+        #expect(try differences(line) == [])
+    }
+}
+#endif

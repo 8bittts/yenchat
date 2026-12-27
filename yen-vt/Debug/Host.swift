@@ -123,6 +123,7 @@ private final class Fixture: HostPaneDelegate {
         return true
     }
     func paneAsks(_ question: HostQuestion) { asked += 1 }
+    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) { ([], []) }
 
     var exited: Bool { events.contains { if case .childExited = $0 { true } else { false } } }
     var text: String { pane?.text(visibleOnly: false) ?? "" }

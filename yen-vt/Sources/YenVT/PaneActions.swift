@@ -20,10 +20,8 @@ extension Pane {
     /// Remove the scrollback and the rows above the cursor, or at a prompt the whole screen, which the shell then
     /// draws again (termio/Termio.zig clearScreen). False on the alternate screen.
     func clearScreen() throws -> Bool {
-        try core.perform { t in
-            var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
-            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen), "terminal_get(ACTIVE_SCREEN)")
-            guard screen == GHOSTTY_TERMINAL_SCREEN_PRIMARY else { return false }
+        try core.perform { _ in
+            guard try !core.onAlternateScreen() else { return false }
             // The library erases only through sequences, and those must not land inside a program's own.
             core.atGround { [weak self] in
                 guard let self else { return }
@@ -125,6 +123,11 @@ extension Pane {
         }
     }
 
+    /// A finished selection, or nil when `copy-on-select` is off.
+    func copyOnSelect() throws -> [ClipboardContent]? {
+        try core.perform { _ in input.settings.copyOnSelect == .none ? nil : try copySelection(.mixed) }
+    }
+
     /// A part of the screen with every written space, or nil when it is empty.
     func export(_ part: ScreenPart, as format: CopyFormat) throws -> String? {
         try core.perform { _ in
@@ -158,12 +161,7 @@ extension Pane {
 private extension TerminalCore {
     /// Counted from the oldest row.
     func screenRow(of ref: GhosttyGridRef) throws -> Int {
-        try perform { t in
-            var ref = ref, point = GhosttyPointCoordinate()
-            try vt(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_SCREEN, &point),
-                   "terminal_point_from_grid_ref")
-            return Int(point.y)
-        }
+        Int(try screenPoint(of: ref).y)
     }
 
     /// Text of a range with the colors written out. The library's formatter leaves the 256 colors as names
@@ -200,13 +198,6 @@ private extension TerminalCore {
                     + (fg.map { "color: #\(hex($0));" } ?? ""), at: end)
             }
             return text
-        }
-    }
-
-    private func color(_ data: GhosttyTerminalData) throws -> GhosttyColorRgb? {
-        try perform { t in
-            var color = GhosttyColorRgb()
-            return try vtValue(ghostty_terminal_get(t, data, &color), "terminal_get(\(data.rawValue))") ? color : nil
         }
     }
 
