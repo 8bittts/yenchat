@@ -45,4 +45,15 @@ struct TextParityTests {
         let font = try PhysicalFont(data: data, points: 13, scale: 2)
         #expect(font.width == 16 && font.height == 34 && font.baseline == 8)
     }
+
+    // face/coretext.zig:710 and Metrics.zig:190: a zero thickness means 15% of the 0.55 em ex height, rounded up.
+    @Test func zeroUnderlineThicknessUsesTheEstimate() throws {
+        let data = try fixture("post") { bytes, table in
+            bytes.replaceSubrange((table.lowerBound + 10)..<(table.lowerBound + 12), with: [0, 0])
+        }
+        for (scale, rows) in [(1, 15..<17), (2, 30..<33)] {
+            let font = try PhysicalFont(data: data, points: 13, scale: scale)
+            #expect(font.underline == rows)
+        }
+    }
 }
