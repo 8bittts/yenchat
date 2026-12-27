@@ -6,7 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { canonicalJson } from "../../lib/rebuild-data";
-import { APP_PATH, RUN_DIR } from "./guest-run";
+import { APP_PATH, REPORTS, RUN_DIR } from "./guest-run";
 
 export const CONFIG_KIND = "guest-config";
 const DIR = `${RUN_DIR}/config`;
@@ -476,10 +476,10 @@ test ! -e "${SAVED}" || /bin/rm -R "${SAVED}"
 defaults delete com.yenchat.yen > /dev/null 2>&1 || true
 ${prefs.join("\n")}
 ${f ? `${place(f, SUPPORT)}\nmtime=$(stat -f %Fm "${live}")` : ""}
-count() { find "$HOME/.local/state/yen/crash" "$HOME/Library/Logs/DiagnosticReports" -type f 2> /dev/null | wc -l | tr -d ' '; }
+${REPORTS}
 installers() { pgrep -f '${INSTALLER}' | wc -l | tr -d ' '; }
 panes() { pgrep -x login | wc -l | tr -d ' '; }
-crash_before=$(count); inst_before=$(installers); panes_before=$(panes)
+own=$(reports "$OWN_REPORTS"); system=$(reports "$SYSTEM_REPORTS"); crash_before=$((own + system)); inst_before=$(installers); panes_before=$(panes)
 sleep 1
 open -a "${APP_PATH}"
 pid=""; i=0
@@ -501,7 +501,8 @@ echo "alive_seconds=$alive"
 echo "alive_at_end=$at_end"
 echo "ended_by=$ended"
 echo "panes=$panes_open"
-echo "crash_new=$(( $(count) - crash_before ))"
+own=$(reports "$OWN_REPORTS"); system=$(reports "$SYSTEM_REPORTS")
+echo "crash_new=$((own + system - crash_before))"
 echo "installer_new=$(( $(installers) - inst_before ))"
 ${compare}
 echo "marker=cf-launch-${launch}"

@@ -61,7 +61,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         --days)
             shift
-            if [ "$#" -eq 0 ] || ! echo "$1" | grep -Eq '^[0-9]+$' || [ "$1" -le 0 ]; then
+            if [ "$#" -eq 0 ] || ! grep -Eq '^[0-9]+$' <<< "$1" || [ "$1" -le 0 ]; then
                 echo "ERROR: --days requires a positive integer"
                 exit 2
             fi
@@ -199,9 +199,9 @@ while IFS= read -r report; do
     [ -n "$report" ] || continue
     IPS_SCANNED=$((IPS_SCANNED + 1))
     base="$(basename "$report")"
-    if echo "$base" | grep -Eq '^(yen|YEN)-[0-9]{4}-[0-9]{2}-[0-9]{2}.*\.ips$'; then
+    if grep -Eq '^(yen|YEN)-[0-9]{4}-[0-9]{2}-[0-9]{2}.*\.ips$' <<< "$base"; then
         record_report "$report"
-    elif echo "$base" | grep -Eq '^zmx.*\.ips$'; then
+    elif grep -Eq '^zmx.*\.ips$' <<< "$base"; then
         require_readable "$report"
         if is_shipped_zmx_report "$report"; then
             record_report "$report"
