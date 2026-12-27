@@ -65,7 +65,7 @@ final class BackgroundImage: @unchecked Sendable {
               let format = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32, colorSpace: space,
                                                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue)) else { return nil }
         let plain = image.colorSpace?.model == .rgb ? image.copy(colorSpace: space) ?? image : image
-        var pixels = try vImage_Buffer(cgImage: plain, format: format)
+        let pixels = try vImage_Buffer(cgImage: plain, format: format)
         defer { pixels.free() }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: image.width,
                                                                   height: image.height, mipmapped: false)
