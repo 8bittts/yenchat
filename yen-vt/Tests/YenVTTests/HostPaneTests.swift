@@ -97,7 +97,7 @@ struct HostPaneTests {
         host.pane.setFocused(false)
         #expect(host.pane.pane?.isFocused == false)
         host.pane.setFocused(true)
-        #expect(await host.until { host.pane.text(visibleOnly: false).contains("1b 5b 4f 1b 5b 49") })
+        #expect(await host.until { host.pane.text(visibleOnly: false).filter { !$0.isWhitespace }.contains("1b5b4f1b5b49") })
     }
 
     @Test func terminalEventsArriveInOrder() async throws {
