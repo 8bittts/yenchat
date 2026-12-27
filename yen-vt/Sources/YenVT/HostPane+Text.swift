@@ -14,7 +14,20 @@ extension HostPane {
     /// The word under the pointer, for Quick Look.
     public var wordAtPointer: (text: String, origin: CGPoint)? { nil }
 
-    func word(at point: CGPoint) -> (text: String, origin: CGPoint)? { nil }
+    /// The word at a view point, clamped to the grid (src/apprt/embedded.zig yen_surface_quicklook_word).
+    func word(at point: CGPoint) -> (text: String, origin: CGPoint)? {
+        guard let view = content?.projection, let pixels = try? view.selectionPoint(point) else { return nil }
+        func cell(_ pixel: CGFloat, size: UInt32, count: UInt16) -> UInt16 {
+            UInt16(min(max(0, pixel) / CGFloat(size), CGFloat(count - 1)))
+        }
+        let x = cell(pixels.x, size: view.grid.cellWidth, count: view.grid.cols)
+        let y = cell(pixels.y, size: view.grid.cellHeight, count: view.grid.rows)
+        return read { core in
+            guard let range = try core.word(at: core.gridRef(x: x, y: UInt32(y))) else { return nil }
+            let word = try describe(range, in: core)
+            return word.text.isEmpty ? nil : (word.text, word.origin)
+        }
+    }
 
     /// The regular face at its size in points.
     public var textFont: CTFont? { content?.physical?.font.font }
@@ -68,6 +81,16 @@ extension TerminalCore {
             var range = GhosttySelection()
             return try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &range),
                                "terminal_get(SELECTION)") ? range : nil
+        }
+    }
+
+    fileprivate func word(at cell: GhosttyGridRef) throws -> GhosttySelection? {
+        try perform { t in
+            var options = GhosttyTerminalSelectWordOptions()
+            options.size = MemoryLayout<GhosttyTerminalSelectWordOptions>.size
+            options.ref = cell
+            var range = GhosttySelection()
+            return try vtValue(ghostty_terminal_select_word(t, &options, &range), "terminal_select_word") ? range : nil
         }
     }
 
