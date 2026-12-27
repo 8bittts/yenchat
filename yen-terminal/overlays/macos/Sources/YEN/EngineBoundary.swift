@@ -24,7 +24,12 @@ extension YEN {
         /// Start the pane that a view shows. Nil when it could not start.
         @MainActor func open(_ config: SurfaceConfiguration, in view: SurfaceView) -> (any Surface)? {
             #if DEBUG && YEN_VT_DEBUG
-            if DirectSurface.isEnabled { return try? DirectSurface(config, in: view) }
+            if DirectSurface.isEnabled {
+                do { return try DirectSurface(config, in: view) } catch {
+                    logger.error("A direct pane could not be made: \(error, privacy: .public)")
+                    return nil
+                }
+            }
             #endif
             return config.withCValue(view: view) { yen_surface_new(app, &$0) }.map(EngineSurface.init(cSurface:))
         }

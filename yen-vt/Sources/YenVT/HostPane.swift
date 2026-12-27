@@ -23,8 +23,11 @@ public final class HostPane {
     private var session: PaneLifetime?
     private let closed: @MainActor (Bool) -> Void
     private var size: CGSize?
-    private var scale: Int
+    private(set) var scale: Int
     private var focused = true
+    var commandStarted: ContinuousClock.Instant?
+    var passwordPrompt = false
+    private var passwordWatch: Task<Void, Never>?
     private var ended = false
     private var deadline: Task<Void, Never>?
 
@@ -113,6 +116,20 @@ public final class HostPane {
         if focused { attempt { _ = try pane.focus(true) } }
         if let input = launch.initialInput { pane.write(Array(input.utf8)) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
+        watchPasswordPrompt()
+    }
+
+    /// No event tells that a program stopped the echo, so the engine also asks every 200 ms while the pane
+    /// has focus (src/termio/Exec.zig termiosTimer).
+    private func watchPasswordPrompt() {
+        passwordWatch?.cancel()
+        guard focused, pane != nil, !ended else { return }
+        passwordWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.checkPasswordPrompt()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
     }
 
     private func end() {
@@ -126,6 +143,7 @@ public final class HostPane {
         guard !ended else { return }
         guard let session else { return end() }
         ended = true
+        passwordWatch?.cancel()
         content?.removeFromSuperview()
         content = nil
         session.requestClose()
@@ -160,6 +178,7 @@ public final class HostPane {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
         attempt { _ = try pane.focus(focused) }
+        watchPasswordPrompt()
     }
 
     public func setScheme(_ scheme: ColorScheme) {

@@ -17,6 +17,7 @@ public struct HostSettings: Sendable {
         var scrollback = ScrollbackLimits.reference
         var cursorBlink: Bool?
         var waitAfterCommand = false
+        var windowResizeAllowed = false
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())

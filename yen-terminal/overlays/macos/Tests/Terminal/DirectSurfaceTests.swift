@@ -150,6 +150,38 @@ struct DirectSurfaceTests {
         #expect(closes.first?["process_alive"] is Bool)
     }
 
+    /// The engine asks every surface it knows, in a window or not (src/App.zig needsConfirmQuit).
+    @Test func quitAsksForARunningCommand() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let pane = try Pane("/bin/sleep 60")
+        #expect(await pane.until { pane.surface?.foregroundPID != nil })
+        #expect(app.needsConfirmQuit)
+        pane.surface?.host.close()
+        #expect(await pane.until { !app.needsConfirmQuit })
+    }
+
+    /// src/apprt/surface.zig shouldInheritWorkingDirectory
+    @Test(arguments: [
+        ("window", YEN_SURFACE_CONTEXT_WINDOW), ("tab", YEN_SURFACE_CONTEXT_TAB), ("split", YEN_SURFACE_CONTEXT_SPLIT),
+    ])
+    func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: yen_surface_context_e) throws {
+        let config = try #require((NSApp.delegate as? AppDelegate)?.yen.config)
+        let loaded = try #require(config.config), before = try #require(yen_config_clone(loaded))
+        let pane = try Pane("/bin/sleep 60")
+        pane.view.pwd = "/tmp"
+        #expect(pane.surface?.inherited(context).workingDirectory == "/tmp")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).yen")
+        try Data("\(name)-inherit-working-directory = false\n".utf8).write(to: file)
+        config.clone(config: try #require(YEN.Config.loadConfig(at: file.path, finalize: true)))
+        defer {
+            config.clone(config: before)
+            try? FileManager.default.removeItem(at: file)
+        }
+        for other in [YEN_SURFACE_CONTEXT_WINDOW, YEN_SURFACE_CONTEXT_TAB, YEN_SURFACE_CONTEXT_SPLIT] {
+            #expect(pane.surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
+        }
+    }
+
     @Test func aQuestionWaitsOnTheViewForItsAnswer() async throws {
         let pane = try Pane(#"/bin/sh -c 'printf READY; head -n 2; sleep 60'"#)
         #expect(await pane.shows("READY"))
