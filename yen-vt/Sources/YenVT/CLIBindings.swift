@@ -1,3 +1,5 @@
+import GhosttyVt
+
 /// The key bindings as the engine lists them: in the order of its map, which moves the last entry into the place
 /// of a removed one.
 struct CLIBindings: Sendable {
@@ -66,6 +68,16 @@ struct CLIBindings: Sendable {
             }
         }
 
+        var rows: [Row] {
+            entries.flatMap { entry -> [Row] in
+                let step = Step(entry.trigger, name: entry.name)
+                switch entry.node {
+                case .leader(let map): return map.rows.map { Row(chord: [step] + $0.chord, actions: $0.actions) }
+                case .leaf(let leaf): return [Row(chord: [step], actions: leaf.actions.map(Shown.text))]
+                }
+            }
+        }
+
         func lines(_ prefix: String, flags: Bool) -> [String] {
             entries.flatMap { entry -> [String] in
                 switch entry.node {
@@ -110,6 +122,47 @@ struct CLIBindings: Sendable {
     /// The lines of each key in the root.
     var groups: [[String]] { root.entries.map { Map(entries: [$0]).lines("", flags: false) } }
     var tableLines: [String] { tables.flatMap { $0.map.lines($0.name, flags: false) } }
+
+    /// One line of the list on a terminal.
+    struct Row: Sendable {
+        var table = ""
+        var chord: [Step]
+        let actions: [String]
+    }
+
+    struct Step: Sendable {
+        let mods: UInt16
+        let key: String
+        /// The place among the keys: a character by its number, and `catch_all` last.
+        let order: Int
+
+        init(_ trigger: BindingTrigger, name: String) {
+            mods = trigger.mods
+            key = ["super+", "ctrl+", "alt+", "shift+"].reduce(Shown.text(name)) { rest, held in
+                rest.hasPrefix(held) ? String(rest.dropFirst(held.count)) : rest
+            }
+            order = trigger.physicalKey.map(Int.init)
+                ?? (key == "catch_all" ? .max : Int(key.unicodeScalars.first?.value ?? 0))
+        }
+    }
+
+    /// The root before the tables, and then the longest chord and the most modifiers first.
+    var rows: [Row] {
+        let all = root.rows + tables.flatMap { table in
+            table.map.rows.map { Row(table: Shown.text(String(table.name.dropLast())), chord: $0.chord, actions: $0.actions) }
+        }
+        let held = GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_CTRL | GHOSTTY_MODS_ALT | GHOSTTY_MODS_SUPER
+        let places = all.enumerated().map { index, row in
+            let count = row.chord.reduce(0) { $0 + ($1.mods & UInt16(held)).nonzeroBitCount }
+            return [-row.chord.count, -count] + row.chord.map { -Int($0.mods) } + row.chord.map(\.order) + [index]
+        }
+        return all.indices.sorted { left, right in
+            guard all[left].table == all[right].table else {
+                return all[left].table.utf8.lexicographicallyPrecedes(all[right].table.utf8)
+            }
+            return places[left].lexicographicallyPrecedes(places[right])
+        }.map { all[$0] }
+    }
 
     /// Equal for the same bindings in another order. The engine compares the flags, which it does not print.
     var identity: [String] {

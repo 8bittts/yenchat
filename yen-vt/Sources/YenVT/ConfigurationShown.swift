@@ -7,6 +7,13 @@ enum Shown {
         String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))
     }
 
+    /// The bytes of a text in which each character is one byte.
+    static func bytes(_ latin: String) -> [UInt8] {
+        latin.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
+    }
+
+    static func text(_ latin: String) -> String { String(decoding: bytes(latin), as: UTF8.self) }
+
     static func located(_ diagnostic: Values.Diagnostic) -> Located {
         let key = diagnostic.key.isEmpty ? " " : latin(diagnostic.key) + ": "
         return Located(source: diagnostic.origin?.source ?? "", line: diagnostic.origin?.line ?? 0,

@@ -65,7 +65,9 @@ struct CLIAnswersTests {
             lines = lines.prefix(8) + lines.suffix(8)
         }
         let drawn = try Self.drawn(lines.joined(separator: "\r\n"), columns)
-        #expect(try drawn == Self.drawn(sample.out, columns))
+        let expected = try Self.drawn(sample.out, columns)
+        #expect(drawn.count == expected.count)
+        for (line, engine) in zip(drawn, expected) { #expect(line == engine) }
     }
 
     /// The text and styles on the screen, in one spelling for both programs.
@@ -83,8 +85,11 @@ struct CLIAnswersTests {
             var bytes: UnsafeMutablePointer<UInt8>?, count = 0
             try vt(ghostty_formatter_format_alloc(formatter, nil, &bytes, &count), "formatter_format_alloc")
             defer { ghostty_free(nil, bytes, count) }
-            return String(decoding: UnsafeBufferPointer(start: bytes, count: count), as: UTF8.self)
-                .components(separatedBy: "\n")
+            let html = String(decoding: UnsafeBufferPointer(start: bytes, count: count), as: UTF8.self)
+            let page = html.components(separatedBy: #"<div style="font-family: monospace; white-space: pre;">"#)
+            let text = try #require(page.dropFirst().first?.dropLast("</div>".count))
+            // The engine fills the rest of a line with plain spaces, which look like empty cells.
+            return text.components(separatedBy: "\n").map { $0.replacing(/\ +$/, with: "") }
         }
     }
 

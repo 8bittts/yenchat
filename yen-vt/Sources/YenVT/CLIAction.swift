@@ -197,13 +197,18 @@ extension CLIAction {
     private static func listColors(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
-        try arguments.parse(["plain": .flag { _ in }])
+        var plain = false
+        try arguments.parse(["plain": .flag { plain = $0 }])
         guard let entries = ghostty_color_x11_names() else { return 1 }
         let colors = (0..<ghostty_color_x11_name_count()).compactMap { index -> (name: String, color: RGBColor)? in
             let entry = entries[index]
             guard let name = entry.name else { return nil }
             return (String(cString: name), RGBColor(red: entry.color.r, green: entry.color.g, blue: entry.color.b))
         }.sorted { ($0.name.lowercased(), $0.name) < ($1.name.lowercased(), $1.name) }
+        if !plain, let columns = system.columns {
+            system.list(colors, columns: columns)
+            return 0
+        }
         system.output(colors.map { "\($0.name) = \(Shown.color($0.color))\n" }.joined())
         return 0
     }

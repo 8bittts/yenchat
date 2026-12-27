@@ -10,23 +10,27 @@ extension CLIAction {
             "docs": .flag { docs = $0 }, "no-pager": .flag { noPager = $0 }
         ])
         let settings = defaults ? CLISettings.defaults : CLISettings(CLIConfiguration(system))
-        system.page(Self.bytes(settings.text(changedOnly: changedOnly && !defaults, docs: docs)), paging: !noPager)
+        system.page(Shown.bytes(settings.text(changedOnly: changedOnly && !defaults, docs: docs)), paging: !noPager)
         return 0
     }
 
     static func listKeybinds(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
-        var defaults = false, docs = false
+        var defaults = false, docs = false, plain = false
         try arguments.parse([
-            "default": .flag { defaults = $0 }, "docs": .flag { docs = $0 }, "plain": .flag { _ in }
+            "default": .flag { defaults = $0 }, "docs": .flag { docs = $0 }, "plain": .flag { plain = $0 }
         ])
         let file = defaults ? ConfigurationFile() : CLIConfiguration(system).theme.file
         let bindings = CLIBindings(ConfigurationBindings(file))
+        if !plain && system.isTerminal(system.output) {
+            system.list(bindings)
+            return 0
+        }
         let entry = { (line: String) in "keybind = \(line)\n" }
         let root = bindings.isEmpty ? entry("")
             : bindings.groups.map { (docs ? "\n" : "") + $0.map(entry).joined() }.joined()
-        system.write(Self.bytes(root + bindings.tableLines.map(entry).joined()))
+        system.write(Shown.bytes(root + bindings.tableLines.map(entry).joined()))
         return 0
     }
 
@@ -77,7 +81,7 @@ extension CLIAction {
 
     private static func report(_ configuration: CLIConfiguration, _ system: CLISystem) -> Int32 {
         let errors = configuration.errors
-        system.write(bytes(errors.map { $0 + "\n" }.joined()))
+        system.write(Shown.bytes(errors.map { $0 + "\n" }.joined()))
         return errors.isEmpty ? 0 : 1
     }
 
@@ -123,10 +127,5 @@ extension CLIAction {
                 """)
             return 1
         }
-    }
-
-    /// The bytes of a text in which each character is one byte.
-    private static func bytes(_ text: String) -> [UInt8] {
-        text.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
     }
 }

@@ -273,7 +273,7 @@ const quick = [
 const chords = [
 	"clear",
 	...["ctrl+a>b=new_tab", "ctrl+a>shift+c=close_tab", "ctrl+a>é>x=quit"],
-	...["cmd+alt+shift+ctrl+f1=new_split:left", "cmd+k=text:hi, there:x"],
+	...["cmd+alt+shift+ctrl+f1=new_split:left", "cmd+k=text:hi, \x1b[41mé:x"],
 	...["chain=increase_font_size:2", "ctrl+world=ignore", "catch_all=ignore"],
 	...["ctrl+digit_1=goto_tab:1", "ctrl+1=goto_tab:2", "shift+z=quit"],
 	...["alt+z=quit", "ctrl+z=quit", "ctrl+あ=reload_config", "b=new_window"],
