@@ -44,6 +44,8 @@ public struct PaneConfiguration: Sendable {
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
     public var label: String
+    /// A pane that sends clipboard requests to its host reports write access with feature 52.
+    var clipboardWritable = true
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
                 scrollback: ScrollbackLimits = .reference, identity: Identity, optionAsAlt: OptionAsAlt = .none,
@@ -113,6 +115,8 @@ public final class Pane: @unchecked Sendable {
     private let sink: EventSink
     var imagePixelCopies: Int { renderer.imagePixelCopies }
     let display = PaneDisplay()
+    let blink = CursorBlink()
+    let find: LiveSearch
     private let finalScreen = Atomic<Bool>(false)
     private let ended = DispatchSemaphore(value: 0)
     private let exited = DispatchSemaphore(value: 0)
@@ -124,7 +128,7 @@ public final class Pane: @unchecked Sendable {
                       testSwitches: PaneTestSwitches())
     }
 
-    init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(), sink: EventSink,
+    init(configuration c: PaneConfiguration, clipboard: PaneClipboard? = DenyingClipboard(), sink: EventSink,
          drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches) throws {
         guard !c.identity.terminfoName.isEmpty, !c.identity.terminfoName.utf8.contains(0) else {
             throw VTError.host("The terminal name cannot be empty or contain a null byte")
@@ -150,6 +154,8 @@ public final class Pane: @unchecked Sendable {
         try core.applyImageStorageLimit(c.imageStorageLimit)
         renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
                                       endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
+        find = LiveSearch(core: core, redraw: display.request)
+        renderer.search = find
         input = try InputEncoder(core: core, optionAsAlt: c.optionAsAlt)
         input.reapplyOptionAsAlt = testSwitches.reapplyOptionAsAlt
         // The pty does not exist yet, so the write callback reaches it through
@@ -157,9 +163,11 @@ public final class Pane: @unchecked Sendable {
         let writer = PTYWriterBox()
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
+        effects.clipboardWritable = c.clipboardWritable
         effects.renderer = renderer
         effects.prompts = core.prompts
         core.selectionChanged = { sink.send(.selectionChanged) }
+        core.written = { [effects] in effects.settle() }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
@@ -172,8 +180,9 @@ public final class Pane: @unchecked Sendable {
         let exitedSignal = exited
         process = try PTYProcess(
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
-            onOutput: { [display] bytes in
+            onOutput: { [display, blink] bytes in
                 core.write(bytes)
+                blink.restart()
                 display.request()
             },
             onEnd: {
@@ -185,6 +194,7 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        renderer.newRows = { [weak self] in try self?.followNewRows() }
         renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
         process.startReading()
     }
@@ -287,9 +297,24 @@ public final class Pane: @unchecked Sendable {
         guard !text.isEmpty else { return .pasted }
         return try core.perform { _ in
             // The library writes a paste itself, past `write`.
-            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: allowUnsafe)
+            let trusted = allowUnsafe || !input.settings.protectsPaste
+            if !trusted, !input.settings.trustsBracketedPaste, try mode(2004), !Self.isSafe(text) { return .needsConfirmation }
+            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: trusted)
             if outcome == .pasted { try followOutput() }
             return outcome
+        }
+    }
+
+    private static func isSafe(_ text: String) -> Bool {
+        Array(text.utf8).withUnsafeBytes { ghostty_paste_is_safe($0.bindMemory(to: CChar.self).baseAddress, $0.count) }
+    }
+
+    /// Whether the program wants the types of a clipboard instead of its text (mode 5522).
+    func takesPasteEvents() throws -> Bool { try mode(5522) }
+
+    func pasteEvent(_ types: [String], from location: GhosttyClipboardLocation) throws {
+        try core.perform { _ in
+            if !readOnly { try input.pasteEvent(types, from: location) }
         }
     }
 
@@ -306,6 +331,20 @@ public final class Pane: @unchecked Sendable {
         guard try core.selection() != nil else { return }
         try core.setSelection(nil)
         display.request()
+    }
+
+    /// Whether the program turned the keyboard off (KAM) and may.
+    func keyboardLocked() throws -> Bool {
+        try core.perform { _ in try input.settings.allowsKeyboardLock && mode(2, ansi: true) }
+    }
+
+    /// Show the last row when it is not the one of the last frame (renderer/generic.zig updateFrame).
+    private func followNewRows() throws {
+        guard input.settings.scrollsToBottomOnOutput else { return }
+        let last = try core.gridRef(x: 0, y: UInt32(core.geometry.rows) - 1, tag: GHOSTTY_POINT_TAG_ACTIVE)
+        guard last.node != lastRow?.node || last.y != lastRow?.y else { return }
+        lastRow = last
+        try core.scrollViewport(GhosttyTerminalScrollViewport(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM, value: .init()))
     }
 
     /// Show the newest rows again after input.
@@ -332,6 +371,7 @@ public final class Pane: @unchecked Sendable {
             _focused = gained
             if !gained { for release in heldKey.releases() { try send(key: release) } }
         }
+        if gained { blink.restart() }
         display.request()
         let bytes = try input.encodeFocus(gained)
         process.write(bytes)
@@ -341,7 +381,7 @@ public final class Pane: @unchecked Sendable {
     /// The system double-click interval, which the view passes in.
     public var repeatClickInterval: TimeInterval {
         get { core.perform { _ in TimeInterval(input.settings.clickIntervalNs) / 1_000_000_000 } }
-        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
+        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(saturating: newValue * 1_000_000_000) } }
     }
 
     public var optionAsAlt: OptionAsAlt {
@@ -459,6 +499,11 @@ public final class Pane: @unchecked Sendable {
         }
     }
 
+    var clipboardWritable: Bool {
+        get { core.perform { _ in effects.clipboardWritable } }
+        set { core.perform { _ in effects.clipboardWritable = newValue } }
+    }
+
     public func effectCounts() -> [String: Int] {
         core.perform { _ in effects.effectsSeen }
     }
@@ -497,32 +542,25 @@ public final class Pane: @unchecked Sendable {
         if !frame.held, let error = switches.liveCaptureError?() { throw error }
         core.perform { _ in
             frame.focused = _focused
-            frame.cursorBlinkOn = _cursorBlinkOn
+            frame.preedit = markedText
         }
+        let phase = blink.phase()
+        frame.cursorBlinkOn = phase.on
+        if frame.cursorBlinks { frame.changes = phase.until }
         return frame
     }
 
     // Owned by the terminal queue.
-    private var _cursorBlinkOn = true
     private var _focused = true
     private(set) var markedText: String?
     private var heldKey = HeldKey()
     var pointer = PanePointer()
+    private var lastRow: GhosttyGridRef?
     private var _readOnly = false
 
     var readOnly: Bool {
         get { core.perform { _ in _readOnly } }
         set { core.perform { _ in _readOnly = newValue } }
-    }
-
-    /// The host's cursor blink phase, flipped on its blink timer; a blinking
-    /// cursor style is drawn only while it is on.
-    public var cursorBlinkOn: Bool {
-        get { core.perform { _ in _cursorBlinkOn } }
-        set {
-            core.perform { _ in _cursorBlinkOn = newValue }
-            display.request()
-        }
     }
 
     /// Whether the pane has focus, as the host last reported through focus(_:).

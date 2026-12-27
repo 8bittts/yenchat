@@ -19,6 +19,9 @@ public struct HostSettings: Sendable {
         var waitAfterCommand = false
         var windowResizeAllowed = false
         var notifications = true
+        /// What a program may do with the clipboard (src/config/Config.zig clipboard-read, clipboard-write).
+        var clipboardRead = ClipboardAccess.ask
+        var clipboardWrite = ClipboardAccess.allow
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
@@ -111,6 +114,8 @@ private extension HostSettings.Resolved {
         abnormalExit = .milliseconds(values.abnormalCommandExitRuntime)
         windowResizeAllowed = values.vtWindowResizeAllowed
         notifications = values.desktopNotifications
+        clipboardRead = values.clipboardRead
+        clipboardWrite = values.clipboardWrite
         bindings = ConfigurationBindings(file)
         input = InputSettings(values)
         self.values = values
@@ -121,6 +126,9 @@ private extension InputSettings {
     init(_ values: ConfigurationValues) {
         self.init(clearsSelectionOnTyping: values.selectionClearOnTyping,
                   scrollsToBottomOnKeystroke: values.scrollToBottom.contains(.keystroke),
+                  protectsPaste: values.clipboardPasteProtection, trustsBracketedPaste: values.clipboardPasteBracketedSafe,
+                  scrollsToBottomOnOutput: values.scrollToBottom.contains(.output), allowsKeyboardLock: values.vtKamAllowed,
+                  copiedCodepoints: values.clipboardCodepointMap.items.map(CopiedCodepoints.init),
                   clickIntervalNs: UInt64(values.clickRepeatInterval) * 1_000_000,
                   wordBoundaries: values.selectionWordChars.scalars, reportsMouse: values.mouseReporting,
                   shiftCapture: ShiftCapture(values.mouseShiftCapture),
@@ -132,6 +140,16 @@ private extension InputSettings {
                   hidesPointerWhileTyping: values.mouseHideWhileTyping, movesCursorOnClick: values.cursorClickToMove,
                   matchesURLs: values.linkUrl, followsHyperlinks: values.linkOsc8,
                   linkPreviews: LinkPreviews(values.linkPreviews))
+    }
+}
+
+private extension InputSettings.CopiedCodepoints {
+    init(_ entry: ConfigurationValues.ClipboardCodepoints.Entry) {
+        let text = switch entry.replacement {
+        case .codepoint(let scalar): Unicode.Scalar(scalar).map { String($0) } ?? ""
+        case .text(let text): String(decoding: text.bytes, as: UTF8.self)
+        }
+        self.init(range: entry.range, text: text)
     }
 }
 

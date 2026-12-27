@@ -64,6 +64,8 @@ final class TerminalCore: @unchecked Sendable {
     private var writing = false
     /// Runs on `queue` after the host changed the selection.
     var selectionChanged: (() -> Void)?
+    /// Runs on `queue` after each write, when no callback of that write can follow.
+    var written: (() -> Void)?
     let prompts = PromptClicks()
     /// Work that waits until the program's present sequence is complete; owned by `queue`.
     private var groundWork: [() -> Void] = []
@@ -127,6 +129,7 @@ final class TerminalCore: @unchecked Sendable {
             writing = true
             ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
             writing = false
+            written?()
             prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)
             if !groundWork.isEmpty { runGroundWork() }
         }
@@ -250,6 +253,14 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// Nil when the terminal has no such color.
+    func color(_ data: GhosttyTerminalData) throws -> GhosttyColorRgb? {
+        try perform { t in
+            var color = GhosttyColorRgb()
+            return try vtValue(ghostty_terminal_get(t, data, &color), "terminal_get(\(data.rawValue))") ? color : nil
+        }
+    }
+
     /// The W3C cursor name the program selected with OSC 22.
     func pointerShape() throws -> String {
         try perform { t in
@@ -280,7 +291,7 @@ final class TerminalCore: @unchecked Sendable {
     /// (guide-selection: Copying it out). The formatter borrows the terminal,
     /// so it lives and dies inside this queue call.
     func text(selection: GhosttySelection? = nil, unwrap: Bool = false, trim: Bool = true,
-              emit: GhosttyFormatterFormat = GHOSTTY_FORMATTER_FORMAT_PLAIN) throws -> String {
+              emit: GhosttyFormatterFormat = GHOSTTY_FORMATTER_FORMAT_PLAIN, extras: GhosttyFormatterExtras = 0) throws -> String {
         try perform { t in
             var formatter: GhosttyFormatter?
             try vt(ghostty_formatter_terminal_new(nil, &formatter, t), "formatter_terminal_new")
@@ -289,7 +300,7 @@ final class TerminalCore: @unchecked Sendable {
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EMIT, &emit), "formatter_set(EMIT)")
             var trim = trim
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &trim), "formatter_set(TRIM)")
-            var extras: GhosttyFormatterExtras = 0
+            var extras = extras
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EXTRAS, &extras), "formatter_set(EXTRAS)")
             var unwrapValue = unwrap
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrapValue),

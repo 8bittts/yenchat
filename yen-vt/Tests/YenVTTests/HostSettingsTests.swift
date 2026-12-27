@@ -128,7 +128,14 @@ struct HostSettingsTests {
             selection-word-chars = ;,
             clipboard-trim-trailing-spaces = false
             copy-on-select = clipboard
-            scroll-to-bottom = no-keystroke
+            scroll-to-bottom = no-keystroke,output
+            vt-kam-allowed = true
+            clipboard-codepoint-map = U+2500-U+2502=U+002D
+            clipboard-codepoint-map = U+2503=pipe
+            clipboard-paste-protection = false
+            clipboard-paste-bracketed-safe = false
+            clipboard-read = deny
+            clipboard-write = ask
             click-repeat-interval = 250
             mouse-reporting = false
             mouse-shift-capture = true
@@ -151,6 +158,11 @@ struct HostSettingsTests {
         expected.trimsCopiedSpaces = false
         expected.copyOnSelect = .clipboard
         expected.scrollsToBottomOnKeystroke = false
+        expected.scrollsToBottomOnOutput = true
+        expected.allowsKeyboardLock = true
+        expected.copiedCodepoints = [.init(range: 0x2500...0x2502, text: "-"), .init(range: 0x2503...0x2503, text: "pipe")]
+        expected.protectsPaste = false
+        expected.trustsBracketedPaste = false
         expected.clickIntervalNs = 250_000_000
         expected.reportsMouse = false
         // Surface.zig mouseShiftCapture: a program can still refuse `true` and ask for `false`.
@@ -166,6 +178,7 @@ struct HostSettingsTests {
         expected.linkPreviews = .hyperlinks
         #expect(settings.input == expected)
         #expect(!settings.notifications && settings.windowResizeAllowed)
+        #expect(settings.clipboardRead == .deny && settings.clipboardWrite == .ask)
     }
 
     @Test func unsetPointerSettingsAreTheEngineDefaults() throws {
@@ -335,7 +348,7 @@ struct HostSettingsTests {
             images: [], dirty: "full", rowsRebuilt: 1, rowsReused: 0, held: false)
         let font = try PhysicalFont(data: HostFixture.settings().dark.face.data, points: 13, scale: 1).font
         func selected(_ cell: CellModel) -> [RGB] {
-            let colors = cell.colors(in: frame, selected: true)
+            let colors = cell.colors(in: frame, mark: .selection)
             return [colors.foreground, colors.background]
         }
         func cursor() -> CursorPaint? { CursorPaint(frame, scale: 1, font: font) }

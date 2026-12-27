@@ -185,7 +185,9 @@ A pane reports to the app through `HostPaneDelegate`: events that need no answer
 An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
 [`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
 The engine adapter copies text and selection metadata before it releases each engine buffer.
-Inspector access and synchronous clipboard callbacks still depend on the current engine.
+A program's clipboard request reaches the app as an event: the pane refuses it inside the library's callback, keeps that refusal unsent, and answers the program when the app or the person decides.
+Other replies can therefore reach the program before the clipboard's, and a question cannot offer to remember its answer.
+Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 The direct pane still relies on menu shortcuts until the host connects key lookup to action dispatch.
@@ -281,11 +283,10 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 
 | Gap | Effect on YEN |
 |-----|---------------|
-| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The question holds that pane's stream, so only the reading thread may wait and the last frame stays on screen |
+| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The pane answers later in its own write, so nothing waits, but a session grant for OSC 5522 is not available |
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
-| No value tells which mouse tracking mode was set last | A program that sets 2 modes and resets only the newer one still gets mouse reports |
 | No value tells what a shell wants from a click at its prompt | YEN reads the option from the prompt mark in the output |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
 
@@ -568,6 +569,7 @@ Once the queue is half full the pane opens one child-side descriptor of its own,
 It closes that descriptor when nothing is left to read, because the output cannot end before then.
 Darwin also keeps an exiting child from being reaped until its terminal drains.
 A full queue therefore checks every 50 ms for an exiting child and reads its tail, so the exit is reported while the parser still stalls.
+As in the engine, a reader that itself does not run in those 0.6 seconds can lose at most the last 1 KiB.
 The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift), [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) and [held terminal tests](../yen-vt/Tests/YenVTTests/HeldTerminalTests.swift) cover this.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.

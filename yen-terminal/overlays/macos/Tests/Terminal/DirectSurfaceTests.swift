@@ -233,6 +233,27 @@ struct DirectSurfaceTests {
         #expect(await pane.shows("got word"))
     }
 
+    /// Only the types a program names are loaded, and only a listing names the others.
+    @Test func aProgramReadsTheTypesItNames() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.declareTypes([.string, .png], owner: nil)
+        board.setString("word", forType: .string)
+        board.setData(Data([1, 2, 255]), forType: .png)
+        let read = YEN.DirectSurface.read(board, mimes: ["image/png", "text/html"], list: false)
+        #expect(read.contents == [.init(mime: "image/png", data: [1, 2, 255])])
+        #expect(read.available.isEmpty)
+        let listed = YEN.DirectSurface.read(board, mimes: [], list: true)
+        #expect(listed.contents.isEmpty)
+        #expect(Set(listed.available).isSuperset(of: ["text/plain", "image/png"]))
+    }
+
+    /// Names only: both hold what the person copied.
+    @Test func eachClipboardIsItsOwnPasteboard() {
+        #expect(HostClipboard.standard.board.name == .general)
+        #expect(HostClipboard.selection.board.name == NSPasteboard.yenSelection.name)
+    }
+
     /// src/App.zig performAllAction, and src/apprt/embedded.zig newSurfaceOptions for the size a new pane takes.
     @Test func workForEveryPaneReachesEachAndANewPaneTakesTheFontSize() async throws {
         let first = try Pane("/bin/sleep 60"), second = try Pane("/bin/sleep 60")

@@ -6,6 +6,7 @@ import GhosttyVt
 
 extension RGBColor {
     var ghostty: GhosttyColorRgb { GhosttyColorRgb(r: red, g: green, b: blue) }
+    init(_ color: GhosttyColorRgb) { self.init(red: color.r, green: color.g, blue: color.b) }
 }
 
 /// Only fixed terminal defaults answer OSC color queries. Cell-relative colors belong to the renderer.

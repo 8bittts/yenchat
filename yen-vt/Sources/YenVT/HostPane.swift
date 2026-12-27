@@ -6,6 +6,8 @@ public protocol HostPaneDelegate: AnyObject {
     func paneSent(_ event: HostEvent)
     func panePerform(_ action: HostAction) -> Bool
     func paneAsks(_ question: HostQuestion)
+    /// What a clipboard holds of these types, and the names of all its types when `list` is true.
+    func paneReads(_ clipboard: HostClipboard, mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String])
 }
 
 /// The only type of this module that the app drives. The app's view keeps focus, keys, input methods,
@@ -132,6 +134,7 @@ public final class HostPane {
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()
         content.onError = { [weak self] error in self?.delegate?.paneSent(.failed(String(describing: error))) }
+        content.onHealth = { [weak self] healthy in self?.delegate?.paneSent(.rendererHealthy(healthy)) }
         content.onCell = { [weak self] in self?.delegate?.paneSent(.cellSize(width: $0, height: $1)) }
         self.content = content
         view.frame.size = layout.size

@@ -97,10 +97,18 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         padding = CGSize(width: content.size.width - size.width, height: content.size.height - size.height)
     }
 
+    /// Insets cover whole pixels, or the layer would sit between two of them.
+    static func padding(_ insets: NSEdgeInsets, scale: Int) -> NSEdgeInsets {
+        func whole(_ inset: CGFloat) -> CGFloat { (inset * CGFloat(scale)).rounded(.down) / CGFloat(scale) }
+        return NSEdgeInsets(top: whole(insets.top), left: whole(insets.left),
+                            bottom: whole(insets.bottom), right: whole(insets.right))
+    }
+
     typealias Balance = ConfigurationValues.WindowPaddingBalance
 
-    static func fitting(bounds: CGRect, insets: NSEdgeInsets, balance: Balance = .false,
+    static func fitting(bounds: CGRect, insets given: NSEdgeInsets, balance: Balance = .false,
                         font: PhysicalFont) throws -> Self? {
+        let insets = padding(given, scale: font.displayScale)
         func usable(_ length: CGFloat, minus margin: CGFloat) -> CGFloat {
             let exact = length - margin
             let scale = CGFloat(font.displayScale)

@@ -31,15 +31,28 @@ final class RenderPipeline: @unchecked Sendable {
     private var snapshot: Snapshot
     private let imageCapture: ImageCapture
     var imagePixelCopies: Int { imageCapture.copyCount }
+    /// Set once, before the first capture. The pane owns it.
+    weak var search: LiveSearch?
+    private var highlights: [Int: [SearchHighlight]] = [:]
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
     private var expiredHolds = 0
     /// Columns of the link under the pointer in each row.
     var linkColumns: (() throws -> [Int: [Int]])?
+    /// Runs on the terminal queue before a frame reads the terminal.
+    var newRows: (() throws -> Void)?
     private var link: [Int: [Int]] = [:]
     private var linkRows: [LinkRow: UInt64] = [:]
     private var reported: [PaneEvent] = [.scrollbar(total: 0, offset: 0, visible: 0), .pointerShape("text")]
+
+    /// Nil follows the default. The app ignores palette changes, so the pane does not look for them.
+    private var programColors: [RGBColor?] = [nil, nil, nil]
+    private static let colors = [
+        (HostColorRole.foreground, GHOSTTY_TERMINAL_DATA_COLOR_FOREGROUND, GHOSTTY_TERMINAL_DATA_COLOR_FOREGROUND_DEFAULT),
+        (.background, GHOSTTY_TERMINAL_DATA_COLOR_BACKGROUND, GHOSTTY_TERMINAL_DATA_COLOR_BACKGROUND_DEFAULT),
+        (.cursor, GHOSTTY_TERMINAL_DATA_COLOR_CURSOR, GHOSTTY_TERMINAL_DATA_COLOR_CURSOR_DEFAULT),
+    ]
 
     /// How long a program may hold the screen before the pane ends the hold
     /// itself; the terminal has no clock (guide-rendering: Render holds).
@@ -143,6 +156,7 @@ final class RenderPipeline: @unchecked Sendable {
         var wasHeld = false
         let capturedImages = try core.perform { t in
             try expireHold(t)
+            if !isHeld { try newRows?() }
             renderLock.wait()
             wasHeld = held
             if !held {
@@ -152,6 +166,7 @@ final class RenderPipeline: @unchecked Sendable {
                     try vt(r, "render_state_begin_update")
                 }
                 snapshot = Snapshot(core)
+                highlights = search?.highlights() ?? [:]
                 do {
                     try reportScreen()
                     link = try linkColumns?() ?? [:]
@@ -180,12 +195,20 @@ final class RenderPipeline: @unchecked Sendable {
                                    .pointerShape(try core.pointerShape())]
         for (new, old) in zip(screen, reported) where new != old { sink.send(new) }
         reported = screen
+        for (index, (role, current, standard)) in Self.colors.enumerated() {
+            let color = try core.color(current).map(RGBColor.init), fallback = try core.color(standard).map(RGBColor.init)
+            let chosen = color == fallback ? nil : color
+            guard chosen != programColors[index] else { continue }
+            programColors[index] = chosen
+            if let color { sink.send(.colorChanged(role, color)) }
+        }
     }
 
     private func finishFrame(held wasHeld: Bool) throws -> FrameModel {
         defer { renderLock.signal() }
         if !endUpdateOnTerminalQueue { try endUpdate() }
-        let frame = try readFrame(held: wasHeld)
+        var frame = try readFrame(held: wasHeld)
+        for (row, marks) in highlights where frame.lines.indices.contains(row) { frame.lines[row].highlights = marks }
         try vt(traced("clean") { return ghostty_render_state_clean(state) }, "render_state_clean")
         return frame
     }
