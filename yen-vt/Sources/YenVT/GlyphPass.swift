@@ -126,6 +126,7 @@ final class GlyphPass {
                                   texture2d<float> curl [[texture(3)]],
                                   float4 previous [[color(0)]]) {
         if (in.color.a == 2 && in.opacity == 255) return float4(float3(in.color.rgb) / 255.0f, 1);
+        if (in.color.a == \(GlyphQuad.backdrop)) return float4(float3(in.color.rgb) / 255.0f, 1) * (in.opacity / 255.0f);
         uint2 uv = uint2(int2(in.position.xy) + in.offset);
         uint4 ink;
         if (in.color.a == 2) {
@@ -141,16 +142,16 @@ final class GlyphPass {
         }
         if (in.opacity != 255) {
             uint coverage = ink.a * in.opacity;
-            uint3 prior = uint3(round(previous.rgb * 255.0f));
-            uint3 mixed = (in.color.rgb * coverage + prior * (65025u - coverage) + 32512u) / 65025u;
-            return float4(float3(mixed) / 255.0f, 1);
+            uint4 prior = uint4(round(previous * 255.0f));
+            uint4 mixed = (uint4(in.color.rgb, 255u) * coverage + prior * (65025u - coverage) + 32512u) / 65025u;
+            return float4(mixed) / 255.0f;
         }
-        uint3 dst = uint3(round(previous.rgb * 255.0f)) * (255u - ink.a);
-        uint3 src = in.color.rgb * ink.a;
+        uint4 dst = uint4(round(previous * 255.0f)) * (255u - ink.a);
+        uint4 src = uint4(in.color.rgb, 255u) * ink.a;
         // Keep the two products separate until their fractional contributions are included.
-        uint3 rgb = (src + dst + 2u + (src >> 8) + (dst >> 8)) >> 8;
-        if (in.color.a == 1) rgb = ink.rgb + (dst + 127u) / 255u;
-        return float4(float3(rgb) / 255.0f, 1);
+        uint4 mixed = (src + dst + 2u + (src >> 8) + (dst >> 8)) >> 8;
+        if (in.color.a == 1) mixed = ink + (dst + 127u) / 255u;
+        return float4(mixed) / 255.0f;
     }
     """
 }

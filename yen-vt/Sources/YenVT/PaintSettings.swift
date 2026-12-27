@@ -22,16 +22,33 @@ struct PaintSettings: Sendable, Equatable {
     var translucentCells = false
 }
 
+/// A cell's background over the pane's.
+struct Paper {
+    let color: RGB
+    let alpha: UInt8
+    let under: RGB
+}
+
 extension PaintSettings {
+    /// Only cells without a color of their own show the pane's background (renderer/generic.zig rebuildRow).
+    func alpha(of cell: CellModel, mark: CellMark?) -> UInt8 {
+        if mark != nil || cell.flags & StyleBit.inverse != 0 { return 255 }
+        guard cell.background != nil else { return 0 }
+        return translucentCells ? UInt8(255 * min(1, max(0, backgroundOpacity))) : 255
+    }
+
+    var backgroundAlpha: UInt8 { UInt8((255 * min(1, max(0, backgroundOpacity))).rounded()) }
     var faintAlpha: UInt8 { Self.alpha(faintOpacity) }
     var cursorAlpha: UInt8 { Self.alpha(cursorOpacity) }
 
     private static func alpha(_ opacity: Double) -> UInt8 { UInt8((255 * min(1, max(0, opacity))).rounded(.up)) }
 
     /// The ink of text that must stay readable (renderer/shaders/shaders.metal contrasted_color).
-    func contrasted(_ ink: RGB, alpha: UInt8, over paper: RGB) -> (color: RGB, alpha: UInt8) {
+    func contrasted(_ ink: RGB, alpha: UInt8, over paper: Paper) -> (color: RGB, alpha: UInt8) {
         guard minimumContrast > 1 else { return (ink, alpha) }
-        let light = Self.luminance(paper)
+        let cover = Double(paper.alpha) / 255
+        let light = Self.luminance(paper.color) * cover
+            + Self.luminance(paper.under) * Double(backgroundAlpha) / 255 * (1 - cover)
         func ratio(_ other: Double) -> Double { (max(light, other) + 0.05) / (min(light, other) + 0.05) }
         guard ratio(Self.luminance(ink) * Double(alpha) / 255) < min(21, minimumContrast) else { return (ink, alpha) }
         return (ratio(1) > ratio(0) ? RGB(255, 255, 255) : RGB(0, 0, 0), 255)

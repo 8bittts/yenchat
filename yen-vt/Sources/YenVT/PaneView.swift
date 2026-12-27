@@ -73,6 +73,7 @@ public final class PaneView: NSView {
         wantsLayer = true
         // The view is flipped, so the bottom of the layer's coordinates is its visible top.
         screenLayer.contentsGravity = .bottomLeft
+        screenLayer.isOpaque = false
         pane.repeatClickInterval = NSEvent.doubleClickInterval
     }
 

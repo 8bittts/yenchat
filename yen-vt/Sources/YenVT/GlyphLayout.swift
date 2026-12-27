@@ -5,6 +5,14 @@ struct GlyphQuad {
     static let pattern: UInt8 = 3
     static let curl: UInt8 = 4
 
+    /// Replaces what was there. Every other quad covers it.
+    static let backdrop: UInt8 = 5
+
+    static func backdrop(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: RGB, alpha: UInt8) -> Self {
+        Self(rect: .init(Int32(x), Int32(y), Int32(w), Int32(h)), origin: .zero,
+             color: .init(color.r, color.g, color.b, backdrop), opacity: alpha)
+    }
+
     static func fill(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: RGB) -> Self {
         Self(
             rect: .init(Int32(x), Int32(y), Int32(w), Int32(h)), origin: .zero,
@@ -27,7 +35,7 @@ struct GlyphQuad {
         GlyphQuad(rect: rect &+ .init(0, Int32(offset), 0, 0), origin: origin, color: color, opacity: opacity)
     }
 
-    mutating func contrast(with paper: RGB, by paint: PaintSettings) {
+    mutating func contrast(with paper: Paper, by paint: PaintSettings) {
         let ink = paint.contrasted(RGB(color.x, color.y, color.z), alpha: opacity, over: paper)
         color = .init(ink.color.r, ink.color.g, ink.color.b, color.w)
         opacity = ink.alpha
@@ -222,9 +230,13 @@ struct GlyphLayout {
             let tail = cell.wide == 2
             let owner = cell.leadingColumn(col)
             let x = col * w
-            let (fg, bg) = cell.colors(in: frame, mark: line.mark(owner))
-            if bg != frame.background {
-                result.backgrounds.append(.fill(x, 0, w, h, bg))
+            let mark = line.mark(owner)
+            let (fg, bg) = cell.colors(in: frame, mark: mark)
+            let paper = Paper(color: bg, alpha: frame.paint.alpha(of: cell, mark: mark), under: frame.background)
+            if paper.alpha > 0, bg != frame.background || frame.paint.backgroundAlpha < 255 {
+                var fill = GlyphQuad.fill(x, 0, w, h, bg)
+                fill.opacity = paper.alpha
+                result.backgrounds.append(fill)
             }
             if cell.flags & StyleBit.invisible != 0 { continue }
             let firstInk = result.glyphs.count
@@ -259,14 +271,15 @@ struct GlyphLayout {
             let alpha = cell.flags & StyleBit.faint != 0 ? frame.paint.faintAlpha : 255
             for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
                 result.glyphs[index].quad.opacity = alpha
-                if !drawn.contains(index) { result.glyphs[index].quad.contrast(with: bg, by: frame.paint) }
+                if !drawn.contains(index) { result.glyphs[index].quad.contrast(with: paper, by: frame.paint) }
             }
         }
         if let composed {
             let first = result.glyphs.count
+            let paper = Paper(color: frame.background, alpha: 0, under: frame.background)
             try result.compose(composed, in: frame, page: page)
             for index in first..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
-                result.glyphs[index].quad.contrast(with: frame.background, by: frame.paint)
+                result.glyphs[index].quad.contrast(with: paper, by: frame.paint)
             }
         }
         return result
@@ -327,8 +340,8 @@ struct GlyphLayout {
             while index + 1 < rows.count && rows[index + 1] == rows[index] + 1 { index += 1 }
             let last = rows[index]
             let band = Int32(edge(above: first))..<Int32(edge(below: last))
-            result.append(.fill(-frame.margins.left, Int(band.lowerBound), edge(right: width) + frame.margins.left,
-                                band.count, frame.background))
+            result.append(.backdrop(-frame.margins.left, Int(band.lowerBound), edge(right: width) + frame.margins.left,
+                                    band.count, frame.background, alpha: frame.paint.backgroundAlpha))
             for row in first...last {
                 for item in layout[row].backgrounds { result.append(extended(item, row: row)) }
             }
