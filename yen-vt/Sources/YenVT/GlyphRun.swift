@@ -7,6 +7,9 @@ enum GlyphRun {
             cell.text.utf8.count == 1 && (33...126).contains(cell.text.utf8.first ?? 0)
     }
 
+    // The engine's font/shaper/run.zig keeps these letters apart.
+    private static let splitLigatures: Set = ["fi", "fl", "st"]
+
     static func split(_ frame: FrameModel, row: Int) -> Int? {
         guard let cursor = frame.cursor, cursor.y == row else { return nil }
         let cells = frame.lines[row].cells
@@ -24,7 +27,8 @@ enum GlyphRun {
                 let cell = row.cells[end]
                 guard eligible(cell),
                       cell.flags == first.flags, cell.foreground == first.foreground,
-                      cell.background == first.background, cell.underlineColor == first.underlineColor,
+                      cell.underlineColor == first.underlineColor,
+                      end == start || !splitLigatures.contains(row.cells[end - 1].text + cell.text),
                       row.selection?.contains(start) == row.selection?.contains(end) else { break }
                 end += 1
             }
@@ -48,8 +52,7 @@ enum GlyphRun {
 
     // Only one-to-one substitutions fit the atlas's per-column paint and cursor model.
     static func shape(_ text: String, font: CTFont) -> [CGGlyph] {
-        let traits = CTFontGetSymbolicTraits(font)
-        guard traits.contains(.traitMonoSpace), !traits.contains(.traitColorGlyphs), !text.isEmpty else { return [] }
+        guard !text.isEmpty else { return [] }
         let chars = Array(text.utf16)
         let n = chars.count
         var plain = [CGGlyph](repeating: 0, count: n)
@@ -63,6 +66,8 @@ enum GlyphRun {
         var glyphs = plain
         CTRunGetGlyphs(run, CFRange(), &glyphs)
         guard glyphs != plain, !glyphs.contains(0) else { return [] }
+        let colors = ColorGlyphs(font)
+        guard !glyphs.contains(where: colors.contains) else { return [] }
         var indices = [CFIndex](repeating: 0, count: n)
         var positions = [CGPoint](repeating: .zero, count: n)
         CTRunGetStringIndices(run, CFRange(), &indices)

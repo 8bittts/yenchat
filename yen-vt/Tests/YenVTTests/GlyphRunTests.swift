@@ -22,7 +22,7 @@ struct GlyphRunTests {
             #expect(text == "->")
             return [10, 11]
         }
-        #expect(changed == [1: 10, 2: 11, 28: 10, 29: 11])
+        #expect(changed == [1: 10, 2: 11, 7: 10, 8: 11, 28: 10, 29: 11])
     }
 
     @Test func substitutionsRespectSelectionAndStyleWithinRun() {

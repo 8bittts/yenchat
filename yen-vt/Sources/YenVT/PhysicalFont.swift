@@ -50,49 +50,32 @@ struct PhysicalFont: Equatable {
         unvaried = try Self.load(data, size: size)
         let varied = Self.applying(styles.variations[role], to: unvaried)
         let face = settings?.applying(to: varied) ?? varied
-        let unsupported = VTError.host("Unsupported physical font metrics")
-        guard CTFontGetSize(face) == size, CTFontGetSymbolicTraits(face).contains(.traitMonoSpace),
-              let os2 = CTFontCopyTable(face, 0x4F532F32, []) as Data?, os2.count >= 74,
-              let post = CTFontCopyTable(face, 0x706F7374, []) as Data?, post.count >= 12,
-              let hhea = CTFontCopyTable(face, 0x68686561, []) as Data?, hhea.count >= 10,
-              CTFontGetUnitsPerEm(face) > 0 else { throw unsupported }
+        let metrics = FaceMetrics(face)
+        // The engine's font/Metrics.zig calc centers the face in the rounded cell.
+        let h = max(1, metrics.lineHeight.rounded()), natural = metrics.lineGap / 2 - metrics.descent
+        let bottom = max(0, (natural - (h - metrics.lineHeight) / 2).rounded())
+        guard CTFontGetSize(face) == size, h <= 65535, bottom <= h, metrics.cellWidth <= 65535 else {
+            throw VTError.host("Unsupported physical font metrics")
+        }
         displayScale = scale
         font = face
-        let unit = size / CGFloat(CTFontGetUnitsPerEm(face))
-        func px(_ table: Data, _ offset: Int) -> CGFloat {
-            let bits = UInt16(table[offset]) << 8 | UInt16(table[offset + 1])
-            return CGFloat(Int16(bitPattern: bits)) * unit
-        }
-        // face/coretext.zig prefers OS/2 typo metrics when USE_TYPO_METRICS is set.
-        let typo = os2[63] & 0x80 != 0 || (px(hhea, 4) == 0 && px(hhea, 6) == 0)
-        let ascent = typo ? px(os2, 68) : px(hhea, 4)
-        let descent = typo ? px(os2, 70) : px(hhea, 6)
-        let gap = typo ? px(os2, 72) : px(hhea, 8)
-        let raw = ascent - descent + gap
-        let h = raw.rounded()
-        let natural = gap / 2 - descent
-        let bottom = (natural - (h - raw) / 2).rounded()
-        let chars = Array(UInt16(32)..<127)
-        var glyphs = [CGGlyph](repeating: 0, count: chars.count)
-        var advances = [CGSize](repeating: .zero, count: chars.count)
-        guard CTFontGetGlyphsForCharacters(face, chars, &glyphs, chars.count) else { throw unsupported }
-        _ = CTFontGetAdvancesForGlyphs(face, .horizontal, glyphs, &advances, chars.count)
-        guard let widest = advances.map(\.width).max(), (1...65535).contains(widest.rounded()),
-              (1...65535).contains(h), (0...h).contains(bottom), ascent > descent else { throw unsupported }
-        advance = widest
-        faceHeight = raw
+        advance = metrics.cellWidth
+        faceHeight = metrics.lineHeight
         faceY = bottom - natural
-        width = Int(widest.rounded())
+        width = max(1, Int(metrics.cellWidth.rounded()))
         height = Int(h)
         baseline = Int(bottom)
-        func rows(_ position: CGFloat, _ thickness: CGFloat, padding: Int = 0) throws -> Range<Int> {
-            let top = (h - bottom - position).rounded()
-            let end = top + ceil(thickness)
-            guard thickness > 0, top >= 0, end <= h + CGFloat(padding) else { throw unsupported }
-            return Int(top)..<Int(end)
+        // Sprites can use a quarter cell below the cell. An underline moves up to stay in it.
+        let limit = height + height / 4
+        func rows(_ position: CGFloat, _ thickness: CGFloat) -> (top: Int, count: Int) {
+            (Int(min(max(0, (h - bottom - position).rounded()), CGFloat(limit))),
+             Int(min(max(1, ceil(thickness)), CGFloat(limit))))
         }
-        underline = try rows(px(post, 8), px(post, 10), padding: height / 4)
-        strike = try rows(px(os2, 28), px(os2, 26))
+        let line = rows(metrics.underlinePosition, metrics.underlineThickness)
+        let top = min(line.top, limit - line.count)
+        underline = top..<(top + line.count)
+        let middle = rows(metrics.strikePosition, metrics.strikeThickness)
+        strike = middle.top..<min(limit, middle.top + middle.count)
     }
 
     func styled(_ role: FontVariationSetting.Face) throws -> CTFont {
@@ -109,7 +92,7 @@ struct PhysicalFont: Equatable {
             ?? FontSpec.styled(unvaried, size: size, bold: role != .italic, italic: role != .bold)
         let varied = Self.applying(styles.variations[role], to: selected)
         let result = settings?.applying(to: varied) ?? varied
-        guard CTFontGetSize(result) == size, CTFontGetSymbolicTraits(result).contains(.traitMonoSpace) else {
+        guard CTFontGetSize(result) == size else {
             throw VTError.host("Unsupported physical font metrics")
         }
         return result

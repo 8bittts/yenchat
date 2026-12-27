@@ -69,6 +69,7 @@ final class GlyphPage {
     private let baseline: CGFloat
     private(set) var tileCount = 0
     private var bitmapFace: CTFont?
+    private var colorFaces: [CTFont: ColorGlyphs] = [:]
     private var tiles: [Key: Glyphs] = [:]
     private(set) var pending: [GlyphUpload] = []
 
@@ -143,6 +144,8 @@ final class GlyphPage {
 
     func glyphs(_ text: String, flags: UInt16, substitution: CGGlyph? = nil, wide: Bool = false) throws -> Glyphs {
         guard !text.isEmpty, text.utf8.count <= 4096 else { throw VTError.host("Invalid glyph text") }
+        // An image covers its placeholder cells, so the engine shapes each one as a space.
+        if physical != nil, text != " ", text.unicodeScalars.first == "\u{10EEEE}" { return try glyphs(" ", flags: flags) }
         let key = Key(utf8: Array(text.utf8), traits: flags & 3, substitution: substitution,
                       fitWide: wide && physical != nil)
         if let hit = tiles[key] { return hit }
@@ -180,7 +183,10 @@ final class GlyphPage {
         let colored = runs.contains { run in
             let attributes = CTRunGetAttributes(run) as NSDictionary
             guard let value = attributes[kCTFontAttributeName] else { return false }
-            return CTFontGetSymbolicTraits(value as! CTFont).contains(.traitColorGlyphs)
+            return hasColor(run, face: value as! CTFont)
+        }
+        if physical != nil, let missing = Self.missingGlyph(runs), missing != text {
+            return try glyphs(missing, flags: flags)
         }
         if key.fitWide, colored, let physical {
             let joined = text.unicodeScalars.contains("\u{200D}")
@@ -201,6 +207,25 @@ final class GlyphPage {
             }
         }
         return try store(key, ink: CTLineGetImageBounds(line, nil), colored: colored) { CTLineDraw(line, $0) }
+    }
+
+    private func hasColor(_ run: CTRun, face: CTFont) -> Bool {
+        let colors = colorFaces[face] ?? ColorGlyphs(face)
+        colorFaces[face] = colors
+        var ids = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(run))
+        CTRunGetGlyphs(run, CFRange(), &ids)
+        return ids.contains(where: colors.contains)
+    }
+
+    /// CoreText's last resort draws a box for every character. The engine draws U+FFFD in its place.
+    private static func missingGlyph(_ runs: [CTRun]) -> String? {
+        let names = runs.compactMap { run in
+            (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName].map {
+                CTFontCopyPostScriptName($0 as! CTFont) as String
+            }
+        }
+        guard names.contains("LastResort") else { return nil }
+        return "\u{FFFD}"
     }
 
     private static func coveringEmojiFace(_ text: String, primary: CTFont, runs: [CTRun]) -> CTFont? {
@@ -286,7 +311,7 @@ final class GlyphPage {
         guard !rect.isEmpty else { return nil }
         let placed = rect.offsetBy(dx: offset.x.rounded(), dy: -offset.y.rounded())
         guard rect.width <= CGFloat(limit), rect.height <= CGFloat(limit),
-              abs(placed.minX) <= CGFloat(limit), abs(placed.minY) <= CGFloat(limit) else { throw Full() }
+              abs(placed.minX) <= CGFloat(limit), abs(placed.minY) <= CGFloat(limit) else { return nil }
         let tile = try shelf.place(placed, colored: true, limit: limit)
 
         // Raster color space affects sbix alpha. Convert to the atlas's sRGB only after CoreText draws.
@@ -340,11 +365,11 @@ final class GlyphPage {
         let rect = CGRect(x: ink.minX * factor + (physical?.inset ?? 0), y: (baseline - ink.maxY) * factor,
                           width: ink.width * factor, height: ink.height * factor)
             .integral.insetBy(dx: -1, dy: -1)
-        guard rect.width <= CGFloat(limit), rect.height <= CGFloat(limit),
-              abs(rect.minX) <= CGFloat(limit), abs(rect.minY) <= CGFloat(limit) else {
-            throw VTError.host("Glyph exceeds page dimensions")
-        }
-        return rect
+        // One cluster can be wider than a page. Keep the part around its cell.
+        let half = CGFloat(limit / 2), side = CGFloat(limit)
+        let page = CGRect(x: max(rect.minX, -half), y: max(rect.minY, -half), width: side, height: side)
+        let part = rect.intersection(page)
+        return part.isEmpty ? CGRect(x: 0, y: 0, width: 1, height: 1) : part
     }
 
     private func configureText(_ context: CGContext) {
