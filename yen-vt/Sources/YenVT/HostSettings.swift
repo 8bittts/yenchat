@@ -114,6 +114,8 @@ private extension HostSettings.Resolved {
         abnormalExit = .milliseconds(values.abnormalCommandExitRuntime)
         windowResizeAllowed = values.vtWindowResizeAllowed
         notifications = values.desktopNotifications
+        clipboardRead = values.clipboardRead
+        clipboardWrite = values.clipboardWrite
         bindings = ConfigurationBindings(file)
         input = InputSettings(values)
         self.values = values

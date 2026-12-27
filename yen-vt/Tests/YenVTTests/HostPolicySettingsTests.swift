@@ -96,6 +96,20 @@ struct HostPolicySettingsTests {
         #expect(host.recorder.actions == [.copy([ClipboardContent(mime: "text/plain", data: Array("new".utf8))], .standard)])
     }
 
+    /// src/termio/Termio.zig changeConfig
+    @Test func aReloadChangesTheAnswerToAnEnquiry() async throws {
+        let host = try HostFixture("stty raw -echo; printf READY; exec cat -vu", settings: files.load("enquiry-response = first"))
+        defer { host.pane.close() }
+        let core = try #require(host.pane.start()).core
+        for (text, answer) in [("", "READY"), ("enquiry-response = first", "first"), ("enquiry-response = second", "second")] {
+            if !text.isEmpty {
+                host.pane.apply(try files.load(text))
+                core.write([5])
+            }
+            #expect(await host.until { host.pane.text(visibleOnly: true).contains(answer) })
+        }
+    }
+
     /// src/Surface.zig showDesktopNotification and resizeWindow
     @Test func aReloadChangesWhatAProgramMayDo() async throws {
         let report = #"printf '\033]9;%s\007\033[8;30;90t' "#

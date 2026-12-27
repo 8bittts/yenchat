@@ -33,7 +33,7 @@ extension PaneClipboard {
     public func types(location: Int32) -> [String] { [] }
 }
 
-enum ClipboardAccess: Sendable { case allow, deny, ask }
+typealias ClipboardAccess = ConfigurationValues.ClipboardAccess
 
 public final class DenyingClipboard: PaneClipboard {
     public init() {}
