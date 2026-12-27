@@ -530,20 +530,14 @@ If setup fails after the fork, the parent closes the master and reaps the child 
 Launch errors identify preparation, `forkpty` or master setup and preserve the original error number.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
-While a shell stays open, the master must be the only extra PTY or pipe descriptor.
+While a shell stays open, the master and the held child side must be the only extra PTY or pipe descriptors.
 The parser queue holds up to 64 KiB including its active chunk.
-Darwin can discard unread PTY output while closing the slave, before the parent can collect the exit status.
-When the queue is full, check the child every 50 ms on the reader queue.
-If its process group lookup returns `ESRCH` before reaping, try one final read into the existing 64 KiB buffer.
-The two buffers can then hold up to 128 KiB of output together.
-Count those bytes as read immediately, then hand them to the parser in order as space returns.
-A lookup never replaces `waitpid` or proves end of output.
-The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift) cover a stalled parser, short reads and cancellation.
-A child can close its last terminal descriptor before it exits.
-Darwin can then discard unread bytes even if the child stays alive.
-A reader delayed through the entire close can also lose output.
-Keep the extra buffer for exit.
-Filling it during a stall lets the writer close sooner and moves the loss to a larger write.
+Output that arrives while the parser works waits and goes over as one batch.
+Darwin discards unread PTY output when the last child-side descriptor closes, on a close or an exit.
+The pane therefore keeps one child-side descriptor of its own open until it closes, so the kernel keeps the tail until it is read.
+A child that exits during a parser stall reports its exit only after its output is read.
+A child that closes its terminal and stays alive does not end the output, as under `login` in the reference.
+The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift) and [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) cover both.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
 A separate queue watches child exit because a busy parser can delay output delivery.

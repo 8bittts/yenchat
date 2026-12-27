@@ -4,9 +4,8 @@ import Testing
 @testable import YenVT
 
 struct LiveCloseTests {
-    // The reference reads ahead of a stalled parser into four 64 KiB buffers
-    // (src/termio/Exec.zig buffer_count and buffer_capacity), so output that fits
-    // there survives a child that closes its terminal and keeps running.
+    // Under login the terminal stays open, so the reference loses nothing when a
+    // program closes it during a stall. A direct child must not lose anything either.
     @Test(arguments: [65_536, 66_304, 131_076, 200_000])
     func outputSurvivesALiveChildThatClosesItsTerminal(count: Int) throws {
         let root = Fixture.scratch.appendingPathComponent(UUID().uuidString)
@@ -15,13 +14,12 @@ struct LiveCloseTests {
         try Data(repeating: 65, count: count).write(to: root.appendingPathComponent("input"))
         let script = "stty raw -echo; /bin/cat input; : > written; exec <&- >&- 2>&-; exec /bin/sleep 30"
         let resume = DispatchGroup()
-        let ended = DispatchSemaphore(value: 0)
         let process = try PTYProcess(
             spec: Fixture.command(script, cwd: root.path), geometry: TeardownTests.geometry, label: "live-close",
             onOutput: { _ in
                 if resume.wait(timeout: .now() + 20) != .success { Issue.record("Parser gate expired") }
             },
-            onEnd: { ended.signal() }, onExit: { _ in })
+            onEnd: {}, onExit: { _ in })
         defer { process.terminate(grace: 0) }
         resume.enter()
         do {
@@ -33,8 +31,7 @@ struct LiveCloseTests {
             Thread.sleep(forTimeInterval: 2)
             #expect(process.exit == nil)
         }
-        try #require(ended.wait(timeout: .now() + 10) == .success)
-        #expect(process.totalBytesRead == count)
+        #expect(waitUntil { process.totalBytesRead == count })
         #expect(process.exit == nil)
     }
 }

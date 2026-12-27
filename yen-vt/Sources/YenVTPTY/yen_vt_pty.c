@@ -130,6 +130,12 @@ pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned 
   return child;
 }
 
+int yen_vt_pty_open_child_side(int master_fd) {
+  char name[128];
+  if (ioctl(master_fd, TIOCPTYGNAME, name) != 0) return -1;
+  return open(name, O_RDWR | O_NOCTTY | O_CLOEXEC);
+}
+
 int yen_vt_pty_resize(int master_fd, unsigned short cols, unsigned short rows,
                       unsigned short width_px, unsigned short height_px) {
   struct winsize ws = {

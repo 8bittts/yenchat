@@ -71,7 +71,8 @@ struct DescriptorTests {
         try #require(try waitUntil { try pane.screenText().contains("connected") })
         let held = try descriptors()
         try #require(held.isSuperset(of: baseline))
-        try #require(held.subtracting(baseline).count == 1)
+        // The master, and the child side that keeps unread output.
+        try #require(held.subtracting(baseline).count == 2)
         try #require(pane.exitStatus == nil)
         try pane.type("", enter: true)
         try #require(waitUntil { pane.exitStatus?.code == 23 })
