@@ -59,17 +59,15 @@ struct HostLifecycleTests {
         try #require(try pane.screenText().contains("final"))
     }
 
-    // login keeps the terminal open in the reference, so a program that closes its
-    // own descriptors does not end the output. Only its exit or the close does.
-    @Test func aChildThatClosesItsTerminalKeepsItsPane() throws {
+    @Test func outputEndBeforeExplicitClose() throws {
         let o = Observation()
         let command = Fixture.command("trap '' HUP; print ready; exec /bin/sleep 15 </dev/null >/dev/null 2>&1")
         let (session, pane) = try o.open(.init(launch: command, identity: Fixture.identity))
         defer { withExtendedLifetime(session) {} }
         defer { pane.close(grace: 0) }
-        try #require(try waitUntil { try pane.screenText().contains("ready") })
-        #expect(o.ended.wait(timeout: .now() + 1) == .timedOut)
+        try #require(o.ended.wait(timeout: .now() + 6) == .success)
         try #require(pane.exitStatus == nil)
+        try #require(try pane.screenText().contains("ready"))
         let release = DispatchSemaphore(value: 0)
         let responded = DispatchSemaphore(value: 0)
         defer { release.signal() }

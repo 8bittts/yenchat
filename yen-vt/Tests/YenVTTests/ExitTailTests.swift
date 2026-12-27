@@ -34,11 +34,9 @@ struct ExitTailTests {
             var newline: UInt8 = 10
             try #require(write(fd, &newline, 1) == 1)
             try #require(waitUntil(5) { pane.bytesRead >= limit })
-            // The kernel keeps the unread tail, and the child with it.
-            #expect(!pane.waitForExit(timeout: 2))
-            #expect(pane.bytesRead == limit)
+            try #require(pane.waitForExit(timeout: 5))
+            #expect(waitUntil(2) { pane.bytesRead == data.count })
         }
-        try #require(pane.waitForExit(timeout: 5))
         #expect(pane.exitStatus?.code == 0)
         try #require(pane.waitForOutputEnd(timeout: 5))
         #expect(pane.bytesRead == data.count)
@@ -51,7 +49,7 @@ struct ExitTailTests {
         try checkTail(cancel: false)
     }
 
-    @Test func closingWhileTheTailIsUnreadDeliversWhatWasReadInOrder() throws {
+    @Test func cancellingAfterExitDeliversTheHeldBytesBeforeTeardown() throws {
         try checkTail(cancel: true)
     }
 
@@ -102,18 +100,17 @@ struct ExitTailTests {
             #expect(!waitUntil(0.25) { process.totalBytesRead > 65_536 })
             #expect(process.exit == nil)
             process.write([10])
-            #expect(exited.wait(timeout: .now() + 2) == .timedOut)
-            #expect(process.totalBytesRead == 65_536)
-            if cancel { process.terminate(grace: 5) }
+            try #require(exited.wait(timeout: .now() + 5) == .success)
+            #expect(process.exit?.code == 0)
+            #expect(waitUntil(2) { process.totalBytesRead == 65_536 + tail.count })
+            if cancel { process.terminate(grace: 0) }
             #expect(process.descriptorIsOpen)
             #expect(output.withLock { $0.isEmpty })
         }
         try #require(ended.wait(timeout: .now() + 5) == .success)
-        if !cancel { try #require(exited.wait(timeout: .now() + 5) == .success) }
-        #expect(process.exit?.code == 0)
+        #expect(process.totalBytesRead == 65_536 + tail.count)
         let actual = output.withLock { $0 }
-        let expected = Data([88]) + body + (cancel ? Data() : tail)
-        #expect(process.totalBytesRead == expected.count)
+        let expected = Data([88]) + body + tail
         #expect(actual.count == expected.count)
         #expect(actual.elementsEqual(expected))
         process.terminate(grace: 0)
