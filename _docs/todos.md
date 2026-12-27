@@ -92,6 +92,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Moving a pane between connected displays and unplugging a display are separate checks.
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
+  - [ ] Preserve the last write when a command exits with a full 64 KiB reader window.
+    Pause parsing, print 65,536 bytes followed by `DONE`, then wait for exit and output completion after resuming.
+    Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
   - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
@@ -159,7 +162,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Change the permissions after opening Settings and check the saved config as well as the selected tile.
   Confirm that startup still repairs a user theme missing its `.yen` suffix.
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
-  Compare shipped colors, font features and all four variation lists after a reload.
+  Send the resolved palette to the live pane after launch and reload.
+  Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
   Verify displayed shortcuts, action availability, release consumption and dispatch.

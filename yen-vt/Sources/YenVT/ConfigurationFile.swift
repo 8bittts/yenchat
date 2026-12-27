@@ -12,6 +12,7 @@ public struct ConfigurationFile: Sendable {
 
     public struct Diagnostic: Equatable, Sendable {
         public enum Issue: Equatable, Sendable {
+            case color(ConfigurationColors.Key, ConfigurationColors.Diagnostic)
             case optionAsAlt(OptionAsAltSetting.Diagnostic)
             case fontFeatureValueRequired
             case fontVariation(FontVariationSetting.Face, FontVariationSetting.Diagnostic)
@@ -45,6 +46,7 @@ public struct ConfigurationFile: Sendable {
     // Extra context for existing read warnings. A theme and a root can share a path and line.
     private(set) var readFailures: [ReadFailure] = []
     public private(set) var diagnostics: [Diagnostic] = []
+    public private(set) var colors = ConfigurationColors()
     public private(set) var fontFeatures = FontFeatureSetting()
     public private(set) var fontVariations = FontVariationSetting()
     public private(set) var optionAsAlt = OptionAsAltSetting()
@@ -111,6 +113,10 @@ public struct ConfigurationFile: Sendable {
         case .malformed(let origin, let key, let value):
             omissions.append((entries.count, .malformed(token)))
             guard let name = String(validating: key, as: UTF8.self) else { return }
+            if let key = ConfigurationColors.Key(rawValue: name) {
+                consumeColor(value, key: key, origin: origin)
+                return
+            }
             if let face = FontVariationSetting.Face(rawValue: name) {
                 consumeVariation(value, face: face, origin: origin)
                 return
@@ -127,6 +133,14 @@ public struct ConfigurationFile: Sendable {
         }
     }
 
+    private mutating func consumeColor(_ value: [UInt8]?, key: ConfigurationColors.Key, origin: Origin) {
+        do {
+            try colors.assign(value, to: key, at: origin)
+        } catch {
+            diagnostics.append(Diagnostic(origin: origin, issue: .color(key, error)))
+        }
+    }
+
     private mutating func consumeVariation(_ token: [UInt8]?, face: FontVariationSetting.Face, origin: Origin) {
         do {
             try fontVariations.assign(token, to: face)
@@ -137,6 +151,10 @@ public struct ConfigurationFile: Sendable {
 
     private mutating func consume(_ entry: Entry) {
         entries.append(entry)
+        if let key = ConfigurationColors.Key(rawValue: entry.key) {
+            consumeColor(entry.value.map { Array($0.utf8) }, key: key, origin: entry.origin)
+            return
+        }
         if let face = FontVariationSetting.Face(rawValue: entry.key) {
             consumeVariation(entry.value.map { Array($0.utf8) }, face: face, origin: entry.origin)
             return

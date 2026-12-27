@@ -391,6 +391,14 @@ Build shortcuts, font settings and modifier rules from the resolved file.
 Keep the cause and source line of a read failure separate from syntax diagnostics.
 An appearance change can reuse the traversal and reopen the theme.
 A full reload starts again from the roots.
+[Color settings](../yen-vt/Sources/YenVT/ConfigurationColors.swift) retain the last valid value and its source line for each role and palette slot.
+Use the library parsers for RGB values, X11 names and palette entries.
+The palette parser reports an out-of-range index as an invalid value.
+Keep its original bytes and line number.
+An empty assignment restores the default or clears the full palette.
+A missing value is an error.
+Send foreground, background, the fixed cursor color and palette overrides to the terminal.
+Keep cell-relative cursor and selection colors for drawing.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 An overlong line stops that file and retains its origin as a warning.
