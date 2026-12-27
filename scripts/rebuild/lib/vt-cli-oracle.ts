@@ -22,12 +22,16 @@ const FRAMEWORKS =
 
 /** The program returns this when the arguments name no action. */
 const NO_ACTION = 200;
+/** It returns this when its terminal failed. */
+const NO_TERMINAL = 201;
 
 export interface CliAnswer {
 	/** `null` when the arguments name no action. */
 	status: number | null;
 	out: string;
 	err: string;
+	/** How many lines a terminal got, when `out` has only the first and last of them. */
+	lines?: number;
 	/** The files that the case reads after the run. `null` when one is absent. */
 	after?: Record<string, string | null>;
 }
@@ -39,6 +43,17 @@ const kept = (text: string) =>
 	text.length < LONG
 		? text
 		: `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+/** The Swift side draws what a terminal gets, so a digest does not help there. */
+const ends = (text: string) => {
+	const lines = text.split("\r\n");
+	return text.length < LONG
+		? { out: text }
+		: {
+				out: [...lines.slice(0, 8), ...lines.slice(-8)].join("\r\n"),
+				lines: lines.length,
+			};
+};
 
 /** `$NOW-60` is the time of one minute ago. */
 const aged = (text: string) =>
@@ -148,6 +163,7 @@ export class CliOracle {
 					XDG_CACHE_HOME: join(home, ".cache"),
 					XDG_CONFIG_HOME: join(home, ".config"),
 					XDG_STATE_HOME: join(home, ".local/state"),
+					...(input.columns ? { ORACLE_COLUMNS: `${input.columns}` } : {}),
 					...Object.fromEntries(
 						Object.entries(input.env ?? {}).map(([k, v]) => [k, expand(v)]),
 					),
@@ -164,6 +180,7 @@ export class CliOracle {
 			child.on("close", done),
 		);
 		assert(status !== null, `A signal ended ${input.args.join(" ")}`);
+		assert(status !== NO_TERMINAL, `No terminal: ${input.args.join(" ")}`);
 		// Foundation drops the /private of a temporary folder.
 		const plain = (text: string) =>
 			steady(
@@ -201,7 +218,9 @@ export class CliOracle {
 				const input = cases[index];
 				if (!input) continue;
 				const answer = await this.run(input);
-				answers[index] = { ...input, ...answer, out: kept(answer.out) };
+				answers[index] = input.columns
+					? { ...input, ...answer, ...ends(answer.out) }
+					: { ...input, ...answer, out: kept(answer.out) };
 			}
 		};
 		await Promise.all(

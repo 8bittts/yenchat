@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import GhosttyVt
 import Testing
 @testable import YenVT
 
@@ -12,6 +13,10 @@ struct CLIAnswersTests {
         let files: [String: String]?
         /// How many seconds ago a file changed.
         let ages: [String: Double]?
+        /// The width of the terminal, for a case that runs on one.
+        let columns: UInt16?
+        /// How many lines the terminal got, when `out` has only the first and last 8.
+        let lines: Int?
         let status: Int32?
         let out: String
         let err: String
@@ -22,15 +27,20 @@ struct CLIAnswersTests {
         }
     }
 
+    static let plainCases = cases.filter { $0.columns == nil }
+    static let terminalCases = cases.filter { $0.columns != nil }
     static let cases: [Case] = {
         let path = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "CLIAnswers.json")
         guard let data = try? Data(contentsOf: path) else { return [] }
         return (try? JSONDecoder().decode([Case].self, from: data)) ?? []
     }()
 
-    @Test func vtCLIAnswersExist() { #expect(Self.cases.count > 70) }
+    @Test func vtCLIAnswersExist() {
+        #expect(Self.plainCases.count > 70)
+        #expect(Self.terminalCases.count > 6)
+    }
 
-    @Test(arguments: cases) func vtCLIActionAnswersAsTheEngine(_ sample: Case) throws {
+    @Test(arguments: plainCases) func vtCLIActionAnswersAsTheEngine(_ sample: Case) throws {
         let home = try CLIHome(sample.files ?? [:])
         defer { home.remove() }
         for (name, age) in sample.ages ?? [:] { try home.age(name, age) }
@@ -39,6 +49,43 @@ struct CLIAnswersTests {
         #expect(found.err == sample.err)
         #expect(Self.comparable(found.out) == Self.comparable(sample.out), "\(found.out.prefix(2000))")
         for (name, text) in sample.after ?? [:] { #expect(home.text(name) == text, "\(name)") }
+    }
+
+    /// The two programs may send different bytes, so a terminal of the same width draws both.
+    @Test(arguments: terminalCases) func vtCLIActionDrawsAsTheEngine(_ sample: Case) throws {
+        let columns = try #require(sample.columns)
+        let home = try CLIHome(sample.files ?? [:])
+        defer { home.remove() }
+        let found = try home.run(sample.args, sample.env ?? [:], columns: columns)
+        #expect(found.status == sample.status)
+        #expect(found.err == sample.err)
+        var lines = found.out.components(separatedBy: "\r\n")
+        if let count = sample.lines {
+            #expect(lines.count == count)
+            lines = lines.prefix(8) + lines.suffix(8)
+        }
+        let drawn = try Self.drawn(lines.joined(separator: "\r\n"), columns)
+        #expect(try drawn == Self.drawn(sample.out, columns))
+    }
+
+    /// The text and styles on the screen, in one spelling for both programs.
+    private static func drawn(_ text: String, _ columns: UInt16) throws -> [String] {
+        let size = Geometry(cols: columns, rows: 1000, cellWidth: 8, cellHeight: 16)
+        let screen = try TerminalCore(geometry: size, scrollback: .reference, label: "cli")
+        screen.write(Array(text.utf8))
+        return try screen.perform { terminal in
+            var formatter: GhosttyFormatter?
+            try vt(ghostty_formatter_terminal_new(nil, &formatter, terminal), "formatter_terminal_new")
+            defer { ghostty_formatter_free(formatter) }
+            var format = GHOSTTY_FORMATTER_FORMAT_HTML, trims = true
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EMIT, &format), "formatter_set(EMIT)")
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &trims), "formatter_set(TRIM)")
+            var bytes: UnsafeMutablePointer<UInt8>?, count = 0
+            try vt(ghostty_formatter_format_alloc(formatter, nil, &bytes, &count), "formatter_format_alloc")
+            defer { ghostty_free(nil, bytes, count) }
+            return String(decoding: UnsafeBufferPointer(start: bytes, count: count), as: UTF8.self)
+                .components(separatedBy: "\n")
+        }
     }
 
     /// The engine pages a long text and names an empty crash folder only on a terminal.
@@ -126,6 +173,26 @@ struct CLIHome {
         do { try process.run() } catch { return .failed(errno: ENOENT) }
         process.waitUntilExit()
         return .status(process.terminationStatus)
+    }
+
+    /// Runs with the output on a terminal of this width.
+    func run(
+        _ arguments: [String], _ extra: [String: String], columns: UInt16
+    ) throws -> (status: Int32?, out: String, err: String) {
+        var master: Int32 = 0, terminal: Int32 = 0
+        var size = winsize(ws_row: 60, ws_col: columns, ws_xpixel: 0, ws_ypixel: 0)
+        try #require(openpty(&master, &terminal, nil, nil, &size) == 0)
+        let reader = FileHandle(fileDescriptor: master, closeOnDealloc: true)
+        let read = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var bytes = Data()
+        DispatchQueue.global().async {
+            while let more = try? reader.read(upToCount: 65536), !more.isEmpty { bytes += more }
+            read.signal()
+        }
+        let found = run(arguments, extra, output: terminal)
+        close(terminal)
+        try #require(read.wait(timeout: .now() + 10) == .success)
+        return (found.status, plain(String(decoding: bytes, as: UTF8.self)), found.err)
     }
 
     func run(

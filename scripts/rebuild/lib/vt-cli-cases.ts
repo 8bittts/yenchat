@@ -4,6 +4,8 @@ import { SSH_CASES } from "./vt-cli-ssh-cases";
 export interface CliCase {
 	args: string[];
 	env?: Record<string, string>;
+	/** Runs on a terminal of this many columns. The answer is then what the terminal gets. */
+	columns?: number;
 	/** Files below the home, written before the run. */
 	files?: Record<string, string>;
 	/** How many seconds ago a file below the home changed. */
@@ -268,6 +270,30 @@ const quick = [
 	" --class=",
 ].map((options) => run(`+toggle-quick-terminal${options}`));
 
+const chords = [
+	"clear",
+	...["ctrl+a>b=new_tab", "ctrl+a>shift+c=close_tab", "ctrl+a>é>x=quit"],
+	...["cmd+alt+shift+ctrl+f1=new_split:left", "cmd+k=text:hi, there:x"],
+	...["chain=increase_font_size:2", "ctrl+world=ignore", "catch_all=ignore"],
+	...["ctrl+digit_1=goto_tab:1", "ctrl+1=goto_tab:2", "shift+z=quit"],
+	...["alt+z=quit", "ctrl+z=quit", "ctrl+あ=reload_config", "b=new_window"],
+	...["work/ctrl+q>catch_all=deactivate_key_table", "work/x=quit"],
+	...["arrows/up=scroll_page_up", "a_long_table_name/cmd+down=reset"],
+]
+	.map((bind) => `keybind = ${bind}\n`)
+	.join("");
+const terminals: CliCase[] = [
+	...[120, 72, 40].map((columns) => run("+list-colors", { columns })),
+	run("+list-colors --plain", { columns: 40 }),
+	run("+list-keybinds --default", { columns: 120 }),
+	run("+list-keybinds --default --docs", { columns: 100 }),
+	run("+list-keybinds", { columns: 160, files: { [CONFIG]: chords } }),
+	run("+list-keybinds", {
+		columns: 80,
+		files: { [CONFIG]: "keybind = clear\n" },
+	}),
+];
+
 const CRASHES = ".local/state/yen/crash";
 const crashes = [
 	...["", " --nope", " word"].map((options) =>
@@ -296,4 +322,5 @@ export const CLI_CASES: CliCase[] = [
 	...[...basics, ...tiers, ...help],
 	...[...edit, ...validate, ...show, ...explain, ...keybinds],
 	...[...themes, ...fonts, ...windows, ...quick, ...SSH_CASES, ...crashes],
+	...terminals,
 ];
