@@ -137,7 +137,10 @@ extension LaunchSpec {
             addIntegrationDirectory(base)
         case .nushell where resources.verified.contains(.nushell):
             addIntegrationDirectory(base)
-            if canLoadNushell { arguments.insert(contentsOf: ["--execute", "use yen *"], at: 0) }
+            if canLoadNushell {
+                arguments.insert(contentsOf: ["--execute", "use yen *"], at: 0)
+                commandForm = .injectedArguments
+            }
         case .bash where resources.verified.contains(.bash):
             try injectBash(script: base + "/bash/yen.bash", home: home)
         default: break
@@ -187,6 +190,7 @@ extension LaunchSpec {
             }
         }
         arguments = rewritten
+        commandForm = .injectedArguments
         if let prior = environment["ENV"] { environment["YEN_BASH_ENV"] = prior }
         environment["ENV"] = script
         environment["YEN_BASH_INJECT"] = flags

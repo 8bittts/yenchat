@@ -53,11 +53,15 @@ function run(
 	options: { cwd?: string; env?: Record<string, string> } = {},
 ) {
 	const [name = "", ...args] = command;
+	// A YEN pane exports names that the release refuses (require_full_gates).
+	const inherited = { ...process.env };
+	for (const key of Object.keys(inherited))
+		if (/^_?YEN_/.test(key)) delete inherited[key];
 	const r = spawnSync(name, args, {
 		cwd: options.cwd ?? dir,
 		encoding: "utf8",
 		env: {
-			...process.env,
+			...inherited,
 			PATH: `${at("bin")}:${process.env.PATH}`,
 			...options.env,
 		},
@@ -173,6 +177,18 @@ describe("the first phase of a release build", () => {
 			out: expect.stringContaining("PASSED"),
 			status: 0,
 		});
+	});
+
+	test("does not judge a variable of the terminal that runs the tests", () => {
+		process.env.YEN_TEST_INHERITED = "1";
+		try {
+			expect(preflight()).toMatchObject({
+				out: expect.stringContaining("PASSED"),
+				status: 0,
+			});
+		} finally {
+			delete process.env.YEN_TEST_INHERITED;
+		}
 	});
 
 	test.each([

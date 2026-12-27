@@ -60,7 +60,10 @@ function facts(
 	};
 }
 
-const ALL_MARKERS = [...ENGINE_MARKERS];
+// The released engine names itself in its default version reply, and YEN's
+// prepared engine has its own name there.
+const PREPARED_MARKERS = [...ENGINE_MARKERS, "libyen"];
+const ALL_MARKERS = [...ENGINE_MARKERS, "libghostty"];
 const app = facts("Contents/MacOS/yen", "app-main", NM_EMBEDDER, OTOOL_SYSTEM);
 const zmx = facts(
 	"Contents/Resources/bin/zmx",
@@ -94,6 +97,26 @@ describe("linked-engine verifier", () => {
 		expect(
 			markersIn(new TextEncoder().encode(`x${ALL_MARKERS.join("\0")}`)),
 		).toEqual(ALL_MARKERS);
+		// A longer string that starts or ends with the name is another string.
+		for (const other of ["libghostty-vt", "xlibghostty", "libyen.dylib"])
+			expect(
+				markersIn(new TextEncoder().encode(`\0${other}\0`)),
+				other,
+			).toEqual([]);
+	});
+
+	test("a zmx built from the prepared engine is refused", () => {
+		for (const markers of [
+			PREPARED_MARKERS,
+			[...ALL_MARKERS, "libyen"],
+			[...ENGINE_MARKERS],
+		]) {
+			const mirror = facts(zmx.path, zmx.role, "", OTOOL_SYSTEM, markers);
+			expect(classify(mirror, SURFACES).families).toEqual(["prepared-module"]);
+			expect(problems([app, mirror])).toEqual([
+				"Contents/Resources/bin/zmx: not the released engine",
+			]);
+		}
 	});
 
 	test("engine strings alone cannot identify the app engine", () => {
@@ -103,7 +126,7 @@ describe("linked-engine verifier", () => {
 		]);
 	});
 
-	test("the shipped shape passes: one internal engine in the app, the Zig module in zmx", () => {
+	test("the shipped shape passes: one internal engine in the app, the released Zig module in zmx", () => {
 		expect(classify(app, SURFACES).families).toEqual(["internal-framework"]);
 		expect(classify(zmx, SURFACES).families).toEqual(["zig-module"]);
 		expect(problems([app, zmx])).toEqual([]);

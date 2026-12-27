@@ -38,6 +38,8 @@ public final class PaneView: NSView {
     private(set) var projection: PhysicalViewGeometry?
     private var cursorGeometry: Geometry?
     private var deferredScale: Int?
+    /// The size the person chose, which a render hold can keep from the grid for a moment.
+    private(set) var points: CGFloat?
     private var releaseWorker: (id: UUID, worker: RenderWorker)?
     private var retry: Task<Void, Never>?
 
@@ -317,11 +319,18 @@ public final class PaneView: NSView {
     }
 
     private func measured(_ current: PhysicalFace, scale: Int) throws -> PhysicalFace {
-        guard current.font.displayScale != scale else { return current }
+        guard current.font.displayScale != scale || (points ?? current.points) != current.points else { return current }
         var face = current
+        face.points = points ?? current.points
         face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale,
                                      settings: current.font.settings, styles: current.font.styles)
         return face
+    }
+
+    /// Change the font size. The grid follows now, or after a render hold ends.
+    func setPoints(_ points: CGFloat) {
+        self.points = points
+        reconcileSurface()
     }
 
     func fitPhysical(scale: Int) throws {

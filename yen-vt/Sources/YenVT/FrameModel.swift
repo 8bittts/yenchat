@@ -30,6 +30,45 @@ enum StyleBit {
     static func underline(_ flags: UInt16) -> UInt16 { (flags >> 8) & 0x7 }
 }
 
+/// One color as the library takes it.
+public struct RGBColor: Sendable, Equatable, Hashable {
+    public var red: UInt8
+    public var green: UInt8
+    public var blue: UInt8
+
+    public init(red: UInt8, green: UInt8, blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+}
+
+public enum TerminalColorValue: Equatable, Sendable {
+    case rgb(RGBColor)
+    case cellForeground, cellBackground
+}
+
+public struct SelectionColors: Sendable, Equatable {
+    public var foreground: TerminalColorValue?
+    public var background: TerminalColorValue?
+
+    public init(foreground: TerminalColorValue? = nil,
+                background: TerminalColorValue? = nil) {
+        self.foreground = foreground
+        self.background = background
+    }
+}
+
+public struct CursorColors: Sendable, Equatable {
+    public var fill: TerminalColorValue?
+    public var text: TerminalColorValue?
+
+    public init(fill: TerminalColorValue? = nil, text: TerminalColorValue? = nil) {
+        self.fill = fill
+        self.text = text
+    }
+}
+
 public struct CellModel: Sendable, Equatable {
     public var text: String
     public var foreground: RGB?
@@ -47,17 +86,33 @@ public struct CellModel: Sendable, Equatable {
     }
 
     func colors(in frame: FrameModel, mark: CellMark? = nil) -> (foreground: RGB, background: RGB) {
-        switch mark {
-        case .selection: return (frame.background, frame.foreground)
-        case .match: return (frame.searchColors.foreground, frame.searchColors.background)
-        case .selectedMatch: return (frame.searchColors.selectedForeground, frame.searchColors.selectedBackground)
-        case nil: break
-        }
         let fg = foreground ?? frame.foreground
         let bg = background ?? frame.background
-        if flags & StyleBit.inverse != 0 { return (bg, fg) }
-        // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
-        return background != nil && text.unicodeScalars.first == "\u{2588}" ? (fg, fg) : (fg, bg)
+        let pair = flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+        guard let mark else {
+            // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
+            let covers = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
+            return covers ? (fg, fg) : pair
+        }
+        let colors = switch mark {
+        case .selection: frame.selectionColors
+        case .match: frame.searchColors.match
+        case .selectedMatch: frame.searchColors.selected
+        }
+        return (
+            colors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
+            colors.background?.resolve(ink: pair.0, paper: pair.1) ?? frame.foreground
+        )
+    }
+}
+
+extension TerminalColorValue {
+    func resolve(ink: RGB, paper: RGB) -> RGB {
+        switch self {
+        case .rgb(let color): RGB(color.red, color.green, color.blue)
+        case .cellForeground: ink
+        case .cellBackground: paper
+        }
     }
 }
 
@@ -69,10 +124,12 @@ struct SearchHighlight: Sendable, Equatable {
     let selected: Bool
 }
 
-/// The defaults of `search-foreground`, `search-background` and their `search-selected` forms.
+/// `search-foreground`, `search-background` and their `search-selected` forms, with the engine's defaults.
 struct SearchColors: Sendable, Equatable {
-    var foreground = RGB(0, 0, 0), background = RGB(0xFF, 0xE0, 0x82)
-    var selectedForeground = RGB(0, 0, 0), selectedBackground = RGB(0xF2, 0xA5, 0x7E)
+    var match = SelectionColors(foreground: .rgb(.init(red: 0, green: 0, blue: 0)),
+                                background: .rgb(.init(red: 0xFF, green: 0xE0, blue: 0x82)))
+    var selected = SelectionColors(foreground: .rgb(.init(red: 0, green: 0, blue: 0)),
+                                   background: .rgb(.init(red: 0xF2, green: 0xA5, blue: 0x7E)))
 }
 
 public struct RowModel: Sendable, Equatable {
@@ -142,6 +199,8 @@ public struct FrameModel: Sendable {
     public let foreground: RGB
     public let cursorColor: RGB?
     var searchColors = SearchColors()
+    public var selectionColors = SelectionColors()
+    public var cursorColors = CursorColors()
     public var lines: [RowModel]
     public let cursor: CursorModel?
     public let images: [ImagePlacementModel]
@@ -167,6 +226,12 @@ public struct FrameModel: Sendable {
 }
 
 extension FrameModel {
+    /// Whether the colors of the row's selection and matches are those of another frame.
+    func marks(_ line: RowModel, like other: FrameModel) -> Bool {
+        (line.selection == nil || selectionColors == other.selectionColors)
+            && (line.highlights.isEmpty || searchColors == other.searchColors)
+    }
+
     var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
 
     /// Compare with the backing texture, since a skipped capture can consume a dirty flag.
@@ -182,12 +247,14 @@ extension FrameModel {
         else { return Array(lines.indices) }
 
         let overlayChanged = cursor != previous.cursor || cursorColor != previous.cursorColor
+            || cursorColors != previous.cursorColors
             || focused != previous.focused || preedit != previous.preedit
             || (cursorBlinks && cursorBlinkOn != previous.cursorBlinkOn)
         let changed = lines.indices.filter { y in
             if overlayChanged && (cursor?.y == y || previous.cursor?.y == y) { return true }
             let current = lines[y]
             let old = previous.lines[y]
+            if !marks(current, like: previous) { return true }
             return current.revision != old.revision || current.id != old.id || current.selection != old.selection
                 || current.highlights != old.highlights
         }

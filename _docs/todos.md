@@ -102,6 +102,82 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - When upstream releases a renderer library, stop and compare it before writing more renderer code.
 - A security fix that cannot wait ships as `1.313.x` from `main`.
 
+#### Audit findings
+
+The backend written up to `f0c3e6a2` was read line by line, one area per reviewer, and most findings have a failing test.
+This work makes YEN worse if a fix repairs code that the plan deletes, or if a finding is closed without its test.
+Fix one area in one branch, let a reviewer who did not write it read the change, and remove a line here when its fix is on `rebuild`.
+
+**Input: keys, mouse, selection, search**
+
+- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-12, KE-15, KE-21: the pane's own key and mouse code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys, Shift clicks and split characters.
+  Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
+- [ ] KE-4, KE-5, KE-19: typing, a paste and a composition must clear the selection or return to the bottom, as their settings say.
+- [ ] KE-6: Option text must stay plain text in the Kitty keyboard protocol, with one rule for consumed modifiers.
+- [ ] KE-7: focus loss must release the held key and its modifiers.
+- [ ] KE-10, KE-11, KE-13, KE-14: report a drag once for each cell, clear the selection on a reported click, report a click in the padding, and support mouse mode 9.
+  The library cannot tell which tracking mode was set last; record that gap.
+- [ ] KE-16, KE-17, KE-18: scroll during a drag past the edge, select a rectangle with Option, and select command output with Command and three clicks.
+- [ ] KE-20, KE-22: show a search match across a soft wrap, search away from the caller's thread, and accept an empty paste.
+- [ ] Run all pane actions from a key or a menu: the parser accepts all 88 public actions and nothing performs them yet.
+
+**Host app**
+
+- [ ] HO-1 to HO-5: put the direct pane behind the app's own view and `YEN.Surface`, and delete the developer route.
+  This closes split moves, focus from the palette and from notifications, and dead menu commands.
+- [ ] HO-6, HO-7: accept new direct panes after a failed update install, and keep each state once.
+
+**Renderer**
+
+- [ ] RE-1, RE-9 (high): keep the last frame on screen during a resize and on return from a hidden tab, and keep the presenter and its glyphs.
+- [ ] RE-2 (high): a visible Kitty image must not freeze the pane.
+- [ ] RE-3, RE-8: the main thread must not wait for the parser after a frame, and drawing must not need the main thread.
+- [ ] RE-4, RE-10, RE-11: draw a faint full block solid on a set background, redraw when a hold expires, and place the layer on whole pixels.
+- [ ] RE-7: cache shaped runs and reuse the frame buffer before the speed comparison.
+- [ ] RE-12: move the point drawing that only tests use out of the shipping module.
+- [ ] Draw what the engine draws and this renderer lacks: composed text, cursor blink and colors, configured selection and search colors, `bold-color`, `minimum-contrast`, `faint-opacity`, padding color and balance, opacity, blur, background image, Display P3 and linear blending.
+
+**Text**
+
+- [ ] TX-0: keep the offscreen comparison with the engine's own shaper, and its sprite sheets, as tests.
+  It needs no screen: 1,078 of 1,484 renderings are equal, 322 differ only in a faint edge row that the engine crops, and 21 texts really differ.
+- [ ] TX-1, TX-2 (high): accept a font without the monospace trait or with a zero line thickness.
+- [ ] TX-3 (high): draw synthetic bold and italic when a family has no such face.
+- [ ] TX-13 (high): decide color for each glyph, because a font with a color table draws all its text white.
+- [ ] TX-10 (high): draw block elements, Braille, Powerline, branch and legacy symbols as cell-filling sprites.
+- [ ] TX-4, TX-5, TX-14, TX-15: shape runs as the engine does, across background changes, with many-to-one ligatures and text outside ASCII, and split `fi`, `fl` and `st`.
+- [ ] TX-6, TX-7, TX-8, TX-9: fit one-cell emoji, draw U+FFFD for a missing character, hide the Kitty placeholder, and never stop a frame for one large cell.
+- [ ] TX-11: use the engine's fallback order and size adjustment.
+- [ ] TX-12: a configured font that is not installed must not open a macOS download question or block a thread.
+
+**Configuration**
+
+- [ ] CF-2, CF-3, CF-4: report the wrong lines of a theme file and any setting with bad bytes, and keep files that cannot be opened out of the settings errors.
+- [ ] CF-5: repair a theme name in single quotes, which the engine does not accept.
+- [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
+- [ ] CF-8: keep one token list and remove the paths that only tests use.
+- [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
+  The new reader does not. Report it upstream, and decide on a `1.313.x` fix.
+
+**Processes**
+
+- [ ] PR-1 (high): decode the folder a shell reports, and ignore one that belongs to another computer.
+- [ ] PR-2 (high): pass the temporary image folder at launch, because file, temporary-file and shared-memory images are off without it.
+- [ ] PR-3 (TE-1): repeat the hangup until a young child exits; one hangup can be lost, and the close then waits 2 seconds and kills the child.
+- [ ] PR-4 (TE-2): keep the last output when a live child closes its terminal while the parser is busy, with bounded memory.
+  The engine loses it too when it starts the program directly, so a documented limit is acceptable if no small design works.
+- [ ] PR-5, PR-6: erase a whole UTF-8 character in a plain line, and use the engine's image storage limit.
+- [ ] PR-7, PR-8, PR-9, PR-11: start when the folder cannot be entered, do not copy the rest of a paste after each write, tell programs about the clipboard when writes ask, and keep the data of three events.
+- [ ] PR-10: draw translucent images with the correct brightness.
+
+**Tests and gates**
+
+- [ ] TE-3: record a stack when the sanitizer's descriptor child hangs; it hung once in about 60 runs.
+- [ ] TE-4, TE-5: tests 120 and 695 must not read the variables of the terminal they run in.
+- [ ] TE-6: run the Bun suite without other heavy work; ten more tests failed only under load.
+- [ ] TE-7, TE-8: do not test prose with regular expressions, and share one font fixture.
+- [ ] Run both native modes at once with a receipt check that fails on a missing or changed record, and run the comparison only when its inputs change.
+
 #### Phases
 
 - [ ] **1. The seam.** The current engine implements the product surface interface.
@@ -168,6 +244,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Compare overlines with a block cursor on a wide character and check steady text under SGR 5.
   Check faint text, underlines that extend into the next row and emoji under a block cursor.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
+  Toggle `font-style-bold=false` and the italic and bold italic equivalents on existing text.
   Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
   Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
@@ -179,10 +256,11 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Move the block cursor onto and off the second cell and compare the partial redraw with a full frame.
   Switch to inverse video before a presentation selector and check selection across both cells.
   Drag across styled, inverse and wide characters, then clear the selection and check the restored colors.
+  In the signed pane, reload one selection color during synchronized output and check the highlight after release.
   Compare vertical offsets, mixed direction and fallback across multiple faces.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Resolve each configured family and style to an installed face and verify fallback order after reload.
-  Check font size, synthetic styles and disabled faces in a running pane.
+  Check font size and synthetic styles in a running pane.
   Use the parsed lists from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
   Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
@@ -200,9 +278,11 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Confirm that startup still repairs a user theme missing its `.yen` suffix.
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
   Send the resolved palette to the live pane after launch and reload.
+  Remove palette entries during synchronized output and check the visible colors and OSC replies after release and reset.
   Read and apply `faint-opacity` and font metric adjustments, including their limits and resets.
   Compare legacy inversion flags and later overrides with the engine across both appearances.
   Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
+  Reload a fixed cursor as a cell-relative cursor with OSC 12 active, then reset it with OSC 112 and compare the replies with the engine pane.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
   Verify displayed shortcuts and action availability in the live pane.
@@ -218,6 +298,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Control: one changed default fails the comparison.
   Stop if a setting written by Settings or a default binding has no working implementation.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
+  Compare a blocked 256 KiB bracketed paste followed by typing in both running panes, and require every byte in order.
   Commit a composition longer than 128 UTF-8 bytes in a running pane, then type one more key.
   Compare the full byte stream in both panes, including the mode that reports associated text.
   Proof: the same bytes reach the PTY for one key matrix, the accessibility text and ranges are equal, and a person checks VoiceOver and the candidate window.
@@ -235,12 +316,15 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Through login and session attachment, check that a nested launch drops the inherited launch source and preserves explicit child overrides.
   Open a new session with the previous pane's name and helper in the parent environment.
   Require the bundled helper for a new name alone and a plain child when the host requests no session.
-  Verify that the session wrapper consumes its markers before login, even with an absent or invalid session name.
+  Through the host, check login behavior after Bash or Nushell injection and literal arguments when injection is bypassed.
+  Compare shell text with the engine when the host must identify an executable before injection.
+  Connect the session plan to local launch and verify marker removal through login, including an absent or invalid name.
+  Check a saved helper after an update, the bundled fallback and a missing helper with a real daemon.
+  To prove a reconnection, request a different command on the second attach and require a fresh reply from the original process.
+  Verify a quoted shell command through a real attachment and a separate login, with and without an account.
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
   Check automatic detection, forced modes and disabled integration through the host.
   Include Bash script arguments on both sides of `--` and check the final data path after module loading.
-  Fix Nushell cleanup when the integration path comes last in `XDG_DATA_DIRS` or also ends another entry.
-  Preserve unrelated entries and their order.
   Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
   Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
   Control: without the session's tty record the password check fails.

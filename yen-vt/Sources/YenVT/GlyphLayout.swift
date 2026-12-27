@@ -164,8 +164,8 @@ struct GlyphLayout {
             if let prior, let index = positions[line.id], composed?.row != row, prior.composed?.row != index,
                split == GlyphRun.split(prior.frame, row: index) {
                 let before = prior.frame.lines[index]
-                if before.selection == line.selection && before.highlights == line.highlights
-                    && Self.sameCells(before, line, full: frame.dirty == "full") {
+                if frame.marks(line, like: prior.frame), before.selection == line.selection,
+                   before.highlights == line.highlights, Self.sameCells(before, line, full: frame.dirty == "full") {
                     built.append(prior.layout[index])
                     continue
                 }
@@ -302,8 +302,8 @@ struct GlyphLayout {
                 for (column, item) in line.glyphs {
                     guard var part = item.placed(at: row * height).clipped(to: band) else { continue }
                     if let cursor, cursor.block, row == cursor.row, column == cursor.column {
-                        let bg = frame.background
-                        part.color = .init(bg.r, bg.g, bg.b, part.color.w)
+                        let text = cursor.textColor
+                        part.color = .init(text.r, text.g, text.b, part.color.w)
                         part.opacity = 255
                     }
                     appendInk(part, to: &result)

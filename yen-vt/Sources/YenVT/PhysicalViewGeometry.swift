@@ -18,9 +18,10 @@ struct PhysicalPaneSettings: Sendable {
 extension PhysicalPaneSettings {
     /// The caller matches alternate faces and supplies the regular face at measurement.
     init(configuration: ConfigurationFile, bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+        let disabled = FontVariationSetting.Face.allCases.filter { configuration.fonts[$0].style == .disabled }
         self.init(features: configuration.fontFeatures,
-                  styles: .init(variations: configuration.fontVariations,
-                                bold: bold, italic: italic, boldItalic: boldItalic))
+                  styles: .init(variations: configuration.fontVariations, bold: bold,
+                                italic: italic, boldItalic: boldItalic, disabled: Set(disabled)))
     }
 }
 
