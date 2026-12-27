@@ -10,7 +10,7 @@ struct ConfigurationTraversal {
         enum Issue: Equatable {
             case cycle(String), resolve(String, Failure), open(String, Failure), readFailure, valueRequired
             case unsupportedPathBytes, invalidURL, homeUnavailable, homePathTooLong
-            case invalidArgument([UInt8]), missingCommand
+            case invalidArgument([UInt8]), missingCommand, tooLarge
         }
         let origin: ConfigurationFile.Origin
         let issue: Issue
@@ -23,6 +23,23 @@ struct ConfigurationTraversal {
     /// For each diagnostic, the number of files that ended before it.
     private(set) var diagnosticPlaces: [Int] = []
     var errors: [Diagnostic] { diagnostics.filter(\.isError) }
+
+    /// The engine has no limit. Links can give one folder endless names, and a file can grow while it is read.
+    final class Budget {
+        private var left = 4 << 20
+        var isSpent: Bool { left <= 0 }
+
+        /// Each file costs a page more than its bytes, so many small files end too.
+        func limiting(_ read: @escaping Reader) -> Reader {
+            left -= 4096
+            return { [self] in
+                guard !isSpent else { throw Failure.other }
+                let chunk = try read()
+                left -= chunk?.count ?? 0
+                return chunk
+            }
+        }
+    }
 
     private struct Include {
         var path: [UInt8]
@@ -63,8 +80,10 @@ struct ConfigurationTraversal {
             queue.observe(token)
             selected.observe(token)
         }
+        let budget = Budget()
         func load(_ item: Include) {
             defer { place() }
+            guard !budget.isSpent else { return }
             let label = Self.label(item.path)
             switch open(item.path) {
             case .failure(let failure):
@@ -72,10 +91,10 @@ struct ConfigurationTraversal {
                 queue.diagnostics.append(.init(origin: item.origin, issue: .open(label, failure)))
             case .success(let read):
                 let folder = Self.folder(of: item.path)
-                let status = result.append(source: label, folder: folder, read: read, observe: observe)
+                let status = result.append(source: label, folder: folder, read: budget.limiting(read), observe: observe)
                 queue.expand(in: folder, using: resolve)
                 if case .readFailure(let origin) = status {
-                    queue.diagnostics.append(.init(origin: origin, issue: .readFailure))
+                    queue.diagnostics.append(.init(origin: origin, issue: budget.isSpent ? .tooLarge : .readFailure))
                 }
             }
         }
@@ -99,7 +118,7 @@ struct ConfigurationTraversal {
         queue.phase = .recursive
         var seen: Set<[UInt8]> = []
         var index = 0
-        while queue.phase == .recursive && index < queue.items.count {
+        while queue.phase == .recursive && !budget.isSpent && index < queue.items.count {
             let item = queue.items[index]
             // A child reset replaces the list without rewinding the pinned loader's index.
             index += 1

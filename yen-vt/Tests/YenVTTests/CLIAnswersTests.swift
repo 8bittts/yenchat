@@ -116,6 +116,26 @@ struct CLIAnswersTests {
         #expect(shown() == "No crash reports!\r\n")
     }
 
+    /// The engine has no limit, so its record has no such case.
+    @Test(arguments: [
+        ["config.yen": "big"], ["config.yen": "theme", "themes/red": "small"], ["config.yen": "theme", "themes/red": "big"],
+        ["config.yen": "include", "more": "big", "themes/red": "small"]
+    ]) func vtCLIValidateConfigNamesAFileAboveTheLimit(_ files: [String: String]) throws {
+        let big = String(repeating: "# a comment\n", count: 400_000)
+        let texts = ["big": big, "small": "foreground = red\n", "theme": "theme = red\n",
+                     "include": "theme = red\nconfig-file = more\n"]
+        let home = try CLIHome(Dictionary(uniqueKeysWithValues: files.map { (".config/yen/\($0)", texts[$1] ?? "") }))
+        defer { home.remove() }
+        let tooLarge = files.first { $0.value == "big" }?.key
+        for arguments in [["+validate-config"], ["+validate-config", "--config-file=\(home.path)/.config/yen/config.yen"]] {
+            let found = home.run(arguments)
+            #expect(found.status == (tooLarge == nil ? 0 : 1))
+            let lines = found.out.split(separator: "\n").filter { $0.contains("is too large, and the rest of it is not read") }
+            #expect(lines.count == (tooLarge == nil ? 0 : 1))
+            #expect(lines.allSatisfy { $0.contains("/.config/yen/\(tooLarge ?? ""):") })
+        }
+    }
+
     /// Without the engine's handler, macOS writes the reports. The records of earlier versions stay listed.
     @Test func vtCLICrashReportListsTheReportsOfTheSystem() throws {
         let reports = "Library/Logs/DiagnosticReports", old = ".local/state/yen/crash/a.yencrash"
@@ -239,8 +259,8 @@ struct CLIHome {
         )
         system.directory = path
         system.input = open("/dev/null", O_RDONLY)
-        let file = open("\(path)/tmp/out", O_CREAT | O_WRONLY | O_APPEND, 0o600)
-        system.error = open("\(path)/tmp/err", O_CREAT | O_WRONLY | O_APPEND, 0o600)
+        let file = open("\(path)/tmp/out", O_CREAT | O_TRUNC | O_WRONLY | O_APPEND, 0o600)
+        system.error = open("\(path)/tmp/err", O_CREAT | O_TRUNC | O_WRONLY | O_APPEND, 0o600)
         system.output = output ?? file
         defer { [system.input, file, system.error].forEach { close($0) } }
         system.replaceProcess = { command in run(command, environment) }

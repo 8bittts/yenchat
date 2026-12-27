@@ -303,6 +303,9 @@ The search proves that code reads a setting, not that the pane shows it: the tes
 | `-e vim +10` runs `vim +10` | It drops each word that starts with `+` | The program must get its own arguments |
 | An error in a user's file keeps its file and line with a theme | A theme makes it lose them | A person must find the line |
 | A bad `background-blur` keeps the value before it | The value becomes radius 0 | A line with an error changes nothing |
+| A file or theme that starts with `keybind = chain=` loads, and extends the last default, Option+Right | It extends the same key, but the launch can hang or stop | The app must start with any file |
+| The files together end at 4 MB, and a theme at 4 MB, with an error; a file counts as its size and 4 KB | No limit: 2 links to their own folder hang it | Includes through such links, and a file that grows, must not hang the launch |
+| A key sequence of more than 512 keys is an error on its line | No limit | A sequence of 2000 keys overflowed the stack of a thread in the new reader, and nobody presses so many |
 | `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
 
 **What the outside checks need.**

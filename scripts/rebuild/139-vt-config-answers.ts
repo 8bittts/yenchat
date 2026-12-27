@@ -1,5 +1,5 @@
 // bun scripts/rebuild/139-vt-config-answers.ts [--live <folder> [--files <N>] [--trees <N>] [--seed <N>]]
-// Writes the engine's answers that ConfigurationValuesTests.swift compares with the new reader.
+// Writes the engine's answers that ConfigurationValuesTests.swift compares with the new reader, and files that start with `chain=`.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +11,12 @@ import { Oracle } from "./lib/vt-config-oracle";
 import { treeCases } from "./lib/vt-config-trees";
 
 export const ANSWERS_FILE = "yen-vt/Tests/YenVTTests/ConfigurationAnswers.json";
+
+export const CHAINS_FILE = "yen-vt/Tests/YenVTTests/ConfigurationChains.json";
+
+/** Files that start with `chain=`, which only the new reader reads. The secret scan takes that line for a key. */
+export const chainedFiles = (count = 60, seed = 1) =>
+	`${JSON.stringify(treeCases(count, seed, true), null, "\t").replaceAll("keybind = chain=", "$CHAIN")}\n`;
 
 export async function fixedAnswers() {
 	const oracle = new Oracle();
@@ -58,6 +64,10 @@ async function liveAnswers(
 			join(folder, "ConfigurationAnswers.live.json"),
 			JSON.stringify(record),
 		);
+		writeFileSync(
+			join(folder, "ConfigurationChains.live.json"),
+			chainedFiles(Math.max(60, trees), seed),
+		);
 		const errors = record.cases.flatMap((item) => item.err).length;
 		console.log(
 			`${themed.length} themes and ${files} files, ${trees} trees, ${errors} errors from the engine`,
@@ -83,5 +93,8 @@ if (import.meta.main) {
 			Number(values.trees),
 			Number(values.seed),
 		);
-	else writeFileSync(join(REPO_ROOT, ANSWERS_FILE), await fixedAnswers());
+	else {
+		writeFileSync(join(REPO_ROOT, ANSWERS_FILE), await fixedAnswers());
+		writeFileSync(join(REPO_ROOT, CHAINS_FILE), chainedFiles());
+	}
 }

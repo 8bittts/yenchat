@@ -102,7 +102,14 @@ function remap(pick: Pick) {
 // A chain that comes before every binding makes the engine loop forever. A theme with a byte-order mark loses a line.
 const START = "keybind = f24=ignore";
 
-function content(fields: Field[], pick: Pick, next: Next, inTheme: boolean) {
+function content(
+	fields: Field[],
+	pick: Pick,
+	next: Next,
+	inTheme: boolean,
+	chained: boolean,
+) {
+	const start = chained ? `keybind = chain=${pick(ACTIONS)}` : START;
 	const lines = Array.from({ length: next(9) }, () => {
 		const kind = next(20);
 		if (kind < 5) return `keybind = ${binding(pick, next)}`;
@@ -120,12 +127,15 @@ function content(fields: Field[], pick: Pick, next: Next, inTheme: boolean) {
 	if (inTheme && next(3)) lines.push("background-image = theme.png");
 	const end = pick(["\n", "\n", "\r\n"]);
 	const mark = pick(["", "", "", "\xef\xbb\xbf"]);
-	const text = [START, ...(mark ? [START] : []), ...lines].join(end);
+	const text = [start, ...(mark ? [start] : []), ...lines].join(end);
 	return `${mark}${text}${next(3) ? end : ""}`;
 }
 
-/** Folders of default files, includes and themes, from one seed each. */
-export function treeCases(count: number, first = 1): Case[] {
+/**
+ * Folders of default files, includes and themes, from one seed each.
+ * `chained` files are for the new reader alone: the engine does not end on many of them.
+ */
+export function treeCases(count: number, first = 1, chained = false): Case[] {
 	const special = /^(theme|config-file|keybind|key-remap)$/;
 	const fields = configFields().filter(
 		({ key }) => !special.test(key) && !PATH_KEYS.includes(key),
@@ -133,7 +143,8 @@ export function treeCases(count: number, first = 1): Case[] {
 	return Array.from({ length: count }, (_, i) => {
 		const next = random(first + i);
 		const pick: Pick = (items) => items[next(items.length)] as never;
-		const file = (inTheme = false) => content(fields, pick, next, inTheme);
+		const file = (inTheme = false) =>
+			content(fields, pick, next, inTheme, chained);
 		const files = (chance: number, paths: string[], inTheme = false) =>
 			Object.fromEntries(
 				paths

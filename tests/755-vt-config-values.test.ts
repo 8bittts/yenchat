@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { ENGINE_DIR } from "../scripts/lib/third-party-components";
 import {
 	ANSWERS_FILE,
+	CHAINS_FILE,
+	chainedFiles,
 	fixedAnswers,
 } from "../scripts/rebuild/139-vt-config-answers";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
@@ -87,6 +89,11 @@ test("the first config file is the engine's template", () => {
 
 test("the recorded answers are still the engine's", async () => {
 	expect(read(ANSWERS_FILE) === (await fixedAnswers())).toBe(true);
+});
+
+test("the files that start with a chain are the generator's", () => {
+	expect(read(CHAINS_FILE) === chainedFiles()).toBe(true);
+	expect(JSON.parse(read(CHAINS_FILE))).toHaveLength(60);
 });
 
 test("the lines without an answer still stop the engine", async () => {

@@ -17,7 +17,7 @@ struct ConfigurationTheme: Sendable {
         enum Issue: Equatable, Sendable {
             case valueRequired, invalidValue, named(String), invalidPath
             case open([UInt8], ConfigurationTraversal.Failure)
-            case readFailure, lineTooLong
+            case readFailure, lineTooLong, tooLarge
         }
 
         let origin: ConfigurationFile.Origin
@@ -96,10 +96,12 @@ struct ConfigurationTheme: Sendable {
             case .failure(let error): return failure([.open(path, error)])
             case .success(let read):
                 var file = ConfigurationFile()
+                let budget = ConfigurationTraversal.Budget()
                 // The engine checks these two keys in a theme file and then ignores them.
                 var nested = ConfigurationTheme()
                 // loadTheme uses LineIterator directly, without the root BOM probe or include queue.
-                let status = file.append(source: ConfigurationTraversal.label(path), kind: .theme, read: read) { token in
+                let label = ConfigurationTraversal.label(path)
+                let status = file.append(source: label, kind: .theme, read: budget.limiting(read)) { token in
                     nested.observe(token)
                     if case .entry(let entry) = token, entry.key == "config-file", entry.value == nil {
                         bareIncludes.append(.init(origin: entry.origin, issue: .valueRequired))
@@ -108,7 +110,8 @@ struct ConfigurationTheme: Sendable {
                 var issues = nested.diagnostics
                 switch status {
                 case .endOfFile: break
-                case .readFailure(let origin): issues.append(.init(origin: origin, issue: .readFailure))
+                case .readFailure(let origin):
+                    issues.append(.init(origin: origin, issue: budget.isSpent ? .tooLarge : .readFailure))
                 case .lineTooLong(let origin): issues.append(.init(origin: origin, issue: .lineTooLong))
                 }
                 file.replay(traversal.file)

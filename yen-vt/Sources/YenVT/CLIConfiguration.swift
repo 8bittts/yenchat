@@ -63,8 +63,13 @@ extension CLISystem {
 // MARK: Errors
 
 extension CLIConfiguration {
-    /// Every error in the engine's words and order.
+    /// Every error in the engine's words and order, and then a file above the limit that only YEN has.
     var errors: [String] {
+        engineErrors + (files.diagnostics.filter { $0.issue == .tooLarge }.map(\.description)
+            + theme.diagnostics.filter { $0.issue == .tooLarge }.map(\.description)).map { Shown.latin($0.utf8) }
+    }
+
+    private var engineErrors: [String] {
         guard theme.path != nil else {
             let failure = theme.diagnostics.flatMap(themeErrors)
             return fileErrors(from: 0, located: true, includes: true) + failure + (isDefault ? failure : [])
@@ -128,7 +133,7 @@ extension CLIConfiguration {
         case .resolve(let path, let failure):
             "error resolving file path \(Shown.latin(path.utf8)): error.\(failure.engineName)"
         case .valueRequired, .readFailure, .unsupportedPathBytes, .invalidURL, .homeUnavailable, .homePathTooLong,
-             .invalidArgument, .missingCommand: nil
+             .invalidArgument, .missingCommand, .tooLarge: nil
         }
     }
 
@@ -149,7 +154,7 @@ extension CLIConfiguration {
             let path = Shown.latin(path)
             return [(isPath ? "failed to load theme from the path \"\(path)\""
                         : "failed to load theme \"\(name)\" from the file \"\(path)\"") + ": error.\(failure.engineName)"]
-        case .valueRequired, .invalidValue, .named, .readFailure, .lineTooLong: return []
+        case .valueRequired, .invalidValue, .named, .readFailure, .lineTooLong, .tooLarge: return []
         }
     }
 
