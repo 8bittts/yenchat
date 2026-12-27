@@ -2,6 +2,8 @@ import CoreGraphics
 
 /// The vertex layout must match Quad in the Metal library.
 struct GlyphQuad {
+    static let pattern: UInt8 = 3
+
     static func fill(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: RGB) -> Self {
         Self(
             rect: .init(Int32(x), Int32(y), Int32(w), Int32(h)), origin: .zero,
@@ -58,10 +60,27 @@ struct GlyphLayout {
             }
             if end > font.height { ink = ink.lowerBound...max(ink.upperBound, 1) }
         }
+
+        mutating func segmented(_ strip: UnderlinePatterns.Strip, padding: Int, at column: Int,
+                                width: Int, font: PhysicalFont, color: RGB) {
+            let step = padding == 0 ? width : font.width
+            for offset in stride(from: 0, to: width, by: step) {
+                let x = column * font.width + offset - padding
+                let rect = SIMD4<Int32>(Int32(x), Int32(strip.top), Int32(step + 2 * padding + strip.spill),
+                                        Int32(strip.rows.count))
+                let quad = GlyphQuad(rect: rect, origin: .init(0, Int32(strip.rows.lowerBound)),
+                                     color: .init(color.r, color.g, color.b, GlyphQuad.pattern))
+                glyphs.append((column, quad))
+            }
+            let low = strip.top < 0 ? -1 : 0
+            let high = strip.top + strip.rows.count > font.height ? 1 : 0
+            ink = min(ink.lowerBound, low)...max(ink.upperBound, high)
+        }
     }
     let shapedRows: Int
     let frame: FrameModel
     let page: GlyphPage
+    let patterns: UnderlinePatterns?
     private let layout: [Row]
     private let cursor: CursorPaint?
     let rows: [Int]
@@ -89,6 +108,7 @@ struct GlyphLayout {
                              underlineTop: page.physical?.underline.lowerBound)
         var shaped = 0
         var built = [Row]()
+        var patterns = prior?.patterns
         for (row, line) in frame.lines.enumerated() {
             // The viewport cursor breaks runs even when terminal visibility or blinking hides its paint.
             let split = GlyphRun.split(frame, row: row)
@@ -101,8 +121,9 @@ struct GlyphLayout {
                 }
             }
             shaped += 1
-            built.append(try Self.shape(frame, row, page, cursor: split))
+            built.append(try Self.shape(frame, row, page, cursor: split, patterns: &patterns))
         }
+        self.patterns = patterns
         shapedRows = shaped
         layout = built
         rows = frame.rowsToDraw(after: old) { _, row in
@@ -121,7 +142,8 @@ struct GlyphLayout {
         }
     }
 
-    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?) throws -> Row {
+    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?,
+                              patterns: inout UnderlinePatterns?) throws -> Row {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
         var result = Row()
@@ -132,7 +154,7 @@ struct GlyphLayout {
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
         for (col, cell) in line.cells.enumerated() where cell.wide != 2 {
             let underline = StyleBit.underline(cell.flags)
-            guard cell.flags & ~supported == 0, underline <= 2 else {
+            guard cell.flags & ~supported == 0, underline != 3, underline <= 5 else {
                 throw VTError.host("Unsupported decoration")
             }
             var fg = cell.foreground ?? frame.foreground
@@ -147,6 +169,11 @@ struct GlyphLayout {
                 result.glyphs.append((col, .fill(col * w, rows.lowerBound, width, rows.count, cell.underlineColor ?? fg)))
             } else if underline == 2, let physical {
                 result.doubleUnderline(at: col, width: width, font: physical, color: cell.underlineColor ?? fg)
+            } else if underline == 4 || underline == 5, let physical {
+                let strips = try patterns ?? UnderlinePatterns(physical)
+                patterns = strips
+                result.segmented(underline == 4 ? strips.dots : strips.dashes, padding: strips.padding,
+                                 at: col, width: width, font: physical, color: cell.underlineColor ?? fg)
             }
             if !cell.text.isEmpty && cell.text != " " {
                 let tile = try page.tile(cell.text, flags: cell.flags, substitution: substitutions[col],
@@ -168,6 +195,22 @@ struct GlyphLayout {
         for rect in cursor.rectangles {
             result.append(.fill(Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height), cursor.color))
         }
+    }
+
+    // Merge only consecutive paint operations, after clipping and cursor recoloring.
+    private func appendInk(_ quad: GlyphQuad, to result: inout [GlyphQuad]) {
+        if quad.color.w == GlyphQuad.pattern, let patterns, patterns.padding == 0,
+           let prior = result.last, prior.color == quad.color, prior.origin == quad.origin,
+           prior.rect.y == quad.rect.y, prior.rect.w == quad.rect.w {
+            let spill = quad.rect.z % Int32(patterns.pitch)
+            if prior.rect.x + prior.rect.z == quad.rect.x + spill {
+                var rect = prior.rect
+                rect.z += quad.rect.z - spill
+                result[result.count - 1] = GlyphQuad(rect: rect, origin: quad.origin, color: quad.color)
+                return
+            }
+        }
+        result.append(quad)
     }
 
     func batches() -> [GlyphQuad] {
@@ -193,7 +236,7 @@ struct GlyphLayout {
                         let bg = frame.background
                         part.color = .init(bg.r, bg.g, bg.b, part.color.w)
                     }
-                    result.append(part)
+                    appendInk(part, to: &result)
                 }
             }
             if let active, !active.block { appendCursor(active, to: &result) }

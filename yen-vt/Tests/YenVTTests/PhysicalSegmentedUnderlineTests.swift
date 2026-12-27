@@ -293,3 +293,26 @@ extension PhysicalSegmentedUnderlineTests {
         }
     }
 }
+
+extension PhysicalSegmentedUnderlineTests {
+    @Test func physicalSegmentedUnderlineKeepsCoverageIndependentOfColor() throws {
+        for f in try InkFixture.cases() {
+            let oracle = try Mask(f.w)
+            let patterns = try UnderlinePatterns(f.font)
+            try #require(patterns.pitch == f.w && patterns.padding == 0)
+            try #require(patterns.coverage.count == patterns.pitch * patterns.dashes.rows.upperBound)
+            #expect(!patterns.dots.rows.overlaps(patterns.dashes.rows))
+            for (kind, strip) in [(4, patterns.dots), (5, patterns.dashes)] {
+                for y in -(f.h / 4)..<(f.h + f.h / 4) {
+                    let row = strip.rows.lowerBound + y - strip.top
+                    let columns = -(f.w / 4)..<(f.w + f.w / 4)
+                    let cpu = columns.map { x -> UInt8 in
+                        guard strip.rows.contains(row), (0..<(f.w + strip.spill)).contains(x) else { return 0 }
+                        return patterns.coverage[row * patterns.pitch + x % patterns.pitch]
+                    }
+                    #expect(cpu == columns.map { oracle.alpha(kind, $0, y, f) })
+                }
+            }
+        }
+    }
+}

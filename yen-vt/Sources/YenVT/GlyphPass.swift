@@ -3,6 +3,7 @@ import Metal
 struct GlyphPresentation {
     let target: any MTLTexture
     let layout: GlyphLayout
+    fileprivate let patternTexture: (any MTLTexture)?
 }
 
 final class GlyphPass {
@@ -17,6 +18,24 @@ final class GlyphPass {
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
+    private func texture(for patterns: UnderlinePatterns?, previous: GlyphPresentation?) throws -> (any MTLTexture)? {
+        guard let patterns else { return nil }
+        if let previous, previous.layout.patterns === patterns, let cached = previous.patternTexture {
+            return cached
+        }
+        let w = patterns.pitch, h = patterns.coverage.count / w
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: w, height: h,
+                                                                 mipmapped: false)
+        descriptor.storageMode = .shared
+        descriptor.usage = .shaderRead
+        guard let texture = pipeline.device.makeTexture(descriptor: descriptor) else {
+            throw VTError.host("Cannot stage underline coverage")
+        }
+        texture.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0,
+                        withBytes: patterns.coverage, bytesPerRow: w)
+        return texture
+    }
+
     /// Supply only the last successful draw. A failed command invalidates the backing image and the atlas.
     @discardableResult
     func encode(_ frame: FrameModel, atlas: MetalGlyphAtlas, into target: any MTLTexture,
@@ -27,7 +46,8 @@ final class GlyphPass {
         }
         let prior = previous?.target === target ? previous?.layout : nil
         let layout = try atlas.layout(frame, previous: prior)
-        let presentation = GlyphPresentation(target: target, layout: layout)
+        let patterns = try texture(for: layout.patterns, previous: previous)
+        let presentation = GlyphPresentation(target: target, layout: layout, patternTexture: patterns)
         let items = layout.batches()
         guard !items.isEmpty else { return presentation }
         let pass = MTLRenderPassDescriptor()
@@ -50,6 +70,7 @@ final class GlyphPass {
         encoder.setVertexBytes(&size, length: MemoryLayout.size(ofValue: size), index: 1)
         encoder.setFragmentTexture(atlas.masks, index: 0)
         encoder.setFragmentTexture(atlas.colors, index: 1)
+        encoder.setFragmentTexture(patterns ?? atlas.masks, index: 2)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: items.count)
         return presentation
     }
@@ -72,16 +93,23 @@ final class GlyphPass {
     }
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],
+                                  texture2d<float> patterns [[texture(2)]],
                                   float4 previous [[color(0)]]) {
         if (in.color.a == 2) return float4(float3(in.color.rgb) / 255.0f, 1);
         uint2 uv = uint2(int2(in.position.xy) + in.offset);
-        uint4 ink = in.color.a != 0 ? uint4(round(colors.read(uv) * 255.0f))
-                                    : uint4(0, 0, 0, uint(round(masks.read(uv).r * 255.0f)));
+        uint4 ink;
+        if (in.color.a == \(GlyphQuad.pattern)) {
+            uv.x %= patterns.get_width();
+            ink = uint4(0, 0, 0, uint(round(patterns.read(uv).r * 255.0f)));
+        } else {
+            ink = in.color.a == 1 ? uint4(round(colors.read(uv) * 255.0f))
+                                  : uint4(0, 0, 0, uint(round(masks.read(uv).r * 255.0f)));
+        }
         uint3 dst = uint3(round(previous.rgb * 255.0f)) * (255u - ink.a);
         uint3 src = in.color.rgb * ink.a;
         // Keep the two products separate until their fractional contributions are included.
         uint3 rgb = (src + dst + 2u + (src >> 8) + (dst >> 8)) >> 8;
-        if (in.color.a != 0) rgb = ink.rgb + (dst + 127u) / 255u;
+        if (in.color.a == 1) rgb = ink.rgb + (dst + 127u) / 255u;
         return float4(float3(rgb) / 255.0f, 1);
     }
     """
