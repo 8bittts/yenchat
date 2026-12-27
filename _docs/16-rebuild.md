@@ -643,8 +643,11 @@ bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEAS
 
 The Bun suite runs alone, because some of its tests have short limits.
 The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Commit first: the batch refuses a checkout with other files, because it proves a commit.
 Change no file until the batch ends, and keep 40 GiB free.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
+It accepts them only if every other test of the file passes alone, and the summary lists both times.
 Remove those names when a signed build renews the records.
 
 #### Check VT at Debug startup
