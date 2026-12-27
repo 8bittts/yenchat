@@ -7,6 +7,15 @@ public struct ConfigurationColors: Sendable {
         case cursorText = "cursor-text"
         case selectionForeground = "selection-foreground"
         case selectionBackground = "selection-background"
+        case cursorInvert = "cursor-invert-fg-bg"
+        case selectionInvert = "selection-invert-fg-bg"
+
+        fileprivate var bareValue: [UInt8]? {
+            switch self {
+            case .cursorInvert, .selectionInvert: Array("t".utf8)
+            default: nil
+            }
+        }
     }
 
     public enum TerminalColor: Equatable, Sendable {
@@ -43,7 +52,7 @@ public struct ConfigurationColors: Sendable {
     }
 
     mutating func assign(_ token: [UInt8]?, to key: Key, at origin: ConfigurationFile.Origin) throws(Diagnostic) {
-        guard let token else { throw .valueRequired }
+        guard let token = token ?? key.bareValue else { throw .valueRequired }
         switch key {
         case .foreground:
             foreground = token.isEmpty ? Self.defaultForeground : try Self.parse(token)
@@ -53,6 +62,8 @@ public struct ConfigurationColors: Sendable {
         case .cursorText: cursorText = try Self.terminalColor(token)
         case .selectionForeground: selectionForeground = try Self.terminalColor(token)
         case .selectionBackground: selectionBackground = try Self.terminalColor(token)
+        case .cursorInvert, .selectionInvert:
+            return try applyInversion(token, cursor: key == .cursorInvert, at: origin)
         case .palette:
             if token.isEmpty {
                 palette.removeAll()
@@ -65,6 +76,28 @@ public struct ConfigurationColors: Sendable {
             }
         }
         origins[key] = origin
+    }
+
+    // The old flags only assign colors when enabled. A later false does not undo an earlier true.
+    private mutating func applyInversion(
+        _ token: [UInt8], cursor: Bool, at origin: ConfigurationFile.Origin
+    ) throws(Diagnostic) {
+        switch String(decoding: token, as: UTF8.self) {
+        case "0", "f", "F", "false": return
+        case "1", "t", "T", "true": break
+        default: throw .invalidValue(token)
+        }
+        if cursor {
+            cursorColor = .cellForeground
+            cursorText = .cellBackground
+            origins[.cursorColor] = origin
+            origins[.cursorText] = origin
+        } else {
+            selectionForeground = .cellBackground
+            selectionBackground = .cellForeground
+            origins[.selectionForeground] = origin
+            origins[.selectionBackground] = origin
+        }
     }
 
     private static func terminalColor(_ bytes: [UInt8]) throws(Diagnostic) -> TerminalColor? {

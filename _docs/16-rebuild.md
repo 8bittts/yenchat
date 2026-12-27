@@ -395,8 +395,13 @@ A full reload starts again from the roots.
 Use the library parsers for RGB values, X11 names and palette entries.
 The palette parser reports an out-of-range index as an invalid value.
 Keep its original bytes and line number.
-An empty assignment restores the default or clears the full palette.
+For a color or palette key, an empty assignment restores the default or clears the full palette.
 A missing value is an error.
+The legacy flags `cursor-invert-fg-bg` and `selection-invert-fg-bg` follow the engine's boolean rules.
+A bare or enabled flag sets both roles to cell colors and records the line for each.
+A disabled flag leaves previous colors in place.
+An empty or invalid flag reports an invalid value with its source line and raw bytes.
+The engine can label the same legacy key as unknown.
 Send foreground, background, the fixed cursor color and palette overrides to the terminal.
 Keep cell-relative cursor and selection colors for drawing.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.

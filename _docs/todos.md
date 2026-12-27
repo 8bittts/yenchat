@@ -163,6 +163,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Confirm that startup still repairs a user theme missing its `.yen` suffix.
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
   Send the resolved palette to the live pane after launch and reload.
+  Compare legacy inversion flags and later overrides with the engine across both appearances.
   Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
