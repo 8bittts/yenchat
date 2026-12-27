@@ -116,6 +116,28 @@ struct CLIAnswersTests {
         #expect(shown() == "No crash reports!\r\n")
     }
 
+    /// Without the engine's handler, macOS writes the reports. The records of earlier versions stay listed.
+    @Test func vtCLICrashReportListsTheReportsOfTheSystem() throws {
+        let reports = "Library/Logs/DiagnosticReports", old = ".local/state/yen/crash/a.yencrash"
+        let ages = ["\(reports)/yen-2026-12-22-171433.ips": 7230.0, old: 90, "\(reports)/yen-2026-12-27-010203.ips": 3630]
+        let others = ["Safari-2026-12-27-010203.ips", "yenverify-2026-12-27-010203.ips", "zmx-2026-12-27-010203.ips",
+                      "yen-2026-12-27-010203.diag", "yen-2026-12-27-010204.ips/inner"].map { "\(reports)/\($0)" }
+        let home = try CLIHome(Dictionary(uniqueKeysWithValues: (ages.keys + others).map { ($0, "x") }))
+        defer { home.remove() }
+        for (name, age) in ages { try home.age(name, age) }
+        let found = home.run(["+crash-report"], ["YEN_CLI_SUPPORT_ACTIONS": "1"])
+        #expect(found.out == """
+            a.yencrash (1m $S ago)
+            yen-2026-12-27-010203.ips (1h $S ago)
+            yen-2026-12-22-171433.ips (2h $S ago)
+
+            """)
+        #expect(home.text(old) == "x")
+        let help = home.run(["+crash-report", "--help"], ["YEN_CLI_SUPPORT_ACTIONS": "1"]).out
+        #expect(help.contains("~/Library/Logs/DiagnosticReports") && help.contains("~/.local/state/yen/crash"))
+        #expect(!help.contains("send"))
+    }
+
     /// The build lines name parts that this program does not have, so only the version above them must agree.
     private static func comparable(_ text: String) -> String {
         if text.hasPrefix("sha256:") { return text }
