@@ -110,4 +110,15 @@ struct TextParityTests {
             #expect(bytes.allSatisfy { $0 == 0 })
         }
     }
+
+    // terminal/page.zig keeps 64 added codepoints in a cell. No such cell may stop the whole frame.
+    @Test func wideClusterDoesNotStopTheFrame() throws {
+        let data = try fixture("name") { _, _ in }
+        let font = try PhysicalFont(data: data, points: 48, scale: 2)
+        let model = try frame("e" + String(repeating: "\u{1D165}", count: 64), font)
+        try #require(model.lines[0].cells[0].text.unicodeScalars.count == 65)
+        // MetalGlyphAtlas uses pages of 1024 to 4096 pixels.
+        let page = try GlyphPage(raster: .physical(font), side: 1024, maximum: 4096)
+        #expect(throws: Never.self) { try page.layout(model, previous: nil) }
+    }
 }
