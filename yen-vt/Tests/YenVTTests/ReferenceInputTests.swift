@@ -299,6 +299,17 @@ struct ReferenceInputTests {
         try checkSelection(pane, "bcd\nhij")
     }
 
+    @Test func commandTripleClickSelectsTheCommandOutput() throws {
+        let (pane, view) = try quiet("\(esc)]133;A\u{7}$ \(esc)]133;B\u{7}ls\r\n\(esc)]133;C\u{7}one\r\ntwo\r\n\(esc)]133;D\u{7}\(esc)]133;A\u{7}$ ")
+        defer { pane.close(grace: 0) }
+        for n in 0..<3 {
+            view.mouseDown(with: try pointer(view, .leftMouseDown, column: 1, row: 1, .command, time: 1 + Double(n) / 10))
+            view.mouseUp(with: try pointer(view, .leftMouseUp, column: 1, row: 1, .command, time: 1.05 + Double(n) / 10))
+        }
+        let output = try pane.selectionText()?.trimmingCharacters(in: .newlines)
+        #expect(output == "one\ntwo")
+    }
+
     @Test func dragAboveTheTopScrollsAndExtends() throws {
         let (pane, view) = try quiet((0..<40).map { "row \($0)" }.joined(separator: "\r\n"))
         defer { pane.close(grace: 0) }
