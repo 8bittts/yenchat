@@ -53,8 +53,8 @@ struct GlyphLayout {
             return range.lowerBound...max(range.upperBound, row + 1)
         }
 
-        mutating func doubleUnderline(at column: Int, width: Int, font: PhysicalFont, color: RGB) {
-            let x = column * font.width
+        mutating func doubleUnderline(at column: Int, x: Int, font: PhysicalFont, color: RGB) {
+            let width = font.width
             let thickness = font.underline.count
             // Ghostty's underline_double leaves the single stroke empty unless the padded canvas runs out.
             let limit = font.height + font.height / 4
@@ -69,18 +69,14 @@ struct GlyphLayout {
             if end > font.height { ink = ink.lowerBound...max(ink.upperBound, 1) }
         }
 
-        mutating func segmented(_ strip: UnderlinePatterns.Strip, padding: Int, at column: Int,
-                                width: Int, font: PhysicalFont, color: RGB) {
-            let step = padding == 0 ? width : font.width
-            for offset in stride(from: 0, to: width, by: step) {
-                let x = column * font.width + offset - padding
-                let rect = SIMD4<Int32>(Int32(x), Int32(strip.top), Int32(step + 2 * padding + strip.spill),
-                                        Int32(strip.rows.count))
-                let quad = GlyphQuad(rect: rect, origin: .init(0, Int32(strip.rows.lowerBound)),
-                                     color: .init(color.r, color.g, color.b, GlyphQuad.pattern))
-                glyphs.append((column, quad))
-            }
-            include(top: strip.top, rows: strip.rows.count, height: font.height)
+        mutating func segmented(_ strip: UnderlinePatterns.Strip, in patterns: UnderlinePatterns,
+                                at column: Int, x: Int, height: Int, color: RGB) {
+            let rect = SIMD4<Int32>(Int32(x - patterns.padding), Int32(strip.top),
+                                    Int32(patterns.pitch + strip.spill), Int32(strip.rows.count))
+            let quad = GlyphQuad(rect: rect, origin: .init(0, Int32(strip.rows.lowerBound)),
+                                 color: .init(color.r, color.g, color.b, GlyphQuad.pattern))
+            glyphs.append((column, quad))
+            include(top: strip.top, rows: strip.rows.count, height: height)
         }
 
         mutating func curly(_ wave: CurlyUnderline, at column: Int, x: Int, height: Int, color: RGB) {
@@ -175,52 +171,51 @@ struct GlyphLayout {
         let physical = page.physical
         let decorations: UInt16 = physical == nil ? 0 : (7 << 8) | StyleBit.strikethrough
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
-        for (col, cell) in line.cells.enumerated() where cell.wide != 2 {
+        for (col, cell) in line.cells.enumerated() {
             let underline = StyleBit.underline(cell.flags)
             guard cell.flags & ~supported == 0, underline <= 5 else {
                 throw VTError.host("Unsupported decoration")
             }
+            // A spacer paints its own decorations, but selection and the block cursor follow the lead.
+            let tail = cell.wide == 2
+            let owner = tail ? max(0, col - 1) : col
+            let x = col * w
             var fg = cell.foreground ?? frame.foreground
             var bg = cell.background ?? frame.background
-            if (cell.flags & StyleBit.inverse != 0) != (line.selection?.contains(col) ?? false) { swap(&fg, &bg) }
-            let width = cell.wide == 1 ? 2 * w : w
-            if bg != frame.background {
-                result.backgrounds.append(.fill(col * w, 0, width, h, bg))
+            if (cell.flags & StyleBit.inverse != 0) != (line.selection?.contains(owner) ?? false) { swap(&fg, &bg) }
+            if !tail && bg != frame.background {
+                result.backgrounds.append(.fill(x, 0, cell.wide == 1 ? 2 * w : w, h, bg))
             }
             if cell.flags & StyleBit.invisible != 0 { continue }
+            let color = cell.underlineColor ?? fg
             if underline == 1, let rows = physical?.underline {
-                result.glyphs.append((col, .fill(col * w, rows.lowerBound, width, rows.count, cell.underlineColor ?? fg)))
+                result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, color)))
                 if rows.upperBound > h { result.ink = result.ink.lowerBound...max(1, result.ink.upperBound) }
             } else if underline == 2, let physical {
-                result.doubleUnderline(at: col, width: width, font: physical, color: cell.underlineColor ?? fg)
+                result.doubleUnderline(at: owner, x: x, font: physical, color: color)
             } else if underline == 3, let physical {
                 let wave = try curl ?? CurlyUnderline(physical)
                 curl = wave
-                result.curly(wave, at: col, x: col * w, height: h, color: cell.underlineColor ?? fg)
+                result.curly(wave, at: owner, x: x, height: h, color: color)
             } else if underline == 4 || underline == 5, let physical {
                 let strips = try patterns ?? UnderlinePatterns(physical)
                 patterns = strips
-                result.segmented(underline == 4 ? strips.dots : strips.dashes, padding: strips.padding,
-                                 at: col, width: width, font: physical, color: cell.underlineColor ?? fg)
+                result.segmented(underline == 4 ? strips.dots : strips.dashes, in: strips,
+                                 at: owner, x: x, height: h, color: color)
             }
-            if !cell.text.isEmpty && cell.text != " " {
-                let tile = try page.tile(cell.text, flags: cell.flags, substitution: substitutions[col],
-                                         wide: cell.wide == 1)
-                let y = tile.dy
-                let lo = min(result.ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
-                let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)
-                result.ink = lo...hi
-                result.glyphs.append((col, .glyph(tile, at: col * w, 0, color: fg)))
+            if !tail && !cell.text.isEmpty && cell.text != " " {
+                let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
+                                             wide: cell.wide == 1)
+                glyphs.forEach { tile in
+                    let y = tile.dy
+                    let lo = min(result.ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
+                    let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)
+                    result.ink = lo...hi
+                    result.glyphs.append((col, .glyph(tile, at: x, 0, color: fg)))
+                }
             }
-            func strike(at x: Int) {
-                guard cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike else { return }
-                result.glyphs.append((col, .fill(x, rows.lowerBound, underline == 3 ? w : width, rows.count, fg)))
-            }
-            strike(at: col * w)
-            // Ghostty paints the spacer tail after the lead cell's glyph and strike.
-            if cell.wide == 1, underline == 3, let curl {
-                result.curly(curl, at: col, x: (col + 1) * w, height: h, color: cell.underlineColor ?? fg)
-                strike(at: (col + 1) * w)
+            if cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike {
+                result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, fg)))
             }
         }
         return result

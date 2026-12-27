@@ -144,8 +144,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
   Check diagonal endpoints, clipped corner joins, thick strokes in narrow cells and font fallback for large corners.
   Check fallback beyond the initial CoreText runs when no run font covers the whole emoji.
-  Position multi-glyph clusters without painting over the next cell.
   Compare presentation selectors and zero-width joiners in the running pane.
+  Check layered emoji next to text with cursor and selection overlap.
+  Compare vertical offsets, mixed direction and fallback across multiple faces.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Resolve each configured family and style to an installed face and verify fallback order after reload.
   Check font size, synthetic styles and disabled faces in a running pane.

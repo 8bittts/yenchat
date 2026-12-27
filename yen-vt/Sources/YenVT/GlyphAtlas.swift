@@ -67,9 +67,9 @@ final class GlyphPage {
     var regularFont: CTFont { fonts[0] }
     private let fonts: [CTFont]
     private let baseline: CGFloat
-    var tileCount: Int { tiles.count }
+    private(set) var tileCount = 0
     private var bitmapFace: CTFont?
-    private var tiles: [Key: GlyphTile] = [:]
+    private var tiles: [Key: Glyphs] = [:]
     private(set) var pending: [GlyphUpload] = []
 
     convenience init(font: FontSpec, scale: Int, side: Int = 1024, maximum: Int? = nil) throws {
@@ -122,7 +122,26 @@ final class GlyphPage {
         }
     }
 
+    enum Glyphs {
+        case single(GlyphTile)
+        case ordered([GlyphTile])
+
+        func forEach(_ paint: (GlyphTile) -> Void) {
+            switch self {
+            case .single(let tile): paint(tile)
+            case .ordered(let tiles): tiles.forEach(paint)
+            }
+        }
+    }
+
     func tile(_ text: String, flags: UInt16, substitution: CGGlyph? = nil, wide: Bool = false) throws -> GlyphTile {
+        guard case .single(let tile) = try glyphs(text, flags: flags, substitution: substitution, wide: wide) else {
+            throw VTError.host("Expected one glyph tile")
+        }
+        return tile
+    }
+
+    func glyphs(_ text: String, flags: UInt16, substitution: CGGlyph? = nil, wide: Bool = false) throws -> Glyphs {
         guard !text.isEmpty, text.utf8.count <= 4096 else { throw VTError.host("Invalid glyph text") }
         let key = Key(utf8: Array(text.utf8), traits: flags & 3, substitution: substitution,
                       fitWide: wide && physical != nil)
@@ -139,9 +158,7 @@ final class GlyphPage {
             var shelf = masks
             let tile = try shelf.place(rect, colored: false, limit: limit)
             masks = shelf
-            pending.append(GlyphUpload(tile: tile, pixels: pixels))
-            tiles[key] = tile
-            return tile
+            return store(key, upload: GlyphUpload(tile: tile, pixels: pixels))
         }
         if let physical, !wide,
            let strokes = Self.boxStrokes(text, width: physical.width, height: physical.height,
@@ -166,29 +183,41 @@ final class GlyphPage {
             return CTFontGetSymbolicTraits(value as! CTFont).contains(.traitColorGlyphs)
         }
         if key.fitWide, colored, let physical {
-            var single = runs.count == 1 ? runs.first : nil
-            if runs.count > 1, text.unicodeScalars.first?.properties.isEmoji == true {
-                guard let face = Self.coveringEmojiFace(text, runs: runs) else {
-                    return try tile("\u{FFFD}", flags: flags)
+            let joined = text.unicodeScalars.contains("\u{200D}")
+            var selected: CTRun?
+            if runs.count == 1, CTRunGetGlyphCount(runs[0]) == 1 {
+                selected = runs[0]
+            } else if joined || runs.count > 1, text.unicodeScalars.first?.properties.isEmoji == true {
+                if let face = Self.coveringEmojiFace(text, primary: font, runs: runs) {
+                    let styled = CFEqual(face, font) ? font : physical.settings?.applying(to: face) ?? face
+                    selected = Self.joinedEmojiRun(text, font: styled)
+                } else if runs.count > 1 {
+                    return try glyphs("\u{FFFD}", flags: flags)
                 }
-                single = Self.joinedEmojiRun(text, font: physical.settings?.applying(to: face) ?? face)
             }
-            if let single, let tile = try wideBitmap(key, run: single, grid: physical) { return tile }
+            if let selected, joined || CTRunGetGlyphCount(selected) == 1,
+               let result = try wideBitmaps(key, run: selected, grid: physical) {
+                return result
+            }
         }
         return try store(key, ink: CTLineGetImageBounds(line, nil), colored: colored) { CTLineDraw(line, $0) }
     }
 
-    private static func coveringEmojiFace(_ text: String, runs: [CTRun]) -> CTFont? {
+    private static func coveringEmojiFace(_ text: String, primary: CTFont, runs: [CTRun]) -> CTFont? {
         let presentation = text.unicodeScalars.dropFirst().first
         // A presentation selector applies to the base. Neither it nor the joiner needs a glyph.
         let units = text.utf16.filter { $0 != 0x200D && $0 != 0xFE0E && $0 != 0xFE0F }
         var glyphs = [CGGlyph](repeating: 0, count: units.count)
+        func covers(_ face: CTFont) -> Bool {
+            let color = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
+            if presentation == "\u{FE0F}" && !color || presentation == "\u{FE0E}" && color { return false }
+            return CTFontGetGlyphsForCharacters(face, units, &glyphs, units.count)
+        }
+        if covers(primary) { return primary }
         for run in runs {
             guard let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { continue }
             let face = value as! CTFont
-            let color = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
-            if presentation == "\u{FE0F}" && !color || presentation == "\u{FE0E}" && color { continue }
-            if CTFontGetGlyphsForCharacters(face, units, &glyphs, units.count) { return face }
+            if covers(face) { return face }
         }
         return nil
     }
@@ -205,16 +234,43 @@ final class GlyphPage {
         return run
     }
 
-    private func wideBitmap(_ key: Key, run: CTRun, grid: PhysicalFont) throws -> GlyphTile? {
-        guard CTRunGetGlyphCount(run) == 1,
-              let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { return nil }
+    private func wideBitmaps(_ key: Key, run: CTRun, grid: PhysicalFont) throws -> Glyphs? {
+        let count = CTRunGetGlyphCount(run)
+        guard count > 0, let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { return nil }
         let face = value as! CTFont
         if bitmapFace != face {
             guard let table = CTFontCopyTable(face, 0x73626978, []), CFDataGetLength(table) > 0 else { return nil }
             bitmapFace = face
         }
-        var glyph = CGGlyph()
-        CTRunGetGlyphs(run, CFRange(), &glyph)
+        // A full page may be retried. Publish the shelf and uploads only after every glyph fits.
+        var shelf = colors
+        var uploads = [GlyphUpload]()
+        for index in 0..<count {
+            let range = CFRange(location: index, length: 1)
+            var glyph = CGGlyph()
+            var offset = CGPoint.zero
+            CTRunGetGlyphs(run, range, &glyph)
+            if count > 1 { CTRunGetPositions(run, range, &offset) }
+            guard let upload = try wideBitmap(glyph, face: face, offset: offset, grid: grid, shelf: &shelf) else {
+                return nil
+            }
+            if count == 1 {
+                colors = shelf
+                return store(key, upload: upload)
+            }
+            uploads.append(upload)
+        }
+        colors = shelf
+        pending.append(contentsOf: uploads)
+        tileCount += count
+        let result = Glyphs.ordered(uploads.map(\.tile))
+        tiles[key] = result
+        return result
+    }
+
+    private func wideBitmap(_ id: CGGlyph, face: CTFont, offset: CGPoint, grid: PhysicalFont,
+                            shelf: inout Shelf) throws -> GlyphUpload? {
+        var glyph = id
         let ink = CTFontGetBoundingRectsForGlyphs(face, .horizontal, &glyph, nil, 1)
         guard glyph != 0, ink.width > 0, ink.height > 0, ink.width.isFinite, ink.height.isFinite else { return nil }
 
@@ -228,7 +284,10 @@ final class GlyphPage {
         let rect = CGRect(x: x.rounded(), y: top, width: cw - (cw - w - x).rounded() - x.rounded(),
                           height: ch - top - y.rounded())
         guard !rect.isEmpty else { return nil }
-        guard rect.width <= CGFloat(limit), rect.height <= CGFloat(limit) else { throw Full() }
+        let placed = rect.offsetBy(dx: offset.x.rounded(), dy: -offset.y.rounded())
+        guard rect.width <= CGFloat(limit), rect.height <= CGFloat(limit),
+              abs(placed.minX) <= CGFloat(limit), abs(placed.minY) <= CGFloat(limit) else { throw Full() }
+        let tile = try shelf.place(placed, colored: true, limit: limit)
 
         // Raster color space affects sbix alpha. Convert to the atlas's sRGB only after CoreText draws.
         let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
@@ -242,13 +301,14 @@ final class GlyphPage {
         var position = CGPoint(x: -ink.minX, y: -ink.minY)
         CTFontDrawGlyphs(face, &glyph, &position, 1, context)
         guard let image = context.makeImage() else { throw VTError.host("Cannot copy emoji bitmap") }
-        return try store(key, bitmap: rect, colored: true) { target in
+        let pixels = try rasterize(tile) { target in
             target.setBlendMode(.copy)
             target.draw(image, in: CGRect(origin: .zero, size: rect.size))
         }
+        return GlyphUpload(tile: tile, pixels: pixels)
     }
 
-    private func store(_ key: Key, ink: CGRect, colored: Bool, draw: (CGContext) -> Void) throws -> GlyphTile {
+    private func store(_ key: Key, ink: CGRect, colored: Bool, draw: (CGContext) -> Void) throws -> Glyphs {
         let rect = try bounds(ink)
         return try store(key, bitmap: rect, colored: colored) { context in
             context.translateBy(x: -rect.minX + (physical?.inset ?? 0), y: rect.maxY)
@@ -258,14 +318,19 @@ final class GlyphPage {
         }
     }
 
-    private func store(_ key: Key, bitmap rect: CGRect, colored: Bool, draw: (CGContext) -> Void) throws -> GlyphTile {
+    private func store(_ key: Key, bitmap rect: CGRect, colored: Bool, draw: (CGContext) -> Void) throws -> Glyphs {
         var shelf = colored ? colors : masks
         let tile = try shelf.place(rect, colored: colored, limit: limit)
         let pixels = try rasterize(tile, draw: draw)
         if colored { colors = shelf } else { masks = shelf }
-        pending.append(GlyphUpload(tile: tile, pixels: pixels))
-        tiles[key] = tile
-        return tile
+        return store(key, upload: GlyphUpload(tile: tile, pixels: pixels))
+    }
+
+    private func store(_ key: Key, upload: GlyphUpload) -> Glyphs {
+        pending.append(upload)
+        tileCount += 1
+        tiles[key] = .single(upload.tile)
+        return .single(upload.tile)
     }
 
     private func bounds(_ ink: CGRect) throws -> CGRect {

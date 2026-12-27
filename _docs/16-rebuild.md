@@ -122,7 +122,10 @@ For a wide emoji with mixed color runs, check whether any run font covers the wh
 Draw a replacement when none does.
 When a font covers the cluster, shape it again on that face without the presentation selectors.
 Keep the zero-width joiners and the original bytes in the atlas key.
-Fit the result to two cells if it forms a single bitmap glyph on the same face.
+For a supported bitmap run on one face, fit each glyph within two cells and retain the shaped offsets.
+Publish the atlas entries together and draw each layer in run order before the next cell.
+Draw the first cell’s underline before the glyph and the second cell’s underline over it.
+Keep selection and block cursor coverage across the pair.
 Otherwise draw the original CoreText line.
 Text colors share the same mask.
 [CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.
