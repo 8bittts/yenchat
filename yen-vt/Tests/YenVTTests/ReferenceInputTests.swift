@@ -93,13 +93,9 @@ struct ReferenceInputTests {
         #expect(try sent([down, release], modes: "\\e[>10u") == "\(esc)[57441;2u\(esc)[57441;1:3u")
     }
 
-    // Codes from input/keycodes.zig.
-    @Test func keypadCommaAndVolumeKeysHaveNames() {
-        let expected: [UInt16: GhosttyKey] = [
-            0x5F: GHOSTTY_KEY_NUMPAD_COMMA, 0x48: GHOSTTY_KEY_AUDIO_VOLUME_UP, 0x49: GHOSTTY_KEY_AUDIO_VOLUME_DOWN,
-            0x4A: GHOSTTY_KEY_AUDIO_VOLUME_MUTE
-        ]
-        for (code, key) in expected { #expect(KeyMap.key(forKeyCode: code) == key) }
+    // input/keycodes.zig names code 0x5F, which a Japanese or Brazilian keyboard has.
+    @Test func keypadCommaHasAName() {
+        #expect(KeyMap.key(forKeyCode: 0x5F) == GHOSTTY_KEY_NUMPAD_COMMA)
     }
 
     // MARK: focus

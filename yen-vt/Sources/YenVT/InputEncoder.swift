@@ -67,6 +67,17 @@ public struct MouseInput: Sendable, Equatable {
     }
 }
 
+/// Settings of keys and the pointer, with the reference's defaults (Config.zig).
+struct InputSettings: Sendable, Equatable {
+    /// `selection-clear-on-typing`
+    var clearsSelectionOnTyping = true
+    /// `scroll-to-bottom = keystroke`
+    var scrollsToBottomOnKeystroke = true
+    /// `click-repeat-interval`: the longest gap between presses that counts as a repeat click.
+    /// The host passes the system double-click interval.
+    var clickIntervalNs: UInt64 = 500_000_000
+}
+
 public enum GestureKind: Sendable {
     case press, drag, release, autoscrollTick, deepPress
 }
@@ -87,9 +98,7 @@ final class InputEncoder: @unchecked Sendable {
     private let mouseEvent: GhosttyMouseEvent
     private let gesture: GhosttySelectionGesture
     var optionAsAlt: OptionAsAlt
-    /// The longest gap between presses that still counts as a repeat click;
-    /// the app passes the system double-click interval.
-    var repeatIntervalNs: UInt64 = 500_000_000
+    var settings = InputSettings()
     /// False only in the negative control that skips the reapply after sync.
     var reapplyOptionAsAlt = true
 
@@ -285,7 +294,7 @@ final class InputEncoder: @unchecked Sendable {
                 var time = timeNs
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_TIME_NS, &time),
                        "gesture_event_set(TIME_NS)")
-                var interval = repeatIntervalNs
+                var interval = settings.clickIntervalNs
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_INTERVAL_NS,
                                                            &interval), "gesture_event_set(REPEAT_INTERVAL_NS)")
                 var distance = Double(g.cellWidth)

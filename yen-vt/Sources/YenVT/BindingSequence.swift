@@ -173,7 +173,7 @@ struct BindingSequence: Sendable {
             continuations = nil
             return .match(leaf)
         case nil:
-            guard isActive, event.action != .release, !isModifier(event.key) else { return .unbound }
+            guard isActive, event.action != .release, !KeyMap.isModifier(event.key) else { return .unbound }
             let invalid = invalidContinuation
             // The miss returns its own disposition before an enclosing action finishes.
             if actionPrefix != nil { actionPrefix = .some(.none) }
@@ -197,15 +197,5 @@ struct BindingSequence: Sendable {
         let selection = firstMatch { $0[.catchAll(mods: 0)] }
         guard case .leaf(let leaf) = selection.entry else { return .flush }
         return leaf.actions.contains { $0.name == "ignore" } ? .drop : .flush
-    }
-
-    private func isModifier(_ key: GhosttyKey) -> Bool {
-        switch key {
-        case GHOSTTY_KEY_SHIFT_LEFT, GHOSTTY_KEY_SHIFT_RIGHT,
-             GHOSTTY_KEY_CONTROL_LEFT, GHOSTTY_KEY_CONTROL_RIGHT,
-             GHOSTTY_KEY_ALT_LEFT, GHOSTTY_KEY_ALT_RIGHT,
-             GHOSTTY_KEY_META_LEFT, GHOSTTY_KEY_META_RIGHT: true
-        default: false
-        }
     }
 }

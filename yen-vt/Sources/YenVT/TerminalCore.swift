@@ -210,6 +210,14 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// Nil when the terminal has no value for `data`.
+    func flag(_ data: GhosttyTerminalData) throws -> Bool? {
+        try perform { t in
+            var value = false
+            return try vtValue(ghostty_terminal_get(t, data, &value), "terminal_get(\(data.rawValue))") ? value : nil
+        }
+    }
+
     func scrollbar() throws -> GhosttyTerminalScrollbar {
         try perform { t in
             var bar = GhosttyTerminalScrollbar()
@@ -260,11 +268,15 @@ final class TerminalCore: @unchecked Sendable {
 
     /// The installed selection's text, as the clipboard would get it.
     func selectionText() throws -> String? {
+        try perform { _ in try selection().map { try text(selection: $0, unwrap: true) } }
+    }
+
+    /// The installed selection; its references are valid until the next change.
+    func selection() throws -> GhosttySelection? {
         try perform { t in
-            var sel = GhosttySelection()
-            guard try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &sel),
-                              "terminal_get(SELECTION)") else { return nil }
-            return try text(selection: sel, unwrap: true)
+            var selection = GhosttySelection()
+            return try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &selection),
+                               "terminal_get(SELECTION)") ? selection : nil
         }
     }
 

@@ -237,9 +237,16 @@ public final class Pane: @unchecked Sendable {
     /// Encode one key event with the terminal's current modes and send it.
     @discardableResult
     public func send(key: KeyInput) throws -> [UInt8] {
-        let bytes = try input.encode(key)
-        process.write(bytes)
-        return bytes
+        try core.perform { _ in
+            heldKey.track(key)
+            let bytes = try input.encode(key)
+            guard !bytes.isEmpty else { return bytes }
+            process.write(bytes)
+            guard !KeyMap.isModifier(key.key) else { return bytes }
+            if input.settings.clearsSelectionOnTyping || key.key == GHOSTTY_KEY_ESCAPE { try clearSelection() }
+            if input.settings.scrollsToBottomOnKeystroke { try followOutput() }
+            return bytes
+        }
     }
 
     /// Bytes for the child exactly as they are.
@@ -247,13 +254,38 @@ public final class Pane: @unchecked Sendable {
 
     /// Text that does not come from a key event goes through paste.
     public func paste(_ text: String, allowUnsafe: Bool = false) throws -> PasteOutcome {
-        try input.paste(text, allowUnsafe: allowUnsafe)
+        guard !text.isEmpty else { return .pasted }
+        return try core.perform { _ in
+            let outcome = try input.paste(text, allowUnsafe: allowUnsafe)
+            if outcome == .pasted { try followOutput() }
+            return outcome
+        }
     }
 
     /// The text an input method is composing, or nil.
     func setMarkedText(_ text: String?) throws {
-        core.perform { _ in markedText = text }
+        try core.perform { _ in
+            if input.settings.clearsSelectionOnTyping, markedText != nil || text != nil { try clearSelection() }
+            markedText = text
+        }
         display.request()
+    }
+
+    func clearSelection() throws {
+        guard try core.selection() != nil else { return }
+        try core.setSelection(nil)
+        display.request()
+    }
+
+    /// Show the newest rows again after input.
+    private func followOutput() throws {
+        guard try core.flag(GHOSTTY_TERMINAL_DATA_VIEWPORT_ACTIVE) != true else { return }
+        try scrollToBottom()
+    }
+
+    var inputSettings: InputSettings {
+        get { core.perform { _ in input.settings } }
+        set { core.perform { _ in input.settings = newValue } }
     }
 
     @discardableResult
@@ -265,7 +297,10 @@ public final class Pane: @unchecked Sendable {
 
     @discardableResult
     public func focus(_ gained: Bool) throws -> [UInt8] {
-        core.perform { _ in _focused = gained }
+        try core.perform { _ in
+            _focused = gained
+            if !gained { for release in heldKey.releases() { try send(key: release) } }
+        }
         display.request()
         let bytes = try input.encodeFocus(gained)
         process.write(bytes)
@@ -274,8 +309,8 @@ public final class Pane: @unchecked Sendable {
 
     /// The system double-click interval, which the view passes in.
     public var repeatClickInterval: TimeInterval {
-        get { core.perform { _ in TimeInterval(input.repeatIntervalNs) / 1_000_000_000 } }
-        set { core.perform { _ in input.repeatIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
+        get { core.perform { _ in TimeInterval(input.settings.clickIntervalNs) / 1_000_000_000 } }
+        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
     }
 
     public var optionAsAlt: OptionAsAlt {
@@ -439,6 +474,7 @@ public final class Pane: @unchecked Sendable {
     private var _cursorBlinkOn = true
     private var _focused = true
     private(set) var markedText: String?
+    private var heldKey = HeldKey()
 
     /// The host's cursor blink phase, flipped on its blink timer; a blinking
     /// cursor style is drawn only while it is on.
