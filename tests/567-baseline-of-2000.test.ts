@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+	appendFileSync,
 	copyFileSync,
+	cpSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -12,6 +14,7 @@ import { join } from "node:path";
 import type { Row } from "../scripts/lib/rebuild-data";
 import {
 	checkYenApp,
+	engineInput,
 	staleFindings,
 	YEN_SET,
 	yenInputs,
@@ -36,6 +39,43 @@ const yen = readFileSync(join(root, YEN_SET), "utf8")
 	.map((line) => JSON.parse(line) as Row);
 const value = (surface: string, name: string) =>
 	yen.find((r) => r.surface === surface && r.name === name)?.value;
+
+test("the engine id of the capture changes with each input of the app's engine, and with nothing else", () => {
+	const work = mkdtempSync(join(tmpdir(), "yen-567-"));
+	try {
+		const inputs = [
+			"yen-terminal/.ghostty-baseline",
+			"yen-terminal/prepare-engine.sh",
+			"yen-terminal/overlays/build.zig",
+			"yen-terminal/overlays/src/build/LibtoolStep.zig",
+			"scripts/lib/engine-prep/patch-plan.json",
+			"scripts/lib/engine-prep/patches/yen-bin-dir.new",
+		];
+		for (const rel of [
+			...inputs.slice(0, 3),
+			"yen-terminal/overlays/src",
+			"scripts/lib/engine-prep",
+		])
+			cpSync(join(root, rel), join(work, rel), { recursive: true });
+		const seen = new Set([engineInput(work)]);
+		expect(seen).toEqual(new Set([engineInput(root)]));
+		mkdirSync(join(work, "yen-terminal/overlays/macos"));
+		writeFileSync(join(work, "yen-terminal/overlays/macos/New.swift"), "");
+		mkdirSync(join(work, "scripts/lib/engine-prep/__pycache__"));
+		writeFileSync(join(work, "scripts/lib/engine-prep/__pycache__/a.pyc"), "");
+		seen.add(engineInput(work));
+		expect(seen.size).toBe(1);
+		for (const rel of inputs.slice(1)) {
+			appendFileSync(join(work, rel), "\n");
+			seen.add(engineInput(work));
+		}
+		expect(seen.size).toBe(inputs.length);
+		rmSync(join(work, "scripts/lib/engine-prep"), { recursive: true });
+		expect(() => engineInput(work)).toThrow();
+	} finally {
+		rmSync(work, { recursive: true, force: true });
+	}
+});
 
 describe("the app that the YEN list is captured from", () => {
 	const inputs = yenInputs(root);

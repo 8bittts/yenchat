@@ -10,7 +10,8 @@ struct BindingSequence: Sendable {
     }
 
     private typealias Entries = [BindingTrigger: BindingTable.Entry]
-    private typealias Selection = (entry: BindingTable.Entry?, pop: Bool)
+    private typealias Hit = (key: BindingTrigger, value: BindingTable.Entry)
+    private typealias Selection = (hit: Hit?, pop: Bool)
 
     private struct ActiveTable: Sendable {
         let name: [UInt8]
@@ -35,6 +36,8 @@ struct BindingSequence: Sendable {
     private var tables: [ActiveTable] = []
     private var continuations: Entries?
     private var lastTrigger: ReleaseKey?
+    /// The last stroke of the pending sequence, as its binding names it.
+    private(set) var leader: BindingTrigger?
 
     // A leaf clears lookup before its actions run. Its encoded leaders stay queued until drained.
     private var hasQueuedPrefix = false
@@ -79,17 +82,25 @@ struct BindingSequence: Sendable {
 
     /// Preview a raw stroke without spending a one-shot table or changing the sequence.
     func lookup(_ event: KeyInput) -> BindingTable.Entry? {
-        select(bindings.bindingInput(for: event)).entry
+        select(bindings.bindingInput(for: event)).hit?.value
+    }
+
+    /// The stroke with the configured modifier remaps, as its binding and its program see it.
+    func remapped(_ event: KeyInput) -> KeyInput { bindings.bindingInput(for: event) }
+
+    /// Whether this stroke leaves a one-shot table.
+    func spendsTable(_ event: KeyInput) -> Bool {
+        select(bindings.bindingInput(for: event)).pop
     }
 
     private func select(_ input: KeyInput) -> Selection {
-        if let continuations { return (input.binding(in: continuations), false) }
-        return firstMatch { input.binding(in: $0) }
+        if let continuations { return (input.match(in: continuations), false) }
+        return firstMatch { input.match(in: $0) }
     }
 
-    private func firstMatch(_ match: (Entries) -> BindingTable.Entry?) -> Selection {
+    private func firstMatch(_ match: (Entries) -> Hit?) -> Selection {
         for (depth, table) in tables.reversed().enumerated() {
-            if let entry = match(table.entries) { return (entry, depth == 0 && table.once) }
+            if let hit = match(table.entries) { return (hit, depth == 0 && table.once) }
         }
         return (match(root), false)
     }
@@ -106,27 +117,30 @@ struct BindingSequence: Sendable {
     mutating func resolve(
         _ event: KeyInput, results: [BindingResolution.Result] = []
     ) throws(BindingResolution.Error) -> BindingResolution {
-        try process(event, reportCount: results.count) { index, _, _ in results[index] }
+        try process(event, reportCount: results.count, everywhere: nil) { index, _, _ in results[index] }
     }
 
     /// Run local actions in order after committing the selection. Reenter through the supplied cursor.
     /// Flush queued bytes before returning .performed for end_key_sequence.
     /// Apply the final disposition only to bytes still queued.
+    /// `everywhere` runs the actions of `all:` and `global:` bindings, which always count as performed.
     mutating func dispatch(
         _ event: KeyInput,
+        everywhere: ((BindingDeclaration.Action, inout Self) -> Void)? = nil,
         perform: (BindingDeclaration.Action, inout Self) -> BindingResolution.Result
     ) throws(BindingResolution.Error) -> BindingResolution {
-        try process(event, reportCount: nil) { _, action, cursor in perform(action, &cursor) }
+        try process(event, reportCount: nil, everywhere: everywhere) { _, action, cursor in perform(action, &cursor) }
     }
 
     private mutating func process(
         _ event: KeyInput, reportCount: Int?,
+        everywhere: ((BindingDeclaration.Action, inout Self) -> Void)?,
         report: (Int, BindingDeclaration.Action, inout Self) -> BindingResolution.Result
     ) throws(BindingResolution.Error) -> BindingResolution {
         let input = bindings.bindingInput(for: event)
         let selection = select(input)
-        if case .leaf(let leaf) = selection.entry {
-            guard !leaf.flags.contains(.all), !leaf.flags.contains(.global) else { throw .nonlocalBinding }
+        if case .leaf(let leaf) = selection.hit?.value {
+            guard leaf.isLocal || everywhere != nil else { throw .nonlocalBinding }
             if let reportCount, reportCount != leaf.actions.count { throw .resultCount }
         } else if let reportCount, reportCount != 0 {
             throw .resultCount
@@ -144,6 +158,11 @@ struct BindingSequence: Sendable {
             actionPrefix = .some(.none)
             var performed = false
             for (index, action) in leaf.actions.enumerated() {
+                if !leaf.isLocal {
+                    everywhere?(action, &self)
+                    performed = true
+                    continue
+                }
                 guard report(index, action, &self) == .performed else { continue }
                 performed = true
                 if action.name == "end_key_sequence" { endPrefix(.flush) }
@@ -163,9 +182,10 @@ struct BindingSequence: Sendable {
     private mutating func commit(_ selection: Selection, for event: KeyInput) -> Step {
         // A top-table hit spends the one-shot even for a leader or catch-all.
         if selection.pop { tables.removeLast() }
-        switch selection.entry {
+        switch selection.hit?.value {
         case .leader(let children):
             continuations = children
+            leader = selection.hit?.key
             hasQueuedPrefix = true
             return .prefix
         case .leaf(let leaf):
@@ -173,7 +193,7 @@ struct BindingSequence: Sendable {
             continuations = nil
             return .match(leaf)
         case nil:
-            guard isActive, event.action != .release, !isModifier(event.key) else { return .unbound }
+            guard isActive, event.action != .release, !KeyMap.isModifier(event.key) else { return .unbound }
             let invalid = invalidContinuation
             // The miss returns its own disposition before an enclosing action finishes.
             if actionPrefix != nil { actionPrefix = .some(.none) }
@@ -194,18 +214,9 @@ struct BindingSequence: Sendable {
 
     // Only the first unmodified catch-all outside the sequence controls a miss.
     private var invalidContinuation: Invalid {
-        let selection = firstMatch { $0[.catchAll(mods: 0)] }
-        guard case .leaf(let leaf) = selection.entry else { return .flush }
+        let trigger = BindingTrigger.catchAll(mods: 0)
+        let selection = firstMatch { entries in entries[trigger].map { (trigger, $0) } }
+        guard case .leaf(let leaf) = selection.hit?.value else { return .flush }
         return leaf.actions.contains { $0.name == "ignore" } ? .drop : .flush
-    }
-
-    private func isModifier(_ key: GhosttyKey) -> Bool {
-        switch key {
-        case GHOSTTY_KEY_SHIFT_LEFT, GHOSTTY_KEY_SHIFT_RIGHT,
-             GHOSTTY_KEY_CONTROL_LEFT, GHOSTTY_KEY_CONTROL_RIGHT,
-             GHOSTTY_KEY_ALT_LEFT, GHOSTTY_KEY_ALT_RIGHT,
-             GHOSTTY_KEY_META_LEFT, GHOSTTY_KEY_META_RIGHT: true
-        default: false
-        }
     }
 }

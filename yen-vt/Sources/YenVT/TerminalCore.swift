@@ -54,12 +54,19 @@ final class TerminalCore: @unchecked Sendable {
     // Owned by `queue`.
     private let handle: GhosttyTerminal
     private(set) var geometry: Geometry
+    var selectionColors = SelectionColors()
+    var cursorColors = CursorColors()
     /// What the terminal's USERDATA points at. A pty reader that is still
     /// handing the terminal bytes keeps the terminal alive past its pane, and
     /// the callbacks read this object then, so the terminal owns it.
     private var callbackContext: AnyObject?
     /// True while ghostty_terminal_vt_write() runs; owned by `queue`.
     private var writing = false
+    /// Runs on `queue` after the host changed the selection.
+    var selectionChanged: (() -> Void)?
+    let prompts = PromptClicks()
+    /// Work that waits until the program's present sequence is complete; owned by `queue`.
+    private var groundWork: [() -> Void] = []
     /// Writes refused because a callback made them from inside a write; a
     /// callback must never write to its own terminal (guide-effects).
     private(set) var refusedNestedWrites = 0
@@ -118,9 +125,26 @@ final class TerminalCore: @unchecked Sendable {
                 return
             }
             writing = true
-            defer { writing = false }
             ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
+            writing = false
+            prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)
+            if !groundWork.isEmpty { runGroundWork() }
         }
+    }
+
+    /// Run `work` at once, or after the write that completes a sequence the program is in the middle of.
+    func atGround(_ work: @escaping () -> Void) {
+        perform { _ in
+            groundWork.append(work)
+            runGroundWork()
+        }
+    }
+
+    private func runGroundWork() {
+        guard (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true else { return }
+        let work = groundWork
+        groundWork = []
+        for work in work { work() }
     }
 
     func write(_ bytes: [UInt8]) {
@@ -210,6 +234,40 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// Nil when the terminal has no value for `data`.
+    func flag(_ data: GhosttyTerminalData) throws -> Bool? {
+        try perform { t in
+            var value = false
+            return try vtValue(ghostty_terminal_get(t, data, &value), "terminal_get(\(data.rawValue))") ? value : nil
+        }
+    }
+
+    func onAlternateScreen() throws -> Bool {
+        try perform { t in
+            var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen), "terminal_get(ACTIVE_SCREEN)")
+            return screen != GHOSTTY_TERMINAL_SCREEN_PRIMARY
+        }
+    }
+
+    /// The W3C cursor name the program selected with OSC 22.
+    func pointerShape() throws -> String {
+        try perform { t in
+            var shape = GHOSTTY_MOUSE_SHAPE_TEXT
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_MOUSE_SHAPE, &shape), "terminal_get(MOUSE_SHAPE)")
+            let name = Int(shape.rawValue)
+            return Self.pointerShapes.indices.contains(name) ? Self.pointerShapes[name] : "default"
+        }
+    }
+
+    /// In the order of `GhosttyMouseShape`.
+    private static let pointerShapes = [
+        "default", "context-menu", "help", "pointer", "progress", "wait", "cell", "crosshair", "text", "vertical-text",
+        "alias", "copy", "move", "no-drop", "not-allowed", "grab", "grabbing", "all-scroll", "col-resize", "row-resize",
+        "n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize", "se-resize", "sw-resize", "ew-resize",
+        "ns-resize", "nesw-resize", "nwse-resize", "zoom-in", "zoom-out",
+    ]
+
     func scrollbar() throws -> GhosttyTerminalScrollbar {
         try perform { t in
             var bar = GhosttyTerminalScrollbar()
@@ -221,15 +279,18 @@ final class TerminalCore: @unchecked Sendable {
     /// Plain text of the screen, or of a selection, through the formatter
     /// (guide-selection: Copying it out). The formatter borrows the terminal,
     /// so it lives and dies inside this queue call.
-    func text(selection: GhosttySelection? = nil, unwrap: Bool = false) throws -> String {
+    func text(selection: GhosttySelection? = nil, unwrap: Bool = false, trim: Bool = true,
+              emit: GhosttyFormatterFormat = GHOSTTY_FORMATTER_FORMAT_PLAIN) throws -> String {
         try perform { t in
             var formatter: GhosttyFormatter?
             try vt(ghostty_formatter_terminal_new(nil, &formatter, t), "formatter_terminal_new")
             defer { ghostty_formatter_free(formatter) }
-            var emit = GHOSTTY_FORMATTER_FORMAT_PLAIN
+            var emit = emit
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EMIT, &emit), "formatter_set(EMIT)")
-            var yes = true
-            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &yes), "formatter_set(TRIM)")
+            var trim = trim
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &trim), "formatter_set(TRIM)")
+            var extras: GhosttyFormatterExtras = 0
+            try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EXTRAS, &extras), "formatter_set(EXTRAS)")
             var unwrapValue = unwrap
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrapValue),
                    "formatter_set(UNWRAP)")
@@ -243,6 +304,16 @@ final class TerminalCore: @unchecked Sendable {
             defer { ghostty_free(nil, buf, len) }
             guard let buf, len > 0 else { return "" }
             return String(decoding: UnsafeBufferPointer(start: buf, count: len), as: UTF8.self)
+        }
+    }
+
+    /// Counted from the oldest row.
+    func screenPoint(of ref: GhosttyGridRef) throws -> GhosttyPointCoordinate {
+        try perform { t in
+            var ref = ref, point = GhosttyPointCoordinate()
+            try vt(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_SCREEN, &point),
+                   "terminal_point_from_grid_ref")
+            return point
         }
     }
 
@@ -260,21 +331,36 @@ final class TerminalCore: @unchecked Sendable {
 
     /// The installed selection's text, as the clipboard would get it.
     func selectionText() throws -> String? {
+        try perform { _ in try selection().map { try text(selection: $0, unwrap: true) } }
+    }
+
+    /// The installed selection; its references are valid until the next change.
+    func selection() throws -> GhosttySelection? {
         try perform { t in
-            var sel = GhosttySelection()
-            guard try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &sel),
-                              "terminal_get(SELECTION)") else { return nil }
-            return try text(selection: sel, unwrap: true)
+            var selection = GhosttySelection()
+            return try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &selection),
+                               "terminal_get(SELECTION)") ? selection : nil
         }
     }
 
     func setSelection(_ selection: GhosttySelection?) throws {
         try perform { t in
+            let changed = try selectionDiffers(from: selection)
+            defer { if changed { selectionChanged?() } }
             if var sel = selection {
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, &sel), "terminal_set(SELECTION)")
             } else {
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, nil), "terminal_set(SELECTION)")
             }
+        }
+    }
+
+    private func selectionDiffers(from selection: GhosttySelection?) throws -> Bool {
+        try perform { t in
+            guard var old = try self.selection(), var new = selection else { return try self.selection() != nil || selection != nil }
+            var equal = false
+            try vt(ghostty_terminal_selection_equal(t, &old, &new, &equal), "terminal_selection_equal")
+            return !equal
         }
     }
 }

@@ -22,6 +22,7 @@ public struct HostSettings: Sendable {
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
+        var input = InputSettings()
     }
 
     let light, dark: Resolved

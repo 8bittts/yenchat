@@ -512,6 +512,7 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 	const ZMX = "Contents/Resources/bin/zmx";
 	const HELPER = "Contents/Resources/bin/yen-vidthumb";
 	let stubs: Record<string, string> = {};
+	let preparedZmx = "";
 	beforeAll(() => {
 		const dir = tempDir("engines");
 		const compile = (name: string, source: string) => {
@@ -519,16 +520,24 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 			must("xcrun", ["clang", "-arch", "arm64", "-xc", "-", "-o", out], source);
 			return out;
 		};
-		const strings = ENGINE_MARKERS.map((m) => `puts(${JSON.stringify(m)});`);
+		// The name is the engine's default version reply; it tells the released
+		// source from the one that prepare-engine.sh branded.
+		const module = (name: string, engineName: string) => {
+			const strings = [...ENGINE_MARKERS, engineName].map(
+				(m) => `puts(${JSON.stringify(m)});`,
+			);
+			return compile(
+				name,
+				`#include <stdio.h>\nint main(void) { ${strings.join(" ")} return 0; }\n`,
+			);
+		};
+		preparedZmx = module("prepared-zmx", "libyen");
 		stubs = {
 			[APP]: compile(
 				"app",
 				"void yen_app_new(void) {}\nint main(void) { yen_app_new(); return 0; }\n",
 			),
-			[ZMX]: compile(
-				"zmx",
-				`#include <stdio.h>\nint main(void) { ${strings.join(" ")} return 0; }\n`,
-			),
+			[ZMX]: module("zmx", "libghostty"),
 			[HELPER]: compile("helper", "int main(void) { return 0; }\n"),
 		};
 	});
@@ -563,6 +572,14 @@ describe.skipIf(process.platform !== "darwin")("the linked engines", () => {
 
 	test("pass with one engine in the app and one in zmx", () => {
 		expect(runGate("linked-engines", engineBundle())).toEqual([]);
+	});
+
+	test("fail on a zmx that was built from the prepared engine", () => {
+		const ctx = engineBundle();
+		copyFileSync(preparedZmx, join(ctx.app, ZMX));
+		expect(runGate("linked-engines", ctx)).toEqual([
+			`${ZMX}: not the released engine`,
+		]);
 	});
 
 	test("read the names of a stripped app from the app as it was built", () => {

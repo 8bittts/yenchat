@@ -531,7 +531,7 @@ Components: 6
 
 - Highway; Apache-2.0; ThirdPartyComponents.txt: Highway
 - simdutf; MIT; ThirdPartyComponents.txt: simdutf
-- translate-c helpers 2.0.2; MIT; text 286
+- translate-c helpers 2.0.0; MIT; text 286
 - uucode; MIT AND Unicode-3.0; ThirdPartyComponents.txt: uucode
 - Wuffs; Apache-2.0 OR MIT; ThirdPartyComponents.txt: Wuffs
 - Zig standard library and compiler runtime 0.17.0; MIT; text 286

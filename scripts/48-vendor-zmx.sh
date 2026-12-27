@@ -1,17 +1,20 @@
 #!/bin/bash
-# Vendor zmx Binary (arm64, built against YEN's vendored engine)
+# Vendor zmx Binary (arm64, built against the signed libghostty-vt release)
 #
 # zmx keeps each terminal pane's process alive in its own daemon and replays the
 # screen on reattach (_docs/00-foundation.md -> Decisions). It renders that
-# replay with libghostty-vt, so this script compiles it against YEN's own
-# vendored engine instead of the upstream commit zmx pins. Replay and rendering
-# then share one engine, and the binary carries no upstream engine name.
+# replay with libghostty-vt, so this script compiles it against the source
+# release that yen-vt/vt-inputs.json pins for the app too, instead of the
+# upstream commit zmx pins. The release sources get no edit.
 #
-# Source edits, each fail-closed when its anchor is missing:
-#   build.zig.zon  the engine dependency points at an in-tree clone (yen-engine)
+# Source edits of zmx, each fail-closed when its anchor is missing:
+#   build.zig.zon  the engine dependency points at the unpacked release
+#                  (yen-engine), and translate_c is the one the release ships,
+#                  so the build needs no other package
 #   build.zig      the version banner reads the engine id, not the upstream hash
-#   build.zig      the vt module is looked up by YEN's branded name (yen-vt)
 #   build.zig      the executable is built without debug info (.strip = true)
+#   build.zig      only the macOS release targets stay: the engine refuses to
+#                  configure a Linux target when Zig may not fetch packages
 #   src/main.zig   the version banner label says "engine"
 #   src/daemonize.zig  the daemon records its session tty in <ZMX_DIR>/<name>.tty,
 #                  so YEN can read the inner pty's termios (password detection);
@@ -44,9 +47,13 @@
 #   compiles a cache path into a string, so every build runs from one fixed
 #   path ($ZMX_BUILD_ROOT), guarded by a lock directory.
 #
-# The engine id (upstream commit plus a digest of the tracked YEN inputs that
-# shape the engine's Zig sources) is passed as VENDOR_BUILD_INPUT_ID, so an
-# engine bump or an engine patch rebuilds zmx and re-records its pin.
+# The engine id (the release version plus a digest of its pin and of this
+# recipe) is passed as VENDOR_BUILD_INPUT_ID, so a new release or a new source
+# edit rebuilds zmx and re-records its pin.
+#
+# The release files come from VT_RELEASE, a folder that must hold them all, or
+# from YEN_VENDOR_CACHE (~/.cache/yen-vendor), which is filled on first use.
+# The zmx archive is kept there too, so a later build needs no network.
 #
 # Stores at yen-terminal/customizations/vendor/zmx/
 #
@@ -54,6 +61,7 @@
 #        ./scripts/48-vendor-zmx.sh --force
 #        ./scripts/48-vendor-zmx.sh --print-input-id   (what 14-vendor.sh compares)
 #        VENDOR_LATEST_TAG=vX.Y.Z ./scripts/48-vendor-zmx.sh
+#        VT_RELEASE=<folder> ./scripts/48-vendor-zmx.sh
 
 set -euo pipefail
 
@@ -71,44 +79,24 @@ FORCE=false
 [ "$PRINT_INPUT_ID" = true ] || FORCE=$(parse_force_flag "$@")
 
 require_tool "shasum"
+require_tool "python3"
 
-ENGINE_DIR="$REPO_ROOT/yen-terminal/ghostty"
-ENGINE_BASELINE="$REPO_ROOT/yen-terminal/.ghostty-baseline"
-for required in "$ENGINE_DIR/build.zig" "$ENGINE_DIR/build.zig.zon" "$ENGINE_DIR/src/lib_vt.zig" "$ENGINE_BASELINE"; do
-    if [ ! -f "$required" ]; then
-        echo "ERROR: vendored engine file missing: ${required#"$REPO_ROOT"/}"
-        echo "Run the Ghostty vendor phase (./scripts/14-vendor.sh ghostty) first."
-        exit 1
-    fi
-done
+VT_PIN="$REPO_ROOT/yen-vt/vt-inputs.json"
 
-# Engine identity, from tracked files only so every checkout computes the same
-# id whether or not the mirror is prepared: the pinned upstream commit and its
-# archive digest, the engine preparation (its driver and every file of its
-# folder), the Zig overlays, and this recipe itself.
+# Engine identity, from tracked files only, so every checkout computes the same
+# id: the pinned release (its version, signed list and archives), the script
+# that verifies it, and this recipe.
 engine_input_id() {
-    python3 - "$REPO_ROOT" "$ENGINE_BASELINE" "$0" <<'PY'
-import hashlib, os, re, sys
-root, baseline_path, recipe = os.path.realpath(sys.argv[1]), sys.argv[2], sys.argv[3]
-baseline = dict(l.split("=", 1) for l in open(baseline_path).read().splitlines() if "=" in l and not l.startswith("#"))
-commit, archive = baseline.get("upstream_commit", ""), baseline.get("source_archive_sha256", "")
-if not re.fullmatch(r"[0-9a-f]{40}", commit) or not re.fullmatch(r"[0-9a-f]{64}", archive):
-    sys.exit("ERROR: engine baseline lacks upstream_commit or source_archive_sha256")
-files = {"yen-terminal/prepare-engine.sh", "yen-terminal/overlays/build.zig", os.path.relpath(os.path.realpath(recipe), root)}
-for top in ("scripts/lib/engine-prep", "yen-terminal/overlays/src"):
-    found = [os.path.relpath(os.path.join(d, n), root) for d, _, names in os.walk(os.path.join(root, top))
-             if os.path.basename(d) != "__pycache__" for n in names if n != ".DS_Store"]
-    if not found:
-        sys.exit(f"ERROR: engine input missing: {top}")
-    files.update(found)
-h = hashlib.sha256()
-h.update(f"{commit}\n{archive}\n".encode())
-for rel in sorted(files):
-    path = os.path.join(root, rel)
-    if not os.path.isfile(path):
-        sys.exit(f"ERROR: engine input missing: {rel}")
-    h.update(rel.encode() + b"\0" + hashlib.sha256(open(path, "rb").read()).hexdigest().encode() + b"\n")
-print(f"engine-{commit[:12]}-{h.hexdigest()[:16]}")
+    python3 - "$VT_PIN" "$SCRIPT_DIR/lib/vt-release.py" "$0" <<'PY'
+import hashlib, json, re, sys
+pin = json.load(open(sys.argv[1]))
+version = pin["version"]
+if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+    sys.exit(f"ERROR: not a release version: {version}")
+parts = [pin["publicKey"], pin["signed"]["SHA256SUMS"]["sha256"]]
+parts += [pin["source"][f"libghostty-vt-{version}{kind}.tar.gz"] for kind in ("", "-deps")]
+parts += [hashlib.sha256(open(path, "rb").read()).hexdigest() for path in sys.argv[2:]]
+print(f"vt-{version}-{hashlib.sha256(chr(10).join(parts).encode()).hexdigest()[:16]}")
 PY
 }
 
@@ -124,7 +112,10 @@ require_tool "curl"
 require_tool "tar"
 require_tool "lipo"
 require_tool "file"
-require_tool "python3"
+require_tool "minisign"
+require_tool "strip"
+
+VENDOR_CACHE="${YEN_VENDOR_CACHE:-$HOME/.cache/yen-vendor}"
 
 # Replace exactly the expected anchor in a file; any other count fails closed.
 patch_anchor() {
@@ -142,18 +133,26 @@ PY
 
 patch_zmx_source() {
     local source_dir="$1"
-    python3 - "$source_dir/build.zig.zon" <<'PY' >&2 || exit 1
+    python3 - "$source_dir/build.zig.zon" "$source_dir/yen-engine/pkg/translate-c/build.zig.zon" <<'PY' >&2 || exit 1
 import re, sys
-path = sys.argv[1]
+path, release = sys.argv[1:]
 text = open(path).read()
-new, count = re.subn(r"\.ghostty\s*=\s*\.\{[^{}]*\},", '.ghostty = .{ .path = "yen-engine" },', text, flags=re.S)
-if count != 1:
-    sys.exit(f"ERROR: expected one ghostty dependency in {path}, found {count}")
-open(path, "w").write(new)
+TRANSLATE_C = r"\.translate_c\s*=\s*\.\{[^{}]*\},"
+shipped = re.findall(TRANSLATE_C, open(release).read())
+if len(shipped) != 1:
+    sys.exit(f"ERROR: expected one translate_c dependency in {release}, found {len(shipped)}")
+for pattern, new in (
+    (r"\.ghostty\s*=\s*\.\{[^{}]*\},", '.ghostty = .{ .path = "yen-engine" },'),
+    (TRANSLATE_C, shipped[0]),
+):
+    text, count = re.subn(pattern, lambda _: new, text)
+    if count != 1:
+        sys.exit(f"ERROR: expected one match of {pattern} in {path}, found {count}")
+open(path, "w").write(text)
 PY
     patch_anchor "$source_dir/build.zig" \
         "build_zig_zon.dependencies.ghostty.hash" "\"$ENGINE_ID\"" 1 >&2
-    patch_anchor "$source_dir/build.zig" '.module("ghostty-vt")' '.module("yen-vt")' 1 >&2
+    patch_anchor "$source_dir/build.zig" 'linux_targets ++ macos_targets' 'macos_targets' 1 >&2
     patch_anchor "$source_dir/build.zig" \
         '.root_source_file = b.path("src/main.zig"),' \
         '.root_source_file = b.path("src/main.zig"),
@@ -557,11 +556,22 @@ zmx_build_path_free() {
     [ "$count" = "0" ]
 }
 
-# True when the binary's strings do not hold the upstream engine name.
+# True when the binary's strings hold the upstream engine name only as the
+# release's own name, which is its default reply to a version query.
 zmx_build_name_free() {
-    local count
-    count=$(zmx_strings_count "$1" "ghostty" i) || return 1
-    [ "$count" = "0" ]
+    local all own
+    all=$(zmx_strings_count "$1" "ghostty" i) || return 1
+    own=$(zmx_strings_count "$1" "^libghostty$") || return 1
+    [ "$all" = "$own" ]
+}
+
+# True when the engine inside is the release: YEN's prepared engine names itself
+# "libyen" in that same reply.
+zmx_build_is_release() {
+    local release prepared
+    release=$(zmx_strings_count "$1" "^libghostty$") || return 1
+    prepared=$(zmx_strings_count "$1" "^libyen$") || return 1
+    [ "$release" -gt 0 ] && [ "$prepared" = "0" ]
 }
 
 build_arch_binary() {
@@ -569,9 +579,31 @@ build_arch_binary() {
     echo "  Building $zig_target..." >&2
     # A caller's local cache would put its folder's path into the binary (hwy
     # compiles its cache path into a string), so the build uses the build root's.
-    (cd "$source_dir" && unset ZIG_LOCAL_CACHE_DIR && zig build -Doptimize=ReleaseSafe -Dtarget="$zig_target" --prefix "$prefix") >&2 || return 1
+    # The global cache is a new one too: Zig 0.17 crashes under --system when it
+    # holds a package that the engine names and does not use, as an app build
+    # leaves there (PACKAGING-LIBGHOSTTY.md of the release).
+    (cd "$source_dir" && unset ZIG_LOCAL_CACHE_DIR && ZIG_GLOBAL_CACHE_DIR="$source_dir/.zig-global-cache" zig build -Doptimize=ReleaseSafe -Dtarget="$zig_target" --prefix "$prefix" --system "$source_dir/yen-packages") >&2 || return 1
     [ -x "$prefix/bin/zmx" ] || { echo "ERROR: zmx not produced for $zig_target" >&2; return 1; }
     echo "$prefix/bin/zmx"
+}
+
+# The libraries that the engine's terminal module links must be the ones that
+# ToolLibraries.txt gives a license for.
+check_engine_libraries() {
+    python3 - "$1/src/build" "$REPO_ROOT/yen-terminal/customizations/tool-libraries.json" <<'PY'
+import json, re, sys
+folder, notices = sys.argv[1:]
+linked = set()
+for file, name in (("GhosttyZig.zig", "initVt"), ("SharedDeps.zig", "addSimd")):
+    body = re.search(rf"\bfn {name}\(.*?^}}$", open(f"{folder}/{file}").read(), re.S | re.M)
+    if not body:
+        sys.exit(f"ERROR: {file} has no {name}")
+    found = re.findall(r'lazyDependency\("(\w+)"|addImport\("(\w+)", deps\.', body[0])
+    linked.update(a or b for a, b in found)
+listed = set(json.load(open(notices))["zmx"]["engine"])
+if not linked or linked != listed:
+    sys.exit(f"ERROR: the engine links {sorted(linked)}, and tool-libraries.json lists {sorted(listed)}")
+PY
 }
 
 # Build callback (see the BUILD_FN contract in lib/vendor-binary.sh): the arm64
@@ -586,18 +618,27 @@ build_zmx() {
     trap 'rm -rf "$ZMX_BUILD_ROOT" "$ZMX_BUILD_LOCK"' EXIT
     rm -rf "$ZMX_BUILD_ROOT"
     cp -Rp "$source_dir" "$ZMX_BUILD_ROOT" || return 1
-    echo "  Cloning the vendored engine into the build tree..." >&2
-    cp -cRp "$ENGINE_DIR" "$ZMX_BUILD_ROOT/yen-engine" 2>/dev/null || cp -Rp "$ENGINE_DIR" "$ZMX_BUILD_ROOT/yen-engine" || return 1
-    rm -rf "$ZMX_BUILD_ROOT/yen-engine/.zig-cache" "$ZMX_BUILD_ROOT/yen-engine/zig-out" "$ZMX_BUILD_ROOT/yen-engine/macos/build"
+    echo "  Verifying the signed engine release..." >&2
+    if [ -n "${VT_RELEASE:-}" ]; then
+        python3 -I "$SCRIPT_DIR/lib/vt-release.py" "$VT_PIN" "$VT_RELEASE" "$temp_dir/release" >&2 || return 1
+    else
+        python3 -I "$SCRIPT_DIR/lib/vt-release.py" "$VT_PIN" "$VENDOR_CACHE/${ENGINE_ID%-*}" "$temp_dir/release" --fetch >&2 || return 1
+    fi
+    mv "$temp_dir/release/engine" "$ZMX_BUILD_ROOT/yen-engine" || return 1
+    mv "$temp_dir/release/packages" "$ZMX_BUILD_ROOT/yen-packages" || return 1
+    check_engine_libraries "$ZMX_BUILD_ROOT/yen-engine" >&2 || return 1
     patch_zmx_source "$ZMX_BUILD_ROOT" || return 1
     build_arch_binary "$ZMX_BUILD_ROOT" "aarch64-macos" "$ZMX_BUILD_ROOT/out-arm64" >/dev/null || return 1
     mkdir -p "$temp_dir/out" || return 1
     cp "$ZMX_BUILD_ROOT/out-arm64/bin/zmx" "$temp_dir/out/zmx-arm64" || return 1
     arm64="$temp_dir/out/zmx-arm64"
+    # The names of the engine's C++ functions, which .strip leaves in place.
+    strip "$arm64" >&2 || return 1
+    zmx_build_is_release "$arm64" || { echo "ERROR: zmx build does not hold the released engine" >&2; return 1; }
     zmx_build_name_free "$arm64" || { echo "ERROR: zmx build still carries the upstream engine name" >&2; return 1; }
     zmx_build_path_free "$arm64" || { echo "ERROR: zmx build carries a temporary, home or build-root folder path" >&2; return 1; }
     echo "$arm64"
 }
 
-VENDOR_BUILD_INPUT_ID="$ENGINE_ID" \
-    vendor_source_build "zmx" "neurosnap/zmx" "zmx" ".zmx-baseline" "zmx" build_zmx "$FORCE" "zig build against the vendored engine"
+VENDOR_BUILD_INPUT_ID="$ENGINE_ID" VENDOR_SOURCE_CACHE="$VENDOR_CACHE" \
+    vendor_source_build "zmx" "neurosnap/zmx" "zmx" ".zmx-baseline" "zmx" build_zmx "$FORCE" "zig build against the signed libghostty-vt release"

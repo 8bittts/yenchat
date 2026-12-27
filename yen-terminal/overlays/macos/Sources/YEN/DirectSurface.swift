@@ -13,6 +13,10 @@ extension YEN {
         private static let live = NSHashTable<DirectSurface>.weakObjects()
         static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }
 
+        static func performEverywhere(_ action: String) {
+            for pane in live.allObjects { _ = pane.perform(action: action) }
+        }
+
         let host: HostPane
         private(set) weak var view: SurfaceView?
         private var scale: Int
@@ -92,9 +96,9 @@ extension YEN.DirectSurface: YEN.Surface {
 
     func inherited(_ context: yen_surface_context_e) -> YEN.SurfaceConfiguration {
         var config = YEN.SurfaceConfiguration()
-        if (NSApp.delegate as? AppDelegate)?.yen.config.inheritsWorkingDirectory(context) == true {
-            config.workingDirectory = view?.pwd
-        }
+        let settings = (NSApp.delegate as? AppDelegate)?.yen.config
+        if settings?.inheritsWorkingDirectory(context) == true { config.workingDirectory = view?.pwd }
+        if settings?.isOn("window-inherit-font-size") == true { config.fontSize = host.fontSize.map(Float32.init) }
         config.context = context
         return config
     }
@@ -170,14 +174,17 @@ extension YEN.DirectSurface: YEN.Surface {
 
 private extension YEN.Config {
     func inheritsWorkingDirectory(_ context: yen_surface_context_e) -> Bool {
-        guard let config else { return false }
-        let key = switch context {
-        case YEN_SURFACE_CONTEXT_TAB: "tab-inherit-working-directory"
-        case YEN_SURFACE_CONTEXT_SPLIT: "split-inherit-working-directory"
-        default: "window-inherit-working-directory"
+        switch context {
+        case YEN_SURFACE_CONTEXT_TAB: isOn("tab-inherit-working-directory")
+        case YEN_SURFACE_CONTEXT_SPLIT: isOn("split-inherit-working-directory")
+        default: isOn("window-inherit-working-directory")
         }
-        var inherits = false
-        return yen_config_get(config, &inherits, key, UInt(key.utf8.count)) && inherits
+    }
+
+    func isOn(_ key: String) -> Bool {
+        guard let config else { return false }
+        var on = false
+        return yen_config_get(config, &on, key, UInt(key.utf8.count)) && on
     }
 }
 

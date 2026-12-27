@@ -31,6 +31,10 @@ public final class HostPane {
     private var passwordWatch: Task<Void, Never>?
     private var ended = false
     private var deadline: Task<Void, Never>?
+    /// The person changed the font size, so a new configuration must not.
+    var fontAdjusted = false
+    var pointerHidden = false
+    lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
     /// A pane that never started reports success.
@@ -107,6 +111,7 @@ public final class HostPane {
         deadline?.cancel()
         self.session = session
         self.pane = pane
+        pane.inputSettings = settings.resolved(scheme).input
         let content = PaneView(pane: pane, initial: layout)
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()
@@ -178,6 +183,7 @@ public final class HostPane {
     public func setFocused(_ focused: Bool) {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
+        showPointer()
         attempt { _ = try pane.focus(focused) }
         watchPasswordPrompt()
     }

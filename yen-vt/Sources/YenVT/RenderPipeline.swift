@@ -16,13 +16,30 @@ final class RenderPipeline: @unchecked Sendable {
     private let rowIterator: GhosttyRenderStateRowIterator
     private let rowCells: GhosttyRenderStateRowCells
     private let imageIterator: GhosttyRenderStateImageIterator
-    private var snapshotGeometry: Geometry
+    private struct Snapshot {
+        let geometry: Geometry
+        let selection: SelectionColors
+        let cursor: CursorColors
+
+        init(_ core: TerminalCore) {
+            geometry = core.geometry
+            selection = core.selectionColors
+            cursor = core.cursorColors
+        }
+    }
+
+    private var snapshot: Snapshot
     private let imageCapture: ImageCapture
     var imagePixelCopies: Int { imageCapture.copyCount }
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
     private var expiredHolds = 0
+    /// Columns of the link under the pointer in each row.
+    var linkColumns: (() throws -> [Int: [Int]])?
+    private var link: [Int: [Int]] = [:]
+    private var linkRows: [LinkRow: UInt64] = [:]
+    private var reported: [PaneEvent] = [.scrollbar(total: 0, offset: 0, visible: 0), .pointerShape("text")]
 
     /// How long a program may hold the screen before the pane ends the hold
     /// itself; the terminal has no clock (guide-rendering: Render holds).
@@ -37,7 +54,7 @@ final class RenderPipeline: @unchecked Sendable {
          endUpdateOnTerminalQueue: Bool = false) throws {
         self.core = core
         imageCapture = ImageCapture(core: core, probe: probe)
-        snapshotGeometry = core.perform { _ in core.geometry }
+        snapshot = core.perform { _ in Snapshot(core) }
         self.holdTimeout = holdTimeout
         self.sink = sink
         self.probe = probe
@@ -86,7 +103,7 @@ final class RenderPipeline: @unchecked Sendable {
             // A failed update leaves unfinished rows dirty (1.0.1 notes), so
             // the next capture rebuilds them; nothing else to do here.
             if ghostty_render_state_update(state, terminal) == GHOSTTY_SUCCESS {
-                snapshotGeometry = core.geometry
+                snapshot = Snapshot(core)
                 holdStarted = .now()
                 imageCapture.startHold(terminal) { try readImages() }
             }
@@ -124,7 +141,7 @@ final class RenderPipeline: @unchecked Sendable {
 
     func capture() throws -> FrameModel {
         var wasHeld = false
-        let snapshot = try core.perform { t in
+        let capturedImages = try core.perform { t in
             try expireHold(t)
             renderLock.wait()
             wasHeld = held
@@ -134,7 +151,14 @@ final class RenderPipeline: @unchecked Sendable {
                     renderLock.signal()
                     try vt(r, "render_state_begin_update")
                 }
-                snapshotGeometry = core.geometry
+                snapshot = Snapshot(core)
+                do {
+                    try reportScreen()
+                    link = try linkColumns?() ?? [:]
+                } catch {
+                    renderLock.signal()
+                    throw error
+                }
             }
             if endUpdateOnTerminalQueue {
                 do { try endUpdate() } catch {
@@ -145,8 +169,17 @@ final class RenderPipeline: @unchecked Sendable {
             return imageCapture.beginCapture()
         }
         var frame = try finishFrame(held: wasHeld)
-        frame.imagePixels = try imageCapture.pixels(for: frame.images, from: snapshot)
+        frame.imagePixels = try imageCapture.pixels(for: frame.images, from: capturedImages)
         return frame
+    }
+
+    /// Tell the host what it shows beside the cells, when it changed (renderer/generic.zig, scrollbar_dirty).
+    private func reportScreen() throws {
+        let bar = try core.scrollbar()
+        let screen: [PaneEvent] = [.scrollbar(total: bar.total, offset: bar.offset, visible: bar.len),
+                                   .pointerShape(try core.pointerShape())]
+        for (new, old) in zip(screen, reported) where new != old { sink.send(new) }
+        reported = screen
     }
 
     private func finishFrame(held wasHeld: Bool) throws -> FrameModel {
@@ -184,16 +217,18 @@ final class RenderPipeline: @unchecked Sendable {
         try get(GHOSTTY_RENDER_STATE_DATA_DIRTY, &dirty, "render_state_get(DIRTY)")
         try get(GHOSTTY_RENDER_STATE_DATA_COLORS, &colors, "render_state_get(COLORS)")
         let palette = withUnsafeBytes(of: colors.palette) { Array($0.bindMemory(to: GhosttyColorRgb.self)).map(rgb) }
-        let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
+        var (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
+        underlineLink(in: &lines)
         return FrameModel(
             cols: Int(cols), rows: Int(rows),
-            cellWidth: Int(snapshotGeometry.cellWidth), cellHeight: Int(snapshotGeometry.cellHeight),
+            cellWidth: Int(snapshot.geometry.cellWidth), cellHeight: Int(snapshot.geometry.cellHeight),
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
+            selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
             lines: lines, cursor: try readCursor(), images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
-            rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshotGeometry.revision)
+            rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshot.geometry.revision)
     }
 
     private func readRows(full: Bool, palette: [RGB]) throws -> ([RowModel], Int, Int) {
@@ -227,6 +262,28 @@ final class RenderPipeline: @unchecked Sendable {
         // Ids that no longer appear are dropped (guide-rendering: Row identity).
         rowCache = next
         return (lines, rebuilt, reused)
+    }
+
+    private struct LinkRow: Hashable {
+        var id: [UInt64], revision: UInt64, columns: [Int]
+    }
+
+    /// Underline the link, or underline it twice where its text already has a line (renderer/generic.zig).
+    /// The row keeps one revision while it looks the same, so a still link draws nothing again.
+    private func underlineLink(in lines: inout [RowModel]) {
+        var next: [LinkRow: UInt64] = [:]
+        for (y, columns) in link where lines.indices.contains(y) {
+            let row = lines[y], key = LinkRow(id: row.id, revision: row.revision, columns: columns)
+            let revision = linkRows[key] ?? rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
+            next[key] = revision
+            var cells = row.cells
+            for x in columns where cells.indices.contains(x) {
+                let kind: UInt16 = StyleBit.underline(cells[x].flags) == 1 ? 2 : 1
+                cells[x].flags = cells[x].flags & ~(7 << 8) | kind << 8
+            }
+            lines[y] = RowModel(id: row.id, revision: revision, cells: cells, selection: row.selection)
+        }
+        linkRows = next
     }
 
     private func readRowSelection() throws -> ClosedRange<Int>? {

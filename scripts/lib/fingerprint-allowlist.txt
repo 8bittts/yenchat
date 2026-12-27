@@ -18,3 +18,6 @@
 ^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty Default Style Dark$
 ^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|Ghostty(ClipboardContent|String|Key|Selection|Result|GridRef|ColorRgb|SearchStatus|TerminalScrollbar)$
 ^binary:ghostty\|(app|dmg):Contents/MacOS/yen:[0-9]+\|libghostty$
+
+# The default version reply of the released engine inside zmx, which zmx never sends.
+^binary:ghostty\|(app|dmg):Contents/Resources/bin/zmx:[0-9]+\|libghostty$

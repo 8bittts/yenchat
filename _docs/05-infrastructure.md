@@ -86,7 +86,7 @@ The host build signs ad hoc; Developer ID signing, notarization, the DMG, the Sp
 It leaves the mirror's `macos/` and `images/` folders as upstream ships them, because the app takes only the engine library, its header and `zig-out/share` from the mirror.
 Each step fails when upstream moved what it changes, and a second run leaves a prepared mirror as it is (`tests/475-engine-preparation.test.ts`).
 `scripts/lib/engine-prep/brand-urls.sed` corrects the hosts that branding made up, and `patch-plan.py` checks every patch before it writes a file.
-The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` folder, the Zig overlays and the recipe `scripts/48-vendor-zmx.sh` (`tests/476-zmx-engine-input-id.test.ts`).
+These files are the inputs of the app's engine alone: `zmx` builds from the [signed library release](04-security.md#high-priority-watch-items).
 
 - Edit `yen-terminal/overlays/`, `yen-terminal/customizations/`, the inherited copies in `yen-app/inherited/` or the engine patch plan; `yen-terminal/ghostty/` is regenerated.
 - New overlay `.swift` files compile without a project edit, because the host reads the overlay folders as synchronized groups.
