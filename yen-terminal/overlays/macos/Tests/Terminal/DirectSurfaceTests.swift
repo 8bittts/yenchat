@@ -9,9 +9,30 @@ import YenVT
 @MainActor
 @Suite(.serialized)
 struct DirectSurfaceTests {
+    /// The app's view with a stand-in for the system's input method.
+    private final class TypingView: YEN.SurfaceView {
+        var inputMethod: (NSEvent) -> Void = { _ in }
+        override func interpretKeyEvents(_ events: [NSEvent]) { events.forEach(inputMethod) }
+
+        func mark(_ text: String) {
+            setMarkedText(text, selectedRange: NSRange(), replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+
+        func commit(_ text: NSString) {
+            insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+
+        func key(_ code: UInt16, _ characters: String, _ mods: NSEvent.ModifierFlags = [], repeats: Bool = false,
+                 type: NSEvent.EventType = .keyDown) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: mods, timestamp: 1, windowNumber: 0, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: repeats, keyCode: code))
+        }
+    }
+
     @MainActor
     private final class Pane {
-        let view: YEN.SurfaceView
+        let view: TypingView
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: .titled,
                               backing: .buffered, defer: true)
         var surface: YEN.DirectSurface? { view.surfaceModel as? YEN.DirectSurface }
@@ -23,7 +44,7 @@ struct DirectSurfaceTests {
             var config = YEN.SurfaceConfiguration()
             config.command = command
             config.environmentVariables["PANE_TEST"] = "from the app"
-            view = YEN.SurfaceView(app, baseConfig: config)
+            view = TypingView(app, baseConfig: config)
             window.isReleasedWhenClosed = false
             window.contentView = NSView()
             window.contentView?.addSubview(view)
@@ -225,6 +246,122 @@ struct DirectSurfaceTests {
         try withSetting("window-inherit-font-size = false") {
             #expect(first.surface?.splitConfiguration().fontSize == nil)
         }
+    }
+
+    private func zsh(_ script: String) -> String {
+        "/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'"
+    }
+
+    /// A pane reads the configuration files when it opens, and again on each reload of the app.
+    @Test func aReloadChangesALivePane() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let environment = ProcessInfo.processInfo.environment
+        let path = try #require(environment["YEN_CONFIG_PATH"])
+        // Only the test tool's own file may be written.
+        try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
+        func load(_ text: String) throws {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+            app.reloadConfig()
+        }
+        defer { try? load("") }
+
+        try load("background = #112233\nfont-size = 15\nright-click-action = ignore\n")
+        // The program asks for the background on each key.
+        let pane = try Pane(zsh(#"stty raw -echo; printf READY; while read -rk1 c; do printf "\e]11;?\a"; IFS= read -rd $'\a' r; printf "<%s>" "${r#*;}"; done"#))
+        #expect(await pane.shows("READY"))
+        let surface = try #require(pane.surface)
+        let rightPress = YEN.Input.MouseButtonEvent(action: .press, button: .right)
+        surface.sendText("x")
+        #expect(await pane.shows("<rgb:1111/2222/3333>"))
+        #expect(surface.host.fontSize == 15)
+        // An ignored press is used up, and a press for the menu goes back to the app.
+        #expect(surface.sendMouseButton(rightPress))
+
+        try load("background = #445566\nfont-size = 18\nright-click-action = context-menu\n")
+        surface.sendText("x")
+        #expect(await pane.shows("<rgb:4444/5555/6666>"))
+        #expect(surface.host.fontSize == 18)
+        #expect(!surface.sendMouseButton(rightPress))
+        #expect(await pane.until { pane.view.derivedConfig.backgroundColor == app.config.backgroundColor })
+    }
+
+    /// A pane whose program is ready, takes raw keys and shows each byte in hex.
+    private func hexPane(_ modes: String = "") async throws -> Pane {
+        let script = #"stty raw -echo; printf "\#(modes)=\e]2;ready\a"; while read -rk1 c; do printf "%02x" "'$c"; done"#
+        let pane = try Pane(zsh(script))
+        #expect(await pane.until { pane.view.title == "ready" })
+        // The view takes text only while the app handles an event. Reading the queue would launch the app.
+        let event = try #require(NSEvent.otherEvent(
+            with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            subtype: 0, data1: 0, data2: 0))
+        NSApp.perform(NSSelectorFromString("_setCurrentEvent:"), with: event)
+        try #require(NSApp.currentEvent != nil)
+        return pane
+    }
+
+    /// All bytes the program received.
+    private func expect(_ pane: Pane, received text: String, _ place: SourceLocation = #_sourceLocation) async {
+        func hex(_ text: String) -> String { text.utf8.map { String(format: "%02x", $0) }.joined() }
+        // `login` writes above the mark.
+        func screen() -> String {
+            let text = pane.surface?.contents(visibleOnly: false) ?? ""
+            return text.components(separatedBy: "=").last?.filter { !$0.isWhitespace } ?? ""
+        }
+        pane.surface?.sendText("!")
+        #expect(await pane.until { screen().hasSuffix("21") }, sourceLocation: place)
+        #expect(screen() == hex(text + "!"), sourceLocation: place)
+    }
+
+    /// The key that ends a composition: an arrow also moves the cursor, and Tab and Space only commit.
+    @Test(arguments: [
+        ("", "하", UInt16(0x7C), "\u{F703}", "하\u{1B}[C"), ("", "か", UInt16(0x30), "\t", "か"),
+        (#"\e[>8u"#, "か", UInt16(0x31), " ", "か"),
+    ])
+    func aKeyThatCommitsMarkedText(_ modes: String, _ text: String, _ code: UInt16, _ characters: String,
+                                   _ received: String) async throws {
+        let pane = try await hexPane(modes)
+        pane.view.mark(text)
+        pane.view.inputMethod = { [unowned view = pane.view] _ in view.commit(text as NSString) }
+        pane.view.keyDown(with: try pane.view.key(code, characters))
+        #expect(!pane.view.hasMarkedText())
+        await expect(pane, received: received)
+    }
+
+    @Test func aHeldBackspaceEditsTheMarkedTextOnly() async throws {
+        let pane = try await hexPane()
+        var marked = "かきく", repeats: [Bool] = []
+        pane.view.mark(marked)
+        pane.view.inputMethod = { [unowned view = pane.view] event in
+            repeats.append(event.isARepeat)
+            marked.removeLast()
+            view.mark(marked)
+        }
+        for again in [false, true, true] {
+            pane.view.keyDown(with: try pane.view.key(0x33, "\u{7F}", repeats: again))
+        }
+        #expect(repeats == [false, true, true])
+        await expect(pane, received: "")
+    }
+
+    /// AppKit beeps for Control+/ unless the view takes it as Control+_.
+    @Test func controlSlashIsTakenWithoutABeep() async throws {
+        let pane = try await hexPane()
+        pane.view.focusDidChange(true)
+        #expect(pane.view.performKeyEquivalent(with: try pane.view.key(0x2C, "/", .control)))
+        await expect(pane, received: "\u{1F}")
+    }
+
+    @Test func aModifierAloneReachesAProgramThatAsksForIt() async throws {
+        let pane = try await hexPane(#"\e[>10u"#)
+        pane.view.flagsChanged(with: try pane.view.key(0x38, "", .shift, type: .flagsChanged))
+        pane.view.flagsChanged(with: try pane.view.key(0x38, "", type: .flagsChanged))
+        await expect(pane, received: "\u{1B}[57441;2u\u{1B}[57441;1:3u")
+    }
+
+    @Test func twoHalvesOfACharacterArriveAsOne() async throws {
+        let pane = try await hexPane()
+        for half in "😀".utf16 { pane.view.commit(NSString(characters: [half], length: 1)) }
+        await expect(pane, received: "😀")
     }
 
     @Test func aQuestionWaitsOnTheViewForItsAnswer() async throws {

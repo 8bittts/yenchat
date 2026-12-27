@@ -38,6 +38,9 @@ public struct PaneConfiguration: Sendable {
     public var graphemeClustering: Bool
     /// The reference's `cursor-style-blink`; nil is unset, which blinks.
     public var cursorBlink: Bool?
+    var cursorStyle = ConfigurationValues.CursorStyle.block
+    /// Bytes of Kitty images; nil keeps the library's limit.
+    var imageStorageLimit: UInt64?
     public var label: String
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
@@ -141,6 +144,8 @@ public final class Pane: @unchecked Sendable {
         core = try TerminalCore(geometry: geometry, scrollback: c.scrollback, label: c.label)
         try core.applyStartModes(graphemeClustering: c.graphemeClustering, cursorBlink: c.cursorBlink)
         try core.applyTheme(c.theme)
+        try core.applyCursorStyle(c.cursorStyle)
+        try core.applyImageStorageLimit(c.imageStorageLimit)
         renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
                                       endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
         input = try InputEncoder(core: core, optionAsAlt: c.optionAsAlt)
@@ -151,6 +156,8 @@ public final class Pane: @unchecked Sendable {
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
         effects.renderer = renderer
+        effects.prompts = core.prompts
+        core.selectionChanged = { sink.send(.selectionChanged) }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
@@ -176,6 +183,7 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
         process.startReading()
     }
 

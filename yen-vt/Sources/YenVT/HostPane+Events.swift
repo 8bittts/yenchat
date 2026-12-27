@@ -3,7 +3,10 @@ import GhosttyVt
 
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
+        // A configured title hides every other one (src/Surface.zig handleMessage).
+        let titled = settings.resolved(scheme).values.title != nil
         for event in reported(event, started: started) {
+            if titled, case .title = event { continue }
             delegate?.paneSent(event)
             if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
         }
@@ -32,6 +35,10 @@ extension HostPane {
         case .progress(let state, let percent): return .progress(state: state, percent: percent)
         case .semanticPrompt(let kind, let code): return commandEvent(kind, code)
         case .resizeWindowRequest(let columns, let rows): return resizeEvent(UInt32(columns), UInt32(rows))
+        case .selectionChanged: return .selectionChanged
+        case .scrollbar(let total, let offset, let visible):
+            return .scrollbar(total: total, offset: offset, visible: visible)
+        case .pointerShape(let name): return .mouseShape(name)
         case .childExited(let exit):
             let runtime = (ContinuousClock.now - started) / .milliseconds(1)
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
