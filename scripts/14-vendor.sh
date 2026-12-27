@@ -103,7 +103,7 @@ for arg in "$@"; do
             echo "  ./scripts/14-vendor.sh              # Check + update all"
             echo "  ./scripts/14-vendor.sh --check      # Check only"
             echo "  GITHUB_TOKEN=ghp_xxx ./scripts/14-vendor.sh --check"
-            echo "  ./scripts/14-vendor.sh zmx          # Rebuild zmx against the vendored engine"
+            echo "  ./scripts/14-vendor.sh zmx          # Rebuild zmx against the signed library release"
             echo "  ./scripts/14-vendor.sh yazi --force  # Force update Yazi"
             echo ""
             exit 0
@@ -847,8 +847,8 @@ process_binary_vendor() {
         local rebuild_reason="Rebuild required"
 
         # A vendor built from more than its source tarball (zmx compiles the
-        # vendored engine) records build_input_id; the tag alone cannot show
-        # that an engine bump made the bundled binary stale.
+        # pinned library release) records build_input_id; the tag alone cannot
+        # show that a new release made the bundled binary stale.
         local recorded_input_id=""
         recorded_input_id=$(baseline_value "build_input_id" "$baseline_file" 2>/dev/null) || true
         if [ -n "$recorded_input_id" ]; then

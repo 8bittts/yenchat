@@ -271,8 +271,7 @@ It does not turn a string of several input scalars into a single trigger.
 - Pin one release for the app and `zmx` in one file, with its signature and digests, and compare the header version with the linked version at start.
 
 **Sessions.**
-Today [zmx builds with the prepared engine](#zmx-and-linked-engines).
-In phase 6, build its Zig module from the same signed source release as the app because 3 of its 18 needs have no C function.
+[zmx](#zmx-and-linked-engines) compiles the Zig module of the same signed source release as the app, because 3 of its 18 needs have no C function.
 The app and a running session never need equal versions: the app starts the `zmx` copy that created the session, and that copy sends VT text.
 Never pass the library's snapshot bytes between `zmx` and the app, because the format has no compatibility promise.
 Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 15464: a clean end of one session is better than undefined behavior.
@@ -943,7 +942,7 @@ A defect found after signing needs a new candidate; never edit, strip or sign th
    The app ships that file, so `86` refuses a commit where it names an image.
    After a run without the option, restore the folder: `git restore --source <the old candidate's commit> public/stable`.
 2. Commit the fix with its failing test first.
-   After a change to an engine input, build zmx again (`scripts/48-vendor-zmx.sh`) and commit its baseline.
+   After a change to the library pin or the zmx recipe, build zmx again (`scripts/48-vendor-zmx.sh`) and commit its baseline.
 3. Remove the old root with `86 --work <old work> --remove`, and take new names for `<work>`, `<gates>`, `<sign>`, `<pack>`, `<out>`, `<release>` and `<files>`.
    Keep the old `<pack>` until the new build is notarized.
 4. Run the order from step 1 to the end, `--shipped` included.
@@ -1307,12 +1306,12 @@ bun scripts/rebuild/50-native-lanes.ts --work <dir 2> --derived-data <dir>/dd --
 ### zmx and linked engines
 
 zmx is the session daemon in the bundle, and it compiles its own copy of the terminal engine.
-`scripts/48-vendor-zmx.sh` builds it from a pinned archive and the prepared engine, and stops when one of its source edits finds no anchor.
+`scripts/48-vendor-zmx.sh` builds it from a pinned archive and the [signed library release](04-security.md#high-priority-watch-items), and stops when one of its source edits finds no anchor.
 `yen-terminal/.zmx-baseline` pins the archive, the engine input id and the digest of the binary.
 `tests/476` proves which files the id covers, and `tests/119` fails when the recorded id is not the id of the tree.
 
 `68` classifies the engine that each executable of a bundle links.
-It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, and an engine in any other file.
+It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, a zmx that holds the prepared engine, and an engine in any other file.
 `08` runs it on each candidate as the gate `linked-engines`, with `--built <YEN.app>` for the app before the strip, because the names in its executable say which engine it links.
 Before reading symbols from a separate build, require one nonzero arm64 UUID in each app executable and check that they match.
 Two missing UUIDs cannot establish a match.
