@@ -92,8 +92,9 @@ Changing the list invalidates the previous atlas even if the grid size stays the
 The [physical pane settings](../yen-vt/Sources/YenVT/PhysicalViewGeometry.swift) take a snapshot of the parsed features and variations.
 The caller supplies the regular face and can supply matched bold, italic and bold italic faces.
 The layout validates supplied faces before changing the grid.
-Without a matching file, the renderer requests symbolic traits on the original face.
-Each style uses its own coordinates, independent of the regular face.
+A disabled style uses the regular face with its regular variations and ignores its own file.
+For an enabled style without a matching file, the renderer requests symbolic traits on the original face.
+Each enabled style uses its own coordinates, independent of the regular face.
 Changing the style inputs invalidates the atlas.
 A live feature override takes precedence over the snapshot.
 Replacing the view applies new style settings.
@@ -139,6 +140,9 @@ A presentation selector after a color change can widen a character without makin
 A wide character and its trailing cell use the leading column to determine selection.
 With no selection overrides, draw selected text in the terminal background color on the terminal foreground color.
 Ignore the cell's own colors and inverse flag for this default.
+Resolve each configured selection color separately.
+A cell-relative value uses the unselected cell after inverse video.
+Keep the selection colors with the captured frame during synchronized output.
 Text colors share the same mask.
 [CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.
 Spaces, the viewport cursor, wide cells and hidden text break a run.
@@ -438,7 +442,12 @@ A disabled flag leaves previous colors in place.
 An empty or invalid flag reports an invalid value with its source line and raw bytes.
 The engine can label the same legacy key as unknown.
 Send foreground, background, the fixed cursor color and palette overrides to the terminal.
+Build each palette from the library defaults and the current overrides, so a removed entry returns to its default.
+An active OSC 4 color stays in effect until OSC 104 reveals the latest default for the slot.
 Keep cell-relative cursor and selection colors for drawing.
+Resolve cursor fill and block text from the unselected cell at the actual cursor column, after inverse video.
+A program's OSC 12 color takes precedence until OSC 112 restores the current default.
+Keep cursor colors with the captured frame during synchronized output.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 An overlong line stops that file and retains its origin as a warning.
@@ -492,6 +501,26 @@ A new name alone must use the bundled helper, and a saved helper counts only at 
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
 For a pane in a session, ask the terminal that `<ZMX_DIR>/<name>.tty` names whether a program reads a password, because `zmx` keeps the pane's own terminal raw.
 Prepare the inner command once, before adding a login or session wrapper.
+Start local launch without login, prepare the child, then call [preparingLocalSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) once, even without persistence or a local account.
+It removes the session settings, attaches the session and applies login.
+Pass the resolved account and its hushlogin setting when available.
+With an account, `login -flp` keeps the selected directory.
+Shell text and injected Bash or Nushell arguments run as a login shell through Bash, or through `/bin/sh -c` without an account.
+A direct command stays literal, even when it names `/bin/sh` or the environment contains integration flags.
+To start zsh, fish or Elvish as a login shell, pass it as shell text and select its integration by name, because detection sees `/bin/sh`.
+Injection quotes each argument separately.
+The retained engine joins arguments and loses empty ones.
+The outer interpreter sees one quoted helper path and one quoted Bash command.
+Inside the session, Bash uses `exec -l` to start the requested program as a login shell.
+Without a usable session, the shell keeps its ordinary login behavior.
+Supply only session settings vetted by the host and the same bundle inventory used for the child.
+A valid name has 1 to 64 ASCII letters, digits or hyphens.
+Prefer the recorded executable to the current bundled one, and pass each argument literally.
+Unlike the retained existence check, a helper must resolve to an executable regular file.
+Use the plain command if neither helper is usable.
+Report a tty record path only for an absolute socket directory.
+The daemon creates that record.
+Neither a launch plan nor a record path proves the session attached.
 Select detection, a specific shell or no integration.
 Only inject a loader after the host verifies the selected component.
 Call `ShellResources.inventory(in:)` on the trusted bundle, or pass its resolved Resources directory.
@@ -514,12 +543,7 @@ Nushell also imports the module at startup, except in command and language serve
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
 
-Use [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift) with the resolved account and its hushlogin setting.
-For a prepared child, use `wrappingLocalLogin` on the existing launch specification to retain explicit settings.
-Pass trusted shell syntax as a shell command and literal arguments as a direct command.
-With an account, both use `login -flp` to keep the selected directory.
-Only the shell form uses Bash to supply a login shell.
-Without an account the shell form uses `/bin/sh -c` and the direct form uses the resolved executable path.
+Pass trusted shell syntax as a shell command and literal arguments as a direct command to [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift).
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane creates a controlling terminal with `forkpty`.
 The child waits for the master reader to register before starting the requested executable.

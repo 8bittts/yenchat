@@ -4,38 +4,40 @@
 // the parser, so nothing reaches the pty and nothing changes on the screen.
 import GhosttyVt
 
-/// One color as the library takes it.
-public struct RGBColor: Sendable, Equatable, Hashable {
-    public var red: UInt8
-    public var green: UInt8
-    public var blue: UInt8
-
-    public init(red: UInt8, green: UInt8, blue: UInt8) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-    }
-
+extension RGBColor {
     var ghostty: GhosttyColorRgb { GhosttyColorRgb(r: red, g: green, b: blue) }
 }
 
-/// The configured theme's default colors. Programs read them back with
-/// OSC 10, 11, 12 and 4, and a reset restores them.
+/// Only fixed terminal defaults answer OSC color queries. Cell-relative colors belong to the renderer.
 public struct PaneTheme: Sendable, Equatable {
     public var foreground: RGBColor
     public var background: RGBColor
-    /// nil leaves the cursor color unset, as the reference does without
-    /// `cursor-color`.
-    public var cursor: RGBColor?
+    public var cursorColors: CursorColors
+    /// The terminal has no fixed cursor default without `cursor-color` or for a cell-relative fill.
+    public var cursor: RGBColor? {
+        guard case .rgb(let value) = cursorColors.fill else { return nil }
+        return value
+    }
     /// Palette entries the theme names; every other entry of the 256 keeps
     /// the library's default palette, as the reference's `palette` does.
     public var palette: [UInt8: RGBColor]
 
-    public init(foreground: RGBColor, background: RGBColor, cursor: RGBColor?, palette: [UInt8: RGBColor]) {
+    public var selectionColors: SelectionColors
+
+    public init(foreground: RGBColor, background: RGBColor, cursor: RGBColor?, palette: [UInt8: RGBColor],
+                selectionColors: SelectionColors = SelectionColors()) {
+        self.init(foreground: foreground, background: background,
+                  cursorColors: CursorColors(fill: cursor.map(TerminalColorValue.rgb)),
+                  palette: palette, selectionColors: selectionColors)
+    }
+
+    init(foreground: RGBColor, background: RGBColor, cursorColors: CursorColors, palette: [UInt8: RGBColor],
+         selectionColors: SelectionColors = SelectionColors()) {
         self.foreground = foreground
         self.background = background
-        self.cursor = cursor
+        self.cursorColors = cursorColors
         self.palette = palette
+        self.selectionColors = selectionColors
     }
 }
 
@@ -76,13 +78,14 @@ extension TerminalCore {
                 var c = cursor.ghostty
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, &c),
                        "terminal_set(COLOR_CURSOR)")
+            } else {
+                try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, nil),
+                       "terminal_set(COLOR_CURSOR)")
             }
-            guard !theme.palette.isEmpty else { return }
+            cursorColors = theme.cursorColors
+            selectionColors = theme.selectionColors
             var palette = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
-            try palette.withUnsafeMutableBufferPointer { buf in
-                try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_COLOR_PALETTE_DEFAULT, buf.baseAddress),
-                       "terminal_get(COLOR_PALETTE_DEFAULT)")
-            }
+            palette.withUnsafeMutableBufferPointer { ghostty_color_palette_default($0.baseAddress) }
             for (index, color) in theme.palette { palette[Int(index)] = color.ghostty }
             try palette.withUnsafeMutableBufferPointer { buf in
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, buf.baseAddress),

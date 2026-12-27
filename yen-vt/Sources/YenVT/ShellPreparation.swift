@@ -180,6 +180,7 @@ extension LaunchSpec {
             if Self.canLoadNushell(arguments) {
                 arguments.insert(contentsOf: [ShellWord(value: "--execute", source: "--execute"),
                                               ShellWord(literal: "use yen *")], at: 0)
+                commandForm = .injectedArguments
             }
         case .bash where resources.verified.contains(.bash):
             try injectBash(script: base + "/bash/yen.bash", home: home, arguments: &arguments)
@@ -230,6 +231,7 @@ extension LaunchSpec {
             }
         }
         arguments = rewritten
+        commandForm = .injectedArguments
         if let prior = environment["ENV"] { environment["YEN_BASH_ENV"] = prior }
         environment["ENV"] = script
         environment["YEN_BASH_INJECT"] = flags
