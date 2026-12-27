@@ -38,6 +38,7 @@ final class FaceList {
     private let grid: PhysicalFont
     private var entries: [[Entry]]
     private var known: [Query: Index?] = [:]
+    private var chosen: [String: Index?] = [:]
 
     init(_ grid: PhysicalFont) throws {
         self.grid = grid
@@ -96,6 +97,7 @@ final class FaceList {
 
     private func find(_ query: Query) -> Index? {
         let scalar = query.scalar, style = query.style
+        if let face = override(scalar) { return face }
         if Self.isSprite(scalar) { return .sprite }
         let emoji = Unicode.Scalar(scalar)?.properties.isEmojiPresentation == true
         let wanted = query.presentation ?? (emoji ? .emoji : .text)
@@ -106,6 +108,18 @@ final class FaceList {
         if style != 0 { return index(scalar, style: 0, presentation: query.presentation) }
         if let found = discover(scalar, wanted) { return found }
         return entries[0].firstIndex { $0.covers(scalar, nil) }.map { .face(style: 0, position: $0) }
+    }
+
+    /// The user's own face for a character. It comes before a sprite.
+    private func override(_ scalar: UInt32) -> Index? {
+        guard let family = grid.styles.codepoints.last(where: { $0.characters.contains(scalar) })?.family else { return nil }
+        if chosen[family] == nil {
+            let font = FontQuery(family: family).fonts().first
+            add(font.map(grid.matching), fallback: false)
+            chosen[family] = .some(font == nil ? nil : .face(style: 0, position: entries[0].count - 1))
+        }
+        guard let face = chosen[family] ?? nil, covers(face, scalar, nil) else { return nil }
+        return face
     }
 
     private func discover(_ scalar: UInt32, _ wanted: Presentation) -> Index? {

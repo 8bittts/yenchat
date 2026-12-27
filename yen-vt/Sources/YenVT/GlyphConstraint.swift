@@ -71,7 +71,7 @@ struct GlyphConstraint: Hashable {
 
         init(_ grid: PhysicalFont) {
             (width, height, y, cell) = (grid.advance, grid.faceHeight, grid.faceY, CGFloat(grid.width))
-            (icon, iconAlone) = (grid.iconHeight, grid.iconHeightAlone)
+            (icon, iconAlone) = (grid.grid.iconHeight, grid.grid.iconHeightAlone)
         }
     }
 

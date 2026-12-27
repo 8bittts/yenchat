@@ -4,7 +4,7 @@ extension GlyphPage {
     static func sampledBox(_ text: String, grid: PhysicalFont, limit: Int) throws -> (CGRect, [UInt8])? {
         guard let scalar = text.unicodeScalars.first, (0x256D...0x2573).contains(scalar.value),
               text.unicodeScalars.count == 1 else { return nil }
-        let w = grid.width, h = grid.height, thickness = grid.underline.count
+        let w = grid.width, h = grid.height, thickness = grid.grid.boxThickness
         guard w <= limit, h <= limit else { throw Full() }
         if scalar.value <= 0x2570 {
             guard let mask = BoxCorner.mask(scalar.value, width: w, height: h, light: thickness) else { return nil }

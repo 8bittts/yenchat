@@ -212,6 +212,11 @@ final class GlyphPage {
         return try store(key, bitmap: frame, colored: colored) { context in
             context.translateBy(x: box.minX - frame.minX, y: frame.maxY - flipped.maxY)
             context.scaleBy(x: box.width / ink.width, y: box.height / ink.height)
+            if let strength = physical.styles.thicken, !bitmap {
+                context.setShouldSmoothFonts(true)
+                context.setFillColor(gray: CGFloat(strength) / 255, alpha: 1)
+                context.setStrokeColor(gray: CGFloat(strength) / 255, alpha: 1)
+            }
             face.draw([glyph], at: [CGPoint(x: -ink.minX, y: -ink.minY)], in: context)
         }
     }
@@ -234,7 +239,7 @@ final class GlyphPage {
             return store(key, upload: GlyphUpload(tile: tile, pixels: pixels))
         }
         guard let strokes = Self.boxStrokes(text, width: physical.width, height: physical.height,
-                                            light: physical.underline.count) else {
+                                            light: physical.grid.boxThickness) else {
             throw VTError.host("Unknown sprite")
         }
         let bounds = strokes.reduce(CGRect.null) { $0.union($1) }
