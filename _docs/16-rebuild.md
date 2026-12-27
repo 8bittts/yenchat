@@ -171,22 +171,19 @@ Discard the page after a failed submission, since an encoded upload can still fa
 The pane tests need a Metal device to read back new and previously uploaded tiles.
 
 **The seam.**
-Default panes use the current engine through `yen_surface_new` in `SurfaceView_AppKit.swift`.
-The [Debug split](#check-vt-at-debug-startup) uses the same pane factory to mount a direct child without creating an engine surface.
-A build check or isolated probe cannot verify a working split.
-Require the signed verification copy to accept separate input in both panes before accepting this route.
-Its [Swift route](../yen-terminal/overlays/macos/Sources/YEN/DeveloperPaneRoute.swift) checks the owning controller and leaf before forwarding input or focus.
-It implements only the developer session contract.
-Keep engine-only operations unavailable on these leaves until their behavior has a direct implementation.
-Product code uses `YEN.Surface` through the view's `surfaceModel` for input, commands, process information and presentation changes.
-Only `YEN.EngineSurface` implements it and owns the native surface handle.
-Views use the Swift interface for search, text, selection, mouse input, focus and grid size.
-The adapter copies text and selection metadata before it releases each engine buffer.
-Native key encoding, inspector access and synchronous clipboard callbacks still depend on the current engine.
-The application creates panes through `YEN.PaneFactory` and receives typed split directions and tab destinations.
-Keep YENKit and Debug VT imports, native calls and C types under `Sources/YEN/`.
+One view, `YEN.SurfaceView`, serves both engines and keeps focus, keys, input methods, menus and accessibility.
+It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, through `surfaceModel`.
+`YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
+[`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [Debug build with the direct library](#check-vt-at-debug-startup).
+There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
+`YenVT` offers the app one type, [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift), whose view only draws.
+A pane reports to the app through `HostPaneDelegate`: events that need no answer, actions the app says it did or did not do, and questions that wait for a person.
+An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
+[`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
+The engine adapter copies text and selection metadata before it releases each engine buffer.
+Inspector access and synchronous clipboard callbacks still depend on the current engine.
+Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
-The direct backend will implement the same protocol, and `YEN.App.action` will separate reading an engine event from applying a typed one.
 The direct pane still relies on menu shortcuts until the host connects key lookup to action dispatch.
 Only a Debug build can load both libraries.
 Each release candidate links one.
@@ -568,33 +565,16 @@ bun scripts/rebuild/133-vt-pane.ts "${VT_RELEASE:?set VT_RELEASE}" .security-aud
 
 The two static archives define the same sanitizer handlers.
 Keep VT in a separate dynamic library with an explicit export list.
-The [Debug library](../yen-vt/Debug/YenVTDebug.h) exports only `yen_vt_probe` and `yen_vt_make_pane_v2`.
-Both must be strong code symbols.
-The pane object implements `YENVTDebugPaneV2`, which adds host focus control to `YENVTDebugPaneV1`.
-A host that calls `manageFocus` before mounting must forward active pane changes through `updateFocus`.
-A managed view accepts key presses, marked text and text commits only while active and first responder.
-A repeat needs a matching press in the same focus interval.
-A release can follow its press across focus changes only once.
-Focus loss clears marked text and discards pending commits from the earlier input context.
-Closing a pane stops input before the view detaches.
-The unmanaged host keeps its existing responder behavior.
-The [test host](../yen-vt/Debug/Host.swift) binds both symbols and reads the YENKit version.
+The Debug library exports only the symbols of the `YenVT` module, so no library symbol can meet one of YENKit.
+The app imports the module that the same build emits.
+The [test host](../yen-vt/Debug/Host.swift) links both engines, reads the YENKit version and drives `HostPane` as the app does.
 At startup it checks carriage return, overwrite and readback on an 80 by 24 VT terminal without opening a PTY or starting a child.
 Use `link` for the startup check alone.
-Before either native suite, the host opens isolated test panes and checks paste, resize, reported focus transitions, final output and teardown.
-It keeps a reference to a closed view and checks that the view rejects focus and marked text.
-The factory takes an absolute executable path, literal arguments, an explicit environment, a working directory, the resource directory and the app version.
-The physical request adds the leaf size and four insets in points, a backing scale of 1 or 2, a font size and borrowed font bytes.
-The library copies the bytes and uses one fit for the initial PTY and view.
-A nil physical request selects the point defaults.
-If a valid request lacks room for a cell, the factory sets `needsLayout` to 1 and starts no child.
-Wait for new layout before retrying that request.
-Treat every other nil result as a launch failure.
-On success the factory transfers one retained reference to the caller on the main actor.
+Before either native suite, the host opens isolated test panes and checks input, resize, focus, titles, final output, a forced close and teardown.
+A pane starts at its first layout in a window, or after 1 second at the engine's own starting size, because a restored background tab gets no layout.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
 It uses the pinned 16-point face at both scales.
-The opt-in Debug app binds the probe and the same pane factory.
-An explicit close detaches the view immediately.
+Closing a pane detaches its drawing view immediately.
 After a natural exit, the pane can refit the final screen once both the exit status and output end arrive.
 That fit resizes only the terminal and follows the library’s usual reflow and clipping rules.
 It never reopens the PTY or starts another shell.
@@ -640,24 +620,20 @@ An ad hoc signature on that library does not suffice.
 bun scripts/rebuild/54-tracked-build.ts --config Debug --action build --work "${VT_WORK:?set VT_WORK}" --vt-release "${VT_RELEASE:?set VT_RELEASE}"
 ```
 
-The executable must contain YENKit and bind both strong VT symbols to the verified library.
-Keep the pinned JetBrains Mono font beside that library.
-The build verifies its digest and the app checks it again before opening a direct pane.
-At launch, the application delegate calls the probe and logs `YEN VT startup passed` with the linked version.
-Verify that message and an interactive engine pane in the same process before accepting startup.
-The probe opens no PTY.
-Normal windows, tabs and splits still use YENKit.
+The executable must contain YENKit and bind every `YenVT` symbol strongly to the verified library.
+Keep the pinned JetBrains Mono font beside that library; the build verifies its digest.
+Panes still use YENKit until the setting is on, and a pane keeps the engine it started with:
 
-For the [developer split](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift), turn off Keep Sessions Running.
-Focus a live local engine pane in a regular terminal window.
-Choose File > Split Right with Direct VT.
-The command is available only in the opt-in Debug build.
-The pane waits for an attached view and enough room for one complete cell before starting a local `/bin/zsh -f -i`.
-The shell uses a minimal environment and does not attach to a persistent session.
-The direct child owns the first responder while its pane is active.
-Verify its shell ID, first grid, rendered text and keyboard input separately from its engine neighbor.
-Check close, Undo and quit with a pending split and a running child.
-A canceled launch must stay canceled.
+```sh
+defaults write <bundle identifier of the build> YENDirectPanes -bool true
+```
+
+`DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
+Run it without launching the app or using the screen:
+
+```sh
+bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
+```
 
 Do not use this build for candidate evidence.
 The private Debug library contains upstream type names and ABI metadata.
