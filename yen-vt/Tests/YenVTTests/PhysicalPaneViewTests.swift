@@ -85,6 +85,28 @@ struct PhysicalPaneViewTests {
         }
     }
 
+    @Test func childSeesResizeQueuedDuringItsReply() async throws {
+        let launch = Fixture.command(#"""
+        stty raw -echo
+        printf '\033]2;ready\007'
+        read -rk2 keys || exit 1
+        [[ "$keys" == aa ]] || exit 1
+        printf '\033]2;a:%s\007' "$(stty size)"
+        """#)
+        let pane = try Fixture.pane(launch)
+        defer { pane.close() }
+        try #require(try await waitForResizeTitle { pane.title == "ready" })
+        let view = try physicalTestView(pane, scale: 1)
+        let resize = Task { @MainActor in
+            try Task.checkCancellation()
+            try #require(view.resizePhysical(columns: 40, rows: 8))
+            try pane.type("a", enter: false)
+        }
+        defer { resize.cancel() }
+        try await checkChild(pane, "a", "8 40")
+        try await resize.value
+    }
+
     @Test func physicalResizeFailureKeepsViewAndGrid() throws {
         var switches = PaneTestSwitches()
         switches.resizeError = { $0.cols == 40 ? EIO : nil }
@@ -244,6 +266,15 @@ extension PhysicalPaneViewTests {
             }
             #expect(pane.geometry == before)
         }
+    }
+
+    private func waitForResizeTitle(_ condition: () -> Bool) async throws -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if condition() { return true }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return condition()
     }
 
     private func checkChild(_ pane: Pane, _ tag: String, _ expected: String) throws {
