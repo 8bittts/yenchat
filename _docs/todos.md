@@ -49,7 +49,9 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Order
 
-1. **Phase 2.** Verify the direct developer split and measure it beside an engine pane. Keep the engine as the default.
+1. **Phase 2.** Prioritize the last write on exit.
+   Verify the direct developer split and measure it beside an engine pane.
+   Keep the engine as the default.
 2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and a passed phase 3 decision.
 3. **The release.** Run the automated checks on the signed build before the hands-on session.
    After the session, verify all six update rehearsals and every other signed and hands-on result before asking the operator to publish.
@@ -66,7 +68,13 @@ For each item, trace the changed contracts to their source commits, tests and ra
 A missing result, an empty suite or an unexplained skip keeps the item open.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite) for anything on the screen.
 Run automated screen checks only while the operator is away and the screen is free.
-Use a quiet Mac for speed comparisons.
+Retry the isolated split automatically after at least five idle minutes on an unlocked, active console.
+Require a clear screen and no competing screen or build job.
+Leave system prompts to the operator and check again before retrying.
+Assess the second Mac with its attached display first.
+Require two independent displays and verify both backing scales before comparing scale changes.
+Check screen recording and input access without prompting or changing preferences.
+Run the three terminal comparisons on one quiet Mac with no guest or build running.
 
 #### Rules of the phases
 
@@ -188,7 +196,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
-  Verify displayed shortcuts, action availability, release consumption and dispatch.
+  Verify displayed shortcuts and action availability in the live pane.
+  Check that dispatch retains the selected action across table changes and reloads.
+  Compare key releases, failed actions and prefix delivery with the engine.
+  Preserve a queued prefix when a closing action leaves the pane open and the next binding needs those bytes.
   Give each of the 214 keys and 89 actions one answer: works, or does not exist on macOS.
   The operator approved no opt-out here, so each one that works in Ghostty on a Mac also works in YEN.
   Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
@@ -204,6 +215,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
   Pass the selected [bundle inventory](16-rebuild.md#terminal-backend) and account home to shell setup before wrapping the command.
   Verify that a missing optional loader leaves the other shells and the child environment usable through the host.
+  Rehearse remote attach between two physical Macs over the existing trusted connection.
+  Use an isolated test session, interrupt only its connection, then reconnect and confirm output continuity.
+  Keep the rehearsal separate from [signed acceptance](#acceptance-matrix).
   For Fish and Nushell, compare startup with readable and search-only discovery directories.
   Preserve explicit child settings through login and session attachment.
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
@@ -220,7 +234,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Proof: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders, the terminal inspector, the kept `+actions` of the executable and crash records work without the engine.
-  Compare the library's 10 MB image limit with the engine's 320 MB per screen before choosing the direct default.
+  Target the engine's 320 MB image limit per screen only if it passes the memory and cleanup checks.
+  Compare it with the library's 10 MB limit in one pane and across several panes.
+  Keep the lower limit during evaluation and bring any regression to the operator before switching.
   Check a 3072 × 3072 RGB image at the larger limit, including the last output on exit.
   Verify memory after the last frame using the image is released.
   Custom shaders and the inspector stay in `2.000` by the operator's decision, so YEN builds both.
@@ -349,7 +365,9 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `signed` **Finish the website's copy**: read the homepage, the manual, the blog, the release notes, `public/llms.txt`, privacy and terms against the signed app, and correct and rewrite them.
   The operator approved this without a pick for each line, and decided that no page and no release note warns a `1.313` user about settings or running sessions.
 - [ ] `operator` Look at the finished pages once before the release.
-- [ ] Correct the statements in the manual and in `public/llms.txt` that YEN cannot read compressed Codex records, and name `yen-zstd` among the bundled tools.
+- [ ] Correct the manual and `public/llms.txt` on the rebuild branch for compressed Codex history and the bundled `yen-zstd` helper.
+  Distinguish local history from live readings and explain incomplete totals when records are missing or damaged.
+  Leave homepage and upgrade wording unchanged.
 
 #### Publication
 
@@ -369,18 +387,21 @@ Public changes stay on the rebuild branch until the release.
 
 ### Checks of the last changes
 
-These changes are in `2.000`, and a verify copy is enough to check each.
+Use a verification copy for these checks.
 
 - [ ] Full screen with an update shown, and in Settings: reset, rollback, an outside change, a linked file and a failed save.
 
-### After 2.000
-
-- [ ] Rehearse the inherited-file merge on the next real upstream pin in a disposable checkout.
-- [ ] Test Dictation with only Accessibility and Microphone on a clean Mac, because Apple's documents say that on-device recognition needs only the microphone.
+- [ ] Before `2.000`, try Dictation with only Accessibility and Microphone if a clean, isolated guest is available.
+  If no suitable guest is available, defer the trial until after release.
+  Verify microphone input in the guest first and test both the on-device recognizer and its fallback.
   Keep the [current permission checks](11-speech-to-text.md#permissions) until the shortcut, the transcript and the insertion work without the Speech Recognition grant.
   Test first use with YEN active and in the background.
   Check that only the active app can ask for an undetermined permission.
   Verify recovery after denial and revocation in each state.
+
+### After 2.000
+
+- [ ] Rehearse the inherited-file merge on the next real upstream pin in a disposable checkout.
 - [ ] Compare Settings opening and pane switching with `scripts/manual/41-settings-latency.ts` in signed verify copies on a quiet Mac.
   Alternate the versions for at least 5 runs each, and report the median, range, load and limiting factor.
 - [ ] `operator` Move the retired local `yen-tunes/` folder to the Desktop.

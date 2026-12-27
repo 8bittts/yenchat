@@ -233,6 +233,13 @@ Otherwise drop the prefix and key if the first plain catch-all outside the seque
 For other misses, flush the prefix and let the key continue through normal input handling.
 An explicit table change preserves a prefix.
 Replacing the configuration clears the stack and prefix.
+[Local action results](../yen-vt/Sources/YenVT/BindingResolution.swift) decide whether the binding consumes the event and any pending prefix.
+Record one result per action, in order, on the original selection.
+Use the report interface only while that selection stays unchanged.
+A consumed leaf remembers the physical key, unshifted code point and mapped modifiers across repeated releases.
+A reload preserves that record but remaps each new event with the current settings.
+The next leaf clears the old record before it runs.
+Treat closed surfaces separately and leave global or all-pane actions to the host.
 Parsing a valid action does not establish whether it is available in a particular pane.
 
 The [generator](../scripts/rebuild/lib/vt-binding-fold.ts) reads the pinned engine's Unicode case folding data and the project's notice.

@@ -18,11 +18,23 @@ struct BindingSequence: Sendable {
         let once: Bool
     }
 
+    // The release comparison uses the physical event even for a text or catch-all hit.
+    private struct ReleaseKey: Equatable, Sendable {
+        let physical: BindingTrigger
+        let unshifted: UInt32
+
+        init(_ input: KeyInput) {
+            physical = .physical(input.key, mods: input.bindingModifiers)
+            unshifted = input.unshifted
+        }
+    }
+
     private static let maxActiveTables = 8
     private let bindings: ConfigurationBindings
     private let root: Entries
     private var tables: [ActiveTable] = []
     private var continuations: Entries?
+    private var lastTrigger: ReleaseKey?
 
     /// Supply persistent tables in activation order, outermost first.
     init(_ bindings: ConfigurationBindings, activeTables: [[UInt8]] = []) {
@@ -52,16 +64,17 @@ struct BindingSequence: Sendable {
     }
 
     mutating func reload(_ bindings: ConfigurationBindings) {
+        let prior = lastTrigger
         self = Self(bindings)
+        lastTrigger = prior
     }
 
     /// Preview a raw stroke without spending a one-shot table or changing the sequence.
     func lookup(_ event: KeyInput) -> BindingTable.Entry? {
-        select(event).entry
+        select(bindings.bindingInput(for: event)).entry
     }
 
-    private func select(_ event: KeyInput) -> Selection {
-        let input = bindings.bindingInput(for: event)
+    private func select(_ input: KeyInput) -> Selection {
         if let continuations { return (input.binding(in: continuations), false) }
         return firstMatch { input.binding(in: $0) }
     }
@@ -73,8 +86,41 @@ struct BindingSequence: Sendable {
         return (match(root), false)
     }
 
+    /// Selection only. Use resolve for the entire event stream when tracking consumed releases.
     mutating func advance(_ event: KeyInput) -> Step {
-        let selection = select(event)
+        let input = bindings.bindingInput(for: event)
+        return commit(select(input), for: input)
+    }
+
+    /// Apply one ordered report per action from lookup. Invalid reports leave the cursor untouched.
+    mutating func resolve(
+        _ event: KeyInput, results: [BindingResolution.Result] = []
+    ) throws(BindingResolution.Error) -> BindingResolution {
+        let input = bindings.bindingInput(for: event)
+        let selection = select(input)
+        if case .leaf(let leaf) = selection.entry {
+            guard !leaf.flags.contains(.all), !leaf.flags.contains(.global) else { throw .nonlocalBinding }
+            guard results.count == leaf.actions.count else { throw .resultCount }
+        } else if !results.isEmpty {
+            throw .resultCount
+        }
+
+        let pending = isActive
+        switch commit(selection, for: input) {
+        case .unbound:
+            let suppressed = input.action == .release && lastTrigger == ReleaseKey(input)
+            return .init(suppressed ? .consumed : .proceed)
+        case .prefix: return .init(.consumed, prefix: .extend)
+        case .invalid(.flush): return .init(.proceed, prefix: .flush)
+        case .invalid(.drop): return .init(.ignored, prefix: .drop)
+        case .match(let leaf):
+            let resolution = BindingResolution.finish(leaf, results: results, pending: pending)
+            if resolution.effect == .consumed { lastTrigger = ReleaseKey(input) }
+            return resolution
+        }
+    }
+
+    private mutating func commit(_ selection: Selection, for event: KeyInput) -> Step {
         // A top-table hit spends the one-shot even for a leader or catch-all.
         if selection.pop { tables.removeLast() }
         switch selection.entry {
@@ -82,6 +128,7 @@ struct BindingSequence: Sendable {
             continuations = children
             return .prefix
         case .leaf(let leaf):
+            lastTrigger = nil
             cancel()
             return .match(leaf)
         case nil:

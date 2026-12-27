@@ -25,11 +25,14 @@ struct BindingTrigger: Hashable, Sendable {
 }
 
 extension KeyInput {
+    var bindingModifiers: UInt16 {
+        mods & UInt16(GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_CTRL | GHOSTTY_MODS_ALT | GHOSTTY_MODS_SUPER)
+    }
+
     /// Select an entry before checking its action's availability. Release consumption belongs to the caller.
     func binding<Entry>(in table: [BindingTrigger: Entry]) -> Entry? {
         guard action != .release else { return nil }
-        let mask = UInt16(GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_CTRL | GHOSTTY_MODS_ALT | GHOSTTY_MODS_SUPER)
-        let held = mods & mask
+        let held = bindingModifiers
         if let hit = table[.physical(key, mods: held)] { return hit }
 
         var scalars = text.unicodeScalars.makeIterator()
