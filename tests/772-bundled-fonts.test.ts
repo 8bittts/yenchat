@@ -37,7 +37,7 @@ describe("the bundled fonts", () => {
 		test(`${font.file} has its recorded bytes`, () => {
 			const bytes = readFileSync(join(FONTS, font.file));
 			expect(digest(bytes)).toBe(font.sha256);
-			bytes[bytes.length - 1] ^= 1;
+			bytes.writeUInt8(bytes.readUInt8(0) ^ 1, 0);
 			expect(digest(bytes)).not.toBe(font.sha256);
 		});
 

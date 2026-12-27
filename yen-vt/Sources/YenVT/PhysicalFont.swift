@@ -12,7 +12,7 @@ struct PhysicalFont: Equatable {
         var disabled: Set<FontVariationSetting.Face> = []
         /// The families after the first one, in the user's order.
         var families = [String]()
-        var fallbacks = FallbackFonts.bundled
+        var fallbacks = FallbackFonts.none
         var adjustments = GridMetrics.Adjustments()
         /// The strength of font smoothing, or nil for the plain outline.
         var thicken: UInt8?

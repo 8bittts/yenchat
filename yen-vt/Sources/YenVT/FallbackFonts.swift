@@ -3,20 +3,20 @@ import Foundation
 
 /// The fonts that YEN carries, so that text and icons look the same on every Mac.
 /// The order and the weights are `collection` in the engine's font/SharedGridSet.zig.
-final class FallbackFonts: Sendable {
-    static let bundled = FallbackFonts(Bundle.main.resourceURL?.appending(path: "fonts", directoryHint: .isDirectory))
+public final class FallbackFonts: Sendable {
+    static let none = FallbackFonts(nil) { _ in }
     static let regular = "JetBrainsMono[wght].ttf", italic = "JetBrainsMono-Italic[wght].ttf"
     static let symbols = "SymbolsNerdFont-Regular.ttf"
 
     private let files: [String: Data]
 
-    convenience init(_ folder: URL?) {
-        self.init { name in folder.flatMap { try? Data(contentsOf: $0.appending(path: name), options: .mappedIfSafe) } }
-    }
-
-    init(_ read: (String) throws -> Data?) rethrows {
+    /// The host names the folder in its bundle and decides what a missing or damaged font means.
+    public init(_ folder: URL?, missing: (String) throws -> Void) rethrows {
         var files = [String: Data]()
-        for name in [Self.regular, Self.italic, Self.symbols] { files[name] = try read(name) }
+        for name in [Self.regular, Self.italic, Self.symbols] {
+            let data = folder.flatMap { try? Data(contentsOf: $0.appending(path: name), options: .mappedIfSafe) }
+            if let data, (try? PhysicalFont.load(data, size: 12)) != nil { files[name] = data } else { try missing(name) }
+        }
         self.files = files
     }
 

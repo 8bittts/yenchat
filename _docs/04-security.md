@@ -316,6 +316,7 @@ The scan reads only file headers in those folders: it cannot see third-party cod
 A header that carries its own license statement, such as the GPLv3 header of a Kitty-derived script, is reported by the scan and gets no entry from this check.
 Three shell files derived from Kitty are GPLv3, and the rest of YEN is MIT.
 `LICENSE` carries that sentence.
+The app also ships the engine's embedded fonts as files in `Contents/Resources/fonts/`, from the tracked `yen-terminal/customizations/fonts/`; `tests/772-bundled-fonts.test.ts` fails when a file differs from the SHA-256 in `manifest.json` there or its archive has no section in `ThirdPartyComponents.txt`.
 libintl is LGPL-2.1 and linked statically; its section points to the public YEN source, the pinned upstream engine commit (`yen-terminal/.ghostty-baseline`) and the libintl archive so a user can rebuild with a modified libintl, and that pointer must stay while YEN links libintl.
 
 ### High-Priority Watch Items

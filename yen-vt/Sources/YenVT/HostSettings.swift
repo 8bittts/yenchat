@@ -27,8 +27,10 @@ public struct HostSettings: Sendable {
     }
 
     /// The engine's defaults with one regular face.
-    public init(font: Data, points: CGFloat = 13) {
-        let resolved = Resolved(face: Face(data: font, points: points))
+    public init(font: Data, points: CGFloat = 13, fallbacks: FallbackFonts) {
+        var face = Face(data: font, points: points)
+        face.settings.styles.fallbacks = fallbacks
+        let resolved = Resolved(face: face)
         self.init(light: resolved, dark: resolved)
     }
 

@@ -49,6 +49,7 @@ Contents/Resources/commands/core/reload
 Contents/Resources/commands/core/sessions
 Contents/Resources/commands/core/usage
 Contents/Resources/fish
+Contents/Resources/fonts
 Contents/Resources/lib
 Contents/Resources/lib/common.sh
 Contents/Resources/lib/init.sh
