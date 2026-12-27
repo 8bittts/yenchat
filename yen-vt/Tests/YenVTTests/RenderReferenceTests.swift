@@ -94,4 +94,24 @@ struct RenderReferenceTests {
         try #require(try pane.capture().images.count == 1)
         #expect(drawn != nil, "\(sink.frames.withLock { $0.count }) frames, errors \(errors.withLock { Set($0) })")
     }
+
+    // Ghostty parses and renders off the main thread, so a finished frame cannot make the app wait for a parse.
+    @Test func finishedFrameDoesNotWaitForTheParser() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try physicalTestView(pane, scale: 1)
+        let frame = try pane.capture()
+        let parsing = DispatchSemaphore(value: 0), finish = DispatchSemaphore(value: 0)
+        let parsed = Mutex(false)
+        pane.core.queue.async {
+            parsing.signal()
+            _ = finish.wait(timeout: .now() + 2)
+            parsed.withLock { $0 = true }
+        }
+        parsing.wait()
+        view.completed(frame, projection: view.projection, success: true)
+        #expect(!parsed.withLock { $0 }, "The main thread waited until the terminal queue was free")
+        finish.signal()
+        #expect(view.lastCursor != nil)
+    }
 }
