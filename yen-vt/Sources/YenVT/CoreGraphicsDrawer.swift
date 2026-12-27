@@ -194,8 +194,8 @@ public struct CoreGraphicsDrawer: FrameDrawing {
                              width: Int(p.sourceWidth == 0 ? UInt32(px.width) : p.sourceWidth),
                              height: Int(p.sourceHeight == 0 ? UInt32(px.height) : p.sourceHeight))
             guard let cropped = image.cropping(to: src) else { continue }
-            let x = CGFloat(p.column) * CGFloat(frame.cellWidth)
-            let top = CGFloat(p.row) * CGFloat(frame.cellHeight)
+            let x = CGFloat(p.column) * CGFloat(frame.cellWidth) + CGFloat(p.offsetX)
+            let top = CGFloat(p.row) * CGFloat(frame.cellHeight) + CGFloat(p.offsetY)
             let w = CGFloat(p.pixelWidth)
             let h = CGFloat(p.pixelHeight)
             ctx.draw(cropped, in: CGRect(x: x, y: height - top - h, width: w, height: h))

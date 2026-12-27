@@ -1,3 +1,4 @@
+import Dispatch
 import GhosttyVt
 
 /// The terminal can replace a generation even while synchronized output
@@ -76,6 +77,17 @@ final class ImageCapture: @unchecked Sendable {
             }
         }
         return next
+    }
+
+    /// Show the pictures of playing animations that are due, and tell when the next one is.
+    func tick(_ t: GhosttyTerminal) throws -> DispatchTime? {
+        var graphics: GhosttyKittyGraphics?
+        try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics),
+               "terminal_get(KITTY_GRAPHICS)")
+        var next: UInt64 = 0
+        let now = DispatchTime.now().uptimeNanoseconds / 1_000_000
+        guard try vtValue(ghostty_kitty_graphics_animation_tick(graphics, now, &next), "animation_tick") else { return nil }
+        return DispatchTime(uptimeNanoseconds: next * 1_000_000)
     }
 
     private func copy(_ p: ImagePlacementModel, from t: GhosttyTerminal) throws -> Source? {

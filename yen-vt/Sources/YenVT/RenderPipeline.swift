@@ -37,6 +37,7 @@ final class RenderPipeline: @unchecked Sendable {
     weak var search: LiveSearch?
     private var highlights: [Int: [SearchHighlight]] = [:]
     private var held = false
+    private var nextPicture: DispatchTime?
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
     private var rowBold: PaintSettings.Bold?
@@ -147,11 +148,13 @@ final class RenderPipeline: @unchecked Sendable {
 
     func capture() throws -> FrameModel {
         var wasHeld = false
+        var next: DispatchTime?
         let capturedImages = try core.perform { t in
             try expireHold(t)
             renderLock.wait()
             wasHeld = held
             if !held {
+                nextPicture = try imageCapture.tick(t)
                 let r = traced("begin_update") { return ghostty_render_state_begin_update(state, t) }
                 if r != GHOSTTY_SUCCESS {
                     renderLock.signal()
@@ -173,9 +176,11 @@ final class RenderPipeline: @unchecked Sendable {
                     throw error
                 }
             }
+            next = nextPicture
             return imageCapture.beginCapture()
         }
         var frame = try finishFrame(held: wasHeld)
+        frame.changes = next
         frame.imagePixels = try imageCapture.pixels(for: frame.images, from: capturedImages)
         return frame
     }
@@ -390,6 +395,12 @@ final class RenderPipeline: @unchecked Sendable {
                 try vt(ghostty_render_state_image_get(imageIterator, k, &v), "image_get(\(k.rawValue))")
                 return v
             }
+            func layer() throws -> UInt32 {
+                var layer = GHOSTTY_IMAGE_LAYER_ABOVE_TEXT
+                try vt(ghostty_render_state_image_get(imageIterator, GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER, &layer),
+                       "image_get(LAYER)")
+                return layer.rawValue
+            }
             var generation: UInt64 = 0
             try vt(ghostty_render_state_image_get(imageIterator, GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_GENERATION,
                                                   &generation), "image_get(IMAGE_GENERATION)")
@@ -403,9 +414,11 @@ final class RenderPipeline: @unchecked Sendable {
                 sourceY: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y),
                 sourceWidth: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH),
                 sourceHeight: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT),
-                z: try i32(GHOSTTY_RENDER_STATE_IMAGE_DATA_Z)))
+                z: try i32(GHOSTTY_RENDER_STATE_IMAGE_DATA_Z), layer: try layer(),
+                offsetX: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_X),
+                offsetY: try u32(GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_Y)))
         }
-        return out.sorted { $0.z < $1.z }
+        return out.sorted { ($0.layer, $0.z, $0.imageID) < ($1.layer, $1.z, $1.imageID) }
     }
 }
 

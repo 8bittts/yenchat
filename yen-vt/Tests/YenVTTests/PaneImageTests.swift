@@ -90,8 +90,13 @@ struct PaneImageTests {
     }
 
     @Test func imageThatScrolledPartlyAwayKeepsItsPlace() throws {
-        try check(image([red, red, blue, blue], width: 1, "c=1,r=4,z=1") + "\u{1b}[3;1H\n\n",
-                  looksLike: "\u{1b}[48;2;0;0;255m \u{1b}[2;1H ")
+        for f in try InkFixture.cases() {
+            let half = 2 * f.w * f.h
+            let pixels = [[UInt8]](repeating: red, count: half) + [[UInt8]](repeating: blue, count: half)
+            let picture = try Screen(f.font).readback(hidden + image(pixels, width: f.w, "z=1") + "\u{1b}[3;1H\n\n")
+            let reference = try Screen(f.font).readback(hidden + "\u{1b}[48;2;0;0;255m \u{1b}[2;1H ")
+            #expect(picture.rgba.elementsEqual(reference.rgba), "\(f.points) points, scale \(f.scale)")
+        }
     }
 
     @Test func deletedImageLeavesTheScreen() throws {

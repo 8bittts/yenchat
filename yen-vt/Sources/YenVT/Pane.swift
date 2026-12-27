@@ -497,7 +497,7 @@ public final class Pane: @unchecked Sendable {
         }
         let phase = blink.phase()
         frame.cursorBlinkOn = phase.on
-        if frame.cursorBlinks { frame.changes = phase.until }
+        if frame.cursorBlinks { frame.changes = min(phase.until, frame.changes ?? .distantFuture) }
         return frame
     }
 

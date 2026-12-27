@@ -5,6 +5,9 @@ struct GlyphQuad {
     static let pattern: UInt8 = 3
     static let curl: UInt8 = 4
 
+    /// An image of the frame, whose number is in `origin`.
+    static let image: UInt8 = 6
+
     /// Replaces what was there. Every other quad covers it.
     static let backdrop: UInt8 = 5
 
@@ -53,6 +56,20 @@ struct GlyphQuad {
         quad.rect = .init(rect.x, top, rect.z, end - top)
         quad.origin.y += top - rect.y
         return quad
+    }
+}
+
+/// Where an image goes and which part of it, in pixels.
+struct ImagePlace {
+    let target: SIMD4<Float>
+    let source: SIMD4<Float>
+
+    init(_ p: ImagePlacementModel, in frame: FrameModel, scale: Int) {
+        func pixels(_ values: Int...) -> SIMD4<Float> { SIMD4(values.map { Float($0) }) }
+        target = pixels((Int(p.column) * frame.cellWidth + Int(p.offsetX)) * scale,
+                        (Int(p.row) * frame.cellHeight + Int(p.offsetY)) * scale,
+                        Int(p.pixelWidth) * scale, Int(p.pixelHeight) * scale)
+        source = pixels(Int(p.sourceX), Int(p.sourceY), Int(p.sourceWidth), Int(p.sourceHeight))
     }
 }
 
@@ -265,7 +282,9 @@ struct GlyphLayout {
                 result.glyphs.append((owner, .fill(x, 0, w, physical.underline.count, fg)))
             }
             let text = result.glyphs.count
-            if !tail && !cell.text.isEmpty && cell.text != " " {
+            // The library places the parts of an image that placeholder cells ask for.
+            let placeholder = cell.text.unicodeScalars.first == "\u{10EEEE}"
+            if !tail && !placeholder && !cell.text.isEmpty && cell.text != " " {
                 let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
                                              wide: cell.wide == 1)
                 result.text(glyphs, at: col, x: x, height: h, color: fg)
@@ -337,6 +356,16 @@ struct GlyphLayout {
         return quad
     }
 
+    private func appendImages(_ layer: UInt32, in band: Range<Int32>, to result: inout [GlyphQuad]) {
+        for (index, image) in frame.images.enumerated() where image.layer == layer && frame.imagePixels[image.generation] != nil {
+            let place = SIMD4<Int32>(ImagePlace(image, in: frame, scale: page.scale).target)
+            let quad = GlyphQuad(rect: place, origin: .zero, color: .init(0, 0, 0, GlyphQuad.image))
+            guard var part = quad.clipped(to: band) else { continue }
+            part.origin = .init(Int32(index), 0)
+            result.append(part)
+        }
+    }
+
     func batches() -> [GlyphQuad] {
         var result = [GlyphQuad]()
         var index = 0
@@ -347,9 +376,11 @@ struct GlyphLayout {
             let band = Int32(edge(above: first))..<Int32(edge(below: last))
             result.append(.backdrop(-frame.margins.left, Int(band.lowerBound), edge(right: width) + frame.margins.left,
                                     band.count, frame.background, alpha: frame.paint.backgroundAlpha))
+            appendImages(0, in: band, to: &result)
             for row in first...last {
                 for item in layout[row].backgrounds { result.append(extended(item, row: row)) }
             }
+            appendImages(1, in: band, to: &result)
             if let cursor, cursor.block { appendCursor(cursor, in: band, to: &result) }
             // Neighboring ink must be clipped to avoid blending outside the band twice.
             for (row, line) in layout.enumerated() where line.extent(at: row).overlaps(first...last) {
@@ -364,6 +395,7 @@ struct GlyphLayout {
                 }
             }
             if let cursor, !cursor.block { appendCursor(cursor, in: band, to: &result) }
+            appendImages(2, in: band, to: &result)
             index += 1
         }
         return result
