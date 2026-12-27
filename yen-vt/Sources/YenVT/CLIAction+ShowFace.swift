@@ -41,13 +41,9 @@ extension CLIAction {
 
 private extension CLIConfiguration {
     func faces(_ system: CLISystem) throws -> FaceList {
-        let values = resolution.values
-        var styles = PhysicalPaneSettings(configuration: theme.file).styles
-        styles.fallbacks = FallbackFonts(system.fonts) { _ in }
-        styles.codepoints = values.fontCodepointMap.items.map { .init(characters: $0.range, family: $0.family.string) }
-        guard let file = system.fonts?.appending(path: FallbackFonts.regular) else { throw VTError.host("No fonts") }
-        return try FaceList(PhysicalFont(data: Data(contentsOf: file), points: CGFloat(min(255, max(1, values.fontSize))),
-                                         scale: 1, settings: nil, styles: styles))
+        let face = HostSettings.Resolved(theme.file, values: resolution.values,
+                                         fallbacks: FallbackFonts(system.fonts) { _ in }).face
+        return try FaceList(face.settings.measure(data: face.data, points: face.points, scale: 1))
     }
 }
 
