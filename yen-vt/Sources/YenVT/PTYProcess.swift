@@ -520,10 +520,19 @@ final class PTYProcess: @unchecked Sendable {
         sources.notify(queue: readQueue) { descriptor.close() }
     }
 
-    /// Hang up the pty, which sends SIGHUP to the child's session, wait up to
-    /// `grace`, then SIGKILL the recorded pid and reap it. The hangup happens
-    /// when the reader has left its handler, so a reader that is held back
-    /// delays it and the child is killed at the end of the grace period.
+    /// A hangup that arrives between setsid and exec can end the child but miss the
+    /// programs it starts, or be lost, so the reference repeats it until the child is
+    /// gone (src/termio/Exec.zig killPid). Before setsid the group is still ours.
+    private func hangUp() {
+        reapLock.lock()
+        defer { reapLock.unlock() }
+        guard exit == nil else { return }
+        let group = getpgid(pid)
+        if group > 0, group != getpgrp() { killpg(group, SIGHUP) }
+    }
+
+    /// Hang up the child's process group until it is gone, for at most `grace`,
+    /// then SIGKILL the recorded pid and reap it.
     @discardableResult
     func terminate(grace: TimeInterval = 2) -> ProcessExit? {
         lock.lock()
@@ -549,6 +558,7 @@ final class PTYProcess: @unchecked Sendable {
         while Date() < deadline {
             if let done = exit { return done }
             if let status = reap(blocking: false) { return status }
+            hangUp()
             usleep(10_000)
         }
         return reap(blocking: true, force: true) ?? exit
