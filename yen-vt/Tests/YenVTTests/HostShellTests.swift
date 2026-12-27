@@ -127,4 +127,46 @@ struct HostShellTests {
         let nested = try HostBundle().child("/bin/zsh", inherited: ["YEN_MAC_LAUNCH_SOURCE": "app"])
         #expect(nested.environment["YEN_MAC_LAUNCH_SOURCE"] == nil)
     }
+
+    /// Lines and variables were read from the engine's own child in each `shell-integration` mode.
+    @Test func theConfiguredModeReplacesTheDetection() throws {
+        let bundle = try HostBundle(), files = try SettingsFixture()
+        let bash = "bash --norc -i x -- --norc"
+        let modes = [
+            "none": ["custom -x": "custom -x", bash: bash, "nu -l": "nu -l"],
+            "detect": ["custom -x": "custom -x", bash: "bash --posix -i x -- --norc", "nu -l": "nu --execute 'use yen *' -l"],
+            "bash": ["custom -x": "custom --posix -x", "fish": "fish --posix", "nu -c x": "nu -c x"],
+            "zsh": ["custom -x": "custom -x", bash: bash, "nu -l": "nu -l"],
+            "fish": ["custom -x": "custom -x", bash: bash, "nu -l": "nu -l"],
+            "elvish": ["custom -x": "custom -x", bash: bash, "nu -l": "nu -l"],
+            "nushell": ["custom -x": "custom --execute 'use yen *' -x", "fish": "fish --execute 'use yen *'", "nu -c x": "nu -c x"]
+        ]
+        for (mode, lines) in modes {
+            let settings = try files.load("shell-integration = \(mode)\n").resolved(.dark)
+            for (command, line) in lines {
+                let child = try bundle.child(command) { $0 = settings }
+                #expect(child.line == "exec -l " + line, "\(mode)")
+                #expect(child.environment["YEN_SHELL_FEATURES"] == "path,title")
+                #expect((child.environment["ZDOTDIR"] != nil) == (mode == "zsh"), "\(mode)")
+                #expect((child.environment["ENV"] != nil) == line.contains("--posix"), "\(mode)")
+                #expect((child.environment["YEN_SHELL_INTEGRATION_XDG_DIR"] != nil)
+                    == (["fish", "elvish", "nushell"].contains(mode) || line.contains("--execute")), "\(mode)")
+            }
+        }
+    }
+
+    /// The engine's own cases (src/termio/shell_integration.zig "setup features").
+    @Test func theConfiguredFeaturesReachTheShell() throws {
+        let bundle = try HostBundle(), files = try SettingsFixture()
+        for (text, features) in [
+            ("shell-integration-features = true", "cursor:blink,path,ssh-env,ssh-terminfo,sudo,title"),
+            ("shell-integration-features = false", nil),
+            ("shell-integration-features = no-title,no-path,sudo,ssh-env", "ssh-env,sudo"),
+            ("shell-integration-features = cursor,no-title,no-path\ncursor-style-blink = true", "cursor:blink"),
+            ("shell-integration-features = cursor,no-title,no-path\ncursor-style-blink = false", "cursor:steady")
+        ] {
+            let settings = try files.load(text + "\n").resolved(.dark)
+            #expect(try bundle.child("zsh") { $0 = settings }.environment["YEN_SHELL_FEATURES"] == features, "\(text)")
+        }
+    }
 }
