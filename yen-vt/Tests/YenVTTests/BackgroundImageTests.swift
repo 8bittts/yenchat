@@ -80,35 +80,60 @@ struct BackgroundImageTests {
         }
     }
 
-    private func frame() -> FrameModel {
-        let row = RowModel(id: [1], revision: 1, cells: (0..<8).map { _ in
-            CellModel(text: "", foreground: nil, background: nil, flags: 0, wide: 0)
-        })
-        return FrameModel(cols: 8, rows: 1, cellWidth: 8, cellHeight: 40, background: RGB(10, 20, 30),
-                          foreground: RGB(40, 50, 60), cursorColor: nil, lines: [row], cursor: nil, images: [],
-                          dirty: "full", rowsRebuilt: 0, rowsReused: 0, held: false)
-    }
+    /// 64 by 40 pixels with 3 cells in the middle: one default, one red, and one with the default color by choice.
+    private struct Canvas {
+        let font: PhysicalFont, pass: GlyphPass, atlas: MetalGlyphAtlas
+        let queue: any MTLCommandQueue, target: any MTLTexture
+        var previous: GlyphPresentation?
+        let paper = RGB(10, 20, 30)
+        var frame: FrameModel
 
-    /// The cells cover the canvas, transparent but for one opaque and one half red pixel.
-    private func draw(_ effects: PaneEffects, _ queue: any MTLCommandQueue) throws -> [UInt8] {
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 64, height: 40, mipmapped: false)
-        descriptor.storageMode = .shared
-        let cells = try #require(queue.device.makeTexture(descriptor: descriptor))
-        let copy = try #require(queue.device.makeTexture(descriptor: descriptor))
-        var bytes = [UInt8](repeating: 0, count: 64 * 40 * 4)
-        bytes.replaceSubrange(0..<8, with: [255, 0, 0, 255, 128, 0, 0, 128])
-        cells.replace(region: MTLRegionMake2D(0, 0, 64, 40), mipmapLevel: 0, withBytes: bytes, bytesPerRow: 256)
-        let commands = try #require(queue.makeCommandBuffer())
-        let result = try effects.draw(frame(), cursor: nil, cells: cells, on: .init(width: 64, height: 40, x: 0, y: 0),
-                                      commands: commands, now: 1)
-        let blit = try #require(commands.makeBlitCommandEncoder())
-        blit.copy(from: result, to: copy)
-        blit.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
-        #expect(commands.status == .completed)
-        copy.getBytes(&bytes, bytesPerRow: 256, from: MTLRegionMake2D(0, 0, 64, 40), mipmapLevel: 0)
-        return bytes
+        init() throws {
+            let fixtures = try InkFixture.cases()
+            font = try #require(fixtures.first).font
+            let device = try #require(MTLCreateSystemDefaultDevice())
+            queue = try #require(device.makeCommandQueue())
+            pass = try GlyphPass(device: device)
+            atlas = try MetalGlyphAtlas(device: device, raster: .physical(font))
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 64, height: 40, mipmapped: false)
+            descriptor.storageMode = .shared
+            descriptor.usage = [.renderTarget, .shaderRead]
+            target = try #require(device.makeTexture(descriptor: descriptor))
+            let cells = [nil, RGB(255, 0, 0), paper].map {
+                CellModel(text: "", foreground: nil, background: $0, flags: 0, wide: 0)
+            }
+            frame = FrameModel(cols: 3, rows: 1, cellWidth: font.width, cellHeight: font.height, background: paper,
+                               foreground: RGB(40, 50, 60), cursorColor: nil,
+                               lines: [RowModel(id: [1], revision: 1, cells: cells)], cursor: nil, images: [],
+                               dirty: "full", rowsRebuilt: 0, rowsReused: 0, held: false)
+            let spare = (x: 64 - 3 * font.width, y: 40 - font.height)
+            try #require(spare.x > 8 && spare.y > 8)
+            frame.margins = Margins(left: 5, top: 3, right: spare.x - 5, bottom: spare.y - 3)
+        }
+
+        /// The color of a cell at a pixel. Nil is the backdrop.
+        func cell(_ x: Int, _ y: Int) -> [UInt8]? {
+            guard (3..<3 + font.height).contains(y), x >= 5 + font.width, x < 5 + 3 * font.width else { return nil }
+            return x < 5 + 2 * font.width ? [255, 0, 0, 255] : [10, 20, 30, 255]
+        }
+
+        mutating func draw(_ effects: PaneEffects? = nil) throws -> [UInt8] {
+            let commands = try #require(queue.makeCommandBuffer())
+            previous = try pass.encode(frame, atlas: atlas, into: target, commands: commands, previous: previous)
+            let shown = try effects?.draw(frame, cursor: nil, cells: target, commands: commands, now: 1) ?? target
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 64, height: 40, mipmapped: false)
+            descriptor.storageMode = .shared
+            let copy = try #require(queue.device.makeTexture(descriptor: descriptor))
+            let blit = try #require(commands.makeBlitCommandEncoder())
+            blit.copy(from: shown, to: copy)
+            blit.endEncoding()
+            commands.commit()
+            commands.waitUntilCompleted()
+            #expect(commands.status == .completed)
+            var bytes = [UInt8](repeating: 0, count: 64 * 40 * 4)
+            copy.getBytes(&bytes, bytesPerRow: 256, from: MTLRegionMake2D(0, 0, 64, 40), mipmapLevel: 0)
+            return bytes
+        }
     }
 
     private func sheet() throws -> [UInt8] {
@@ -116,58 +141,69 @@ struct BackgroundImageTests {
             .appendingPathComponent("Effects/background-image.png")
         let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        try #require(image.width == 576 && image.height == 360 && image.alphaInfo == .last && image.bytesPerRow == 2304)
+        try #require(image.width == 576 && image.height == 400 && image.alphaInfo == .last && image.bytesPerRow == 2304)
         return Array(try #require(image.dataProvider?.data) as Data)
+    }
+
+    private func compare(_ pixels: [UInt8], _ canvas: Canvas, _ sheet: [UInt8], _ row: Int, _ column: Int,
+                         _ note: String = "") {
+        var worst = 0
+        for i in 0..<64 * 40 {
+            let (y, x) = i.quotientAndRemainder(dividingBy: 64)
+            let cell = canvas.cell(x, y)
+            for channel in 0..<4 {
+                let expected = cell?[channel] ?? sheet[((row * 40 + y) * 576 + column * 64 + x) * 4 + channel]
+                worst = max(worst, abs(Int(pixels[i * 4 + channel]) - Int(expected)))
+            }
+        }
+        #expect(worst <= 1, "row \(row), column \(column) \(note)")
     }
 
     @Test func fitPositionRepeatAndOpacityMatchTheEngine() async throws {
         let sheet = try sheet()
-        let queue = try #require(MTLCreateSystemDefaultDevice()?.makeCommandQueue())
         let image = try await BackgroundImage.load(store(encoded("public.png")))
-        let effects = PaneEffects { Issue.record("Image failed: \($0)") }
-        func compare(_ row: Int, _ column: Int, _ placement: BackgroundImage.Placement) throws {
-            effects.setBackground(placement)
-            let pixels = try draw(effects, queue)
-            #expect(pixels[0..<4] == [255, 0, 0, 255])
-            var worst = 0
-            for y in 0..<40 {
-                for x in (y == 0 ? 2 : 0)..<64 {
-                    for channel in 0..<4 {
-                        let expected = sheet[((row * 40 + y) * 576 + column * 64 + x) * 4 + channel]
-                        worst = max(worst, abs(Int(pixels[(y * 64 + x) * 4 + channel]) - Int(expected)))
-                    }
-                }
-            }
-            #expect(worst <= 1, "\(placement)")
-            // Half red over what the engine has there.
-            for channel in 0..<4 {
-                let under = Double(sheet[(row * 40 * 576 + column * 64 + 1) * 4 + channel])
-                let over = [128.0, 0, 0, 128][channel]
-                #expect(abs(Double(pixels[4 + channel]) - (over + under * 127 / 255)) <= 1.5)
-            }
-        }
+        var canvas = try Canvas()
         for (row, fit) in BackgroundImage.Fit.allCases.enumerated() {
             for (column, position) in BackgroundImage.Position.allCases.enumerated() {
-                try compare(row, column, .init(image: image, position: position, fit: fit))
-                try compare(row + 4, column, .init(image: image, position: position, fit: fit, repeats: true))
+                canvas.frame.paint.picture = .init(image: image, position: position, fit: fit)
+                compare(try canvas.draw(), canvas, sheet, row, column)
+                canvas.frame.paint.picture?.repeats = true
+                compare(try canvas.draw(), canvas, sheet, row + 4, column)
             }
         }
-        for (column, opacity) in [Float(0.6), 1.5, 0].enumerated() {
-            try compare(8, column, .init(image: image, opacity: opacity))
+        let blends: [(Float, Double)] = [(0.6, 255), (1.5, 255), (0, 255), (1, 128), (0.5, 128), (1.5, 128), (3, 128), (1, 0), (1, 255)]
+        for (row, blending) in [(8, PaintSettings.Blending.native), (9, .linear), (9, .corrected)] {
+            for (column, (opacity, alpha)) in blends.enumerated() {
+                canvas.frame.paint.picture = .init(image: image, opacity: opacity)
+                canvas.frame.paint.blending = blending
+                canvas.frame.paint.backgroundOpacity = alpha / 255
+                compare(try canvas.draw(), canvas, sheet, row, column, "\(blending)")
+            }
         }
     }
 
+    @Test func aChangedRowKeepsTheImageUnderIt() async throws {
+        let sheet = try sheet()
+        let image = try await BackgroundImage.load(store(encoded("public.png")))
+        var canvas = try Canvas()
+        canvas.frame.paint.picture = .init(image: image)
+        let cells = canvas.frame.lines[0].cells
+        canvas.frame.lines[0] = RowModel(id: [1], revision: 1, cells: [cells[1], cells[1], cells[2]])
+        _ = try canvas.draw()
+        canvas.frame.lines[0] = RowModel(id: [1], revision: 2, cells: cells)
+        compare(try canvas.draw(), canvas, sheet, 0, 4)
+        canvas.frame.paint.picture = nil
+        #expect(Array(try canvas.draw()[0..<4]) == [10, 20, 30, 255])
+    }
+
     @Test func aShaderSeesTheImage() async throws {
-        let queue = try #require(MTLCreateSystemDefaultDevice()?.makeCommandQueue())
         let effects = PaneEffects { Issue.record("Image failed: \($0)") }
-        effects.setBackground(.init(image: try await BackgroundImage.load(store(encoded("public.png")))))
-        let plain = try draw(effects, queue)
+        var canvas = try Canvas()
+        canvas.frame.paint.picture = .init(image: try await BackgroundImage.load(store(encoded("public.png"))))
+        let plain = try canvas.draw(effects)
         let source = try store(Data("void mainImage(out vec4 c, in vec2 p) { c = 1.0 - texture(iChannel0, p / iResolution.xy); c.a = 1.0; }".utf8))
         effects.setShaders(try await CustomShaders.load([.init(path: source, optional: false)]), animation: .never)
-        let inverted = try draw(effects, queue)
+        let inverted = try canvas.draw(effects)
         #expect(plain.indices.allSatisfy { $0 % 4 == 3 || inverted[$0] == 255 - plain[$0] })
-        effects.setBackground(nil)
-        effects.setShaders([], animation: .never)
-        #expect(!effects.isActive)
     }
 }

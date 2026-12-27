@@ -101,7 +101,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
             let cursorInk = block.flatMap { $0.column == x ? $0.textColor : nil }
             let fg = cursorInk ?? cell.colors(in: frame, mark: line.mark(x)).foreground
             if x < shaped.count, let text = shaped[x] {
-                let alpha: CGFloat = cursorInk == nil && cell.flags & StyleBit.faint != 0 ? 0.5 : 1
+                let alpha: CGFloat = cursorInk == nil && cell.flags & StyleBit.faint != 0 ? frame.paint.faintOpacity : 1
                 drawText(ctx, text, color: cg(fg, alpha: alpha), at: CGPoint(x: rect.minX, y: bottom + metrics.descent))
             }
             let underline = cursorInk ?? cell.underlineColor ?? fg

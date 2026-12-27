@@ -93,17 +93,18 @@ public struct CellModel: Sendable, Equatable {
 
     func colors(in frame: FrameModel, mark: CellMark? = nil) -> (foreground: RGB, background: RGB) {
         let (ink, paper) = pair(in: frame)
-        switch mark {
-        case .selection:
-            return (frame.selectionColors.foreground?.resolve(ink: ink, paper: paper) ?? frame.background,
-                    frame.selectionColors.background?.resolve(ink: ink, paper: paper) ?? frame.foreground)
-        case .match: return (frame.searchColors.foreground, frame.searchColors.background)
-        case .selectedMatch: return (frame.searchColors.selectedForeground, frame.searchColors.selectedBackground)
-        case nil: break
+        guard let mark else {
+            // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
+            let filled = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
+            return (ink, filled ? ink : paper)
         }
-        // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
-        let filled = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
-        return (ink, filled ? ink : paper)
+        let colors = switch mark {
+        case .selection: frame.selectionColors
+        case .match: frame.paint.search.match
+        case .selectedMatch: frame.paint.search.selected
+        }
+        return (colors.foreground?.resolve(ink: ink, paper: paper) ?? frame.background,
+                colors.background?.resolve(ink: ink, paper: paper) ?? frame.foreground)
     }
 }
 
@@ -125,10 +126,12 @@ struct SearchHighlight: Sendable, Equatable {
     let selected: Bool
 }
 
-/// The defaults of `search-foreground`, `search-background` and their `search-selected` forms.
+/// `search-foreground`, `search-background` and their `search-selected` forms, with the engine's defaults.
 struct SearchColors: Sendable, Equatable {
-    var foreground = RGB(0, 0, 0), background = RGB(0xFF, 0xE0, 0x82)
-    var selectedForeground = RGB(0, 0, 0), selectedBackground = RGB(0xF2, 0xA5, 0x7E)
+    var match = SelectionColors(foreground: .rgb(.init(red: 0, green: 0, blue: 0)),
+                                background: .rgb(.init(red: 0xFF, green: 0xE0, blue: 0x82)))
+    var selected = SelectionColors(foreground: .rgb(.init(red: 0, green: 0, blue: 0)),
+                                   background: .rgb(.init(red: 0xF2, green: 0xA5, blue: 0x7E)))
 }
 
 public struct RowModel: Sendable, Equatable {
@@ -141,6 +144,8 @@ public struct RowModel: Sendable, Equatable {
     /// Inclusive selected columns of this row, if any.
     public var selection: ClosedRange<Int>?
     var highlights: [SearchHighlight] = []
+    /// Whether shell integration marked the row as a prompt.
+    var prompt = false
 
     /// The selection wins over a match, and the selected match over the others (renderer/generic.zig rebuildRow).
     func mark(_ column: Int) -> CellMark? {
@@ -189,6 +194,10 @@ public struct ImagePlacementModel: Sendable, Equatable {
     public let z: Int32
 }
 
+struct Margins: Sendable, Equatable {
+    var left = 0, top = 0, right = 0, bottom = 0
+}
+
 public struct FrameModel: Sendable {
     public let cols: Int
     public let rows: Int
@@ -197,9 +206,11 @@ public struct FrameModel: Sendable {
     public let background: RGB
     public let foreground: RGB
     public let cursorColor: RGB?
+    var paint = PaintSettings()
+    /// Pixels between the grid and the edges of the pane.
+    var margins = Margins()
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
-    var searchColors = SearchColors()
     /// The 256 colors, for custom shaders.
     var palette: [RGB] = []
     public var lines: [RowModel]
@@ -227,6 +238,11 @@ public struct FrameModel: Sendable {
 }
 
 extension FrameModel {
+    /// The size of a frame's picture, with its margins.
+    func pixels(_ scale: Int) -> (width: Int, height: Int) {
+        (margins.left + cols * cellWidth * scale + margins.right, margins.top + rows * cellHeight * scale + margins.bottom)
+    }
+
     var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
 
     /// Compare with the backing texture, since a skipped capture can consume a dirty flag.
@@ -237,7 +253,7 @@ extension FrameModel {
         guard !redrawAll, let previous, dirty != "full",
               cols == previous.cols, rows == previous.rows,
               cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
-              foreground == previous.foreground, background == previous.background,
+              paint == previous.paint, margins == previous.margins, foreground == previous.foreground, background == previous.background,
               images == previous.images, lines.count == previous.lines.count
         else { return Array(lines.indices) }
 

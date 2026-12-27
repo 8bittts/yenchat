@@ -34,7 +34,7 @@ struct ShaderUniforms {
     private var last: UInt64?
 
     /// Call once for each drawn frame. `now` counts nanoseconds.
-    mutating func advance(_ frame: FrameModel, cursor: CursorPaint?, on canvas: PaneEffects.Canvas, now: UInt64) {
+    mutating func advance(_ frame: FrameModel, cursor: CursorPaint?, size: SIMD2<Float>, now: UInt64) {
         readTerminal(frame)
         let start = started ?? now
         started = start
@@ -42,10 +42,9 @@ struct ShaderUniforms {
         head.timeDelta = Float(now - (last ?? now)) / 1e9
         last = now
         head.frame += 1
-        let width = Float(canvas.width), height = Float(canvas.height)
-        head.resolutionAndTime = .init(width, height, 1, time)
-        head.channelResolution.0 = .init(width, height, 1, 0)
-        if let cursor { place(cursor, on: canvas, time: time) }
+        head.resolutionAndTime = .init(size.x, size.y, 1, time)
+        head.channelResolution.0 = .init(size.x, size.y, 1, 0)
+        if let cursor { place(cursor, in: frame.margins, time: time) }
         if frame.focused && head.focused == 0 { head.focusTime = time }
         head.focused = frame.focused ? 1 : 0
     }
@@ -66,11 +65,12 @@ struct ShaderUniforms {
     }
 
     /// The painted box. Its y value is the bottom edge, because y grows downward in Metal.
-    private mutating func place(_ cursor: CursorPaint, on canvas: PaneEffects.Canvas, time: Float) {
+    private mutating func place(_ cursor: CursorPaint, in margins: Margins, time: Float) {
         let box = cursor.rectangles.dropFirst().reduce(cursor.rectangles[0]) { $0.union($1) }
-        let place = SIMD4(Float(box.minX) + Float(canvas.x), Float(box.maxY) + Float(canvas.y),
+        let place = SIMD4(Float(box.minX) + Float(margins.left), Float(box.maxY) + Float(margins.top),
                           Float(box.width), Float(box.height))
-        let color = Self.unit(cursor.color)
+        var color = Self.unit(cursor.color)
+        color.w = Float(cursor.alpha) / 255
         guard place != head.cursor || color != head.cursorColor else { return }
         (head.previousCursor, head.previousCursorColor) = (head.cursor, head.cursorColor)
         (head.cursor, head.cursorColor) = (place, color)

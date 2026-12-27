@@ -168,7 +168,10 @@ private extension ConfigurationTheme.Reference {
         }
         return result
     }
+}
 
+extension ConfigurationTheme.Reference {
+    /// One Zig string escape, after its backslash.
     static func escape(_ tail: inout ArraySlice<UInt8>, decoding: Bool) -> [UInt8]? {
         guard let byte = tail.popFirst() else { return nil }
         switch byte {

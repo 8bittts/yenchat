@@ -5,14 +5,14 @@ import Metal
 
 /// The picture of `background-image`. Every pane that shows it uses the same texture.
 /// Nothing writes the texture after `load`, so the threads can share it.
-final class BackgroundImage: @unchecked Sendable {
+final class BackgroundImage: @unchecked Sendable, Equatable {
     enum Position: Int, CaseIterable, Sendable {
         case topLeft, topCenter, topRight, centerLeft, center, centerRight, bottomLeft, bottomCenter, bottomRight
     }
 
     enum Fit: Sendable, CaseIterable { case contain, cover, stretch, none }
 
-    struct Placement: Sendable {
+    struct Placement: Sendable, Equatable {
         let image: BackgroundImage
         var opacity: Float = 1
         var position = Position.center
@@ -21,6 +21,8 @@ final class BackgroundImage: @unchecked Sendable {
     }
 
     let texture: any MTLTexture
+
+    static func == (lhs: BackgroundImage, rhs: BackgroundImage) -> Bool { lhs === rhs }
 
     private init(texture: any MTLTexture) { self.texture = texture }
 
@@ -80,14 +82,13 @@ final class BackgroundImage: @unchecked Sendable {
 extension BackgroundImage.Placement {
     /// The numbers of the image shader. They follow bg_image_vertex in the engine's shaders.metal.
     struct Uniforms {
-        var offset: SIMD2<Float>
-        var scale: SIMD2<Float>
-        var opacity: Float
-        var repeats: UInt32
+        var offset = SIMD2<Float>.zero, scale = SIMD2<Float>.one
+        var opacity: Float = 0
+        var repeats: UInt32 = 0
     }
 
-    func uniforms(on canvas: PaneEffects.Canvas) -> Uniforms {
-        let screen = SIMD2(Float(canvas.width), Float(canvas.height))
+    func uniforms(on target: any MTLTexture) -> Uniforms {
+        let screen = SIMD2(Float(target.width), Float(target.height))
         let size = SIMD2(Float(image.texture.width), Float(image.texture.height))
         let ratio = screen / size
         let shown = switch fit {

@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import Metal
 import Synchronization
 import Testing
@@ -81,34 +82,68 @@ struct CustomShaderSurfaceTests {
         try await settle(view, screen, after: count)
     }
 
-    @Test func aShaderCoversThePaddingAndLeavesTheCellsInPlace() async throws {
+    @Test func aShaderCoversThePaddingAndLeaves() async throws {
         for scale in [1, 2] {
             let (pane, view, screen) = try open(scale: scale)
             defer { pane.close(grace: 0) }
             try await settle(view, screen, after: 0)
             try await write("\u{1b}[?25lShader", to: pane, view, screen)
-            let grid = scale == 1 ? CGSize(width: 100, height: 63) : CGSize(width: 190, height: 126)
             let plain = screen.pixels()
-            #expect(screen.size == grid)
-            #expect(try layer(view).frame == view.projection?.layerFrame)
+            #expect(screen.size == (scale == 1 ? CGSize(width: 104, height: 69) : CGSize(width: 208, height: 139)))
+            #expect(Set(plain).count > 2)
 
-            let copy = try await shader("c = texture(iChannel0, p / iResolution.xy);")
+            let inverse = try await shader("c = vec4(1.0 - texture(iChannel0, p / iResolution.xy).rgb, 1.0);")
             var count = screen.count
-            view.setShaders(copy, animation: .never)
+            view.setShaders(inverse, animation: .never)
             try await settle(view, screen, after: count)
-            // The view is 104.25 by 69.75 points with its cells at 2, 3.
-            let whole = scale == 1 ? CGSize(width: 104, height: 69) : CGSize(width: 208, height: 139)
-            #expect(screen.size == whole)
-            #expect(try layer(view).frame == CGRect(x: 0, y: 0, width: 104, height: scale == 1 ? 69 : 69.5))
-            #expect(screen.pixels(CGRect(origin: CGPoint(x: 2 * scale, y: 3 * scale), size: grid)) == plain)
-            let paper = try pane.capture().background
-            #expect(screen.pixels(CGRect(x: 0, y: 0, width: 1, height: 1)) == [paper.r, paper.g, paper.b, 255])
+            let changed = screen.pixels()
+            #expect(changed.count == plain.count && plain.indices.allSatisfy { $0 % 4 == 3 || changed[$0] == 255 - plain[$0] })
 
             count = screen.count
             view.setShaders([], animation: .focused)
             try await settle(view, screen, after: count)
-            #expect(screen.size == grid && screen.pixels() == plain)
+            #expect(screen.pixels() == plain)
         }
+    }
+
+    @Test func aBackgroundImageShowsUnderTheCellsOfATranslucentPane() async throws {
+        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        let path = root + "/surface-\(UUID().uuidString).png"
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(data: nil, width: 512, height: 512, bitsPerComponent: 8, bytesPerRow: 2048,
+                                             space: space,
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 200 / 255, green: 100 / 255, blue: 50 / 255, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 512, height: 512))
+        let picture = try #require(context.makeImage())
+        let file = try #require(CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(file, picture, nil)
+        try #require(CGImageDestinationFinalize(file))
+        let image = try await BackgroundImage.load(Array(path.utf8))
+
+        let (pane, view, screen) = try open(scale: 2)
+        defer { pane.close(grace: 0) }
+        try await settle(view, screen, after: 0)
+        try await write("\u{1b}[?25l \u{1b}[48;2;0;200;0m ", to: pane, view, screen)
+        let plain = screen.pixels()
+        let cell = Int(pane.geometry.cellWidth)
+        func pixel(_ x: Int, _ y: Int) -> [UInt8] { screen.pixels(CGRect(x: x, y: y, width: 1, height: 1)) }
+        for (opacity, wanted) in [(1.0, [200, 100, 50, 255] as [UInt8]), (0.5, [100, 50, 25, 128])] {
+            let count = screen.count
+            view.paint.picture = .init(image: image, fit: .none)
+            view.paint.backgroundOpacity = opacity
+            try await settle(view, screen, after: count)
+            // The padding, the first cell and the last pixel show the image; the second cell keeps its color.
+            for (x, y) in [(0, 0), (6, 8), (207, 138)] {
+                #expect(zip(pixel(x, y), wanted).allSatisfy { abs(Int($0) - Int($1)) <= 1 }, "\(x), \(y): \(pixel(x, y))")
+            }
+            #expect(pixel(4 + cell + 2, 8) == [0, 200, 0, 255])
+        }
+        #expect(try !layer(view).isOpaque)
+        let count = screen.count
+        view.paint = PaintSettings()
+        try await settle(view, screen, after: count)
+        #expect(screen.pixels() == plain)
     }
 
     @Test func framesRunOnlyWhileAShaderAnimates() async throws {

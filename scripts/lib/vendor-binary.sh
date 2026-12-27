@@ -55,10 +55,12 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vendor-manifest.sh"
 #
 # Optional environment for vendor_source_build:
 #   VENDOR_BUILD_INPUT_ID  identity of build inputs beyond the source tarball
-#       (zmx compiles YEN's vendored engine, so it passes the engine commit).
+#       (zmx compiles the pinned engine release, so it passes that pin's id).
 #       Recorded as build_input_id in the baseline. The output digest pin only
 #       applies while the recorded id matches; a changed id forces a rebuild and
 #       re-records the pin, because new inputs legitimately change the output.
+#   VENDOR_SOURCE_CACHE    folder that keeps the source archive. A kept archive
+#       with the pinned digest is used without the network; any other is not.
 #
 # BUILD_FN contract: invoked as `"$BUILD_FN" "$SOURCE_DIR" "$TEMP_DIR"`. It must
 # build the arm64 binary and print EXACTLY one line to STDOUT, the path of that
@@ -800,8 +802,19 @@ vendor_source_build() {
 
     while :; do
         local SOURCE_TARBALL="$TEMP_DIR/${LATEST_TAG}.tar.gz"
-        local SOURCE_COMMIT=""
-        SOURCE_COMMIT="$(vendor_resolve_tag_commit "$GITHUB_REPO" "$LATEST_TAG" || true)"
+        local SOURCE_COMMIT="" KEPT_ARCHIVE="" ARCHIVE_IS_KEPT=false
+        if [ -n "${VENDOR_SOURCE_CACHE:-}" ] && [ "$BASELINE_PIN_VERSION" = "$LATEST_TAG" ] && \
+           is_valid_sha256 "$BASELINE_PIN_SOURCE_SHA256"; then
+            SOURCE_COMMIT=$(baseline_value "source_commit" "$BASELINE_FILE") || true
+            KEPT_ARCHIVE="$VENDOR_SOURCE_CACHE/$DISPLAY_NAME-$SOURCE_COMMIT.tar.gz"
+            if [ -f "$KEPT_ARCHIVE" ] && cp "$KEPT_ARCHIVE" "$SOURCE_TARBALL" && \
+               [ "$(get_sha256 "$SOURCE_TARBALL")" = "$BASELINE_PIN_SOURCE_SHA256" ]; then
+                ARCHIVE_IS_KEPT=true
+            fi
+        fi
+        if [ "$ARCHIVE_IS_KEPT" = false ]; then
+            SOURCE_COMMIT="$(vendor_resolve_tag_commit "$GITHUB_REPO" "$LATEST_TAG" || true)"
+        fi
         if ! echo "$SOURCE_COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
             echo "ERROR: Could not resolve $LATEST_TAG to an immutable upstream commit"
             STATUS=1
@@ -810,8 +823,9 @@ vendor_source_build() {
         local SOURCE_URL="https://github.com/$GITHUB_REPO/archive/${SOURCE_COMMIT}.tar.gz"
         local PROVENANCE_VERIFICATION="github-commit-bound-archive"
 
-        echo "  Downloading source..."
-        if ! curl --retry 3 --retry-delay 1 --max-time 120 --connect-timeout 10 -sfL -o "$SOURCE_TARBALL" "$SOURCE_URL"; then
+        if [ "$ARCHIVE_IS_KEPT" = true ]; then
+            echo "  Using the kept source archive"
+        elif echo "  Downloading source..." && ! curl --retry 3 --retry-delay 1 --max-time 120 --connect-timeout 10 -sfL -o "$SOURCE_TARBALL" "$SOURCE_URL"; then
             echo "ERROR: Failed to download source archive"
             echo "URL: $SOURCE_URL"
             STATUS=1
@@ -847,6 +861,12 @@ vendor_source_build() {
             fi
         else
             echo "  Source tag resolved to immutable commit $SOURCE_COMMIT"
+        fi
+
+        if [ -n "${VENDOR_SOURCE_CACHE:-}" ] && [ "$ARCHIVE_IS_KEPT" = false ]; then
+            mkdir -p "$VENDOR_SOURCE_CACHE" && \
+                cp "$SOURCE_TARBALL" "$VENDOR_SOURCE_CACHE/$DISPLAY_NAME-$SOURCE_COMMIT.tar.gz" || \
+                echo "  WARNING: could not keep the source archive in $VENDOR_SOURCE_CACHE"
         fi
 
         echo "  Extracting source..."

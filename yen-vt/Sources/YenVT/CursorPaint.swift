@@ -6,6 +6,7 @@ struct CursorPaint {
     let row: Int
     let block: Bool
     let color: RGB
+    let alpha: UInt8
     let textColor: RGB
     let rectangles: [CGRect]
 
@@ -20,7 +21,11 @@ struct CursorPaint {
         let (ink, paper) = cell.pair(in: frame)
         column = cell.leadingColumn(cursor.x)
         row = cursor.y
-        color = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground
+        let fill = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground
+        let mark = frame.lines[row].mark(column)
+        let under = frame.paint.paper(cells[column].colors(in: frame, mark: mark).background,
+                                      alpha: frame.paint.alpha(of: cells[column], mark: mark), over: frame.background)
+        (color, alpha) = frame.paint.contrasted(fill, alpha: frame.focused ? frame.paint.cursorAlpha : 255, over: under)
         textColor = frame.cursorColors.text?.resolve(ink: ink, paper: paper) ?? frame.background
         let width = CGFloat(frame.cellWidth) * scale
         let h = CGFloat(frame.cellHeight) * scale

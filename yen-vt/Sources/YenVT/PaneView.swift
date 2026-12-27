@@ -41,6 +41,8 @@ public final class PaneView: NSView {
     private(set) var projection: PhysicalViewGeometry?
     private var cursorGeometry: Geometry?
     private var deferredScale: Int?
+    /// The size the person chose, which a render hold can keep from the grid for a moment.
+    private(set) var points: CGFloat?
     private var releaseWorker: (id: UUID, worker: RenderWorker)?
     private var retry: Task<Void, Never>?
 
@@ -74,6 +76,8 @@ public final class PaneView: NSView {
         wantsLayer = true
         // The view is flipped, so the bottom of the layer's coordinates is its visible top.
         screenLayer.contentsGravity = .bottomLeft
+        screenLayer.isOpaque = false
+        screenLayer.colorspace = paint.colorSpace
         pane.repeatClickInterval = NSEvent.doubleClickInterval
     }
 
@@ -82,6 +86,15 @@ public final class PaneView: NSView {
 
     public override var acceptsFirstResponder: Bool { !inputInvalidated }
     public override var isFlipped: Bool { true }
+
+    var paint: PaintSettings {
+        get { pane.core.perform { _ in pane.core.paint } }
+        set {
+            pane.core.perform { _ in pane.core.paint = newValue }
+            screenLayer.colorspace = newValue.colorSpace
+            pane.display.request()
+        }
+    }
 
     /// The offscreen reference and input method tests use the bitmap drawer.
     @discardableResult
@@ -320,11 +333,18 @@ public final class PaneView: NSView {
     }
 
     private func measured(_ current: PhysicalFace, scale: Int) throws -> PhysicalFace {
-        guard current.font.displayScale != scale else { return current }
+        guard current.font.displayScale != scale || (points ?? current.points) != current.points else { return current }
         var face = current
+        face.points = points ?? current.points
         face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale,
                                      settings: current.font.settings, styles: current.font.styles)
         return face
+    }
+
+    /// Change the font size. The grid follows now, or after a render hold ends.
+    func setPoints(_ points: CGFloat) {
+        self.points = points
+        reconcileSurface()
     }
 
     func fitPhysical(scale: Int) throws {
@@ -493,7 +513,8 @@ public final class PaneView: NSView {
         guard deferredScale == nil else { return waitForRelease() }
         stopWaiting()
         guard physical == nil || projection != nil else { return collapseSurface() }
-        let moved = surface?.canvas != canvas || surface?.projection?.layerFrame != projection?.layerFrame
+        let moved = surface?.projection?.layerFrame != projection?.layerFrame
+            || surface?.projection?.canvas != projection?.canvas
             || surface?.projection?.scale != projection?.scale
         guard let geometry = PaneSurface.replacement(for: surface?.geometry, in: pane, moved: moved) else {
             // A hold can begin between committing the fit and replacing the layer.
@@ -502,7 +523,7 @@ public final class PaneView: NSView {
         }
         if let projection, projection.grid != geometry { return }
         if let surface, surface.device === display.device {
-            try surface.install(geometry, projection: projection, canvas: canvas, screen: display)
+            try surface.install(geometry, projection: projection, screen: display)
         } else {
             surface?.stop()
             surface = nil
@@ -527,21 +548,9 @@ public final class PaneView: NSView {
         surface = nil
     }
 
-    /// The area that the background image and the custom shaders cover, or nil without them.
-    var canvas: PaneEffects.Canvas? {
-        effects.isActive ? projection?.canvas(in: bounds) : nil
-    }
-
     /// `shaders` is the result of `CustomShaders.load`.
     func setShaders(_ shaders: [String], animation: PaneEffects.Animation) {
         effects.setShaders(shaders, animation: animation)
-        reconcileSurface()
-        pane.display.request()
-    }
-
-    func setBackground(_ background: BackgroundImage.Placement?) {
-        effects.setBackground(background)
-        reconcileSurface()
         pane.display.request()
     }
 

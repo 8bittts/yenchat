@@ -155,6 +155,8 @@ public final class Pane: @unchecked Sendable {
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
         effects.renderer = renderer
+        effects.prompts = core.prompts
+        core.selectionChanged = { sink.send(.selectionChanged) }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
@@ -181,10 +183,12 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
         process.startReading()
     }
 
     deinit {
+        pointer.autoscroll?.cancel()
         process?.terminate(grace: 0.5)
     }
 
@@ -212,6 +216,7 @@ public final class Pane: @unchecked Sendable {
     public var exitStatus: ProcessExit? { process.exit }
     public var bytesRead: Int { process.totalBytesRead }
     public var foregroundProcessGroup: pid_t { process.foregroundProcessGroup }
+    var readsPassword: Bool { process.readsPassword }
 
     /// Wait until the exit status is available and its event is queued. Output can still be in flight.
     public func waitForExit(timeout: TimeInterval) -> Bool {
@@ -242,26 +247,85 @@ public final class Pane: @unchecked Sendable {
     /// Encode one key event with the terminal's current modes and send it.
     @discardableResult
     public func send(key: KeyInput) throws -> [UInt8] {
-        let bytes = try input.encode(key)
+        try core.perform { _ in
+            heldKey.track(key)
+            let bytes = try input.encode(key)
+            guard !bytes.isEmpty else { return bytes }
+            write(bytes)
+            guard !KeyMap.isModifier(key.key) else { return bytes }
+            if input.settings.clearsSelectionOnTyping || key.key == GHOSTTY_KEY_ESCAPE { try clearSelection() }
+            if input.settings.scrollsToBottomOnKeystroke { try followOutput() }
+            return bytes
+        }
+    }
+
+    /// The bytes of a key that waits for the rest of its sequence.
+    func encode(key: KeyInput) throws -> [UInt8] {
+        try core.perform { _ in try input.encode(key) }
+    }
+
+    /// Bytes from the person, which a read-only pane drops (Surface.zig queueIo).
+    func write(_ bytes: [UInt8]) {
+        core.perform { _ in
+            if !readOnly { process.write(bytes) }
+        }
+    }
+
+    /// Bytes from the terminal itself.
+    func reply(_ bytes: [UInt8]) {
         process.write(bytes)
-        return bytes
     }
 
     /// Text that does not come from a key event goes through paste.
     public func paste(_ text: String, allowUnsafe: Bool = false) throws -> PasteOutcome {
-        try input.paste(text, allowUnsafe: allowUnsafe)
+        guard !text.isEmpty else { return .pasted }
+        return try core.perform { _ in
+            // The library writes a paste itself, past `write`.
+            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: allowUnsafe)
+            if outcome == .pasted { try followOutput() }
+            return outcome
+        }
+    }
+
+    /// The text an input method is composing, or nil.
+    func setMarkedText(_ text: String?) throws {
+        try core.perform { _ in
+            if input.settings.clearsSelectionOnTyping, markedText != nil || text != nil { try clearSelection() }
+            markedText = text
+        }
+        display.request()
+    }
+
+    func clearSelection() throws {
+        guard try core.selection() != nil else { return }
+        try core.setSelection(nil)
+        display.request()
+    }
+
+    /// Show the newest rows again after input.
+    func followOutput() throws {
+        guard try core.flag(GHOSTTY_TERMINAL_DATA_VIEWPORT_ACTIVE) != true else { return }
+        try scrollToBottom()
+    }
+
+    var inputSettings: InputSettings {
+        get { core.perform { _ in input.settings } }
+        set { core.perform { _ in input.settings = newValue } }
     }
 
     @discardableResult
     public func send(mouse: MouseInput) throws -> [UInt8] {
         let bytes = try input.encode(mouse, geometry: core.perform { _ in core.geometry })
-        process.write(bytes)
+        write(bytes)
         return bytes
     }
 
     @discardableResult
     public func focus(_ gained: Bool) throws -> [UInt8] {
-        core.perform { _ in _focused = gained }
+        try core.perform { _ in
+            _focused = gained
+            if !gained { for release in heldKey.releases() { try send(key: release) } }
+        }
         if gained { blink.restart() }
         display.request()
         let bytes = try input.encodeFocus(gained)
@@ -269,16 +333,10 @@ public final class Pane: @unchecked Sendable {
         return bytes
     }
 
-    /// The text an input method is composing, or nil.
-    func setMarkedText(_ text: String?) throws {
-        core.perform { _ in markedText = text }
-        display.request()
-    }
-
     /// The system double-click interval, which the view passes in.
     public var repeatClickInterval: TimeInterval {
-        get { core.perform { _ in TimeInterval(input.repeatIntervalNs) / 1_000_000_000 } }
-        set { core.perform { _ in input.repeatIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
+        get { core.perform { _ in TimeInterval(input.settings.clickIntervalNs) / 1_000_000_000 } }
+        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
     }
 
     public var optionAsAlt: OptionAsAlt {
@@ -419,7 +477,9 @@ public final class Pane: @unchecked Sendable {
 
     // MARK: Search (events.search)
 
-    public func search(_ needle: String) throws -> SearchResult {
+    /// A long scrollback takes many steps, so the search leaves the caller's actor and stops when its task is cancelled.
+    @concurrent
+    public func search(_ needle: String) async throws -> SearchResult {
         defer { display.request() }
         return try PaneSearch(core: core, probe: switches.probe, tickOnTerminalQueue: switches.searchTickOnTerminalQueue)
             .find(needle)
@@ -444,6 +504,14 @@ public final class Pane: @unchecked Sendable {
     // Owned by the terminal queue.
     private var _focused = true
     private(set) var markedText: String?
+    private var heldKey = HeldKey()
+    var pointer = PanePointer()
+    private var _readOnly = false
+
+    var readOnly: Bool {
+        get { core.perform { _ in _readOnly } }
+        set { core.perform { _ in _readOnly = newValue } }
+    }
 
     /// Whether the pane has focus, as the host last reported through focus(_:).
     public var isFocused: Bool { core.perform { _ in _focused } }

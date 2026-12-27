@@ -19,14 +19,11 @@ final class PaneSurface {
     private struct Installed: Sendable {
         let geometry: Geometry
         let projection: PhysicalViewGeometry?
-        let effects: PaneEffects?
         let draw: RenderWorker.Draw
     }
 
     private(set) var geometry: Geometry
     private(set) var projection: PhysicalViewGeometry?
-    /// Nil while no effect needs the padding, so the layer covers only the grid.
-    private(set) var canvas: PaneEffects.Canvas?
     private let effects: PaneEffects
     let device: any MTLDevice
     let presenter: GlyphPresenter
@@ -53,7 +50,7 @@ final class PaneSurface {
             layer.device = device
             layer.pixelFormat = .bgra8Unorm
         }
-        try install(geometry, projection: view.projection, canvas: view.canvas, screen: screen)
+        try install(geometry, projection: view.projection, screen: screen)
         var link = screen.link
         if link == nil, view.window != nil { link = { view.displayLink(target: $0, selector: $1) } }
         if let link {
@@ -66,7 +63,7 @@ final class PaneSurface {
                 guard self?.worker != nil else { return }
                 view?.onError?(error)
             }
-        }, draw: { [weak self, weak view] frame, complete in
+        }, draw: { [weak self, weak view, effects] frame, complete in
             guard let current = self?.installed.withLock({ $0 }), PaneSurface.accepts(frame, for: current.geometry) else {
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
@@ -74,9 +71,11 @@ final class PaneSurface {
                 }
                 return complete(nil)
             }
-            try current.draw(frame) { [weak self, weak view] error in
+            var frame = frame
+            if let projection = current.projection { frame.margins = projection.margins }
+            try current.draw(frame) { [weak self, weak view, frame] error in
                 let success = error == nil
-                if success, current.effects?.animates(focused: frame.focused) == true { pane.display.request() }
+                if success, effects.animates(focused: frame.focused) { pane.display.request() }
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
                     view?.completed(frame, projection: current.projection, success: success)
@@ -87,7 +86,7 @@ final class PaneSurface {
     }
 
     /// Fit the layer to another grid. Its contents stay until the next frame replaces them.
-    func install(_ g: Geometry, projection: PhysicalViewGeometry?, canvas: PaneEffects.Canvas?, screen: PaneScreen) throws {
+    func install(_ g: Geometry, projection: PhysicalViewGeometry?, screen: PaneScreen) throws {
         if let projection, projection.grid != g || projection.scale != screen.scale {
             throw VTError.host("Stale physical surface")
         }
@@ -99,25 +98,17 @@ final class PaneSurface {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.contentsScale = CGFloat(screen.scale)
-        var frame = projection?.layerFrame ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
-        var pixels = CGSize(width: Int(g.widthPixels) * factor, height: Int(g.heightPixels) * factor)
-        if let canvas {
-            let scale = CGFloat(screen.scale)
-            pixels = CGSize(width: canvas.width, height: canvas.height)
-            frame = CGRect(x: frame.minX - CGFloat(canvas.x) / scale, y: frame.minY - CGFloat(canvas.y) / scale,
-                           width: pixels.width / scale, height: pixels.height / scale)
-        }
-        layer.frame = frame
-        layer.drawableSize = pixels
+        let margins = projection?.margins ?? Margins()
+        layer.frame = projection?.canvas ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
+        layer.drawableSize = CGSize(width: Int(g.widthPixels) * factor + margins.left + margins.right,
+                                    height: Int(g.heightPixels) * factor + margins.top + margins.bottom)
         CATransaction.commit()
         geometry = g
         self.projection = projection
-        self.canvas = canvas
         // `show` asks the worker for a frame, which must wait for the new entry.
         installed.withLock {
-            $0 = Installed(geometry: g, projection: projection, effects: canvas == nil ? nil : effects,
-                           draw: output.show(presenter: presenter, scale: screen.scale,
-                                             effects: canvas.map { .init(effects: effects, canvas: $0) }, acquire: acquire))
+            $0 = Installed(geometry: g, projection: projection,
+                           draw: output.show(presenter: presenter, scale: screen.scale, effects: effects, acquire: acquire))
         }
     }
 

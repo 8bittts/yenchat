@@ -97,7 +97,7 @@ final class GlyphPresenter: Sendable {
         self.raster = raster
     }
 
-    func submit(_ frame: FrameModel, scale: Int, effects: PaneEffects.Placed? = nil,
+    func submit(_ frame: FrameModel, scale: Int, effects: PaneEffects? = nil,
                 output: (any MTLTexture, any MTLCommandBuffer) throws -> Void,
                 complete: @escaping RenderWorker.Completion) throws {
         guard let commands = queue.makeCommandBuffer() else { throw VTError.host("Missing Metal command buffer") }
@@ -107,8 +107,7 @@ final class GlyphPresenter: Sendable {
             }
             let mode = try raster(scale, current?.raster)
             try mode.validate(frame)
-            let width = frame.cols * frame.cellWidth * mode.scale
-            let height = frame.rows * frame.cellHeight * mode.scale
+            let (width, height) = frame.pixels(mode.scale)
             let reuseAtlas = current?.raster == mode
             let sameSize = current?.target.width == width && current?.target.height == height
             if !reuseAtlas || !sameSize {
@@ -130,10 +129,8 @@ final class GlyphPresenter: Sendable {
             guard var backing = current else { throw VTError.host("Missing frame backing") }
             backing.previous = try backing.pass.encode(frame, atlas: backing.atlas, into: backing.target,
                                                        commands: commands, previous: backing.previous)
-            let shown = try effects.map {
-                try $0.effects.draw(frame, cursor: backing.previous?.layout.cursor, cells: backing.target, on: $0.canvas,
-                                    commands: commands, now: DispatchTime.now().uptimeNanoseconds)
-            }
+            let shown = try effects?.draw(frame, cursor: backing.previous?.layout.cursor, cells: backing.target,
+                                          commands: commands, now: DispatchTime.now().uptimeNanoseconds)
             try output(shown ?? backing.target, commands)
             current = backing
         }

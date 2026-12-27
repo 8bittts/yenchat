@@ -1,10 +1,18 @@
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+	appendFileSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	verifyControl,
+	verifyFolders,
 	verifyPair,
 	verifySuite,
 } from "../scripts/rebuild/133-vt-pane";
@@ -132,6 +140,88 @@ test("pane acceptance needs different modes with identical inputs and compiled f
 	]) {
 		expect(() => verifyPair(strict, other)).toThrow();
 	}
+});
+
+describe("two finished runs in their folders", () => {
+	const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+	const tree = {
+		files: { "Package.swift": "a".repeat(64) },
+		runner: { "scripts/rebuild/133-vt-pane.ts": "b".repeat(64) },
+	};
+	const inputs = JSON.stringify({ version: "1.1.0", ...tree });
+	let dir = "";
+	const folder = (mode: string, change: object = {}) => {
+		const root = join(dir, mode);
+		mkdirSync(root);
+		const logs = {
+			"swift.log": `${mode} suite`,
+			"control.log": `${mode} control`,
+		};
+		for (const [name, text] of Object.entries(logs))
+			writeFileSync(join(root, name), text);
+		writeFileSync(join(root, "pane-inputs.json"), inputs);
+		writeFileSync(
+			join(root, "pane-verified.json"),
+			JSON.stringify({
+				mode,
+				passed: 707,
+				inputs: sha(inputs),
+				compiled: { "Package.swift": "a".repeat(64) },
+				logs: {
+					"swift.log": sha(logs["swift.log"]),
+					"control.log": sha(logs["control.log"]),
+				},
+				...change,
+			}),
+		);
+		return root;
+	};
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), "yen-pane-pair-"));
+	});
+	afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+	test("pass when both read this tree and kept their records", () => {
+		const pair = [folder("strict"), folder("tsan")] as const;
+		expect(verifyFolders(...pair, tree)).toBe(sha(inputs));
+	});
+
+	test.each([
+		"pane-verified.json",
+		"pane-inputs.json",
+		"swift.log",
+		"control.log",
+	])("fail without %s of one mode", (name) => {
+		const pair = [folder("strict"), folder("tsan")] as const;
+		rmSync(join(pair[1], name));
+		expect(() => verifyFolders(...pair, tree)).toThrow();
+	});
+
+	test("fail when one mode stands in for the other", () => {
+		const [strict, tsan] = [folder("strict"), folder("tsan")];
+		expect(() => verifyFolders(strict, strict, tree)).toThrow();
+		expect(() => verifyFolders(tsan, strict, tree)).toThrow();
+	});
+
+	test.each(["pane-inputs.json", "swift.log", "control.log"])(
+		"fail after a change of %s",
+		(name) => {
+			const pair = [folder("strict"), folder("tsan")] as const;
+			appendFileSync(join(pair[0], name), " ");
+			expect(() => verifyFolders(...pair, tree)).toThrow();
+		},
+	);
+
+	test("fail when the counts differ or the tree has moved on", () => {
+		const pair = [folder("strict"), folder("tsan", { passed: 706 })] as const;
+		expect(() => verifyFolders(...pair, tree)).toThrow();
+		rmSync(pair[1], { recursive: true });
+		const same = [pair[0], folder("tsan")] as const;
+		expect(verifyFolders(...same, tree)).toBe(sha(inputs));
+		expect(() =>
+			verifyFolders(...same, { ...tree, files: { other: "c" } }),
+		).toThrow();
+	});
 });
 
 const ptySource = join(import.meta.dir, "../yen-vt/Sources/YenVTPTY");

@@ -20,11 +20,13 @@ final class RenderPipeline: @unchecked Sendable {
         let geometry: Geometry
         let selection: SelectionColors
         let cursor: CursorColors
+        let paint: PaintSettings
 
         init(_ core: TerminalCore) {
             geometry = core.geometry
             selection = core.selectionColors
             cursor = core.cursorColors
+            paint = core.paint
         }
     }
 
@@ -37,7 +39,13 @@ final class RenderPipeline: @unchecked Sendable {
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
+    private var rowBold: PaintSettings.Bold?
     private var expiredHolds = 0
+    /// Columns of the link under the pointer in each row.
+    var linkColumns: (() throws -> [Int: [Int]])?
+    private var link: [Int: [Int]] = [:]
+    private var linkRows: [LinkRow: UInt64] = [:]
+    private var reported: [PaneEvent] = [.scrollbar(total: 0, offset: 0, visible: 0), .pointerShape("text")]
 
     /// How long a program may hold the screen before the pane ends the hold
     /// itself; the terminal has no clock (guide-rendering: Render holds).
@@ -151,6 +159,13 @@ final class RenderPipeline: @unchecked Sendable {
                 }
                 snapshot = Snapshot(core)
                 highlights = search?.highlights() ?? [:]
+                do {
+                    try reportScreen()
+                    link = try linkColumns?() ?? [:]
+                } catch {
+                    renderLock.signal()
+                    throw error
+                }
             }
             if endUpdateOnTerminalQueue {
                 do { try endUpdate() } catch {
@@ -163,6 +178,15 @@ final class RenderPipeline: @unchecked Sendable {
         var frame = try finishFrame(held: wasHeld)
         frame.imagePixels = try imageCapture.pixels(for: frame.images, from: capturedImages)
         return frame
+    }
+
+    /// Tell the host what it shows beside the cells, when it changed (renderer/generic.zig, scrollbar_dirty).
+    private func reportScreen() throws {
+        let bar = try core.scrollbar()
+        let screen: [PaneEvent] = [.scrollbar(total: bar.total, offset: bar.offset, visible: bar.len),
+                                   .pointerShape(try core.pointerShape())]
+        for (new, old) in zip(screen, reported) where new != old { sink.send(new) }
+        reported = screen
     }
 
     private func finishFrame(held wasHeld: Bool) throws -> FrameModel {
@@ -201,20 +225,32 @@ final class RenderPipeline: @unchecked Sendable {
         try get(GHOSTTY_RENDER_STATE_DATA_DIRTY, &dirty, "render_state_get(DIRTY)")
         try get(GHOSTTY_RENDER_STATE_DATA_COLORS, &colors, "render_state_get(COLORS)")
         let palette = withUnsafeBytes(of: colors.palette) { Array($0.bindMemory(to: GhosttyColorRgb.self)).map(rgb) }
-        let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
+        let ink = InkColors(palette: palette, foreground: rgb(colors.foreground), bold: snapshot.paint.bold)
+        let recolored = ink.bold != rowBold
+        rowBold = ink.bold
+        var (lines, rebuilt, reused) = try readRows(full: recolored || dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, ink: ink)
+        underlineLink(in: &lines)
         return FrameModel(
             cols: Int(cols), rows: Int(rows),
             cellWidth: Int(snapshot.geometry.cellWidth), cellHeight: Int(snapshot.geometry.cellHeight),
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
-            selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
+            paint: snapshot.paint, selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
             palette: palette, lines: lines, cursor: try readCursor(), images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
             rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshot.geometry.revision)
     }
 
-    private func readRows(full: Bool, palette: [RGB]) throws -> ([RowModel], Int, Int) {
+    private func readPrompt() throws -> Bool {
+        var raw: GhosttyRow = 0
+        try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_RAW, &raw), "row_get(RAW)")
+        var prompt = GHOSTTY_ROW_SEMANTIC_NONE
+        try vt(ghostty_row_get(raw, GHOSTTY_ROW_DATA_SEMANTIC_PROMPT, &prompt), "row_get(SEMANTIC_PROMPT)")
+        return prompt != GHOSTTY_ROW_SEMANTIC_NONE
+    }
+
+    private func readRows(full: Bool, ink: InkColors) throws -> ([RowModel], Int, Int) {
         var iterator: GhosttyRenderStateRowIterator? = rowIterator
         try get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator, "render_state_get(ROW_ITERATOR)")
         var lines: [RowModel] = []
@@ -237,7 +273,8 @@ final class RenderPipeline: @unchecked Sendable {
                 continue
             }
             let revision = rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
-            let row = RowModel(id: key, revision: revision, cells: try readCells(palette: palette), selection: selection)
+            var row = RowModel(id: key, revision: revision, cells: try readCells(ink), selection: selection)
+            row.prompt = try readPrompt()
             lines.append(row)
             next[key] = row
             rebuilt += 1
@@ -245,6 +282,28 @@ final class RenderPipeline: @unchecked Sendable {
         // Ids that no longer appear are dropped (guide-rendering: Row identity).
         rowCache = next
         return (lines, rebuilt, reused)
+    }
+
+    private struct LinkRow: Hashable {
+        var id: [UInt64], revision: UInt64, columns: [Int]
+    }
+
+    /// Underline the link, or underline it twice where its text already has a line (renderer/generic.zig).
+    /// The row keeps one revision while it looks the same, so a still link draws nothing again.
+    private func underlineLink(in lines: inout [RowModel]) {
+        var next: [LinkRow: UInt64] = [:]
+        for (y, columns) in link where lines.indices.contains(y) {
+            let row = lines[y], key = LinkRow(id: row.id, revision: row.revision, columns: columns)
+            let revision = linkRows[key] ?? rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
+            next[key] = revision
+            var cells = row.cells
+            for x in columns where cells.indices.contains(x) {
+                let kind: UInt16 = StyleBit.underline(cells[x].flags) == 1 ? 2 : 1
+                cells[x].flags = cells[x].flags & ~(7 << 8) | kind << 8
+            }
+            lines[y] = RowModel(id: row.id, revision: revision, cells: cells, selection: row.selection)
+        }
+        linkRows = next
     }
 
     private func readRowSelection() throws -> ClosedRange<Int>? {
@@ -255,7 +314,7 @@ final class RenderPipeline: @unchecked Sendable {
         return Int(sel.start_x)...Int(sel.end_x)
     }
 
-    private func readCells(palette: [RGB]) throws -> [CellModel] {
+    private func readCells(_ ink: InkColors) throws -> [CellModel] {
         var handle: GhosttyRenderStateRowCells? = rowCells
         try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &handle),
                "row_get(CELLS)")
@@ -270,10 +329,10 @@ final class RenderPipeline: @unchecked Sendable {
                    "row_cells_get(RAW)")
             var wide = GHOSTTY_CELL_WIDE_NARROW
             try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "cell_get(WIDE)")
-            cells.append(CellModel(text: try cellText(&utf8), foreground: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR),
+            cells.append(CellModel(text: try cellText(&utf8), foreground: ink.foreground(style),
                                    background: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR),
                                    flags: style.flags, wide: UInt8(wide.rawValue),
-                                   underlineColor: styleColor(style.underline_color, palette)))
+                                   underlineColor: ink.color(style.underline_color)))
         }
         return cells
     }
@@ -295,14 +354,6 @@ final class RenderPipeline: @unchecked Sendable {
     }
 
     /// A style color the cell names itself, resolved through the palette.
-    private func styleColor(_ c: GhosttyStyleColor, _ palette: [RGB]) -> RGB? {
-        switch UInt32(c.tag) {
-        case GHOSTTY_STYLE_COLOR_PALETTE.rawValue: return palette[Int(c.value.palette)]
-        case GHOSTTY_STYLE_COLOR_RGB.rawValue: return rgb(c.value.rgb)
-        default: return nil
-        }
-    }
-
     private func cellColor(_ key: GhosttyRenderStateRowCellsData) throws -> RGB? {
         var c = GhosttyColorRgb()
         return try vtValue(ghostty_render_state_row_cells_get(rowCells, key, &c), "row_cells_get(COLOR)") ? rgb(c) : nil
@@ -359,3 +410,30 @@ final class RenderPipeline: @unchecked Sendable {
 }
 
 func rgb(_ c: GhosttyColorRgb) -> RGB { RGB(c.r, c.g, c.b) }
+
+/// Turns the colors of a style into the frame's.
+private struct InkColors {
+    let palette: [RGB]
+    let foreground: RGB
+    let bold: PaintSettings.Bold?
+
+    func color(_ c: GhosttyStyleColor) -> RGB? {
+        switch UInt32(c.tag) {
+        case GHOSTTY_STYLE_COLOR_PALETTE.rawValue: palette[Int(c.value.palette)]
+        case GHOSTTY_STYLE_COLOR_RGB.rawValue: rgb(c.value.rgb)
+        default: nil
+        }
+    }
+
+    /// Nil is the default foreground (terminal/style.zig fg).
+    func foreground(_ style: GhosttyStyle) -> RGB? {
+        let plain = color(style.fg_color)
+        guard let bold, style.flags & StyleBit.bold != 0 else { return plain }
+        if UInt32(style.fg_color.tag) == GHOSTTY_STYLE_COLOR_PALETTE.rawValue {
+            let index = Int(style.fg_color.value.palette)
+            return index < 8 ? palette[index + 8] : plain
+        }
+        guard plain == nil || plain == foreground, case .color(let color) = bold else { return plain }
+        return RGB(color.red, color.green, color.blue)
+    }
+}

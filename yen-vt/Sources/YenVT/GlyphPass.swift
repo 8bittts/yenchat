@@ -19,7 +19,8 @@ final class GlyphPass {
     private(set) var buffersMade = 0
 
     init(device: any MTLDevice) throws {
-        guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28 else {
+        guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28,
+              MemoryLayout<GlyphQuad>.offset(of: \.paper) == 29 else {
             throw VTError.host("Unexpected Metal quad layout")
         }
         let library = try device.makeLibrary(source: Self.source, options: nil)
@@ -66,8 +67,9 @@ final class GlyphPass {
     @discardableResult
     func encode(_ frame: FrameModel, atlas: MetalGlyphAtlas, into target: any MTLTexture,
                 commands: any MTLCommandBuffer, previous: GlyphPresentation? = nil) throws -> GlyphPresentation {
-        guard target.pixelFormat == .rgba8Unorm, target.width == frame.cols * frame.cellWidth * atlas.page.scale,
-              target.height == frame.rows * frame.cellHeight * atlas.page.scale else {
+        guard target.pixelFormat == .rgba8Unorm,
+              target.width == frame.pixels(atlas.page.scale).width,
+              target.height == frame.pixels(atlas.page.scale).height else {
             throw VTError.host("Glyph target does not match frame")
         }
         let prior = previous?.target === target ? previous?.layout : nil
@@ -88,41 +90,125 @@ final class GlyphPass {
         }
         defer { encoder.endEncoding() }
         let buffer = try stage(items, for: commands)
-        var size = SIMD2<Float>(Float(target.width), Float(target.height))
+        var place = SIMD4<Int32>(Int32(target.width), Int32(target.height),
+                                 Int32(frame.margins.left), Int32(frame.margins.top))
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(buffer, offset: 0, index: 0)
-        encoder.setVertexBytes(&size, length: MemoryLayout.size(ofValue: size), index: 1)
+        encoder.setVertexBytes(&place, length: MemoryLayout.size(ofValue: place), index: 1)
+        var blend = Blend(frame.paint)
+        encoder.setFragmentBytes(&blend, length: MemoryLayout<Blend>.stride, index: 0)
         encoder.setFragmentTexture(atlas.masks, index: 0)
         encoder.setFragmentTexture(atlas.colors, index: 1)
         encoder.setFragmentTexture(patterns ?? atlas.masks, index: 2)
         encoder.setFragmentTexture(curl ?? atlas.masks, index: 3)
+        var picture = frame.paint.picture?.uniforms(on: target) ?? .init()
+        encoder.setFragmentBytes(&picture, length: MemoryLayout.stride(ofValue: picture), index: 1)
+        encoder.setFragmentTexture(frame.paint.picture?.image.texture ?? atlas.masks, index: 4)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: items.count)
         return presentation
     }
 
+    /// The layout must match Blend in the Metal library.
+    private struct Blend {
+        let weights: SIMD3<Float>
+        let wide, linear, corrected, pictured: Bool
+
+        init(_ paint: PaintSettings) {
+            weights = SIMD3(paint.weights)
+            wide = paint.displayP3
+            linear = paint.blending != .native
+            corrected = paint.blending == .corrected
+            pictured = paint.picture != nil
+        }
+    }
+
+    // The functions and the matrices are those of renderer/shaders/shaders.metal.
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; };
+    struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; uchar paper[3]; };
+    struct Blend { float3 weights; bool wide, linear, corrected, pictured; };
+    struct Picture { float2 offset, scale; float opacity; uint repeats; };
     struct Vertex {
         float4 position [[position]];
         int2 offset [[flat]];
         uint4 color [[flat]];
         uint opacity [[flat]];
+        float3 paper [[flat]];
     };
     vertex Vertex glyphVertex(uint v [[vertex_id]], uint i [[instance_id]],
-                              device const Quad *items [[buffer(0)]], constant float2 &size [[buffer(1)]]) {
+                              device const Quad *items [[buffer(0)]], constant int4 &place [[buffer(1)]]) {
         Quad q = items[i];
-        int2 pixel = q.rect.xy + int2(v & 1, v >> 1) * q.rect.zw;
-        float2 clip = float2(pixel) / size * float2(2,-2) + float2(-1,1);
-        return {float4(clip,0,1), q.origin - q.rect.xy, uint4(q.color), q.opacity};
+        int2 corner = q.rect.xy + place.zw;
+        int2 pixel = corner + int2(v & 1, v >> 1) * q.rect.zw;
+        float2 clip = float2(pixel) / float2(place.xy) * float2(2,-2) + float2(-1,1);
+        return {float4(clip,0,1), q.origin - corner, uint4(q.color), q.opacity,
+                float3(q.paper[0], q.paper[1], q.paper[2]) / 255.0f};
+    }
+    float3 decoded(float3 v) {
+        return select(pow((v + 0.055f) / 1.055f, 2.4f), v / 12.92f, v <= 0.04045f);
+    }
+    float3 encoded(float3 v) {
+        v = max(v, 0.0f);
+        return select(pow(v, 1.0f / 2.4f) * 1.055f - 0.055f, v * 12.92f, v <= 0.0031308f);
+    }
+    constant float3x3 wideColor = transpose(float3x3(2.40414768, -0.99010704, -0.39759019,
+                                                     -0.84239098, 1.79905954, 0.01597023,
+                                                     0.04838763, -0.09752546, 1.27393636))
+        * transpose(float3x3(0.4360747, 0.3850649, 0.1430804, 0.2225045, 0.7168786, 0.0606169,
+                             0.0139322, 0.0971045, 0.7141733));
+    // The light of a premultiplied sRGB pixel of a color glyph.
+    float3 light(uint4 ink, constant Blend &blend) {
+        if (ink.a == 0) return 0;
+        float3 rgb = decoded(float3(ink.rgb) / float(ink.a));
+        return blend.wide ? wideColor * rgb : rgb;
+    }
+    float4 linearBlend(uint4 ink, Vertex in, float4 previous, constant Blend &blend) {
+        float a = ink.a / 255.0f;
+        float4 color = float4(light(ink, blend), 1);
+        if (in.color.a != 1) {
+            color = float4(decoded(float3(in.color.rgb) / 255.0f), 1) * (in.opacity / 255.0f);
+            float front = dot(color.rgb, blend.weights), back = dot(decoded(in.paper), blend.weights);
+            if (blend.corrected && abs(front - back) > 0.001f) {
+                float mixed = decoded(mix(encoded(back), encoded(front), a)).x;
+                a = saturate((mixed - back) / (front - back));
+            }
+        }
+        color *= a;
+        color += float4(decoded(previous.rgb), previous.a) * (1 - color.a);
+        return float4(encoded(color.rgb), color.a);
+    }
+    // bg_image_fragment: the picture over the opaque background, and then the opacity of both.
+    float4 backdrop(float2 place, float3 paper, float opacity, texture2d<float> image, constant Picture &picture,
+                    constant Blend &blend) {
+        if (blend.linear) paper = decoded(paper);
+        float4 color = 0;
+        if (blend.pictured) {
+            constexpr sampler pixels(coord::pixel, address::clamp_to_zero, filter::linear);
+            float2 size = float2(image.get_width(), image.get_height());
+            float2 at = (place - picture.offset) * picture.scale;
+            if (picture.repeats) at = fmod(fmod(at, size) + size, size);
+            color = image.sample(pixels, at);
+            if (!blend.linear) color.rgb = encoded(color.rgb);
+            color.rgb *= color.a;
+            color *= min(picture.opacity, 1.0f / opacity);
+        }
+        color += max(float4(0), float4(paper, 1) * (1 - color.a));
+        color *= opacity;
+        return float4(blend.linear ? encoded(color.rgb) : color.rgb, color.a);
     }
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],
                                   texture2d<float> patterns [[texture(2)]],
                                   texture2d<float> curl [[texture(3)]],
+                                  texture2d<float> image [[texture(4)]],
+                                  constant Blend &blend [[buffer(0)]],
+                                  constant Picture &picture [[buffer(1)]],
                                   float4 previous [[color(0)]]) {
         if (in.color.a == 2 && in.opacity == 255) return float4(float3(in.color.rgb) / 255.0f, 1);
+        if (in.color.a == \(GlyphQuad.backdrop)) {
+            return backdrop(in.position.xy, float3(in.color.rgb) / 255.0f, in.opacity / 255.0f, image, picture, blend);
+        }
         uint2 uv = uint2(int2(in.position.xy) + in.offset);
         uint4 ink;
         if (in.color.a == 2) {
@@ -136,18 +222,20 @@ final class GlyphPass {
             ink = in.color.a == 1 ? uint4(round(colors.read(uv) * 255.0f))
                                   : uint4(0, 0, 0, uint(round(masks.read(uv).r * 255.0f)));
         }
+        if (blend.linear) return linearBlend(ink, in, previous, blend);
+        if (in.color.a == 1 && blend.wide) ink.rgb = uint3(round(encoded(light(ink, blend)) * ink.a));
         if (in.opacity != 255) {
             uint coverage = ink.a * in.opacity;
-            uint3 prior = uint3(round(previous.rgb * 255.0f));
-            uint3 mixed = (in.color.rgb * coverage + prior * (65025u - coverage) + 32512u) / 65025u;
-            return float4(float3(mixed) / 255.0f, 1);
+            uint4 prior = uint4(round(previous * 255.0f));
+            uint4 mixed = (uint4(in.color.rgb, 255u) * coverage + prior * (65025u - coverage) + 32512u) / 65025u;
+            return float4(mixed) / 255.0f;
         }
-        uint3 dst = uint3(round(previous.rgb * 255.0f)) * (255u - ink.a);
-        uint3 src = in.color.rgb * ink.a;
+        uint4 dst = uint4(round(previous * 255.0f)) * (255u - ink.a);
+        uint4 src = uint4(in.color.rgb, 255u) * ink.a;
         // Keep the two products separate until their fractional contributions are included.
-        uint3 rgb = (src + dst + 2u + (src >> 8) + (dst >> 8)) >> 8;
-        if (in.color.a == 1) rgb = ink.rgb + (dst + 127u) / 255u;
-        return float4(float3(rgb) / 255.0f, 1);
+        uint4 mixed = (src + dst + 2u + (src >> 8) + (dst >> 8)) >> 8;
+        if (in.color.a == 1) mixed = ink + (dst + 127u) / 255u;
+        return float4(mixed) / 255.0f;
     }
     """
 }

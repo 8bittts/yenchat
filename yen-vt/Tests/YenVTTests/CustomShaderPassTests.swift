@@ -10,7 +10,7 @@ import Testing
 struct CustomShaderPassTests {
     private let device: any MTLDevice
     private let queue: any MTLCommandQueue
-    private let canvas = PaneEffects.Canvas(width: 64, height: 40, x: 3, y: 2)
+    private let canvas = (width: 64, height: 40)
 
     init() throws {
         device = try #require(MTLCreateSystemDefaultDevice())
@@ -29,6 +29,7 @@ struct CustomShaderPassTests {
         frame.selectionColors = SelectionColors(foreground: .rgb(RGBColor(red: 4, green: 5, blue: 6)),
                                                 background: .rgb(RGBColor(red: 7, green: 8, blue: 9)))
         frame.focused = focused
+        frame.margins = Margins(left: 3, top: 2, right: 5, bottom: 6)
         return frame
     }
 
@@ -58,7 +59,7 @@ struct CustomShaderPassTests {
     }
 
     private func cells() throws -> any MTLTexture {
-        try texture(56, 32) { x, y in [UInt8(x * 4), UInt8(y * 7), 200, 255] }
+        try texture(64, 40) { x, y in [UInt8(x * 4), UInt8(y * 6), 200, 255] }
     }
 
     private func draw(_ effects: PaneEffects, _ frame: FrameModel, cells: (any MTLTexture)? = nil,
@@ -66,7 +67,7 @@ struct CustomShaderPassTests {
         let commands = try #require(queue.makeCommandBuffer())
         let font = CTFontCreateWithName("Menlo" as CFString, 12, nil)
         let result = try effects.draw(frame, cursor: CursorPaint(frame, scale: 1, font: font), cells: cells ?? self.cells(),
-                                      on: canvas, commands: commands, now: 1_000_000_000 + UInt64(seconds * 1e9))
+                                      commands: commands, now: 1_000_000_000 + UInt64(seconds * 1e9))
         #expect(result.width == canvas.width && result.height == canvas.height && result.pixelFormat == .rgba8Unorm)
         let copy = try texture(result.width, result.height) { _, _ in [0, 0, 0, 0] }
         let blit = try #require(commands.makeBlitCommandEncoder())
@@ -80,18 +81,11 @@ struct CustomShaderPassTests {
         return stride(from: 0, to: bytes.count, by: 4).map { Array(bytes[$0..<$0 + 4]) }
     }
 
-    /// The terminal as a shader sees it: the cells at their place, the background color around them.
     private func terminal() -> [[UInt8]] {
-        (0..<canvas.height).flatMap { y in
-            (0..<canvas.width).map { x in
-                let cell = (x: x - 3, y: y - 2)
-                guard (0..<56).contains(cell.x), (0..<32).contains(cell.y) else { return [10, 20, 30, 255] }
-                return [UInt8(cell.x * 4), UInt8(cell.y * 7), 200, 255]
-            }
-        }
+        (0..<canvas.height).flatMap { y in (0..<canvas.width).map { x in [UInt8(x * 4), UInt8(y * 6), 200, 255] } }
     }
 
-    @Test func aShaderReadsTheTerminalWithItsPadding() async throws {
+    @Test func aShaderReadsTheTerminal() async throws {
         let effects = try await effects("c = texture(iChannel0, p / iResolution.xy);")
         #expect(try draw(effects, frame()) == terminal())
     }
@@ -196,12 +190,12 @@ struct CustomShaderPassTests {
 
     @Test func animationFollowsTheSettingAndTheFocus() async throws {
         let effects = try await effects("c = vec4(1.0);")
-        #expect(effects.isActive && effects.animates(focused: true) && !effects.animates(focused: false))
+        #expect(effects.animates(focused: true) && !effects.animates(focused: false))
         effects.setShaders(effects.shaders, animation: .always)
         #expect(effects.animates(focused: true) && effects.animates(focused: false))
         effects.setShaders(effects.shaders, animation: .never)
         #expect(!effects.animates(focused: true) && !effects.animates(focused: false))
         effects.setShaders([], animation: .always)
-        #expect(!effects.isActive && !effects.animates(focused: true))
+        #expect(!effects.animates(focused: true))
     }
 }
