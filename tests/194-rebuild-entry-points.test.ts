@@ -183,6 +183,19 @@ describe("entry-point acceptance coverage", () => {
 	});
 });
 
+test("dictation permission coverage distinguishes hotkey focus", () => {
+	const row = readEntryData(repoRoot).acceptance.find(
+		(entry) => entry.id === "EWS-dictation-permissions",
+	);
+	expect(row).toBeDefined();
+	const contract = String(row?.contract);
+	expect(contract).toMatch(/foreground[^.]*may (?:ask|prompt)/i);
+	expect(contract).toMatch(/background[^.]*(?:never|no) prompt/i);
+	expect(String(row?.fixture)).toMatch(/denied/i);
+	expect(String(row?.expected)).toMatch(/toast/i);
+	expect(String(row?.expected)).toMatch(/notification/i);
+});
+
 describe("entry-point coverage negative controls", () => {
 	test("an exemption with the removed uncovered category fails the coverage check and the registry enum", () => {
 		const data = readEntryData(repoRoot);
