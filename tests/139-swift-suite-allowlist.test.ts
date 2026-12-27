@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { SUITES } from "../scripts/rebuild/135-vt-app-tests";
 import {
 	HOST_PROJECT,
 	LANES,
@@ -36,7 +37,6 @@ const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 // The smoke lane builds without YEN_VT_DEBUG, so there this suite holds no test.
 const DIRECT_FLAG = "#if DEBUG && YEN_VT_DEBUG\n";
-const directRunner = join(repoRoot, "scripts/rebuild/135-vt-app-tests.ts");
 
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {
@@ -109,9 +109,10 @@ describe("Swift suite allowlist drift", () => {
 					),
 			),
 		);
-		expect(direct).toEqual(["Terminal/DirectSurfaceTests.swift"]);
-		const runner = readFileSync(directRunner, "utf8");
-		for (const path of direct) expect(runner).toContain(`"Tests/${path}"`);
+		expect(direct.length).toBeGreaterThan(0);
+		expect(SUITES.map((path) => path.split("/Tests/")[1]).sort()).toEqual(
+			direct.sort(),
+		);
 	});
 });
 

@@ -19,7 +19,7 @@ import { REPO_ROOT } from "./lib/host";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
-const SUITES = ["DirectSurfaceTests", "TypedConfigTests"].map((name) =>
+export const SUITES = ["DirectSurfaceTests", "TypedConfigTests"].map((name) =>
 	join(OVERLAYS, `Tests/Terminal/${name}.swift`),
 );
 const FEATURES = [
