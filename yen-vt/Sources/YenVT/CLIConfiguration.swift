@@ -9,17 +9,18 @@ struct CLIConfiguration {
     /// The engine resolves the theme of the default files two times and reports it two times.
     let isDefault: Bool
 
-    /// Reads the default files. The engine writes a first file when there is none.
-    init(_ system: CLISystem) {
+    /// Reads the default files and then the settings among `arguments`. The engine writes a first file when there is none.
+    init(_ system: CLISystem, arguments: [String] = []) {
         let paths = Paths(system)
         if !paths.all.contains(where: FileManager.default.fileExists) { paths.writeTemplate() }
         var environment = system.environment
         environment["YEN_CONFIG_PATH"] = nil
         let roots = ConfigurationRoots(
             environment: environment, homeDirectory: system.home,
-            applicationSupportDirectory: system.support, bundleIdentifier: "com.yenchat.yen"
+            applicationSupportDirectory: system.support, bundleIdentifier: "com.yenchat.yen",
+            currentDirectory: system.directory
         )
-        self.init(roots.read(), system, isDefault: true)
+        self.init(roots.read(arguments: arguments.map { Array($0.utf8) }), system, isDefault: true)
     }
 
     init(_ files: ConfigurationTraversal, _ system: CLISystem, isDefault: Bool) {
@@ -141,8 +142,10 @@ extension CLIConfiguration {
             "error opening config-file \(Shown.latin(path.utf8)): error.\(failure.engineName)"
         case .resolve(let path, let failure):
             "error resolving file path \(Shown.latin(path.utf8)): error.\(failure.engineName)"
+        case .invalidArgument(let word): "\(error.origin.place):\(Shown.latin(word)): invalid field"
+        case .missingCommand: "\(error.origin.place): missing command after -e"
         case .valueRequired, .readFailure, .unsupportedPathBytes, .invalidURL, .homeUnavailable, .homePathTooLong,
-             .invalidArgument, .missingCommand, .tooLarge: nil
+             .tooLarge: nil
         }
     }
 

@@ -282,6 +282,7 @@ const faces = [
 	...["--string=A\u2500\u{1f642}\uf31b", "--string=ab --cp=99", "--string="],
 	...["--string", "--cp=65 --font-family=Menlo", "--cp=65 --nope=1"],
 	...["--cp=65 --font-size=x", "--cp=65 word", "--cp=65 -h"],
+	...["--cp=65 -e", "--cp=65 -e --style=bold", "--config-file=a --cp=65"],
 ].map((options) => run(`+show-face ${options}`.trim()));
 
 const chosen = [
@@ -304,7 +305,7 @@ const chosen = [
 	],
 	["font-codepoint-map = U+0041=Helvetica Neue", "--cp=65 --style=italic"],
 	["bogus = 1\nfont-size = x", "--cp=65"],
-].map(([text, options]) => configured(`+show-face ${options}`, text));
+].map(([text = "", options]) => configured(`+show-face ${options}`, text));
 
 const windows = ["+new-window", "+new-tab"].flatMap((action) =>
 	[
