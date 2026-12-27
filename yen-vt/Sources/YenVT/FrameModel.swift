@@ -20,6 +20,7 @@ enum StyleBit {
     static let bold: UInt16 = 0x1
     static let italic: UInt16 = 0x2
     static let faint: UInt16 = 0x4
+    static let blink: UInt16 = 0x8
     static let inverse: UInt16 = 0x10
     static let invisible: UInt16 = 0x20
     static let strikethrough: UInt16 = 0x40

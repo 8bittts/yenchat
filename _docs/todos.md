@@ -81,7 +81,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   All gates must pass before release.
 - The current engine passes the native lanes at the end of each phase until phase 9, so the app on that engine stays a real fallback.
 - Freeze the engine pin during the work, and move the library only on purpose.
-- Repeat [the comparison](16-rebuild.md#run-the-comparison), [both pane runs](16-rebuild.md#check-the-vt-pane) and [the Debug startup](16-rebuild.md#check-vt-at-debug-startup) after a change of the library, the pane or their runners.
+- Repeat [the comparison](16-rebuild.md#run-the-comparison), [both pane runs](16-rebuild.md#check-the-vt-pane) and [the Debug startup checks](16-rebuild.md#check-vt-at-debug-startup) after a change of the library, the pane or their runners.
+  Verify linkage and the isolated probe separately from startup in the signed verification copy.
+  Keep startup and the mixed split open until the live checks pass on that build.
   Stop at a new crash or a difference that no upstream commit explains.
 - Each proof has a control that must fail.
 - A stop ends the work on its phase and brings the measured facts to the operator, who changes the requirement, waits for upstream or takes the fallback.
@@ -141,6 +143,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Complete font fallback.
   Verify double, curly, dotted and dashed underlines in the running pane, including wide cells, the cursor and ink outside the cell.
   Repaint the row below a wave, then erase it and check for stray pixels at both scales.
+  Compare overlines with a block cursor on a wide character and check steady text under SGR 5.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
   Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
@@ -319,7 +322,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 
 - [ ] `signed` Repeat [the automatic rehearsals](16-rebuild.md#update-rehearsal) with the final notarized archive and Sparkle signature.
   Run `ur-fresh`, `ur-update`, `ur-controls` and `ur-old`.
-- [ ] `operator` Run `ur-click` and `ur-next`, because a person presses the update's buttons.
+- [ ] `operator` Run `ur-click` and `ur-next` in steps 12 and 13 of the [guest session](16-rebuild.md#one-sitting-at-the-guests-screen).
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.

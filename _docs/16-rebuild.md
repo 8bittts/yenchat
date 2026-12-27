@@ -98,7 +98,11 @@ Changing the style inputs invalidates the atlas.
 A live feature override takes precedence over the snapshot.
 Replacing the view applies new style settings.
 The Debug host still supplies the pinned regular face alone.
-The physical path draws single, double, curly, dotted and dashed underlines and strikethroughs.
+The physical path draws single, double, curly, dotted and dashed underlines, overlines and strikethroughs.
+Paint the overline at the top of each cell in its foreground color, using the underline thickness.
+Draw the leading overline before the glyph and the trailing overline after it.
+Text marked for blinking stays visible like the reference.
+Cursor blinking remains independent.
 Each [curly underline](../yen-vt/Sources/YenVT/CurlyUnderline.swift) repeats once per cell, twice across a wide glyph.
 Trim transparent margins before recording the affected rows.
 Blend overlapping caps in column order and apply the trailing cell’s strike after its wave.
@@ -165,7 +169,9 @@ The pane tests need a Metal device to read back new and previously uploaded tile
 
 **The seam.**
 Default panes use the current engine through `yen_surface_new` in `SurfaceView_AppKit.swift`.
-The [Debug split](#check-vt-at-debug-startup) mounts a direct child through the same pane factory without creating an engine surface.
+The [Debug split](#check-vt-at-debug-startup) uses the same pane factory to mount a direct child without creating an engine surface.
+A build check or isolated probe cannot verify a working split.
+Require the signed verification copy to accept separate input in both panes before accepting this route.
 Its [Swift route](../yen-terminal/overlays/macos/Sources/YEN/DeveloperPaneRoute.swift) checks the owning controller and leaf before forwarding input or focus.
 It implements only the developer session contract.
 Keep engine-only operations unavailable on these leaves until their behavior has a direct implementation.

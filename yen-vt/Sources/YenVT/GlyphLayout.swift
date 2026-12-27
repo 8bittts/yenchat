@@ -169,7 +169,9 @@ struct GlyphLayout {
         let line = frame.lines[row]
         let substitutions = page.substitutions(line, cursor: cursor)
         let physical = page.physical
-        let decorations: UInt16 = physical == nil ? 0 : (7 << 8) | StyleBit.strikethrough
+        // The reference keeps text steady under SGR 5. Only the cursor blinks.
+        let decorations: UInt16 = physical == nil ? 0
+            : (7 << 8) | StyleBit.strikethrough | StyleBit.overline | StyleBit.blink
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
         for (col, cell) in line.cells.enumerated() {
             let underline = StyleBit.underline(cell.flags)
@@ -201,6 +203,9 @@ struct GlyphLayout {
                 patterns = strips
                 result.segmented(underline == 4 ? strips.dots : strips.dashes, in: strips,
                                  at: owner, x: x, height: h, color: color)
+            }
+            if cell.flags & StyleBit.overline != 0, let physical {
+                result.glyphs.append((owner, .fill(x, 0, w, physical.underline.count, fg)))
             }
             if !tail && !cell.text.isEmpty && cell.text != " " {
                 let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
