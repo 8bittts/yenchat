@@ -111,6 +111,15 @@ final class LastFrameTests {
         #expect(layer.frame == CGRect(x: 0, y: 0, width: 107, height: 71))
     }
 
+    // The engine's layer blends with the window behind it (renderer/metal/IOSurfaceLayer.zig).
+    @Test func layerLetsTheWindowShowThroughATranslucentPane() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let layer = try #require(try await shown(pane, device).layer?.sublayers?.first as? CAMetalLayer)
+        #expect(!layer.isOpaque)
+    }
+
     // Ghostty floors the padding to whole pixels (Surface.zig, DerivedConfig.scaledPadding).
     @Test func paddingCoversWholePixels() throws {
         let font = try #require(InkFixture.cases().first { $0.points == 16 && $0.scale == 1 }).font

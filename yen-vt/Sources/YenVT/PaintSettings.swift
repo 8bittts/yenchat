@@ -17,6 +17,9 @@ struct PaintSettings: Sendable, Equatable {
     var cursorOpacity = 1.0
     var search = SearchColors()
     var padding = Padding.background
+    var backgroundOpacity = 1.0
+    /// `background-opacity-cells`: a color that a program chose is translucent too.
+    var translucentCells = false
 }
 
 extension PaintSettings {
