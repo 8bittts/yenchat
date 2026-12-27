@@ -42,12 +42,10 @@ public struct ConfigurationColors: Sendable {
 
     /// A cell-relative cursor has no fixed VT color. The text and selection roles stay with the renderer.
     public var paneTheme: PaneTheme {
-        let cursor: RGBColor?
-        if case .rgb(let color) = cursorColor { cursor = color }
-        else { cursor = nil }
+        let cursor = CursorColors(fill: cursorColor, text: cursorText)
         let selection = SelectionColors(foreground: selectionForeground, background: selectionBackground)
-        return PaneTheme(foreground: foreground, background: background, cursor: cursor, palette: palette,
-                         selectionColors: selection)
+        return PaneTheme(foreground: foreground, background: background, cursorColors: cursor,
+                         palette: palette, selectionColors: selection)
     }
 
     mutating func assign(_ token: [UInt8]?, to key: Key, at origin: ConfigurationFile.Origin) throws(Diagnostic) {

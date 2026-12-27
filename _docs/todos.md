@@ -204,6 +204,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Read and apply `faint-opacity` and font metric adjustments, including their limits and resets.
   Compare legacy inversion flags and later overrides with the engine across both appearances.
   Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
+  Reload a fixed cursor as a cell-relative cursor with OSC 12 active, then reset it with OSC 112 and compare the replies with the engine pane.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
   Verify displayed shortcuts and action availability in the live pane.

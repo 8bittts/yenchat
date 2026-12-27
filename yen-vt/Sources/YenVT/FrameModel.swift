@@ -57,6 +57,16 @@ public struct SelectionColors: Sendable, Equatable {
     }
 }
 
+public struct CursorColors: Sendable, Equatable {
+    public var fill: TerminalColorValue?
+    public var text: TerminalColorValue?
+
+    public init(fill: TerminalColorValue? = nil, text: TerminalColorValue? = nil) {
+        self.fill = fill
+        self.text = text
+    }
+}
+
 public struct CellModel: Sendable, Equatable {
     public var text: String
     public var foreground: RGB?
@@ -154,6 +164,7 @@ public struct FrameModel: Sendable {
     public let foreground: RGB
     public let cursorColor: RGB?
     public var selectionColors = SelectionColors()
+    public var cursorColors = CursorColors()
     public var lines: [RowModel]
     public let cursor: CursorModel?
     public let images: [ImagePlacementModel]
@@ -190,6 +201,7 @@ extension FrameModel {
         else { return Array(lines.indices) }
 
         let overlayChanged = cursor != previous.cursor || cursorColor != previous.cursorColor
+            || cursorColors != previous.cursorColors
             || focused != previous.focused || preedit != previous.preedit
             || (cursor?.blinking == true && focused && cursorBlinkOn != previous.cursorBlinkOn)
         let changed = lines.indices.filter { y in

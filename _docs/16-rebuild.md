@@ -446,6 +446,9 @@ An empty or invalid flag reports an invalid value with its source line and raw b
 The engine can label the same legacy key as unknown.
 Send foreground, background, the fixed cursor color and palette overrides to the terminal.
 Keep cell-relative cursor and selection colors for drawing.
+Resolve cursor fill and block text from the unselected cell at the actual cursor column, after inverse video.
+A program's OSC 12 color takes precedence until OSC 112 restores the current default.
+Keep cursor colors with the captured frame during synchronized output.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 An overlong line stops that file and retains its origin as a warning.

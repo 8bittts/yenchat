@@ -16,7 +16,19 @@ final class RenderPipeline: @unchecked Sendable {
     private let rowIterator: GhosttyRenderStateRowIterator
     private let rowCells: GhosttyRenderStateRowCells
     private let imageIterator: GhosttyRenderStateImageIterator
-    private var snapshot: (geometry: Geometry, selection: SelectionColors)
+    private struct Snapshot {
+        let geometry: Geometry
+        let selection: SelectionColors
+        let cursor: CursorColors
+
+        init(_ core: TerminalCore) {
+            geometry = core.geometry
+            selection = core.selectionColors
+            cursor = core.cursorColors
+        }
+    }
+
+    private var snapshot: Snapshot
     private let imageCapture: ImageCapture
     var imagePixelCopies: Int { imageCapture.copyCount }
     private var held = false
@@ -37,7 +49,7 @@ final class RenderPipeline: @unchecked Sendable {
          endUpdateOnTerminalQueue: Bool = false) throws {
         self.core = core
         imageCapture = ImageCapture(core: core, probe: probe)
-        snapshot = core.perform { _ in (core.geometry, core.selectionColors) }
+        snapshot = core.perform { _ in Snapshot(core) }
         self.holdTimeout = holdTimeout
         self.sink = sink
         self.probe = probe
@@ -86,7 +98,7 @@ final class RenderPipeline: @unchecked Sendable {
             // A failed update leaves unfinished rows dirty (1.0.1 notes), so
             // the next capture rebuilds them; nothing else to do here.
             if ghostty_render_state_update(state, terminal) == GHOSTTY_SUCCESS {
-                snapshot = (core.geometry, core.selectionColors)
+                snapshot = Snapshot(core)
                 holdStarted = .now()
                 imageCapture.startHold(terminal) { try readImages() }
             }
@@ -134,7 +146,7 @@ final class RenderPipeline: @unchecked Sendable {
                     renderLock.signal()
                     try vt(r, "render_state_begin_update")
                 }
-                snapshot = (core.geometry, core.selectionColors)
+                snapshot = Snapshot(core)
             }
             if endUpdateOnTerminalQueue {
                 do { try endUpdate() } catch {
@@ -190,7 +202,7 @@ final class RenderPipeline: @unchecked Sendable {
             cellWidth: Int(snapshot.geometry.cellWidth), cellHeight: Int(snapshot.geometry.cellHeight),
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
-            selectionColors: snapshot.selection,
+            selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
             lines: lines, cursor: try readCursor(), images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
