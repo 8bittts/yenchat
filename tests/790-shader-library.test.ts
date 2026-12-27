@@ -1,0 +1,88 @@
+import { expect, test } from "bun:test";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	leaks,
+	readShaderPins,
+	verifyShaderFramework,
+} from "../scripts/rebuild/lib/shader-library";
+
+const repo = join(import.meta.dir, "..");
+const pins = readShaderPins();
+
+test("the shader compilers are pinned by commit and archive digest", () => {
+	expect(pins.sources.map(({ name }) => name)).toEqual([
+		"glslang",
+		"SPIRV-Cross",
+	]);
+	for (const source of pins.sources) {
+		expect(source.commit).toMatch(/^[0-9a-f]{40}$/);
+		expect(source.archive).toMatch(/^[0-9a-f]{64}$/);
+	}
+	expect(pins.library).toMatch(/^[0-9a-f]{64}$/);
+	expect(pins.compiler).toStartWith("Apple clang version ");
+});
+
+// A shader that Ghostty accepts must work in YEN, so a new pin there needs a review here.
+test("the engine still pins the same shader compilers", () => {
+	const engine = readFileSync(join(repo, "rebuild/reference.json"), "utf8");
+	for (const source of pins.sources)
+		expect(engine).toContain(`"url": "${source.engine}"`);
+});
+
+test("each shader compiler has a license notice", () => {
+	const notices = readFileSync(
+		join(
+			repo,
+			"yen-terminal/customizations/notices/ThirdPartyComponents.txt",
+		),
+		"utf8",
+	);
+	for (const source of pins.sources)
+		expect(notices).toContain(
+			`Project: https://github.com/${source.repository}\nArchive: ${source.engine}\n`,
+		);
+});
+
+test("a missing, empty or changed shader library stops the build", () => {
+	const root = mkdtempSync(join(tmpdir(), "shader-library-"));
+	const digest =
+		"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+	const check = () => verifyShaderFramework(root, digest);
+	try {
+		expect(() => verifyShaderFramework(join(root, "none"), digest)).toThrow(
+			/141-shader-library/,
+		);
+		expect(check).toThrow(/141-shader-library/);
+		const library = join(root, "macos-arm64/libYenShader.a");
+		mkdirSync(join(root, "macos-arm64"));
+		writeFileSync(library, "abc");
+		expect(check()).toBe(library);
+		writeFileSync(library, "abd");
+		expect(check).toThrow(/changed/);
+	} finally {
+		rmSync(root, { recursive: true });
+	}
+});
+
+test("a path or the upstream name in the library is found", () => {
+	expect(leaks(Buffer.from("SPIRV\0main0\0/usr/lib/libc++.dylib"))).toEqual([]);
+	for (const text of [
+		"/Users/dev/yen/x.cpp",
+		"/private/var/folders/ab/T/x.o",
+		"/var/folders/ab/T/x.o",
+		"/tmp/x.cpp",
+	])
+		expect(leaks(Buffer.from(`a\0${text}\0b`))).toEqual([text]);
+	expect(leaks(Buffer.from("a\0Ghostty\0b"))).toEqual(["Ghostty"]);
+	expect(leaks(Buffer.from("a\0/work/yen-1/x.o\0b"), ["/work/yen-1"])).toEqual([
+		"/work/yen-1",
+	]);
+});
