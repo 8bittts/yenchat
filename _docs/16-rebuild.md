@@ -607,6 +607,26 @@ The verified record binds the input record, compiled package sources and both lo
 Accept the pair only when `both` prints `VT pane pair verified` after matching input records and compiled files.
 An input record alone identifies an attempt.
 
+#### Check the pane's text
+
+`TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
+`yen-vt/Tests/Reference/text-cases.json` holds the texts, fonts, sizes and settings.
+`text-reference.deflate` beside it holds the engine's place and mask for each glyph.
+The fixture needs no mirror, so it stays when the mirror goes.
+After a change to the cases or the engine pin, write it again; `--check` compares a new run with the saved one:
+
+```sh
+bun scripts/rebuild/136-text-reference.ts .security-audit/<ignored folder> --write
+```
+
+The script builds the engine's font code in a clone of the mirror and gives each font a name that no Mac has.
+Fallback text uses the fonts of macOS, so a failed fallback test names the macOS build that drew the fixture.
+The comparison covers the shape and place of each glyph, and not its color or the Metal output.
+
+One difference is accepted: more ink outside the engine's glyph box.
+CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
+The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
+
 #### Check VT at Debug startup
 
 Use the same ignored workspace and release directory as the pane check.

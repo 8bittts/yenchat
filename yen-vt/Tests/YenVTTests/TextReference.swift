@@ -1,0 +1,159 @@
+import Foundation
+import Testing
+@testable import YenVT
+
+/// The pinned engine's glyphs for `text-cases.json`. `136-text-reference.ts` draws them.
+struct TextReference {
+    struct Glyph {
+        let column: Int
+        let color: Bool
+        /// Pixels from the top left of the column's cell.
+        let x, y, width, height: Int
+        var mask: [UInt8]
+        let face: String
+    }
+
+    struct Group: Decodable {
+        let name, font: String
+        let points: CGFloat
+        let scale: Int
+        let config, texts: [String]
+    }
+
+    struct Result {
+        var same = 0
+        /// Equal inside every engine glyph box, with more ink outside it. `_docs/16-rebuild.md` accepts this difference.
+        var fuller = [String]()
+        var different = [String]()
+        var total: Int { same + fuller.count + different.count }
+    }
+
+    static let columns = 24
+    /// The macOS build that drew the fixture. Its system fonts drew the fallback text.
+    let system: String
+    let group: Group
+    /// Cell width, cell height, cell baseline, then the lines in `reference.zig` order.
+    let metrics: [Double]
+    var texts: [(text: String, glyphs: [Glyph])]
+
+    private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("Reference")
+
+    static func font(_ name: String) throws -> Data {
+        let near = folder.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: near.path) { return try Data(contentsOf: near) }
+        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        return try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent(name))
+    }
+
+    static func all() throws -> [TextReference] {
+        let groups = try JSONDecoder().decode([Group].self,
+                                              from: Data(contentsOf: folder.appendingPathComponent("text-cases.json")))
+        let packed = NSData(data: try Data(contentsOf: folder.appendingPathComponent("text-reference.deflate")))
+        let lines = String(decoding: try packed.decompressed(using: .zlib) as Data, as: UTF8.self).split(separator: "\n")
+        var result = [TextReference]()
+        var system = ""
+        for line in lines {
+            let part = line.split(separator: " ", maxSplits: 7)
+            switch part.first {
+            case "SYSTEM": system = String(part[1])
+            case "GROUP":
+                let group = try #require(groups.indices.contains(result.count) ? groups[result.count] : nil)
+                try #require(group.name == part[1])
+                let values = try line.split(separator: " ").dropFirst(4).map { try #require(Double($0)) }
+                result.append(.init(system: system, group: group, metrics: values, texts: []))
+            case "CASE":
+                let text = String(decoding: try bytes(part[1]), as: UTF8.self)
+                result[result.count - 1].texts.append((text, []))
+            case "G":
+                let n = try part[1..<7].map { try #require(Int($0)) }
+                let tail = part[7].split(separator: " ", maxSplits: 1)
+                let glyph = Glyph(column: n[0], color: n[1] == 1, x: n[2], y: n[3], width: n[4], height: n[5],
+                                  mask: try bytes(tail[0]), face: String(tail[1]))
+                try #require(glyph.mask.count == glyph.width * glyph.height)
+                let last = result.count - 1
+                result[last].texts[result[last].texts.count - 1].glyphs.append(glyph)
+            default: throw VTError.host("Damaged text reference")
+            }
+        }
+        try #require(result.count == groups.count)
+        for item in result { try #require(item.texts.map(\.text) == item.group.texts) }
+        return result
+    }
+
+    private static func bytes(_ hex: Substring) throws -> [UInt8] {
+        let digits = try hex.utf8.map { UInt8(try #require(Character(UnicodeScalar($0)).hexDigitValue)) }
+        return stride(from: 0, to: digits.count, by: 2).map { digits[$0] << 4 | digits[$0 + 1] }
+    }
+
+    /// One text on the middle row of three, so ink above and below its cells stays visible.
+    private struct Canvas {
+        let width, height, cell: Int
+        var alpha: [UInt8]
+
+        init(_ font: PhysicalFont) {
+            width = (TextReference.columns + 2) * font.width
+            height = 3 * font.height
+            cell = font.width
+            alpha = [UInt8](repeating: 0, count: width * height)
+        }
+
+        func index(_ x: Int, _ y: Int) -> Int? {
+            (0..<width).contains(x + cell) && (0..<height).contains(y) ? y * width + x + cell : nil
+        }
+
+        mutating func add(_ mask: some Collection<UInt8>, x: Int, y: Int, width: Int) {
+            for (i, value) in mask.enumerated() {
+                if let at = index(x + i % width, y + i / width) { alpha[at] = max(alpha[at], value) }
+            }
+        }
+    }
+
+    func compare(font: PhysicalFont) throws -> Result {
+        try VTLibrary.bootstrap()
+        let page = try GlyphPage(raster: .physical(font), side: 1024, maximum: 4096)
+        var result = Result()
+        for (text, glyphs) in texts {
+            var want = Canvas(font), boxes = Canvas(font)
+            for glyph in glyphs {
+                let x = glyph.column * font.width + glyph.x, y = font.height + glyph.y
+                want.add(glyph.mask, x: x, y: y, width: glyph.width)
+                boxes.add(repeatElement(1, count: glyph.mask.count), x: x, y: y, width: glyph.width)
+            }
+            let got = try draw(text, font: font, page: page)
+            let wrong = want.alpha.indices.filter { want.alpha[$0] != got.alpha[$0] }
+            if wrong.isEmpty {
+                result.same += 1
+            } else if wrong.allSatisfy({ boxes.alpha[$0] == 0 }), !glyphs.isEmpty {
+                result.fuller.append(text)
+            } else {
+                result.different.append(text)
+            }
+        }
+        return result
+    }
+
+    private func draw(_ text: String, font: PhysicalFont, page: GlyphPage) throws -> Canvas {
+        let grid = Geometry(cols: UInt16(Self.columns), rows: 3, cellWidth: UInt32(font.width),
+                            cellHeight: UInt32(font.height))
+        let core = try TerminalCore(geometry: grid, scrollback: .reference, label: "reference")
+        try core.applyStartModes(graphemeClustering: true, cursorBlink: nil)
+        let pipe = try RenderPipeline(core: core, holdTimeout: 1, sink: EventRecorder().sink)
+        // Origin mode in rows 2 and 3 keeps the cursor moves of a text on its own row.
+        core.write(Array(("\u{1b}[?25l\u{1b}[2;3r\u{1b}[?6h" + text).utf8))
+        let layout = try page.layout(pipe.capture(), previous: nil)
+        var canvas = Canvas(font)
+        for quad in layout.batches() where quad.color.w < 2 {
+            let upload = try #require(page.pending.first {
+                $0.tile.intrinsicColor == (quad.color.w == 1) && $0.tile.x == Int(quad.origin.x) &&
+                    $0.tile.y <= Int(quad.origin.y) && Int(quad.origin.y) < $0.tile.y + $0.tile.height
+            })
+            let skipped = Int(quad.origin.y) - upload.tile.y, width = Int(quad.rect.z)
+            let alpha = (0..<(width * Int(quad.rect.w))).lazy.map {
+                upload.pixels[(skipped * width + $0 + 1) * upload.tile.depth - 1]
+            }
+            canvas.add(alpha, x: Int(quad.rect.x), y: Int(quad.rect.y), width: width)
+        }
+        return canvas
+    }
+}
