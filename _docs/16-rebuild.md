@@ -358,6 +358,17 @@ In Application Support, a nonempty regular `config` takes precedence over an una
 Other bundles read their own Settings file.
 Each full reload rechecks the files and starts from fresh defaults.
 Read all selected roots before processing includes, since a later root can clear the pending list.
+Resolve the [theme](../yen-vt/Sources/YenVT/ConfigurationTheme.swift) from the resulting traversal and the selected appearance.
+Use the user theme directory before the packaged YEN directory.
+Only a missing file permits the next location.
+In a light and dark pair, check escape syntax in both names and decode only quoted names.
+Absolute and home-relative paths select a file directly.
+Ignore nested theme and include directives inside a theme.
+Replay the original settings once over the theme, including values with bytes outside UTF-8.
+Build shortcuts, font settings and modifier rules from the resolved file.
+Keep the cause and source line of a read failure separate from syntax diagnostics.
+An appearance change can reuse the traversal and reopen the theme.
+A full reload starts again from the roots.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 An overlong line stops that file and retains its origin as a warning.

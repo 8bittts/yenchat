@@ -23,10 +23,27 @@ public struct ConfigurationFile: Sendable {
         public let issue: Issue
     }
 
+    enum InputKind: Sendable { case configuration, theme }
+
+    struct ReadFailure: Sendable {
+        let kind: InputKind
+        let origin: Origin
+        let cause: any Error
+    }
+
+    // Keep positions for records omitted from the UTF-8 view, without storing every entry twice.
+    private enum Omission: Sendable {
+        case malformed(ConfigurationScanner.Token)
+        case lineTooLong(Origin)
+    }
+
     /// Entries retain all UTF-8 assignments in source order, including unsupported settings.
     public private(set) var entries: [Entry] = []
+    private var omissions: [(offset: Int, record: Omission)] = []
     // Byte-string actions can carry values that cannot appear in the UTF-8 entry list.
     private(set) var bindingTokens: [ConfigurationScanner.Token] = []
+    // Extra context for existing read warnings. A theme and a root can share a path and line.
+    private(set) var readFailures: [ReadFailure] = []
     public private(set) var diagnostics: [Diagnostic] = []
     public private(set) var fontFeatures = FontFeatureSetting()
     public private(set) var fontVariations = FontVariationSetting()
@@ -46,41 +63,68 @@ public struct ConfigurationFile: Sendable {
         _ = append(source: source, read: {
             defer { input = nil }
             return input
-        }, observe: { _ in })
+        })
     }
 
     init() {}
 
     mutating func append<Chunk: Collection<UInt8>>(
-        source: String, read: () throws -> Chunk?, observe: (ConfigurationScanner.Token) -> Void
+        source: String, kind: InputKind = .configuration,
+        read: () throws -> Chunk?, observe: (ConfigurationScanner.Token) -> Void = { _ in }
     ) -> ConfigurationScanner.Status {
-        let status = ConfigurationScanner.scan(source: source, read: read, emit: { token in
-            observe(token)
-            switch token {
-            case .entry(let entry):
-                if entry.key == "keybind" || entry.key == "key-remap" { bindingTokens.append(token) }
-                consume(entry)
-            case .malformed(let origin, let key, let value):
-                guard let name = String(validating: key, as: UTF8.self) else { return }
-                if let face = FontVariationSetting.Face(rawValue: name) {
-                    consumeVariation(value, face: face, origin: origin)
-                    return
-                }
-                switch name {
-                case "keybind", "key-remap":
-                    bindingTokens.append(token)
-                case "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
-                     "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
-                     "font-feature", "font-size", "font-codepoint-map", "macos-option-as-alt":
-                    diagnostics.append(Diagnostic(origin: origin, issue: .invalidUTF8(key: name)))
-                default: break
-                }
+        let status = ConfigurationScanner.scan(
+            source: source, stripBOM: kind == .configuration, read: read,
+            onReadFailure: { origin, error in
+                readFailures.append(.init(kind: kind, origin: origin, cause: error))
             }
-        })
-        if case .lineTooLong(let origin) = status {
-            diagnostics.append(Diagnostic(origin: origin, issue: .lineTooLong))
+        ) { token in
+            observe(token)
+            accept(token)
         }
+        if kind == .configuration, case .lineTooLong(let origin) = status { lineTooLong(origin) }
         return status
+    }
+
+    private mutating func lineTooLong(_ origin: Origin) {
+        omissions.append((entries.count, .lineTooLong(origin)))
+        diagnostics.append(Diagnostic(origin: origin, issue: .lineTooLong))
+    }
+
+    mutating func replay(_ overrides: ConfigurationFile) {
+        readFailures.append(contentsOf: overrides.readFailures)
+        var remaining = overrides.entries[...]
+        for (offset, record) in overrides.omissions {
+            while remaining.startIndex < offset { accept(.entry(remaining.removeFirst())) }
+            switch record {
+            case .malformed(let token): accept(token)
+            case .lineTooLong(let origin): lineTooLong(origin)
+            }
+        }
+        for entry in remaining { accept(.entry(entry)) }
+    }
+
+    private mutating func accept(_ token: ConfigurationScanner.Token) {
+        switch token {
+        case .entry(let entry):
+            if entry.key == "keybind" || entry.key == "key-remap" { bindingTokens.append(token) }
+            consume(entry)
+        case .malformed(let origin, let key, let value):
+            omissions.append((entries.count, .malformed(token)))
+            guard let name = String(validating: key, as: UTF8.self) else { return }
+            if let face = FontVariationSetting.Face(rawValue: name) {
+                consumeVariation(value, face: face, origin: origin)
+                return
+            }
+            switch name {
+            case "keybind", "key-remap":
+                bindingTokens.append(token)
+            case "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
+                 "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
+                 "font-feature", "font-size", "font-codepoint-map", "macos-option-as-alt":
+                diagnostics.append(Diagnostic(origin: origin, issue: .invalidUTF8(key: name)))
+            default: break
+            }
+        }
     }
 
     private mutating func consumeVariation(_ token: [UInt8]?, face: FontVariationSetting.Face, origin: Origin) {

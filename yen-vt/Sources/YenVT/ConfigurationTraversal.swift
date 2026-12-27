@@ -16,6 +16,9 @@ struct ConfigurationTraversal {
         let origin: ConfigurationFile.Origin
         let issue: Issue
     }
+    // Zig expands ~/ into a macOS std.Io.Dir.max_path_bytes buffer before opening.
+    static let homeExpansionCapacity = 1024
+    private(set) var theme = ConfigurationTheme()
     let file: ConfigurationFile
     let diagnostics: [Diagnostic]
 
@@ -64,11 +67,11 @@ struct ConfigurationTraversal {
     }
 
     // Valid absolute labels start with a slash. Opaque labels cannot collide with them.
-    private static func label(_ path: [UInt8]) -> String {
+    static func label(_ path: [UInt8]) -> String {
         String(validating: path, as: UTF8.self) ?? "bytes:" + path.map { String(format: "%02X", $0) }.joined()
     }
 
-    private static func absolute(_ path: [UInt8]) -> Bool {
+    static func absolute(_ path: [UInt8]) -> Bool {
         path.first == UInt8(ascii: "/") && !path.contains(0)
     }
 
@@ -77,6 +80,7 @@ struct ConfigurationTraversal {
         resolve: ByteResolver, open: ([UInt8]) -> Result<Reader, Failure>?
     ) {
         var result = ConfigurationFile()
+        var selected = ConfigurationTheme()
         var queue = Queue(home: home.flatMap { Self.absolute($0) ? $0 : nil }, allowOpaque: allowOpaque)
         func load(_ item: Include) {
             let label = Self.label(item.path)
@@ -89,7 +93,10 @@ struct ConfigurationTraversal {
                 if item.optional && failure == .missing { return }
                 queue.diagnostics.append(.init(origin: item.origin, issue: .open(label, failure)))
             case .success(let read):
-                let status = result.append(source: label, read: read) { queue.observe($0) }
+                let status = result.append(source: label, read: read) { token in
+                    queue.observe(token)
+                    selected.observe(token)
+                }
                 queue.expand(from: item.path, using: resolve)
                 if case .readFailure(let origin) = status {
                     queue.diagnostics.append(.init(origin: origin, issue: .readFailure))
@@ -120,6 +127,7 @@ struct ConfigurationTraversal {
                 queue.diagnostics.append(.init(origin: item.origin, issue: .cycle(Self.label(item.path))))
             }
         }
+        theme = selected
         file = result
         diagnostics = queue.diagnostics
     }
@@ -133,9 +141,6 @@ struct ConfigurationTraversal {
     }
 
     private struct Queue {
-        // Zig expands ~/ into a macOS std.Io.Dir.max_path_bytes buffer before opening.
-        private static let homeExpansionCapacity = 1024
-
         let home: [UInt8]?
         let allowOpaque: Bool
         var items: [Include] = []
@@ -212,7 +217,7 @@ struct ConfigurationTraversal {
                     return []
                 }
                 let suffix = path.dropFirst()
-                guard suffix.count <= Self.homeExpansionCapacity - home.count else {
+                guard suffix.count <= ConfigurationTraversal.homeExpansionCapacity - home.count else {
                     diagnostics.append(.init(origin: item.origin, issue: .homePathTooLong))
                     return []
                 }
