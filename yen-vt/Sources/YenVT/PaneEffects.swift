@@ -10,6 +10,11 @@ final class PaneEffects: Sendable {
         let x, y: Int
     }
 
+    struct Placed: Sendable {
+        let effects: PaneEffects
+        let canvas: Canvas
+    }
+
     /// When a shader gets frames that the terminal did not ask for.
     enum Animation: Sendable { case focused, always, never }
 

@@ -129,7 +129,7 @@ struct GlyphLayout {
     let patterns: UnderlinePatterns?
     let curl: CurlyUnderline?
     private let layout: [Row]
-    private let cursor: CursorPaint?
+    let cursor: CursorPaint?
     private let composed: ComposedText?
     let rows: [Int]
     private let height: Int

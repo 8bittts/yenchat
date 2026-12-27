@@ -64,28 +64,38 @@ struct CustomShaderSurfaceTests {
         }
     }
 
-    /// Draw until nothing asks for a frame any more.
-    private func settle(_ view: PaneView, _ screen: Screen) async throws {
+    /// Wait for a frame after `count`, then draw until nothing asks for one any more.
+    private func settle(_ view: PaneView, _ screen: Screen, after count: Int) async throws {
+        try await ticks(view, screen, until: count + 1)
         var seen = -1
         while seen != screen.count {
             seen = screen.count
-            try await ticks(view, screen, until: .max, within: .milliseconds(100))
+            try await ticks(view, screen, until: .max, within: .milliseconds(250))
         }
+    }
+
+    private func write(_ text: String, to pane: Pane, _ view: PaneView, _ screen: Screen) async throws {
+        let count = screen.count
+        pane.writeOutput(text)
+        pane.display.request()
+        try await settle(view, screen, after: count)
     }
 
     @Test func aShaderCoversThePaddingAndLeavesTheCellsInPlace() async throws {
         for scale in [1, 2] {
             let (pane, view, screen) = try open(scale: scale)
             defer { pane.close(grace: 0) }
-            pane.writeOutput("\u{1b}[?25lShader")
-            try await settle(view, screen)
+            try await settle(view, screen, after: 0)
+            try await write("\u{1b}[?25lShader", to: pane, view, screen)
             let grid = scale == 1 ? CGSize(width: 100, height: 63) : CGSize(width: 190, height: 126)
             let plain = screen.pixels()
             #expect(screen.size == grid)
             #expect(try layer(view).frame == view.projection?.layerFrame)
 
-            view.setShaders(try await shader("c = texture(iChannel0, p / iResolution.xy);"), animation: .never)
-            try await settle(view, screen)
+            let copy = try await shader("c = texture(iChannel0, p / iResolution.xy);")
+            var count = screen.count
+            view.setShaders(copy, animation: .never)
+            try await settle(view, screen, after: count)
             // The view is 104.25 by 69.75 points with its cells at 2, 3.
             let whole = scale == 1 ? CGSize(width: 104, height: 69) : CGSize(width: 208, height: 139)
             #expect(screen.size == whole)
@@ -94,8 +104,9 @@ struct CustomShaderSurfaceTests {
             let paper = try pane.capture().background
             #expect(screen.pixels(CGRect(x: 0, y: 0, width: 1, height: 1)) == [paper.r, paper.g, paper.b, 255])
 
+            count = screen.count
             view.setShaders([], animation: .focused)
-            try await settle(view, screen)
+            try await settle(view, screen, after: count)
             #expect(screen.size == grid && screen.pixels() == plain)
         }
     }
@@ -103,8 +114,8 @@ struct CustomShaderSurfaceTests {
     @Test func framesRunOnlyWhileAShaderAnimates() async throws {
         let (pane, view, screen) = try open(scale: 1)
         defer { pane.close(grace: 0) }
-        pane.writeOutput("\u{1b}[?25l")
-        try await settle(view, screen)
+        try await settle(view, screen, after: 0)
+        try await write("\u{1b}[?25l", to: pane, view, screen)
         let shaders = try await shader("c = vec4(fract(iTime));")
 
         view.setShaders(shaders, animation: .focused)
@@ -112,7 +123,7 @@ struct CustomShaderSurfaceTests {
         try await ticks(view, screen, until: start + 20)
         #expect(screen.count >= start + 20)
         try pane.focus(false)
-        try await settle(view, screen)
+        try await settle(view, screen, after: screen.count)
         let still = screen.count
         try pane.focus(true)
         try await ticks(view, screen, until: still + 20)
@@ -126,11 +137,9 @@ struct CustomShaderSurfaceTests {
 
         try pane.focus(true)
         view.setShaders(shaders, animation: .never)
-        try await settle(view, screen)
+        try await settle(view, screen, after: screen.count)
         let last = screen.count
-        pane.writeOutput("x")
-        try await ticks(view, screen, until: last + 1)
-        try await settle(view, screen)
+        try await write("x", to: pane, view, screen)
         #expect(screen.count == last + 1)
     }
 
@@ -138,12 +147,13 @@ struct CustomShaderSurfaceTests {
         let (pane, view, screen) = try open(scale: 1)
         defer { pane.close(grace: 0) }
         view.setShaders(try await shader("c = vec4(iResolution.xy / 255.0, 0.0, 1.0);"), animation: .never)
-        try await settle(view, screen)
+        try await settle(view, screen, after: 0)
         #expect(screen.pixels(CGRect(x: 0, y: 0, width: 1, height: 1)) == [104, 69, 0, 255])
         // The grid stays 10 by 3 cells here, so only the padding grows.
         let grid = pane.geometry
+        let resized = screen.count
         view.setFrameSize(CGSize(width: 110, height: 72))
-        try await settle(view, screen)
+        try await settle(view, screen, after: resized)
         #expect(pane.geometry == grid)
         #expect(screen.pixels(CGRect(x: 0, y: 0, width: 1, height: 1)) == [110, 72, 0, 255])
     }

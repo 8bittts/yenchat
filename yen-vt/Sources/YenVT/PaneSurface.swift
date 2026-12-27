@@ -19,11 +19,15 @@ final class PaneSurface {
     private struct Installed: Sendable {
         let geometry: Geometry
         let projection: PhysicalViewGeometry?
+        let effects: PaneEffects?
         let draw: RenderWorker.Draw
     }
 
     private(set) var geometry: Geometry
     private(set) var projection: PhysicalViewGeometry?
+    /// Nil while no effect needs the padding, so the layer covers only the grid.
+    private(set) var canvas: PaneEffects.Canvas?
+    private let effects: PaneEffects
     let device: any MTLDevice
     let presenter: GlyphPresenter
     private let layer: CAMetalLayer
@@ -37,6 +41,7 @@ final class PaneSurface {
         self.output = output
         self.geometry = geometry
         device = screen.device
+        effects = view.effects
         let pane = view.pane
         if let face = view.physical {
             presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points,
@@ -48,7 +53,7 @@ final class PaneSurface {
             layer.device = device
             layer.pixelFormat = .bgra8Unorm
         }
-        try install(geometry, projection: view.projection, screen: screen)
+        try install(geometry, projection: view.projection, canvas: view.canvas, screen: screen)
         var link = screen.link
         if link == nil, view.window != nil { link = { view.displayLink(target: $0, selector: $1) } }
         if let link {
@@ -71,6 +76,7 @@ final class PaneSurface {
             }
             try current.draw(frame) { [weak self, weak view] error in
                 let success = error == nil
+                if success, current.effects?.animates(focused: frame.focused) == true { pane.display.request() }
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
                     view?.completed(frame, projection: current.projection, success: success)
@@ -81,7 +87,7 @@ final class PaneSurface {
     }
 
     /// Fit the layer to another grid. Its contents stay until the next frame replaces them.
-    func install(_ g: Geometry, projection: PhysicalViewGeometry?, screen: PaneScreen) throws {
+    func install(_ g: Geometry, projection: PhysicalViewGeometry?, canvas: PaneEffects.Canvas?, screen: PaneScreen) throws {
         if let projection, projection.grid != g || projection.scale != screen.scale {
             throw VTError.host("Stale physical surface")
         }
@@ -93,15 +99,25 @@ final class PaneSurface {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.contentsScale = CGFloat(screen.scale)
-        layer.frame = projection?.layerFrame ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
-        layer.drawableSize = CGSize(width: Int(g.widthPixels) * factor, height: Int(g.heightPixels) * factor)
+        var frame = projection?.layerFrame ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
+        var pixels = CGSize(width: Int(g.widthPixels) * factor, height: Int(g.heightPixels) * factor)
+        if let canvas {
+            let scale = CGFloat(screen.scale)
+            pixels = CGSize(width: canvas.width, height: canvas.height)
+            frame = CGRect(x: frame.minX - CGFloat(canvas.x) / scale, y: frame.minY - CGFloat(canvas.y) / scale,
+                           width: pixels.width / scale, height: pixels.height / scale)
+        }
+        layer.frame = frame
+        layer.drawableSize = pixels
         CATransaction.commit()
         geometry = g
         self.projection = projection
+        self.canvas = canvas
         // `show` asks the worker for a frame, which must wait for the new entry.
         installed.withLock {
-            $0 = Installed(geometry: g, projection: projection,
-                           draw: output.show(presenter: presenter, scale: screen.scale, acquire: acquire))
+            $0 = Installed(geometry: g, projection: projection, effects: canvas == nil ? nil : effects,
+                           draw: output.show(presenter: presenter, scale: screen.scale,
+                                             effects: canvas.map { .init(effects: effects, canvas: $0) }, acquire: acquire))
         }
     }
 

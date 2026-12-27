@@ -134,6 +134,14 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         }
     }
 
+    /// The whole pixels of the view around the grid. Effects also cover the padding.
+    func canvas(in bounds: CGRect) -> PaneEffects.Canvas {
+        let factor = CGFloat(scale)
+        return .init(width: Int((bounds.width * factor).rounded(.down)), height: Int((bounds.height * factor).rounded(.down)),
+                     x: Int(((layerFrame.minX - bounds.minX) * factor).rounded()),
+                     y: Int(((layerFrame.minY - bounds.minY) * factor).rounded()))
+    }
+
     func imeRect(column: Int, row: Int) -> CGRect? {
         guard (0..<Int(grid.cols)).contains(column), (0..<Int(grid.rows)).contains(row) else { return nil }
         let width = CGFloat(grid.cellWidth) / CGFloat(scale)

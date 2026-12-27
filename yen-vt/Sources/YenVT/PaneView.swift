@@ -22,6 +22,9 @@ public final class PaneView: NSView {
     private let screenLayer = CAMetalLayer()
     private let pipelines = MetalDrawable.Pipelines()
     private var display: PaneScreen?
+    private(set) lazy var effects = PaneEffects { [weak self] error in
+        DispatchQueue.main.async { [weak self] in self?.onError?(error) }
+    }
     /// Input-method state: the marked text and its selection.
     var markedText: String?
     var markedSelection = NSRange(location: NSNotFound, length: 0)
@@ -490,7 +493,7 @@ public final class PaneView: NSView {
         guard deferredScale == nil else { return waitForRelease() }
         stopWaiting()
         guard physical == nil || projection != nil else { return collapseSurface() }
-        let moved = surface?.projection?.layerFrame != projection?.layerFrame
+        let moved = surface?.canvas != canvas || surface?.projection?.layerFrame != projection?.layerFrame
             || surface?.projection?.scale != projection?.scale
         guard let geometry = PaneSurface.replacement(for: surface?.geometry, in: pane, moved: moved) else {
             // A hold can begin between committing the fit and replacing the layer.
@@ -499,7 +502,7 @@ public final class PaneView: NSView {
         }
         if let projection, projection.grid != geometry { return }
         if let surface, surface.device === display.device {
-            try surface.install(geometry, projection: projection, screen: display)
+            try surface.install(geometry, projection: projection, canvas: canvas, screen: display)
         } else {
             surface?.stop()
             surface = nil
@@ -522,6 +525,18 @@ public final class PaneView: NSView {
         stopWaiting()
         surface?.stop()
         surface = nil
+    }
+
+    /// The area that the custom shaders cover, or nil without one.
+    var canvas: PaneEffects.Canvas? {
+        effects.isActive ? projection?.canvas(in: bounds) : nil
+    }
+
+    /// `shaders` is the result of `CustomShaders.load`.
+    func setShaders(_ shaders: [String], animation: PaneEffects.Animation) {
+        effects.setShaders(shaders, animation: animation)
+        reconcileSurface()
+        pane.display.request()
     }
 
     func displayTick() {
