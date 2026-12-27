@@ -127,9 +127,17 @@ extension PhysicalInkTests {
             #expect(rect == SIMD4<Int32>(0, 0, Int32(36 * f.scale), Int32(2 * f.h * f.scale)))
             #expect(throws: VTError.self) { try legacy.layout(f.frame(decorated: true), previous: nil) }
             let page = try f.page()
-            var unsupported = f.frame()
-            unsupported.lines[0].cells[0].flags = 0x200
-            #expect(throws: VTError.self) { try page.layout(unsupported, previous: nil) }
+            var decorated = f.frame()
+            decorated.lines[0].cells[0].flags = 2 << 8
+            _ = try page.layout(decorated, previous: nil)
+            for style: UInt16 in 3...7 {
+                for traits: UInt16 in [0, 0x20, 0x40, 0x60] {
+                    decorated.lines[0].cells[0].flags = (style << 8) | traits
+                    #expect(throws: VTError.host("Unsupported decoration")) {
+                        try page.layout(decorated, previous: nil)
+                    }
+                }
+            }
             for text in ["한", "🙂"] {
                 let tile = try page.tile(text, flags: 0)
                 try #require(page.pending.last?.pixels.contains { $0 != 0 } == true)
