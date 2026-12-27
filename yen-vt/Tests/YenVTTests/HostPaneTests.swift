@@ -50,6 +50,15 @@ final class HostFixture {
         box.closed = { [weak self] in self?.closed.append($0) }
     }
 
+    /// A pane that shows only `output`. login(1) prints the last login before it runs the script, so wait for the script.
+    static func quiet(_ output: String, _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
+        let host = try HostFixture("printf RUNS; exec sleep 60", settings: settings)
+        let pane = try #require(host.pane.start())
+        try #require(waitUntil { host.pane.text(visibleOnly: true).hasSuffix("RUNS") })
+        pane.writeOutput("\u{1b}c" + output)
+        return (host, pane)
+    }
+
     func until(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {
         let end = ContinuousClock.now + timeout
         while !condition() {
