@@ -157,6 +157,16 @@ struct ReferenceInputTests {
         try check(pane, "か")
     }
 
+    // MARK: modifiers, key equivalents, focus
+    @Test func losingFocusReleasesTheHeldKey() throws {
+        let pane = try readyHexPane("\\e[>3u")
+        defer { pane.close(grace: 0) }
+        let view = managed(pane)
+        view.keyDown(with: try key(0x7E, .function, "\u{f700}"))
+        view.updateFocus(false)
+        try check(pane, "\(esc)[1;1:1A\(esc)[1;1:3A")
+    }
+
     // MARK: typing changes the view
     @Test func typingClearsTheSelection() throws {
         let (pane, view) = try quiet("alpha bravo")
