@@ -18,6 +18,7 @@ final class PaneEffects: Sendable {
 
     private struct Passes {
         let device: any MTLDevice
+        let format: MTLPixelFormat
         let sources: [String]
         let shaders: [any MTLRenderPipelineState]
         let sampler: any MTLSamplerState
@@ -69,8 +70,10 @@ final class PaneEffects: Sendable {
                 return cells
             }
             state.uniforms.advance(frame, cursor: cursor, size: SIMD2(Float(cells.width), Float(cells.height)), now: now)
-            if state.passes?.device !== commands.device || state.passes?.sources != shaders {
-                state.passes = try compile(shaders, on: commands.device)
+            // With linear blending a shader reads and writes light, as Metal.zig sets its texture formats.
+            let format: MTLPixelFormat = frame.paint.blending == .native ? .rgba8Unorm : .rgba8Unorm_srgb
+            if state.passes?.device !== commands.device || state.passes?.sources != shaders || state.passes?.format != format {
+                state.passes = try compile(shaders, format, on: commands.device)
             }
             guard let passes = state.passes, !passes.shaders.isEmpty else { return cells }
             if state.targets?.fits(cells, commands.commandQueue) != true {
@@ -82,10 +85,11 @@ final class PaneEffects: Sendable {
             }
             let uniforms = try state.uniforms.buffer(on: commands.device)
             for pipeline in passes.shaders {
-                try pass(into: destination, commands: commands) { encoder in
+                let input = try view(source, format)
+                try pass(into: view(destination, format), commands: commands) { encoder in
                     encoder.setRenderPipelineState(pipeline)
                     encoder.setFragmentBuffer(uniforms, offset: 0, index: 1)
-                    encoder.setFragmentTexture(source, index: 0)
+                    encoder.setFragmentTexture(input, index: 0)
                     encoder.setFragmentSamplerState(passes.sampler, index: 0)
                 }
                 (source, destination) = (destination, destination === targets.front ? targets.back : targets.front)
@@ -109,6 +113,12 @@ final class PaneEffects: Sendable {
         encoder.endEncoding()
     }
 
+    private func view(_ texture: any MTLTexture, _ format: MTLPixelFormat) throws -> any MTLTexture {
+        if texture.pixelFormat == format { return texture }
+        guard let view = texture.makeTextureView(pixelFormat: format) else { throw VTError.host("Missing shader texture") }
+        return view
+    }
+
     private func target(like cells: any MTLTexture) throws -> any MTLTexture {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: cells.width,
                                                                   height: cells.height, mipmapped: false)
@@ -120,7 +130,7 @@ final class PaneEffects: Sendable {
         return texture
     }
 
-    private func compile(_ shaders: [String], on device: any MTLDevice) throws -> Passes {
+    private func compile(_ shaders: [String], _ format: MTLPixelFormat, on device: any MTLDevice) throws -> Passes {
         let vertex = try device.makeLibrary(source: Self.vertex, options: nil).makeFunction(name: "effectVertex")
         let descriptor = MTLSamplerDescriptor()
         descriptor.minFilter = .linear
@@ -134,13 +144,13 @@ final class PaneEffects: Sendable {
                 let descriptor = MTLRenderPipelineDescriptor()
                 descriptor.vertexFunction = vertex
                 descriptor.fragmentFunction = try device.makeLibrary(source: $0, options: nil).makeFunction(name: "main0")
-                descriptor.colorAttachments[0].pixelFormat = .rgba8Unorm
+                descriptor.colorAttachments[0].pixelFormat = format
                 return try device.makeRenderPipelineState(descriptor: descriptor)
             }
         } catch {
             failed(VTError.host("Metal refused a custom shader: \(error.localizedDescription)"))
         }
-        return Passes(device: device, sources: shaders, shaders: pipelines, sampler: sampler)
+        return Passes(device: device, format: format, sources: shaders, shaders: pipelines, sampler: sampler)
     }
 
     private static let vertex = """
