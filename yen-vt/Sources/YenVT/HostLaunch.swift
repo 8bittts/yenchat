@@ -40,15 +40,18 @@ public struct HostLaunch: Sendable {
         let spec = try LaunchSpec.local(
             command: .shell(shell), loginName: account.map { String(cString: $0.pw_name) },
             hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
-            environment: childEnvironment.merging(overrides) { $1 }, workingDirectory: folder)
+            environment: childEnvironment, workingDirectory: folder)
         var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
                                      identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
                                      colorScheme: scheme, kittyTempDirectory: temporaryFolder, theme: settings.theme,
                                      cursorBlink: settings.cursorBlink)
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
-        return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
+        pane = pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
                                             terminalProgramVersion: version)
+        pane.launch.environment.merge(overrides) { $1 }
+        pane.launch.shellIdentityOverrides = Set(overrides.keys)
+        return pane
     }
 
     private var temporaryFolder: String {

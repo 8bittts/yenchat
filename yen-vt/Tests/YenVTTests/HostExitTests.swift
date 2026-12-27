@@ -130,7 +130,7 @@ struct HostExitTests {
         defer { host.pane.close() }
         host.pane.start()
         #expect(await host.until { host.closed == [true] })
-        let lines = host.pane.text(visibleOnly: false).split(separator: "\n")
+        let lines = host.pane.text(visibleOnly: false).split(separator: "\n").map(String.init)
         #expect(lines.filter { line in names.contains { line.hasPrefix($0 + "=") } } == names.map { $0 + "=own" })
     }
 
