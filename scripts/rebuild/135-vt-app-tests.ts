@@ -73,7 +73,7 @@ function toolFlags(root: string, includes: string[], sparkle: string) {
 	];
 }
 
-/** The bundle's terminfo, shell loaders, command line tool and session helper, installed as a build does. */
+/** The bundle's terminfo, shell loaders, command line tool, session helper and fonts, installed as a build does. */
 function installResources(contents: string) {
 	const terminal = join(REPO_ROOT, "yen-terminal");
 	const custom = join(terminal, "customizations");
@@ -86,6 +86,7 @@ function installResources(contents: string) {
 		[join(cli, "bin/yen"), "bin/yen"],
 		[join(cli, "lib"), "lib"],
 		[join(custom, "vendor/zmx/zmx"), "bin/zmx"],
+		[join(custom, "fonts"), "fonts"],
 	] as const)
 		cpSync(from, join(resources, to), { recursive: true });
 	execFileSync("/bin/bash", ["-c", 'set -e; source "$PHASE"'], {
