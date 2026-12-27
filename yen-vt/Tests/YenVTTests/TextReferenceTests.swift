@@ -9,7 +9,8 @@ struct TextReferenceTests {
         try #require(!groups.isEmpty)
         for reference in groups {
             let group = reference.group
-            let font = try PhysicalFont(data: TextReference.font(group.font), points: group.points, scale: group.scale)
+            let font = try PhysicalFont(data: TextReference.font(group.font), points: group.points, scale: group.scale,
+                                        settings: PaneFontFeatures(group.features), styles: group.styles)
             #expect([font.width, font.height, font.baseline] == reference.metrics.prefix(3).map { Int($0) },
                     "\(group.name) grid", sourceLocation: sources)
             let result = try reference.compare(font: font)

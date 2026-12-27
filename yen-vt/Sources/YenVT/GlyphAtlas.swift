@@ -64,8 +64,8 @@ final class GlyphPage {
         if case .physical(let face) = raster { return face }
         return nil
     }
-    var regularFont: CTFont { fonts[0] }
-    private let fonts: [CTFont]
+    var regularFont: CTFont { faces[0].font }
+    private let faces: [TextFace]
     private let baseline: CGFloat
     private(set) var tileCount = 0
     private var bitmapFace: CTFont?
@@ -91,10 +91,10 @@ final class GlyphPage {
             guard font.size.isFinite, font.size > 0, font.size <= 512 else {
                 throw VTError.host("Invalid glyph page dimensions")
             }
-            fonts = (0..<4).map { font.font(bold: $0 & 1 != 0, italic: $0 & 2 != 0) }
-            baseline = CGFloat(font.cellSize().height) - CTFontGetDescent(fonts[0])
+            faces = (0..<4).map { TextFace(font: font.font(bold: $0 & 1 != 0, italic: $0 & 2 != 0)) }
+            baseline = CGFloat(font.cellSize().height) - CTFontGetDescent(faces[0].font)
         case .physical(let face):
-            fonts = try [face.font, face.styled(.bold), face.styled(.italic), face.styled(.boldItalic)]
+            faces = try [face.styled(.regular), face.styled(.bold), face.styled(.italic), face.styled(.boldItalic)]
             baseline = CGFloat(face.topBaseline)
         }
     }
@@ -104,7 +104,7 @@ final class GlyphPage {
         masks = Shelf(side: other.maskSide)
         colors = Shelf(side: other.colorSide)
         raster = other.raster
-        fonts = other.fonts
+        faces = other.faces
         baseline = other.baseline
     }
 
@@ -119,7 +119,7 @@ final class GlyphPage {
 
     func substitutions(_ row: RowModel, cursor: Int?) -> [Int: CGGlyph] {
         GlyphRun.substitutions(row, cursor: cursor) { text, flags in
-            GlyphRun.shape(text, font: fonts[Int(flags & 3)])
+            GlyphRun.shape(text, font: faces[Int(flags & 3)].font)
         }
     }
 
@@ -149,12 +149,10 @@ final class GlyphPage {
         let key = Key(utf8: Array(text.utf8), traits: flags & 3, substitution: substitution,
                       fitWide: wide && physical != nil)
         if let hit = tiles[key] { return hit }
-        let font = fonts[Int(key.traits)]
-        if var glyph = substitution {
-            let ink = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &glyph, nil, 1)
-            return try store(key, ink: ink, colored: false) { context in
-                var position = CGPoint.zero
-                CTFontDrawGlyphs(font, &glyph, &position, 1, context)
+        let face = faces[Int(key.traits)], font = face.font
+        if let substitution {
+            return try store(key, ink: face.bounds(substitution), colored: false) { context in
+                face.draw([substitution], at: [.zero], in: context)
             }
         }
         if let physical, !wide, let (rect, pixels) = try Self.sampledBox(text, grid: physical, limit: limit) {
@@ -206,7 +204,14 @@ final class GlyphPage {
                 return result
             }
         }
-        return try store(key, ink: CTLineGetImageBounds(line, nil), colored: colored) { CTLineDraw(line, $0) }
+        let ink = CTLineGetImageBounds(line, nil)
+        guard let stroke = face.stroke, !colored else {
+            return try store(key, ink: ink, colored: colored) { CTLineDraw(line, $0) }
+        }
+        let outline = ink.isEmpty ? ink : ink.insetBy(dx: -stroke / 2, dy: -stroke / 2)
+        return try store(key, ink: outline, colored: false) { context in
+            for run in runs { Self.draw(run, in: face, context) }
+        }
     }
 
     private func hasColor(_ run: CTRun, face: CTFont) -> Bool {
@@ -226,6 +231,18 @@ final class GlyphPage {
         }
         guard names.contains("LastResort") else { return nil }
         return "\u{FFFD}"
+    }
+
+    /// Only the primary face is thickened. A fallback face keeps its own weight.
+    private static func draw(_ run: CTRun, in primary: TextFace, _ context: CGContext) {
+        let count = CTRunGetGlyphCount(run)
+        guard let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] else { return }
+        let font = value as! CTFont
+        var glyphs = [CGGlyph](repeating: 0, count: count), positions = [CGPoint](repeating: .zero, count: count)
+        CTRunGetGlyphs(run, CFRange(), &glyphs)
+        CTRunGetPositions(run, CFRange(), &positions)
+        let face = CFEqual(font, primary.font) ? primary : TextFace(font: font)
+        face.draw(glyphs, at: positions, in: context)
     }
 
     private static func coveringEmojiFace(_ text: String, primary: CTFont, runs: [CTRun]) -> CTFont? {

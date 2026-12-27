@@ -18,6 +18,24 @@ struct TextReference {
         let points: CGFloat
         let scale: Int
         let config, texts: [String]
+
+        private func values(_ key: String) -> [String] {
+            config.compactMap { $0.hasPrefix("--\(key)=") ? String($0.dropFirst(key.count + 3)) : nil }
+        }
+
+        var features: FontFeatureSetting {
+            values("font-feature").reduce(into: .init()) { $0.assign($1) }
+        }
+
+        var styles: PhysicalFont.Styles {
+            var result = PhysicalFont.Styles()
+            switch values("font-synthetic-style").last {
+            case "false": result.synthetic = []
+            case "no-bold,no-italic": result.synthetic = [.boldItalic]
+            default: break
+            }
+            return result
+        }
     }
 
     struct Result {
@@ -39,11 +57,29 @@ struct TextReference {
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("Reference")
 
+    /// The font under a name that no Mac has, as in `136-text-reference.ts`, so an installed family cannot answer.
     static func font(_ name: String) throws -> Data {
         let near = folder.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: near.path) { return try Data(contentsOf: near) }
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        return try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent(name))
+        var data: Data
+        if FileManager.default.fileExists(atPath: near.path) {
+            data = try Data(contentsOf: near)
+        } else {
+            let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+            data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent(name))
+        }
+        let families = ["JetBrainsMono-Regular.ttf": "JetBrains Mono", "GeistMono-Regular.ttf": "Geist Mono"]
+        let family = try #require(families[name])
+        for old in [family, family.replacing(" ", with: "")] {
+            let new = "YenReferenceFace".prefix(old.count)
+            let from = Data(old.utf8.flatMap { [0, $0] }), to = Data(new.utf8.flatMap { [0, $0] })
+            var found = 0
+            while let hit = data.range(of: from) {
+                data.replaceSubrange(hit, with: to)
+                found += 1
+            }
+            try #require(found > 0)
+        }
+        return data
     }
 
     static func all() throws -> [TextReference] {

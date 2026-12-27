@@ -6,9 +6,11 @@ struct PhysicalFont: Equatable {
     struct Styles: Sendable, Equatable {
         var variations = FontVariationSetting()
         var bold, italic, boldItalic: Data?
+        /// The styles that may be drawn from another face when the family lacks them.
+        var synthetic: Set<FontVariationSetting.Face> = [.bold, .italic, .boldItalic]
 
         static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
+            guard lhs.synthetic == rhs.synthetic, lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
             // A parsed NaN must compare equal to itself when deciding whether to keep an atlas.
             return FontVariationSetting.Face.allCases.allSatisfy { role in
                 lhs.variations[role].elementsEqual(rhs.variations[role]) {
@@ -18,6 +20,7 @@ struct PhysicalFont: Equatable {
         }
     }
 
+    let points: CGFloat
     let displayScale: Int
     let settings: PaneFontFeatures?
     let styles: Styles
@@ -42,6 +45,7 @@ struct PhysicalFont: Equatable {
         guard points.isFinite, points > 0, points <= 512, scale == 1 || scale == 2 else {
             throw VTError.host("Invalid font size or display scale")
         }
+        self.points = points
         self.settings = settings
         self.styles = styles
         // face.zig computes the raster size with single-precision points and 72 dpi per scale on macOS.
@@ -78,24 +82,41 @@ struct PhysicalFont: Equatable {
         strike = middle.top..<min(limit, middle.top + middle.count)
     }
 
-    func styled(_ role: FontVariationSetting.Face) throws -> CTFont {
-        let data: Data?
+    /// The order is completeStyles in the engine's font/Collection.zig.
+    func styled(_ role: FontVariationSetting.Face) throws -> TextFace {
+        if role == .regular { return TextFace(font: font) }
+        if let own = try member(role) { return TextFace(font: own) }
+        guard styles.synthetic.contains(role) else { return TextFace(font: font) }
         switch role {
-        case .regular: return font
-        case .bold: data = styles.bold
-        case .italic: data = styles.italic
-        case .boldItalic: data = styles.boldItalic
+        case .regular, .bold: return .thickened(font, points: points)
+        case .italic: return .slanted(font)
+        case .boldItalic:
+            if let bold = try member(.bold) { return .slanted(bold) }
+            return try .thickened(styled(.italic).font, points: points)
         }
+    }
+
+    /// The family's own face for a style, or the regular face when it has axis values for that style.
+    private func member(_ role: FontVariationSetting.Face) throws -> CTFont? {
+        let data = role == .bold ? styles.bold : role == .italic ? styles.italic : styles.boldItalic
         // Symbolic trait lookup can carry the regular face's coordinates into the selected style.
         let size = CTFontGetSize(unvaried)
         let selected = try data.map { try Self.load($0, size: size) }
-            ?? FontSpec.styled(unvaried, size: size, bold: role != .italic, italic: role != .bold)
-        let varied = Self.applying(styles.variations[role], to: selected)
+            ?? Self.sibling(of: unvaried, bold: role != .italic, italic: role != .bold)
+        guard selected != nil || !styles.variations[role].isEmpty else { return nil }
+        let varied = Self.applying(styles.variations[role], to: selected ?? unvaried)
         let result = settings?.applying(to: varied) ?? varied
-        guard CTFontGetSize(result) == size else {
-            throw VTError.host("Unsupported physical font metrics")
-        }
+        guard CTFontGetSize(result) == size else { throw VTError.host("Unsupported physical font metrics") }
         return result
+    }
+
+    private static func sibling(of font: CTFont, bold: Bool, italic: Bool) -> CTFont? {
+        var wanted = CTFontSymbolicTraits()
+        if bold { wanted.insert(.traitBold) }
+        if italic { wanted.insert(.traitItalic) }
+        guard let found = CTFontCreateCopyWithSymbolicTraits(font, CTFontGetSize(font), nil, wanted, wanted),
+              CTFontGetSymbolicTraits(found).isSuperset(of: wanted) else { return nil }
+        return found
     }
 
     private static func load(_ data: Data, size: CGFloat) throws -> CTFont {
