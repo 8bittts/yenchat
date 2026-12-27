@@ -98,7 +98,10 @@ Changing the style inputs invalidates the atlas.
 A live feature override takes precedence over the snapshot.
 Replacing the view applies new style settings.
 The Debug host still supplies the pinned regular face alone.
-The physical path draws single, double, dotted and dashed underlines and strikethroughs.
+The physical path draws single, double, curly, dotted and dashed underlines and strikethroughs.
+Each [curly underline](../yen-vt/Sources/YenVT/CurlyUnderline.swift) repeats once per cell, twice across a wide glyph.
+Trim transparent margins before recording the affected rows.
+Blend overlapping caps in column order and apply the trailing cell’s strike after its wave.
 [Dots and dashes](../yen-vt/Sources/YenVT/UnderlinePatterns.swift) repeat at the cell width, including across wide characters.
 The glyph pass shares their coverage texture across frames on the same page and keeps each color on the draw instance.
 Merge adjacent strips only after clipping and cursor recoloring.

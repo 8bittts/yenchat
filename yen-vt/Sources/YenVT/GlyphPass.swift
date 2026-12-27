@@ -4,6 +4,7 @@ struct GlyphPresentation {
     let target: any MTLTexture
     let layout: GlyphLayout
     fileprivate let patternTexture: (any MTLTexture)?
+    fileprivate let curlTexture: (any MTLTexture)?
 }
 
 final class GlyphPass {
@@ -18,12 +19,11 @@ final class GlyphPass {
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
-    private func texture(for patterns: UnderlinePatterns?, previous: GlyphPresentation?) throws -> (any MTLTexture)? {
-        guard let patterns else { return nil }
-        if let previous, previous.layout.patterns === patterns, let cached = previous.patternTexture {
-            return cached
-        }
-        let w = patterns.pitch, h = patterns.coverage.count / w
+    private func texture(for mask: (any UnderlineMask)?, previous: (any UnderlineMask)?,
+                         cached: (any MTLTexture)?) throws -> (any MTLTexture)? {
+        guard let mask else { return nil }
+        if previous === mask, let cached { return cached }
+        let w = mask.pitch, h = mask.coverage.count / w
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: w, height: h,
                                                                  mipmapped: false)
         descriptor.storageMode = .shared
@@ -32,7 +32,7 @@ final class GlyphPass {
             throw VTError.host("Cannot stage underline coverage")
         }
         texture.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0,
-                        withBytes: patterns.coverage, bytesPerRow: w)
+                        withBytes: mask.coverage, bytesPerRow: w)
         return texture
     }
 
@@ -46,8 +46,9 @@ final class GlyphPass {
         }
         let prior = previous?.target === target ? previous?.layout : nil
         let layout = try atlas.layout(frame, previous: prior)
-        let patterns = try texture(for: layout.patterns, previous: previous)
-        let presentation = GlyphPresentation(target: target, layout: layout, patternTexture: patterns)
+        let patterns = try texture(for: layout.patterns, previous: prior?.patterns, cached: previous?.patternTexture)
+        let curl = try texture(for: layout.curl, previous: prior?.curl, cached: previous?.curlTexture)
+        let presentation = GlyphPresentation(target: target, layout: layout, patternTexture: patterns, curlTexture: curl)
         let items = layout.batches()
         guard !items.isEmpty else { return presentation }
         let pass = MTLRenderPassDescriptor()
@@ -71,6 +72,7 @@ final class GlyphPass {
         encoder.setFragmentTexture(atlas.masks, index: 0)
         encoder.setFragmentTexture(atlas.colors, index: 1)
         encoder.setFragmentTexture(patterns ?? atlas.masks, index: 2)
+        encoder.setFragmentTexture(curl ?? atlas.masks, index: 3)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: items.count)
         return presentation
     }
@@ -94,6 +96,7 @@ final class GlyphPass {
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],
                                   texture2d<float> patterns [[texture(2)]],
+                                  texture2d<float> curl [[texture(3)]],
                                   float4 previous [[color(0)]]) {
         if (in.color.a == 2) return float4(float3(in.color.rgb) / 255.0f, 1);
         uint2 uv = uint2(int2(in.position.xy) + in.offset);
@@ -101,6 +104,8 @@ final class GlyphPass {
         if (in.color.a == \(GlyphQuad.pattern)) {
             uv.x %= patterns.get_width();
             ink = uint4(0, 0, 0, uint(round(patterns.read(uv).r * 255.0f)));
+        } else if (in.color.a == \(GlyphQuad.curl)) {
+            ink = uint4(0, 0, 0, uint(round(curl.read(uv).r * 255.0f)));
         } else {
             ink = in.color.a == 1 ? uint4(round(colors.read(uv) * 255.0f))
                                   : uint4(0, 0, 0, uint(round(masks.read(uv).r * 255.0f)));

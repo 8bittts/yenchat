@@ -3,6 +3,7 @@ import CoreGraphics
 /// The vertex layout must match Quad in the Metal library.
 struct GlyphQuad {
     static let pattern: UInt8 = 3
+    static let curl: UInt8 = 4
 
     static func fill(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ color: RGB) -> Self {
         Self(
@@ -79,8 +80,20 @@ struct GlyphLayout {
                                      color: .init(color.r, color.g, color.b, GlyphQuad.pattern))
                 glyphs.append((column, quad))
             }
-            let low = strip.top < 0 ? -1 : 0
-            let high = strip.top + strip.rows.count > font.height ? 1 : 0
+            include(top: strip.top, rows: strip.rows.count, height: font.height)
+        }
+
+        mutating func curly(_ wave: CurlyUnderline, at column: Int, x: Int, height: Int, color: RGB) {
+            let rows = wave.coverage.count / wave.pitch
+            let rect = SIMD4<Int32>(Int32(x - wave.padding), Int32(wave.top), Int32(wave.pitch), Int32(rows))
+            let quad = GlyphQuad(rect: rect, origin: .zero, color: .init(color.r, color.g, color.b, GlyphQuad.curl))
+            glyphs.append((column, quad))
+            include(top: wave.top, rows: rows, height: height)
+        }
+
+        private mutating func include(top: Int, rows: Int, height: Int) {
+            let low = top < 0 ? -1 : 0
+            let high = top + rows > height ? 1 : 0
             ink = min(ink.lowerBound, low)...max(ink.upperBound, high)
         }
     }
@@ -88,6 +101,7 @@ struct GlyphLayout {
     let frame: FrameModel
     let page: GlyphPage
     let patterns: UnderlinePatterns?
+    let curl: CurlyUnderline?
     private let layout: [Row]
     private let cursor: CursorPaint?
     let rows: [Int]
@@ -116,6 +130,7 @@ struct GlyphLayout {
         var shaped = 0
         var built = [Row]()
         var patterns = prior?.patterns
+        var curl = prior?.curl
         for (row, line) in frame.lines.enumerated() {
             // The viewport cursor breaks runs even when terminal visibility or blinking hides its paint.
             let split = GlyphRun.split(frame, row: row)
@@ -128,9 +143,10 @@ struct GlyphLayout {
                 }
             }
             shaped += 1
-            built.append(try Self.shape(frame, row, page, cursor: split, patterns: &patterns))
+            built.append(try Self.shape(frame, row, page, cursor: split, patterns: &patterns, curl: &curl))
         }
         self.patterns = patterns
+        self.curl = curl
         shapedRows = shaped
         layout = built
         rows = frame.rowsToDraw(after: old) { [cursor] _, row in
@@ -150,7 +166,7 @@ struct GlyphLayout {
     }
 
     private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?,
-                              patterns: inout UnderlinePatterns?) throws -> Row {
+                              patterns: inout UnderlinePatterns?, curl: inout CurlyUnderline?) throws -> Row {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
         var result = Row()
@@ -161,7 +177,7 @@ struct GlyphLayout {
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
         for (col, cell) in line.cells.enumerated() where cell.wide != 2 {
             let underline = StyleBit.underline(cell.flags)
-            guard cell.flags & ~supported == 0, underline != 3, underline <= 5 else {
+            guard cell.flags & ~supported == 0, underline <= 5 else {
                 throw VTError.host("Unsupported decoration")
             }
             var fg = cell.foreground ?? frame.foreground
@@ -177,6 +193,10 @@ struct GlyphLayout {
                 if rows.upperBound > h { result.ink = result.ink.lowerBound...max(1, result.ink.upperBound) }
             } else if underline == 2, let physical {
                 result.doubleUnderline(at: col, width: width, font: physical, color: cell.underlineColor ?? fg)
+            } else if underline == 3, let physical {
+                let wave = try curl ?? CurlyUnderline(physical)
+                curl = wave
+                result.curly(wave, at: col, x: col * w, height: h, color: cell.underlineColor ?? fg)
             } else if underline == 4 || underline == 5, let physical {
                 let strips = try patterns ?? UnderlinePatterns(physical)
                 patterns = strips
@@ -192,8 +212,15 @@ struct GlyphLayout {
                 result.ink = lo...hi
                 result.glyphs.append((col, .glyph(tile, at: col * w, 0, color: fg)))
             }
-            if cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike {
-                result.glyphs.append((col, .fill(col * w, rows.lowerBound, width, rows.count, fg)))
+            func strike(at x: Int) {
+                guard cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike else { return }
+                result.glyphs.append((col, .fill(x, rows.lowerBound, underline == 3 ? w : width, rows.count, fg)))
+            }
+            strike(at: col * w)
+            // Ghostty paints the spacer tail after the lead cell's glyph and strike.
+            if cell.wide == 1, underline == 3, let curl {
+                result.curly(curl, at: col, x: (col + 1) * w, height: h, color: cell.underlineColor ?? fg)
+                strike(at: (col + 1) * w)
             }
         }
         return result

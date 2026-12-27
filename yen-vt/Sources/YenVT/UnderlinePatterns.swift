@@ -1,7 +1,12 @@
 import Darwin
 
+protocol UnderlineMask: AnyObject {
+    var pitch: Int { get }
+    var coverage: [UInt8] { get }
+}
+
 /// Two immutable coverage strips for one physical grid. Color belongs to each instance.
-final class UnderlinePatterns {
+final class UnderlinePatterns: UnderlineMask {
     struct Strip {
         let top: Int
         let rows: Range<Int>
@@ -69,7 +74,7 @@ final class UnderlinePatterns {
         coverage = bytes
     }
 
-    private typealias Point = SIMD2<Double>
+    typealias Point = SIMD2<Double>
 
     // The pinned arc fill uses cubic circular arcs and a 0.1-pixel tolerance before 4× scan conversion.
     private static func circle(center: Point, radius: Double, into path: inout [Point]) {
@@ -94,7 +99,7 @@ final class UnderlinePatterns {
         }
     }
 
-    private static func flatten(_ a: Point, _ b: Point, _ c: Point, _ d: Point, into path: inout [Point]) {
+    static func flatten(_ a: Point, _ b: Point, _ c: Point, _ d: Point, into path: inout [Point]) {
         let chord = d - a
         func cross(_ p: Point) -> Double { abs((p.x - a.x) * chord.y - (p.y - a.y) * chord.x) }
         if max(cross(b), cross(c)) < 0.1 * hypot(chord.x, chord.y) {

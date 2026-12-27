@@ -135,8 +135,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Compare the underline cursor with stock Ghostty on small grids where the line falls below the cell.
   Check partial redraws when a selection crosses the stroke and when the cursor disappears.
   Compare dots at 20 and 20.5 points with the bundled font at 1×, where both cell widths are 12 pixels.
-  Complete font fallback and curly underlines.
-  Verify double, dotted and dashed underlines in the running pane, including wide cells, the cursor and ink outside the cell.
+  Complete font fallback.
+  Verify double, curly, dotted and dashed underlines in the running pane, including wide cells, the cursor and ink outside the cell.
+  Repaint the row below a wave, then erase it and check for stray pixels at both scales.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
   Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
