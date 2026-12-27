@@ -5,9 +5,12 @@ import Synchronization
 @MainActor
 struct PaneScreen {
     typealias Destination = @MainActor (CAMetalLayer) throws -> MetalPaneOutput.Acquire
+    typealias Link = @MainActor (Any, Selector) -> CADisplayLink
     let device: any MTLDevice
     let scale: Int
     let destination: Destination
+    /// Nil follows the view's display.
+    var link: Link?
 }
 
 /// Draws one pane while it is visible. A resize keeps the worker, the glyphs and the layer.
@@ -46,8 +49,8 @@ final class PaneSurface {
             layer.pixelFormat = .bgra8Unorm
         }
         try install(geometry, projection: view.projection, screen: screen)
-        if view.window != nil {
-            let clock = view.displayLink(target: Tick(view: view), selector: #selector(Tick.fire))
+        if let make = screen.link ?? (view.window == nil ? nil : { view.displayLink(target: $0, selector: $1) }) {
+            let clock = make(Tick(view: view), #selector(Tick.fire))
             clock.isPaused = true
             clock.add(to: .main, forMode: .common)
             link = clock

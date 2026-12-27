@@ -66,6 +66,7 @@ final class GlyphPage {
     }
     var regularFont: CTFont { fonts[0] }
     private let fonts: [CTFont]
+    let shaped: ShapedRuns
     private let baseline: CGFloat
     private(set) var tileCount = 0
     private var bitmapFace: CTFont?
@@ -85,6 +86,7 @@ final class GlyphPage {
         masks = Shelf(side: side)
         colors = Shelf(side: min(256, side))
         self.raster = raster
+        shaped = ShapedRuns()
         switch raster {
         case .points(let font, _):
             guard font.size.isFinite, font.size > 0, font.size <= 512 else {
@@ -104,6 +106,7 @@ final class GlyphPage {
         colors = Shelf(side: other.colorSide)
         raster = other.raster
         fonts = other.fonts
+        shaped = other.shaped
         baseline = other.baseline
     }
 
@@ -118,7 +121,7 @@ final class GlyphPage {
 
     func substitutions(_ row: RowModel, cursor: Int?) -> [Int: CGGlyph] {
         GlyphRun.substitutions(row, cursor: cursor) { text, flags in
-            GlyphRun.shape(text, font: fonts[Int(flags & 3)])
+            shaped.glyphs(text, traits: flags & 3) { GlyphRun.shape(text, font: fonts[Int(flags & 3)]) }
         }
     }
 

@@ -9,6 +9,7 @@ struct GlyphPresentation {
 
 final class GlyphPass {
     private let pipeline: any MTLRenderPipelineState
+    private(set) var buffersMade = 0
 
     init(device: any MTLDevice) throws {
         guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28 else {
@@ -68,6 +69,7 @@ final class GlyphPass {
                                                      options: .storageModeShared) else {
             throw VTError.host("Cannot stage glyphs")
         }
+        buffersMade += 1
         var size = SIMD2<Float>(Float(target.width), Float(target.height))
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(buffer, offset: 0, index: 0)

@@ -424,10 +424,11 @@ public final class PaneView: NSView {
         }
     }
 
-    func showSurface(device: any MTLDevice, scale: Int, destination: @escaping PaneScreen.Destination) throws {
+    func showSurface(device: any MTLDevice, scale: Int, link: PaneScreen.Link? = nil,
+                     destination: @escaping PaneScreen.Destination) throws {
         guard scale == 1 || scale == 2 else { throw VTError.host("Unsupported pane display") }
         if physical == nil { hideSurface() }
-        display = PaneScreen(device: device, scale: scale, destination: destination)
+        display = PaneScreen(device: device, scale: scale, destination: destination, link: link)
         try updateFit()
     }
 
