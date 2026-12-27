@@ -13,6 +13,19 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        const char *path, char *const argv[], char *const envp[],
                        const char *cwd, const int ready[2]);
 
+typedef enum {
+  YEN_VT_PTY_STAGE_NONE,
+  YEN_VT_PTY_STAGE_PREPARE,
+  YEN_VT_PTY_STAGE_FORKPTY,
+  YEN_VT_PTY_STAGE_MASTER,
+} yen_vt_pty_stage;
+
+// Same return value as yen_vt_pty_spawn. A non-null stage receives NONE on success.
+pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned short rows,
+                                 unsigned short width_px, unsigned short height_px,
+                                 const char *path, char *const argv[], char *const envp[],
+                                 const char *cwd, const int ready[2], yen_vt_pty_stage *stage);
+
 // Tell the kernel, and so the child, the new window size. Returns 0 or -1.
 int yen_vt_pty_resize(int master_fd, unsigned short cols, unsigned short rows,
                       unsigned short width_px, unsigned short height_px);

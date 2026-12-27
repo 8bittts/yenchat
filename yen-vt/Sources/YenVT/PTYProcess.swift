@@ -205,11 +205,13 @@ final class PTYProcess: @unchecked Sendable {
             throw VTError.host("Cannot configure the PTY launch pipe")
         }
         var fd: Int32 = -1
+        var stage = YEN_VT_PTY_STAGE_NONE
         let child = spec.workingDirectory.withOptionalCString { cwd in
-            yen_vt_pty_spawn(&fd, geometry.cols, geometry.rows, UInt16(clamping: geometry.widthPixels),
-                             UInt16(clamping: geometry.heightPixels), spec.executable, &cArgs, &cEnv, cwd, ready)
+            yen_vt_pty_spawn_with_stage(&fd, geometry.cols, geometry.rows,
+                                        UInt16(clamping: geometry.widthPixels), UInt16(clamping: geometry.heightPixels),
+                                        spec.executable, &cArgs, &cEnv, cwd, ready, &stage)
         }
-        guard child > 0 else { throw VTError.host("forkpty failed: errno \(-child)") }
+        try Self.checkSpawn(child, stage: stage)
         guard fd >= 0 else { throw VTError.host("forkpty returned no master descriptor") }
         pid = child
         descriptor = Descriptor(fd)
@@ -222,6 +224,17 @@ final class PTYProcess: @unchecked Sendable {
         delivery.suspend()
         installReader(launchWriter)
         startExitWatch(on: exitQueue)
+    }
+
+    static func checkSpawn(_ child: pid_t, stage: yen_vt_pty_stage) throws {
+        guard child <= 0 else { return }
+        let operation = switch stage {
+        case YEN_VT_PTY_STAGE_PREPARE: "PTY spawn preparation"
+        case YEN_VT_PTY_STAGE_FORKPTY: "forkpty"
+        case YEN_VT_PTY_STAGE_MASTER: "PTY master setup"
+        default: "PTY spawn"
+        }
+        throw VTError.host("\(operation) failed: errno \(-Int64(child))")
     }
 
     deinit {

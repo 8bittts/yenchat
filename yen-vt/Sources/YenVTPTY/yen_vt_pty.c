@@ -22,6 +22,15 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        unsigned short width_px, unsigned short height_px,
                        const char *path, char *const argv[], char *const envp[],
                        const char *cwd, const int ready[2]) {
+  return yen_vt_pty_spawn_with_stage(master_fd, cols, rows, width_px, height_px, path,
+                                     argv, envp, cwd, ready, NULL);
+}
+
+pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned short rows,
+                                 unsigned short width_px, unsigned short height_px,
+                                 const char *path, char *const argv[], char *const envp[],
+                                 const char *cwd, const int ready[2], yen_vt_pty_stage *stage) {
+  if (stage) *stage = YEN_VT_PTY_STAGE_PREPARE;
   struct winsize ws = {
       .ws_row = rows, .ws_col = cols, .ws_xpixel = width_px, .ws_ypixel = height_px};
   // An open descriptor can exceed the current file limit. Let the kernel
@@ -48,17 +57,24 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
   pthread_mutex_lock(&spawn_lock);
   pid_t child = forkpty(&fd, NULL, NULL, &ws);
   int spawn_errno = errno;
+  int master_error = 0;
   if (child > 0) {
     // Close-on-exec before the lock is released, so no later spawn leaks it.
     int fdflags = fcntl(fd, F_GETFD);
-    if (fdflags >= 0) fcntl(fd, F_SETFD, fdflags | FD_CLOEXEC);
+    if (fdflags < 0 || fcntl(fd, F_SETFD, fdflags | FD_CLOEXEC) < 0) {
+      master_error = errno;
+      close(fd);
+    }
   }
   if (child != 0) {
     pthread_mutex_unlock(&spawn_lock);
     posix_spawn_file_actions_destroy(&actions);
     posix_spawnattr_destroy(&attrs);
   }
-  if (child < 0) return -spawn_errno;
+  if (child < 0) {
+    if (stage) *stage = YEN_VT_PTY_STAGE_FORKPTY;
+    return -spawn_errno;
+  }
   if (child == 0) {
     // The caller is a dispatch thread, whose blocked signals and ignored
     // dispositions a child would inherit across execve: a shell that cannot
@@ -87,16 +103,21 @@ pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
     posix_spawn(NULL, path, &actions, &attrs, argv, envp);
     _exit(127);
   }
-  int flags = fcntl(fd, F_GETFL);
-  if (fd < 0 || flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 ||
-      fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
-    int saved = errno;
-    close(fd);
+  if (!master_error) {
+    int flags = fcntl(fd, F_GETFL);
+    if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+      master_error = errno;
+      close(fd);
+    }
+  }
+  if (master_error) {
     // The caller gets no pid on error and may still hold the launch pipe open.
     kill(child, SIGKILL);
     while (waitpid(child, NULL, 0) == -1 && errno == EINTR) {}
-    return -saved;
+    if (stage) *stage = YEN_VT_PTY_STAGE_MASTER;
+    return -master_error;
   }
+  if (stage) *stage = YEN_VT_PTY_STAGE_NONE;
   *master_fd = fd;
   return child;
 }

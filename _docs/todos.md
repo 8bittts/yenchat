@@ -91,7 +91,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
-    Investigate any recurrence of `forkpty` returning `ENXIO`.
+    If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
   - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
     Check that startup uses the engine and opens no extra shell.
     Open a direct pane beside a live local engine pane and confirm each receives only its own input.

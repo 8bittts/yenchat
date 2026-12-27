@@ -416,7 +416,10 @@ It replaces itself with `POSIX_SPAWN_SETEXEC` and passes only standard input, ou
 An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Registration and cancellation share one pipe writer.
 Only the first callback sends a decision and closes the pipe.
+The parent sets close-on-exec before releasing the spawn lock.
+If it cannot read or set the descriptor flags, it closes the master while it still holds the lock.
 If setup fails after the fork, the parent closes the master and reaps the child before returning the error.
+Launch errors identify preparation, `forkpty` or master setup and preserve the original error number.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
 While a shell stays open, the master must be the only extra PTY or pipe descriptor.
