@@ -527,7 +527,7 @@ public final class PaneView: NSView {
         surface = nil
     }
 
-    /// The area that the custom shaders cover, or nil without one.
+    /// The area that the background image and the custom shaders cover, or nil without them.
     var canvas: PaneEffects.Canvas? {
         effects.isActive ? projection?.canvas(in: bounds) : nil
     }
@@ -535,6 +535,12 @@ public final class PaneView: NSView {
     /// `shaders` is the result of `CustomShaders.load`.
     func setShaders(_ shaders: [String], animation: PaneEffects.Animation) {
         effects.setShaders(shaders, animation: animation)
+        reconcileSurface()
+        pane.display.request()
+    }
+
+    func setBackground(_ background: BackgroundImage.Placement?) {
+        effects.setBackground(background)
         reconcileSurface()
         pane.display.request()
     }

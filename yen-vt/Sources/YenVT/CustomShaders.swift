@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import YenShader
 
@@ -9,8 +8,6 @@ enum CustomShaders {
         let path: [UInt8]
         let optional: Bool
     }
-
-    private static let limit = 4 << 20
 
     static func load(_ files: [File]) async throws -> [String] {
         guard !files.isEmpty else { return [] }
@@ -26,27 +23,13 @@ enum CustomShaders {
     private static func translate(_ file: File) throws -> String? {
         let name = String(decoding: file.path, as: UTF8.self)
         func failure(_ reason: String) -> VTError { .host("custom-shader \(name): \(reason)") }
-        let descriptor = file.path.withUnsafeBytes { path in
-            withUnsafeTemporaryAllocation(of: CChar.self, capacity: path.count + 1) { buffer in
-                buffer.initialize(repeating: 0)
-                UnsafeMutableRawBufferPointer(buffer).copyMemory(from: path)
-                return open(buffer.baseAddress!, O_RDONLY | O_CLOEXEC)
-            }
-        }
-        guard descriptor >= 0 else {
-            if errno == ENOENT && file.optional { return nil }
-            throw failure(String(cString: strerror(errno)))
-        }
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         let source: Data
         do {
-            source = try handle.read(upToCount: limit + 1) ?? Data()
+            source = try UserFile.read(file.path, limit: 4 << 20, named: "4 MiB")
         } catch {
-            let reason = (error as NSError).underlyingErrors.first ?? error
-            throw failure((reason as NSError).domain == NSPOSIXErrorDomain
-                ? String(cString: strerror(Int32((reason as NSError).code))) : reason.localizedDescription)
+            if error.missing && file.optional { return nil }
+            throw failure(error.reason)
         }
-        guard source.count <= limit else { throw failure("larger than 4 MiB") }
         let (translated, text) = try compile(Array(prefix.utf8) + source)
         guard translated else { throw failure(text) }
         return text

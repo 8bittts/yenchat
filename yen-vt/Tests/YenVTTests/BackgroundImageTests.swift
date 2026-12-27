@@ -16,8 +16,9 @@ struct BackgroundImageTests {
 
     private func encoded(_ type: String, _ texels: [UInt8] = texels, space: CFString = CGColorSpace.sRGB) throws -> Data {
         let provider = try #require(CGDataProvider(data: Data(texels) as CFData))
+        let space = try #require(CGColorSpace(name: space))
         let image = try #require(CGImage(
-            width: 6, height: 4, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 24, space: #require(CGColorSpace(name: space)),
+            width: 6, height: 4, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 24, space: space,
             bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue), provider: provider, decode: nil,
             shouldInterpolate: false, intent: .defaultIntent))
         let data = NSMutableData()
