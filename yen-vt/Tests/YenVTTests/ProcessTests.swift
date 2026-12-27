@@ -34,9 +34,16 @@ struct ProcessTests {
     @Test func exitStatusIsReported() throws {
         let recorder = EventRecorder()
         let pane = try Fixture.pane(Fixture.command("exit 3"), recorder: recorder)
+        try #require(waitUntil { pane.exitStatus != nil })
         #expect(pane.waitForExit(timeout: 10))
         #expect(pane.exitStatus?.code == 3)
         #expect(recorder.events.contains { if case .childExited = $0 { true } else { false } })
+        #expect(pane.waitForExit(timeout: 0))
+        let exits = recorder.events.compactMap { event -> ProcessExit? in
+            guard case .childExited(let status) = event else { return nil }
+            return status
+        }
+        #expect(exits.map(\.code) == [3])
         pane.close()
     }
 
