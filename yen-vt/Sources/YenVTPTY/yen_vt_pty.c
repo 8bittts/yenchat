@@ -10,6 +10,7 @@
 #include <spawn.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
+#include <termios.h>
 #include <unistd.h>
 #include <util.h>
 
@@ -99,7 +100,14 @@ pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned 
       close(ready[0]);
       if (n != 1 || byte == 0) _exit(126);
     }
-    if (cwd != NULL && chdir(cwd) != 0) _exit(126);
+    // The reference sets IUTF8 so a plain line erases whole characters (src/pty.zig),
+    // and starts in the inherited folder when it cannot enter cwd (src/Command.zig).
+    struct termios tty;
+    if (tcgetattr(STDIN_FILENO, &tty) == 0) {
+      tty.c_iflag |= IUTF8;
+      tcsetattr(STDIN_FILENO, TCSANOW, &tty);
+    }
+    if (cwd != NULL) (void)chdir(cwd);
     posix_spawn(NULL, path, &actions, &attrs, argv, envp);
     _exit(127);
   }

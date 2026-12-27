@@ -4,7 +4,7 @@
 #include <sys/types.h>
 
 // Start `path` on a new pseudo-terminal of the given size, in `cwd` when it is
-// not NULL, with exactly `envp` as its environment and a new session whose
+// not NULL and can be entered, with exactly `envp` as its environment and a new session whose
 // controlling terminal is the pty. Returns the child pid, or a negative errno,
 // and stores the non-blocking, close-on-exec master in *master_fd.
 // If ready is a pipe, the child waits for one byte before exec.
