@@ -650,6 +650,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 ```
 
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
+`DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 Run it without launching the app or using the screen:
 
 ```sh

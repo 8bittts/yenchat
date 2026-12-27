@@ -109,7 +109,10 @@ describe("Swift suite allowlist drift", () => {
 					),
 			),
 		);
-		expect(direct).toEqual(["Terminal/DirectSurfaceTests.swift"]);
+		expect(direct.toSorted()).toEqual([
+			"Terminal/DirectSessionTests.swift",
+			"Terminal/DirectSurfaceTests.swift",
+		]);
 		const runner = readFileSync(directRunner, "utf8");
 		for (const path of direct) expect(runner).toContain(`"Tests/${path}"`);
 	});
