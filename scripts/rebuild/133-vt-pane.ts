@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
+import { shaderFramework, verifyShaderFramework } from "./lib/shader-library";
 import { coexist } from "./lib/vt-coexist";
 import { fontDigest, fontName } from "./lib/vt-debug";
 import {
@@ -121,12 +122,18 @@ function paneInputs() {
 			"rebuild/reference.json",
 			"yen-app/engine.json",
 			"yen-vt/vt-inputs.json",
+			"yen-vt/shader-inputs.json",
 			"scripts/lib/rebuild-data.ts",
 			"scripts/rebuild/132-vt-replay.ts",
 			"scripts/rebuild/133-vt-pane.ts",
-			...["host", "vt-inputs", "vt-debug", "vt-coexist", "vt-comparison"].map(
-				(name) => `scripts/rebuild/lib/${name}.ts`,
-			),
+			...[
+				"host",
+				"vt-inputs",
+				"vt-debug",
+				"vt-coexist",
+				"vt-comparison",
+				"shader-library",
+			].map((name) => `scripts/rebuild/lib/${name}.ts`),
 		]),
 	};
 }
@@ -142,6 +149,10 @@ function copyPackage(
 	for (const path of ["Package.swift", "Sources", "Tests", "Debug"])
 		cpSync(join(source, path), join(dest, path), { recursive: true });
 	assert.deepEqual(paneFiles(dest), files, "Pane copy differs from source");
+	verifyShaderFramework();
+	const shader = join(dest, "YenShader.xcframework");
+	cpSync(shaderFramework, shader, { recursive: true });
+	verifyShaderFramework(shader);
 	writeFileSync(
 		join(dest, "Sources/YenVT/VTRelease.generated.swift"),
 		`enum VTRelease { static let version = "${version}" }\n`,
@@ -344,6 +355,7 @@ async function testPane(input: string, parent: string, mode: Mode) {
 		frameworkFiles(join(pkg, "GhosttyVt.xcframework")),
 		framework,
 	);
+	verifyShaderFramework(join(pkg, "YenShader.xcframework"));
 	verifyInput(join(root, "pane-inputs.json"), inputDigest);
 	const logs = fileHashes(root, ["swift.log", "control.log"]);
 	assert.equal(logs["swift.log"], sha256(suite));

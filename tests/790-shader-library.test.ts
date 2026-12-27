@@ -11,6 +11,7 @@ import { join } from "node:path";
 import {
 	leaks,
 	readShaderPins,
+	translatorHashes,
 	verifyShaderFramework,
 } from "../scripts/rebuild/lib/shader-library";
 
@@ -30,6 +31,11 @@ test("the shader compilers are pinned by commit and archive digest", () => {
 	expect(pins.compiler).toStartWith("Apple clang version ");
 });
 
+test("the pinned library was built from the translator in this tree", () => {
+	expect(Object.keys(pins.translator)).toContain("translate.cpp");
+	expect(translatorHashes()).toEqual(pins.translator);
+});
+
 // A shader that Ghostty accepts must work in YEN, so a new pin there needs a review here.
 test("the engine still pins the same shader compilers", () => {
 	const engine = readFileSync(join(repo, "rebuild/reference.json"), "utf8");
@@ -39,10 +45,7 @@ test("the engine still pins the same shader compilers", () => {
 
 test("each shader compiler has a license notice", () => {
 	const notices = readFileSync(
-		join(
-			repo,
-			"yen-terminal/customizations/notices/ThirdPartyComponents.txt",
-		),
+		join(repo, "yen-terminal/customizations/notices/ThirdPartyComponents.txt"),
 		"utf8",
 	);
 	for (const source of pins.sources)

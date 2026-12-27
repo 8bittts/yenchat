@@ -18,6 +18,7 @@ Conflict resolution patterns for vendor update audits. Default to the smallest c
 | Upstream changed a config default we override | Confirm the override still applies; update `config.yen` mapping if needed | P2 — may affect UX |
 | Upstream added a user-facing feature | Give it one disposition in the Layer 4 baseline review: inherited, adopted, pending, opted out or not applicable. Ask the operator before an adoption or an opt-out, and port it when an overlay, patch or default override hides it | P1 — blocks the audit until it has a disposition |
 | `libghostty-vt` released a new version | Read its release notes and changed guides in Layer 4; list new API, deprecations and changed practice | P1 — blocks the audit until reviewed |
+| Ghostty changed its glslang or SPIRV-Cross pin (`pkg/glslang`, `pkg/spirv-cross`); `tests/790` fails | Read both release notes and the options in `src/renderer/shadertoy.zig`, move `yen-vt/shader-inputs.json` to the same version, and run `scripts/rebuild/141-shader-library.ts --record` | P1 — a shader could work in Ghostty and fail in YEN |
 | Upstream removed a feature we use | Assess impact; defensive guard or overlay | P1 — blocks functionality |
 
 ### Patch Priority Order

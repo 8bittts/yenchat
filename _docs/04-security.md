@@ -424,6 +424,9 @@ Text files open in the system `less`, and `yen-svgthumb` inflates `.svgz` itself
 Yazi runs `fd`, `rg`, `fzf` and `zoxide` for `s`, `S`, `z` and `Z` only when the user has them on `PATH`; YEN does not feed the `zoxide` database, so a bundled copy finds no history on a clean Mac.
 Bundle one of them only with a caller inside YEN that fails without it.
 
+The direct pane links two compilers for custom shaders, glslang and SPIRV-Cross, into its own code, so they add no binary.
+Both read a file that the user names in the configuration; [16-rebuild.md](16-rebuild.md#custom-shaders) owns their pins and their build.
+
 Every Mach-O file in `YEN.app`, not only those in `Resources/bin`, is arm64-only, with one exemption.
 `scripts/lib/bundle-arch-policy.sh` holds the policy and the exemption list; `verify_bundle_arm64_only` applies it in `scripts/05-detect-failures.sh`.
 The gate requires `Contents/MacOS/yen` to exist and to be a Mach-O file, and it fails on any Mach-O file in the bundle that is not arm64-only.

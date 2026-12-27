@@ -1,0 +1,27 @@
+{
+	"sources": [
+		{
+			"name": "glslang",
+			"repository": "KhronosGroup/glslang",
+			"version": "14.2.0",
+			"commit": "e8dd0b6903b34f1879520b444634c75ea2deedf5",
+			"archive": "403e222deb50576fa6af5f72b8a506cd144863807144451f986d87d49b66def9",
+			"engine": "https://deps.files.ghostty.org/glslang-12201278a1a05c0ce0b6eb6026c65cd3e9247aa041b1c260324bf29cee559dd23ba1.tar.gz"
+		},
+		{
+			"name": "SPIRV-Cross",
+			"repository": "KhronosGroup/SPIRV-Cross",
+			"version": "2024-05-09",
+			"commit": "476f384eb7d9e48613c45179e502a15ab95b6b49",
+			"archive": "b52b6fcfc45e7fa69b1f06a1362c155473444e2cc09995556b156c53ba6657e3",
+			"engine": "https://deps.files.ghostty.org/spirv_cross-1220fb3b5586e8be67bc3feb34cbe749cf42a60d628d2953632c2f8141302748c8da.tar.gz"
+		}
+	],
+	"translator": {
+		"include/YenShader/YenShader.h": "46a8f3a5ef473bc1094cc5dc16e047aba7df4ad63e31b6cde4c53d5197755510",
+		"include/YenShader/module.modulemap": "75fbe33bb52b868070347629d6c11524923f0bdfb55d48b028dcc5b55e421099",
+		"translate.cpp": "30e9ef262f282aaec65b85f1d2d3672110373aa0a7a60ee39caa07f85bc7006f"
+	},
+	"compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+	"library": "9576121f8a08299cad8724f91cfff96477d4e301d912fac2ae953d9323d797a5"
+}
