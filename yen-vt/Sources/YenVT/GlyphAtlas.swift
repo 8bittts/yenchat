@@ -93,9 +93,7 @@ final class GlyphPage {
             fonts = (0..<4).map { font.font(bold: $0 & 1 != 0, italic: $0 & 2 != 0) }
             baseline = CGFloat(font.cellSize().height) - CTFontGetDescent(fonts[0])
         case .physical(let face):
-            fonts = (0..<4).map {
-                FontSpec.styled(face.font, size: CTFontGetSize(face.font), bold: $0 & 1 != 0, italic: $0 & 2 != 0)
-            }
+            fonts = try [face.font, face.styled(.bold), face.styled(.italic), face.styled(.boldItalic)]
             baseline = CGFloat(face.topBaseline)
         }
     }

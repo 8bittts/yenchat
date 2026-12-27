@@ -109,6 +109,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
     Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
     Collapse and restore a split during synchronized output, then check both explicit release and timeout.
     Check recovery after a failed display scale change, a failed layer replacement and a failed capture on release.
+    Hide a pane after natural exit, then restore it at both scales and verify the final text and cursor.
+    Compare narrowing and widening with a live pane on the primary and alternate screens.
     Check that stale layers ignore clicks and that input method rectangles return on recovery.
     Check the bar cursor in column zero against the pane padding.
     Check the [row redraw rules](16-rebuild.md#terminal-backend) after skipped frames, scrolling, cursor movement, selection, resize and display changes.
@@ -120,8 +122,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
   Complete font fallback and the remaining underline styles.
-  Apply parsed variation coordinates to the matching face.
-  Check unsupported axes, out-of-range values and nonfinite coordinates before passing any values to CoreText.
+  Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
+  Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
   Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
   Check diagonal endpoints, clipped corner joins, thick strokes in narrow cells and font fallback for large corners.

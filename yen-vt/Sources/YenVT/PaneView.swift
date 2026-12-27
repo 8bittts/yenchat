@@ -49,7 +49,13 @@ public final class PaneView: NSView {
 
     public convenience init(pane: Pane, physicalData: Data, points: CGFloat, scale: Int,
                             size: CGSize, insets: NSEdgeInsets = .init()) throws {
-        let font = try PhysicalFont(data: physicalData, points: points, scale: scale)
+        try self.init(pane: pane, physicalData: physicalData, points: points, scale: scale,
+                      size: size, insets: insets, settings: .init())
+    }
+
+    convenience init(pane: Pane, physicalData: Data, points: CGFloat, scale: Int, size: CGSize,
+                     insets: NSEdgeInsets = .init(), settings: PhysicalPaneSettings) throws {
+        let font = try settings.measure(data: physicalData, points: points, scale: scale)
         self.init(pane: pane)
         super.setFrameSize(size)
         physical = (physicalData, points, font, insets)
@@ -310,7 +316,8 @@ public final class PaneView: NSView {
     private func measured(_ current: PhysicalFace, scale: Int) throws -> PhysicalFace {
         guard current.font.displayScale != scale else { return current }
         var face = current
-        face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale)
+        face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale,
+                                     settings: current.font.settings, styles: current.font.styles)
         return face
     }
 

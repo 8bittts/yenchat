@@ -37,7 +37,8 @@ final class PaneSurface {
             }
             layer.frame = projection.layerFrame
             layer.drawableSize = projection.drawableSize
-            presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points, pane: pane)
+            presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points,
+                                           settings: face.font.settings, styles: face.font.styles, pane: pane)
         } else {
             layer.frame = CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
             layer.drawableSize = CGSize(width: Int(g.widthPixels) * scale, height: Int(g.heightPixels) * scale)

@@ -1,5 +1,29 @@
 import Foundation
 
+struct PhysicalPaneSettings: Sendable {
+    var features = FontFeatureSetting()
+    var styles = PhysicalFont.Styles()
+
+    func measure(data: Data, points: CGFloat, scale: Int) throws -> PhysicalFont {
+        let face = try PhysicalFont(data: data, points: points, scale: scale,
+                                    settings: PaneFontFeatures(features), styles: styles)
+        // A bad alternate must fail before the host resizes the PTY or replaces its surface.
+        if styles.bold != nil { _ = try face.styled(.bold) }
+        if styles.italic != nil { _ = try face.styled(.italic) }
+        if styles.boldItalic != nil { _ = try face.styled(.boldItalic) }
+        return face
+    }
+}
+
+extension PhysicalPaneSettings {
+    /// The caller matches alternate faces and supplies the regular face at measurement.
+    init(configuration: ConfigurationFile, bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+        self.init(features: configuration.fontFeatures,
+                  styles: .init(variations: configuration.fontVariations,
+                                bold: bold, italic: italic, boldItalic: boldItalic))
+    }
+}
+
 struct PhysicalPaneLayout {
     let data: Data
     let points: CGFloat
@@ -8,12 +32,13 @@ struct PhysicalPaneLayout {
     let insets: NSEdgeInsets
     let geometry: PhysicalViewGeometry
 
-    init?(data: Data, points: CGFloat, scale: Int, size: CGSize, insets: NSEdgeInsets) throws {
+    init?(data: Data, points: CGFloat, scale: Int, size: CGSize, insets: NSEdgeInsets,
+          settings: PhysicalPaneSettings = .init()) throws {
         guard [size.width, size.height, insets.top, insets.left, insets.bottom, insets.right]
             .allSatisfy({ $0.isFinite && $0 >= 0 }) else {
             throw VTError.host("Invalid physical pane bounds")
         }
-        let face = try PhysicalFont(data: data, points: points, scale: scale)
+        let face = try settings.measure(data: data, points: points, scale: scale)
         let bounds = CGRect(origin: .zero, size: size)
         guard let fit = try PhysicalViewGeometry.fitting(bounds: bounds, insets: insets, font: face) else {
             return nil
@@ -93,7 +118,7 @@ struct PhysicalViewGeometry: Equatable, Sendable {
             var request = grid
             request.revision = pane.core.geometry.revision
             if request != pane.core.geometry {
-                try pane.resize(cols: grid.cols, rows: grid.rows, cellWidth: grid.cellWidth, cellHeight: grid.cellHeight)
+                try pane.fitDisplay(request)
             }
             grid = pane.core.geometry
             return true

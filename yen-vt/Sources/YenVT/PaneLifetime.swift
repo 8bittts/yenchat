@@ -83,7 +83,10 @@ final class PaneLifetime: @unchecked Sendable {
     private func advance() {
         dispatchPrecondition(condition: .onQueue(host))
         guard let status, ended, pane != nil else { return }
-        if !closing { beginClose() }
+        if !closing {
+            pane?.retainFinalScreen()
+            beginClose()
+        }
         guard returned else { return }
         pane = nil
         finish(result == status ? status : nil)

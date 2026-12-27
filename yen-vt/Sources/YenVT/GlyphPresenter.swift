@@ -57,20 +57,37 @@ final class GlyphPresenter: Sendable {
     }
 
     convenience init(device: any MTLDevice, physicalData: Data, points: CGFloat,
-                     features: FontFeatureSetting = .init(), pane: Pane? = nil) throws {
+                     features: FontFeatureSetting = .init(),
+                     styles: @escaping @Sendable () -> PhysicalFont.Styles = { .init() }, pane: Pane? = nil) throws {
         try self.init(device: device, raster: Self.physicalRaster(physicalData: physicalData, points: points,
-                                                                  features: features, pane: pane))
+                                                                  features: features, styles: styles, pane: pane))
+    }
+
+    convenience init(device: any MTLDevice, physicalData: Data, points: CGFloat, settings: PaneFontFeatures?,
+                     styles: PhysicalFont.Styles, pane: Pane) throws {
+        try self.init(device: device, raster: Self.physicalRaster(physicalData: physicalData, points: points,
+                                                                  initial: settings, styles: { styles }, pane: pane))
     }
 
     static func physicalRaster(physicalData: Data, points: CGFloat, features: FontFeatureSetting = .init(),
+                               styles: @escaping @Sendable () -> PhysicalFont.Styles = { .init() },
                                pane: Pane? = nil) throws -> @Sendable (Int, GlyphRaster?) throws -> GlyphRaster {
-        let initial = try PaneFontFeatures(features)
+        try physicalRaster(physicalData: physicalData, points: points, initial: PaneFontFeatures(features),
+                           styles: styles, pane: pane)
+    }
+
+    private static func physicalRaster(physicalData: Data, points: CGFloat, initial: PaneFontFeatures?,
+                                       styles: @escaping @Sendable () -> PhysicalFont.Styles,
+                                       pane: Pane?) -> @Sendable (Int, GlyphRaster?) throws -> GlyphRaster {
         return { scale, previous in
             let settings = pane?.currentFont.features ?? initial
-            if case .physical(let face) = previous, face.displayScale == scale, face.settings == settings {
+            let current = styles()
+            if case .physical(let face) = previous, face.displayScale == scale,
+               face.settings == settings, face.styles == current {
                 return .physical(face)
             }
-            return .physical(try PhysicalFont(data: physicalData, points: points, scale: scale, settings: settings))
+            return .physical(try PhysicalFont(data: physicalData, points: points, scale: scale,
+                                             settings: settings, styles: current))
         }
     }
 

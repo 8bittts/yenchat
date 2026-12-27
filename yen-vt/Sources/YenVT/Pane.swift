@@ -111,6 +111,7 @@ public final class Pane: @unchecked Sendable {
     private(set) var imagePixelCopies = 0
     private let imageLock = NSLock()
     let display = PaneDisplay()
+    private let finalScreen = Atomic<Bool>(false)
     private let ended = DispatchSemaphore(value: 0)
     private let exited = DispatchSemaphore(value: 0)
 
@@ -337,7 +338,16 @@ public final class Pane: @unchecked Sendable {
         }
     }
 
-    private func updateGeometry(_ change: (inout Geometry) -> Void) throws {
+    // Only a natural exit with drained output leaves a view to lay out after PTY teardown.
+    func retainFinalScreen() {
+        finalScreen.store(true, ordering: .releasing)
+    }
+
+    func fitDisplay(_ request: Geometry) throws {
+        try updateGeometry(resizePTY: !finalScreen.load(ordering: .acquiring)) { $0 = request }
+    }
+
+    private func updateGeometry(resizePTY: Bool = true, _ change: (inout Geometry) -> Void) throws {
         try core.perform { _ in
             let previous = core.geometry
             var g = previous
@@ -345,11 +355,11 @@ public final class Pane: @unchecked Sendable {
             try Self.validateWinsize(g)
             if g != previous { g.revision &+= 1 }
             // Reversing terminal reflow cannot restore lost cells or a render hold.
-            try process.resize(g, injectedError: switches.resizeError?(g))
+            if resizePTY { try process.resize(g, injectedError: switches.resizeError?(g)) }
             do {
                 try switches.resizeTerminal(core, g)
             } catch {
-                try process.resize(previous)
+                if resizePTY { try process.resize(previous) }
                 throw error
             }
             effects.geometry = g

@@ -89,6 +89,15 @@ The key includes the original UTF-8 bytes, font traits, any contextual glyph sub
 The [feature list](../yen-vt/Sources/YenVT/PaneFontFeatures.swift) keeps the last setting for each tag.
 The caller applies the list to the pane.
 Changing the list invalidates the previous atlas even if the grid size stays the same.
+The [physical pane settings](../yen-vt/Sources/YenVT/PhysicalViewGeometry.swift) take a snapshot of the parsed features and variations.
+The caller supplies the regular face and can supply matched bold, italic and bold italic faces.
+The layout validates supplied faces before changing the grid.
+Without a matching file, the renderer requests symbolic traits on the original face.
+Each style uses its own coordinates, independent of the regular face.
+Changing the style inputs invalidates the atlas.
+A live feature override takes precedence over the snapshot.
+Replacing the view applies new style settings.
+The Debug host still supplies the pinned regular face alone.
 The physical path draws single underlines and strikethroughs.
 [Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
 The sprite can extend into the padded canvas when a stroke is wider than the cell.
@@ -335,7 +344,10 @@ Variations and numeric actions use the [same floating-point syntax](../yen-vt/So
 It accepts ordinary NaNs and infinity, and rejects signaling NaNs and payloads.
 Compare hexadecimal coordinates with more than 16 significant digits against the pinned engine when updating Zig.
 Its rounding can differ from Swift’s by one representable value.
-The direct renderer does not yet use these coordinates.
+The physical renderer applies variations in file order before font features.
+It clamps each value to the bounds of its axis and maps NaN to the lower bound.
+An unsupported intermediate tag has no effect.
+An unsupported final tag restores the original face, matching the pinned CoreText path.
 The [Option key setting](../yen-vt/Sources/YenVT/OptionAsAltSetting.swift) accepts one decoded value at a time.
 An empty value resets the override and an invalid assignment preserves the previous value.
 The default maps both Option keys to Alt for US and US International layouts only.
@@ -432,7 +444,10 @@ On success the factory transfers one retained reference to the caller on the mai
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
 It uses the pinned 16-point face at both scales.
 The opt-in Debug app binds the probe and the same pane factory.
-The view detaches immediately on close.
+An explicit close detaches the view immediately.
+After a natural exit, the pane can refit the final screen once both the exit status and output end arrive.
+That fit resizes only the terminal and follows the library’s usual reflow and clipping rules.
+It never reopens the PTY or starts another shell.
 The [close callback](../yen-vt/Sources/YenVT/PaneLifetime.swift) waits for child exit, output end and the worker's matching close result.
 A late observer gets the same answer.
 Check the open descriptors separately because a callback can precede descriptor reclamation.
