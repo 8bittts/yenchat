@@ -201,13 +201,6 @@ private extension TerminalCore {
         }
     }
 
-    private func color(_ data: GhosttyTerminalData) throws -> GhosttyColorRgb? {
-        try perform { t in
-            var color = GhosttyColorRgb()
-            return try vtValue(ghostty_terminal_get(t, data, &color), "terminal_get(\(data.rawValue))") ? color : nil
-        }
-    }
-
     private func hex(_ color: GhosttyColorRgb, _ separator: String = "") -> String {
         [color.r, color.g, color.b].map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined(separator: separator)
     }

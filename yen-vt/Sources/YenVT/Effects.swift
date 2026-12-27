@@ -34,7 +34,13 @@ final class ReplyBytes: @unchecked Sendable {
 final class EffectContext: @unchecked Sendable {
     let sink: EventSink
     let writePTY: @Sendable ([UInt8]) -> Void
-    let clipboard: PaneClipboard
+    /// Nil sends each request to the host.
+    let clipboard: PaneClipboard?
+    var clipboardWritable = true
+    /// The reply that the library sends while a request is refused.
+    private var refusal: [UInt8]?
+    /// A write whose reply, if its protocol has one, comes after the callback.
+    private var waiting: (access: ClipboardRequest.Access, location: Int32)?
     let identity: Identity
     var colorScheme: ColorScheme
     var geometry: Geometry
@@ -44,7 +50,7 @@ final class EffectContext: @unchecked Sendable {
     var enquiryReply: ReplyBytes
     private(set) var effectsSeen: [String: Int] = [:]
 
-    init(sink: EventSink, writePTY: @escaping @Sendable ([UInt8]) -> Void, clipboard: PaneClipboard,
+    init(sink: EventSink, writePTY: @escaping @Sendable ([UInt8]) -> Void, clipboard: PaneClipboard?,
          identity: Identity, colorScheme: ColorScheme, geometry: Geometry, enquiry: String) {
         self.sink = sink
         self.writePTY = writePTY
@@ -56,7 +62,36 @@ final class EffectContext: @unchecked Sendable {
         enquiryReply = ReplyBytes(enquiry)
     }
 
+    func reply(_ bytes: [UInt8]) {
+        if refusal != nil {
+            refusal? += bytes
+        } else if waiting != nil, bytes.starts(with: "\u{1B}]5522;type=write:status=EPERM".utf8) {
+            settle(refusal: bytes)
+        } else {
+            settle()
+            writePTY(bytes)
+        }
+    }
+
+    /// Nothing more belongs to the waiting write.
+    func settle(refusal: [UInt8] = []) {
+        guard let (access, location) = waiting else { return }
+        waiting = nil
+        sink.send(.clipboard(ClipboardRequest(access: access, location: location, refusal: refusal)))
+    }
+
+    /// Refuse in the library's terms and hand the request to the host.
+    func ask(_ access: ClipboardRequest.Access, location: Int32, refuse: () -> Void) {
+        refusal = []
+        refuse()
+        waiting = (access, location)
+        let reply = refusal ?? []
+        refusal = nil
+        if !reply.isEmpty { settle(refusal: reply) }
+    }
+
     func saw(_ effect: String) {
+        if effect != "write_pty" { settle() }
         effectsSeen[effect, default: 0] += 1
     }
 }
@@ -71,7 +106,7 @@ private let onWritePty: GhosttyTerminalWritePtyFn = { _, ud, data, len in
     let c = context(ud)
     c.saw("write_pty")
     guard let data, len > 0 else { return }
-    c.writePTY(Array(UnsafeBufferPointer(start: data, count: len)))
+    c.reply(Array(UnsafeBufferPointer(start: data, count: len)))
 }
 
 private let onBell: GhosttyTerminalBellFn = { _, ud in
@@ -135,7 +170,7 @@ private let onDeviceAttributes: GhosttyTerminalDeviceAttributesFn = { _, ud, out
     guard let out else { return false }
     let id = c.identity
     var features = id.da1Features
-    if c.clipboard.allowsWrite { features.append(id.da1ClipboardFeature) }
+    if c.clipboard?.allowsWrite ?? c.clipboardWritable { features.append(id.da1ClipboardFeature) }
     out.pointee.primary.conformance_level = id.da1Conformance
     withUnsafeMutableBytes(of: &out.pointee.primary.features) { raw in
         let slots = raw.bindMemory(to: UInt16.self)
@@ -154,19 +189,53 @@ private func contents(_ list: UnsafePointer<GhosttyClipboardContent>?, _ count: 
     return (0..<count).map { ClipboardContent(mime: copyString(list[$0].mime), data: copyBytes(list[$0].data)) }
 }
 
+private func answer(_ request: UnsafePointer<GhosttyClipboardWrite>, _ done: Bool) {
+    var reply = GhosttyClipboardWriteReply()
+    reply.size = MemoryLayout<GhosttyClipboardWriteReply>.size
+    reply.result = done ? GHOSTTY_CLIPBOARD_WRITE_RESULT_SUCCESS : GHOSTTY_CLIPBOARD_WRITE_RESULT_DENIED
+    reply.remember = false
+    request.pointee.reply(request, &reply)
+}
+
 private let onClipboardWrite: GhosttyTerminalClipboardWriteFn = { _, ud, request in
     let c = context(ud)
     c.saw("clipboard_write")
     guard let request else { return }
     let items = contents(request.pointee.contents, request.pointee.contents_len)
-    let ok = c.clipboard.write(location: Int32(request.pointee.location.rawValue), contents: items,
-                               granted: request.pointee.granted)
-    var answer = GhosttyClipboardWriteReply()
-    answer.size = MemoryLayout<GhosttyClipboardWriteReply>.size
-    answer.result = ok ? GHOSTTY_CLIPBOARD_WRITE_RESULT_SUCCESS : GHOSTTY_CLIPBOARD_WRITE_RESULT_DENIED
-    answer.remember = false
-    request.pointee.reply(request, &answer)
-    if ok { c.sink.send(.clipboardWritten(location: Int32(request.pointee.location.rawValue), mimes: items.map(\.mime))) }
+    let location = Int32(request.pointee.location.rawValue)
+    guard let clipboard = c.clipboard else {
+        return c.ask(.write(items), location: location) { answer(request, false) }
+    }
+    let ok = clipboard.write(location: location, contents: items, granted: request.pointee.granted)
+    answer(request, ok)
+    if ok { c.sink.send(.clipboardWritten(location: location, mimes: items.map(\.mime))) }
+}
+
+/// Nil contents deny the read.
+private func answer(_ request: UnsafePointer<GhosttyClipboardRead>, _ contents: [ClipboardContent]?, types: [String] = []) {
+    var reply = GhosttyClipboardReadReply()
+    reply.size = MemoryLayout<GhosttyClipboardReadReply>.size
+    reply.result = contents == nil ? GHOSTTY_CLIPBOARD_READ_RESULT_DENIED : GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS
+    // The reply borrows these bytes only for the duration of the call.
+    var keep: [UnsafeMutableBufferPointer<UInt8>] = []
+    defer { keep.forEach { $0.deallocate() } }
+    func borrow(_ bytes: some Collection<UInt8>) -> GhosttyString {
+        let copy = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: max(bytes.count, 1))
+        _ = copy.initialize(from: bytes)
+        keep.append(copy)
+        return GhosttyString(ptr: UnsafePointer(copy.baseAddress), len: bytes.count)
+    }
+    let items = (contents ?? []).map { GhosttyClipboardContent(mime: borrow($0.mime.utf8), data: borrow($0.data)) }
+    let names = types.map { borrow($0.utf8) }
+    items.withUnsafeBufferPointer { items in
+        names.withUnsafeBufferPointer { names in
+            reply.contents = items.baseAddress
+            reply.contents_len = items.count
+            reply.available = names.baseAddress
+            reply.available_len = names.count
+            request.pointee.reply(request, &reply)
+        }
+    }
 }
 
 private let onClipboardRead: GhosttyTerminalClipboardReadFn = { _, ud, request in
@@ -176,37 +245,13 @@ private let onClipboardRead: GhosttyTerminalClipboardReadFn = { _, ud, request i
     let mimes: [String] = request.pointee.mimes.map { list in
         (0..<request.pointee.mimes_len).map { copyString(list[$0]) }
     } ?? []
-    let answer = c.clipboard.read(location: Int32(request.pointee.location.rawValue), mimes: mimes,
-                                  granted: request.pointee.granted)
-    var reply = GhosttyClipboardReadReply()
-    reply.size = MemoryLayout<GhosttyClipboardReadReply>.size
-    guard let answer else {
-        reply.result = GHOSTTY_CLIPBOARD_READ_RESULT_DENIED
-        request.pointee.reply(request, &reply)
-        return
+    let location = Int32(request.pointee.location.rawValue), list = request.pointee.list
+    guard let clipboard = c.clipboard else {
+        return c.ask(.read(mimes: mimes, list: list), location: location) { answer(request, nil) }
     }
-    // The reply borrows these bytes only for the duration of the call.
-    let mimeBytes = answer.map { ContiguousArray($0.mime.utf8) }
-    let dataBytes = answer.map { ContiguousArray($0.data) }
-    var items: [GhosttyClipboardContent] = []
-    var keep: [UnsafeBufferPointer<UInt8>] = []
-    func borrow(_ a: ContiguousArray<UInt8>) -> GhosttyString {
-        let copy = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: max(a.count, 1))
-        _ = copy.initialize(from: a)
-        keep.append(UnsafeBufferPointer(copy))
-        return GhosttyString(ptr: UnsafePointer(copy.baseAddress), len: a.count)
-    }
-    for i in answer.indices {
-        items.append(GhosttyClipboardContent(mime: borrow(mimeBytes[i]), data: borrow(dataBytes[i])))
-    }
-    items.withUnsafeBufferPointer { buf in
-        reply.result = GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS
-        reply.contents = buf.baseAddress
-        reply.contents_len = buf.count
-        request.pointee.reply(request, &reply)
-    }
-    keep.forEach { UnsafeMutableBufferPointer(mutating: $0).deallocate() }
-    c.sink.send(.clipboardRead(location: Int32(request.pointee.location.rawValue), mimes: mimes))
+    let found = clipboard.read(location: location, mimes: mimes, granted: request.pointee.granted)
+    answer(request, found, types: list ? clipboard.types(location: location) : [])
+    if found != nil { c.sink.send(.clipboardRead(location: location, mimes: mimes)) }
 }
 
 private let onDesktopNotification: GhosttyTerminalDesktopNotificationFn = { _, ud, n in

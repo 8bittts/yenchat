@@ -5,6 +5,7 @@ extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
         // A configured title hides every other one (src/Surface.zig handleMessage).
         let titled = settings.resolved(scheme).values.title != nil
+        if case .clipboard(let request) = event { return answer(request) }
         for event in reported(event, started: started) {
             if titled, case .title = event { continue }
             delegate?.paneSent(event)
@@ -39,11 +40,12 @@ extension HostPane {
         case .scrollbar(let total, let offset, let visible):
             return .scrollbar(total: total, offset: offset, visible: visible)
         case .pointerShape(let name): return .mouseShape(name)
+        case .colorChanged(let role, let color): return .colorChanged(role, color)
         case .childExited(let exit):
             let runtime = (ContinuousClock.now - started) / .milliseconds(1)
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
         case .bell, .title, .workingDirectory, .notification, .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
-             .clipboardWritten, .clipboardRead, .outputEnded: return nil
+             .clipboardWritten, .clipboardRead, .clipboard, .outputEnded: return nil
         }
     }
 

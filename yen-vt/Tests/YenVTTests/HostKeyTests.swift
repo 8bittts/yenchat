@@ -192,6 +192,7 @@ struct HostKeyTests {
             var actions: [HostAction] = []
             func paneSent(_ event: HostEvent) {}
             func paneAsks(_ question: HostQuestion) {}
+            func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) { ([], []) }
             func panePerform(_ action: HostAction) -> Bool {
                 actions.append(action)
                 return action == .newTab ? pane?.perform(action: "activate_key_table:nav") == true : true
