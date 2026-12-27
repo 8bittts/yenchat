@@ -53,7 +53,7 @@ struct PaneSurfaceTests {
 
     @Test func zeroSizedViewRecoversOnRestoringOneCell() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 1, rows: 1)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = PaneView(pane: pane)
         let size = view.frame.size
         try view.showSurface(device: #require(MTLCreateSystemDefaultDevice()), scale: 1) { _ in
@@ -69,7 +69,7 @@ struct PaneSurfaceTests {
 
     @Test func quietPaneCanRecoverAfterTwoMissedDrawables() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 8, rows: 3)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = PaneView(pane: pane)
         let device = try #require(MTLCreateSystemDefaultDevice())
         let sink = Readback()
@@ -146,7 +146,7 @@ extension PaneSurfaceTests {
     @Test func physicalSurfacePresentsOnceScaledPixelsAndDeferredOrigin() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane, scale: 1)
         view.onError = { Issue.record("Physical presentation failed: \($0)") }
         pane.writeOutput("Grid")
@@ -352,7 +352,7 @@ extension PaneSurfaceTests {
         var switches = PaneTestSwitches()
         switches.probe = probe
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60, switches: switches)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane, scale: 1)
         let old = Readback(), next = Readback()
         var layers = [CAMetalLayer]()
@@ -410,5 +410,96 @@ extension PaneSurfaceTests {
         #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } == [layers[2]])
         #expect(next.frames.withLock { !$0.isEmpty && $0.allSatisfy { $0.count == 120 * 84 * 4 } })
         #expect(old.frames.withLock { $0.count } == count)
+    }
+}
+
+extension PaneSurfaceTests {
+    @Test func retainedExitRedrawsFinalCellsAcrossPhysicalGridChanges() async throws {
+        let starts = Fixture.scratch.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: starts, withIntermediateDirectories: true)
+        let launch = Fixture.command(#"""
+            : > "$$" || exit 41
+            read -rt 20 line || exit 42
+            printf '\033[2J\033[H\033[?25l\033[38;2;0;255;0mDONE'
+            exit 23
+            """#, cwd: starts.path)
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        var latest: Readback?
+        let destination: PaneScreen.Destination = { layer in
+            let drawable = try MetalDrawable(device: device, layer: layer)
+            let sink = Readback()
+            latest = sink
+            return { { source, commands in try sink.encode(drawable, source, commands) } }
+        }
+        let view = try finishedPhysicalPane(launch) { _, view in
+            view.onError = { Issue.record($0) }
+            try view.showSurface(device: device, scale: 1, destination: destination)
+            try view.pane.type("")
+        }
+        let pane = view.pane
+        let pid = pane.childPID
+        try #require(pane.exitStatus?.code == 23)
+        func check(_ columns: Int, cell: Int, scale: Int) async throws {
+            let layers = view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } ?? []
+            let width = columns * cell
+            try #require(layers.count == 1 && layers[0].drawableSize == CGSize(width: width, height: 84 * scale))
+            let sink = try #require(latest)
+            let deadline = ContinuousClock.now + .seconds(5)
+            while (view.lastCursor?.x != 4 || sink.frames.withLock { $0.isEmpty }) && ContinuousClock.now < deadline {
+                view.displayTick()
+                await Task.yield()
+            }
+            try #require(view.lastCursor?.x == 4)
+            let pixels = try #require(sink.frames.withLock { $0.last })
+            try #require(pixels.count == width * 84 * scale * 4)
+            var ink = Set<Int>()
+            for i in stride(from: 0, to: pixels.count, by: 4) where Int(pixels[i + 1]) > Int(pixels[i]) + 60 {
+                ink.insert(i / 4 / width / (21 * scale) * columns + i / 4 % width / cell)
+            }
+            #expect(ink == Set(0..<4))
+            let frame = try pane.capture()
+            #expect(frame.text.first == "DONE" && frame.geometryRevision == pane.geometry.revision)
+            #expect(view.projection?.grid == pane.geometry && view.projection?.scale == scale)
+            #expect(pane.geometry.cols == columns && pane.geometry.rows == 4)
+        }
+        try await check(16, cell: 10, scale: 1)
+        view.isHidden = true
+        #expect(view.layer?.sublayers?.contains { $0 is CAMetalLayer } != true)
+        view.setFrameSize(CGSize(width: 190, height: 84))
+        do { try view.showSurface(device: device, scale: 2, destination: destination) } catch { Issue.record(error) }
+        view.isHidden = false
+        try await check(20, cell: 19, scale: 2)
+        let revision = pane.geometry.revision
+        view.setFrameSize(CGSize(width: 209, height: 84))
+        try await check(22, cell: 19, scale: 2)
+        #expect(pane.geometry.revision != revision)
+        #expect(pane.childPID == pid && pane.exitStatus?.code == 23)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: starts.path) == [String(pid)])
+    }
+
+    @Test func explicitPaneCloseStillRejectsPhysicalRefitting() throws {
+        let view = try finishedPhysicalPane(Fixture.command("read -rt 20 line")) { session, _ in
+            session.requestClose()
+        }
+        let before = view.projection
+        #expect(throws: VTError.host("Cannot resize a closed PTY")) { try view.fitPhysical(scale: 2) }
+        #expect(view.projection == before && view.pane.geometry == before?.grid)
+    }
+
+    private func finishedPhysicalPane(_ launch: LaunchSpec, end: (PaneLifetime, PaneView) throws -> Void) throws -> PaneView {
+        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let layout = try #require(try PhysicalPaneLayout(data: data, points: 16, scale: 1,
+            size: CGSize(width: 160, height: 84), insets: .init()))
+        let closed = DispatchSemaphore(value: 0)
+        let (session, pane) = try PaneLifetime.open(.init(launch: launch, identity: Fixture.identity),
+            initialFit: layout.geometry, host: DispatchQueue(label: "test.physical.exit")) { status in
+                if status != nil { closed.signal() }
+            }
+        defer { session.requestClose() }
+        let view = PaneView(pane: pane, initial: layout)
+        try end(session, view)
+        try #require(closed.wait(timeout: .now() + 10) == .success)
+        return view
     }
 }

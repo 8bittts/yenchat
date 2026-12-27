@@ -23,7 +23,7 @@ struct PhysicalPaneViewTests {
     @Test func detachedResizeReplacesDeferredLayoutAfterHold() throws {
         for scale in [1, 2] {
             let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
-            defer { pane.close() }
+            defer { pane.close(grace: 0) }
             let view = try physicalTestView(pane, scale: 1)
             let before = try #require(view.projection)
             pane.writeOutput("\u{1b}[?2026hhold")
@@ -51,7 +51,7 @@ struct PhysicalPaneViewTests {
         let smaller = CGSize(width: size.width.nextDown, height: size.height)
         #expect(try PhysicalPaneLayout(data: data, points: 16, scale: 1, size: smaller, insets: insets) == nil)
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try PaneView(pane: pane, physicalData: data, points: 16, scale: 1,
                                 size: CGSize(width: 104, height: 70), insets: insets)
         #expect(view.resizePhysical(columns: 1, rows: 1))
@@ -89,7 +89,7 @@ struct PhysicalPaneViewTests {
         var switches = PaneTestSwitches()
         switches.resizeError = { $0.cols == 40 ? EIO : nil }
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), switches: switches)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane)
         let before = try #require(view.projection)
         let frame = view.frame
@@ -101,7 +101,7 @@ struct PhysicalPaneViewTests {
 
     @Test func scaleAndSubcellBounds() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane)
         let g = pane.geometry
         #expect(g.cols == 10 && g.rows == 3)
@@ -117,7 +117,7 @@ struct PhysicalPaneViewTests {
 
     @Test func selectionUsesFractionalCells() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane)
         pane.writeOutput("abcde")
         view.mouseDown(with: try event(view, .leftMouseDown, x: 2.5, y: 4))
@@ -143,7 +143,7 @@ struct PhysicalPaneViewTests {
 
     @Test func completedCursorFollowsCommittedScaleOnly() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane, scale: 1)
         let single = try #require(view.projection)
         #expect(single.grid == pane.geometry)
@@ -177,7 +177,7 @@ struct PhysicalPaneViewTests {
         var switches = PaneTestSwitches()
         switches.resizeError = { $0.cellWidth == 19 ? EIO : nil }
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), switches: switches)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane, scale: 1)
         let before = try #require(view.projection)
         #expect(throws: VTError.host("TIOCSWINSZ failed: errno \(EIO)")) { try view.fitPhysical(scale: 2) }
@@ -188,7 +188,7 @@ struct PhysicalPaneViewTests {
 
     @Test func liveCompletionRetriesDeferredOriginWithoutGridChange() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane)
         let old = try #require(view.projection)
         pane.writeOutput("\u{1b}[?2026hword")
@@ -207,7 +207,7 @@ struct PhysicalPaneViewTests {
 
     @Test func heldScaleChangeSurvivesFailedDrawAndRejectsEarlierRevision() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane, scale: 1)
         let original = try #require(view.projection)
         pane.writeOutput("abc")
@@ -232,7 +232,7 @@ struct PhysicalPaneViewTests {
 extension PhysicalPaneViewTests {
     @Test func invalidInsetsCannotCreatePermanentlyUnfittedView() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
-        defer { pane.close() }
+        defer { pane.close(grace: 0) }
         let before = pane.geometry
         let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
         let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
