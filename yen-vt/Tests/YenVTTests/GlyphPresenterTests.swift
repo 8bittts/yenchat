@@ -37,7 +37,7 @@ struct GlyphPresenterTests {
         }
     }
 
-    private func pixels(_ frame: FrameModel, _ scale: Int, _ presenter: GlyphPresenter) throws -> [UInt8] {
+    func pixels(_ frame: FrameModel, _ scale: Int, _ presenter: GlyphPresenter) throws -> [UInt8] {
         let done = DispatchSemaphore(value: 0)
         let error = Mutex<Error?>(nil)
         var copy: (any MTLTexture)?

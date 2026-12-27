@@ -40,10 +40,27 @@ public enum KeyMap {
         0x5C: GHOSTTY_KEY_NUMPAD_9, 0x41: GHOSTTY_KEY_NUMPAD_DECIMAL, 0x4B: GHOSTTY_KEY_NUMPAD_DIVIDE,
         0x43: GHOSTTY_KEY_NUMPAD_MULTIPLY, 0x4E: GHOSTTY_KEY_NUMPAD_SUBTRACT, 0x45: GHOSTTY_KEY_NUMPAD_ADD,
         0x4C: GHOSTTY_KEY_NUMPAD_ENTER, 0x51: GHOSTTY_KEY_NUMPAD_EQUAL,
+        0x5F: GHOSTTY_KEY_NUMPAD_COMMA,
     ]
 
     public static func key(forKeyCode code: UInt16) -> GhosttyKey {
         table[code] ?? GHOSTTY_KEY_UNIDENTIFIED
+    }
+
+    static func isModifier(_ key: GhosttyKey) -> Bool {
+        switch key {
+        case GHOSTTY_KEY_SHIFT_LEFT, GHOSTTY_KEY_SHIFT_RIGHT,
+             GHOSTTY_KEY_CONTROL_LEFT, GHOSTTY_KEY_CONTROL_RIGHT,
+             GHOSTTY_KEY_ALT_LEFT, GHOSTTY_KEY_ALT_RIGHT,
+             GHOSTTY_KEY_META_LEFT, GHOSTTY_KEY_META_RIGHT: true
+        default: false
+        }
+    }
+
+    /// The modifiers that made a key's text. macOS does not say, so the reference takes all but
+    /// Control and Command (NSEvent+Extension.swift, yenKeyEvent).
+    static func consumed(_ mods: UInt16) -> UInt16 {
+        mods & ~UInt16(GHOSTTY_MODS_CTRL | GHOSTTY_MODS_SUPER)
     }
 
     /// AppKit modifier flags to GHOSTTY_MODS_* bits, with the right-side bits
@@ -86,10 +103,8 @@ public enum KeyMap {
             }
         }
         let action: KeyInput.Action = event.type == .keyUp ? .release : (event.isARepeat ? .repeatPress : .press)
-        let translated = printable(text)
-        let consumesShift = action == .release ? !base.isEmpty : !translated.isEmpty
         return KeyInput(key: key(forKeyCode: event.keyCode), action: action, mods: mods,
-                        consumedMods: consumesShift ? mods & UInt16(GHOSTTY_MODS_SHIFT) : 0,
-                        text: translated, unshifted: base.unicodeScalars.first?.value ?? 0)
+                        consumedMods: consumed(mods), text: printable(text),
+                        unshifted: base.unicodeScalars.first?.value ?? 0)
     }
 }

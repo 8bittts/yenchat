@@ -3,7 +3,7 @@ import Testing
 @testable import YenVT
 
 /// Compares the reader with the engine's recorded answers. `tests/755-vt-config-values.test.ts` proves that the
-/// record is still what the pinned engine says. `scripts/rebuild/135-vt-config-answers.ts` adds larger records.
+/// record is still what the pinned engine says. `scripts/rebuild/139-vt-config-answers.ts` adds larger records.
 struct ConfigurationValuesTests {
     struct Record: Decodable {
         struct Case: Decodable {

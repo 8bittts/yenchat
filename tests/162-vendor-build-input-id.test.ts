@@ -67,10 +67,10 @@ function runVendor(env: Record<string, string>, force = false) {
 		// As scripts/48-vendor-zmx.sh runs it.
 		"set -euo pipefail",
 		`source ${JSON.stringify(helper)}`,
-		'vendor_resolve_tag_commit() { echo "0123456789abcdef0123456789abcdef01234567"; }',
+		'vendor_resolve_tag_commit() { [ -z "${OFFLINE:-}" ] || return 1; echo "0123456789abcdef0123456789abcdef01234567"; }',
 		'vendor_release_published_date() { echo "2026-01-01"; }',
 		// Serve the fixture tarball for the source download; nothing else may reach the network.
-		`curl() { local out=""; while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; shift; fi; shift; done; [ -n "$out" ] || return 22; cp ${JSON.stringify(join(root, "demo.tar.gz"))} "$out"; }`,
+		`curl() { [ -z "\${OFFLINE:-}" ] || return 6; local out=""; while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; shift; fi; shift; done; [ -n "$out" ] || return 22; cp ${JSON.stringify(join(root, "demo.tar.gz"))} "$out"; }`,
 		// BUILD_ARCHS lets a test hand back a fat binary, as an upstream build
 		// system that defaults to universal output would.
 		"build_demo() {",
@@ -210,6 +210,43 @@ describe("vendor_source_build build-input identity", () => {
 		expect(built.status, built.out).toBe(0);
 		expect(archs(demoBinary())).toBe("arm64");
 		expect(baseline().architecture).toBe("arm64");
+	});
+});
+
+describe("the kept source archive of vendor_source_build", () => {
+	const cache = () => join(root, "source-cache");
+	const kept = () =>
+		join(cache(), "demo-0123456789abcdef0123456789abcdef01234567.tar.gz");
+	const build = (env: Record<string, string> = {}) =>
+		runVendor({ VENDOR_SOURCE_CACHE: cache(), ...env }, true);
+
+	test("serves a later build of the same version without the network", () => {
+		resetDemo();
+		rmSync(cache(), { recursive: true, force: true });
+		expect(build().status).toBe(0);
+		const pins = readFileSync(join(root, "yen-terminal/.demo-baseline"));
+		expect(sha256(kept())).toBe(baseline().source_tarball_sha256 ?? "");
+
+		const offline = build({ OFFLINE: "1" });
+		expect(offline.status, offline.out).toBe(0);
+		expect(offline.out).toContain("Using the kept source archive");
+		expect(readFileSync(join(root, "yen-terminal/.demo-baseline"))).toEqual(
+			pins,
+		);
+
+		rmSync(cache(), { recursive: true });
+		expect(build({ OFFLINE: "1" }).status).toBe(1);
+	});
+
+	test("is not used when its digest is not the pinned one", () => {
+		resetDemo();
+		expect(build().status).toBe(0);
+		writeFileSync(kept(), "another archive");
+		expect(build({ OFFLINE: "1" }).status).toBe(1);
+		const fetched = build();
+		expect(fetched.status, fetched.out).toBe(0);
+		expect(fetched.out).toContain("Downloading source...");
+		expect(sha256(kept())).toBe(baseline().source_tarball_sha256 ?? "");
 	});
 });
 
@@ -374,7 +411,7 @@ describe("48-vendor-zmx.sh build step", () => {
 		return body as string;
 	};
 
-	test("a caller's ZIG_LOCAL_CACHE_DIR does not reach zig build; the global cache does", () => {
+	test("neither Zig cache of a caller reaches zig build", () => {
 		const dir = mkdtempSync(join(root, "zmx-env-"));
 		const bin = join(dir, "bin");
 		mkdirSync(bin);
@@ -384,6 +421,7 @@ describe("48-vendor-zmx.sh build step", () => {
 			[
 				"#!/bin/sh",
 				`env > ${JSON.stringify(join(dir, "zig-env.txt"))}`,
+				`printf '%s\\n' "$@" > ${JSON.stringify(join(dir, "zig-args.txt"))}`,
 				'while [ $# -gt 0 ]; do [ "$1" = "--prefix" ] && prefix="$2"; shift; done',
 				'mkdir -p "$prefix/bin" && printf x > "$prefix/bin/zmx" && chmod 755 "$prefix/bin/zmx"',
 				"",
@@ -417,8 +455,13 @@ describe("48-vendor-zmx.sh build step", () => {
 			[],
 		);
 		expect(seen).toContain(
-			`ZIG_GLOBAL_CACHE_DIR=${join(dir, "caller-global-cache")}`,
+			`ZIG_GLOBAL_CACHE_DIR=${join(dir, "src/.zig-global-cache")}`,
 		);
+		// ReleaseSafe ends a session cleanly where the library has undefined
+		// behavior, and --system makes Zig fetch nothing.
+		const args = readFileSync(join(dir, "zig-args.txt"), "utf8");
+		expect(args).toContain("-Doptimize=ReleaseSafe\n");
+		expect(args).toContain(`--system\n${join(dir, "src/yen-packages")}\n`);
 	});
 
 	/** The status of one string gate over a file, under the recipe's own shell options. */
@@ -442,7 +485,13 @@ describe("48-vendor-zmx.sh build step", () => {
 	test("the string gates refuse a temporary, home or build-root folder path and the engine's upstream name", () => {
 		// What a correct build holds: the cache path relative to the build root,
 		// and the system's own /private/tmp.
-		const clean = [".zig-cache/o/0123abcd/hwy/base.h", "/private/tmp", "yen"];
+		// The released engine names itself in its default version reply.
+		const clean = [
+			".zig-cache/o/0123abcd/hwy/base.h",
+			"/private/tmp",
+			"yen",
+			"libghostty",
+		];
 		expect(gate("zmx_build_path_free", stringsFile(clean))).toBe(0);
 		expect(gate("zmx_build_name_free", stringsFile(clean))).toBe(0);
 		for (const leaked of [
@@ -455,9 +504,22 @@ describe("48-vendor-zmx.sh build step", () => {
 				gate("zmx_build_path_free", stringsFile([...clean, leaked])),
 				leaked,
 			).toBe(1);
-		expect(
-			gate("zmx_build_name_free", stringsFile([...clean, "libGhostty.a"])),
-		).toBe(1);
+		for (const name of ["libGhostty.a", "libghostty-vt", "_ghostty_simd"])
+			expect(
+				gate("zmx_build_name_free", stringsFile([...clean, name])),
+				name,
+			).toBe(1);
+	});
+
+	test("the engine gate accepts the released engine and refuses YEN's prepared one", () => {
+		const release = ["zmx", "libghostty", "/private/tmp"];
+		expect(gate("zmx_build_is_release", stringsFile(release))).toBe(0);
+		for (const other of [
+			["zmx", "libyen", "/private/tmp"],
+			[...release, "libyen"],
+			["zmx", "/private/tmp"],
+		])
+			expect(gate("zmx_build_is_release", stringsFile(other))).toBe(1);
 	});
 
 	test("the string gates judge a large binary, and not one they cannot read", () => {
@@ -480,7 +542,11 @@ describe("48-vendor-zmx.sh build step", () => {
 
 	test("the build stops when a string gate finds a leak in the new binary", () => {
 		const build = fn("build_zmx");
-		for (const gate of ["zmx_build_name_free", "zmx_build_path_free"])
+		for (const gate of [
+			"zmx_build_is_release",
+			"zmx_build_name_free",
+			"zmx_build_path_free",
+		])
 			expect(build).toMatch(
 				new RegExp(`^\\s*${gate} "\\$arm64" \\|\\| \\{ .*return 1; \\}$`, "m"),
 			);

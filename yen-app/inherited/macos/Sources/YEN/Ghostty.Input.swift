@@ -206,37 +206,6 @@ extension YEN.Input {
             // Set unshifted codepoint
             self.unshiftedCodepoint = cValue.unshifted_codepoint
         }
-
-        /// Executes a closure with a temporary C representation of this KeyEvent.
-        ///
-        /// This method safely converts the Swift KeyEntity to a C `yen_input_key_s` struct
-        /// and passes it to the provided closure. The C struct is only valid within the closure's
-        /// execution scope. The text field's C string pointer is managed automatically and will
-        /// be invalid after the closure returns.
-        ///
-        /// - Parameter execute: A closure that receives the C struct and returns a value
-        /// - Returns: The value returned by the closure
-        @discardableResult
-        func withCValue<T>(execute: (yen_input_key_s) -> T) -> T {
-            var keyEvent = yen_input_key_s()
-            keyEvent.action = action.cAction
-            keyEvent.keycode = UInt32(key.keyCode ?? 0)
-            keyEvent.composing = composing
-            keyEvent.mods = mods.cMods
-            keyEvent.consumed_mods = consumedMods.cMods
-            keyEvent.unshifted_codepoint = unshiftedCodepoint
-
-            // Handle text with proper memory management
-            if let text = text {
-                return text.withCString { textPtr in
-                    keyEvent.text = textPtr
-                    return execute(keyEvent)
-                }
-            } else {
-                keyEvent.text = nil
-                return execute(keyEvent)
-            }
-        }
     }
 }
 

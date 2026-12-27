@@ -5,7 +5,7 @@ import { ENGINE_DIR } from "../scripts/lib/third-party-components";
 import {
 	ANSWERS_FILE,
 	fixedAnswers,
-} from "../scripts/rebuild/135-vt-config-answers";
+} from "../scripts/rebuild/139-vt-config-answers";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 import { CRASHES } from "../scripts/rebuild/lib/vt-config-cases";
 import {

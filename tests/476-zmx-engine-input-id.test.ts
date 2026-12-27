@@ -4,128 +4,128 @@ import { createHash } from "node:crypto";
 import {
 	appendFileSync,
 	cpSync,
-	readdirSync,
+	mkdtempSync,
 	readFileSync,
 	rmSync,
-	statSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	DRIVER,
-	engineTree,
-	MIRROR,
-	PREP,
-	put,
-	REPO,
-} from "./fixtures/engine-prep-tree";
+import { put, REPO } from "./fixtures/engine-prep-tree";
 
 // Each case starts shells or tools, which are slow on a busy Mac.
 setDefaultTimeout(60_000);
 
-// The bundled zmx is built from the prepared engine, so its id must change
-// with every tracked file that can change that engine, and with nothing else.
+// The bundled zmx is built from the signed library release that the app pins,
+// so its id must change with that pin, with the script that verifies it and
+// with the recipe, and with nothing else.
 
 const RECIPE = "scripts/48-vendor-zmx.sh";
+const INTAKE = "scripts/lib/vt-release.py";
+const PIN = "yen-vt/vt-inputs.json";
 const roots: string[] = [];
 afterAll(() => {
 	for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
+type Pin = {
+	version: string;
+	publicKey: string;
+	signed: Record<string, { sha256: string; signature: string }>;
+	source: Record<string, string>;
+	macos: { library: string; headers: string };
+};
+const readPin = (): Pin => JSON.parse(readFileSync(join(REPO, PIN), "utf8"));
+
+/** A tree with only what the recipe reads; it has no engine mirror. */
 function tree(): string {
-	const root = engineTree();
+	const root = mkdtempSync(join(tmpdir(), "yen-476-"));
 	roots.push(root);
-	for (const rel of ["scripts/lib", RECIPE, "yen-terminal/.ghostty-baseline"])
+	for (const rel of ["scripts/lib", RECIPE, PIN])
 		cpSync(join(REPO, rel), join(root, rel), { recursive: true });
-	put(root, join(MIRROR, "src/lib_vt.zig"), "// vt\n");
 	return root;
 }
 
-function id(root: string): string {
+function print(root: string) {
 	const r = spawnSync("/bin/bash", [join(root, RECIPE), "--print-input-id"], {
 		encoding: "utf8",
 	});
-	expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
-	const out = r.stdout.trim();
-	expect(out).toMatch(/^engine-[0-9a-f]{12}-[0-9a-f]{16}$/);
-	return out;
+	return { status: r.status, out: r.stdout.trim(), error: r.stderr };
 }
-
-const digest = (data: string | Uint8Array) =>
-	createHash("sha256").update(data).digest("hex");
-
-/** The id of exactly these files: the engine pin, then each path and its digest. */
-function idOf(files: string[]): string {
-	const pin = readFileSync(
-		join(REPO, "yen-terminal/.ghostty-baseline"),
-		"utf8",
-	);
-	const value = (key: string) =>
-		pin.match(new RegExp(`^${key}=(.+)$`, "m"))?.[1] ?? "";
-	const commit = value("upstream_commit");
-	const lines = files.map(
-		(rel) => `${rel}\0${digest(readFileSync(join(REPO, rel)))}\n`,
-	);
-	const sum = digest(
-		`${commit}\n${value("source_archive_sha256")}\n${lines.join("")}`,
-	);
-	return `engine-${commit.slice(0, 12)}-${sum.slice(0, 16)}`;
+function id(root: string): string {
+	const r = print(root);
+	expect(r.status, `${r.out}${r.error}`).toBe(0);
+	expect(r.out).toMatch(/^vt-\d+\.\d+\.\d+-[0-9a-f]{16}$/);
+	return r.out;
 }
-
-const filesUnder = (dir: string) =>
-	(readdirSync(join(REPO, dir), { recursive: true }) as string[])
-		.map((rel) => join(dir, rel))
-		.filter((rel) => statSync(join(REPO, rel)).isFile())
-		.filter((rel) => !/__pycache__|\.DS_Store$/.test(rel));
+const withPin = (root: string, change: (pin: Pin) => void) => {
+	const pin = readPin();
+	change(pin);
+	put(root, PIN, JSON.stringify(pin));
+	return id(root);
+};
 
 describe("the zmx engine input id", () => {
-	test("covers the driver, its folder, the Zig overlays and the recipe", () => {
-		const expected = [
-			...filesUnder(PREP),
-			...filesUnder("yen-terminal/overlays/src"),
-			"yen-terminal/overlays/build.zig",
-			DRIVER,
-			RECIPE,
-		].sort();
-		expect(expected.length).toBeGreaterThan(100);
-		expect(id(REPO)).toBe(idOf(expected));
-		expect(id(REPO)).not.toBe(idOf(expected.slice(1)));
+	test("covers the pinned release, its verification and the recipe", () => {
+		const pin = readPin();
+		const digest = (data: string | Uint8Array) =>
+			createHash("sha256").update(data).digest("hex");
+		const parts = [
+			pin.publicKey,
+			pin.signed.SHA256SUMS?.sha256,
+			pin.source[`libghostty-vt-${pin.version}.tar.gz`],
+			pin.source[`libghostty-vt-${pin.version}-deps.tar.gz`],
+			digest(readFileSync(join(REPO, INTAKE))),
+			digest(readFileSync(join(REPO, RECIPE))),
+		];
+		expect(id(REPO)).toBe(
+			`vt-${pin.version}-${digest(parts.join("\n")).slice(0, 16)}`,
+		);
 	});
 
 	test("changes with each kind of input", () => {
 		const root = tree();
 		const seen = new Set([id(root)]);
-		for (const rel of [
-			DRIVER,
-			join(PREP, "patch-plan.json"),
-			join(PREP, "patch-plan.py"),
-			join(PREP, "brand-urls.sed"),
-			join(PREP, "patches/yen-bin-dir.new"),
-			"yen-terminal/overlays/build.zig",
-			"yen-terminal/overlays/src/build/LibtoolStep.zig",
-			RECIPE,
-		]) {
+		for (const rel of [RECIPE, INTAKE]) {
 			appendFileSync(join(root, rel), "\n");
 			seen.add(id(root));
 		}
-		expect(seen.size).toBe(9);
+		const { version } = readPin();
+		for (const change of [
+			(pin: Pin) => {
+				pin.publicKey = "other";
+			},
+			(pin: Pin) => {
+				pin.signed.SHA256SUMS = { sha256: "0".repeat(64), signature: "" };
+			},
+			(pin: Pin) => {
+				pin.source[`libghostty-vt-${version}.tar.gz`] = "0".repeat(64);
+			},
+			(pin: Pin) => {
+				pin.source[`libghostty-vt-${version}-deps.tar.gz`] = "0".repeat(64);
+			},
+		])
+			seen.add(withPin(root, change));
+		expect(seen.size).toBe(7);
 	});
 
-	test("ignores the mirror, the macOS overlays and Python's cache", () => {
+	test("ignores the engine mirror, its preparation and the app's own library build", () => {
 		const root = tree();
 		const before = id(root);
-		put(root, join(MIRROR, "src/extra.zig"), "// extra\n");
-		put(root, "yen-terminal/overlays/macos/Sources/New.swift", "// new\n");
-		put(root, join(PREP, "__pycache__/patch-plan.pyc"), "x");
-		expect(id(root)).toBe(before);
+		put(root, "yen-terminal/ghostty/src/lib_vt.zig", "// mirror\n");
+		put(root, "yen-terminal/prepare-engine.sh", "# driver\n");
+		put(root, "scripts/lib/engine-prep/patches/new.new", "// patch\n");
+		expect(
+			withPin(root, (pin) => {
+				pin.macos.library = "0".repeat(64);
+			}),
+		).toBe(before);
 	});
 
-	test("fails when the preparation folder is gone", () => {
+	test("fails when the pin lacks a source archive", () => {
 		const root = tree();
-		rmSync(join(root, PREP), { recursive: true });
-		const r = spawnSync("/bin/bash", [join(root, RECIPE), "--print-input-id"], {
-			encoding: "utf8",
-		});
-		expect(r.status).not.toBe(0);
-		expect(`${r.stdout}${r.stderr}`).toContain("engine input missing");
+		const pin = readPin();
+		pin.source = {};
+		put(root, PIN, JSON.stringify(pin));
+		expect(print(root)).toMatchObject({ status: 1, out: "" });
 	});
 });
