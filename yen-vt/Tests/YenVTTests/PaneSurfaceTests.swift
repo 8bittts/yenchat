@@ -489,8 +489,7 @@ extension PaneSurfaceTests {
     }
 
     private func finishedPhysicalPane(_ launch: LaunchSpec, end: (PaneLifetime, PaneView) throws -> Void) throws -> PaneView {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         let layout = try #require(try PhysicalPaneLayout(data: data, points: 16, scale: 1,
             size: CGSize(width: 160, height: 84), insets: .init()))
         let closed = DispatchSemaphore(value: 0)

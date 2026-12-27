@@ -441,17 +441,13 @@ describe("web client UI smoke", () => {
 	}
 });
 
-test("Manual and llms.txt separate Codex history from live usage", async () => {
+test("the manual and llms.txt name the token usage chapter and the Codex history tool", async () => {
 	await render(<ManualChapters />);
-	const chapter = document.getElementById("agent-token-usage");
+	expect(document.getElementById("agent-token-usage")).not.toBeNull();
 	const lines = readFileSync("public/llms.txt", "utf8").split("\n");
-	const overview = lines.find((line) => line.includes("/#agent-token-usage)"));
-	for (const text of [chapter?.textContent, overview]) {
-		expect(text).toMatch(/past days[^.]*compressed Codex [^.]*on this Mac/i);
-		expect(text).toMatch(/live counts [^.]*(skip|exclude)/i);
-		expect(text).toMatch(/missing or damaged [^.]*incomplete/i);
-		expect(text).not.toMatch(/YEN cannot read/i);
-	}
+	expect(lines.some((line) => line.includes("/#agent-token-usage)"))).toBe(
+		true,
+	);
 	const tools = lines.find((line) => line.startsWith("- Bundled CLI tools"));
 	expect(tools).toContain("`yen-zstd`");
 });

@@ -157,7 +157,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
 - [ ] CF-8: keep one token list and remove the paths that only tests use.
 - [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
-  The new reader does not. Report it upstream, and decide on a `1.313.x` fix.
+  The new reader does not, so 2.000 fixes it. The operator decided: no `1.313.x` fix and no upstream report.
 
 **Processes**
 
@@ -185,50 +185,38 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Moving a pane between connected displays and unplugging a display are separate checks.
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Verify the [last write](16-rebuild.md#terminal-backend) during redraw with 48 placements of one 512 × 512 RGB image in a running pane.
-    Print 65,536 bytes followed by `DONE` and exit with the parser queue full.
+  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add these cases to `ExitTailTests`.
+    With a stalled parser, require all 131,073 and all 131,076 bytes after it resumes, then repeat with one byte of credit returned first.
+    Cancel while both buffers are full.
+    Read for the first time after the child exits.
+    Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
-    Check a live child that closes its last terminal descriptor before exiting.
-    Check a reader that cannot run until after the child exits.
+  - [ ] Check a live child that closes its last terminal descriptor before exiting.
     Preserve all 66,304 bytes when the child closes its terminal while still alive.
-    With a stalled parser, require all 131,076 bytes after it resumes.
-    Repeat with 131,073 bytes and return one byte of credit first.
     Keep live read-ahead off while it can move the loss to the second boundary.
     Keep the 64 KiB parser cap and use only the existing read buffer.
-    Compare ordering, writer stalls, CPU, memory and cleanup on a quiet host.
-    Check cancellation with partial and full buffers.
-  - [ ] Measure the cost of copying and dispatching small PTY reads under load.
-    If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
-  - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
-    Check that startup uses the engine and opens no extra shell.
-    Open a direct pane beside a live local engine pane and confirm each receives only its own input.
-    Check that a pending launch waits for attachment and a whole cell before opening one shell.
+  - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.
+    Compare the bar cursor in columns zero and one, with and without left padding.
+    Compare the grid edge and the padding beside it over a faint underline and a wide character.
+  - [ ] Offscreen, state: narrow and widen a live pane on the primary and the alternate screen, and compare the text with the library's own reflow.
+    Retry one surface while another pane waits for a shell reply, then check the first cursor.
+    Hold Command, change the display scale and require one release.
+  - [ ] Offscreen, in the app's native suites: a pending launch waits for attachment and a whole cell, then opens one shell.
     Close or quit during that wait, then confirm Undo cannot start the canceled shell.
-    Check that resize and remount keep the existing child after the sessions setting changes.
-    Confirm that a closed view cannot reclaim focus.
-    Check that a held Command key releases once after changing display scale.
-    Verify the shell sees the fitted grid on its first read without an intermediate default size.
-    Check that focus follows the selected pane across clicks, sheets and window changes.
-    Verify that held keys, releases and input method text reach only the intended pane.
-    Move the insertion point inside marked text after a display change.
-    Check the candidate window with combining marks and a wide character at the right edge.
     Check quit and restart while Undo still holds a running direct pane.
-    Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
-  - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.
-    Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
-    Collapse and restore a split during synchronized output, then check both explicit release and timeout.
-    Check recovery after a failed display scale change, a failed layer replacement and a failed capture on release.
-    Verify the first cursor after a surface retry while another pane waits for a shell reply.
-    Hide a pane after natural exit, then restore it at both scales and verify the final text and cursor.
-    Compare narrowing and widening with a live pane on the primary and alternate screens.
-    Check that stale layers ignore clicks and that input method rectangles return on recovery.
-    Compare the bar cursor in columns zero and one with and without left padding at both display scales.
-    Check the grid edge and adjacent padding over a faint underline and a wide character.
-    Check the [row redraw rules](16-rebuild.md#terminal-backend) after skipped frames, scrolling, cursor movement, selection, resize and display changes.
+    Check that a remount keeps the existing child after the sessions setting changes.
+  - [ ] On a quiet host, measure ordering, writer stalls, CPU, memory and cleanup of the last write, and the cost of copying and dispatching small PTY reads under load.
+    If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
+  - [ ] On the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
+    1. Startup uses the engine and opens no extra shell.
+    2. A direct pane beside a live engine pane shows its first frame.
+       Each pane receives only its own input across clicks, sheets and window changes, and a closed view does not take focus back.
+    3. The real display link starts after idle, stops after a clean tick, and starts again on return from a hidden tab, at both display scales.
+    4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
+    5. A collapsed split returns with its last frame during synchronized output.
   - [ ] Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
     Use a fresh trial ID for each paired target and observer.
     Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
-    Verify invalid frame status, reversed timestamps and late calibration each stop the measurement.
     Keep the original untagged records separate from the new comparison.
   - [ ] Compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
 
@@ -475,6 +463,7 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `operator` Merge into `main` and deploy with the release.
   Verify the serving commit and the live pages.
   Run `YEN_VERIFY_PUBLISHED_ROWS=1 bun run test:prod` and require the receipt for `EPV-signing-notarization` and `EPV-download-route`.
+  Add a live check to `tests/10-production.prod.ts` that `/docs/config` and `/docs/install/release-notes/<version>` redirect; released apps open them, and they answer 404 until the site of `2.000` is live.
 
 #### After publication
 
