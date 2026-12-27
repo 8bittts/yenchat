@@ -719,7 +719,7 @@ extension ConfigurationRootsTests {
             try write("title=theme", to: home + "/themes/Sea")
             let theme = try launched(["--theme=Sea", "-e", "ls"], in: home).traversal
                 .resolvingTheme(.light, paths: .init(user: home + "/themes", bundled: nil, home: nil))
-            #expect(theme.file.command == [Array("ls".utf8)] && theme.path != nil)
+            #expect(theme.file.loadedFiles.last?.command == [Array("ls".utf8)] && theme.path != nil)
         }
     }
 

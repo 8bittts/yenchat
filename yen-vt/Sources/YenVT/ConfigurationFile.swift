@@ -33,13 +33,13 @@ public struct ConfigurationFile: Sendable {
         let folder: [UInt8]?
         /// The number of tokens up to the end of this input.
         let tokenEnd: Int
+        /// The words after `-e`, which the engine applies when the command line ends.
+        var command: [[UInt8]]?
     }
 
     /// Every assignment in source order, including the ones that are not UTF-8.
     private(set) var tokens: [ConfigurationScanner.Token] = []
     private(set) var loadedFiles: [LoadedFile] = []
-    /// The words after `-e` on the command line.
-    private(set) var command: [[UInt8]]?
     public private(set) var diagnostics: [Diagnostic] = []
     public private(set) var colors = ConfigurationColors()
     public private(set) var fonts = ConfigurationFonts()
@@ -98,8 +98,7 @@ public struct ConfigurationFile: Sendable {
             observe(token)
             accept(token)
         }
-        command = arguments.command
-        loadedFiles.append(.init(folder: folder, tokenEnd: tokens.count))
+        loadedFiles.append(.init(folder: folder, tokenEnd: tokens.count, command: arguments.command))
     }
 
     mutating func replay(_ overrides: ConfigurationFile) {
@@ -109,7 +108,10 @@ public struct ConfigurationFile: Sendable {
         // The same tokens give the same diagnostics, and only the first read knows about an oversized line.
         diagnostics = known + overrides.diagnostics
         loadedFiles += overrides.loadedFiles.map { .init(folder: $0.folder, tokenEnd: start + $0.tokenEnd) }
-        command = overrides.command
+        // The engine replays every file before the command (`loadRecursiveFiles`).
+        if let command = overrides.loadedFiles.lazy.compactMap(\.command).first {
+            loadedFiles.append(.init(folder: nil, tokenEnd: tokens.count, command: command))
+        }
     }
 
     private mutating func accept(_ token: ConfigurationScanner.Token) {

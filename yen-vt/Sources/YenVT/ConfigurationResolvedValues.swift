@@ -6,6 +6,8 @@ extension ConfigurationValues {
         case tokens(ArraySlice<ConfigurationScanner.Token>)
         /// The engine resolves relative paths now, from the folder of the file that ended.
         case end(folder: [UInt8])
+        /// The words after `-e` and what they imply.
+        case command([[UInt8]])
     }
 
     /// The theme ends without resolving a path. An empty root file is refused, and an empty include adds no path.
@@ -15,7 +17,7 @@ extension ConfigurationValues {
         return file.loadedFiles.flatMap { input -> [Step] in
             defer { start = input.tokenEnd }
             let read = Step.tokens(tokens[start..<input.tokenEnd])
-            return [read] + (input.folder.map { [.end(folder: $0)] } ?? [])
+            return [read] + (input.command.map { [.command($0)] } ?? []) + (input.folder.map { [.end(folder: $0)] } ?? [])
         }
     }
 
@@ -50,9 +52,9 @@ extension ConfigurationValues {
             case .tokens(let tokens): tokens.forEach { reader.apply($0) }
             case .end(let folder):
                 reader.resolvePaths(from: .init(folder: folder, home: host.home, open: open))
+            case .command(let words): reader.values.run(words)
             }
         }
-        if let command = file.command { reader.values.run(command) }
         reader.values.finalize(themesDiffer: themesDiffer, host: host)
         return .init(values: reader.values, diagnostics: reader.diagnostics, origins: reader.origins)
     }
