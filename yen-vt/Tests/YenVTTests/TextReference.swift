@@ -34,6 +34,8 @@ struct TextReference {
             case "no-bold,no-italic": result.synthetic = [.boldItalic]
             default: break
             }
+            result.fallbacks = TextReference.fallbacks
+            result.families = Array(values("font-family"))
             result.breaksAtCursor = values("font-shaping-break").last != "no-cursor"
             return result
         }
@@ -57,6 +59,22 @@ struct TextReference {
 
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("Reference")
+
+    /// The three fonts that the engine embeds, from the mirror's packages.
+    static let fallbacks = FallbackFonts { name in
+        var root = folder
+        while root.path != "/" {
+            root.deleteLastPathComponent()
+            let packages = root.appending(path: "yen-terminal/ghostty/zig-pkg")
+            for package in (try? FileManager.default.contentsOfDirectory(at: packages, includingPropertiesForKeys: nil)) ?? [] {
+                for place in ["", "fonts/variable/"] {
+                    if let data = try? Data(contentsOf: package.appending(path: place + name)) { return data }
+                }
+            }
+        }
+        Issue.record("\(name) is not in the engine's packages")
+        return nil
+    }
 
     /// The font under a name that no Mac has, as in `136-text-reference.ts`, so an installed family cannot answer.
     static func font(_ name: String) throws -> Data {

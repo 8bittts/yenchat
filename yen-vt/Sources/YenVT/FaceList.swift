@@ -42,10 +42,15 @@ final class FaceList {
     init(_ grid: PhysicalFont) throws {
         self.grid = grid
         entries = try [.regular, .bold, .italic, .boldItalic].map { [Entry(try grid.styled($0), fallback: false)] }
-        if let emoji = FontQuery(family: "Apple Color Emoji").fonts().first {
-            let sized = CTFontCreateCopyWithAttributes(emoji, CTFontGetSize(grid.font), nil, nil)
-            entries[0].append(Entry(TextFace(font: styled(sized)), fallback: true))
+        for style in 0..<4 {
+            let bold = style & 1 != 0, italic = style & 2 != 0
+            for family in grid.styles.families {
+                add(FontQuery(family: family, bold: bold, italic: italic).fonts().first.map(sized), to: style, fallback: false)
+            }
+            add(grid.styles.fallbacks.text(bold: bold, italic: italic).map(grid.matching), to: style)
         }
+        add(grid.styles.fallbacks.symbols().map(sized))
+        add(FontQuery(family: "Apple Color Emoji").fonts().first.map(sized))
     }
 
     func face(_ style: Int, _ position: Int) -> TextFace { entries[style][position].face }
@@ -65,7 +70,14 @@ final class FaceList {
     }
 
     /// The user's font features also apply to a face that the user did not name.
-    private func styled(_ font: CTFont) -> CTFont { grid.settings?.applying(to: font) ?? font }
+    private func add(_ font: CTFont?, to style: Int = 0, fallback: Bool = true) {
+        guard let font else { return }
+        entries[style].append(Entry(TextFace(font: grid.settings?.applying(to: font) ?? font), fallback: fallback))
+    }
+
+    private func sized(_ font: CTFont) -> CTFont {
+        CTFontCreateCopyWithAttributes(font, CTFontGetSize(grid.font), nil, nil)
+    }
 
     private static func isSprite(_ scalar: UInt32) -> Bool { (0x2500...0x257F).contains(scalar) }
 
@@ -101,8 +113,7 @@ final class FaceList {
         guard let font = fonts.first(where: {
             CTFontGetSymbolicTraits($0).contains(.traitColorGlyphs) == (wanted == .emoji) && $0.glyph(scalar) != nil
         }) else { return nil }
-        let sized = CTFontCreateCopyWithAttributes(font, CTFontGetSize(grid.font), nil, nil)
-        entries[0].append(Entry(TextFace(font: styled(sized)), fallback: true))
+        add(grid.matching(font))
         return .face(style: 0, position: entries[0].count - 1)
     }
 }

@@ -8,11 +8,15 @@ struct PhysicalFont: Equatable {
         var bold, italic, boldItalic: Data?
         /// The styles that may be drawn from another face when the family lacks them.
         var synthetic: Set<FontVariationSetting.Face> = [.bold, .italic, .boldItalic]
+        /// The families after the first one, in the user's order.
+        var families = [String]()
+        var fallbacks = FallbackFonts.bundled
         /// Whether the cursor ends a run, so that a ligature under it opens.
         var breaksAtCursor = true
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             guard lhs.synthetic == rhs.synthetic, lhs.breaksAtCursor == rhs.breaksAtCursor,
+                  lhs.families == rhs.families, lhs.fallbacks === rhs.fallbacks,
                   lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
             // A parsed NaN must compare equal to itself when deciding whether to keep an atlas.
             return FontVariationSetting.Face.allCases.allSatisfy { role in
@@ -24,6 +28,7 @@ struct PhysicalFont: Equatable {
     }
 
     let points: CGFloat
+    let metrics: FaceMetrics
     let displayScale: Int
     let settings: PaneFontFeatures?
     let styles: Styles
@@ -51,13 +56,12 @@ struct PhysicalFont: Equatable {
         self.points = points
         self.settings = settings
         self.styles = styles
-        // face.zig computes the raster size with single-precision points and 72 dpi per scale on macOS.
-        let size = CGFloat(Float(points) * Float(72 * scale) / 72)
+        let size = Self.pixels(Float(points), scale: scale)
         guard size > 0 else { throw VTError.host("Font size underflow") }
         unvaried = try Self.load(data, size: size)
         let varied = Self.applying(styles.variations[role], to: unvaried)
         let face = settings?.applying(to: varied) ?? varied
-        let metrics = FaceMetrics(face)
+        metrics = FaceMetrics(face)
         // The engine's font/Metrics.zig calc centers the face in the rounded cell.
         let h = max(1, metrics.lineHeight.rounded()), natural = metrics.lineGap / 2 - metrics.descent
         let bottom = max(0, (natural - (h - metrics.lineHeight) / 2).rounded())
@@ -83,6 +87,15 @@ struct PhysicalFont: Equatable {
         underline = top..<(top + line.count)
         let middle = rows(metrics.strikePosition, metrics.strikeThickness)
         strike = middle.top..<min(limit, middle.top + middle.count)
+    }
+
+    /// The engine's font/face.zig keeps points in single precision. A Mac has 72 dots per inch for each scale.
+    private static func pixels(_ points: Float, scale: Int) -> CGFloat { CGFloat(points * Float(72 * scale) / 72) }
+
+    /// `font` at the size that makes its characters as large as this face's.
+    func matching(_ font: CTFont) -> CTFont {
+        let factor = Float(metrics.factor(for: FaceMetrics(font)))
+        return CTFontCreateCopyWithAttributes(font, Self.pixels(Float(points) * factor, scale: displayScale), nil, nil)
     }
 
     /// The order is completeStyles in the engine's font/Collection.zig.
@@ -122,14 +135,14 @@ struct PhysicalFont: Equatable {
         return found
     }
 
-    private static func load(_ data: Data, size: CGFloat) throws -> CTFont {
+    static func load(_ data: Data, size: CGFloat) throws -> CTFont {
         guard let provider = CGDataProvider(data: data as CFData), let graphics = CGFont(provider) else {
             throw VTError.host("Invalid font data")
         }
         return CTFontCreateWithGraphicsFont(graphics, size, nil, nil)
     }
 
-    private static func applying(_ coordinates: [FontVariationSetting.Coordinate], to base: CTFont) -> CTFont {
+    static func applying(_ coordinates: [FontVariationSetting.Coordinate], to base: CTFont) -> CTFont {
         guard !coordinates.isEmpty, let axes = CTFontCopyVariationAxes(base) as? [[String: Any]],
               !axes.isEmpty else { return base }
         var descriptor = CTFontCopyFontDescriptor(base)

@@ -7,6 +7,7 @@ struct FontQuery {
     var family: String?
     var scalar: UInt32 = 0
     var points: CGFloat = 0
+    var bold = false, italic = false
 
     /// The fonts for one character, best first. CoreText knows the user's language, so it picks the Han faces.
     static func fonts(covering scalar: UInt32, points: CGFloat, near primary: CTFont) -> [CTFont] {
@@ -41,20 +42,26 @@ struct FontQuery {
     }
 
     private func score(_ font: CTFont, _ match: CTFontDescriptor) -> Int {
-        let traits = CTFontGetSymbolicTraits(font)
+        let stated = CTFontDescriptorCopyAttribute(match, kCTFontTraitsAttribute) as? [String: Any]
+        let traits = CTFontSymbolicTraits(rawValue: stated?[kCTFontSymbolicTrait as String] as? UInt32 ?? 0)
         func bit(_ tag: UInt32, _ byte: Int, _ mask: UInt8) -> Bool {
             guard let table = CTFontCopyTable(font, tag, []) as Data?, table.count > byte else { return false }
             return table[byte] & mask != 0
         }
         // The style bits of `head` and `OS/2` also count, because some fonts set only those.
-        let bold = traits.contains(.traitBold) || bit(0x68656164, 45, 1) || bit(0x4F532F32, 63, 0x20)
-        let italic = traits.contains(.traitItalic) || bit(0x68656164, 45, 2) || bit(0x4F532F32, 63, 1)
+        let isBold = traits.contains(.traitBold) || bit(0x68656164, 45, 1) || bit(0x4F532F32, 63, 0x20)
+        let isItalic = traits.contains(.traitItalic) || bit(0x68656164, 45, 2) || bit(0x4F532F32, 63, 1)
         let name = (CTFontDescriptorCopyAttribute(match, kCTFontStyleNameAttribute) as? String ?? "").lowercased()
-        let words = ["regular", "upright"]
+        let words = switch (bold, italic) {
+        case (true, true): ["bold italic", "bold", "italic", "oblique"]
+        case (true, false): ["bold", "upright"]
+        case (false, true): ["italic", "regular", "oblique"]
+        case (false, false): ["regular", "upright"]
+        }
         let extra = words.reduce(name.utf8.count) { name.contains($1) ? max(0, $0 - $1.utf8.count) : $0 }
         var result = min(CTFontGetGlyphCount(font), 0xFFFF)
         result |= max(0, 255 - extra) << 16
-        for (at, flag) in [!bold, !italic, name == words[0], traits.contains(.traitMonoSpace),
+        for (at, flag) in [isBold == bold, isItalic == italic, name == words[0], traits.contains(.traitMonoSpace),
                            scalar > 0 && font.glyph(scalar) != nil].enumerated() where flag {
             result |= 1 << (24 + at)
         }
