@@ -91,6 +91,8 @@ export function coexist(
 	);
 	const swift = (...args: string[]) =>
 		execFileSync("/usr/bin/swiftc", [...arch, ...args], options);
+	const modules = join(root, "modules");
+	mkdirSync(modules);
 	const pane = join(src, "YenVT");
 	const files = readdirSync(pane)
 		.filter((name) => name.endsWith(".swift"))
@@ -101,17 +103,16 @@ export function coexist(
 		"6",
 		"-parse-as-library",
 		"-emit-library",
+		"-emit-module",
+		"-emit-module-path",
+		join(modules, "YenVT.swiftmodule"),
 		"-module-name",
 		"YenVT",
 		"-I",
 		headers,
 		"-I",
 		join(vt, "Headers"),
-		"-I",
-		debug,
 		...files,
-		join(debug, "DebugPane.swift"),
-		join(debug, "Probe.swift"),
 		"pty.o",
 		join(vt, "libghostty-vt.a"),
 		...vtExportFlags(),
@@ -122,13 +123,16 @@ export function coexist(
 		"-o",
 		library,
 	);
-	const link = { debug, library, digest: sha256(readFileSync(library)) };
-	const symbols = (flag: string) =>
-		execFileSync("/usr/bin/nm", [flag, library], {
+	// The module exposes no C type, but Swift still loads the C modules it was built with.
+	const includes = [modules, headers, join(vt, "Headers")];
+	const link = { includes, library, digest: sha256(readFileSync(library)) };
+	verifyVTExports(
+		execFileSync("/usr/bin/nm", ["-gjU", library], {
 			...options,
 			encoding: "utf8",
-		});
-	verifyVTExports(symbols("-gjU"), symbols("-gmU"));
+			maxBuffer: 32 * 1024 * 1024,
+		}),
+	);
 	const frameworks = [
 		"AppKit",
 		"Metal",
@@ -142,10 +146,7 @@ export function coexist(
 	swift(
 		"-swift-version",
 		"5",
-		"-I",
-		debug,
-		"-I",
-		join(engine, "Headers"),
+		...[...includes, join(engine, "Headers")].flatMap((path) => ["-I", path]),
 		join(debug, "Host.swift"),
 		join(engine, "libyen-internal.a"),
 		library,
@@ -154,7 +155,7 @@ export function coexist(
 		"-o",
 		probe,
 	);
-	verifyDebugHost(probe, link, "coexist");
+	verifyDebugHost(probe, link);
 	const run = (args: string[]) => {
 		verifyInput(library, link.digest);
 		return execFileSync(probe, args, {
