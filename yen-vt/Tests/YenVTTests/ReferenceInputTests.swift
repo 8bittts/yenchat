@@ -148,6 +148,17 @@ struct ReferenceInputTests {
         try check(pane, "")
     }
 
+    @Test func surrogateHalvesCommittedApartFormOneCharacter() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close(grace: 0) }
+        let view = PaneView(pane: pane)
+        let units = Array("😀".utf16)
+        for unit in units {
+            view.insertText(NSString(characters: [unit], length: 1), replacementRange: anywhere)
+        }
+        try check(pane, "😀")
+    }
+
     @Test func tabThatCommitsTextSendsTheText() throws {
         let pane = try readyHexPane("")
         defer { pane.close(grace: 0) }
