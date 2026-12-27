@@ -50,6 +50,7 @@ extension YEN {
                 if !ok { YEN.logger.error("A pane closed without its child's status") }
             }
             self.view = view
+            view.initialSize = host.configuredSize
             host.delegate = self
             host.view.autoresizingMask = .minYMargin
             view.addSubview(host.view)

@@ -277,14 +277,14 @@ struct DirectSurfaceTests {
     }
 
     /// src/Surface.zig recomputeInitialSize: at the start, and again when the cell size changes.
-    @Test func theWindowSizeComesFromTheConfiguration() throws {
+    @Test func theWindowSizeComesFromTheConfiguration() async throws {
         defer { try? load("") }
         let grid = "window-width = 61\nwindow-height = 17\n"
         try load(grid + "font-size = 13\n")
         let pane = try Pane("/bin/sleep 60")
         let first = try #require(pane.view.initialSize)
         pane.view.sizeDidChange(first)
-        #expect(pane.view.surfaceSize?.columns == 61 && pane.view.surfaceSize?.rows == 17)
+        #expect(await pane.until { pane.view.surfaceSize?.columns == 61 && pane.view.surfaceSize?.rows == 17 })
         try load(grid + "font-size = 26\n")
         let second = try #require(pane.view.initialSize)
         #expect(second.width > first.width && second.height > first.height)
