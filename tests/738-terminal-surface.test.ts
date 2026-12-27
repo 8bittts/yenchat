@@ -39,7 +39,8 @@ enum YEN {
     }
     enum Input {
         struct Mods {}
-        struct KeyEvent {}
+        struct RawKey {}
+        struct BindingFlags {}
         struct MouseButtonEvent {}
         struct MousePosEvent {}
         struct MouseScrollEvent {}
@@ -69,7 +70,8 @@ enum YEN {
         func sendText(_ text: String) {}
         func pasteText(_ text: String) {}
         func keyTranslationMods(_ mods: Input.Mods) -> Input.Mods { mods }
-        func sendKeyEvent(_ event: Input.KeyEvent) {}
+        func send(_ key: Input.RawKey) -> Bool { false }
+        func binding(for key: Input.RawKey) -> Input.BindingFlags? { nil }
         func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool { false }
         func sendMousePos(_ event: Input.MousePosEvent) {}
         func sendMouseScroll(_ event: Input.MouseScrollEvent) {}

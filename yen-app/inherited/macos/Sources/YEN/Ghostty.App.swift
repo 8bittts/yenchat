@@ -630,7 +630,7 @@ extension YEN {
             }
         }
 
-        private static func openURL(
+        static func openURL(
             _ v: yen_action_open_url_s
         ) -> Bool {
             let action = YEN.Action.OpenURL(c: v)
@@ -1219,7 +1219,7 @@ extension YEN {
                 }
         }
 
-        private static func gotoWindow(
+        static func gotoWindow(
             _ app: yen_app_t,
             target: yen_target_s,
             direction: yen_action_goto_window_e

@@ -21,7 +21,8 @@ func engineNames(_ source: String) -> [String] {
     return tree.tokens(viewMode: .sourceAccurate).compactMap { token in
         guard case .identifier(let name) = token.tokenKind else { return nil }
         let value = name.trimmingCharacters(in: CharacterSet(charactersIn: "\u0060"))
-        return value == "YENKit" || value == "YenVTDebug" || value.hasPrefix("yen_") ? value : nil
+        return ["YENKit", "YenVT", "GhosttyVt", "YenVTPTY"].contains(value)
+            || value.hasPrefix("yen_") || value.hasPrefix("ghostty_") ? value : nil
     }
 }
 
@@ -46,15 +47,26 @@ test("the engine boundary catches imports, native types and indirect calls but i
 				`// import YENKit
 let message = "yen_init"
 #if DEBUG
-import YenVTDebug
+import YenVT
+import GhosttyVt
+import YenVTPTY
 #endif
 import YENKit
 let callback = yen_app_key
-let surface: yen_surface_t? = nil`,
+let surface: yen_surface_t? = nil
+let terminal: ghostty_terminal_t? = nil`,
 			])
 			.trim()
 			.split("\n"),
-	).toEqual(["YenVTDebug", "YENKit", "yen_app_key", "yen_surface_t"]);
+	).toEqual([
+		"YenVT",
+		"GhosttyVt",
+		"YenVTPTY",
+		"YENKit",
+		"yen_app_key",
+		"yen_surface_t",
+		"ghostty_terminal_t",
+	]);
 });
 
 test("product Swift files use the Swift engine interface", () => {
@@ -70,7 +82,7 @@ test("product Swift files use the Swift engine interface", () => {
 	}
 });
 
-test("surface views do not expose the native handle type", () => {
+test("surface views work on either engine without its native types", () => {
 	const root = "yen-app/inherited/macos/Sources/YEN/Surface View";
 	const files = readdirSync(root, { recursive: true, encoding: "utf8" })
 		.filter((file) => file.endsWith(".swift"))
@@ -78,5 +90,7 @@ test("surface views do not expose the native handle type", () => {
 	expect(files.length).toBeGreaterThan(0);
 	const results = scan.run(files).trim().split("\n");
 	expect(results.pop()).toBe(`parsed ${files.length}`);
-	expect(results.filter((line) => line.endsWith(" yen_surface_t"))).toEqual([]);
+	expect(
+		results.filter((line) => / (yen_surface_t|YenVT|ghostty_\w+)$/.test(line)),
+	).toEqual([]);
 });
