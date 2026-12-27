@@ -357,8 +357,8 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"owner": "b-surface",
-		"need": "Decide what the inspector of a direct pane is: DirectEvents refuses it."
+		"owner": "b-zmx",
+		"need": "Build the inspector of a direct pane: DirectEvents refuses it."
 	},
 	"show_gtk_inspector": {
 		"answer": "not on macOS",
@@ -528,7 +528,7 @@
 	"crash": {
 		"answer": "open",
 		"by": [],
-		"owner": "lead",
-		"need": "Keep or drop: the engine ends the app on purpose, and the pane refuses."
+		"owner": "a-process",
+		"need": "End the app on the named thread, as the engine does; the pane refuses."
 	}
 }

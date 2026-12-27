@@ -85,14 +85,14 @@ export const OPEN_KEYS: Open[] = [
 		names: ["clipboard-codepoint-map", "vt-kam-allowed"],
 	},
 	{
-		owner: "a-text",
-		need: "Find the font by its name or style.",
+		owner: "a-config",
+		need: "Pass the found faces from the file to the pane.",
 		names: [...faces("font-family"), ...faces("font-style")],
 		partly: true,
 	},
 	{
-		owner: "a-text",
-		need: "No pane code does this yet.",
+		owner: "a-config",
+		need: "Pass the value from the file to the font of the pane, which can draw it.",
 		names: [
 			...["font-synthetic-style", "font-codepoint-map", "font-thicken"],
 			...["font-thicken-strength", "font-shaping-break"],
@@ -113,6 +113,12 @@ export const OPEN_KEYS: Open[] = [
 			...["background-opacity", "window-padding-color", "window-colorspace"],
 			...["window-vsync", "search-foreground", "search-background"],
 			...["search-selected-foreground", "search-selected-background"],
+		],
+	},
+	{
+		owner: "b-drafts",
+		need: "Merge b-effects-c020, then paint with the typed value.",
+		names: [
 			...["background-image", "background-image-opacity"],
 			...["background-image-position", "background-image-fit"],
 			...["background-image-repeat", "custom-shader"],
@@ -135,8 +141,13 @@ export const OPEN_KEYS: Open[] = [
 	},
 	{
 		owner: "a-process",
-		need: "The library has no option for it: do it in YEN, or record a gap.",
-		names: ["osc-color-report-format", "scrollback-compression"],
+		need: "Write the color of each reply in the configured form, in YEN.",
+		names: ["osc-color-report-format"],
+	},
+	{
+		owner: "a-process",
+		need: "Check what the library does by itself; bring proof if nothing can apply the value.",
+		names: ["scrollback-compression"],
 	},
 	{
 		owner: "b-surface",
@@ -167,14 +178,14 @@ export const OPEN_ACTIONS: Open[] = [
 		partly: true,
 	},
 	{
-		owner: "b-surface",
-		need: "Decide what the inspector of a direct pane is: DirectEvents refuses it.",
+		owner: "b-zmx",
+		need: "Build the inspector of a direct pane: DirectEvents refuses it.",
 		names: ["inspector"],
 		partly: true,
 	},
 	{
-		owner: "lead",
-		need: "Keep or drop: the engine ends the app on purpose, and the pane refuses.",
+		owner: "a-process",
+		need: "End the app on the named thread, as the engine does; the pane refuses.",
 		names: ["crash"],
 	},
 ];
