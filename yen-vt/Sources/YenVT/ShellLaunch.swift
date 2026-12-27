@@ -13,18 +13,7 @@ extension LaunchSpec {
         let arguments: [String]
         switch command {
         case .shell(let value):
-            let shell = value ?? "sh"
-            guard shell.contains(where: { !$0.isWhitespace }) else {
-                throw VTError.host("A shell command must contain text")
-            }
-            if loginName == nil {
-                program = "/bin/sh"
-                arguments = ["-c", shell]
-            } else {
-                // Bash exec -l supplies the login argv[0] without a parent shell.
-                program = "/bin/bash"
-                arguments = ["--noprofile", "--norc", "-c", "exec -l " + shell]
-            }
+            (program, arguments) = Self.shellInvocation(try Self.shellText(value), login: loginName != nil)
         case .direct(let executable, let argv):
             program = executable
             arguments = argv
@@ -32,6 +21,19 @@ extension LaunchSpec {
         let spec = Self(executable: program, arguments: arguments, environment: environment,
                         workingDirectory: workingDirectory)
         return try spec.wrappingLocalLogin(loginName: loginName, hushLogin: hushLogin)
+    }
+
+    static func shellText(_ value: String?) throws -> String {
+        let shell = value ?? "sh"
+        guard shell.contains(where: { !$0.isWhitespace }) else {
+            throw VTError.host("A shell command must contain text")
+        }
+        return shell
+    }
+
+    static func shellInvocation(_ text: String, login: Bool) -> (String, [String]) {
+        // Bash exec -l supplies the login argv[0] without a parent shell.
+        login ? ("/bin/bash", ["--noprofile", "--norc", "-c", "exec -l " + text]) : ("/bin/sh", ["-c", text])
     }
 
     /// Wrap the existing command so explicit environment settings survive login.

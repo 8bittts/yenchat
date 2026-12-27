@@ -272,7 +272,7 @@ struct SessionPreparationTests {
 
     private func launchShell(_ input: LaunchSpec, _ paths: Paths, login: String?,
                              hush: Bool = false) throws -> Prepared {
-        (try input.wrappingLocalLogin(loginName: login, hushLogin: hush), nil)
+        try input.preparingShellSession(resources: paths.resources, loginName: login, hushLogin: hush)
     }
 
     private func checkShell(_ paths: Paths, text: String?, recorded: Bool, login: String?, hush: Bool) throws {

@@ -494,6 +494,10 @@ A new name alone must use the bundled helper.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
 Prepare the inner command once, before adding a login or session wrapper.
 For a resolved direct command, call [preparingDirectSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) before wrapping the result in login.
+For a shell command, prepare the shell form of local launch without login, then pass it to `preparingShellSession` with the account and hushlogin choice.
+The outer interpreter sees one quoted helper path and one quoted Bash command.
+Inside the session, Bash uses `exec -l` to start the requested program as a login shell.
+Without a usable session, the shell keeps its ordinary login behavior.
 Supply only session settings vetted by the host and the same bundle inventory used for the child.
 A valid name has 1 to 64 ASCII letters, digits or hyphens.
 Prefer the recorded executable to the current bundled one, and pass each argument literally.
