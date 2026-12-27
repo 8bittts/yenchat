@@ -16,12 +16,27 @@ struct PhysicalPaneSettings: Sendable {
 }
 
 extension PhysicalPaneSettings {
-    /// The caller matches alternate faces and supplies the regular face at measurement.
-    init(configuration: ConfigurationFile, bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+    /// The caller matches the faces and supplies the regular face at measurement.
+    init(configuration: ConfigurationFile, values: ConfigurationValues = .init(),
+         bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+        let made = values.fontSyntheticStyle
+        let synthetic: [(FontVariationSetting.Face, Bool)] = [
+            (.bold, made.contains(.bold)), (.italic, made.contains(.italic)), (.boldItalic, made.contains(.boldItalic))]
         let disabled = FontVariationSetting.Face.allCases.filter { configuration.fonts[$0].style == .disabled }
-        self.init(features: configuration.fontFeatures,
-                  styles: .init(variations: configuration.fontVariations, bold: bold,
-                                italic: italic, boldItalic: boldItalic, disabled: Set(disabled)))
+        let adjustments: [GridMetrics.Part: MetricModifier?] = [
+            .cellWidth: values.adjustCellWidth, .cellHeight: values.adjustCellHeight, .baseline: values.adjustFontBaseline,
+            .underlinePosition: values.adjustUnderlinePosition, .underlineThickness: values.adjustUnderlineThickness,
+            .strikePosition: values.adjustStrikethroughPosition, .strikeThickness: values.adjustStrikethroughThickness,
+            .overlinePosition: values.adjustOverlinePosition, .overlineThickness: values.adjustOverlineThickness,
+            .cursorThickness: values.adjustCursorThickness, .cursorHeight: values.adjustCursorHeight,
+            .boxThickness: values.adjustBoxThickness, .iconHeight: values.adjustIconHeight]
+        self.init(features: configuration.fontFeatures, styles: .init(
+            variations: configuration.fontVariations, bold: bold, italic: italic, boldItalic: boldItalic,
+            synthetic: Set(synthetic.filter(\.1).map(\.0)), disabled: Set(disabled),
+            adjustments: adjustments.compactMapValues { $0 },
+            thicken: values.fontThicken ? values.fontThickenStrength : nil,
+            codepoints: values.fontCodepointMap.items.map { .init(characters: $0.range, family: $0.family.string) },
+            breaksAtCursor: values.fontShapingBreak.contains(.cursor)))
     }
 }
 

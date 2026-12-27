@@ -19,52 +19,22 @@ struct TextReference {
         let scale: Int
         let config, texts: [String]
 
-        private func values(_ key: String) -> [String] {
-            config.compactMap { $0.hasPrefix("--\(key)=") ? String($0.dropFirst(key.count + 3)) : nil }
-        }
-
-        var features: FontFeatureSetting {
-            values("font-feature").reduce(into: .init()) { $0.assign($1) }
-        }
-
-        var styles: PhysicalFont.Styles {
-            var result = PhysicalFont.Styles()
-            switch values("font-synthetic-style").last {
-            case "false": result.synthetic = []
-            case "no-bold,no-italic": result.synthetic = [.boldItalic]
-            default: break
+        /// The pane's settings from the same lines that the engine read. The font of the group is the first family.
+        func settings() throws -> PhysicalPaneSettings {
+            let file = ConfigurationFile(config.map { $0.dropFirst(2) + "\n" }.joined(), source: name)
+            try #require(file.diagnostics.isEmpty)
+            let host = ConfigurationValues.Host(home: [], accountShell: nil, accountHome: nil, shell: nil,
+                                                startedFromCommandLine: false, clickInterval: 500, channel: .stable)
+            var result = PhysicalPaneSettings(configuration: file,
+                                              values: ConfigurationValues.resolve(file, themesDiffer: false, host: host).values)
+            var chosen = file.fonts.installed(file.fontVariations)
+            if config.first != "--font-family=" {
+                let own = try InstalledFace(font: PhysicalFont.load(TextReference.font(font), size: 12))
+                chosen[.regular, default: []].insert(own, at: 0)
             }
-            result.fallbacks = TextReference.fallbacks
-            result.families = Array(values("font-family"))
-            for (key, face) in [("bold", FontVariationSetting.Face.bold), ("italic", .italic), ("bold-italic", .boldItalic)]
-            where values("font-style-\(key)").last == "false" { result.disabled.insert(face) }
-            result.breaksAtCursor = values("font-shaping-break").last != "no-cursor"
-            if values("font-thicken").last == "true" {
-                result.thicken = values("font-thicken-strength").last.flatMap { UInt8($0) } ?? 255
-            }
-            result.codepoints = values("font-codepoint-map").map(Self.family)
-            for (key, part) in Self.parts { result.adjustments[part] = values("adjust-\(key)").last.map(Self.modifier) }
+            result.styles.chosen = chosen
+            result.styles.fallbacks = TextReference.fallbacks
             return result
-        }
-
-        private static let parts: [String: GridMetrics.Part] = [
-            "cell-width": .cellWidth, "cell-height": .cellHeight, "font-baseline": .baseline,
-            "underline-position": .underlinePosition, "underline-thickness": .underlineThickness,
-            "strikethrough-position": .strikePosition, "strikethrough-thickness": .strikeThickness,
-            "overline-position": .overlinePosition, "overline-thickness": .overlineThickness,
-            "box-thickness": .boxThickness, "cursor-thickness": .cursorThickness,
-            "cursor-height": .cursorHeight, "icon-height": .iconHeight,
-        ]
-
-        /// `U+0061-U+0062=Menlo`
-        private static func family(_ value: String) -> PhysicalFont.CodepointFamily {
-            let sides = value.split(separator: "=", maxSplits: 1)
-            let ends = sides[0].split(separator: "-").map { UInt32($0.dropFirst(2), radix: 16)! }
-            return .init(characters: ends[0]...ends[ends.count - 1], family: String(sides[1]))
-        }
-
-        private static func modifier(_ value: String) -> MetricModifier {
-            value.hasSuffix("%") ? .percent(1 + Double(value.dropLast())! / 100) : .absolute(Int32(value)!)
         }
     }
 

@@ -8,6 +8,8 @@ struct FontQuery {
     var scalar: UInt32 = 0
     var points: CGFloat = 0
     var bold = false, italic = false
+    /// The name of a style. It takes the place of the bold and italic search.
+    var style: String?
 
     /// The fonts for one character, best first. CoreText knows the user's language, so it picks the Han faces.
     static func fonts(covering scalar: UInt32, points: CGFloat, near primary: CTFont) -> [CTFont] {
@@ -28,6 +30,7 @@ struct FontQuery {
         if let scalar = Unicode.Scalar(scalar), scalar.value > 0 {
             attributes[kCTFontCharacterSetAttribute] = CharacterSet(charactersIn: scalar...scalar) as CFCharacterSet
         }
+        if let style { attributes[kCTFontStyleNameAttribute] = style }
         var traits = CTFontSymbolicTraits()
         if bold { traits.insert(.traitBold) }
         if italic { traits.insert(.traitItalic) }
@@ -57,12 +60,13 @@ struct FontQuery {
         let isBold = traits.contains(.traitBold) || bit(0x68656164, 45, 1) || bit(0x4F532F32, 63, 0x20)
         let isItalic = traits.contains(.traitItalic) || bit(0x68656164, 45, 2) || bit(0x4F532F32, 63, 1)
         let name = (CTFontDescriptorCopyAttribute(match, kCTFontStyleNameAttribute) as? String ?? "").lowercased()
-        let words = switch (bold, italic) {
+        let usual = switch (bold, italic) {
         case (true, true): ["bold italic", "bold", "italic", "oblique"]
         case (true, false): ["bold", "upright"]
         case (false, true): ["italic", "regular", "oblique"]
         case (false, false): ["regular", "upright"]
         }
+        let words = style.map { [$0.lowercased()] } ?? usual
         let extra = words.reduce(name.utf8.count) { name.contains($1) ? max(0, $0 - $1.utf8.count) : $0 }
         var result = min(CTFontGetGlyphCount(font), 0xFFFF)
         result |= max(0, 255 - extra) << 16
@@ -72,6 +76,11 @@ struct FontQuery {
         }
         return result
     }
+}
+
+/// A face that a search found. Several threads can use one font object of Core Text at the same time.
+struct InstalledFace: Equatable, @unchecked Sendable {
+    let font: CTFont
 }
 
 extension CTFont {

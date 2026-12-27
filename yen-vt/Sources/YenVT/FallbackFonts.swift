@@ -20,6 +20,9 @@ public final class FallbackFonts: Sendable {
         self.files = files
     }
 
+    /// The font that sets the grid when the user has no family.
+    var data: Data? { files[Self.regular] }
+
     func text(bold: Bool, italic: Bool) -> CTFont? {
         guard let font = font(italic ? Self.italic : Self.regular) else { return nil }
         return bold ? PhysicalFont.applying([.init(tag: Array("wght".utf8), value: 700)], to: font) : font

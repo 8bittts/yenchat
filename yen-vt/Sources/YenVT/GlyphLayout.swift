@@ -49,9 +49,16 @@ struct GlyphLayout {
 
         func damage(at row: Int, height: Int, cursor: CursorPaint?) -> ClosedRange<Int> {
             let range = extent(at: row)
-            guard let cursor, cursor.row == row,
-                  cursor.rectangles.contains(where: { $0.maxY > CGFloat((row + 1) * height) }) else { return range }
-            return range.lowerBound...max(range.upperBound, row + 1)
+            guard let cursor, cursor.row == row else { return range }
+            let above = cursor.rectangles.contains { $0.minY < CGFloat(row * height) }
+            let below = cursor.rectangles.contains { $0.maxY > CGFloat((row + 1) * height) }
+            return min(range.lowerBound, above ? row - 1 : row)...max(range.upperBound, below ? row + 1 : row)
+        }
+
+        /// A line that can leave its cell.
+        mutating func line(_ rows: Range<Int>, at column: Int, x: Int, font: PhysicalFont, color: RGB) {
+            glyphs.append((column, .fill(x, rows.lowerBound, font.width, rows.count, color)))
+            ink = min(ink.lowerBound, rows.lowerBound < 0 ? -1 : 0)...max(ink.upperBound, rows.upperBound > font.height ? 1 : 0)
         }
 
         mutating func doubleUnderline(at column: Int, x: Int, font: PhysicalFont, color: RGB) {
@@ -123,7 +130,7 @@ struct GlyphLayout {
             for (index, line) in old.lines.enumerated() { positions[line.id] = index }
         }
         cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont,
-                             underlineTop: page.physical?.underline.lowerBound)
+                             physical: page.physical)
         var shaped = 0
         var built = [Row]()
         var patterns = prior?.patterns
@@ -192,9 +199,8 @@ struct GlyphLayout {
             if cell.flags & StyleBit.invisible != 0 { continue }
             let firstInk = result.glyphs.count
             let color = cell.underlineColor ?? fg
-            if underline == 1, let rows = physical?.underline {
-                result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, color)))
-                if rows.upperBound > h { result.ink = result.ink.lowerBound...max(1, result.ink.upperBound) }
+            if underline == 1, let physical {
+                result.line(physical.underline, at: owner, x: x, font: physical, color: color)
             } else if underline == 2, let physical {
                 result.doubleUnderline(at: owner, x: x, font: physical, color: color)
             } else if underline == 3, let physical {
@@ -208,7 +214,7 @@ struct GlyphLayout {
                                  at: owner, x: x, height: h, color: color)
             }
             if cell.flags & StyleBit.overline != 0, let physical {
-                result.glyphs.append((owner, .fill(x, 0, w, physical.underline.count, fg)))
+                result.line(physical.overline, at: owner, x: x, font: physical, color: fg)
             }
             if !tail && !cell.text.isEmpty && cell.text != " " {
                 let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
@@ -221,8 +227,8 @@ struct GlyphLayout {
                     result.glyphs.append((col, .glyph(tile, at: x, 0, color: fg)))
                 }
             }
-            if cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike {
-                result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, fg)))
+            if cell.flags & StyleBit.strikethrough != 0, let physical {
+                result.line(physical.strike, at: owner, x: x, font: physical, color: fg)
             }
             if cell.flags & StyleBit.faint != 0 {
                 for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {

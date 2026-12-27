@@ -9,8 +9,7 @@ struct TextReferenceTests {
         try #require(!groups.isEmpty)
         for reference in groups {
             let group = reference.group
-            let font = try PhysicalFont(data: TextReference.font(group.font), points: group.points, scale: group.scale,
-                                        settings: PaneFontFeatures(group.features), styles: group.styles)
+            let font = try group.settings().measure(data: #require(TextReference.fallbacks.data), points: group.points, scale: group.scale)
             let grid = font.grid, lines = [
                 grid.width, grid.height, grid.baseline, grid.underlineTop, grid.underlineThickness,
                 grid.strikeTop, grid.strikeThickness, grid.overlineTop, grid.overlineThickness,
@@ -40,6 +39,8 @@ struct TextReferenceTests {
     @Test func codepointMapMatchesTheEngine() throws { try check("codepoint-map") }
     @Test func laterFamiliesMatchTheEngine() throws { try check("families") }
     @Test func disabledStylesMatchTheEngine() throws { try check("styles-off") }
+    /// These groups have no font of their own, so the engine finds an installed family or uses its own font.
+    @Test func chosenFamiliesMatchTheEngine() throws { try check("chosen") }
 
     /// The inset of a triangle runs through sample points, so some edge pixels differ by one of 16 samples.
     @Test func outlineTrianglesDifferByOneSampleAtMost() throws {
@@ -47,8 +48,7 @@ struct TextReferenceTests {
         try #require(groups.count == 5)
         for reference in groups {
             let group = reference.group
-            let font = try PhysicalFont(data: TextReference.font(group.font), points: group.points, scale: group.scale,
-                                        settings: nil, styles: group.styles)
+            let font = try group.settings().measure(data: #require(TextReference.fallbacks.data), points: group.points, scale: group.scale)
             let result = try reference.compare(font: font)
             print("REFERENCE \(group.name) same \(result.same) different \(result.different.count) largest \(result.largest)")
             #expect(result.total == 3 && result.largest <= 16, "\(group.name)")
@@ -58,7 +58,7 @@ struct TextReferenceTests {
     /// Every group must have a test, or its difference stays unseen.
     @Test func everyGroupHasATest() throws {
         let checked = ["plain", "sprite", "fallback", "emoji", "wide-ligature", "synthetic", "break", "features", "adjust",
-                       "thicken", "codepoint-map", "families", "styles-off", "triangles"]
+                       "thicken", "codepoint-map", "families", "styles-off", "triangles", "chosen"]
         for reference in try TextReference.all() {
             #expect(checked.contains { reference.group.name.hasPrefix($0) }, "\(reference.group.name)")
         }
