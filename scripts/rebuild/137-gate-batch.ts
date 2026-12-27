@@ -17,6 +17,8 @@ import { comparisonHolds } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
 
 const GATES = [
+	"tracked",
+	"lists",
 	"check",
 	"build",
 	"test",
@@ -28,6 +30,15 @@ const GATES = [
 	"tsan",
 	"pair",
 ] as const;
+/** The tests of the committed lists, which a landing often leaves out of date. */
+export const LISTS = [
+	"tests/45-overlay-patching.test.ts",
+	"tests/139-swift-suite-allowlist.test.ts",
+	"tests/194-rebuild-entry-points.test.ts",
+	"tests/212-rebuild-tracked-host.test.ts",
+	"tests/567-baseline-of-2000.test.ts",
+	"tests/735-vt-pane.test.ts",
+];
 export type Gate = (typeof GATES)[number];
 export type Run = { code: number | null; seconds: number };
 type Verdict = Partial<Run> & {
@@ -192,6 +203,9 @@ const judges: Record<
 	Exclude<Gate, "test">,
 	(log: string, files: Files) => string
 > = {
+	tracked: (log) =>
+		receipt(log, /^RAN\|tracked-host\|check files=[1-9]\d* .*\bfindings=0$/m),
+	lists: (log) => allPass(log, LISTS.length),
 	check: (log) => {
 		receipt(log, /^\$ tsc --noEmit --incremental false$/m);
 		return receipt(log, /^Checked [1-9]\d* files/m);
@@ -278,6 +292,14 @@ export function committed(root: string) {
 	const changes = git(["status", "--porcelain"], root);
 	assert.equal(changes, "", `Commit these files first:\n${changes}`);
 	return git(["rev-parse", "HEAD"], root);
+}
+
+export function isStillAt(root: string, commit: string) {
+	try {
+		return committed(root) === commit;
+	} catch {
+		return false;
+	}
 }
 
 function start(dir: string, cmd: string[], name: string) {
@@ -393,6 +415,13 @@ async function main() {
 			);
 	};
 	if (
+		(await run(
+			"tracked",
+			"bun",
+			"scripts/rebuild/53-tracked-host.ts",
+			"--check",
+		)) &&
+		(await run("lists", "bun", "test", ...LISTS.map((file) => `./${file}`))) &&
 		(await run("check", "bun", "run", "check")) &&
 		(await run("build", "bun", "run", "build"))
 	) {
@@ -420,9 +449,7 @@ async function main() {
 			);
 	}
 	const summary = summarize(dir, runs, files, retries);
-	const unchanged =
-		git(["status", "--porcelain"]) === "" &&
-		git(["rev-parse", "HEAD"]) === commit;
+	const unchanged = isStillAt(REPO_ROOT, commit);
 	const accepted = summary.accepted && unchanged;
 	writeFileSync(
 		join(dir, "summary.json"),
