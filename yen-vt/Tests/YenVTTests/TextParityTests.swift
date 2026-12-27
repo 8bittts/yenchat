@@ -100,4 +100,14 @@ struct TextParityTests {
             #expect(missing.pixels == replacement.pixels)
         }
     }
+
+    // run.zig:278 shapes the Kitty placeholder as a space.
+    @Test func kittyPlaceholderDrawsNothing() throws {
+        for f in try InkFixture.cases() {
+            let cell = try frame("\u{10EEEE}", f.font).lines[0].cells[0]
+            try #require(cell.text == "\u{10EEEE}")
+            let bytes = try pixels(cell.text, try f.page()).pixels
+            #expect(bytes.allSatisfy { $0 == 0 })
+        }
+    }
 }
