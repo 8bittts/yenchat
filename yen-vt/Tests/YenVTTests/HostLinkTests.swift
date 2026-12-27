@@ -18,10 +18,7 @@ struct HostLinkTests {
     private static let page = "see https://example.com/a now\r\n\(esc)]8;;https://yen.chat/b\(esc)\\two words\(esc)]8;;\(esc)\\ end"
 
     private func quiet(_ output: String = page, _ change: (inout InputSettings) -> Void = { _ in }) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: HostFixture.settings { change(&$0.input) })
-        let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
-        return (host, pane)
+        try HostFixture.quiet(output, HostFixture.settings { change(&$0.input) })
     }
 
     private func move(_ host: HostFixture, _ column: Double, _ row: Double, mods: UInt16 = command) throws {
@@ -214,6 +211,8 @@ struct HostLinkTests {
         ("<1:a> <1:b>", 0, "101"), ("<1:a><2:b>", 0, "1"), ("<1:a><b>", 0, "1"), ("<1:a> x\r\n x <1:b>", 0, "1|0001"),
         ("<a b>", 0, "111"), ("<\u{4f60}a>", 0, "111"), ("<a\r\nb>", 0, "1|1"), ("<a\u{1b}[4Cb>", 0, "100001"),
         ("<ab\u{1b}[2;1Hcd>\u{1b}[1;3Hx", 0, "11|11"),
+        ("<\u{4f60}><b>", 0, "11"), ("<\u{4f60}>\r\n<b>", 0, "11|"), ("<\u{4f60}>\u{1b}[2;2H<b>", 0, "11|"),
+        ("<a><\u{4f60}><c>", 1, "011"), ("<1:a><2:b><1:c>", 0, "101"),
     ])
     func aHyperlinkIsUnderlinedWholeAndAlone(_ page: String, _ column: Int, _ expected: String) throws {
         let output = page.replacing(/<(?:(\d):)?/) { "\(esc)]8;\($0.1.map { "id=\($0)" } ?? "");https://a.b\(esc)\\" }
