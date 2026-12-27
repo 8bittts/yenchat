@@ -40,6 +40,8 @@ final class RenderPipeline: @unchecked Sendable {
     private var expiredHolds = 0
     /// Columns of the link under the pointer in each row.
     var linkColumns: (() throws -> [Int: [Int]])?
+    /// Runs on the terminal queue before a frame reads the terminal.
+    var newRows: (() throws -> Void)?
     private var link: [Int: [Int]] = [:]
     private var linkRows: [LinkRow: UInt64] = [:]
     private var reported: [PaneEvent] = [.scrollbar(total: 0, offset: 0, visible: 0), .pointerShape("text")]
@@ -146,6 +148,7 @@ final class RenderPipeline: @unchecked Sendable {
         var wasHeld = false
         let capturedImages = try core.perform { t in
             try expireHold(t)
+            if !isHeld { try newRows?() }
             renderLock.wait()
             wasHeld = held
             if !held {

@@ -183,6 +183,7 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        renderer.newRows = { [weak self] in try self?.followNewRows() }
         renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
         process.startReading()
     }
@@ -300,6 +301,20 @@ public final class Pane: @unchecked Sendable {
         guard try core.selection() != nil else { return }
         try core.setSelection(nil)
         display.request()
+    }
+
+    /// Whether the program turned the keyboard off (KAM) and may.
+    func keyboardLocked() throws -> Bool {
+        try core.perform { _ in try input.settings.allowsKeyboardLock && mode(2, ansi: true) }
+    }
+
+    /// Show the last row when it is not the one of the last frame (renderer/generic.zig updateFrame).
+    private func followNewRows() throws {
+        guard input.settings.scrollsToBottomOnOutput else { return }
+        let last = try core.gridRef(x: 0, y: UInt32(core.geometry.rows) - 1, tag: GHOSTTY_POINT_TAG_ACTIVE)
+        guard last.node != lastRow?.node || last.y != lastRow?.y else { return }
+        lastRow = last
+        try core.scrollViewport(GhosttyTerminalScrollViewport(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM, value: .init()))
     }
 
     /// Show the newest rows again after input.
@@ -506,6 +521,7 @@ public final class Pane: @unchecked Sendable {
     private(set) var markedText: String?
     private var heldKey = HeldKey()
     var pointer = PanePointer()
+    private var lastRow: GhosttyGridRef?
     private var _readOnly = false
 
     var readOnly: Bool {

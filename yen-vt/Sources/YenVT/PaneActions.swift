@@ -118,10 +118,10 @@ extension Pane {
     func copySelection(_ format: CopyFormat) throws -> [ClipboardContent]? {
         try core.perform { _ in
             guard let selection = try core.selection() else { return nil }
-            let trim = input.settings.trimsCopiedSpaces
+            let trim = input.settings.trimsCopiedSpaces, codepoints = input.settings.copiedCodepoints
             func content(_ mime: String, _ emit: GhosttyFormatterFormat, screenColors: Bool = true) throws -> ClipboardContent {
                 ClipboardContent(mime: mime, data: Array(try core.export(selection, as: emit, trim: trim,
-                                                                        screenColors: screenColors).utf8))
+                                                                        screenColors: screenColors, codepoints).utf8))
             }
             switch format {
             case .plain: return [try content("text/plain", GHOSTTY_FORMATTER_FORMAT_PLAIN)]
@@ -191,9 +191,11 @@ private extension TerminalCore {
 
     /// Text of a range with the colors written out. The library's formatter leaves the 256 colors as names
     /// and the screen's own two colors out, so both are put in here (terminal/formatter.zig, Options).
-    func export(_ range: GhosttySelection, as emit: GhosttyFormatterFormat, trim: Bool, screenColors: Bool) throws -> String {
+    func export(_ range: GhosttySelection, as emit: GhosttyFormatterFormat, trim: Bool, screenColors: Bool,
+                _ codepoints: [InputSettings.CopiedCodepoints] = []) throws -> String {
         try perform { t in
-            var text = try text(selection: range, unwrap: true, trim: trim, emit: emit)
+            var text = codepoints.applied(to: try text(selection: range, unwrap: true, trim: trim, emit: emit), as: emit,
+                                          trimmed: trim)
             guard emit != GHOSTTY_FORMATTER_FORMAT_PLAIN else { return text }
             let html = emit == GHOSTTY_FORMATTER_FORMAT_HTML
             var palette = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)

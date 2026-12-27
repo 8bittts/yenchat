@@ -24,6 +24,7 @@ extension HostPane {
         }
         var used = false
         attempt {
+            if try pane.keyboardLocked() { return used = true }
             try followKey(input, pane)
             used = try !pane.send(key: input).isEmpty
         }
