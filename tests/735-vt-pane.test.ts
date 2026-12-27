@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	paneTestNames,
 	verifyControl,
 	verifyFolders,
 	verifyPair,
@@ -48,6 +49,45 @@ test("pane receipt accounts for every regular test and both intentional skips", 
 	])
 		expect(() => verifySuite(broken, cases)).toThrow();
 	expect(() => verifySuite(log, [])).toThrow();
+});
+
+test("a test with arguments counts once, by its name", () => {
+	const line = "✔ Test pane0() passed";
+	const withCases = log.replace(
+		line,
+		"✔ Test pane0(_:to:) with 4 test cases passed",
+	);
+	expect(withCases).not.toBe(log);
+	verifySuite(withCases, cases);
+	expect(() => verifySuite(withCases, cases.slice(1))).toThrow();
+	expect(() =>
+		verifySuite(
+			log.replace(line, "✘ Test pane0(_:to:) with 4 test cases failed"),
+			cases,
+		),
+	).toThrow();
+});
+
+test("the inventory names each pane test or refuses the source", () => {
+	const source = `
+    @Test func plain() {}
+    @MainActor @Test func onMain() {}
+    @Test(arguments: [("", 0), (";1", 1)])
+    func pairs(_ text: String, _ code: Int) {}
+    @Test(arguments: [
+        "a",
+        "b",
+    ]) func lines(_ text: String) {}
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["YEN_VT_TSAN_NEGATIVE"] == "1"))
+    func negativeControlBypassingTheQueueRaces() {}
+`;
+	expect(paneTestNames(source)).toEqual(["plain", "onMain", "pairs", "lines"]);
+	for (const unknown of [
+		"@Test(.disabled()) func hidden() {}",
+		'@Test("A title") func titled() {}',
+		"@Test(arguments: [1]) @MainActor func marked(_ value: Int) {}",
+	])
+		expect(() => paneTestNames(`${source}\n${unknown}`)).toThrow();
 });
 
 test("an unrelated test cannot replace the issue 15462 stream", () => {

@@ -18,6 +18,11 @@ struct TypedConfigTests {
             typed = settings.values(.light)
             typedBackground = settings.background(.light)
         }
+
+        init(_ config: YEN.Config) {
+            typed = config.settings.values(config.scheme)
+            typedBackground = config.settings.background(config.scheme)
+        }
     }
 
     /// Every setting the app reads, as text, so that one list serves both sides.
@@ -121,6 +126,22 @@ struct TypedConfigTests {
 
     @Test func theDefaultsAreTheEngineDefaults() throws {
         #expect(try differences("") == [])
+    }
+
+    @Test func aCloneAnswersForItsAppearance() throws {
+        let folder = NSTemporaryDirectory() + "typed-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Data("background = #ffffff\nwindow-theme = light\n".utf8).write(to: URL(fileURLWithPath: folder + "/day"))
+        try Data("background = #101010\nwindow-theme = dark\n".utf8).write(to: URL(fileURLWithPath: folder + "/night"))
+        try Data("theme = light:\(folder)/day,dark:\(folder)/night\n".utf8)
+            .write(to: URL(fileURLWithPath: folder + "/config"))
+        let loaded = YEN.Config(at: folder + "/config")
+        let light = Typed(loaded)
+        let dark = Typed(YEN.Config(clone: try #require(loaded.config), settings: loaded.settings, scheme: .dark))
+        #expect(Self.words(light.backgroundColor) == Self.words(Color(red: 1, green: 1, blue: 1)))
+        #expect(Self.words(dark.backgroundColor) == Self.words(Color(red: 16 / 255, green: 16 / 255, blue: 16 / 255)))
+        #expect(dark.splitDividerColor != light.splitDividerColor)
     }
 
     /// Each value of the settings differs from its default, so a getter of the wrong key shows.

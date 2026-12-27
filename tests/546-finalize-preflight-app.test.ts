@@ -24,7 +24,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { shell } from "./fixtures/finalizer-release";
+import { outerEnvironment } from "./fixtures/outer-environment";
 import { pinSparkleTools, SPARKLE_TOOLS } from "./fixtures/sparkle-pins";
 
 setDefaultTimeout(60_000);
@@ -167,7 +167,7 @@ function finalize() {
 			cwd: root,
 			encoding: "utf8",
 			env: {
-				...shell(),
+				...outerEnvironment(),
 				PATH: `${at("bin")}:${process.env.PATH}`,
 				TMPDIR: `${root}/`,
 				YEN_HOST_WORK: at("work"),
