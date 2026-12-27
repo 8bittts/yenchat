@@ -6,9 +6,6 @@ export interface Open {
 	partly?: true;
 }
 
-const faces = (key: string) =>
-	["", "-bold", "-italic", "-bold-italic"].map((face) => key + face);
-
 /** Settings that YEN leaves out by choice. `_docs/04-security.md` records each one. */
 export const OPTED_OUT = [
 	...["auto-update-channel", "macos-icon", "macos-custom-icon"],
@@ -42,26 +39,6 @@ export const OPEN_KEYS: Open[] = [
 		owner: "a-keys",
 		need: "No pane code does this yet.",
 		names: ["clipboard-codepoint-map", "vt-kam-allowed"],
-	},
-	{
-		owner: "a-config",
-		need: "Pass the found faces from the file to the pane.",
-		names: [...faces("font-family"), ...faces("font-style")],
-		partly: true,
-	},
-	{
-		owner: "a-config",
-		need: "Pass the value from the file to the font of the pane, which can draw it.",
-		names: [
-			...["font-synthetic-style", "font-codepoint-map", "font-thicken"],
-			...["font-thicken-strength", "font-shaping-break"],
-			...["adjust-cell-width", "adjust-cell-height", "adjust-font-baseline"],
-			...["adjust-underline-position", "adjust-underline-thickness"],
-			...["adjust-strikethrough-position", "adjust-strikethrough-thickness"],
-			...["adjust-overline-position", "adjust-overline-thickness"],
-			...["adjust-cursor-thickness", "adjust-cursor-height"],
-			...["adjust-box-thickness", "adjust-icon-height"],
-		],
 	},
 	{
 		owner: "a-render",
