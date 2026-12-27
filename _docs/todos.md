@@ -305,7 +305,6 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Control: `macos-option-as-alt` reversed changes the bytes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  Read `shell-integration` and `shell-integration-features` from the configuration, because a direct pane still uses the engine's defaults.
   The real fish, Elvish and Nushell loaders are open: this Mac has none of these shells, so stand-ins proved only their arguments and environment.
   With a real session daemon, check a helper saved before an update, a missing helper, and a quoted shell command with and without an account.
   These checks need more than this Mac without its screen:

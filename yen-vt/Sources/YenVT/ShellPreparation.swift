@@ -57,8 +57,16 @@ struct ShellResources: Sendable {
     }
 }
 
-enum ShellIntegration: String, Sendable {
-    case none, detect, bash, fish, zsh, elvish, nushell
+typealias ShellIntegration = ConfigurationValues.ShellIntegration
+
+extension ConfigurationValues {
+    /// The features in the form the loaders read (src/termio/shell_integration.zig setupFeatures).
+    var shellFeatures: String {
+        let names = ShellIntegrationFeatures.names.enumerated()
+            .filter { shellIntegrationFeatures.rawValue & 1 << UInt32($0.offset) != 0 }.map(\.element).sorted()
+        return names.map { $0 == "cursor" ? cursorStyleBlink == false ? "cursor:steady" : "cursor:blink" : $0 }
+            .joined(separator: ",")
+    }
 }
 
 extension LaunchSpec {

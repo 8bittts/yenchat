@@ -47,7 +47,8 @@ public struct HostLaunch: Sendable {
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
         (pane.launch, pane.sessionRecord) = try LaunchSpec.hosted(
-            line: shell, resources: bundle,
+            line: shell, resources: bundle, integration: settings.values.shellIntegration,
+            features: settings.values.shellFeatures,
             account: account.map { (String(cString: $0.pw_name), String(cString: $0.pw_dir)) },
             hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
             environment: pane.launch.environment, overrides: overrides, workingDirectory: folder)
