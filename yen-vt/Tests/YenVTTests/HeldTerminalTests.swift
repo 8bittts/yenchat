@@ -13,7 +13,8 @@ struct HeldTerminalTests {
     // the reference reports the exit and shows all the text while a job stays behind.
     @Test func outputEndsWhenABackgroundJobOutlivesTheChild() throws {
         let stall = try StalledTerminal(
-            bytes: 66_304, script: "(trap '' HUP; exec /bin/sleep 30) & echo $! > job; /bin/cat input; : > written; exit 7")
+            bytes: 66_304, script: "(trap '' HUP; : > ready; exec /bin/sleep 30) & echo $! > job; "
+                + "until [ -e ready ]; do /bin/sleep 0.01; done; /bin/cat input; : > written; exit 7")
         defer { stall.finish() }
         try stall.whileStalled {
             try #require(waitUntil(5) { stall.process.exit?.code == 7 })
@@ -36,7 +37,11 @@ struct HeldTerminalTests {
         try stall.whileStalled {
             try stall.waitUntilWritten()
             let job = try #require(stall.job)
-            try #require(kill(job, 0) == 0)
+            // A shell that still starts the job takes the hangup itself, and the job never sees it.
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            try #require(waitUntil(5) {
+                proc_pidpath(job, &path, UInt32(path.count)) > 0 && strcmp(path, "/bin/sleep") == 0
+            })
             #expect(stall.process.terminate()?.signal == SIGHUP)
             #expect(waitUntil(5) { kill(job, 0) == -1 && errno == ESRCH })
         }
