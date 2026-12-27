@@ -147,6 +147,15 @@ describe("the build of a release", () => {
 		expect(readFileSync(at("calls"), "utf8")).toBe("generate_keys -p\n");
 	});
 
+	test("does not judge a variable of the terminal that runs the tests", () => {
+		process.env.YEN_TEST_INHERITED = "1";
+		try {
+			expect(preflight().out).toContain("Release credentials verified");
+		} finally {
+			delete process.env.YEN_TEST_INHERITED;
+		}
+	});
+
 	test("stops before it runs a tool that is not the pinned one", () => {
 		appendFileSync(at("tools/sparkle/bin/generate_appcast"), "x");
 		const r = preflight();
