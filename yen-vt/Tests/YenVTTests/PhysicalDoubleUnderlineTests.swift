@@ -38,7 +38,10 @@ struct PhysicalDoubleUnderlineTests {
 
         func readback(_ output: String) throws -> Bitmap {
             core.write(Array(output.utf8))
-            let frame = try pipeline.capture()
+            return try readback(pipeline.capture())
+        }
+
+        func readback(_ frame: FrameModel) throws -> Bitmap {
             let commands = try #require(queue.makeCommandBuffer())
             let next = try pass.encode(frame, atlas: atlas, into: target, commands: commands, previous: previous)
             commands.commit()
