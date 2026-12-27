@@ -21,6 +21,7 @@ import { sha256 } from "../lib/rebuild-data";
 import { mustRun } from "./lib/host";
 import {
 	leaks,
+	provideShaderFramework,
 	readShaderPins,
 	type ShaderPins,
 	shaderFramework,
@@ -29,7 +30,6 @@ import {
 	shaderSlice,
 	translator,
 	translatorHashes,
-	verifyShaderFramework,
 } from "./lib/shader-library";
 
 // The headers sit in a folder named for the module, because SwiftPM copies the headers of every
@@ -185,29 +185,23 @@ function install(work: string, library: string) {
 	renameSync(staged, shaderFramework);
 }
 
-async function main() {
-	const [option, ...extra] = process.argv.slice(2);
-	assert(
-		(option === undefined || option === "--record") && !extra.length,
-		"Expected no option or --record",
+/** Every build of the pane calls this, so no checkout needs a manual step. */
+export function shaderLibraryReady() {
+	assert.deepEqual(
+		translatorHashes(),
+		readShaderPins().translator,
+		"yen-vt/Shader changed. Run bun scripts/rebuild/141-shader-library.ts --record",
 	);
-	const record = option === "--record";
+	return provideShaderFramework(() => make(false));
+}
+
+async function make(record: boolean) {
 	const pins = readShaderPins();
 	const compiler = mustRun("/usr/bin/clang", ["--version"]).split("\n")[0];
 	assert(compiler);
-	if (!record)
-		assert.deepEqual(
-			translatorHashes(),
-			pins.translator,
-			"yen-vt/Shader changed. Run with --record",
-		);
-	if (!record && existsSync(shaderFramework)) {
-		console.log("Shader library verified", verifyShaderFramework());
-		return;
-	}
 	assert(
 		record || compiler === pins.compiler,
-		`The pin is for ${pins.compiler}, this is ${compiler}. Review and run with --record`,
+		`The shader library is pinned to ${pins.compiler}, this is ${compiler}. Run bun scripts/rebuild/141-shader-library.ts --record`,
 	);
 	const first = await build(pins, record);
 	const digest = sha256(readFileSync(first.library));
@@ -227,7 +221,17 @@ async function main() {
 	assert.equal(digest, pins.library, "The built library differs from its pin");
 	install(first.work, first.library);
 	rmSync(first.work, { recursive: true });
-	console.log("Shader library built", digest, verifyShaderFramework());
+	console.log("Shader library built", digest);
+}
+
+async function main() {
+	const [option, ...extra] = process.argv.slice(2);
+	assert(
+		(option === undefined || option === "--record") && !extra.length,
+		"Expected no option or --record",
+	);
+	if (option === "--record") await make(true);
+	console.log("Shader library verified", await shaderLibraryReady());
 }
 
 if (import.meta.main) await main();

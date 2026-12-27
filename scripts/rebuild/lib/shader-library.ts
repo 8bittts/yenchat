@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { sha256 } from "../../lib/rebuild-data";
 import { REPO_ROOT } from "./host";
 import { fileHashes, verifyInput } from "./vt-inputs";
 
@@ -39,7 +40,6 @@ export const translatorHashes = () =>
 		),
 	);
 
-/** The library is not in git, so each checkout builds it once. */
 export function verifyShaderFramework(
 	root = shaderFramework,
 	pin = readShaderPins().library,
@@ -51,6 +51,18 @@ export function verifyShaderFramework(
 	);
 	verifyInput(library, pin);
 	return library;
+}
+
+/** The library is not in git, so a checkout builds it when it is missing or older than its pin. */
+export async function provideShaderFramework(
+	build: () => Promise<void>,
+	root = shaderFramework,
+	pin = readShaderPins().library,
+) {
+	const library = join(root, shaderSlice, shaderLibrary);
+	if (!existsSync(library) || sha256(readFileSync(library)) !== pin)
+		await build();
+	return verifyShaderFramework(root, pin);
 }
 
 /** Text that a shipped file must not hold: a home, temporary or build path, or the upstream name. */

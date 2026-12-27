@@ -688,19 +688,14 @@ Keep the library outside the shipping bundle and check the single-engine package
 A custom shader is Shadertoy-style GLSL that arrives while the app runs, so the app needs a GLSL compiler.
 The public library has none, so the pane links glslang and SPIRV-Cross at the versions Ghostty pins.
 [The pins](../yen-vt/shader-inputs.json) hold each commit, the digest of its GitHub archive, the compiler and the digest of the built library.
-The library is not in git; build it once in each checkout before any pane build:
-
-```sh
-bun scripts/rebuild/141-shader-library.ts
-```
-
-Another compiler version changes the bytes, and the script then stops.
-After a reviewed change of a source, the translator or the compiler, run it with `--record`: it builds twice in two folders and writes the pins only when both results are equal.
+The library is not in git, so each build of the pane builds it when it is missing or older than its pin, and that needs a network connection.
+Another compiler version changes the bytes, and the build then stops.
+After a reviewed change of a source, the translator or the compiler, run `scripts/rebuild/141-shader-library.ts --record`: it builds twice in two folders and writes the pins only when both results are equal.
 The library shows one C function, because YENKit holds its own copy of both compilers under the same names.
 
 The first shader reads the finished terminal with its padding, and each later shader reads the one before it.
 No texture holds the previous frame, because Ghostty has none.
-The passes, their textures and the full-size layer exist only while the pane has a shader or a background image.
+The passes and their textures exist only while the pane has a shader.
 
 The behavior differs from Ghostty in these cases:
 
@@ -714,6 +709,7 @@ The behavior differs from Ghostty in these cases:
 ImageIO decodes PNG and JPEG, and the content decides the type before the file name does.
 RGB values stay as they are in the file, because Ghostty ignores a color profile.
 A JPEG can differ from Ghostty by a few values, because Ghostty uses another decoder.
+The backdrop of the pane draws the picture, so a cell, a Kitty image and linear blending treat it as the background.
 All panes that show a file share one texture, and a picture above 16384 pixels on a side is refused.
 [The expected pixels](../yen-vt/Tests/Effects/background-image.png) come from Ghostty's own shader; run [the generator](../yen-vt/Tests/Effects/engine-background-image.swift) again when that shader changes.
 

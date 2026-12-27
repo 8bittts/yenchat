@@ -123,7 +123,7 @@ test("a checkout builds a missing or old shader library by itself", async () => 
 		await provide("abc");
 		expect(builds).toBe(2);
 		writeFileSync(library, "old");
-		expect(provide("wrong")).rejects.toThrow(/changed/);
+		await expect(provide("wrong")).rejects.toThrow(/changed/);
 	} finally {
 		rmSync(root, { recursive: true });
 	}

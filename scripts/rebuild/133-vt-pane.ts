@@ -12,6 +12,7 @@ import {
 import { join } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
+import { shaderLibraryReady } from "./141-shader-library";
 import { REPO_ROOT } from "./lib/host";
 import { shaderFramework, verifyShaderFramework } from "./lib/shader-library";
 import { coexist } from "./lib/vt-coexist";
@@ -126,6 +127,7 @@ function paneInputs() {
 			"scripts/lib/rebuild-data.ts",
 			"scripts/rebuild/132-vt-replay.ts",
 			"scripts/rebuild/133-vt-pane.ts",
+			"scripts/rebuild/141-shader-library.ts",
 			...[
 				"host",
 				"vt-inputs",
@@ -138,7 +140,7 @@ function paneInputs() {
 	};
 }
 
-function copyPackage(
+async function copyPackage(
 	root: string,
 	version: string,
 	files: Record<string, string>,
@@ -149,7 +151,7 @@ function copyPackage(
 	for (const path of ["Package.swift", "Sources", "Tests", "Debug"])
 		cpSync(join(source, path), join(dest, path), { recursive: true });
 	assert.deepEqual(paneFiles(dest), files, "Pane copy differs from source");
-	verifyShaderFramework();
+	await shaderLibraryReady();
 	const shader = join(dest, "YenShader.xcframework");
 	cpSync(shaderFramework, shader, { recursive: true });
 	verifyShaderFramework(shader);
@@ -279,7 +281,11 @@ export async function prepareDebug(
 	const inputs = paneInputs();
 	const { root, xc, version, zip } = await preparePane(input, parent);
 	console.log(`Pane work ${root}`);
-	const { expected, processes } = copyPackage(root, version, inputs.files);
+	const { expected, processes } = await copyPackage(
+		root,
+		version,
+		inputs.files,
+	);
 	const framework = frameworkFiles(xc);
 	const manifest = JSON.stringify(
 		{ version, zip, framework, ...inputs },
