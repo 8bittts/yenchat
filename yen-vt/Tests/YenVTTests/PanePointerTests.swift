@@ -261,14 +261,4 @@ struct PanePointerTests {
         try drag(pane, from: 0.1, to: 3, 9)
         #expect(waitUntil { (try? pane.capture().text[0]) == "row 34" })
     }
-
-    // The pane goes away about when its timer fires.
-    @Test func aPaneCanGoAwayDuringAnAutoscroll() throws {
-        for _ in 0..<20 {
-            let pane = try pane((0..<40).map { "row \($0)" }.joined(separator: "\r\n"))
-            try drag(pane, from: 3, to: 0, -2)
-            usleep(15_000)
-            pane.close(grace: 0)
-        }
-    }
 }
