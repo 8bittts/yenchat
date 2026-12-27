@@ -8,7 +8,7 @@ struct PhysicalDoubleUnderlineTests {
     private let black = RGB(0, 0, 0), white = RGB(255, 255, 255)
     private let red = RGB(255, 0, 0), green = RGB(0, 255, 0), blue = RGB(0, 0, 255)
 
-    private final class Screen {
+    final class Screen {
         let core: TerminalCore
         let pipeline: RenderPipeline
         let queue: any MTLCommandQueue
@@ -218,11 +218,11 @@ struct PhysicalDoubleUnderlineTests {
             let page = try f.page()
             let points = try GlyphPage(font: .systemMonospaced, scale: f.scale)
             var frame = f.frame()
-            for flags: UInt16 in [0x300, 0x400, 0x500, 0x600, 0x700, 0x800, 0x204, 0x208, 0x280] {
+            for flags: UInt16 in [0x300, 0x600, 0x700, 0x800, 0x204, 0x208, 0x280, 0x404, 0x580] {
                 frame.lines[0].cells[0].flags = flags
                 #expect(throws: VTError.host("Unsupported decoration")) { try page.layout(frame, previous: nil) }
             }
-            for flags: UInt16 in [0x100, 0x200] {
+            for flags: UInt16 in [0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0x700] {
                 frame.lines[0].cells[0].flags = flags
                 #expect(throws: VTError.host("Unsupported decoration")) { try points.layout(frame, previous: nil) }
             }

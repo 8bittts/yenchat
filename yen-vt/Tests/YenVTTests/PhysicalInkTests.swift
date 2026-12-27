@@ -128,9 +128,11 @@ extension PhysicalInkTests {
             #expect(throws: VTError.self) { try legacy.layout(f.frame(decorated: true), previous: nil) }
             let page = try f.page()
             var decorated = f.frame()
-            decorated.lines[0].cells[0].flags = 2 << 8
-            _ = try page.layout(decorated, previous: nil)
-            for style: UInt16 in 3...7 {
+            for style: UInt16 in [2, 4, 5] {
+                decorated.lines[0].cells[0].flags = style << 8
+                _ = try page.layout(decorated, previous: nil)
+            }
+            for style: UInt16 in [3, 6, 7] {
                 for traits: UInt16 in [0, 0x20, 0x40, 0x60] {
                     decorated.lines[0].cells[0].flags = (style << 8) | traits
                     #expect(throws: VTError.host("Unsupported decoration")) {
