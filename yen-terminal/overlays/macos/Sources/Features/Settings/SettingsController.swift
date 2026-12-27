@@ -2407,16 +2407,6 @@ final class SettingsController {
 }
 
 extension SettingsController {
-    /// The theme a reset selects: the default theme when this build ships it,
-    /// otherwise none. Removing the `theme` key instead would leave the terminal
-    /// on the engine's built-in colors with no tile selected.
-    private var defaultThemeSelection: String {
-        SettingsThemeCatalog.resolveThemeInfo(
-            named: ThemeConfigRepair.defaultThemeName,
-            in: themeCatalog.currentSnapshot()
-        )?.configReference ?? ""
-    }
-
     private func restoreDefaultShortcuts() {
         performConfigurationReset(successMessage: "Default shortcuts restored") {
             keybinds.restoreDefaults()
@@ -2445,7 +2435,7 @@ extension SettingsController {
             }
         ) {
             resetManagedConfigSettings()
-            selectedTheme = defaultThemeSelection
+            selectedTheme = themeCatalog.defaultThemeSelection
             keybinds.restoreDefaults()
 
             WindowBorderPreferences.store(WindowBorderPreferences.defaultState)

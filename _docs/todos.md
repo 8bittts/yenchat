@@ -150,6 +150,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Connect the host to the [configuration reader and binding tables](16-rebuild.md#terminal-backend) at launch and on full reload.
   Verify root selection, includes, settings edits and source diagnostics through the app.
+  Check startup and Reset All Settings when a user directory or unreadable file hides the bundled `YEN` theme.
+  Change the permissions after opening Settings and check the saved config as well as the selected tile.
+  Confirm that startup still repairs a user theme missing its `.yen` suffix.
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
   Compare shipped colors, font features and all four variation lists after a reload.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.

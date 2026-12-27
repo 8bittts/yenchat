@@ -160,6 +160,20 @@ final class SettingsThemeCatalogStore {
         }
     }
 
+    var defaultThemeSelection: String {
+        let directories = paths
+        guard let name = SettingsThemeCatalog.resolveThemeInfo(
+            named: ThemeConfigRepair.defaultThemeName,
+            in: currentSnapshot()
+        )?.configReference else { return "" }
+        // Permissions can change without changing the directory timestamp used by the catalog.
+        return ThemeConfigRepair.canLoadTheme(
+            name,
+            userDirectory: directories.userThemesDirectory,
+            bundledDirectory: directories.themesDirectory
+        ) ? name : ""
+    }
+
     func currentSnapshot() -> ThemeCatalogSnapshot {
         let paths = paths
         if SettingsThemeCatalog.directoryState(of: paths) == snapshot.directoryState {

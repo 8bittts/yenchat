@@ -81,7 +81,14 @@ An unresolvable theme name is rewritten to `YEN`.
 - A config with no `theme` line draws the engine's built-in colors, not the `YEN` theme, and no tile shows as selected.
   `ThemeConfigRepair` runs in `AppDelegate.init` before the engine reads config and writes `theme = YEN` when the key is missing or names a theme file that no longer exists; a user theme named without its `.yen` suffix is pointed at the file instead.
   It points a config that names `Ghostty Default Style Dark`, alone or in a `light:,dark:` pair, at the shipped `YEN Default Style Dark`, unless a user theme has that name; it repairs the managed config only, so the Ghostty name in another config file does not resolve.
-  It leaves the file alone when it holds explicit color keys, when another default config file exists, when the theme is a path or a `light:,dark:` pair, and when the build does not ship the `YEN` theme.
+  It skips the default for explicit color keys, other default config files, theme paths and `light:,dark:` pairs.
+  If neither location contains a `YEN` file, it skips the default.
+  Before writing `theme = YEN`, it checks the user directory first.
+  Only a missing file permits the bundled theme to supply the default.
+  A directory, unreadable file or other lookup failure blocks that default.
+  Reset All Settings checks the exact file named by the catalog before saving the default.
+  If the file cannot load, the reset removes the theme override.
+  Repairs for a user's missing `.yen` suffix or a renamed bundled theme still work when the default is blocked or missing.
   It also leaves a theme name alone while the theme file or a folder above it is a link with no target, because that theme is away and not gone (`tests/516-settings-config-safety.test.ts`).
 - Reset All Settings selects `YEN` rather than removing the key.
 - Removing a theme from the manifest is safe for configs that name it only because of that repair; keep both in the same release.

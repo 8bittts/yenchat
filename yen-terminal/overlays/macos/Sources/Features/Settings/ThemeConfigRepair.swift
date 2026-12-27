@@ -5,8 +5,8 @@ import Foundation
 /// The engine draws its built-in colors when no `theme` key is set, and it
 /// reports an error when the key names a file it cannot open. Both happen
 /// without any user action: a first launch has no key, and a release that
-/// removes a bundled theme leaves the old name behind. This runs before the
-/// engine reads the file, so neither state reaches the terminal.
+/// removes a bundled theme leaves the old name behind. An unavailable
+/// default must not prevent a repair that restores a user's own theme.
 enum ThemeConfigRepair {
     static let defaultThemeName = "YEN"
 
@@ -60,10 +60,10 @@ enum ThemeConfigRepair {
     static func repairedContents(
         _ contents: String,
         themeResolves: (String) -> Bool,
-        otherConfigFilesExist: Bool
+        otherConfigFilesExist: Bool,
+        canWriteDefault: Bool = true
     ) -> String? {
-        // A build that does not ship the default theme must never write its name.
-        guard themeResolves(defaultThemeName) else { return nil }
+        let defaultAvailable = canWriteDefault && themeResolves(defaultThemeName)
 
         let lines = ManagedConfigDocument.lines(of: contents)
         let renamedLines = lines.map { pointedAtRenamedThemes($0, themeResolves: themeResolves) }
@@ -84,14 +84,16 @@ enum ThemeConfigRepair {
             // A user theme saved as `Name.yen` and referenced as `Name` is the
             // user's own theme under the wrong name, not a removed one.
             let suffixed = "\(reference).yen"
+            let replacement = themeResolves(suffixed) ? suffixed : defaultThemeName
+            guard replacement != defaultThemeName || defaultAvailable else { return nil }
             var repaired = lines
-            repaired[themeLineIndex] = "theme = \(themeResolves(suffixed) ? suffixed : defaultThemeName)"
+            repaired[themeLineIndex] = "theme = \(replacement)"
             return repaired.joined(separator: "\n")
         }
 
         // No theme key. Explicit colors here, or any other config file, mean the
         // look is hand-authored, so the default theme must not be laid over it.
-        if otherConfigFilesExist { return nil }
+        if otherConfigFilesExist || !defaultAvailable { return nil }
         let hasExplicitColors = lines.contains { line in
             guard let key = ManagedConfigDocument.key(from: line) else { return false }
             return ManagedConfigDocument.themeColorKeys.contains(key)
@@ -117,6 +119,19 @@ enum ThemeConfigRepair {
             return scheme + shipped
         }
         return renamed == parts ? line : "theme = \(renamed.joined(separator: ","))"
+    }
+
+    static func canLoadTheme(_ name: String, userDirectory: String, bundledDirectory: String) -> Bool {
+        for directory in [userDirectory, bundledDirectory] {
+            let path = (directory as NSString).appendingPathComponent(name)
+            var info = stat()
+            if stat(path, &info) == 0 {
+                return info.st_mode & S_IFMT == S_IFREG && access(path, R_OK) == 0
+            }
+            // The engine tries the next location only when the file was missing.
+            if errno != ENOENT { return false }
+        }
+        return false
     }
 
     /// Repairs the config file in place. Returns true when the file was written.
@@ -148,7 +163,12 @@ enum ThemeConfigRepair {
         guard let repaired = repairedContents(
             contents,
             themeResolves: themeResolves,
-            otherConfigFilesExist: environment.otherConfigPaths.contains { fileManager.fileExists(atPath: $0) }
+            otherConfigFilesExist: environment.otherConfigPaths.contains { fileManager.fileExists(atPath: $0) },
+            canWriteDefault: canLoadTheme(
+                defaultThemeName,
+                userDirectory: environment.userThemesDirectory,
+                bundledDirectory: environment.bundledThemesDirectory
+            )
         ) else { return false }
 
         do {

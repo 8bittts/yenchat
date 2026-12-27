@@ -360,6 +360,7 @@ Each full reload rechecks the files and starts from fresh defaults.
 Read all selected roots before processing includes, since a later root can clear the pending list.
 Resolve the [theme](../yen-vt/Sources/YenVT/ConfigurationTheme.swift) from the resulting traversal and the selected appearance.
 Use the user theme directory before the packaged YEN directory.
+Keep startup [theme repair](02-design-system.md) and reset consistent with that lookup order.
 Only a missing file permits the next location.
 In a light and dark pair, check escape syntax in both names and decode only quoted names.
 Absolute and home-relative paths select a file directly.
