@@ -479,30 +479,11 @@ final class PTYProcess: @unchecked Sendable {
 
     /// The child reads a line without echo.
     var readsPassword: Bool {
-        !isClosed && descriptor.use(Self.readsPassword) == true
-    }
-
-    private static func readsPassword(_ fd: Int32) -> Bool {
-        var mode = termios()
-        return tcgetattr(fd, &mode) == 0 && mode.c_lflag & tcflag_t(ICANON | ECHO) == tcflag_t(ICANON)
-    }
-
-    /// The same for the terminal that a session's daemon wrote to `file`; nil when it names none. An open
-    /// descriptor would keep that terminal alive after its shell (src/termio/yen_session.zig openInnerTty).
-    static func sessionReadsPassword(_ file: String) -> Bool? {
-        let source = open(file, O_RDONLY | O_CLOEXEC | O_NONBLOCK)
-        guard source >= 0 else { return nil }
-        defer { Darwin.close(source) }
-        var bytes = [UInt8](repeating: 0, count: 255)
-        let count = read(source, &bytes, bytes.count)
-        guard count > 0 else { return nil }
-        let name = String(decoding: bytes[..<count], as: UTF8.self).trimmingCharacters(in: .newlines)
-        guard name.hasPrefix("/dev/tty"),
-              name.dropFirst(5).allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
-        let terminal = open(name, O_RDONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC)
-        guard terminal >= 0 else { return nil }
-        defer { Darwin.close(terminal) }
-        return readsPassword(terminal)
+        guard !isClosed else { return false }
+        return descriptor.use { fd in
+            var mode = termios()
+            return tcgetattr(fd, &mode) == 0 && mode.c_lflag & tcflag_t(ICANON | ECHO) == tcflag_t(ICANON)
+        } ?? false
     }
 
     private func startExitWatch(on exitQueue: DispatchQueue) {

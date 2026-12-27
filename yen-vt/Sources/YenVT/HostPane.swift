@@ -28,8 +28,6 @@ public final class HostPane {
     var reports = HostReports()
     var commandStarted: ContinuousClock.Instant?
     var passwordPrompt = false
-    /// The file where a persistent session names its shell's own terminal.
-    private(set) var sessionTTY: String?
     private var passwordWatch: Task<Void, Never>?
     private var ended = false
     private var deadline: Task<Void, Never>?
@@ -86,9 +84,7 @@ public final class HostPane {
             guard let layout = try PhysicalPaneLayout(
                 data: resolved.face.data, points: launch.fontSize ?? resolved.face.points, scale: scale,
                 size: points, insets: resolved.padding, settings: resolved.face.settings) else { return nil }
-            let start = try launch.configuration(resolved, scheme: scheme)
-            sessionTTY = start.sessionTTY
-            try open(start.pane, layout: layout)
+            try open(launch.configuration(resolved, scheme: scheme), layout: layout)
         } catch {
             end()
             delegate?.paneSent(.launchFailed(String(describing: error)))

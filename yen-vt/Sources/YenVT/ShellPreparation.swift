@@ -110,7 +110,7 @@ extension LaunchSpec {
         environment["MANPATH", default: ""] += ":" + root + "/../man"
     }
 
-    var detectedShell: ShellIntegration {
+    private var detectedShell: ShellIntegration {
         // Apple's Bash ignores POSIX ENV even when Bash integration is forced.
         guard executable != "/bin/bash",
               let name = executable.utf8.split(separator: UInt8(ascii: "/")).last else { return .none }

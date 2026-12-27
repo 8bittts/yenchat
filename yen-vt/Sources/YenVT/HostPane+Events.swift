@@ -66,7 +66,7 @@ extension HostPane {
     }
 
     func checkPasswordPrompt() {
-        let reads = sessionTTY.flatMap(PTYProcess.sessionReadsPassword) ?? (pane?.readsPassword == true)
+        let reads = pane?.readsPassword == true
         guard reads != passwordPrompt else { return }
         passwordPrompt = reads
         delegate?.paneSent(.secureInput(reads))
