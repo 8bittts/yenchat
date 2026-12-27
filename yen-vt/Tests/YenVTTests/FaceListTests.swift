@@ -29,8 +29,36 @@ struct FaceListTests {
         #expect(try CTFontGetSize(face(0x2665, chosen)) == 26)
     }
 
+    @Test func theHostHearsOfEachMissingFont() throws {
+        var missing = [String]()
+        _ = FallbackFonts(TextReference.shipped) { missing.append($0) }
+        #expect(missing.isEmpty)
+        let folder = Fixture.scratch.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let regular = "JetBrainsMono[wght].ttf"
+        try FileManager.default.copyItem(at: TextReference.shipped.appending(path: regular), to: folder.appending(path: regular))
+        try Data("no font".utf8).write(to: folder.appending(path: "SymbolsNerdFont-Regular.ttf"))
+        let rest = FallbackFonts(folder) { missing.append($0) }
+        #expect(missing == ["JetBrainsMono-Italic[wght].ttf", "SymbolsNerdFont-Regular.ttf"])
+        #expect(rest.text(bold: false, italic: false) != nil)
+        #expect(rest.symbols() == nil)
+        missing = []
+        _ = FallbackFonts(nil) { missing.append($0) }
+        #expect(missing.count == 3)
+        // The host decides: a Debug app stops, and a release goes on with the fonts of the system.
+        #expect(throws: VTError.self) { try FallbackFonts(nil) { throw VTError.host($0) } }
+    }
+
+    @Test func theHostGivesTheFontsToEachPane() throws {
+        let font = try TextReference.font("JetBrainsMono-Regular.ttf")
+        let settings = HostSettings(font: font, fallbacks: TextReference.fallbacks)
+        for scheme in [ColorScheme.light, .dark] {
+            #expect(settings.resolved(scheme).face.settings.styles.fallbacks === TextReference.fallbacks)
+        }
+    }
+
     @Test func missingBundledFontsLeaveTheSystemFonts() throws {
-        let none = PhysicalFont.Styles(fallbacks: FallbackFonts(nil))
+        let none = PhysicalFont.Styles(fallbacks: .none)
         #expect(try family(face(0x41, none)) == "YenReferenceFa")
         #expect(try family(face(0x2665, none)) != "Symbols Nerd Font")
     }

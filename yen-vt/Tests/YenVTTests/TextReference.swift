@@ -89,21 +89,17 @@ struct TextReference {
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("Reference")
 
-    /// The three fonts that the engine embeds, from the mirror's packages.
-    static let fallbacks = FallbackFonts { name in
+    /// The fonts that the app ships, from their folder in this repository.
+    static let fallbacks = FallbackFonts(shipped) { Issue.record("\($0) is not in \(shipped.path)") }
+
+    static let shipped: URL = {
+        let place = "yen-terminal/customizations/fonts"
         var root = folder
-        while root.path != "/" {
+        while root.path != "/", !FileManager.default.fileExists(atPath: root.appending(path: place).path) {
             root.deleteLastPathComponent()
-            let packages = root.appending(path: "yen-terminal/ghostty/zig-pkg")
-            for package in (try? FileManager.default.contentsOfDirectory(at: packages, includingPropertiesForKeys: nil)) ?? [] {
-                for place in ["", "fonts/variable/"] {
-                    if let data = try? Data(contentsOf: package.appending(path: place + name)) { return data }
-                }
-            }
         }
-        Issue.record("\(name) is not in the engine's packages")
-        return nil
-    }
+        return root.appending(path: place)
+    }()
 
     /// The font under a name that no Mac has, as in `136-text-reference.ts`, so an installed family cannot answer.
     static func font(_ name: String) throws -> Data {
