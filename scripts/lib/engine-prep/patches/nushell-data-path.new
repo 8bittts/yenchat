@@ -1,0 +1,7 @@
+if 'YEN_SHELL_INTEGRATION_XDG_DIR' in $env {
+  if 'XDG_DATA_DIRS' in $env {
+    let dir = $env.YEN_SHELL_INTEGRATION_XDG_DIR
+    $env.XDG_DATA_DIRS = ($env.XDG_DATA_DIRS | split row ":" | where $it != $dir | str join ":")
+  }
+  hide-env YEN_SHELL_INTEGRATION_XDG_DIR
+}
