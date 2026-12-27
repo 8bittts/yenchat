@@ -1,8 +1,60 @@
+import Darwin
+import Foundation
+
 /// The host verifies the branded loaders and their dependencies before declaring them available.
 struct ShellResources: Sendable {
     enum Component: Sendable { case bin, zsh, fish, bash, elvish, nushell }
     let directory: String
     let verified: Set<Component>
+
+    /// The host must establish bundle trust before checking local loader availability.
+    static func inventory(in selected: Bundle) throws -> Self {
+        guard let root = selected.resourceURL else { throw VTError.host("Missing bundle resources") }
+        return try inventory(in: root.path)
+    }
+
+    static func inventory(in bundleResources: String) throws -> Self {
+        guard LaunchSpec.resolved(bundleResources), !bundleResources.utf8.contains(UInt8(ascii: ":")) else {
+            throw VTError.host("Invalid bundle resource directory")
+        }
+        let root = bundleResources + "/yen"
+        guard readable(root, directory: true), readable(bundleResources + "/terminfo/78/xterm-yen") else {
+            throw VTError.host("Missing YEN resources or terminfo")
+        }
+
+        let scripts = root + "/shell-integration/"
+        var verified: Set<Component> = []
+        let cli = bundleResources + "/bin/yen"
+        if readable(cli), access(cli, X_OK) == 0, readable(bundleResources + "/lib/common.sh") {
+            verified.insert(.bin)
+        }
+        if ["zsh/.zshenv", "zsh/yen-integration", "zsh/engine-integration"].allSatisfy({ readable(scripts + $0) }) {
+            verified.insert(.zsh)
+        }
+        if ["bash/yen.bash", "bash/engine.bash", "bash/bash-preexec.sh"].allSatisfy({ readable(scripts + $0) }) {
+            verified.insert(.bash)
+        }
+        if discoverable(scripts + "fish/vendor_conf.d", "yen-shell-integration.fish") { verified.insert(.fish) }
+        if readable(scripts + "elvish/lib/yen-integration.elv") { verified.insert(.elvish) }
+        if discoverable(scripts + "nushell/vendor/autoload", "yen.nu") { verified.insert(.nushell) }
+        return Self(directory: root, verified: verified)
+    }
+
+    // These shells enumerate the vendor directory before opening a script.
+    private static func discoverable(_ directory: String, _ file: String) -> Bool {
+        readable(directory, directory: true) && readable(directory + "/" + file)
+    }
+
+    private static func readable(_ path: String, directory: Bool = false) -> Bool {
+        let flags = O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY | O_NOFOLLOW_ANY
+        var fd: Int32
+        repeat { fd = Darwin.open(path, flags | (directory ? O_DIRECTORY : 0)) } while fd < 0 && errno == EINTR
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        if directory { return access(path, X_OK) == 0 }
+        var info = stat()
+        return fstat(fd, &info) == 0 && info.st_mode & S_IFMT == S_IFREG && info.st_size > 0
+    }
 }
 
 enum ShellIntegration: String, Sendable {
@@ -27,7 +79,7 @@ extension LaunchSpec {
         return result
     }
 
-    private static func resolved(_ path: String) -> Bool {
+    fileprivate static func resolved(_ path: String) -> Bool {
         let bytes = path.utf8
         let slash = UInt8(ascii: "/")
         guard bytes.first == slash, !bytes.contains(0) else { return false }

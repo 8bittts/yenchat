@@ -165,11 +165,15 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Control: `macos-option-as-alt` reversed changes the bytes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  Connect shell setup to the host's verified resources and account home before wrapping the command.
+  Pass the selected [bundle inventory](16-rebuild.md#terminal-backend) and account home to shell setup before wrapping the command.
+  Verify that a missing optional loader leaves the other shells and the child environment usable through the host.
+  For Fish and Nushell, compare startup with readable and search-only discovery directories.
   Preserve explicit child settings through login and session attachment.
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
   Check automatic detection, forced modes and disabled integration through the host.
   Include Bash script arguments on both sides of `--` and check the final data path after module loading.
+  Fix Nushell cleanup when the integration path comes last in `XDG_DATA_DIRS` or also ends another entry.
+  Preserve unrelated entries and their order.
   Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
   Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
   Control: without the session's tty record the password check fails.

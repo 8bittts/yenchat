@@ -397,6 +397,14 @@ Use the same account home for Bash history and the child.
 Prepare the inner command once, before adding a login or session wrapper.
 Select detection, a specific shell or no integration.
 Only inject a loader after the host verifies the selected component.
+Call `ShellResources.inventory(in:)` on the trusted bundle, or pass its resolved Resources directory.
+The inventory requires a searchable `yen` directory and a populated `terminfo/78/xterm-yen`.
+The shell scripts and their dependencies must be readable regular files in the selected bundle.
+Fish and Nushell must also be able to list their vendor directories to discover those scripts.
+The Bash loader also needs `bash-preexec.sh`, and the executable `bin/yen` needs `lib/common.sh`.
+A missing dependency disables that component even when the shell mode is explicit.
+The inventory checks local availability only.
+Keep the signed payload checks separate.
 Detection leaves Apple's `/bin/bash` alone.
 Forcing Bash prepares the environment even there, but that shell can ignore the POSIX startup file.
 Bash scans options through script names until a standalone `-` or `--`.
