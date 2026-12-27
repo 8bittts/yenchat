@@ -200,6 +200,7 @@ extension ConfigurationScanner.Token {
 struct CLISettings: Sendable {
     private var values: [String: [String]]
     private let bindings: CLIBindings
+    private let matchesURLs: Bool
 
     /// The defaults before the engine derives any value from the computer.
     static let defaults = Self(
@@ -224,6 +225,7 @@ struct CLISettings: Sendable {
         }
         let read = ConfigurationBindings(theme.file)
         bindings = CLIBindings(read)
+        matchesURLs = resolved.link.matchesURLs
         values = Owned(theme, bindings: read, palette: palette).values
         values.merge(Shown.lines(of: resolved)) { $1 }
         values["key-remap"] = read.remaps.lines.isEmpty ? [""] : read.remaps.lines
@@ -250,7 +252,9 @@ struct CLISettings: Sendable {
     }
 
     private func differs(_ name: String) -> Bool {
-        name == "keybind" ? bindings.identity != Self.defaults.bindings.identity
+        // A link has no text of its own.
+        name == "link" ? !matchesURLs
+            : name == "keybind" ? bindings.identity != Self.defaults.bindings.identity
             : values[name] != Self.defaults.values[name]
     }
 

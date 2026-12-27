@@ -180,7 +180,9 @@ extension BindingTrigger {
     func name(_ spelling: String) -> String {
         var held: Set<String> = []
         var key = "unidentified"
-        for part in spelling.split(separator: "+", omittingEmptySubsequences: false).map(String.init) {
+        // The engine stops after the last separator: `ctrl+` has no key, and `ctrl++` has the sign.
+        let parts = spelling.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+        for part in parts.last == "" ? parts.dropLast() : parts[...] {
             switch part {
             case "super", "cmd", "command": held.insert("super")
             case "ctrl", "control": held.insert("ctrl")
