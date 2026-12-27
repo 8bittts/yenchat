@@ -59,6 +59,52 @@ struct ReferenceInputTests {
         return view
     }
 
+    // MARK: option-as-alt
+    @Test func optionAsAltKeepsShift() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close(grace: 0) }
+        pane.optionAsAlt = .both
+        PaneView(pane: pane).keyDown(with: try key(0x03, [.option, .shift], "Ï", ignoring: "F"))
+        try check(pane, "\(esc)F")
+    }
+
+    // Option+E is a dead key on a US layout, so the input method must not see Option when it is Alt.
+    @Test func inputMethodSeesTheKeyWithoutOptionAsAlt() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close(grace: 0) }
+        pane.optionAsAlt = .both
+        let view = PaneView(pane: pane)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: [.borderless],
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        try #require(view.inputContext != nil)
+        let method = try #require(class_getInstanceMethod(NSTextInputContext.self,
+                                                          #selector(NSTextInputContext.handleEvent(_:))))
+        var seen: [NSEvent] = []
+        let record: @convention(block) (NSTextInputContext, NSEvent) -> Bool = { _, event in
+            seen.append(event)
+            return false
+        }
+        let original = method_setImplementation(method, imp_implementationWithBlock(record))
+        defer { imp_removeBlock(method_setImplementation(method, original)) }
+        let base = try #require(try key(0x0E, [], "").characters(byApplyingModifiers: []))
+        view.keyDown(with: try key(0x0E, .option, "", ignoring: base))
+        try #require(seen.count == 1)
+        #expect(!seen[0].modifierFlags.contains(.option))
+        let characters = seen[0].characters
+        #expect(characters == base)
+    }
+
+    @Test func optionAsAltReportsTheUntranslatedCodepointInModifyOtherKeys() throws {
+        let pane = try readyHexPane("\\e[>4;2m")
+        defer { pane.close(grace: 0) }
+        pane.optionAsAlt = .both
+        PaneView(pane: pane).keyDown(with: try key(0x03, .option, "ƒ", ignoring: "f"))
+        pane.writeOutput("\(esc)[>4;0m")
+        try check(pane, "\(esc)[27;3;102~")
+    }
+
     // MARK: input methods
     @Test func arrowThatCommitsTextStillMovesTheCursor() throws {
         let pane = try readyHexPane("")
