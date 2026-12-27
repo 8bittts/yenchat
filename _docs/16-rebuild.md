@@ -323,6 +323,10 @@ Core Text reads the file without registering the font on the Mac.
 Both runners use [the same release pin](../yen-vt/vt-inputs.json).
 The 1.1.0 headers add Win32 input mode 9001 and key event accessors.
 Leave that mode disabled on macOS.
+The [key encoder](../yen-vt/Sources/YenVT/InputEncoder.swift) borrows the text until encoding finishes.
+If the buffer fills, retry once with the size the encoder reports before releasing the text.
+A long composition can exceed the initial buffer.
+When a program asks for associated text, the encoded key can also exceed the length of the original text.
 The new mouse shift capture and modifyOtherKeys queries are optional.
 Test their values before using them for input dispatch.
 The pane runner copies trusted package sources into a fresh directory and generates the Swift version there.

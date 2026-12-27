@@ -152,13 +152,17 @@ final class InputEncoder: @unchecked Sendable {
             let text = Array(input.text.utf8)
             var out = [UInt8](repeating: 0, count: 128)
             var written = 0
-            let result = text.withUnsafeBufferPointer { buf in
-                let set = ghostty_key_event_set_utf8(keyEvent, GhosttyString(ptr: buf.baseAddress, len: buf.count))
-                guard set == GHOSTTY_SUCCESS else { return set }
-                return ghostty_key_encoder_encode(keyEncoder, keyEvent, &out, out.count, &written)
+            try text.withUnsafeBufferPointer { buf in
+                let utf8 = GhosttyString(ptr: buf.baseAddress, len: buf.count)
+                try vt(ghostty_key_event_set_utf8(keyEvent, utf8), "key_event_set_utf8")
+                var status = ghostty_key_encoder_encode(keyEncoder, keyEvent, &out, out.count, &written)
+                if status == GHOSTTY_OUT_OF_SPACE, written > out.count {
+                    out = [UInt8](repeating: 0, count: written)
+                    status = ghostty_key_encoder_encode(keyEncoder, keyEvent, &out, out.count, &written)
+                }
+                try vt(ghostty_key_event_set_utf8(keyEvent, GhosttyString(ptr: nil, len: 0)), "key_event_set_utf8")
+                try vt(status, "key_encoder_encode")
             }
-            try vt(ghostty_key_event_set_utf8(keyEvent, GhosttyString(ptr: nil, len: 0)), "key_event_set_utf8")
-            try vt(result, "key_encoder_encode")
             return Array(out[0..<written])
         }
     }
