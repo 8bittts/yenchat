@@ -157,7 +157,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
 - [ ] CF-8: keep one token list and remove the paths that only tests use.
 - [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
-  The new reader does not. Report it upstream, and decide on a `1.313.x` fix.
+  The new reader does not, so 2.000 fixes it. The operator decided: no `1.313.x` fix and no upstream report.
 
 **Processes**
 
