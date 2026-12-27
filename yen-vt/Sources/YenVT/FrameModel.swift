@@ -226,12 +226,6 @@ public struct FrameModel: Sendable {
 }
 
 extension FrameModel {
-    /// Whether the colors of the row's selection and matches are those of another frame.
-    func marks(_ line: RowModel, like other: FrameModel) -> Bool {
-        (line.selection == nil || selectionColors == other.selectionColors)
-            && (line.highlights.isEmpty || paint.search == other.paint.search)
-    }
-
     var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
 
     /// Compare with the backing texture, since a skipped capture can consume a dirty flag.
@@ -242,7 +236,7 @@ extension FrameModel {
         guard !redrawAll, let previous, dirty != "full",
               cols == previous.cols, rows == previous.rows,
               cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
-              foreground == previous.foreground, background == previous.background,
+              paint == previous.paint, foreground == previous.foreground, background == previous.background,
               images == previous.images, lines.count == previous.lines.count
         else { return Array(lines.indices) }
 
@@ -254,7 +248,7 @@ extension FrameModel {
             if overlayChanged && (cursor?.y == y || previous.cursor?.y == y) { return true }
             let current = lines[y]
             let old = previous.lines[y]
-            if !marks(current, like: previous) { return true }
+            if current.selection != nil && selectionColors != previous.selectionColors { return true }
             return current.revision != old.revision || current.id != old.id || current.selection != old.selection
                 || current.highlights != old.highlights
         }

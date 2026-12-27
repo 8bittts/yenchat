@@ -20,11 +20,13 @@ final class RenderPipeline: @unchecked Sendable {
         let geometry: Geometry
         let selection: SelectionColors
         let cursor: CursorColors
+        let paint: PaintSettings
 
         init(_ core: TerminalCore) {
             geometry = core.geometry
             selection = core.selectionColors
             cursor = core.cursorColors
+            paint = core.paint
         }
     }
 
@@ -37,6 +39,7 @@ final class RenderPipeline: @unchecked Sendable {
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
+    private var rowBold: PaintSettings.Bold?
     private var expiredHolds = 0
     /// Columns of the link under the pointer in each row.
     var linkColumns: (() throws -> [Int: [Int]])?
@@ -222,21 +225,24 @@ final class RenderPipeline: @unchecked Sendable {
         try get(GHOSTTY_RENDER_STATE_DATA_DIRTY, &dirty, "render_state_get(DIRTY)")
         try get(GHOSTTY_RENDER_STATE_DATA_COLORS, &colors, "render_state_get(COLORS)")
         let palette = withUnsafeBytes(of: colors.palette) { Array($0.bindMemory(to: GhosttyColorRgb.self)).map(rgb) }
-        var (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
+        let ink = InkColors(palette: palette, foreground: rgb(colors.foreground), bold: snapshot.paint.bold)
+        let recolored = ink.bold != rowBold
+        rowBold = ink.bold
+        var (lines, rebuilt, reused) = try readRows(full: recolored || dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, ink: ink)
         underlineLink(in: &lines)
         return FrameModel(
             cols: Int(cols), rows: Int(rows),
             cellWidth: Int(snapshot.geometry.cellWidth), cellHeight: Int(snapshot.geometry.cellHeight),
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
-            selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
+            paint: snapshot.paint, selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
             lines: lines, cursor: try readCursor(), images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
             rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshot.geometry.revision)
     }
 
-    private func readRows(full: Bool, palette: [RGB]) throws -> ([RowModel], Int, Int) {
+    private func readRows(full: Bool, ink: InkColors) throws -> ([RowModel], Int, Int) {
         var iterator: GhosttyRenderStateRowIterator? = rowIterator
         try get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator, "render_state_get(ROW_ITERATOR)")
         var lines: [RowModel] = []
@@ -259,7 +265,7 @@ final class RenderPipeline: @unchecked Sendable {
                 continue
             }
             let revision = rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
-            let row = RowModel(id: key, revision: revision, cells: try readCells(palette: palette), selection: selection)
+            let row = RowModel(id: key, revision: revision, cells: try readCells(ink), selection: selection)
             lines.append(row)
             next[key] = row
             rebuilt += 1
@@ -299,7 +305,7 @@ final class RenderPipeline: @unchecked Sendable {
         return Int(sel.start_x)...Int(sel.end_x)
     }
 
-    private func readCells(palette: [RGB]) throws -> [CellModel] {
+    private func readCells(_ ink: InkColors) throws -> [CellModel] {
         var handle: GhosttyRenderStateRowCells? = rowCells
         try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &handle),
                "row_get(CELLS)")
@@ -314,10 +320,10 @@ final class RenderPipeline: @unchecked Sendable {
                    "row_cells_get(RAW)")
             var wide = GHOSTTY_CELL_WIDE_NARROW
             try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "cell_get(WIDE)")
-            cells.append(CellModel(text: try cellText(&utf8), foreground: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR),
+            cells.append(CellModel(text: try cellText(&utf8), foreground: ink.foreground(style),
                                    background: try cellColor(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR),
                                    flags: style.flags, wide: UInt8(wide.rawValue),
-                                   underlineColor: styleColor(style.underline_color, palette)))
+                                   underlineColor: ink.color(style.underline_color)))
         }
         return cells
     }
@@ -339,14 +345,6 @@ final class RenderPipeline: @unchecked Sendable {
     }
 
     /// A style color the cell names itself, resolved through the palette.
-    private func styleColor(_ c: GhosttyStyleColor, _ palette: [RGB]) -> RGB? {
-        switch UInt32(c.tag) {
-        case GHOSTTY_STYLE_COLOR_PALETTE.rawValue: return palette[Int(c.value.palette)]
-        case GHOSTTY_STYLE_COLOR_RGB.rawValue: return rgb(c.value.rgb)
-        default: return nil
-        }
-    }
-
     private func cellColor(_ key: GhosttyRenderStateRowCellsData) throws -> RGB? {
         var c = GhosttyColorRgb()
         return try vtValue(ghostty_render_state_row_cells_get(rowCells, key, &c), "row_cells_get(COLOR)") ? rgb(c) : nil
@@ -403,3 +401,30 @@ final class RenderPipeline: @unchecked Sendable {
 }
 
 func rgb(_ c: GhosttyColorRgb) -> RGB { RGB(c.r, c.g, c.b) }
+
+/// Turns the colors of a style into the frame's.
+private struct InkColors {
+    let palette: [RGB]
+    let foreground: RGB
+    let bold: PaintSettings.Bold?
+
+    func color(_ c: GhosttyStyleColor) -> RGB? {
+        switch UInt32(c.tag) {
+        case GHOSTTY_STYLE_COLOR_PALETTE.rawValue: palette[Int(c.value.palette)]
+        case GHOSTTY_STYLE_COLOR_RGB.rawValue: rgb(c.value.rgb)
+        default: nil
+        }
+    }
+
+    /// Nil is the default foreground (terminal/style.zig fg).
+    func foreground(_ style: GhosttyStyle) -> RGB? {
+        let plain = color(style.fg_color)
+        guard let bold, style.flags & StyleBit.bold != 0 else { return plain }
+        if UInt32(style.fg_color.tag) == GHOSTTY_STYLE_COLOR_PALETTE.rawValue {
+            let index = Int(style.fg_color.value.palette)
+            return index < 8 ? palette[index + 8] : plain
+        }
+        guard plain == nil || plain == foreground, case .color(let color) = bold else { return plain }
+        return RGB(color.red, color.green, color.blue)
+    }
+}

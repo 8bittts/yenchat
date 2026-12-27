@@ -1,3 +1,6 @@
+import Foundation
+
+
 /// How a pane paints its frame, with the engine's defaults (src/config/Config.zig).
 struct PaintSettings: Sendable, Equatable {
     enum Bold: Sendable, Equatable {
@@ -9,4 +12,44 @@ struct PaintSettings: Sendable, Equatable {
     var minimumContrast = 1.0
     var cursorOpacity = 1.0
     var search = SearchColors()
+}
+
+extension PaintSettings {
+    var faintAlpha: UInt8 { Self.alpha(faintOpacity) }
+    var cursorAlpha: UInt8 { Self.alpha(cursorOpacity) }
+
+    private static func alpha(_ opacity: Double) -> UInt8 { UInt8((255 * min(1, max(0, opacity))).rounded(.up)) }
+
+    /// The ink of text that must stay readable (renderer/shaders/shaders.metal contrasted_color).
+    func contrasted(_ ink: RGB, alpha: UInt8, over paper: RGB) -> (color: RGB, alpha: UInt8) {
+        guard minimumContrast > 1 else { return (ink, alpha) }
+        let light = Self.luminance(paper)
+        func ratio(_ other: Double) -> Double { (max(light, other) + 0.05) / (min(light, other) + 0.05) }
+        guard ratio(Self.luminance(ink) * Double(alpha) / 255) < min(21, minimumContrast) else { return (ink, alpha) }
+        return (ratio(1) > ratio(0) ? RGB(255, 255, 255) : RGB(0, 0, 0), 255)
+    }
+
+    /// The shader weighs Display P3 components, so an sRGB color passes through its two matrices first.
+    private static func luminance(_ color: RGB) -> Double {
+        let r = linear[Int(color.r)], g = linear[Int(color.g)], b = linear[Int(color.b)]
+        let x = 0.4360747 * r + 0.3850649 * g + 0.1430804 * b
+        let y = 0.2225045 * r + 0.7168786 * g + 0.0606169 * b
+        let z = 0.0139322 * r + 0.0971045 * g + 0.7141733 * b
+        return 0.2126 * (2.40414768 * x - 0.99010704 * y - 0.39759019 * z)
+            + 0.7152 * (-0.84239098 * x + 1.79905954 * y + 0.01597023 * z)
+            + 0.0722 * (0.04838763 * x - 0.09752546 * y + 1.27393636 * z)
+    }
+
+    private static let linear = (0...255).map { value in
+        let v = Double(value) / 255
+        return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+    }
+
+    /// Box drawing, block elements, legacy computing and Powerline (renderer/cell.zig noMinContrast).
+    static func isDrawn(_ text: String) -> Bool {
+        switch text.unicodeScalars.first?.value ?? 0 {
+        case 0x2500...0x259F, 0x1FB00...0x1FBFF, 0x1CC00...0x1CEBF, 0xE0B0...0xE0D7: true
+        default: false
+        }
+    }
 }

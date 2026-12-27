@@ -27,6 +27,12 @@ struct GlyphQuad {
         GlyphQuad(rect: rect &+ .init(0, Int32(offset), 0, 0), origin: origin, color: color, opacity: opacity)
     }
 
+    mutating func contrast(with paper: RGB, by paint: PaintSettings) {
+        let ink = paint.contrasted(RGB(color.x, color.y, color.z), alpha: opacity, over: paper)
+        color = .init(ink.color.r, ink.color.g, ink.color.b, color.w)
+        opacity = ink.alpha
+    }
+
     func clipped(to band: Range<Int32>) -> GlyphQuad? {
         let top = max(rect.y, band.lowerBound)
         let end = min(rect.y + rect.w, band.upperBound)
@@ -145,7 +151,7 @@ struct GlyphLayout {
         let old = prior?.frame
         let canReuse =
             old?.cellWidth == frame.cellWidth && old?.cellHeight == frame.cellHeight
-            && old?.foreground == frame.foreground && old?.background == frame.background && old?.cols == frame.cols
+            && old?.paint == frame.paint && old?.foreground == frame.foreground && old?.background == frame.background && old?.cols == frame.cols
         var positions = [[UInt64]: Int]()
         if canReuse, let old {
             for (index, line) in old.lines.enumerated() { positions[line.id] = index }
@@ -164,7 +170,8 @@ struct GlyphLayout {
             if let prior, let index = positions[line.id], composed?.row != row, prior.composed?.row != index,
                split == GlyphRun.split(prior.frame, row: index) {
                 let before = prior.frame.lines[index]
-                if frame.marks(line, like: prior.frame), before.selection == line.selection,
+                let samePaint = line.selection == nil || prior.frame.selectionColors == frame.selectionColors
+                if samePaint, before.selection == line.selection,
                    before.highlights == line.highlights, Self.sameCells(before, line, full: frame.dirty == "full") {
                     built.append(prior.layout[index])
                     continue
@@ -239,27 +246,36 @@ struct GlyphLayout {
             if cell.flags & StyleBit.overline != 0, let physical {
                 result.glyphs.append((owner, .fill(x, 0, w, physical.underline.count, fg)))
             }
+            let text = result.glyphs.count
             if !tail && !cell.text.isEmpty && cell.text != " " {
                 let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
                                              wide: cell.wide == 1)
                 result.text(glyphs, at: col, x: x, height: h, color: fg)
             }
+            let drawn = PaintSettings.isDrawn(cell.text) ? text..<result.glyphs.count : text..<text
             if cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike {
                 result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, fg)))
             }
-            if cell.flags & StyleBit.faint != 0 {
-                for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
-                    result.glyphs[index].quad.opacity = 128
-                }
+            let alpha = cell.flags & StyleBit.faint != 0 ? frame.paint.faintAlpha : 255
+            for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
+                result.glyphs[index].quad.opacity = alpha
+                if !drawn.contains(index) { result.glyphs[index].quad.contrast(with: bg, by: frame.paint) }
             }
         }
-        if let composed { try result.compose(composed, in: frame, page: page) }
+        if let composed {
+            let first = result.glyphs.count
+            try result.compose(composed, in: frame, page: page)
+            for index in first..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
+                result.glyphs[index].quad.contrast(with: frame.background, by: frame.paint)
+            }
+        }
         return result
     }
 
     private func appendCursor(_ cursor: CursorPaint, in band: Range<Int32>, to result: inout [GlyphQuad]) {
         for rect in cursor.rectangles {
-            let fill = GlyphQuad.fill(Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height), cursor.color)
+            var fill = GlyphQuad.fill(Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height), cursor.color)
+            fill.opacity = cursor.alpha
             if let part = fill.clipped(to: band) { result.append(part) }
         }
     }
