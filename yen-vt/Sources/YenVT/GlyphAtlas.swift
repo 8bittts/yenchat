@@ -21,7 +21,8 @@ struct PlacedGlyph: Equatable {
     let face: FaceList.Index
     /// A glyph of the face, or the character itself for a sprite.
     let glyph: UInt32
-    /// The cells that a constrained glyph may cover.
+    /// How a glyph that is not text fits the cells that it may cover.
+    let constraint: GlyphConstraint
     let cells: Int
     var x = 0, y = 0
 }
@@ -39,7 +40,7 @@ final class GlyphPage {
     private enum Key: Hashable {
         // Swift String equality folds canonically equivalent scalar sequences.
         case text([UInt8], traits: UInt16)
-        case glyph(UInt32, FaceList.Index, cells: Int)
+        case glyph(UInt32, FaceList.Index, GlyphConstraint, cells: Int)
     }
 
     private struct Shelf {
@@ -142,7 +143,7 @@ final class GlyphPage {
                 GlyphRun.shape(text, font: faces[Int(flags & 3)].font)
             }) {
                 let face = FaceList.Index.face(style: Int(row.cells[column].flags & 3), position: 0)
-                result[column] = [PlacedGlyph(face: face, glyph: UInt32(glyph), cells: 1)]
+                result[column] = [PlacedGlyph(face: face, glyph: UInt32(glyph), constraint: .none, cells: 1)]
             }
             return result
         }
@@ -152,8 +153,9 @@ final class GlyphPage {
             for unit in run.units { result[start + unit.cell] = [] }
             for shaped in list.shape(run) {
                 let column = start + shaped.cell
-                result[column, default: []].append(PlacedGlyph(face: run.face, glyph: shaped.glyph,
-                    cells: row.cells[column].wide == 1 ? 2 : 1, x: shaped.x, y: shaped.y))
+                let constraint = GlyphConstraint.of(row.cells[column].text.unicodeScalars.first?.value ?? 0)
+                result[column, default: []].append(PlacedGlyph(face: run.face, glyph: shaped.glyph, constraint: constraint,
+                    cells: CellSymbols.width(column, in: row.cells), x: shaped.x, y: shaped.y))
             }
         }
         return result
@@ -178,7 +180,7 @@ final class GlyphPage {
     }
 
     private func tile(_ placed: PlacedGlyph) throws -> GlyphTile {
-        let key = Key.glyph(placed.glyph, placed.face, cells: placed.cells)
+        let key = Key.glyph(placed.glyph, placed.face, placed.constraint, cells: placed.cells)
         return try (tiles[key] ?? draw(placed, key)).moved(right: placed.x, up: placed.y)
     }
 
@@ -197,10 +199,11 @@ final class GlyphPage {
         guard ink.width.isFinite, ink.height.isFinite, ink.width >= 0.25, ink.height >= 0.25 else {
             return try store(key, bitmap: CGRect(x: 0, y: 0, width: 1, height: 1), colored: false) { _ in }
         }
-        let constraint = colored ? GlyphConstraint.emoji : .none
+        let constraint = colored ? GlyphConstraint.emoji : placed.constraint
         var box = constraint.apply(ink.offsetBy(dx: 0, dy: CGFloat(physical.baseline)), grid: physical, cells: placed.cells)
         let inset = physical.inset
-        box.origin.x += inset < 0 ? inset - inset.rounded(.towardZero) : inset
+        // A stretched glyph already knows the cell.
+        if constraint.size != .stretch { box.origin.x += inset < 0 ? inset - inset.rounded(.towardZero) : inset }
         if bitmap { box = Self.wholePixels(box, in: physical) }
         // Below the baseline is up here, because a tile counts from the top of its cell.
         let flipped = CGRect(x: box.minX, y: CGFloat(physical.height) - box.maxY, width: box.width, height: box.height)

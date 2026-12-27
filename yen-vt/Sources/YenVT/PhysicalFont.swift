@@ -39,6 +39,9 @@ struct PhysicalFont: Equatable {
     let baseline: Int
     var topBaseline: Int { height - baseline }
     let advance, faceHeight, faceY: CGFloat
+    var iconHeight: CGFloat { faceHeight }
+    /// The height of an icon with room for one cell.
+    var iconHeightAlone: CGFloat { (2 * metrics.capHeight + faceHeight) / 3 }
     var inset: CGFloat { (CGFloat(width) - advance) / 2 }
     let underline, strike: Range<Int>
 

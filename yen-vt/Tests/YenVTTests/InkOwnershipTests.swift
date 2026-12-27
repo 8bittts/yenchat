@@ -28,7 +28,7 @@ struct InkOwnershipTests {
                 if text == "🙂\u{301}" {
                     try #require(cell.text.utf8.elementsEqual(text.utf8))
                     try #require(width == 2 && line.cells[5].wide == 2)
-                    let replacement = try page.tile("\u{fffd}", flags: cell.flags)
+                    let replacement = try page.replacement(symbol: true)
                     let tile = try page.tile(text, flags: cell.flags, wide: true)
                     let ref = try #require(page.pending.first { $0.tile == replacement })
                     let actual = try #require(page.pending.first { $0.tile == tile })

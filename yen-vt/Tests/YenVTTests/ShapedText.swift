@@ -18,8 +18,17 @@ extension GlyphPage {
         return result
     }
 
+    /// What the engine draws for a cluster of two cells that no font covers. A symbol's U+FFFD fits its cells, as
+    /// the reference comparison shows for U+1F642 U+0301.
+    func replacement(symbol: Bool) throws -> GlyphTile {
+        let glyph = try #require(regularFont.glyph(0xFFFD))
+        let placed = PlacedGlyph(face: .face(style: 0, position: 0), glyph: UInt32(glyph),
+                                 constraint: symbol ? GlyphConstraint(size: .fit) : .none, cells: 2)
+        return try tile("\u{FFFD}", flags: 0, substitution: [placed])
+    }
+
     static func regular(_ glyph: CGGlyph) -> [PlacedGlyph] {
-        [PlacedGlyph(face: .face(style: 0, position: 0), glyph: UInt32(glyph), cells: 1)]
+        [PlacedGlyph(face: .face(style: 0, position: 0), glyph: UInt32(glyph), constraint: .none, cells: 1)]
     }
 }
 
