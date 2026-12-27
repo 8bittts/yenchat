@@ -6,30 +6,30 @@ public struct CLISystem {
     public var arguments: [String]
     public var environment: [String: String]
     public var version: String
-    public var channel: String
-    public var output: (String) -> Void
-    public var errorOutput: (String) -> Void
+    public var channel: ConfigurationValues.ReleaseChannel
+    var writeOutput: ([UInt8]) -> Void = { Self.write($0, to: STDOUT_FILENO) }
+    var writeError: ([UInt8]) -> Void = { Self.write($0, to: STDERR_FILENO) }
 
     public init(
         arguments: [String], environment: [String: String] = ProcessInfo.processInfo.environment,
-        version: String, channel: String,
-        output: ((String) -> Void)? = nil, errorOutput: ((String) -> Void)? = nil
+        version: String, channel: ConfigurationValues.ReleaseChannel
     ) {
         self.arguments = arguments
         self.environment = environment
         self.version = version
         self.channel = channel
-        self.output = output ?? { Self.write($0, to: STDOUT_FILENO) }
-        self.errorOutput = errorOutput ?? { Self.write($0, to: STDERR_FILENO) }
     }
 
-    private static func write(_ text: String, to descriptor: Int32) {
-        var bytes = Array(text.utf8)[...]
-        while !bytes.isEmpty {
-            let count = bytes.withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
+    func output(_ text: String) { writeOutput(Array(text.utf8)) }
+    func errorOutput(_ text: String) { writeError(Array(text.utf8)) }
+
+    private static func write(_ bytes: [UInt8], to descriptor: Int32) {
+        var rest = bytes[...]
+        while !rest.isEmpty {
+            let count = rest.withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
             if count < 0 && errno == EINTR { continue }
             guard count > 0 else { return }
-            bytes = bytes.dropFirst(count)
+            rest = rest.dropFirst(count)
         }
     }
 

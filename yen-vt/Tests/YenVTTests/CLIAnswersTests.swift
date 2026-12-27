@@ -75,16 +75,18 @@ struct CLIHome {
     func plain(_ text: String) -> String { text.replacing(path, with: "$HOME") }
 
     func run(_ arguments: [String], _ extra: [String: String] = [:]) -> (status: Int32?, out: String, err: String) {
-        var out = "", err = ""
+        var out: [UInt8] = [], err: [UInt8] = []
         var environment = ["CFFIXED_USER_HOME": path, "HOME": path, "PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh",
                            "TMPDIR": "\(path)/tmp", "XDG_CACHE_HOME": "\(path)/.cache",
                            "XDG_CONFIG_HOME": "\(path)/.config", "XDG_STATE_HOME": "\(path)/.local/state"]
         environment.merge(extra.mapValues { $0.replacing("$HOME", with: path) }) { $1 }
-        let system = CLISystem(
+        var system = CLISystem(
             arguments: arguments.map { $0.replacing("$HOME", with: path) }, environment: environment,
-            version: "2.0.0", channel: "stable", output: { out += $0 }, errorOutput: { err += $0 }
+            version: "2.0.0", channel: .stable
         )
+        system.writeOutput = { out += $0 }
+        system.writeError = { err += $0 }
         let status = CLIAction.run(system)
-        return (status, plain(out), plain(err))
+        return (status, plain(String(decoding: out, as: UTF8.self)), plain(String(decoding: err, as: UTF8.self)))
     }
 }
