@@ -57,7 +57,7 @@ export const OPEN_KEYS: Open[] = [
 			...["mouse-shift-capture", "mouse-scroll-multiplier"],
 			...["mouse-hide-while-typing", "cursor-click-to-move"],
 			...["right-click-action", "middle-click-action"],
-			...["link-url", "link-osc8", "link-previews"],
+			...["link", "link-url", "link-osc8", "link-previews"],
 		],
 	},
 	{
@@ -82,7 +82,7 @@ export const OPEN_KEYS: Open[] = [
 	{
 		owner: "a-keys",
 		need: "No pane code does this yet.",
-		names: ["clipboard-codepoint-map", "vt-kam-allowed", "link"],
+		names: ["clipboard-codepoint-map", "vt-kam-allowed"],
 	},
 	{
 		owner: "a-text",

@@ -1133,8 +1133,8 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-keys",
-		"need": "No pane code does this yet."
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"link-url": {
 		"use": [
