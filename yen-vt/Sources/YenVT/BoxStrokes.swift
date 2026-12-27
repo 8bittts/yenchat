@@ -53,12 +53,6 @@ extension GlyphPage {
             }
         }
         switch text {
-        case "─", "━":
-            let y = band(h, text == "─" ? 1 : 2)
-            return [CGRect(x: 0, y: y.lowerBound, width: w, height: y.count)]
-        case "│", "┃":
-            let x = band(w, text == "│" ? 1 : 2)
-            return [CGRect(x: x.lowerBound, y: 0, width: x.count, height: h)]
         case "┄", "┅": return dashed(3, vertical: false, weight: text == "┄" ? 1 : 2)
         case "┆", "┇": return dashed(3, vertical: true, weight: text == "┆" ? 1 : 2)
         case "┈", "┉": return dashed(4, vertical: false, weight: text == "┈" ? 1 : 2)
@@ -70,6 +64,8 @@ extension GlyphPage {
         let u, r, d, l: Int
         switch first.value {
         case 0x2550...0x256C: return doubleBox(first.value, width: w, height: h, light: light)
+        case 0x2500, 0x2501: (u, r, d, l) = (0, Int(first.value - 0x24FF), 0, Int(first.value - 0x24FF))
+        case 0x2502, 0x2503: (u, r, d, l) = (Int(first.value - 0x2501), 0, Int(first.value - 0x2501), 0)
         case 0x250C...0x254B: (u, r, d, l) = junctions[Int(first.value - 0x250C)]
         case 0x2574...0x257F: (u, r, d, l) = halfLines[Int(first.value - 0x2574)]
         default: return nil
@@ -123,6 +119,6 @@ extension GlyphPage {
         }
         axis(x, y, doubled: horizontal, other: vertical, transpose: false)
         axis(y, x, doubled: vertical, other: horizontal, transpose: true)
-        return result.isEmpty ? nil : result
+        return result
     }
 }

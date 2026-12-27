@@ -38,9 +38,10 @@ public struct FontSpec: Sendable, Equatable {
         if let face, let provider = CGDataProvider(data: face as CFData), let graphics = CGFont(provider) {
             base = CTFontCreateWithGraphicsFont(graphics, size, nil, nil)
         } else {
-            base = name.isEmpty
-                ? CTFontCreateUIFontForLanguage(.userFixedPitch, size, nil) ?? CTFontCreateWithName("Menlo" as CFString, size, nil)
-                : CTFontCreateWithName(name as CFString, size, nil)
+            let named = name.isEmpty ? nil : FontQuery(family: name).fonts().first
+            base = named.map { CTFontCreateCopyWithAttributes($0, size, nil, nil) }
+                ?? CTFontCreateUIFontForLanguage(.userFixedPitch, size, nil)
+                ?? CTFontCreateWithName("Menlo" as CFString, size, nil)
         }
         base = Self.styled(base, size: size, bold: bold, italic: italic)
         return features?.applying(to: base) ?? base

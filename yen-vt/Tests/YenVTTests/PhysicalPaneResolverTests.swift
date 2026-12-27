@@ -35,9 +35,9 @@ struct PhysicalPaneResolverTests {
             #expect(CTFontCopyVariation(face.font) as? [UInt32: Double] == [weight: 425.5])
             for role in [FontVariationSetting.Face.bold, .italic, .boldItalic] {
                 #expect(settings.styles.variations[role].isEmpty)
-                let actual = try face.styled(role)
+                let actual = try face.styled(role).font
                 let base = try defaults.measure(data: explicit && role != .bold ? italic : upright, points: 16, scale: 1)
-                let expected = try explicit ? base.font : base.styled(role)
+                let expected = try explicit ? base.font : base.styled(role).font
                 #expect(CTFontCopyPostScriptName(actual) as String == CTFontCopyPostScriptName(expected) as String)
                 #expect(CTFontCopyVariation(actual) as? [UInt32: Double] == CTFontCopyVariation(expected) as? [UInt32: Double])
             }
@@ -113,7 +113,7 @@ struct PhysicalPaneResolverTests {
         for scale in [1, 2] {
             let face = try settings.measure(data: upright, points: 16, scale: scale)
             for (role, slanted, axes) in expected {
-                let font = try face.styled(role)
+                let font = try face.styled(role).font
                 #expect(CTFontGetSymbolicTraits(font).contains(.traitItalic) == slanted)
                 #expect(CTFontCopyVariation(font) as? [UInt32: Double] == axes)
                 #expect(CTFontGetSize(font) == CGFloat(16 * scale))
@@ -133,7 +133,7 @@ struct PhysicalPaneResolverTests {
                                                     italic: role == .italic ? fixed : nil,
                                                     boldItalic: role == .boldItalic ? fixed : nil)
                 let face = try settings.measure(data: upright, points: 16, scale: 1)
-                let matched = try face.styled(role)
+                let matched = try face.styled(role).font
                 #expect(CTFontCopyPostScriptName(matched) as String == "JetBrainsMono-Regular")
                 #expect(GlyphRun.shape("->", font: matched) == (reset ? [1742, 881] : []))
             }
