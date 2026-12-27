@@ -132,4 +132,21 @@ struct TextParityTests {
             }
         }
     }
+
+    // face/coretext.zig isColorGlyph asks for each glyph. A color table that covers no glyph colors no text.
+    @Test func faceWithAColorTableKeepsItsTextColor() throws {
+        var data = try fixture("prep") { bytes, table in
+            // SVG version 0, a document list at byte 10, no entries.
+            bytes.replaceSubrange(table, with: [UInt8](repeating: 0, count: table.count))
+            bytes[table.lowerBound + 5] = 10
+        }
+        let record = try #require((0..<Int(data[5])).map { 12 + 16 * $0 }
+            .first { data[$0..<($0 + 4)].elementsEqual("prep".utf8) })
+        data.replaceSubrange(record..<(record + 4), with: Array("SVG ".utf8))
+        let font = try PhysicalFont(data: data, points: 13, scale: 2)
+        try #require(CTFontGetSymbolicTraits(font.font).contains(.traitColorGlyphs))
+        let (tile, _) = try pixels("M", try GlyphPage(raster: .physical(font)))
+        #expect(!tile.intrinsicColor)
+        #expect(GlyphRun.shape("->", font: font.font) == [1742, 881])
+    }
 }
