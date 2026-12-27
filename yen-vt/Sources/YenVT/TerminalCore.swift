@@ -305,6 +305,16 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// Counted from the oldest row.
+    func screenPoint(of ref: GhosttyGridRef) throws -> GhosttyPointCoordinate {
+        try perform { t in
+            var ref = ref, point = GhosttyPointCoordinate()
+            try vt(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_SCREEN, &point),
+                   "terminal_point_from_grid_ref")
+            return point
+        }
+    }
+
     /// A viewport cell as a grid reference, valid until the next change.
     func gridRef(x: UInt16, y: UInt32, tag: GhosttyPointTag = GHOSTTY_POINT_TAG_VIEWPORT) throws -> GhosttyGridRef {
         try perform { t in

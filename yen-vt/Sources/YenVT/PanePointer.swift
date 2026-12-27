@@ -5,8 +5,9 @@ import GhosttyVt
 
 /// Owned by the terminal queue.
 struct PanePointer {
-    /// Physical pixels from the top left of the pane's area.
-    var x = 0.0, y = 0.0
+    /// Physical pixels from the top left of the pane's area; negative while the pointer is not over it.
+    var x = -1.0, y = -1.0
+    var overLink = false
     var mods: UInt16 = 0
     /// GhosttyMouseButton raw values.
     var pressed: Set<UInt32> = []
@@ -37,9 +38,9 @@ extension Pane {
     }
 
     /// A press or release of a button where the pointer is. Answers whether the pane used it.
-    /// `released` runs when the left button ends a gesture, before the program hears of it.
+    /// `released` runs when the left button ends a gesture, and answers whether it used the click.
     func press(_ button: UInt32, down: Bool, mods: UInt16, timeNs: UInt64 = DispatchTime.now().uptimeNanoseconds,
-               released: () throws -> Void = {}) throws -> Bool {
+               released: () throws -> Bool = { false }) throws -> Bool {
         try core.perform { _ in
             if down { pointer.pressed.insert(button) } else { pointer.pressed.remove(button) }
             pointer.mods = mods
@@ -50,7 +51,7 @@ extension Pane {
             }
             if left, !down {
                 try gesture(.release, timeNs: timeNs)
-                try released()
+                if try released() { return true }
             }
             if try reportsPointer(), try !pointer.shift || programGetsShift() {
                 try clearSelection()
@@ -58,7 +59,11 @@ extension Pane {
                 try report(down ? .press : .release, button: button)
                 return true
             }
-            if left, down { try gesture(.press, timeNs: timeNs) }
+            if left, down {
+                try gesture(.press, timeNs: timeNs)
+                // A double click takes a whole URL instead of a word.
+                if try input.gestureClickCount() == 2, let url = try pointedURL() { try core.setSelection(url) }
+            }
             return false
         }
     }
@@ -77,7 +82,7 @@ extension Pane {
         if try reportsPointer(), try !pointer.shift || pointer.pressed.isEmpty || programGetsShift() {
             return try report(.motion, button: pointer.pressed.min())
         }
-        guard pointer.leftPressed, try input.gestureClickCount() > 0, try input.gestureHasAnchor() else { return }
+        guard pointer.leftPressed, try input.gestureClickCount() > 0, try input.gestureAnchor() != nil else { return }
         try gesture(.drag)
     }
 
@@ -129,13 +134,21 @@ extension Pane {
         for _ in 0..<abs(cells) { try report(.press, button: (cells > 0 ? positive : negative).rawValue) }
     }
 
-    // MARK: Shape
+    // MARK: Modifier keys
+
+    /// Follow the modifier keys to a link.
+    func followModifiers(_ key: KeyInput) throws -> LinkHover? {
+        try core.perform { _ in
+            guard key.mods != pointer.mods else { return nil }
+            pointer.mods = key.mods
+            return try followLink()
+        }
+    }
 
     /// The shape that shows what a drag does while modifier keys are down (surface_mouse.zig, keyToMouseShape).
     func pointerShape(after key: KeyInput) throws -> String? {
         try core.perform { _ in
-            pointer.mods = key.mods
-            guard KeyMap.isModifier(key.key) else { return nil }
+            guard KeyMap.isModifier(key.key), !pointer.overLink else { return nil }
             let rectangle = key.mods & UInt16(GHOSTTY_MODS_ALT) != 0
             let tracks = try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true
             if rectangle, !tracks || pointer.shift { return "crosshair" }
@@ -150,7 +163,7 @@ extension Pane {
         return try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true
     }
 
-    private func programGetsShift() throws -> Bool {
+    func programGetsShift() throws -> Bool {
         let requested = try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_SHIFT_CAPTURE)
         return switch input.settings.shiftCapture {
         case .never: false

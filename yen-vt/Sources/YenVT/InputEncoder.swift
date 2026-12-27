@@ -328,7 +328,7 @@ final class InputEncoder: @unchecked Sendable {
 
     // MARK: Selection gesture
 
-    private func area(_ g: Geometry) -> PaneArea {
+    func area(_ g: Geometry) -> PaneArea {
         area ?? PaneArea(width: g.widthPixels, height: g.heightPixels, left: 0, top: 0)
     }
 
@@ -349,11 +349,10 @@ final class InputEncoder: @unchecked Sendable {
             var event: GhosttySelectionGestureEvent?
             try vt(ghostty_selection_gesture_event_new(nil, &event, type), "selection_gesture_event_new")
             defer { ghostty_selection_gesture_event_free(event) }
-            let col = UInt16(clamping: Int(max(0, x - Double(area.left)) / Double(max(g.cellWidth, 1))))
-            let row = UInt32(clamping: Int(max(0, y - Double(area.top)) / Double(max(g.cellHeight, 1))))
+            let cell = cell(x: x, y: y, g)
             // A tick names its cell after the scroll, and a deep press takes the cell of the press.
             if kind != .autoscrollTick && kind != .deepPress {
-                var ref = try core.gridRef(x: min(col, g.cols - 1), y: min(row, UInt32(g.rows) - 1))
+                var ref = try core.gridRef(x: cell.x, y: cell.y)
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REF, &ref),
                        "gesture_event_set(REF)")
             }
@@ -404,7 +403,7 @@ final class InputEncoder: @unchecked Sendable {
                                                            &rectangle), "gesture_event_set(RECTANGLE)")
             }
             if kind == .autoscrollTick {
-                var vp = GhosttyPointCoordinate(x: min(col, g.cols - 1), y: min(row, UInt32(g.rows) - 1))
+                var vp = GhosttyPointCoordinate(x: cell.x, y: cell.y)
                 try vt(ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_VIEWPORT, &vp),
                        "gesture_event_set(VIEWPORT)")
             }
@@ -418,12 +417,21 @@ final class InputEncoder: @unchecked Sendable {
         core.perform { t in ghostty_selection_gesture_reset(gesture, t) }
     }
 
-    /// Whether the press that started the gesture still lies on the active screen.
-    func gestureHasAnchor() throws -> Bool {
+    /// The cell of the press that started the gesture, or nil when it is not on the active screen.
+    func gestureAnchor() throws -> GhosttyGridRef? {
         try core.perform { t in
             var ref = GhosttyGridRef()
             return try vtValue(ghostty_selection_gesture_get(gesture, t, GHOSTTY_SELECTION_GESTURE_DATA_ANCHOR, &ref),
-                               "selection_gesture_get(ANCHOR)")
+                               "selection_gesture_get(ANCHOR)") ? ref : nil
+        }
+    }
+
+    /// Whether the pointer left the cell of the press.
+    func gestureDragged() throws -> Bool {
+        try core.perform { t in
+            var dragged = false
+            return try vtValue(ghostty_selection_gesture_get(gesture, t, GHOSTTY_SELECTION_GESTURE_DATA_DRAGGED, &dragged),
+                               "selection_gesture_get(DRAGGED)") && dragged
         }
     }
 

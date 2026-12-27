@@ -35,6 +35,10 @@ final class RenderPipeline: @unchecked Sendable {
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
     private var expiredHolds = 0
+    /// Columns of the link under the pointer in each row.
+    var linkColumns: (() throws -> [Int: [Int]])?
+    private var link: [Int: [Int]] = [:]
+    private var linkRows: [LinkRow: UInt64] = [:]
     private var reported: [PaneEvent] = [.scrollbar(total: 0, offset: 0, visible: 0), .pointerShape("text")]
 
     /// How long a program may hold the screen before the pane ends the hold
@@ -148,7 +152,10 @@ final class RenderPipeline: @unchecked Sendable {
                     try vt(r, "render_state_begin_update")
                 }
                 snapshot = Snapshot(core)
-                do { try reportScreen() } catch {
+                do {
+                    try reportScreen()
+                    link = try linkColumns?() ?? [:]
+                } catch {
                     renderLock.signal()
                     throw error
                 }
@@ -210,7 +217,8 @@ final class RenderPipeline: @unchecked Sendable {
         try get(GHOSTTY_RENDER_STATE_DATA_DIRTY, &dirty, "render_state_get(DIRTY)")
         try get(GHOSTTY_RENDER_STATE_DATA_COLORS, &colors, "render_state_get(COLORS)")
         let palette = withUnsafeBytes(of: colors.palette) { Array($0.bindMemory(to: GhosttyColorRgb.self)).map(rgb) }
-        let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
+        var (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
+        underlineLink(in: &lines)
         return FrameModel(
             cols: Int(cols), rows: Int(rows),
             cellWidth: Int(snapshot.geometry.cellWidth), cellHeight: Int(snapshot.geometry.cellHeight),
@@ -254,6 +262,28 @@ final class RenderPipeline: @unchecked Sendable {
         // Ids that no longer appear are dropped (guide-rendering: Row identity).
         rowCache = next
         return (lines, rebuilt, reused)
+    }
+
+    private struct LinkRow: Hashable {
+        var id: [UInt64], revision: UInt64, columns: [Int]
+    }
+
+    /// Underline the link, or underline it twice where its text already has a line (renderer/generic.zig).
+    /// The row keeps one revision while it looks the same, so a still link draws nothing again.
+    private func underlineLink(in lines: inout [RowModel]) {
+        var next: [LinkRow: UInt64] = [:]
+        for (y, columns) in link where lines.indices.contains(y) {
+            let row = lines[y], key = LinkRow(id: row.id, revision: row.revision, columns: columns)
+            let revision = linkRows[key] ?? rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
+            next[key] = revision
+            var cells = row.cells
+            for x in columns where cells.indices.contains(x) {
+                let kind: UInt16 = StyleBit.underline(cells[x].flags) == 1 ? 2 : 1
+                cells[x].flags = cells[x].flags & ~(7 << 8) | kind << 8
+            }
+            lines[y] = RowModel(id: row.id, revision: revision, cells: cells, selection: row.selection)
+        }
+        linkRows = next
     }
 
     private func readRowSelection() throws -> ClosedRange<Int>? {

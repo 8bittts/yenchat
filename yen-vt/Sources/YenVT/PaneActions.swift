@@ -161,12 +161,7 @@ extension Pane {
 private extension TerminalCore {
     /// Counted from the oldest row.
     func screenRow(of ref: GhosttyGridRef) throws -> Int {
-        try perform { t in
-            var ref = ref, point = GhosttyPointCoordinate()
-            try vt(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_SCREEN, &point),
-                   "terminal_point_from_grid_ref")
-            return Int(point.y)
-        }
+        Int(try screenPoint(of: ref).y)
     }
 
     /// Text of a range with the colors written out. The library's formatter leaves the 256 colors as names

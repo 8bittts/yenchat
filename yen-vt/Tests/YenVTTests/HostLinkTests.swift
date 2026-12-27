@@ -105,7 +105,7 @@ struct HostLinkTests {
         try Data().write(to: folder.appendingPathComponent("sub/a.txt"))
         let (host, pane) = try quiet("./sub/../sub/a.txt\r\n./sub/b.txt")
         defer { host.pane.close() }
-        pane.writeOutput("\(esc)]1337;CurrentDir=\(folder.path)\(esc)\\")
+        pane.writeOutput("\(esc)]7;file://localhost\(folder.path)\(esc)\\")
         try #require(await host.until { host.recorder.events.contains(.workingDirectory(folder.path)) })
         try move(host, 3, 0)
         _ = click(host)

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import GhosttyVt
 
 /// Points are measured from the top left of the pane.
@@ -12,8 +13,14 @@ extension HostPane {
         var used = false
         attempt {
             var selected: [ClipboardContent]?
-            used = try pane.press(button.value, down: down, mods: mods) { selected = try pane.copyOnSelect() }
+            var link: PaneLink?
+            used = try pane.press(button.value, down: down, mods: mods) {
+                selected = try pane.copyOnSelect()
+                link = try pane.clickedLink()
+                return link != nil
+            }
             copyOnSelect(selected, to: pane.inputSettings.copyOnSelect)
+            if let link { open(link) }
             guard !used, down else { return }
             if button == .middle { pasteWithMiddleButton(pane) }
             if button == .right { used = try pressRight(pane) }
@@ -24,7 +31,10 @@ extension HostPane {
     public func movePointer(to point: CGPoint, mods: UInt16) {
         guard let pane = fittedPane() else { return }
         showPointer()
-        attempt { try pane.movePointer(x: point.x * CGFloat(scale), y: point.y * CGFloat(scale), mods: mods) }
+        attempt {
+            try pane.movePointer(x: point.x * CGFloat(scale), y: point.y * CGFloat(scale), mods: mods)
+            show(try pane.followLink())
+        }
     }
 
     /// Precise distances are pixels, and others are ticks of a wheel. A momentum event scrolls like any other.
@@ -72,6 +82,36 @@ extension HostPane {
         return true
     }
 
+    // MARK: Links
+
+    private func show(_ hover: LinkHover?) {
+        switch hover {
+        case .over(let preview):
+            delegate?.paneSent(.mouseShape("pointer"))
+            if let preview { delegate?.paneSent(.linkHover(preview)) }
+        case .off(let shape):
+            delegate?.paneSent(.mouseShape(shape))
+            delegate?.paneSent(.linkHover(nil))
+        case nil: break
+        }
+    }
+
+    private func open(_ link: PaneLink) {
+        let target = link.kind == .osc8 ? link.text : existingFile(link.text) ?? link.text
+        delegate?.paneSent(.openURL(target, link.kind))
+    }
+
+    /// The file a relative path names in the program's folder. The engine resolves the path without the file system.
+    private func existingFile(_ path: String) -> String? {
+        let folder = reports.folder
+        guard !path.hasPrefix("/"), folder.hasPrefix("/") else { return nil }
+        let parts = (folder + "/" + path).split(separator: "/").reduce(into: [Substring]()) { parts, part in
+            if part == ".." { _ = parts.popLast() } else if part != "." { parts.append(part) }
+        }
+        let resolved = "/" + parts.joined(separator: "/")
+        return FileManager.default.fileExists(atPath: resolved) ? resolved : nil
+    }
+
     // MARK: Visibility
 
     func hidePointer() {
@@ -89,6 +129,7 @@ extension HostPane {
     /// Change the pointer as a key goes to the program.
     func followKey(_ key: KeyInput, _ pane: Pane) throws {
         if pane.inputSettings.hidesPointerWhileTyping, key.action == .press, !key.text.isEmpty { hidePointer() }
+        show(try pane.followModifiers(key))
         let shape = try pane.pointerShape(after: key)
         if let shape, !pointerHidden { delegate?.paneSent(.mouseShape(shape)) }
     }
