@@ -41,6 +41,29 @@ struct CLIAnswersTests {
         for (name, text) in sample.after ?? [:] { #expect(home.text(name) == text, "\(name)") }
     }
 
+    /// The engine pages a long text and names an empty crash folder only on a terminal.
+    @Test func vtCLIActionsKnowATerminal() throws {
+        let home = try CLIHome(["pager": "#!/bin/sh\ncat > \"$HOME/paged\"\necho shown\n"])
+        defer { home.remove() }
+        var master: Int32 = 0, terminal: Int32 = 0
+        try #require(openpty(&master, &terminal, nil, nil, nil) == 0)
+        defer { [master, terminal].forEach { close($0) } }
+        // A missing pager must fail this test and not wait for a reader.
+        [master, terminal].forEach { _ = fcntl($0, F_SETFL, O_NONBLOCK) }
+        let shown = {
+            var bytes = [UInt8](repeating: 0, count: 1000)
+            let count = read(master, &bytes, bytes.count)
+            return String(decoding: bytes.prefix(max(0, count)), as: UTF8.self)
+        }
+
+        let support = ["YEN_CLI_SUPPORT_ACTIONS": "1", "PAGER": "$HOME/pager"]
+        #expect(home.run(["+show-config", "--default"], support, output: terminal).status == 0)
+        #expect(shown() == "shown\r\n")
+        #expect(home.text("paged") == home.run(["+show-config", "--default"], support).out)
+        #expect(home.run(["+crash-report"], support, output: terminal).status == 0)
+        #expect(shown() == "No crash reports!\r\n")
+    }
+
     /// The build lines name parts that this program does not have, so only the version above them must agree.
     private static func comparable(_ text: String) -> String {
         if text.hasPrefix("sha256:") { return text }
@@ -105,7 +128,9 @@ struct CLIHome {
         return .status(process.terminationStatus)
     }
 
-    func run(_ arguments: [String], _ extra: [String: String] = [:]) -> (status: Int32?, out: String, err: String) {
+    func run(
+        _ arguments: [String], _ extra: [String: String] = [:], output: Int32? = nil
+    ) -> (status: Int32?, out: String, err: String) {
         var environment = ["CFFIXED_USER_HOME": path, "HOME": path, "PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh",
                            "TMPDIR": "\(path)/tmp", "XDG_CACHE_HOME": "\(path)/.cache",
                            "XDG_CONFIG_HOME": "\(path)/.config", "XDG_STATE_HOME": "\(path)/.local/state"]
@@ -120,9 +145,10 @@ struct CLIHome {
         )
         system.directory = path
         system.input = open("/dev/null", O_RDONLY)
-        system.output = open("\(path)/tmp/out", O_CREAT | O_WRONLY | O_APPEND, 0o600)
+        let file = open("\(path)/tmp/out", O_CREAT | O_WRONLY | O_APPEND, 0o600)
         system.error = open("\(path)/tmp/err", O_CREAT | O_WRONLY | O_APPEND, 0o600)
-        defer { [system.input, system.output, system.error].forEach { close($0) } }
+        system.output = output ?? file
+        defer { [system.input, file, system.error].forEach { close($0) } }
         system.replaceProcess = { command in run(command, environment) }
         let status = CLIAction.run(system)
         return (status, text("tmp/out") ?? "", text("tmp/err") ?? "")
