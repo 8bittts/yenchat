@@ -56,7 +56,7 @@ Further failures leave the pane idle until the next request.
 The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas and backing texture if encoding or submission fails.
 
 The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the worker to a display link and a Metal layer.
-It creates a fresh [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) for each visible grid size and display scale.
+One [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) serves a visible pane, and a resize only fits its layer again.
 Hiding the pane or covering the window stops the worker and frees the glyphs, and the layer keeps its last frame.
 A view too small for one cell removes the layer.
 The layer keeps its last frame until the next one is complete, also after a new font or size.
