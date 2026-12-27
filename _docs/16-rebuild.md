@@ -190,6 +190,9 @@ An action must answer no when the app did nothing, because a `performable:` key 
 The engine adapter copies text and selection metadata before it releases each engine buffer.
 A program's clipboard request reaches the app as an event: the pane refuses it inside the library's callback, keeps that refusal unsent, and answers the program when the app or the person decides.
 Other replies can therefore reach the program before the clipboard's, and a question cannot offer to remember its answer.
+The library writes color replies with 16 bits only, so the pane rewrites them for `osc-color-report-format`.
+A title request reaches the app side as an event, because the reply holds the title that the app shows.
+The library never compresses history on its own: 250 ms after the last change the pane compresses it in small steps on the terminal queue, unless `scrollback-compression` is off.
 Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
