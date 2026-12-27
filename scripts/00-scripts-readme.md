@@ -51,7 +51,7 @@ Run repo scripts by absolute path; never rely on `cd`.
 Baselines are git-tracked; vendor artifacts are gitignored.
 Every vendored binary is arm64-only, because YEN requires macOS 27 and that runs only on Apple silicon.
 Pre-built vendors are thin wrappers over `vendor_binary()` in `scripts/lib/vendor-binary.sh`, which downloads the arm64 asset; a universal asset keeps only its arm64 slice.
-`zmx` builds from source through `vendor_source_build()` with Zig against the vendored engine (`_docs/04-security.md`).
+`zmx` builds from source through `vendor_source_build()` with Zig against the signed `libghostty-vt` release, which `lib/vt-release.py` verifies and unpacks (`_docs/04-security.md`).
 
 ### Verification Pipeline (vendor-binary.sh)
 
