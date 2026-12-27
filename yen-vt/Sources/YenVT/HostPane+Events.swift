@@ -3,6 +3,10 @@ import GhosttyVt
 
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
+        if case .childExited = event, !ended {
+            watchPasswordPrompt()
+            checkPasswordPrompt()
+        }
         for event in reported(event, started: started) {
             delegate?.paneSent(event)
             if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
@@ -66,7 +70,7 @@ extension HostPane {
     }
 
     func checkPasswordPrompt() {
-        let reads = pane?.readsPassword == true
+        let reads = !processExited && (sessionTerminal?.readsPassword() ?? pane?.readsPassword == true)
         guard reads != passwordPrompt else { return }
         passwordPrompt = reads
         delegate?.paneSent(.secureInput(reads))
