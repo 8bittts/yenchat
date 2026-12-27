@@ -21,7 +21,7 @@ enum ConfigurationTemplate {
         # all available config options and their default values.
         #
         # Additionally, each config option is also explained in detail
-        # on YEN's website, at https://yen.chat/docs/config.
+        # on YEN's website, at https://yen.chat/#guide.
         #
         # YEN can reload the configuration while running by using the menu
         # options or the bound key (default: Command + Shift + comma on macOS and

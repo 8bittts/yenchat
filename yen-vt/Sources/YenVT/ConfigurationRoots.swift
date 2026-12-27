@@ -77,7 +77,7 @@ struct ConfigurationRoots: Sendable {
         }
     }
 
-    private static func writeTemplate(to path: String) {
+    static func writeTemplate(to path: String) {
         let file = URL(filePath: path, directoryHint: .notDirectory)
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

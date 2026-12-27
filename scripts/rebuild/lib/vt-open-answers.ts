@@ -69,7 +69,7 @@ export const OPEN_KEYS: Open[] = [
 		names: [
 			...["cursor-opacity", "faint-opacity", "bold-color", "alpha-blending"],
 			...["minimum-contrast", "background-opacity-cells"],
-			...["background-opacity", "window-padding-color", "window-colorspace"],
+			...["window-padding-color", "window-colorspace"],
 			...["window-vsync", "search-foreground", "search-background"],
 			...["search-selected-foreground", "search-selected-background"],
 		],
@@ -85,9 +85,16 @@ export const OPEN_KEYS: Open[] = [
 		],
 	},
 	{
-		owner: "a-host",
-		need: "Blur the window without the engine.",
+		owner: "a-render",
+		need: "Paint with the typed value; only the blur reads it.",
+		names: ["background-opacity"],
+		partly: true,
+	},
+	{
+		owner: "b-surface",
+		need: "Call WindowBlur.set where EngineBoundary asks the engine for the blur.",
 		names: ["background-blur"],
+		partly: true,
 	},
 	{
 		owner: "a-process",

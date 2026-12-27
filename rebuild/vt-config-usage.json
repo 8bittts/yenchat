@@ -816,9 +816,11 @@
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
 		"answer": "open",
-		"by": [],
+		"by": [
+			"WindowBlur.swift set"
+		],
 		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"need": "Paint with the typed value; only the blur reads it."
 	},
 	"background-opacity-cells": {
 		"use": [
@@ -843,9 +845,11 @@
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
 		"answer": "open",
-		"by": [],
-		"owner": "a-host",
-		"need": "Blur the window without the engine."
+		"by": [
+			"WindowBlur.swift set"
+		],
+		"owner": "b-surface",
+		"need": "Call WindowBlur.set where EngineBoundary asks the engine for the blur."
 	},
 	"unfocused-split-opacity": {
 		"use": [
