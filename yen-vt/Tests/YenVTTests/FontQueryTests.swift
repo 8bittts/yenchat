@@ -26,11 +26,12 @@ struct FontQueryTests {
         let selection = try table("OS/2") + 62, names = try table("name")
         put(number(selection) | 0x20, selection)
         for record in (0..<number(names + 2)).map({ names + 6 + 12 * $0 }) {
-            let text = names + number(names + 4) + number(record + 10), count = number(record + 8)
-            if data[text..<text + count].elementsEqual("Weight".utf8.flatMap { [0, $0] }) {
-                data.replaceSubrange(text..<text + 8, with: "wght".utf8.flatMap { [0, $0] })
-                put(8, record + 8)
-            }
+            // The name of the axis is in the file twice, as Mac text and as UTF-16.
+            let text = names + number(names + 4) + number(record + 10), wide = number(record) != 1
+            func bytes(_ name: String) -> [UInt8] { wide ? name.utf8.flatMap { [0, $0] } : Array(name.utf8) }
+            guard data[text..<text + number(record + 8)].elementsEqual(bytes("Weight")) else { continue }
+            data.replaceSubrange(text..<text + bytes("wght").count, with: bytes("wght"))
+            put(bytes("wght").count, record + 8)
         }
         for (old, new) in [("JetBrains Mono", "YenWeightFaces"), ("JetBrainsMono", "YenWeightFace")] {
             let from = Data(old.utf8.flatMap { [0, $0] })

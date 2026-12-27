@@ -98,7 +98,7 @@ public struct HostSettings: Sendable {
     func resolved(_ scheme: ColorScheme) -> Resolved { scheme == .dark ? dark : light }
 }
 
-private extension HostSettings.Resolved {
+extension HostSettings.Resolved {
     init(_ file: ConfigurationFile, values: ConfigurationValues, fallbacks: FallbackFonts) {
         var settings = PhysicalPaneSettings(configuration: file, values: values), chosen = file.fonts.installed(file.fontVariations)
         // A damaged bundle has no font of its own.
