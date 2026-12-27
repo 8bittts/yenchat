@@ -56,4 +56,23 @@ struct TextParityTests {
             #expect(font.underline == rows)
         }
     }
+
+    // Collection.zig completeStyles and face/coretext.zig synthesize a style that the family does not have.
+    @Test func familyWithoutStylesGetsSyntheticOnes() throws {
+        let data = try fixture("name") { bytes, table in
+            let name = Array("JetBrains".utf8)
+            for old: [UInt8] in [name, name.flatMap { [0, $0] }] {
+                while let hit = bytes.range(of: Data(old), in: table) { bytes[hit.upperBound - 1] = UInt8(ascii: "q") }
+            }
+        }
+        let font = try PhysicalFont(data: data, points: 13, scale: 2)
+        try #require(CTFontCopyFamilyName(font.font) as String == "JetBrainq Mono")
+        let page = try GlyphPage(raster: .physical(font))
+        let regular = try pixels("H", page)
+        for flags in [StyleBit.bold, StyleBit.italic, StyleBit.bold | StyleBit.italic] {
+            let tile = try page.tile("H", flags: flags)
+            let styled = try #require(page.pending.last { $0.tile == tile }).pixels
+            #expect(styled != regular.pixels, "style \(flags) draws the regular face")
+        }
+    }
 }
