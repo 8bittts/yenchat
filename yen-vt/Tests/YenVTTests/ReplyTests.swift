@@ -190,6 +190,8 @@ struct EffectEventTests {
         pane.writeOutput("\(esc)]9;done\u{07}")
         pane.writeOutput("\(esc)]9;4;1;40\u{07}")
         pane.writeOutput("\(esc)]133;A\u{07}")
+        pane.writeOutput("\(esc)]133;D;3\u{07}")
+        pane.writeOutput("\(esc)]133;D\u{07}")
         pane.writeOutput("\(esc)]52;c;eWVu\u{07}")
         pane.writeOutput("\(esc)]9999;x\u{07}")
         pane.writeOutput("\(esc)[8;30;100t")
@@ -197,14 +199,15 @@ struct EffectEventTests {
         let events = recorder.events
         #expect(events.contains(.bell))
         #expect(events.contains(.title("pane title")))
-        #expect(events.contains(.workingDirectory("file://localhost/private/tmp")))
+        #expect(events.contains(.workingDirectory("/private/tmp")))
         #expect(events.contains(.notification(title: "", body: "done")))
         #expect(events.contains(.progress(state: 1, percent: 40)))
-        #expect(events.contains { if case .semanticPrompt = $0 { true } else { false } })
+        let codes = events.compactMap { if case .semanticPrompt(_, let code) = $0 { .some(code) } else { nil } } as [Int32?]
+        #expect(codes == [nil, 3, nil])
         #expect(events.contains(.clipboardWritten(location: 0, mimes: ["text/plain"])))
         #expect(fake.text == "yen")
         #expect(events.contains { if case .unknownSequence = $0 { true } else { false } })
-        #expect(events.contains(.resizeWindowRequest))
+        #expect(events.contains(.resizeWindowRequest(columns: 100, rows: 30)))
         #expect(events.contains(.reset))
     }
 
