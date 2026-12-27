@@ -33,7 +33,9 @@ struct HostExitTests {
 
     @Test(arguments: ["true", "exit 3"])
     func aShellThatEndsAtOnceStaysUntilAKeyThatTypes(_ script: String) async throws {
-        let host = try HostFixture(script) { Self.asShell(&$0) }
+        // login(1) alone can outlast the engine's 250 ms on a busy Mac.
+        let settings = try HostFixture.settings { $0.abnormalExit = .seconds(60) }
+        let host = try HostFixture(script, settings: settings) { Self.asShell(&$0) }
         defer { host.pane.close() }
         host.pane.start()
         #expect(await exits(host))
