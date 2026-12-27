@@ -4,10 +4,12 @@ extension HostPane {
     // MARK: Keys
 
     /// Encode a key and send it. Answers whether the pane used the key.
+    /// After the command ended, a key that types closes the pane.
     public func send(_ key: HostKey) -> Bool {
-        guard let pane = start(), !processExited else { return false }
+        guard let pane = start() else { return false }
         var used = false
         attempt { used = try !pane.send(key: key.input).isEmpty }
+        if used, processExited { _ = delegate?.panePerform(.closePane) }
         return used
     }
 

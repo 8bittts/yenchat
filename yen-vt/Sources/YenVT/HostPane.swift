@@ -111,6 +111,7 @@ public final class HostPane {
         view.frame.size = layout.size
         view.addSubview(content)
         if focused { attempt { _ = try pane.focus(true) } }
+        if let input = launch.initialInput { pane.write(Array(input.utf8)) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
     }
 
