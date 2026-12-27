@@ -60,6 +60,8 @@ struct HostPointerTests {
         #expect(!host.pane.mouseCaptured)
         pane.writeOutput("\(esc)[?1002h")
         #expect(host.pane.mouseCaptured)
+        pane.writeOutput("\(esc)[?1003h\(esc)[?1003l")
+        #expect(!host.pane.mouseCaptured)
     }
 
     @Test func aFinishedSelectionIsCopied() throws {
@@ -195,6 +197,7 @@ struct HostPointerTests {
 
     @Test func theWheelMovesTheCursorOfAFullScreenProgram() async throws {
         for (modes, keys) in [(#"\033[?1049h"#, "^[[A^[[A^[[A^[[B^[[B^[[B"), (#"\033[?1049h\033[?1h"#, "^[OA^[OA^[OA^[OB^[OB^[OB"),
+                              (#"\033[?1049h\033[?1000h\033[?1002h\033[?1002l"#, "^[[A^[[A^[[A^[[B^[[B^[[B"),
                               (#"\033[?1049h\033[?1007l"#, "")] {
             let host = try await HostFixture.typing(modes: modes)
             defer { host.pane.close() }
