@@ -235,8 +235,11 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Through login and session attachment, check that a nested launch drops the inherited launch source and preserves explicit child overrides.
   Open a new session with the previous pane's name and helper in the parent environment.
   Require the bundled helper for a new name alone and a plain child when the host requests no session.
-  Connect the direct session plan to local launch and verify marker removal through login, including an absent or invalid name.
+  Through the host, check login behavior after Bash or Nushell injection and literal arguments when injection is bypassed.
+  Compare shell text with the engine when the host must identify an executable before injection.
+  Connect the session plan to local launch and verify marker removal through login, including an absent or invalid name.
   Check a saved helper after an update, the bundled fallback and a missing helper with a real daemon.
+  To prove a reconnection, request a different command on the second attach and require a fresh reply from the original process.
   Verify a quoted shell command through a real attachment and a separate login, with and without an account.
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
   Check automatic detection, forced modes and disabled integration through the host.

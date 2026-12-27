@@ -15,6 +15,7 @@ public struct LaunchSpec: Sendable, Equatable {
     public var workingDirectory: String?
     /// Nil before preparation. Even a shell without overrides must be prepared only once.
     var shellIdentityOverrides: Set<String>?
+    var commandForm: CommandForm = .direct
 
     public init(executable: String, arguments: [String], environment: [String: String],
                 workingDirectory: String?) {

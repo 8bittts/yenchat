@@ -493,8 +493,15 @@ Pass the selected pane's name and optional saved helper only through host overri
 A new name alone must use the bundled helper.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
 Prepare the inner command once, before adding a login or session wrapper.
-For a resolved direct command, call [preparingDirectSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) before wrapping the result in login.
-For a shell command, prepare the shell form of local launch without login, then pass it to `preparingShellSession` with the account and hushlogin choice.
+Start local launch without login, prepare the child, then call [preparingLocalSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) once, even without persistence or a local account.
+It removes the session settings, attaches the session and applies login.
+Pass the resolved account and its hushlogin setting when available.
+With an account, `login -flp` keeps the selected directory.
+Shell text and injected Bash or Nushell arguments run as a login shell through Bash, or through `/bin/sh -c` without an account.
+A direct command stays literal, even when it names `/bin/sh` or the environment contains integration flags.
+To start zsh, fish or Elvish as a login shell, pass it as shell text and select its integration by name, because detection sees `/bin/sh`.
+Injection quotes each argument separately.
+The retained engine joins arguments and loses empty ones.
 The outer interpreter sees one quoted helper path and one quoted Bash command.
 Inside the session, Bash uses `exec -l` to start the requested program as a login shell.
 Without a usable session, the shell keeps its ordinary login behavior.
@@ -527,12 +534,7 @@ Nushell also imports the module at startup, except in command and language serve
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
 
-Use [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift) with the resolved account and its hushlogin setting.
-For a prepared child, use `wrappingLocalLogin` on the existing launch specification to retain explicit settings.
-Pass trusted shell syntax as a shell command and literal arguments as a direct command.
-With an account, both use `login -flp` to keep the selected directory.
-Only the shell form uses Bash to supply a login shell.
-Without an account the shell form uses `/bin/sh -c` and the direct form uses the resolved executable path.
+Pass trusted shell syntax as a shell command and literal arguments as a direct command to [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift).
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane creates a controlling terminal with `forkpty`.
 The child waits for the master reader to register before starting the requested executable.

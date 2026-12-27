@@ -3,17 +3,6 @@ import Foundation
 import Testing
 @testable import YenVT
 
-extension LaunchSpec {
-    func preparingLocalSession(resources: ShellResources?, loginName: String?,
-                               hushLogin: Bool) throws -> (launch: LaunchSpec, ttyFile: String?) {
-        if executable == "/bin/sh" {
-            return try preparingShellSession(resources: resources, loginName: loginName, hushLogin: hushLogin)
-        }
-        let direct = try preparingDirectSession(resources: resources)
-        return (try direct.launch.wrappingLocalLogin(loginName: loginName, hushLogin: hushLogin), direct.ttyFile)
-    }
-}
-
 extension SessionPreparationTests {
     private func integratedCommand(_ paths: Paths, mode: ShellIntegration, program: String,
                                    args: [String], attached: Bool, account: Bool,

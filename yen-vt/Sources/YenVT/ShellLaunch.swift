@@ -1,4 +1,8 @@
 extension LaunchSpec {
+    enum CommandForm: Sendable {
+        case direct, shellText, injectedArguments
+    }
+
     public enum LocalCommand: Sendable {
         /// The host resolves the trusted command or default shell. A missing shell falls back to sh.
         case shell(String?)
@@ -18,8 +22,9 @@ extension LaunchSpec {
             program = executable
             arguments = argv
         }
-        let spec = Self(executable: program, arguments: arguments, environment: environment,
+        var spec = Self(executable: program, arguments: arguments, environment: environment,
                         workingDirectory: workingDirectory)
+        if case .shell = command, loginName == nil { spec.commandForm = .shellText }
         return try spec.wrappingLocalLogin(loginName: loginName, hushLogin: hushLogin)
     }
 
