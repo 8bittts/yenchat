@@ -3,6 +3,8 @@
 // row that is neither new nor dirty is reused from the previous frame
 // (guide-rendering: Row identity).
 
+import Dispatch
+
 public struct RGB: Sendable, Equatable, Hashable {
     public let r: UInt8
     public let g: UInt8
@@ -83,15 +85,25 @@ public struct CellModel: Sendable, Equatable {
         wide == 2 ? max(0, column - 1) : column
     }
 
-    func colors(in frame: FrameModel, selected: Bool) -> (foreground: RGB, background: RGB) {
-        let fg = foreground ?? frame.foreground
-        let bg = background ?? frame.background
-        let pair = flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
-        guard selected else { return pair }
-        return (
-            frame.selectionColors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
-            frame.selectionColors.background?.resolve(ink: pair.0, paper: pair.1) ?? frame.foreground
-        )
+    /// The cell's own ink and paper. `cell-foreground` and `cell-background` name these.
+    func pair(in frame: FrameModel) -> (ink: RGB, paper: RGB) {
+        let fg = foreground ?? frame.foreground, bg = background ?? frame.background
+        return flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+    }
+
+    func colors(in frame: FrameModel, mark: CellMark? = nil) -> (foreground: RGB, background: RGB) {
+        let (ink, paper) = pair(in: frame)
+        switch mark {
+        case .selection:
+            return (frame.selectionColors.foreground?.resolve(ink: ink, paper: paper) ?? frame.background,
+                    frame.selectionColors.background?.resolve(ink: ink, paper: paper) ?? frame.foreground)
+        case .match: return (frame.searchColors.foreground, frame.searchColors.background)
+        case .selectedMatch: return (frame.searchColors.selectedForeground, frame.searchColors.selectedBackground)
+        case nil: break
+        }
+        // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
+        let filled = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
+        return (ink, filled ? ink : paper)
     }
 }
 
@@ -105,6 +117,20 @@ extension TerminalColorValue {
     }
 }
 
+enum CellMark { case selection, match, selectedMatch }
+
+/// The part of a search match on one row, as inclusive columns.
+struct SearchHighlight: Sendable, Equatable {
+    let columns: ClosedRange<Int>
+    let selected: Bool
+}
+
+/// The defaults of `search-foreground`, `search-background` and their `search-selected` forms.
+struct SearchColors: Sendable, Equatable {
+    var foreground = RGB(0, 0, 0), background = RGB(0xFF, 0xE0, 0x82)
+    var selectedForeground = RGB(0, 0, 0), selectedBackground = RGB(0xF2, 0xA5, 0x7E)
+}
+
 public struct RowModel: Sendable, Equatable {
     /// GhosttyRenderStateRowId, stable while the row moves.
     public let id: [UInt64]
@@ -114,6 +140,14 @@ public struct RowModel: Sendable, Equatable {
     public var cells: [CellModel]
     /// Inclusive selected columns of this row, if any.
     public var selection: ClosedRange<Int>?
+    var highlights: [SearchHighlight] = []
+
+    /// The selection wins over a match, and the selected match over the others (renderer/generic.zig rebuildRow).
+    func mark(_ column: Int) -> CellMark? {
+        if selection?.contains(column) == true { return .selection }
+        let hits = highlights.filter { $0.columns.contains(column) }
+        return hits.isEmpty ? nil : hits.contains(where: \.selected) ? .selectedMatch : .match
+    }
 
     /// The row's text with trailing blanks trimmed.
     public var text: String {
@@ -165,6 +199,7 @@ public struct FrameModel: Sendable {
     public let cursorColor: RGB?
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
+    var searchColors = SearchColors()
     public var lines: [RowModel]
     public let cursor: CursorModel?
     public let images: [ImagePlacementModel]
@@ -179,8 +214,10 @@ public struct FrameModel: Sendable {
     public internal(set) var geometryRevision: UInt64 = 0
     /// Whether the pane has focus; an unfocused cursor is a hollow block.
     public var focused: Bool = true
-    /// The host's blink phase; a blinking cursor is hidden while it is off.
+    /// The blink phase; a blinking cursor is hidden while it is off.
     public var cursorBlinkOn: Bool = true
+    /// When this frame stops being right without any new output.
+    var changes: DispatchTime?
     /// Marked text of an input method, drawn at the cursor.
     public var preedit: String? = nil
 
@@ -188,6 +225,8 @@ public struct FrameModel: Sendable {
 }
 
 extension FrameModel {
+    var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
+
     /// Compare with the backing texture, since a skipped capture can consume a dirty flag.
     /// Pass nil when replacing the texture, changing scale or loading a new font.
     /// Ink can extend past the cell in either frame, even when the new glyph is blank.
@@ -203,13 +242,14 @@ extension FrameModel {
         let overlayChanged = cursor != previous.cursor || cursorColor != previous.cursorColor
             || cursorColors != previous.cursorColors
             || focused != previous.focused || preedit != previous.preedit
-            || (cursor?.blinking == true && focused && cursorBlinkOn != previous.cursorBlinkOn)
+            || (cursorBlinks && cursorBlinkOn != previous.cursorBlinkOn)
         let changed = lines.indices.filter { y in
             if overlayChanged && (cursor?.y == y || previous.cursor?.y == y) { return true }
             let current = lines[y]
             let old = previous.lines[y]
             if current.selection != nil && selectionColors != previous.selectionColors { return true }
             return current.revision != old.revision || current.id != old.id || current.selection != old.selection
+                || current.highlights != old.highlights
         }
         if changed.isEmpty || changed.count == lines.count { return changed }
         var damage = Array(repeating: false, count: lines.count)
