@@ -68,6 +68,7 @@ final class TerminalCore: @unchecked Sendable {
     /// Runs on `queue` after each write, when no callback of that write can follow.
     var written: (() -> Void)?
     let prompts = PromptClicks()
+    let passwords = ClipboardPasswords()
     private(set) lazy var compression = HistoryCompression(core: self)
     /// Work that waits until the program's present sequence is complete; owned by `queue`.
     private var groundWork: [() -> Void] = []
@@ -124,14 +125,16 @@ final class TerminalCore: @unchecked Sendable {
     /// Feed program output to the parser. Effect callbacks run inside this
     /// call, on this queue; a write a callback makes is refused and counted.
     func write(_ bytes: UnsafeRawBufferPointer) {
-        guard let base = bytes.baseAddress, bytes.count > 0 else { return }
+        guard bytes.count > 0 else { return }
         perform { t in
             guard !writing else {
                 refusedNestedWrites += 1
                 return
             }
             writing = true
-            ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
+            passwords.feed(bytes) { part in
+                ghostty_terminal_vt_write(t, part.baseAddress?.assumingMemoryBound(to: UInt8.self), part.count)
+            }
             writing = false
             written?()
             prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)

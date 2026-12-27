@@ -159,6 +159,7 @@ public final class Pane: @unchecked Sendable {
         try effects.apply(c.program, to: core)
         effects.renderer = renderer
         effects.prompts = core.prompts
+        effects.passwords = core.passwords
         core.selectionChanged = { sink.send(.selectionChanged) }
         core.written = { [effects] in effects.settle() }
         var effectSwitches = EffectSwitches()

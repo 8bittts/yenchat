@@ -139,8 +139,8 @@ public final class HostQuestion {
     public let canRemember: Bool
     private var reply: ((_ allow: Bool, _ remember: Bool) -> Void)?
 
-    init(kind: Kind, text: String, contents: [ClipboardContent] = [], canRemember: Bool = false,
-         reply: @escaping (_ allow: Bool, _ remember: Bool) -> Void) {
+    public init(kind: Kind, text: String, contents: [ClipboardContent] = [], canRemember: Bool = false,
+                reply: @escaping (_ allow: Bool, _ remember: Bool) -> Void) {
         self.kind = kind
         self.text = text
         self.contents = contents

@@ -30,12 +30,10 @@ extension HostPane {
         if contents.isEmpty {
             // Nothing to disclose. OSC 52 gets no answer from an empty clipboard.
             if request.reportsStatus { serve() }
-        } else if access == .allow {
+        } else if access == .allow || request.granted {
             serve()
         } else {
-            delegate?.paneAsks(HostQuestion(kind: .clipboardRead, text: Self.summary(contents)) { [weak self] allow, _ in
-                if allow { serve() } else { self?.reply(request.refusal) }
-            })
+            ask(request, .clipboardRead, contents, then: serve)
         }
     }
 
@@ -48,9 +46,19 @@ extension HostPane {
             let done = delegate?.panePerform(.copy(contents, place)) == true
             reply(request.reply(done ? .done : .failed))
         }
-        guard access == .ask else { return commit() }
-        delegate?.paneAsks(HostQuestion(kind: .clipboardWrite, text: Self.summary(contents)) { [weak self] allow, _ in
-            if allow { commit() } else { self?.reply(request.refusal) }
+        guard access == .ask, !request.granted else { return commit() }
+        ask(request, .clipboardWrite, contents, then: commit)
+    }
+
+    private func ask(_ request: ClipboardRequest, _ kind: HostQuestion.Kind, _ contents: [ClipboardContent],
+                     then work: @escaping () -> Void) {
+        delegate?.paneAsks(HostQuestion(kind: kind, text: Self.summary(contents), contents: contents,
+                                        canRemember: request.password != nil) { [weak self] allow, remember in
+            guard allow else { self?.reply(request.refusal); return }
+            if remember, let password = request.password, let core = self?.pane?.core {
+                core.perform { _ in core.passwords.remember(request.kind, password) }
+            }
+            work()
         })
     }
 

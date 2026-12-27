@@ -129,7 +129,12 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .clipboardRead: .osc_52_read
         case .clipboardWrite: .osc_52_write
         }
-        view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind) { _, allow, remember in
+        // As Ghostty.App.swift confirmReadClipboard shows it.
+        let picture = question.contents.lazy.filter { $0.mime.hasPrefix("image/") }
+            .compactMap { NSImage(data: Data($0.data)) }.first
+        view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind,
+                                                  canRemember: question.canRemember,
+                                                  previewImage: picture) { _, allow, remember in
             question.answer(allow: allow, remember: remember)
         }
     }

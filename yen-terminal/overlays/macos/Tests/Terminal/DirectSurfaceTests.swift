@@ -389,5 +389,20 @@ struct DirectSurfaceTests {
         question.complete()
         #expect(await pane.shows("two"))
     }
+
+    @Test func aClipboardQuestionShowsAPictureAndCanBeRemembered() throws {
+        let pane = try Pane("/bin/sleep 60")
+        let image = NSImage(size: NSSize(width: 2, height: 2), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+        let picture = YenVT.ClipboardContent(mime: "image/tiff", data: Array(try #require(image.tiffRepresentation)))
+        var answers: [[Bool]] = []
+        for remembered in [true, false] {
+            pane.surface?.paneAsks(HostQuestion(kind: .clipboardRead, text: "image", contents: remembered ? [picture] : [],
+                                                canRemember: remembered) { answers.append([$0, $1]) })
+            let question = try #require(pane.view.pendingClipboardConfirmation)
+            #expect(question.canRemember == remembered && (question.previewImage != nil) == remembered)
+            question.complete(remember: remembered)
+        }
+        #expect(answers == [[true, true], [true, false]])
+    }
 }
 #endif
