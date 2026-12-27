@@ -179,6 +179,12 @@ Keep the original bytes for a table name, including when selecting it from an ac
 Distinct names can decode to the same Swift string.
 Build fresh tables for a full reload and append each configuration layer only once.
 A chain can extend the last valid leaf across a file boundary.
+The [modifier rules](../yen-vt/Sources/YenVT/ConfigurationBindings+Remaps.swift) are independent of the shortcut tables.
+A bare or empty `key-remap` clears the rules.
+A malformed rule reports its own line and leaves earlier rules in place.
+Pass the original event to each lookup, including named tables and subsequent keys in a sequence.
+Only the first matching rule applies.
+Keep the key, text, consumed modifiers and composition state intact.
 Parse one binding with [BindingDeclaration](../yen-vt/Sources/YenVT/BindingDeclaration.swift) before changing its [table](../yen-vt/Sources/YenVT/BindingTable.swift).
 The [trigger reader](../yen-vt/Sources/YenVT/BindingTriggerParser.swift) preserves each spelling and distinguishes a physical key from a typed character.
 A literal plus or equals sign can name a key.

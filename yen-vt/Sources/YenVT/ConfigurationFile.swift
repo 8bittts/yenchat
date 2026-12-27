@@ -26,7 +26,7 @@ public struct ConfigurationFile: Sendable {
     /// Entries retain all UTF-8 assignments in source order, including unsupported settings.
     public private(set) var entries: [Entry] = []
     // Byte-string actions can carry values that cannot appear in the UTF-8 entry list.
-    private(set) var keybindTokens: [ConfigurationScanner.Token] = []
+    private(set) var bindingTokens: [ConfigurationScanner.Token] = []
     public private(set) var diagnostics: [Diagnostic] = []
     public private(set) var fontFeatures = FontFeatureSetting()
     public private(set) var fontVariations = FontVariationSetting()
@@ -40,7 +40,7 @@ public struct ConfigurationFile: Sendable {
         self.init(bytes: text.utf8, source: source)
     }
 
-    /// Malformed tokens cannot form entries. Only recognized font and Option values get diagnostics.
+    /// Malformed binding settings retain their bytes for diagnostics and byte-string actions.
     public init(bytes: some Collection<UInt8>, source: String) {
         var input = Optional(bytes)
         _ = append(source: source, read: {
@@ -58,7 +58,7 @@ public struct ConfigurationFile: Sendable {
             observe(token)
             switch token {
             case .entry(let entry):
-                if entry.key == "keybind" { keybindTokens.append(token) }
+                if entry.key == "keybind" || entry.key == "key-remap" { bindingTokens.append(token) }
                 consume(entry)
             case .malformed(let origin, let key, let value):
                 guard let name = String(validating: key, as: UTF8.self) else { return }
@@ -67,8 +67,8 @@ public struct ConfigurationFile: Sendable {
                     return
                 }
                 switch name {
-                case "keybind":
-                    keybindTokens.append(token)
+                case "keybind", "key-remap":
+                    bindingTokens.append(token)
                 case "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
                      "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
                      "font-feature", "font-size", "font-codepoint-map", "macos-option-as-alt":

@@ -35,7 +35,7 @@ extension BindingTrigger {
         return Parsed(spelling: spelling, trigger: try resolve(key, mods: mods))
     }
 
-    private static func modifier(_ part: String) -> UInt16? {
+    static func modifier(_ part: String) -> UInt16? {
         switch part {
         case "shift": UInt16(GHOSTTY_MODS_SHIFT)
         case "ctrl", "control": UInt16(GHOSTTY_MODS_CTRL)

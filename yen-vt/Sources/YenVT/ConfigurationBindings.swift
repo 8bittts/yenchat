@@ -1,6 +1,9 @@
 struct ConfigurationBindings: Sendable {
     struct Diagnostic: Equatable, Sendable {
-        enum Issue: Error, Equatable, Sendable { case valueRequired, invalidFormat, invalidAction }
+        enum Issue: Error, Equatable, Sendable {
+            case valueRequired, invalidFormat, invalidAction
+            case invalidRemap([UInt8])
+        }
 
         let origin: ConfigurationFile.Origin
         let issue: Issue
@@ -12,42 +15,59 @@ struct ConfigurationBindings: Sendable {
     // Zig compares table names byte for byte, including canonically equivalent Unicode spellings.
     private var tables: [[UInt8]: BindingTable] = [:]
     private var chainTable: [UInt8]?
+    private var remaps = ModifierRemaps()
 
     init(_ file: ConfigurationFile) {
         apply(file)
     }
 
     mutating func apply(_ file: ConfigurationFile) {
-        for token in file.keybindTokens {
+        for token in file.bindingTokens {
             switch token {
             case .entry(let entry):
-                apply(entry.value.map { Array($0.utf8) }, at: entry.origin)
-            case .malformed(let origin, _, let value):
-                apply(value, at: origin)
+                apply(entry.key, entry.value.map { Array($0.utf8) }, at: entry.origin)
+            case .malformed(let origin, let key, let value):
+                apply(String(decoding: key, as: UTF8.self), value, at: origin)
             }
         }
         root.flush()
         for name in tables.keys { tables[name]?.flush() }
     }
 
-    private mutating func apply(_ value: [UInt8]?, at origin: ConfigurationFile.Origin) {
-        do { try assign(value) }
-        catch { diagnostics.append(.init(origin: origin, issue: error)) }
+    private mutating func apply(_ key: String, _ value: [UInt8]?, at origin: ConfigurationFile.Origin) {
+        do {
+            if key == "key-remap" { try remaps.assign(value) }
+            else { try assign(value) }
+        } catch {
+            diagnostics.append(.init(origin: origin, issue: error))
+        }
     }
 
     func table(named name: String) -> BindingTable? {
         tables[Array(name.utf8)]
     }
 
-    /// Query exactly one table. Activation and fallback belong to the caller.
+    /// Apply surface remaps to raw input for one table. Activation and fallback belong to the caller.
+    /// Direct configuration checks use KeyInput.binding(in:) with the original event.
     func binding(for event: KeyInput, in name: String? = nil) -> BindingTable.Entry? {
-        guard let name else { return event.binding(in: root.entries) }
+        guard let name else { return binding(for: event, in: root.entries) }
         return binding(for: event, in: Array(name.utf8))
     }
 
     func binding(for event: KeyInput, in name: [UInt8]) -> BindingTable.Entry? {
         guard let table = tables[name] else { return nil }
-        return event.binding(in: table.entries)
+        return binding(for: event, in: table.entries)
+    }
+
+    /// All lookup overloads take raw input, including each subsequent key of a sequence.
+    func binding(for event: KeyInput, in entries: [BindingTrigger: BindingTable.Entry]) -> BindingTable.Entry? {
+        bindingInput(for: event).binding(in: entries)
+    }
+
+    func bindingInput(for event: KeyInput) -> KeyInput {
+        var input = event
+        input.mods = remaps.apply(event.mods)
+        return input
     }
 
     private mutating func assign(_ value: [UInt8]?) throws(Diagnostic.Issue) {

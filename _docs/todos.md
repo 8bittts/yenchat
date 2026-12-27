@@ -144,7 +144,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Verify root selection, includes, settings edits and source diagnostics through the app.
   Resolve themes before user overrides and preserve all binding and variation bytes from each layer.
   Compare shipped colors, font features and all four variation lists after a reload.
-  Apply modifier remaps once per key, including named tables and sequence steps.
+  Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Verify active sequences, displayed shortcuts, action availability, release consumption and dispatch in a live pane.
   Give each of the 214 keys and 89 actions one answer: works, or does not exist on macOS.
   The operator approved no opt-out here, so each one that works in Ghostty on a Mac also works in YEN.

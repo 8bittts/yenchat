@@ -103,6 +103,112 @@ struct ConfigurationKeyRemapTests {
         #expect(edited.root.entries.count == 95)
     }
 
+    @Test func configurationRemapUpdatesSidedSlotsWithoutChangingSimultaneousPriority() {
+        var bindings = ConfigurationBindings(ConfigurationFile("""
+        key-remap=ctrl=super
+        key-remap=alt=ctrl
+        key-remap=control=cmd
+        """, source: "ordered"))
+        func mapped(_ mods: UInt16) -> UInt16 {
+            bindings.bindingInput(for: KeyInput(key: GHOSTTY_KEY_T, mods: mods)).mods
+        }
+        #expect(mapped(ctrl | alt) == command | alt)
+        #expect(mapped(rightCtrl | alt) == command | alt)
+        #expect(mapped(ctrl | rightAlt) == ctrl)
+        #expect(mapped(rightCtrl | rightAlt) == rightCtrl)
+        #expect(mapped(alt) == ctrl)
+        #expect(mapped(command) == command)
+        bindings.apply(ConfigurationFile("""
+        key-remap=left_control=right_option
+        key-remap=right_opt=left_command
+        """, source: "overrides"))
+        #expect(mapped(ctrl) == rightAlt)
+        #expect(mapped(rightCtrl) == command)
+        #expect(mapped(rightAlt) == command)
+        #expect(mapped(ctrl | alt) == rightAlt)
+        #expect(mapped(rightCtrl | rightAlt) == rightCtrl | command)
+        bindings.apply(ConfigurationFile("key-remap=_ctrl=_super", source: "both"))
+        #expect(mapped(ctrl) == command)
+        #expect(mapped(rightCtrl) == command)
+        bindings.apply(ConfigurationFile("key-remap=right_ctrl=left_ctrl\nkey-remap=shift=right_shift", source: "sides"))
+        #expect(mapped(rightCtrl) == ctrl)
+        #expect(mapped(UInt16(GHOSTTY_MODS_SHIFT)) == UInt16(GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_SHIFT_SIDE))
+        #expect(bindings.diagnostics.isEmpty)
+    }
+
+    @Test func configurationRemapKeepsLayoutBytesAndConsumedModifiersThroughBindingSelection() {
+        let bindings = ConfigurationBindings(ConfigurationFile("""
+        keybind=clear
+        key-remap=option=right_ctrl
+        keybind=ctrl+key_a=ignore
+        keybind=ctrl+å=reset
+        keybind=ctrl+a=new_tab
+        keybind=ctrl+catch_all=new_window
+        keybind=catch_all=close_window
+        """, source: "layout"))
+        let locks = UInt16(GHOSTTY_MODS_CAPS_LOCK | GHOSTTY_MODS_NUM_LOCK)
+        let raw = KeyInput(key: GHOSTTY_KEY_A, action: .repeatPress, mods: rightAlt | locks,
+                           consumedMods: rightAlt, text: "å", unshifted: 97, composing: true)
+        var expected = raw
+        expected.mods = rightCtrl | locks
+        #expect(bindings.bindingInput(for: raw) == expected)
+        #expect(actions(bindings.binding(for: raw)) == ["ignore"])
+        #expect(raw.mods == rightAlt | locks)
+        #expect(actions(raw.binding(in: bindings.root.entries)) == ["close_window"])
+        var event = raw
+        event.key = GHOSTTY_KEY_B
+        #expect(actions(bindings.binding(for: event)) == ["reset"])
+        event.text = "a\u{030a}"
+        #expect(Array(bindings.bindingInput(for: event).text.utf8) == [0x61, 0xcc, 0x8a])
+        #expect(actions(bindings.binding(for: event)) == ["new_tab"])
+        event.unshifted = 0
+        #expect(actions(bindings.binding(for: event)) == ["new_window"])
+        event.action = .release
+        #expect(bindings.bindingInput(for: event).mods == rightCtrl | locks)
+        #expect(bindings.binding(for: event) == nil)
+        #expect(bindings.diagnostics.isEmpty)
+    }
+
+    @Test func configurationRemapAppliesOnceToEachSequenceInputInEitherTable() {
+        let bindings = ConfigurationBindings(ConfigurationFile("""
+        keybind=clear
+        key-remap=ctrl=super
+        key-remap=super=alt
+        keybind=super+t>super+a=ignore
+        keybind=nav/super+t>super+a=new_tab
+        """, source: "sequence"))
+        let t = KeyInput(key: GHOSTTY_KEY_T, mods: ctrl, text: "t")
+        let a = KeyInput(key: GHOSTTY_KEY_A, mods: rightCtrl, text: "a")
+        for name: String? in [nil, "nav"] {
+            guard case .leader(let children) = bindings.binding(for: t, in: name) else {
+                Issue.record("Expected the remapped sequence prefix")
+                continue
+            }
+            #expect(actions(bindings.binding(for: a, in: children)) == [name == nil ? "ignore" : "new_tab"])
+            #expect(a.binding(in: children) == nil)
+        }
+    }
+
+    @Test func configurationRemapRejectsMalformedValuesInLineOrderAndPreservesTheLastRule() {
+        var data = Array("\u{feff}# settings\r\nkey-remap=ctrl=super\r\nkey-remap=ctrl =alt\n".utf8)
+        data += Array("keybind=global:/=ignore\nkey-remap=super=CTRL\nkey-remap=ctrl=".utf8)
+        data += [0xff] + Array("\nkey-remap=".utf8) + [0xff] + Array("=ctrl\nkeybind=a=no_such_action\n".utf8)
+        let invalid = ["clear", "ctrl=alt=cmd", "cmd=alt\0", "left_caps_lock=ctrl", "ctrl=right_num_lock",
+                       "ctrl+alt=super", "ctrl", "left_control=right__ctrl", "ctrl=opt # note"]
+        for value in invalid { data += Array("key-remap=\(value)\n".utf8) }
+        let file = ConfigurationFile(bytes: data, source: "bytes")
+        let bindings = ConfigurationBindings(file)
+        let expected: [ConfigurationBindings.Diagnostic.Issue] = [
+            .invalidRemap(Array("ctrl =alt".utf8)), .invalidFormat, .invalidRemap(Array("super=CTRL".utf8)),
+            .invalidRemap(Array("ctrl=".utf8) + [0xff]), .invalidRemap([0xff] + Array("=ctrl".utf8)), .invalidAction
+        ]
+        #expect(file.errors.isEmpty)
+        #expect(bindings.diagnostics.map(\.origin) == (3...17).map { .init(source: "bytes", line: $0) })
+        #expect(bindings.diagnostics.map(\.issue) == expected + invalid.map { .invalidRemap(Array($0.utf8)) })
+        let t = KeyInput(key: GHOSTTY_KEY_T, mods: ctrl, text: "t")
+        #expect(actions(bindings.binding(for: t)) == ["new_tab"])
+    }
+
     @Test func configurationRemapsOriginalActivationBytesOnceForDistinctNamedInputs() throws {
         let targets: [(GhosttyKey, String, [UInt8])] = [
             (GHOSTTY_KEY_A, "a", [0xff]), (GHOSTTY_KEY_B, "b", [0xfe]),
