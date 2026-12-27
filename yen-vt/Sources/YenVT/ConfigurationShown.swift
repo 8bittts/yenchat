@@ -182,7 +182,7 @@ enum Shown {
         }
     }
 
-    private static func duration(_ nanoseconds: UInt64) -> String {
+    static func duration(_ nanoseconds: UInt64) -> String {
         var rest = nanoseconds
         var parts: [String] = []
         for unit in Values.Duration.units where unit.name != "us" && rest >= unit.factor {

@@ -59,6 +59,7 @@ struct CLIConfiguration {
 
 extension CLISystem {
     var home: String { environment["HOME"] ?? String(decoding: host.home, as: UTF8.self) }
+    var state: String { variable("XDG_STATE_HOME") ?? home + "/.local/state" }
 }
 
 // MARK: Errors

@@ -60,6 +60,29 @@ extension CLIAction {
         return 0
     }
 
+    /// Every file in the folder counts, because only the crash handler writes there.
+    static func crashReport(
+        _ arguments: CLIArguments, _ system: CLISystem
+    ) throws(CLIArguments.Failure) -> Int32 {
+        try arguments.parse([:])
+        let folder = URL(filePath: system.state + "/yen/crash")
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []
+        let reports = files.compactMap { file -> (name: String, time: Date)? in
+            guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
+                  let time = values.contentModificationDate else { return nil }
+            return (file.lastPathComponent, time)
+        }.sorted { $0.time > $1.time }
+        if reports.isEmpty && system.isTerminal(system.output) { system.output("No crash reports!\n") }
+        let now = Date()
+        system.output(reports.map { report in
+            let age = now.timeIntervalSince(report.time)
+            let since = age > 0 ? Shown.duration(UInt64(age) * 1_000_000_000) + " ago" : "now"
+            return "\(report.name) (\(since))\n"
+        }.joined())
+        return 0
+    }
+
     private static func names(in folder: String) -> [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
         return names.filter { name in

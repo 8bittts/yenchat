@@ -20,8 +20,7 @@ struct SSHCache {
     let path: String
 
     init(_ system: CLISystem) {
-        let state = system.variable("XDG_STATE_HOME") ?? system.home + "/.local/state"
-        path = state + "/yen/ssh_cache"
+        path = system.state + "/yen/ssh_cache"
     }
 
     func entries() throws(CLISystemFailure) -> [String: Entry] {
