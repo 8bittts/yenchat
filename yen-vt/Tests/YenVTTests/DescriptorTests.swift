@@ -63,6 +63,30 @@ struct DescriptorTests {
             try #require(current == baseline)
         }
         try registrationReleasesPipeWhileShellLives(baseline)
+        try heldTerminalStaysPrivate(baseline)
+    }
+
+    // A stalled parser adds one descriptor on the child's terminal.
+    private static func heldTerminalStaysPrivate(_ baseline: Set<Int32>) throws {
+        let stall = try StalledTerminal(bytes: 48_000, script: "/bin/cat input; : > written; exec /bin/sleep 30")
+        defer { stall.finish() }
+        try stall.whileStalled {
+            try stall.waitUntilWritten()
+            try #require(try waitUntil { try descriptors().subtracting(baseline).count == 2 })
+            let victim = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+            defer { victim.close(grace: 0) }
+            try batch(cancelling: victim)
+            let list = "for f in /dev/fd/*; do n=${f##*/}; [ $n -gt 2 ] && [ -t $n ] && echo leak $n; done; echo checked"
+            // zsh opens the terminal again for itself, sh does not.
+            let child = try Fixture.pane(LaunchSpec(executable: "/bin/sh", arguments: ["-c", list],
+                                                    environment: Fixture.environment(), workingDirectory: Fixture.home))
+            defer { child.close(grace: 0) }
+            try #require(child.waitForOutputEnd(timeout: 10))
+            let text = try child.screenText()
+            try #require(text.contains("checked") && !text.contains("leak"), "\(text)")
+            stall.process.terminate(grace: 0)
+        }
+        try #require(try waitUntil { try descriptors() == baseline })
     }
 
     private static func registrationReleasesPipeWhileShellLives(_ baseline: Set<Int32>) throws {

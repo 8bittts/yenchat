@@ -963,7 +963,7 @@ describe("resource bundling phases", () => {
 	test("CLI phase ships the CLI whole, without what an earlier build left, and stamps the plist", () =>
 		fixture((root) => {
 			const shipped = join(root, "YEN.app/Contents/Resources");
-			for (const stale of ["commands", "lib", "Notices"])
+			for (const stale of ["commands", "fonts", "lib", "Notices"])
 				write(join(shipped, stale, "stale"), "stale");
 			const plist = join(root, "YEN.app/Contents/Info.plist");
 			const versions = {
@@ -1011,8 +1011,15 @@ describe("resource bundling phases", () => {
 				"Notices",
 				"YENMenuMark.svg",
 				"commands",
+				"fonts",
 				"lib",
 			]);
+			// The list of the fonts is for this repository.
+			expect(readdirSync(join(shipped, "fonts")).sort()).toEqual(
+				readdirSync(join(custom, "fonts"))
+					.filter((name) => name !== "manifest.json")
+					.sort(),
+			);
 			expect(readFileSync(join(shipped, "YENMenuMark.svg"))).toEqual(
 				readFileSync(join(custom, "icons/YENMenuMark.svg")),
 			);

@@ -5,7 +5,7 @@ extension GlyphPage {
     static func sampledBox(_ text: String, grid: PhysicalFont, limit: Int) throws -> (CGRect, [UInt8])? {
         let w = grid.width, h = grid.height
         guard let scalar = text.unicodeScalars.first, text.unicodeScalars.count == 1,
-              let mask = Sprite.mask(scalar.value, width: w, height: h, light: grid.underline.count) else { return nil }
+              let mask = Sprite.mask(scalar.value, width: w, height: h, light: grid.grid.boxThickness) else { return nil }
         guard w <= limit, h <= limit else { throw Full() }
         return crop(mask, stride: w + 2 * (w / 4), px: w / 4, py: h / 4)
     }

@@ -1,3 +1,5 @@
+import Carbon
+
 public struct OptionAsAltSetting: Sendable {
     public enum Diagnostic: Error, Equatable, CustomStringConvertible {
         case valueRequired
@@ -14,6 +16,15 @@ public struct OptionAsAltSetting: Sendable {
     private var override: OptionAsAlt?
 
     public init() {}
+
+    init(_ value: OptionAsAlt) { override = value }
+
+    /// The input source that the engine's default depends on.
+    @MainActor static var currentLayoutID: String? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let id = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return nil }
+        return Unmanaged<CFString>.fromOpaque(id).takeUnretainedValue() as String
+    }
 
     /// Accept the file reader's token after trimming and unquoting. A bare key has no token.
     public mutating func assign(_ token: String?) throws(Diagnostic) {

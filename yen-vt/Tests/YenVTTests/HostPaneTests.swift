@@ -11,6 +11,12 @@ final class HostRecorder: HostPaneDelegate {
     func paneSent(_ event: HostEvent) { events.append(event) }
     func panePerform(_ action: HostAction) -> Bool { actions.append(action); return performs }
     func paneAsks(_ question: HostQuestion) { questions.append(question) }
+    var clipboard: [ClipboardContent] = []
+    private(set) var mimesRead: [[String]] = []
+    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) {
+        mimesRead.append(mimes)
+        return (clipboard.filter { mimes.contains($0.mime) }, list ? clipboard.map(\.mime) : [])
+    }
 }
 
 @MainActor
@@ -87,6 +93,17 @@ struct HostPaneTests {
         defer { host.pane.close() }
         host.pane.setFocused(focused)
         #expect(host.pane.start()?.isFocused == focused)
+    }
+
+    @Test func aProgramHearsBothFocusChanges() async throws {
+        let host = try HostFixture(#"stty raw -echo; printf '\033[?1004hREADY'; dd bs=1 count=6 2>/dev/null | od -An -tx1"#)
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        host.pane.setFocused(false)
+        #expect(host.pane.pane?.isFocused == false)
+        host.pane.setFocused(true)
+        #expect(await host.until { host.pane.text(visibleOnly: false).filter { !$0.isWhitespace }.contains("1b5b4f1b5b49") })
     }
 
     @Test func terminalEventsArriveInOrder() async throws {

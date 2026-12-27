@@ -20,15 +20,15 @@ struct GlyphAtlasTests {
         }
     }
 
-    @Test func atlasRejectsOverflowWithoutReplacingExistingGlyphs() throws {
+    // One cell must not stop the frame, so text larger than the page keeps the part around its cell.
+    @Test func atlasCropsOverflowWithoutReplacingExistingGlyphs() throws {
         let page = try GlyphPage(font: .systemMonospaced, scale: 1, side: 32)
         let first = try page.tile("W", flags: 0)
-        #expect(throws: VTError.self) {
-            _ = try page.tile(String(repeating: "W", count: 32), flags: 0)
-        }
+        let long = try page.tile(String(repeating: "W", count: 32), flags: 0)
+        #expect(long.width == 32 && long.dx <= 0 && long.y >= first.y + first.height)
         let again = try page.tile("W", flags: 0)
         #expect(first == again)
-        #expect(page.pending.count == 1)
+        #expect(page.pending.count == 2)
     }
 
     @Test func fullAtlasKeepsEveryEarlierTile() throws {

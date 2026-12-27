@@ -40,9 +40,9 @@ struct GlyphStyleVariationTests {
         return pixels
     }
 
-    private func arrow(_ page: GlyphPage, _ flags: UInt16) -> [Int: CGGlyph] {
+    private func arrow(_ page: GlyphPage, _ flags: UInt16) throws -> [Int: CGGlyph] {
         let cells = "->".map { CellModel(text: String($0), foreground: nil, background: nil, flags: flags, wide: 0) }
-        return page.substitutions(RowModel(id: [1], revision: 1, cells: cells, selection: nil), cursor: nil)
+        return try page.ligatures(RowModel(id: [1], revision: 1, cells: cells, selection: nil), cursor: nil)
     }
 
     @Test func physicalGlyphStylesDoNotInheritTheRegularWeight() throws {
@@ -144,9 +144,9 @@ struct GlyphStyleVariationTests {
             let resolve = try GlyphPresenter.physicalRaster(physicalData: upright, points: 16,
                                                             features: config.fontFeatures, styles: { styles })
             let page = try GlyphPage(raster: resolve(1, nil))
-            #expect(arrow(page, 0) == (enabled ? [0: 1742, 1: 881] : [:]))
-            #expect(arrow(page, StyleBit.bold) == (enabled ? [0: 1742, 1: 881] : [:]))
-            #expect(arrow(page, StyleBit.italic).isEmpty)
+            #expect(try arrow(page, 0) == (enabled ? [0: 1742, 1: 881] : [:]))
+            #expect(try arrow(page, StyleBit.bold) == (enabled ? [0: 1742, 1: 881] : [:]))
+            #expect(try arrow(page, StyleBit.italic).isEmpty)
             let tile = try page.tile("H", flags: StyleBit.italic)
             #expect(try ink(page, StyleBit.italic) == referenceInk(reference.font, grid: grid, tile: tile))
         }
@@ -159,7 +159,7 @@ struct GlyphStyleVariationTests {
         let resolve = try GlyphPresenter.physicalRaster(physicalData: bytes, points: 16, features: file.fontFeatures)
         let page = try GlyphPage(raster: resolve(1, nil))
         for flags in UInt16(0)...3 {
-            #expect(arrow(page, flags).isEmpty, "style \(flags)")
+            #expect(try arrow(page, flags).isEmpty, "style \(flags)")
         }
     }
 

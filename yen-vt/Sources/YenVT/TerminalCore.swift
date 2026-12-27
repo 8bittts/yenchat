@@ -65,6 +65,8 @@ final class TerminalCore: @unchecked Sendable {
     private var writing = false
     /// Runs on `queue` after the host changed the selection.
     var selectionChanged: (() -> Void)?
+    /// Runs on `queue` after each write, when no callback of that write can follow.
+    var written: (() -> Void)?
     let prompts = PromptClicks()
     /// Work that waits until the program's present sequence is complete; owned by `queue`.
     private var groundWork: [() -> Void] = []
@@ -128,6 +130,7 @@ final class TerminalCore: @unchecked Sendable {
             writing = true
             ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
             writing = false
+            written?()
             prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)
             if !groundWork.isEmpty { runGroundWork() }
         }
@@ -248,6 +251,14 @@ final class TerminalCore: @unchecked Sendable {
             var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
             try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen), "terminal_get(ACTIVE_SCREEN)")
             return screen != GHOSTTY_TERMINAL_SCREEN_PRIMARY
+        }
+    }
+
+    /// Nil when the terminal has no such color.
+    func color(_ data: GhosttyTerminalData) throws -> GhosttyColorRgb? {
+        try perform { t in
+            var color = GhosttyColorRgb()
+            return try vtValue(ghostty_terminal_get(t, data, &color), "terminal_get(\(data.rawValue))") ? color : nil
         }
     }
 

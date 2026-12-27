@@ -254,7 +254,7 @@ extension GlyphPresenterTests {
         let resolve = try GlyphPresenter.physicalRaster(physicalData: data, points: 13, pane: pane)
         let frame = try pane.capture()
         let original = try resolve(1, nil)
-        let arrow = try GlyphPage(raster: original).substitutions(frame.lines[0], cursor: nil)
+        let arrow = try GlyphPage(raster: original).ligatures(frame.lines[0], cursor: nil)
         try #require(!arrow.isEmpty)
         try pane.applyFontFeatures(features("font-feature=-calt"))
         let clean = try pane.capture()
@@ -262,10 +262,10 @@ extension GlyphPresenterTests {
         let changed = try resolve(1, original)
         for raster in [changed, try resolve(1, nil)] {
             let page = try GlyphPage(raster: raster)
-            #expect(page.substitutions(clean.lines[0], cursor: nil).isEmpty)
+            #expect(try page.ligatures(clean.lines[0], cursor: nil).isEmpty)
         }
         try pane.applyFontFeatures(.init())
         let restored = try GlyphPage(raster: resolve(1, changed))
-        #expect(restored.substitutions(clean.lines[0], cursor: nil) == arrow)
+        #expect(try restored.ligatures(clean.lines[0], cursor: nil) == arrow)
     }
 }

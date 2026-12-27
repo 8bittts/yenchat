@@ -64,6 +64,7 @@ const RENAMED: Record<string, () => boolean> = {
 	Notices: () => holds(`${CUSTOM}/notices`),
 	"YEN.icns": () => project.includes("YEN.icon"),
 	"YENMenuMark.svg": () => files.has(`${CUSTOM}/icons/YENMenuMark.svg`),
+	fonts: () => holds(`${CUSTOM}/fonts`),
 	"yazi-config": () => holds(`${CUSTOM}/yazi-config`),
 	"yen/shell-integration/bash/yen.bash": () =>
 		files.has(`${CUSTOM}/shell-integration/bash/yen-integration.bash`),
@@ -90,6 +91,7 @@ function resourceHasSource(path: string): boolean {
 	if (top === "commands" || top === "lib") return holds(`yen-cli/${path}`);
 	if (top === "Notices")
 		return files.has(`${CUSTOM}/notices/${basename(path)}`);
+	if (top === "fonts") return files.has(`${CUSTOM}/${path}`);
 	if (path === top) return project.includes(path);
 	return share.some((file) => file === path || file.startsWith(`${path}/`));
 }
@@ -168,6 +170,7 @@ describe("each list of the release gates names only what this app holds", () => 
 			`${RES}bin/lazygit`,
 			`${RES}commands/core/help`,
 			`${RES}fixtures`,
+			`${RES}fonts/Gone.ttf`,
 			`${RES}man/man9/yen.9`,
 			`${RES}Notices/Gone.txt`,
 			`${SPARKLE}Versions/B/Gone`,

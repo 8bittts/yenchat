@@ -96,6 +96,9 @@ private final class Fixture: HostPaneDelegate {
         return font
     }()
 
+    // No check here draws a character that the staged font lacks.
+    static let fallbacks = FallbackFonts(nil) { _ in }
+
     private(set) var pane: HostPane?
     private(set) var events: [HostEvent] = []
     private(set) var asked = 0, performed: [HostAction] = []
@@ -107,7 +110,7 @@ private final class Fixture: HostPaneDelegate {
                                 resources: cwd, version: "1.0.42", scale: scale)
         launch.command = command
         launch.workingDirectory = cwd
-        pane = HostPane(launch: launch, settings: HostSettings(font: Self.font, points: points), scheme: .dark) { ok in
+        pane = HostPane(launch: launch, settings: HostSettings(font: Self.font, points: points, fallbacks: Self.fallbacks), scheme: .dark) { ok in
             dispatchPrecondition(condition: .onQueue(.main))
             self.closes.append(ok)
         }
@@ -120,6 +123,7 @@ private final class Fixture: HostPaneDelegate {
         return true
     }
     func paneAsks(_ question: HostQuestion) { asked += 1 }
+    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) { ([], []) }
 
     var exited: Bool { events.contains { if case .childExited = $0 { true } else { false } } }
     var text: String { pane?.text(visibleOnly: false) ?? "" }

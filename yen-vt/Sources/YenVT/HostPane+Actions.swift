@@ -35,9 +35,6 @@ extension HostPane {
         }
     }
 
-    /// The font's present size in points, which a new pane can inherit.
-    public var fontSize: CGFloat? { content?.points ?? content?.physical?.points }
-
     // MARK: Work for the app
 
     /// The engine counts these as done whatever the app answers.
@@ -162,10 +159,10 @@ extension HostPane {
 
     /// `config/string.zig` parse.
     private static func unescaped(_ data: [UInt8]) -> [UInt8]? {
-        var tail = data[...], bytes: [UInt8] = []
-        while let byte = tail.popFirst() {
-            guard byte == UInt8(ascii: "\\") else { bytes.append(byte); continue }
-            guard let escape = ConfigurationTheme.Reference.escape(&tail, decoding: true) else { return nil }
+        var index = 0, bytes: [UInt8] = []
+        while index < data.count {
+            guard data[index] == UInt8(ascii: "\\") else { bytes.append(data[index]); index += 1; continue }
+            guard let escape = try? ConfigurationRecord.escape(data[...], &index).bytes else { return nil }
             bytes += escape
         }
         return bytes
@@ -249,24 +246,15 @@ extension HostPane {
     }
 
     private func resizesFont(_ action: Action) -> Bool? {
-        guard let points = fontSize else { return nil }
         let change = CGFloat(max(0, min(255, action.float ?? 0)))
         switch action.name {
-        case "increase_font_size": setFontSize(min(255, points + change))
-        case "decrease_font_size": setFontSize(max(1, points - change))
-        case "set_font_size": setFontSize(max(1, change))
-        case "reset_font_size": setFontSize(settings.resolved(scheme).face.points)
+        case "increase_font_size": setFontSize(points + change)
+        case "decrease_font_size": setFontSize(points - change)
+        case "set_font_size": setFontSize(change)
+        case "reset_font_size": setFontSize(nil)
         default: return nil
         }
-        fontAdjusted = action.name != "reset_font_size"
         return true
-    }
-
-    func setFontSize(_ points: CGFloat) {
-        guard let content else { return }
-        content.setPoints(points)
-        guard let cell = content.physical?.font else { return }
-        delegate?.paneSent(.cellSize(width: UInt32(cell.width), height: UInt32(cell.height)))
     }
 
     private func changesState(_ action: Action, _ pane: Pane) throws -> Bool? {

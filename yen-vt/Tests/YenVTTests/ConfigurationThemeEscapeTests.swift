@@ -31,10 +31,15 @@ struct ConfigurationThemeEscapeTests {
     }
 
     @Test func invalidQuotedScalarsAndMalformedEscapesKeepThePreviousTheme() {
-        for name in [#""\u{D800}""#, #""\u{dfff}""#, #"\u{110000}"#, #"\u{}"#, #"\u{xy}"#, #"\xg0"#] {
+        let bad: [(String, ConfigurationTheme.Diagnostic.Issue)] = [
+            (#""\u{D800}""#, .invalidValue), (#""\u{dfff}""#, .invalidValue),
+            (#"\u{110000}"#, .named("IllegalEscape")), (#"\u{}"#, .named("IllegalEscape")),
+            (#"\u{xy}"#, .named("IllegalEscape")), (#"\xg0"#, .named("IllegalEscape"))
+        ]
+        for (name, issue) in bad {
             let result = resolve(name, .dark)
             #expect(result.path == Array("/themes/Base".utf8))
-            #expect(result.diagnostics.map(\.issue) == [.invalidValue])
+            #expect(result.diagnostics.map(\.issue) == [issue])
         }
     }
 }

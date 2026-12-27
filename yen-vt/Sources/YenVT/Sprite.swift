@@ -29,7 +29,7 @@ enum Sprite {
 
     /// Coverage of one cell with its quarter-cell margin, or nil when the font draws the character.
     static func mask(_ code: UInt32, width: Int, height: Int, light: Int) -> [UInt8]? {
-        guard width > 0, height > 0, (1...min(width, height)).contains(light), let paint = painter(code) else { return nil }
+        guard width > 0, height > 0, light > 0, let paint = painter(code) else { return nil }
         var canvas = SpriteCanvas(width: width, height: height, light: light)
         paint(&canvas)
         return canvas.mask

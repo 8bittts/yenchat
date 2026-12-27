@@ -116,7 +116,7 @@ struct SpriteSheetTests {
         #expect([0x2580, 0x28FF, 0x25FF, 0xE0B0, 0xF60D, 0x1FB00, 0x1CEAF].allSatisfy(Sprite.covers))
         #expect(![0x41, 0x2550, 0x25A0, 0xE0A0, 0xE0D3, 0x1FBF0, 0x1CEB0].contains(where: Sprite.covers))
         // Coverage does not depend on the size of the cell.
-        #expect(Sprite.mask(0x2580, width: 1, height: 1, light: 2) == nil && Sprite.covers(0x2580))
+        #expect(Sprite.mask(0x2580, width: 1, height: 1, light: 2) != nil && Sprite.covers(0x2580))
     }
 
     @Test func everyShapeOnTheEngineSheetsHasASprite() throws {

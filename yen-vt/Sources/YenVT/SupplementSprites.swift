@@ -54,8 +54,7 @@ extension SpriteCanvas {
     private mutating func separated(_ bits: UInt8, rows: Int) {
         let gap = max(1, width / 12)
         let gapX = 2 * gap + width % 2, gapY = 2 * gap + (rows == 2 ? height % 2 : height % 3 / 2)
-        let w = (width - 2 * gap - gapX) / 2, inner = height - 2 * gap - (rows - 1) * gapY, h = inner / rows
-        guard w > 0, h > 0 else { return }
+        let w = (width - 2 * gap - gapX) / 2, inner = height - 2 * gap - (rows - 1) * gapY, h = Int((Double(inner) / Double(rows)).rounded(.down))
         // The middle row of three takes the pixels that do not divide.
         let tall = rows == 3 ? inner - 2 * h : h
         for i in 0..<(2 * rows) where bits & 1 << i != 0 {

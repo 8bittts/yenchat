@@ -16,12 +16,27 @@ struct PhysicalPaneSettings: Sendable {
 }
 
 extension PhysicalPaneSettings {
-    /// The caller matches alternate faces and supplies the regular face at measurement.
-    init(configuration: ConfigurationFile, bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+    /// The caller matches the faces and supplies the regular face at measurement.
+    init(configuration: ConfigurationFile, values: ConfigurationValues = .init(),
+         bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+        let made = values.fontSyntheticStyle
+        let synthetic: [(FontVariationSetting.Face, Bool)] = [
+            (.bold, made.contains(.bold)), (.italic, made.contains(.italic)), (.boldItalic, made.contains(.boldItalic))]
         let disabled = FontVariationSetting.Face.allCases.filter { configuration.fonts[$0].style == .disabled }
-        self.init(features: configuration.fontFeatures,
-                  styles: .init(variations: configuration.fontVariations, bold: bold,
-                                italic: italic, boldItalic: boldItalic, disabled: Set(disabled)))
+        let adjustments: [GridMetrics.Part: MetricModifier?] = [
+            .cellWidth: values.adjustCellWidth, .cellHeight: values.adjustCellHeight, .baseline: values.adjustFontBaseline,
+            .underlinePosition: values.adjustUnderlinePosition, .underlineThickness: values.adjustUnderlineThickness,
+            .strikePosition: values.adjustStrikethroughPosition, .strikeThickness: values.adjustStrikethroughThickness,
+            .overlinePosition: values.adjustOverlinePosition, .overlineThickness: values.adjustOverlineThickness,
+            .cursorThickness: values.adjustCursorThickness, .cursorHeight: values.adjustCursorHeight,
+            .boxThickness: values.adjustBoxThickness, .iconHeight: values.adjustIconHeight]
+        self.init(features: configuration.fontFeatures, styles: .init(
+            variations: configuration.fontVariations, bold: bold, italic: italic, boldItalic: boldItalic,
+            synthetic: Set(synthetic.filter(\.1).map(\.0)), disabled: Set(disabled),
+            adjustments: adjustments.compactMapValues { $0 },
+            thicken: values.fontThicken ? values.fontThickenStrength : nil,
+            codepoints: values.fontCodepointMap.items.map { .init(characters: $0.range, family: $0.family.string) },
+            breaksAtCursor: values.fontShapingBreak.contains(.cursor)))
     }
 }
 
@@ -31,17 +46,18 @@ struct PhysicalPaneLayout {
     let font: PhysicalFont
     let size: CGSize
     let insets: NSEdgeInsets
+    let balance: PhysicalViewGeometry.Balance
     let geometry: PhysicalViewGeometry
 
     init?(data: Data, points: CGFloat, scale: Int, size: CGSize, insets: NSEdgeInsets,
-          settings: PhysicalPaneSettings = .init()) throws {
+          balance: PhysicalViewGeometry.Balance = .false, settings: PhysicalPaneSettings = .init()) throws {
         guard [size.width, size.height, insets.top, insets.left, insets.bottom, insets.right]
             .allSatisfy({ $0.isFinite && $0 >= 0 }) else {
             throw VTError.host("Invalid physical pane bounds")
         }
         let face = try settings.measure(data: data, points: points, scale: scale)
         let bounds = CGRect(origin: .zero, size: size)
-        guard let fit = try PhysicalViewGeometry.fitting(bounds: bounds, insets: insets, font: face) else {
+        guard let fit = try PhysicalViewGeometry.fitting(bounds: bounds, insets: insets, balance: balance, font: face) else {
             return nil
         }
         self.data = data
@@ -49,6 +65,7 @@ struct PhysicalPaneLayout {
         font = face
         self.size = size
         self.insets = insets
+        self.balance = balance
         geometry = fit
     }
 }
@@ -59,7 +76,7 @@ struct PhysicalViewGeometry: Equatable, Sendable {
     let scale: Int
     /// The pane assigns the revision when it commits this fit.
     private(set) var grid: Geometry
-    let layerFrame: CGRect
+    private(set) var layerFrame: CGRect
     /// The part of the view that the pane paints, on whole pixels.
     private(set) var canvas: CGRect
     let drawableSize: CGSize
@@ -98,6 +115,8 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         padding = CGSize(width: content.size.width - size.width, height: content.size.height - size.height)
     }
 
+    typealias Balance = ConfigurationValues.WindowPaddingBalance
+
     /// Insets cover whole pixels, or the layer would sit between two of them.
     static func padding(_ insets: NSEdgeInsets, scale: Int) -> NSEdgeInsets {
         NSEdgeInsets(top: whole(insets.top, scale: scale), left: whole(insets.left, scale: scale),
@@ -108,7 +127,8 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         (length * CGFloat(scale)).rounded(.down) / CGFloat(scale)
     }
 
-    static func fitting(bounds: CGRect, insets given: NSEdgeInsets, font: PhysicalFont) throws -> Self? {
+    static func fitting(bounds: CGRect, insets given: NSEdgeInsets, balance: Balance = .false,
+                        font: PhysicalFont) throws -> Self? {
         let insets = padding(given, scale: font.displayScale)
         func usable(_ length: CGFloat, minus margin: CGFloat) -> CGFloat {
             let exact = length - margin
@@ -121,6 +141,7 @@ struct PhysicalViewGeometry: Equatable, Sendable {
                              width: usable(bounds.width, minus: insets.left + insets.right),
                              height: usable(bounds.height, minus: insets.top + insets.bottom))
         guard var fit = try fitting(content, font: font) else { return nil }
+        if balance != .false { fit.balance(in: bounds, insets: insets, capped: balance == .true) }
         fit.canvas = CGRect(origin: bounds.origin, size: CGSize(
             width: max(fit.layerFrame.maxX - bounds.minX, whole(bounds.width, scale: font.displayScale)),
             height: max(fit.layerFrame.maxY - bounds.minY, whole(bounds.height, scale: font.displayScale))))
@@ -131,6 +152,21 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         func pixels(_ length: CGFloat) -> Int { Int((length * CGFloat(scale)).rounded()) }
         return Margins(left: pixels(layerFrame.minX - canvas.minX), top: pixels(layerFrame.minY - canvas.minY),
                        right: pixels(canvas.maxX - layerFrame.maxX), bottom: pixels(canvas.maxY - layerFrame.maxY))
+    }
+
+    /// Split the free space evenly (src/renderer/size.zig balancePadding). Capped keeps the first row near the top.
+    private mutating func balance(in bounds: CGRect, insets: NSEdgeInsets, capped: Bool) {
+        let scale = CGFloat(scale)
+        func half(_ length: CGFloat, _ cells: CGFloat) -> CGFloat {
+            max(0, (((length * scale).rounded(.down) - cells) / 2).rounded(.down))
+        }
+        let left = half(bounds.width, drawableSize.width)
+        var top = half(bounds.height, drawableSize.height)
+        if capped {
+            let sides = (insets.left * scale).rounded(.down) + (insets.right * scale).rounded(.down)
+            top = min(top, ((sides + CGFloat(grid.cellWidth)) / 2).rounded(.down))
+        }
+        layerFrame.origin = CGPoint(x: bounds.minX + left / scale, y: bounds.minY + top / scale)
     }
 
     static func fitting(_ content: CGRect, font: PhysicalFont) throws -> Self? {

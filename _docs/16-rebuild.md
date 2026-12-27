@@ -188,7 +188,9 @@ A pane reports to the app through `HostPaneDelegate`: events that need no answer
 An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
 [`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
 The engine adapter copies text and selection metadata before it releases each engine buffer.
-Inspector access and synchronous clipboard callbacks still depend on the current engine.
+A program's clipboard request reaches the app as an event: the pane refuses it inside the library's callback, keeps that refusal unsent, and answers the program when the app or the person decides.
+Other replies can therefore reach the program before the clipboard's, and a question cannot offer to remember its answer.
+Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 The direct pane still relies on menu shortcuts until the host connects key lookup to action dispatch.
@@ -284,11 +286,34 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 
 | Gap | Effect on YEN |
 |-----|---------------|
-| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The question holds that pane's stream, so only the reading thread may wait and the last frame stays on screen |
+| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The pane answers later in its own write, so nothing waits, but a session grant for OSC 5522 is not available |
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
+| No value tells which mouse tracking mode was set last | A program that sets 2 modes and resets only the newer one still gets mouse reports |
+| No value tells what a shell wants from a click at its prompt | YEN reads the option from the prompt mark in the output |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
+
+**Every setting and action has one answer.**
+[`vt-config-usage.json`](../rebuild/vt-config-usage.json) holds the 214 settings and [`vt-action-usage.json`](../rebuild/vt-action-usage.json) the 89 actions, for a pane without the engine.
+An answer is `works` with the file and symbol that applies it, `not on macOS`, `opted out`, or `open` with an owner.
+Phase 4 ends when no answer is `open`.
+After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and run `bun scripts/rebuild/lib/vt-config-usage.ts`.
+`tests/755` fails when a `works` has no code or an `open` already has some.
+The search proves that code reads a setting, not that the pane shows it: the tests of the pane prove that.
+
+**Known differences of the configuration reader.**
+
+| YEN | Engine | Reason |
+|-----|--------|--------|
+| `--font-family` always replaces the families of the files | It replaces them without a theme, and joins them with one | The documented meaning is to replace |
+| `-e vim +10` runs `vim +10` | It drops each word that starts with `+` | The program must get its own arguments |
+| An error in a user's file keeps its file and line with a theme | A theme makes it lose them | A person must find the line |
+| A bad `background-blur` keeps the value before it | The value becomes radius 0 | A line with an error changes nothing |
+| A file or theme that starts with `keybind = chain=` loads, and extends the last default, Option+Right | It extends the same key, but the launch can hang or stop | The app must start with any file |
+| The files together end at 4 MB, and a theme at 4 MB, with an error; a file counts as its size and 4 KB | No limit: 2 links to their own folder hang it | Includes through such links, and a file that grows, must not hang the launch |
+| A key sequence of more than 512 keys is an error on its line | No limit | A sequence of 2000 keys overflowed the stack of a thread in the new reader, and nobody presses so many |
+| `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
 
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
@@ -556,20 +581,16 @@ If setup fails after the fork, the parent closes the master and reaps the child 
 Launch errors identify preparation, `forkpty` or master setup and preserve the original error number.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
-While a shell stays open, the master must be the only extra PTY or pipe descriptor.
-The parser queue holds up to 64 KiB including its active chunk.
-Darwin can discard unread PTY output while closing the slave, before the parent can collect the exit status.
-When the queue is full, check the child every 50 ms on the reader queue.
-If its process group lookup returns `ESRCH` before reaping, try one final read into the existing 64 KiB buffer.
-The two buffers can then hold up to 128 KiB of output together.
-Count those bytes as read immediately, then hand them to the parser in order as space returns.
-A lookup never replaces `waitpid` or proves end of output.
-The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift) cover a stalled parser, short reads and cancellation.
-A child can close its last terminal descriptor before it exits.
-Darwin can then discard unread bytes even if the child stays alive.
-A reader delayed through the entire close can also lose output.
-Keep the extra buffer for exit.
-Filling it during a stall lets the writer close sooner and moves the loss to a larger write.
+While a shell stays open and the parser keeps up, the master must be the only extra PTY or pipe descriptor.
+The parser queue holds up to 64 KiB including its active chunk, and an exiting child may add one more chunk.
+Output that arrives while the parser works waits and goes over as one batch.
+Darwin discards unread PTY output 0.6 seconds after the last child-side descriptor closes.
+Once the queue is half full the pane opens one child-side descriptor of its own, so the kernel keeps the tail until it is read.
+It closes that descriptor when nothing is left to read, because the output cannot end before then.
+Darwin also keeps an exiting child from being reaped until its terminal drains.
+A full queue therefore checks every 50 ms for an exiting child and reads its tail, so the exit is reported while the parser still stalls.
+As in the engine, a reader that itself does not run in those 0.6 seconds can lose at most the last 1 KiB.
+The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift), [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) and [held terminal tests](../yen-vt/Tests/YenVTTests/HeldTerminalTests.swift) cover this.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
 A separate queue watches child exit because a busy parser can delay output delivery.
@@ -649,6 +670,29 @@ The two pane modes, React Doctor, the policy tests, the live checks and the comp
 Change no file until the batch ends, and keep 40 GiB free.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
 Remove those names when a signed build renews the records.
+
+#### Check the pane's text
+
+`TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
+`yen-vt/Tests/Reference/text-cases.json` holds the texts, fonts, sizes and settings.
+`text-reference.deflate` beside it holds the engine's place and mask for each glyph.
+The fixture needs no mirror, so it stays when the mirror goes.
+After a change to the cases or the engine pin, write it again; `--check` compares a new run with the saved one:
+
+```sh
+bun scripts/rebuild/136-text-reference.ts .security-audit/<ignored folder> --write
+```
+
+The script builds the engine's font code in a clone of the mirror and gives each font a name that no Mac has.
+Fallback text uses the fonts of macOS, so a failed fallback test names the macOS build that drew the fixture.
+The comparison covers the shape and place of each glyph, and not its color or the Metal output.
+
+The size and place of each icon come from the engine's Nerd Font table.
+After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
+
+One difference is accepted: more ink outside the engine's glyph box.
+CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
+The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
 
 #### Check VT at Debug startup
 
