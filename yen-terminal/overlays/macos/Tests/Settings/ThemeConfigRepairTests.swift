@@ -51,6 +51,12 @@ struct ThemeConfigRepairTests {
         #expect(repaired("theme = YEN") == nil)
     }
 
+    /// `LineIterator.next` in the engine's `cli/args.zig` removes only double quotes,
+    /// so the engine looks for a file whose name includes the single quotes.
+    @Test func aSingleQuotedThemeIsRepairedBecauseTheEngineKeepsTheQuotes() {
+        #expect(repaired("theme = 'Dracula'") == "theme = Dracula")
+    }
+
     @Test func theLastThemeLineDecidesAsInTheEngine() {
         #expect(repaired("theme = Hot Dog Stand\ntheme = Dracula") == nil)
         #expect(repaired("theme = Dracula\ntheme = Hot Dog Stand") == "theme = Dracula\ntheme = YEN")
