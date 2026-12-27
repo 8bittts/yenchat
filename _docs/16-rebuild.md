@@ -320,6 +320,8 @@ The new mouse shift capture and modifyOtherKeys queries are optional.
 Test their values before using them for input dispatch.
 The pane runner copies trusted package sources into a fresh directory and generates the Swift version there.
 It runs SwiftPM with its nested sandbox disabled and a temporary home.
+In the resize tests, yield the main actor while waiting for a shell reply.
+The shell can need a queued resize or key event on that actor to finish its reply.
 Use the same default for the child’s `TERM` and the `XTGETTCAP TN` reply.
 An explicit child override changes the environment only.
 The terminal still reports its own capabilities.

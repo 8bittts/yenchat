@@ -110,6 +110,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
     Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
     Collapse and restore a split during synchronized output, then check both explicit release and timeout.
     Check recovery after a failed display scale change, a failed layer replacement and a failed capture on release.
+    Verify the first cursor after a surface retry while another pane waits for a shell reply.
     Hide a pane after natural exit, then restore it at both scales and verify the final text and cursor.
     Compare narrowing and widening with a live pane on the primary and alternate screens.
     Check that stale layers ignore clicks and that input method rectangles return on recovery.

@@ -59,13 +59,13 @@ struct PhysicalPaneViewTests {
         #expect(pane.geometry.cols == 1 && pane.geometry.rows == 1)
     }
 
-    @Test func physicalResizeUsesPointsAndCommitsOnce() throws {
+    @Test func physicalResizeUsesPointsAndCommitsOnce() async throws {
         for (scale, width): (Int, CGFloat) in [(1, 404), (2, 384)] {
             let pane = try Fixture.pane(resizeProbe(), holdTimeout: 60)
             defer { pane.close() }
-            try #require(waitUntil { pane.title == "ready" })
+            try #require(try await waitForResizeTitle { pane.title == "ready" })
             let view = try physicalTestView(pane, scale: scale)
-            try checkChild(pane, "a", scale == 1 ? "3,10,100,63:21;10:63;100" : "3,10,190,126:42;19:126;190")
+            try await checkChild(pane, "a", scale == 1 ? "3,10,100,63:21;10:63;100" : "3,10,190,126:42;19:126;190")
             let before = try #require(view.projection)
             let frame = view.frame
             pane.writeOutput("\u{1b}[?2026hhold")
@@ -79,7 +79,7 @@ struct PhysicalPaneViewTests {
             #expect(after.grid == pane.geometry)
             #expect(after.grid.cols == 40 && after.grid.rows == 8)
             #expect(after.grid.revision == before.grid.revision + 1)
-            try checkChild(pane, "b", scale == 1 ? "8,40,400,168:21;10:168;400" : "8,40,760,336:42;19:336;760")
+            try await checkChild(pane, "b", scale == 1 ? "8,40,400,168:21;10:168;400" : "8,40,760,336:42;19:336;760")
             #expect(view.resizePhysical(columns: 40, rows: 8))
             #expect(view.projection == after)
         }
@@ -277,9 +277,9 @@ extension PhysicalPaneViewTests {
         return condition()
     }
 
-    private func checkChild(_ pane: Pane, _ tag: String, _ expected: String) throws {
+    private func checkChild(_ pane: Pane, _ tag: String, _ expected: String) async throws {
         try pane.type(tag, enter: false)
-        try #require(waitUntil { pane.title.hasPrefix(tag + ":") })
+        try #require(try await waitForResizeTitle { pane.title.hasPrefix(tag + ":") })
         let reply = pane.title
         #expect(reply == tag + ":" + expected, "Child replied \(reply)")
     }
@@ -302,7 +302,7 @@ extension PhysicalPaneViewTests {
         """#)
     }
 
-    @Test func deferredFitSurvivesTransientResizeFailure() throws {
+    @Test func deferredFitSurvivesTransientResizeFailure() async throws {
         let fail = Mutex(true)
         var switches = PaneTestSwitches()
         switches.resizeError = { g in
@@ -314,13 +314,13 @@ extension PhysicalPaneViewTests {
         }
         let pane = try Fixture.pane(resizeProbe(), holdTimeout: 60, switches: switches)
         defer { pane.close() }
-        try #require(waitUntil { pane.title == "ready" })
+        try #require(try await waitForResizeTitle { pane.title == "ready" })
         let view = try physicalTestView(pane, scale: 1)
         let old = try #require(view.projection)
         var errors = [VTError]()
         view.onError = { if let error = $0 as? VTError { errors.append(error) } }
-        func check(_ tag: String, _ expected: String, fitted: Bool = true) throws {
-            try checkChild(pane, tag, expected)
+        func check(_ tag: String, _ expected: String, fitted: Bool = true) async throws {
+            try await checkChild(pane, tag, expected)
             if fitted { #expect(view.projection?.grid == pane.geometry) }
         }
 
@@ -334,19 +334,19 @@ extension PhysicalPaneViewTests {
         view.completed(try pane.capture(), projection: old, success: true)
         #expect(errors == [.host("TIOCSWINSZ failed: errno \(EIO)")])
         #expect(view.projection == old)
-        try check("a", "3,10,100,63:21;10:63;100")
+        try await check("a", "3,10,100,63:21;10:63;100")
 
         pane.writeOutput("next")
         view.completed(try pane.capture(), projection: old, success: true)
-        try check("b", "3,11,209,126:42;19:126;209")
+        try await check("b", "3,11,209,126:42;19:126;209")
         #expect(view.projection?.scale == 2)
         #expect(candidate(view) == CGRect(x: 3.5, y: 7, width: 9.5, height: 21))
         view.setFrameSize(CGSize(width: 13, height: 27))
         #expect(view.projection == nil)
         #expect(candidate(view) == .zero)
-        try check("c", "3,11,209,126:42;19:126;209", fitted: false)
+        try await check("c", "3,11,209,126:42;19:126;209", fitted: false)
         view.setFrameSize(CGSize(width: 13.5, height: 27))
-        try check("d", "1,1,19,42:42;19:42;19")
+        try await check("d", "1,1,19,42:42;19:42;19")
         #expect(errors.count == 1)
     }
 }
