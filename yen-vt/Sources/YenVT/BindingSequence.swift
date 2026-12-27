@@ -37,6 +37,7 @@ struct BindingSequence: Sendable {
     private var lastTrigger: ReleaseKey?
 
     // A leaf clears lookup before its actions run. Its encoded leaders stay queued until drained.
+    private var hasQueuedPrefix = false
     private var actionPrefix: BindingResolution.Prefix?
 
     /// Supply persistent tables in activation order, outermost first.
@@ -96,7 +97,9 @@ struct BindingSequence: Sendable {
     /// Selection only. Use dispatch or resolve for the full stream to track consumed releases.
     mutating func advance(_ event: KeyInput) -> Step {
         let input = bindings.bindingInput(for: event)
-        return commit(select(input), for: input)
+        let step = commit(select(input), for: input)
+        if case .match = step { cancel() }
+        return step
     }
 
     /// For precomputed reports, the cursor must stay unchanged between lookup and resolution.
@@ -129,7 +132,6 @@ struct BindingSequence: Sendable {
             throw .resultCount
         }
 
-        let pending = isActive
         switch commit(selection, for: input) {
         case .unbound:
             let suppressed = input.action == .release && lastTrigger == ReleaseKey(input)
@@ -139,7 +141,7 @@ struct BindingSequence: Sendable {
         case .invalid(.drop): return .init(.ignored, prefix: .drop)
         case .match(let leaf):
             let outer = actionPrefix
-            actionPrefix = .some(pending || outer == .extend ? .extend : .none)
+            actionPrefix = .some(.none)
             var performed = false
             for (index, action) in leaf.actions.enumerated() {
                 guard report(index, action, &self) == .performed else { continue }
@@ -148,10 +150,9 @@ struct BindingSequence: Sendable {
             }
 
             // A new leader takes precedence over an earlier flush or drop.
-            let prefix: BindingResolution.Prefix = isActive ? .extend : (actionPrefix ?? .none)
+            let prefix: BindingResolution.Prefix = hasQueuedPrefix ? .extend : (actionPrefix ?? .none)
             let resolution = BindingResolution.finish(leaf, performed: performed, prefixState: prefix)
-            // A nested leaf must drain inherited bytes before its own key can reach the shell.
-            actionPrefix = outer == .extend ? .some(.none) : outer
+            actionPrefix = outer
             if resolution.effect != .closed { cancel() }
             if resolution.effect == .consumed { lastTrigger = ReleaseKey(input) }
 
@@ -165,10 +166,11 @@ struct BindingSequence: Sendable {
         switch selection.entry {
         case .leader(let children):
             continuations = children
+            hasQueuedPrefix = true
             return .prefix
         case .leaf(let leaf):
             lastTrigger = nil
-            cancel()
+            continuations = nil
             return .match(leaf)
         case nil:
             guard isActive, event.action != .release, !isModifier(event.key) else { return .unbound }
@@ -181,12 +183,13 @@ struct BindingSequence: Sendable {
     }
 
     private mutating func endPrefix(_ disposition: BindingResolution.Prefix) {
-        if actionPrefix != nil && (isActive || actionPrefix == .extend) { actionPrefix = disposition }
+        if actionPrefix != nil && hasQueuedPrefix { actionPrefix = disposition }
         cancel()
     }
 
     mutating func cancel() {
         continuations = nil
+        hasQueuedPrefix = false
     }
 
     // Only the first unmodified catch-all outside the sequence controls a miss.

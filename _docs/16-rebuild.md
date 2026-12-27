@@ -244,6 +244,10 @@ An invalid continuation drains the queue once, even when it arrives inside anoth
 Drain any queued bytes immediately on a successful `end_key_sequence`, and discard them when installing a configuration.
 A request alone does not replace the configuration.
 If the callback starts a new sequence, a nonclosing outer action finishes that sequence.
+A closing action can leave the pane alive, as when it closes other tabs.
+Keep any queued bytes after that action, even if there is no active sequence to look up.
+A later binding can flush or drop the queue.
+Discard the queue on cancellation or configuration replacement.
 A consumed leaf remembers the physical key, unshifted code point and mapped modifiers across repeated releases.
 A reload preserves that record but remaps each new event with the current settings.
 The next leaf clears the old record before it runs.
