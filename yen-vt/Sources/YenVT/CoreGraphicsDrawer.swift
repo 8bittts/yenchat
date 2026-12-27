@@ -252,7 +252,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         guard let provider = CGDataProvider(data: Data(px.rgba) as CFData) else { return nil }
         return CGImage(width: px.width, height: px.height, bitsPerComponent: 8, bitsPerPixel: 32,
                        bytesPerRow: px.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 }

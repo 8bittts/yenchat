@@ -1,6 +1,7 @@
 // Process-wide library setup (guide-images: install the PNG decoder once at
 // startup, before another thread uses the library) and the version check the
 // stability page asks for at program start.
+import Accelerate
 import CoreGraphics
 import Foundation
 import GhosttyVt
@@ -63,7 +64,7 @@ public enum VTLibrary {
 }
 
 /// The PNG decoder the library calls for Kitty images (sys.h): decode with
-/// ImageIO into 8-bit RGBA, rows from the top-left with no padding, in memory
+/// ImageIO into 8-bit RGBA with straight alpha, rows from the top-left with no padding, in memory
 /// from the allocator the library passes.
 private let decodePNG: GhosttySysDecodePngFn = { _, allocator, data, len, out in
     guard let data, let out, len > 0 else { return false }
@@ -74,13 +75,16 @@ private let decodePNG: GhosttySysDecodePngFn = { _, allocator, data, len, out in
     let height = image.height
     let size = width * height * 4
     guard size > 0, let buffer = ghostty_alloc(allocator, size) else { return false }
-    guard let ctx = CGContext(data: buffer, width: width, height: height, bitsPerComponent: 8,
-                              bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+    // A bitmap context can only hold multiplied colors.
+    var pixels = vImage_Buffer(data: buffer, height: vImagePixelCount(height), width: vImagePixelCount(width),
+                               rowBytes: width * 4)
+    guard var format = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32,
+                                            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue)),
+          vImageBuffer_InitWithCGImage(&pixels, &format, nil, image, vImage_Flags(kvImageNoAllocate)) == kvImageNoError else {
         ghostty_free(allocator, buffer, size)
         return false
     }
-    ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
     out.pointee = GhosttySysImage(width: UInt32(width), height: UInt32(height), data: buffer, data_len: size)
     return true
 }
