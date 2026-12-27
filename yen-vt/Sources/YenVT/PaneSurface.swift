@@ -61,7 +61,7 @@ final class PaneSurface {
         }, failed: { [weak self, weak view] error in
             DispatchQueue.main.async { [weak self, weak view] in
                 guard self?.worker != nil else { return }
-                view?.onError?(error)
+                view?.failed(error)
             }
         }, draw: { [weak self, weak view] frame, complete in
             guard PaneSurface.accepts(frame, for: g) else {

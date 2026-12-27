@@ -1,4 +1,5 @@
-// Run the app's direct pane tests (`DirectSurfaceTests`) without launching the app.
+// Run the app's direct pane tests (`DirectSurfaceTests`) and its typed settings beside the
+// engine's (`TypedConfigTests`) without launching the app.
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
 //
@@ -18,7 +19,9 @@ import { REPO_ROOT } from "./lib/host";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
-const SUITE = join(OVERLAYS, "Tests/Terminal/DirectSurfaceTests.swift");
+const SUITES = ["DirectSurfaceTests", "TypedConfigTests"].map((name) =>
+	join(OVERLAYS, `Tests/Terminal/${name}.swift`),
+);
 const FEATURES = [
 	"DisableOutwardActorInference",
 	"GlobalActorIsolatedTypesUsability",
@@ -108,7 +111,7 @@ function build(root: string, link: { includes: string[]; library: string }) {
 			developer,
 			"Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
 		),
-		SUITE,
+		...SUITES,
 		join(root, "main.swift"),
 		"objc.o",
 		join(root, "engine/macos-arm64/libyen-internal.a"),
@@ -126,8 +129,11 @@ function build(root: string, link: { includes: string[]; library: string }) {
 }
 
 export function verifyAppTests(log: string, expected: number) {
-	const total = /^\S+ Test run with (\d+) tests? in 1 suite passed after /m;
-	assert.equal(Number(total.exec(log)?.[1]), expected, "Incomplete app tests");
+	const total =
+		/^\S+ Test run with (\d+) tests? in (\d+) suites? passed after /m;
+	const [, tests, suites] = total.exec(log) ?? [];
+	assert.equal(Number(tests), expected, "Incomplete app tests");
+	assert.equal(Number(suites), SUITES.length, "Missing app suite");
 }
 
 function runTests(root: string, binary: string, filter?: string) {
@@ -171,8 +177,10 @@ if (import.meta.main) {
 	);
 	try {
 		const log = runTests(root, build(root, link), filter);
-		const expected = readFileSync(SUITE, "utf8").match(/^\s*@Test\b/gm);
-		if (!filter) verifyAppTests(log, expected?.length ?? 0);
+		const expected = SUITES.flatMap(
+			(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
+		);
+		if (!filter) verifyAppTests(log, expected.length);
 	} finally {
 		unregisterUnder(root);
 	}

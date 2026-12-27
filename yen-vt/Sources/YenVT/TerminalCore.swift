@@ -62,6 +62,11 @@ final class TerminalCore: @unchecked Sendable {
     private var callbackContext: AnyObject?
     /// True while ghostty_terminal_vt_write() runs; owned by `queue`.
     private var writing = false
+    /// Runs on `queue` after the host changed the selection.
+    var selectionChanged: (() -> Void)?
+    /// Runs on `queue` after each write, when no callback of that write can follow.
+    var written: (() -> Void)?
+    let prompts = PromptClicks()
     /// Work that waits until the program's present sequence is complete; owned by `queue`.
     private var groundWork: [() -> Void] = []
     /// Writes refused because a callback made them from inside a write; a
@@ -124,6 +129,8 @@ final class TerminalCore: @unchecked Sendable {
             writing = true
             ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
             writing = false
+            written?()
+            prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)
             if !groundWork.isEmpty { runGroundWork() }
         }
     }
@@ -238,6 +245,40 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    func onAlternateScreen() throws -> Bool {
+        try perform { t in
+            var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen), "terminal_get(ACTIVE_SCREEN)")
+            return screen != GHOSTTY_TERMINAL_SCREEN_PRIMARY
+        }
+    }
+
+    /// Nil when the terminal has no such color.
+    func color(_ data: GhosttyTerminalData) throws -> GhosttyColorRgb? {
+        try perform { t in
+            var color = GhosttyColorRgb()
+            return try vtValue(ghostty_terminal_get(t, data, &color), "terminal_get(\(data.rawValue))") ? color : nil
+        }
+    }
+
+    /// The W3C cursor name the program selected with OSC 22.
+    func pointerShape() throws -> String {
+        try perform { t in
+            var shape = GHOSTTY_MOUSE_SHAPE_TEXT
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_MOUSE_SHAPE, &shape), "terminal_get(MOUSE_SHAPE)")
+            let name = Int(shape.rawValue)
+            return Self.pointerShapes.indices.contains(name) ? Self.pointerShapes[name] : "default"
+        }
+    }
+
+    /// In the order of `GhosttyMouseShape`.
+    private static let pointerShapes = [
+        "default", "context-menu", "help", "pointer", "progress", "wait", "cell", "crosshair", "text", "vertical-text",
+        "alias", "copy", "move", "no-drop", "not-allowed", "grab", "grabbing", "all-scroll", "col-resize", "row-resize",
+        "n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize", "se-resize", "sw-resize", "ew-resize",
+        "ns-resize", "nesw-resize", "nwse-resize", "zoom-in", "zoom-out",
+    ]
+
     func scrollbar() throws -> GhosttyTerminalScrollbar {
         try perform { t in
             var bar = GhosttyTerminalScrollbar()
@@ -277,6 +318,16 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// Counted from the oldest row.
+    func screenPoint(of ref: GhosttyGridRef) throws -> GhosttyPointCoordinate {
+        try perform { t in
+            var ref = ref, point = GhosttyPointCoordinate()
+            try vt(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_SCREEN, &point),
+                   "terminal_point_from_grid_ref")
+            return point
+        }
+    }
+
     /// A viewport cell as a grid reference, valid until the next change.
     func gridRef(x: UInt16, y: UInt32, tag: GhosttyPointTag = GHOSTTY_POINT_TAG_VIEWPORT) throws -> GhosttyGridRef {
         try perform { t in
@@ -305,11 +356,22 @@ final class TerminalCore: @unchecked Sendable {
 
     func setSelection(_ selection: GhosttySelection?) throws {
         try perform { t in
+            let changed = try selectionDiffers(from: selection)
+            defer { if changed { selectionChanged?() } }
             if var sel = selection {
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, &sel), "terminal_set(SELECTION)")
             } else {
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SELECTION, nil), "terminal_set(SELECTION)")
             }
+        }
+    }
+
+    private func selectionDiffers(from selection: GhosttySelection?) throws -> Bool {
+        try perform { t in
+            guard var old = try self.selection(), var new = selection else { return try self.selection() != nil || selection != nil }
+            var equal = false
+            try vt(ghostty_terminal_selection_equal(t, &old, &new, &equal), "terminal_selection_equal")
+            return !equal
         }
     }
 }

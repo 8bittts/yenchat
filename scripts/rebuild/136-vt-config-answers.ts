@@ -1,4 +1,4 @@
-// bun scripts/rebuild/139-vt-config-answers.ts [--live <folder> [--files <N>] [--trees <N>] [--seed <N>]]
+// bun scripts/rebuild/136-vt-config-answers.ts [--live <folder> [--files <N>] [--trees <N>] [--seed <N>]]
 // Writes the engine's answers that ConfigurationValuesTests.swift compares with the new reader, and files that start with `chain=`.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";

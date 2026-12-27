@@ -109,6 +109,16 @@ struct HostExitTests {
         #expect(terminal.environment["LANGUAGE"] == "xx")
     }
 
+    /// src/termio/Termio.zig gives each pane every image medium, with the folder of src/os/file.zig allocTmpDir.
+    @Test(arguments: [
+        (["TMPDIR": "/private/one//", "TMP": "/two"], "/private/one"), (["TMP": "/two"], "/two"), ([:], "/tmp"),
+    ] as [([String: String], String)])
+    func imagesMayComeFromTheTemporaryFolder(_ environment: [String: String], _ folder: String) throws {
+        let pane = try HostLaunch(inherited: environment, resources: nil, version: "2.0.0", scale: 2)
+            .configuration(HostFixture.settings().dark, scheme: .dark)
+        #expect(pane.kittyTempDirectory == folder)
+    }
+
     /// apprt/embedded.zig defaultTermioEnv.
     @Test func xcodeVariablesStayOutOfAPane() throws {
         let own = ["__XPC_DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",

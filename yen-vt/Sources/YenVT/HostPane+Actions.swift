@@ -35,9 +35,6 @@ extension HostPane {
         }
     }
 
-    /// The font's present size in points, which a new pane can inherit.
-    public var fontSize: CGFloat? { content?.points ?? content?.physical?.points }
-
     // MARK: Work for the app
 
     /// The engine counts these as done whatever the app answers.
@@ -149,6 +146,10 @@ extension HostPane {
         case "text":
             guard let bytes = Self.unescaped(data) else { return true }
             try pane.sendDirectly(bytes)
+        case "copy_url_to_clipboard":
+            guard let link = try pane.shownLink() else { return false }
+            let contents = [ClipboardContent(mime: "text/plain", data: Array(link.text.utf8))]
+            _ = delegate?.panePerform(.copy(contents, .standard))
         case "paste_from_clipboard": return delegate?.panePerform(.paste(.standard)) == true
         case "paste_from_selection": return delegate?.panePerform(.paste(.selection)) == true
         default: return nil
@@ -196,7 +197,7 @@ extension HostPane {
     private func selects(_ action: Action, _ pane: Pane) throws -> Bool? {
         switch action.name {
         case "select_all":
-            if try pane.selectAll() { try copyOnSelect(pane) }
+            if try pane.selectAll() { copyOnSelect(try pane.copyOnSelect(), to: pane.inputSettings.copyOnSelect) }
         case "adjust_selection": return try Self.adjustments[action.text].map(pane.adjustSelection) ?? false
         case "copy_to_clipboard":
             guard let contents = try pane.copySelection(.init(rawValue: action.text) ?? .mixed) else { return false }
@@ -211,14 +212,14 @@ extension HostPane {
     }
 
     /// Copy a finished selection where `copy-on-select` says.
-    func copyOnSelect(_ pane: Pane) throws {
-        let clipboards: [HostClipboard] = switch pane.inputSettings.copyOnSelect {
+    func copyOnSelect(_ contents: [ClipboardContent]?, to place: InputSettings.CopyOnSelect) {
+        guard let contents else { return }
+        let clipboards: [HostClipboard] = switch place {
         case .none: []
         case .primary: [.selection]
         case .clipboard: [.standard]
         case .both: [.standard, .selection]
         }
-        guard !clipboards.isEmpty, let contents = try pane.copySelection(.mixed) else { return }
         for clipboard in clipboards { _ = delegate?.panePerform(.copy(contents, clipboard)) }
     }
 
@@ -245,24 +246,15 @@ extension HostPane {
     }
 
     private func resizesFont(_ action: Action) -> Bool? {
-        guard let points = fontSize else { return nil }
         let change = CGFloat(max(0, min(255, action.float ?? 0)))
         switch action.name {
-        case "increase_font_size": setFontSize(min(255, points + change))
-        case "decrease_font_size": setFontSize(max(1, points - change))
-        case "set_font_size": setFontSize(max(1, change))
-        case "reset_font_size": setFontSize(settings.resolved(scheme).face.points)
+        case "increase_font_size": setFontSize(points + change)
+        case "decrease_font_size": setFontSize(points - change)
+        case "set_font_size": setFontSize(change)
+        case "reset_font_size": setFontSize(nil)
         default: return nil
         }
-        fontAdjusted = action.name != "reset_font_size"
         return true
-    }
-
-    func setFontSize(_ points: CGFloat) {
-        guard let content else { return }
-        content.setPoints(points)
-        guard let cell = content.physical?.font else { return }
-        delegate?.paneSent(.cellSize(width: UInt32(cell.width), height: UInt32(cell.height)))
     }
 
     private func changesState(_ action: Action, _ pane: Pane) throws -> Bool? {
