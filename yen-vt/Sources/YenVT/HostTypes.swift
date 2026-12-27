@@ -27,6 +27,7 @@ public enum HostEvent: Sendable, Equatable {
     case searchTotal(Int?)
     case searchSelected(Int?)
     case rendererHealthy(Bool)
+    /// Points; 0 keeps that side.
     case resizeWindow(width: UInt32, height: UInt32)
     /// Nil ends the sequence.
     case keySequence(HostTrigger?)
