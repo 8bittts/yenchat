@@ -214,4 +214,16 @@ struct ReferenceInputTests {
         #expect(try pane.paste("x") == .pasted)
         #expect(try pane.capture().text.last == "row 39")
     }
+
+    // MARK: mouse reports
+    @Test func dragInsideOneCellReportsOnce() throws {
+        let pane = try readyHexPane("\\e[?1002h\\e[?1006h")
+        defer { pane.close(grace: 0) }
+        let view = PaneView(pane: pane)
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 2, row: 1))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 2.2, row: 1))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 3, row: 1))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 3.2, row: 1))
+        try check(pane, "\(esc)[<0;3;2M\(esc)[<32;4;2M")
+    }
 }
