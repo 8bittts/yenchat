@@ -63,7 +63,8 @@ struct ConfigurationColorsTests {
         #expect(colors.selectionForeground == .rgb(rgb(127, 160, 0)))
         #expect(colors.selectionBackground == .rgb(rgb(0, 250, 154)))
         #expect(colors.paneTheme == PaneTheme(
-            foreground: rgb(34, 139, 34), background: rgb(255, 127, 0), cursor: nil,
+            foreground: rgb(34, 139, 34), background: rgb(255, 127, 0),
+            cursorColors: CursorColors(fill: .cellBackground, text: .cellForeground),
             palette: [1: rgb(0, 0, 0), 7: rgb(51, 68, 85), 15: rgb(10, 11, 12), 255: rgb(124, 252, 0)],
             selectionColors: SelectionColors(foreground: .rgb(rgb(127, 160, 0)), background: .rgb(rgb(0, 250, 154)))
         ))
