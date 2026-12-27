@@ -123,6 +123,23 @@ struct TypedConfigTests {
         #expect(try differences("") == [])
     }
 
+    #if YEN_TYPED_CONFIG
+    @Test func aCloneAnswersForItsAppearance() throws {
+        let folder = NSTemporaryDirectory() + "typed-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Data("background = #ffffff\nwindow-theme = light\n".utf8).write(to: URL(fileURLWithPath: folder + "/day"))
+        try Data("background = #101010\nwindow-theme = dark\n".utf8).write(to: URL(fileURLWithPath: folder + "/night"))
+        try Data("theme = light:\(folder)/day,dark:\(folder)/night\n".utf8)
+            .write(to: URL(fileURLWithPath: folder + "/config"))
+        let loaded = YEN.Config(at: folder + "/config")
+        let dark = YEN.Config(clone: try #require(loaded.config), settings: loaded.settings, scheme: .dark)
+        #expect(Self.words(loaded.backgroundColor) == Self.words(Color(red: 1, green: 1, blue: 1)))
+        #expect(Self.words(dark.backgroundColor) == Self.words(Color(red: 16 / 255, green: 16 / 255, blue: 16 / 255)))
+        #expect(dark.splitDividerColor != loaded.splitDividerColor)
+    }
+    #endif
+
     /// Each value of the settings differs from its default, so a getter of the wrong key shows.
     private static let changed = """
         abnormal-command-exit-runtime = 41

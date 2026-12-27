@@ -1,5 +1,8 @@
 import SwiftUI
 import YENKit
+#if DEBUG && YEN_VT_DEBUG
+import YenVT
+#endif
 
 extension YEN {
     /// Maps to a `yen_config_t` and the various operations on that.
@@ -39,7 +42,22 @@ extension YEN {
 
         convenience init(at path: String? = nil, finalize: Bool = true) {
             self.init(config: Self.loadConfig(at: path, finalize: finalize))
+            #if DEBUG && YEN_VT_DEBUG
+            settings = Self.typedSettings(at: path)
+            #endif
         }
+
+        #if DEBUG && YEN_VT_DEBUG
+        /// The files of the last load, and the appearance this value answers for.
+        private(set) var settings = HostSettings(font: Data())
+        private(set) var scheme = YenVT.ColorScheme.light
+
+        convenience init(clone config: yen_config_t, settings: HostSettings, scheme: YenVT.ColorScheme) {
+            self.init(clone: config)
+            self.settings = settings
+            self.scheme = scheme
+        }
+        #endif
 
         convenience init(clone config: yen_config_t) {
             self.init(config: yen_config_clone(config))
@@ -122,6 +140,7 @@ extension YEN {
             return yen_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
         }
 
+        #if !YEN_TYPED_CONFIG
         // MARK: - Configuration Values
 
         /// For all of the configuration values below, see the associated YEN documentation for
@@ -740,6 +759,7 @@ extension YEN {
             _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
             return v
         }
+        #endif
     }
 }
 
