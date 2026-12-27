@@ -104,6 +104,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
     Verify the shell sees the fitted grid on its first read without an intermediate default size.
     Check that focus follows the selected pane across clicks, sheets and window changes.
     Verify that held keys, releases and input method text reach only the intended pane.
+    Move the insertion point inside marked text after a display change.
+    Check the candidate window with combining marks and a wide character at the right edge.
     Check quit and restart while Undo still holds a running direct pane.
     Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
   - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.

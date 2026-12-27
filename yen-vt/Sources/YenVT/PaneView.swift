@@ -567,8 +567,27 @@ extension PaneView: @preconcurrency NSTextInputClient {
         []
     }
 
-    /// The cursor cell of the last drawn frame, where the candidate window goes.
+    private func markedBounds(_ text: String, range: NSRange, columns: Int) -> (characters: NSRange, cells: Range<Int>) {
+        let lower = max(0, range.location)
+        let upper = lower + min(max(0, range.length), Int.max - lower)
+        var start = 0, end = 0
+        var left = 0, right = 0
+        for character in text {
+            if end >= upper || right >= columns { break }
+            let next = end + character.utf16.count
+            if lower == upper && next > lower { break }
+            end = next
+            right = min(columns, right + cellWidth(of: character))
+            if end <= lower {
+                start = end
+                left = right
+            }
+        }
+        return (NSRange(location: start, length: end - start), left..<right)
+    }
+
     public func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
+        actualRange?.pointee = NSRange(location: NSNotFound, length: 0)
         let g = pane.geometry
         if cursorGeometry != g { lastCursor = nil }
         let cursor = lastCursor ?? (x: 0, y: 0)
@@ -581,8 +600,20 @@ extension PaneView: @preconcurrency NSTextInputClient {
             rect = NSRect(x: cursor.x * Int(g.cellWidth), y: cursor.y * Int(g.cellHeight),
                           width: Int(g.cellWidth), height: Int(g.cellHeight))
         }
-        guard let window else { return rect }
-        return window.convertToScreen(convert(rect, to: nil))
+        var target = rect
+        if range.location == NSNotFound {
+            target.size.width = 0
+        } else if let markedText {
+            let bounds = markedBounds(markedText, range: range, columns: Int(g.cols) - cursor.x)
+            actualRange?.pointee = bounds.characters
+            target.origin.x += CGFloat(bounds.cells.lowerBound) * rect.width
+            target.size.width = CGFloat(bounds.cells.count) * rect.width
+        } else {
+            if range.length == 0 { target.size.width = 0 }
+            actualRange?.pointee = NSRange(location: 0, length: range.length == 0 ? 0 : 1)
+        }
+        guard let window else { return target }
+        return window.convertToScreen(convert(target, to: nil))
     }
 
     public func characterIndex(for point: NSPoint) -> Int {

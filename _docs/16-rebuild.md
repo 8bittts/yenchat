@@ -580,6 +580,10 @@ The existing Metal renderer reads internal Zig terminal state, including page st
 The public [render state](https://lib.ghostty.org/vt/) supplies data for a renderer.
 Do not cast an opaque VT handle to a private Zig type or maintain a second terminal parser to drive the display.
 Use viewport-relative cursor coordinates for composition and keep marked text in the host until commit.
+[AppKit](https://developer.apple.com/documentation/appkit/nstextinputclient/firstrect(forcharacterrange:actualrange:)) requires zero width at an insertion point.
+Map UTF-16 offsets to whole characters and count the cells used by the marked text drawer.
+Report the covered range and clip the rectangle at the last visible column.
+A request without a location gets the cursor position and no character range.
 Rendering a change to marked text cannot depend on a terminal cell becoming dirty.
 An OSC 8 URI does not uniquely identify a group of cells.
 The public VT formatter preserves explicit link IDs in its VT output, while the grid URI accessor returns the destination.
