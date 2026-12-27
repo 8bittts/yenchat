@@ -649,6 +649,8 @@ Keep parallel calls inside the tests, including 32 independent font pages, overl
 The sanitizer runs `ProcessTests` in a fresh process before the other suites.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 The second process reuses the sanitized build and runs the exact complement.
+A `fork` can deadlock inside the sanitizer while another thread uses Objective-C.
+The runner takes a sample each minute, and when the sample shows this deadlock it stops the group and runs it again, at most twice.
 Require each process to exit successfully and match its test list and total.
 Keep both raw outputs in order in `swift.log`.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
