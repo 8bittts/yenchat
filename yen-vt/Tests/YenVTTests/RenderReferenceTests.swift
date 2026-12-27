@@ -114,4 +114,14 @@ struct RenderReferenceTests {
         finish.signal()
         #expect(view.lastCursor != nil)
     }
+
+    // Ghostty paints a full block's cell background with the cell foreground at full opacity
+    // when the cell has its own background (renderer/generic.zig isCovering, bg_alpha).
+    @Test func faintFullBlockKeepsItsColorOverAnExplicitBackground() throws {
+        for f in try InkFixture.cases() {
+            let screen = try PhysicalDoubleUnderlineTests.Screen(f.font)
+            let image = try screen.readback("\u{1b}[?25l\u{1b}[2;38;2;200;100;40;48;2;0;0;200m█")
+            #expect(image.pixel(x: f.w / 2, y: f.h / 2) == RGB(200, 100, 40), "\(f.points) pt at \(f.scale)x")
+        }
+    }
 }
