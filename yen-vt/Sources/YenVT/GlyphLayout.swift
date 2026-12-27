@@ -45,6 +45,13 @@ struct GlyphLayout {
             (row + ink.lowerBound)...(row + ink.upperBound)
         }
 
+        func damage(at row: Int, height: Int, cursor: CursorPaint?) -> ClosedRange<Int> {
+            let range = extent(at: row)
+            guard let cursor, cursor.row == row,
+                  cursor.rectangles.contains(where: { $0.maxY > CGFloat((row + 1) * height) }) else { return range }
+            return range.lowerBound...max(range.upperBound, row + 1)
+        }
+
         mutating func doubleUnderline(at column: Int, width: Int, font: PhysicalFont, color: RGB) {
             let x = column * font.width
             let thickness = font.underline.count
@@ -126,10 +133,10 @@ struct GlyphLayout {
         self.patterns = patterns
         shapedRows = shaped
         layout = built
-        rows = frame.rowsToDraw(after: old) { _, row in
-            let now = built[row].extent(at: row)
+        rows = frame.rowsToDraw(after: old) { [cursor] _, row in
+            let now = built[row].damage(at: row, height: h, cursor: cursor)
             guard let prior else { return now }
-            let then = prior.layout[row].extent(at: row)
+            let then = prior.layout[row].damage(at: row, height: h, cursor: prior.cursor)
             return min(now.lowerBound, then.lowerBound)...max(now.upperBound, then.upperBound)
         }
     }
@@ -167,6 +174,7 @@ struct GlyphLayout {
             if cell.flags & StyleBit.invisible != 0 { continue }
             if underline == 1, let rows = physical?.underline {
                 result.glyphs.append((col, .fill(col * w, rows.lowerBound, width, rows.count, cell.underlineColor ?? fg)))
+                if rows.upperBound > h { result.ink = result.ink.lowerBound...max(1, result.ink.upperBound) }
             } else if underline == 2, let physical {
                 result.doubleUnderline(at: col, width: width, font: physical, color: cell.underlineColor ?? fg)
             } else if underline == 4 || underline == 5, let physical {
@@ -191,9 +199,10 @@ struct GlyphLayout {
         return result
     }
 
-    private func appendCursor(_ cursor: CursorPaint, to result: inout [GlyphQuad]) {
+    private func appendCursor(_ cursor: CursorPaint, in band: Range<Int32>, to result: inout [GlyphQuad]) {
         for rect in cursor.rectangles {
-            result.append(.fill(Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height), cursor.color))
+            let fill = GlyphQuad.fill(Int(rect.minX), Int(rect.minY), Int(rect.width), Int(rect.height), cursor.color)
+            if let part = fill.clipped(to: band) { result.append(part) }
         }
     }
 
@@ -226,8 +235,7 @@ struct GlyphLayout {
             for row in first...last {
                 for item in layout[row].backgrounds { result.append(item.placed(at: row * height)) }
             }
-            let active = cursor.flatMap { (first...last).contains($0.row) ? $0 : nil }
-            if let active, active.block { appendCursor(active, to: &result) }
+            if let cursor, cursor.block { appendCursor(cursor, in: band, to: &result) }
             // Neighboring ink must be clipped to avoid blending outside the band twice.
             for (row, line) in layout.enumerated() where line.extent(at: row).overlaps(first...last) {
                 for (column, item) in line.glyphs {
@@ -239,7 +247,7 @@ struct GlyphLayout {
                     appendInk(part, to: &result)
                 }
             }
-            if let active, !active.block { appendCursor(active, to: &result) }
+            if let cursor, !cursor.block { appendCursor(cursor, in: band, to: &result) }
             index += 1
         }
         return result

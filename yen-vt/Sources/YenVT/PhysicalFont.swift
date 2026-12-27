@@ -85,13 +85,13 @@ struct PhysicalFont: Equatable {
         width = Int(widest.rounded())
         height = Int(h)
         baseline = Int(bottom)
-        func rows(_ position: CGFloat, _ thickness: CGFloat) throws -> Range<Int> {
+        func rows(_ position: CGFloat, _ thickness: CGFloat, padding: Int = 0) throws -> Range<Int> {
             let top = (h - bottom - position).rounded()
             let end = top + ceil(thickness)
-            guard thickness > 0, top >= 0, end <= h else { throw unsupported }
+            guard thickness > 0, top >= 0, end <= h + CGFloat(padding) else { throw unsupported }
             return Int(top)..<Int(end)
         }
-        underline = try rows(px(post, 8), px(post, 10))
+        underline = try rows(px(post, 8), px(post, 10), padding: height / 4)
         strike = try rows(px(os2, 28), px(os2, 26))
     }
 

@@ -126,7 +126,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
-  Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
+  Compare the underline cursor with stock Ghostty on small grids where the line falls below the cell.
+  Check partial redraws when a selection crosses the stroke and when the cursor disappears.
+  Compare dots at 20 and 20.5 points with the bundled font at 1×, where both cell widths are 12 pixels.
   Complete font fallback and curly underlines.
   Verify double, dotted and dashed underlines in the running pane, including wide cells, the cursor and ink outside the cell.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.

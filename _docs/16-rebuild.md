@@ -104,8 +104,10 @@ The glyph pass shares their coverage texture across frames on the same page and 
 Merge adjacent strips only after clipping and cursor recoloring.
 Keep separate draws when dots extend into the horizontal padding.
 The [double stroke](../yen-vt/Sources/YenVT/GlyphLayout.swift) leaves room for the underline cursor between its lines when the cell is tall enough.
-The lower stroke can extend into the next row.
-Include that row when replacing or hiding the old stroke, and replay the overlap when its background changes.
+A single stroke, the lower double stroke and an underline cursor can extend into the next row.
+Allow the underline to reach the bottom of the quarter-cell padding and keep the strikethrough inside the cell.
+Include both old and new extents when a stroke moves or disappears.
+Replay overlapping ink inside each changed band, even when only the neighboring background changed.
 [Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
 The sprite can extend into the padded canvas when a stroke is wider than the cell.
 [Rounded corners and diagonals](../yen-vt/Sources/YenVT/BoxSamples.swift) use four samples per pixel on each axis.
