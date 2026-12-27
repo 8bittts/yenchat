@@ -471,7 +471,15 @@ An identity check must read both the child environment and the capability reply 
 
 [Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) is opt-in for a resolved local executable with literal arguments.
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
+Before child overrides, the host must match the embedded engine's launch cleanup.
+With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
+Drop the app's `LANGUAGE` setting only for a desktop launch.
 Use the same account home for Bash history and the child.
+Drop an inherited `YEN_MAC_LAUNCH_SOURCE` before applying explicit child overrides so nested launches can determine their own origin.
+Discard the inherited session name and helper together.
+Pass the selected pane's name and optional saved helper only through host overrides.
+A new name alone must use the bundled helper.
+Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
 Prepare the inner command once, before adding a login or session wrapper.
 Select detection, a specific shell or no integration.
 Only inject a loader after the host verifies the selected component.
@@ -522,7 +530,11 @@ The two buffers can then hold up to 128 KiB of output together.
 Count those bytes as read immediately, then hand them to the parser in order as space returns.
 A lookup never replaces `waitpid` or proves end of output.
 The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift) cover a stalled parser, short reads and cancellation.
-A last descriptor closed before process exit or a reader delayed through the entire close can still lose output.
+A child can close its last terminal descriptor before it exits.
+Darwin can then discard unread bytes even if the child stays alive.
+A reader delayed through the entire close can also lose output.
+Keep the extra buffer for exit.
+Filling it during a stall lets the writer close sooner and moves the loss to a larger write.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
 A separate queue watches child exit because a busy parser can delay output delivery.

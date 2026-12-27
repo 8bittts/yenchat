@@ -211,6 +211,9 @@ extension PaneConfiguration {
         var result = withTerminalEnvironment(resourcesDirectory: resources?.directory,
                                              terminalProgramVersion: terminalProgramVersion)
         result.launch.environment.removeValue(forKey: "YEN_LOG")
+        result.launch.environment.removeValue(forKey: "YEN_MAC_LAUNCH_SOURCE")
+        result.launch.environment.removeValue(forKey: "YEN_PERSISTENT_SESSION")
+        result.launch.environment.removeValue(forKey: "YEN_PERSISTENT_SESSION_ZMX")
         let digits = String(surfaceID, radix: 16)
         result.launch.environment["YEN_SURFACE_ID"] = "0x" + String(repeating: "0", count: 16 - digits.count) + digits
         result.launch = try result.launch.preparingShell(resources: resources, integration: integration,

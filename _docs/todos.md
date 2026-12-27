@@ -114,10 +114,13 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
     Check a live child that closes its last terminal descriptor before exiting.
     Check a reader that cannot run until after the child exits.
-    Test bounded reads ahead of the parser while the child runs.
-    Use only the existing read buffer and keep the parser queue at 64 KiB.
-    Before adopting the change, compare output order, writer stalls, CPU, memory and cleanup against the exit-only reader.
-    Include partial credits, a full second buffer, cancellation and the last close before exit.
+    Preserve all 66,304 bytes when the child closes its terminal while still alive.
+    With a stalled parser, require all 131,076 bytes after it resumes.
+    Repeat with 131,073 bytes and return one byte of credit first.
+    Keep live read-ahead off while it can move the loss to the second boundary.
+    Keep the 64 KiB parser cap and use only the existing read buffer.
+    Compare ordering, writer stalls, CPU, memory and cleanup on a quiet host.
+    Check cancellation with partial and full buffers.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
   - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
@@ -226,7 +229,11 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Check the output produced while detached, a fresh reply from the same process and remote pane restoration.
   A command-line disconnect rehearsal leaves the signed Hosts checks open.
   For Fish and Nushell, compare startup with readable and search-only discovery directories.
-  Preserve explicit child settings through login and session attachment.
+  Check inherited variables for launches from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
+  Through login and session attachment, check that a nested launch drops the inherited launch source and preserves explicit child overrides.
+  Open a new session with the previous pane's name and helper in the parent environment.
+  Require the bundled helper for a new name alone and a plain child when the host requests no session.
+  Verify that the session wrapper consumes its markers before login, even with an absent or invalid session name.
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
   Check automatic detection, forced modes and disabled integration through the host.
   Include Bash script arguments on both sides of `--` and check the final data path after module loading.
