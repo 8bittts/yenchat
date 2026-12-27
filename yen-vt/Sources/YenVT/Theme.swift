@@ -84,12 +84,8 @@ extension TerminalCore {
             }
             cursorColors = theme.cursorColors
             selectionColors = theme.selectionColors
-            guard !theme.palette.isEmpty else { return }
             var palette = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
-            try palette.withUnsafeMutableBufferPointer { buf in
-                try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_COLOR_PALETTE_DEFAULT, buf.baseAddress),
-                       "terminal_get(COLOR_PALETTE_DEFAULT)")
-            }
+            palette.withUnsafeMutableBufferPointer { ghostty_color_palette_default($0.baseAddress) }
             for (index, color) in theme.palette { palette[Int(index)] = color.ghostty }
             try palette.withUnsafeMutableBufferPointer { buf in
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, buf.baseAddress),

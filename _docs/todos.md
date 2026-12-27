@@ -202,6 +202,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Confirm that startup still repairs a user theme missing its `.yen` suffix.
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
   Send the resolved palette to the live pane after launch and reload.
+  Remove palette entries during synchronized output and check the visible colors and OSC replies after release and reset.
   Read and apply `faint-opacity` and font metric adjustments, including their limits and resets.
   Compare legacy inversion flags and later overrides with the engine across both appearances.
   Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
