@@ -71,6 +71,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 
 - Each phase ends with an app that starts and a commit with its proof.
   Run every declared gate and keep every test active.
+  Verify the full [pane inventory and concurrency checks](16-rebuild.md#check-the-vt-pane) in both modes.
   A development checkpoint may carry only candidate failures reproduced on the unchanged base with the same tests and findings.
   Record both revisions, the failing checks and the evidence for each comparison.
   New failures, missing results and unrelated failures block the checkpoint.

@@ -528,6 +528,8 @@ Use `strict` or `tsan` to diagnose one mode.
 Keep the release fingerprint checks intact.
 
 Each full pane run needs a successful exit and every regular test in `swift.log`.
+Schedule one test at a time in both modes so synchronous CoreText lookups cannot occupy all Swift workers across suites.
+Keep parallel calls inside the tests, including 32 independent font pages, overlapping resizes and PTY teardown.
 The sanitizer runs `ProcessTests` in a fresh process before the other suites.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 The second process reuses the sanitized build and runs the exact complement.

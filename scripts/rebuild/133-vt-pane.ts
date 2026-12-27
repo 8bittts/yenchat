@@ -209,7 +209,9 @@ function run(root: string, mode: Mode) {
 		"yen-vt",
 		"--scratch-path",
 		"build",
-		...(mode === "tsan" ? ["--sanitize=thread", "--no-parallel"] : []),
+		// Concurrent suites can occupy every Swift worker with synchronous font requests.
+		"--no-parallel",
+		...(mode === "tsan" ? ["--sanitize=thread"] : []),
 	];
 	// The sanitizer can stall in Objective-C fork preparation when a LaunchServices
 	// thread needs the same sanitizer locks. Keep PTY stress in its own process.
