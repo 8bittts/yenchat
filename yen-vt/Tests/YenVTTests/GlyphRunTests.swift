@@ -62,4 +62,11 @@ struct GlyphRunTests {
         line.cells[1].background = RGB(1,2,3)
         #expect(runs(line) == ["->"])
     }
+
+    // shaper/run.zig breaks a run inside fl, fi and st.
+    @Test func badLigaturesSplitTheRun() {
+        #expect(runs(row("affix")) == ["aff", "ix"])
+        #expect(runs(row("afflux")) == ["aff", "lux"])
+        #expect(runs(row("asstop")) == ["ass", "top"])
+    }
 }
