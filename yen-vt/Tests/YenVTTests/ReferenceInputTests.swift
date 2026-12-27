@@ -290,4 +290,16 @@ struct ReferenceInputTests {
         view.mouseDown(with: try pointer(view, .leftMouseDown, column: 10.3, row: 0, .shift, time: 9))
         try checkSelection(pane, "alpha bravo")
     }
+
+    @Test func dragAboveTheTopScrollsAndExtends() throws {
+        let (pane, view) = try quiet((0..<40).map { "row \($0)" }.joined(separator: "\r\n"))
+        defer { pane.close(grace: 0) }
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 3, row: 2))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 0, row: -2))
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline, try pane.capture().text[0] == "row 34" {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        #expect(try pane.capture().text[0] != "row 34")
+    }
 }
