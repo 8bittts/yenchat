@@ -37,7 +37,32 @@ struct TextReference {
             result.fallbacks = TextReference.fallbacks
             result.families = Array(values("font-family"))
             result.breaksAtCursor = values("font-shaping-break").last != "no-cursor"
+            if values("font-thicken").last == "true" {
+                result.thicken = values("font-thicken-strength").last.flatMap { UInt8($0) } ?? 255
+            }
+            result.codepoints = values("font-codepoint-map").map(Self.family)
+            for (key, part) in Self.parts { result.adjustments[part] = values("adjust-\(key)").last.map(Self.modifier) }
             return result
+        }
+
+        private static let parts: [String: GridMetrics.Part] = [
+            "cell-width": .cellWidth, "cell-height": .cellHeight, "font-baseline": .baseline,
+            "underline-position": .underlinePosition, "underline-thickness": .underlineThickness,
+            "strikethrough-position": .strikePosition, "strikethrough-thickness": .strikeThickness,
+            "overline-position": .overlinePosition, "overline-thickness": .overlineThickness,
+            "box-thickness": .boxThickness, "cursor-thickness": .cursorThickness,
+            "cursor-height": .cursorHeight, "icon-height": .iconHeight,
+        ]
+
+        /// `U+0061-U+0062=Menlo`
+        private static func family(_ value: String) -> PhysicalFont.CodepointFamily {
+            let sides = value.split(separator: "=", maxSplits: 1)
+            let ends = sides[0].split(separator: "-").map { UInt32($0.dropFirst(2), radix: 16)! }
+            return .init(characters: ends[0]...ends[ends.count - 1], family: String(sides[1]))
+        }
+
+        private static func modifier(_ value: String) -> MetricModifier {
+            value.hasSuffix("%") ? .percent(1 + Double(value.dropLast())! / 100) : .absolute(Int32(value)!)
         }
     }
 

@@ -11,8 +11,15 @@ struct TextReferenceTests {
             let group = reference.group
             let font = try PhysicalFont(data: TextReference.font(group.font), points: group.points, scale: group.scale,
                                         settings: PaneFontFeatures(group.features), styles: group.styles)
-            #expect([font.width, font.height, font.baseline] == reference.metrics.prefix(3).map { Int($0) },
-                    "\(group.name) grid", sourceLocation: sources)
+            let grid = font.grid, lines = [
+                grid.width, grid.height, grid.baseline, grid.underlineTop, grid.underlineThickness,
+                grid.strikeTop, grid.strikeThickness, grid.overlineTop, grid.overlineThickness,
+                grid.boxThickness, grid.cursorThickness, grid.cursorHeight,
+            ]
+            let sizes = [grid.faceWidth, grid.faceHeight, grid.faceY, grid.iconHeight, grid.iconHeightAlone]
+            let measured = lines.map(Double.init) + sizes.map(Double.init)
+            #expect(measured.count == reference.metrics.count && zip(measured, reference.metrics).allSatisfy { abs($0 - $1) < 1e-9 },
+                    "\(group.name) grid \(measured)", sourceLocation: sources)
             let result = try reference.compare(font: font)
             print("REFERENCE \(group.name) same \(result.same) fuller \(result.fuller.count) different \(result.different.count)")
             #expect(result.total == group.texts.count, sourceLocation: sources)
