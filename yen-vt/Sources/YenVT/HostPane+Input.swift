@@ -1,29 +1,108 @@
 import CoreGraphics
+import GhosttyVt
 
+/// The bindings of one pane and the leaders that wait for the end of their sequence.
+struct HostKeys {
+    var sequence: BindingSequence
+    var queued: [UInt8] = []
+    /// Whether the app shows a pending sequence.
+    var shown = false
+}
+
+/// src/Surface.zig keyCallback and maybeHandleBinding.
 extension HostPane {
     // MARK: Keys
 
-    /// Encode a key and send it. Answers whether the pane used the key.
-    /// After the command ended, a key that types closes the pane.
+    /// Run the key's binding or send the key. Answers whether the pane used it.
     public func send(_ key: HostKey) -> Bool {
         guard let pane = start() else { return false }
+        let input = keys.sequence.remapped(key.input)
+        switch dispatch(key.input, encoded: input, to: pane) {
+        case .consumed, .closed: return true
+        case .ignored: return false
+        case .proceed: break
+        }
         var used = false
-        attempt { used = try !pane.send(key: key.input).isEmpty }
+        attempt { used = try !pane.send(key: input).isEmpty }
         if used, processExited { _ = delegate?.panePerform(.closePane) }
         return used
     }
 
+    private func dispatch(_ event: KeyInput, encoded input: KeyInput, to pane: Pane) -> BindingResolution.Effect {
+        if keys.sequence.spendsTable(event) { delegate?.paneSent(.keyTable(.deactivate)) }
+        var cursor = keys.sequence
+        var result = BindingResolution(.proceed)
+        attempt {
+            result = try cursor.dispatch(event, everywhere: { action, cursor in
+                self.sharing(&cursor) { self.performEverywhere(action) }
+            }, perform: { action, cursor in
+                self.sharing(&cursor) { self.perform(action) ? .performed : .unavailable }
+            })
+        }
+        keys.sequence = cursor
+        switch result.prefix {
+        // Only a leader reports no result; a finished action keeps what a new sequence already holds.
+        case .extend where result.performed == nil:
+            attempt { keys.queued += try pane.encode(key: input) }
+            keys.shown = true
+            if let leader = cursor.leader { delegate?.paneSent(.keySequence(HostTrigger(leader))) }
+        case .flush: flushLeaders()
+        case .drop: keys.queued = []
+        case .extend, .none: break
+        }
+        hideFinishedSequence()
+        return result.effect
+    }
+
+    /// An action can change the tables or send another key, so it works on the pane's own cursor.
+    private func sharing<T>(_ cursor: inout BindingSequence, _ body: () -> T) -> T {
+        keys.sequence = cursor
+        defer { cursor = keys.sequence }
+        return body()
+    }
+
+    func flushLeaders() {
+        let bytes = keys.queued
+        keys.queued = []
+        pane?.write(bytes)
+    }
+
+    func hideFinishedSequence() {
+        guard keys.shown, !keys.sequence.isActive else { return }
+        keys.shown = false
+        delegate?.paneSent(.keySequence(nil))
+    }
+
     /// The binding this key would run now, without running it.
-    public func binding(for key: HostKey) -> HostBinding? { nil }
+    public func binding(for key: HostKey) -> HostBinding? {
+        switch keys.sequence.lookup(key.input) {
+        case .leader: HostBinding(consumed: true, all: false, global: false, performable: false)
+        case .leaf(let leaf):
+            HostBinding(consumed: !leaf.flags.contains(.unconsumed), all: leaf.flags.contains(.all),
+                        global: leaf.flags.contains(.global), performable: leaf.flags.contains(.performable))
+        case nil: nil
+        }
+    }
 
-    /// The modifiers the keyboard layout may use to make text.
-    public func translationMods(_ mods: UInt16) -> UInt16 { mods }
-
-    /// Run one configured action, such as `scroll_page_up` or `new_tab`.
-    public func perform(action: String) -> Bool { false }
+    /// The modifiers the keyboard layout may use to make text (src/input/key_mods.zig translation).
+    public func translationMods(_ mods: UInt16) -> UInt16 {
+        let right = mods & UInt16(GHOSTTY_MODS_ALT_SIDE) != 0
+        let isAlt = switch pane?.optionAsAlt ?? settings.resolved(scheme).optionAsAlt {
+        case .none: false
+        case .both: true
+        case .left: !right
+        case .right: right
+        }
+        return isAlt ? mods & ~UInt16(GHOSTTY_MODS_ALT) : mods
+    }
 
     /// Take the bindings and input settings of a loaded configuration.
-    func applyInput(_ settings: HostSettings.Resolved) {}
+    func applyInput(_ settings: HostSettings.Resolved) {
+        keys.queued = []
+        keys.sequence.reload(settings.bindings)
+        hideFinishedSequence()
+        pane?.optionAsAlt = settings.optionAsAlt
+    }
 
     // MARK: Text
 
@@ -44,5 +123,21 @@ extension HostPane {
         }
     }
 
-    public func setMarkedText(_ text: String?) {}
+    public func setMarkedText(_ text: String?) {
+        guard let pane = start() else { return }
+        let text = text?.isEmpty == true ? nil : text
+        content?.markedText = text
+        attempt { try pane.setMarkedText(text) }
+    }
+}
+
+private extension HostTrigger {
+    init(_ trigger: BindingTrigger) {
+        self = switch trigger.key {
+        case .physical(let key):
+            .physical(keyCode: KeyMap.table.first { $0.value.rawValue == key }?.key ?? .max, mods: trigger.mods)
+        case .folded(let scalar): .unicode(scalar, mods: trigger.mods)
+        case .catchAll: .catchAll(mods: trigger.mods)
+        }
+    }
 }

@@ -250,8 +250,15 @@ public final class Pane: @unchecked Sendable {
         }
     }
 
-    /// Bytes for the child exactly as they are.
-    func write(_ bytes: [UInt8]) { process.write(bytes) }
+    /// The bytes of a key that waits for the rest of its sequence.
+    func encode(key: KeyInput) throws -> [UInt8] {
+        try core.perform { _ in try input.encode(key) }
+    }
+
+    /// Bytes the person sends without a key event.
+    func write(_ bytes: [UInt8]) {
+        process.write(bytes)
+    }
 
     /// Text that does not come from a key event goes through paste.
     public func paste(_ text: String, allowUnsafe: Bool = false) throws -> PasteOutcome {

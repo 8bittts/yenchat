@@ -27,6 +27,7 @@ public final class HostPane {
     private var focused = true
     private var ended = false
     private var deadline: Task<Void, Never>?
+    lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
     /// A pane that never started reports success.
