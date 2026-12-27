@@ -92,8 +92,9 @@ Changing the list invalidates the previous atlas even if the grid size stays the
 The [physical pane settings](../yen-vt/Sources/YenVT/PhysicalViewGeometry.swift) take a snapshot of the parsed features and variations.
 The caller supplies the regular face and can supply matched bold, italic and bold italic faces.
 The layout validates supplied faces before changing the grid.
-Without a matching file, the renderer requests symbolic traits on the original face.
-Each style uses its own coordinates, independent of the regular face.
+A disabled style uses the regular face with its regular variations and ignores its own file.
+For an enabled style without a matching file, the renderer requests symbolic traits on the original face.
+Each enabled style uses its own coordinates, independent of the regular face.
 Changing the style inputs invalidates the atlas.
 A live feature override takes precedence over the snapshot.
 Replacing the view applies new style settings.

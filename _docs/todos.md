@@ -168,6 +168,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Compare overlines with a block cursor on a wide character and check steady text under SGR 5.
   Check faint text, underlines that extend into the next row and emoji under a block cursor.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
+  Toggle `font-style-bold=false` and the italic and bold italic equivalents on existing text.
   Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
   Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
@@ -183,7 +184,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Compare vertical offsets, mixed direction and fallback across multiple faces.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Resolve each configured family and style to an installed face and verify fallback order after reload.
-  Check font size, synthetic styles and disabled faces in a running pane.
+  Check font size and synthetic styles in a running pane.
   Use the parsed lists from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
   Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
