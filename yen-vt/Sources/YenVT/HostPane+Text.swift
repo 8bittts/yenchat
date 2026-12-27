@@ -14,6 +14,8 @@ extension HostPane {
     /// The word under the pointer, for Quick Look.
     public var wordAtPointer: (text: String, origin: CGPoint)? { nil }
 
+    func word(at point: CGPoint) -> (text: String, origin: CGPoint)? { nil }
+
     /// The regular face at its size in points.
     public var textFont: CTFont? { content?.physical?.font.font }
 
