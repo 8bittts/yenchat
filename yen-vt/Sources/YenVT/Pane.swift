@@ -242,6 +242,9 @@ public final class Pane: @unchecked Sendable {
         return bytes
     }
 
+    /// Bytes for the child exactly as they are.
+    func write(_ bytes: [UInt8]) { process.write(bytes) }
+
     /// Text that does not come from a key event goes through paste.
     public func paste(_ text: String, allowUnsafe: Bool = false) throws -> PasteOutcome {
         try input.paste(text, allowUnsafe: allowUnsafe)

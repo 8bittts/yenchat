@@ -32,16 +32,48 @@ public struct HostLaunch: Sendable {
 
     func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
         let account = getpwuid(getuid())?.pointee
-        let shell = command ?? account.map { String(cString: $0.pw_shell) }
         let home = account.map { String(cString: $0.pw_dir) }
+        let terminal = startedInTerminal
+        let shell = command ?? (terminal ? inherited["SHELL"] : nil) ?? account.map { String(cString: $0.pw_shell) }
+        let folder = workingDirectory.flatMap(Self.usableFolder)
+            ?? (terminal ? FileManager.default.currentDirectoryPath : home)
         let spec = try LaunchSpec.local(
             command: .shell(shell), loginName: account.map { String(cString: $0.pw_name) },
             hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
-            environment: inherited.merging(overrides) { $1 }, workingDirectory: workingDirectory ?? home)
+            environment: childEnvironment.merging(overrides) { $1 }, workingDirectory: folder)
         let pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
                                      identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
                                      colorScheme: scheme, theme: settings.theme, cursorBlink: settings.cursorBlink)
         return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
                                             terminalProgramVersion: version)
+    }
+
+    /// The engine's desktop test (src/os/desktop.zig launchedFromDesktop).
+    private var startedFromDesktop: Bool { inherited["YEN_MAC_LAUNCH_SOURCE"] == "app" || getppid() == 1 }
+
+    /// Another terminal's shell and folder count only here (src/config/Config.zig probableCliEnvironment).
+    private var startedInTerminal: Bool {
+        !startedFromDesktop && (inherited["TERM_PROGRAM"]?.isEmpty == false || CommandLine.argc > 1)
+    }
+
+    /// The app's own environment without what Xcode and the app added for the app itself
+    /// (src/apprt/embedded.zig defaultTermioEnv).
+    private var childEnvironment: [String: String] {
+        var result = inherited
+        if result.removeValue(forKey: "__XCODE_BUILT_PRODUCTS_DIR_PATHS") != nil {
+            for name in ["__XPC_DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "DYLD_INSERT_LIBRARIES",
+                         "DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH", "SECURITYSESSIONID", "XPC_SERVICE_NAME"] {
+                result.removeValue(forKey: name)
+            }
+        }
+        if startedFromDesktop { result.removeValue(forKey: "LANGUAGE") }
+        result.removeValue(forKey: "YEN_MAC_LAUNCH_SOURCE")
+        return result
+    }
+
+    private static func usableFolder(_ path: String) -> String? {
+        guard path.hasPrefix("/"), let folder = opendir(path) else { return nil }
+        closedir(folder)
+        return path
     }
 }
