@@ -200,11 +200,11 @@ struct EffectEventTests {
         #expect(events.contains(.workingDirectory("file://localhost/private/tmp")))
         #expect(events.contains(.notification(title: "", body: "done")))
         #expect(events.contains(.progress(state: 1, percent: 40)))
-        #expect(events.contains { if case .semanticPrompt = $0 { true } else { false } })
+        #expect(events.contains(.semanticPrompt(kind: 1, exitCode: nil)))
         #expect(events.contains(.clipboardWritten(location: 0, mimes: ["text/plain"])))
         #expect(fake.text == "yen")
         #expect(events.contains { if case .unknownSequence = $0 { true } else { false } })
-        #expect(events.contains(.resizeWindowRequest))
+        #expect(events.contains(.resizeWindowRequest(columns: 100, rows: 30)))
         #expect(events.contains(.reset))
     }
 

@@ -476,6 +476,15 @@ final class PTYProcess: @unchecked Sendable {
         isClosed ? -1 : descriptor.use { yen_vt_pty_foreground($0) } ?? -1
     }
 
+    /// The child reads a line without echo.
+    var readsPassword: Bool {
+        guard !isClosed else { return false }
+        return descriptor.use { fd in
+            var mode = termios()
+            return tcgetattr(fd, &mode) == 0 && mode.c_lflag & tcflag_t(ICANON | ECHO) == tcflag_t(ICANON)
+        } ?? false
+    }
+
     private func startExitWatch(on exitQueue: DispatchQueue) {
         exitSource.setEventHandler { [weak self] in
             // Darwin can deliver the only exit event before the status is waitable.
