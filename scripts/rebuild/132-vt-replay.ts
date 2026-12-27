@@ -15,6 +15,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { sha256 } from "../lib/rebuild-data";
 import { REPO_ROOT } from "./lib/host";
 import { cellProbe, checkCellProbe, probeInput } from "./lib/vt-cell-probe";
@@ -27,7 +28,13 @@ import {
 	type ReplayCase,
 	reflowStreams,
 } from "./lib/vt-comparison";
-import { assertCopy, fixtureDigest, verifyInput } from "./lib/vt-inputs";
+import {
+	assertCopy,
+	fileHashes,
+	fixtureDigest,
+	frameworkFiles,
+	verifyInput,
+} from "./lib/vt-inputs";
 
 const baseline = "8ba80871670c233ae19ae80575c51e4eb945bbf4";
 const keyDigest =
@@ -451,6 +458,56 @@ export async function preparePane(input: string, parent: string) {
 	const release = intake(root, resolve(input), await load(root));
 	return { root, xc: release.xc, version: pin.version, zip: release.zip };
 }
+/** Everything a comparison reads: its own files, the tools, the release and the engine mirror. */
+export function comparisonInputs(release: string, mirror: string[]) {
+	assert(mirror.length > 0, "Empty engine mirror list");
+	const lib = (name: string) => join(import.meta.dir, "lib", name);
+	const runner = [
+		import.meta.path,
+		pinPath,
+		...["vt-comparison", "vt-inputs", "host", "vt-cell-probe"].map((name) =>
+			lib(`${name}.ts`),
+		),
+		patch,
+		driverPatch,
+		join(REPO_ROOT, "scripts/lib/rebuild-data.ts"),
+	].map((path) => path.slice(REPO_ROOT.length + 1));
+	const engine = join(REPO_ROOT, "yen-terminal/ghostty");
+	const sources = mirror.flatMap((part) =>
+		lstatSync(join(engine, part)).isDirectory()
+			? Object.entries(frameworkFiles(join(engine, part))).map(
+					([name, hash]) => `${part}/${name} ${hash}`,
+				)
+			: `${part} ${digest(join(engine, part))}`,
+	);
+	return {
+		runner: fileHashes(REPO_ROOT, runner),
+		tools: {
+			zig: digest(realpathSync(Bun.which("zig") ?? "")),
+			clang: digest(exec("/usr/bin/xcrun", "--find", "clang")),
+			bun: digest(process.execPath),
+		},
+		release: fileHashes(
+			release,
+			["SHA256SUMS", archive].flatMap((name) => [name, `${name}.minisig`]),
+		),
+		mirror,
+		sources: sha256(sources.join("\n")),
+	};
+}
+
+/** Whether a finished comparison read exactly what a new one would read. */
+export function comparisonHolds(receipt: string, release: string) {
+	const saved = JSON.parse(readFileSync(receipt, "utf8"));
+	assert.equal(saved.cases?.length, 390, "Incomplete comparison receipt");
+	assert.equal(saved.reflow?.length, 20, "Incomplete comparison receipt");
+	assert(saved.inputs?.mirror, "Comparison receipt without inputs");
+	return isDeepStrictEqual(
+		comparisonInputs(release, saved.inputs.mirror),
+		saved.inputs,
+	);
+}
+
 async function main() {
 	const [input, parent, ...extras] = process.argv.slice(2);
 	assert(
@@ -458,33 +515,15 @@ async function main() {
 		"Expected release directory and ignored audit directory",
 	);
 	const root = workspace(parent);
-	const runner = Object.fromEntries(
-		[
-			import.meta.path,
-			pinPath,
-			join(import.meta.dir, "lib/vt-comparison.ts"),
-			join(import.meta.dir, "lib/vt-inputs.ts"),
-			join(import.meta.dir, "lib/host.ts"),
-			patch,
-			driverPatch,
-			join(import.meta.dir, "lib/vt-cell-probe.ts"),
-			join(REPO_ROOT, "scripts/lib/rebuild-data.ts"),
-		].map((path) => [path.slice(REPO_ROOT.length + 1), digest(path)]),
-	);
 	console.log("VT work", root);
 	const hashes = restore(root);
 	const h = await load(root);
+	const inputs = comparisonInputs(resolve(input), h.build.MIRROR_ENTRIES);
 	const release = intake(root, resolve(input), h);
 	const saved = JSON.parse(readFileSync(join(root, snapshot), "utf8"));
 	assert.equal(hashes[driverSource], saved.driver_sha256);
 	const zig = realpathSync(Bun.which("zig") ?? "");
 	assert.equal(exec(zig, "version"), saved.reference.zig);
-	const compiler = exec("/usr/bin/xcrun", "--find", "clang");
-	const tools = {
-		zig: digest(zig),
-		clang: digest(compiler),
-		bun: digest(process.execPath),
-	};
 	console.log(`Signed ${pin.version} inputs verified`);
 	const built = referenceBuild(root, zig, h);
 	const p = built.provenance;
@@ -525,8 +564,10 @@ async function main() {
 			name === driverSource ? patchedDriver : hash,
 			name,
 		);
-	for (const [name, hash] of Object.entries(runner))
-		assert.equal(digest(join(REPO_ROOT, name)), hash, name);
+	assert.deepEqual(
+		comparisonInputs(resolve(input), h.build.MIRROR_ENTRIES),
+		inputs,
+	);
 	for (const driver of [reference, candidate])
 		assert.equal(digest(driver.binary), driver.receipt.driver);
 	verifyInput(join(root, "cell.yrp"), probeInput);
@@ -538,11 +579,10 @@ async function main() {
 		operationsDigest,
 		reflowDigest,
 		reflow,
-		runner,
+		inputs,
 		baseline,
 		hashes,
 		patchedDriver,
-		tools,
 		reference: reference.receipt,
 		candidate: candidate.receipt,
 		sums: release.sums,
