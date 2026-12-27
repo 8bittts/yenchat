@@ -441,6 +441,21 @@ describe("web client UI smoke", () => {
 	}
 });
 
+test("Manual and llms.txt separate Codex history from live usage", async () => {
+	await render(<ManualChapters />);
+	const chapter = document.getElementById("agent-token-usage");
+	const lines = readFileSync("public/llms.txt", "utf8").split("\n");
+	const overview = lines.find((line) => line.includes("/#agent-token-usage)"));
+	for (const text of [chapter?.textContent, overview]) {
+		expect(text).toMatch(/past days[^.]*compressed Codex [^.]*on this Mac/i);
+		expect(text).toMatch(/live counts [^.]*(skip|exclude)/i);
+		expect(text).toMatch(/missing or damaged [^.]*incomplete/i);
+		expect(text).not.toMatch(/YEN cannot read/i);
+	}
+	const tools = lines.find((line) => line.startsWith("- Bundled CLI tools"));
+	expect(tools).toContain("`yen-zstd`");
+});
+
 describe("product manual markup", () => {
 	function manual(): Document {
 		return new JSDOM(renderToStaticMarkup(<ManualChapters />)).window.document;
