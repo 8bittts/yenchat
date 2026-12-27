@@ -627,6 +627,13 @@ Keep the library outside the shipping bundle and check the single-engine package
 The existing Metal renderer reads internal Zig terminal state, including page storage, image placement and viewport flags.
 The public [render state](https://lib.ghostty.org/vt/) supplies data for a renderer.
 Do not cast an opaque VT handle to a private Zig type or maintain a second terminal parser to drive the display.
+For Kitty images, copy borrowed bytes on the terminal queue after checking the generation.
+Save any uncached bytes when synchronized output starts, before a new transmission can replace the frozen image.
+Convert the owned copy to RGBA off that queue so the parser can keep draining output.
+All placements of the same generation share one buffer in a frame.
+Keep those pixels with the frame, even after another capture clears or replaces the image.
+Only the latest capture can replace the pane's cache.
+[Image checks](../yen-vt/Tests/YenVTTests/ImageCopyTests.swift) hold conversion open until a real child exits and its final word reaches the screen.
 Use viewport-relative cursor coordinates for composition and keep marked text in the host until commit.
 [AppKit](https://developer.apple.com/documentation/appkit/nstextinputclient/firstrect(forcharacterrange:actualrange:)) requires zero width at an insertion point.
 Map UTF-16 offsets to whole characters and count the cells used by the marked text drawer.

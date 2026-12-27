@@ -81,6 +81,13 @@ public struct CursorModel: Sendable, Equatable {
     public let blinking: Bool
 }
 
+/// Decoded RGBA pixels of one image generation, top-left origin.
+public struct ImagePixels: Sendable {
+    public let width: Int
+    public let height: Int
+    public let rgba: [UInt8]
+}
+
 public struct ImagePlacementModel: Sendable, Equatable {
     public let imageID: UInt32
     public let generation: UInt64
@@ -106,6 +113,7 @@ public struct FrameModel: Sendable {
     public var lines: [RowModel]
     public let cursor: CursorModel?
     public let images: [ImagePlacementModel]
+    var imagePixels: [UInt64: ImagePixels] = [:]
     /// "clean", "partial" or "full", as the render state reported it.
     public let dirty: String
     /// Rows rebuilt from the render state, and rows reused from the cache.

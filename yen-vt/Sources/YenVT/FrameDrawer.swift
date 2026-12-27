@@ -5,13 +5,6 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Decoded RGBA pixels of one image generation, top-left origin.
-public struct ImagePixels: Sendable {
-    public let width: Int
-    public let height: Int
-    public let rgba: [UInt8]
-}
-
 public protocol FrameDrawing: Sendable {
     /// Draw `frame` into `context`, whose origin is the bottom-left corner of
     /// a bitmap `frame.cols * cellWidth` by `frame.rows * cellHeight` points

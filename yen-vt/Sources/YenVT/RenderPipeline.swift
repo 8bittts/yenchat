@@ -1,7 +1,3 @@
-// The render state and the render hold (guide-rendering). The renderer takes
-// the terminal queue only for ghostty_render_state_begin_update(), then calls
-// ghostty_render_state_end_update() and reads the rows outside it. The lock
-// order is always the terminal queue, then `renderLock`.
 import Dispatch
 import Foundation
 import GhosttyVt
@@ -12,8 +8,8 @@ private let rowRevisions = Atomic<UInt64>(0)
 
 final class RenderPipeline: @unchecked Sendable {
     private unowned let core: TerminalCore
-    // A semaphore, not a mutex: it is taken on the terminal queue and given
-    // back on the capturing thread.
+    // Acquire on the terminal queue and release on the capturing thread.
+    // Never wait for that queue while holding the render lock.
     private let renderLock = DispatchSemaphore(value: 1)
     // Owned by renderLock.
     private let state: GhosttyRenderState
@@ -21,6 +17,8 @@ final class RenderPipeline: @unchecked Sendable {
     private let rowCells: GhosttyRenderStateRowCells
     private let imageIterator: GhosttyRenderStateImageIterator
     private var snapshotGeometry: Geometry
+    private let imageCapture: ImageCapture
+    var imagePixelCopies: Int { imageCapture.copyCount }
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
@@ -38,6 +36,7 @@ final class RenderPipeline: @unchecked Sendable {
     init(core: TerminalCore, holdTimeout: TimeInterval, sink: EventSink, probe: ExecutorProbe? = nil,
          endUpdateOnTerminalQueue: Bool = false) throws {
         self.core = core
+        imageCapture = ImageCapture(core: core, probe: probe)
         snapshotGeometry = core.perform { _ in core.geometry }
         self.holdTimeout = holdTimeout
         self.sink = sink
@@ -89,7 +88,10 @@ final class RenderPipeline: @unchecked Sendable {
             if ghostty_render_state_update(state, terminal) == GHOSTTY_SUCCESS {
                 snapshotGeometry = core.geometry
                 holdStarted = .now()
+                imageCapture.startHold(terminal) { try readImages() }
             }
+        } else if !nowHeld {
+            imageCapture.endHold()
         }
         held = nowHeld
     }
@@ -114,17 +116,15 @@ final class RenderPipeline: @unchecked Sendable {
         try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_MODE, &mode), "terminal_set(MODE 2026)")
         renderLock.wait()
         held = false
+        imageCapture.endHold()
         expiredHolds += 1
         renderLock.signal()
         sink.send(.renderHoldTimedOut)
     }
 
-    /// Update (unless held), copy the frame out, and clean. The order is the
-    /// guide's: update, draw, clean. Only begin_update runs on the terminal
-    /// queue; end_update, the reads and clean run on the capturing thread.
     func capture() throws -> FrameModel {
         var wasHeld = false
-        try core.perform { t in
+        let snapshot = try core.perform { t in
             try expireHold(t)
             renderLock.wait()
             wasHeld = held
@@ -136,8 +136,20 @@ final class RenderPipeline: @unchecked Sendable {
                 }
                 snapshotGeometry = core.geometry
             }
-            if endUpdateOnTerminalQueue { try endUpdate() }
+            if endUpdateOnTerminalQueue {
+                do { try endUpdate() } catch {
+                    renderLock.signal()
+                    throw error
+                }
+            }
+            return imageCapture.beginCapture()
         }
+        var frame = try finishFrame(held: wasHeld)
+        frame.imagePixels = try imageCapture.pixels(for: frame.images, from: snapshot)
+        return frame
+    }
+
+    private func finishFrame(held wasHeld: Bool) throws -> FrameModel {
         defer { renderLock.signal() }
         if !endUpdateOnTerminalQueue { try endUpdate() }
         let frame = try readFrame(held: wasHeld)

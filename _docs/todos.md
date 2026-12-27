@@ -98,8 +98,12 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
   - [ ] Preserve the last write when a command exits with a full 64 KiB reader window.
-    Pause parsing, print 65,536 bytes followed by `DONE`, then wait for exit and output completion after resuming.
+    Pause parsing and print 65,536 bytes followed by `DONE`.
+    Confirm the reader reaches 65,536 bytes and the child exits before resuming the parser.
+    Resume parsing and wait for output completion.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
+    Separately, repeat the exit with 48 placements of one 512 × 512 RGB image in a running pane.
+    Require the same final output while the pane redraws.
   - [ ] Measure the cost of copying and dispatching small PTY reads under load.
     If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
   - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
@@ -213,6 +217,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Proof: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders, the terminal inspector, the kept `+actions` of the executable and crash records work without the engine.
+  Compare the library's 10 MB image limit with the engine's 320 MB per screen before choosing the direct default.
+  Check a 3072 × 3072 RGB image at the larger limit, including the last output on exit.
+  Verify memory after the last frame using the image is released.
   Custom shaders and the inspector stay in `2.000` by the operator's decision, so YEN builds both.
   Proof: captures of image pages and shader pages against stock Ghostty, the inspector opened and closed for the focused pane, and memory that returns after images are cleared.
   Stop if a retained feature still requires an engine import.

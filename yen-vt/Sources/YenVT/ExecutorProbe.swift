@@ -1,7 +1,3 @@
-// Where the calls that a guide rule places on or off the terminal queue
-// actually ran. The render pipeline and the search note each such call right
-// before they make it, so moving the call moves the note with it. Only the
-// package's tests install a probe; a pane without one notes nothing.
 import Foundation
 
 final class ExecutorProbe: @unchecked Sendable {
@@ -13,10 +9,16 @@ final class ExecutorProbe: @unchecked Sendable {
     private let lock = NSLock()
     private var records: [Record] = []
 
+    private let observe: (@Sendable (Record) -> Void)?
+
+    init(observe: (@Sendable (Record) -> Void)? = nil) {
+        self.observe = observe
+    }
+
     func note(_ call: String, onTerminalQueue: Bool) {
-        lock.lock()
-        records.append(Record(call: call, onTerminalQueue: onTerminalQueue))
-        lock.unlock()
+        let record = Record(call: call, onTerminalQueue: onTerminalQueue)
+        lock.withLock { records.append(record) }
+        observe?(record)
     }
 
     var all: [Record] {

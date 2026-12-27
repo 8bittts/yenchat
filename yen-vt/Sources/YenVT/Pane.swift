@@ -71,7 +71,7 @@ struct PaneTestSwitches: Sendable {
     var liveCaptureError: (@Sendable () -> VTError?)?
     var registerRenderHold = true
     var reapplyOptionAsAlt = true
-    /// Records where render-state and search calls run.
+    /// Records where rendering, image and search operations run.
     var probe: ExecutorProbe?
     var endUpdateOnTerminalQueue = false
     var searchTickOnTerminalQueue = false
@@ -106,10 +106,7 @@ public final class Pane: @unchecked Sendable {
     let switches: PaneTestSwitches
     private var process: PTYProcess!
     private let sink: EventSink
-    private var imageCache: [UInt64: ImagePixels] = [:]
-    /// Images whose pixels were copied out of the terminal; owned by imageLock.
-    private(set) var imagePixelCopies = 0
-    private let imageLock = NSLock()
+    var imagePixelCopies: Int { renderer.imagePixelCopies }
     let display = PaneDisplay()
     private let finalScreen = Atomic<Bool>(false)
     private let ended = DispatchSemaphore(value: 0)
@@ -426,7 +423,6 @@ public final class Pane: @unchecked Sendable {
             frame.focused = _focused
             frame.cursorBlinkOn = _cursorBlinkOn
         }
-        try copyImages(for: frame)
         return frame
     }
 
@@ -452,80 +448,7 @@ public final class Pane: @unchecked Sendable {
 
     /// Draw a frame offscreen into a bitmap. No window is involved.
     public func draw(_ frame: FrameModel, scale: CGFloat = 1) throws -> Bitmap {
-        imageLock.lock()
-        let images = imageCache
-        imageLock.unlock()
-        return try render(frame, images: images, drawer: drawer, scale: scale)
-    }
-
-    /// Copy each placed image's pixels once per generation (guide-images:
-    /// key the texture cache by generation). The pixels are borrowed from the
-    /// terminal, so the copy runs on the terminal queue.
-    private func copyImages(for frame: FrameModel) throws {
-        imageLock.lock()
-        let missing = frame.images.filter { imageCache[$0.generation] == nil }
-        imageLock.unlock()
-        guard !missing.isEmpty else { return }
-        let copied: [(UInt64, ImagePixels)] = try core.perform { t in
-            var graphics: GhosttyKittyGraphics?
-            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics),
-                   "terminal_get(KITTY_GRAPHICS)")
-            return try missing.compactMap { p in
-                guard let image = ghostty_kitty_graphics_image(graphics, p.imageID) else { return nil }
-                var generation: UInt64 = 0
-                try vt(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_GENERATION, &generation),
-                       "kitty_graphics_image_get(GENERATION)")
-                // A newer generation arrived after the capture; the next frame gets it.
-                guard generation == p.generation else { return nil }
-                var width: UInt32 = 0
-                var height: UInt32 = 0
-                var format = GHOSTTY_KITTY_IMAGE_FORMAT_RGBA
-                var pixels = GhosttyString()
-                try vt(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH, &width),
-                       "kitty_graphics_image_get(WIDTH)")
-                try vt(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT, &height),
-                       "kitty_graphics_image_get(HEIGHT)")
-                try vt(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT, &format),
-                       "kitty_graphics_image_get(FORMAT)")
-                guard try vtValue(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels),
-                                  "kitty_graphics_image_get(PIXELS)") else { return nil }
-                guard let rgba = toRGBA(copyBytes(pixels), format: format, count: Int(width) * Int(height)) else {
-                    return nil
-                }
-                return (p.generation, ImagePixels(width: Int(width), height: Int(height), rgba: rgba))
-            }
-        }
-        imageLock.lock()
-        imagePixelCopies += copied.count
-        for (generation, px) in copied { imageCache[generation] = px }
-        let live = Set(frame.images.map(\.generation))
-        imageCache = imageCache.filter { live.contains($0.key) }
-        imageLock.unlock()
-    }
-}
-
-/// Widen the library's decoded formats to RGBA for drawing.
-private func toRGBA(_ bytes: [UInt8], format: GhosttyKittyImageFormat, count: Int) -> [UInt8]? {
-    switch format {
-    case GHOSTTY_KITTY_IMAGE_FORMAT_RGBA:
-        return bytes.count == count * 4 ? bytes : nil
-    case GHOSTTY_KITTY_IMAGE_FORMAT_RGB:
-        guard bytes.count == count * 3 else { return nil }
-        var out = [UInt8](repeating: 255, count: count * 4)
-        for i in 0..<count { out[i * 4] = bytes[i * 3]; out[i * 4 + 1] = bytes[i * 3 + 1]; out[i * 4 + 2] = bytes[i * 3 + 2] }
-        return out
-    case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY_ALPHA:
-        guard bytes.count == count * 2 else { return nil }
-        var out = [UInt8](repeating: 0, count: count * 4)
-        for i in 0..<count { let v = bytes[i * 2]; out[i * 4] = v; out[i * 4 + 1] = v; out[i * 4 + 2] = v; out[i * 4 + 3] = bytes[i * 2 + 1] }
-        return out
-    case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY:
-        guard bytes.count == count else { return nil }
-        var out = [UInt8](repeating: 255, count: count * 4)
-        for i in 0..<count { out[i * 4] = bytes[i]; out[i * 4 + 1] = bytes[i]; out[i * 4 + 2] = bytes[i] }
-        return out
-    default:
-        return nil
+        try render(frame, images: frame.imagePixels, drawer: drawer, scale: scale)
     }
 }
 
