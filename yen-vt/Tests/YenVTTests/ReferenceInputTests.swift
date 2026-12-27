@@ -238,4 +238,12 @@ struct ReferenceInputTests {
         view.mouseDown(with: try pointer(view, .leftMouseDown, column: 2, row: 1, time: 5))
         try checkSelection(pane, nil)
     }
+
+    @Test func programThatCapturesShiftGetsShiftClicks() throws {
+        let pane = try readyHexPane("\\e[?1000h\\e[?1006h\\e[>1s")
+        defer { pane.close(grace: 0) }
+        let view = PaneView(pane: pane)
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 2, row: 1, .shift))
+        try check(pane, "\(esc)[<4;3;2M")
+    }
 }
