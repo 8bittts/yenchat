@@ -45,10 +45,18 @@ extension HostPane {
         } ?? ""
     }
 
-    /// The cursor cell in view points from the top left, for the input method's window.
+    /// The input method's place, not the cell: the middle of the cursor cell and its bottom edge in view points,
+    /// with the cell's height and the marked text's width. The engine leaves that width in pixels and keeps the
+    /// place while the pane is scrolled back (src/Surface.zig imePoint).
     public var cursorRect: CGRect? {
-        guard let content, let cursor = content.lastCursor else { return nil }
-        return content.projection?.imeRect(column: cursor.x, row: cursor.y)
+        guard let content, let view = content.projection, let cursor = read({ try $0.cursor() }) else { return nil }
+        let scale = CGFloat(view.scale)
+        let cell = CGSize(width: CGFloat(view.grid.cellWidth), height: CGFloat(view.grid.cellHeight))
+        let marked = (content.markedText ?? "").reduce(0) { $0 + cellWidth(of: $1) }
+        let free = Int(view.grid.cols) - Int(cursor.x) - 1
+        return CGRect(x: view.layerFrame.minX + (CGFloat(cursor.x) + 0.5) * cell.width / scale,
+                      y: view.layerFrame.minY + CGFloat(cursor.y + 1) * cell.height / scale,
+                      width: CGFloat(min(marked, free)) * cell.width, height: cell.height / scale)
     }
 
     private func read<T>(_ body: (TerminalCore) throws -> T?) -> T? {
@@ -76,6 +84,15 @@ extension HostPane {
 
 /// Selections and references stay valid only inside one `perform`.
 extension TerminalCore {
+    fileprivate func cursor() throws -> (x: UInt16, y: Int) {
+        try perform { t in
+            var x: UInt16 = 0, y: UInt16 = 0
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_CURSOR_X, &x), "terminal_get(CURSOR_X)")
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_CURSOR_Y, &y), "terminal_get(CURSOR_Y)")
+            return (x, Int(y))
+        }
+    }
+
     fileprivate func installedSelection() throws -> GhosttySelection? {
         try perform { t in
             var range = GhosttySelection()
