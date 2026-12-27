@@ -175,6 +175,9 @@ const SETTINGS = [
 ].join("\n");
 const THEME = { "res/themes/red": "foreground = red\ncursor-text = blue\n" };
 
+const NO_KEY =
+	"keybind = clear\nkeybind = ctrl+=new_tab\nkeybind = ctrl++=quit\nkeybind = +=reset\nkeybind = a>shift+=ignore\n";
+
 const show = [
 	configured("+show-config", ""),
 	run("+show-config", { env: support, read: [`${SUPPORT}/config.yen`] }),
@@ -190,6 +193,9 @@ const show = [
 	configured("+show-config", BINDINGS),
 	configured("+show-config", "keybind = clear"),
 	configured("+show-config --what", ""),
+	configured("+show-config", NO_KEY),
+	configured("+show-config --docs", "link-url = false"),
+	configured("+show-config --docs", "link ="),
 ];
 
 const explain = [
@@ -211,6 +217,7 @@ const keybinds = [
 	configured("+list-keybinds", BINDINGS),
 	configured("+list-keybinds --docs --plain", BINDINGS),
 	configured("+list-keybinds", REMOVED),
+	configured("+list-keybinds", NO_KEY),
 	configured("+list-keybinds", "keybind = clear"),
 	configured("+list-keybinds", "keybind = clear\nkeybind = one/"),
 	configured("+list-keybinds", `${BINDINGS}\nkeybind = `),
@@ -292,6 +299,7 @@ const terminals: CliCase[] = [
 		columns: 80,
 		files: { [CONFIG]: "keybind = clear\n" },
 	}),
+	run("+list-keybinds", { columns: 80, files: { [CONFIG]: NO_KEY } }),
 ];
 
 const CRASHES = ".local/state/yen/crash";
