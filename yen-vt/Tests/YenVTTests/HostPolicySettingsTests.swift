@@ -61,6 +61,31 @@ struct HostPolicySettingsTests {
         #expect(!host.pane.needsConfirmQuit)
     }
 
+    /// src/Surface.zig showDesktopNotification and resizeWindow
+    @Test func aReloadChangesWhatAProgramMayDo() async throws {
+        let report = #"printf '\033]9;%s\007\033[8;30;90t' "#
+        let host = try HostFixture("\(report) first; read a; sleep 1.1; \(report) second; read a; sleep 1.1; \(report) third",
+                                   settings: files.load("desktop-notifications = false\nvt-window-resize-allowed = true"))
+        defer { host.pane.close() }
+        func seen() -> (notes: [String], sizes: Int) {
+            var notes: [String] = [], sizes = 0
+            for event in host.recorder.events {
+                if case .notification(_, let body) = event { notes.append(body) }
+                if case .resizeWindow = event { sizes += 1 }
+            }
+            return (notes, sizes)
+        }
+        host.pane.start()
+        #expect(await host.until { seen().sizes == 1 })
+        host.pane.apply(try files.load(""))
+        host.pane.send(text: "\n")
+        #expect(await host.until { seen().notes == ["second"] })
+        host.pane.apply(try files.load("desktop-notifications = false"))
+        host.pane.send(text: "\n")
+        #expect(await host.until { host.closed == [true] })
+        #expect(seen().notes == ["second"] && seen().sizes == 1)
+    }
+
     /// src/Surface.zig recomputeInitialSize and the limits of Config.zig finalize.
     @Test func aWindowOpensWithTheConfiguredGrid() async throws {
         let padding = "window-padding-x = 11,3\nwindow-padding-y = 7\n"
@@ -78,6 +103,51 @@ struct HostPolicySettingsTests {
         for half in ["", "window-width = 61", "window-height = 17"] {
             host.pane.apply(try files.load(half))
             #expect(host.pane.configuredSize == nil)
+        }
+    }
+
+    /// Each setting changes only the text of its own style, and a reload without it draws the first picture again.
+    @Test func aReloadRedrawsTheTextWithItsFontSettings() async throws {
+        let library = try #require(FileManager.default.urls(for: .libraryDirectory, in: .systemDomainMask).first)
+        let variable = try Data(contentsOf: library.appending(component: "Fonts").appending(component: "SFNSMono.ttf"))
+        let cases = [("font-variation = wght=800", 0), ("font-variation-bold = wght=300", 1),
+                     ("font-variation-italic = wght=800", 2), ("font-variation-bold-italic = wght=300", 3)]
+        try await redraws(font: variable, "H \u{1B}[1mH \u{1B}[0;3mH \u{1B}[1mH", shows: "H H H H", cases)
+        // The slashed zero of JetBrains Mono.
+        try await redraws(font: nil, "H 0", shows: "H 0", [("font-feature = zero", 1)])
+    }
+
+    private func redraws(font: Data?, _ text: String, shows: String, _ cases: [(String, Int)]) async throws {
+        let host = try HostFixture("printf '%s' '\u{1B}[H\u{1B}[2J\u{1B}[?25l\(text)'; exec sleep 60",
+                                   settings: files.load("", font: font))
+        defer { host.pane.close() }
+        // The test screen has 9 columns and 3 rows.
+        let used = try files.load("", font: font).dark
+        let cell = try used.face.settings.measure(data: used.face.data, points: used.face.points, scale: 2)
+        _ = host.pane.resize(to: CGSize(width: CGFloat(9 * cell.width) / 2 + 4, height: CGFloat(3 * cell.height) / 2 + 4), scale: 2)
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: true).hasPrefix(shows) })
+        let count = (shows.count + 1) / 2
+        func cells() throws -> [[UInt8]] {
+            let face = try #require(host.pane.content?.physical?.font)
+            let picture = try PhysicalDoubleUnderlineTests.Screen(face).readback(try #require(host.pane.pane).capture())
+            return (0..<count).map { cell in
+                (0..<face.height).flatMap { y in
+                    (2 * cell * face.width..<(2 * cell + 1) * face.width).flatMap { x -> [UInt8] in
+                        let color = picture.pixel(x: x, y: y)
+                        return [color.r, color.g, color.b]
+                    }
+                }
+            }
+        }
+        let first = try cells()
+        #expect(first.allSatisfy { Set($0).count > 1 })
+        for (setting, changed) in cases {
+            host.pane.apply(try files.load(setting, font: font))
+            let next = try cells()
+            #expect((0..<count).filter { next[$0] != first[$0] } == [changed], "\(setting)")
+            host.pane.apply(try files.load("", font: font))
+            #expect(try cells() == first)
         }
     }
 }
