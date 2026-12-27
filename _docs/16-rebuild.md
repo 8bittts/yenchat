@@ -308,6 +308,10 @@ The search proves that code reads a setting, not that the pane shows it: the tes
 | A key sequence of more than 512 keys is an error on its line | No limit | A sequence of 2000 keys overflowed the stack of a thread in the new reader, and nobody presses so many |
 | `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
 | The first configuration file and the theme preview name `https://yen.chat/#guide` | They name `/docs/config` and `/docs/config/reference` | Those pages do not exist |
+| The theme preview shows the errors of a theme with their line and key | It draws them from memory that it used again, so they are not readable | A person must read them |
+| The theme preview fills the whole row of the selected theme, and removes control characters from names and paths | It counts bytes, so a name such as "Café" leaves a gap | A theme file can come from anywhere |
+| The theme preview needs a terminal for its input too, and `w` says why it cannot write | It checks only the output, and says nothing | Its keys come from the input |
+| A theme that does not open stays in the preview with its error | It ends the preview | 1 broken link must not hide the other themes |
 
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.

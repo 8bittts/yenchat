@@ -33,6 +33,15 @@ struct CLIConfiguration {
         )
     }
 
+    /// Reads 1 file with the default values around it. No include and no theme of the file opens.
+    init(alone file: ConfigurationFile, path: String, _ system: CLISystem) {
+        files = ConfigurationTraversal(paths: [], home: nil, resolve: { _, _ in .failure(.missing) },
+                                       open: { _ in .failure(.missing) })
+        isDefault = false
+        theme = .init(reference: nil, path: Array(path.utf8), file: file, traversalDiagnostics: [], diagnostics: [])
+        resolution = ConfigurationValues.resolve(file, themesDiffer: false, host: system.host)
+    }
+
     struct Paths {
         private let user: String
         private let support: String
@@ -172,7 +181,7 @@ extension CLIConfiguration {
     }
 }
 
-private extension ConfigurationTraversal.Failure {
+extension ConfigurationTraversal.Failure {
     var engineName: String {
         switch self {
         case .missing, .missingDirectory: "FileNotFound"
@@ -204,6 +213,15 @@ extension ConfigurationScanner.Token {
 
 // MARK: Values
 
+extension RGBColor {
+    /// The library's 256 colors.
+    static let defaultPalette: [RGBColor] = {
+        var colors = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
+        ghostty_color_palette_default(&colors)
+        return colors.map { RGBColor(red: $0.r, green: $0.g, blue: $0.b) }
+    }()
+}
+
 /// The lines that the engine prints for each setting.
 struct CLISettings: Sendable {
     private var values: [String: [String]]
@@ -226,11 +244,7 @@ struct CLISettings: Sendable {
     }
 
     private init(_ theme: ConfigurationTheme.Resolution, _ resolved: ConfigurationValues) {
-        var colors = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
-        ghostty_color_palette_default(&colors)
-        let palette = colors.enumerated().map {
-            "\($0)=" + Shown.color(RGBColor(red: $1.r, green: $1.g, blue: $1.b))
-        }
+        let palette = RGBColor.defaultPalette.enumerated().map { "\($0)=" + Shown.color($1) }
         let read = ConfigurationBindings(theme.file)
         bindings = CLIBindings(read)
         matchesURLs = resolved.link.matchesURLs
