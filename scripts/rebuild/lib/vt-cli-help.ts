@@ -8,6 +8,12 @@ export const HELP_FILE = "yen-vt/Sources/YenVT/CLIHelpText.swift";
 const MARK = ">>> ";
 
 /** YEN has no crash handler of its own, so this help differs from the engine's. */
+/** yen.chat has no configuration reference, so its manual answers. */
+export const GUIDE_LINK = {
+	engine: /https:\/\/yen\.chat\/docs\/config(\/reference)?/g,
+	yen: "https://yen.chat/#guide",
+};
+
 export const CRASH_HELP = {
 	engine: `The \`crash-report\` command is used to inspect and send crash reports.
 

@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { ENGINE_DIR } from "../../lib/third-party-components";
 import { REPO_ROOT } from "./host";
 import type { CliCase } from "./vt-cli-cases";
-import { CRASH_HELP } from "./vt-cli-help";
+import { CRASH_HELP, GUIDE_LINK } from "./vt-cli-help";
 
 const FRAMEWORKS =
 	"AppKit Carbon CoreText CoreGraphics CoreVideo IOKit IOSurface Metal MetalKit QuartzCore UniformTypeIdentifiers";
@@ -66,6 +66,7 @@ const aged = (text: string) =>
 const steady = (text: string) =>
 	text
 		.replace(CRASH_HELP.engine, CRASH_HELP.yen)
+		.replace(GUIDE_LINK.engine, GUIDE_LINK.yen)
 		// This one follows the mouse settings of the account.
 		.replace(
 			/^(click-repeat-interval = )[1-9]\d*$/m,

@@ -9,6 +9,7 @@ import {
 	fixedAnswers,
 } from "../scripts/rebuild/139-vt-config-answers";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { GUIDE_LINK } from "../scripts/rebuild/lib/vt-cli-help";
 import { CRASHES } from "../scripts/rebuild/lib/vt-config-cases";
 import {
 	COMMANDS_FILE,
@@ -79,12 +80,18 @@ test("the open work names each setting and action 1 time", () => {
 	expect(all.filter((name) => !known.has(name))).toEqual([]);
 });
 
-test("the first config file is the engine's template", () => {
+test("the first config file is the engine's template with the address of the manual", () => {
 	const engine = read(`${ENGINE_DIR}/src/config/config-template`);
 	const swift = read("yen-vt/Sources/YenVT/ConfigurationTemplate.swift");
 	const text = swift.split('"""\n')[1]?.replace(/^ {8}/gm, "").trimEnd();
 	expect(engine.length).toBeGreaterThan(1000);
-	expect(text).toBe(engine.trimEnd().replace("{[path]s}", "\\(path)"));
+	expect(engine).toMatch(GUIDE_LINK.engine);
+	expect(text).toBe(
+		engine
+			.trimEnd()
+			.replace("{[path]s}", "\\(path)")
+			.replace(GUIDE_LINK.engine, GUIDE_LINK.yen),
+	);
 });
 
 test("the recorded answers are still the engine's", async () => {
