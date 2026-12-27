@@ -250,6 +250,12 @@ public final class Pane: @unchecked Sendable {
         try input.paste(text, allowUnsafe: allowUnsafe)
     }
 
+    /// The text an input method is composing, or nil.
+    func setMarkedText(_ text: String?) throws {
+        core.perform { _ in markedText = text }
+        display.request()
+    }
+
     @discardableResult
     public func send(mouse: MouseInput) throws -> [UInt8] {
         let bytes = try input.encode(mouse, geometry: core.perform { _ in core.geometry })
@@ -432,6 +438,7 @@ public final class Pane: @unchecked Sendable {
     // Owned by the terminal queue.
     private var _cursorBlinkOn = true
     private var _focused = true
+    private(set) var markedText: String?
 
     /// The host's cursor blink phase, flipped on its blink timer; a blinking
     /// cursor style is drawn only while it is on.
