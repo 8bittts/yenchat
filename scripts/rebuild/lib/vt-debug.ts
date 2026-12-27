@@ -2,9 +2,15 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
+import { REPO_ROOT } from "./host";
 import { verifyInput } from "./vt-inputs";
 
 export const fontName = "JetBrainsMono-Regular.ttf";
+export const paneFont = join(
+	REPO_ROOT,
+	"yen-terminal/customizations/fonts/tests",
+	fontName,
+);
 export const fontDigest =
 	"a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f";
 

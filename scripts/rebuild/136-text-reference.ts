@@ -8,21 +8,19 @@ import {
 	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
-	readdirSync,
 	readFileSync,
 	realpathSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
-import { sha256 } from "../lib/rebuild-data";
 import { REPO_ROOT } from "./lib/host";
 import {
 	referenceLines,
 	renamedFont,
 	type TextGroup,
 } from "./lib/text-reference";
-import { fontDigest, fontName } from "./lib/vt-debug";
+import { fontName, paneFont } from "./lib/vt-debug";
 
 const [parent, mode = "--check", ...rest] = process.argv.slice(2);
 assert(
@@ -38,27 +36,12 @@ const work = mkdtempSync(join(realpathSync(parent), "text-reference-"));
 const clone = join(work, "ghostty");
 execFileSync("/bin/cp", ["-cRp", mirror, clone]);
 
-const packages = join(mirror, "zig-pkg");
-const fontPaths = readdirSync(packages)
-	.map((name) => join(packages, name, "fonts/ttf", fontName))
-	.filter((path) => sha256Matches(path));
-assert.equal(fontPaths.length, 1, `Expected one pinned ${fontName}`);
-
-function sha256Matches(path: string) {
-	try {
-		return sha256(readFileSync(path)) === fontDigest;
-	} catch {
-		return false;
-	}
-}
-
 const groups: TextGroup[] = JSON.parse(
 	readFileSync(join(fixtures, "text-cases.json"), "utf8"),
 );
 const fonts = new Map(
 	[...new Set(groups.map((group) => group.font))].map((name) => {
-		const source =
-			name === fontName ? (fontPaths[0] ?? "") : join(fixtures, name);
+		const source = name === fontName ? paneFont : join(fixtures, name);
 		const copy = renamedFont(name, readFileSync(source));
 		const path = join(work, name);
 		writeFileSync(path, copy.bytes);
