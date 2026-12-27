@@ -180,6 +180,7 @@ public final class Pane: @unchecked Sendable {
     }
 
     deinit {
+        pointer.autoscroll?.cancel()
         process?.terminate(grace: 0.5)
     }
 
@@ -475,6 +476,7 @@ public final class Pane: @unchecked Sendable {
     private var _focused = true
     private(set) var markedText: String?
     private var heldKey = HeldKey()
+    var pointer = PanePointer()
 
     /// The host's cursor blink phase, flipped on its blink timer; a blinking
     /// cursor style is drawn only while it is on.
