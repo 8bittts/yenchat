@@ -96,6 +96,12 @@ struct InputSettings: Sendable, Equatable {
     var scrollMultiplier = ScrollMultiplier()
     /// `mouse-hide-while-typing`
     var hidesPointerWhileTyping = false
+    /// `link-url`
+    var matchesURLs = true
+    /// `link-osc8`
+    var followsHyperlinks = true
+    /// `link-previews`
+    var linkPreviews = LinkPreviews.all
 
     /// Whether a program that tracks the mouse also gets clicks made with Shift.
     enum ShiftCapture: Sendable, Equatable {
@@ -113,6 +119,10 @@ struct InputSettings: Sendable, Equatable {
     /// The clipboard a middle click pastes.
     enum MiddleClick: Sendable, Equatable {
         case selection, clipboard, ignore
+    }
+
+    enum LinkPreviews: Sendable, Equatable {
+        case none, hyperlinks, all
     }
 
     struct ScrollMultiplier: Sendable, Equatable {
