@@ -882,5 +882,347 @@
 			"\u2192X",
 			"\u6c34X"
 		]
+	},
+	{
+		"name": "sprite-kinds-9-1",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 9,
+		"scale": 1,
+		"config": [],
+		"texts": [
+			"\u256d\u256e\u2570\u256f",
+			"\u2571\u2572\u2573",
+			"\u2588\u2580\u2584\u258c\u2590\u2591\u2592\u2593",
+			"\u2596\u2597\u2598\u2599\u259a\u259b\u259c\u259d\u259e\u259f",
+			"\u25e2\u25e3\u25e4\u25e5\u25ff",
+			"\u2801\u28ff\u2847\u28b8\u283f",
+			"\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6",
+			"\ue0b8\ue0ba\ue0bc\ue0be\ue0d2\ue0d4",
+			"\uf5d0\uf5d1\uf5d6\uf5e0\uf5ee\uf600\uf60d",
+			"\ud83e\udf00\ud83e\udf3c\ud83e\udf52\ud83e\udf68",
+			"\ud83e\udf70\ud83e\udf7c\ud83e\udf82\ud83e\udf95\ud83e\udf98",
+			"\ud83e\udf9a\ud83e\udfa0\ud83e\udfae\ud83e\udfbd\ud83e\udfce\ud83e\udfd0\ud83e\udfe8",
+			"\ud833\udc1b\ud833\udc21\ud833\udd00\ud833\udde5",
+			"\ud833\ude00\ud833\ude0b\ud833\ude16\ud833\ude51\ud833\udeaf",
+			"\u2500\u2502\u253c\u2550\u2551\u256c\u250f\u254b\u2574\u257f\u2504\u2507"
+		]
+	},
+	{
+		"name": "sprite-kinds-11-2",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 11,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"\u256d\u256e\u2570\u256f",
+			"\u2571\u2572\u2573",
+			"\u2588\u2580\u2584\u258c\u2590\u2591\u2592\u2593",
+			"\u2596\u2597\u2598\u2599\u259a\u259b\u259c\u259d\u259e\u259f",
+			"\u25e2\u25e3\u25e4\u25e5\u25ff",
+			"\u2801\u28ff\u2847\u28b8\u283f",
+			"\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6",
+			"\ue0b8\ue0ba\ue0bc\ue0be\ue0d2\ue0d4",
+			"\uf5d0\uf5d1\uf5d6\uf5e0\uf5ee\uf600\uf60d",
+			"\ud83e\udf00\ud83e\udf3c\ud83e\udf52\ud83e\udf68",
+			"\ud83e\udf70\ud83e\udf7c\ud83e\udf82\ud83e\udf95\ud83e\udf98",
+			"\ud83e\udf9a\ud83e\udfa0\ud83e\udfae\ud83e\udfbd\ud83e\udfce\ud83e\udfd0\ud83e\udfe8",
+			"\ud833\udc1b\ud833\udc21\ud833\udd00\ud833\udde5",
+			"\ud833\ude00\ud833\ude0b\ud833\ude16\ud833\ude51\ud833\udeaf",
+			"\u2500\u2502\u253c\u2550\u2551\u256c\u250f\u254b\u2574\u257f\u2504\u2507"
+		]
+	},
+	{
+		"name": "sprite-kinds-24-2",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 24,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"\u256d\u256e\u2570\u256f",
+			"\u2571\u2572\u2573",
+			"\u2588\u2580\u2584\u258c\u2590\u2591\u2592\u2593",
+			"\u2596\u2597\u2598\u2599\u259a\u259b\u259c\u259d\u259e\u259f",
+			"\u25e2\u25e3\u25e4\u25e5\u25ff",
+			"\u2801\u28ff\u2847\u28b8\u283f",
+			"\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6",
+			"\ue0b8\ue0ba\ue0bc\ue0be\ue0d2\ue0d4",
+			"\uf5d0\uf5d1\uf5d6\uf5e0\uf5ee\uf600\uf60d",
+			"\ud83e\udf00\ud83e\udf3c\ud83e\udf52\ud83e\udf68",
+			"\ud83e\udf70\ud83e\udf7c\ud83e\udf82\ud83e\udf95\ud83e\udf98",
+			"\ud83e\udf9a\ud83e\udfa0\ud83e\udfae\ud83e\udfbd\ud83e\udfce\ud83e\udfd0\ud83e\udfe8",
+			"\ud833\udc1b\ud833\udc21\ud833\udd00\ud833\udde5",
+			"\ud833\ude00\ud833\ude0b\ud833\ude16\ud833\ude51\ud833\udeaf",
+			"\u2500\u2502\u253c\u2550\u2551\u256c\u250f\u254b\u2574\u257f\u2504\u2507"
+		]
+	},
+	{
+		"name": "sprite-thick-13-1",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 1,
+		"config": [
+			"--adjust-box-thickness=20"
+		],
+		"texts": [
+			"\u256d\u256e\u2570\u256f",
+			"\u2571\u2572\u2573",
+			"\u2588\u2580\u2584\u258c\u2590\u2591\u2592\u2593",
+			"\u2596\u2597\u2598\u2599\u259a\u259b\u259c\u259d\u259e\u259f",
+			"\u25e2\u25e3\u25e4\u25e5\u25ff",
+			"\u2801\u28ff\u2847\u28b8\u283f",
+			"\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6",
+			"\ue0b8\ue0ba\ue0bc\ue0be\ue0d2\ue0d4",
+			"\uf5d0\uf5d1\uf5d6\uf5e0\uf5ee\uf600\uf60d",
+			"\ud83e\udf00\ud83e\udf3c\ud83e\udf52\ud83e\udf68",
+			"\ud83e\udf70\ud83e\udf7c\ud83e\udf82\ud83e\udf95\ud83e\udf98",
+			"\ud83e\udf9a\ud83e\udfa0\ud83e\udfae\ud83e\udfbd\ud83e\udfce\ud83e\udfd0\ud83e\udfe8",
+			"\ud833\udc1b\ud833\udc21\ud833\udd00\ud833\udde5",
+			"\ud833\ude00\ud833\ude0b\ud833\ude16\ud833\ude51\ud833\udeaf",
+			"\u2500\u2502\u253c\u2550\u2551\u256c\u250f\u254b\u2574\u257f\u2504\u2507"
+		]
+	},
+	{
+		"name": "sprite-thick-13-2",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--adjust-box-thickness=12"
+		],
+		"texts": [
+			"\u256d\u256e\u2570\u256f",
+			"\u2571\u2572\u2573",
+			"\u2588\u2580\u2584\u258c\u2590\u2591\u2592\u2593",
+			"\u2596\u2597\u2598\u2599\u259a\u259b\u259c\u259d\u259e\u259f",
+			"\u25e2\u25e3\u25e4\u25e5\u25ff",
+			"\u2801\u28ff\u2847\u28b8\u283f",
+			"\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6",
+			"\ue0b8\ue0ba\ue0bc\ue0be\ue0d2\ue0d4",
+			"\uf5d0\uf5d1\uf5d6\uf5e0\uf5ee\uf600\uf60d",
+			"\ud83e\udf00\ud83e\udf3c\ud83e\udf52\ud83e\udf68",
+			"\ud83e\udf70\ud83e\udf7c\ud83e\udf82\ud83e\udf95\ud83e\udf98",
+			"\ud83e\udf9a\ud83e\udfa0\ud83e\udfae\ud83e\udfbd\ud83e\udfce\ud83e\udfd0\ud83e\udfe8",
+			"\ud833\udc1b\ud833\udc21\ud833\udd00\ud833\udde5",
+			"\ud833\ude00\ud833\ude0b\ud833\ude16\ud833\ude51\ud833\udeaf",
+			"\u2500\u2502\u253c\u2550\u2551\u256c\u250f\u254b\u2574\u257f\u2504\u2507"
+		]
+	},
+	{
+		"name": "sprite-tiny",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--adjust-cell-width=-15",
+			"--adjust-cell-height=-30"
+		],
+		"texts": [
+			"\u256d\u256e\u2570\u256f",
+			"\u2571\u2572\u2573",
+			"\u2588\u2580\u2584\u258c\u2590\u2591\u2592\u2593",
+			"\u2596\u2597\u2598\u2599\u259a\u259b\u259c\u259d\u259e\u259f",
+			"\u25e2\u25e3\u25e4\u25e5\u25ff",
+			"\u2801\u28ff\u2847\u28b8\u283f",
+			"\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6",
+			"\ue0b8\ue0ba\ue0bc\ue0be\ue0d2\ue0d4",
+			"\uf5d0\uf5d1\uf5d6\uf5e0\uf5ee\uf600\uf60d",
+			"\ud83e\udf00\ud83e\udf3c\ud83e\udf52\ud83e\udf68",
+			"\ud83e\udf70\ud83e\udf7c\ud83e\udf82\ud83e\udf95\ud83e\udf98",
+			"\ud83e\udf9a\ud83e\udfa0\ud83e\udfae\ud83e\udfbd\ud83e\udfce\ud83e\udfd0\ud83e\udfe8",
+			"\ud833\udc1b\ud833\udc21\ud833\udd00\ud833\udde5",
+			"\ud833\ude00\ud833\ude0b\ud833\ude16\ud833\ude51\ud833\udeaf",
+			"\u2500\u2502\u253c\u2550\u2551\u256c\u250f\u254b\u2574\u257f\u2504\u2507"
+		]
+	},
+	{
+		"name": "sprite-odd",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--adjust-cell-width=1",
+			"--adjust-cell-height=1"
+		],
+		"texts": [
+			"\u256d\u256e\u2570\u256f",
+			"\u2571\u2572\u2573",
+			"\u2588\u2580\u2584\u258c\u2590\u2591\u2592\u2593",
+			"\u2596\u2597\u2598\u2599\u259a\u259b\u259c\u259d\u259e\u259f",
+			"\u25e2\u25e3\u25e4\u25e5\u25ff",
+			"\u2801\u28ff\u2847\u28b8\u283f",
+			"\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6",
+			"\ue0b8\ue0ba\ue0bc\ue0be\ue0d2\ue0d4",
+			"\uf5d0\uf5d1\uf5d6\uf5e0\uf5ee\uf600\uf60d",
+			"\ud83e\udf00\ud83e\udf3c\ud83e\udf52\ud83e\udf68",
+			"\ud83e\udf70\ud83e\udf7c\ud83e\udf82\ud83e\udf95\ud83e\udf98",
+			"\ud83e\udf9a\ud83e\udfa0\ud83e\udfae\ud83e\udfbd\ud83e\udfce\ud83e\udfd0\ud83e\udfe8",
+			"\ud833\udc1b\ud833\udc21\ud833\udd00\ud833\udde5",
+			"\ud833\ude00\ud833\ude0b\ud833\ude16\ud833\ude51\ud833\udeaf",
+			"\u2500\u2502\u253c\u2550\u2551\u256c\u250f\u254b\u2574\u257f\u2504\u2507"
+		]
+	},
+	{
+		"name": "sprite-marks",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"\u2588\ufe0fX",
+			"\u2588\ufe0eX",
+			"\u2580\ud83c\udffbX",
+			"\u2588\u0301X",
+			"\u2580\u0301X",
+			"\u2588\u200dX",
+			"\u256d\ufe0fX",
+			"\u2500\ufe0fX",
+			"\u25e2\ufe0fX",
+			"\ue0b0\ufe0fX",
+			"\u283f\u0301X"
+		]
+	},
+	{
+		"name": "sprite-styles",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"\u001b[1m\u2588X",
+			"\u001b[1m\u2500X",
+			"\u001b[1m\u256dX",
+			"\u001b[1m\ue0b0X",
+			"\u001b[1m\u28ffX",
+			"\u001b[1m\ud83e\udf00X",
+			"\u001b[1m\uf5d0X",
+			"\u001b[3m\u2588X",
+			"\u001b[3m\u2500X",
+			"\u001b[3m\u256dX",
+			"\u001b[3m\ue0b0X",
+			"\u001b[3m\u28ffX",
+			"\u001b[3m\ud83e\udf00X",
+			"\u001b[3m\uf5d0X",
+			"\u001b[1;3m\u2588X",
+			"\u001b[1;3m\u2500X",
+			"\u001b[1;3m\u256dX",
+			"\u001b[1;3m\ue0b0X",
+			"\u001b[1;3m\u28ffX",
+			"\u001b[1;3m\ud83e\udf00X",
+			"\u001b[1;3m\uf5d0X"
+		]
+	},
+	{
+		"name": "sprite-map",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-codepoint-map=U+2500-U+259F=Menlo",
+			"--font-codepoint-map=U+E0B0=Menlo"
+		],
+		"texts": [
+			"\u2588X",
+			"\u256dX",
+			"\u2500X",
+			"\ue0b0X",
+			"\u001b[1m\u2588X",
+			"\u28ffX"
+		]
+	},
+	{
+		"name": "families",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family=Menlo"
+		],
+		"texts": [
+			"\u2665X",
+			"abX",
+			"\u2192X",
+			"\u001b[1m\u2665X",
+			"\u001b[3m\u2192X",
+			"\u2318X"
+		]
+	},
+	{
+		"name": "styles-off",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-style-bold=false",
+			"--font-style-italic=false"
+		],
+		"texts": [
+			"\u001b[1mabX",
+			"\u001b[3mabX",
+			"\u001b[1;3mabX",
+			"\u001b[1m\u2588X",
+			"\u001b[1m\u2665X"
+		]
+	},
+	{
+		"name": "triangles-9-1",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 9,
+		"scale": 1,
+		"config": [],
+		"texts": [
+			"\u25f8",
+			"\u25f9",
+			"\u25fa"
+		]
+	},
+	{
+		"name": "triangles-11-2",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 11,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"\u25f8",
+			"\u25f9",
+			"\u25fa"
+		]
+	},
+	{
+		"name": "triangles-13-2",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"\u25f8",
+			"\u25f9",
+			"\u25fa"
+		]
+	},
+	{
+		"name": "triangles-24-2",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 24,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"\u25f8",
+			"\u25f9",
+			"\u25fa"
+		]
+	},
+	{
+		"name": "triangles-thick",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--adjust-box-thickness=12"
+		],
+		"texts": [
+			"\u25f8",
+			"\u25f9",
+			"\u25fa"
+		]
 	}
 ]

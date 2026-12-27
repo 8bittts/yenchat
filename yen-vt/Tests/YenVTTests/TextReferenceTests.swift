@@ -38,6 +38,31 @@ struct TextReferenceTests {
     @Test func adjustedMetricsMatchTheEngine() throws { try check("adjust") }
     @Test func thickenedTextMatchesTheEngine() throws { try check("thicken") }
     @Test func codepointMapMatchesTheEngine() throws { try check("codepoint-map") }
+    @Test func laterFamiliesMatchTheEngine() throws { try check("families") }
+    @Test func disabledStylesMatchTheEngine() throws { try check("styles-off") }
+
+    /// The inset of a triangle runs through sample points, so some edge pixels differ by one of 16 samples.
+    @Test func outlineTrianglesDifferByOneSampleAtMost() throws {
+        let groups = try TextReference.all().filter { $0.group.name.hasPrefix("triangles") }
+        try #require(groups.count == 5)
+        for reference in groups {
+            let group = reference.group
+            let font = try PhysicalFont(data: TextReference.font(group.font), points: group.points, scale: group.scale,
+                                        settings: nil, styles: group.styles)
+            let result = try reference.compare(font: font)
+            print("REFERENCE \(group.name) same \(result.same) different \(result.different.count) largest \(result.largest)")
+            #expect(result.total == 3 && result.largest <= 16, "\(group.name)")
+        }
+    }
+
+    /// Every group must have a test, or its difference stays unseen.
+    @Test func everyGroupHasATest() throws {
+        let checked = ["plain", "sprite", "fallback", "emoji", "wide-ligature", "synthetic", "break", "features", "adjust",
+                       "thicken", "codepoint-map", "families", "styles-off", "triangles"]
+        for reference in try TextReference.all() {
+            #expect(checked.contains { reference.group.name.hasPrefix($0) }, "\(reference.group.name)")
+        }
+    }
 
     @Test func comparisonFindsOneChangedPixel() throws {
         var reference = try #require(try TextReference.all().first { $0.group.name == "plain-13-2" })

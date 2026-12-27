@@ -36,6 +36,8 @@ struct TextReference {
             }
             result.fallbacks = TextReference.fallbacks
             result.families = Array(values("font-family"))
+            for (key, face) in [("bold", FontVariationSetting.Face.bold), ("italic", .italic), ("bold-italic", .boldItalic)]
+            where values("font-style-\(key)").last == "false" { result.disabled.insert(face) }
             result.breaksAtCursor = values("font-shaping-break").last != "no-cursor"
             if values("font-thicken").last == "true" {
                 result.thicken = values("font-thicken-strength").last.flatMap { UInt8($0) } ?? 255
@@ -71,6 +73,8 @@ struct TextReference {
         /// Equal inside every engine glyph box, with more ink outside it. `_docs/16-rebuild.md` accepts this difference.
         var fuller = [String]()
         var different = [String]()
+        /// The largest difference of one pixel, of 255.
+        var largest = 0
         var total: Int { same + fuller.count + different.count }
     }
 
@@ -202,6 +206,7 @@ struct TextReference {
             }
             let got = try draw(text, font: font, page: page)
             let wrong = want.alpha.indices.filter { want.alpha[$0] != got.alpha[$0] }
+            result.largest = max(result.largest, wrong.map { abs(Int(want.alpha[$0]) - Int(got.alpha[$0])) }.max() ?? 0)
             if wrong.isEmpty {
                 result.same += 1
             } else if wrong.allSatisfy({ boxes.alpha[$0] == 0 }), !glyphs.isEmpty {
