@@ -33,6 +33,7 @@ public final class HostPane {
     private var deadline: Task<Void, Never>?
     /// The person changed the font size, so a new configuration must not.
     var fontAdjusted = false
+    var pointerHidden = false
     lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
@@ -182,6 +183,7 @@ public final class HostPane {
     public func setFocused(_ focused: Bool) {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
+        showPointer()
         attempt { _ = try pane.focus(focused) }
         watchPasswordPrompt()
     }

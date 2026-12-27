@@ -3,7 +3,7 @@ import Foundation
 /// The titles, folders, bells and notifications of one pane, after the engine's checks.
 @MainActor
 struct HostReports {
-    private var folder = ""
+    private(set) var folder = ""
     private var titled = false
     private var lastBell: ContinuousClock.Instant?
     /// All panes share this limit (src/Surface.zig showDesktopNotification).

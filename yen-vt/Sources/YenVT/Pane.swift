@@ -151,6 +151,8 @@ public final class Pane: @unchecked Sendable {
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
         effects.renderer = renderer
+        effects.prompts = core.prompts
+        core.selectionChanged = { sink.send(.selectionChanged) }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
@@ -176,6 +178,7 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
         process.startReading()
     }
 
