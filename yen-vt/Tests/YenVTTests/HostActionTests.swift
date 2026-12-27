@@ -140,6 +140,20 @@ struct HostActionTests {
 
     // MARK: Scrolling
 
+    /// renderer/generic.zig updateFrame: a frame after a new row shows it, but one without a new row stays.
+    @Test func newRowsAreShownOnlyWithTheirSetting() throws {
+        for follows in [false, true] {
+            let (host, pane) = try quiet(rows(200), HostFixture.settings { $0.input.scrollsToBottomOnOutput = follows })
+            defer { host.pane.close() }
+            _ = try pane.capture()
+            try pane.scrollToTop()
+            pane.writeOutput("!\rno new row")
+            #expect(try pane.capture().text[0] == "row 0")
+            pane.writeOutput("\r\nnew")
+            #expect(try pane.capture().text[0] == (follows ? "row \(201 - Int(pane.geometry.rows))" : "row 0"))
+        }
+    }
+
     @Test func theViewportMovesByRowsPagesAndPrompts() throws {
         let (host, pane) = try quiet((0..<200).map {
             ($0 % 50 == 0 ? "\(esc)]133;A\(esc)\\" : "\(esc)]133;C\(esc)\\") + "row \($0)"
@@ -240,6 +254,32 @@ struct HostActionTests {
         let vt = try #require(copy(":vt")?["text/plain"])
         #expect(vt.hasPrefix("\(esc)]10;rgb:10/20/30\(esc)\\\(esc)]11;rgb:40/50/60\(esc)\\\(esc)[0m\(esc)[38;2;10;11;12mred"))
         #expect(try pane.selectionText() == "red <b>")
+    }
+
+    /// Surface.zig copySelectionToClipboards gives the map to each format, and terminal/formatter.zig
+    /// writeCodepointWithReplacement reads it from its end. A trimmed copy counts spaces as blank, which nothing replaces.
+    @Test func aCopyReplacesItsCodepointsInEachFormat() throws {
+        let (host, pane) = try quiet("\(esc)[31mm─é\(esc)[0m Σ<", HostFixture.settings {
+            $0.input.copiedCodepoints = [
+                .init(range: 0x2500...0x257F, text: "?"), .init(range: 0x2500...0x2500, text: "-"),
+                .init(range: 0x3A3...0x3A3, text: "S&M"), .init(range: 0x6D...0x6D, text: "é"),
+                .init(range: 0x3C...0x3C, text: ""), .init(range: 0x20...0x20, text: "_"),
+            ]
+        })
+        defer { host.pane.close() }
+        try select(pane, (0, 0), (5, 0))
+        func copy(_ format: String) throws -> [String: String] {
+            host.recorder.actions = []
+            #expect(host.pane.perform(action: "copy_to_clipboard" + format))
+            return try #require(copied(host)[.standard])
+        }
+        #expect(try copy(":plain") == ["text/plain": "é-é S&M"])
+        let html = try #require(copy("")["text/html"])
+        #expect(html.hasSuffix(#";">&#233;-&#233;</div>_S&amp;M</div>"#) && html.hasPrefix(#"<div style="font-family: monospace;"#))
+        let vt = try #require(copy(":vt")["text/plain"])
+        #expect(vt.contains("mé-é") && vt.contains("_S&M") && vt.contains("\(esc)[38;2;"))
+        // Only the clipboard gets the replacements (writeScreenFile and the selection's text have no map).
+        #expect(try pane.selectionText() == "m─é Σ<")
     }
 
     @Test func aCopyFollowsItsSettings() throws {

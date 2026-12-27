@@ -73,6 +73,12 @@ struct InputSettings: Sendable, Equatable {
     var clearsSelectionOnTyping = true
     /// `scroll-to-bottom = keystroke`
     var scrollsToBottomOnKeystroke = true
+    /// `scroll-to-bottom = output`
+    var scrollsToBottomOnOutput = false
+    /// `vt-kam-allowed`
+    var allowsKeyboardLock = false
+    /// `clipboard-codepoint-map`; the last entry that holds a codepoint counts.
+    var copiedCodepoints: [CopiedCodepoints] = []
     /// `click-repeat-interval`: the longest gap between presses that counts as a repeat click.
     /// The host passes the system double-click interval.
     var clickIntervalNs: UInt64 = 500_000_000
@@ -125,6 +131,12 @@ struct InputSettings: Sendable, Equatable {
 
     enum LinkPreviews: Sendable, Equatable {
         case none, hyperlinks, all
+    }
+
+    /// Text that takes the place of some codepoints in a copy.
+    struct CopiedCodepoints: Sendable, Equatable {
+        let range: ClosedRange<UInt32>
+        let text: String
     }
 
     struct ScrollMultiplier: Sendable, Equatable {

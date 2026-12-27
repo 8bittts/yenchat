@@ -348,6 +348,29 @@ struct HostKeyTests {
 
     // MARK: Other keys
 
+    /// Surface.zig keyCallback: a program can lock the keyboard (mode 2) when the setting allows it. Bindings still run.
+    @Test func aProgramLocksTheKeyboardOnlyWhenAllowed() async throws {
+        for allowed in [false, true] {
+            let host = try await HostFixture.typing("keybind=ctrl+a=new_tab", modes: #"\033[2h"#)
+            defer { host.pane.close() }
+            host.pane.pane?.inputSettings.allowsKeyboardLock = allowed
+            #expect(host.pane.send(.letter("n")))
+            #expect(host.pane.send(.letter("n", 0, .release)) == allowed)
+            #expect(host.pane.send(.letter("a", ctrl)))
+            #expect(host.recorder.actions == [.newTab])
+            #expect(try await host.received() == (allowed ? "" : "n"))
+        }
+    }
+
+    @Test func aProgramThatEndedNoLongerLocksTheKeyboard() async throws {
+        let host = try HostFixture(#"printf '\033[2h'"#, settings: HostFixture.settings { $0.input.allowsKeyboardLock = true })
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.processExited })
+        #expect(host.pane.send(.letter("n")))
+        #expect(host.recorder.actions == [.closePane])
+    }
+
     @Test func aKeyClosesAPaneWhoseProgramEnded() async throws {
         let host = try HostFixture("true")
         host.pane.start()
