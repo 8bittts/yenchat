@@ -1,149 +1,241 @@
 #if DEBUG && YEN_VT_DEBUG
 import AppKit
-import CryptoKit
-import os
-import YenVTDebug
+import YENKit
+import YenVT
 
 extension YEN {
+    /// A pane on YEN's own engine. The app's view stays the only view that takes input.
     @MainActor
-    final class DirectSurface: DeveloperPaneSession {
-        enum Failure: Swift.Error {
-            case invalidPhysicalInput
-            case missingResources, launchFailed, invalidView, unavailable, rejected, notRestorable
+    final class DirectSurface {
+        static let settingKey = "YENDirectPanes"
+        static var isEnabled: Bool { UserDefaults.yen.bool(forKey: settingKey) }
+
+        private static let live = NSHashTable<DirectSurface>.weakObjects()
+        static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }
+
+        static func performEverywhere(_ action: String) {
+            for pane in live.allObjects { _ = pane.perform(action: action) }
         }
 
-        static let shutdown = DeveloperPaneShutdown()
-        private static let owners = NSHashTable<DirectSurface>.weakObjects()
-        static var needsConfirmation: Bool {
-            !confirmationIDs.isEmpty
-        }
-        static var confirmationIDs: Set<UUID> {
-            Set(owners.allObjects.compactMap { $0.life.requiresConfirmation ? $0.id : nil })
-        }
-        static func terminate() {
-            for owner in owners.allObjects { owner.close() }
-        }
+        let host: HostPane
+        private(set) weak var view: SurfaceView?
+        private var scale: Int
 
-        let id: UUID
-        let view: NSView
-        let life = DeveloperPaneLifetime()
-        private let pane: any YENVTDebugPaneV2
-        weak var wrapper: SurfaceView?
-        var processExited: Bool { pane.processExited }
-
-        typealias Leaf = DeveloperPhysicalLeaf<DirectSurface>
-        static var acceptingLaunches: Bool { shutdown.acceptingLaunches && !shutdown.draining }
-
-        static func preparePhysical() throws -> (font: Data, makeV2: Leaf.FactoryV2) {
-            guard acceptingLaunches else { throw Failure.unavailable }
-            let bundle = Bundle.main
-            guard let root = bundle.resourceURL,
-                  let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-                  FileManager.default.isReadableFile(atPath: root.appendingPathComponent("terminfo/78/xterm-yen").path)
-            else { throw Failure.missingResources }
-            let resources = root.appendingPathComponent("yen")
-            var image = Dl_info()
-            let entry: @convention(c) () -> UnsafePointer<CChar>? = yen_vt_probe
-            let probe = unsafeBitCast(entry, to: UnsafeRawPointer.self)
-            guard dladdr(probe, &image) != 0, let path = image.dli_fname,
-                  let name = String(validatingCString: path), name.hasPrefix("/") else { throw Failure.missingResources }
-            let library = URL(fileURLWithPath: name)
-            guard library.lastPathComponent == "libYenVT.dylib" else { throw Failure.missingResources }
-            let url = library.deletingLastPathComponent().appendingPathComponent("JetBrainsMono-Regular.ttf")
-            let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-            guard info.isRegularFile == true, info.isSymbolicLink == false, info.fileSize == 273_900
-            else { throw Failure.invalidPhysicalInput }
-            let font = try Data(contentsOf: url)
-            let digest = SHA256.hash(data: font).map { String(format: "%02x", $0) }.joined()
-            guard digest == "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
-            else { throw Failure.invalidPhysicalInput }
-
-            let home = NSHomeDirectory()
-            let shell = "/bin/zsh", arguments = ["-f", "-i"]
-            let baseEnvironment = [
-                "HOME": home, "SHELL": shell, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"
-            ]
-            // The leaf already excludes split chrome. The fixture adds no local padding.
-            let insets = NSEdgeInsets(), points = 16.0
-            let make: Leaf.FactoryV2 = { callerUUID, fit, data, needsLayout in
-                needsLayout = 0
-                guard data == font, fit.backingScale == 1 || fit.backingScale == 2 else { return nil }
-                var environment = baseEnvironment
-                environment[SurfaceConfiguration.surfaceRouteEnvironmentKey] = callerUUID.uuidString
-                do {
-                    return try shutdown.launch {
-                        try font.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> DirectSurface? in
-                            guard let base = bytes.bindMemory(to: UInt8.self).baseAddress else { return nil }
-                            var request = YENVTPhysicalLaunchV2(
-                                widthPoints: fit.widthPoints, heightPoints: fit.heightPoints,
-                                topPoints: insets.top, leftPoints: insets.left,
-                                bottomPoints: insets.bottom, rightPoints: insets.right,
-                                fontPoints: points, backingScale: fit.backingScale, fontBytes: base, fontLength: bytes.count)
-                            guard let pane = yen_vt_make_pane_v2(shell, arguments, environment, home,
-                                                               resources.path, version, &request, &needsLayout)
-                            else { return nil }
-                            return try DirectSurface(id: callerUUID, pane: pane, valid: needsLayout == 0)
-                        }
-                    }
-                } catch {
-                    needsLayout = 0
-                    return nil
-                }
-            }
-            return (font, make)
-        }
-
-        private init(id: UUID, pane: any YENVTDebugPaneV2, valid: Bool) throws {
-            self.id = id
-            self.pane = pane
-            Self.shutdown.track(id)
-            guard valid, Self.acceptingLaunches, let view = pane.view,
-                  view.superview == nil, view.acceptsFirstResponder else {
-                pane.whenClosed { [id] ok, _, _ in
-                    DirectSurface.shutdown.finished(id, success: ok)
-                    if !ok { YEN.logger.error("Invalid developer pane failed to close") }
-                }
-                pane.closePane()
-                throw Failure.invalidView
+        init(_ config: SurfaceConfiguration, in view: SurfaceView) throws {
+            scale = NSScreen.main.map { Int($0.backingScaleFactor) } ?? 1
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            var launch = HostLaunch(
+                inherited: ProcessInfo.processInfo.environment, overrides: config.environmentVariables,
+                resources: Bundle.main.resourcePath, version: version ?? "", scale: scale)
+            launch.command = config.command
+            launch.workingDirectory = config.workingDirectory
+            launch.initialInput = config.initialInput
+            launch.waitAfterCommand = config.waitAfterCommand
+            launch.fontSize = config.fontSize.flatMap { $0 > 0 ? CGFloat($0) : nil }
+            host = HostPane(launch: launch, settings: try Self.settings(),
+                            scheme: view.effectiveAppearance.isDark ? .dark : .light) { ok in
+                if !ok { YEN.logger.error("A pane closed without its child's status") }
             }
             self.view = view
-            pane.manageFocus {
-                YEN.logger.error("Direct VT focus or view event failed")
-            }
-            Self.owners.add(self)
-            pane.whenClosed { [weak self, life, id] success, _, _ in
-                guard life.finish(success: success) else { return }
-                DirectSurface.shutdown.finished(id, success: success)
-                if !success { YEN.logger.error("Developer pane teardown failed") }
-                self?.updateTitle()
-            }
+            host.delegate = self
+            host.view.autoresizingMask = .minYMargin
+            view.addSubview(host.view)
+            Self.live.add(self)
         }
 
-        func updateTitle() {
-            switch life.result {
-            case nil: wrapper?.setTitle("Direct VT")
-            case true?: wrapper?.setTitle("Direct VT (exited)")
-            case false?: wrapper?.setTitle("Direct VT (close failed)")
-            }
+        /// The Debug library ships its font beside it.
+        private static func settings() throws -> HostSettings {
+            guard let image = class_getImageName(HostPane.self) else { throw YEN.Error.apiFailed }
+            let font = URL(fileURLWithPath: String(cString: image)).deletingLastPathComponent()
+                .appendingPathComponent("JetBrainsMono-Regular.ttf")
+            return HostSettings(font: try Data(contentsOf: font))
         }
+    }
+}
 
-        func updateFocus(_ active: Bool) {
-            guard life.acceptsInput(exited: pane.processExited) else { return }
-            pane.updateFocus(active)
+extension YEN.DirectSurface: YEN.Surface {
+    // MARK: Process
+
+    var foregroundPID: Int? { host.foregroundPID.map(Int.init) }
+    var ttyName: String? { host.ttyName }
+    var mouseCaptured: Bool { host.mouseCaptured }
+    var needsConfirmQuit: Bool { host.needsConfirmQuit }
+    var processExited: Bool { host.processExited }
+
+    // MARK: Text
+
+    var hasSelection: Bool { host.selection != nil }
+    var selectedRange: NSRange? { host.selection.map { NSRange(location: $0.offset, length: $0.length) } }
+    var selectionOrigin: CGPoint? { host.selection?.origin }
+    var selectedText: String? { host.selection?.text }
+    var textFont: CTFont? { host.textFont }
+    func wordAtCursor() -> (text: String, origin: CGPoint)? { host.wordAtPointer }
+    func contents(visibleOnly: Bool) -> String { host.text(visibleOnly: visibleOnly) }
+
+    func inputMethodRect(cellSize: CGSize) -> CGRect { host.cursorRect ?? CGRect(origin: .zero, size: cellSize) }
+
+    // MARK: Geometry and appearance
+
+    func resize(width: UInt32, height: UInt32) -> TerminalGridSize {
+        let size = CGSize(width: CGFloat(width) / CGFloat(scale), height: CGFloat(height) / CGFloat(scale))
+        let grid = host.resize(to: size, scale: scale)
+        // The host view counts from the top left, and the app's view from the bottom left.
+        if let view { host.view.setFrameOrigin(NSPoint(x: 0, y: view.bounds.height - size.height)) }
+        return TerminalGridSize(columns: grid?.columns ?? 0, rows: grid?.rows ?? 0)
+    }
+
+    func setContentScale(x: Double, y: Double) { scale = max(1, Int(x.rounded())) }
+    /// The drawing view follows its own screen.
+    func setDisplayID(_ id: UInt32) {}
+    func setFocused(_ focused: Bool) { host.setFocused(focused) }
+    func setVisible(_ visible: Bool) { host.setVisible(visible) }
+    func setDarkMode(_ dark: Bool) { host.setScheme(dark ? .dark : .light) }
+    func apply(_ config: YEN.Config) {}
+
+    func splitConfiguration() -> YEN.SurfaceConfiguration { inherited(YEN_SURFACE_CONTEXT_SPLIT) }
+
+    func inherited(_ context: yen_surface_context_e) -> YEN.SurfaceConfiguration {
+        var config = YEN.SurfaceConfiguration()
+        let settings = (NSApp.delegate as? AppDelegate)?.yen.config
+        if settings?.inheritsWorkingDirectory(context) == true { config.workingDirectory = view?.pwd }
+        if settings?.isOn("window-inherit-font-size") == true { config.fontSize = host.fontSize.map(Float32.init) }
+        config.context = context
+        return config
+    }
+
+    // MARK: Input
+
+    func setPreedit(_ text: String?) { host.setMarkedText(text) }
+    func sendText(_ text: String) { host.send(text: text) }
+    func pasteText(_ text: String) { host.paste(text) }
+
+    func keyTranslationMods(_ mods: YEN.Input.Mods) -> YEN.Input.Mods {
+        YEN.Input.Mods(rawValue: UInt32(host.translationMods(mods.host)))
+    }
+
+    func send(_ key: YEN.Input.RawKey) -> Bool { host.send(key.host) }
+
+    func binding(for key: YEN.Input.RawKey) -> YEN.Input.BindingFlags? {
+        host.binding(for: key.host).map { binding in
+            var flags = YEN.Input.BindingFlags()
+            if binding.consumed { flags.insert(.consumed) }
+            if binding.all { flags.insert(.all) }
+            if binding.global { flags.insert(.global) }
+            if binding.performable { flags.insert(.performable) }
+            return flags
         }
+    }
 
-        func inputText(_ text: String) throws {
-            guard life.acceptsInput(exited: pane.processExited), pane.view === view else {
-                throw Failure.unavailable
-            }
-            guard pane.pasteText(text) else { throw Failure.rejected }
+    func sendMouseButton(_ event: YEN.Input.MouseButtonEvent) -> Bool {
+        let button: HostButton = switch event.button {
+        case .left: .left
+        case .right: .right
+        case .middle: .middle
+        default: .other(event.button.cMouseButton.rawValue)
         }
+        return host.press(button, down: event.action == .press, mods: event.mods.host)
+    }
 
-        func close() {
-            if life.beginClose() { pane.closePane() }
+    func sendMousePos(_ event: YEN.Input.MousePosEvent) {
+        host.movePointer(to: CGPoint(x: event.x, y: event.y), mods: event.mods.host)
+    }
+
+    func sendMouseScroll(_ event: YEN.Input.MouseScrollEvent) {
+        host.scroll(x: event.x, y: event.y, precise: event.mods.precision,
+                    momentum: event.mods.momentum.rawValue)
+    }
+
+    func sendPressure(stage: UInt32, pressure: Double) { host.setPressure(stage: stage) }
+
+    // MARK: Commands
+
+    func perform(action: String) -> Bool { host.perform(action: action) }
+
+    func send(_ command: TerminalCommand) {
+        let done = switch command {
+        case .newTab: panePerform(.newTab)
+        case .newWindow: panePerform(.newWindow)
+        case .toggleFullscreen: panePerform(.toggleFullscreen)
+        case .toggleInspector: panePerform(.inspector(.toggle))
+        case .toggleSplitZoom: panePerform(.toggleSplitZoom)
+        case .increaseFontSize(let amount): perform(action: "increase_font_size:\(amount)")
+        case .decreaseFontSize(let amount): perform(action: "decrease_font_size:\(amount)")
+        case .resetFontSize: perform(action: "reset_font_size")
+        case .resetTerminal: perform(action: "reset")
+        case .split(let direction): panePerform(.newSplit(direction.host))
+        case .focus(let direction): panePerform(.focusSplit(direction.host))
+        case .resize(let direction, let amount): panePerform(.resizeSplit(direction.host, amount))
+        case .equalize: panePerform(.equalizeSplits)
+        case .requestClose: panePerform(.closePane)
         }
+        if !done { YEN.logger.warning("A pane command was not performed") }
+    }
+}
 
-        isolated deinit { close() }
+private extension YEN.Config {
+    func inheritsWorkingDirectory(_ context: yen_surface_context_e) -> Bool {
+        switch context {
+        case YEN_SURFACE_CONTEXT_TAB: isOn("tab-inherit-working-directory")
+        case YEN_SURFACE_CONTEXT_SPLIT: isOn("split-inherit-working-directory")
+        default: isOn("window-inherit-working-directory")
+        }
+    }
+
+    func isOn(_ key: String) -> Bool {
+        guard let config else { return false }
+        var on = false
+        return yen_config_get(config, &on, key, UInt(key.utf8.count)) && on
+    }
+}
+
+private extension YEN.Input.Mods {
+    var host: UInt16 { UInt16(truncatingIfNeeded: rawValue) }
+}
+
+private extension YEN.Input.RawKey {
+    var host: HostKey {
+        let step: KeyInput.Action = switch action {
+        case .press: .press
+        case .release: .release
+        case .repeat: .repeatPress
+        }
+        return HostKey(keyCode: keyCode, action: step, mods: mods.host, consumedMods: consumedMods.host,
+                       text: text ?? "", unshifted: unshiftedCodepoint, composing: composing)
+    }
+}
+
+private extension TerminalCommand.Direction {
+    var host: HostDirection {
+        switch self {
+        case .up: .up
+        case .down: .down
+        case .left: .left
+        case .right: .right
+        }
+    }
+}
+
+private extension YEN.SplitResizeDirection {
+    var host: HostDirection {
+        switch self {
+        case .up: .up
+        case .down: .down
+        case .left: .left
+        case .right: .right
+        }
+    }
+}
+
+private extension YEN.SplitFocusDirection {
+    var host: HostAction.Focus {
+        switch self {
+        case .previous: .previous
+        case .next: .next
+        case .up: .toward(.up)
+        case .down: .toward(.down)
+        case .left: .toward(.left)
+        case .right: .toward(.right)
+        }
     }
 }
 #endif

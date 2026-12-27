@@ -1,0 +1,140 @@
+import AppKit
+import Testing
+@testable import YenVT
+
+@MainActor
+final class HostRecorder: HostPaneDelegate {
+    var events: [HostEvent] = []
+    var actions: [HostAction] = []
+    var questions: [HostQuestion] = []
+    var performs = true
+    func paneSent(_ event: HostEvent) { events.append(event) }
+    func panePerform(_ action: HostAction) -> Bool { actions.append(action); return performs }
+    func paneAsks(_ question: HostQuestion) { questions.append(question) }
+}
+
+@MainActor
+final class HostFixture {
+    let recorder = HostRecorder()
+    let pane: HostPane
+    private(set) var closed: [Bool] = []
+
+    static func settings(_ change: (inout HostSettings.Resolved) -> Void = { _ in }) throws -> HostSettings {
+        let font = Fixture.scratch.deletingLastPathComponent().appendingPathComponent("JetBrainsMono-Regular.ttf")
+        var resolved = HostSettings.Resolved(face: .init(data: try Data(contentsOf: font), points: 13))
+        change(&resolved)
+        return HostSettings(light: resolved, dark: resolved)
+    }
+
+    /// The fixture's own shell script runs in place of the account's shell.
+    init(_ script: String, settings: HostSettings? = nil, deadline: Duration = .seconds(60),
+         change: (inout HostLaunch) -> Void = { _ in }) throws {
+        var launch = HostLaunch(inherited: Fixture.environment(["SCRIPT": script]), resources: nil,
+                                version: "2.0.0", scale: 2)
+        launch.command = #"/bin/sh -c "$SCRIPT""#
+        launch.workingDirectory = Fixture.home
+        change(&launch)
+        final class Box { var closed: (Bool) -> Void = { _ in } }
+        let box = Box()
+        pane = HostPane(launch: launch, settings: try settings ?? Self.settings(), scheme: .dark,
+                        startDeadline: deadline) { box.closed($0) }
+        pane.delegate = recorder
+        box.closed = { [weak self] in self?.closed.append($0) }
+    }
+
+    func until(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {
+        let end = ContinuousClock.now + timeout
+        while !condition() {
+            guard ContinuousClock.now < end else { return false }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
+    }
+}
+
+@MainActor
+struct HostPaneTests {
+    @Test func theFirstShellReadShowsTheFittedGrid() async throws {
+        let host = try HostFixture("stty size")
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: CGSize(width: 404, height: 204), scale: 2)
+        #expect(host.pane.pane == nil)
+        // 400 by 200 points at 2x hold 50 by 11 cells of 16 by 34 pixels at 13 points.
+        let fit = try #require(try PhysicalPaneLayout(
+            data: HostFixture.settings().dark.face.data, points: 13, scale: 2, size: CGSize(width: 404, height: 204),
+            insets: .init(top: 2, left: 2, bottom: 2, right: 2)))
+        _ = host.pane.send(HostKey(keyCode: 0, action: .press, text: "x"))
+        #expect(await host.until { host.closed == [true] })
+        #expect(host.pane.text(visibleOnly: false).contains("\(fit.geometry.grid.rows) \(fit.geometry.grid.cols)"))
+        // login(1) reports its own status, not the shell's.
+        #expect(host.recorder.events.contains { if case .childExited(let exit, _) = $0 { exit.code == 0 } else { false } })
+        #expect(host.pane.processExited)
+    }
+
+    @Test func aPaneWithoutLayoutStartsAtTheEngineSize() async throws {
+        let host = try HostFixture("stty size", deadline: .milliseconds(20))
+        defer { host.pane.close() }
+        #expect(await host.until { host.closed == [true] })
+        // embedded.zig gives a new surface 800 by 600 pixels.
+        let grid = try #require(host.pane.pane).geometry
+        #expect(grid.widthPixels <= 792 && grid.widthPixels > 792 - grid.cellWidth)
+        #expect(host.pane.text(visibleOnly: false).contains("\(grid.rows) \(grid.cols)"))
+    }
+
+    @Test func terminalEventsArriveInOrder() async throws {
+        let host = try HostFixture(#"printf '\033]2;one\007\007\033]9;4;1;40\007\033]2;two\007'"#)
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.closed == [true] })
+        let wanted: [HostEvent] = [.title("one"), .bell, .progress(state: 1, percent: 40), .title("two")]
+        #expect(host.recorder.events.filter(wanted.contains) == wanted)
+    }
+
+    @Test func anUnsafePasteWaitsForTheAnswer() async throws {
+        let host = try HostFixture("printf READY; head -n 2")
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        host.pane.paste("denied\nx\n")
+        host.pane.paste("one\ntwo\n")
+        #expect(host.recorder.questions.map(\.text) == ["denied\nx\n", "one\ntwo\n"])
+        host.recorder.questions[0].answer(allow: false)
+        host.recorder.questions[1].answer(allow: true)
+        #expect(await host.until { host.closed == [true] })
+        #expect(host.pane.text(visibleOnly: false).contains("two"))
+        #expect(!host.pane.text(visibleOnly: false).contains("denied"))
+    }
+
+    @Test func aReleasedPaneStillReportsItsClose() async throws {
+        var host: HostFixture? = try HostFixture("sleep 60")
+        final class Count { var results: [Bool] = [] }
+        let count = Count()
+        let settings = try HostFixture.settings()
+        var pane: HostPane? = HostPane(launch: host!.pane.launch, settings: settings, scheme: .dark) {
+            count.results.append($0)
+        }
+        host = nil
+        let child = try #require(pane?.start()).childPID
+        pane = nil
+        let end = ContinuousClock.now + .seconds(10)
+        while count.results.isEmpty, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(count.results == [true])
+        #expect(kill(child, 0) == -1)
+    }
+
+    @Test func aFailedLaunchIsAnEvent() throws {
+        let host = try HostFixture("true") { $0.overrides = ["A=B": "x"] }
+        #expect(host.pane.start() == nil)
+        #expect(host.recorder.events.contains { if case .launchFailed = $0 { true } else { false } })
+        #expect(host.closed == [true])
+    }
+
+    @Test func theDrawingViewTakesNoInput() throws {
+        let host = try HostFixture("sleep 60")
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
+        host.pane.start()
+        #expect(host.pane.view.hitTest(NSPoint(x: 10, y: 10)) == nil)
+        #expect(host.pane.content?.acceptsFirstResponder == false)
+    }
+}

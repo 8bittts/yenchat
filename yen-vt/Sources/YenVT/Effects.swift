@@ -245,7 +245,8 @@ private let onRenderHold: GhosttyTerminalRenderHoldFn = { t, ud, held in
 private let onSemanticPrompt: GhosttyTerminalSemanticPromptFn = { _, ud, e in
     let c = context(ud)
     c.saw("semantic_prompt")
-    c.sink.send(.semanticPrompt(kind: Int32(e?.pointee.kind.rawValue ?? 0)))
+    guard let step = e?.pointee else { return }
+    c.sink.send(.semanticPrompt(kind: Int32(step.kind.rawValue), exitCode: step.has_exit_code ? step.exit_code : nil))
 }
 
 private let onReset: GhosttyTerminalResetFn = { _, ud in
@@ -255,10 +256,11 @@ private let onReset: GhosttyTerminalResetFn = { _, ud in
 }
 
 /// A pane does not own its window, so the request goes to the host.
-private let onResizeWindow: GhosttyTerminalResizeWindowFn = { _, ud, _ in
+private let onResizeWindow: GhosttyTerminalResizeWindowFn = { _, ud, request in
     let c = context(ud)
     c.saw("resize_window")
-    c.sink.send(.resizeWindowRequest)
+    guard let request = request?.pointee, request.tag == GHOSTTY_TERMINAL_RESIZE_WINDOW_GRID else { return }
+    c.sink.send(.resizeWindowRequest(columns: request.value.grid.columns, rows: request.value.grid.rows))
 }
 
 // MARK: Registration

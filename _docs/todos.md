@@ -244,6 +244,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Compare overlines with a block cursor on a wide character and check steady text under SGR 5.
   Check faint text, underlines that extend into the next row and emoji under a block cursor.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
+  Toggle `font-style-bold=false` and the italic and bold italic equivalents on existing text.
   Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
   Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
@@ -255,10 +256,11 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Move the block cursor onto and off the second cell and compare the partial redraw with a full frame.
   Switch to inverse video before a presentation selector and check selection across both cells.
   Drag across styled, inverse and wide characters, then clear the selection and check the restored colors.
+  In the signed pane, reload one selection color during synchronized output and check the highlight after release.
   Compare vertical offsets, mixed direction and fallback across multiple faces.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Resolve each configured family and style to an installed face and verify fallback order after reload.
-  Check font size, synthetic styles and disabled faces in a running pane.
+  Check font size and synthetic styles in a running pane.
   Use the parsed lists from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
   Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
@@ -276,9 +278,11 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Confirm that startup still repairs a user theme missing its `.yen` suffix.
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
   Send the resolved palette to the live pane after launch and reload.
+  Remove palette entries during synchronized output and check the visible colors and OSC replies after release and reset.
   Read and apply `faint-opacity` and font metric adjustments, including their limits and resets.
   Compare legacy inversion flags and later overrides with the engine across both appearances.
   Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
+  Reload a fixed cursor as a cell-relative cursor with OSC 12 active, then reset it with OSC 112 and compare the replies with the engine pane.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
   Verify displayed shortcuts and action availability in the live pane.
@@ -294,6 +298,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Control: one changed default fails the comparison.
   Stop if a setting written by Settings or a default binding has no working implementation.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
+  Compare a blocked 256 KiB bracketed paste followed by typing in both running panes, and require every byte in order.
   Commit a composition longer than 128 UTF-8 bytes in a running pane, then type one more key.
   Compare the full byte stream in both panes, including the mode that reports associated text.
   Proof: the same bytes reach the PTY for one key matrix, the accessibility text and ranges are equal, and a person checks VoiceOver and the candidate window.
@@ -311,12 +316,15 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Through login and session attachment, check that a nested launch drops the inherited launch source and preserves explicit child overrides.
   Open a new session with the previous pane's name and helper in the parent environment.
   Require the bundled helper for a new name alone and a plain child when the host requests no session.
-  Verify that the session wrapper consumes its markers before login, even with an absent or invalid session name.
+  Through the host, check login behavior after Bash or Nushell injection and literal arguments when injection is bypassed.
+  Compare shell text with the engine when the host must identify an executable before injection.
+  Connect the session plan to local launch and verify marker removal through login, including an absent or invalid name.
+  Check a saved helper after an update, the bundled fallback and a missing helper with a real daemon.
+  To prove a reconnection, request a different command on the second attach and require a fresh reply from the original process.
+  Verify a quoted shell command through a real attachment and a separate login, with and without an account.
   Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
   Check automatic detection, forced modes and disabled integration through the host.
   Include Bash script arguments on both sides of `--` and check the final data path after module loading.
-  Fix Nushell cleanup when the integration path comes last in `XDG_DATA_DIRS` or also ends another entry.
-  Preserve unrelated entries and their order.
   Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
   Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
   Control: without the session's tty record the password check fails.

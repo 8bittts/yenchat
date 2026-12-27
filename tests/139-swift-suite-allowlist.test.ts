@@ -34,6 +34,9 @@ const TEST_FOLDERS = {
 };
 const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
+// The smoke lane builds without YEN_VT_DEBUG, so there this suite holds no test.
+const DIRECT_FLAG = "#if DEBUG && YEN_VT_DEBUG\n";
+const directRunner = join(repoRoot, "scripts/rebuild/135-vt-app-tests.ts");
 
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {
@@ -51,6 +54,7 @@ function suitesIn(testsRoot: string): Set<string> {
 	const paths = readdirSync(testsRoot, { recursive: true }) as string[];
 	for (const path of paths.filter((p) => p.endsWith(".swift"))) {
 		const source = readFileSync(join(testsRoot, path), "utf8");
+		if (source.startsWith(DIRECT_FLAG)) continue;
 		// Only count types that actually hold tests.
 		const hasSwiftTestingCases = /^\s*@Test\b/m.test(source);
 		for (const m of source.matchAll(
@@ -91,6 +95,23 @@ describe("Swift suite allowlist drift", () => {
 			},
 			"add each unrun suite to the -only-testing list of scripts/native/01-macos-smoke.sh",
 		).toEqual({ unrun: [], unknown: [] });
+	});
+
+	test("the direct pane runner runs every suite that only its flag compiles", () => {
+		const direct = Object.keys(TEST_FOLDERS).flatMap((folder) =>
+			(
+				readdirSync(join(repoRoot, folder), { recursive: true }) as string[]
+			).filter(
+				(path) =>
+					path.endsWith(".swift") &&
+					readFileSync(join(repoRoot, folder, path), "utf8").startsWith(
+						DIRECT_FLAG,
+					),
+			),
+		);
+		expect(direct).toEqual(["Terminal/DirectSurfaceTests.swift"]);
+		const runner = readFileSync(directRunner, "utf8");
+		for (const path of direct) expect(runner).toContain(`"Tests/${path}"`);
 	});
 });
 

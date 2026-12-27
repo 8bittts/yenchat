@@ -70,7 +70,7 @@ struct BindingDeclaration: Sendable {
             return raw.count == length ? nil : Array(raw[(length + 1)...])
         }
 
-        fileprivate init(_ bytes: ArraySlice<UInt8>) throws(ParseError) {
+        init(_ bytes: ArraySlice<UInt8>) throws(ParseError) {
             let colon = bytes.firstIndex(of: UInt8(ascii: ":"))
             let tag = bytes[..<(colon ?? bytes.endIndex)]
             guard !tag.isEmpty else { throw .invalidFormat }

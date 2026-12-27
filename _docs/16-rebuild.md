@@ -92,8 +92,9 @@ Changing the list invalidates the previous atlas even if the grid size stays the
 The [physical pane settings](../yen-vt/Sources/YenVT/PhysicalViewGeometry.swift) take a snapshot of the parsed features and variations.
 The caller supplies the regular face and can supply matched bold, italic and bold italic faces.
 The layout validates supplied faces before changing the grid.
-Without a matching file, the renderer requests symbolic traits on the original face.
-Each style uses its own coordinates, independent of the regular face.
+A disabled style uses the regular face with its regular variations and ignores its own file.
+For an enabled style without a matching file, the renderer requests symbolic traits on the original face.
+Each enabled style uses its own coordinates, independent of the regular face.
 Changing the style inputs invalidates the atlas.
 A live feature override takes precedence over the snapshot.
 Replacing the view applies new style settings.
@@ -139,6 +140,9 @@ A presentation selector after a color change can widen a character without makin
 A wide character and its trailing cell use the leading column to determine selection.
 With no selection overrides, draw selected text in the terminal background color on the terminal foreground color.
 Ignore the cell's own colors and inverse flag for this default.
+Resolve each configured selection color separately.
+A cell-relative value uses the unselected cell after inverse video.
+Keep the selection colors with the captured frame during synchronized output.
 Text colors share the same mask.
 [CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.
 Spaces, the viewport cursor, wide cells and hidden text break a run.
@@ -171,22 +175,19 @@ Discard the page after a failed submission, since an encoded upload can still fa
 The pane tests need a Metal device to read back new and previously uploaded tiles.
 
 **The seam.**
-Default panes use the current engine through `yen_surface_new` in `SurfaceView_AppKit.swift`.
-The [Debug split](#check-vt-at-debug-startup) uses the same pane factory to mount a direct child without creating an engine surface.
-A build check or isolated probe cannot verify a working split.
-Require the signed verification copy to accept separate input in both panes before accepting this route.
-Its [Swift route](../yen-terminal/overlays/macos/Sources/YEN/DeveloperPaneRoute.swift) checks the owning controller and leaf before forwarding input or focus.
-It implements only the developer session contract.
-Keep engine-only operations unavailable on these leaves until their behavior has a direct implementation.
-Product code uses `YEN.Surface` through the view's `surfaceModel` for input, commands, process information and presentation changes.
-Only `YEN.EngineSurface` implements it and owns the native surface handle.
-Views use the Swift interface for search, text, selection, mouse input, focus and grid size.
-The adapter copies text and selection metadata before it releases each engine buffer.
-Native key encoding, inspector access and synchronous clipboard callbacks still depend on the current engine.
-The application creates panes through `YEN.PaneFactory` and receives typed split directions and tab destinations.
-Keep YENKit and Debug VT imports, native calls and C types under `Sources/YEN/`.
+One view, `YEN.SurfaceView`, serves both engines and keeps focus, keys, input methods, menus and accessibility.
+It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, through `surfaceModel`.
+`YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
+[`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [Debug build with the direct library](#check-vt-at-debug-startup).
+There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
+`YenVT` offers the app one type, [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift), whose view only draws.
+A pane reports to the app through `HostPaneDelegate`: events that need no answer, actions the app says it did or did not do, and questions that wait for a person.
+An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
+[`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
+The engine adapter copies text and selection metadata before it releases each engine buffer.
+Inspector access and synchronous clipboard callbacks still depend on the current engine.
+Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
-The direct backend will implement the same protocol, and `YEN.App.action` will separate reading an engine event from applying a typed one.
 The direct pane still relies on menu shortcuts until the host connects key lookup to action dispatch.
 Only a Debug build can load both libraries.
 Each release candidate links one.
@@ -441,7 +442,12 @@ A disabled flag leaves previous colors in place.
 An empty or invalid flag reports an invalid value with its source line and raw bytes.
 The engine can label the same legacy key as unknown.
 Send foreground, background, the fixed cursor color and palette overrides to the terminal.
+Build each palette from the library defaults and the current overrides, so a removed entry returns to its default.
+An active OSC 4 color stays in effect until OSC 104 reveals the latest default for the slot.
 Keep cell-relative cursor and selection colors for drawing.
+Resolve cursor fill and block text from the unselected cell at the actual cursor column, after inverse video.
+A program's OSC 12 color takes precedence until OSC 112 restores the current default.
+Keep cursor colors with the captured frame during synchronized output.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 An overlong line stops that file and retains its origin as a warning.
@@ -492,6 +498,26 @@ Pass the selected pane's name and optional saved helper only through host overri
 A new name alone must use the bundled helper.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
 Prepare the inner command once, before adding a login or session wrapper.
+Start local launch without login, prepare the child, then call [preparingLocalSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) once, even without persistence or a local account.
+It removes the session settings, attaches the session and applies login.
+Pass the resolved account and its hushlogin setting when available.
+With an account, `login -flp` keeps the selected directory.
+Shell text and injected Bash or Nushell arguments run as a login shell through Bash, or through `/bin/sh -c` without an account.
+A direct command stays literal, even when it names `/bin/sh` or the environment contains integration flags.
+To start zsh, fish or Elvish as a login shell, pass it as shell text and select its integration by name, because detection sees `/bin/sh`.
+Injection quotes each argument separately.
+The retained engine joins arguments and loses empty ones.
+The outer interpreter sees one quoted helper path and one quoted Bash command.
+Inside the session, Bash uses `exec -l` to start the requested program as a login shell.
+Without a usable session, the shell keeps its ordinary login behavior.
+Supply only session settings vetted by the host and the same bundle inventory used for the child.
+A valid name has 1 to 64 ASCII letters, digits or hyphens.
+Prefer the recorded executable to the current bundled one, and pass each argument literally.
+Unlike the retained existence check, a helper must resolve to an executable regular file.
+Use the plain command if neither helper is usable.
+Report a tty record path only for an absolute socket directory.
+The daemon creates that record.
+Neither a launch plan nor a record path proves the session attached.
 Select detection, a specific shell or no integration.
 Only inject a loader after the host verifies the selected component.
 Call `ShellResources.inventory(in:)` on the trusted bundle, or pass its resolved Resources directory.
@@ -513,12 +539,7 @@ Nushell also imports the module at startup, except in command and language serve
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
 
-Use [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift) with the resolved account and its hushlogin setting.
-For a prepared child, use `wrappingLocalLogin` on the existing launch specification to retain explicit settings.
-Pass trusted shell syntax as a shell command and literal arguments as a direct command.
-With an account, both use `login -flp` to keep the selected directory.
-Only the shell form uses Bash to supply a login shell.
-Without an account the shell form uses `/bin/sh -c` and the direct form uses the resolved executable path.
+Pass trusted shell syntax as a shell command and literal arguments as a direct command to [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift).
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane creates a controlling terminal with `forkpty`.
 The child waits for the master reader to register before starting the requested executable.
@@ -567,33 +588,16 @@ bun scripts/rebuild/133-vt-pane.ts "${VT_RELEASE:?set VT_RELEASE}" .security-aud
 
 The two static archives define the same sanitizer handlers.
 Keep VT in a separate dynamic library with an explicit export list.
-The [Debug library](../yen-vt/Debug/YenVTDebug.h) exports only `yen_vt_probe` and `yen_vt_make_pane_v2`.
-Both must be strong code symbols.
-The pane object implements `YENVTDebugPaneV2`, which adds host focus control to `YENVTDebugPaneV1`.
-A host that calls `manageFocus` before mounting must forward active pane changes through `updateFocus`.
-A managed view accepts key presses, marked text and text commits only while active and first responder.
-A repeat needs a matching press in the same focus interval.
-A release can follow its press across focus changes only once.
-Focus loss clears marked text and discards pending commits from the earlier input context.
-Closing a pane stops input before the view detaches.
-The unmanaged host keeps its existing responder behavior.
-The [test host](../yen-vt/Debug/Host.swift) binds both symbols and reads the YENKit version.
+The Debug library exports only the symbols of the `YenVT` module, so no library symbol can meet one of YENKit.
+The app imports the module that the same build emits.
+The [test host](../yen-vt/Debug/Host.swift) links both engines, reads the YENKit version and drives `HostPane` as the app does.
 At startup it checks carriage return, overwrite and readback on an 80 by 24 VT terminal without opening a PTY or starting a child.
 Use `link` for the startup check alone.
-Before either native suite, the host opens isolated test panes and checks paste, resize, reported focus transitions, final output and teardown.
-It keeps a reference to a closed view and checks that the view rejects focus and marked text.
-The factory takes an absolute executable path, literal arguments, an explicit environment, a working directory, the resource directory and the app version.
-The physical request adds the leaf size and four insets in points, a backing scale of 1 or 2, a font size and borrowed font bytes.
-The library copies the bytes and uses one fit for the initial PTY and view.
-A nil physical request selects the point defaults.
-If a valid request lacks room for a cell, the factory sets `needsLayout` to 1 and starts no child.
-Wait for new layout before retrying that request.
-Treat every other nil result as a launch failure.
-On success the factory transfers one retained reference to the caller on the main actor.
+Before either native suite, the host opens isolated test panes and checks input, resize, focus, titles, final output, a forced close and teardown.
+A pane starts at its first layout in a window, or after 1 second at the engine's own starting size, because a restored background tab gets no layout.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
 It uses the pinned 16-point face at both scales.
-The opt-in Debug app binds the probe and the same pane factory.
-An explicit close detaches the view immediately.
+Closing a pane detaches its drawing view immediately.
 After a natural exit, the pane can refit the final screen once both the exit status and output end arrive.
 That fit resizes only the terminal and follows the library’s usual reflow and clipping rules.
 It never reopens the PTY or starts another shell.
@@ -656,24 +660,20 @@ An ad hoc signature on that library does not suffice.
 bun scripts/rebuild/54-tracked-build.ts --config Debug --action build --work "${VT_WORK:?set VT_WORK}" --vt-release "${VT_RELEASE:?set VT_RELEASE}"
 ```
 
-The executable must contain YENKit and bind both strong VT symbols to the verified library.
-Keep the pinned JetBrains Mono font beside that library.
-The build verifies its digest and the app checks it again before opening a direct pane.
-At launch, the application delegate calls the probe and logs `YEN VT startup passed` with the linked version.
-Verify that message and an interactive engine pane in the same process before accepting startup.
-The probe opens no PTY.
-Normal windows, tabs and splits still use YENKit.
+The executable must contain YENKit and bind every `YenVT` symbol strongly to the verified library.
+Keep the pinned JetBrains Mono font beside that library; the build verifies its digest.
+Panes still use YENKit until the setting is on, and a pane keeps the engine it started with:
 
-For the [developer split](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift), turn off Keep Sessions Running.
-Focus a live local engine pane in a regular terminal window.
-Choose File > Split Right with Direct VT.
-The command is available only in the opt-in Debug build.
-The pane waits for an attached view and enough room for one complete cell before starting a local `/bin/zsh -f -i`.
-The shell uses a minimal environment and does not attach to a persistent session.
-The direct child owns the first responder while its pane is active.
-Verify its shell ID, first grid, rendered text and keyboard input separately from its engine neighbor.
-Check close, Undo and quit with a pending split and a running child.
-A canceled launch must stay canceled.
+```sh
+defaults write <bundle identifier of the build> YENDirectPanes -bool true
+```
+
+`DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
+Run it without launching the app or using the screen:
+
+```sh
+bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
+```
 
 Do not use this build for candidate evidence.
 The private Debug library contains upstream type names and ABI metadata.

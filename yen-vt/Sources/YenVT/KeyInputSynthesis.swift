@@ -16,7 +16,7 @@ extension KeyInput {
     @MainActor init(synthesizing key: GhosttyKey, action: Action, mods: UInt16, translationMods: UInt16,
                     translate: (UInt16, NSEvent.ModifierFlags) -> Character?) {
         self.init(key: key, action: action, mods: mods,
-                  consumedMods: translationMods & ~UInt16(GHOSTTY_MODS_CTRL | GHOSTTY_MODS_SUPER))
+                  consumedMods: KeyMap.consumed(translationMods))
         guard let code = Self.layoutCode(for: key) else { return }
 
         func translated(_ flags: NSEvent.ModifierFlags) -> String {
@@ -44,14 +44,12 @@ extension KeyInput {
              GHOSTTY_KEY_SPACE.rawValue, GHOSTTY_KEY_NUMPAD_0.rawValue...GHOSTTY_KEY_NUMPAD_ADD.rawValue,
              GHOSTTY_KEY_NUMPAD_DECIMAL.rawValue, GHOSTTY_KEY_NUMPAD_DIVIDE.rawValue,
              GHOSTTY_KEY_NUMPAD_EQUAL.rawValue, GHOSTTY_KEY_NUMPAD_MULTIPLY.rawValue,
-             GHOSTTY_KEY_NUMPAD_SUBTRACT.rawValue:
+             GHOSTTY_KEY_NUMPAD_SUBTRACT.rawValue, GHOSTTY_KEY_NUMPAD_COMMA.rawValue:
             return KeyMap.table.first { $0.value == key }?.key
         // Scripted input uses the inherited layout codes even without a physical event mapping.
         case GHOSTTY_KEY_AUDIO_VOLUME_UP.rawValue: return 0x48
         case GHOSTTY_KEY_AUDIO_VOLUME_DOWN.rawValue: return 0x49
         case GHOSTTY_KEY_AUDIO_VOLUME_MUTE.rawValue: return 0x4a
-        case GHOSTTY_KEY_NUMPAD_COMMA.rawValue:
-            return 0x5f
         default:
             return nil
         }
