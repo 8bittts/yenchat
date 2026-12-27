@@ -1,0 +1,166 @@
+import AppKit
+
+/// The app's side of a pane. The app holds the pane, so the pane holds its host weakly.
+@MainActor
+public protocol HostPaneDelegate: AnyObject {
+    func paneSent(_ event: HostEvent)
+    func panePerform(_ action: HostAction) -> Bool
+    func paneAsks(_ question: HostQuestion)
+}
+
+/// The only type of this module that the app drives. The app's view keeps focus, keys, input methods,
+/// menus and accessibility; `view` only draws.
+@MainActor
+public final class HostPane {
+    public let view: NSView = HostPaneView()
+    public weak var delegate: (any HostPaneDelegate)?
+
+    let launch: HostLaunch
+    var settings: HostSettings
+    var scheme: ColorScheme
+    private(set) var pane: Pane?
+    private(set) var content: PaneView?
+    private var session: PaneLifetime?
+    private let closed: @MainActor (Bool) -> Void
+    private var size: CGSize?
+    private var scale: Int
+    private var focused = true
+    private var ended = false
+    private var deadline: Task<Void, Never>?
+
+    /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
+    /// A pane that never started reports success.
+    public init(launch: HostLaunch, settings: HostSettings, scheme: ColorScheme, startDeadline: Duration = .seconds(1),
+                closed: @escaping @MainActor (Bool) -> Void) {
+        self.launch = launch
+        self.settings = settings
+        self.scheme = scheme
+        self.closed = closed
+        scale = launch.scale
+        (view as? HostPaneView)?.attached = { [weak self] in self?.startIfLaidOut() }
+        // A restored background tab gets no layout, but its shell must run.
+        deadline = Task { [weak self] in
+            try? await Task.sleep(for: startDeadline)
+            guard !Task.isCancelled else { return }
+            self?.start()
+        }
+    }
+
+    isolated deinit { close() }
+
+    // MARK: Lifetime
+
+    private func startIfLaidOut() {
+        if size != nil && view.window != nil { start() }
+    }
+
+    /// Start with the last size, or with the size the engine gives a surface before its first layout
+    /// (src/apprt/embedded.zig, Surface.init).
+    @discardableResult
+    func start() -> Pane? {
+        guard pane == nil, !ended else { return pane }
+        let points = size ?? CGSize(width: 800 / CGFloat(scale), height: 600 / CGFloat(scale))
+        do {
+            let resolved = settings.resolved(scheme)
+            guard let layout = try PhysicalPaneLayout(
+                data: resolved.face.data, points: launch.fontSize ?? resolved.face.points, scale: scale,
+                size: points, insets: resolved.padding, settings: resolved.face.settings) else { return nil }
+            try open(launch.configuration(resolved, scheme: scheme), layout: layout)
+        } catch {
+            end()
+            delegate?.paneSent(.launchFailed(String(describing: error)))
+        }
+        return pane
+    }
+
+    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout) throws {
+        let started = ContinuousClock.now
+        let observe: @Sendable (PaneEvent) -> Void = { [weak self] event in
+            MainActor.assumeIsolated { self?.received(event, started: started) }
+        }
+        let closed = closed
+        let finish: @Sendable (ProcessExit?) -> Void = { exit in
+            MainActor.assumeIsolated { closed(exit != nil) }
+        }
+        let grid = layout.geometry.grid
+        var configuration = configuration
+        configuration.cols = grid.cols
+        configuration.rows = grid.rows
+        configuration.initialCellPixels = (grid.cellWidth, grid.cellHeight)
+        let (session, pane) = try PaneLifetime.open(configuration, everyEvent: true, observe: observe, finish: finish)
+        deadline?.cancel()
+        self.session = session
+        self.pane = pane
+        let content = PaneView(pane: pane, initial: layout)
+        // The app's view owns input, so the drawing view must never take focus.
+        content.invalidateInput()
+        content.onError = { [weak self] error in self?.delegate?.paneSent(.failed(String(describing: error))) }
+        self.content = content
+        view.frame.size = layout.size
+        view.addSubview(content)
+        if focused { attempt { _ = try pane.focus(true) } }
+        delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
+    }
+
+    private func end() {
+        ended = true
+        deadline?.cancel()
+        closed(true)
+    }
+
+    /// Hang up. The drawing view goes at once; `closed` reports when the child is gone.
+    public func close() {
+        guard !ended else { return }
+        guard let session else { return end() }
+        ended = true
+        content?.removeFromSuperview()
+        content = nil
+        session.requestClose()
+    }
+
+    func attempt(_ body: () throws -> Void) {
+        do { try body() } catch { delegate?.paneSent(.failed(String(describing: error))) }
+    }
+
+    // MARK: Process
+
+    public var processExited: Bool { pane?.exitStatus != nil }
+
+    public var foregroundPID: pid_t? {
+        guard let group = pane?.foregroundProcessGroup, group > 0 else { return nil }
+        return group
+    }
+
+    // MARK: Geometry and appearance
+
+    /// Points of the area the app gives the pane, and its backing scale.
+    public func resize(to size: CGSize, scale: Int) -> (columns: UInt16, rows: UInt16)? {
+        self.size = size
+        self.scale = scale
+        view.setFrameSize(size)
+        startIfLaidOut()
+        content?.setFrameSize(size)
+        return pane.map { ($0.geometry.cols, $0.geometry.rows) }
+    }
+
+    public func setFocused(_ focused: Bool) {
+        self.focused = focused
+        guard let pane, pane.isFocused != focused else { return }
+        attempt { _ = try pane.focus(focused) }
+    }
+
+    public func setVisible(_ visible: Bool) { view.isHidden = !visible }
+}
+
+/// Holds the drawing view at the top left and lets every event fall through to the app's view.
+private final class HostPaneView: NSView {
+    var attached: (() -> Void)?
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        attached?()
+    }
+}
