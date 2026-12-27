@@ -11,10 +11,7 @@ private let esc = "\u{1b}"
 @MainActor
 struct HostActionTests {
     private func quiet(_ output: String = "", _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: settings)
-        let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
-        return (host, pane)
+        try HostFixture.quiet(output, settings: settings)
     }
 
     private func rows(_ count: Int) -> String { (0..<count).map { "row \($0)" }.joined(separator: "\r\n") }
