@@ -262,6 +262,12 @@ extension HostPane {
     private func changesState(_ action: Action, _ pane: Pane) throws -> Bool? {
         switch action.name {
         case "reset": pane.reset()
+        case "crash":
+            switch action.text {
+            case "io": pane.core.queue.async { fatalError("crash request, crashing intentionally") }
+            case "render": return pane.display.crash()
+            default: fatalError("crash binding action, crashing intentionally")
+            }
         case "clear_screen": return try pane.clearScreen()
         case "toggle_readonly":
             pane.readOnly.toggle()
