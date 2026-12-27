@@ -158,6 +158,14 @@ struct ReferenceInputTests {
     }
 
     // MARK: modifiers, key equivalents, focus
+    @Test func controlSlashIsAKeyEquivalentThatSendsUnderscore() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close(grace: 0) }
+        let view = managed(pane)
+        #expect(view.performKeyEquivalent(with: try key(0x2C, .control, "/")))
+        try check(pane, "\u{1f}")
+    }
+
     @Test func losingFocusReleasesTheHeldKey() throws {
         let pane = try readyHexPane("\\e[>3u")
         defer { pane.close(grace: 0) }
