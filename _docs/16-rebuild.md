@@ -488,14 +488,15 @@ Only the physical Num Lock key selects that key code.
 Compare each encoded sequence and the complete PTY transcript, including keys silent in one protocol.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
-[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) takes a resolved local executable with literal arguments, or a shell command line through `hosted`.
+[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) takes a resolved local executable with literal arguments, or a configured command through `hosted`.
+A `direct:` command keeps its words literal and runs without a shell, until shell setup adds arguments to it.
 `hosted` works in the engine's order: bundle paths, shell setup, the app's overrides, the [session](../yen-vt/Sources/YenVT/SessionPreparation.swift), then login.
 It keeps the words it does not change as they were typed, because the engine joins them again without their quotes.
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
 Before child overrides, the host must match the embedded engine's launch cleanup.
 With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
 Drop the app's `LANGUAGE` setting only for a desktop launch.
-Use the same account home for Bash history and the child.
+Use the same account home for Bash history and the child, unlike the engine, which reads the app's `HOME`.
 Drop an inherited `YEN_MAC_LAUNCH_SOURCE` before applying explicit child overrides so nested launches can determine their own origin.
 Discard the inherited session name and helper together, because they name the session of the pane that started the app.
 Pass the selected pane's name and optional saved helper only through host overrides.
