@@ -37,15 +37,25 @@ public struct HostLaunch: Sendable {
         let shell = command ?? (terminal ? inherited["SHELL"] : nil) ?? account.map { String(cString: $0.pw_shell) }
         let folder = workingDirectory.flatMap(Self.usableFolder)
             ?? (terminal ? FileManager.default.currentDirectoryPath : home)
-        let spec = try LaunchSpec.local(
-            command: .shell(shell), loginName: account.map { String(cString: $0.pw_name) },
-            hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
-            environment: childEnvironment.merging(overrides) { $1 }, workingDirectory: folder)
-        let pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
+        let bundle = resources.flatMap(Self.realPath).flatMap { try? ShellResources.inventory(in: $0) }
+        let spec = LaunchSpec(executable: "", arguments: [], environment: childEnvironment, workingDirectory: folder)
+        var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
                                      identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
                                      colorScheme: scheme, theme: settings.theme, cursorBlink: settings.cursorBlink)
-        return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
-                                            terminalProgramVersion: version)
+            .withTerminalEnvironment(resourcesDirectory: bundle?.directory, terminalProgramVersion: version)
+        (pane.launch, pane.sessionRecord) = try LaunchSpec.hosted(
+            line: shell, resources: bundle,
+            account: account.map { (String(cString: $0.pw_name), String(cString: $0.pw_dir)) },
+            hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
+            environment: pane.launch.environment, overrides: overrides, workingDirectory: folder)
+        return pane
+    }
+
+    /// The bundle check refuses links, and the engine also reads its bundle at the real path.
+    private static func realPath(_ path: String) -> String? {
+        guard let real = realpath(path, nil) else { return nil }
+        defer { free(real) }
+        return String(cString: real)
     }
 
     /// The engine's desktop test (src/os/desktop.zig launchedFromDesktop).

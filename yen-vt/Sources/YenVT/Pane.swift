@@ -38,6 +38,8 @@ public struct PaneConfiguration: Sendable {
     public var graphemeClustering: Bool
     /// The reference's `cursor-style-blink`; nil is unset, which blinks.
     public var cursorBlink: Bool?
+    /// The file that names the terminal of a pane's session; nil without a session.
+    var sessionRecord: String?
     public var label: String
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
