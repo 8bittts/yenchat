@@ -148,4 +148,25 @@ struct ReferenceInputTests {
         view.routeKey(try key(0x30, [], "\t")) { view.insertText("か", replacementRange: anywhere) }
         try check(pane, "か")
     }
+
+    // MARK: typing changes the view
+    @Test func typingClearsTheSelection() throws {
+        let (pane, view) = try quiet("alpha bravo")
+        defer { pane.close(grace: 0) }
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 0, row: 0))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 5, row: 0))
+        view.mouseUp(with: try pointer(view, .leftMouseUp, column: 5, row: 0))
+        try #require(try pane.selectionText() != nil)
+        view.keyDown(with: try key(0x07, [], "x"))
+        try checkSelection(pane, nil)
+    }
+
+    @Test func typingScrollsToTheBottom() throws {
+        let (pane, view) = try quiet((0..<40).map { "row \($0)" }.joined(separator: "\r\n"))
+        defer { pane.close(grace: 0) }
+        try pane.scrollToTop()
+        try #require(try pane.capture().text[0] == "row 0")
+        view.keyDown(with: try key(0x07, [], "x"))
+        #expect(try pane.capture().text.last == "row 39")
+    }
 }
