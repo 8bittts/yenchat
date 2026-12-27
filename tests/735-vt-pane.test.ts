@@ -367,8 +367,15 @@ describe("a command that the runner watches", () => {
 		folder = mkdtempSync(join(tmpdir(), "yen-735-watched-"));
 	});
 	afterEach(() => rmSync(folder, { recursive: true, force: true }));
-	const alive = () =>
-		spawnSync("/usr/bin/pgrep", ["-f", folder], { encoding: "utf8" }).stdout;
+	// A killed process stays in the list until launchd collects it.
+	const gone = async () => {
+		const end = Date.now() + 5000;
+		while (spawnSync("/usr/bin/pgrep", ["-f", folder]).status !== 1) {
+			if (Date.now() > end) return false;
+			await Bun.sleep(50);
+		}
+		return true;
+	};
 
 	test("is stopped and named when the sanitizer deadlocks in a fork", async () => {
 		const program = join(folder, "deadlock");
@@ -390,7 +397,7 @@ describe("a command that the runner watches", () => {
 			limit: 60000,
 		});
 		expect(end).toBe("deadlock");
-		expect(alive()).toBe("");
+		expect(await gone()).toBe(true);
 	}, 60000);
 
 	test("fails at its limit, and leaves no process, when it only waits", async () => {
@@ -398,7 +405,7 @@ describe("a command that the runner watches", () => {
 		const cmd = ["/bin/sh", "-c", `echo started; /usr/bin/tail -f ${log}; :`];
 		await expect(watched(cmd, log, limits)).rejects.toThrow(log);
 		expect(readFileSync(log, "utf8")).toStartWith("started\n");
-		expect(alive()).toBe("");
+		expect(await gone()).toBe(true);
 	}, 30000);
 
 	test("goes on when it is slow but not at its limit", async () => {
