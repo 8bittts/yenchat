@@ -134,6 +134,18 @@ extension YEN.DirectSurface: HostPaneDelegate {
         }
     }
 
+    func paneReads(mimes: [String], list: Bool) -> (contents: [YenVT.ClipboardContent], available: [String]) {
+        Self.read(.general, mimes: mimes, list: list)
+    }
+
+    static func read(_ board: NSPasteboard, mimes: [String],
+                     list: Bool) -> (contents: [YenVT.ClipboardContent], available: [String]) {
+        let contents = mimes.compactMap { mime in
+            board.yenData(forMime: mime).map { YenVT.ClipboardContent(mime: mime, data: Array($0)) }
+        }
+        return (contents, list ? board.yenAvailableMimes() : [])
+    }
+
     // MARK: Actions
 
     func panePerform(_ action: HostAction) -> Bool {
