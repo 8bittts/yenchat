@@ -105,6 +105,14 @@ struct ReferenceInputTests {
         try check(pane, "\(esc)[27;3;102~")
     }
 
+    // MARK: consumed modifiers
+    @Test func optionTextIsPlainTextInTheKittyProtocol() throws {
+        let pane = try readyHexPane("\\e[>1u")
+        defer { pane.close(grace: 0) }
+        PaneView(pane: pane).keyDown(with: try key(0x00, .option, "å", ignoring: "a"))
+        try check(pane, "å")
+    }
+
     // MARK: input methods
     @Test func arrowThatCommitsTextStillMovesTheCursor() throws {
         let pane = try readyHexPane("")
