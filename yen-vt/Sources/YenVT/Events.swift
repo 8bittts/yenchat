@@ -27,11 +27,9 @@ public enum PaneEvent: Sendable, Equatable {
     case workingDirectory(String)
     case notification(title: String, body: String)
     case progress(state: Int32, percent: Int32)
-    /// The exit code is nil when the shell reports none; only the end of a command has one.
-    case semanticPrompt(kind: Int32, exitCode: Int32?)
+    case semanticPrompt(kind: Int32)
     case reset
-    /// Cells; 0 keeps the present size.
-    case resizeWindowRequest(columns: UInt16, rows: UInt16)
+    case resizeWindowRequest
     case unknownSequence(tag: Int32, bytes: [UInt8], truncated: Bool)
     case renderHold(Bool)
     case renderHoldTimedOut

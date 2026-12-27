@@ -41,10 +41,6 @@ final class EffectContext: @unchecked Sendable {
     weak var renderer: RenderPipeline?
     let xtversionReply: ReplyBytes
     let enquiryReply: ReplyBytes
-    /// The folder is the title until a program sets one, as in the reference
-    /// (src/termio/stream_handler.zig windowTitle and reportPwd).
-    var folder = ""
-    var hasTitle = false
     private(set) var effectsSeen: [String: Int] = [:]
 
     init(sink: EventSink, writePTY: @escaping @Sendable ([UInt8]) -> Void, clipboard: PaneClipboard,
@@ -83,36 +79,20 @@ private let onBell: GhosttyTerminalBellFn = { _, ud in
     c.sink.send(.bell)
 }
 
-/// The reference ignores a title of 256 bytes or more; an empty one goes back to the folder.
-private func sendTitle(_ title: String, _ c: EffectContext) {
-    guard title.utf8.count < 256 else { return }
-    c.hasTitle = !title.isEmpty
-    let fallback = c.folder.utf8.count < 256 ? c.folder : ""
-    c.sink.send(.title(title.isEmpty ? fallback : title))
-}
-
 private let onTitleChanged: GhosttyTerminalTitleChangedFn = { t, ud in
     let c = context(ud)
     c.saw("title_changed")
     var s = GhosttyString()
     let title = ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_TITLE, &s) == GHOSTTY_SUCCESS ? copyString(s) : ""
-    sendTitle(title, c)
+    c.sink.send(.title(title))
 }
 
 private let onPwdChanged: GhosttyTerminalPwdChangedFn = { t, ud in
     let c = context(ud)
     c.saw("pwd_changed")
     var s = GhosttyString()
-    let address = ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_PWD, &s) == GHOSTTY_SUCCESS ? copyString(s) : ""
-    if address.isEmpty {
-        c.folder = ""
-        if !c.hasTitle { c.sink.send(.title("")) }
-        return c.sink.send(.workingDirectory(""))
-    }
-    guard let folder = reportedFolder(address) else { return }
-    c.folder = folder
-    c.sink.send(.workingDirectory(folder))
-    if !c.hasTitle, folder.utf8.count < 256 { c.sink.send(.title(folder)) }
+    let pwd = ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_PWD, &s) == GHOSTTY_SUCCESS ? copyString(s) : ""
+    c.sink.send(.workingDirectory(pwd))
 }
 
 private let onEnquiry: GhosttyTerminalEnquiryFn = { _, ud in
@@ -265,25 +245,20 @@ private let onRenderHold: GhosttyTerminalRenderHoldFn = { t, ud, held in
 private let onSemanticPrompt: GhosttyTerminalSemanticPromptFn = { _, ud, e in
     let c = context(ud)
     c.saw("semantic_prompt")
-    guard let e else { return }
-    c.sink.send(.semanticPrompt(kind: Int32(e.pointee.kind.rawValue),
-                                exitCode: e.pointee.has_exit_code ? e.pointee.exit_code : nil))
+    c.sink.send(.semanticPrompt(kind: Int32(e?.pointee.kind.rawValue ?? 0)))
 }
 
 private let onReset: GhosttyTerminalResetFn = { _, ud in
     let c = context(ud)
     c.saw("reset")
-    c.folder = ""
     c.sink.send(.reset)
 }
 
 /// A pane does not own its window, so the request goes to the host.
-private let onResizeWindow: GhosttyTerminalResizeWindowFn = { _, ud, request in
+private let onResizeWindow: GhosttyTerminalResizeWindowFn = { _, ud, _ in
     let c = context(ud)
     c.saw("resize_window")
-    guard let request, request.pointee.tag == GHOSTTY_TERMINAL_RESIZE_WINDOW_GRID else { return }
-    let grid = request.pointee.value.grid
-    c.sink.send(.resizeWindowRequest(columns: grid.columns, rows: grid.rows))
+    c.sink.send(.resizeWindowRequest)
 }
 
 // MARK: Registration
