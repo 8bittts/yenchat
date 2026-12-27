@@ -44,7 +44,11 @@ struct ConfigurationBindings: Sendable {
     }
 
     func table(named name: String) -> BindingTable? {
-        tables[Array(name.utf8)]
+        table(named: Array(name.utf8))
+    }
+
+    func table(named name: [UInt8]) -> BindingTable? {
+        tables[name]
     }
 
     /// Apply surface remaps to raw input for one table. Activation and fallback belong to the caller.
@@ -55,7 +59,7 @@ struct ConfigurationBindings: Sendable {
     }
 
     func binding(for event: KeyInput, in name: [UInt8]) -> BindingTable.Entry? {
-        guard let table = tables[name] else { return nil }
+        guard let table = table(named: name) else { return nil }
         return binding(for: event, in: table.entries)
     }
 

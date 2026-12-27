@@ -160,7 +160,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
   Compare shipped colors, font features and all four variation lists after a reload.
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
-  Verify active sequences, displayed shortcuts, action availability, release consumption and dispatch in a live pane.
+  Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
+  Verify displayed shortcuts, action availability, release consumption and dispatch.
   Give each of the 214 keys and 89 actions one answer: works, or does not exist on macOS.
   The operator approved no opt-out here, so each one that works in Ghostty on a Mac also works in YEN.
   Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.

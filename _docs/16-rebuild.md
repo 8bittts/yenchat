@@ -202,6 +202,17 @@ The engine reserves `cursor_key` for internal use.
 A new binding replaces the prior flags, spelling and action chain for its sequence.
 Unbinding a missing child preserves its immediate parent’s actions and ends chaining.
 Materialize the table once after loading the file, so that consecutive actions share a single sequence lookup.
+Each pane owns its [active tables and sequence](../yen-vt/Sources/YenVT/BindingSequence.swift).
+Previewing a key leaves both unchanged.
+Outside a sequence, search up to eight named tables from newest to oldest, then the root.
+A hit in the top one-shot table removes it, even for a leader or a catch-all.
+A hit lower in the stack leaves the top table in place.
+A pending prefix restricts the next lookup to its continuations.
+On a miss, preserve the prefix for releases and modifier keys.
+Otherwise drop the prefix and key if the first plain catch-all outside the sequence includes ignore.
+For other misses, flush the prefix and let the key continue through normal input handling.
+An explicit table change preserves a prefix.
+Replacing the configuration clears the stack and prefix.
 Parsing a valid action does not establish whether it is available in a particular pane.
 
 The [generator](../scripts/rebuild/lib/vt-binding-fold.ts) reads the pinned engine's Unicode case folding data and the project's notice.
