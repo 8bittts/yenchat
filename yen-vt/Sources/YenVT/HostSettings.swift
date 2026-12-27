@@ -44,14 +44,16 @@ public struct HostSettings: Sendable {
     }
 
     /// The engine's defaults with one regular face.
-    public init(font: Data, points: CGFloat = 13) {
-        let resolved = Resolved(face: Face(data: font, points: points))
+    public init(font: Data, points: CGFloat = 13, fallbacks: FallbackFonts) {
+        var face = Face(data: font, points: points)
+        face.settings.styles.fallbacks = fallbacks
+        let resolved = Resolved(face: face)
         self.init(light: resolved, dark: resolved)
     }
 
     /// Read the files once and resolve them for both appearances.
     /// Font names are not resolved yet, so every pane uses `font`.
-    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, font: Data,
+    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, font: Data, fallbacks: FallbackFonts?,
                      host: ConfigurationValues.Host) -> HostSettings {
         let files = roots.read()
         func resolved(_ appearance: ConfigurationTheme.Appearance) -> Resolved {
@@ -62,14 +64,14 @@ public struct HostSettings: Sendable {
             }
             let differ = theme.reference.map { name($0.light) != name($0.dark) } ?? false
             return Resolved(theme.file, values: ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host).values,
-                            font: font)
+                            font: font, fallbacks: fallbacks ?? .none)
         }
         return HostSettings(light: resolved(.light), dark: resolved(.dark))
     }
 
     /// The configuration of this process. `resources` is the bundle's `Resources` folder.
     @MainActor
-    public static func load(font: Data, resources: String?, bundleIdentifier: String?,
+    public static func load(font: Data, fallbacks: FallbackFonts?, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
         let account = FileManager.default.homeDirectoryForCurrentUser.path
@@ -82,7 +84,8 @@ public struct HostSettings: Sendable {
         // src/config/theme.zig Location.dir
         let themes = ConfigurationTheme.Paths(user: (xdg.isEmpty ? home + "/.config" : xdg) + "/yen/themes",
                                               bundled: resources.map { $0 + "/yen/themes" }, home: home)
-        return load(roots, themes: themes, font: font, host: .current(environment: environment, channel: channel))
+        return load(roots, themes: themes, font: font, fallbacks: fallbacks,
+                    host: .current(environment: environment, channel: channel))
     }
 
     /// The settings that the app itself reads.
@@ -95,10 +98,11 @@ public struct HostSettings: Sendable {
 }
 
 private extension HostSettings.Resolved {
-    init(_ file: ConfigurationFile, values: ConfigurationValues, font: Data) {
+    init(_ file: ConfigurationFile, values: ConfigurationValues, font: Data, fallbacks: FallbackFonts) {
         // src/Surface.zig updateConfig limits the size.
         self.init(face: .init(data: font, points: CGFloat(min(255, max(1, values.fontSize))),
                               settings: PhysicalPaneSettings(configuration: file)))
+        face.settings.styles.fallbacks = fallbacks
         var theme = file.colors.paneTheme
         if values.paletteGenerate { theme.generation = values.paletteHarmonious ? .harmonious : .darkToLight }
         self.theme = theme

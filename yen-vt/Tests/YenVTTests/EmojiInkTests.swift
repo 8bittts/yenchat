@@ -67,7 +67,7 @@ struct EmojiInkTests {
                 let ct = CTLineCreateWithAttributedString(NSAttributedString(string: cell.text, attributes: attrs))
                 let runs = CTLineGetGlyphRuns(ct) as! [CTRun]
                 #expect(cell.text.utf8.elementsEqual(example.utf8))
-                #expect(page.substitutions(line, cursor: nil) == [0: 1742, 1: 881])
+                #expect(try page.ligatures(line, cursor: nil) == [0: 1742, 1: 881])
                 let isText = index == 2
                 #expect(line.cells[isText ? 3 : 4].text == "X")
                 let color = quads.filter { $0.color.w == 1 && Int($0.rect.y + $0.rect.w / 2) / f.h == row }

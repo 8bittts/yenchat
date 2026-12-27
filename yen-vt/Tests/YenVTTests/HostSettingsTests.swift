@@ -27,7 +27,7 @@ struct SettingsFixture {
             home: Array(root.path.utf8), accountShell: Array("/bin/zsh".utf8), accountHome: Array(root.path.utf8),
             shell: nil, startedFromCommandLine: false, clickInterval: 500, channel: .stable)
         return HostSettings.load(roots, themes: .init(user: root.path + "/themes", bundled: nil, home: root.path),
-                                 font: try HostFixture.settings().dark.face.data, host: host)
+                                 font: try HostFixture.settings().dark.face.data, fallbacks: nil, host: host)
     }
 }
 

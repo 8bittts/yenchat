@@ -25,7 +25,6 @@ struct ClusterCoverageTests {
             let frame = try pipe.capture()
             let page = try f.page()
             let quads = try page.layout(frame, previous: nil).batches()
-            let replacement = try page.tile("\u{fffd}", flags: 0)
             for (i, pair) in cases.enumerated() {
                 let (text, n) = pair
                 let row = frame.lines[i + 1].cells
@@ -34,6 +33,7 @@ struct ClusterCoverageTests {
                 #expect(row[0].wide == (n == 2 ? 1 : 0))
                 if n == 2 { #expect(row[1].wide == 2) }
                 let projected = row[0].text
+                let replacement = try page.replacement(symbol: text.unicodeScalars.first != "1")
                 let expected = text == "🙂\u{fe0e}" ? "🙂" : text
                 #expect(projected.utf8.elementsEqual(expected.utf8))
                 let t = try page.tile(projected, flags: 0, wide: n == 2)

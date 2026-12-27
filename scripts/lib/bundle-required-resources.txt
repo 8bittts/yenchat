@@ -52,6 +52,10 @@ cli-resources   file Contents/Resources/yen/version.json
 cli-resources   dir  Contents/Resources/commands 5
 cli-resources   dir  Contents/Resources/lib 6
 
+fonts           file Contents/Resources/fonts/JetBrainsMono-Italic[wght].ttf
+fonts           file Contents/Resources/fonts/JetBrainsMono[wght].ttf
+fonts           file Contents/Resources/fonts/SymbolsNerdFont-Regular.ttf
+
 locales         dir  Contents/Resources/locale 34
 
 bundled-tools   file Contents/Resources/bin/yazi
