@@ -358,6 +358,10 @@ public final class PaneView: NSView {
         projection = next
     }
 
+    func failed(_ error: Error) {
+        onError?(error)
+    }
+
     func completed(_ frame: FrameModel, projection drawn: PhysicalViewGeometry?, success: Bool) {
         if deferredScale != nil && !frame.held { reconcileSurface() }
         guard success else { return }

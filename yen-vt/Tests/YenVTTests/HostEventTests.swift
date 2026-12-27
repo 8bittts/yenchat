@@ -141,4 +141,49 @@ struct HostEventTests {
         #expect(await off.until { off.closed == [true] })
         #expect(!off.recorder.events.contains(.notification(title: "", body: "d")))
     }
+
+    /// src/termio/stream_handler.zig colorOperation: each set color, and the default again after a reset.
+    @Test func aProgramsColorsReachTheHost() async throws {
+        let theme = PaneTheme(foreground: .init(red: 1, green: 1, blue: 1), background: .init(red: 2, green: 2, blue: 2),
+                              cursor: nil, palette: [:])
+        let host = try HostFixture("exec sleep 60", settings: HostFixture.settings { $0.theme = theme })
+        let pane = try #require(host.pane.start())
+        defer { host.pane.close() }
+        func write(_ text: String) throws {
+            pane.writeOutput(text)
+            _ = try pane.capture()
+        }
+        try write("text")
+        try write("\u{1B}]11;#102030\u{7}")
+        try write("more")
+        try write("\u{1B}]10;#405060\u{7}\u{1B}]12;#708090\u{7}")
+        try write("\u{1B}]111\u{7}\u{1B}]110\u{7}\u{1B}]112\u{7}")
+        let wanted: [HostEvent] = [
+            .colorChanged(.background, .init(red: 0x10, green: 0x20, blue: 0x30)),
+            .colorChanged(.foreground, .init(red: 0x40, green: 0x50, blue: 0x60)),
+            .colorChanged(.cursor, .init(red: 0x70, green: 0x80, blue: 0x90)),
+            .colorChanged(.foreground, theme.foreground), .colorChanged(.background, theme.background),
+        ]
+        func colors() -> [HostEvent] {
+            host.recorder.events.filter { if case .colorChanged = $0 { true } else { false } }
+        }
+        #expect(await host.until { colors().count >= wanted.count })
+        #expect(colors() == wanted)
+    }
+
+    /// src/renderer/generic.zig frameCompleted: only a change of the GPU's result is news.
+    @Test func aFailedDrawReportsTheRendererUntilTheNextFrame() async throws {
+        let host = try HostFixture("exec sleep 60")
+        let pane = try #require(host.pane.start())
+        defer { host.pane.close() }
+        let content = try #require(host.pane.content), frame = try pane.capture()
+        content.completed(frame, projection: nil, success: true)
+        content.failed(NoPaneDrawable())
+        content.failed(DrawFailure(reason: nil))
+        content.failed(DrawFailure(reason: nil))
+        content.completed(frame, projection: nil, success: true)
+        content.completed(frame, projection: nil, success: true)
+        let health = host.recorder.events.compactMap { if case .rendererHealthy(let on) = $0 { on } else { nil } }
+        #expect(health == [false, true])
+    }
 }
