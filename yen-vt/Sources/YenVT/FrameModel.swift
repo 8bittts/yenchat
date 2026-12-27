@@ -96,8 +96,8 @@ public struct CellModel: Sendable, Equatable {
         }
         let colors = switch mark {
         case .selection: frame.selectionColors
-        case .match: frame.searchColors.match
-        case .selectedMatch: frame.searchColors.selected
+        case .match: frame.paint.search.match
+        case .selectedMatch: frame.paint.search.selected
         }
         return (
             colors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
@@ -198,7 +198,7 @@ public struct FrameModel: Sendable {
     public let background: RGB
     public let foreground: RGB
     public let cursorColor: RGB?
-    var searchColors = SearchColors()
+    var paint = PaintSettings()
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
     public var lines: [RowModel]
@@ -229,7 +229,7 @@ extension FrameModel {
     /// Whether the colors of the row's selection and matches are those of another frame.
     func marks(_ line: RowModel, like other: FrameModel) -> Bool {
         (line.selection == nil || selectionColors == other.selectionColors)
-            && (line.highlights.isEmpty || searchColors == other.searchColors)
+            && (line.highlights.isEmpty || paint.search == other.paint.search)
     }
 
     var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
