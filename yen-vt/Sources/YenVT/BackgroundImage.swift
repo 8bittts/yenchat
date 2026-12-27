@@ -6,11 +6,8 @@ import Metal
 /// The picture of `background-image`. Every pane that shows it uses the same texture.
 /// Nothing writes the texture after `load`, so the threads can share it.
 final class BackgroundImage: @unchecked Sendable, Equatable {
-    enum Position: Int, CaseIterable, Sendable {
-        case topLeft, topCenter, topRight, centerLeft, center, centerRight, bottomLeft, bottomCenter, bottomRight
-    }
-
-    enum Fit: Sendable, CaseIterable { case contain, cover, stretch, none }
+    typealias Position = ConfigurationValues.BackgroundImagePosition
+    typealias Fit = ConfigurationValues.BackgroundImageFit
 
     struct Placement: Sendable, Equatable {
         let image: BackgroundImage
@@ -97,7 +94,17 @@ extension BackgroundImage.Placement {
         case .stretch: screen
         case .none: size
         }
-        let place = SIMD2(Float(position.rawValue % 3), Float(position.rawValue / 3)) / 2
+        let place: SIMD2<Float> = switch position {
+        case .topLeft: [0, 0]
+        case .topCenter: [0.5, 0]
+        case .topRight: [1, 0]
+        case .centerLeft: [0, 0.5]
+        case .center, .centerCenter: [0.5, 0.5]
+        case .centerRight: [1, 0.5]
+        case .bottomLeft: [0, 1]
+        case .bottomCenter: [0.5, 1]
+        case .bottomRight: [1, 1]
+        }
         return Uniforms(offset: (screen - shown) * place, scale: size / shown, opacity: opacity, repeats: repeats ? 1 : 0)
     }
 }

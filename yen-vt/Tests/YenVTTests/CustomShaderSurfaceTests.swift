@@ -94,13 +94,13 @@ struct CustomShaderSurfaceTests {
 
             let inverse = try await shader("c = vec4(1.0 - texture(iChannel0, p / iResolution.xy).rgb, 1.0);")
             var count = screen.count
-            view.setShaders(inverse, animation: .never)
+            view.setShaders(inverse, animation: .false)
             try await settle(view, screen, after: count)
             let changed = screen.pixels()
             #expect(changed.count == plain.count && plain.indices.allSatisfy { $0 % 4 == 3 || changed[$0] == 255 - plain[$0] })
 
             count = screen.count
-            view.setShaders([], animation: .focused)
+            view.setShaders([], animation: .true)
             try await settle(view, screen, after: count)
             #expect(screen.pixels() == plain)
         }
@@ -153,7 +153,7 @@ struct CustomShaderSurfaceTests {
         try await write("\u{1b}[?25l", to: pane, view, screen)
         let shaders = try await shader("c = vec4(fract(iTime));")
 
-        view.setShaders(shaders, animation: .focused)
+        view.setShaders(shaders, animation: .true)
         let start = screen.count
         try await ticks(view, screen, until: start + 20)
         #expect(screen.count >= start + 20)
@@ -171,7 +171,7 @@ struct CustomShaderSurfaceTests {
         #expect(screen.count >= always + 20)
 
         try pane.focus(true)
-        view.setShaders(shaders, animation: .never)
+        view.setShaders(shaders, animation: .false)
         try await settle(view, screen, after: screen.count)
         let last = screen.count
         try await write("x", to: pane, view, screen)
@@ -181,7 +181,7 @@ struct CustomShaderSurfaceTests {
     @Test func aResizeGivesTheShaderTheNewSize() async throws {
         let (pane, view, screen) = try open(scale: 1)
         defer { pane.close(grace: 0) }
-        view.setShaders(try await shader("c = vec4(iResolution.xy / 255.0, 0.0, 1.0);"), animation: .never)
+        view.setShaders(try await shader("c = vec4(iResolution.xy / 255.0, 0.0, 1.0);"), animation: .false)
         try await settle(view, screen, after: 0)
         #expect(screen.pixels(CGRect(x: 0, y: 0, width: 1, height: 1)) == [104, 69, 0, 255])
         // The grid stays 10 by 3 cells here, so only the padding grows.

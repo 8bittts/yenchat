@@ -740,6 +740,8 @@ The library shows one C function, because YENKit holds its own copy of both comp
 The first shader reads the finished terminal with its padding, and each later shader reads the one before it.
 No texture holds the previous frame, because Ghostty has none.
 The passes and their textures exist only while the pane has a shader.
+With linear blending a shader reads and writes linear light, as in Ghostty.
+[The expected pixels](../yen-vt/Tests/Effects/custom-shader.png) come from Ghostty's own translator and uniform code; run [the generator](../yen-vt/Tests/Effects/engine-shaders.sh) again when one of them changes.
 
 The behavior differs from Ghostty in these cases:
 
@@ -747,6 +749,10 @@ The behavior differs from Ghostty in these cases:
 - A compiler message counts lines from the start of the user's file, without Ghostty's prefix.
 - An animation pauses while a program holds synchronized output.
 - `iCurrentCursor` of a bar cursor in the first column starts at x 0, not left of the grid.
+
+A reload reads a shader or a picture again only when its name changed, as in Ghostty.
+The app's log gets the error of a bad file; the pane then keeps its old picture and runs no shader.
+Unlike Ghostty, the pane does not wait for these files, so its first frames can come without them.
 
 #### Background image
 

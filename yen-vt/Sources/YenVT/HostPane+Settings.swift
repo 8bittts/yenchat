@@ -52,6 +52,7 @@ extension HostPane {
             attempt { try pane.apply(resolved, scheme: scheme) }
         }
         applyInput(resolved)
+        applyEffects()
         sendConfiguredTitle()
     }
 

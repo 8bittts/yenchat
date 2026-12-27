@@ -39,6 +39,7 @@ public final class HostPane {
     private var layoutObserver: (any NSObjectProtocol)?
     private var deadline: Task<Void, Never>?
     var pointerHidden = false
+    var effects = HostEffects()
     /// Where the app last put the pointer; negative outside the pane.
     var pointer = CGPoint(x: -1, y: -1)
     lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
@@ -135,6 +136,7 @@ public final class HostPane {
         content.onCell = { [weak self] in self?.delegate?.paneSent(.cellSize(width: $0, height: $1)) }
         content.onHealth = { [weak self] healthy in self?.delegate?.paneSent(.rendererHealthy(healthy)) }
         self.content = content
+        applyEffects()
         view.frame.size = layout.size
         view.addSubview(content)
         if focused { attempt { _ = try pane.focus(true) } }

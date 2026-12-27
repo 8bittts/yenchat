@@ -52,16 +52,6 @@ export const OPEN_KEYS: Open[] = [
 		],
 	},
 	{
-		owner: "b-drafts",
-		need: "Merge b-effects-c020, then paint with the typed value.",
-		names: [
-			...["background-image", "background-image-opacity"],
-			...["background-image-position", "background-image-fit"],
-			...["background-image-repeat", "custom-shader"],
-			"custom-shader-animation",
-		],
-	},
-	{
 		owner: "a-host",
 		need: "Blur the window without the engine.",
 		names: ["background-blur"],

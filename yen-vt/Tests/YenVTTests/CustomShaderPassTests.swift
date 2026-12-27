@@ -45,7 +45,7 @@ struct CustomShaderPassTests {
             files.append(.init(path: Array(path.utf8), optional: false))
         }
         let effects = PaneEffects(failed: failed)
-        effects.setShaders(try await CustomShaders.load(files), animation: .focused)
+        effects.setShaders(try await CustomShaders.load(files), animation: .true)
         return effects
     }
 
@@ -201,7 +201,7 @@ struct CustomShaderPassTests {
         for row in 0..<4 {
             let path = folder.appendingPathComponent(["shader-time.glsl", "shader-cursor.glsl"][row % 2]).path
             let effects = PaneEffects { Issue.record("Shader failed: \($0)") }
-            effects.setShaders(try await CustomShaders.load([.init(path: Array(path.utf8), optional: false)]), animation: .focused)
+            effects.setShaders(try await CustomShaders.load([.init(path: Array(path.utf8), optional: false)]), animation: .true)
             for (column, step) in steps.enumerated() {
                 var step = step
                 step.paint.blending = row < 2 ? .native : .linear
@@ -221,7 +221,7 @@ struct CustomShaderPassTests {
         let failures = Mutex<[String]>([])
         let good = try await effects("c = vec4(0.0);")
         let effects = PaneEffects { error in failures.withLock { $0.append(String(describing: error)) } }
-        effects.setShaders(good.shaders + ["not Metal"], animation: .focused)
+        effects.setShaders(good.shaders + ["not Metal"], animation: .true)
         for _ in 0..<2 { #expect(try draw(effects, frame()) == terminal()) }
         #expect(failures.withLock { $0.count } == 1)
     }
@@ -231,7 +231,7 @@ struct CustomShaderPassTests {
         #expect(effects.animates(focused: true) && !effects.animates(focused: false))
         effects.setShaders(effects.shaders, animation: .always)
         #expect(effects.animates(focused: true) && effects.animates(focused: false))
-        effects.setShaders(effects.shaders, animation: .never)
+        effects.setShaders(effects.shaders, animation: .false)
         #expect(!effects.animates(focused: true) && !effects.animates(focused: false))
         effects.setShaders([], animation: .always)
         #expect(!effects.animates(focused: true))

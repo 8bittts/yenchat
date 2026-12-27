@@ -5,7 +5,7 @@ import Synchronization
 /// The custom shaders of one pane. They run over the finished picture of each frame.
 final class PaneEffects: Sendable {
     /// When a shader gets frames that the terminal did not ask for.
-    enum Animation: Sendable { case focused, always, never }
+    typealias Animation = ConfigurationValues.CustomShaderAnimation
 
     private struct Targets {
         let queue: any MTLCommandQueue
@@ -26,7 +26,7 @@ final class PaneEffects: Sendable {
 
     private struct Settings {
         var shaders: [String] = []
-        var animation = Animation.focused
+        var animation = Animation.true
     }
 
     private struct Drawing {
@@ -53,9 +53,9 @@ final class PaneEffects: Sendable {
         settings.withLock { settings in
             switch settings.animation {
             case _ where settings.shaders.isEmpty: false
-            case .focused: focused
+            case .true: focused
             case .always: true
-            case .never: false
+            case .false: false
             }
         }
     }

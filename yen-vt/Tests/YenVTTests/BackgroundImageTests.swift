@@ -164,7 +164,7 @@ struct BackgroundImageTests {
         let image = try await BackgroundImage.load(store(encoded("public.png")))
         var canvas = try Canvas()
         for (row, fit) in BackgroundImage.Fit.allCases.enumerated() {
-            for (column, position) in BackgroundImage.Position.allCases.enumerated() {
+            for (column, position) in BackgroundImage.Position.allCases.dropLast().enumerated() {
                 canvas.frame.paint.picture = .init(image: image, position: position, fit: fit)
                 compare(try canvas.draw(), canvas, sheet, row, column)
                 canvas.frame.paint.picture?.repeats = true
@@ -202,7 +202,7 @@ struct BackgroundImageTests {
         canvas.frame.paint.picture = .init(image: try await BackgroundImage.load(store(encoded("public.png"))))
         let plain = try canvas.draw(effects)
         let source = try store(Data("void mainImage(out vec4 c, in vec2 p) { c = 1.0 - texture(iChannel0, p / iResolution.xy); c.a = 1.0; }".utf8))
-        effects.setShaders(try await CustomShaders.load([.init(path: source, optional: false)]), animation: .never)
+        effects.setShaders(try await CustomShaders.load([.init(path: source, optional: false)]), animation: .false)
         let inverted = try canvas.draw(effects)
         #expect(plain.indices.allSatisfy { $0 % 4 == 3 || inverted[$0] == 255 - plain[$0] })
     }

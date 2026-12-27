@@ -500,10 +500,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-drafts",
-		"need": "Merge b-effects-c020, then paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostPane+Effects.swift applyEffects"
+		]
 	},
 	"background-image-opacity": {
 		"use": [
@@ -514,10 +514,10 @@
 			"renderer/generic.zig",
 			"yen-terminal/overlays/macos/Sources/YEN/EngineBoundary.swift"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-drafts",
-		"need": "Merge b-effects-c020, then paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostPane+Effects.swift showEffects"
+		]
 	},
 	"background-image-position": {
 		"use": [
@@ -526,10 +526,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-drafts",
-		"need": "Merge b-effects-c020, then paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostPane+Effects.swift showEffects"
+		]
 	},
 	"background-image-fit": {
 		"use": [
@@ -538,10 +538,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-drafts",
-		"need": "Merge b-effects-c020, then paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostPane+Effects.swift showEffects"
+		]
 	},
 	"background-image-repeat": {
 		"use": [
@@ -550,10 +550,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-drafts",
-		"need": "Merge b-effects-c020, then paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostPane+Effects.swift showEffects"
+		]
 	},
 	"selection-foreground": {
 		"use": [
@@ -2055,10 +2055,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-drafts",
-		"need": "Merge b-effects-c020, then paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostPane+Effects.swift applyEffects"
+		]
 	},
 	"custom-shader-animation": {
 		"use": [
@@ -2067,10 +2067,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-drafts",
-		"need": "Merge b-effects-c020, then paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostPane+Effects.swift applyEffects"
+		]
 	},
 	"bell-features": {
 		"use": [
