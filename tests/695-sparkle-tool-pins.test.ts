@@ -25,6 +25,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { outerEnvironment } from "./fixtures/outer-environment";
 import { pinSparkleTools, SPARKLE_TOOLS } from "./fixtures/sparkle-pins";
 
 // A case starts a shell for each fault of each tool.
@@ -121,7 +122,7 @@ describe("the build of a release", () => {
 			{
 				cwd: root,
 				encoding: "utf8",
-				env: { ...process.env, PATH: `${at("bin")}:/usr/bin:/bin` },
+				env: { ...outerEnvironment(), PATH: `${at("bin")}:/usr/bin:/bin` },
 			},
 		);
 		return { status: r.status, out: `${r.stdout}${r.stderr}` };

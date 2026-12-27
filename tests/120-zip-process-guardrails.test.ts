@@ -24,6 +24,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { outerEnvironment } from "./fixtures/outer-environment";
 
 // Each case starts many shells; a loaded Mac needs more than 5 seconds.
 setDefaultTimeout(120_000);
@@ -53,15 +54,11 @@ function run(
 	options: { cwd?: string; env?: Record<string, string> } = {},
 ) {
 	const [name = "", ...args] = command;
-	// A YEN pane exports names that the release refuses (require_full_gates).
-	const inherited = { ...process.env };
-	for (const key of Object.keys(inherited))
-		if (/^_?YEN_/.test(key)) delete inherited[key];
 	const r = spawnSync(name, args, {
 		cwd: options.cwd ?? dir,
 		encoding: "utf8",
 		env: {
-			...inherited,
+			...outerEnvironment(),
 			PATH: `${at("bin")}:${process.env.PATH}`,
 			...options.env,
 		},
