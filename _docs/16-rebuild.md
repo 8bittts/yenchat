@@ -477,17 +477,20 @@ Only the physical Num Lock key selects that key code.
 Compare each encoded sequence and the complete PTY transcript, including keys silent in one protocol.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
-[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) is opt-in for a resolved local executable with literal arguments.
+[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) takes a resolved local executable with literal arguments, or a shell command line through `hosted`.
+`hosted` works in the engine's order: bundle paths, shell setup, the app's overrides, the [session](../yen-vt/Sources/YenVT/PaneSession.swift), then login.
+It keeps the words it does not change as they were typed, because the engine joins them again without their quotes.
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
 Before child overrides, the host must match the embedded engine's launch cleanup.
 With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
 Drop the app's `LANGUAGE` setting only for a desktop launch.
 Use the same account home for Bash history and the child.
 Drop an inherited `YEN_MAC_LAUNCH_SOURCE` before applying explicit child overrides so nested launches can determine their own origin.
-Discard the inherited session name and helper together.
+Discard the inherited session name and helper together, because they name the session of the pane that started the app.
 Pass the selected pane's name and optional saved helper only through host overrides.
-A new name alone must use the bundled helper.
+A new name alone must use the bundled helper, and a saved helper counts only at an absolute path that exists.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
+For a pane in a session, ask the terminal that `<ZMX_DIR>/<name>.tty` names whether a program reads a password, because `zmx` keeps the pane's own terminal raw.
 Prepare the inner command once, before adding a login or session wrapper.
 Select detection, a specific shell or no integration.
 Only inject a loader after the host verifies the selected component.
@@ -506,6 +509,7 @@ The loader receives the startup flags and the file selected by the last `--rcfil
 An explicit POSIX mode or a command option cancels the rewrite.
 For zsh, save any prior `ZDOTDIR`.
 For fish, Elvish and Nushell, prepend the shared integration directory to `XDG_DATA_DIRS`.
+The loader takes that whole entry out again and keeps the others in their order.
 Nushell also imports the module at startup, except in command and language server modes.
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
