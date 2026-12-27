@@ -74,4 +74,24 @@ struct RenderReferenceTests {
         try #require(pane.geometry.cols > columns)
         #expect(layers(view).contains { $0 === shown }, "Only a layer that never presented is left")
     }
+
+    // Ghostty draws text and images in one frame (renderer/generic.zig drawFrame).
+    @Test func textStillDrawsWhileAnImageIsVisible() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try physicalTestView(pane, scale: 1)
+        let errors = Mutex<[String]>([])
+        view.onError = { error in errors.withLock { $0.append("\(error)") } }
+        let sink = Sink()
+        pane.writeOutput("\u{1b}[?25l")
+        try view.showSurface(device: device, scale: 1, destination: sink.destination(device))
+        _ = try #require(try await wait(view, sink) { _ in true })
+        let image = Data([UInt8](repeating: 255, count: 16 * 16 * 4)).base64EncodedString()
+        pane.writeOutput("\u{1b}_Ga=T,q=2,f=32,s=16,v=16,i=7;\(image)\u{1b}\\\u{1b}[3;1H\u{1b}[48;2;0;200;0m   \u{1b}[0m")
+        pane.display.request()
+        let drawn = try await wait(view, sink) { $0.pixel(5, 2 * 21 + 10) == RGB(0, 200, 0) }
+        try #require(try pane.capture().images.count == 1)
+        #expect(drawn != nil, "\(sink.frames.withLock { $0.count }) frames, errors \(errors.withLock { Set($0) })")
+    }
 }
