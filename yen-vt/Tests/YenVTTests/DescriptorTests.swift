@@ -29,7 +29,19 @@ struct DescriptorTests {
     }
 
     private static func sampleStacks(of child: Process, to report: URL, after delay: TimeInterval) -> DispatchWorkItem {
-        DispatchWorkItem {}
+        let pid = child.processIdentifier
+        let watch = DispatchWorkItem {
+            let sampler = Process()
+            sampler.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+            sampler.arguments = [String(pid), "1", "-file", report.path]
+            sampler.standardOutput = FileHandle.nullDevice
+            sampler.standardError = FileHandle.nullDevice
+            do { try sampler.run() } catch { return print("Cannot sample child \(pid): \(error)") }
+            sampler.waitUntilExit()
+            print("Stacks of child \(pid), sample status \(sampler.terminationStatus): \(report.path)")
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: watch)
+        return watch
     }
 
     // Swift Testing's exit helper loses the sanitizer preload before the test bundle loads.
@@ -49,7 +61,7 @@ struct DescriptorTests {
         let bundle = try #require(args.dropFirst(index + 1).first)
         let child = Process()
         child.executableURL = URL(fileURLWithPath: args[0])
-        child.arguments = ["--test-bundle-path", bundle, "--no-parallel", "--filter", "DescriptorTests",
+        child.arguments = ["--test-bundle-path", bundle, "--no-parallel", "--filter", "DescriptorTests/concurrentLaunches",
                            bundle, "--testing-library", "swift-testing"]
         var env = ProcessInfo.processInfo.environment
         env[marker] = "1"
@@ -59,6 +71,10 @@ struct DescriptorTests {
         child.standardOutput = output
         child.standardError = output
         try child.run()
+        // Leave the sampler half a minute before the child's own alarm ends it.
+        let report = (Fixture.evidence ?? Fixture.scratch).appendingPathComponent("descriptor-hang.txt")
+        let watch = sampleStacks(of: child, to: report, after: 90)
+        defer { watch.cancel() }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         child.waitUntilExit()
         let log = String(decoding: data, as: UTF8.self)
