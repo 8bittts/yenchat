@@ -46,4 +46,20 @@ struct GlyphRunTests {
         #expect(!GlyphRun.aligned(indices: [0,1], positions: [.zero, CGPoint(x: 6, y: 0)], advance: 7.8))
         #expect(GlyphRun.aligned(indices: [0,1], positions: [.zero, CGPoint(x: 7.8, y: 0)], advance: 7.8))
     }
+
+    private func runs(_ line: RowModel) -> [String] {
+        var texts = [String]()
+        _ = GlyphRun.substitutions(line, cursor: nil) { text, _ in
+            texts.append(text)
+            return []
+        }
+        return texts
+    }
+
+    // shaper/run.zig comparableStyle: the background is painted under the glyph and does not break a run.
+    @Test func backgroundChangeKeepsTheRun() {
+        var line = row("->")
+        line.cells[1].background = RGB(1,2,3)
+        #expect(runs(line) == ["->"])
+    }
 }
