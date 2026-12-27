@@ -82,8 +82,8 @@ struct PaneSurfaceTests {
                 return { source, commands in try sink.encode(drawable, source, commands) }
             }
         }
+        defer { #expect(attempts.withLock { $0 } == 3) }
         try await match(view, sink, 1, count: 1)
-        #expect(attempts.withLock { $0 } == 3)
     }
 
     private func match(_ view: PaneView, _ sink: Readback, _ scale: Int, count: Int) async throws {

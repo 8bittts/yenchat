@@ -331,6 +331,7 @@ describe("a fixture app signed ad hoc in the sandbox", () => {
 		cpSync(app, copy, { recursive: true, verbatimSymlinks: true });
 		const want = contentsOf(app);
 		chmodSync(join(copy, "Contents/Info.plist"), 0o600);
+		expect(contentsOf(copy).modes_sha256).not.toBe(want.modes_sha256);
 		const tar = join(work, "copy.tar");
 		packTar(tar, dirname(copy), ["YEN.app"]);
 		expect(() => verifyArchive(tar, work, want, () => undefined)).toThrow(
