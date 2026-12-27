@@ -682,6 +682,25 @@ Another compiler version changes the bytes, and the script then stops.
 After a reviewed change of a source, the translator or the compiler, run it with `--record`: it builds twice in two folders and writes the pins only when both results are equal.
 The library shows one C function, because YENKit holds its own copy of both compilers under the same names.
 
+The first shader reads the finished terminal with its padding, and each later shader reads the one before it.
+No texture holds the previous frame, because Ghostty has none.
+The passes, their textures and the full-size layer exist only while the pane has a shader or a background image.
+
+The behavior differs from Ghostty in these cases:
+
+- When Metal refuses the translated text, the pane shows the plain terminal; Ghostty shows an empty pane.
+- A compiler message counts lines from the start of the user's file, without Ghostty's prefix.
+- An animation pauses while a program holds synchronized output.
+- `iCurrentCursor` of a bar cursor in the first column starts at x 0, not left of the grid.
+
+#### Background image
+
+ImageIO decodes PNG and JPEG, and the content decides the type before the file name does.
+RGB values stay as they are in the file, because Ghostty ignores a color profile.
+A JPEG can differ from Ghostty by a few values, because Ghostty uses another decoder.
+All panes that show a file share one texture, and a picture above 16384 pixels on a side is refused.
+[The expected pixels](../yen-vt/Tests/Effects/background-image.png) come from Ghostty's own shader; run [the generator](../yen-vt/Tests/Effects/engine-background-image.swift) again when that shader changes.
+
 #### Native rendering boundary
 
 The existing Metal renderer reads internal Zig terminal state, including page storage, image placement and viewport flags.
