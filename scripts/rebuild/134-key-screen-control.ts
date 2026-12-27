@@ -23,17 +23,28 @@ function positive(value: unknown, name: string, max = Number.MAX_SAFE_INTEGER) {
 	return value;
 }
 
-function measure(receipt: unknown, delay: number, previous: number) {
+function measure(
+	receipt: unknown,
+	delay: number,
+	previous: { last: number; numer: number; denom: number } | undefined,
+) {
 	record(receipt);
 	assert(receipt.delayMicroseconds === delay, "unexpected marker delay");
 	const numer = positive(receipt.numer, "numer", 0xffffffff);
 	const denom = positive(receipt.denom, "denom", 0xffffffff);
+	if (previous)
+		assert(
+			numer === previous.numer && denom === previous.denom,
+			"changed timebase",
+		);
 	const samples = receipt.samples;
 	assert(
 		Array.isArray(samples) && samples.length === 150,
 		"expected 150 responses",
 	);
-	let last = previous;
+	const minimum = BigInt(delay) * 1_000n * BigInt(denom);
+	const maximum = 1_000_000_000n * BigInt(denom);
+	let last = previous?.last ?? 0;
 	let ticks = 0n;
 	for (const [i, sample] of samples.entries()) {
 		record(sample);
@@ -42,15 +53,15 @@ function measure(receipt: unknown, delay: number, previous: number) {
 		const displayed = positive(sample.displayed, "displayed");
 		assert(posted > last && displayed > posted, "out-of-order timestamps");
 		const elapsed = BigInt(displayed - posted);
-		assert(
-			elapsed * BigInt(numer) <= 1000000000n * BigInt(denom),
-			"response timeout",
-		);
+		const scaled = elapsed * BigInt(numer);
+		assert(scaled >= minimum, "response shorter than requested delay");
+		assert(scaled <= maximum, "response timeout");
 		ticks += elapsed;
 		last = displayed;
 	}
 	return {
 		last,
+		trialID: receipt.trialID,
 		numer,
 		denom,
 		mean: Number(ticks * BigInt(numer)) / (denom * 150 * 1e6),
@@ -92,6 +103,7 @@ function compare(input: unknown) {
 	);
 	const baseline: number[] = [];
 	const delayed: number[] = [];
+	const trialIDs: unknown[] = [];
 	let previous: ReturnType<typeof measure> | undefined;
 	for (const [i, run] of runs.entries()) {
 		record(run);
@@ -102,16 +114,17 @@ function compare(input: unknown) {
 		const result = measure(
 			run.receipt,
 			i % 2 ? delayMicroseconds : 0,
-			previous?.last ?? 0,
+			previous,
 		);
-		if (previous)
-			assert(
-				result.numer === previous.numer && result.denom === previous.denom,
-				"changed timebase",
-			);
 		(i % 2 ? delayed : baseline).push(result.mean);
+		trialIDs.push(result.trialID);
 		previous = result;
 	}
+	// Keep the original failure reason for malformed archived runs.
+	const ids = new Set(
+		trialIDs.map((id) => positive(id, "trial ID", 0xff_ffff)),
+	);
+	assert(ids.size === runs.length, "reused trial ID");
 	const a = summarize(baseline);
 	const b = summarize(delayed);
 	return {

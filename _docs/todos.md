@@ -62,7 +62,8 @@ An item marked `signed` needs the signed build, and one marked `operator` waits 
 For each item, trace the changed contracts to their source commits, tests and raw evidence, and repeat the affected runs after any input change.
 A missing result, an empty suite or an unexplained skip keeps the item open.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite) for anything on the screen.
-The operator approved screen use at any time; a speed run still needs a quiet Mac.
+Run automated screen checks only while the operator is away and the screen is free.
+Use a quiet Mac for speed comparisons.
 
 #### Rules of the phases
 
@@ -115,6 +116,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
     Check the bar cursor in column zero against the pane padding.
     Check the [row redraw rules](16-rebuild.md#terminal-backend) after skipped frames, scrolling, cursor movement, selection, resize and display changes.
   - [ ] Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
+    Use a fresh trial ID for each paired target and observer.
+    Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
+    Verify invalid frame status, reversed timestamps and late calibration each stop the measurement.
+    Keep the original untagged records separate from the new comparison.
   - [ ] Compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.

@@ -149,30 +149,51 @@ The legacy `run` command counts unrelated redraws and cannot supply this measure
 Use a disposable window with one tab, one pane, at least 52 columns and six rows, an English keyboard layout and opaque true color.
 The window check cannot tell which split or text field has focus.
 Close overlays, leave no other input field open and keep hands off during sampling.
-Use a fresh target for each run.
+Use a fresh target for each run and leave visible space on all sides of the marker inside the capture crop.
+Assign the same unused `TRIAL_ID` to the target and observer, in decimal from 1 through 16777215 with no sign or leading zeros.
+Reserve a new ID for each attempt, including retries and concurrent sessions.
+For equal marker lengths, allocate distinct serials `n` from 0 through 4095 and set `TRIAL_ID=$(( (n << 12) | (4095 - n) ))`.
+Share the allocation record across sessions and never wrap the counter.
+The ID distinguishes trials but cannot identify a process that copies or reuses it.
 
-1. Run `exec "$AUDIT/key-latency" target 0` in the disposable pane.
-2. From another terminal run `"$AUDIT/key-latency" screen "$PID" "$WINDOW_ID" 150 "$AUDIT/run-1.json" 0` with a new output path.
+1. Run `exec "$AUDIT/key-latency" target 0 "$TRIAL_ID"` in the disposable pane.
+2. From another terminal run `"$AUDIT/key-latency" screen "$PID" "$WINDOW_ID" 150 "$AUDIT/run-1.json" 0 "$TRIAL_ID"` with a new output path.
 3. Bring the target window to the front within ten seconds and wait for the observer to finish.
 4. After the observer exits, press `q` in the target to restore its terminal settings and exit.
-5. Repeat with the same delay in microseconds in both commands, rounded from one refresh interval of the fixed-rate display.
+5. Repeat with a fresh ID and the same delay in both commands, rounded to the nearest microsecond from one refresh interval of the fixed-rate display.
 
-The marker encodes the requested delay and an 8-bit key count.
-A missing response, incorrect order, changed target or lost window focus invalidates the run.
+The 49 cells encode the 16-bit requested delay, 8-bit key count and 24-bit trial ID.
+After the initial blue cell, each red or green bit has a blue or yellow separator carrying one ID bit.
+Each yellow separator adds two bytes, so the serial scheme adds 24 bytes per marker.
+The observer checks the entire crop on each complete frame for a single interior marker band with the original bounds and frame dimensions.
+Reject a screen sample if its status is missing or unknown.
+Reject a complete frame if its display time or pixels are unreadable.
+Repeated frames may share a timestamp but cannot go backward.
+A changed marker must appear after the last repeat.
+Only post the next key after the latest observed marker, starting with calibration.
+A missing response, wrong trial or delay, duplicate, relocation, incorrect order or lost window focus invalidates the run.
+The target emits the initial marker immediately and holds each subsequent response for the requested microseconds.
+If that wait fails, the target exits without displaying that response.
 Keep each process exit and error log with the result.
 Require exit zero and 150 consecutive responses.
+Require a positive tick difference for every response.
+Use integer arithmetic to compare `(displayed - posted) * numer` with both inclusive bounds `delayMicroseconds * 1000 * denom` and `1000000000 * denom`.
 For each sample calculate milliseconds as `(displayed - posted) * numer / denom / 1000000`.
 This measures a synthetic key through the terminal, PTY, target response and window server presentation.
 It excludes physical keyboard and display hardware latency.
-The receipt retains timestamps and counts without screenshots or text.
+The receipt retains the numeric `trialID`, delay, clock scale, timestamps and counts without screenshots or text.
 
 Use the same display, font, dimensions, refresh rate and release settings on a quiet Mac.
 Record host load and core count, alternate at least five runs per side and compare the ranges of run means.
 First compare zero delay with one added frame on the same app.
+Repeat this control whenever the marker, observer or crop changes.
+The full scan depends on both crop dimensions and can change observer load.
 Overlapping ranges or a control that fails to measure slower leave the result inconclusive.
 Use `bun scripts/rebuild/134-key-screen-control.ts < session.json` to compare the alternating runs.
 Supply the fixed refresh rate `hz`, logical core count `cores`, host load `load` and a `runs` array in capture order.
 Start with zero delay and include each pair of process exit codes as `targetExit` and `observerExit` alongside the unmodified screen JSON as `receipt`.
+The comparator requires a distinct positive 24-bit `trialID` in every receipt across both sides.
+Keep untagged archives with their original reader and never add IDs after capture.
 Exit 0 means the delayed range lies above the baseline, 1 means inconclusive and 2 means invalid evidence.
 The reported shift in frames measures sensitivity to the delay.
 Keep the earlier changed-frame measurements separate.
