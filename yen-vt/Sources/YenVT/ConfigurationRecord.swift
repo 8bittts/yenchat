@@ -39,7 +39,7 @@ enum ConfigurationRecord {
         }
         var index = value.startIndex + 1
         var result: [UInt8] = []
-        while value[index] != UInt8(ascii: "\"") {
+        while index < value.endIndex, value[index] != UInt8(ascii: "\"") {
             guard value[index] == UInt8(ascii: "\\") else {
                 result.append(value[index])
                 index += 1
@@ -48,6 +48,8 @@ enum ConfigurationRecord {
             guard let bytes = try escape(value, &index).bytes else { throw .invalidValue }
             result += bytes
         }
+        // The last quote belongs to an escape, so nothing closes the value.
+        guard index < value.endIndex else { throw .invalidValue }
         return result
     }
 

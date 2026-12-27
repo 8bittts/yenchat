@@ -15,9 +15,7 @@ extension ConfigurationValues {
         return file.loadedFiles.flatMap { input -> [Step] in
             defer { start = input.tokenEnd }
             let read = Step.tokens(tokens[start..<input.tokenEnd])
-            guard input.kind == .configuration, !input.isEmpty,
-                  let folder = ConfigurationTraversal.folder(of: input.source) else { return [read] }
-            return [read, .end(folder: folder)]
+            return [read] + (input.folder.map { [.end(folder: $0)] } ?? [])
         }
     }
 
@@ -54,6 +52,7 @@ extension ConfigurationValues {
                 reader.resolvePaths(from: .init(folder: folder, home: host.home, open: open))
             }
         }
+        if let command = file.command { reader.values.run(command) }
         reader.values.finalize(themesDiffer: themesDiffer, host: host)
         return .init(values: reader.values, diagnostics: reader.diagnostics, origins: reader.origins)
     }
@@ -132,6 +131,15 @@ extension ConfigurationValues {
 
     private mutating func renamed(_ token: [UInt8]?, to key: Key) -> Bool {
         (try? assign(token, to: key)) ?? false
+    }
+
+    /// `-e` runs one command and then lets the app quit, whatever the files say.
+    fileprivate mutating func run(_ command: [[UInt8]]) {
+        initialCommand = .direct(command.map { Text($0) })
+        gtkSingleInstance = .false
+        quitAfterLastWindowClosed = true
+        quitAfterLastWindowClosedDelay = nil
+        if shellIntegration != .none { shellIntegration = .detect }
     }
 
     fileprivate mutating func finalize(themesDiffer: Bool, host: Host) {
