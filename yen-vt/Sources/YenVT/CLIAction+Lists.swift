@@ -13,7 +13,11 @@ extension CLIAction {
         request.monospace = request.family == nil
         var families: [String] = []
         var names: [String: [String]] = [:]
-        for font in request.fonts() {
+        // FontQuery cannot search by a style's name or by a fixed width yet.
+        let isPlain = request.family != nil && request.style == nil
+        let fonts = isPlain ? FontQuery(family: request.family, bold: request.bold, italic: request.italic).fonts()
+            : request.fonts()
+        for font in fonts {
             let family = CTFontCopyFamilyName(font) as String
             if names[family] == nil { families.append(family) }
             names[family, default: []].append(CTFontCopyDisplayName(font) as String)
