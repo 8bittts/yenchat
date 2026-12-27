@@ -99,6 +99,11 @@ struct PromptClickTests {
         #expect(try await clicks([(2, 1)], after: [prompt("x", ";click_events=1") + "\r\n" + prompt("ab")]) == left + left)
     }
 
+    @Test func aPromptMarkCanArriveInPieces() async throws {
+        let pieces = ["\(esc)", "]133;A;c", "l=li", "ne\u{7}> \(esc)]133;B\u{7}hello"]
+        #expect(try await clicks([(4, 0)], after: pieces) == left + left + left)
+    }
+
     @Test func otherClicksSendNothing() async throws {
         let line = prompt("hello") + at(3)
         #expect(try await clicks([(4, 0)], after: [line]) { $0.movesCursorOnClick = false } == "")

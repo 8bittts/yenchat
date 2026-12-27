@@ -39,6 +39,7 @@ final class EffectContext: @unchecked Sendable {
     var colorScheme: ColorScheme
     var geometry: Geometry
     weak var renderer: RenderPipeline?
+    var prompts: PromptClicks?
     let xtversionReply: ReplyBytes
     let enquiryReply: ReplyBytes
     private(set) var effectsSeen: [String: Int] = [:]
@@ -242,16 +243,20 @@ private let onRenderHold: GhosttyTerminalRenderHoldFn = { t, ud, held in
     c.sink.send(.renderHold(held))
 }
 
-private let onSemanticPrompt: GhosttyTerminalSemanticPromptFn = { _, ud, e in
+private let onSemanticPrompt: GhosttyTerminalSemanticPromptFn = { t, ud, e in
     let c = context(ud)
     c.saw("semantic_prompt")
     guard let step = e?.pointee else { return }
+    var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
+    if ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen) == GHOSTTY_SUCCESS,
+       screen == GHOSTTY_TERMINAL_SCREEN_PRIMARY { c.prompts?.saw(step.kind) }
     c.sink.send(.semanticPrompt(kind: Int32(step.kind.rawValue), exitCode: step.has_exit_code ? step.exit_code : nil))
 }
 
 private let onReset: GhosttyTerminalResetFn = { _, ud in
     let c = context(ud)
     c.saw("reset")
+    c.prompts?.reset()
     c.sink.send(.reset)
 }
 

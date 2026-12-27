@@ -51,7 +51,7 @@ extension Pane {
             }
             if left, !down {
                 try gesture(.release, timeNs: timeNs)
-                if try released() { return true }
+                if try released() || clickPrompt() { return true }
             }
             if try reportsPointer(), try !pointer.shift || programGetsShift() {
                 try clearSelection()
