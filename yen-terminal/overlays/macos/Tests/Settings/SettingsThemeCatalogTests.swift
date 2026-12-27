@@ -156,6 +156,36 @@ struct SettingsThemeCatalogTests {
         #expect(try settings.config.contains("theme = Clicked Theme"))
     }
 
+    @Test func aResetSkipsAnUnreadableDefaultEvenAfterTheCatalogHasLoaded() throws {
+        let settings = try SettingsSandbox(config: "theme = Old\n", curatedThemes: ["yen"])
+        defer { settings.end() }
+        let controller = settings.controller
+        let bundled = try settings.writeTheme("YEN", bundled: true)
+        let user = try settings.writeTheme("YEN")
+        let files = FileManager.default
+        controller.loadThemes()
+        try files.setAttributes([.posixPermissions: 0], ofItemAtPath: user.path)
+
+        controller.resetAllSettingsToDefaultsForTesting()
+        #expect(controller.selectedTheme.isEmpty)
+        #expect(try SettingsController.extractThemeName(from: settings.config).isEmpty)
+
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: user.path)
+        try files.removeItem(at: user)
+        try files.createDirectory(at: user, withIntermediateDirectories: false)
+        controller.loadThemes()
+        controller.resetAllSettingsToDefaultsForTesting()
+        #expect(controller.selectedTheme.isEmpty)
+        #expect(try SettingsController.extractThemeName(from: settings.config).isEmpty)
+
+        try files.removeItem(at: user)
+        #expect(files.fileExists(atPath: bundled.path))
+        controller.loadThemes()
+        controller.resetAllSettingsToDefaultsForTesting()
+        #expect(controller.selectedTheme == "YEN")
+        #expect(try SettingsController.extractThemeName(from: settings.config) == "YEN")
+    }
+
     /// The reset runs after the click, so it is the later intent. It names the
     /// default theme: a removed `theme` key left the terminal on the engine's
     /// built-in colors with no tile selected.

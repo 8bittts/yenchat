@@ -173,4 +173,81 @@ struct ThemeConfigRepairTests {
         #expect(explicit.userThemesDirectory == "/xdg/yen/themes")
         #expect(explicit.otherConfigPaths.isEmpty)
     }
+
+    @Test func aBlockedDefaultThemeIsNotWritten() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory
+            .appendingPathComponent("yen-theme-repair-\(UUID().uuidString)", isDirectory: true)
+        let user = root.appendingPathComponent("user")
+        let bundled = root.appendingPathComponent("bundled")
+        let userTheme = user.appendingPathComponent("YEN")
+        let bundledTheme = bundled.appendingPathComponent("YEN")
+        let config = root.appendingPathComponent("config.yen")
+        defer { try? files.removeItem(at: root) }
+        try files.createDirectory(at: userTheme, withIntermediateDirectories: true)
+        try files.createDirectory(at: bundled, withIntermediateDirectories: true)
+        try "background = #262b36\n".write(to: bundledTheme, atomically: true, encoding: .utf8)
+        let environment = ThemeConfigRepair.Environment(
+            configPath: config.path,
+            userThemesDirectory: user.path,
+            bundledThemesDirectory: bundled.path,
+            otherConfigPaths: []
+        )
+
+        func check(_ original: String, expected: String) throws {
+            try Data(original.utf8).write(to: config)
+            let changed = ThemeConfigRepair.repairConfigFile(in: environment)
+            #expect(changed == (original != expected))
+            #expect(try Data(contentsOf: config) == Data(expected.utf8))
+        }
+
+        let original = "font-size = 15\r\n"
+        try check("", expected: "")
+        try check(original, expected: original)
+        let missing = "theme = Removed\n"
+        try check(missing, expected: missing)
+
+        let named = user.appendingPathComponent("Mine.yen")
+        try files.copyItem(at: bundledTheme, to: named)
+        try check("theme = Mine\n", expected: "theme = Mine.yen\n")
+        try files.removeItem(at: named)
+        let renamed = bundled.appendingPathComponent("YEN Default Style Dark")
+        try files.copyItem(at: bundledTheme, to: renamed)
+        try check("theme = Ghostty Default Style Dark\n", expected: "theme = YEN Default Style Dark\n")
+        try files.removeItem(at: renamed)
+
+        try files.removeItem(at: userTheme)
+        try check(missing, expected: "theme = YEN\n")
+        try check("", expected: "theme = YEN\n")
+
+        try files.createSymbolicLink(at: userTheme, withDestinationURL: root.appendingPathComponent("gone"))
+        try check("", expected: "theme = YEN\n")
+        try files.removeItem(at: userTheme)
+        try files.createSymbolicLink(at: userTheme, withDestinationURL: bundledTheme)
+        try check("", expected: "theme = YEN\n")
+        try files.removeItem(at: userTheme)
+
+        try files.setAttributes([.posixPermissions: 0o400], ofItemAtPath: user.path)
+        try check(original, expected: original)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: user.path)
+        try files.removeItem(at: user)
+        try Data().write(to: user)
+        try check(original, expected: original)
+        try files.removeItem(at: user)
+        try files.createDirectory(at: user, withIntermediateDirectories: false)
+
+        try files.copyItem(at: bundledTheme, to: userTheme)
+        try files.setAttributes([.posixPermissions: 0], ofItemAtPath: userTheme.path)
+        try check(original, expected: original)
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: userTheme.path)
+        try files.removeItem(at: bundledTheme)
+        try check("", expected: "theme = YEN\n")
+
+        try files.moveItem(at: userTheme, to: named)
+        try check("", expected: "")
+        try check(missing, expected: missing)
+        try check("theme = Mine\n", expected: "theme = Mine.yen\n")
+        try files.copyItem(at: named, to: renamed)
+        try check("theme = Ghostty Default Style Dark\n", expected: "theme = YEN Default Style Dark\n")
+    }
 }
