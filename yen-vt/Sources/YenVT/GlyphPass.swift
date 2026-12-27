@@ -1,4 +1,5 @@
 import Metal
+import Synchronization
 
 struct GlyphPresentation {
     let target: any MTLTexture
@@ -9,6 +10,12 @@ struct GlyphPresentation {
 
 final class GlyphPass {
     private let pipeline: any MTLRenderPipelineState
+    // A draw takes the buffer and gives it back when the GPU is done with it.
+    private final class Spare: Sendable {
+        struct Buffer: @unchecked Sendable { let metal: any MTLBuffer }
+        let buffer = Mutex<Buffer?>(nil)
+    }
+    private let spare = Spare()
     private(set) var buffersMade = 0
 
     init(device: any MTLDevice) throws {
@@ -40,6 +47,21 @@ final class GlyphPass {
         return texture
     }
 
+    private func stage(_ items: [GlyphQuad], for commands: any MTLCommandBuffer) throws -> any MTLBuffer {
+        let length = items.count * MemoryLayout<GlyphQuad>.stride
+        var buffer = spare.buffer.withLock { $0.take() }?.metal
+        if buffer.map({ $0.length < length }) ?? true {
+            buffer = commands.device.makeBuffer(length: 2 * length, options: .storageModeShared)
+            buffersMade += 1
+        }
+        guard let buffer else { throw VTError.host("Cannot stage glyphs") }
+        items.withUnsafeBytes { buffer.contents().copyMemory(from: $0.baseAddress!, byteCount: length) }
+        commands.addCompletedHandler { [spare, used = Spare.Buffer(metal: buffer)] _ in
+            spare.buffer.withLock { $0 = used }
+        }
+        return buffer
+    }
+
     /// Supply only the last successful draw. A failed command invalidates the backing image and the atlas.
     @discardableResult
     func encode(_ frame: FrameModel, atlas: MetalGlyphAtlas, into target: any MTLTexture,
@@ -65,11 +87,7 @@ final class GlyphPass {
             throw VTError.host("Cannot begin glyph pass")
         }
         defer { encoder.endEncoding() }
-        guard let buffer = target.device.makeBuffer(bytes: items, length: items.count * MemoryLayout<GlyphQuad>.stride,
-                                                     options: .storageModeShared) else {
-            throw VTError.host("Cannot stage glyphs")
-        }
-        buffersMade += 1
+        let buffer = try stage(items, for: commands)
         var size = SIMD2<Float>(Float(target.width), Float(target.height))
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(buffer, offset: 0, index: 0)

@@ -431,11 +431,13 @@ public final class Pane: @unchecked Sendable {
     public func capture() throws -> FrameModel {
         var frame = try renderer.capture()
         if !frame.held, let error = switches.liveCaptureError?() { throw error }
-        frame.focused = isFocused
+        core.perform { _ in
+            frame.focused = _focused
+            frame.preedit = markedText
+        }
         let phase = blink.phase()
         frame.cursorBlinkOn = phase.on
         if frame.cursorBlinks { frame.changes = phase.until }
-        frame.preedit = core.perform { _ in markedText }
         return frame
     }
 

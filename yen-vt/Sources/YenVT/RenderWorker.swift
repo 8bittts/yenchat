@@ -20,6 +20,10 @@ final class PaneDisplay: Sendable {
     func request() {
         target.withLock { $0.worker }?.request()
     }
+
+    func tick() {
+        _ = target.withLock { $0.worker }?.offer()
+    }
 }
 
 final class RenderWorker: Sendable {

@@ -30,7 +30,7 @@ final class PaneSurface {
     private let output: MetalPaneOutput
     private let installed = Mutex<Installed?>(nil)
     private var worker: RenderWorker?
-    private var link: CADisplayLink?
+    private var clock: DisplayClock?
 
     init(view: PaneView, layer: CAMetalLayer, screen: PaneScreen, geometry: Geometry, output: MetalPaneOutput) throws {
         self.layer = layer
@@ -49,14 +49,13 @@ final class PaneSurface {
             layer.pixelFormat = .bgra8Unorm
         }
         try install(geometry, projection: view.projection, screen: screen)
-        if let make = screen.link ?? (view.window == nil ? nil : { view.displayLink(target: $0, selector: $1) }) {
-            let clock = make(Tick(view: view), #selector(Tick.fire))
-            clock.isPaused = true
-            clock.add(to: .main, forMode: .common)
-            link = clock
+        var link = screen.link
+        if link == nil, view.window != nil { link = { view.displayLink(target: $0, selector: $1) } }
+        if let link {
+            clock = DisplayClock(link) { [display = pane.display] in display.tick() }
         }
-        worker = RenderWorker(pane: pane, requestDisplay: { [weak self] in
-            DispatchQueue.main.async { [weak self] in self?.link?.isPaused = false }
+        worker = RenderWorker(pane: pane, requestDisplay: { [clock] in
+            clock?.resume()
         }, failed: { [weak self, weak view] error in
             DispatchQueue.main.async { [weak self, weak view] in
                 guard self?.worker != nil else { return }
@@ -122,27 +121,19 @@ final class PaneSurface {
     }
 
     func tick() {
-        link?.isPaused = true
         _ = worker?.offer()
     }
 
     func stop() {
         worker?.stop()
         worker = nil
-        link?.invalidate()
-        link = nil
+        clock?.stop()
+        clock = nil
         installed.withLock { $0 = nil }
         output.hide()
     }
 
     isolated deinit {
         if worker != nil { stop() }
-    }
-
-    // The run loop keeps the display link and its target alive.
-    private final class Tick: NSObject {
-        weak var view: PaneView?
-        init(view: PaneView) { self.view = view }
-        @MainActor @objc func fire(_ sender: CADisplayLink) { view?.displayTick() }
     }
 }
