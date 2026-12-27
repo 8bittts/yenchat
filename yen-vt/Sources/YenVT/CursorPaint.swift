@@ -18,8 +18,9 @@ struct CursorPaint {
         guard cells.indices.contains(cursor.x) else { return nil }
         column = cells[cursor.x].wide == 2 ? max(0, cursor.x - 1) : cursor.x
         row = cursor.y
-        color = frame.cursorColor ?? frame.foreground
-        text = frame.background
+        let shown = cells[column].colors(in: frame, selected: false)
+        color = frame.cursorColor ?? frame.paint.cursorColor?.color(over: shown) ?? frame.foreground
+        text = frame.paint.cursorText?.color(over: shown) ?? frame.background
         let width = CGFloat(frame.cellWidth) * scale
         let h = CGFloat(frame.cellHeight) * scale
         let x = CGFloat(column) * width

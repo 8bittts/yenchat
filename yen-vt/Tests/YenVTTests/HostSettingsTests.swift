@@ -123,6 +123,11 @@ struct HostSettingsTests {
 
     // MARK: A live pane
 
+    /// login(1) can print lines of its own before the script's.
+    private func color(of text: String, in frame: FrameModel) -> RGB? {
+        frame.lines.lazy.flatMap(\.cells).first { $0.text == text }?.foreground
+    }
+
     private func live(_ script: String, _ text: String, _ files: SettingsFixture) async throws -> HostFixture {
         let host = try HostFixture(script + "; printf READY; sleep 60", settings: files.load(text))
         _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
@@ -133,7 +138,7 @@ struct HostSettingsTests {
 
     @Test func aReloadChangesTheColorsAndCursorOfALivePane() async throws {
         let files = try SettingsFixture()
-        let host = try await live(#"printf '\033[31mA\033[0m'"#, """
+        let host = try await live(#"printf '\033[31m@\033[0m'"#, """
             foreground = #111111
             background = #222222
             palette = 1=#333333
@@ -144,7 +149,7 @@ struct HostSettingsTests {
         let pane = try #require(host.pane.pane)
         let first = try pane.capture()
         #expect(first.foreground == Self.rgb(0x111111) && first.background == Self.rgb(0x222222))
-        #expect(first.lines[0].cells[0].foreground == Self.rgb(0x333333))
+        #expect(color(of: "@", in: first) == Self.rgb(0x333333))
         #expect(first.cursorColor == Self.rgb(0x444444) && first.cursor?.style == GHOSTTY_CURSOR_STYLE_BAR.rawValue)
 
         host.pane.apply(try files.load("""
@@ -156,7 +161,7 @@ struct HostSettingsTests {
         let second = try pane.capture()
         #expect(second.foreground == Self.rgb(0xffffff) && second.background == Self.rgb(0x555555))
         // Color 1 goes back to the engine's own red (src/terminal/color.zig default).
-        #expect(second.lines[0].cells[0].foreground == Self.rgb(0xcc6666))
+        #expect(color(of: "@", in: second) == Self.rgb(0xcc6666))
         #expect(second.cursorColor == nil)
         #expect(second.cursor?.style == GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue && second.cursor?.blinking == false)
         #expect(second.paint.selectionBackground == .rgb(Self.color(0x666666)))
@@ -221,17 +226,17 @@ struct HostSettingsTests {
 
     @Test func aGeneratedPaletteKeepsOnlyTheConfiguredColors() async throws {
         let files = try SettingsFixture()
-        let script = #"printf '\033[38;5;20mA\033[38;5;21mB\033[0m'"#
+        let script = #"printf '\033[38;5;20m@\033[38;5;21m~\033[0m'"#
         let colors = "palette = 1=#ff0000\npalette = 20=#abcdef\n"
         let host = try await live(script, colors + "palette-generate = true\n", files)
         defer { host.pane.close() }
         let pane = try #require(host.pane.pane)
-        let generated = try pane.capture().lines[0].cells
-        #expect(generated[0].foreground == Self.rgb(0xabcdef))
+        let generated = try pane.capture()
+        #expect(color(of: "@", in: generated) == Self.rgb(0xabcdef))
         host.pane.apply(try files.load(colors))
-        let plain = try pane.capture().lines[0].cells
+        let plain = try pane.capture()
         // The xterm cube holds #0000ff at index 21.
-        #expect(plain[1].foreground == Self.rgb(0x0000ff) && generated[1].foreground != Self.rgb(0x0000ff))
+        #expect(color(of: "~", in: plain) == Self.rgb(0x0000ff) && color(of: "~", in: generated) != Self.rgb(0x0000ff))
     }
 
     // MARK: Drawing

@@ -45,10 +45,12 @@ public struct CellModel: Sendable, Equatable {
     }
 
     func colors(in frame: FrameModel, selected: Bool) -> (foreground: RGB, background: RGB) {
-        if selected { return (frame.background, frame.foreground) }
         let fg = foreground ?? frame.foreground
         let bg = background ?? frame.background
-        return flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+        let shown = flags & StyleBit.inverse == 0 ? (foreground: fg, background: bg) : (foreground: bg, background: fg)
+        guard selected else { return shown }
+        return (frame.paint.selectionForeground?.color(over: shown) ?? frame.background,
+                frame.paint.selectionBackground?.color(over: shown) ?? frame.foreground)
     }
 }
 
@@ -142,7 +144,7 @@ extension FrameModel {
         guard !redrawAll, let previous, dirty != "full",
               cols == previous.cols, rows == previous.rows,
               cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
-              foreground == previous.foreground, background == previous.background,
+              foreground == previous.foreground, background == previous.background, paint == previous.paint,
               images == previous.images, lines.count == previous.lines.count
         else { return Array(lines.indices) }
 

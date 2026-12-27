@@ -30,7 +30,7 @@ public struct HostLaunch: Sendable {
         self.scale = scale
     }
 
-    func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
+    @MainActor func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
         let account = getpwuid(getuid())?.pointee
         let home = account.map { String(cString: $0.pw_dir) }
         let terminal = startedInTerminal
@@ -41,9 +41,12 @@ public struct HostLaunch: Sendable {
             command: .shell(shell), loginName: account.map { String(cString: $0.pw_name) },
             hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
             environment: childEnvironment.merging(overrides) { $1 }, workingDirectory: folder)
-        let pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
+        var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
                                      identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
                                      colorScheme: scheme, theme: settings.theme, cursorBlink: settings.cursorBlink)
+        pane.cursorStyle = settings.values.cursorStyle
+        pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
+        pane.paint = settings.paint
         return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
                                             terminalProgramVersion: version)
     }

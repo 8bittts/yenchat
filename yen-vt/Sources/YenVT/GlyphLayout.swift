@@ -118,6 +118,7 @@ struct GlyphLayout {
         let canReuse =
             old?.cellWidth == frame.cellWidth && old?.cellHeight == frame.cellHeight
             && old?.foreground == frame.foreground && old?.background == frame.background && old?.cols == frame.cols
+            && old?.paint == frame.paint
         var positions = [[UInt64]: Int]()
         if canReuse, let old {
             for (index, line) in old.lines.enumerated() { positions[line.id] = index }
@@ -277,8 +278,8 @@ struct GlyphLayout {
                 for (column, item) in line.glyphs {
                     guard var part = item.placed(at: row * height).clipped(to: band) else { continue }
                     if let cursor, cursor.block, row == cursor.row, column == cursor.column {
-                        let bg = frame.background
-                        part.color = .init(bg.r, bg.g, bg.b, part.color.w)
+                        let text = cursor.text
+                        part.color = .init(text.r, text.g, text.b, part.color.w)
                         part.opacity = 255
                     }
                     appendInk(part, to: &result)
