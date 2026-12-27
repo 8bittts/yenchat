@@ -1,3 +1,4 @@
+import CoreGraphics
 import GhosttyVt
 
 /// Runs a configured action (src/Surface.zig performBindingAction). False means that nothing happened,
@@ -32,6 +33,9 @@ extension HostPane {
             _ = delegate?.panePerform(.everyPane(String(decoding: action.raw, as: UTF8.self)))
         }
     }
+
+    /// The font's present size in points, which a new pane can inherit.
+    public var fontSize: CGFloat? { content?.physical?.points }
 
     // MARK: Work for the app
 

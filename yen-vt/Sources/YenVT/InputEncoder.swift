@@ -82,10 +82,20 @@ struct InputSettings: Sendable, Equatable {
     var reportsMouse = true
     /// `mouse-shift-capture`
     var shiftCapture = ShiftCapture.whenRequested
+    /// `clipboard-trim-trailing-spaces`
+    var trimsCopiedSpaces = true
+    /// `selection-clear-on-copy`
+    var clearsSelectionOnCopy = false
+    /// `copy-on-select`
+    var copyOnSelect = CopyOnSelect.both
 
     /// Whether a program that tracks the mouse also gets clicks made with Shift.
     enum ShiftCapture: Sendable, Equatable {
         case never, whenRequested, unlessRefused, always
+    }
+
+    enum CopyOnSelect: Sendable, Equatable {
+        case none, primary, clipboard, both
     }
 }
 

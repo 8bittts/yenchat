@@ -1,0 +1,337 @@
+// Actions a pane runs itself. Expected results come from the pinned engine: Surface.zig performBindingAction,
+// copySelectionToClipboards and writeScreenFile, termio/Termio.zig clearScreen, terminal/formatter.zig.
+import CoreGraphics
+import Foundation
+import GhosttyVt
+import Testing
+@testable import YenVT
+
+private let esc = "\u{1b}"
+
+@MainActor
+struct HostActionTests {
+    private func quiet(_ output: String = "", _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
+        let host = try HostFixture("sleep 60", settings: settings)
+        let pane = try #require(host.pane.start())
+        pane.writeOutput(output)
+        return (host, pane)
+    }
+
+    private func rows(_ count: Int) -> String { (0..<count).map { "row \($0)" }.joined(separator: "\r\n") }
+
+    private func select(_ pane: Pane, _ start: (UInt16, UInt32), _ end: (UInt16, UInt32)) throws {
+        try pane.core.perform { _ in
+            try pane.core.setSelection(GhosttySelection(start: pane.core.gridRef(x: start.0, y: start.1),
+                                                        end: pane.core.gridRef(x: end.0, y: end.1), rectangle: false))
+        }
+    }
+
+    private func copied(_ host: HostFixture) -> [HostClipboard: [String: String]] {
+        var result: [HostClipboard: [String: String]] = [:]
+        for case .copy(let contents, let clipboard) in host.recorder.actions {
+            result[clipboard] = Dictionary(uniqueKeysWithValues: contents.map {
+                ($0.mime, String(decoding: $0.data, as: UTF8.self))
+            })
+        }
+        return result
+    }
+
+    // MARK: Bytes for the program
+
+    @Test func sequencesAndTextReachTheProgramAsWritten() async throws {
+        let host = try await HostFixture.typing()
+        defer { host.pane.close() }
+        for action in ["csi:17~", "esc:d", #"text:a\x15\u{e9}\\"#, #"text:\q"#] {
+            #expect(host.pane.perform(action: action), "\(action)")
+        }
+        #expect(!host.pane.perform(action: "csi:" + String(repeating: "1", count: 127)))
+        #expect(try await host.received() == #"^[[17~^[da^UM-CM-)\"#)
+    }
+
+    @Test func sentBytesShowTheNewestRowsAgain() throws {
+        for action in ["csi:A", "esc:d", "text:x"] {
+            let (host, pane) = try quiet(rows(200))
+            defer { host.pane.close() }
+            try pane.scrollToTop()
+            #expect(host.pane.perform(action: action))
+            #expect(try pane.core.flag(GHOSTTY_TERMINAL_DATA_VIEWPORT_ACTIVE) == true, "\(action)")
+        }
+    }
+
+    // MARK: Screen
+
+    @Test func resetClearsTheTerminal() throws {
+        let (host, pane) = try quiet("text\(esc)[?7l")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "reset"))
+        #expect(try pane.screenText().isEmpty)
+        #expect(try pane.mode(7))
+    }
+
+    @Test func clearKeepsTheRowsFromTheCursorDown() throws {
+        let (host, pane) = try quiet(rows(200) + "\r\n\r\nbelow\(esc)[A\rnow")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "clear_screen"))
+        #expect(try pane.screenText() == "now\nbelow")
+        #expect(try pane.scrollbackRows() == 0)
+        pane.writeOutput("!")
+        #expect(try pane.screenText() == "now!\nbelow")
+    }
+
+    @Test func clearAtAPromptEmptiesTheScreenAndAsksTheShellToRedraw() async throws {
+        let host = try await HostFixture.typing()
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        pane.writeOutput("\r\n" + rows(200) + "\r\n\(esc)]133;A\(esc)\\$ \(esc)]133;B\(esc)\\")
+        #expect(host.pane.perform(action: "clear_screen"))
+        #expect(try pane.scrollbackRows() == 0)
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("^L") })
+        #expect(!host.pane.text(visibleOnly: false).contains("row"))
+    }
+
+    @Test func clearLeavesTheAlternateScreen() throws {
+        let (host, pane) = try quiet("\(esc)[?1049hmenu")
+        defer { host.pane.close() }
+        #expect(!host.pane.perform(action: "clear_screen"))
+        #expect(try pane.screenText().contains("menu"))
+    }
+
+    @Test func clearWaitsForTheEndOfASequence() throws {
+        let (host, pane) = try quiet("one\r\ntwo\(esc)]2;ti")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "clear_screen"))
+        pane.writeOutput("tle\u{7}")
+        #expect(pane.title == "title")
+        #expect(try pane.screenText() == "two")
+    }
+
+    // MARK: Scrolling
+
+    @Test func theViewportMovesByRowsPagesAndPrompts() throws {
+        let (host, pane) = try quiet((0..<200).map {
+            ($0 % 50 == 0 ? "\(esc)]133;A\(esc)\\" : "\(esc)]133;C\(esc)\\") + "row \($0)"
+        }.joined(separator: "\r\n"))
+        defer { host.pane.close() }
+        let page = Int(pane.geometry.rows)
+        func first(_ action: String) throws -> String {
+            #expect(host.pane.perform(action: action), "\(action)")
+            return try pane.capture().text[0]
+        }
+        #expect(try first("scroll_to_top") == "row 0")
+        #expect(try first("scroll_to_row:5") == "row 5")
+        #expect(try first("scroll_page_down") == "row \(5 + page)")
+        #expect(try first("scroll_page_lines:-3") == "row \(2 + page)")
+        #expect(try first("scroll_page_up") == "row 2")
+        #expect(try first("scroll_page_fractional:0.5") == "row \(2 + page / 2)")
+        #expect(try first("scroll_to_row:60") == "row 60")
+        #expect(try first("jump_to_prompt:-1") == "row 50")
+        #expect(try first("jump_to_prompt:-1") == "row 0")
+        #expect(try first("scroll_to_bottom") == "row \(200 - page)")
+    }
+
+    // MARK: Selection
+
+    @Test func theSelectionIsShownAdjustedAndLeftAloneWhenThereIsNone() throws {
+        let (host, pane) = try quiet(rows(200))
+        defer { host.pane.close() }
+        for action in ["scroll_to_selection", "adjust_selection:right", "copy_to_clipboard"] {
+            #expect(!host.pane.perform(action: action), "\(action)")
+        }
+        try pane.scrollToTop()
+        try select(pane, (0, 3), (1, 3))
+        try pane.scrollToBottom()
+        #expect(host.pane.perform(action: "scroll_to_selection"))
+        #expect(try pane.capture().text[0] == "row 3")
+        #expect(host.pane.perform(action: "adjust_selection:right"))
+        #expect(try pane.selectionText() == "row")
+        try pane.scrollToBottom()
+        #expect(host.pane.perform(action: "adjust_selection:down"))
+        #expect(try pane.capture().text[0] == "row 4")
+        for _ in 0..<pane.geometry.rows { #expect(host.pane.perform(action: "adjust_selection:down")) }
+        #expect(try pane.capture().text[0] == "row 5")
+    }
+
+    @Test func selectAllCopiesToBothClipboards() throws {
+        let (host, _) = try quiet("one  \r\ntwo")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "select_all"))
+        #expect(try host.pane.pane?.selectionText() == "one\ntwo")
+        #expect(copied(host).mapValues { $0["text/plain"] } == [.standard: "one\ntwo", .selection: "one\ntwo"])
+    }
+
+    @Test func copyOnSelectFollowsItsSetting() throws {
+        let cases: [(InputSettings.CopyOnSelect, Set<HostClipboard>)] = [
+            (.none, []), (.primary, [.selection]), (.clipboard, [.standard]), (.both, [.standard, .selection]),
+        ]
+        for (setting, clipboards) in cases {
+            let (host, _) = try quiet("one", HostFixture.settings { $0.input.copyOnSelect = setting })
+            defer { host.pane.close() }
+            #expect(host.pane.perform(action: "select_all"))
+            #expect(Set(copied(host).keys) == clipboards)
+        }
+    }
+
+    // MARK: Clipboard
+
+    private let colors = "\(esc)]10;#102030\u{7}\(esc)]11;#405060\u{7}\(esc)]4;1;#0a0b0c\u{7}"
+
+    @Test func aCopyHasEachRepresentationOfItsFormat() throws {
+        let (host, pane) = try quiet(colors + "\(esc)[31mred\(esc)[0m <b>")
+        defer { host.pane.close() }
+        try select(pane, (0, 0), (9, 0))
+        func copy(_ format: String) -> [String: String]? {
+            host.recorder.actions = []
+            #expect(host.pane.perform(action: "copy_to_clipboard" + format))
+            #expect(host.recorder.actions.count == 1)
+            return copied(host)[.standard]
+        }
+        let open = #"<div style="font-family: monospace; white-space: pre;"#
+        let body = #""><div style="display: inline;color: rgb(10, 11, 12);">red</div> &lt;b&gt;</div>"#
+        #expect(copy(":plain") == ["text/plain": "red <b>"])
+        #expect(copy(":html") == ["text/html": open + "background-color: #405060;color: #102030;" + body])
+        #expect(copy("") == ["text/plain": "red <b>", "text/html": open + body])
+        let vt = try #require(copy(":vt")?["text/plain"])
+        #expect(vt.hasPrefix("\(esc)]10;rgb:10/20/30\(esc)\\\(esc)]11;rgb:40/50/60\(esc)\\\(esc)[0m\(esc)[38;2;10;11;12mred"))
+        #expect(try pane.selectionText() == "red <b>")
+    }
+
+    @Test func aCopyFollowsItsSettings() throws {
+        let (host, pane) = try quiet("one   \r\ntwo", HostFixture.settings {
+            $0.input.trimsCopiedSpaces = false
+            $0.input.clearsSelectionOnCopy = true
+        })
+        defer { host.pane.close() }
+        try select(pane, (0, 0), (2, 1))
+        #expect(host.pane.perform(action: "copy_to_clipboard:plain"))
+        #expect(copied(host)[.standard] == ["text/plain": "one   \ntwo"])
+        #expect(try pane.selectionText() == nil)
+    }
+
+    @Test func aPasteAnswersWhetherTheAppStartedIt() throws {
+        let (host, _) = try quiet()
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "paste_from_clipboard"))
+        host.recorder.performs = false
+        #expect(!host.pane.perform(action: "paste_from_selection"))
+        #expect(host.recorder.actions == [.paste(.standard), .paste(.selection)])
+    }
+
+    // MARK: Files
+
+    @Test func aWrittenFileIsPrivateAndHoldsItsPartOfTheScreen() throws {
+        let (host, pane) = try quiet(rows(200))
+        defer { host.pane.close() }
+        let shown = 200 - Int(pane.geometry.rows)
+        try select(pane, (0, 0), (2, 0))
+        func written(_ action: String) throws -> (name: String, text: String) {
+            host.recorder.actions = []
+            #expect(host.pane.perform(action: action))
+            let path = try #require(copied(host)[.standard]?["text/plain"])
+            let mode = try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int
+            #expect(mode == 0o600)
+            return ((path as NSString).lastPathComponent, try String(contentsOfFile: path, encoding: .utf8))
+        }
+        let screen = try written("write_screen_file:copy")
+        #expect(screen.name == "screen.txt")
+        #expect(screen.text == (0..<200).map { "row \($0)" }.joined(separator: "\n"))
+        let history = try written("write_scrollback_file:copy")
+        #expect(history.name == "history.txt")
+        #expect(history.text == (0..<shown).map { "row \($0)" }.joined(separator: "\n"))
+        #expect(try written("write_selection_file:copy,vt").name == "selection.txt")
+        let html = try written("write_selection_file:copy,html")
+        #expect(html.name == "selection.html")
+        #expect(html.text.contains(">row</div>"))
+    }
+
+    @Test func aWrittenFileIsOpenedOrItsPathTyped() async throws {
+        let host = try await HostFixture.typing()
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "write_screen_file:open,html"))
+        #expect(host.recorder.events.contains {
+            if case .openURL(let path, .html) = $0 { path.hasSuffix("/screen.html") } else { false }
+        })
+        #expect(host.pane.perform(action: "write_screen_file:paste"))
+        let path = try await host.received().filter { !$0.isNewline }
+        #expect(path.hasPrefix("/") && path.hasSuffix("/screen.txt"))
+    }
+
+    @Test func aFileWithNothingToHoldIsNotWritten() throws {
+        let (host, _) = try quiet("one")
+        defer { host.pane.close() }
+        for part in ["selection", "scrollback"] { #expect(host.pane.perform(action: "write_\(part)_file:copy")) }
+        #expect(host.recorder.actions.isEmpty)
+    }
+
+    // MARK: Font
+
+    @Test func theFontSizeChangesWithinTheEngineLimitsAndGoesBack() throws {
+        let (host, pane) = try quiet()
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: CGSize(width: 800, height: 600), scale: 2)
+        let before = pane.geometry
+        func size(_ action: String) -> CGFloat? {
+            #expect(host.pane.perform(action: action))
+            return host.pane.fontSize
+        }
+        #expect(host.pane.fontSize == 13)
+        #expect(size("increase_font_size:2.5") == 15.5)
+        #expect(pane.geometry.cellWidth > before.cellWidth && pane.geometry.cols < before.cols)
+        #expect(host.recorder.events.last == .cellSize(width: pane.geometry.cellWidth, height: pane.geometry.cellHeight))
+        #expect(size("decrease_font_size:1") == 14.5)
+        #expect(size("increase_font_size:-5") == 14.5)
+        #expect(size("set_font_size:0") == 1)
+        #expect(size("decrease_font_size:1") == 1)
+        #expect(size("set_font_size:300") == 255)
+        #expect(size("reset_font_size") == 13)
+        #expect(pane.geometry.cellWidth == before.cellWidth && pane.geometry.cols == before.cols)
+    }
+
+    // MARK: State
+
+    @Test func aReadOnlyPaneSendsNothingThePersonDoes() async throws {
+        let host = try await HostFixture.typing()
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "toggle_readonly"))
+        #expect(host.pane.send(.letter("a")))
+        host.pane.send(text: "b")
+        #expect(host.pane.perform(action: "csi:1~"))
+        #expect(host.pane.perform(action: "toggle_readonly"))
+        #expect(host.recorder.events.filter { $0 == .readOnly(true) || $0 == .readOnly(false) }
+            == [.readOnly(true), .readOnly(false)])
+        #expect(try await host.received() == "")
+    }
+
+    @Test func aReadOnlyPaneStillAnswersItsProgram() async throws {
+        let host = try HostFixture(#"stty raw -echo; printf READY; dd bs=1 count=1 2>/dev/null; printf '\033[5n'; dd bs=1 count=4 2>/dev/null | cat -v"#)
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.start())
+        try #require(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        pane.write([0x78])
+        #expect(host.pane.perform(action: "toggle_readonly"))
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("^[[0n") })
+    }
+
+    @Test func mouseReportingIsToggled() throws {
+        let (host, pane) = try quiet()
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "toggle_mouse_reporting"))
+        #expect(!pane.inputSettings.reportsMouse)
+        #expect(host.pane.perform(action: "toggle_mouse_reporting"))
+        #expect(pane.inputSettings.reportsMouse)
+    }
+
+    // MARK: Search
+
+    @Test func aSearchStartsEmptyOrWithTheSelection() throws {
+        let (host, pane) = try quiet("one two")
+        defer { host.pane.close() }
+        #expect(!host.pane.perform(action: "search_selection"))
+        #expect(host.pane.perform(action: "start_search"))
+        try select(pane, (4, 0), (6, 0))
+        #expect(host.pane.perform(action: "search_selection"))
+        #expect(host.recorder.events.filter { if case .searchStarted = $0 { true } else { false } }
+            == [.searchStarted(needle: ""), .searchStarted(needle: "two")])
+        #expect(!host.pane.perform(action: "end_search"))
+        #expect(host.recorder.events.last == .searchEnded)
+    }
+}
