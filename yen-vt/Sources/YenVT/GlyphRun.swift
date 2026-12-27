@@ -13,7 +13,10 @@ enum GlyphRun {
     static func split(_ frame: FrameModel, row: Int) -> Int? {
         guard let cursor = frame.cursor, cursor.y == row else { return nil }
         let cells = frame.lines[row].cells
-        return cells.indices.contains(cursor.x) && eligible(cells[cursor.x]) ? cursor.x : nil
+        // The engine keeps a cluster in its run, and no run reaches the blanks at the end of a row.
+        guard cells.indices.contains(cursor.x), cells[cursor.x].text.unicodeScalars.count < 2,
+              cells[cursor.x...].contains(where: { !$0.text.isEmpty }) else { return nil }
+        return cursor.x
     }
 
     static func substitutions(_ row: RowModel, cursor: Int?,

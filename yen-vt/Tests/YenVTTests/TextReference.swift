@@ -34,6 +34,7 @@ struct TextReference {
             case "no-bold,no-italic": result.synthetic = [.boldItalic]
             default: break
             }
+            result.breaksAtCursor = values("font-shaping-break").last != "no-cursor"
             return result
         }
     }

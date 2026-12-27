@@ -8,9 +8,12 @@ struct PhysicalFont: Equatable {
         var bold, italic, boldItalic: Data?
         /// The styles that may be drawn from another face when the family lacks them.
         var synthetic: Set<FontVariationSetting.Face> = [.bold, .italic, .boldItalic]
+        /// Whether the cursor ends a run, so that a ligature under it opens.
+        var breaksAtCursor = true
 
         static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.synthetic == rhs.synthetic, lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
+            guard lhs.synthetic == rhs.synthetic, lhs.breaksAtCursor == rhs.breaksAtCursor,
+                  lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
             // A parsed NaN must compare equal to itself when deciding whether to keep an atlas.
             return FontVariationSetting.Face.allCases.allSatisfy { role in
                 lhs.variations[role].elementsEqual(rhs.variations[role]) {

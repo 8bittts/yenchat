@@ -1,0 +1,108 @@
+import CoreText
+import Foundation
+
+/// The faces of a pane's text, and which one draws a character.
+/// The order is getIndex in the engine's font/CodepointResolver.zig.
+final class FaceList {
+    enum Presentation { case text, emoji }
+
+    enum Index: Hashable {
+        case sprite
+        case face(style: Int, position: Int)
+    }
+
+    private struct Entry {
+        let face: TextFace
+        /// The user did not choose this face, so its color must be the one that the character asks for.
+        let fallback: Bool
+        let colors: ColorGlyphs
+
+        init(_ face: TextFace, fallback: Bool) {
+            self.face = face
+            self.fallback = fallback
+            colors = ColorGlyphs(face.font)
+        }
+
+        func covers(_ scalar: UInt32, _ wanted: Presentation?) -> Bool {
+            guard let glyph = face.font.glyph(scalar) else { return false }
+            return wanted.map { colors.contains(glyph) == ($0 == .emoji) } ?? true
+        }
+    }
+
+    private struct Query: Hashable {
+        let scalar: UInt32
+        let style: Int
+        let presentation: Presentation?
+    }
+
+    private let grid: PhysicalFont
+    private var entries: [[Entry]]
+    private var known: [Query: Index?] = [:]
+
+    init(_ grid: PhysicalFont) throws {
+        self.grid = grid
+        entries = try [.regular, .bold, .italic, .boldItalic].map { [Entry(try grid.styled($0), fallback: false)] }
+        if let emoji = FontQuery(family: "Apple Color Emoji").fonts().first {
+            let sized = CTFontCreateCopyWithAttributes(emoji, CTFontGetSize(grid.font), nil, nil)
+            entries[0].append(Entry(TextFace(font: styled(sized)), fallback: true))
+        }
+    }
+
+    func face(_ style: Int, _ position: Int) -> TextFace { entries[style][position].face }
+
+    func hasColor(_ glyph: CGGlyph, style: Int, position: Int) -> Bool {
+        entries[style][position].colors.contains(glyph)
+    }
+
+    /// The caller asks for the bitmap test only after `hasColor`.
+    func isBitmap(style: Int, position: Int) -> Bool { entries[style][position].colors.bitmaps }
+
+    func shape(_ run: TextRun) -> [ShapedGlyph] {
+        guard case .face(let style, let position) = run.face else {
+            return run.units.map { ShapedGlyph(cell: $0.cell, glyph: $0.scalar, x: 0, y: 0) }
+        }
+        return TextShaper.shape(run, font: face(style, position).font)
+    }
+
+    /// The user's font features also apply to a face that the user did not name.
+    private func styled(_ font: CTFont) -> CTFont { grid.settings?.applying(to: font) ?? font }
+
+    private static func isSprite(_ scalar: UInt32) -> Bool { (0x2500...0x257F).contains(scalar) }
+
+    func index(_ scalar: UInt32, style: Int, presentation: Presentation?) -> Index? {
+        let query = Query(scalar: scalar, style: style, presentation: presentation)
+        if let hit = known[query] { return hit }
+        let result = find(query)
+        known[query] = .some(result)
+        return result
+    }
+
+    func covers(_ index: Index, _ scalar: UInt32, _ wanted: Presentation?) -> Bool {
+        guard case .face(let style, let position) = index else { return Self.isSprite(scalar) }
+        return entries[style][position].covers(scalar, wanted)
+    }
+
+    private func find(_ query: Query) -> Index? {
+        let scalar = query.scalar, style = query.style
+        if Self.isSprite(scalar) { return .sprite }
+        let emoji = Unicode.Scalar(scalar)?.properties.isEmojiPresentation == true
+        let wanted = query.presentation ?? (emoji ? .emoji : .text)
+        if let hit = entries[style].firstIndex(where: {
+            $0.covers(scalar, $0.fallback || query.presentation != nil ? wanted : nil)
+        }) { return .face(style: style, position: hit) }
+        // A regular face of the list looks better than another family in the right style.
+        if style != 0 { return index(scalar, style: 0, presentation: query.presentation) }
+        if let found = discover(scalar, wanted) { return found }
+        return entries[0].firstIndex { $0.covers(scalar, nil) }.map { .face(style: 0, position: $0) }
+    }
+
+    private func discover(_ scalar: UInt32, _ wanted: Presentation) -> Index? {
+        let fonts = FontQuery.fonts(covering: scalar, points: grid.points, near: entries[0][0].face.font)
+        guard let font = fonts.first(where: {
+            CTFontGetSymbolicTraits($0).contains(.traitColorGlyphs) == (wanted == .emoji) && $0.glyph(scalar) != nil
+        }) else { return nil }
+        let sized = CTFontCreateCopyWithAttributes(font, CTFontGetSize(grid.font), nil, nil)
+        entries[0].append(Entry(TextFace(font: styled(sized)), fallback: true))
+        return .face(style: 0, position: entries[0].count - 1)
+    }
+}
