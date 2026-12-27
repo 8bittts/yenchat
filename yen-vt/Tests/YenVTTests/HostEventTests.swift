@@ -76,4 +76,69 @@ struct HostEventTests {
         #expect(host.pane.text(visibleOnly: false).contains("READY"))
         #expect(!host.recorder.events.contains(.secureInput(true)))
     }
+
+    private func events(_ script: String) async throws -> [HostEvent] {
+        let host = try HostFixture(script)
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.closed == [true] })
+        return host.recorder.events
+    }
+
+    private func folders(_ report: String) async throws -> [HostEvent] {
+        try await events("printf '%b' '\\033]7;\(report)\\007'").filter {
+            if case .workingDirectory = $0 { true } else if case .title = $0 { true } else { false }
+        }
+    }
+
+    /// src/termio/stream_handler.zig reportPwd: the path of this Mac, decoded, which is also the first title.
+    @Test(arguments: [
+        ("file://localhost/tmp/two%20words", "/tmp/two words"), ("file://localhost/h%C3%B6st?a#b", "/höst"),
+        ("file://localhost/50%", "/50%"), ("kitty-shell-cwd://localhost/a%20b?c", "/a%20b?c"),
+        ("file://me@localhost:22/tmp", "/tmp"), ("", ""),
+    ])
+    func aFolderReportGivesItsPath(_ report: String, _ path: String) async throws {
+        let wanted: [HostEvent] = [.workingDirectory(path), .title(path)]
+        #expect(try await folders(report) == (report.isEmpty ? wanted.reversed() : wanted))
+    }
+
+    @Test func aFolderReportNamesThisMacByItsHostName() async throws {
+        var name = [CChar](repeating: 0, count: 256)
+        try #require(gethostname(&name, name.count) == 0)
+        let host = String(cString: name)
+        #expect(try await folders("file://\(host)/tmp") == [.workingDirectory("/tmp"), .title("/tmp")])
+    }
+
+    /// Any program can send a folder, also one on another machine.
+    @Test(arguments: ["file://elsewhere/tmp", "https://localhost/tmp", "file:///tmp", "/tmp", "file://localhost:x/tmp"])
+    func aFolderElsewhereIsIgnored(_ report: String) async throws {
+        #expect(try await folders(report) == [])
+    }
+
+    /// src/termio/stream_handler.zig windowTitle: a title of 256 bytes is too long, and an empty one gives the folder.
+    @Test func aTitleHoldsUntilItIsEmpty() async throws {
+        let long = String(repeating: "x", count: 256)
+        let titles = try await events(#"printf '\033]7;file://localhost/a\007\033]2;own\007\033]7;file://localhost/b\007'; "#
+            + "printf '\\033]2;\(long)\\007\\033]2;\(long.dropLast())\\007\\033]2;\\007\\033]7;file://localhost/c\\007'")
+            .compactMap { if case .title(let title) = $0 { title } else { nil } }
+        #expect(titles == ["/a", "own", String(long.dropLast()), "/b", "/c"])
+    }
+
+    /// src/Surface.zig ring_bell: one bell in 100 ms.
+    @Test func bellsAreLimited() async throws {
+        let bells = try await events(#"printf '\007\007\007'; sleep 0.3; printf '\007\007'"#).filter { $0 == .bell }
+        #expect(bells.count == 2)
+    }
+
+    /// src/Surface.zig showDesktopNotification: one in a second, and the same text once in 5 seconds.
+    @Test func notificationsAreLimited() async throws {
+        let sent = try await events(#"printf '\033]9;a\007\033]9;b\007'; sleep 1.3; printf '\033]9;a\007\033]9;c\007'"#)
+            .filter { if case .notification = $0 { true } else { false } }
+        #expect(sent == [.notification(title: "", body: "a"), .notification(title: "", body: "c")])
+        let off = try HostFixture(#"printf '\033]9;d\007'"#, settings: HostFixture.settings { $0.notifications = false })
+        defer { off.pane.close() }
+        off.pane.start()
+        #expect(await off.until { off.closed == [true] })
+        #expect(!off.recorder.events.contains(.notification(title: "", body: "d")))
+    }
 }
