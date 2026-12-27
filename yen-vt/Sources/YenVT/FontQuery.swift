@@ -10,6 +10,8 @@ struct FontQuery {
     var bold = false, italic = false
     /// The name of a style. It takes the place of the bold and italic search.
     var style: String?
+    /// Only fonts of one width.
+    var monospace = false
 
     /// The fonts for one character, best first. CoreText knows the user's language, so it picks the Han faces.
     static func fonts(covering scalar: UInt32, points: CGFloat, near primary: CTFont) -> [CTFont] {
