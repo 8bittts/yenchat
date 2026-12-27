@@ -23,10 +23,6 @@ struct FocusTerminalIntent: AppIntent {
             throw YENIntentError.surfaceNotFound
         }
 
-        #if DEBUG && YEN_VT_DEBUG
-        guard !surfaceView.isDeveloperSplit else { throw YENIntentError.actionNotAllowed }
-        #endif
-
         guard let controller = BaseTerminalController.controller(owning: surfaceView) else {
             return .result()
         }

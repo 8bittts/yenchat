@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
 	ANSWERS_FILE,
 	fixedAnswers,
-} from "../scripts/rebuild/135-vt-config-answers";
+} from "../scripts/rebuild/136-vt-config-answers";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 import { CRASHES } from "../scripts/rebuild/lib/vt-config-cases";
 import {
