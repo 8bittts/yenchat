@@ -13,8 +13,9 @@ import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 // would on a plain terminal while the leader reads. A client that falls
 // behind is redrawn from the visible session screen, with its modes reset
 // first. A leader that takes nothing stops holding the pty after 1 s when
-// another client reads, and after 30 s when it is alone. This runs the
-// real vendored binary in a PTY and fails if a zmx bump undoes it.
+// another client reads, and after 30 s when it is alone; 4 MiB of what it
+// misses wait for it, and past that it is redrawn too. This runs the real
+// vendored binary in a PTY and fails if a zmx bump undoes it.
 
 const repoRoot = join(import.meta.dir, "..");
 const zmx = join(repoRoot, "yen-terminal/customizations/vendor/zmx/zmx");
