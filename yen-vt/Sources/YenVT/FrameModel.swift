@@ -28,6 +28,45 @@ enum StyleBit {
     static func underline(_ flags: UInt16) -> UInt16 { (flags >> 8) & 0x7 }
 }
 
+/// One color as the library takes it.
+public struct RGBColor: Sendable, Equatable, Hashable {
+    public var red: UInt8
+    public var green: UInt8
+    public var blue: UInt8
+
+    public init(red: UInt8, green: UInt8, blue: UInt8) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+}
+
+public enum TerminalColorValue: Equatable, Sendable {
+    case rgb(RGBColor)
+    case cellForeground, cellBackground
+}
+
+public struct SelectionColors: Sendable, Equatable {
+    public var foreground: TerminalColorValue?
+    public var background: TerminalColorValue?
+
+    public init(foreground: TerminalColorValue? = nil,
+                background: TerminalColorValue? = nil) {
+        self.foreground = foreground
+        self.background = background
+    }
+}
+
+public struct CursorColors: Sendable, Equatable {
+    public var fill: TerminalColorValue?
+    public var text: TerminalColorValue?
+
+    public init(fill: TerminalColorValue? = nil, text: TerminalColorValue? = nil) {
+        self.fill = fill
+        self.text = text
+    }
+}
+
 public struct CellModel: Sendable, Equatable {
     public var text: String
     public var foreground: RGB?
@@ -47,10 +86,22 @@ public struct CellModel: Sendable, Equatable {
     func colors(in frame: FrameModel, selected: Bool) -> (foreground: RGB, background: RGB) {
         let fg = foreground ?? frame.foreground
         let bg = background ?? frame.background
-        let shown = flags & StyleBit.inverse == 0 ? (foreground: fg, background: bg) : (foreground: bg, background: fg)
-        guard selected else { return shown }
-        return (frame.paint.selectionForeground?.color(over: shown) ?? frame.background,
-                frame.paint.selectionBackground?.color(over: shown) ?? frame.foreground)
+        let pair = flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+        guard selected else { return pair }
+        return (
+            frame.selectionColors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
+            frame.selectionColors.background?.resolve(ink: pair.0, paper: pair.1) ?? frame.foreground
+        )
+    }
+}
+
+extension TerminalColorValue {
+    func resolve(ink: RGB, paper: RGB) -> RGB {
+        switch self {
+        case .rgb(let color): RGB(color.red, color.green, color.blue)
+        case .cellForeground: ink
+        case .cellBackground: paper
+        }
     }
 }
 
@@ -112,6 +163,8 @@ public struct FrameModel: Sendable {
     public let background: RGB
     public let foreground: RGB
     public let cursorColor: RGB?
+    public var selectionColors = SelectionColors()
+    public var cursorColors = CursorColors()
     public var lines: [RowModel]
     public let cursor: CursorModel?
     public let images: [ImagePlacementModel]
@@ -130,7 +183,6 @@ public struct FrameModel: Sendable {
     public var cursorBlinkOn: Bool = true
     /// Marked text of an input method, drawn at the cursor.
     public var preedit: String? = nil
-    var paint = PanePaint()
 
     public var text: [String] { lines.map(\.text) }
 }
@@ -144,17 +196,19 @@ extension FrameModel {
         guard !redrawAll, let previous, dirty != "full",
               cols == previous.cols, rows == previous.rows,
               cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
-              foreground == previous.foreground, background == previous.background, paint == previous.paint,
+              foreground == previous.foreground, background == previous.background,
               images == previous.images, lines.count == previous.lines.count
         else { return Array(lines.indices) }
 
         let overlayChanged = cursor != previous.cursor || cursorColor != previous.cursorColor
+            || cursorColors != previous.cursorColors
             || focused != previous.focused || preedit != previous.preedit
             || (cursor?.blinking == true && focused && cursorBlinkOn != previous.cursorBlinkOn)
         let changed = lines.indices.filter { y in
             if overlayChanged && (cursor?.y == y || previous.cursor?.y == y) { return true }
             let current = lines[y]
             let old = previous.lines[y]
+            if current.selection != nil && selectionColors != previous.selectionColors { return true }
             return current.revision != old.revision || current.id != old.id || current.selection != old.selection
         }
         if changed.isEmpty || changed.count == lines.count { return changed }

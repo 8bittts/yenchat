@@ -17,10 +17,12 @@ public struct HostSettings: Sendable {
         var scrollback = ScrollbackLimits.reference
         var cursorBlink: Bool?
         var waitAfterCommand = false
+        var windowResizeAllowed = false
+        var notifications = true
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
-        var paint = PanePaint()
+        var input = InputSettings()
         /// Every other setting.
         var values = ConfigurationValues()
 
@@ -94,13 +96,9 @@ private extension HostSettings.Resolved {
         // src/Surface.zig updateConfig limits the size.
         self.init(face: .init(data: font, points: CGFloat(min(255, max(1, values.fontSize))),
                               settings: PhysicalPaneSettings(configuration: file)))
-        let colors = file.colors
-        var theme = colors.paneTheme
+        var theme = file.colors.paneTheme
         if values.paletteGenerate { theme.generation = values.paletteHarmonious ? .harmonious : .darkToLight }
         self.theme = theme
-        paint = PanePaint(cursorColor: colors.cursorColor, cursorText: colors.cursorText,
-                          selectionForeground: colors.selectionForeground,
-                          selectionBackground: colors.selectionBackground)
         option = file.optionAsAlt
         padding = NSEdgeInsets(top: CGFloat(values.windowPaddingY.topLeft), left: CGFloat(values.windowPaddingX.topLeft),
                                bottom: CGFloat(values.windowPaddingY.bottomRight),

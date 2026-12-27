@@ -40,6 +40,9 @@ extension YEN {
 
         /// True if we need to confirm before quitting.
         var needsConfirmQuit: Bool {
+            #if DEBUG && YEN_VT_DEBUG
+            if MainActor.assumeIsolated({ DirectSurface.needsConfirmQuit }) { return true }
+            #endif
             guard let app = app else { return false }
             return yen_app_needs_confirm_quit(app)
         }

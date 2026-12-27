@@ -23,13 +23,18 @@ public final class HostPane {
     private var session: PaneLifetime?
     private let closed: @MainActor (Bool) -> Void
     private var size: CGSize?
-    private var scale: Int
+    private(set) var scale: Int
     private var focused = true
+    var reports = HostReports()
+    var commandStarted: ContinuousClock.Instant?
+    var passwordPrompt = false
+    private var passwordWatch: Task<Void, Never>?
     private var ended = false
     /// Points the person chose, and points inherited at the start until the next reload.
     var chosenSize, launchSize: CGFloat?
     private var layoutObserver: (any NSObjectProtocol)?
     private var deadline: Task<Void, Never>?
+    lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
     /// A pane that never started reports success.
@@ -81,11 +86,11 @@ public final class HostPane {
     @discardableResult
     func start() -> Pane? {
         guard pane == nil, !ended else { return pane }
-        let points = size ?? CGSize(width: 800 / CGFloat(scale), height: 600 / CGFloat(scale))
+        let area = size ?? CGSize(width: 800 / CGFloat(scale), height: 600 / CGFloat(scale))
         do {
             let resolved = settings.resolved(scheme)
             guard let layout = try PhysicalPaneLayout(
-                data: resolved.face.data, points: fontSize, scale: scale, size: points, insets: resolved.padding,
+                data: resolved.face.data, points: points, scale: scale, size: area, insets: resolved.padding,
                 balance: resolved.values.windowPaddingBalance, settings: resolved.face.settings) else { return nil }
             try open(launch.configuration(resolved, scheme: scheme), layout: layout)
         } catch {
@@ -113,6 +118,7 @@ public final class HostPane {
         deadline?.cancel()
         self.session = session
         self.pane = pane
+        pane.inputSettings = settings.resolved(scheme).input
         let content = PaneView(pane: pane, initial: layout)
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()
@@ -125,6 +131,20 @@ public final class HostPane {
         if let input = launch.initialInput { pane.write(Array(input.utf8)) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
         sendConfiguredTitle()
+        watchPasswordPrompt()
+    }
+
+    /// No event tells that a program stopped the echo, so the engine also asks every 200 ms while the pane
+    /// has focus (src/termio/Exec.zig termiosTimer).
+    private func watchPasswordPrompt() {
+        passwordWatch?.cancel()
+        guard focused, pane != nil, !ended else { return }
+        passwordWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.checkPasswordPrompt()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
     }
 
     private func end() {
@@ -138,6 +158,7 @@ public final class HostPane {
         guard !ended else { return }
         guard let session else { return end() }
         ended = true
+        passwordWatch?.cancel()
         content?.removeFromSuperview()
         content = nil
         session.requestClose()
@@ -172,6 +193,7 @@ public final class HostPane {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
         attempt { _ = try pane.focus(focused) }
+        watchPasswordPrompt()
     }
 
     public func setVisible(_ visible: Bool) { view.isHidden = !visible }

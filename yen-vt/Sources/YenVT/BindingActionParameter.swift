@@ -54,9 +54,13 @@ enum BindingActionParameter: Sendable {
     }
 
     private static func integer<T: FixedWidthInteger>(_ value: String, as _: T.Type) -> Bool {
+        number(value, as: T.self) != nil
+    }
+
+    static func number<T: FixedWidthInteger>(_ value: some StringProtocol, as _: T.Type = T.self) -> T? {
         // Zig permits consecutive underscores inside a decimal integer, including a signed one.
         let digits = value.dropFirst(value.first == "+" || value.first == "-" ? 1 : 0)
-        guard digits.first != "_", digits.last != "_" else { return false }
-        return T(value.filter { $0 != "_" }, radix: 10) != nil
+        guard digits.first != "_", digits.last != "_" else { return nil }
+        return T(String(value).filter { $0 != "_" }, radix: 10)
     }
 }

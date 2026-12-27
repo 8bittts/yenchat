@@ -27,9 +27,10 @@ public enum PaneEvent: Sendable, Equatable {
     case workingDirectory(String)
     case notification(title: String, body: String)
     case progress(state: Int32, percent: Int32)
-    case semanticPrompt(kind: Int32)
+    case semanticPrompt(kind: Int32, exitCode: Int32?)
     case reset
-    case resizeWindowRequest
+    /// In cells; 0 keeps that side.
+    case resizeWindowRequest(columns: UInt16, rows: UInt16)
     case unknownSequence(tag: Int32, bytes: [UInt8], truncated: Bool)
     case renderHold(Bool)
     case renderHoldTimedOut

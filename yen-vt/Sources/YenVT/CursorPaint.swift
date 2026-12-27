@@ -6,8 +6,7 @@ struct CursorPaint {
     let row: Int
     let block: Bool
     let color: RGB
-    /// The color of the character under a block.
-    let text: RGB
+    let textColor: RGB
     let rectangles: [CGRect]
 
     init?(_ frame: FrameModel, scale: CGFloat, font: CTFont, underlineTop: Int? = nil) {
@@ -16,11 +15,13 @@ struct CursorPaint {
               frame.lines.indices.contains(cursor.y) else { return nil }
         let cells = frame.lines[cursor.y].cells
         guard cells.indices.contains(cursor.x) else { return nil }
-        column = cells[cursor.x].wide == 2 ? max(0, cursor.x - 1) : cursor.x
+        // The trailing column can have its own style, even when the cursor spans both cells.
+        let cell = cells[cursor.x]
+        let (ink, paper) = cell.colors(in: frame, selected: false)
+        column = cell.leadingColumn(cursor.x)
         row = cursor.y
-        let shown = cells[column].colors(in: frame, selected: false)
-        color = frame.cursorColor ?? frame.paint.cursorColor?.color(over: shown) ?? frame.foreground
-        text = frame.paint.cursorText?.color(over: shown) ?? frame.background
+        color = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground
+        textColor = frame.cursorColors.text?.resolve(ink: ink, paper: paper) ?? frame.background
         let width = CGFloat(frame.cellWidth) * scale
         let h = CGFloat(frame.cellHeight) * scale
         let x = CGFloat(column) * width

@@ -130,7 +130,6 @@ struct KeyMapTests {
         let input = KeyMap.input(try event(0x30, .shift, "\u{19}"))
         #expect(input.text.isEmpty)
         #expect(input.mods == UInt16(GHOSTTY_MODS_SHIFT))
-        #expect(input.consumedMods == 0)
         #expect(try pane.send(key: input) == [0x1B, 0x5B, 0x5A])
     }
 

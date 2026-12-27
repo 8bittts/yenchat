@@ -6,9 +6,11 @@ struct PhysicalFont: Equatable {
     struct Styles: Sendable, Equatable {
         var variations = FontVariationSetting()
         var bold, italic, boldItalic: Data?
+        var disabled: Set<FontVariationSetting.Face> = []
 
         static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
+            guard lhs.disabled == rhs.disabled, lhs.bold == rhs.bold, lhs.italic == rhs.italic,
+                  lhs.boldItalic == rhs.boldItalic else { return false }
             // A parsed NaN must compare equal to itself when deciding whether to keep an atlas.
             return FontVariationSetting.Face.allCases.allSatisfy { role in
                 lhs.variations[role].elementsEqual(rhs.variations[role]) {
@@ -96,6 +98,7 @@ struct PhysicalFont: Equatable {
     }
 
     func styled(_ role: FontVariationSetting.Face) throws -> CTFont {
+        if styles.disabled.contains(role) { return font }
         let data: Data?
         switch role {
         case .regular: return font

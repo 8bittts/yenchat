@@ -515,7 +515,7 @@ enum UntrustedURLAlert {
     static func presentBlock(reason: UntrustedURL.DenialReason, displayString: String) { outcome = "blocked" }
 }
 enum Links {
-${shipped("YEN/Ghostty.App.swift", "private static func openURL(").replace("private ", "")}
+${shipped("YEN/Ghostty.App.swift", "static func openURL(")}
 ${shipped("YEN/Ghostty.App.swift", "private static func openUntrustedURL(")}
 }
 final class Controller {

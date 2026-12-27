@@ -23,7 +23,8 @@ extension HostPane {
     }
 
     /// The size a new pane inherits.
-    public var fontSize: CGFloat { chosenSize ?? launchSize ?? settings.resolved(scheme).face.points }
+    public var fontSize: CGFloat? { points }
+    var points: CGFloat { chosenSize ?? launchSize ?? settings.resolved(scheme).face.points }
 
     /// Without a setting for the Option key, the layout decides.
     func keyboardLayoutChanged() { pane?.optionAsAlt = settings.resolved(scheme).optionAsAlt }
@@ -35,15 +36,15 @@ extension HostPane {
         applyFont()
         if let pane {
             attempt { try pane.apply(resolved, scheme: scheme) }
-            keyboardLayoutChanged()
         }
+        applyInput(resolved)
         sendConfiguredTitle()
     }
 
     private func applyFont() {
         let resolved = settings.resolved(scheme)
         attempt {
-            try content?.apply(data: resolved.face.data, points: fontSize, settings: resolved.face.settings,
+            try content?.apply(data: resolved.face.data, points: points, settings: resolved.face.settings,
                                insets: resolved.padding, balance: resolved.values.windowPaddingBalance)
         }
     }
@@ -61,7 +62,6 @@ private extension Pane {
             try core.applyCursorBlink(settings.cursorBlink)
             try core.applyTheme(settings.theme)
             try core.applyImageStorageLimit(UInt64(settings.values.imageStorageLimit))
-            paint = settings.paint
             effects.colorScheme = scheme
             // A program that asked for reports learns that its colors can have changed.
             if try mode(2031) { write(try schemeReport(scheme)) }

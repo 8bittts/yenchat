@@ -2,15 +2,8 @@ import { expect, test } from "bun:test";
 import { SwiftProgram } from "./fixtures/swift-program";
 
 const damage = new SwiftProgram(
-	[
-		"yen-vt/Sources/YenVT/FrameModel.swift",
-		"yen-vt/Sources/YenVT/PanePaint.swift",
-	],
+	["yen-vt/Sources/YenVT/FrameModel.swift"],
 	() => `
-struct RGBColor: Equatable, Sendable { var red, green, blue: UInt8 }
-enum ConfigurationColors {
-    enum TerminalColor: Equatable, Sendable { case rgb(RGBColor), cellForeground, cellBackground }
-}
 func frame(_ y: Int = 0, background: RGB = RGB(0,0,0)) -> FrameModel {
     let lines = (0..<4).map { RowModel(id: [UInt64($0)], revision: 1, cells: [], selection: nil) }
     return FrameModel(cols: 8, rows: 4, cellWidth: 8, cellHeight: 16,
@@ -51,9 +44,6 @@ print(next.rowsToDraw(after: first) { frame, row in
 print(first.rowsToDraw(after: next) { frame, row in
     frame.lines[row].revision == 2 ? row...5 : row...row
 })
-next = first
-next.paint.selectionBackground = .cellForeground
-print(next.rowsToDraw(after: first, inkRows: clipped))
 `,
 );
 
@@ -79,6 +69,5 @@ test("redraw only rows that differ from the presented frame, including overlays 
 		[0, 1, 2, 3],
 		[0, 1, 2],
 		[1, 2, 3],
-		[0, 1, 2, 3],
 	]);
 });

@@ -101,9 +101,9 @@ struct HostSettingsTests {
         #expect(settings.scrollback == ScrollbackLimits(maxBytes: 1_000_000, maxLines: 200))
         #expect(settings.optionAsAlt == .left)
         #expect(settings.values.cursorStyle == .underline && settings.cursorBlink == false)
-        #expect(settings.paint == PanePaint(
-            cursorColor: .cellForeground, cursorText: .rgb(Self.color(0x010203)),
-            selectionForeground: .cellBackground, selectionBackground: .rgb(Self.color(0x040506))))
+        #expect(settings.theme?.cursorColors == CursorColors(fill: .cellForeground, text: .rgb(Self.color(0x010203))))
+        #expect(settings.theme?.selectionColors
+                == SelectionColors(foreground: .cellBackground, background: .rgb(Self.color(0x040506))))
         #expect(settings.waitAfterCommand && settings.abnormalExit == .milliseconds(40))
         #expect(settings.bindings.binding(for: KeyInput(key: GHOSTTY_KEY_A, mods: UInt16(GHOSTTY_MODS_CTRL),
                                                         unshifted: 97)) != nil)
@@ -164,7 +164,7 @@ struct HostSettingsTests {
         #expect(color(of: "@", in: second) == Self.rgb(0xcc6666))
         #expect(second.cursorColor == nil)
         #expect(second.cursor?.style == GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue && second.cursor?.blinking == false)
-        #expect(second.paint.selectionBackground == .rgb(Self.color(0x666666)))
+        #expect(second.selectionColors.background == .rgb(Self.color(0x666666)))
     }
 
     @Test func aReloadFitsTheGridToANewFontSizeAndPadding() async throws {
@@ -217,7 +217,7 @@ struct HostSettingsTests {
 
     @Test func aConfiguredTitleHidesTheTitlesOfPrograms() async throws {
         let files = try SettingsFixture()
-        let host = try await live(#"printf '\033]2;program\007'"#, "title = Fixed\n", files)
+        let host = try await live(#"printf '\033]7;file://localhost/tmp\007\033]2;program\007'"#, "title = Fixed\n", files)
         defer { host.pane.close() }
         host.pane.apply(try files.load("title = Changed\n"))
         let titles = host.recorder.events.compactMap { if case .title(let title) = $0 { title } else { nil } }
@@ -259,17 +259,18 @@ struct HostSettingsTests {
         func cursor() -> CursorPaint? { CursorPaint(frame, scale: 1, font: font) }
         // renderer/generic.zig: with no setting, a selection swaps the default colors.
         #expect(selected(cell) == [Self.rgb(0x0b0b0b), Self.rgb(0x0f0f0f)])
-        #expect(cursor()?.color == Self.rgb(0x0f0f0f) && cursor()?.text == Self.rgb(0x0b0b0b))
+        #expect(cursor()?.color == Self.rgb(0x0f0f0f) && cursor()?.textColor == Self.rgb(0x0b0b0b))
 
-        frame.paint = PanePaint(cursorColor: .cellForeground, cursorText: .cellBackground,
-                                selectionForeground: .cellBackground, selectionBackground: .cellForeground)
+        frame.cursorColors = CursorColors(fill: .cellForeground, text: .cellBackground)
+        frame.selectionColors = SelectionColors(foreground: .cellBackground, background: .cellForeground)
         #expect(selected(cell) == [Self.rgb(0x020202), Self.rgb(0x010101)])
         #expect(selected(inverse) == [Self.rgb(0x010101), Self.rgb(0x020202)])
-        #expect(cursor()?.color == Self.rgb(0x020202) && cursor()?.text == Self.rgb(0x010101))
+        #expect(cursor()?.color == Self.rgb(0x020202) && cursor()?.textColor == Self.rgb(0x010101))
 
-        frame.paint = PanePaint(cursorText: .rgb(Self.color(0x070707)), selectionBackground: .rgb(Self.color(0x080808)))
+        frame.cursorColors = CursorColors(text: .rgb(Self.color(0x070707)))
+        frame.selectionColors = SelectionColors(background: .rgb(Self.color(0x080808)))
         #expect(selected(cell) == [Self.rgb(0x0b0b0b), Self.rgb(0x080808)])
-        #expect(cursor()?.text == Self.rgb(0x070707))
+        #expect(cursor()?.textColor == Self.rgb(0x070707))
     }
 
     @Test(arguments: [("false", 1, 1), ("true", 3, 5), ("equal", 3, 7)])
