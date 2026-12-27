@@ -59,9 +59,9 @@ struct PanePaddingTests {
 
     @Test func rowWithAPowerlineShapeOrAPromptDoesNotExtendUpOrDown() throws {
         for scalar in ["\u{E0B0}", "\u{E0CA}", "\u{E0D4}"] {
-            try check(.extend, full + "\u{1b}[H" + fill(red, 0) + scalar) { x, y in y < 0 ? black : nearest(x, y) }
+            try check(.extend, full + "\u{1b}[H" + fill(red, 0) + "\u{1b}[8m" + scalar) { x, y in y < 0 ? black : nearest(x, y) }
         }
-        try check(.extend, full + "\u{1b}[H" + fill(red, 0) + "\u{E0CB}", margin: nearest)
+        try check(.extend, full + "\u{1b}[H" + fill(red, 0) + "\u{1b}[8m\u{E0CB}", margin: nearest)
         try check(.extend, "\u{1b}[?25l\u{1b}]133;A\u{7}" + fill(red) + row(1, fill(green, 4) + fill(blue, 5))
                   + row(2, fill(paper))) { x, y in y < 0 ? black : nearest(x, y) }
     }

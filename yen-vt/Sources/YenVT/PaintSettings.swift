@@ -50,6 +50,18 @@ extension PaintSettings {
         return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
     }
 
+    /// Whether the row's color may continue above the first row or below the last (renderer/row.zig neverExtendBg).
+    func extends(_ line: RowModel, over paper: RGB) -> Bool {
+        guard padding == .extend else { return padding == .extendAlways }
+        return !line.prompt && line.cells.allSatisfy { cell in
+            guard let background = cell.background, background != paper else { return false }
+            return switch cell.text.unicodeScalars.first?.value ?? 0 {
+            case 0xE0B0...0xE0C8, 0xE0CA, 0xE0CC...0xE0D2, 0xE0D4: false
+            default: true
+            }
+        }
+    }
+
     /// Box drawing, block elements, legacy computing and Powerline (renderer/cell.zig noMinContrast).
     static func isDrawn(_ text: String) -> Bool {
         switch text.unicodeScalars.first?.value ?? 0 {

@@ -500,6 +500,7 @@ public final class PaneView: NSView {
         stopWaiting()
         guard physical == nil || projection != nil else { return collapseSurface() }
         let moved = surface?.projection?.layerFrame != projection?.layerFrame
+            || surface?.projection?.canvas != projection?.canvas
             || surface?.projection?.scale != projection?.scale
         guard let geometry = PaneSurface.replacement(for: surface?.geometry, in: pane, moved: moved) else {
             // A hold can begin between committing the fit and replacing the layer.

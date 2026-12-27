@@ -242,6 +242,14 @@ final class RenderPipeline: @unchecked Sendable {
             rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshot.geometry.revision)
     }
 
+    private func readPrompt() throws -> Bool {
+        var raw: GhosttyRow = 0
+        try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_RAW, &raw), "row_get(RAW)")
+        var prompt = GHOSTTY_ROW_SEMANTIC_NONE
+        try vt(ghostty_row_get(raw, GHOSTTY_ROW_DATA_SEMANTIC_PROMPT, &prompt), "row_get(SEMANTIC_PROMPT)")
+        return prompt != GHOSTTY_ROW_SEMANTIC_NONE
+    }
+
     private func readRows(full: Bool, ink: InkColors) throws -> ([RowModel], Int, Int) {
         var iterator: GhosttyRenderStateRowIterator? = rowIterator
         try get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator, "render_state_get(ROW_ITERATOR)")
@@ -265,7 +273,8 @@ final class RenderPipeline: @unchecked Sendable {
                 continue
             }
             let revision = rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
-            let row = RowModel(id: key, revision: revision, cells: try readCells(ink), selection: selection)
+            var row = RowModel(id: key, revision: revision, cells: try readCells(ink), selection: selection)
+            row.prompt = try readPrompt()
             lines.append(row)
             next[key] = row
             rebuilt += 1

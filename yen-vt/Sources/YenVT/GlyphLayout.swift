@@ -18,7 +18,7 @@ struct GlyphQuad {
             color: .init(color.r, color.g, color.b, tile.intrinsicColor ? 1 : 0))
     }
 
-    let rect: SIMD4<Int32>
+    var rect: SIMD4<Int32>
     let origin: SIMD2<Int32>
     var color: SIMD4<UInt8>
     var opacity: UInt8 = 255
@@ -299,6 +299,26 @@ struct GlyphLayout {
         result.append(quad)
     }
 
+    private var width: Int { frame.cols * frame.cellWidth * page.scale }
+
+    // The first and the last row and column own the padding next to them.
+    private func edge(above row: Int) -> Int { row == 0 ? -frame.margins.top : row * height }
+    private func edge(below row: Int) -> Int { (row + 1) * height + (row == frame.rows - 1 ? frame.margins.bottom : 0) }
+    private func edge(right x: Int) -> Int { x == width ? width + frame.margins.right : x }
+
+    private func extended(_ fill: GlyphQuad, row: Int) -> GlyphQuad {
+        let placed = fill.placed(at: row * height)
+        guard frame.paint.padding != .background else { return placed }
+        let vertical = frame.paint.extends(frame.lines[row], over: frame.background)
+        let left = fill.rect.x == 0 ? -frame.margins.left : Int(fill.rect.x)
+        let right = edge(right: Int(fill.rect.x + fill.rect.z))
+        let top = vertical ? edge(above: row) : row * height
+        let bottom = vertical ? edge(below: row) : (row + 1) * height
+        var quad = placed
+        quad.rect = .init(Int32(left), Int32(top), Int32(right - left), Int32(bottom - top))
+        return quad
+    }
+
     func batches() -> [GlyphQuad] {
         var result = [GlyphQuad]()
         var index = 0
@@ -306,11 +326,11 @@ struct GlyphLayout {
             let first = rows[index]
             while index + 1 < rows.count && rows[index + 1] == rows[index] + 1 { index += 1 }
             let last = rows[index]
-            let band = Int32(first * height)..<Int32((last + 1) * height)
-            result.append(
-                .fill(0, first * height, frame.cols * frame.cellWidth * page.scale, band.count, frame.background))
+            let band = Int32(edge(above: first))..<Int32(edge(below: last))
+            result.append(.fill(-frame.margins.left, Int(band.lowerBound), edge(right: width) + frame.margins.left,
+                                band.count, frame.background))
             for row in first...last {
-                for item in layout[row].backgrounds { result.append(item.placed(at: row * height)) }
+                for item in layout[row].backgrounds { result.append(extended(item, row: row)) }
             }
             if let cursor, cursor.block { appendCursor(cursor, in: band, to: &result) }
             // Neighboring ink must be clipped to avoid blending outside the band twice.

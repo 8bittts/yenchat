@@ -66,8 +66,9 @@ final class GlyphPass {
     @discardableResult
     func encode(_ frame: FrameModel, atlas: MetalGlyphAtlas, into target: any MTLTexture,
                 commands: any MTLCommandBuffer, previous: GlyphPresentation? = nil) throws -> GlyphPresentation {
-        guard target.pixelFormat == .rgba8Unorm, target.width == frame.cols * frame.cellWidth * atlas.page.scale,
-              target.height == frame.rows * frame.cellHeight * atlas.page.scale else {
+        guard target.pixelFormat == .rgba8Unorm,
+              target.width == frame.pixels(atlas.page.scale).width,
+              target.height == frame.pixels(atlas.page.scale).height else {
             throw VTError.host("Glyph target does not match frame")
         }
         let prior = previous?.target === target ? previous?.layout : nil
@@ -88,10 +89,11 @@ final class GlyphPass {
         }
         defer { encoder.endEncoding() }
         let buffer = try stage(items, for: commands)
-        var size = SIMD2<Float>(Float(target.width), Float(target.height))
+        var place = SIMD4<Int32>(Int32(target.width), Int32(target.height),
+                                 Int32(frame.margins.left), Int32(frame.margins.top))
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(buffer, offset: 0, index: 0)
-        encoder.setVertexBytes(&size, length: MemoryLayout.size(ofValue: size), index: 1)
+        encoder.setVertexBytes(&place, length: MemoryLayout.size(ofValue: place), index: 1)
         encoder.setFragmentTexture(atlas.masks, index: 0)
         encoder.setFragmentTexture(atlas.colors, index: 1)
         encoder.setFragmentTexture(patterns ?? atlas.masks, index: 2)
@@ -111,11 +113,12 @@ final class GlyphPass {
         uint opacity [[flat]];
     };
     vertex Vertex glyphVertex(uint v [[vertex_id]], uint i [[instance_id]],
-                              device const Quad *items [[buffer(0)]], constant float2 &size [[buffer(1)]]) {
+                              device const Quad *items [[buffer(0)]], constant int4 &place [[buffer(1)]]) {
         Quad q = items[i];
-        int2 pixel = q.rect.xy + int2(v & 1, v >> 1) * q.rect.zw;
-        float2 clip = float2(pixel) / size * float2(2,-2) + float2(-1,1);
-        return {float4(clip,0,1), q.origin - q.rect.xy, uint4(q.color), q.opacity};
+        int2 corner = q.rect.xy + place.zw;
+        int2 pixel = corner + int2(v & 1, v >> 1) * q.rect.zw;
+        float2 clip = float2(pixel) / float2(place.xy) * float2(2,-2) + float2(-1,1);
+        return {float4(clip,0,1), q.origin - corner, uint4(q.color), q.opacity};
     }
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],

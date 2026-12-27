@@ -142,6 +142,8 @@ public struct RowModel: Sendable, Equatable {
     /// Inclusive selected columns of this row, if any.
     public var selection: ClosedRange<Int>?
     var highlights: [SearchHighlight] = []
+    /// Whether shell integration marked the row as a prompt.
+    var prompt = false
 
     /// The selection wins over a match, and the selected match over the others (renderer/generic.zig rebuildRow).
     func mark(_ column: Int) -> CellMark? {
@@ -232,6 +234,11 @@ public struct FrameModel: Sendable {
 }
 
 extension FrameModel {
+    /// The size of a frame's picture, with its margins.
+    func pixels(_ scale: Int) -> (width: Int, height: Int) {
+        (margins.left + cols * cellWidth * scale + margins.right, margins.top + rows * cellHeight * scale + margins.bottom)
+    }
+
     var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
 
     /// Compare with the backing texture, since a skipped capture can consume a dirty flag.
@@ -242,7 +249,7 @@ extension FrameModel {
         guard !redrawAll, let previous, dirty != "full",
               cols == previous.cols, rows == previous.rows,
               cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
-              paint == previous.paint, foreground == previous.foreground, background == previous.background,
+              paint == previous.paint, margins == previous.margins, foreground == previous.foreground, background == previous.background,
               images == previous.images, lines.count == previous.lines.count
         else { return Array(lines.indices) }
 

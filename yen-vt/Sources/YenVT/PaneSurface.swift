@@ -69,7 +69,9 @@ final class PaneSurface {
                 }
                 return complete(nil)
             }
-            try current.draw(frame) { [weak self, weak view] error in
+            var frame = frame
+            if let projection = current.projection { frame.margins = projection.margins }
+            try current.draw(frame) { [weak self, weak view, frame] error in
                 let success = error == nil
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
@@ -93,8 +95,10 @@ final class PaneSurface {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.contentsScale = CGFloat(screen.scale)
-        layer.frame = projection?.layerFrame ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
-        layer.drawableSize = CGSize(width: Int(g.widthPixels) * factor, height: Int(g.heightPixels) * factor)
+        let margins = projection?.margins ?? Margins()
+        layer.frame = projection?.canvas ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
+        layer.drawableSize = CGSize(width: Int(g.widthPixels) * factor + margins.left + margins.right,
+                                    height: Int(g.heightPixels) * factor + margins.top + margins.bottom)
         CATransaction.commit()
         geometry = g
         self.projection = projection
