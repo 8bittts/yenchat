@@ -1,0 +1,223 @@
+#if DEBUG && YEN_VT_DEBUG
+import AppKit
+import Testing
+import YENKit
+@testable import YEN
+
+/// The same shell and the same session in a pane of each engine. The embedded engine's pane is the reference.
+/// `login` resets HOME to the account's, so each shell starts through a stand-in that sets private folders and
+/// starts no shell while a file of the account is still in reach.
+@MainActor
+@Suite(.serialized)
+struct DirectSessionTests {
+    @MainActor
+    private final class Home {
+        /// A session's socket path has room for 103 bytes only.
+        let root: String
+        var sockets: String { root + "/s" }
+        private var sessions: [String] = []
+
+        init() throws {
+            var template = Array("/private/tmp/yen-pane.XXXXXX".utf8CString)
+            root = String(cString: try #require(mkdtemp(&template)))
+            for folder in ["bin", "home", "s"] {
+                try FileManager.default.createDirectory(atPath: "\(root)/\(folder)", withIntermediateDirectories: false,
+                                                        attributes: [.posixPermissions: 0o700])
+            }
+            for shell in ["zsh", "bash", "fish", "elvish", "nu"] {
+                // These shells may be missing here, so their stand-ins only report how they were started.
+                let start = ["zsh", "bash"].contains(shell) ? #"exec -l /bin/\#(shell) "$@""# : "exec /bin/sleep 60"
+                let script = """
+                #!/bin/bash
+                { printf '%s\\0' "$@"; printf '\\n\\0'; /usr/bin/env -0; } > "$PANE_DUMP.part"
+                private='\(root)/home'
+                # Shell setup names the account's own history file, and an interactive Bash writes it at exit.
+                export HOME="$private" HISTFILE="$private/.history" XDG_CONFIG_HOME="$private/config"
+                export XDG_DATA_HOME="$private/data" XDG_STATE_HOME="$private/state" YEN_CONFIG_PATH="$private/config.yen"
+                # The bundled zsh loader reads the second name and then sets the first one.
+                export YEN_ZSH_ZDOTDIR="$private"
+                case "$ZDOTDIR" in */shell-integration/zsh) ;; *) export ZDOTDIR="$private" ;; esac
+                for name in HOME HISTFILE YEN_ZSH_ZDOTDIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME YEN_CONFIG_PATH; do
+                  case "${!name}" in "$private"|"$private"/*) ;; *) echo "$name is not private"; exec /bin/sleep 60 ;; esac
+                done
+                /bin/mv "$PANE_DUMP.part" "$PANE_DUMP"
+                \(start)
+
+                """
+                try script.write(toFile: "\(root)/bin/\(shell)", atomically: false, encoding: .utf8)
+                chmod("\(root)/bin/\(shell)", 0o755)
+            }
+            let rc = "PS1='ready> '\nPROMPT='ready> '\nexport FROM_RC=yes\n"
+            for file in [".zshrc", ".bash_profile", ".profile"] {
+                try rc.write(toFile: "\(root)/home/\(file)", atomically: false, encoding: .utf8)
+            }
+        }
+
+        func newSession() -> String {
+            sessions.append(UUID().uuidString)
+            return sessions.last ?? ""
+        }
+
+        deinit {
+            for name in sessions {
+                let kill = Process()
+                kill.executableURL = Bundle.main.resourceURL?.appendingPathComponent("bin/zmx")
+                kill.arguments = ["kill", name]
+                kill.environment = ["ZMX_DIR": root + "/s", "HOME": root + "/home"]
+                kill.standardOutput = nil
+                try? kill.run()
+                kill.waitUntilExit()
+            }
+            try? FileManager.default.removeItem(atPath: root)
+        }
+    }
+
+    /// A pane of either engine on a view that never reaches the screen.
+    @MainActor
+    private final class Pane {
+        private let view: YEN.SurfaceView
+        private(set) var surface: (any YEN.Surface)?
+        var asksPassword: Bool { view.passwordInput }
+        var text: String { surface?.contents(visibleOnly: false) ?? "" }
+
+        init(_ command: String, direct: Bool, environment: [String: String]) throws {
+            let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+            var idle = YEN.SurfaceConfiguration()
+            idle.command = "/bin/sleep 600"
+            view = YEN.SurfaceView(app, baseConfig: idle)
+            var config = YEN.SurfaceConfiguration()
+            config.command = command
+            config.environmentVariables = environment
+            config.workingDirectory = "/private/tmp"
+            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
+            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            // The view refuses a session for a pane with its own command, so open the pane under it.
+            surface = YEN.PaneFactory(app: app).open(config, in: view)
+            _ = try #require(surface).resize(width: 2400, height: 600)
+            surface?.setFocused(true)
+        }
+
+        func close() { surface = nil }
+
+        func shows(_ text: String) async -> Bool {
+            await DirectSessionTests.until { self.text.contains(text) }
+        }
+
+        func enter(_ line: String) {
+            surface?.sendText(line)
+            _ = surface?.send(YEN.Input.RawKey(committed: "\r", action: .press))
+        }
+    }
+
+    fileprivate static func until(_ condition: () -> Bool) async -> Bool {
+        let end = ContinuousClock.now + .seconds(20)
+        while !condition() {
+            guard ContinuousClock.now < end else { return false }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return true
+    }
+
+    /// What the shell got: its arguments and its environment.
+    private func start(_ command: String, direct: Bool, in home: Home,
+                       environment: [String: String] = [:]) async throws -> (Pane, [String], [String: String]) {
+        let dump = "\(home.root)/dump-\(UUID().uuidString)"
+        let pane = try Pane("\(home.root)/bin/\(command)", direct: direct,
+                            environment: environment.merging(["PANE_DUMP": dump, "YEN_SURFACE_ID": "one"]) { $1 })
+        try #require(await Self.until { FileManager.default.fileExists(atPath: dump) },
+                     "\(command) did not start: \(pane.text)")
+        let fields = try String(contentsOfFile: dump, encoding: .utf8).split(separator: "\0", omittingEmptySubsequences: false)
+        let end = try #require(fields.firstIndex(of: "\n"))
+        var variables: [String: String] = [:]
+        for field in fields[(end + 1)...] {
+            let pair = field.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            if pair.count == 2 { variables[String(pair[0])] = String(pair[1]) }
+        }
+        variables["PANE_DUMP"] = nil
+        return (pane, fields[..<end].map(String.init), variables)
+    }
+
+    @Test(arguments: [
+        "zsh", "zsh -i", "bash --norc -i", "bash --rcfile /dev/null -i script -- --norc -c", "bash -c true",
+        "bash --posix", "fish", "fish -i", "elvish", "nu", "nu --login -- -c", "nu -c true"
+    ])
+    func theShellGetsTheSameArgumentsAndEnvironment(_ command: String) async throws {
+        let home = try Home()
+        for extra in [[:], ["ZDOTDIR": home.root + "/home", "ENV": "/mine", "XDG_DATA_DIRS": "/one:/two"]] {
+            var (engine, engineArguments, engineVariables) = try await start(command, direct: false, in: home, environment: extra)
+            var (direct, directArguments, directVariables) = try await start(command, direct: true, in: home, environment: extra)
+            #expect(directArguments == engineArguments)
+            // The engine takes the folder from the app's own HOME, which `login` replaces with the account's.
+            let history = engineVariables["YEN_BASH_UNEXPORT_HISTFILE"].map { _ in String(cString: getpwuid(getuid()).pointee.pw_dir) + "/.bash_history" }
+            #expect(directVariables.removeValue(forKey: "HISTFILE") == history)
+            #expect((engineVariables.removeValue(forKey: "HISTFILE") == nil) == (history == nil))
+            for name in Set(engineVariables.keys).union(directVariables.keys).sorted() {
+                #expect(directVariables[name] == engineVariables[name], "\(name)")
+            }
+            engine.close()
+            direct.close()
+        }
+    }
+
+    @Test(arguments: ["zsh", "bash"]) func theFirstPromptIsTheSame(_ shell: String) async throws {
+        let home = try Home()
+        var screens: [String] = []
+        for direct in [false, true] {
+            let (pane, _, _) = try await start(shell, direct: direct, in: home)
+            #expect(await pane.shows("ready>"))
+            pane.enter(#"echo "rc=$FROM_RC hooks=${precmd_functions[*]} home=$HOME dir=$ZDOTDIR term=$TERM""#)
+            #expect(await pane.shows("rc=yes"))
+            // The system's own zshrc names the history file again, so ask the running shell.
+            pane.enter(#"echo "history=$HISTFILE""#)
+            #expect(await pane.shows("history=\(home.root)/home/"))
+            #expect(await Self.until { pane.text.components(separatedBy: "ready>").count == 4 })
+            // `login` names the time and the terminal of the last login.
+            screens.append(pane.text.split(separator: "\n").filter { !$0.hasPrefix("Last login") }.joined(separator: "\n")
+                .trimmingCharacters(in: .whitespaces))
+            pane.close()
+        }
+        #expect(screens[1] == screens[0])
+    }
+
+    @Test(arguments: [false, true]) func bothKindsOfPaneAttachOneSession(directFirst: Bool) async throws {
+        let home = try Home()
+        let request = ["YEN_PERSISTENT_SESSION": home.newSession(), "ZMX_DIR": home.sockets, "ZMX_SESSION": "outer"]
+        let (first, _, variables) = try await start("zsh", direct: directFirst, in: home, environment: request)
+        #expect(variables["YEN_PERSISTENT_SESSION"] == nil)
+        #expect(await first.shows("ready>"))
+        first.enter("mark=kept; echo first=$((40 + 2)) pid=$$")
+        #expect(await first.shows("first=42 pid="))
+        first.close()
+
+        let second = try Pane("\(home.root)/bin/zsh", direct: !directFirst,
+                              environment: request.merging(["PANE_DUMP": home.root + "/unused"]) { $1 })
+        #expect(await second.shows("first=42 pid="))
+        second.enter("echo second=$mark pid=$$")
+        #expect(await second.shows("second=kept pid="))
+        let ids = second.text.matches(of: /(?:first=42|second=kept) pid=(\d+)/).map(\.1)
+        #expect(ids.count == 2 && Set(ids).count == 1)
+        // The shell of the second pane never started, so the first one answered.
+        #expect(!FileManager.default.fileExists(atPath: home.root + "/unused"))
+        second.close()
+    }
+
+    @Test(arguments: [false, true]) func aPasswordPromptInASessionIsSeen(direct: Bool) async throws {
+        let home = try Home(), name = home.newSession()
+        let (pane, _, _) = try await start("zsh", direct: direct, in: home,
+                                           environment: ["YEN_PERSISTENT_SESSION": name, "ZMX_DIR": home.sockets])
+        #expect(await pane.shows("ready>"))
+        #expect(!pane.asksPassword)
+        pane.enter("stty -echo; read secret; stty echo; echo done")
+        #expect(await Self.until { pane.asksPassword })
+        pane.enter("x")
+        #expect(await pane.shows("done"))
+        #expect(await Self.until { !pane.asksPassword })
+        // Without the record only the helper's raw terminal is left to ask.
+        try FileManager.default.removeItem(atPath: "\(home.sockets)/\(name).tty")
+        pane.enter("stty -echo; echo wait; read secret; stty echo")
+        try await Task.sleep(for: .seconds(1))
+        #expect(!pane.asksPassword)
+        pane.close()
+    }
+}
+#endif

@@ -488,17 +488,21 @@ Only the physical Num Lock key selects that key code.
 Compare each encoded sequence and the complete PTY transcript, including keys silent in one protocol.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
-[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) is opt-in for a resolved local executable with literal arguments.
+[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) takes a resolved local executable with literal arguments, or a configured command through `hosted`.
+A `direct:` command keeps its words literal and runs without a shell, until shell setup adds arguments to it.
+`hosted` works in the engine's order: bundle paths, shell setup, the app's overrides, the [session](../yen-vt/Sources/YenVT/SessionPreparation.swift), then login.
+It keeps the words it does not change as they were typed, because the engine joins them again without their quotes.
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
 Before child overrides, the host must match the embedded engine's launch cleanup.
 With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
 Drop the app's `LANGUAGE` setting only for a desktop launch.
-Use the same account home for Bash history and the child.
+Use the same account home for Bash history and the child, unlike the engine, which reads the app's `HOME`.
 Drop an inherited `YEN_MAC_LAUNCH_SOURCE` before applying explicit child overrides so nested launches can determine their own origin.
-Discard the inherited session name and helper together.
+Discard the inherited session name and helper together, because they name the session of the pane that started the app.
 Pass the selected pane's name and optional saved helper only through host overrides.
-A new name alone must use the bundled helper.
+A new name alone must use the bundled helper, and a saved helper counts only at an absolute path that exists.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
+For a pane in a session, ask the terminal that `<ZMX_DIR>/<name>.tty` names whether a program reads a password, because `zmx` keeps the pane's own terminal raw.
 Prepare the inner command once, before adding a login or session wrapper.
 Start local launch without login, prepare the child, then call [preparingLocalSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) once, even without persistence or a local account.
 It removes the session settings, attaches the session and applies login.
@@ -537,6 +541,7 @@ The loader receives the startup flags and the file selected by the last `--rcfil
 An explicit POSIX mode or a command option cancels the rewrite.
 For zsh, save any prior `ZDOTDIR`.
 For fish, Elvish and Nushell, prepend the shared integration directory to `XDG_DATA_DIRS`.
+The loader takes that whole entry out again and keeps the others in their order.
 Nushell also imports the module at startup, except in command and language server modes.
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
@@ -555,20 +560,15 @@ If setup fails after the fork, the parent closes the master and reaps the child 
 Launch errors identify preparation, `forkpty` or master setup and preserve the original error number.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
-While a shell stays open, the master must be the only extra PTY or pipe descriptor.
-The parser queue holds up to 64 KiB including its active chunk.
-Darwin can discard unread PTY output while closing the slave, before the parent can collect the exit status.
-When the queue is full, check the child every 50 ms on the reader queue.
-If its process group lookup returns `ESRCH` before reaping, try one final read into the existing 64 KiB buffer.
-The two buffers can then hold up to 128 KiB of output together.
-Count those bytes as read immediately, then hand them to the parser in order as space returns.
-A lookup never replaces `waitpid` or proves end of output.
-The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift) cover a stalled parser, short reads and cancellation.
-A child can close its last terminal descriptor before it exits.
-Darwin can then discard unread bytes even if the child stays alive.
-A reader delayed through the entire close can also lose output.
-Keep the extra buffer for exit.
-Filling it during a stall lets the writer close sooner and moves the loss to a larger write.
+While a shell stays open and the parser keeps up, the master must be the only extra PTY or pipe descriptor.
+The parser queue holds up to 64 KiB including its active chunk, and an exiting child may add one more chunk.
+Output that arrives while the parser works waits and goes over as one batch.
+Darwin discards unread PTY output 0.6 seconds after the last child-side descriptor closes.
+Once the queue is half full the pane opens one child-side descriptor of its own, so the kernel keeps the tail until it is read.
+It closes that descriptor when nothing is left to read, because the output cannot end before then.
+Darwin also keeps an exiting child from being reaped until its terminal drains.
+A full queue therefore checks every 50 ms for an exiting child and reads its tail, so the exit is reported while the parser still stalls.
+The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift), [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) and [held terminal tests](../yen-vt/Tests/YenVTTests/HeldTerminalTests.swift) cover this.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.
 A separate queue watches child exit because a busy parser can delay output delivery.
@@ -671,6 +671,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 ```
 
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
+`DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 Run it without launching the app or using the screen:
 
 ```sh

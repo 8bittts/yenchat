@@ -38,6 +38,8 @@ public struct PaneConfiguration: Sendable {
     public var graphemeClustering: Bool
     /// The reference's `cursor-style-blink`; nil is unset, which blinks.
     public var cursorBlink: Bool?
+    /// The file that names the terminal of a pane's session; nil without a session.
+    var sessionRecord: String?
     var cursorStyle = ConfigurationValues.CursorStyle.block
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
@@ -193,6 +195,10 @@ public final class Pane: @unchecked Sendable {
     }
 
     private func configureImages(_ t: GhosttyTerminal, tempDirectory: String?) throws {
+        // The reference's image-storage-limit; the library alone keeps 10 MB.
+        var limit: UInt64 = 320_000_000
+        try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &limit),
+               "terminal_set(KITTY_IMAGE_STORAGE_LIMIT)")
         var on = tempDirectory != nil
         try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_FILE, &on),
                "terminal_set(KITTY_IMAGE_MEDIUM_FILE)")
@@ -440,7 +446,6 @@ public final class Pane: @unchecked Sendable {
     }
 
     public var title: String { (try? core.string(GHOSTTY_TERMINAL_DATA_TITLE, "TITLE")) ?? "" }
-    public var workingDirectory: String { (try? core.string(GHOSTTY_TERMINAL_DATA_PWD, "PWD")) ?? "" }
 
     public func mode(_ value: UInt16, ansi: Bool = false) throws -> Bool {
         try core.mode(ghostty_mode_new(value, ansi))

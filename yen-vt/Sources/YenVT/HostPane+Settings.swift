@@ -63,6 +63,7 @@ private extension Pane {
             try core.applyTheme(settings.theme)
             try core.applyImageStorageLimit(UInt64(settings.values.imageStorageLimit))
             effects.colorScheme = scheme
+            effects.enquiryReply = ReplyBytes(settings.values.enquiryResponse.string)
             // A program that asked for reports learns that its colors can have changed.
             if try mode(2031) { write(try schemeReport(scheme)) }
         }

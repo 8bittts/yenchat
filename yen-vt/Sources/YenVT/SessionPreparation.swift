@@ -36,7 +36,7 @@ extension LaunchSpec {
         }
     }
 
-    private static func shellQuote(_ text: String) -> String {
+    static func shellQuote(_ text: String) -> String {
         // A following combining mark can hide a quote from a Character search.
         let parts = text.utf8.split(separator: UInt8(ascii: "'"), omittingEmptySubsequences: false)
         return "'" + parts.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "'\\''") + "'"
