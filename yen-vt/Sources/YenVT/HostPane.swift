@@ -34,6 +34,9 @@ public final class HostPane {
     var chosenSize, launchSize: CGFloat?
     private var layoutObserver: (any NSObjectProtocol)?
     private var deadline: Task<Void, Never>?
+    var pointerHidden = false
+    /// Where the app last put the pointer; negative outside the pane.
+    var pointer = CGPoint(x: -1, y: -1)
     lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
@@ -192,7 +195,8 @@ public final class HostPane {
     public func setFocused(_ focused: Bool) {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
-        attempt { _ = try pane.focus(focused) }
+        showPointer()
+        if focused { attempt { _ = try pane.focus(true) } }
         watchPasswordPrompt()
     }
 

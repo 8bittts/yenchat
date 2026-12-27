@@ -23,7 +23,10 @@ extension HostPane {
         case .proceed: break
         }
         var used = false
-        attempt { used = try !pane.send(key: input).isEmpty }
+        attempt {
+            try followKey(input, pane)
+            used = try !pane.send(key: input).isEmpty
+        }
         if used, processExited { _ = delegate?.panePerform(.closePane) }
         return used
     }
@@ -103,6 +106,7 @@ extension HostPane {
         hideFinishedSequence()
         pane?.optionAsAlt = settings.optionAsAlt
         pane?.inputSettings = settings.input
+        if !settings.input.hidesPointerWhileTyping { showPointer() }
     }
 
     // MARK: Text

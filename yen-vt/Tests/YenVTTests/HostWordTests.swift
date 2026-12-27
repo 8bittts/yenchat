@@ -42,6 +42,17 @@ struct HostWordTests {
         #expect(host.pane.word(at: center(0, 1))?.text == "L2")
     }
 
+    /// src/apprt/embedded.zig Surface.init starts the pointer at (-1, -1), and the app sends that when it leaves.
+    @Test func quickLookReadsTheWordUnderThePointer() async throws {
+        let host = try await HostFixture.showing("first last")
+        defer { host.pane.close() }
+        #expect(host.pane.wordAtPointer?.text == "first")
+        host.pane.movePointer(to: center(7, 0), mods: 0)
+        #expect(host.pane.wordAtPointer?.text == "last")
+        host.pane.movePointer(to: CGPoint(x: -1, y: -1), mods: 0)
+        #expect(host.pane.wordAtPointer?.text == "first")
+    }
+
     @Test func aPointOutsideTheGridReadsTheNearestCell() async throws {
         let host = try await HostFixture.showing("first\r\n\r\n\r\n      last")
         defer { host.pane.close() }

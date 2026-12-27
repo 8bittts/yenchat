@@ -43,11 +43,18 @@ public struct HostLaunch: Sendable {
             environment: childEnvironment.merging(overrides) { $1 }, workingDirectory: folder)
         var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
                                      identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
-                                     colorScheme: scheme, theme: settings.theme, cursorBlink: settings.cursorBlink)
+                                     colorScheme: scheme, kittyTempDirectory: temporaryFolder, theme: settings.theme,
+                                     cursorBlink: settings.cursorBlink)
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
         return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
                                             terminalProgramVersion: version)
+    }
+
+    private var temporaryFolder: String {
+        guard var folder = inherited["TMPDIR"] ?? inherited["TMP"] else { return "/tmp" }
+        while folder.hasSuffix("/") { folder.removeLast() }
+        return folder
     }
 
     /// The engine's desktop test (src/os/desktop.zig launchedFromDesktop).

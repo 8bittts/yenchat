@@ -25,7 +25,7 @@ extension HostPane {
     }
 
     /// The word under the pointer, for Quick Look.
-    public var wordAtPointer: (text: String, origin: CGPoint)? { nil }
+    public var wordAtPointer: (text: String, origin: CGPoint)? { word(at: pointer) }
 
     /// The word at a view point, clamped to the grid (src/apprt/embedded.zig yen_surface_quicklook_word).
     func word(at point: CGPoint) -> (text: String, origin: CGPoint)? {

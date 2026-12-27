@@ -146,6 +146,10 @@ extension HostPane {
         case "text":
             guard let bytes = Self.unescaped(data) else { return true }
             try pane.sendDirectly(bytes)
+        case "copy_url_to_clipboard":
+            guard let link = try pane.shownLink() else { return false }
+            let contents = [ClipboardContent(mime: "text/plain", data: Array(link.text.utf8))]
+            _ = delegate?.panePerform(.copy(contents, .standard))
         case "paste_from_clipboard": return delegate?.panePerform(.paste(.standard)) == true
         case "paste_from_selection": return delegate?.panePerform(.paste(.selection)) == true
         default: return nil
@@ -193,7 +197,7 @@ extension HostPane {
     private func selects(_ action: Action, _ pane: Pane) throws -> Bool? {
         switch action.name {
         case "select_all":
-            if try pane.selectAll() { try copyOnSelect(pane) }
+            if try pane.selectAll() { copyOnSelect(try pane.copyOnSelect(), to: pane.inputSettings.copyOnSelect) }
         case "adjust_selection": return try Self.adjustments[action.text].map(pane.adjustSelection) ?? false
         case "copy_to_clipboard":
             guard let contents = try pane.copySelection(.init(rawValue: action.text) ?? .mixed) else { return false }
@@ -208,14 +212,14 @@ extension HostPane {
     }
 
     /// Copy a finished selection where `copy-on-select` says.
-    func copyOnSelect(_ pane: Pane) throws {
-        let clipboards: [HostClipboard] = switch pane.inputSettings.copyOnSelect {
+    func copyOnSelect(_ contents: [ClipboardContent]?, to place: InputSettings.CopyOnSelect) {
+        guard let contents else { return }
+        let clipboards: [HostClipboard] = switch place {
         case .none: []
         case .primary: [.selection]
         case .clipboard: [.standard]
         case .both: [.standard, .selection]
         }
-        guard !clipboards.isEmpty, let contents = try pane.copySelection(.mixed) else { return }
         for clipboard in clipboards { _ = delegate?.panePerform(.copy(contents, clipboard)) }
     }
 
