@@ -15,7 +15,7 @@ struct CornerCoverageTests {
             let pitch = w + 2 * (w / 4)
             var bytes = Data()
             for code in UInt32(0x256D)...0x2570 {
-                let mask = try #require(BoxCorner.mask(code, width: w, height: h, light: t))
+                let mask = try #require(Sprite.mask(code, width: w, height: h, light: t))
                 try #require(mask.count == pitch * (h + 2 * (h / 4)))
                 if w == 12 {
                     let x = code == 0x256E || code == 0x256F ? 6 : 4
@@ -34,7 +34,7 @@ extension CornerCoverageTests {
     @Test func reversedCornerJoinsKeepPaddedInk() throws {
         // Pinned 8×8+3 raster. Rounding the center places the radius beyond the top and left edges.
         for code in UInt32(0x256D)...0x2570 {
-            let mask = try #require(BoxCorner.mask(code, width: 8, height: 8, light: 3))
+            let mask = try #require(Sprite.mask(code, width: 8, height: 8, light: 3))
             try #require(mask.count == 144)
             if code == 0x256E || code == 0x256F {
                 let left = [mask[49], mask[61], mask[73]]

@@ -121,10 +121,13 @@ Include both old and new extents when a stroke moves or disappears.
 Replay overlapping ink inside each changed band, even when only the neighboring background changed.
 [Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
 The sprite can extend into the padded canvas when a stroke is wider than the cell.
-[Rounded corners and diagonals](../yen-vt/Sources/YenVT/BoxSamples.swift) use four samples per pixel on each axis.
-The sampler rounds the directed edges on a padded canvas before cropping the ink.
+[Sprites](../yen-vt/Sources/YenVT/Sprite.swift) cover every other character that Ghostty draws itself: rounded corners, diagonals, block elements, Braille, corner triangles, Powerline separators, branch symbols and the legacy computing symbols.
+They use four samples per pixel on each axis and round the directed edges on a padded canvas before cropping the ink.
 Mirroring an already rounded mask can change the coverage at the ends of a diagonal.
-Rounded corners use the font when either cell dimension exceeds 128 pixels or the stroke is thicker than the smaller dimension.
+A sprite falls back to the font only when the stroke is thicker than the smaller cell dimension.
+The [sheet tests](../yen-vt/Tests/YenVTTests/SpriteSheetTests.swift) compare each sprite with Ghostty’s own sheets, pixel by pixel, at four cell sizes.
+All are equal except U+25F8 at two sizes, where three samples lie exactly on an edge and the engine’s rounding noise decides them.
+`yen-vt/Tests/Sprites` holds copies of those sheets with their license; copy them again when Ghostty changes `src/font/sprite/testdata`.
 A wide color emoji with one run, one glyph and usable `sbix` bounds fits within two cells.
 For a wide emoji with mixed color runs, check whether any run font covers the whole cluster.
 Draw a replacement when none does.
