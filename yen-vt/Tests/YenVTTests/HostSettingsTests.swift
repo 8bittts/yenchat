@@ -121,6 +121,76 @@ struct HostSettingsTests {
         #expect(open.scrollback.maxBytes == .max)
     }
 
+    @Test func aPaneGetsEveryPointerSelectionAndLinkSetting() throws {
+        let settings = try SettingsFixture().load("""
+            selection-clear-on-typing = false
+            selection-clear-on-copy = true
+            selection-word-chars = ;,
+            clipboard-trim-trailing-spaces = false
+            copy-on-select = clipboard
+            scroll-to-bottom = no-keystroke
+            click-repeat-interval = 250
+            mouse-reporting = false
+            mouse-shift-capture = true
+            mouse-scroll-multiplier = precision:0.5,discrete:20000
+            mouse-hide-while-typing = true
+            right-click-action = copy-or-paste
+            middle-click-action = clipboard-paste
+            cursor-click-to-move = false
+            link-url = false
+            link-osc8 = false
+            link-previews = osc8
+            desktop-notifications = false
+            vt-window-resize-allowed = true
+            """).dark
+        var expected = InputSettings()
+        expected.clearsSelectionOnTyping = false
+        expected.clearsSelectionOnCopy = true
+        // Config.zig SelectionWordChars: U+0000 always ends a word.
+        expected.wordBoundaries = [0, 0x3b, 0x2c]
+        expected.trimsCopiedSpaces = false
+        expected.copyOnSelect = .clipboard
+        expected.scrollsToBottomOnKeystroke = false
+        expected.clickIntervalNs = 250_000_000
+        expected.reportsMouse = false
+        // Surface.zig mouseShiftCapture: a program can still refuse `true` and ask for `false`.
+        expected.shiftCapture = .unlessRefused
+        // Config.zig finalize limits each part to 0.01...10000.
+        expected.scrollMultiplier = .init(precise: 0.5, discrete: 10_000)
+        expected.hidesPointerWhileTyping = true
+        expected.rightClick = .copyOrPaste
+        expected.middleClick = .clipboard
+        expected.movesCursorOnClick = false
+        expected.matchesURLs = false
+        expected.followsHyperlinks = false
+        expected.linkPreviews = .hyperlinks
+        #expect(settings.input == expected)
+        #expect(!settings.notifications && settings.windowResizeAllowed)
+    }
+
+    @Test func unsetPointerSettingsAreTheEngineDefaults() throws {
+        let settings = try SettingsFixture().load("").dark
+        var expected = InputSettings()
+        expected.wordBoundaries = [0] + " \t'\"│`|:;,()[]{}<>$".unicodeScalars.map(\.value)
+        #expect(settings.input == expected)
+        #expect(settings.notifications && !settings.windowResizeAllowed)
+    }
+
+    @Test func everyChoiceOfAPointerSettingReachesThePane() throws {
+        func inputs(_ key: String, _ values: [String]) throws -> [InputSettings] {
+            try values.map { try SettingsFixture().load("\(key) = \($0)\n").dark.input }
+        }
+        #expect(try inputs("mouse-shift-capture", ["false", "true", "always", "never"]).map(\.shiftCapture)
+                == [.whenRequested, .unlessRefused, .always, .never])
+        #expect(try inputs("copy-on-select", ["none", "primary", "clipboard", "both"]).map(\.copyOnSelect)
+                == [.none, .primary, .clipboard, .both])
+        #expect(try inputs("right-click-action", ["ignore", "paste", "copy", "copy-or-paste", "context-menu"]).map(\.rightClick)
+                == [.ignore, .paste, .copy, .copyOrPaste, .menu])
+        #expect(try inputs("middle-click-action", ["primary-paste", "clipboard-paste", "ignore"]).map(\.middleClick)
+                == [.selection, .clipboard, .ignore])
+        #expect(try inputs("link-previews", ["false", "true", "osc8"]).map(\.linkPreviews) == [.none, .all, .hyperlinks])
+    }
+
     // MARK: A live pane
 
     /// login(1) can print lines of its own before the script's.
@@ -182,6 +252,18 @@ struct HostSettingsTests {
         #expect(host.pane.content?.physical?.points == 26)
         #expect(host.recorder.events.last { if case .cellSize = $0 { true } else { false } }
                 == .cellSize(width: pane.geometry.cellWidth, height: pane.geometry.cellHeight))
+    }
+
+    @Test func aReloadChangesTheKeysAndThePointerOfALivePane() async throws {
+        let files = try SettingsFixture()
+        let host = try await live("true", "mouse-reporting = false\n", files)
+        defer { host.pane.close() }
+        #expect(host.pane.pane?.inputSettings.reportsMouse == false)
+        host.pane.apply(try files.load("click-repeat-interval = 250\nkeybind = ctrl+a=new_tab\n"))
+        #expect(host.pane.pane?.inputSettings.reportsMouse == true)
+        #expect(host.pane.pane?.inputSettings.clickIntervalNs == 250_000_000)
+        #expect(host.pane.send(.letter("a", UInt16(GHOSTTY_MODS_CTRL))))
+        #expect(host.recorder.actions == [.newTab])
     }
 
     @Test func aChosenFontSizeSurvivesAReload() async throws {
