@@ -11,12 +11,10 @@ private let write = #"\033]5522;type=write:id=w1\033\\\033]5522;type=wdata:mime=
 /// startClipboardRequest, completeClipboardRequest and denyClipboardRequest.
 @MainActor
 struct HostClipboardTests {
-    /// A program that sends `query` and shows every byte it gets back, with ^[ for escape.
     private func asking(_ query: String, clipboard: [ClipboardContent] = [],
                         _ change: (inout HostSettings.Resolved) -> Void = { _ in }) throws -> HostFixture {
-        let host = try HostFixture("stty raw -echo; printf '\(query)'; exec cat -vu", settings: HostFixture.settings(change))
+        let host = try HostFixture.asking(query, change)
         host.recorder.clipboard = clipboard
-        _ = host.pane.resize(to: CGSize(width: 1604, height: 344), scale: 2)
         host.pane.start()
         return host
     }
