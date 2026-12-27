@@ -1,16 +1,12 @@
-import Foundation
 import Testing
 @testable import YenVT
 
 struct ConfigurationTraversalTests {
     typealias Load = ConfigurationTraversal
-    private func url(_ path: String) -> URL { URL(filePath: path, directoryHint: .notDirectory) }
 
-    private func run(_ files: [String: String], home: URL? = nil) -> (Load, [String]) {
+    private func run(_ files: [String: String], home: String? = nil) -> (Load, [String]) {
         var calls: [String] = []
-        let result = Load(root: url("/cfg/root"), home: home,
-            resolveRelative: { _, _ in .failure(.missing) }) { url in
-            let path = url.path(percentEncoded: false)
+        let result = Load(root: "/cfg/root", home: home) { path in
             calls.append(path)
             guard let text = files[path] else { return .failure(path == "/denied" ? .denied : .missing) }
             var chunks = [Array(text.utf8)].makeIterator()
@@ -63,7 +59,7 @@ struct ConfigurationTraversalTests {
         let (load, calls) = run([
             "/cfg/root": "config-file=old\nconfig-file=\"\"\nconfig-file=~/a\nconfig-file\nconfig-file=?\nconfig-file=?\"a b\"",
             "/home/a": "k=1", "/cfg/a b": "k=2"
-        ], home: url("/home"))
+        ], home: "/home")
         #expect(calls == ["/cfg/root", "/home/a", "/cfg/a b"])
         #expect(load.diagnostics.map(\.issue) == [.valueRequired])
         #expect(load.diagnostics.first?.origin.line == 4)
@@ -78,14 +74,12 @@ struct ConfigurationTraversalTests {
         #expect(calls == ["/cfg/root", "/cfg/a", "/cfg/second"])
     }
 
-    @Test func rawPathNeverBecomesReplacementTextAndReadFailureDropsOnlyPartialLine() {
+    @Test func pathWithAZeroByteNeverOpensAndReadFailureDropsOnlyPartialLine() {
         var calls: [String] = []
-        let load = Load(root: url("/cfg/root"),
-            resolveRelative: { _, _ in .failure(.missing) }) { url in
-            let path = url.path(percentEncoded: false)
+        let load = Load(root: "/cfg/root") { path in
             calls.append(path)
             if path == "/cfg/root" {
-                var chunks = [Array("config-file=?bad".utf8) + [255], Array("\nconfig-file=?a\nconfig-file=b".utf8)].makeIterator()
+                var chunks = [Array("config-file=?bad\0".utf8), Array("\nconfig-file=?a\nconfig-file=b".utf8)].makeIterator()
                 return .success { chunks.next() }
             }
             if path == "/cfg/a" {
@@ -108,8 +102,7 @@ struct ConfigurationTraversalTests {
 
 extension ConfigurationTraversalTests {
     @Test func invalidRootAndMissingHomeNeverConsultTheHost() {
-        let bad = Load(root: URL(string: "file:relative")!,
-            resolveRelative: { _, _ in .failure(.missing) }) { _ in
+        let bad = Load(root: "relative") { _ in
             Issue.record("A relative root reached the reader")
             return .failure(.missing)
         }

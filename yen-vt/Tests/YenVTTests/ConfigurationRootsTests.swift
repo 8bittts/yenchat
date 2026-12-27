@@ -40,7 +40,7 @@ struct ConfigurationRootsTests {
             let child = home + "/shell/child"
             try write("font-size=11", to: home + "/Library/Application Support/\(release)/config.yen")
             try write("\nfont-feature=+calt", to: child)
-            var data = Data("\u{feff}# settings\r\nfont-size=".utf8)
+            var data = Data("\u{feff}# settings\r\nfont-style=".utf8)
             data.append(0xff)
             data.append(contentsOf: "\nfont-variation=".utf8)
             data.append(contentsOf: [0xff, 0x61, 0x62, 0x63])
@@ -58,7 +58,7 @@ struct ConfigurationRootsTests {
                 #expect(family.value?.utf8.elementsEqual("Fu\u{308}nf".utf8) == true)
                 #expect(load.file.fontVariations[.regular].map(\.tag) == [[0xff, 0x61, 0x62, 0x63]])
                 #expect(load.file.errors == [.init(origin: .init(source: path, line: 2),
-                                                   issue: .invalidUTF8(key: "font-size"))])
+                                                   issue: .invalidUTF8(key: "font-style"))])
             }
         }
     }
@@ -123,13 +123,20 @@ struct ConfigurationRootsTests {
         }
     }
 
-    @Test func vtRootsMissingDefaultsStayAbsentAndNewFilesAreDiscovered() throws {
+    @Test func vtRootsFirstReadWritesATemplateAndNewFilesAreDiscovered() throws {
         try withHome { home in
             let selection = roots(home)
             let initial = selection.read()
             #expect(initial.file.entries.isEmpty)
             #expect(initial.diagnostics.isEmpty)
-            #expect(try FileManager.default.contentsOfDirectory(atPath: home) == [])
+            // Config.loadDefaultFiles writes it only to Application Support, and does not read it back.
+            let template = home + "/Library/Application Support/\(release)/config.yen"
+            #expect(try FileManager.default.contentsOfDirectory(atPath: home) == ["Library"])
+            #expect(try String(contentsOfFile: template, encoding: .utf8).contains("#   \(template)\n"))
+            #expect(initial.file.loadedFiles.count == 1)
+            try write("title=mine", to: template)
+            #expect(selection.read().file.entries.map(\.value) == ["mine"])
+            try FileManager.default.removeItem(atPath: template)
             try write("font-size=17", to: home + "/.config/yen/config.yen")
             #expect(selection.read().file.entries.map(\.value) == ["17"])
         }
@@ -143,13 +150,14 @@ struct ConfigurationRootsTests {
             try write("font-size=77", to: prefix)
             let failures: [(String, ConfigurationTraversal.Diagnostic.Issue)] = [
                 (missing, .open(missing, .missing)), (home, .open(home, .notFile)),
-                (prefix + "\0tail", .invalidURL), ("relative", .invalidURL)
+                (prefix + "\0tail", .invalidURL)
             ]
             for (path, issue) in failures {
                 let load = roots(home, ["YEN_CONFIG_PATH": path]).read()
                 #expect(load.file.entries.isEmpty && load.file.errors.isEmpty)
                 #expect(load.diagnostics == [.init(origin: .init(source: path, line: 1), issue: issue)])
             }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: home).sorted() == ["Library", "prefix"])
         }
     }
 
@@ -486,7 +494,8 @@ extension ConfigurationRootsTests {
             #expect(result.path == Array((paths.user + "/Sea").utf8))
             #expect(result.diagnostics.map(\.origin.line) == Array(2...lines.count))
             #expect(result.diagnostics.allSatisfy { $0.origin.source == config })
-            #expect(result.diagnostics.map(\.issue) == [.valueRequired] + Array(repeating: .invalidValue, count: bad.count))
+            #expect(result.diagnostics.map(\.issue) == [.valueRequired] + Array(repeating: .invalidValue, count: 4)
+                + [.named("IllegalEscape"), .named("IllegalEscape"), .named("UnclosedQuote")])
             for reset in ["", "\"\""] {
                 try write("theme=Sea\ntheme=" + reset, to: config)
                 let clear = roots(home).read().resolvingTheme(.light, paths: paths) { _ in
@@ -602,6 +611,139 @@ extension ConfigurationRootsTests {
             let origins = result.diagnostics.map(\.origin) + result.traversalDiagnostics.map(\.origin)
             #expect(origins == [.init(source: source, line: 2), .init(source: source, line: 3)])
             #expect(result.entries.contains { $0.key == "background" && $0.value == "#123456" })
+        }
+    }
+}
+
+// MARK: The place and the words of the launch
+
+extension ConfigurationRootsTests {
+    /// The engine opens both from the current folder, as any program does.
+    @Test func vtRootsReadRelativeNamesFromTheCurrentFolder() throws {
+        try withHome { home in
+            try write("title=explicit\nconfig-file=child", to: home + "/work/mine/my.yen")
+            try write("class=child", to: home + "/work/mine/child")
+            try write("title=xdg", to: home + "/work/xdg/yen/config.yen")
+            func read(_ environment: [String: String]) -> ConfigurationTraversal {
+                ConfigurationRoots(environment: environment, homeDirectory: home,
+                                   applicationSupportDirectory: home + "/Library/Application Support",
+                                   bundleIdentifier: release, currentDirectory: home + "/work").read()
+            }
+            let explicit = read(["YEN_CONFIG_PATH": "mine/my.yen"])
+            #expect(explicit.file.entries.map(\.value) == ["explicit", "child", "child"])
+            #expect(explicit.diagnostics.isEmpty)
+            #expect(read(["XDG_CONFIG_HOME": "xdg"]).file.entries.map(\.value) == ["xdg"])
+        }
+    }
+
+    @Test func vtRootsNameTheThemeFolders() {
+        func themes(_ environment: [String: String], bundle: String? = nil) -> ConfigurationTheme.Paths {
+            ConfigurationRoots(environment: environment, homeDirectory: "/account", applicationSupportDirectory: "/s",
+                               bundleIdentifier: bundle, resourcesDirectory: "/App/yen", currentDirectory: "/work").themes
+        }
+        let plain = themes([:])
+        #expect(plain.user == "/account/.config/yen/themes" && plain.bundled == "/App/yen/themes" && plain.home == "/account")
+        let named = themes(["HOME": "/h", "XDG_CONFIG_HOME": "x", "YEN_RESOURCES_DIR": "/r/"], bundle: release)
+        #expect(named.user == "/work/x/yen/themes" && named.bundled == "/r/themes" && named.home == "/h")
+        #expect(themes(["YEN_RESOURCES_DIR": "", "XDG_CONFIG_HOME": ""]).user == plain.user)
+    }
+
+    private func launched(_ words: [String], in home: String, title: String = "file") throws
+        -> (values: ConfigurationValues, traversal: ConfigurationTraversal, errors: [String]) {
+        try write("title=\(title)\nbackground-opacity=0.4\nconfig-file=?inc\nshell-integration=fish\nfont-family=File",
+                  to: home + "/.config/yen/config.yen")
+        try write("background-opacity=0.7", to: home + "/.config/yen/inc")
+        try write("title=argument include", to: home + "/work/arg.yen")
+        let load = ConfigurationRoots(environment: [:], homeDirectory: home,
+                                      applicationSupportDirectory: home + "/Library/Application Support",
+                                      bundleIdentifier: release, currentDirectory: home + "/work")
+            .read(arguments: words.map { Array($0.utf8) })
+        let result = ConfigurationValues.resolve(load.file, themesDiffer: false, host: ConfigurationValuesTests.host)
+        return (result.values, load, result.diagnostics.map { "\($0)" } + load.errors.map { "\($0)" })
+    }
+
+    /// Each expected value is the engine's answer after yen_config_load_cli_args for the same files and words.
+    @Test func vtArgumentsApplyAfterTheFilesAndBeforeTheIncludes() throws {
+        try withHome { home in
+            let set = try launched(["--title=arg", "+action", "--background-opacity=0.9"], in: home)
+            #expect(set.values.title?.bytes == Array("arg".utf8) && set.values.backgroundOpacity == 0.7)
+            let include = try launched(["--config-file=arg.yen", "--title=a", "--background-image=pic.png"], in: home)
+            #expect(include.values.title?.bytes == Array("argument include".utf8))
+            #expect(include.values.backgroundImage?.bytes == Array((home + "/work/pic.png").utf8))
+            // Nothing is trimmed, and quotes stay.
+            let raw = try launched(["--title = x", "--title=\"q\"", "-foo", "YES", "--title", "--nope=2"], in: home)
+            #expect(raw.values.title?.bytes == Array("\"q\"".utf8))
+            #expect(raw.errors == [
+                "cli:1:title : unknown field", "cli:5:title: value required", "cli:6:nope: unknown field",
+                "cli:3:-foo: invalid field", "cli:4:YES: invalid field"
+            ])
+        }
+    }
+
+    @Test func vtArgumentsCanLeaveOutTheDefaultFiles() throws {
+        try withHome { home in
+            for words in [["--config-default-files=false"], ["--config-default-files=x", "--config-default-files=0"]] {
+                let bare = try launched(words + ["--background-opacity=0.9"], in: home)
+                #expect(bare.values.title == nil && bare.values.backgroundOpacity == 0.9 && !bare.values.configDefaultFiles)
+            }
+            for word in ["--config-default-files", "--config-default-files=", "--config-default-files=true"] {
+                let all = try launched(["--config-default-files=false", word], in: home)
+                #expect(all.values.title?.bytes == Array("file".utf8))
+            }
+        }
+    }
+
+    /// Config.loadCliArgs marks the four lists so that the first family replaces the ones of the files.
+    @Test func vtArgumentFamiliesReplaceTheFamiliesOfTheFiles() throws {
+        try withHome { home in
+            let expected = [
+                (["--font-family=A", "--font-family=B"], ["A", "B"]), (["--font-family-bold=A"], ["File"]), (["--font-family="], [])
+            ]
+            for (words, names) in expected {
+                let file = try launched(words, in: home).traversal.file
+                #expect(file.fonts[.regular].families.map(\.name) == names)
+            }
+        }
+    }
+
+    @Test func vtArgumentCommandRunsOnceWhateverTheFilesSay() throws {
+        try withHome { home in
+            let run = try launched(["--title=a", "-e", "vim", "+10", "--title=b"], in: home)
+            #expect(run.values.title?.bytes == Array("a".utf8) && run.errors.isEmpty)
+            #expect(run.values.initialCommand == .direct(["vim", "+10", "--title=b"].map { .init(Array($0.utf8)) }))
+            #expect(run.values.quitAfterLastWindowClosed && run.values.quitAfterLastWindowClosedDelay == nil)
+            #expect(run.values.shellIntegration == .detect && run.values.gtkSingleInstance == .false)
+            let empty = try launched(["-e"], in: home)
+            #expect(empty.errors == ["cli:1: missing command after -e"] && empty.values.shellIntegration == .fish)
+            // A theme replays the files, and the command still counts.
+            try write("title=theme", to: home + "/themes/Sea")
+            let theme = try launched(["--theme=Sea", "-e", "ls"], in: home).traversal
+                .resolvingTheme(.light, paths: .init(user: home + "/themes", bundled: nil, home: nil))
+            #expect(theme.file.command == [Array("ls".utf8)] && theme.path != nil)
+        }
+    }
+
+    /// loadOptionalFile only logs a root file that does not open. Every other file is an error for the user.
+    @Test func vtErrorsLeaveOutWhatTheEngineOnlyLogs() throws {
+        try withHome { home in
+            let folder = home + "/.config/yen"
+            try write("", to: folder + "/config/x")
+            try write("config-file=gone\nconfig-file=config\ntheme=None", to: folder + "/config.yen")
+            let load = roots(home).read()
+            #expect(load.diagnostics.map(\.issue) == [
+                .open(folder + "/config", .notFile), .open(folder + "/gone", .missing), .open(folder + "/config", .notFile)
+            ])
+            let main = folder + "/config.yen"
+            let result = load.resolvingTheme(.light, paths: .init(user: "/none", bundled: nil, home: nil))
+            #expect(result.errors == [
+                "\(main):3: theme \"None\" not found, tried path \"/none/None\"",
+                "\(main):1: error opening config-file \(folder)/gone: error.FileNotFound",
+                "\(main):2: config-file \(folder)/config: not reading because it is not a file"
+            ])
+            let interrupted = load.resolvingTheme(.light, paths: .init(user: "/none", bundled: nil, home: nil)) { _ in
+                .success { throw ConfigurationTraversal.Failure.other }
+            }
+            #expect(interrupted.diagnostics.map(\.issue) == [.readFailure] && interrupted.errors == load.errors.map { "\($0)" })
         }
     }
 }

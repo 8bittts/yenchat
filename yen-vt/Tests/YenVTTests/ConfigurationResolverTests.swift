@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 @testable import YenVT
 
@@ -7,12 +6,10 @@ struct ConfigurationResolverTests {
 
     private func run(
         _ root: [UInt8], files: [String: String] = [:],
-        resolve: Load.Resolver
+        resolve: Load.TextResolver
     ) -> (Load, [String]) {
         var opened: [String] = []
-        let load = Load(root: URL(string: "file:///cfg/root")!, home: URL(string: "file:///home")!,
-                        resolveRelative: resolve) { url in
-            let label = url.path(percentEncoded: false)
+        let load = Load(root: "/cfg/root", home: "/home", resolve: resolve) { label in
             opened.append(label)
             let bytes: [UInt8]
             if label == "/cfg/root" {
@@ -68,9 +65,9 @@ struct ConfigurationResolverTests {
         #expect(load.file.entries.last?.value == "ok")
     }
 
-    @Test func resetDiscardsPendingResolutionAndAbsoluteHomeAndOpaqueBytesBypassIt() {
+    @Test func resetDiscardsPendingResolutionAndAbsoluteHomeAndZeroBytesBypassIt() {
         var root = Array("config-file=discard\nconfig-file=\nconfig-file=?".utf8)
-        root.append(0xff)
+        root.append(0)
         root += Array("\nconfig-file=/a/../b\nconfig-file=~/x/../y\nconfig-file=~other/z".utf8)
         var names: [String] = []
         let files = ["/a/../b": "", "/home/x/../y": "", "/other": ""]

@@ -1,6 +1,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ENGINE_DIR } from "../scripts/lib/third-party-components";
 import {
 	ANSWERS_FILE,
 	fixedAnswers,
@@ -34,6 +35,14 @@ test("the table of readers covers every setting and matches the sources", () => 
 	const table = JSON.parse(read(USAGE_FILE));
 	expect(Object.keys(table)).toHaveLength(214);
 	expect(table).toEqual(configUsage());
+});
+
+test("the first config file is the engine's template", () => {
+	const engine = read(`${ENGINE_DIR}/src/config/config-template`);
+	const swift = read("yen-vt/Sources/YenVT/ConfigurationTemplate.swift");
+	const text = swift.split('"""\n')[1]?.replace(/^ {8}/gm, "").trimEnd();
+	expect(engine.length).toBeGreaterThan(1000);
+	expect(text).toBe(engine.trimEnd().replace("{[path]s}", "\\(path)"));
 });
 
 test("the recorded answers are still the engine's", async () => {

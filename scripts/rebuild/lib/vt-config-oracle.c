@@ -17,10 +17,11 @@ static const char *const NUMBERS[] = {
 int main(int argc, char **argv) {
   const char *path = getenv("CASE");
   FILE *answer = fopen(getenv("ANSWER"), "w");
-  if (!path || !answer || argc < 2) return 64;
+  if (!answer || argc < 2) return 64;
   if (yen_init((uintptr_t)argc, argv) != 0) return 65;
   yen_config_t config = yen_config_new();
-  yen_config_load_file(config, path);
+  if (path) yen_config_load_file(config, path);
+  else yen_config_load_default_files(config);
   yen_config_load_recursive_files(config);
   yen_config_finalize(config);
   for (size_t i = 0; i < sizeof(NUMBERS) / sizeof(*NUMBERS); i++) {
