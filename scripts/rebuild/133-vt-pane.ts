@@ -302,6 +302,31 @@ export function verifyPair(strict: PaneProof, tsan: PaneProof) {
 	);
 }
 
+/** Judge two finished runs by their folders, against the tree as it is now. */
+export function verifyFolders(
+	strictDir: string,
+	tsanDir: string,
+	tree: ReturnType<typeof paneInputs>,
+) {
+	const read = (dir: string) => {
+		const proof = JSON.parse(
+			readFileSync(join(dir, "pane-verified.json"), "utf8"),
+		) as PaneProof & { passed: number; logs: Record<string, string> };
+		const input = join(dir, "pane-inputs.json");
+		verifyInput(input, proof.inputs);
+		const { files, runner } = JSON.parse(readFileSync(input, "utf8"));
+		assert.deepEqual({ files, runner }, tree, "The tree changed after the run");
+		assert.deepEqual(fileHashes(dir, ["swift.log", "control.log"]), proof.logs);
+		return proof;
+	};
+	const strict = read(strictDir);
+	const tsan = read(tsanDir);
+	verifyPair(strict, tsan);
+	assert(strict.passed > 0);
+	assert.equal(strict.passed, tsan.passed, "Test counts differ between modes");
+	return strict.inputs;
+}
+
 async function testPane(input: string, parent: string, mode: Mode) {
 	const {
 		root,
@@ -354,8 +379,18 @@ async function testPane(input: string, parent: string, mode: Mode) {
 	return proof;
 }
 
-if (import.meta.main) {
-	const [input, parent, mode, ...extra] = process.argv.slice(2);
+async function main([input, parent, mode, ...extra]: string[]) {
+	if (input === "pair") {
+		assert(
+			parent && mode && !extra.length,
+			"Expected pair strict-dir tsan-dir",
+		);
+		console.log(
+			"VT pane pair verified",
+			verifyFolders(parent, mode, paneInputs()),
+		);
+		return;
+	}
 	assert(
 		input &&
 			parent &&
@@ -364,7 +399,7 @@ if (import.meta.main) {
 				mode === "link" ||
 				mode === "both") &&
 			!extra.length,
-		"Expected release-dir audit-dir strict|tsan|link|both",
+		"Expected release-dir audit-dir strict|tsan|link|both, or pair strict-dir tsan-dir",
 	);
 	if (mode === "link") await prepareDebug(input, parent);
 	else if (mode === "both") {
@@ -374,3 +409,5 @@ if (import.meta.main) {
 		console.log("VT pane pair verified", strict.inputs);
 	} else await testPane(input, parent, mode);
 }
+
+if (import.meta.main) await main(process.argv.slice(2));

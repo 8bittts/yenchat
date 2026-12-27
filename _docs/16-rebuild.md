@@ -275,8 +275,7 @@ It does not turn a string of several input scalars into a single trigger.
 - Pin one release for the app and `zmx` in one file, with its signature and digests, and compare the header version with the linked version at start.
 
 **Sessions.**
-Today [zmx builds with the prepared engine](#zmx-and-linked-engines).
-In phase 6, build its Zig module from the same signed source release as the app because 3 of its 18 needs have no C function.
+[zmx](#zmx-and-linked-engines) compiles the Zig module of the same signed source release as the app, because 3 of its 18 needs have no C function.
 The app and a running session never need equal versions: the app starts the `zmx` copy that created the session, and that copy sends VT text.
 Never pass the library's snapshot bytes between `zmx` and the app, because the format has no compatibility promise.
 Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 15464: a clean end of one session is better than undefined behavior.
@@ -631,7 +630,9 @@ A denied shared memory operation leaves image handling unverified.
 Keep `pane-inputs.json`, `swift.log`, `control.log` and `pane-verified.json` together from each successful run.
 The input record identifies the archive, extracted framework, package files, engine manifest and runner by digest.
 The verified record binds the input record, compiled package sources and both logs to the mode.
-Accept the pair only when `both` prints `VT pane pair verified` after matching input records and compiled files.
+Accept the pair only when `both` or `pair` prints `VT pane pair verified` after matching input records and compiled files.
+Two processes can run the modes at the same time, because each run has its own folder.
+`133-vt-pane.ts pair <strict-dir> <tsan-dir>` then hashes both folders again and compares them with each other and the current tree.
 An input record alone identifies an attempt.
 
 #### Check the pane's text
@@ -657,6 +658,21 @@ A glyph's ink ends at the engine's box: the whole pixels around the outline, wit
 CoreText can draw antialiased pixels outside that box at 1x, and the engine cuts them off.
 The pane does the same, although they are part of the glyph, because the engine is the reference and an accepted difference could hide a later defect (decided under the delegated rebuild rulings).
 The outline triangles have their own test, which allows one antialiasing sample of 16 for each pixel.
+
+#### Run the gates of a landing
+
+[The batch](../scripts/rebuild/137-gate-batch.ts) runs every gate of a checkout and puts each log in one new folder.
+Pass the `compare-verified.json` of an earlier batch to run the comparison only when one of its inputs changed.
+
+```sh
+bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
+```
+
+The Bun suite runs alone, because some of its tests have short limits.
+The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Change no file until the batch ends, and keep 40 GiB free.
+It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+Remove those names when a signed build renews the records.
 
 #### Check VT at Debug startup
 
@@ -953,7 +969,7 @@ A defect found after signing needs a new candidate; never edit, strip or sign th
    The app ships that file, so `86` refuses a commit where it names an image.
    After a run without the option, restore the folder: `git restore --source <the old candidate's commit> public/stable`.
 2. Commit the fix with its failing test first.
-   After a change to an engine input, build zmx again (`scripts/48-vendor-zmx.sh`) and commit its baseline.
+   After a change to the library pin or the zmx recipe, build zmx again (`scripts/48-vendor-zmx.sh`) and commit its baseline.
 3. Remove the old root with `86 --work <old work> --remove`, and take new names for `<work>`, `<gates>`, `<sign>`, `<pack>`, `<out>`, `<release>` and `<files>`.
    Keep the old `<pack>` until the new build is notarized.
 4. Run the order from step 1 to the end, `--shipped` included.
@@ -1317,12 +1333,12 @@ bun scripts/rebuild/50-native-lanes.ts --work <dir 2> --derived-data <dir>/dd --
 ### zmx and linked engines
 
 zmx is the session daemon in the bundle, and it compiles its own copy of the terminal engine.
-`scripts/48-vendor-zmx.sh` builds it from a pinned archive and the prepared engine, and stops when one of its source edits finds no anchor.
+`scripts/48-vendor-zmx.sh` builds it from a pinned archive and the [signed library release](04-security.md#high-priority-watch-items), and stops when one of its source edits finds no anchor.
 `yen-terminal/.zmx-baseline` pins the archive, the engine input id and the digest of the binary.
 `tests/476` proves which files the id covers, and `tests/119` fails when the recorded id is not the id of the tree.
 
 `68` classifies the engine that each executable of a bundle links.
-It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, and an engine in any other file.
+It fails on 2 engines in one file, an undeclared engine import, no engine in the app or zmx, a zmx that holds the prepared engine, and an engine in any other file.
 `08` runs it on each candidate as the gate `linked-engines`, with `--built <YEN.app>` for the app before the strip, because the names in its executable say which engine it links.
 Before reading symbols from a separate build, require one nonzero arm64 UUID in each app executable and check that they match.
 Two missing UUIDs cannot establish a match.

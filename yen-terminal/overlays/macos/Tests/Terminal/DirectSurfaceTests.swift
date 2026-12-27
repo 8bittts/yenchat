@@ -45,6 +45,20 @@ struct DirectSurfaceTests {
         }
     }
 
+    /// The app's configuration holds only `line` while `body` runs.
+    private func withSetting(_ line: String, _ body: () throws -> Void) throws {
+        let config = try #require((NSApp.delegate as? AppDelegate)?.yen.config)
+        let loaded = try #require(config.config), before = try #require(yen_config_clone(loaded))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).yen")
+        try Data("\(line)\n".utf8).write(to: file)
+        config.clone(config: try #require(YEN.Config.loadConfig(at: file.path, finalize: true)))
+        defer {
+            config.clone(config: before)
+            try? FileManager.default.removeItem(at: file)
+        }
+        try body()
+    }
+
     /// The notifications one pane's view posts while `body` runs.
     private func posts(_ name: Notification.Name, from view: YEN.SurfaceView,
                        _ body: () -> Void) -> [[AnyHashable: Any]] {
@@ -148,6 +162,69 @@ struct DirectSurfaceTests {
         let closes = posts(YEN.Notification.yenCloseSurface, from: view) { done = surface.panePerform(.closePane) }
         #expect(done)
         #expect(closes.first?["process_alive"] is Bool)
+    }
+
+    /// The engine asks every surface it knows, in a window or not (src/App.zig needsConfirmQuit).
+    @Test func quitAsksForARunningCommand() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let pane = try Pane("/bin/sleep 60")
+        #expect(await pane.until { pane.surface?.foregroundPID != nil })
+        #expect(app.needsConfirmQuit)
+        pane.surface?.host.close()
+        #expect(await pane.until { !app.needsConfirmQuit })
+    }
+
+    /// src/apprt/surface.zig shouldInheritWorkingDirectory
+    @Test(arguments: [
+        ("window", YEN_SURFACE_CONTEXT_WINDOW), ("tab", YEN_SURFACE_CONTEXT_TAB), ("split", YEN_SURFACE_CONTEXT_SPLIT),
+    ])
+    func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: yen_surface_context_e) throws {
+        let pane = try Pane("/bin/sleep 60")
+        pane.view.pwd = "/tmp"
+        #expect(pane.surface?.inherited(context).workingDirectory == "/tmp")
+        try withSetting("\(name)-inherit-working-directory = false") {
+            for other in [YEN_SURFACE_CONTEXT_WINDOW, YEN_SURFACE_CONTEXT_TAB, YEN_SURFACE_CONTEXT_SPLIT] {
+                #expect(pane.surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
+            }
+        }
+    }
+
+    @Test func theAppsClipboardsAnswerAPane() async throws {
+        let shared = NSPasteboard.yenSelection
+        NSPasteboard.yenSelection = .withUniqueName()
+        defer {
+            NSPasteboard.yenSelection.releaseGlobally()
+            NSPasteboard.yenSelection = shared
+        }
+        let pane = try Pane(#"/bin/sh -c 'printf READY; read line; echo "got $line"; sleep 60'"#)
+        #expect(await pane.shows("READY"))
+        let surface = try #require(pane.surface)
+        // src/Surface.zig paste_from_selection: an empty clipboard leaves a `performable:` key to the program.
+        #expect(!surface.perform(action: "paste_from_selection"))
+        let contents: [YenVT.ClipboardContent] = [
+            .init(mime: "text/plain", data: Array("word".utf8)), .init(mime: "text/html", data: Array("<b>word</b>".utf8)),
+        ]
+        #expect(surface.panePerform(.copy(contents, .selection)))
+        #expect(NSPasteboard.yenSelection.string(forType: .string) == "word")
+        #expect(NSPasteboard.yenSelection.string(forType: .html) == "<b>word</b>")
+        #expect(surface.perform(action: "paste_from_selection"))
+        surface.sendText("\r")
+        #expect(await pane.shows("got word"))
+    }
+
+    /// src/App.zig performAllAction, and src/apprt/embedded.zig newSurfaceOptions for the size a new pane takes.
+    @Test func workForEveryPaneReachesEachAndANewPaneTakesTheFontSize() async throws {
+        let first = try Pane("/bin/sleep 60"), second = try Pane("/bin/sleep 60")
+        for pane in [first, second] { #expect(await pane.until { pane.surface?.foregroundPID != nil }) }
+        let before = try #require(first.surface?.host.fontSize)
+        #expect(first.surface?.panePerform(.everyPane("increase_font_size:2")) == true)
+        for pane in [first, second] {
+            #expect(pane.surface?.host.fontSize == before + 2)
+            #expect(pane.surface?.splitConfiguration().fontSize == Float32(before + 2))
+        }
+        try withSetting("window-inherit-font-size = false") {
+            #expect(first.surface?.splitConfiguration().fontSize == nil)
+        }
     }
 
     @Test func aQuestionWaitsOnTheViewForItsAnswer() async throws {

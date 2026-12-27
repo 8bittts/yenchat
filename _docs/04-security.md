@@ -200,7 +200,7 @@ When that installation fails, the helper sets `xterm-256color` for the connectio
 Users who cannot install entries can set `term = xterm-256color` for compatibility.
 
 Reconsider the name if users report SSH errors that these options do not solve, a required application needs the other name, or macOS and ncurses ship an `xterm-ghostty` entry.
-The name is an input of the engine and of `zmx`, so a switch builds both again and needs an allowance in the fingerprint scan.
+The name is an input of the engine, so a switch builds it again and needs an allowance in the fingerprint scan.
 Before switching, ship both entries for one release and verify old and new session daemons with both clients.
 Verify that the SSH helper checks the entry actually requested.
 
@@ -262,9 +262,11 @@ Allowlist entries are category- and path-scoped, and use `[0-9]+` for offsets so
 |------|----------|-------------|
 | `Resources/bin/yazi` | `binary:ghostty` | Terminal-brand detection table |
 | `MacOS/yen` | `binary:ghostty` | The exact default theme name, nine imported type names and the library’s default version reply |
+| `Resources/bin/zmx` | `binary:ghostty` | The exact string `libghostty`, the released engine’s default version reply, and nothing else with the name (`tests/46-artifact-fingerprint-gate.test.ts`) |
 
 Review each new string in the stripped executable against the pinned library and its Swift bindings.
 The library includes its own version reply even when YEN supplies the response.
+`zmx` never sends that reply: it gives its engine no way to write to a session, so an attached terminal answers a version query itself and a detached session leaves it unanswered (`tests/781-zmx-terminal-name.test.ts`).
 Check both responses in `yen-vt/Tests/YenVTTests/ReplyTests.swift`.
 Keep operation names and result codes in YEN diagnostics without the C library prefix.
 The release permits no matching symbols in the main executable.
@@ -307,7 +309,7 @@ Nine of them state no license; `ToolLibraries.txt` says so for each one, and YEN
 A part with no permissive license, or with no text that matches its license, gets no text in the list, and the gate then fails with its name until the operator accepts that exact version in `accepted`.
 `option-ext` is MPL-2.0 and accepted: yazi uses the published crate unchanged, and its entry points to the source archive of that version.
 `third_party_tool_library_issues` fails when a listed library has no text, a baseline pin moved without the list, or a list is empty or shorter than its count; `03-verify-components.sh` and `05-detect-failures.sh` run it.
-`third_party_tool_binary_issues` reads the crate names and the compiler commit inside the app's `yazi` and fails on a crate outside the list; a Zig binary names no libraries, so `tests/610-tool-library-notices.test.ts` compares the zmx list with the engine's build files.
+`third_party_tool_binary_issues` reads the crate names and the compiler commit inside the app's `yazi` and fails on a crate outside the list; a Zig binary names no libraries, so `scripts/48-vendor-zmx.sh` compares the zmx list with the build files of the released engine and stops when they differ (`tests/610-tool-library-notices.test.ts`).
 The engine compiles libraries and fonts into the `yen` binary, its resources bundle third-party files such as `bash-preexec.sh`, and the app ships `Sparkle.framework`, so `ThirdPartyComponents.txt` carries their license texts.
 `yen-terminal/customizations/third-party-components.json` lists each engine dependency as shipped, covered by another entry, or excluded with a reason, and `bun scripts/gen-third-party-notices.ts` writes the notice from the archives the engine pins.
 `tests/171-third-party-notices.test.ts` fails when an engine dependency is in no list or a pin no longer matches the notice; regenerate the notice after a vendor update that trips it.
@@ -342,13 +344,19 @@ libintl is LGPL-2.1 and linked statically; its section points to the public YEN 
 - **Exposure gaps.** Settings exposes generic title editing, not upstream's separate window/tab title actions.
 - **Theme discovery.** Runtime themes come from `$XDG_CONFIG_HOME/yen/themes` (`~/.config/yen/themes` when unset) and bundled `Resources/yen/themes`, which holds the whole upstream collection ([02-design-system.md](02-design-system.md) → Bundling).
 - **Stale verifier.** When a check fails after a bump, confirm the checked symbol did not just move in a YEN refactor before blaming upstream.
-- **zmx builds against the vendored engine.** `scripts/48-vendor-zmx.sh` points zmx's engine dependency at a clone of `yen-terminal/ghostty`, records the engine commit plus a digest of the tracked YEN inputs that shape the engine sources (`prepare-engine.sh`, `scripts/lib/engine-prep/`, the Zig overlays and the recipe itself) as `build_input_id`, and builds stripped from one fixed path so the output pin reproduces; an engine bump rebuilds zmx and re-records the pin.
+- **zmx builds against the signed library release.** `scripts/48-vendor-zmx.sh` compiles zmx against the `libghostty-vt` source release that `yen-vt/vt-inputs.json` pins for the app too, and changes nothing in that source.
+  `scripts/lib/vt-release.py` unpacks it only after the pinned digests, the signature of the pinned key and the signed checksum list agree (`tests/780-vt-release-intake.test.ts`).
+  That check needs Homebrew's `minisign`, and the build stops without it.
+  Zig fetches no package: the release's dependency archive holds each one the build needs.
+  `VT_RELEASE=<folder>` names a folder with the release files; without it the script keeps them and the zmx archive in `~/.cache/yen-vendor` and downloads only what is missing, so a later build needs no network.
+  The build input id is the release version plus a digest of the pin, that script and the recipe, and the build is stripped and made in one fixed path, so the output pin reproduces.
+  The build stops when the binary holds YEN's prepared engine, which names itself `libyen` in its version reply where the release says `libghostty`.
   The script also patches zmx to record each session's pty path in `<UUID>.tty` (password detection) and to send soft-wrapped rows unwrapped in its attach snapshot, so a new pane can reflow early output; `tests/164-zmx-snapshot-unwrap.test.ts` runs the vendored binary and fails if a zmx bump undoes the second.
   A third patch gives a session's socket its name only once the session listens, because a socket refuses between its bind and its listen, and each client deletes the socket of a session that refuses it.
   Until then the socket has a hidden name that `zmx ls` leaves out, and a session never takes the name of one that was faster; `tests/708-session-starting-socket.test.ts` holds a session at that point.
   `tests/181-zmx-daemon-shutdown.test.ts` ends real sessions of the vendored binary and fails unless every daemon exits 0.
   The rebuilt binary is untracked, so copy it into each other checkout whose gates must pass.
-  `14-vendor.sh` compares the recorded id with `48-vendor-zmx.sh --print-input-id`, because the zmx tag alone stays current across an engine bump; `tests/119-vendor-process-guardrails.test.ts` fails when the committed id drifts from the tree.
+  `14-vendor.sh` compares the recorded id with `48-vendor-zmx.sh --print-input-id`, because the zmx tag alone stays current when the library release moves; `tests/119-vendor-process-guardrails.test.ts` fails when the committed id drifts from the tree.
   An edit to one of those inputs outside a vendor run lands with its own rebuild: `VENDOR_LATEST_TAG=<pinned tag> ./scripts/48-vendor-zmx.sh` keeps the zmx version and rewrites only `build_input_id` and `output_sha256` in `.zmx-baseline`.
   After a pull that changes the zmx pin, the integrity gate refuses the old local binary until `./scripts/48-vendor-zmx.sh --force` rebuilds it; the build reproduces the pinned digest.
 - **arm64-only vendors.** YEN requires macOS 27, which runs only on Apple silicon, so every vendored binary and thumbnail helper holds the arm64 slice and nothing else.
@@ -403,7 +411,7 @@ One row per binary, name unquoted: `12-verify-vendor-audit.sh` matches `| <name>
 | Binary | Purpose | Why not native |
 |--------|---------|----------------|
 | yazi | File browser | Interactive UX |
-| zmx | Session persistence | No macOS framework keeps a PTY and its screen state alive after the app exits; built against the vendored engine |
+| zmx | Session persistence | No macOS framework keeps a PTY and its screen state alive after the app exits; built against the signed `libghostty-vt` release |
 | yen-zstd | Local Codex history decompression | The system Compression framework lacks zstd. The decoder uses the pinned Zig standard library. |
 | yen-svgthumb | SVG thumbnails, including gzip-compressed `.svgz` | Native (AppKit, Compression) |
 | yen-vidthumb | Video thumbnails | Native (AVFoundation) |

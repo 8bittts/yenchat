@@ -73,10 +73,10 @@ struct SelectionColorTests {
             for x in 0..<3 {
                 let cell = frame.lines[0].cells[x]
                 try #require(cell.text == "X")
-                let selected = cell.colors(in: frame, selected: true)
+                let selected = cell.colors(in: frame, mark: .selection)
                 #expect(selected.foreground == foreground[x], "\(settings) at \(x)")
                 #expect(selected.background == background[x], "\(settings) at \(x)")
-                let plain = cell.colors(in: frame, selected: false)
+                let plain = cell.colors(in: frame)
                 #expect(plain.foreground == [red, blue, ink][x])
                 #expect(plain.background == [blue, red, paper][x])
             }
@@ -102,7 +102,7 @@ struct SelectionColorTests {
             try #require(frame.lines[0].selection == 0...0)
             let cell = frame.lines[0].cells[0]
             try #require(cell.text == "X")
-            let pair = cell.colors(in: frame, selected: true)
+            let pair = cell.colors(in: frame, mark: .selection)
             #expect(pair.foreground == ink)
             #expect(pair.background == paper)
         }

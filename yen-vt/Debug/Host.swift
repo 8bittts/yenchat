@@ -101,7 +101,7 @@ private final class Fixture: HostPaneDelegate {
 
     private(set) var pane: HostPane?
     private(set) var events: [HostEvent] = []
-    private(set) var asked = 0
+    private(set) var asked = 0, performed: [HostAction] = []
     private(set) var closes: [Bool] = []
 
     init(_ command: String, _ variables: [String: String] = [:], scale: Int = 1, points: CGFloat = 13) {
@@ -118,7 +118,10 @@ private final class Fixture: HostPaneDelegate {
     }
 
     func paneSent(_ event: HostEvent) { events.append(event) }
-    func panePerform(_ action: HostAction) -> Bool { false }
+    func panePerform(_ action: HostAction) -> Bool {
+        performed.append(action)
+        return true
+    }
     func paneAsks(_ question: HostQuestion) { asked += 1 }
 
     var exited: Bool { events.contains { if case .childExited = $0 { true } else { false } } }
@@ -175,7 +178,10 @@ private func roundTrip() async {
     }
     await live.ends("input")
     requireCheck(live.exited && live.text.contains("PONG \(grid[1]) \(grid[0])!"), "final output")
-    requireCheck(!live.pane!.send(HostKey(keyCode: 0, action: .press, text: "a")), "late key")
+    // A key after the end closes the pane (src/Surface.zig keyCallback).
+    requireCheck(live.performed.isEmpty, "no request before the late key")
+    requireCheck(live.pane!.send(HostKey(keyCode: 0, action: .press, text: "a")), "late key")
+    requireCheck(live.performed == [.closePane], "late key closes")
     print("PTY input, focus, title, resize, exit and close passed")
 
     let dropped = Fixture(#"/bin/sh -c "printf ALIVE; read -r line""#)

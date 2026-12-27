@@ -751,20 +751,46 @@ function checkUnique(rows: Row[], label: string): void {
 	}
 }
 
-const ENGINE_BASELINE = "yen-terminal/.zmx-baseline";
+const ENGINE_BASELINE = "yen-terminal/.ghostty-baseline";
+const ENGINE_FILES = [
+	"yen-terminal/prepare-engine.sh",
+	"yen-terminal/overlays/build.zig",
+];
+const ENGINE_FOLDERS = ["scripts/lib/engine-prep", "yen-terminal/overlays/src"];
 const INTENTS = "macos/Sources/Features/App Intents";
+
+/** The app's engine: the upstream pin and every tracked file that changes the mirror. */
+export function engineInput(root: string): string {
+	const pin = readFileSync(join(root, ENGINE_BASELINE), "utf8");
+	const commit = /^upstream_commit=([0-9a-f]{40})$/m.exec(pin)?.[1];
+	const archive = /^source_archive_sha256=([0-9a-f]{64})$/m.exec(pin)?.[1];
+	if (!commit || !archive)
+		throw new Error(`${ENGINE_BASELINE} pins no commit or archive`);
+	const folders = ENGINE_FOLDERS.flatMap((dir) => {
+		const files = readdirSync(join(root, dir), {
+			recursive: true,
+			encoding: "utf8",
+		})
+			.map((name) => join(dir, name))
+			.filter((path) => !/__pycache__|\.DS_Store$/.test(path))
+			.filter((path) => statSync(join(root, path)).isFile());
+		if (files.length === 0) throw new Error(`${dir} holds no engine input`);
+		return files;
+	});
+	const rows = [...ENGINE_FILES, ...folders]
+		.sort()
+		.map((path) => `${path} ${sha256(readFileSync(join(root, path)))}`);
+	const digest = sha256([commit, archive, ...rows].join("\n"));
+	return `engine-${commit.slice(0, 12)}-${digest.slice(0, 16)}`;
+}
 
 /**
  * What the rows of a built YEN depend on and no Swift reader sees: the engine
- * build input (`tests/476` proves which files that id covers), the main menu,
+ * build input, the main menu,
  * the scripting dictionary, the App Intents sources and the app version.
  */
 export function yenInputs(root: string): Record<string, string> {
 	const digest = (path: string) => sha256(readFileSync(join(root, path)));
-	const engine = /^build_input_id=(.+)$/m.exec(
-		readFileSync(join(root, ENGINE_BASELINE), "utf8"),
-	)?.[1];
-	if (!engine) throw new Error(`${ENGINE_BASELINE} has no build_input_id`);
 	const model = JSON.parse(readFileSync(join(root, MODEL_FILE), "utf8")) as {
 		settings: { YEN: { Release: { MARKETING_VERSION: string } } };
 	};
@@ -773,7 +799,7 @@ export function yenInputs(root: string): Record<string, string> {
 		.map((path) => `${relative(root, path)} ${sha256(readFileSync(path))}`);
 	return {
 		app_intents: sha256(intents.join("\n")),
-		engine,
+		engine: engineInput(root),
 		main_menu: digest(`${OVERLAYS}/macos/Sources/App/MainMenu.xib`),
 		scripting_dictionary: digest(`${OVERLAYS}/macos/YEN.sdef`),
 		version: model.settings.YEN.Release.MARKETING_VERSION,

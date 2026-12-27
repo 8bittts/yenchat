@@ -6,21 +6,26 @@ struct CursorPaint {
     let row: Int
     let block: Bool
     let color: RGB
+    let alpha: UInt8
     let textColor: RGB
     let rectangles: [CGRect]
 
     init?(_ frame: FrameModel, scale: CGFloat, font: CTFont, underlineTop: Int? = nil) {
         guard let cursor = frame.cursor, cursor.visible,
               !(frame.focused && cursor.blinking && !frame.cursorBlinkOn),
-              frame.lines.indices.contains(cursor.y) else { return nil }
+              frame.lines.indices.contains(cursor.y), ComposedText(frame) == nil else { return nil }
         let cells = frame.lines[cursor.y].cells
         guard cells.indices.contains(cursor.x) else { return nil }
         // The trailing column can have its own style, even when the cursor spans both cells.
         let cell = cells[cursor.x]
-        let (ink, paper) = cell.colors(in: frame, selected: false)
+        let (ink, paper) = cell.colors(in: frame)
         column = cell.leadingColumn(cursor.x)
         row = cursor.y
-        color = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground
+        let fill = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground
+        let mark = frame.lines[row].mark(column)
+        let under = frame.paint.paper(cells[column].colors(in: frame, mark: mark).background,
+                                      alpha: frame.paint.alpha(of: cells[column], mark: mark), over: frame.background)
+        (color, alpha) = frame.paint.contrasted(fill, alpha: frame.focused ? frame.paint.cursorAlpha : 255, over: under)
         textColor = frame.cursorColors.text?.resolve(ink: ink, paper: paper) ?? frame.background
         let width = CGFloat(frame.cellWidth) * scale
         let h = CGFloat(frame.cellHeight) * scale

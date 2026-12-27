@@ -221,7 +221,6 @@ case "$MODE" in
                 -only-testing:YENTests/SystemSettingsOpenerTests
                 -only-testing:YENTests/TabSidebarMetadataTests
                 -only-testing:YENTests/ClosedPaneReleaseTests
-                -only-testing:YENTests/DirectSurfaceTests
                 -only-testing:YENTests/TerminalChromeAppearanceTests
                 -only-testing:YENTests/WorkspaceTabPillTests
                 -only-testing:YENTests/TerminalClipboardImagePasteboardTests

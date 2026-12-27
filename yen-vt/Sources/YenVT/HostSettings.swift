@@ -16,7 +16,13 @@ public struct HostSettings: Sendable {
         var padding = NSEdgeInsets(top: 2, left: 2, bottom: 2, right: 2)
         var scrollback = ScrollbackLimits.reference
         var cursorBlink: Bool?
+        var waitAfterCommand = false
+        var windowResizeAllowed = false
+        var notifications = true
+        /// A command that ends within this time shows its message and waits for a key.
+        var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
+        var input = InputSettings()
     }
 
     let light, dark: Resolved

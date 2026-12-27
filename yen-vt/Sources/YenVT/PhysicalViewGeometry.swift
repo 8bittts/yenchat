@@ -60,6 +60,8 @@ struct PhysicalViewGeometry: Equatable, Sendable {
     /// The pane assigns the revision when it commits this fit.
     private(set) var grid: Geometry
     let layerFrame: CGRect
+    /// The part of the view that the pane paints, on whole pixels.
+    private(set) var canvas: CGRect
     let drawableSize: CGSize
     /// Unused right and bottom space in points, including fractional pixels.
     let padding: CGSize
@@ -92,10 +94,22 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         drawableSize = CGSize(width: CGFloat(grid.widthPixels), height: CGFloat(grid.heightPixels))
         let size = CGSize(width: drawableSize.width / factor, height: drawableSize.height / factor)
         layerFrame = CGRect(origin: content.origin, size: size)
+        canvas = layerFrame
         padding = CGSize(width: content.size.width - size.width, height: content.size.height - size.height)
     }
 
-    static func fitting(bounds: CGRect, insets: NSEdgeInsets, font: PhysicalFont) throws -> Self? {
+    /// Insets cover whole pixels, or the layer would sit between two of them.
+    static func padding(_ insets: NSEdgeInsets, scale: Int) -> NSEdgeInsets {
+        NSEdgeInsets(top: whole(insets.top, scale: scale), left: whole(insets.left, scale: scale),
+                     bottom: whole(insets.bottom, scale: scale), right: whole(insets.right, scale: scale))
+    }
+
+    private static func whole(_ length: CGFloat, scale: Int) -> CGFloat {
+        (length * CGFloat(scale)).rounded(.down) / CGFloat(scale)
+    }
+
+    static func fitting(bounds: CGRect, insets given: NSEdgeInsets, font: PhysicalFont) throws -> Self? {
+        let insets = padding(given, scale: font.displayScale)
         func usable(_ length: CGFloat, minus margin: CGFloat) -> CGFloat {
             let exact = length - margin
             let scale = CGFloat(font.displayScale)
@@ -106,7 +120,17 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         let content = CGRect(x: bounds.minX + insets.left, y: bounds.minY + insets.top,
                              width: usable(bounds.width, minus: insets.left + insets.right),
                              height: usable(bounds.height, minus: insets.top + insets.bottom))
-        return try fitting(content, font: font)
+        guard var fit = try fitting(content, font: font) else { return nil }
+        fit.canvas = CGRect(origin: bounds.origin, size: CGSize(
+            width: max(fit.layerFrame.maxX - bounds.minX, whole(bounds.width, scale: font.displayScale)),
+            height: max(fit.layerFrame.maxY - bounds.minY, whole(bounds.height, scale: font.displayScale))))
+        return fit
+    }
+
+    var margins: Margins {
+        func pixels(_ length: CGFloat) -> Int { Int((length * CGFloat(scale)).rounded()) }
+        return Margins(left: pixels(layerFrame.minX - canvas.minX), top: pixels(layerFrame.minY - canvas.minY),
+                       right: pixels(canvas.maxX - layerFrame.maxX), bottom: pixels(canvas.maxY - layerFrame.maxY))
     }
 
     static func fitting(_ content: CGRect, font: PhysicalFont) throws -> Self? {

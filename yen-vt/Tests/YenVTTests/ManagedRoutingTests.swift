@@ -41,7 +41,7 @@ struct ManagedRoutingTests {
         view.keyDown(with: try arrow(.keyDown))
         view.updateFocus(false)
         view.keyUp(with: try arrow(.keyUp))
-        try checkBytes(pane, "\u{1b}[1;1:1A\u{1b}[1;1:3A")
+        try checkBytes(pane, "\u{1b}[1;1:1A\u{1b}[1;1:3A\u{1b}[1;1:3A")
     }
 
     @Test func managedSetupFailureAndRelease() throws {
@@ -107,7 +107,7 @@ struct ManagedRoutingTests {
         view.unmarkText()
         view.keyDown(with: try arrow(.keyDown, repeatKey: true))
         view.keyUp(with: try arrow(.keyUp))
-        try checkBytes(pane, "\u{1b}[1;1:1A")
+        try checkBytes(pane, "\u{1b}[1;1:1A\u{1b}[1;1:3A")
     }
 
     private func managed(_ pane: Pane) -> PaneView {
@@ -157,7 +157,7 @@ struct ManagedRoutingTests {
         view.keyDown(with: try arrow(.keyDown))
         view.keyDown(with: try arrow(.keyDown, repeatKey: true))
         view.keyUp(with: try arrow(.keyUp))
-        try checkBytes(pane, "\u{1b}[1;1:1A\u{1b}[1;1:3A\u{1b}[1;1:1A\u{1b}[1;1:2A\u{1b}[1;1:3A")
+        try checkBytes(pane, "\u{1b}[1;1:1A\u{1b}[1;1:3A\u{1b}[1;1:3A\u{1b}[1;1:1A\u{1b}[1;1:2A\u{1b}[1;1:3A")
     }
 
     @Test func unmountDropsStaleResponderAndRelease() throws {
@@ -172,7 +172,7 @@ struct ManagedRoutingTests {
         view.keyUp(with: try arrow(.keyUp))
         #expect(view.becomeFirstResponder())
         view.insertText("y", replacementRange: NSRange(location: NSNotFound, length: 0))
-        try checkBytes(pane, "\u{1b}[1;1:1Ay")
+        try checkBytes(pane, "\u{1b}[1;1:1A\u{1b}[1;1:3Ay")
     }
 
     @Test func closingAnActiveViewRejectsInput() throws {
@@ -203,7 +203,7 @@ struct ManagedRoutingTests {
         view.keyDown(with: try arrow(.keyDown))
         view.setMarkedText("n", selectedRange: range, replacementRange: range)
         #expect(!view.hasMarkedText())
-        try checkBytes(pane, "\u{1b}[1;1:1A")
+        try checkBytes(pane, "\u{1b}[1;1:1A\u{1b}[1;1:3A")
     }
 
     @Test func ownershipChangeDuringInterpretationDiscardsOnlyOldCommit() throws {
@@ -267,7 +267,7 @@ extension ManagedRoutingTests {
         view.keyDown(with: try arrow(.keyDown, repeatKey: true, command: true))
         #expect(!view.commandWasSent(126))
         view.keyUp(with: try arrow(.keyUp))
-        try checkBytes(pane, "\u{1b}[1;9:1A\u{1b}[1;1:2A\u{1b}[1;1:3A\u{1b}[1;1:1A\u{1b}[1;9:2A\u{1b}[1;1:3A")
+        try checkBytes(pane, "\u{1b}[1;9:1A\u{1b}[1;1:2A\u{1b}[1;1:3A\u{1b}[1;1:3A\u{1b}[1;1:1A\u{1b}[1;9:2A\u{1b}[1;1:3A")
     }
 
     @Test func cancellationDropsRepeatsAndReleasesOnlyForCancelledKeys() throws {

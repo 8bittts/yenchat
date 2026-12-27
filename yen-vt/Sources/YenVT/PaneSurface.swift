@@ -1,85 +1,131 @@
 import AppKit
 import Metal
+import Synchronization
 
 @MainActor
 struct PaneScreen {
     typealias Destination = @MainActor (CAMetalLayer) throws -> MetalPaneOutput.Acquire
+    typealias Link = @MainActor (Any, Selector) -> CADisplayLink
     let device: any MTLDevice
     let scale: Int
     let destination: Destination
+    /// Nil follows the view's display.
+    var link: Link?
 }
 
+/// Draws one pane while it is visible. A resize keeps the worker, the glyphs and the layer.
 @MainActor
 final class PaneSurface {
-    let geometry: Geometry
-    let projection: PhysicalViewGeometry?
-    let layer = CAMetalLayer()
-    private let output: MetalPaneOutput
-    private var worker: RenderWorker?
-    private var link: CADisplayLink?
+    private struct Installed: Sendable {
+        let geometry: Geometry
+        let projection: PhysicalViewGeometry?
+        let draw: RenderWorker.Draw
+    }
 
-    init(view: PaneView, host: CALayer, screen: PaneScreen, geometry g: Geometry,
-         output: MetalPaneOutput, replacing previous: PaneSurface?) throws {
+    private struct Finished: Sendable {
+        let frame: FrameModel
+        let projection: PhysicalViewGeometry?
+        let success: Bool
+    }
+
+    private(set) var geometry: Geometry
+    private(set) var projection: PhysicalViewGeometry?
+    let device: any MTLDevice
+    let presenter: GlyphPresenter
+    private let layer: CAMetalLayer
+    private let output: MetalPaneOutput
+    private let installed = Mutex<Installed?>(nil)
+    private let finished = Mutex<Finished?>(nil)
+    private var worker: RenderWorker?
+    private var clock: DisplayClock?
+    private(set) var reports = 0
+
+    init(view: PaneView, layer: CAMetalLayer, screen: PaneScreen, geometry: Geometry, output: MetalPaneOutput) throws {
+        self.layer = layer
         self.output = output
-        self.geometry = g
+        self.geometry = geometry
+        device = screen.device
         let pane = view.pane
-        let scale = screen.scale
-        let device = screen.device
-        layer.device = device
-        layer.pixelFormat = .bgra8Unorm
-        layer.contentsScale = CGFloat(scale)
-        let projection = view.projection
-        self.projection = projection
-        let presenter: GlyphPresenter
         if let face = view.physical {
-            guard let projection, projection.grid == g, projection.scale == scale else {
-                throw VTError.host("Stale physical surface")
-            }
-            layer.frame = projection.layerFrame
-            layer.drawableSize = projection.drawableSize
             presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points,
                                            settings: face.font.settings, styles: face.font.styles, pane: pane)
         } else {
-            layer.frame = CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
-            layer.drawableSize = CGSize(width: Int(g.widthPixels) * scale, height: Int(g.heightPixels) * scale)
             presenter = try GlyphPresenter(device: device, pane: pane)
         }
-        let acquire = try screen.destination(layer)
-        // Keep the last complete layer until the replacement can submit a frame.
-        previous?.stop()
-        host.contents = nil
-        host.addSublayer(layer)
-        let draw = output.show(presenter: presenter, scale: scale, acquire: acquire)
-        if view.window != nil {
-            let clock = view.displayLink(target: Tick(view: view), selector: #selector(Tick.fire))
-            clock.isPaused = true
-            clock.add(to: .main, forMode: .common)
-            link = clock
+        if layer.device !== device {
+            layer.device = device
+            layer.pixelFormat = .bgra8Unorm
         }
-        worker = RenderWorker(pane: pane, requestDisplay: { [weak self] in
-            DispatchQueue.main.async { [weak self] in self?.link?.isPaused = false }
+        try install(geometry, projection: view.projection, screen: screen)
+        var link = screen.link
+        if link == nil, view.window != nil { link = { view.displayLink(target: $0, selector: $1) } }
+        if let link {
+            clock = DisplayClock(link) { [display = pane.display] in display.tick() }
+        }
+        worker = RenderWorker(pane: pane, requestDisplay: { [clock] in
+            clock?.resume()
         }, failed: { [weak self, weak view] error in
             DispatchQueue.main.async { [weak self, weak view] in
                 guard self?.worker != nil else { return }
                 view?.onError?(error)
             }
         }, draw: { [weak self, weak view] frame, complete in
-            guard PaneSurface.accepts(frame, for: g) else {
+            guard let current = self?.installed.withLock({ $0 }), PaneSurface.accepts(frame, for: current.geometry) else {
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
                     view?.reconcileSurface()
                 }
                 return complete(nil)
             }
-            try draw(frame) { [weak self, weak view] error in
+            var frame = frame
+            if let projection = current.projection { frame.margins = projection.margins }
+            try current.draw(frame) { [weak self, weak view, frame] error in
                 let success = error == nil
-                DispatchQueue.main.async { [weak self, weak view] in
-                    guard self?.worker != nil else { return }
-                    view?.completed(frame, projection: projection, success: success)
-                }
+                self?.report(Finished(frame: frame, projection: current.projection, success: success), to: view)
                 complete(error)
             }
         })
+    }
+
+    /// The main thread can be busy for long, and a frame is a copy of the screen, so only the newest one waits.
+    nonisolated private func report(_ next: Finished, to view: PaneView?) {
+        let waiting = finished.withLock { last in
+            defer { last = next }
+            return last != nil
+        }
+        guard !waiting else { return }
+        DispatchQueue.main.async { [weak self, weak view] in
+            guard let self, let last = finished.withLock({ $0.take() }), worker != nil else { return }
+            reports += 1
+            view?.completed(last.frame, projection: last.projection, success: last.success)
+        }
+    }
+
+    /// Fit the layer to another grid. Its contents stay until the next frame replaces them.
+    func install(_ g: Geometry, projection: PhysicalViewGeometry?, screen: PaneScreen) throws {
+        if let projection, projection.grid != g || projection.scale != screen.scale {
+            throw VTError.host("Stale physical surface")
+        }
+        let acquire = try screen.destination(layer)
+        // A frame of the old grid must not take a drawable of the new size.
+        installed.withLock { $0 = nil }
+        output.hide()
+        let factor = projection == nil ? screen.scale : 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.contentsScale = CGFloat(screen.scale)
+        let margins = projection?.margins ?? Margins()
+        layer.frame = projection?.canvas ?? CGRect(x: 0, y: 0, width: Int(g.widthPixels), height: Int(g.heightPixels))
+        layer.drawableSize = CGSize(width: Int(g.widthPixels) * factor + margins.left + margins.right,
+                                    height: Int(g.heightPixels) * factor + margins.top + margins.bottom)
+        CATransaction.commit()
+        geometry = g
+        self.projection = projection
+        // `show` asks the worker for a frame, which must wait for the new entry.
+        installed.withLock {
+            $0 = Installed(geometry: g, projection: projection,
+                           draw: output.show(presenter: presenter, scale: screen.scale, acquire: acquire))
+        }
     }
 
     nonisolated static func accepts(_ frame: FrameModel, for g: Geometry) -> Bool {
@@ -98,27 +144,19 @@ final class PaneSurface {
     }
 
     func tick() {
-        link?.isPaused = true
         _ = worker?.offer()
     }
 
     func stop() {
         worker?.stop()
         worker = nil
-        link?.invalidate()
-        link = nil
+        clock?.stop()
+        clock = nil
+        installed.withLock { $0 = nil }
         output.hide()
-        layer.removeFromSuperlayer()
     }
 
     isolated deinit {
         if worker != nil { stop() }
-    }
-
-    // The run loop keeps the display link and its target alive.
-    private final class Tick: NSObject {
-        weak var view: PaneView?
-        init(view: PaneView) { self.view = view }
-        @MainActor @objc func fire(_ sender: CADisplayLink) { view?.displayTick() }
     }
 }

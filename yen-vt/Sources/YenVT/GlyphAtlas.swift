@@ -83,6 +83,7 @@ final class GlyphPage {
     /// The four styles of a points page. A physical page asks its list.
     private let faces: [TextFace]
     private let list: FaceList?
+    let shaped: ShapedRuns
     private let baseline: CGFloat
     private(set) var tileCount = 0
     private var tiles: [Key: GlyphTile] = [:]
@@ -101,6 +102,7 @@ final class GlyphPage {
         masks = Shelf(side: side)
         colors = Shelf(side: min(256, side))
         self.raster = raster
+        shaped = ShapedRuns()
         switch raster {
         case .points(let font, _):
             guard font.size.isFinite, font.size > 0, font.size <= 512 else {
@@ -123,6 +125,7 @@ final class GlyphPage {
         raster = other.raster
         faces = other.faces
         list = other.list
+        shaped = other.shaped
         baseline = other.baseline
     }
 
@@ -151,11 +154,11 @@ final class GlyphPage {
         var result = [Int: [PlacedGlyph]]()
         for (start, run) in RunSplitter(row: row, cursor: split, faces: list).runs() {
             for unit in run.units { result[start + unit.cell] = [] }
-            for shaped in list.shape(run) {
-                let column = start + shaped.cell
+            for glyph in shaped.glyphs(run, shape: list.shape) {
+                let column = start + glyph.cell
                 let constraint = GlyphConstraint.of(row.cells[column].text.unicodeScalars.first?.value ?? 0)
-                result[column, default: []].append(PlacedGlyph(face: run.face, glyph: shaped.glyph, constraint: constraint,
-                    cells: CellSymbols.width(column, in: row.cells), x: shaped.x, y: shaped.y))
+                result[column, default: []].append(PlacedGlyph(face: run.face, glyph: glyph.glyph, constraint: constraint,
+                    cells: CellSymbols.width(column, in: row.cells), x: glyph.x, y: glyph.y))
             }
         }
         return result

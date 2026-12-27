@@ -23,10 +23,20 @@ public final class HostPane {
     private var session: PaneLifetime?
     private let closed: @MainActor (Bool) -> Void
     private var size: CGSize?
-    private var scale: Int
+    private(set) var scale: Int
     private var focused = true
+    var reports = HostReports()
+    var commandStarted: ContinuousClock.Instant?
+    var passwordPrompt = false
+    private var passwordWatch: Task<Void, Never>?
     private var ended = false
     private var deadline: Task<Void, Never>?
+    /// The person changed the font size, so a new configuration must not.
+    var fontAdjusted = false
+    var pointerHidden = false
+    /// Where the app last put the pointer; negative outside the pane.
+    var pointer = CGPoint(x: -1, y: -1)
+    lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
     /// A pane that never started reports success.
@@ -103,6 +113,7 @@ public final class HostPane {
         deadline?.cancel()
         self.session = session
         self.pane = pane
+        pane.inputSettings = settings.resolved(scheme).input
         let content = PaneView(pane: pane, initial: layout)
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()
@@ -111,7 +122,22 @@ public final class HostPane {
         view.frame.size = layout.size
         view.addSubview(content)
         if focused { attempt { _ = try pane.focus(true) } }
+        if let input = launch.initialInput { pane.write(Array(input.utf8)) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
+        watchPasswordPrompt()
+    }
+
+    /// No event tells that a program stopped the echo, so the engine also asks every 200 ms while the pane
+    /// has focus (src/termio/Exec.zig termiosTimer).
+    private func watchPasswordPrompt() {
+        passwordWatch?.cancel()
+        guard focused, pane != nil, !ended else { return }
+        passwordWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.checkPasswordPrompt()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
     }
 
     private func end() {
@@ -125,6 +151,7 @@ public final class HostPane {
         guard !ended else { return }
         guard let session else { return end() }
         ended = true
+        passwordWatch?.cancel()
         content?.removeFromSuperview()
         content = nil
         session.requestClose()
@@ -158,7 +185,9 @@ public final class HostPane {
     public func setFocused(_ focused: Bool) {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
-        attempt { _ = try pane.focus(focused) }
+        showPointer()
+        if focused { attempt { _ = try pane.focus(true) } }
+        watchPasswordPrompt()
     }
 
     public func setScheme(_ scheme: ColorScheme) {
