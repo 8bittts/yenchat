@@ -109,7 +109,83 @@ private extension HostSettings.Resolved {
         cursorBlink = values.cursorStyleBlink
         waitAfterCommand = values.waitAfterCommand
         abnormalExit = .milliseconds(values.abnormalCommandExitRuntime)
+        windowResizeAllowed = values.vtWindowResizeAllowed
+        notifications = values.desktopNotifications
         bindings = ConfigurationBindings(file)
+        input = InputSettings(values)
         self.values = values
+    }
+}
+
+private extension InputSettings {
+    init(_ values: ConfigurationValues) {
+        self.init(clearsSelectionOnTyping: values.selectionClearOnTyping,
+                  scrollsToBottomOnKeystroke: values.scrollToBottom.contains(.keystroke),
+                  clickIntervalNs: UInt64(values.clickRepeatInterval) * 1_000_000,
+                  wordBoundaries: values.selectionWordChars.scalars, reportsMouse: values.mouseReporting,
+                  shiftCapture: ShiftCapture(values.mouseShiftCapture),
+                  trimsCopiedSpaces: values.clipboardTrimTrailingSpaces,
+                  clearsSelectionOnCopy: values.selectionClearOnCopy, copyOnSelect: CopyOnSelect(values.copyOnSelect),
+                  rightClick: RightClick(values.rightClickAction), middleClick: MiddleClick(values.middleClickAction),
+                  scrollMultiplier: ScrollMultiplier(precise: values.mouseScrollMultiplier.precision,
+                                                     discrete: values.mouseScrollMultiplier.discrete),
+                  hidesPointerWhileTyping: values.mouseHideWhileTyping, movesCursorOnClick: values.cursorClickToMove,
+                  matchesURLs: values.linkUrl, followsHyperlinks: values.linkOsc8,
+                  linkPreviews: LinkPreviews(values.linkPreviews))
+    }
+}
+
+private extension InputSettings.ShiftCapture {
+    /// With `false` and `true` the program decides first (src/Surface.zig mouseShiftCapture).
+    init(_ value: ConfigurationValues.MouseShiftCapture) {
+        self = switch value {
+        case .false: .whenRequested
+        case .true: .unlessRefused
+        case .always: .always
+        case .never: .never
+        }
+    }
+}
+
+private extension InputSettings.CopyOnSelect {
+    init(_ value: ConfigurationValues.CopyOnSelect) {
+        self = switch value {
+        case .none: .none
+        case .primary: .primary
+        case .clipboard: .clipboard
+        case .both: .both
+        }
+    }
+}
+
+private extension InputSettings.RightClick {
+    init(_ value: ConfigurationValues.RightClickAction) {
+        self = switch value {
+        case .ignore: .ignore
+        case .paste: .paste
+        case .copy: .copy
+        case .copyOrPaste: .copyOrPaste
+        case .contextMenu: .menu
+        }
+    }
+}
+
+private extension InputSettings.MiddleClick {
+    init(_ value: ConfigurationValues.MiddleClickAction) {
+        self = switch value {
+        case .primaryPaste: .selection
+        case .clipboardPaste: .clipboard
+        case .ignore: .ignore
+        }
+    }
+}
+
+private extension InputSettings.LinkPreviews {
+    init(_ value: ConfigurationValues.LinkPreviews) {
+        self = switch value {
+        case .false: .none
+        case .true: .all
+        case .osc8: .hyperlinks
+        }
     }
 }
