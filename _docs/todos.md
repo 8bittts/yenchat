@@ -251,6 +251,8 @@ Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
   In group 5d on the authorized virtual Mac, stage four commands, execute none and stage nothing with remote focus.
   Repeat that check in step 4 of the sitting.
 - [ ] `signed` **Attach to another Mac with the app that ships.** The guest runs prove the `ssh` path to the same computer only; nothing has opened a pane from Hosts, lost and regained the link, or restored a remote pane with `2.000` between 2 Macs.
+  Check [terminal identity](04-security.md#terminal-identity) and the terminfo entry before and after reattaching to the same session.
+  Separately verify that the optional SSH helper uses `xterm-256color` for the connection if terminfo installation fails.
 
 #### The build that ships
 
@@ -324,6 +326,9 @@ These changes are in `2.000`, and a verify copy is enough to check each.
 - [ ] Rehearse the inherited-file merge on the next real upstream pin in a disposable checkout.
 - [ ] Test Dictation with only Accessibility and Microphone on a clean Mac, because Apple's documents say that on-device recognition needs only the microphone.
   Keep the [current permission checks](11-speech-to-text.md#permissions) until the shortcut, the transcript and the insertion work without the Speech Recognition grant.
+  Test first use with YEN active and in the background.
+  Check that only the active app can ask for an undetermined permission.
+  Verify recovery after denial and revocation in each state.
 - [ ] Compare Settings opening and pane switching with `scripts/manual/41-settings-latency.ts` in signed verify copies on a quiet Mac.
   Alternate the versions for at least 5 runs each, and report the median, range, load and limiting factor.
 - [ ] `operator` Move the retired local `yen-tunes/` folder to the Desktop.
