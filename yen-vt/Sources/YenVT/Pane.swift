@@ -169,6 +169,7 @@ public final class Pane: @unchecked Sendable {
         let exitedSignal = exited
         process = try PTYProcess(
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
+            onFailure: { sink.send(.failed($0)) },
             onOutput: { [display] bytes in
                 core.write(bytes)
                 display.request()

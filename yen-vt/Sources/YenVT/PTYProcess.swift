@@ -101,16 +101,18 @@ private final class OutputWindow: @unchecked Sendable {
     private weak var process: PTYProcess?
     private let consume: @Sendable (UnsafeRawBufferPointer) -> Void
     private let openChildSide: @Sendable (Int32) -> Int32
+    private let onFailure: @Sendable (String) -> Void
     private let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: PTYProcess.chunkSize, alignment: 1)
     private var waiting: [UInt8] = []
     private var parsing = 0
     private var childSide: Descriptor?
     private var opening = false
+    private var failed = false
     private var checksExit = false
 
     init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue,
          descriptor: Descriptor, users: DispatchGroup, process: PTYProcess,
-         openChildSide: @escaping @Sendable (Int32) -> Int32,
+         openChildSide: @escaping @Sendable (Int32) -> Int32, onFailure: @escaping @Sendable (String) -> Void,
          consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
         self.parser = parser
         self.source = source
@@ -119,6 +121,7 @@ private final class OutputWindow: @unchecked Sendable {
         self.users = users
         self.process = process
         self.openChildSide = openChildSide
+        self.onFailure = onFailure
         self.consume = consume
     }
 
@@ -161,15 +164,20 @@ private final class OutputWindow: @unchecked Sendable {
         opening = true
         users.enter()
         DispatchQueue.global().async { [self] in
-            let fd = openChildSide(descriptor.number)
+            let fd = openChildSide(descriptor.number), code = errno
             users.leave()
-            reader.async { [self] in opened(fd) }
+            reader.async { [self] in opened(fd, code) }
         }
     }
 
-    private func opened(_ fd: Int32) {
+    private func opened(_ fd: Int32, _ code: Int32) {
         opening = false
-        guard fd >= 0 else { return }
+        guard fd >= 0 else {
+            // The next read tries again, and one report is enough.
+            if !failed { onFailure("Cannot hold the terminal of a busy program: errno \(code)") }
+            failed = true
+            return
+        }
         childSide = Descriptor(fd)
         if source.isCancelled {
             releaseChildSide()
@@ -405,7 +413,7 @@ final class PTYProcess: @unchecked Sendable {
         }
         let window = OutputWindow(source: source, reader: readQueue, parser: delivery,
                                   descriptor: descriptor, users: sources, process: self,
-                                  openChildSide: openChildSide, consume: onOutput)
+                                  openChildSide: openChildSide, onFailure: onFailure, consume: onOutput)
         source.setEventHandler { window.readAvailable() }
         sources.enter()
         source.setCancelHandler { [sources, onEnd] in

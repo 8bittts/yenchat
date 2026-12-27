@@ -47,6 +47,8 @@ public enum PaneEvent: Sendable, Equatable {
     case clipboard(ClipboardRequest)
     case childExited(ProcessExit)
     case outputEnded
+    /// A fault that does not stop the pane.
+    case failed(String)
 }
 
 /// Delivers events in order on one queue. The app passes `.main`; a test
