@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	leaks,
+	provideShaderFramework,
 	readShaderPins,
 	translatorHashes,
 	verifyShaderFramework,
@@ -92,6 +93,37 @@ test("a missing, empty or changed shader library stops the build", () => {
 		expect(check()).toBe(library);
 		writeFileSync(library, "abd");
 		expect(check).toThrow(/changed/);
+	} finally {
+		rmSync(root, { recursive: true });
+	}
+});
+
+test("a checkout builds a missing or old shader library by itself", async () => {
+	const root = mkdtempSync(join(tmpdir(), "shader-library-"));
+	const digest =
+		"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+	const library = join(root, "macos-arm64/libYenShader.a");
+	let builds = 0;
+	const provide = (made: string) =>
+		provideShaderFramework(
+			async () => {
+				builds++;
+				mkdirSync(join(root, "macos-arm64"), { recursive: true });
+				writeFileSync(library, made);
+			},
+			root,
+			digest,
+		);
+	try {
+		expect(await provide("abc")).toBe(library);
+		expect(builds).toBe(1);
+		await provide("abc");
+		expect(builds).toBe(1);
+		writeFileSync(library, "old");
+		await provide("abc");
+		expect(builds).toBe(2);
+		writeFileSync(library, "old");
+		expect(provide("wrong")).rejects.toThrow(/changed/);
 	} finally {
 		rmSync(root, { recursive: true });
 	}
