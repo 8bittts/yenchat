@@ -35,6 +35,8 @@ final class FaceList {
         let presentation: Presentation?
     }
 
+    /// The text styles by their flag bits.
+    private static let roles: [FontVariationSetting.Face] = [.regular, .bold, .italic, .boldItalic]
     private let grid: PhysicalFont
     private var entries: [[Entry]]
     private var known: [Query: Index?] = [:]
@@ -42,7 +44,7 @@ final class FaceList {
 
     init(_ grid: PhysicalFont) throws {
         self.grid = grid
-        entries = try [.regular, .bold, .italic, .boldItalic].map { [Entry(try grid.styled($0), fallback: false)] }
+        entries = try Self.roles.map { [Entry(try grid.styled($0), fallback: false)] }
         for style in 0..<4 {
             let bold = style & 1 != 0, italic = style & 2 != 0
             for family in grid.styles.families {
@@ -80,9 +82,12 @@ final class FaceList {
         CTFontCreateCopyWithAttributes(font, CTFontGetSize(grid.font), nil, nil)
     }
 
-    private static func isSprite(_ scalar: UInt32) -> Bool { (0x2500...0x257F).contains(scalar) }
+    private static func isSprite(_ scalar: UInt32) -> Bool {
+        (0x2500...0x257F).contains(scalar) || Sprite.covers(scalar)
+    }
 
     func index(_ scalar: UInt32, style: Int, presentation: Presentation?) -> Index? {
+        let style = grid.styles.disabled.contains(Self.roles[style]) ? 0 : style
         let query = Query(scalar: scalar, style: style, presentation: presentation)
         if let hit = known[query] { return hit }
         let result = find(query)

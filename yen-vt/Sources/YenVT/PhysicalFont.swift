@@ -8,6 +8,8 @@ struct PhysicalFont: Equatable {
         var bold, italic, boldItalic: Data?
         /// The styles that may be drawn from another face when the family lacks them.
         var synthetic: Set<FontVariationSetting.Face> = [.bold, .italic, .boldItalic]
+        /// The styles that the user turned off. They use the regular faces.
+        var disabled: Set<FontVariationSetting.Face> = []
         /// The families after the first one, in the user's order.
         var families = [String]()
         var fallbacks = FallbackFonts.bundled
@@ -20,7 +22,7 @@ struct PhysicalFont: Equatable {
         var breaksAtCursor = true
 
         static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.synthetic == rhs.synthetic, lhs.breaksAtCursor == rhs.breaksAtCursor,
+            guard lhs.synthetic == rhs.synthetic, lhs.disabled == rhs.disabled, lhs.breaksAtCursor == rhs.breaksAtCursor,
                   lhs.families == rhs.families, lhs.adjustments == rhs.adjustments,
                   lhs.thicken == rhs.thicken, lhs.codepoints == rhs.codepoints, lhs.fallbacks === rhs.fallbacks,
                   lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
@@ -108,7 +110,7 @@ struct PhysicalFont: Equatable {
 
     /// The order is completeStyles in the engine's font/Collection.zig.
     func styled(_ role: FontVariationSetting.Face) throws -> TextFace {
-        if role == .regular { return TextFace(font: font) }
+        if role == .regular || styles.disabled.contains(role) { return TextFace(font: font) }
         if let own = try member(role) { return TextFace(font: own) }
         guard styles.synthetic.contains(role) else { return TextFace(font: font) }
         switch role {

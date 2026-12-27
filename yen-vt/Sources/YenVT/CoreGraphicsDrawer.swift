@@ -63,7 +63,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         }
         if let cursor, cursor.block { drawCursor(ctx, cursor, height: height, scale: scale) }
         for (y, line) in frame.lines.enumerated() {
-            let block = cursor?.row == y && cursor?.block == true ? cursor?.column : nil
+            let block = cursor?.row == y && cursor?.block == true ? cursor : nil
             drawRow(ctx, frame, line, shaped[y], bottom: height - CGFloat(y + 1) * ch, metrics: metrics, block: block)
         }
         drawImages(ctx, frame, images, height: height)
@@ -93,19 +93,21 @@ public struct CoreGraphicsDrawer: FrameDrawing {
     }
 
     private func drawRow(_ ctx: CGContext, _ frame: FrameModel, _ line: RowModel, _ shaped: ShapedRow,
-                         bottom: CGFloat, metrics: LineMetrics, block: Int?) {
+                         bottom: CGFloat, metrics: LineMetrics, block: CursorPaint?) {
         let cw = CGFloat(frame.cellWidth)
         for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
             let rect = CGRect(x: CGFloat(x) * cw, y: bottom, width: cw * (cell.wide == 1 ? 2 : 1),
                               height: CGFloat(frame.cellHeight))
             let selected = line.selection?.contains(x) ?? false
-            let fg = block == x ? frame.background : cell.colors(in: frame, selected: selected).foreground
             guard cell.flags & StyleBit.invisible == 0 else { continue }
+            let cursorInk = block.flatMap { $0.column == x ? $0.textColor : nil }
+            let fg = cursorInk ?? cell.colors(in: frame, selected: selected).foreground
             if x < shaped.count, let text = shaped[x] {
-                let alpha: CGFloat = cell.flags & StyleBit.faint != 0 ? 0.5 : 1
+                let alpha: CGFloat = cursorInk == nil && cell.flags & StyleBit.faint != 0 ? 0.5 : 1
                 drawText(ctx, text, color: cg(fg, alpha: alpha), at: CGPoint(x: rect.minX, y: bottom + metrics.descent))
             }
-            drawDecorations(ctx, cell, fg: fg, rect: rect, metrics: metrics)
+            let underline = cursorInk ?? cell.underlineColor ?? fg
+            drawDecorations(ctx, cell, fg: fg, underlineColor: underline, rect: rect, metrics: metrics)
         }
     }
 
@@ -117,12 +119,13 @@ public struct CoreGraphicsDrawer: FrameDrawing {
 
     // MARK: Decorations
 
-    private func drawDecorations(_ ctx: CGContext, _ cell: CellModel, fg: RGB, rect: CGRect, metrics m: LineMetrics) {
+    private func drawDecorations(_ ctx: CGContext, _ cell: CellModel, fg: RGB, underlineColor: RGB,
+                                 rect: CGRect, metrics m: LineMetrics) {
         let t = m.thickness
         let baseline = rect.minY + m.descent
         let underline = StyleBit.underline(cell.flags)
         if underline != 0 {
-            let color = cg(cell.underlineColor ?? fg, alpha: 1)
+            let color = cg(underlineColor, alpha: 1)
             let y = max(rect.minY, (baseline - m.underlineDrop - t / 2).rounded(.down))
             drawUnderline(ctx, kind: underline, rect: rect, y: y, thickness: t, color: color)
         }
