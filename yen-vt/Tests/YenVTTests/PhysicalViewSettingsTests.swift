@@ -125,6 +125,7 @@ extension PhysicalViewSettingsTests {
         pane.writeOutput("\u{1b}[?25l H->  \u{1b}[1m H->  \u{1b}[0;3m H->  \u{1b}[1m H->  \u{1b}[0m")
     }
 
+    /// The surface covers the whole view, so the reference frame has the view's padding.
     private func reference(_ view: PaneView, _ device: any MTLDevice, _ bytes: Data, _ scale: Int,
                            _ settings: PhysicalPaneSettings) async throws -> [UInt8] {
         let sink = PhysicalSurfacePixels()
@@ -139,18 +140,17 @@ extension PhysicalViewSettingsTests {
         return try await sink.image()
     }
 
-    private func differences(_ a: [UInt8], _ b: [UInt8], _ fit: PhysicalViewGeometry?) throws -> [Int] {
-        // The insets are zero, so the padding is only right of the grid and below it.
-        let projection = try #require(fit), grid = projection.grid, margins = projection.margins
-        try #require(margins.left == 0 && margins.top == 0)
-        let width = Int(grid.widthPixels) + margins.right
-        try #require(a.count == b.count && a.count == width * (Int(grid.heightPixels) + margins.bottom) * 4)
+    private func differences(_ a: [UInt8], _ b: [UInt8], in view: PhysicalViewGeometry) throws -> [Int] {
+        let grid = view.grid, margins = view.margins
+        let width = Int(grid.widthPixels) + margins.left + margins.right
+        try #require(a.count == b.count && a.count == width * (Int(grid.heightPixels) + margins.top + margins.bottom) * 4)
         var changed = [Int](repeating: 0, count: 5)
         for pixel in 0..<(a.count / 4) {
             let offset = pixel * 4
             if !a[offset..<(offset + 4)].elementsEqual(b[offset..<(offset + 4)]) {
-                let role = pixel / width < grid.cellHeight ? pixel % width / (6 * Int(grid.cellWidth)) : 4
-                changed[min(role, 4)] += 1
+                let x = pixel % width - margins.left, y = pixel / width - margins.top
+                let inside = (0..<Int(grid.cellHeight)).contains(y) && x >= 0
+                changed[inside ? min(x / (6 * Int(grid.cellWidth)), 4) : 4] += 1
             }
         }
         return changed
@@ -159,7 +159,7 @@ extension PhysicalViewSettingsTests {
     private func check(_ pixels: [UInt8], view: PaneView, device: any MTLDevice, bytes: Data,
                        scale: Int, settings: PhysicalPaneSettings) async throws {
         let expected = try await reference(view, device, bytes, scale, settings)
-        let delta = try differences(pixels, expected, view.projection)
+        let delta = try differences(pixels, expected, in: #require(view.projection))
         #expect(delta == [0, 0, 0, 0, 0], "reference at \(scale)x")
         #expect(view.projection?.scale == scale && view.projection?.grid == view.pane.geometry)
     }
@@ -229,7 +229,7 @@ extension PhysicalViewSettingsTests {
         try pane.applyFontFeatures(enabled.features)
         let changed = try await sink.image(view, after: 1)
         try await check(changed, view: view, device: device, bytes: data, scale: 1, settings: enabled)
-        let delta = try differences(first, changed, view.projection)
+        let delta = try differences(first, changed, in: #require(view.projection))
         #expect(delta[0] > 0 && delta.dropFirst().allSatisfy { $0 == 0 })
         try pane.applyFontFeatures(.init())
         let reset = try await sink.image(view, after: 2)
@@ -245,7 +245,8 @@ extension PhysicalViewSettingsTests {
         defer { pane.close(grace: 0) }
         let device = try #require(MTLCreateSystemDefaultDevice())
         let data = try mono()
-        func draw(_ settings: PhysicalPaneSettings, first: Bool) async throws -> (pixels: [UInt8], fit: PhysicalViewGeometry?) {
+        var projection: PhysicalViewGeometry?
+        func draw(_ settings: PhysicalPaneSettings, first: Bool) async throws -> [UInt8] {
             let view = try PaneView(pane: pane, physicalData: data, points: 16, scale: 1, size: size, settings: settings)
             view.onError = { Issue.record("Unexpected view error \($0)") }
             if first { writeSpans(pane) }
@@ -253,13 +254,14 @@ extension PhysicalViewSettingsTests {
             try view.showSurface(device: device, scale: 1) { _ in { sink.encode } }
             let pixels = try await sink.image(view)
             try await check(pixels, view: view, device: device, bytes: data, scale: 1, settings: settings)
+            projection = view.projection
             view.isHidden = true
-            return (pixels, view.projection)
+            return pixels
         }
         let first = try await draw(snapshot(475), first: true)
         let grid = pane.geometry
         let other = try await draw(snapshot(835), first: false)
-        let delta = try differences(first.pixels, other.pixels, first.fit)
+        let delta = try differences(first, other, in: #require(projection))
         #expect(delta[1] > 0 && delta[0] == 0 && delta.dropFirst(2).allSatisfy { $0 == 0 })
         #expect(grid == pane.geometry && pane.currentFont.features == nil)
     }
