@@ -330,7 +330,7 @@ public final class Pane: @unchecked Sendable {
     /// The system double-click interval, which the view passes in.
     public var repeatClickInterval: TimeInterval {
         get { core.perform { _ in TimeInterval(input.settings.clickIntervalNs) / 1_000_000_000 } }
-        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
+        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(saturating: newValue * 1_000_000_000) } }
     }
 
     public var optionAsAlt: OptionAsAlt {

@@ -111,8 +111,8 @@ extension InputEncoder {
     /// The viewport cell nearest to a position in the area.
     func cell(x: Double, y: Double, _ g: Geometry) -> (x: UInt16, y: UInt32) {
         let area = area(g)
-        let column = UInt16(clamping: Int(max(0, x - Double(area.left)) / Double(max(g.cellWidth, 1))))
-        let row = UInt32(clamping: Int(max(0, y - Double(area.top)) / Double(max(g.cellHeight, 1))))
+        let column = UInt16(saturating: (x - Double(area.left)) / Double(max(g.cellWidth, 1)))
+        let row = UInt32(saturating: (y - Double(area.top)) / Double(max(g.cellHeight, 1)))
         return (min(column, g.cols - 1), min(row, UInt32(g.rows) - 1))
     }
 }

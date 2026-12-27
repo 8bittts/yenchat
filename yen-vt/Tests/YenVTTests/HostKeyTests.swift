@@ -150,13 +150,14 @@ struct HostKeyTests {
     @Test func aReloadEndsTheKeyTablesAndTellsTheApp() async throws {
         let host = try await HostFixture.typing("keybind=ctrl+a=activate_key_table:nav\nkeybind=nav/n=new_tab")
         defer { host.pane.close() }
-        let reloaded = try HostFixture.bindings("keybind=ctrl+b=new_window").dark
-        host.pane.applyInput(reloaded)
+        let tables = try HostFixture.bindings("keybind=ctrl+a=activate_key_table:nav\nkeybind=nav/n=new_tab").dark
+        host.pane.applyInput(tables)
         #expect(host.recorder.tables == [])
         #expect(host.pane.send(.letter("a", ctrl)))
-        host.pane.applyInput(try HostFixture.bindings("keybind=ctrl+a=activate_key_table:nav\nkeybind=nav/n=new_tab").dark)
-        #expect(host.recorder.tables == [.deactivateAll])
-        #expect(try await host.received() == "^A")
+        host.pane.applyInput(tables)
+        #expect(host.recorder.tables == [.activate("nav"), .deactivateAll])
+        #expect(host.pane.send(.letter("n")))
+        #expect(try await host.received() == "n")
     }
 
     @Test func aKeyTableAppliesUntilItIsLeft() async throws {

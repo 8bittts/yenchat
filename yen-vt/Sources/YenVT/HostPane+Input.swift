@@ -102,6 +102,7 @@ extension HostPane {
     /// Take the bindings and input settings of a loaded configuration.
     func applyInput(_ settings: HostSettings.Resolved) {
         keys.queued = []
+        if keys.sequence.deactivateAllTables() { delegate?.paneSent(.keyTable(.deactivateAll)) }
         keys.sequence.reload(settings.bindings)
         hideFinishedSequence()
         pane?.optionAsAlt = settings.optionAsAlt

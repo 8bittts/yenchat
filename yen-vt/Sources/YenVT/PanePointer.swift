@@ -24,8 +24,8 @@ struct PanePointer {
     /// Add a scroll distance and take whole cells. The engine drops what is left after them.
     mutating func cells(_ rest: WritableKeyPath<Self, Double>, _ distance: Double, cell: UInt32) -> Int {
         let total = self[keyPath: rest] + distance
-        let cells = Int((total / Double(cell)).rounded(.towardZero))
-        self[keyPath: rest] = cells == 0 ? total : 0
+        let cells = Int(Int32(saturating: total / Double(cell)))
+        self[keyPath: rest] = cells == 0 && total.isFinite ? total : 0
         return cells
     }
 }
@@ -105,7 +105,7 @@ extension Pane {
             let ticks = y == 0 ? 0 : y > 0 ? max(y, 1) : min(y, -1)
             let up = pointer.cells(\.restY, precise ? y * factor.precise : ticks * Double(grid.cellHeight) * factor.discrete,
                                    cell: grid.cellHeight)
-            let left = precise ? pointer.cells(\.restX, x, cell: grid.cellWidth) : Int(x.rounded())
+            let left = precise ? pointer.cells(\.restX, x, cell: grid.cellWidth) : Int(Int32(saturating: x.rounded()))
             let reports = try reportsPointer()
             if reports { try clearSelection() }
             if try scrollsWithArrows() { return try sendArrows(up) }
@@ -123,15 +123,18 @@ extension Pane {
         return try mode(1007)
     }
 
+    /// A program gets one report for each cell, and no screen has more cells than this in a row or column.
+    private static func reported(_ cells: Int) -> Int { Int(UInt16(clamping: cells.magnitude)) }
+
     private func sendArrows(_ up: Int) throws {
         guard up != 0 else { return }
         try clearSelection()
         let key = (try mode(1) ? "\u{1b}O" : "\u{1b}[") + (up > 0 ? "A" : "B")
-        write(Array(String(repeating: key, count: abs(up)).utf8))
+        write(Array(String(repeating: key, count: Self.reported(up)).utf8))
     }
 
     private func reportWheel(_ cells: Int, _ positive: GhosttyMouseButton, _ negative: GhosttyMouseButton) throws {
-        for _ in 0..<abs(cells) { try report(.press, button: (cells > 0 ? positive : negative).rawValue) }
+        for _ in 0..<Self.reported(cells) { try report(.press, button: (cells > 0 ? positive : negative).rawValue) }
     }
 
     // MARK: Modifier keys

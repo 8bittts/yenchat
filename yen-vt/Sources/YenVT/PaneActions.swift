@@ -41,10 +41,21 @@ extension Pane {
             }
             var row: UInt16 = 0
             try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_CURSOR_Y, &row), "terminal_get(CURSOR_Y)")
-            // Scroll the rows above the cursor out, follow them up, then drop the scrollback and every image.
-            let above = row > 0 ? "\u{1b}[\(row)S\u{1b}[\(row)A" : ""
-            core.write(Array((above + "\u{1b}[3J\u{1b}_Ga=d,d=A,q=2\u{1b}\\").utf8))
+            if row > 0 { try scrollOut(row) }
+            // The rows above are in the scrollback now, which goes, and so does every image.
+            core.write(Array("\u{1b}[3J\u{1b}_Ga=d,d=A,q=2\u{1b}\\".utf8))
         }
+    }
+
+    /// Scroll the rows above the cursor out without what the program set: its margins would keep some of them,
+    /// its origin mode would move the cursor, and its color would fill the new rows.
+    private func scrollOut(_ rows: UInt16) throws {
+        let origin = ghostty_mode_new(6, false), relative = try core.mode(origin)
+        try core.setMode(origin, false)
+        // The cursor keeps its column, in the first row.
+        let state = try core.programState().replacing(/\u{1b}\[\d+;(\d+)H/, maxReplacements: 1) { "\u{1b}[1;\($0.1)H" }
+        core.write(Array("\u{1b}[r\u{1b}[0s\u{1b}[m\u{1b}[\(rows)S\(state)".utf8))
+        try core.setMode(origin, relative)
     }
 
     // MARK: Scroll
@@ -159,6 +170,20 @@ extension Pane {
 }
 
 private extension TerminalCore {
+    /// The sequences that set the program's margins, cursor (with a pending wrap), style and link again.
+    func programState() throws -> String {
+        let first = try gridRef(x: 0, y: 0, tag: GHOSTTY_POINT_TAG_ACTIVE)
+        func output(_ extras: GhosttyFormatterExtras) throws -> String.UTF8View {
+            try text(selection: GhosttySelection(start: first, end: first, rectangle: false),
+                     emit: GHOSTTY_FORMATTER_FORMAT_VT, extras: extras).utf8
+        }
+        // The formatter writes the modes and the text first, and needs the modes to place the wrap.
+        let modes = GHOSTTY_FORMATTER_EXTRA_MODES
+        let all = try output(modes | GHOSTTY_FORMATTER_EXTRA_SCROLLING_REGION | GHOSTTY_FORMATTER_EXTRA_CURSOR
+            | GHOSTTY_FORMATTER_EXTRA_STYLE | GHOSTTY_FORMATTER_EXTRA_HYPERLINK)
+        return String(decoding: all.dropFirst(try output(modes).count), as: UTF8.self)
+    }
+
     /// Counted from the oldest row.
     func screenRow(of ref: GhosttyGridRef) throws -> Int {
         Int(try screenPoint(of: ref).y)

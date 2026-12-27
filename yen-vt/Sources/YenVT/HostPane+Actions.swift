@@ -77,7 +77,7 @@ extension HostPane {
         switch action.name {
         case "close_tab": return .closeTab(value == "other" ? .other : value == "right" ? .right : .this)
         case "goto_tab": return BindingActionParameter.number(value).map { .selectTab(.number($0)) }
-        case "move_tab": return BindingActionParameter.number(value).map(HostAction.moveTab)
+        case "move_tab": return BindingActionParameter.number(value, as: Int.self).map { .moveTab(Int(Int32(clamping: $0))) }
         case "goto_window": return .focusWindow(next: value == "next")
         case "goto_split":
             if let direction = Self.directions[value] { return .focusSplit(.toward(direction)) }
@@ -176,12 +176,12 @@ extension HostPane {
         switch action.name {
         case "scroll_to_top": try pane.scrollToTop()
         case "scroll_to_bottom": try pane.scrollToBottom()
-        case "scroll_to_row": try pane.scroll(toRow: action.number() ?? 0)
+        case "scroll_to_row": try pane.scroll(toRow: Int(clamping: action.number(as: UInt.self) ?? 0))
         case "scroll_page_up": try pane.scroll(by: -page)
         case "scroll_page_down": try pane.scroll(by: page)
-        case "scroll_page_lines": try pane.scroll(by: action.number() ?? 0)
-        case "scroll_page_fractional": try pane.scroll(by: Int(((action.float ?? 0) * Float(page)).rounded(.towardZero)))
-        case "jump_to_prompt": try pane.jump(prompts: action.number() ?? 0)
+        case "scroll_page_lines": try pane.scroll(by: action.number(as: Int.self) ?? 0)
+        case "scroll_page_fractional": try pane.scroll(by: Int(saturating: Double((action.float ?? 0) * Float(page))))
+        case "jump_to_prompt": try pane.jump(prompts: action.number(as: Int.self) ?? 0)
         case "scroll_to_selection": return try pane.scrollToSelection()
         default: return nil
         }
@@ -293,5 +293,5 @@ extension HostPane {
 extension BindingDeclaration.Action {
     var text: String { String(decoding: parameter ?? [], as: UTF8.self) }
     var float: Float? { ConfigurationFloat.spelling(text).flatMap(Float.init) }
-    func number() -> Int? { BindingActionParameter.number(text) }
+    func number<T: FixedWidthInteger>(as _: T.Type) -> T? { BindingActionParameter.number(text) }
 }
