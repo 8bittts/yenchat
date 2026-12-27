@@ -15,6 +15,23 @@ struct DescriptorTests {
         }
     }
 
+    @Test func aHungChildLeavesItsStacks() throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["60"]
+        try child.run()
+        defer { child.terminate() }
+        let report = Fixture.scratch.appendingPathComponent("\(UUID().uuidString).txt")
+        let watch = Self.sampleStacks(of: child, to: report, after: 0.1)
+        defer { watch.cancel() }
+        #expect(waitUntil(20) { (try? String(contentsOf: report, encoding: .utf8))?.contains("Call graph:") == true })
+        #expect(child.isRunning)
+    }
+
+    private static func sampleStacks(of child: Process, to report: URL, after delay: TimeInterval) -> DispatchWorkItem {
+        DispatchWorkItem {}
+    }
+
     // Swift Testing's exit helper loses the sanitizer preload before the test bundle loads.
     private static func sanitizedChild(_ runtime: String) throws {
         let marker = "YEN_VT_DESCRIPTOR_CHILD"
