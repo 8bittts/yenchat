@@ -215,6 +215,16 @@ struct ReferenceInputTests {
         #expect(try pane.capture().text.last == "row 39")
     }
 
+    @Test func composingClearsTheSelection() throws {
+        let (pane, view) = try quiet("alpha bravo")
+        defer { pane.close(grace: 0) }
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 0, row: 0))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 5, row: 0))
+        try #require(try pane.selectionText() != nil)
+        view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0), replacementRange: anywhere)
+        try checkSelection(pane, nil)
+    }
+
     // MARK: mouse reports
     @Test func x10ModeReportsPresses() throws {
         let pane = try readyHexPane("\\e[?9h\\e[?1006h")
