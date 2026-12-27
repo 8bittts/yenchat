@@ -203,7 +203,7 @@ public final class PaneView: NSView {
         forward {
             try pane.core.perform { _ in
                 if let projection, projection.grid != pane.core.geometry { return }
-                let tracking = try pane.mode(1000) || pane.mode(1002) || pane.mode(1003)
+                let tracking = try pane.input.tracksMouse()
                 if tracking && !flags.contains(.shift) {
                     let xy = try projection?.mousePoint(p) ?? (x: Float(p.x), y: Float(p.y))
                     try pane.send(mouse: MouseInput(action: action, button: button, mods: mods,

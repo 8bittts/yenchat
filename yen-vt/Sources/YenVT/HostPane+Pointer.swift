@@ -4,7 +4,7 @@ import GhosttyVt
 
 /// Points are measured from the top left of the pane.
 extension HostPane {
-    public var mouseCaptured: Bool { (try? pane?.core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING)) == true }
+    public var mouseCaptured: Bool { (try? pane?.input.tracksMouse()) == true }
 
     /// Answers whether the pane used the press.
     public func press(_ button: HostButton, down: Bool, mods: UInt16) -> Bool {

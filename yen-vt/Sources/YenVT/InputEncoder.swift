@@ -171,6 +171,9 @@ final class InputEncoder: @unchecked Sendable {
     private let keyEvent: GhosttyKeyEvent
     private let mouseEncoder: GhosttyMouseEncoder
     private let mouseEvent: GhosttyMouseEvent
+    /// Asks what a press would report without touching the last cell of `mouseEncoder`.
+    private let trackingEncoder: GhosttyMouseEncoder
+    private let trackingPress: GhosttyMouseEvent
     private let gesture: GhosttySelectionGesture
     var optionAsAlt: OptionAsAlt
     var settings = InputSettings()
@@ -186,27 +189,42 @@ final class InputEncoder: @unchecked Sendable {
         var kv: GhosttyKeyEvent?
         var me: GhosttyMouseEncoder?
         var mv: GhosttyMouseEvent?
+        var te: GhosttyMouseEncoder?
+        var tp: GhosttyMouseEvent?
         var g: GhosttySelectionGesture?
         try vt(ghostty_key_encoder_new(nil, &ke), "key_encoder_new")
         try vt(ghostty_key_event_new(nil, &kv), "key_event_new")
         try vt(ghostty_mouse_encoder_new(nil, &me), "mouse_encoder_new")
         try vt(ghostty_mouse_event_new(nil, &mv), "mouse_event_new")
+        try vt(ghostty_mouse_encoder_new(nil, &te), "mouse_encoder_new")
+        try vt(ghostty_mouse_event_new(nil, &tp), "mouse_event_new")
         try vt(ghostty_selection_gesture_new(nil, &g), "selection_gesture_new")
-        guard let ke, let kv, let me, let mv, let g else { throw VTError.host("encoder handles missing") }
+        guard let ke, let kv, let me, let mv, let te, let tp, let g else { throw VTError.host("encoder handles missing") }
         keyEncoder = ke
         keyEvent = kv
         mouseEncoder = me
         mouseEvent = mv
+        trackingEncoder = te
+        trackingPress = tp
         gesture = g
         var track = true
         try vt(ghostty_mouse_encoder_set(me, GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL, &track),
                "mouse_encoder_set(TRACK_LAST_CELL)")
+        var size = GhosttyMouseEncoderSize()
+        size.size = MemoryLayout<GhosttyMouseEncoderSize>.size
+        (size.screen_width, size.screen_height, size.cell_width, size.cell_height) = (1, 1, 1, 1)
+        try vt(ghostty_mouse_encoder_set(te, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &size), "mouse_encoder_set(SIZE)")
+        try vt(ghostty_mouse_event_set_action(tp, GHOSTTY_MOUSE_ACTION_PRESS), "mouse_event_set_action")
+        try vt(ghostty_mouse_event_set_button(tp, GHOSTTY_MOUSE_BUTTON_LEFT), "mouse_event_set_button")
     }
 
     deinit {
         let (ke, kv, me, mv, g) = (keyEncoder, keyEvent, mouseEncoder, mouseEvent, gesture)
+        let (te, tp) = (trackingEncoder, trackingPress)
         core.perform { t in
             ghostty_selection_gesture_free(g, t)
+            ghostty_mouse_event_free(tp)
+            ghostty_mouse_encoder_free(te)
             ghostty_mouse_event_free(mv)
             ghostty_mouse_encoder_free(me)
             ghostty_key_event_free(kv)
@@ -257,6 +275,19 @@ final class InputEncoder: @unchecked Sendable {
     }
 
     // MARK: Mouse
+
+    /// Whether the program gets the mouse. The terminal's own flag stays on while any tracking mode is set, but a
+    /// program that resets one of 2 modes ends its tracking. Only the encoder follows that, and every tracking mode
+    /// reports a left press.
+    func tracksMouse() throws -> Bool {
+        try core.perform { t in
+            try vt(ghostty_mouse_encoder_set_from_terminal(trackingEncoder, t), "mouse_encoder_set_from_terminal")
+            var out = [UInt8](repeating: 0, count: 64), written = 0
+            try vt(ghostty_mouse_encoder_encode(trackingEncoder, trackingPress, &out, out.count, &written),
+                   "mouse_encoder_encode")
+            return written > 0
+        }
+    }
 
     func encode(_ input: MouseInput, geometry g: Geometry) throws -> [UInt8] {
         try core.perform { t in

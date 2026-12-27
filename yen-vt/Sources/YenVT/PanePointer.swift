@@ -119,7 +119,7 @@ extension Pane {
 
     /// Mode 1007 on the alternate screen, for a program that does not track the mouse.
     private func scrollsWithArrows() throws -> Bool {
-        guard try core.onAlternateScreen(), try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) != true else { return false }
+        guard try core.onAlternateScreen(), try !input.tracksMouse() else { return false }
         return try mode(1007)
     }
 
@@ -153,7 +153,7 @@ extension Pane {
         try core.perform { _ in
             guard KeyMap.isModifier(key.key), !pointer.overLink else { return nil }
             let rectangle = key.mods & UInt16(GHOSTTY_MODS_ALT) != 0
-            let tracks = try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true
+            let tracks = try input.tracksMouse()
             if rectangle, !tracks || pointer.shift { return "crosshair" }
             return pointer.shift ? "text" : try core.pointerShape()
         }
@@ -163,7 +163,7 @@ extension Pane {
 
     private func reportsPointer() throws -> Bool {
         guard input.settings.reportsMouse else { return false }
-        return try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true
+        return try input.tracksMouse()
     }
 
     func programGetsShift() throws -> Bool {

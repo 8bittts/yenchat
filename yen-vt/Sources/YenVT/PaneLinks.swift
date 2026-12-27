@@ -43,7 +43,7 @@ extension Pane {
 
     private func hoveredLink() throws -> PaneLink? {
         guard pointer.x >= 0, pointer.y >= 0 else { return nil }
-        if try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true {
+        if try input.tracksMouse() {
             guard try pointer.shift && !programGetsShift() else { return nil }
         }
         // A drag cancels the click, so it shows no link either.
@@ -65,7 +65,7 @@ extension Pane {
         try core.perform { _ in
             var mods = pointer.mods & UInt16(GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_CTRL | GHOSTTY_MODS_ALT | GHOSTTY_MODS_SUPER)
             // Shift that only frees the pointer from the program does not count.
-            if try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true, try !programGetsShift() {
+            if try input.tracksMouse(), try !programGetsShift() {
                 mods &= ~UInt16(GHOSTTY_MODS_SHIFT)
             }
             guard mods == UInt16(GHOSTTY_MODS_SUPER) else { return nil }

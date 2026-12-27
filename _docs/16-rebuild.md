@@ -287,7 +287,6 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
-| No value tells which mouse tracking mode was set last | A program that sets 2 modes and resets only the newer one still gets mouse reports |
 | No value tells what a shell wants from a click at its prompt | YEN reads the option from the prompt mark in the output |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
 
