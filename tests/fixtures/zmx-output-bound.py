@@ -6,6 +6,10 @@ Each client is a 40x120 pty this script reads or leaves unread. Cases:
 stopped      the only client stops for HOLD s under a flood, then reads every
              line once, in order.
 two          a second client never reads; the leader still gets every line.
+two-pause    as two, but the leader has taken nothing for a while when the
+             second client attaches, and for PAUSE s after that.
+leader-pause a short session: the leader takes nothing for PAUSE s while the
+             second client gets the rest; then the leader gets every line too.
 lag          a short session that fits the scrollback: the second client reads
              LAG_LIVE lines, stops while the rest come, then reads again. It
              is redrawn, gets no line twice, and ends on the session's state.
@@ -47,6 +51,7 @@ LINES = 400_000
 LAG_LIVE, LAG_LINES = 3_000, 9_500  # the whole lag session fits the 10,000-line scrollback
 ALT_LINES = 150_000
 HOLD = 6.0
+PAUSE = 4.0  # longer than the 1 s after which a stopped leader no longer holds the program
 READ_LIMIT = 90.0
 LIMIT_MIB = 32
 # Limits that hold on a loaded Mac: a held leader lets about 2,500 lines
@@ -76,8 +81,8 @@ ALT = (
     + 'print "END\\n"; $| = 1; '
     + (f'select(undef, undef, undef, 0.2) until -e "{trigger}"; print "{LEAVE}BACK\\n"; ' if case == "modes-alt" else "")
 )
-PROGRAM = {"lag": SHORT + "sleep 120;", "end": SHORT + "exit 0;", "modes": ALT + "sleep 120;", "modes-alt": ALT + "sleep 120;"}
-TOTAL = LAG_LINES if case in ("lag", "end") else LINES
+PROGRAM = {"lag": SHORT + "sleep 120;", "leader-pause": SHORT + "sleep 120;", "end": SHORT + "exit 0;", "modes": ALT + "sleep 120;", "modes-alt": ALT + "sleep 120;"}
+TOTAL = LAG_LINES if case in ("lag", "end", "leader-pause") else LINES
 LINE_RE = re.compile(rb"L(\d+) y")
 fail = []
 peak = {}
@@ -413,11 +418,27 @@ def run():
         same_state("client", c1, session_state())
         return
     pump([c1], 0.5)  # the first client becomes the leader
+    if case == "two-pause":
+        pump([c1], READ_LIMIT, until=lambda: b"L50000 y" in c1.got)
+        pump([], 0.5)  # the leader is behind before the second client attaches
     c2 = Client([])
     d = find_daemon()
-    if case == "two":
-        pump([c1], READ_LIMIT, until=lambda: c1.has(b"L%d y" % (TOTAL - 1)), watch={"stalled": c2.pid, "daemon": d})
+    if case.startswith("two"):
+        watch = {"stalled": c2.pid, "daemon": d}
+        if case == "two-pause":
+            pump([], PAUSE, watch=watch)
+        pump([c1], READ_LIMIT, until=lambda: c1.has(b"L%d y" % (TOTAL - 1)), watch=watch)
         complete("leader", c1)
+        return
+    if case == "leader-pause":
+        pump([c1, c2], READ_LIMIT, until=lambda: c1.has(b"L%d y" % (LAG_LIVE - 1)))
+        pump([c2], PAUSE, watch={"client": c1.pid, "daemon": d})
+        if c2.numbers()[-1:] != [TOTAL - 1]:
+            fail.append(f"second client was at line {c2.numbers()[-1:]} after the leader's pause")
+        want = finish([c1, c2])
+        for label, c in (("leader", c1), ("second client", c2)):
+            complete(label, c)
+            same_state(label, c, want)
         return
     if case == "leader-stop":
         pump([c2], 1.0, watch={"client": c1.pid, "daemon": d})

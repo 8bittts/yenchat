@@ -23,6 +23,8 @@ const probe = join(import.meta.dir, "fixtures/zmx-output-bound.py");
 type Mode =
 	| "stopped"
 	| "two"
+	| "two-pause"
+	| "leader-pause"
 	| "lag"
 	| "leader-stop"
 	| "kill"
@@ -68,6 +70,14 @@ describe("zmx output queues", () => {
 
 	test("let the leader read every line while a second client is stalled, with the stalled side bounded", () => {
 		expectPass("two");
+	}, 180_000);
+
+	test("let a leader that pauses read every line while a second client is stalled", () => {
+		expectPass("two-pause");
+	}, 180_000);
+
+	test("give a leader that paused while a second client read every line it missed", () => {
+		expectPass("leader-pause");
 	}, 180_000);
 
 	test("redraw a lagging client with the screen only: no line twice, and the session screen at the end", () => {
