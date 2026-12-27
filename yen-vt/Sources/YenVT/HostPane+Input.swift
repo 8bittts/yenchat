@@ -102,6 +102,7 @@ extension HostPane {
         keys.sequence.reload(settings.bindings)
         hideFinishedSequence()
         pane?.optionAsAlt = settings.optionAsAlt
+        pane?.inputSettings = settings.input
     }
 
     // MARK: Text

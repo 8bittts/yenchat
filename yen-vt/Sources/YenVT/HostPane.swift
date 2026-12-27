@@ -27,6 +27,8 @@ public final class HostPane {
     private var focused = true
     private var ended = false
     private var deadline: Task<Void, Never>?
+    /// The person changed the font size, so a new configuration must not.
+    var fontAdjusted = false
     lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
@@ -104,6 +106,7 @@ public final class HostPane {
         deadline?.cancel()
         self.session = session
         self.pane = pane
+        pane.inputSettings = settings.resolved(scheme).input
         let content = PaneView(pane: pane, initial: layout)
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()

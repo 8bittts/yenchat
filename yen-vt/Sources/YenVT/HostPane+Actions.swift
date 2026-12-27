@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import GhosttyVt
 
 /// Runs a configured action (src/Surface.zig performBindingAction). False means that nothing happened,
@@ -35,7 +36,7 @@ extension HostPane {
     }
 
     /// The font's present size in points, which a new pane can inherit.
-    public var fontSize: CGFloat? { content?.physical?.points }
+    public var fontSize: CGFloat? { content?.points ?? content?.physical?.points }
 
     // MARK: Work for the app
 
@@ -121,11 +122,172 @@ extension HostPane {
             flushLeaders()
             keys.sequence.cancel()
             return true
-        default: return false
+        default: return performTerminalAction(action)
         }
+    }
+
+    private func performTerminalAction(_ action: Action) -> Bool {
+        guard let pane = start() else { return false }
+        var done = false
+        attempt {
+            done = try sends(action, to: pane) ?? scrolls(action, pane) ?? selects(action, pane)
+                ?? resizesFont(action) ?? changesState(action, pane) ?? false
+        }
+        return done
+    }
+
+    // Each of these answers nil when the action is not one of its own.
+
+    private func sends(_ action: Action, to pane: Pane) throws -> Bool? {
+        let data = action.parameter ?? []
+        switch action.name {
+        case "csi", "esc":
+            let bytes = Array((action.name == "csi" ? "\u{1b}[" : "\u{1b}").utf8) + data
+            // The engine's buffer holds 128 bytes.
+            guard bytes.count <= 128 else { return false }
+            try pane.sendDirectly(bytes)
+        case "text":
+            guard let bytes = Self.unescaped(data) else { return true }
+            try pane.sendDirectly(bytes)
+        case "paste_from_clipboard": return delegate?.panePerform(.paste(.standard)) == true
+        case "paste_from_selection": return delegate?.panePerform(.paste(.selection)) == true
+        default: return nil
+        }
+        return true
+    }
+
+    /// `config/string.zig` parse.
+    private static func unescaped(_ data: [UInt8]) -> [UInt8]? {
+        var tail = data[...], bytes: [UInt8] = []
+        while let byte = tail.popFirst() {
+            guard byte == UInt8(ascii: "\\") else { bytes.append(byte); continue }
+            guard let escape = ConfigurationTheme.Reference.escape(&tail, decoding: true) else { return nil }
+            bytes += escape
+        }
+        return bytes
+    }
+
+    private func scrolls(_ action: Action, _ pane: Pane) throws -> Bool? {
+        let page = Int(pane.geometry.rows)
+        switch action.name {
+        case "scroll_to_top": try pane.scrollToTop()
+        case "scroll_to_bottom": try pane.scrollToBottom()
+        case "scroll_to_row": try pane.scroll(toRow: action.number() ?? 0)
+        case "scroll_page_up": try pane.scroll(by: -page)
+        case "scroll_page_down": try pane.scroll(by: page)
+        case "scroll_page_lines": try pane.scroll(by: action.number() ?? 0)
+        case "scroll_page_fractional": try pane.scroll(by: Int(((action.float ?? 0) * Float(page)).rounded(.towardZero)))
+        case "jump_to_prompt": try pane.jump(prompts: action.number() ?? 0)
+        case "scroll_to_selection": return try pane.scrollToSelection()
+        default: return nil
+        }
+        return true
+    }
+
+    private static let adjustments: [String: GhosttySelectionAdjust] = [
+        "left": GHOSTTY_SELECTION_ADJUST_LEFT, "right": GHOSTTY_SELECTION_ADJUST_RIGHT,
+        "up": GHOSTTY_SELECTION_ADJUST_UP, "down": GHOSTTY_SELECTION_ADJUST_DOWN,
+        "page_up": GHOSTTY_SELECTION_ADJUST_PAGE_UP, "page_down": GHOSTTY_SELECTION_ADJUST_PAGE_DOWN,
+        "home": GHOSTTY_SELECTION_ADJUST_HOME, "end": GHOSTTY_SELECTION_ADJUST_END,
+        "beginning_of_line": GHOSTTY_SELECTION_ADJUST_BEGINNING_OF_LINE,
+        "end_of_line": GHOSTTY_SELECTION_ADJUST_END_OF_LINE,
+    ]
+
+    private func selects(_ action: Action, _ pane: Pane) throws -> Bool? {
+        switch action.name {
+        case "select_all":
+            if try pane.selectAll() { try copyOnSelect(pane) }
+        case "adjust_selection": return try Self.adjustments[action.text].map(pane.adjustSelection) ?? false
+        case "copy_to_clipboard":
+            guard let contents = try pane.copySelection(.init(rawValue: action.text) ?? .mixed) else { return false }
+            _ = delegate?.panePerform(.copy(contents, .standard))
+            if pane.inputSettings.clearsSelectionOnCopy { try pane.clearSelection() }
+        case "write_screen_file": try writeFile(.screen, action, pane)
+        case "write_scrollback_file": try writeFile(.history, action, pane)
+        case "write_selection_file": try writeFile(.selection, action, pane)
+        default: return nil
+        }
+        return true
+    }
+
+    /// Copy a finished selection where `copy-on-select` says.
+    func copyOnSelect(_ pane: Pane) throws {
+        let clipboards: [HostClipboard] = switch pane.inputSettings.copyOnSelect {
+        case .none: []
+        case .primary: [.selection]
+        case .clipboard: [.standard]
+        case .both: [.standard, .selection]
+        }
+        guard !clipboards.isEmpty, let contents = try pane.copySelection(.mixed) else { return }
+        for clipboard in clipboards { _ = delegate?.panePerform(.copy(contents, clipboard)) }
+    }
+
+    /// The parameter is what to do with the file's path and, after a comma, the format.
+    private func writeFile(_ part: Pane.ScreenPart, _ action: Action, _ pane: Pane) throws {
+        let choice = action.text.split(separator: ",")
+        let format = choice.count > 1 ? Pane.CopyFormat(rawValue: String(choice[1])) ?? .plain : .plain
+        guard let text = try pane.export(part, as: format) else { return }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        let file = folder.resolvingSymlinksInPath().appending(path: part.rawValue + (format == .html ? ".html" : ".txt"))
+        guard FileManager.default.createFile(atPath: file.path, contents: Data(text.utf8),
+                                             attributes: [.posixPermissions: 0o600]) else {
+            throw VTError.host("The screen file could not be written")
+        }
+        switch choice.first {
+        case "copy":
+            let contents = [ClipboardContent(mime: "text/plain", data: Array(file.path.utf8))]
+            _ = delegate?.panePerform(.copy(contents, .standard))
+        case "open": delegate?.paneSent(.openURL(file.path, format == .html ? .html : .text))
+        default: pane.write(Array(file.path.utf8))
+        }
+    }
+
+    private func resizesFont(_ action: Action) -> Bool? {
+        guard let points = fontSize else { return nil }
+        let change = CGFloat(max(0, min(255, action.float ?? 0)))
+        switch action.name {
+        case "increase_font_size": setFontSize(min(255, points + change))
+        case "decrease_font_size": setFontSize(max(1, points - change))
+        case "set_font_size": setFontSize(max(1, change))
+        case "reset_font_size": setFontSize(settings.resolved(scheme).face.points)
+        default: return nil
+        }
+        fontAdjusted = action.name != "reset_font_size"
+        return true
+    }
+
+    func setFontSize(_ points: CGFloat) {
+        guard let content else { return }
+        content.setPoints(points)
+        guard let cell = content.physical?.font else { return }
+        delegate?.paneSent(.cellSize(width: UInt32(cell.width), height: UInt32(cell.height)))
+    }
+
+    private func changesState(_ action: Action, _ pane: Pane) throws -> Bool? {
+        switch action.name {
+        case "reset": pane.reset()
+        case "clear_screen": return try pane.clearScreen()
+        case "toggle_readonly":
+            pane.readOnly.toggle()
+            delegate?.paneSent(.readOnly(pane.readOnly))
+        case "toggle_mouse_reporting": pane.inputSettings.reportsMouse.toggle()
+        case "start_search": delegate?.paneSent(.searchStarted(needle: ""))
+        case "search_selection":
+            guard let text = try pane.selectionText() else { return false }
+            delegate?.paneSent(.searchStarted(needle: text))
+        case "end_search":
+            delegate?.paneSent(.searchEnded)
+            return false
+        default: return nil
+        }
+        return true
     }
 }
 
 extension BindingDeclaration.Action {
     var text: String { String(decoding: parameter ?? [], as: UTF8.self) }
+    var float: Float? { ConfigurationFloat.spelling(text).flatMap(Float.init) }
+    func number() -> Int? { BindingActionParameter.number(text) }
 }

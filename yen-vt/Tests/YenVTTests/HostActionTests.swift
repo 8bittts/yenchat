@@ -45,7 +45,7 @@ struct HostActionTests {
             #expect(host.pane.perform(action: action), "\(action)")
         }
         #expect(!host.pane.perform(action: "csi:" + String(repeating: "1", count: 127)))
-        #expect(try await host.received() == #"^[[17~^[da^UM-CM-)\"#)
+        #expect(try await host.received() == #"^[[17~^[da^Ué\"#)
     }
 
     @Test func sentBytesShowTheNewestRowsAgain() throws {

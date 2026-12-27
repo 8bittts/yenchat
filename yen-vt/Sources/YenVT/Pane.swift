@@ -242,7 +242,7 @@ public final class Pane: @unchecked Sendable {
             heldKey.track(key)
             let bytes = try input.encode(key)
             guard !bytes.isEmpty else { return bytes }
-            process.write(bytes)
+            write(bytes)
             guard !KeyMap.isModifier(key.key) else { return bytes }
             if input.settings.clearsSelectionOnTyping || key.key == GHOSTTY_KEY_ESCAPE { try clearSelection() }
             if input.settings.scrollsToBottomOnKeystroke { try followOutput() }
@@ -255,8 +255,15 @@ public final class Pane: @unchecked Sendable {
         try core.perform { _ in try input.encode(key) }
     }
 
-    /// Bytes the person sends without a key event.
+    /// Bytes from the person, which a read-only pane drops (Surface.zig queueIo).
     func write(_ bytes: [UInt8]) {
+        core.perform { _ in
+            if !readOnly { process.write(bytes) }
+        }
+    }
+
+    /// Bytes from the terminal itself.
+    func reply(_ bytes: [UInt8]) {
         process.write(bytes)
     }
 
@@ -264,7 +271,8 @@ public final class Pane: @unchecked Sendable {
     public func paste(_ text: String, allowUnsafe: Bool = false) throws -> PasteOutcome {
         guard !text.isEmpty else { return .pasted }
         return try core.perform { _ in
-            let outcome = try input.paste(text, allowUnsafe: allowUnsafe)
+            // The library writes a paste itself, past `write`.
+            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: allowUnsafe)
             if outcome == .pasted { try followOutput() }
             return outcome
         }
@@ -286,7 +294,7 @@ public final class Pane: @unchecked Sendable {
     }
 
     /// Show the newest rows again after input.
-    private func followOutput() throws {
+    func followOutput() throws {
         guard try core.flag(GHOSTTY_TERMINAL_DATA_VIEWPORT_ACTIVE) != true else { return }
         try scrollToBottom()
     }
@@ -299,7 +307,7 @@ public final class Pane: @unchecked Sendable {
     @discardableResult
     public func send(mouse: MouseInput) throws -> [UInt8] {
         let bytes = try input.encode(mouse, geometry: core.perform { _ in core.geometry })
-        process.write(bytes)
+        write(bytes)
         return bytes
     }
 
@@ -486,6 +494,12 @@ public final class Pane: @unchecked Sendable {
     private(set) var markedText: String?
     private var heldKey = HeldKey()
     var pointer = PanePointer()
+    private var _readOnly = false
+
+    var readOnly: Bool {
+        get { core.perform { _ in _readOnly } }
+        set { core.perform { _ in _readOnly = newValue } }
+    }
 
     /// The host's cursor blink phase, flipped on its blink timer; a blinking
     /// cursor style is drawn only while it is on.
