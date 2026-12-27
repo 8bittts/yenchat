@@ -34,6 +34,8 @@ public final class HostPane {
     /// The person changed the font size, so a new configuration must not.
     var fontAdjusted = false
     var pointerHidden = false
+    /// Where the app last put the pointer; negative outside the pane.
+    var pointer = CGPoint(x: -1, y: -1)
     lazy var keys = HostKeys(sequence: BindingSequence(settings.resolved(scheme).bindings))
 
     /// `closed` runs once after the child and its output are gone, even when the pane object is gone.
@@ -184,7 +186,7 @@ public final class HostPane {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
         showPointer()
-        attempt { _ = try pane.focus(focused) }
+        if focused { attempt { _ = try pane.focus(true) } }
         watchPasswordPrompt()
     }
 

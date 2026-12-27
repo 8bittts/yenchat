@@ -29,6 +29,7 @@ extension HostPane {
     }
 
     public func movePointer(to point: CGPoint, mods: UInt16) {
+        pointer = point
         guard let pane = fittedPane() else { return }
         showPointer()
         attempt {
