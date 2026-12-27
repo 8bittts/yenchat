@@ -380,6 +380,21 @@ struct HostSettingsTests {
 
     // MARK: Drawing
 
+    @Test func aNewSelectionColorRedrawsOnlyTheSelectedRows() async throws {
+        let host = try await live(#"printf '\033[H\033[2Jone\r\ntwo\r\n'"#, "", SettingsFixture())
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "select_all"))
+        let pane = try #require(host.pane.pane)
+        // The first frame redraws everything.
+        _ = try pane.capture()
+        let first = try pane.capture()
+        let selected = first.lines.indices.filter { first.lines[$0].selection != nil }
+        #expect(!selected.isEmpty && selected.count < first.lines.count)
+        var next = first
+        next.selectionColors = SelectionColors(foreground: nil, background: .cellForeground)
+        #expect(next.rowsToDraw(after: first) { _, row in row...row } == selected)
+    }
+
     @Test func selectionAndCursorColorsFollowTheirRoles() throws {
         let cell = CellModel(text: "a", foreground: Self.rgb(0x010101), background: Self.rgb(0x020202), flags: 0, wide: 0)
         var inverse = cell
