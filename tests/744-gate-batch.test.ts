@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	cleanEnvironment,
 	committed,
 	type Gate,
+	isStillAt,
 	KNOWN_FAILURES,
+	LISTS,
 	type Run,
 	retryLog,
 	summarize,
@@ -35,7 +37,10 @@ const receipt =
 	"RAN|vt-replay|paired=390 key_cells=672 cell=65 reviewed=printer-status reflow=20";
 const pane = (mode: string) =>
 	`Pane work /x/${mode}\nVT 1.1.0 ${mode} passed 707 tests, isolated control verified\n`;
+const tracked = "RAN|tracked-host|check files=205 engine=compared findings=0";
 const good: Record<Gate, string> = {
+	tracked: `${tracked}\n`,
+	lists: ran(119, 6, 119),
 	check:
 		"$ biome check\nChecked 597 files in 433ms. No fixes applied.\n$ tsc --noEmit --incremental false\n",
 	build:
@@ -75,6 +80,11 @@ test("a batch passes when every gate left its receipt", () => {
 	expect(Object.keys(summary.gates).sort()).toEqual([...gates].sort());
 });
 
+test("the lists run first, and each of their files exists", () => {
+	expect(Object.keys(judge().gates).slice(0, 2)).toEqual(["tracked", "lists"]);
+	expect(LISTS.filter((file) => !existsSync(file))).toEqual([]);
+});
+
 test("a comparison with the same inputs is reused by the digest of its receipt", () => {
 	put("compare", receipt, `Reused comparison ${"b".repeat(64)}`);
 	expect(judge().accepted).toBe(true);
@@ -104,6 +114,10 @@ describe("a batch fails", () => {
 	);
 
 	test.each([
+		["tracked", "files=205", "files=0"],
+		["tracked", "findings=0", "findings=1"],
+		["lists", "across 6 files", "across 5 files"],
+		["lists", " 0 fail", " 1 fail"],
 		["check", "Checked 597 files", "Checked 0 files"],
 		["build", "scanned 24 credentials", "scanned 0 credentials"],
 		["policy", "across 3 files", "across 2 files"],
@@ -295,4 +309,8 @@ test("a batch proves a commit, so it refuses a checkout with other files", () =>
 	writeFileSync(join(dir, "check.log"), "changed");
 	expect(() => committed(dir)).toThrow("check.log");
 	expect(() => committed(join(dir, "absent"))).toThrow();
+	expect(isStillAt(dir, git("rev-parse", "HEAD"))).toBe(false);
+	git("commit", "-qam", "more");
+	expect(isStillAt(dir, git("rev-parse", "HEAD"))).toBe(true);
+	expect(isStillAt(dir, git("rev-parse", "HEAD~"))).toBe(false);
 });
