@@ -95,6 +95,22 @@ final class LastFrameTests {
         #expect(try Compositor(view, device: device).pixel(12, 13) == green)
     }
 
+    // The engine's surface is the whole view, so the renderer paints the padding too (renderer/generic.zig drawFrame).
+    @Test func paneDrawsItsPaddingToTheEdges() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        pane.core.perform { _ in pane.core.paint.padding = .extendAlways }
+        let view = try await shown(pane, device)
+        let screen = try Compositor(view, device: device)
+        for (x, y) in [(0, 0), (12, 0), (0, 13), (12, 13)] { #expect(try screen.pixel(x, y) == green, "\(x), \(y)") }
+        let layer = try #require(view.layer?.sublayers?.first as? CAMetalLayer)
+        #expect(layer.frame == CGRect(x: 0, y: 0, width: 104, height: 69))
+        view.setFrameSize(CGSize(width: 107, height: 71))
+        try #require(pane.geometry.cols == 10 && pane.geometry.rows == 3)
+        #expect(layer.frame == CGRect(x: 0, y: 0, width: 107, height: 71))
+    }
+
     // Ghostty floors the padding to whole pixels (Surface.zig, DerivedConfig.scaledPadding).
     @Test func paddingCoversWholePixels() throws {
         let font = try #require(InkFixture.cases().first { $0.points == 16 && $0.scale == 1 }).font

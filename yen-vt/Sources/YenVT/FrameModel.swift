@@ -190,6 +190,10 @@ public struct ImagePlacementModel: Sendable, Equatable {
     public let z: Int32
 }
 
+struct Margins: Sendable, Equatable {
+    var left = 0, top = 0, right = 0, bottom = 0
+}
+
 public struct FrameModel: Sendable {
     public let cols: Int
     public let rows: Int
@@ -199,6 +203,8 @@ public struct FrameModel: Sendable {
     public let foreground: RGB
     public let cursorColor: RGB?
     var paint = PaintSettings()
+    /// Pixels between the grid and the edges of the pane.
+    var margins = Margins()
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
     public var lines: [RowModel]

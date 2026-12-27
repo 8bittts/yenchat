@@ -15,9 +15,11 @@ struct PhysicalDoubleUnderlineTests {
         let pass: GlyphPass
         let atlas: MetalGlyphAtlas
         let target: any MTLTexture
+        let margins: Margins
         var previous: GlyphPresentation?
 
-        init(_ font: PhysicalFont) throws {
+        init(_ font: PhysicalFont, margins: Margins = Margins()) throws {
+            self.margins = margins
             try VTLibrary.bootstrap()
             let grid = Geometry(cols: 9, rows: 3, cellWidth: UInt32(font.width), cellHeight: UInt32(font.height))
             core = try TerminalCore(geometry: grid, scrollback: .reference, label: "double-underline")
@@ -30,7 +32,8 @@ struct PhysicalDoubleUnderlineTests {
             pass = try GlyphPass(device: device)
             atlas = try MetalGlyphAtlas(device: device, raster: .physical(font))
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
-                width: Int(grid.widthPixels), height: Int(grid.heightPixels), mipmapped: false)
+                width: Int(grid.widthPixels) + margins.left + margins.right,
+                height: Int(grid.heightPixels) + margins.top + margins.bottom, mipmapped: false)
             descriptor.storageMode = .shared
             descriptor.usage = .renderTarget
             target = try #require(device.makeTexture(descriptor: descriptor))
@@ -42,6 +45,8 @@ struct PhysicalDoubleUnderlineTests {
         }
 
         func readback(_ frame: FrameModel) throws -> Bitmap {
+            var frame = frame
+            frame.margins = margins
             let commands = try #require(queue.makeCommandBuffer())
             let next = try pass.encode(frame, atlas: atlas, into: target, commands: commands, previous: previous)
             commands.commit()

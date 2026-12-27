@@ -6,12 +6,17 @@ struct PaintSettings: Sendable, Equatable {
     enum Bold: Sendable, Equatable {
         case color(RGBColor), bright
     }
+    /// `window-padding-color`.
+    enum Padding: Sendable, Equatable {
+        case background, extend, extendAlways
+    }
 
     var bold: Bold?
     var faintOpacity = 0.5
     var minimumContrast = 1.0
     var cursorOpacity = 1.0
     var search = SearchColors()
+    var padding = Padding.background
 }
 
 extension PaintSettings {
