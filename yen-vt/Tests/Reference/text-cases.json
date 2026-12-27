@@ -763,7 +763,8 @@
 			"\u6c34X",
 			"\u2500\u253c\u2550",
 			"\ud83d\ude42X",
-			"\u001b[4mg"
+			"\u001b[4mg",
+			"\u259f\ue0b0\u28ff"
 		]
 	},
 	{
@@ -779,7 +780,8 @@
 			"\u6c34X",
 			"\u2500\u253c\u2550",
 			"\ud83d\ude42X",
-			"\u001b[4mg"
+			"\u001b[4mg",
+			"\u259f\ue0b0\u28ff"
 		]
 	},
 	{
@@ -795,7 +797,8 @@
 			"\u6c34X",
 			"\u2500\u253c\u2550",
 			"\ud83d\ude42X",
-			"\u001b[4mg"
+			"\u001b[4mg",
+			"\u259f\ue0b0\u28ff"
 		]
 	},
 	{
@@ -837,7 +840,23 @@
 			"\u2500\u253c\u2550",
 			"\ud83d\ude42X",
 			"\u001b[4mg",
-			"\uf015X"
+			"\uf015X",
+			"\u259f\ue0b0\u28ff"
+		]
+	},
+	{
+		"name": "adjust-short",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--adjust-cell-height=-50%"
+		],
+		"texts": [
+			"\ue0c0 X",
+			"\ue0c0X",
+			"\ue0ca X",
+			"\u259f\ue0b0\u28ff"
 		]
 	},
 	{
@@ -1144,6 +1163,23 @@
 			"\u001b[1m\u2665X",
 			"\u001b[3m\u2192X",
 			"\u2318X"
+		]
+	},
+	{
+		"name": "families-variation",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family=Skia",
+			"--font-variation=wght=3",
+			"--font-variation=wdth=0.7",
+			"--font-variation-bold=wght=0.5"
+		],
+		"texts": [
+			"\u20a2X",
+			"\u2126\ufb00",
+			"\u001b[1m\u20a2X"
 		]
 	},
 	{

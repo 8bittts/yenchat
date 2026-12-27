@@ -38,6 +38,9 @@ struct TextReference {
             result.families = Array(values("font-family"))
             for (key, face) in [("bold", FontVariationSetting.Face.bold), ("italic", .italic), ("bold-italic", .boldItalic)]
             where values("font-style-\(key)").last == "false" { result.disabled.insert(face) }
+            for face in FontVariationSetting.Face.allCases {
+                for value in values(face.rawValue) { try? result.variations.assign(Array(value.utf8), to: face) }
+            }
             result.breaksAtCursor = values("font-shaping-break").last != "no-cursor"
             if values("font-thicken").last == "true" {
                 result.thicken = values("font-thicken-strength").last.flatMap { UInt8($0) } ?? 255
