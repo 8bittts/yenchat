@@ -218,6 +218,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Control: one changed default fails the comparison.
   Stop if a setting written by Settings or a default binding has no working implementation.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
+  Compare a blocked 256 KiB bracketed paste followed by typing in both running panes, and require every byte in order.
   Commit a composition longer than 128 UTF-8 bytes in a running pane, then type one more key.
   Compare the full byte stream in both panes, including the mode that reports associated text.
   Proof: the same bytes reach the PTY for one key matrix, the accessibility text and ranges are equal, and a person checks VoiceOver and the candidate window.
