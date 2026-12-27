@@ -158,6 +158,17 @@ struct ReferenceInputTests {
     }
 
     // MARK: modifiers, key equivalents, focus
+    @Test func modifierKeysReachAProgramThatReportsAllKeys() throws {
+        let pane = try readyHexPane("\\e[>10u")
+        defer { pane.close(grace: 0) }
+        let view = PaneView(pane: pane)
+        let down = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.shift.rawValue | 0x02)
+        view.flagsChanged(with: try key(0x38, down, "", type: .flagsChanged))
+        view.flagsChanged(with: try key(0x38, [], "", type: .flagsChanged))
+        pane.writeOutput("\(esc)[<u")
+        try check(pane, "\(esc)[57441;2u\(esc)[57441;1:3u")
+    }
+
     @Test func controlSlashIsAKeyEquivalentThatSendsUnderscore() throws {
         let pane = try readyHexPane("")
         defer { pane.close(grace: 0) }
