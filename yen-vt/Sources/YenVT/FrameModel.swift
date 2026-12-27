@@ -192,6 +192,11 @@ public struct ImagePlacementModel: Sendable, Equatable {
     public let sourceWidth: UInt32
     public let sourceHeight: UInt32
     public let z: Int32
+    /// GhosttyImageLayer: 0 below the cell colors, 1 below the text, 2 above it.
+    var layer: UInt32 = 2
+    /// Pixels from the corner of the first cell.
+    var offsetX: UInt32 = 0
+    var offsetY: UInt32 = 0
 }
 
 struct Margins: Sendable, Equatable {
