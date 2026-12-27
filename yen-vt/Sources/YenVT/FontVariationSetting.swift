@@ -29,7 +29,8 @@ public struct FontVariationSetting: Sendable {
         guard let separator = token.firstIndex(of: 0x3d) else { throw .invalidValue }
         let tag = Self.trim(token[..<separator])
         let value = Self.trim(token[(separator + 1)...])
-        guard tag.count == 4, let number = Self.parse(value) else { throw .invalidValue }
+        guard tag.count == 4, let spelling = ConfigurationFloat.spelling(String(decoding: value, as: UTF8.self)),
+              let number = Self.coordinate(spelling) else { throw .invalidValue }
         entries[face, default: []].append(Coordinate(tag: Array(tag), value: number))
     }
 
@@ -38,23 +39,6 @@ public struct FontVariationSetting: Sendable {
         while result.first == 0x20 || result.first == 0x09 { result.removeFirst() }
         while result.last == 0x20 || result.last == 0x09 { result.removeLast() }
         return result
-    }
-
-    private static func parse(_ value: ArraySlice<UInt8>) -> Double? {
-        // Swift accepts embedded NULs and NaN payloads. The engine rejects both.
-        guard !value.isEmpty, value.allSatisfy({ (0x21...0x7e).contains($0) && $0 != 0x28 }) else { return nil }
-        let text = String(decoding: value, as: UTF8.self).lowercased()
-        if !text.contains("_") { return coordinate(text) }
-        let bytes = Array(text.utf8)
-        let unsigned = bytes.dropFirst(bytes.first == 0x2b || bytes.first == 0x2d ? 1 : 0)
-        let hex = unsigned.starts(with: "0x".utf8)
-        func digit(_ byte: UInt8) -> Bool {
-            (0x30...0x39).contains(byte) || (hex && (0x61...0x66).contains(byte))
-        }
-        for i in bytes.indices where bytes[i] == 0x5f {
-            guard i > 0, i + 1 < bytes.count, digit(bytes[i - 1]), digit(bytes[i + 1]) else { return nil }
-        }
-        return coordinate(text.filter { $0 != "_" })
     }
 
     private static func coordinate(_ text: String) -> Double? {

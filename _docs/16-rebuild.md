@@ -158,6 +158,17 @@ A key release cannot start an action.
 The caller must still decide whether to consume it.
 Keep the original trigger spelling for display.
 
+Resolve the table prefix before interpreting a slash as a literal key.
+Parse one binding with [BindingDeclaration](../yen-vt/Sources/YenVT/BindingDeclaration.swift) before changing its [table](../yen-vt/Sources/YenVT/BindingTable.swift).
+The [trigger reader](../yen-vt/Sources/YenVT/BindingTriggerParser.swift) preserves each spelling and distinguishes a physical key from a typed character.
+A literal plus or equals sign can name a key.
+Keep action bytes intact and [validate typed arguments](../yen-vt/Sources/YenVT/BindingActionParameter.swift) before insertion.
+The engine reserves `cursor_key` for internal use.
+A new binding replaces the prior flags, spelling and action chain for its sequence.
+Unbinding a missing child preserves its immediate parent’s actions and ends chaining.
+Materialize the table once after loading the file, so that consecutive actions share a single sequence lookup.
+Parsing a valid action does not establish whether it is available in a particular pane.
+
 The [generator](../scripts/rebuild/lib/vt-binding-fold.ts) reads the pinned engine's Unicode case folding data and the project's notice.
 Verify the engine pin, package hash, Unicode data digest and notice before regenerating the table after an update.
 Run `bun scripts/rebuild/lib/vt-binding-fold.ts` and compare its output with `yen-vt/Sources/YenVT/BindingFold.swift`.
@@ -320,6 +331,8 @@ It parses the number separately and preserves repeated coordinates in order for 
 An empty assignment resets that face alone.
 A missing or invalid value reports its origin and leaves earlier coordinates intact.
 The reader preserves nonfinite values that the engine accepts.
+Variations and numeric actions use the [same floating-point syntax](../yen-vt/Sources/YenVT/ConfigurationFloat.swift).
+It accepts ordinary NaNs and infinity, and rejects signaling NaNs and payloads.
 Compare hexadecimal coordinates with more than 16 significant digits against the pinned engine when updating Zig.
 Its rounding can differ from Swift’s by one representable value.
 The direct renderer does not yet use these coordinates.

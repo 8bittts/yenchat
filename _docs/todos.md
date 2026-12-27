@@ -140,8 +140,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Connect the byte reader to default file discovery and reload without losing source lines.
   Compare root failures, malformed UTF-8, includes, resets and final font features with the pinned engine.
   Compare final variation lists across includes and reloads for regular, bold, italic and bold italic faces.
-  Connect parsed bindings to the [single-table lookup](16-rebuild.md#terminal-backend) and preserve the original trigger spelling.
-  Check action availability, sequences, release consumption and dispatch against the engine.
+  Apply key binding directives to the [binding tables](16-rebuild.md#terminal-backend) on load and reload.
+  Compare defaults, table selection, slash keys, resets and source diagnostics with the engine.
+  Preserve arbitrary action bytes when the configuration reader encounters malformed UTF-8.
+  Verify active sequences, displayed shortcuts, action availability, release consumption and dispatch in a live pane.
   Give each of the 214 keys and 89 actions one answer: works, or does not exist on macOS.
   The operator approved no opt-out here, so each one that works in Ghostty on a Mac also works in YEN.
   Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
