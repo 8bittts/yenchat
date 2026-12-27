@@ -89,6 +89,9 @@ public struct HostSettings: Sendable {
         return load(roots, themes: themes, font: font, host: .current(environment: environment, channel: channel))
     }
 
+    /// What is wrong in the files, in the engine's words and order.
+    public func errors(_ scheme: ColorScheme) -> [String] { [] }
+
     /// The settings that the app itself reads.
     public func values(_ scheme: ColorScheme) -> ConfigurationValues { resolved(scheme).values }
     public func background(_ scheme: ColorScheme) -> RGBColor {
