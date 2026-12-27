@@ -13,10 +13,11 @@ struct BindingTable: Sendable {
     }
 
     private var committed: [BindingTrigger: Entry] = [:]
-    private var pending: Leaf?
+    private var chainParent: Leaf?
+    private var needsFlush = false
 
     var entries: [BindingTrigger: Entry] {
-        guard pending != nil else { return committed }
+        guard needsFlush else { return committed }
         var snapshot = self
         snapshot.flush()
         return snapshot.committed
@@ -26,23 +27,25 @@ struct BindingTable: Sendable {
         let action = declaration.action
         switch declaration.target {
         case .chain:
-            guard pending != nil, action.name != "unbind" else { throw .invalidFormat }
-            pending?.actions.append(action)
+            guard chainParent != nil, action.name != "unbind" else { throw .invalidFormat }
+            chainParent?.actions.append(action)
         case .triggers(let triggers):
             flush()
             if action.name == "unbind" {
+                chainParent = nil
                 replace(triggers, with: nil)
             } else {
-                pending = Leaf(triggers: triggers, flags: declaration.flags, actions: [action])
+                chainParent = Leaf(triggers: triggers, flags: declaration.flags, actions: [action])
             }
         }
+        needsFlush = chainParent != nil
     }
 
-    // A chain can span many lines. Install it once to avoid copying its prefix on every append.
-    private mutating func flush() {
-        guard let leaf = pending else { return }
+    // A later file can continue the chain even after its leaf is installed.
+    mutating func flush() {
+        guard needsFlush, let leaf = chainParent else { return }
         replace(leaf.triggers, with: leaf)
-        pending = nil
+        needsFlush = false
     }
 
     private mutating func replace(_ triggers: [BindingTrigger.Parsed], with leaf: Leaf?) {

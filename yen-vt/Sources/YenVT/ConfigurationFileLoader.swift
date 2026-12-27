@@ -20,6 +20,15 @@ final class ConfigurationInput {
     deinit { _ = Darwin.close(descriptor) }
 
     static func open(_ path: [UInt8]) -> Result<ConfigurationTraversal.Reader, Failure> {
+        regularFile(path).map { $0.input.read }
+    }
+
+    static func isNonemptyRegularFile(_ path: [UInt8]) -> Bool {
+        guard case .success(let file) = regularFile(path) else { return false }
+        return file.size > 0
+    }
+
+    private static func regularFile(_ path: [UInt8]) -> Result<(input: ConfigurationInput, size: off_t), Failure> {
         acquire(path).flatMap { input in
             var info = stat()
             while Darwin.fstat(input.descriptor, &info) != 0 {
@@ -29,7 +38,7 @@ final class ConfigurationInput {
             guard info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG) else {
                 return .failure(.notFile)
             }
-            return .success(input.read)
+            return .success((input, info.st_size))
         }
     }
 

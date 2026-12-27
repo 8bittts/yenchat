@@ -167,7 +167,15 @@ A key release cannot start an action.
 The caller must still decide whether to consume it.
 Keep the original trigger spelling for display.
 
+The [configuration bindings](../yen-vt/Sources/YenVT/ConfigurationBindings.swift) start with the [macOS shortcuts](../yen-vt/Sources/YenVT/BindingTable+MacDefaults.swift) in engine order.
+A bare `keybind` has no value and records an error.
+An empty assignment restores the defaults.
+The value `clear` removes all shortcuts, including named tables.
 Resolve the table prefix before interpreting a slash as a literal key.
+Keep the original bytes for a table name, including when selecting it from an activation action.
+Distinct names can decode to the same Swift string.
+Build fresh tables for a full reload and append each configuration layer only once.
+A chain can extend the last valid leaf across a file boundary.
 Parse one binding with [BindingDeclaration](../yen-vt/Sources/YenVT/BindingDeclaration.swift) before changing its [table](../yen-vt/Sources/YenVT/BindingTable.swift).
 The [trigger reader](../yen-vt/Sources/YenVT/BindingTriggerParser.swift) preserves each spelling and distinguishes a physical key from a typed character.
 A literal plus or equals sign can name a key.
@@ -328,7 +336,14 @@ An unreadable target in an accessible directory affects only that entry.
 Record every resolved include attempt before opening it, even an optional missing file.
 A reset replaces the list without rewinding the index of the next include.
 An empty explicit file adds no settings error.
-The library reads no defaults or user file until a caller supplies a root.
+The library reads no files until the caller requests a load.
+The [root selector](../yen-vt/Sources/YenVT/ConfigurationRoots.swift) captures the host directories and bundle identifier at startup.
+A nonempty `YEN_CONFIG_PATH` selects a single explicit file after trimming whitespace.
+The release bundle otherwise reads `config` and `config.yen` under the XDG directory, then under Application Support.
+In Application Support, a nonempty regular `config` takes precedence over an unavailable or empty `config.yen`.
+Other bundles read their own Settings file.
+Each full reload rechecks the files and starts from fresh defaults.
+Read all selected roots before processing includes, since a later root can clear the pending list.
 The engine reserves two bytes of its 4,096-byte line buffer for an option prefix.
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 An overlong line stops that file and retains its origin as a warning.

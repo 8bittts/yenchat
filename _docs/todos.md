@@ -139,12 +139,11 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Keeping the engine requires revising the release decision and ship criteria.
   In that case, fix the working directory leak in the engine's `newSurfaceOptions` and repeat the split, tab and window leak checks.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
-  Connect the byte reader to default file discovery and reload without losing source lines.
-  Compare root failures, malformed UTF-8, includes, resets and final font features with the pinned engine.
-  Compare final variation lists across includes and reloads for regular, bold, italic and bold italic faces.
-  Apply key binding directives to the [binding tables](16-rebuild.md#terminal-backend) on load and reload.
-  Compare defaults, table selection, slash keys, resets and source diagnostics with the engine.
-  Preserve arbitrary action bytes when the configuration reader encounters malformed UTF-8.
+  Connect the host to the [configuration reader and binding tables](16-rebuild.md#terminal-backend) at launch and on full reload.
+  Verify root selection, includes, settings edits and source diagnostics through the app.
+  Resolve themes before user overrides and preserve all binding and variation bytes from each layer.
+  Compare shipped colors, font features and all four variation lists after a reload.
+  Apply modifier remaps once per key, including named tables and sequence steps.
   Verify active sequences, displayed shortcuts, action availability, release consumption and dispatch in a live pane.
   Give each of the 214 keys and 89 actions one answer: works, or does not exist on macOS.
   The operator approved no opt-out here, so each one that works in Ghostty on a Mac also works in YEN.

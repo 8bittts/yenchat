@@ -35,7 +35,7 @@ struct ConfigurationTraversal {
             diagnostics = [.init(origin: .init(source: root.absoluteString, line: 1), issue: .invalidURL)]
             return
         }
-        self = Self(path: Array(path.utf8), home: home.flatMap(Self.absolutePath).map { Array($0.utf8) },
+        self = Self(paths: [Array(path.utf8)], home: home.flatMap(Self.absolutePath).map { Array($0.utf8) },
                     allowOpaque: false, resolve: { base, name in
             guard let directory = String(validating: base, as: UTF8.self),
                   let relative = String(validating: name, as: UTF8.self) else { return .failure(.other) }
@@ -59,7 +59,7 @@ struct ConfigurationTraversal {
         resolveRelative: ByteResolver,
         open: ([UInt8]) -> Result<Reader, Failure>
     ) {
-        self.init(path: rootBytes, home: homeBytes, allowOpaque: true, resolve: resolveRelative,
+        self.init(paths: [rootBytes], home: homeBytes, allowOpaque: true, resolve: resolveRelative,
                   open: { open($0) })
     }
 
@@ -72,17 +72,11 @@ struct ConfigurationTraversal {
         path.first == UInt8(ascii: "/") && !path.contains(0)
     }
 
-    private init(
-        path: [UInt8], home: [UInt8]?, allowOpaque: Bool, resolve: ByteResolver,
-        open: ([UInt8]) -> Result<Reader, Failure>?
+    init(
+        paths: [[UInt8]], optional: Bool = false, home: [UInt8]?, allowOpaque: Bool,
+        resolve: ByteResolver, open: ([UInt8]) -> Result<Reader, Failure>?
     ) {
         var result = ConfigurationFile()
-        let origin = ConfigurationFile.Origin(source: Self.label(path), line: 1)
-        guard Self.absolute(path) else {
-            file = result
-            diagnostics = [.init(origin: origin, issue: .invalidURL)]
-            return
-        }
         var queue = Queue(home: home.flatMap { Self.absolute($0) ? $0 : nil }, allowOpaque: allowOpaque)
         func load(_ item: Include) {
             let label = Self.label(item.path)
@@ -103,8 +97,15 @@ struct ConfigurationTraversal {
             }
         }
 
-        // Zig starts tracking paths only after the initial file and marks them before opening.
-        load(.init(path: path, optional: false, origin: origin))
+        // All roots can reset the same include list before recursive loading begins.
+        for path in paths {
+            let origin = ConfigurationFile.Origin(source: Self.label(path), line: 1)
+            guard Self.absolute(path) else {
+                queue.diagnostics.append(.init(origin: origin, issue: .invalidURL))
+                continue
+            }
+            load(.init(path: path, optional: optional, origin: origin))
+        }
         queue.phase = .recursive
         var seen: Set<[UInt8]> = []
         var index = 0
