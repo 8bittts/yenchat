@@ -1,0 +1,534 @@
+{
+	"ignore": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performEverywhere"
+		]
+	},
+	"unbind": {
+		"answer": "works",
+		"by": [
+			"BindingTable.swift apply"
+		]
+	},
+	"csi": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift sends"
+		]
+	},
+	"esc": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift sends"
+		]
+	},
+	"text": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift sends"
+		]
+	},
+	"cursor_key": {
+		"answer": "not on macOS",
+		"by": [],
+		"need": "No text names it, so no binding can hold it."
+	},
+	"reset": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
+	},
+	"copy_to_clipboard": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift selects"
+		]
+	},
+	"paste_from_clipboard": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift sends"
+		]
+	},
+	"paste_from_selection": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift sends"
+		]
+	},
+	"copy_url_to_clipboard": {
+		"answer": "open",
+		"by": [],
+		"owner": "a-keys",
+		"need": "Merge a-keys-4ea6, which copies the link under the pointer."
+	},
+	"copy_title_to_clipboard": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"increase_font_size": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift resizesFont"
+		]
+	},
+	"decrease_font_size": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift resizesFont"
+		]
+	},
+	"reset_font_size": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift resizesFont"
+		]
+	},
+	"set_font_size": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift resizesFont"
+		]
+	},
+	"search": {
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Call the pane's search from HostPane+Actions."
+	},
+	"search_selection": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
+	},
+	"navigate_search": {
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Call the pane's search from HostPane+Actions."
+	},
+	"start_search": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
+	},
+	"end_search": {
+		"answer": "open",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		],
+		"owner": "a-render",
+		"need": "Answer what the end of the search answers, not always false."
+	},
+	"clear_screen": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
+	},
+	"select_all": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift selects"
+		]
+	},
+	"scroll_to_top": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"scroll_to_bottom": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"scroll_to_selection": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"scroll_to_row": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"scroll_page_up": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"scroll_page_down": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"scroll_page_fractional": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"scroll_page_lines": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"adjust_selection": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift selects"
+		]
+	},
+	"jump_to_prompt": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift scrolls"
+		]
+	},
+	"write_scrollback_file": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift selects"
+		]
+	},
+	"write_screen_file": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift selects"
+		]
+	},
+	"write_selection_file": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift selects"
+		]
+	},
+	"new_window": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"new_tab": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"previous_tab": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"next_tab": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"last_tab": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"goto_tab": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"move_tab": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"move_tab_to_new_window": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"toggle_tab_overview": {
+		"answer": "not on macOS",
+		"by": [],
+		"need": "The Mac app has no case for it."
+	},
+	"prompt_surface_title": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"prompt_tab_title": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"prompt_window_title": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"set_surface_title": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"set_tab_title": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"set_window_title": {
+		"answer": "not on macOS",
+		"by": [],
+		"need": "The Mac app has no case for it."
+	},
+	"new_split": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"goto_split": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"goto_window": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"toggle_split_zoom": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"toggle_readonly": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
+	},
+	"resize_split": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"equalize_splits": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"reset_window_size": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"inspector": {
+		"answer": "open",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		],
+		"owner": "b-surface",
+		"need": "Decide what the inspector of a direct pane is: DirectEvents refuses it."
+	},
+	"show_gtk_inspector": {
+		"answer": "not on macOS",
+		"by": [],
+		"need": "The Mac app has no case for it."
+	},
+	"show_on_screen_keyboard": {
+		"answer": "not on macOS",
+		"by": [],
+		"need": "The Mac app has no case for it."
+	},
+	"open_config": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"reload_config": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"set_window_theme": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appAction"
+		]
+	},
+	"close_surface": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performPaneAction"
+		]
+	},
+	"close_tab": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowAction"
+		]
+	},
+	"close_window": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"close_all_windows": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"toggle_maximize": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"toggle_fullscreen": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"toggle_window_decorations": {
+		"answer": "not on macOS",
+		"by": [],
+		"need": "The Mac app has no case for it."
+	},
+	"toggle_window_float_on_top": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"toggle_secure_input": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"toggle_mouse_reporting": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
+	},
+	"toggle_command_palette": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"toggle_quick_terminal": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"toggle_visibility": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"toggle_background_opacity": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift windowActions"
+		]
+	},
+	"check_for_updates": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"undo": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performEverywhere"
+		]
+	},
+	"redo": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performEverywhere"
+		]
+	},
+	"end_key_sequence": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performPaneAction"
+		]
+	},
+	"activate_key_table": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performPaneAction"
+		]
+	},
+	"activate_key_table_once": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performPaneAction"
+		]
+	},
+	"deactivate_key_table": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performPaneAction"
+		]
+	},
+	"deactivate_all_key_tables": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift performPaneAction"
+		]
+	},
+	"quit": {
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift appActions"
+		]
+	},
+	"crash": {
+		"answer": "open",
+		"by": [],
+		"owner": "lead",
+		"need": "Keep or drop: the engine ends the app on purpose, and the pane refuses."
+	}
+}
