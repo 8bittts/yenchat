@@ -36,6 +36,12 @@ extension LaunchSpec {
         return shell
     }
 
+    /// Run `text` as a shell command line, whatever its first word is.
+    mutating func setShellText(_ text: String) {
+        (executable, arguments) = Self.shellInvocation(text, login: false)
+        commandForm = .shellText
+    }
+
     static func shellInvocation(_ text: String, login: Bool) -> (String, [String]) {
         // Bash exec -l supplies the login argv[0] without a parent shell.
         login ? ("/bin/bash", ["--noprofile", "--norc", "-c", "exec -l " + text]) : ("/bin/sh", ["-c", text])

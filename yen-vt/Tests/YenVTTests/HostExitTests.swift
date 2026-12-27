@@ -95,7 +95,7 @@ struct HostExitTests {
         let account = getpwuid(getuid()).pointee
         func pane(_ environment: [String: String]) throws -> LaunchSpec {
             try HostLaunch(inherited: environment, resources: nil, version: "2.0.0", scale: 2)
-                .configuration(HostFixture.settings().dark, scheme: .dark).launch
+                .configuration(HostFixture.settings().dark, scheme: .dark).pane.launch
         }
         let app = try pane(["SHELL": "/bin/other", "TERM_PROGRAM": "other", "LANGUAGE": "xx",
                             "YEN_MAC_LAUNCH_SOURCE": "app"])
@@ -116,7 +116,7 @@ struct HostExitTests {
         func kept(_ extra: [String: String]) throws -> [String] {
             let environment = Dictionary(uniqueKeysWithValues: own.map { ($0, "x") }).merging(extra) { $1 }
             let pane = try HostLaunch(inherited: environment, resources: nil, version: "2.0.0", scale: 2)
-                .configuration(HostFixture.settings().dark, scheme: .dark)
+                .configuration(HostFixture.settings().dark, scheme: .dark).pane
             return (own + ["__XCODE_BUILT_PRODUCTS_DIR_PATHS"]).filter { pane.launch.environment[$0] != nil }
         }
         #expect(try kept(["__XCODE_BUILT_PRODUCTS_DIR_PATHS": "x"]).isEmpty)

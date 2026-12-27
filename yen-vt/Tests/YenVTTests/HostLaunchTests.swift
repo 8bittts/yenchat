@@ -36,7 +36,7 @@ struct HostLaunchTests {
                                     overrides: overrides, resources: resources, version: "2.0.0", scale: 2)
             launch.inherited["PATH"] = "/usr/bin:" + tools
             launch.command = command
-            return try launch.configuration(HostFixture.settings().dark, scheme: .dark).launch
+            return try launch.configuration(HostFixture.settings().dark, scheme: .dark).pane.launch
         }
     }
 
