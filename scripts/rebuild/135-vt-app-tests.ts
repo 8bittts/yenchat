@@ -136,7 +136,7 @@ export function verifyAppTests(log: string, expected: number) {
 	assert.equal(Number(suites), SUITES.length, "Missing app suite");
 }
 
-function runTests(root: string, binary: string, filter?: string) {
+export function runTests(root: string, binary: string, filter?: string) {
 	const home = join(root, "app-home");
 	mkdirSync(home);
 	const config = join(home, "config.yen");
