@@ -561,6 +561,7 @@ Once the queue is half full the pane opens one child-side descriptor of its own,
 It closes that descriptor when nothing is left to read, because the output cannot end before then.
 Darwin also keeps an exiting child from being reaped until its terminal drains.
 A full queue therefore checks every 50 ms for an exiting child and reads its tail, so the exit is reported while the parser still stalls.
+As in the engine, a reader that itself does not run in those 0.6 seconds can lose at most the last 1 KiB.
 The [exit tests](../yen-vt/Tests/YenVTTests/ExitTailTests.swift), [live close tests](../yen-vt/Tests/YenVTTests/LiveCloseTests.swift) and [held terminal tests](../yen-vt/Tests/YenVTTests/HeldTerminalTests.swift) cover this.
 Parsing starts only after the pane wires the reply path.
 The final output callback precedes the end-of-output notification.

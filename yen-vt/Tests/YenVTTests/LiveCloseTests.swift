@@ -7,7 +7,7 @@ struct LiveCloseTests {
     // Under login the terminal stays open, so the reference loses nothing when a
     // program closes it during a stall. A direct child must not lose anything either,
     // and its output still ends while it runs.
-    @Test(arguments: [65_536, 66_304, 131_076, 200_000])
+    @Test(arguments: [65_536, 66_304, 131_073, 131_076, 200_000])
     func outputSurvivesALiveChildThatClosesItsTerminal(count: Int) throws {
         let root = Fixture.scratch.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
