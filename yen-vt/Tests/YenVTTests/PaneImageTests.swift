@@ -1,5 +1,8 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 @testable import YenVT
 
 /// Kitty images in the three layers of the engine's frame (renderer/generic.zig drawFrame, renderer/image.zig draw).
@@ -140,5 +143,35 @@ struct PaneImageTests {
         #expect(Set(seen) == [RGB(255, 0, 0), RGB(0, 0, 255)])
         screen.core.write(Array("\u{1b}_Ga=a,i=6,s=1,q=2\u{1b}\\".utf8))
         #expect(try screen.pipeline.capture().changes == nil)
+    }
+
+    // The engine's decoder keeps straight alpha (pkg/wuffs/src/png.zig RGBA_NONPREMUL), and drawing multiplies once.
+    @Test func pngPixelsKeepTheirStraightAlpha() throws {
+        let pixels: [[UInt8]] = [[200, 100, 50, 255], [200, 100, 50, 128], [200, 100, 50, 0], [0, 0, 255, 1]]
+        let straight = CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue)
+        let provider = try #require(CGDataProvider(data: Data(pixels.flatMap { $0 }) as CFData))
+        let image = try #require(CGImage(width: 4, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 16,
+                                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: straight,
+                                         provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let png = NSMutableData()
+        let file = try #require(CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(file, image, nil)
+        try #require(CGImageDestinationFinalize(file))
+        let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6)
+        defer { pane.close() }
+        pane.writeOutput("\u{1b}_Ga=T,q=2,f=100,z=1;\((png as Data).base64EncodedString())\u{1b}\\")
+        #expect(try pane.capture().imagePixels.values.first?.rgba == pixels.flatMap { $0 })
+    }
+
+    @Test func bothDrawersMultiplyAlphaOnce() throws {
+        let f = try #require(try InkFixture.cases().first)
+        for (alpha, wanted) in [(UInt8(255), RGB(200, 100, 50)), (128, RGB(100, 50, 25)), (0, RGB(0, 0, 0))] {
+            let send = hidden + image([[UInt8]](repeating: [200, 100, 50, alpha], count: 256), width: 16, "z=1")
+            #expect(try Screen(f.font).readback(send).pixel(x: 4, y: 4) == wanted, "Metal, alpha \(alpha)")
+            let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6)
+            defer { pane.close() }
+            pane.writeOutput("\u{1b}]11;#000000\u{7}" + send)
+            #expect(try pane.draw(try pane.capture()).pixel(x: 4, y: 4) == wanted, "CoreGraphics, alpha \(alpha)")
+        }
     }
 }
