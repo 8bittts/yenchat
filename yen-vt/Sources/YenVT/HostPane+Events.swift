@@ -3,6 +3,7 @@ import GhosttyVt
 
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
+        if case .clipboard(let request) = event { return answer(request) }
         for event in reported(event, started: started) {
             delegate?.paneSent(event)
             if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
@@ -40,7 +41,7 @@ extension HostPane {
             let runtime = (ContinuousClock.now - started) / .milliseconds(1)
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
         case .bell, .title, .workingDirectory, .notification, .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
-             .clipboardWritten, .clipboardRead, .outputEnded: return nil
+             .clipboardWritten, .clipboardRead, .clipboard, .outputEnded: return nil
         }
     }
 

@@ -58,7 +58,8 @@ final class PaneLifetime: @unchecked Sendable {
             observe(event)
             advance()
         }
-        let pane = try Pane(configuration: config, sink: sink)
+        let pane = try Pane(configuration: config, clipboard: everyEvent ? nil : DenyingClipboard(), sink: sink,
+                            testSwitches: PaneTestSwitches())
         host.async { self.pane = pane; self.advance() }
         return pane
     }

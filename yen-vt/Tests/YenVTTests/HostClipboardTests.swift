@@ -67,7 +67,7 @@ struct HostClipboardTests {
         defer { host.pane.close() }
         func packet(_ rest: String) -> String { "^[]5522;type=read:status=\(rest)^G" }
         let png = Data("image/png".utf8).base64EncodedString()
-        let list = Data("text/plain image/png".utf8).base64EncodedString()
+        let list = Data("text/plain image/png\n".utf8).base64EncodedString()
         let served = packet("OK:id=a1") + packet("DATA:id=a1:mime=Lg==;\(list)")
             + packet("DATA:id=a1:mime=\(plain);eWVu") + packet("DATA:id=a1:mime=\(png);AAH+/w==") + packet("DONE:id=a1")
         #expect(await shows(served, host))
@@ -83,7 +83,7 @@ struct HostClipboardTests {
     }
 
     // A list of types tells no contents, and an empty clipboard has none, so neither asks.
-    @Test(arguments: [("Lg==", "DATA:mime=Lg==;" + plain), (plain, #"OK^[\^[]5522;type=read:status=DONE"#)])
+    @Test(arguments: [("Lg==", "DATA:mime=Lg==;" + Data("text/plain\n".utf8).base64EncodedString()), (plain, #"OK^[\^[]5522;type=read:status=DONE"#)])
     func aReadThatDisclosesNothingDoesNotAsk(_ types: String, _ reply: String) async throws {
         let host = try asking(#"\033]5522;type=read;"# + types + #"\033\\"#, clipboard: types == "Lg==" ? [yen] : [])
         defer { host.pane.close() }
@@ -120,7 +120,7 @@ struct HostClipboardTests {
         defer { host.pane.close() }
         #expect(await host.until { host.recorder.actions == [.copy([yen], place)] })
         #expect(await shows("^[[0n", host))
-        #expect(await shows(reply, host))
+        #expect(reply.isEmpty || host.pane.text(visibleOnly: true).contains(reply))
         #expect(host.recorder.questions.isEmpty)
     }
 
@@ -144,11 +144,9 @@ struct HostClipboardTests {
     }
 
     @Test func aDeniedWriteChangesNothing() async throws {
-        let host = try asking(#"\033]52;c;eWVu\007"# + write + #"\033[c"#) { $0.clipboardWrite = .deny }
+        let host = try asking(#"\033]52;c;eWVu\007"# + write) { $0.clipboardWrite = .deny }
         defer { host.pane.close() }
         #expect(await shows("type=write:status=EPERM:id=w1", host))
-        // Without write access the pane does not claim feature 52.
-        #expect(await shows("^[[?62;22c", host))
         #expect(host.recorder.actions.isEmpty && host.recorder.questions.isEmpty)
     }
 
@@ -157,5 +155,13 @@ struct HostClipboardTests {
         defer { host.pane.close() }
         host.recorder.performs = false
         #expect(await shows("type=write:status=EIO:id=w1", host))
+    }
+
+    // src/termio/stream_handler.zig deviceAttributes: a program that sees no feature 52 never asks.
+    @Test(arguments: [(ClipboardAccess.allow, ";52"), (.ask, ";52"), (.deny, "")])
+    func deviceAttributesReportWriteAccess(_ access: ClipboardAccess, _ feature: String) async throws {
+        let host = try asking(#"\033[c"#) { $0.clipboardWrite = access }
+        defer { host.pane.close() }
+        #expect(await shows("^[[?62;22\(feature)c", host))
     }
 }
