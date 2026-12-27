@@ -192,7 +192,7 @@ extension PhysicalViewSettingsTests {
         } catch let error as VTError { #expect(error == failure) }
         #expect(old.superlayer != nil)
         let recovered = try await second.image(view)
-        #expect(attempts == 2 && old.superlayer == nil)
+        #expect(attempts == 2 && view.layer?.sublayers == [old])
         try await check(recovered, view: view, device: device, bytes: data, scale: 2, settings: settings)
         let count = second.frames.withLock { $0.count }
         view.setBoundsOrigin(CGPoint(x: 1, y: 2))

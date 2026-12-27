@@ -108,6 +108,8 @@ public final class Pane: @unchecked Sendable {
     private let sink: EventSink
     var imagePixelCopies: Int { renderer.imagePixelCopies }
     let display = PaneDisplay()
+    let blink = CursorBlink()
+    let find: LiveSearch
     private let finalScreen = Atomic<Bool>(false)
     private let ended = DispatchSemaphore(value: 0)
     private let exited = DispatchSemaphore(value: 0)
@@ -143,6 +145,8 @@ public final class Pane: @unchecked Sendable {
         try core.applyTheme(c.theme)
         renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
                                       endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
+        find = LiveSearch(core: core, redraw: display.request)
+        renderer.search = find
         input = try InputEncoder(core: core, optionAsAlt: c.optionAsAlt)
         input.reapplyOptionAsAlt = testSwitches.reapplyOptionAsAlt
         // The pty does not exist yet, so the write callback reaches it through
@@ -165,8 +169,9 @@ public final class Pane: @unchecked Sendable {
         let exitedSignal = exited
         process = try PTYProcess(
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
-            onOutput: { [display] bytes in
+            onOutput: { [display, blink] bytes in
                 core.write(bytes)
+                blink.restart()
                 display.request()
             },
             onEnd: {
@@ -321,6 +326,7 @@ public final class Pane: @unchecked Sendable {
             _focused = gained
             if !gained { for release in heldKey.releases() { try send(key: release) } }
         }
+        if gained { blink.restart() }
         display.request()
         let bytes = try input.encodeFocus(gained)
         process.write(bytes)
@@ -487,13 +493,15 @@ public final class Pane: @unchecked Sendable {
         if !frame.held, let error = switches.liveCaptureError?() { throw error }
         core.perform { _ in
             frame.focused = _focused
-            frame.cursorBlinkOn = _cursorBlinkOn
+            frame.preedit = markedText
         }
+        let phase = blink.phase()
+        frame.cursorBlinkOn = phase.on
+        if frame.cursorBlinks { frame.changes = phase.until }
         return frame
     }
 
     // Owned by the terminal queue.
-    private var _cursorBlinkOn = true
     private var _focused = true
     private(set) var markedText: String?
     private var heldKey = HeldKey()
@@ -503,16 +511,6 @@ public final class Pane: @unchecked Sendable {
     var readOnly: Bool {
         get { core.perform { _ in _readOnly } }
         set { core.perform { _ in _readOnly = newValue } }
-    }
-
-    /// The host's cursor blink phase, flipped on its blink timer; a blinking
-    /// cursor style is drawn only while it is on.
-    public var cursorBlinkOn: Bool {
-        get { core.perform { _ in _cursorBlinkOn } }
-        set {
-            core.perform { _ in _cursorBlinkOn = newValue }
-            display.request()
-        }
     }
 
     /// Whether the pane has focus, as the host last reported through focus(_:).
