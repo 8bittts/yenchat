@@ -163,6 +163,26 @@ struct PaneImageTests {
         #expect(try pane.capture().imagePixels.values.first?.rgba == pixels.flatMap { $0 })
     }
 
+    @Test func pngWithoutAlphaIsOpaque() throws {
+        let gray = try #require(CGColorSpace(name: CGColorSpace.genericGrayGamma2_2))
+        let color = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        for (space, depth, bytes) in [(gray, 8, [0, 255] as [UInt8]), (color, 24, [0, 0, 0, 255, 255, 255]),
+                                      (color, 48, [0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255])] {
+            let provider = try #require(CGDataProvider(data: Data(bytes) as CFData))
+            let image = try #require(CGImage(width: 2, height: 1, bitsPerComponent: depth == 48 ? 16 : 8, bitsPerPixel: depth,
+                                             bytesPerRow: bytes.count, space: space, bitmapInfo: [], provider: provider,
+                                             decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+            let png = NSMutableData()
+            let file = try #require(CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(file, image, nil)
+            try #require(CGImageDestinationFinalize(file))
+            let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6)
+            defer { pane.close() }
+            pane.writeOutput("\u{1b}_Ga=T,q=2,f=100,z=1;\((png as Data).base64EncodedString())\u{1b}\\")
+            #expect(try pane.capture().imagePixels.values.first?.rgba == [0, 0, 0, 255, 255, 255, 255, 255], "\(depth) bits")
+        }
+    }
+
     @Test func bothDrawersMultiplyAlphaOnce() throws {
         let f = try #require(try InkFixture.cases().first)
         for (alpha, wanted) in [(UInt8(255), RGB(200, 100, 50)), (128, RGB(100, 50, 25)), (0, RGB(0, 0, 0))] {
