@@ -74,8 +74,7 @@ struct InitialGridTests {
         let base = PaneConfiguration(launch: launch, cols: 40, rows: 8, identity: Fixture.identity)
         let legacy = base.font.cellSize()
         try check(base, width: legacy.width, height: legacy.height)
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         for (scale, width, height) in [(1, 10, 21), (2, 19, 42)] {
             let face = try PhysicalFont(data: data, points: 16, scale: scale)
             try #require(face.width == width && face.height == height)

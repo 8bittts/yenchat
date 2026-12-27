@@ -5,9 +5,7 @@ import Testing
 
 struct ContextualGlyphTests {
     @Test func arrowsKeepTheirColumnsAcrossFallbackCells() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let file = URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf")
-        let provider = try #require(CGDataProvider(url: file as CFURL))
+        let provider = try #require(CGDataProvider(data: Fixture.font() as CFData))
         let face = try #require(CGFont(provider))
         let font = CTFontCreateWithGraphicsFont(face, 13, nil, nil)
         let settings: [[String: Any]] = [[kCTFontOpenTypeFeatureTag as String: "calt",

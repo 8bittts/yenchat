@@ -4,13 +4,8 @@ import Testing
 @testable import YenVT
 
 struct PaddedMetricTests {
-    private func data() throws -> Data {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        return try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
-    }
-
     @Test func physicalMetricsAllowUnderlineInGhosttyBottomPadding() throws {
-        let data = try data()
+        let data = try Fixture.font()
         for (pt, scale, w, h, strike) in [(4.0, 1, 2, 5, 3), (5.0, 1, 3, 7, 4),
                                           (1.75, 2, 2, 5, 3), (2.5, 2, 3, 7, 4)] {
             let label = "\(pt)pt@\(scale)x"
@@ -28,14 +23,14 @@ struct PaddedMetricTests {
     private typealias Screen = PhysicalDoubleUnderlineTests.Screen
 
     private func grids() throws -> [PhysicalFont] {
-        let data = try data()
+        let data = try Fixture.font()
         return try [(4.0, 1), (5.0, 1), (1.75, 2), (2.5, 2)].map { pt, scale in
             try PhysicalFont(data: data, points: pt, scale: scale)
         }
     }
 
     @Test func physicalDotSpacingTracksStrokeThicknessAtOneCellWidth() throws {
-        let bytes = try data()
+        let bytes = try Fixture.font()
         // Pinned Ghostty sprites for JetBrains Mono at 20 and 20.5 points.
         let fixtures: [(CGFloat, Int, Range<Int>, [UInt8], [UInt8])] = [
             (20, 26, 23..<24, [0,31,0,0,31,0,0,31,0,0,31,0], [31,255,31,31,255,31,31,255,31,31,255,31]),
