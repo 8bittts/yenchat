@@ -45,6 +45,8 @@ struct FrameWorkTests {
         try view.showSurface(device: device, scale: 1, link: { screen.displayLink(target: $0, selector: $1) }) { _ in
             { { _, _ in drawn.withLock { $0 += 1 } } }
         }
+        // A blinking cursor would add a frame of its own.
+        pane.writeOutput("\u{1b}[2 q")
         func feed() {
             for _ in 0..<1000 where drawn.withLock({ $0 }) < 10 {
                 pane.writeOutput("x")

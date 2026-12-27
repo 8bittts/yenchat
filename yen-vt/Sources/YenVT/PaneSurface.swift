@@ -22,6 +22,12 @@ final class PaneSurface {
         let draw: RenderWorker.Draw
     }
 
+    private struct Finished: Sendable {
+        let frame: FrameModel
+        let projection: PhysicalViewGeometry?
+        let success: Bool
+    }
+
     private(set) var geometry: Geometry
     private(set) var projection: PhysicalViewGeometry?
     let device: any MTLDevice
@@ -29,6 +35,7 @@ final class PaneSurface {
     private let layer: CAMetalLayer
     private let output: MetalPaneOutput
     private let installed = Mutex<Installed?>(nil)
+    private let finished = Mutex<Finished?>(nil)
     private var worker: RenderWorker?
     private var clock: DisplayClock?
     private(set) var reports = 0
@@ -74,14 +81,24 @@ final class PaneSurface {
             if let projection = current.projection { frame.margins = projection.margins }
             try current.draw(frame) { [weak self, weak view, frame] error in
                 let success = error == nil
-                DispatchQueue.main.async { [weak self, weak view] in
-                    guard let self, worker != nil else { return }
-                    reports += 1
-                    view?.completed(frame, projection: current.projection, success: success)
-                }
+                self?.report(Finished(frame: frame, projection: current.projection, success: success), to: view)
                 complete(error)
             }
         })
+    }
+
+    /// The main thread can be busy for long, and a frame is a copy of the screen, so only the newest one waits.
+    nonisolated private func report(_ next: Finished, to view: PaneView?) {
+        let waiting = finished.withLock { last in
+            defer { last = next }
+            return last != nil
+        }
+        guard !waiting else { return }
+        DispatchQueue.main.async { [weak self, weak view] in
+            guard let self, let last = finished.withLock({ $0.take() }), worker != nil else { return }
+            reports += 1
+            view?.completed(last.frame, projection: last.projection, success: last.success)
+        }
     }
 
     /// Fit the layer to another grid. Its contents stay until the next frame replaces them.
