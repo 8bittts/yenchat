@@ -267,17 +267,36 @@ struct DirectSurfaceTests {
         "/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'"
     }
 
-    /// A pane reads the configuration files when it opens, and again on each reload of the app.
-    @Test func aReloadChangesALivePane() async throws {
-        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+    private func load(_ text: String) throws {
         let environment = ProcessInfo.processInfo.environment
         let path = try #require(environment["YEN_CONFIG_PATH"])
         // Only the test tool's own file may be written.
         try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
-        func load(_ text: String) throws {
-            try Data(text.utf8).write(to: URL(fileURLWithPath: path))
-            app.reloadConfig()
-        }
+        try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+        try #require((NSApp.delegate as? AppDelegate)?.yen).reloadConfig()
+    }
+
+    /// src/Surface.zig recomputeInitialSize: at the start, and again when the cell size changes.
+    @Test func theWindowSizeComesFromTheConfiguration() throws {
+        defer { try? load("") }
+        let grid = "window-width = 61\nwindow-height = 17\n"
+        try load(grid + "font-size = 13\n")
+        let pane = try Pane("/bin/sleep 60")
+        let first = try #require(pane.view.initialSize)
+        pane.view.sizeDidChange(first)
+        #expect(pane.view.surfaceSize?.columns == 61 && pane.view.surfaceSize?.rows == 17)
+        try load(grid + "font-size = 26\n")
+        let second = try #require(pane.view.initialSize)
+        #expect(second.width > first.width && second.height > first.height)
+        // The engine sends no size without both settings, so the last one stays.
+        try load("window-width = 61\nfont-size = 13\n")
+        #expect(pane.view.initialSize == second)
+        #expect(try Pane("/bin/sleep 60").view.initialSize == nil)
+    }
+
+    /// A pane reads the configuration files when it opens, and again on each reload of the app.
+    @Test func aReloadChangesALivePane() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         defer { try? load("") }
 
         try load("background = #112233\nfont-size = 15\nright-click-action = ignore\n")
