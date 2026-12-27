@@ -413,3 +413,181 @@ extension ConfigurationRootsTests {
         }
     }
 }
+
+extension ConfigurationRootsTests {
+    private func themePaths(_ home: String) -> ConfigurationTheme.Paths {
+        .init(user: home + "/.config/yen/themes", bundled: home + "/resources/themes", home: home)
+    }
+
+    @Test func vtThemeSelectsAfterIncludesAndReplaysRootOverridesOnce() throws {
+        try withHome { home in
+            let config = home + "/.config/yen/config"
+            let child = home + "/.config/yen/sub/child"
+            let theme = home + "/.config/yen/themes/Sea"
+            try write("background=#abcdef\ntheme=First\nworking-directory=\(home)\nconfig-file=sub/child", to: config)
+            try write("theme=Second", to: home + "/Library/Application Support/\(release)/config.yen")
+            try write("# final\ntheme=Sea\npalette=1=#abcd00", to: child)
+            try write("theme=Wrong", to: home + "/sub/child")
+            try write("theme=Other\nconfig-file=trap\nbackground=#123456\npalette=1=#000000", to: theme)
+            try write("background=#ff0000", to: home + "/.config/yen/themes/trap")
+            try write("background=#111111", to: home + "/resources/themes/Sea")
+            let load = roots(home).read()
+            var attempts: [[UInt8]] = []
+            let result = load.resolvingTheme(.light, paths: themePaths(home)) {
+                attempts.append($0)
+                return ConfigurationInput.open($0)
+            }
+            #expect(load.diagnostics.isEmpty && result.diagnostics.isEmpty)
+            #expect(attempts == [Array(theme.utf8)])
+            #expect(result.reference?.origin == .init(source: child, line: 2))
+            #expect(result.entries.prefix(4).map(\.value) == ["Other", "trap", "#123456", "1=#000000"])
+            #expect(result.entries.first?.origin == .init(source: theme, line: 1))
+            #expect(Array(result.entries.dropFirst(4)) == load.file.entries)
+            #expect(result.entries.filter { $0.key == "background" }.map(\.value) == ["#123456", "#abcdef"])
+        }
+    }
+
+    @Test func vtThemeSwitchesAppearanceAndRereadsIncludesOnFullReload() throws {
+        try withHome { home in
+            let selection = roots(home, ["YEN_CONFIG_PATH": home + "/root"])
+            let paths = themePaths(home)
+            try write("config-file=child", to: home + "/root")
+            try write(#"theme=dark:Night: Two, light:Old, light:"Day, One","#, to: home + "/child")
+            try write("foreground=#ffffff", to: paths.user + "/Day, One")
+            try write("foreground=#111111", to: paths.user + "/Night: Two")
+            let saved = selection.read()
+            let first = saved.resolvingTheme(.light, paths: paths)
+            try write("theme=~/Day, One", to: home + "/child")
+            try write("foreground=#bbbbbb", to: paths.user + "/Day, One")
+            #expect(saved.resolvingTheme(.dark, paths: paths).entries.first?.value == "#111111")
+            #expect(saved.resolvingTheme(.light, paths: paths).entries.first?.value == "#bbbbbb")
+            #expect(first.entries.first?.value == "#ffffff")
+            #expect(first.reference?.light == Array("Day, One".utf8))
+            #expect(first.reference?.dark == Array("Night: Two".utf8))
+            #expect(selection.read().resolvingTheme(.light, paths: paths).diagnostics.map(\.issue) == [.invalidValue])
+            try write("theme=Night", to: home + "/child")
+            try write("foreground=#222222", to: home + "/resources/themes/Night")
+            #expect(selection.read().resolvingTheme(.dark, paths: paths).entries.first?.value == "#222222")
+            try write("theme=", to: home + "/root")
+            #expect(selection.read().resolvingTheme(.light, paths: paths).reference == nil)
+        }
+    }
+
+    @Test func vtThemeRejectsInvalidPairsWithoutErasingSelectionAndResetsExplicitly() throws {
+        try withHome { home in
+            let config = home + "/.config/yen/config"
+            let paths = themePaths(home)
+            try write("", to: paths.user + "/Sea")
+            let bad = ["light:X", "light:X,dark:Y,day:Z", "light=X,dark=Y", "A: B",
+                       #"light:"\q",dark:Y"#, #"light:"\u{110000}",dark:Y"#, #"light:"X,dark:Y"#]
+            let lines = ["theme=Sea", "theme"] + bad.map { "theme=" + $0 }
+            try write(lines.joined(separator: "\n"), to: config)
+            let result = roots(home).read().resolvingTheme(.dark, paths: paths)
+            #expect(result.path == Array((paths.user + "/Sea").utf8))
+            #expect(result.diagnostics.map(\.origin.line) == Array(2...lines.count))
+            #expect(result.diagnostics.allSatisfy { $0.origin.source == config })
+            #expect(result.diagnostics.map(\.issue) == [.valueRequired] + Array(repeating: .invalidValue, count: bad.count))
+            for reset in ["", "\"\""] {
+                try write("theme=Sea\ntheme=" + reset, to: config)
+                let clear = roots(home).read().resolvingTheme(.light, paths: paths) { _ in
+                    Issue.record("A reset attempted to open a theme")
+                    return .failure(.other)
+                }
+                #expect(clear.reference == nil && clear.diagnostics.isEmpty)
+            }
+        }
+    }
+
+    @Test func vtThemeOnlyFallsBackOnMissingAndReportsEveryMissingPath() throws {
+        try withHome { home in
+            let paths = themePaths(home)
+            let user = paths.user + "/Sea"
+            let bundled = home + "/resources/themes/Sea"
+            try write("theme=Sea", to: home + "/.config/yen/config")
+            try write("foreground=#123456", to: bundled + ".yen")
+            let load = roots(home).read()
+            let missing = load.resolvingTheme(.dark, paths: paths)
+            #expect(missing.diagnostics.map(\.issue) == [.open(Array(user.utf8), .missing),
+                                                          .open(Array(bundled.utf8), .missing)])
+            try write("foreground=#aabbcc", to: bundled)
+            let fallback = load.resolvingTheme(.dark, paths: paths)
+            #expect(fallback.path == Array(bundled.utf8) && fallback.diagnostics.isEmpty)
+            try write("", to: user + "/child")
+            #expect(load.resolvingTheme(.dark, paths: paths).diagnostics.map(\.issue) == [.open(Array(user.utf8), .notFile)])
+            var attempts: [[UInt8]] = []
+            let denied = load.resolvingTheme(.dark, paths: paths) {
+                attempts.append($0)
+                return .failure(.denied)
+            }
+            #expect(attempts == [Array(user.utf8)])
+            #expect(denied.diagnostics.map(\.issue) == [.open(Array(user.utf8), .denied)])
+        }
+    }
+
+    @Test func vtThemeAbsoluteAndHomePathsKeepLinkSpellingAndRejectRelativeOrNulPaths() throws {
+        try withHome { home in
+            let paths = themePaths(home)
+            let root = home + "/.config/yen/config"
+            let link = home + "/café #%.yen"
+            try write("\nforeground=#ffcc33", to: home + "/target")
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "target")
+            for value in [link, "~/café #%.yen"] {
+                try write("theme=" + value, to: root)
+                let result = roots(home).read().resolvingTheme(.light, paths: paths)
+                #expect(result.path == Array(link.utf8))
+                #expect(result.entries.first?.origin.source.utf8.elementsEqual(link.utf8) == true)
+                #expect(result.entries.first?.origin.line == 2)
+            }
+            for value in ["./Sea", "a/b", "Sea/", link + "\0extra", "Sea\0suffix", "~/" + String(repeating: "x", count: 1024)] {
+                try write("theme=" + value, to: root)
+                let result = roots(home).read().resolvingTheme(.light, paths: paths) { _ in
+                    Issue.record("Invalid theme path reached open")
+                    return .failure(.other)
+                }
+                #expect(result.diagnostics.map(\.issue) == [.invalidPath])
+            }
+            try write("theme=Sea", to: root)
+            let invalid = ConfigurationTheme.Paths(user: "themes", bundled: nil, home: nil)
+            #expect(roots(home).read().resolvingTheme(.light, paths: invalid).diagnostics.map(\.issue) == [.invalidPath])
+        }
+    }
+
+    @Test func vtThemeRetainsOpaqueAndEscapedReferenceBytes() throws {
+        try withHome { home in
+            let root = home + "/.config/yen/config"
+            let paths = themePaths(home)
+            let prefix = Array((paths.user + "/").utf8)
+            try write(#"theme=light:"\x53\u{65}a",dark:"\xFF""#, to: root)
+            let load = roots(home).read()
+            #expect(load.resolvingTheme(.light, paths: paths).reference?.light == Array("Sea".utf8))
+            try Data(Array("theme=".utf8) + [255]).write(to: URL(filePath: root), options: .atomic)
+            for input in [load, roots(home).read()] {
+                let result = input.resolvingTheme(.dark, paths: paths) { _ in .success { nil } }
+                #expect(result.path == prefix + [255])
+            }
+        }
+    }
+
+    @Test func vtThemePreservesStreamBoundaryAndThemeDiagnosticOrigin() throws {
+        try withHome { home in
+            let paths = themePaths(home)
+            let source = paths.user + "/Sea"
+            try write("\u{feff}theme=Sea", to: home + "/.config/yen/config")
+            let load = roots(home).read()
+            var first = true
+            let broken = load.resolvingTheme(.light, paths: paths) { _ in
+                .success {
+                    guard first else { throw ConfigurationTraversal.Failure.other }
+                    first = false
+                    return Array("\u{feff}foreground=#ffffff\nunfinished".utf8)
+                }
+            }
+            #expect(broken.entries.first?.key == "\u{feff}foreground")
+            #expect(broken.diagnostics == [.init(origin: .init(source: source, line: 2), issue: .readFailure)])
+            try write("# header\n" + String(repeating: "x", count: 4095) + "\nbackground=#000000", to: source)
+            let long = load.resolvingTheme(.light, paths: paths)
+            #expect(long.entries == load.file.entries)
+            #expect(long.diagnostics == [.init(origin: .init(source: source, line: 2), issue: .lineTooLong)])
+        }
+    }
+}
