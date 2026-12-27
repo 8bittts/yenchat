@@ -97,6 +97,20 @@ describe("Swift suite allowlist drift", () => {
 		).toEqual({ unrun: [], unknown: [] });
 	});
 
+	test("a suite whose tests all have a leading attribute counts too", () => {
+		const root = mkdtempSync(join(tmpdir(), "yen-139-led-"));
+		try {
+			writeFileSync(
+				join(root, "Led.swift"),
+				"struct LedTests {\n    @MainActor @Test func a() {}\n}\n",
+			);
+			writeFileSync(join(root, "None.swift"), "struct NoneTests {}\n");
+			expect([...suitesIn(root)]).toEqual(["LedTests"]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("the direct pane runner runs every suite that only its flag compiles", () => {
 		const direct = Object.keys(TEST_FOLDERS).flatMap((folder) =>
 			(
