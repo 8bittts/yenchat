@@ -186,10 +186,28 @@ test("the upstream app files that YEN keeps still call its sessions", () => {
 	const steps = [
 		"surface_cfg.setRouteEnvironmentID(self.id)",
 		"PersistentSessions.prepare(&surface_cfg, paneID: self.id)",
-		"surface_cfg.withCValue",
+		"YEN.PaneFactory(app: app).open(surface_cfg, in: self)",
 	].map((step) => pane.indexOf(step));
-	expect(steps[0]).toBeGreaterThan(0);
+	expect(Math.min(...steps)).toBeGreaterThan(0);
 	expect(steps).toEqual(steps.toSorted((a, b) => a - b));
+	// Only the factory opens an engine pane, and it passes on what it got.
+	const sources = [
+		"yen-app/inherited/macos/Sources",
+		"yen-terminal/overlays/macos/Sources",
+	].flatMap((root) =>
+		readdirSync(join(repoRoot, root), { recursive: true, encoding: "utf8" })
+			.filter((path) => path.endsWith(".swift"))
+			.map((path) => join(root, path)),
+	);
+	const opens = sources.flatMap((path) =>
+		readFileSync(join(repoRoot, path), "utf8")
+			.split("\n")
+			.filter((line) => line.includes("yen_surface_new("))
+			.map((line) => `${path}: ${line.trim()}`),
+	);
+	expect(opens).toEqual([
+		"yen-terminal/overlays/macos/Sources/YEN/EngineBoundary.swift: return config.withCValue(view: view) { yen_surface_new(app, &$0) }.map(EngineSurface.init(cSurface:))",
+	]);
 	const controller = host("Features/Terminal/BaseTerminalController.swift");
 	for (const call of [
 		"PersistentSessions.paneLeftTree(surfaceView.id, clientEnded: surfaceView.processExited, undoExpiration: undoExpiration)",

@@ -42,6 +42,19 @@ final class HostFixture {
         box.closed = { [weak self] in self?.closed.append($0) }
     }
 
+    /// A pane whose program prints nothing more, with `output` on an empty screen. login prints before the script runs.
+    static func quiet(_ output: String, settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
+        let host = try HostFixture("printf READY; sleep 60", settings: settings)
+        let pane = try #require(host.pane.start())
+        let end = ContinuousClock.now + .seconds(20)
+        while !host.pane.text(visibleOnly: false).contains("READY") {
+            try #require(ContinuousClock.now < end, "The program did not start")
+            usleep(2000)
+        }
+        pane.writeOutput("\u{1b}[H\u{1b}[2J\u{1b}[3J" + output)
+        return (host, pane)
+    }
+
     func until(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {
         let end = ContinuousClock.now + timeout
         while !condition() {
@@ -87,6 +100,17 @@ struct HostPaneTests {
         defer { host.pane.close() }
         host.pane.setFocused(focused)
         #expect(host.pane.start()?.isFocused == focused)
+    }
+
+    @Test func aProgramHearsBothFocusChanges() async throws {
+        let host = try HostFixture(#"stty raw -echo; printf '\033[?1004hREADY'; dd bs=1 count=6 2>/dev/null | od -An -tx1"#)
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        host.pane.setFocused(false)
+        #expect(host.pane.pane?.isFocused == false)
+        host.pane.setFocused(true)
+        #expect(await host.until { host.pane.text(visibleOnly: false).filter { !$0.isWhitespace }.contains("1b5b4f1b5b49") })
     }
 
     @Test func terminalEventsArriveInOrder() async throws {

@@ -60,4 +60,12 @@ struct HostWordTests {
         #expect(host.pane.word(at: CGPoint(x: 5000, y: 5000))?.text == "last")
         #expect(host.pane.word(at: CGPoint(x: CGFloat.nan, y: 0)) == nil)
     }
+
+    @Test func theConfiguredWordCharactersEndAWord() async throws {
+        let host = try await HostFixture.showing("six-ten")
+        defer { host.pane.close() }
+        #expect(host.pane.word(at: center(5, 0))?.text == "six-ten")
+        host.pane.pane?.inputSettings.wordBoundaries = [0x20, 0x2D]
+        #expect(host.pane.word(at: center(5, 0))?.text == "ten")
+    }
 }

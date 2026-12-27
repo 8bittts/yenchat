@@ -38,9 +38,9 @@ import {
 	OUT,
 	put,
 	removeReleases,
-	shell,
 	tool,
 } from "./fixtures/finalizer-release";
+import { outerEnvironment } from "./fixtures/outer-environment";
 
 setDefaultTimeout(120_000);
 afterAll(removeReleases);
@@ -225,7 +225,7 @@ describe("finalize-build.sh --publish", () => {
 		for (const [name, value] of Object.entries(WEAK)) {
 			const r = spawnSync("/bin/bash", ["-c", ask], {
 				encoding: "utf8",
-				env: { ...shell(), [name]: value },
+				env: { ...outerEnvironment(), [name]: value },
 			});
 			expect(r.stdout).toContain(`${name}=${value} can weaken a gate`);
 			expect(r.status, name).toBe(1);

@@ -11,10 +11,7 @@ private let esc = "\u{1b}"
 @MainActor
 struct HostActionTests {
     private func quiet(_ output: String = "", _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: settings)
-        let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
-        return (host, pane)
+        try HostFixture.quiet(output, settings: settings)
     }
 
     private func rows(_ count: Int) -> String { (0..<count).map { "row \($0)" }.joined(separator: "\r\n") }
@@ -299,6 +296,14 @@ struct HostActionTests {
         #expect(host.recorder.events.filter { $0 == .readOnly(true) || $0 == .readOnly(false) }
             == [.readOnly(true), .readOnly(false)])
         #expect(try await host.received() == "")
+    }
+
+    @Test func aReadOnlyPaneAlwaysAsksBeforeItCloses() throws {
+        let (host, pane) = try quiet("\(esc)]133;A\u{7}> \(esc)]133;B\u{7}")
+        defer { host.pane.close() }
+        #expect(!host.pane.needsConfirmQuit)
+        pane.readOnly = true
+        #expect(host.pane.needsConfirmQuit)
     }
 
     @Test func aReadOnlyPaneStillAnswersItsProgram() async throws {

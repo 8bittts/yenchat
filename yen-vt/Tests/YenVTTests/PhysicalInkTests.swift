@@ -11,8 +11,7 @@ struct InkFixture {
     let font: PhysicalFont
 
     static func cases() throws -> [Self] {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         // JetBrains Mono 2.304, independent Metrics.zig fixtures in physical pixels.
         return try [(13,1,8,17,4,15,9,0.1), (13,2,16,34,8,30,18,0.2),
                     (16,1,10,21,5,18,11,0.2), (16,2,19,42,10,37,22,-0.1)].map { p,s,w,h,b,u,t,x in
