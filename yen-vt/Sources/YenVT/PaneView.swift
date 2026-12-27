@@ -8,6 +8,11 @@ public final class PaneView: NSView {
     public var onError: ((Error) -> Void)?
     /// Physical pixels of a new cell size.
     var onCell: ((UInt32, UInt32) -> Void)?
+    /// False after a failed GPU frame, true after the next good one.
+    var onHealth: ((Bool) -> Void)?
+    private var healthy = true {
+        didSet { if healthy != oldValue { onHealth?(healthy) } }
+    }
     private var pressedButtons = 0
     private var hostActive: Bool?
     private var firstResponder = false
@@ -374,9 +379,15 @@ public final class PaneView: NSView {
         projection = next
     }
 
+    func failed(_ error: Error) {
+        if error is DrawFailure { healthy = false }
+        onError?(error)
+    }
+
     func completed(_ frame: FrameModel, projection drawn: PhysicalViewGeometry?, success: Bool) {
         if deferredScale != nil && !frame.held { reconcileSurface() }
         guard success else { return }
+        healthy = true
         let geometry = pane.geometry
         guard PaneSurface.accepts(frame, for: geometry), projection?.layerFrame == drawn?.layerFrame,
               projection?.scale == drawn?.scale else { return }

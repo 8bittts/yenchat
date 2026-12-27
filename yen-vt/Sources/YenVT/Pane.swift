@@ -44,6 +44,8 @@ public struct PaneConfiguration: Sendable {
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
     public var label: String
+    /// A pane that sends clipboard requests to its host reports write access with feature 52.
+    var clipboardWritable = true
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
                 scrollback: ScrollbackLimits = .reference, identity: Identity, optionAsAlt: OptionAsAlt = .none,
@@ -124,7 +126,7 @@ public final class Pane: @unchecked Sendable {
                       testSwitches: PaneTestSwitches())
     }
 
-    init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(), sink: EventSink,
+    init(configuration c: PaneConfiguration, clipboard: PaneClipboard? = DenyingClipboard(), sink: EventSink,
          drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches) throws {
         guard !c.identity.terminfoName.isEmpty, !c.identity.terminfoName.utf8.contains(0) else {
             throw VTError.host("The terminal name cannot be empty or contain a null byte")
@@ -157,9 +159,11 @@ public final class Pane: @unchecked Sendable {
         let writer = PTYWriterBox()
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
+        effects.clipboardWritable = c.clipboardWritable
         effects.renderer = renderer
         effects.prompts = core.prompts
         core.selectionChanged = { sink.send(.selectionChanged) }
+        core.written = { [effects] in effects.settle() }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
@@ -457,6 +461,11 @@ public final class Pane: @unchecked Sendable {
             core.perform { _ in effects.colorScheme = newValue }
             display.request()
         }
+    }
+
+    var clipboardWritable: Bool {
+        get { core.perform { _ in effects.clipboardWritable } }
+        set { core.perform { _ in effects.clipboardWritable = newValue } }
     }
 
     public func effectCounts() -> [String: Int] {
