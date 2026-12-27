@@ -184,9 +184,9 @@
 		"additions": [
 			{
 				"name": "translate-c helpers",
-				"version": "2.0.2",
+				"version": "2.0.0",
 				"license": "MIT",
-				"url": "https://codeberg.org/ziglang/translate-c/raw/commit/cfac21f3199b2b02ce3fd7db652aa456421fe4ab/LICENSE"
+				"url": "https://codeberg.org/ziglang/translate-c/raw/commit/02ff0c523fb92a38939b04d0145c4a9602a74d56/LICENSE"
 			}
 		]
 	}

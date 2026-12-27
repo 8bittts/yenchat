@@ -81,6 +81,34 @@ describe("artifact fingerprint scanner", () => {
 		);
 	});
 
+	test("zmx may carry the released engine's exact version reply, and no other use of the name", () => {
+		const scanWith = (text: string, tool: string) => {
+			const name = `${tool}-${text.replaceAll(/\W/g, "-")}`;
+			const app = makeApp(name, {});
+			const donor = makeApp(`${name}-donor`, {}, text);
+			copyFileSync(
+				join(donor, "Contents/MacOS/yen"),
+				join(app, "Contents/Resources/bin", tool),
+			);
+			return scan(["--app", app]);
+		};
+		const reply = scanWith("libghostty", "zmx");
+		expect(reply.findings).toEqual([]);
+		expect(reply.status).toBe(0);
+		for (const [text, tool] of [
+			["libghostty-vt", "zmx"],
+			["my libghostty", "zmx"],
+			["ghostty 1.3.2", "zmx"],
+			["libghostty", "zmx-old"],
+		] as const) {
+			const other = scanWith(text, tool);
+			expect(other.findings, `${text} in ${tool}`).toEqual([
+				`binary:ghostty Contents/Resources/bin/${tool}`,
+			]);
+			expect(other.status).toBe(2);
+		}
+	});
+
 	test("the theme allowance cannot cover bindings without API symbols", () => {
 		const unknown = makeApp("missing-api", {}, "ghostty_terminal_new");
 		const result = scan(["--app", unknown]);

@@ -10,8 +10,9 @@
 //   defined in the file.
 // - `release-dynamic`: the released library linked as a dylib, or one of its
 //   declared functions imported.
-// - `zig-module`: the VT engine compiled in from its Zig module, seen only
-//   through its marker strings (zmx, which is stripped).
+// - `zig-module`: the VT engine compiled in from the Zig module of the
+//   released source, seen only through its strings (zmx, which is stripped).
+// - `prepared-module`: the same module of the generated engine.
 //
 // A file holds a static engine copy when every marker string is in its bytes.
 
@@ -23,11 +24,20 @@ export const ENGINE_MARKERS = [
 	"conemu_guimacro",
 ] as const;
 
+/**
+ * The name an engine gives in its default reply to a version query
+ * (`src/terminal/stream_terminal.zig`): the released source keeps upstream's,
+ * and `prepare-engine.sh` puts YEN's there.
+ */
+const RELEASE_NAME = "libghostty";
+const PREPARED_NAME = "libyen";
+
 export type Family =
 	| "internal-framework"
 	| "release-static"
 	| "release-dynamic"
-	| "zig-module";
+	| "zig-module"
+	| "prepared-module";
 
 export type Role = "app-main" | "separate-process" | "other";
 
@@ -126,7 +136,10 @@ export function classify(f: FileFacts, s: Surfaces): Classified {
 	const ownsStatic =
 		families.includes("internal-framework") ||
 		families.includes("release-static");
-	if (staticCopy && !ownsStatic) families.push("zig-module");
+	const released =
+		f.markers.includes(RELEASE_NAME) && !f.markers.includes(PREPARED_NAME);
+	if (staticCopy && !ownsStatic)
+		families.push(released ? "zig-module" : "prepared-module");
 	const privateImports = [...f.symbols.undefined]
 		.filter((n) => ENGINE_PREFIXES.some((p) => p.test(n)) && !s.released.has(n))
 		.sort();
@@ -160,8 +173,10 @@ function fileProblems(c: Classified, role: Role): string[] {
 		out.push(`two engines in one executable: ${c.families.join(", ")}`);
 	if (c.private_imports.length > 0)
 		out.push(`private import: ${c.private_imports.join(", ")}`);
-	if (role === "app-main" && c.families.includes("zig-module"))
-		out.push("missing engine API symbols");
+	const module = c.families.some((family) => family.endsWith("-module"));
+	if (role === "app-main" && module) out.push("missing engine API symbols");
+	if (role === "separate-process" && c.families.includes("prepared-module"))
+		out.push("not the released engine");
 	if (role !== "other" && count === 0) out.push("missing engine");
 	if (role === "other" && count > 0)
 		out.push(
@@ -205,8 +220,11 @@ export function roleOf(path: string, mainExecutable: string): Role {
 	return "other";
 }
 
-/** The marker strings present in a file's bytes. */
+/** The marker strings present in a file's bytes, and each engine name that is a whole string there. */
 export function markersIn(bytes: Uint8Array): string[] {
 	const text = Buffer.from(bytes).toString("latin1");
-	return ENGINE_MARKERS.filter((m) => text.includes(m));
+	const names = [RELEASE_NAME, PREPARED_NAME].filter((name) =>
+		new RegExp(`(?<![ -~])${name}(?![ -~])`).test(text),
+	);
+	return [...ENGINE_MARKERS.filter((m) => text.includes(m)), ...names];
 }

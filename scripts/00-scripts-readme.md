@@ -51,7 +51,7 @@ Run repo scripts by absolute path; never rely on `cd`.
 Baselines are git-tracked; vendor artifacts are gitignored.
 Every vendored binary is arm64-only, because YEN requires macOS 27 and that runs only on Apple silicon.
 Pre-built vendors are thin wrappers over `vendor_binary()` in `scripts/lib/vendor-binary.sh`, which downloads the arm64 asset; a universal asset keeps only its arm64 slice.
-`zmx` builds from source through `vendor_source_build()` with Zig against the vendored engine (`_docs/04-security.md`).
+`zmx` builds from source through `vendor_source_build()` with Zig against the signed `libghostty-vt` release, which `lib/vt-release.py` verifies and unpacks (`_docs/04-security.md`).
 
 ### Verification Pipeline (vendor-binary.sh)
 
@@ -224,6 +224,7 @@ The tracked host, the candidate build, the guest runs, and the generators and va
 | `rebuild/133-vt-pane.ts <release-dir> <ignored-audit-dir> <mode>`       | Links both engines in a probe and tests the isolated [VT pane](../_docs/16-rebuild.md#check-the-vt-pane).                                                               |
 | `rebuild/134-key-screen-control.ts < session.json`                      | Checks whether a one-frame delay separates the two ranges in a [key-to-screen session](../_docs/09-quality.md#key-to-screen).                                           |
 | `rebuild/135-vt-app-tests.ts <release-dir> <audit-dir> [filter]`        | Runs `DirectSurfaceTests` against the app sources and both engines in one test tool, without launching the app.                                                         |
+| `rebuild/137-gate-batch.ts <release-dir> <ignored-audit-dir> [receipt]` | Runs every gate of a landing in one checkout and judges its logs. See [the batch](../_docs/16-rebuild.md#run-the-gates-of-a-landing).                                   |
 | `rebuild/13-guest-automation.ts --run <run> --ssh <t> --work <dir>`     | Runs shells, the pane report, resize, loopback attach and cycles, or AppleScript, undo-close and saved windows, of the candidate in a guest clone (`tests/252`)         |
 | `rebuild/13-guest-automation.ts [--check]`                              | Writes the `GAU` rows; `--check` fails on a missing record, an unnamed failure, an unused cause or a passed control; counts kept terminals                              |
 | `rebuild/08-candidate-gates.ts --run --work <dir> --tar <tar>`          | Runs the release gates on the candidate and on one change at a time in 4 lanes, executing no bundle file; writes `rebuild/build/gates/` and `CGT` rows (`tests/658`)    |
