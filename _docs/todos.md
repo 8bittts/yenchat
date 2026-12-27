@@ -102,6 +102,76 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - When upstream releases a renderer library, stop and compare it before writing more renderer code.
 - A security fix that cannot wait ships as `1.313.x` from `main`.
 
+#### Audit findings
+
+The backend written up to `f0c3e6a2` was read line by line, one area per reviewer, and most findings have a failing test.
+This work makes YEN worse if a fix repairs code that the plan deletes, or if a finding is closed without its test.
+Fix one area in one branch, let a reviewer who did not write it read the change, and remove a line here when its fix is on `rebuild`.
+
+**Input: keys, mouse, selection, search**
+
+- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-12, KE-15, KE-21: the pane's own key and mouse code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys, Shift clicks and split characters.
+  Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
+- [ ] KE-4, KE-5, KE-19: typing, a paste and a composition must clear the selection or return to the bottom, as their settings say.
+- [ ] KE-6: Option text must stay plain text in the Kitty keyboard protocol, with one rule for consumed modifiers.
+- [ ] KE-7: focus loss must release the held key and its modifiers.
+- [ ] KE-10, KE-11, KE-13, KE-14: report a drag once for each cell, clear the selection on a reported click, report a click in the padding, and support mouse mode 9.
+  The library cannot tell which tracking mode was set last; record that gap.
+- [ ] KE-16, KE-17, KE-18: scroll during a drag past the edge, select a rectangle with Option, and select command output with Command and three clicks.
+- [ ] KE-20, KE-22: show a search match across a soft wrap, search away from the caller's thread, and accept an empty paste.
+- [ ] Run all pane actions from a key or a menu: the parser accepts all 88 public actions and nothing performs them yet.
+
+**Host app**
+
+- [ ] HO-1 to HO-5: put the direct pane behind the app's own view and `YEN.Surface`, and delete the developer route.
+  This closes split moves, focus from the palette and from notifications, and dead menu commands.
+- [ ] HO-6, HO-7: accept new direct panes after a failed update install, and keep each state once.
+
+**Renderer**
+
+- [ ] RE-1, RE-9 (high): keep the last frame on screen during a resize and on return from a hidden tab, and keep the presenter and its glyphs.
+- [ ] RE-2 (high): a visible Kitty image must not freeze the pane.
+- [ ] RE-3, RE-8: the main thread must not wait for the parser after a frame, and drawing must not need the main thread.
+- [ ] RE-4, RE-10, RE-11: draw a faint full block solid on a set background, redraw when a hold expires, and place the layer on whole pixels.
+- [ ] RE-7: cache shaped runs and reuse the frame buffer before the speed comparison.
+- [ ] RE-12: move the point drawing that only tests use out of the shipping module.
+- [ ] Draw what the engine draws and this renderer lacks: composed text, cursor blink and colors, configured selection and search colors, `bold-color`, `minimum-contrast`, `faint-opacity`, padding color and balance, opacity, blur, background image, Display P3 and linear blending.
+
+**Text**
+
+- [ ] TX-0: keep the offscreen comparison with the engine's own shaper, and its sprite sheets, as tests.
+  It needs no screen: 1,078 of 1,484 renderings are equal, 322 differ only in a faint edge row that the engine crops, and 21 texts really differ.
+- [ ] TX-1, TX-2 (high): accept a font without the monospace trait or with a zero line thickness.
+- [ ] TX-3 (high): draw synthetic bold and italic when a family has no such face.
+- [ ] TX-13 (high): decide color for each glyph, because a font with a color table draws all its text white.
+- [ ] TX-10 (high): draw block elements, Braille, Powerline, branch and legacy symbols as cell-filling sprites.
+- [ ] TX-4, TX-5, TX-14, TX-15: shape runs as the engine does, across background changes, with many-to-one ligatures and text outside ASCII, and split `fi`, `fl` and `st`.
+- [ ] TX-6, TX-7, TX-8, TX-9: fit one-cell emoji, draw U+FFFD for a missing character, hide the Kitty placeholder, and never stop a frame for one large cell.
+- [ ] TX-11: use the engine's fallback order and size adjustment.
+- [ ] TX-12: a configured font that is not installed must not open a macOS download question or block a thread.
+
+**Configuration**
+
+- [ ] CF-2, CF-3, CF-4: report the wrong lines of a theme file and any setting with bad bytes, and keep files that cannot be opened out of the settings errors.
+- [ ] CF-5: repair a theme name in single quotes, which the engine does not accept.
+- [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
+- [ ] CF-8: keep one token list and remove the paths that only tests use.
+- [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
+  The new reader does not. Report it upstream, and decide on a `1.313.x` fix.
+
+**Processes**
+
+- [ ] TE-1: repeat the hangup until a young child exits; one hangup can be lost, and the close then waits 2 seconds and kills the child.
+- [ ] TE-2: compare the engine's behavior when a live child closes its terminal while the parser is busy, then match it with bounded memory.
+
+**Tests and gates**
+
+- [ ] TE-3: record a stack when the sanitizer's descriptor child hangs; it hung once in about 60 runs.
+- [ ] TE-4, TE-5: tests 120 and 695 must not read the variables of the terminal they run in.
+- [ ] TE-6: run the Bun suite without other heavy work; ten more tests failed only under load.
+- [ ] TE-7, TE-8: do not test prose with regular expressions, and share one font fixture.
+- [ ] Run both native modes at once with a receipt check that fails on a missing or changed record, and run the comparison only when its inputs change.
+
 #### Phases
 
 - [ ] **1. The seam.** The current engine implements the product surface interface.
