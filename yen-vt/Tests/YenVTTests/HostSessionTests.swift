@@ -113,4 +113,15 @@ struct HostSessionPasswordTests {
             #expect(await !host.until(.seconds(1)) { !answers(host).isEmpty })
         }
     }
+
+    @Test func aRecordCanNameOnlyATerminal() throws {
+        let file = Fixture.scratch.appendingPathComponent("record-\(UUID().uuidString)")
+        for text in ["", "/dev/null", "/dev/tty/../null", "/dev/tty-1", "/etc/passwd", "/dev/tty\nx"] {
+            try text.write(to: file, atomically: false, encoding: .utf8)
+            #expect(SessionTerminal(record: file.path).readsPassword() == nil)
+        }
+        let terminal = try Terminal()
+        try terminal.path.write(to: file, atomically: false, encoding: .utf8)
+        #expect(SessionTerminal(record: file.path).readsPassword() == false)
+    }
 }
