@@ -12,7 +12,7 @@ extension HostPane {
     }
 
     private func read(_ request: ClipboardRequest, _ mimes: [String], list: Bool) {
-        let access = settings.resolved(scheme).clipboardRead
+        let access = settings.resolved(scheme).values.clipboardRead
         guard access != .deny else { return reply(request.reply(.refused)) }
         // OSC 52 reads the standard clipboard whatever it names.
         guard !request.reportsStatus || request.place != nil else { return reply(request.reply(.unsupported)) }
@@ -40,7 +40,7 @@ extension HostPane {
     }
 
     private func write(_ request: ClipboardRequest, _ contents: [ClipboardContent]) {
-        let access = settings.resolved(scheme).clipboardWrite
+        let access = settings.resolved(scheme).values.clipboardWrite
         guard access != .deny else { return reply(request.reply(.refused)) }
         guard let place = request.place else { return reply(request.reply(.unsupported)) }
         let commit = { [weak self] in

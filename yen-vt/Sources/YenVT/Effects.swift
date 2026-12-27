@@ -36,7 +36,9 @@ final class EffectContext: @unchecked Sendable {
     let writePTY: @Sendable ([UInt8]) -> Void
     /// Nil sends each request to the host.
     let clipboard: PaneClipboard?
+    /// The device attributes name write access as feature 52.
     var clipboardWritable = true
+    var colorFormat = ConfigurationValues.OSCColorReportFormat.bit16
     /// The reply that the library sends while a request is refused.
     private var refusal: [UInt8]?
     /// A write whose reply, if its protocol has one, comes after the callback.
@@ -106,7 +108,9 @@ private let onWritePty: GhosttyTerminalWritePtyFn = { _, ud, data, len in
     let c = context(ud)
     c.saw("write_pty")
     guard let data, len > 0 else { return }
-    c.reply(Array(UnsafeBufferPointer(start: data, count: len)))
+    let reply = c.colorFormat.rewrite(Array(UnsafeBufferPointer(start: data, count: len)))
+    if reply.starts(with: "\u{1B}]l".utf8) { return c.sink.send(.titleReport) }
+    if !reply.isEmpty { c.reply(reply) }
 }
 
 private let onBell: GhosttyTerminalBellFn = { _, ud in

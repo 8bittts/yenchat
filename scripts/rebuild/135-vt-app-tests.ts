@@ -25,7 +25,7 @@ import { REPO_ROOT } from "./lib/host";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
-const SUITES = [
+export const SUITES = [
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
 	"Tests/Terminal/TypedConfigTests.swift",
@@ -171,15 +171,21 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	return binary;
 }
 
-export function verifyAppTests(log: string, expected: number) {
+/** A tool can end with 0 before its tests finish, so only its last line counts. */
+function verifyAppTests(log: string, filter?: string) {
 	const total =
 		/^\S+ Test run with (\d+) tests? in (\d+) suites? passed after /m;
 	const [, tests, suites] = total.exec(log) ?? [];
-	assert.equal(Number(tests), expected, "Incomplete app tests");
+	assert(Number(tests) > 0, "The app tests did not finish");
+	if (filter) return;
+	const expected = SUITES.flatMap(
+		(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
+	);
+	assert.equal(Number(tests), expected.length, "Incomplete app tests");
 	assert.equal(Number(suites), SUITES.length, "Missing app suite");
 }
 
-function runTests(root: string, binary: string, filter?: string) {
+export function runTests(root: string, binary: string, filter?: string) {
 	const home = join(root, "app-home");
 	mkdirSync(home);
 	const config = join(home, "config.yen");
@@ -204,6 +210,7 @@ function runTests(root: string, binary: string, filter?: string) {
 	writeFileSync(join(root, "app-tests.log"), log);
 	console.log(log.trimEnd());
 	assert.equal(result.status, 0, `App tests failed, see ${root}/app-tests.log`);
+	verifyAppTests(log, filter);
 	return log;
 }
 
@@ -219,11 +226,7 @@ if (import.meta.main) {
 		readFileSync(join(REPO_ROOT, "yen-vt/Debug/AppTests.swift")),
 	);
 	try {
-		const log = runTests(root, build(root, link), filter);
-		const expected = SUITES.flatMap(
-			(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
-		);
-		if (!filter) verifyAppTests(log, expected.length);
+		runTests(root, build(root, link), filter);
 	} finally {
 		unregisterUnder(root);
 	}

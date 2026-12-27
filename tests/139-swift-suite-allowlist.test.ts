@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { runTests, SUITES } from "../scripts/rebuild/135-vt-app-tests";
 import {
 	HOST_PROJECT,
 	LANES,
@@ -36,7 +37,6 @@ const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 // The smoke lane builds without YEN_VT_DEBUG, so there this suite holds no test.
 const DIRECT_FLAG = "#if DEBUG && YEN_VT_DEBUG\n";
-const directRunner = join(repoRoot, "scripts/rebuild/135-vt-app-tests.ts");
 
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {
@@ -109,13 +109,47 @@ describe("Swift suite allowlist drift", () => {
 					),
 			),
 		);
-		expect(direct.toSorted()).toEqual([
-			"Terminal/DirectSessionTests.swift",
-			"Terminal/DirectSurfaceTests.swift",
-			"Terminal/TypedConfigTests.swift",
-		]);
-		const runner = readFileSync(directRunner, "utf8");
-		for (const path of direct) expect(runner).toContain(`"Tests/${path}"`);
+		expect(direct.length).toBeGreaterThan(0);
+		expect(SUITES.map((path) => path.split("/Tests/")[1]).sort()).toEqual(
+			direct.sort(),
+		);
+	});
+});
+
+describe("the direct pane runner", () => {
+	const passed = (tests: number) =>
+		`✔ Test run with ${tests} tests in ${SUITES.length} suites passed after 1.0 seconds.`;
+	const all = SUITES.flatMap(
+		(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
+	).length;
+
+	/** The runner with a stand-in tool that prints `last` and ends with 0. */
+	function run(last: string, filter?: string) {
+		const root = mkdtempSync(join(tmpdir(), "app-tests-"));
+		const tool = join(root, "tool");
+		writeFileSync(
+			tool,
+			`#!/bin/sh\necho "◇ Test run started."\necho "${last}"\n`,
+		);
+		chmodSync(tool, 0o755);
+		try {
+			return runTests(root, tool, filter);
+		} finally {
+			rmSync(root, { force: true, recursive: true });
+		}
+	}
+
+	test("a tool that ends with 0 before its tests finish fails", () => {
+		for (const filter of [undefined, "DirectSurfaceTests"]) {
+			expect(() => run("✔ Test one() passed", filter)).toThrow();
+			expect(() => run(passed(0), filter)).toThrow();
+		}
+		expect(() => run(passed(all - 1))).toThrow();
+	});
+
+	test("a complete run passes", () => {
+		expect(run(passed(all))).toContain("Test run with");
+		expect(run(passed(1), "DirectSurfaceTests")).toContain("Test run with");
 	});
 });
 

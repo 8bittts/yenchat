@@ -20,6 +20,13 @@ final class PaneDisplay: Sendable {
     func request() {
         target.withLock { $0.worker }?.request()
     }
+
+    /// False for a pane that does not draw.
+    func crash() -> Bool {
+        guard let worker = target.withLock({ $0.worker }) else { return false }
+        worker.crash()
+        return true
+    }
 }
 
 final class RenderWorker: Sendable {
@@ -61,6 +68,10 @@ final class RenderWorker: Sendable {
 
     typealias Completion = @Sendable (Error?) -> Void
     private let retries = Mutex(0)
+
+    func crash() {
+        queue.async { fatalError("crash request, crashing intentionally") }
+    }
 
     func offer() -> Bool {
         let accepted = state.withLock { status in

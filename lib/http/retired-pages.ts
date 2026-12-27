@@ -1,3 +1,5 @@
+import { BLOG_URL } from "@/lib/blog";
+
 /* Old bookmarks land on the homepage, preserving a manual section fragment. */
 export const RETIRED_PAGES = [
 	"/docs",
@@ -29,3 +31,15 @@ export const RETIRED_PAGES = [
 	"/use-cases/fast-gpu-terminal-for-macos",
 	"/whitepaper.pdf",
 ] as const;
+
+const APP_LINKS: Readonly<Record<string, string>> = {
+	"/docs/config": "https://yen.chat/#guide",
+	"/docs/config/reference": "https://yen.chat/#guide",
+};
+
+/** Released apps keep opening these addresses, so they never stop redirecting. */
+export function appLinkTarget(pathname: string): string | undefined {
+	if (/^\/docs\/install\/release-notes\/[\w.-]+$/.test(pathname))
+		return `${BLOG_URL}/releases`;
+	return Object.hasOwn(APP_LINKS, pathname) ? APP_LINKS[pathname] : undefined;
+}

@@ -233,6 +233,21 @@ struct DirectSurfaceTests {
         #expect(await pane.shows("got word"))
     }
 
+    /// Only the types a program names are loaded, and only a listing names the others.
+    @Test func aProgramReadsTheTypesItNames() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.declareTypes([.string, .png], owner: nil)
+        board.setString("word", forType: .string)
+        board.setData(Data([1, 2, 255]), forType: .png)
+        let read = YEN.DirectSurface.read(board, mimes: ["image/png", "text/html"], list: false)
+        #expect(read.contents == [.init(mime: "image/png", data: [1, 2, 255])])
+        #expect(read.available.isEmpty)
+        let listed = YEN.DirectSurface.read(board, mimes: [], list: true)
+        #expect(listed.contents.isEmpty)
+        #expect(Set(listed.available).isSuperset(of: ["text/plain", "image/png"]))
+    }
+
     /// src/App.zig performAllAction, and src/apprt/embedded.zig newSurfaceOptions for the size a new pane takes.
     @Test func workForEveryPaneReachesEachAndANewPaneTakesTheFontSize() async throws {
         let first = try Pane("/bin/sleep 60"), second = try Pane("/bin/sleep 60")
@@ -248,10 +263,47 @@ struct DirectSurfaceTests {
         }
     }
 
+    private func zsh(_ script: String) -> String {
+        "/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'"
+    }
+
+    /// A pane reads the configuration files when it opens, and again on each reload of the app.
+    @Test func aReloadChangesALivePane() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let environment = ProcessInfo.processInfo.environment
+        let path = try #require(environment["YEN_CONFIG_PATH"])
+        // Only the test tool's own file may be written.
+        try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
+        func load(_ text: String) throws {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+            app.reloadConfig()
+        }
+        defer { try? load("") }
+
+        try load("background = #112233\nfont-size = 15\nright-click-action = ignore\n")
+        // The program asks for the background on each key.
+        let pane = try Pane(zsh(#"stty raw -echo; printf READY; while read -rk1 c; do printf "\e]11;?\a"; IFS= read -rd $'\a' r; printf "<%s>" "${r#*;}"; done"#))
+        #expect(await pane.shows("READY"))
+        let surface = try #require(pane.surface)
+        let rightPress = YEN.Input.MouseButtonEvent(action: .press, button: .right)
+        surface.sendText("x")
+        #expect(await pane.shows("<rgb:1111/2222/3333>"))
+        #expect(surface.host.fontSize == 15)
+        // An ignored press is used up, and a press for the menu goes back to the app.
+        #expect(surface.sendMouseButton(rightPress))
+
+        try load("background = #445566\nfont-size = 18\nright-click-action = context-menu\n")
+        surface.sendText("x")
+        #expect(await pane.shows("<rgb:4444/5555/6666>"))
+        #expect(surface.host.fontSize == 18)
+        #expect(!surface.sendMouseButton(rightPress))
+        #expect(await pane.until { pane.view.derivedConfig.backgroundColor == app.config.backgroundColor })
+    }
+
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.
     private func hexPane(_ modes: String = "") async throws -> Pane {
         let script = #"stty raw -echo; printf "\#(modes)=\e]2;ready\a"; while read -rk1 c; do printf "%02x" "'$c"; done"#
-        let pane = try Pane("/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'")
+        let pane = try Pane(zsh(script))
         #expect(await pane.until { pane.view.title == "ready" })
         // The view takes text only while the app handles an event. Reading the queue would launch the app.
         let event = try #require(NSEvent.otherEvent(

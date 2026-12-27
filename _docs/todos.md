@@ -444,6 +444,7 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `operator` Merge into `main` and deploy with the release.
   Verify the serving commit and the live pages.
   Run `YEN_VERIFY_PUBLISHED_ROWS=1 bun run test:prod` and require the receipt for `EPV-signing-notarization` and `EPV-download-route`.
+  Add a live check to `tests/10-production.prod.ts` that `/docs/config` and `/docs/install/release-notes/<version>` redirect; released apps open them, and they answer 404 until the site of `2.000` is live.
 
 #### After publication
 

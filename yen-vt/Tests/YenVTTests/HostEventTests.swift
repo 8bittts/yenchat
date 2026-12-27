@@ -188,4 +188,19 @@ struct HostEventTests {
         let health = host.recorder.events.compactMap { if case .rendererHealthy(let on) = $0 { on } else { nil } }
         #expect(health == [false, true])
     }
+
+    // A device that refuses its own user makes the pane's open fail, and the app logs `failed` once.
+    @Test func aTerminalThatCannotBeHeldIsReportedOnce() async throws {
+        let host = try HostFixture("""
+            chmod 000 $(tty); printf 'READY'; sleep 0.2; yes | head -c 200000; printf 'LAST LINE'; exec sleep 60
+            """)
+        let pane = try #require(host.pane.start())
+        defer { host.pane.close() }
+        #expect(await host.until { host.pane.text(visibleOnly: true).contains("READY") })
+        // The parser stops, so the program's output backs up.
+        try pane.core.perform { _ in Thread.sleep(forTimeInterval: 1) }
+        #expect(await host.until { host.pane.text(visibleOnly: true).contains("LAST LINE") })
+        let failures = host.recorder.events.compactMap { if case .failed(let text) = $0 { text } else { nil } }
+        #expect(failures == ["Cannot hold the terminal of a busy program: errno 13"])
+    }
 }
