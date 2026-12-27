@@ -4,23 +4,11 @@
 // the parser, so nothing reaches the pty and nothing changes on the screen.
 import GhosttyVt
 
-/// One color as the library takes it.
-public struct RGBColor: Sendable, Equatable, Hashable {
-    public var red: UInt8
-    public var green: UInt8
-    public var blue: UInt8
-
-    public init(red: UInt8, green: UInt8, blue: UInt8) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-    }
-
+extension RGBColor {
     var ghostty: GhosttyColorRgb { GhosttyColorRgb(r: red, g: green, b: blue) }
 }
 
-/// The configured theme's default colors. Programs read them back with
-/// OSC 10, 11, 12 and 4, and a reset restores them.
+/// Selection colors belong to the renderer. Only terminal defaults answer OSC queries.
 public struct PaneTheme: Sendable, Equatable {
     public var foreground: RGBColor
     public var background: RGBColor
@@ -31,11 +19,15 @@ public struct PaneTheme: Sendable, Equatable {
     /// the library's default palette, as the reference's `palette` does.
     public var palette: [UInt8: RGBColor]
 
-    public init(foreground: RGBColor, background: RGBColor, cursor: RGBColor?, palette: [UInt8: RGBColor]) {
+    public var selectionColors: SelectionColors
+
+    public init(foreground: RGBColor, background: RGBColor, cursor: RGBColor?, palette: [UInt8: RGBColor],
+                selectionColors: SelectionColors = SelectionColors()) {
         self.foreground = foreground
         self.background = background
         self.cursor = cursor
         self.palette = palette
+        self.selectionColors = selectionColors
     }
 }
 
@@ -77,6 +69,7 @@ extension TerminalCore {
                 try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, &c),
                        "terminal_set(COLOR_CURSOR)")
             }
+            selectionColors = theme.selectionColors
             guard !theme.palette.isEmpty else { return }
             var palette = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
             try palette.withUnsafeMutableBufferPointer { buf in

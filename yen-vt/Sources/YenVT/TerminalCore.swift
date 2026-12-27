@@ -54,6 +54,7 @@ final class TerminalCore: @unchecked Sendable {
     // Owned by `queue`.
     private let handle: GhosttyTerminal
     private(set) var geometry: Geometry
+    var selectionColors = SelectionColors()
     /// What the terminal's USERDATA points at. A pty reader that is still
     /// handing the terminal bytes keeps the terminal alive past its pane, and
     /// the callbacks read this object then, so the terminal owns it.

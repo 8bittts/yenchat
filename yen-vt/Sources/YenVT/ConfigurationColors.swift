@@ -18,10 +18,7 @@ public struct ConfigurationColors: Sendable {
         }
     }
 
-    public enum TerminalColor: Equatable, Sendable {
-        case rgb(RGBColor)
-        case cellForeground, cellBackground
-    }
+    public typealias TerminalColor = TerminalColorValue
 
     public enum Diagnostic: Error, Equatable {
         case valueRequired
@@ -48,7 +45,9 @@ public struct ConfigurationColors: Sendable {
         let cursor: RGBColor?
         if case .rgb(let color) = cursorColor { cursor = color }
         else { cursor = nil }
-        return PaneTheme(foreground: foreground, background: background, cursor: cursor, palette: palette)
+        let selection = SelectionColors(foreground: selectionForeground, background: selectionBackground)
+        return PaneTheme(foreground: foreground, background: background, cursor: cursor, palette: palette,
+                         selectionColors: selection)
     }
 
     mutating func assign(_ token: [UInt8]?, to key: Key, at origin: ConfigurationFile.Origin) throws(Diagnostic) {

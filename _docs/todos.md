@@ -179,6 +179,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Move the block cursor onto and off the second cell and compare the partial redraw with a full frame.
   Switch to inverse video before a presentation selector and check selection across both cells.
   Drag across styled, inverse and wide characters, then clear the selection and check the restored colors.
+  In the signed pane, reload one selection color during synchronized output and check the highlight after release.
   Compare vertical offsets, mixed direction and fallback across multiple faces.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Resolve each configured family and style to an installed face and verify fallback order after reload.

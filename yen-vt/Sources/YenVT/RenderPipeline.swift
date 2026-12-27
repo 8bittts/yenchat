@@ -16,7 +16,7 @@ final class RenderPipeline: @unchecked Sendable {
     private let rowIterator: GhosttyRenderStateRowIterator
     private let rowCells: GhosttyRenderStateRowCells
     private let imageIterator: GhosttyRenderStateImageIterator
-    private var snapshotGeometry: Geometry
+    private var snapshot: (geometry: Geometry, selection: SelectionColors)
     private let imageCapture: ImageCapture
     var imagePixelCopies: Int { imageCapture.copyCount }
     private var held = false
@@ -37,7 +37,7 @@ final class RenderPipeline: @unchecked Sendable {
          endUpdateOnTerminalQueue: Bool = false) throws {
         self.core = core
         imageCapture = ImageCapture(core: core, probe: probe)
-        snapshotGeometry = core.perform { _ in core.geometry }
+        snapshot = core.perform { _ in (core.geometry, core.selectionColors) }
         self.holdTimeout = holdTimeout
         self.sink = sink
         self.probe = probe
@@ -86,7 +86,7 @@ final class RenderPipeline: @unchecked Sendable {
             // A failed update leaves unfinished rows dirty (1.0.1 notes), so
             // the next capture rebuilds them; nothing else to do here.
             if ghostty_render_state_update(state, terminal) == GHOSTTY_SUCCESS {
-                snapshotGeometry = core.geometry
+                snapshot = (core.geometry, core.selectionColors)
                 holdStarted = .now()
                 imageCapture.startHold(terminal) { try readImages() }
             }
@@ -124,7 +124,7 @@ final class RenderPipeline: @unchecked Sendable {
 
     func capture() throws -> FrameModel {
         var wasHeld = false
-        let snapshot = try core.perform { t in
+        let capturedImages = try core.perform { t in
             try expireHold(t)
             renderLock.wait()
             wasHeld = held
@@ -134,7 +134,7 @@ final class RenderPipeline: @unchecked Sendable {
                     renderLock.signal()
                     try vt(r, "render_state_begin_update")
                 }
-                snapshotGeometry = core.geometry
+                snapshot = (core.geometry, core.selectionColors)
             }
             if endUpdateOnTerminalQueue {
                 do { try endUpdate() } catch {
@@ -145,7 +145,7 @@ final class RenderPipeline: @unchecked Sendable {
             return imageCapture.beginCapture()
         }
         var frame = try finishFrame(held: wasHeld)
-        frame.imagePixels = try imageCapture.pixels(for: frame.images, from: snapshot)
+        frame.imagePixels = try imageCapture.pixels(for: frame.images, from: capturedImages)
         return frame
     }
 
@@ -187,13 +187,14 @@ final class RenderPipeline: @unchecked Sendable {
         let (lines, rebuilt, reused) = try readRows(full: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, palette: palette)
         return FrameModel(
             cols: Int(cols), rows: Int(rows),
-            cellWidth: Int(snapshotGeometry.cellWidth), cellHeight: Int(snapshotGeometry.cellHeight),
+            cellWidth: Int(snapshot.geometry.cellWidth), cellHeight: Int(snapshot.geometry.cellHeight),
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
+            selectionColors: snapshot.selection,
             lines: lines, cursor: try readCursor(), images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
-            rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshotGeometry.revision)
+            rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshot.geometry.revision)
     }
 
     private func readRows(full: Bool, palette: [RGB]) throws -> ([RowModel], Int, Int) {

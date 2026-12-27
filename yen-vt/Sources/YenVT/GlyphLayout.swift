@@ -134,7 +134,8 @@ struct GlyphLayout {
             if let prior, let index = positions[line.id],
                split == GlyphRun.split(prior.frame, row: index) {
                 let before = prior.frame.lines[index]
-                if before.selection == line.selection && Self.sameCells(before, line, full: frame.dirty == "full") {
+                let samePaint = line.selection == nil || prior.frame.selectionColors == frame.selectionColors
+                if samePaint && before.selection == line.selection && Self.sameCells(before, line, full: frame.dirty == "full") {
                     built.append(prior.layout[index])
                     continue
                 }

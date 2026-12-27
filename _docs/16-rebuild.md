@@ -139,6 +139,9 @@ A presentation selector after a color change can widen a character without makin
 A wide character and its trailing cell use the leading column to determine selection.
 With no selection overrides, draw selected text in the terminal background color on the terminal foreground color.
 Ignore the cell's own colors and inverse flag for this default.
+Resolve each configured selection color separately.
+A cell-relative value uses the unselected cell after inverse video.
+Keep the selection colors with the captured frame during synchronized output.
 Text colors share the same mask.
 [CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.
 Spaces, the viewport cursor, wide cells and hidden text break a run.
