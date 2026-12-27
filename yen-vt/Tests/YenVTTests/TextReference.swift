@@ -73,12 +73,10 @@ struct TextReference {
 
     struct Result {
         var same = 0
-        /// Equal inside every engine glyph box, with more ink outside it. `_docs/16-rebuild.md` accepts this difference.
-        var fuller = [String]()
         var different = [String]()
         /// The largest difference of one pixel, of 255.
         var largest = 0
-        var total: Int { same + fuller.count + different.count }
+        var total: Int { same + different.count }
     }
 
     static let columns = 24
@@ -197,19 +195,16 @@ struct TextReference {
         let page = try GlyphPage(raster: .physical(font), side: 1024, maximum: 4096)
         var result = Result()
         for (text, glyphs) in texts {
-            var want = Canvas(font), boxes = Canvas(font)
+            var want = Canvas(font)
             for glyph in glyphs {
                 let x = glyph.column * font.width + glyph.x, y = font.height + glyph.y
                 want.add(glyph.mask, x: x, y: y, width: glyph.width)
-                boxes.add(repeatElement(1, count: glyph.mask.count), x: x, y: y, width: glyph.width)
             }
             let got = try draw(text, font: font, page: page)
             let wrong = want.alpha.indices.filter { want.alpha[$0] != got.alpha[$0] }
             result.largest = max(result.largest, wrong.map { abs(Int(want.alpha[$0]) - Int(got.alpha[$0])) }.max() ?? 0)
             if wrong.isEmpty {
                 result.same += 1
-            } else if wrong.allSatisfy({ boxes.alpha[$0] == 0 }), !glyphs.isEmpty {
-                result.fuller.append(text)
             } else {
                 result.different.append(text)
             }
