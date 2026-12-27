@@ -75,4 +75,20 @@ struct TextParityTests {
             #expect(styled != regular.pixels, "style \(flags) draws the regular face")
         }
     }
+
+    // SharedGrid.zig:458 fits every color glyph to its cells. U+1F321 and U+1F3F3 take one cell.
+    @Test func narrowColorEmojiStaysInItsCell() throws {
+        for f in try InkFixture.cases() {
+            for text in ["\u{1F321}", "\u{1F3F3}"] {
+                let cell = try frame(text, f.font).lines[0].cells[0]
+                try #require(cell.text == text && cell.wide == 0)
+                let (tile, bytes) = try pixels(text, try f.page())
+                try #require(tile.intrinsicColor)
+                let outside = (0..<(tile.width * tile.height)).filter {
+                    bytes[4 * $0 + 3] > 0 && !(0..<f.w).contains($0 % tile.width + tile.dx)
+                }
+                #expect(outside.isEmpty, "\(f.points)pt@\(f.scale)x: \(outside.count) pixels outside the cell")
+            }
+        }
+    }
 }
