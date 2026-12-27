@@ -3,7 +3,7 @@ import Testing
 @testable import YenVT
 
 struct DiagonalEndpointTests {
-    @Test func paddedButtCapsMatchPinnedRasterizer() throws {
+    @Test func paddedButtCapsMatchPinnedRasterizer() {
         // Ghostty light diagonals, 4×4 cell with one pixel of padding on each side.
         let expected: [[UInt8]] = [
             [
@@ -32,9 +32,7 @@ struct DiagonalEndpointTests {
             ],
         ]
         for (index, plane) in expected.enumerated() {
-            let (bounds, pixels) = try GlyphPage.diagonal(0x2571 + UInt32(index), width: 4, height: 4, light: 1)
-            #expect(bounds == CGRect(x: -1, y: -1, width: 6, height: 6))
-            #expect(pixels == plane)
+            #expect(Sprite.mask(0x2571 + UInt32(index), width: 4, height: 4, light: 1) == plane)
         }
     }
 }

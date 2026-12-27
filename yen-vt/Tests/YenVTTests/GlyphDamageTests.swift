@@ -274,21 +274,8 @@ extension GlyphDamageTests {
     }
 
     private func boxNeighborMask(_ f: InkFixture, _ text: String, _ width: Int, _ height: Int) throws -> [UInt8] {
-        var mask = [UInt8](repeating: 0, count: width * height)
-        try mask.withUnsafeMutableBytes { raw in
-            let space = try #require(CGColorSpace(name: CGColorSpace.linearGray))
-            let ctx = try #require(CGContext(data: raw.baseAddress, width: width, height: height,
-                bitsPerComponent: 8, bytesPerRow: width, space: space, bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
-            ctx.setShouldSmoothFonts(false)
-            ctx.setAllowsFontSubpixelPositioning(true)
-            ctx.setShouldSubpixelPositionFonts(true)
-            ctx.setAllowsFontSubpixelQuantization(false)
-            ctx.setShouldSubpixelQuantizeFonts(false)
-            ctx.setFillColor(gray: 1, alpha: 1)
-            ctx.textPosition = CGPoint(x: CGFloat(6 * f.w) + f.inset, y: CGFloat(f.bottom))
-            let attrs = [NSAttributedString.Key(kCTFontAttributeName as String): f.font.font]
-            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs)), ctx)
-        }
-        return mask
+        let origin = CGPoint(x: CGFloat(6 * f.w) + f.inset, y: CGFloat(f.bottom))
+        return try ShapedLayers.masks(text, font: f.font.font, at: origin, width: width, height: height)
+            .reduce([UInt8](repeating: 0, count: width * height)) { ShapedLayers.white($1, over: $0) }
     }
 }

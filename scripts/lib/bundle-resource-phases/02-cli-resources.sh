@@ -25,3 +25,8 @@ cp "$CUSTOMIZATIONS_DIR/icons/YENMenuMark.svg" "$APP_PATH/Contents/Resources/"
 rm -rf "$APP_PATH/Contents/Resources/Notices"
 mkdir -p "$APP_PATH/Contents/Resources/Notices"
 cp "$CUSTOMIZATIONS_DIR/notices/"*.txt "$APP_PATH/Contents/Resources/Notices/"
+
+# The fonts for characters that the user's font lacks. manifest.json stays in the repository.
+rm -rf "$APP_PATH/Contents/Resources/fonts"
+mkdir -p "$APP_PATH/Contents/Resources/fonts"
+cp "$CUSTOMIZATIONS_DIR/fonts/"*.ttf "$APP_PATH/Contents/Resources/fonts/"

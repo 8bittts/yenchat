@@ -121,10 +121,13 @@ Include both old and new extents when a stroke moves or disappears.
 Replay overlapping ink inside each changed band, even when only the neighboring background changed.
 [Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
 The sprite can extend into the padded canvas when a stroke is wider than the cell.
-[Rounded corners and diagonals](../yen-vt/Sources/YenVT/BoxSamples.swift) use four samples per pixel on each axis.
-The sampler rounds the directed edges on a padded canvas before cropping the ink.
+[Sprites](../yen-vt/Sources/YenVT/Sprite.swift) cover every other character that Ghostty draws itself: rounded corners, diagonals, block elements, Braille, corner triangles, Powerline separators, branch symbols and the legacy computing symbols.
+They use four samples per pixel on each axis and round the directed edges on a padded canvas before cropping the ink.
 Mirroring an already rounded mask can change the coverage at the ends of a diagonal.
-Rounded corners use the font when either cell dimension exceeds 128 pixels or the stroke is thicker than the smaller dimension.
+A sprite falls back to the font only when the stroke is thicker than the smaller cell dimension.
+The [sheet tests](../yen-vt/Tests/YenVTTests/SpriteSheetTests.swift) compare each sprite with Ghostty’s own sheets, pixel by pixel, at four cell sizes.
+All are equal except U+25F8 at two sizes, where three samples lie exactly on an edge and the engine’s rounding noise decides them.
+`yen-vt/Tests/Sprites` holds copies of those sheets with their license; copy them again when Ghostty changes `src/font/sprite/testdata`.
 A wide color emoji with one run, one glyph and usable `sbix` bounds fits within two cells.
 For a wide emoji with mixed color runs, check whether any run font covers the whole cluster.
 Draw a replacement when none does.
@@ -645,6 +648,29 @@ The two pane modes, React Doctor, the policy tests, the live checks and the comp
 Change no file until the batch ends, and keep 40 GiB free.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
 Remove those names when a signed build renews the records.
+
+#### Check the pane's text
+
+`TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
+`yen-vt/Tests/Reference/text-cases.json` holds the texts, fonts, sizes and settings.
+`text-reference.deflate` beside it holds the engine's place and mask for each glyph.
+The fixture needs no mirror, so it stays when the mirror goes.
+After a change to the cases or the engine pin, write it again; `--check` compares a new run with the saved one:
+
+```sh
+bun scripts/rebuild/136-text-reference.ts .security-audit/<ignored folder> --write
+```
+
+The script builds the engine's font code in a clone of the mirror and gives each font a name that no Mac has.
+Fallback text uses the fonts of macOS, so a failed fallback test names the macOS build that drew the fixture.
+The comparison covers the shape and place of each glyph, and not its color or the Metal output.
+
+The size and place of each icon come from the engine's Nerd Font table.
+After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
+
+One difference is accepted: more ink outside the engine's glyph box.
+CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
+The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
 
 #### Check VT at Debug startup
 

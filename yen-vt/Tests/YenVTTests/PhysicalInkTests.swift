@@ -78,7 +78,7 @@ struct PhysicalInkTests {
             for (text, code) in [("M", UniChar(77)), ("g", UniChar(103)), (">", UniChar(62))] {
                 let arrow = text == ">"
                 let span = arrow ? 2 * f.w : f.w
-                let tile = try page.tile(text, flags: 0, substitution: arrow ? 881 : nil)
+                let tile = try page.tile(text, flags: 0, substitution: arrow ? GlyphPage.regular(881) : nil)
                 let left = tile.dx + (arrow ? f.w : 0)
                 let pixels = try #require(page.pending.last).pixels
                 var mask = [UInt8](repeating: 0, count: span * f.h)
@@ -92,7 +92,7 @@ struct PhysicalInkTests {
                 #expect(diff == 0)
             }
             let frame = f.frame()
-            #expect(page.substitutions(frame.lines[0], cursor: nil) == [1: 1742, 2: 881])
+            #expect(try page.ligatures(frame.lines[0], cursor: nil) == [1: 1742, 2: 881])
             let layout = try page.layout(frame, previous: nil)
             let q = layout.batches()
             let w = Int32(f.w), h = Int32(f.h)
@@ -148,7 +148,7 @@ extension PhysicalInkTests {
             settings.assign("-calt")
             let off = try PhysicalFont(data: f.data, points: CGFloat(f.points), scale: f.scale, features: settings)
             let disabled = try GlyphPage(raster: .physical(off))
-            #expect(disabled.substitutions(f.frame().lines[0], cursor: nil).isEmpty)
+            #expect(try disabled.ligatures(f.frame().lines[0], cursor: nil).isEmpty)
         }
     }
 }
