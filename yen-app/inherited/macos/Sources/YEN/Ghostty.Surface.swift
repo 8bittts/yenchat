@@ -28,7 +28,10 @@ extension YEN {
         func sendText(_ text: String)
         func pasteText(_ text: String)
         func keyTranslationMods(_ mods: Input.Mods) -> Input.Mods
-        func sendKeyEvent(_ event: Input.KeyEvent)
+        /// Answers whether the pane used the key.
+        @discardableResult func send(_ key: Input.RawKey) -> Bool
+        /// The binding this key would run now, without running it.
+        func binding(for key: Input.RawKey) -> Input.BindingFlags?
         @discardableResult func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool
         func sendMousePos(_ event: Input.MousePosEvent)
         func sendMouseScroll(_ event: Input.MouseScrollEvent)
@@ -105,35 +108,16 @@ extension YEN {
             Input.Mods(cMods: yen_surface_key_translation_mods(surface, mods.cMods))
         }
 
-        /// Send a key event to the terminal.
-        ///
-        /// This sends the full key event including modifiers, action type, and text to the terminal.
-        /// Unlike `sendText`, this method processes keyboard shortcuts, key bindings, and terminal
-        /// encoding based on the complete key event information.
-        ///
-        /// - Parameter event: The key event to send to the terminal
-        func sendKeyEvent(_ event: Input.KeyEvent) {
-            event.withCValue { cEvent in
-                yen_surface_key(surface, cEvent)
-            }
+        /// Send a key event, with keyboard shortcuts, key bindings and terminal encoding.
+        /// Unlike `sendText`, this uses the complete key event.
+        func send(_ key: Input.RawKey) -> Bool {
+            key.withCValue { yen_surface_key(surface, $0) }
         }
 
-        /// Check if a key event matches a keybinding.
-        ///
-        /// This checks whether the given key event would trigger a keybinding in the terminal.
-        /// If it matches, returns the binding flags indicating properties of the matched binding.
-        ///
-        /// - Parameter event: The key event to check
-        /// - Returns: The binding flags if a binding matches, or nil if no binding matches
-        func keyIsBinding(_ event: yen_input_key_s) -> Input.BindingFlags? {
+        func binding(for key: Input.RawKey) -> Input.BindingFlags? {
             var flags = yen_binding_flags_e(0)
-            guard yen_surface_key_is_binding(surface, event, &flags) else { return nil }
+            guard key.withCValue({ yen_surface_key_is_binding(surface, $0, &flags) }) else { return nil }
             return Input.BindingFlags(cFlags: flags)
-        }
-
-        /// See `keyIsBinding(_ event: yen_input_key_s)`.
-        func keyIsBinding(_ event: Input.KeyEvent) -> Input.BindingFlags? {
-            event.withCValue { keyIsBinding($0) }
         }
 
         /// Whether the terminal has captured mouse input.
@@ -217,6 +201,10 @@ extension YEN {
             }
         }
     }
+}
+
+extension YEN.Surface {
+    func sendKeyEvent(_ event: YEN.Input.KeyEvent) { send(YEN.Input.RawKey(event)) }
 }
 
 enum TerminalCommand {
@@ -400,10 +388,6 @@ extension YEN.EngineSurface {
 
     func sendPressure(stage: UInt32, pressure: Double) {
         yen_surface_mouse_pressure(surface, stage, pressure)
-    }
-
-    func sendNativeKey(_ event: yen_input_key_s) -> Bool {
-        yen_surface_key(surface, event)
     }
 
     var hasSelection: Bool { yen_surface_has_selection(surface) }

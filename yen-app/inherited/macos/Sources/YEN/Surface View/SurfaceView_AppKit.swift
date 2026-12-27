@@ -1363,7 +1363,7 @@ extension YEN {
                 ) ?? event
             }
 
-            let action = event.isARepeat ? YEN_ACTION_REPEAT : YEN_ACTION_PRESS
+            let action: YEN.Input.Action = event.isARepeat ? .repeat : .press
 
             // By setting this to non-nil, we note that we're in a keyDown event. From here,
             // we call interpretKeyEvents so that we can handle complex input such as Korean
@@ -1488,7 +1488,7 @@ extension YEN {
                 return
             }
             #endif
-            _ = keyAction(YEN_ACTION_RELEASE, event: event)
+            _ = keyAction(.release, event: event)
         }
 
         /// Records the timestamp of the last event to performKeyEquivalent that we need to save.
@@ -1572,13 +1572,8 @@ extension YEN {
             }
 
             // Get information about if this is a binding.
-            let bindingFlags = engineSurface.flatMap { surface in
-                var yenEvent = event.yenKeyEvent(YEN_ACTION_PRESS)
-                return (event.characters ?? "").withCString { ptr in
-                    yenEvent.text = ptr
-                    return surface.keyIsBinding(yenEvent)
-                }
-            }
+            let bindingFlags = surfaceModel?.binding(
+                for: .init(event, action: .press, text: event.characters ?? ""))
 
             let appDelegate = NSApp.delegate as? AppDelegate
             if let directionalSplitAction = appDelegate?.directionalSplitSelector(for: event) {
@@ -1715,7 +1710,7 @@ extension YEN {
             let mods = YEN.yenMods(event.modifierFlags)
 
             // If the key that pressed this is active, its a press, else release.
-            var action = YEN_ACTION_RELEASE
+            var action = YEN.Input.Action.release
             if mods.rawValue & mod != 0 {
                 // If the key is pressed, its slightly more complicated, because we
                 // want to check if the pressed modifier is the correct side. If the
@@ -1736,7 +1731,7 @@ extension YEN {
                 }
 
                 if sidePressed {
-                    action = YEN_ACTION_PRESS
+                    action = .press
                 }
             }
 
@@ -1744,25 +1739,15 @@ extension YEN {
         }
 
         private func keyAction(
-            _ action: yen_input_action_e,
+            _ action: YEN.Input.Action,
             event: NSEvent,
             translationEvent: NSEvent? = nil,
             text: String? = nil,
             composing: Bool = false
         ) -> Bool {
-            guard let engineSurface else { return false }
-
-            var key_ev = event.yenKeyEvent(action, translationMods: translationEvent?.modifierFlags)
-            key_ev.composing = composing
-
-            if let text = text?.keyEventText {
-                return text.withCString { ptr in
-                    key_ev.text = ptr
-                    return engineSurface.sendNativeKey(key_ev)
-                }
-            } else {
-                return engineSurface.sendNativeKey(key_ev)
-            }
+            surfaceModel?.send(.init(
+                event, action: action, translationMods: translationEvent?.modifierFlags,
+                text: text?.keyEventText, composing: composing)) ?? false
         }
 
         private func shouldReplayCommittedPreeditKey(_ event: NSEvent) -> Bool {
@@ -1780,24 +1765,10 @@ extension YEN {
         }
 
         private func committedTextAction(
-            _ action: yen_input_action_e,
+            _ action: YEN.Input.Action,
             text: String
         ) -> Bool {
-            guard let engineSurface else { return false }
-
-            var key_ev = yen_input_key_s()
-            key_ev.action = action
-            key_ev.keycode = 0
-            key_ev.text = nil
-            key_ev.composing = false
-            key_ev.mods = YEN_MODS_NONE
-            key_ev.consumed_mods = YEN_MODS_NONE
-            key_ev.unshifted_codepoint = 0
-
-            return text.withCString { ptr in
-                key_ev.text = ptr
-                return engineSurface.sendNativeKey(key_ev)
-            }
+            surfaceModel?.send(.init(committed: text, action: action)) ?? false
         }
 
         override func quickLook(with event: NSEvent) {
@@ -2303,7 +2274,7 @@ extension YEN.SurfaceView: NSTextInputClient {
         // All committed text (IME, dictation, etc.) must be sent as key
         // events so programs treat it as typed input, never as a paste.
         if !chars.isEmpty {
-            _ = committedTextAction(YEN_ACTION_PRESS, text: chars)
+            _ = committedTextAction(.press, text: chars)
         }
     }
 
