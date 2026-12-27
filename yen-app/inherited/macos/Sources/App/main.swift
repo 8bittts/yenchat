@@ -1,8 +1,5 @@
 import AppKit
 import Cocoa
-#if DEBUG && YEN_VT_DEBUG
-import YenVT
-#endif
 
 // Initialize YEN global state. We do this once right away because the
 // CLI APIs require it and it lets us ensure it is done immediately for the
@@ -26,13 +23,7 @@ while index < arguments.count {
     engineArguments.append(CommandLine.unsafeArgv[index])
     index += 1
 }
-#if DEBUG && YEN_VT_DEBUG
-if let status = CLIAction.run(CLISystem(
-    arguments: engineArguments.dropFirst().compactMap { $0.map { String(cString: $0) } },
-    version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", channel: .stable)) {
-    exit(status)
-}
-#endif
+if let status = YEN.answerAction(engineArguments) { exit(status) }
 let engineCount = engineArguments.count
 engineArguments.append(nil)
 // The engine retains argv for configuration reloads. AppKit receives the original argv.

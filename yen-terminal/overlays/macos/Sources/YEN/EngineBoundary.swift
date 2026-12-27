@@ -9,6 +9,19 @@ extension YEN {
         yen_init(UInt(count), arguments) == YEN_SUCCESS
     }
 
+    /// The exit status of a `+action` that YEN answers itself, or nil when the engine must look at the arguments.
+    static func answerAction(_ arguments: [UnsafeMutablePointer<CChar>?]) -> Int32? {
+        #if DEBUG && YEN_VT_DEBUG
+        let names = arguments.dropFirst().compactMap { $0.map { String(cString: $0) } }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        return MainActor.assumeIsolated {
+            CLIAction.run(CLISystem(arguments: names, version: version, channel: .stable))
+        }
+        #else
+        return nil
+        #endif
+    }
+
     static func runCLIAction() {
         yen_cli_try_action()
     }
