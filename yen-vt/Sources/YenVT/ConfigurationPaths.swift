@@ -1,3 +1,18 @@
+extension ConfigurationTraversal {
+    /// The folder of a file from its label, or nil for a label that is not a path.
+    static func folder(of label: String) -> [UInt8]? {
+        var path = Array(label.utf8)
+        if label.hasPrefix("bytes:") {
+            let digits = Array(label.dropFirst(6))
+            path = stride(from: 0, to: digits.count, by: 2).compactMap {
+                UInt8(String(digits[$0...($0 + 1)]), radix: 16)
+            }
+        }
+        guard path.first == UInt8(ascii: "/"), let slash = path.lastIndex(of: UInt8(ascii: "/")) else { return nil }
+        return Array(path[..<max(slash, 1)])
+    }
+}
+
 extension ConfigurationValues {
     public struct Path: Equatable, Sendable {
         /// Absolute after the file that names it ends. Empty when the path does not resolve.

@@ -125,9 +125,8 @@ struct ConfigurationValuesTests {
         try write("title = a\nbackground-image = locked/x\ncustom-shader = config.yen/x",
                   to: root.appending(path: "config.yen"))
         let main = Array(root.appending(path: "config.yen").path.utf8)
-        let recording = ConfigurationRecording(roots: [main])
-        _ = ConfigurationTraversal(rootBytes: main, resolveRelative: ConfigurationInput.resolve) { recording.open($0) }
-        let result = ConfigurationValues.resolve(recording.steps, themesDiffer: false, host: Self.host)
+        let file = ConfigurationTraversal.load(rootBytes: main).file
+        let result = ConfigurationValues.resolve(file, themesDiffer: false, host: Self.host)
         #expect(result.diagnostics.map { "\($0)".replacing(root.path + "/", with: "") } == [
             "config.yen:2:background-image: error resolving file path locked/x: error.AccessDenied",
             "config.yen:3:custom-shader: error resolving file path config.yen/x"
@@ -135,18 +134,28 @@ struct ConfigurationValuesTests {
         #expect(result.values.backgroundImage?.bytes == [] && result.values.customShader.items.map(\.bytes) == [[]])
     }
 
-    private func errors(_ text: String) -> [String] {
-        let recording = ConfigurationRecording(roots: [])
-        let traversal = ConfigurationTraversal(paths: [Array("/x".utf8)], home: nil, allowOpaque: true,
-                                               resolve: { _, _ in .failure(.missing) }) { path in
-            recording.open(path) { _ in
-                var text = Optional(Array(text.utf8))
-                return .success { defer { text = nil }; return text }
-            }
+    /// An empty first root gives no folder, and a folder need not be UTF-8.
+    @Test func vtConfigurationResolvesThemePathsFromTheFirstFileWithText() throws {
+        var user = ConfigurationFile()
+        let folder = Array("/b\u{e9}".unicodeScalars.map { UInt8($0.value) })
+        let inputs = [(Array("/a".utf8), ""), (folder, "# note"), (Array("/c".utf8), "a")]
+        for (path, text) in inputs {
+            var input = Optional(Array(text.utf8))
+            _ = user.append(source: ConfigurationTraversal.label(path + Array("/x".utf8))) { defer { input = nil }; return input }
         }
-        #expect(traversal.diagnostics.isEmpty)
-        return ConfigurationValues.resolve(recording.steps, themesDiffer: false, host: Self.host).diagnostics
-            .map { "\($0)".replacing("/x:", with: "x:") }
+        var file = ConfigurationFile()
+        var input = Optional(Array("background-image = p".utf8))
+        _ = file.append(source: "/theme/x", kind: .theme) { defer { input = nil }; return input }
+        file.replay(user)
+        let result = ConfigurationValues.resolve(file, themesDiffer: false, host: Self.host) { _, _ in
+            .failure(.missing)
+        }
+        #expect(result.values.backgroundImage?.bytes == folder + Array("/p".utf8))
+    }
+
+    private func errors(_ text: String) -> [String] {
+        ConfigurationValues.resolve(ConfigurationFile(text, source: "x"), themesDiffer: false, host: Self.host)
+            .diagnostics.map { "\($0)" }
     }
 
     // MARK: The reader's answer
@@ -163,14 +172,10 @@ struct ConfigurationValuesTests {
         host.home = Array(home.utf8)
         host.startedFromCommandLine = sample.app != true
         let main = Array(dir.appending(path: "config.yen").path.utf8)
-        let recording = ConfigurationRecording(roots: [main])
-        let traversal = ConfigurationTraversal(rootBytes: main, homeBytes: host.home,
-                                               resolveRelative: ConfigurationInput.resolve) { recording.open($0) }
-        let theme = traversal.resolvingTheme(.light, paths: .init(user: "/none", bundled: nil, home: home)) {
-            recording.open($0, isTheme: true)
-        }
+        let theme = ConfigurationTraversal.load(rootBytes: main, homeBytes: host.home)
+            .resolvingTheme(.light, paths: .init(user: "/none", bundled: nil, home: home))
         let resolution = ConfigurationValues.resolve(
-            recording.steps, themesDiffer: theme.reference.map { $0.light != $0.dark } ?? false, host: host
+            theme.file, themesDiffer: theme.reference.map { $0.light != $0.dark } ?? false, host: host
         )
         let plain = { (text: String) in
             guard text.utf8.count > root.path.utf8.count, text.contains(root.path) else { return text }
@@ -178,7 +183,7 @@ struct ConfigurationValuesTests {
                 .replacing(home, with: "$HOME")
         }
         // The other types keep the place of an error, but not each key and value.
-        let written = Dictionary(recording.steps.compactMap(Self.written)) { first, _ in first }
+        let written = Dictionary(theme.file.tokens.map(Self.written)) { first, _ in first }
         let owned = Owned(theme, bindings: ConfigurationBindings(theme.file), palette: palette)
         var values = owned.values
         for (key, lines) in Shown.lines(of: resolution.values) { values[key] = lines }
@@ -197,14 +202,13 @@ struct ConfigurationValuesTests {
         return (values.mapValues { $0.map(plain) }, errors)
     }
 
-    private static func written(_ step: ConfigurationValues.Step) -> (String, (String, String))? {
-        switch step {
-        case .token(.entry(let entry)):
+    private static func written(_ token: ConfigurationScanner.Token) -> (String, (String, String)) {
+        switch token {
+        case .entry(let entry):
             ("\(entry.origin.source):\(entry.origin.line)",
              (Shown.latin(entry.key.utf8), Shown.latin((entry.value ?? "").utf8)))
-        case .token(.malformed(let origin, let key, let value)):
+        case .malformed(let origin, let key, let value):
             ("\(origin.source):\(origin.line)", (Shown.latin(key), Shown.latin(value ?? [])))
-        case .end: nil
         }
     }
 

@@ -2,10 +2,23 @@ import AppKit
 
 extension ConfigurationValues {
     /// One event of the reader, in the order the engine applies it.
-    enum Step: Sendable {
-        case token(ConfigurationScanner.Token)
-        /// A file that the reader opened has ended. A theme does not count as one.
+    enum Step {
+        case tokens(ArraySlice<ConfigurationScanner.Token>)
+        /// The engine resolves relative paths now, from the folder of the file that ended.
         case end(folder: [UInt8])
+    }
+
+    /// The theme ends without resolving a path. An empty root file is refused, and an empty include adds no path.
+    static func steps(_ file: ConfigurationFile) -> [Step] {
+        let tokens = file.tokens
+        var start = 0
+        return file.loadedFiles.flatMap { input -> [Step] in
+            defer { start = input.tokenEnd }
+            let read = Step.tokens(tokens[start..<input.tokenEnd])
+            guard input.kind == .configuration, !input.isEmpty,
+                  let folder = ConfigurationTraversal.folder(of: input.source) else { return [read] }
+            return [read, .end(folder: folder)]
+        }
     }
 
     /// The facts outside the files that decide a default.
@@ -30,16 +43,13 @@ extension ConfigurationValues {
     }
 
     static func resolve(
-        _ steps: some Sequence<Step>, themesDiffer: Bool, host: Host,
+        _ file: ConfigurationFile, themesDiffer: Bool, host: Host,
         open: @escaping ConfigurationTraversal.ByteResolver = ConfigurationInput.resolve
     ) -> Resolution {
         var reader = Reader(values: .initial)
-        for step in steps {
+        for step in steps(file) {
             switch step {
-            case .token(.entry(let entry)):
-                reader.apply(Array(entry.key.utf8), entry.value.map { Array($0.utf8) }, at: entry.origin)
-            case .token(.malformed(let origin, let key, let value)):
-                reader.apply(key, value, at: origin)
+            case .tokens(let tokens): tokens.forEach { reader.apply($0) }
             case .end(let folder):
                 reader.resolvePaths(from: .init(folder: folder, home: host.home, open: open))
             }
@@ -65,7 +75,16 @@ private struct Reader {
     var diagnostics: [Values.Diagnostic] = []
     var origins: [Values.Key: ConfigurationFile.Origin] = [:]
 
-    mutating func apply(_ name: [UInt8], _ token: [UInt8]?, at origin: ConfigurationFile.Origin) {
+    mutating func apply(_ token: ConfigurationScanner.Token) {
+        switch token {
+        case .entry(let entry):
+            apply(Array(entry.key.utf8), entry.value.map { Array($0.utf8) }, at: entry.origin)
+        case .malformed(let origin, let key, let value):
+            apply(key, value, at: origin)
+        }
+    }
+
+    private mutating func apply(_ name: [UInt8], _ token: [UInt8]?, at origin: ConfigurationFile.Origin) {
         let issue: ConfigurationIssue
         if let key = Values.Key(bytes: name) {
             do {
