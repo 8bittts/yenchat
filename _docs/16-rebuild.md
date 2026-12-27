@@ -98,7 +98,10 @@ Changing the style inputs invalidates the atlas.
 A live feature override takes precedence over the snapshot.
 Replacing the view applies new style settings.
 The Debug host still supplies the pinned regular face alone.
-The physical path draws single underlines and strikethroughs.
+The physical path draws single and double underlines and strikethroughs.
+The [double stroke](../yen-vt/Sources/YenVT/GlyphLayout.swift) leaves room for the underline cursor between its lines when the cell is tall enough.
+The lower stroke can extend into the next row.
+Include that row when replacing or hiding the old stroke, and replay the overlap when its background changes.
 [Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
 The sprite can extend into the padded canvas when a stroke is wider than the cell.
 [Rounded corners and diagonals](../yen-vt/Sources/YenVT/BoxSamples.swift) use four samples per pixel on each axis.

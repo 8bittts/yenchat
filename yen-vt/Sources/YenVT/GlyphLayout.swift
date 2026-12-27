@@ -42,6 +42,22 @@ struct GlyphLayout {
         func extent(at row: Int) -> ClosedRange<Int> {
             (row + ink.lowerBound)...(row + ink.upperBound)
         }
+
+        mutating func doubleUnderline(at column: Int, width: Int, font: PhysicalFont, color: RGB) {
+            let x = column * font.width
+            let thickness = font.underline.count
+            // Ghostty's underline_double leaves the single stroke empty unless the padded canvas runs out.
+            let limit = font.height + font.height / 4
+            let y = min(font.underline.lowerBound, max(0, limit - 2 * thickness))
+            let upper = max(0, y - thickness)
+            let lower = y + thickness
+            let end = min(limit, lower + thickness)
+            glyphs.append((column, .fill(x, upper, width, thickness, color)))
+            if lower < end {
+                glyphs.append((column, .fill(x, lower, width, end - lower, color)))
+            }
+            if end > font.height { ink = ink.lowerBound...max(ink.upperBound, 1) }
+        }
     }
     let shapedRows: Int
     let frame: FrameModel
@@ -111,12 +127,12 @@ struct GlyphLayout {
         var result = Row()
         let line = frame.lines[row]
         let substitutions = page.substitutions(line, cursor: cursor)
-        let single: UInt16 = 1 << 8
         let physical = page.physical
-        let decorations: UInt16 = physical == nil ? 0 : single | StyleBit.strikethrough
+        let decorations: UInt16 = physical == nil ? 0 : (7 << 8) | StyleBit.strikethrough
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
         for (col, cell) in line.cells.enumerated() where cell.wide != 2 {
-            guard cell.flags & ~supported == 0 else {
+            let underline = StyleBit.underline(cell.flags)
+            guard cell.flags & ~supported == 0, underline <= 2 else {
                 throw VTError.host("Unsupported decoration")
             }
             var fg = cell.foreground ?? frame.foreground
@@ -127,8 +143,10 @@ struct GlyphLayout {
                 result.backgrounds.append(.fill(col * w, 0, width, h, bg))
             }
             if cell.flags & StyleBit.invisible != 0 { continue }
-            if cell.flags & single != 0, let rows = physical?.underline {
+            if underline == 1, let rows = physical?.underline {
                 result.glyphs.append((col, .fill(col * w, rows.lowerBound, width, rows.count, cell.underlineColor ?? fg)))
+            } else if underline == 2, let physical {
+                result.doubleUnderline(at: col, width: width, font: physical, color: cell.underlineColor ?? fg)
             }
             if !cell.text.isEmpty && cell.text != " " {
                 let tile = try page.tile(cell.text, flags: cell.flags, substitution: substitutions[col],

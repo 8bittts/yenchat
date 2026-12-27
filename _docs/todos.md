@@ -121,7 +121,8 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
 - [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
   Compare the underline cursor with stock Ghostty for fonts whose underline falls below the cell.
-  Complete font fallback and the remaining underline styles.
+  Complete font fallback and the curly, dotted and dashed underline styles.
+  Verify double underlines in the running pane, including wide cells, the cursor and strokes that extend below the row.
   Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
   Check that a rejected face leaves the visible grid and shell size unchanged.
   Compare weight, slant and optical size with stock Ghostty.
