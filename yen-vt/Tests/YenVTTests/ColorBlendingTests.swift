@@ -30,8 +30,8 @@ struct ColorBlendingTests {
 
     @Test func linearTextWeighsItsCoverageAsLight() throws {
         for f in try InkFixture.cases() {
-            let text = hidden + "\u{1b}[4:3mag\u{1b}[4:5mMW"
-            // White on black, so each byte of the native picture is the coverage.
+            let text = hidden + "a g M \u{1b}[4:3m \u{1b}[24m "
+            // Each pixel gets ink once. White on black, so each byte of the native picture is the coverage.
             let native = try Screen(f.font).readback(text)
             let linear = try screen(f) { $0.blending = .linear }.readback(text)
             let wrong = zip(native.rgba, linear.rgba).filter { abs(encoded(Double($0) / 255) * 255 - Double($1)) > 1 }
@@ -43,7 +43,7 @@ struct ColorBlendingTests {
     @Test func correctedLinearTextLooksLikeNativeText() throws {
         for f in try InkFixture.cases() {
             for colors in ["", "\u{1b}[38;2;0;0;0;48;2;255;255;255m", "\u{1b}[38;2;230;230;230;48;2;100;100;100m"] {
-                let text = hidden + colors + "ag\u{1b}[4:3mMW"
+                let text = hidden + colors + "\u{1b}[2J\u{1b}[Ha g M \u{1b}[4:3m \u{1b}[24m "
                 let native = try Screen(f.font).readback(text)
                 let corrected = try screen(f) { $0.blending = .corrected }.readback(text)
                 let wrong = zip(native.rgba, corrected.rgba).filter { abs(Int($0) - Int($1)) > 1 }

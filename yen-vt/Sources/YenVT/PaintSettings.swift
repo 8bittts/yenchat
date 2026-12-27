@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 
@@ -29,13 +30,6 @@ struct PaintSettings: Sendable, Equatable {
     var blending = Blending.native
 }
 
-/// A cell's background over the pane's.
-struct Paper {
-    let color: RGB
-    let alpha: UInt8
-    let under: RGB
-}
-
 extension PaintSettings {
     /// Only cells without a color of their own show the pane's background (renderer/generic.zig rebuildRow).
     func alpha(of cell: CellModel, mark: CellMark?) -> UInt8 {
@@ -44,32 +38,49 @@ extension PaintSettings {
         return translucentCells ? UInt8(255 * min(1, max(0, backgroundOpacity))) : 255
     }
 
+    var colorSpace: CGColorSpace? { CGColorSpace(name: displayP3 ? CGColorSpace.displayP3 : CGColorSpace.sRGB) }
     var backgroundAlpha: UInt8 { UInt8((255 * min(1, max(0, backgroundOpacity))).rounded()) }
     var faintAlpha: UInt8 { Self.alpha(faintOpacity) }
     var cursorAlpha: UInt8 { Self.alpha(cursorOpacity) }
 
     private static func alpha(_ opacity: Double) -> UInt8 { UInt8((255 * min(1, max(0, opacity))).rounded(.up)) }
 
+    /// The background that text blends with: the cell's color over the pane's (shaders.metal cell_text_vertex).
+    func paper(_ color: RGB, alpha: UInt8, over under: RGB) -> RGB {
+        guard alpha < 255, minimumContrast > 1 || blending == .corrected else { return color }
+        let cover = Double(alpha) / 255, rest = (1 - cover) * Double(backgroundAlpha) / 255
+        func mixed(_ channel: KeyPath<RGB, UInt8>) -> UInt8 {
+            Self.encoded(Self.linear[Int(color[keyPath: channel])] * cover + Self.linear[Int(under[keyPath: channel])] * rest)
+        }
+        return RGB(mixed(\.r), mixed(\.g), mixed(\.b))
+    }
+
     /// The ink of text that must stay readable (renderer/shaders/shaders.metal contrasted_color).
-    func contrasted(_ ink: RGB, alpha: UInt8, over paper: Paper) -> (color: RGB, alpha: UInt8) {
+    func contrasted(_ ink: RGB, alpha: UInt8, over paper: RGB) -> (color: RGB, alpha: UInt8) {
         guard minimumContrast > 1 else { return (ink, alpha) }
-        let cover = Double(paper.alpha) / 255
-        let light = Self.luminance(paper.color) * cover
-            + Self.luminance(paper.under) * Double(backgroundAlpha) / 255 * (1 - cover)
+        let light = luminance(paper)
         func ratio(_ other: Double) -> Double { (max(light, other) + 0.05) / (min(light, other) + 0.05) }
-        guard ratio(Self.luminance(ink) * Double(alpha) / 255) < min(21, minimumContrast) else { return (ink, alpha) }
+        guard ratio(luminance(ink) * Double(alpha) / 255) < min(21, minimumContrast) else { return (ink, alpha) }
         return (ratio(1) > ratio(0) ? RGB(255, 255, 255) : RGB(0, 0, 0), 255)
     }
 
+    private func luminance(_ color: RGB) -> Double {
+        (weights * SIMD3(Self.linear[Int(color.r)], Self.linear[Int(color.g)], Self.linear[Int(color.b)])).sum()
+    }
+
     /// The shader weighs Display P3 components, so an sRGB color passes through its two matrices first.
-    private static func luminance(_ color: RGB) -> Double {
-        let r = linear[Int(color.r)], g = linear[Int(color.g)], b = linear[Int(color.b)]
-        let x = 0.4360747 * r + 0.3850649 * g + 0.1430804 * b
-        let y = 0.2225045 * r + 0.7168786 * g + 0.0606169 * b
-        let z = 0.0139322 * r + 0.0971045 * g + 0.7141733 * b
-        return 0.2126 * (2.40414768 * x - 0.99010704 * y - 0.39759019 * z)
-            + 0.7152 * (-0.84239098 * x + 1.79905954 * y + 0.01597023 * z)
-            + 0.0722 * (0.04838763 * x - 0.09752546 * y + 1.27393636 * z)
+    var weights: SIMD3<Double> { displayP3 ? Self.wideWeights : Self.standardWeights }
+    private static let wideWeights = SIMD3(0.2126, 0.7152, 0.0722)
+    private static let standardWeights = {
+        let xyz = SIMD3(2.40414768, -0.99010704, -0.39759019) * wideWeights.x
+            + SIMD3(-0.84239098, 1.79905954, 0.01597023) * wideWeights.y
+            + SIMD3(0.04838763, -0.09752546, 1.27393636) * wideWeights.z
+        return SIMD3(0.4360747, 0.3850649, 0.1430804) * xyz.x + SIMD3(0.2225045, 0.7168786, 0.0606169) * xyz.y
+            + SIMD3(0.0139322, 0.0971045, 0.7141733) * xyz.z
+    }()
+
+    private static func encoded(_ light: Double) -> UInt8 {
+        UInt8((255 * (light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055)).rounded())
     }
 
     private static let linear = (0...255).map { value in

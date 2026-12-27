@@ -74,6 +74,7 @@ public final class PaneView: NSView {
         // The view is flipped, so the bottom of the layer's coordinates is its visible top.
         screenLayer.contentsGravity = .bottomLeft
         screenLayer.isOpaque = false
+        screenLayer.colorspace = paint.colorSpace
         pane.repeatClickInterval = NSEvent.doubleClickInterval
     }
 
@@ -87,6 +88,7 @@ public final class PaneView: NSView {
         get { pane.core.perform { _ in pane.core.paint } }
         set {
             pane.core.perform { _ in pane.core.paint = newValue }
+            screenLayer.colorspace = newValue.colorSpace
             pane.display.request()
         }
     }

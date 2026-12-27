@@ -23,8 +23,8 @@ struct CursorPaint {
         row = cursor.y
         let fill = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground
         let mark = frame.lines[row].mark(column)
-        let under = Paper(color: cells[column].colors(in: frame, mark: mark).background,
-                          alpha: frame.paint.alpha(of: cells[column], mark: mark), under: frame.background)
+        let under = frame.paint.paper(cells[column].colors(in: frame, mark: mark).background,
+                                      alpha: frame.paint.alpha(of: cells[column], mark: mark), over: frame.background)
         (color, alpha) = frame.paint.contrasted(fill, alpha: frame.focused ? frame.paint.cursorAlpha : 255, over: under)
         textColor = frame.cursorColors.text?.resolve(ink: ink, paper: paper) ?? frame.background
         let width = CGFloat(frame.cellWidth) * scale

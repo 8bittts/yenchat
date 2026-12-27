@@ -27,15 +27,19 @@ struct GlyphQuad {
     }
 
     var rect: SIMD4<Int32>
-    let origin: SIMD2<Int32>
+    var origin: SIMD2<Int32>
     var color: SIMD4<UInt8>
     var opacity: UInt8 = 255
+    /// The background under text, which weighs its coverage in a corrected linear blend.
+    var paper = RGB(0, 0, 0)
 
     func placed(at offset: Int) -> GlyphQuad {
-        GlyphQuad(rect: rect &+ .init(0, Int32(offset), 0, 0), origin: origin, color: color, opacity: opacity)
+        var quad = self
+        quad.rect.y += Int32(offset)
+        return quad
     }
 
-    mutating func contrast(with paper: Paper, by paint: PaintSettings) {
+    mutating func contrast(with paper: RGB, by paint: PaintSettings) {
         let ink = paint.contrasted(RGB(color.x, color.y, color.z), alpha: opacity, over: paper)
         color = .init(ink.color.r, ink.color.g, ink.color.b, color.w)
         opacity = ink.alpha
@@ -45,9 +49,10 @@ struct GlyphQuad {
         let top = max(rect.y, band.lowerBound)
         let end = min(rect.y + rect.w, band.upperBound)
         guard top < end else { return nil }
-        return GlyphQuad(
-            rect: .init(rect.x, top, rect.z, end - top),
-            origin: .init(origin.x, origin.y + (top - rect.y)), color: color, opacity: opacity)
+        var quad = self
+        quad.rect = .init(rect.x, top, rect.z, end - top)
+        quad.origin.y += top - rect.y
+        return quad
     }
 }
 
@@ -232,14 +237,15 @@ struct GlyphLayout {
             let x = col * w
             let mark = line.mark(owner)
             let (fg, bg) = cell.colors(in: frame, mark: mark)
-            let paper = Paper(color: bg, alpha: frame.paint.alpha(of: cell, mark: mark), under: frame.background)
-            if paper.alpha > 0, bg != frame.background || frame.paint.backgroundAlpha < 255 {
+            let cover = frame.paint.alpha(of: cell, mark: mark)
+            if cover > 0, bg != frame.background || frame.paint.backgroundAlpha < 255 {
                 var fill = GlyphQuad.fill(x, 0, w, h, bg)
-                fill.opacity = paper.alpha
+                fill.opacity = cover
                 result.backgrounds.append(fill)
             }
             if cell.flags & StyleBit.invisible != 0 { continue }
             let firstInk = result.glyphs.count
+            let paper = frame.paint.paper(bg, alpha: cover, over: frame.background)
             let color = cell.underlineColor ?? fg
             if underline == 1, let rows = physical?.underline {
                 result.singleUnderline(at: owner, x: x, width: w, height: h, rows: rows, color: color)
@@ -271,14 +277,16 @@ struct GlyphLayout {
             let alpha = cell.flags & StyleBit.faint != 0 ? frame.paint.faintAlpha : 255
             for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
                 result.glyphs[index].quad.opacity = alpha
+                result.glyphs[index].quad.paper = paper
                 if !drawn.contains(index) { result.glyphs[index].quad.contrast(with: paper, by: frame.paint) }
             }
         }
         if let composed {
             let first = result.glyphs.count
-            let paper = Paper(color: frame.background, alpha: 0, under: frame.background)
+            let paper = frame.paint.paper(frame.background, alpha: 0, over: frame.background)
             try result.compose(composed, in: frame, page: page)
             for index in first..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
+                result.glyphs[index].quad.paper = paper
                 result.glyphs[index].quad.contrast(with: paper, by: frame.paint)
             }
         }
@@ -297,15 +305,12 @@ struct GlyphLayout {
     private func appendInk(_ quad: GlyphQuad, to result: inout [GlyphQuad]) {
         if quad.color.w == GlyphQuad.pattern, let patterns, patterns.padding == 0,
            let prior = result.last, prior.color == quad.color, prior.opacity == quad.opacity,
-           prior.origin == quad.origin,
+           prior.origin == quad.origin, prior.paper == quad.paper,
            prior.rect.y == quad.rect.y, prior.rect.w == quad.rect.w {
             let spill = quad.rect.z % Int32(patterns.pitch)
             // A faint dash blends twice where the right cap overlaps the next cell.
             if (spill == 0 || quad.opacity == 255) && prior.rect.x + prior.rect.z == quad.rect.x + spill {
-                var rect = prior.rect
-                rect.z += quad.rect.z - spill
-                result[result.count - 1] = GlyphQuad(rect: rect, origin: quad.origin, color: quad.color,
-                                                   opacity: quad.opacity)
+                result[result.count - 1].rect.z += quad.rect.z - spill
                 return
             }
         }

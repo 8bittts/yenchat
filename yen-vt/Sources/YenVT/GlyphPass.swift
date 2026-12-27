@@ -19,7 +19,8 @@ final class GlyphPass {
     private(set) var buffersMade = 0
 
     init(device: any MTLDevice) throws {
-        guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28 else {
+        guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28,
+              MemoryLayout<GlyphQuad>.offset(of: \.paper) == 29 else {
             throw VTError.host("Unexpected Metal quad layout")
         }
         let library = try device.makeLibrary(source: Self.source, options: nil)
@@ -94,6 +95,8 @@ final class GlyphPass {
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(buffer, offset: 0, index: 0)
         encoder.setVertexBytes(&place, length: MemoryLayout.size(ofValue: place), index: 1)
+        var blend = Blend(frame.paint)
+        encoder.setFragmentBytes(&blend, length: MemoryLayout<Blend>.stride, index: 0)
         encoder.setFragmentTexture(atlas.masks, index: 0)
         encoder.setFragmentTexture(atlas.colors, index: 1)
         encoder.setFragmentTexture(patterns ?? atlas.masks, index: 2)
@@ -102,15 +105,31 @@ final class GlyphPass {
         return presentation
     }
 
+    /// The layout must match Blend in the Metal library.
+    private struct Blend {
+        let weights: SIMD3<Float>
+        let wide, linear, corrected: Bool
+
+        init(_ paint: PaintSettings) {
+            weights = SIMD3(paint.weights)
+            wide = paint.displayP3
+            linear = paint.blending != .native
+            corrected = paint.blending == .corrected
+        }
+    }
+
+    // The functions and the matrices are those of renderer/shaders/shaders.metal.
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; };
+    struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; uchar paper[3]; };
+    struct Blend { float3 weights; bool wide, linear, corrected; };
     struct Vertex {
         float4 position [[position]];
         int2 offset [[flat]];
         uint4 color [[flat]];
         uint opacity [[flat]];
+        float3 paper [[flat]];
     };
     vertex Vertex glyphVertex(uint v [[vertex_id]], uint i [[instance_id]],
                               device const Quad *items [[buffer(0)]], constant int4 &place [[buffer(1)]]) {
@@ -118,15 +137,54 @@ final class GlyphPass {
         int2 corner = q.rect.xy + place.zw;
         int2 pixel = corner + int2(v & 1, v >> 1) * q.rect.zw;
         float2 clip = float2(pixel) / float2(place.xy) * float2(2,-2) + float2(-1,1);
-        return {float4(clip,0,1), q.origin - corner, uint4(q.color), q.opacity};
+        return {float4(clip,0,1), q.origin - corner, uint4(q.color), q.opacity,
+                float3(q.paper[0], q.paper[1], q.paper[2]) / 255.0f};
+    }
+    float3 decoded(float3 v) {
+        return select(pow((v + 0.055f) / 1.055f, 2.4f), v / 12.92f, v <= 0.04045f);
+    }
+    float3 encoded(float3 v) {
+        v = max(v, 0.0f);
+        return select(pow(v, 1.0f / 2.4f) * 1.055f - 0.055f, v * 12.92f, v <= 0.0031308f);
+    }
+    constant float3x3 wideColor = transpose(float3x3(2.40414768, -0.99010704, -0.39759019,
+                                                     -0.84239098, 1.79905954, 0.01597023,
+                                                     0.04838763, -0.09752546, 1.27393636))
+        * transpose(float3x3(0.4360747, 0.3850649, 0.1430804, 0.2225045, 0.7168786, 0.0606169,
+                             0.0139322, 0.0971045, 0.7141733));
+    // The light of a premultiplied sRGB pixel of a color glyph.
+    float3 light(uint4 ink, constant Blend &blend) {
+        if (ink.a == 0) return 0;
+        float3 rgb = decoded(float3(ink.rgb) / float(ink.a));
+        return blend.wide ? wideColor * rgb : rgb;
+    }
+    float4 linearBlend(uint4 ink, Vertex in, float4 previous, constant Blend &blend) {
+        float a = ink.a / 255.0f;
+        float4 color = float4(light(ink, blend), 1);
+        if (in.color.a != 1) {
+            color = float4(decoded(float3(in.color.rgb) / 255.0f), 1) * (in.opacity / 255.0f);
+            float front = dot(color.rgb, blend.weights), back = dot(decoded(in.paper), blend.weights);
+            if (blend.corrected && abs(front - back) > 0.001f) {
+                float mixed = decoded(mix(encoded(back), encoded(front), a)).x;
+                a = saturate((mixed - back) / (front - back));
+            }
+        }
+        color *= a;
+        color += float4(decoded(previous.rgb), previous.a) * (1 - color.a);
+        return float4(encoded(color.rgb), color.a);
     }
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],
                                   texture2d<float> patterns [[texture(2)]],
                                   texture2d<float> curl [[texture(3)]],
+                                  constant Blend &blend [[buffer(0)]],
                                   float4 previous [[color(0)]]) {
         if (in.color.a == 2 && in.opacity == 255) return float4(float3(in.color.rgb) / 255.0f, 1);
-        if (in.color.a == \(GlyphQuad.backdrop)) return float4(float3(in.color.rgb) / 255.0f, 1) * (in.opacity / 255.0f);
+        if (in.color.a == \(GlyphQuad.backdrop)) {
+            float3 rgb = float3(in.color.rgb) / 255.0f;
+            float a = in.opacity / 255.0f;
+            return float4(blend.linear ? encoded(decoded(rgb) * a) : rgb * a, a);
+        }
         uint2 uv = uint2(int2(in.position.xy) + in.offset);
         uint4 ink;
         if (in.color.a == 2) {
@@ -140,6 +198,8 @@ final class GlyphPass {
             ink = in.color.a == 1 ? uint4(round(colors.read(uv) * 255.0f))
                                   : uint4(0, 0, 0, uint(round(masks.read(uv).r * 255.0f)));
         }
+        if (blend.linear) return linearBlend(ink, in, previous, blend);
+        if (in.color.a == 1 && blend.wide) ink.rgb = uint3(round(encoded(light(ink, blend)) * ink.a));
         if (in.opacity != 255) {
             uint coverage = ink.a * in.opacity;
             uint4 prior = uint4(round(previous * 255.0f));
