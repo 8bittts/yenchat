@@ -10,7 +10,13 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
@@ -78,6 +84,12 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	const binary = join(contents, "MacOS/tests");
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
 	writeFileSync(join(contents, "Info.plist"), PLIST);
+	// A pane refuses to open without the app's fonts.
+	cpSync(
+		join(REPO_ROOT, "yen-terminal/customizations/fonts"),
+		join(contents, "Resources/fonts"),
+		{ recursive: true },
+	);
 	const flags = toolFlags(root, link.includes, sparkle);
 	const run = (tool: string, args: string[]) =>
 		execFileSync(tool, args, { cwd: root, stdio: ["ignore", "inherit", 2] });
