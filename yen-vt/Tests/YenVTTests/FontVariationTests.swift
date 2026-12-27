@@ -136,3 +136,24 @@ extension FontVariationTests {
         }
     }
 }
+
+extension FontVariationTests {
+    @Test func variationRejectsSignalingNanButKeepsTheRegularNanSpelling() {
+        let file = ConfigurationFile("""
+            font-variation=wght=500
+            font-variation=wght=snan
+            font-variation=wght=+sNaN
+            font-variation=wght=-SNAN
+            font-variation=wght=nan
+            font-variation=wght=+nan
+            font-variation=wght=-nan
+            font-variation=wght=inf
+            """, source: "coordinates")
+        #expect(file.errors.map(\.origin.line) == [2, 3, 4])
+        let values = file.fontVariations[.regular].map(\.value)
+        #expect(values.count == 5)
+        #expect(values.first == 500)
+        #expect(values.filter(\.isNaN).count == 3)
+        #expect(values.last == .infinity)
+    }
+}
