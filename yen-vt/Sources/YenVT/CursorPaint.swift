@@ -6,6 +6,8 @@ struct CursorPaint {
     let row: Int
     let block: Bool
     let color: RGB
+    /// The color of the character under a block.
+    let text: RGB
     let rectangles: [CGRect]
 
     init?(_ frame: FrameModel, scale: CGFloat, font: CTFont, underlineTop: Int? = nil) {
@@ -17,6 +19,7 @@ struct CursorPaint {
         column = cells[cursor.x].wide == 2 ? max(0, cursor.x - 1) : cursor.x
         row = cursor.y
         color = frame.cursorColor ?? frame.foreground
+        text = frame.background
         let width = CGFloat(frame.cellWidth) * scale
         let h = CGFloat(frame.cellHeight) * scale
         let x = CGFloat(column) * width

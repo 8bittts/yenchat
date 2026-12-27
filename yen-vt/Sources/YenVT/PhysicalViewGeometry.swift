@@ -94,7 +94,10 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         padding = CGSize(width: content.size.width - size.width, height: content.size.height - size.height)
     }
 
-    static func fitting(bounds: CGRect, insets: NSEdgeInsets, font: PhysicalFont) throws -> Self? {
+    typealias Balance = ConfigurationValues.WindowPaddingBalance
+
+    static func fitting(bounds: CGRect, insets: NSEdgeInsets, balance: Balance = .false,
+                        font: PhysicalFont) throws -> Self? {
         func usable(_ length: CGFloat, minus margin: CGFloat) -> CGFloat {
             let exact = length - margin
             let scale = CGFloat(font.displayScale)

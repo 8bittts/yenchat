@@ -128,6 +128,7 @@ public struct FrameModel: Sendable {
     public var cursorBlinkOn: Bool = true
     /// Marked text of an input method, drawn at the cursor.
     public var preedit: String? = nil
+    var paint = PanePaint()
 
     public var text: [String] { lines.map(\.text) }
 }

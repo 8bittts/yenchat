@@ -20,6 +20,9 @@ public struct HostSettings: Sendable {
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
+        var paint = PanePaint()
+        /// Every other setting.
+        var values = ConfigurationValues()
     }
 
     let light, dark: Resolved
@@ -33,6 +36,11 @@ public struct HostSettings: Sendable {
     public init(font: Data, points: CGFloat = 13) {
         let resolved = Resolved(face: Face(data: font, points: points))
         self.init(light: resolved, dark: resolved)
+    }
+
+    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, font: Data,
+                     host: ConfigurationValues.Host) -> HostSettings {
+        HostSettings(font: font)
     }
 
     func resolved(_ scheme: ColorScheme) -> Resolved { scheme == .dark ? dark : light }
