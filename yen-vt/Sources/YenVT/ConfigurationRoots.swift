@@ -9,20 +9,34 @@ struct ConfigurationRoots: Sendable {
 
     private let selection: Selection
     private let home: [UInt8]
+    private let folder: String
+    let themes: ConfigurationTheme.Paths
 
+    /// `resourcesDirectory` holds the bundled `themes` folder.
     init(environment: [String: String], homeDirectory: String,
-         applicationSupportDirectory: String, bundleIdentifier: String?) {
+         applicationSupportDirectory: String, bundleIdentifier: String?, resourcesDirectory: String? = nil,
+         currentDirectory: String = FileManager.default.currentDirectoryPath) {
+        func absolute(_ path: String) -> String {
+            path.hasPrefix("/") ? path : Self.directory(currentDirectory) + path
+        }
         let release = "com.yenchat.yen"
         let engineHome = environment["HOME"] ?? homeDirectory
         home = Array(engineHome.utf8)
+        folder = currentDirectory
+
+        let xdg = environment["XDG_CONFIG_HOME"] ?? ""
+        let base = absolute(xdg.isEmpty ? Self.directory(engineHome) + ".config" : xdg)
+        let settings = Self.directory(base) + "yen"
+        let named = environment["YEN_RESOURCES_DIR"] ?? ""
+        themes = .init(user: settings + "/themes", bundled: (named.isEmpty ? resourcesDirectory : named).map {
+            Self.directory(absolute($0)) + "themes"
+        }, home: engineHome)
 
         if let path = environment["YEN_CONFIG_PATH"]?.trimmingCharacters(in: .whitespacesAndNewlines),
            !path.isEmpty {
-            selection = .file(Array(path.utf8))
+            selection = .file(Array(absolute(path).utf8))
         } else if bundleIdentifier == release {
-            let xdg = environment["XDG_CONFIG_HOME"] ?? ""
-            let base = xdg.isEmpty ? Self.directory(engineHome) + ".config" : xdg
-            selection = .defaults(xdg: Self.directory(base) + "yen",
+            selection = .defaults(xdg: settings,
                                   support: Self.directory(applicationSupportDirectory) + release)
         } else {
             // Other bundles pass the Settings file explicitly, bypassing engine discovery.
@@ -31,10 +45,26 @@ struct ConfigurationRoots: Sendable {
         }
     }
 
-    func read() -> ConfigurationTraversal {
+    /// `arguments` are the words of the command line after the name of the program.
+    func read(arguments words: [[UInt8]] = []) -> ConfigurationTraversal {
+        let arguments = ConfigurationArguments(words)
+        let paths = rootPaths()
+        let load = ConfigurationTraversal(
+            paths: arguments.readsRootFiles ? paths : [], optional: isDefault, home: home,
+            arguments: (arguments, Array(folder.utf8)),
+            resolve: ConfigurationInput.resolve, open: ConfigurationInput.open
+        )
+        if isDefault, let last = paths.last, paths.allSatisfy(ConfigurationInput.isMissing) {
+            Self.writeTemplate(to: String(decoding: last, as: UTF8.self))
+        }
+        return load
+    }
+
+    private var isDefault: Bool { if case .defaults = selection { true } else { false } }
+
+    private func rootPaths() -> [[UInt8]] {
         switch selection {
-        case .file(let path):
-            return .load(rootBytes: path, homeBytes: home)
+        case .file(let path): return [path]
         case .defaults(let xdg, let support):
             let plain = Array((support + "/config").utf8)
             let current = Array((support + "/config.yen").utf8)
@@ -43,8 +73,17 @@ struct ConfigurationRoots: Sendable {
             if ConfigurationInput.isNonemptyRegularFile(current) || !ConfigurationInput.isNonemptyRegularFile(plain) {
                 paths.append(current)
             }
-            return ConfigurationTraversal(paths: paths, optional: true, home: home, allowOpaque: true,
-                                          resolve: ConfigurationInput.resolve, open: ConfigurationInput.open)
+            return paths
+        }
+    }
+
+    private static func writeTemplate(to path: String) {
+        let file = URL(filePath: path, directoryHint: .notDirectory)
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(ConfigurationTemplate.text(path: path).utf8).write(to: file, options: .withoutOverwriting)
+        } catch {
+            NSLog("The first config file was not written: %@", "\(error)")
         }
     }
 

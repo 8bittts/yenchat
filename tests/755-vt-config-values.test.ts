@@ -1,8 +1,11 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ENGINE_DIR } from "../scripts/lib/third-party-components";
 import {
 	ANSWERS_FILE,
+	CHAINS_FILE,
+	chainedFiles,
 	fixedAnswers,
 } from "../scripts/rebuild/136-vt-config-answers";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
@@ -16,9 +19,20 @@ import {
 } from "../scripts/rebuild/lib/vt-config-keys";
 import { Oracle } from "../scripts/rebuild/lib/vt-config-oracle";
 import {
+	ACTIONS_FILE,
+	actionUsage,
+	answered,
 	configUsage,
+	engineActions,
 	USAGE_FILE,
 } from "../scripts/rebuild/lib/vt-config-usage";
+import {
+	NOT_ON_MACOS,
+	OPEN_ACTIONS,
+	OPEN_KEYS,
+	OPTED_OUT,
+	type Open,
+} from "../scripts/rebuild/lib/vt-open-answers";
 
 setDefaultTimeout(120_000);
 
@@ -36,8 +50,50 @@ test("the table of readers covers every setting and matches the sources", () => 
 	expect(table).toEqual(configUsage());
 });
 
+test("the table of actions covers every action and matches the sources", () => {
+	const table = JSON.parse(read(ACTIONS_FILE));
+	expect(Object.keys(table)).toHaveLength(89);
+	expect(table).toEqual(actionUsage());
+});
+
+test("an answer needs code, and work that is done leaves the open list", () => {
+	const open = [{ owner: "x", need: "y", names: ["title"] }];
+	expect(() => answered("title", [], [])).toThrow("No code applies title");
+	expect(answered("title", [], open)).toMatchObject({ answer: "open" });
+	expect(answered("title", ["A.swift b"], [])).toMatchObject({
+		answer: "works",
+	});
+	expect(() => answered("title", ["A.swift b"], open)).toThrow("remove it");
+});
+
+test("the open work names each setting and action 1 time", () => {
+	const names = (list: Open[]) => list.flatMap(({ names }) => names);
+	const [keys, actions] = [names(OPEN_KEYS), names(OPEN_ACTIONS)];
+	expect(new Set(keys).size).toBe(keys.length);
+	expect(new Set(actions).size).toBe(actions.length);
+	const known = new Set([
+		...configFields().map(({ key }) => key),
+		...engineActions(),
+	]);
+	const all = [...keys, ...actions, ...OPTED_OUT, ...Object.keys(NOT_ON_MACOS)];
+	expect(all.filter((name) => !known.has(name))).toEqual([]);
+});
+
+test("the first config file is the engine's template", () => {
+	const engine = read(`${ENGINE_DIR}/src/config/config-template`);
+	const swift = read("yen-vt/Sources/YenVT/ConfigurationTemplate.swift");
+	const text = swift.split('"""\n')[1]?.replace(/^ {8}/gm, "").trimEnd();
+	expect(engine.length).toBeGreaterThan(1000);
+	expect(text).toBe(engine.trimEnd().replace("{[path]s}", "\\(path)"));
+});
+
 test("the recorded answers are still the engine's", async () => {
 	expect(read(ANSWERS_FILE) === (await fixedAnswers())).toBe(true);
+});
+
+test("the files that start with a chain are the generator's", () => {
+	expect(read(CHAINS_FILE) === chainedFiles()).toBe(true);
+	expect(JSON.parse(read(CHAINS_FILE))).toHaveLength(60);
 });
 
 test("the lines without an answer still stop the engine", async () => {

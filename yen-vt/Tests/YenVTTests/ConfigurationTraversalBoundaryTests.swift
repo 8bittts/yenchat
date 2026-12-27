@@ -88,19 +88,16 @@ struct ConfigurationTraversalBoundaryTests {
 }
 
 extension ConfigurationTraversalBoundaryTests {
-    @Test func unsupportedURLIncludeStillOccupiesItsSlotAfterAChildReset() {
+    @Test func includeWithAZeroByteStillOccupiesItsSlotAfterAChildReset() {
         var child = Array("config-file=\nconfig-file=?/".utf8)
-        child += [255]
-        child += Array("\nconfig-file=/keep".utf8)
+        child += Array("\0\nconfig-file=/keep".utf8)
         let files = [
             "/root": Array("config-file=/child\nconfig-file=/discard".utf8),
             "/child": child,
             "/keep": Array("k=kept".utf8)
         ]
         var opened: [String] = []
-        let load = Load(root: URL(string: "file:///root")!,
-            resolveRelative: { _, _ in .failure(.missing) }) { url in
-            let path = url.path(percentEncoded: false)
+        let load = Load(root: "/root") { path in
             opened.append(path)
             guard let bytes = files[path] else { return .failure(.missing) }
             return .success(reader(bytes))

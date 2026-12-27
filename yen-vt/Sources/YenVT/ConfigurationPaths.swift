@@ -1,18 +1,3 @@
-extension ConfigurationTraversal {
-    /// The folder of a file from its label, or nil for a label that is not a path.
-    static func folder(of label: String) -> [UInt8]? {
-        var path = Array(label.utf8)
-        if label.hasPrefix("bytes:") {
-            let digits = Array(label.dropFirst(6))
-            path = stride(from: 0, to: digits.count, by: 2).compactMap {
-                UInt8(String(digits[$0...($0 + 1)]), radix: 16)
-            }
-        }
-        guard path.first == UInt8(ascii: "/"), let slash = path.lastIndex(of: UInt8(ascii: "/")) else { return nil }
-        return Array(path[..<max(slash, 1)])
-    }
-}
-
 extension ConfigurationValues {
     public struct Path: Equatable, Sendable {
         /// Absolute after the file that names it ends. Empty when the path does not resolve.
@@ -79,18 +64,10 @@ extension ConfigurationValues {
             }
             switch open(folder, path) {
             case .success(let found): return .success(found)
-            case .failure(.missing): return .success(Self.lexical(folder + Array("/".utf8) + path))
+            case .failure(.missing): return .success(ConfigurationTraversal.lexical(folder + Array("/".utf8) + path))
             case .failure(.denied): return .failure(.path(path, "AccessDenied"))
             case .failure: return .failure(.path(path, nil))
             }
-        }
-
-        private static func lexical(_ path: [UInt8]) -> [UInt8] {
-            var parts: [ArraySlice<UInt8>] = []
-            for part in path.split(separator: UInt8(ascii: "/")) where !part.elementsEqual(".".utf8) {
-                if part.elementsEqual("..".utf8) { _ = parts.popLast() } else { parts.append(part) }
-            }
-            return Array("/".utf8) + parts.joined(separator: "/".utf8)
         }
     }
 

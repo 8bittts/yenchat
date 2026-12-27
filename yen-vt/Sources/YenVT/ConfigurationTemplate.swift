@@ -1,0 +1,61 @@
+/// The file that a first start writes, so a user has a place to begin.
+/// `tests/755-vt-config-values.test.ts` compares it with the engine's own template.
+enum ConfigurationTemplate {
+    static func text(path: String) -> String {
+        """
+        # This is the configuration file for YEN.
+        #
+        # This template file has been automatically created at the following
+        # path since YEN couldn't find any existing config files on your system:
+        #
+        #   \(path)
+        #
+        # The template does not set any default options, since YEN ships
+        # with sensible defaults for all options.
+        # Note that you should not paste the output of `yen +show-config
+        # --default` into your config: some default options actually conflict with each other
+        # when explicitly set in a configuration file. Instead, only set the
+        # options you actually need.
+        #
+        # Run `yen +show-config --default --docs` to view a list of
+        # all available config options and their default values.
+        #
+        # Additionally, each config option is also explained in detail
+        # on YEN's website, at https://yen.chat/docs/config.
+        #
+        # YEN can reload the configuration while running by using the menu
+        # options or the bound key (default: Command + Shift + comma on macOS and
+        # Control + Shift + comma on other platforms). Not all config options can be
+        # reloaded while running; some only apply to new windows and others may require
+        # a full restart to take effect.
+
+        # Config syntax crash course
+        # ==========================
+        # # The config file consists of simple key-value pairs,
+        # # separated by equals signs.
+        # font-family = Iosevka
+        # window-padding-x = 2
+        #
+        # # Spacing around the equals sign does not matter.
+        # # All of these are identical:
+        # key=value
+        # key= value
+        # key =value
+        # key = value
+        #
+        # # Any line beginning with a # is a comment. It's not possible to put
+        # # a comment after a config option, since it would be interpreted as a
+        # # part of the value. For example, this will have a value of "#123abc":
+        # background = #123abc
+        #
+        # # Empty values are used to reset config keys to default.
+        # key =
+        #
+        # # Some config options have unique syntaxes for their value,
+        # # which is explained in the docs for that config option.
+        # # Just for example:
+        # resize-overlay-duration = 4s 200ms
+
+        """
+    }
+}

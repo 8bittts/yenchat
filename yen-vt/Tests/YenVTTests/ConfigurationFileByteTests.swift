@@ -59,12 +59,10 @@ struct ConfigurationFileByteTests {
     @Test func rejectsMalformedFontNames() {
         let keys = [
             "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
-            "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
-            "font-codepoint-map"
+            "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic"
         ]
         for key in keys {
-            let prefix = key == "font-codepoint-map" ? "U+0041=" : ""
-            let bytes = Array("\(key)=\(prefix)Men".utf8) + [255]
+            let bytes = Array("\(key)=Men".utf8) + [255]
             let file = ConfigurationFile(bytes: bytes, source: source)
             #expect(file.entries.isEmpty)
             #expect(file.diagnostics.map(\.issue) == [.invalidUTF8(key: key)])
@@ -100,7 +98,20 @@ struct ConfigurationFileByteTests {
         let file = ConfigurationFile(bytes: bytes, source: source)
         #expect(file.entries.map(\.value) == ["14", "Two"])
         #expect(file.entries.map(\.origin.line) == [1, 3])
-        #expect(file.diagnostics == [.init(origin: .init(source: source, line: 2),
-                                           issue: .invalidUTF8(key: "font-size"))])
+        // The typed values own the error of a size.
+        let values = ConfigurationValues.resolve(file, themesDiffer: false, host: ConfigurationValuesTests.host)
+        #expect(values.values.fontSize == 14 && file.diagnostics.isEmpty)
+        #expect(values.diagnostics.map(\.origin) == [.init(source: source, line: 2)])
+    }
+
+    @Test func aByteValueOfAnyOtherSettingIsKept() {
+        // The engine keeps the bytes of a title: it copies the value without a UTF-8 check.
+        for key in ["title", "command", "env", "working-directory"] {
+            let value = Array((key == "env" ? "A=caf" : "caf").utf8) + [0xe9]
+            let file = ConfigurationFile(bytes: Array("\(key)=".utf8) + value, source: "bytes")
+            let result = ConfigurationValues.resolve(file, themesDiffer: false, host: ConfigurationValuesTests.host)
+            #expect(Shown.lines(of: result.values)[key] == [Shown.latin(value)])
+            #expect(result.diagnostics.isEmpty)
+        }
     }
 }

@@ -13,7 +13,7 @@ struct ConfigurationBindings: Sendable {
     private(set) var diagnostics: [Diagnostic] = []
 
     // Zig compares table names byte for byte, including canonically equivalent Unicode spellings.
-    private var tables: [[UInt8]: BindingTable] = [:]
+    private(set) var tables: [[UInt8]: BindingTable] = [:]
     private var chainTable: [UInt8]?
     private var remaps = ModifierRemaps()
 
@@ -22,7 +22,7 @@ struct ConfigurationBindings: Sendable {
     }
 
     mutating func apply(_ file: ConfigurationFile) {
-        for token in file.bindingTokens {
+        for token in file.tokens {
             switch token {
             case .entry(let entry):
                 apply(entry.key, entry.value.map { Array($0.utf8) }, at: entry.origin)
@@ -36,8 +36,11 @@ struct ConfigurationBindings: Sendable {
 
     private mutating func apply(_ key: String, _ value: [UInt8]?, at origin: ConfigurationFile.Origin) {
         do {
-            if key == "key-remap" { try remaps.assign(value) }
-            else { try assign(value) }
+            switch key {
+            case "keybind": try assign(value)
+            case "key-remap": try remaps.assign(value)
+            default: break
+            }
         } catch {
             diagnostics.append(.init(origin: origin, issue: error))
         }

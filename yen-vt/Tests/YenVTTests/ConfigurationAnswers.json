@@ -2,6 +2,7 @@
 	"themes": {
 		"one": "background = #101010\nforeground = #e0e0e0\npalette = 1=#ff0000\n",
 		"two": "background = #202020\ncursor-color = red\nnope = 1\nwindow-width = x\n",
+		"nested": "theme = a,b\nconfig-file\nconfig-file = a.yen\ntheme = one\n",
 		"paths": "background-image = theme.png\ncustom-shader = theme.glsl\nfont-size = 20\n"
 	},
 	"base": {
@@ -553,6 +554,103 @@
 		],
 		"working-directory": [
 			"inherit"
+		],
+		"keybind": [
+			"super+shift+,=reload_config",
+			"super+,=open_config:os_open",
+			"copy=copy_to_clipboard:mixed",
+			"paste=paste_from_clipboard",
+			"super+c=copy_to_clipboard:mixed",
+			"super+v=paste_from_clipboard",
+			"super+==increase_font_size:1",
+			"super++=increase_font_size:1",
+			"super+-=decrease_font_size:1",
+			"super+0=reset_font_size",
+			"super+ctrl+shift+u=write_screen_file:copy,plain",
+			"super+shift+u=write_screen_file:paste,plain",
+			"super+alt+shift+u=write_screen_file:open,plain",
+			"shift+arrow_left=adjust_selection:left",
+			"shift+arrow_right=adjust_selection:right",
+			"shift+arrow_up=adjust_selection:up",
+			"shift+arrow_down=adjust_selection:down",
+			"shift+page_up=adjust_selection:page_up",
+			"shift+page_down=adjust_selection:page_down",
+			"shift+home=adjust_selection:home",
+			"shift+end=adjust_selection:end",
+			"ctrl+shift+tab=previous_tab",
+			"ctrl+tab=next_tab",
+			"super+digit_1=goto_tab:1",
+			"super+1=goto_tab:1",
+			"super+digit_2=goto_tab:2",
+			"super+2=goto_tab:2",
+			"super+digit_3=goto_tab:3",
+			"super+3=goto_tab:3",
+			"super+digit_4=goto_tab:4",
+			"super+4=goto_tab:4",
+			"super+digit_5=goto_tab:5",
+			"super+5=goto_tab:5",
+			"super+digit_6=goto_tab:6",
+			"super+6=goto_tab:6",
+			"super+digit_7=goto_tab:7",
+			"super+7=goto_tab:7",
+			"super+digit_8=goto_tab:8",
+			"super+8=goto_tab:8",
+			"super+9=last_tab",
+			"super+enter=toggle_fullscreen",
+			"ctrl+backquote=toggle_quick_terminal",
+			"shift+enter=text:\\x0d",
+			"super+shift+enter=toggle_split_zoom",
+			"super+shift+p=toggle_command_palette",
+			"super+q=quit",
+			"super+k=clear_screen",
+			"super+a=select_all",
+			"super+shift+t=undo",
+			"super+z=undo",
+			"super+shift+z=redo",
+			"super+home=scroll_to_top",
+			"super+end=scroll_to_bottom",
+			"super+page_up=scroll_page_up",
+			"super+page_down=scroll_page_down",
+			"super+j=scroll_to_selection",
+			"super+shift+arrow_up=jump_to_prompt:-1",
+			"super+shift+arrow_down=jump_to_prompt:1",
+			"super+n=new_window",
+			"super+w=close_surface",
+			"super+alt+w=close_tab:this",
+			"super+shift+w=close_window",
+			"super+alt+shift+w=close_all_windows",
+			"super+t=new_tab",
+			"super+shift+[=previous_tab",
+			"super+shift+]=next_tab",
+			"super+d=new_split:right",
+			"super+shift+d=new_split:down",
+			"super+[=goto_split:previous",
+			"super+]=goto_split:next",
+			"super+alt+arrow_up=goto_split:up",
+			"super+alt+arrow_down=goto_split:down",
+			"super+alt+arrow_left=goto_split:left",
+			"super+alt+arrow_right=goto_split:right",
+			"super+ctrl+arrow_up=resize_split:up,10",
+			"super+ctrl+arrow_down=resize_split:down,10",
+			"super+ctrl+arrow_left=resize_split:left,10",
+			"super+ctrl+arrow_right=resize_split:right,10",
+			"super+ctrl+==equalize_splits",
+			"super+arrow_up=jump_to_prompt:-1",
+			"super+arrow_down=jump_to_prompt:1",
+			"super+f=start_search",
+			"super+e=search_selection",
+			"super+shift+f=end_search",
+			"escape=end_search",
+			"super+g=navigate_search:next",
+			"super+shift+g=navigate_search:previous",
+			"super+alt+i=inspector:toggle",
+			"super+ctrl+f=toggle_fullscreen",
+			"super+shift+v=paste_from_selection",
+			"super+arrow_right=text:\\x05",
+			"super+arrow_left=text:\\x01",
+			"super+backspace=text:\\x15",
+			"alt+arrow_left=esc:b",
+			"alt+arrow_right=esc:f"
 		],
 		"key-remap": [
 			""
@@ -1541,6 +1639,9 @@
 				"x11-instance-name": [
 					"two words"
 				],
+				"keybind+": [
+					"ctrl+q=quit"
+				],
 				"window-padding-x": [
 					"2,6"
 				],
@@ -2201,6 +2302,9 @@
 				"x11-instance-name": [
 					"two words"
 				],
+				"keybind+": [
+					"ctrl+q=quit"
+				],
 				"key-remap": [
 					"left_alt=right_alt"
 				],
@@ -2782,6 +2886,9 @@
 				"working-directory": [
 					"ÿ"
 				],
+				"keybind+": [
+					"ctrl+q=quit"
+				],
 				"key-remap": [
 					"right_ctrl=left_super",
 					"left_ctrl=left_super",
@@ -3346,6 +3453,9 @@
 				"working-directory": [
 					"$ACCOUNT"
 				],
+				"keybind+": [
+					"ctrl+q=quit"
+				],
 				"key-remap": [
 					"right_ctrl=left_super",
 					"left_ctrl=left_super"
@@ -3798,6 +3908,9 @@
 				],
 				"x11-instance-name": [
 					"two words"
+				],
+				"keybind+": [
+					"ctrl+q=quit"
 				],
 				"key-remap": [
 					"left_alt=right_alt"
@@ -4364,6 +4477,9 @@
 				],
 				"working-directory": [
 					"/tmp"
+				],
+				"keybind+": [
+					"ctrl+q=quit"
 				],
 				"key-remap": [
 					"right_ctrl=left_super",
@@ -9255,6 +9371,14 @@
 			"err": []
 		},
 		{
+			"in": "mouse-scroll-multiplier = a\"b:\"c\\\"\ncommand-palette-entry = a\"b:\"c\\\"",
+			"out": {},
+			"err": [
+				"config.yen:1:mouse-scroll-multiplier: invalid value \"a\"b:\"c\\\"\"",
+				"config.yen:2:command-palette-entry: invalid value \"a\"b:\"c\\\"\""
+			]
+		},
+		{
 			"in": "window-width = 1\nwindow-height = 1",
 			"out": {
 				"window-height": [
@@ -9648,6 +9772,121 @@
 			]
 		},
 		{
+			"in": "theme = light:\"a\"\"b\",dark:c",
+			"out": {
+				"theme": [
+					"light:a,dark:c"
+				],
+				"window-theme": [
+					"system"
+				]
+			},
+			"err": [
+				"theme \"a\" not found, tried path \"$DIR/themes/a\"",
+				"theme \"a\" not found, tried path \"$UP/resources/themes/a\""
+			]
+		},
+		{
+			"in": "theme = light:\"\\q\",dark:b\ntheme = light:\"a,dark:b",
+			"out": {},
+			"err": [
+				"config.yen:1:theme: unknown error error.IllegalEscape",
+				"config.yen:2:theme: unknown error error.UnclosedQuote"
+			]
+		},
+		{
+			"in": "theme = light:\"a\\\"",
+			"out": {},
+			"err": [
+				"config.yen:1:theme: unknown error error.UnclosedQuote"
+			]
+		},
+		{
+			"in": "theme = a/b",
+			"out": {
+				"theme": [
+					"a/b"
+				]
+			},
+			"err": [
+				"theme \"a/b\" cannot include path separators unless it is an absolute path"
+			]
+		},
+		{
+			"in": "theme = /gone",
+			"out": {
+				"theme": [
+					"/gone"
+				]
+			},
+			"err": [
+				"failed to load theme from the path \"/gone\""
+			]
+		},
+		{
+			"in": "theme = /tmp",
+			"out": {
+				"theme": [
+					"/tmp"
+				]
+			},
+			"err": [
+				"not reading theme from \"/tmp\": it is a directory"
+			]
+		},
+		{
+			"in": "theme = ~/gone",
+			"out": {
+				"theme": [
+					"$HOME/gone"
+				]
+			},
+			"err": [
+				"failed to load theme from the path \"$HOME/gone\""
+			]
+		},
+		{
+			"in": "config-file = gone\nconfig-file = ./gone\nconfig-file = ?/tmp",
+			"out": {
+				"config-file": [
+					"$DIR/gone",
+					"$DIR/gone",
+					"?/tmp"
+				]
+			},
+			"err": [
+				"error opening config-file $DIR/gone: error.FileNotFound",
+				"config-file $DIR/gone: cycle detected",
+				"config-file /tmp: not reading because file type is directory"
+			]
+		},
+		{
+			"in": "config-file = config.yen/x\nbackground-image = config.yen/x",
+			"out": {},
+			"err": [
+				"error resolving file path config.yen/x: error.NotDir",
+				"error resolving file path config.yen/x: error.NotDir"
+			]
+		},
+		{
+			"in": "theme = $HOME/.themes/nested",
+			"files": {
+				"a.yen": "title = never"
+			},
+			"out": {
+				"theme": [
+					"$HOME/.themes/nested"
+				],
+				"config-file": [
+					"$DIR/a.yen"
+				]
+			},
+			"err": [
+				"$HOME/.themes/nested:1:theme: invalid value \"a,b\"",
+				"$HOME/.themes/nested:2:config-file: value required"
+			]
+		},
+		{
 			"in": "",
 			"app": true,
 			"out": {
@@ -9678,6 +9917,2087 @@
 				]
 			},
 			"err": []
+		},
+		{
+			"in": "keybind = f24=ignore\nconfig-file = ?\nbackground-image = ~\nfont-family-bold = \nfont-style-bold = HeavyHeavy\nconfig-file = ?sub/b.yen\nbackground-image = a.yen\nforeground = #12",
+			"files": {
+				"a.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\ntheme = sub\r\n",
+				"d e.yen": "",
+				"config": "",
+				"themes/one": "keybind = f24=ignore\r\nwindow-position-x = \r\nkeybind = clear\r\nkeybind = ÿ/all:>a=activate_key_table:t\r\nconfig-file = \"sub\"\r\nkey-remap = left_shift=left_x\r\nnotify-on-command-finish = neer\r\nkey-remap = right_opt=opt\r\ncustom-shader = ?a//b/\r\nbackground-image = theme.png",
+				"themes/two": "keybind = f24=ignore\nkeybind = >a=write_screen_file:copy\nabnormal-command-exit-runtime = 99999999999999999999\nkeybind = Ã©=\nminimum-contrast = 0.5",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\nselection-background = red\ngtk-custom-css = ?pic.png\nwindow-step-resize = true\nkeybind = t/chain=new_split:right\nconfig-file = ?\"gone.yen\"\nconfig-file = gone.yen\nkeybind = KeyA=new_split:right\nconfig-file = \n",
+				"config.yen": "keybind = f24=ignore\nkeybind = performable:Ã©=text:ÿ\nkeybind = t/chain=ignore\nconfig-file = \"sub/b.yen\"\ngtk-single-instance = true\n",
+				"a.yen": "keybind = f24=ignore\nkey-remap = left_fn=left_super",
+				"sub/b.yen": "keybind = f24=ignore\ncustom-shader = ?sub\nkeybind = ctrl+a=move_tab:+2\ngtk-titlebar = \ntheme = ÿ\nkey-remap = right_super=alt\nconfig-file = ?../a.yen\nconfig-file = Ã©.yen"
+			},
+			"out": {
+				"font-style-bold": [
+					"HeavyHeavy"
+				],
+				"theme": [
+					"ÿ"
+				],
+				"background-image": [
+					"$DIR/a.yen"
+				],
+				"selection-background": [
+					"#ff0000"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"key_a=new_split:right",
+					"Ã©=text:ÿ",
+					"ctrl+a=move_tab:2"
+				],
+				"key-remap": [
+					"right_super=left_alt"
+				],
+				"window-step-resize": [
+					"true"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/b.yen",
+					"?$HOME/Library/Application Support/com.yenchat.yen/a.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/Ã©.yen"
+				],
+				"custom-shader": [
+					"?$HOME/Library/Application Support/com.yenchat.yen/sub/sub"
+				],
+				"gtk-single-instance": [
+					"true"
+				],
+				"gtk-custom-css": [
+					"?$HOME/Library/Application Support/com.yenchat.yen/pic.png"
+				]
+			},
+			"err": [
+				"config.yen:8:foreground: invalid value \"#12\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:5:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:3:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/a.yen:2:key-remap: invalid value \"left_fn=left_super\"",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/sub/Ã©.yen: error.FileNotFound",
+				"theme \"ÿ\" not found, tried path \"$DIR/themes/ÿ\"",
+				"theme \"ÿ\" not found, tried path \"$UP/resources/themes/ÿ\""
+			]
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nbackground-image = \ntitle = été",
+			"files": {
+				"sub/b.yen": "keybind = f24=ignore\ncursor-style-blink = 0",
+				"sub/deep/c.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nmacos-icon = glassglass\r\nconfig-file = \"a.yen\"\r\nfont-style-bold-italic = Heavy\r\nbell-audio-path = \r\ncustom-shader = sub/x",
+				"d e.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkey-remap = right_super=super\ncustom-shader = pic.png\nkeybind = t/unconsumed:physical:one=unbind",
+				"config": "keybind = f24=ignore\nwindow-theme = auto\nresize-overlay = never\nbell-features = true\nbackground-image = \nkeybind = shift=\nfont-size = .25\nkeybind = ÿ/ÿ=activate_key_table:t\n",
+				"themes/one": "",
+				"themes/two": "keybind = f24=ignore\ncustom-shader = ?\nkey-remap = opt=opt\nconfig-file = \"gone.yen\"\ngtk-opengl-debug = 1\nconfig-file = \nterm = one\nselection-background = #12\nbackground-image = theme.png",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ngtk-custom-css = \"q x\"\nbackground-image = ../x\nkeybind = global:ctrl+=text:a=b\nadjust-strikethrough-position = 3\nquick-terminal-animation-duration = nan\nadjust-cursor-thickness = 3\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "keybind = f24=ignore"
+			},
+			"out": {
+				"font-size": [
+					"0.25"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"resize-overlay": [
+					"never"
+				],
+				"bell-features": [
+					"system,audio,attention,title,border"
+				],
+				"bell-features#c": [
+					"31"
+				]
+			},
+			"err": [
+				"config:6:keybind: unknown error error.InvalidFormat",
+				"config:8:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"a.yen": "",
+				"sub/b.yen": "keybind = f24=ignore\r\nquick-terminal-size = 5%\r\nkeybind = chain=new_split:right\r\nkey-remap = x\r\nconfig-file = \"a.yen\"\r\ngtk-custom-css = \"\"\r\nkeybind = t/KeyA=open_config\r\nbell-audio-path = ?ÿ\r\nkey-remap = x",
+				"sub/deep/c.yen": "keybind = f24=ignore\n",
+				"d e.yen": "keybind = f24=ignore\ntheme = \ngtk-custom-css = ?./sub/../x\n",
+				"Ã©.yen": "keybind = f24=ignore\ntitle = été\nkeybind = t/\n",
+				"themes/one": "keybind = f24=ignore\nkey-remap = \n",
+				"themes/two": "keybind = f24=ignore\nconfig-file = \"gone.yen\"\ngtk-custom-css = Ã©.yen\nkeybind = global:ctrl++=increase_font_size:1.50\nbackground-image = theme.png\n",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = \"gone.yen\"\nbackground-image = \nkey-remap = alt=left_x\nconfig-file = a.yen\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = t/performable:>a=unbind\r\nbell-features = \r\nadjust-cursor-height = 1.5\r\nbackground-opacity = 0x1p3\r\n",
+				"config.yen": "keybind = f24=ignore\r\nconfig-file = gone.yen\r\nresize-overlay-position = \r\ncustom-shader = pic.png\r\ntheme = a/b\r\nmacos-secure-input-indication = 0\r\nkeybind = all:ctrl+==resize_split:up,10\r\ncustom-shader = ~\r\ntitle = été",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ngtk-quick-terminal-layer = top\nkeybind = t/unconsumed:ctrl++=copy_to_clipboard\nkeybind = performable:catch_all=copy_to_clipboard:html\nkeybind = chain=nope\ntheme = a/b\nkeybind = a+b=quit\nkeybind = t/performable:super+t=new_tab\n"
+			},
+			"out": {
+				"theme": [
+					"a/b"
+				],
+				"background-opacity": [
+					"8"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"ctrl+==resize_split:up,10"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/gone.yen"
+				],
+				"custom-shader": [
+					"$HOME/Library/Application Support/com.yenchat.yen/pic.png",
+					"$HOME/Library/Application Support/com.yenchat.yen/~"
+				],
+				"macos-secure-input-indication": [
+					"false"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config:3:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:5:adjust-cursor-height: unknown error error.InvalidFormat",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/gone.yen: error.FileNotFound",
+				"theme \"a/b\" cannot include path separators unless it is an absolute path"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"sub/b.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nbackground-image = \"q x\"\r\nconfig-file = gone.yen\r\nmacos-custom-icon = hÃ©llo\r\ncustom-shader = /abs/x\r\nconfig-file = \"d e.yen\"\r\ntheme = a/b\r\nkeybind = t/chain=new_split\r\ncustom-shader = sub\r\n",
+				"d e.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ntheme = $HOME/x\nkeybind = chain=goto_tab:3\nscrollbar = \nfont-style-italic = Heavy\nconfig-file = \"Ã©.yen\"\ncursor-style-blink = true\ntheme = both\ntitle = été\n",
+				"themes/one": "keybind = f24=ignore\nbackground-image = theme.png",
+				"../resources/themes/both": "keybind = f24=ignore\nadjust-underline-thickness = -4\nkeybind = =\nconfig-file = ?sub\nkeybind = t/performable:ctrl+a>b=goto_tab:x\nconfig-file = ../a.yen\nmacos-shortcuts = allow\nconfig-file = ?\"d e.yen\"\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "keybind = f24=ignore\nbell-audio-path = ?pic.png\nnotify-on-command-finish-action = bell,no-no\nkeybind = chain=new_split\nbell-audio-path = ?a//b/\ngtk-custom-css = \n",
+				"sub/b.yen": "keybind = f24=ignore\nconfig-file = \"sub/deep/c.yen\"\ntitle = été\ncursor-style-blink = 1\nsearch-selected-foreground = nocolor\n"
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore",
+					"chain=new_split:auto"
+				],
+				"bell-audio-path": [
+					"?$HOME/Library/Application Support/com.yenchat.yen/a/b"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:3:notify-on-command-finish-action: invalid value \"bell,no-no\""
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\nconfig-file = a.yen\ngtk-custom-css = a.yen",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nkeybind = t/catch_all=quit:x\nkeybind = ÿ/performable:ctrl+a>b>c=text:ÿ",
+				"d e.yen": "keybind = f24=ignore\nbell-audio-volume = -3\\\nx11-instance-name = \"two words\"\nconfig-file = ../a.yen\nkeybind = ÿ/unconsumed:a+b=\nconfig-file = ?\"d e.yen\"\nconfig-file = \"gone.yen\"\nkeybind = t/chain=\nkey-remap = x\n",
+				"themes/two": "keybind = f24=ignore\ntheme = gone\nwindow-save-state = y\ntitle = été\nwindow-save-state = NONE\nkeybind = ÿ/unconsumed:a+b=quit\nkeybind = t/all:a+b=ignore\npalette-generate = t\n",
+				"../resources/themes/both": "keybind = f24=ignore\nosc-color-report-format = 16-bit\ngtk-toolbar-style = NONE\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"a.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkey-remap = opt=alt\n",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\ncustom-shader = ÿ"
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore",
+					"ÿ/ctrl+a>b>c=text:ÿ"
+				],
+				"config-file": [
+					"$DIR/a.yen"
+				],
+				"gtk-custom-css": [
+					"$DIR/a.yen"
+				]
+			},
+			"err": [
+				"a.yen:2:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nbell-audio-path = sub\ngtk-custom-css = ./sub/../x\ngtk-custom-css = ~\nconfig-file = \"sub\"\nkeybind = a+/ctrl+a>b=copy_to_clipboard:html\nkey-remap = alt=left_alt",
+			"files": {
+				"sub/b.yen": "keybind = f24=ignore\nconfig-file = sub\nadjust-box-thickness = -4-4\nadjust-underline-position = -0%\ntheme = sub\nconfig-file = ?\"Ã©.yen\"\nkeybind = t/unconsumed:Ã©=activate_key_table:t\nkeybind = ÿ/performable:super+c=new_split:right\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nkeybind = a+/x>=resize_split:up,10\nwindow-inherit-working-directory = \nconfig-file = gone.yen\npalette-harmonious = t\nkeybind = chain=text:a=b\ngtk-custom-css = ?a//b/\nconfig-file = ?\"sub/b.yen\"\nwindow-titlebar-background = ab\n",
+				"d e.yen": "",
+				"Ã©.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = catch_all=unbind\nkeybind = global:super+t=nope\n",
+				"config": "keybind = f24=ignore\n",
+				"themes/one": "keybind = f24=ignore\r\ngtk-custom-css = \"\"\r\nkeybind = ÿ/shift+cmd+Z=increase_font_size:1.50\r\nkeybind = ÿ/opt+left=open_config\r\nadjust-cursor-height = 10%\r\ntheme = a/b\r\ngtk-single-instance = false\r\nconfig-file = ?\r\n",
+				"themes/two": "keybind = f24=ignore\nkeybind = a+/f1=goto_tab:3\nkeybind = chain=open_config\ntitle = été\nbackground-image = theme.png",
+				"../resources/themes/both": "keybind = f24=ignore\r\nbackground-image = theme.png",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\nwindow-new-tab-position = current\nconfig-file = \"Ã©.yen\"\ntitle = été\n",
+				"sub/b.yen": ""
+			},
+			"out": {
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"key-remap": [
+					"right_alt=left_alt",
+					"left_alt=left_alt"
+				],
+				"config-file": [
+					"$DIR/sub",
+					"$HOME/Library/Application Support/com.yenchat.yen/Ã©.yen"
+				],
+				"bell-audio-path": [
+					"$DIR/sub"
+				],
+				"gtk-custom-css": [
+					"$DIR/x",
+					"$DIR/~"
+				]
+			},
+			"err": [
+				"config.yen:7:keybind: unknown error error.InvalidFormat",
+				"config-file $DIR/sub: not reading because file type is directory",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/Ã©.yen: error.FileNotFound"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\nunfocused-split-fill = abc\nkeybind = chain=quit\nkeybind = chain=copy_to_clipboard:html\nkeybind = t/chain=unbind\nconfig-file = ?\"sub/b.yen\"\nfullscreen = non-native-visible-menu\nkeybind = ÿ/unconsumed:>a=copy_to_clipboard",
+			"files": {
+				"a.yen": "keybind = f24=ignore\ntab-inherit-working-directory = 0\ntheme = a,b\nbell-audio-volume = \nkeybind = t/all:ÿ=new_split\nconfig-file = \"gone.yen\"\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\nkeybind = chain=move_tab:+2",
+				"sub/b.yen": "keybind = f24=ignore\nkeybind = t/Ã©=write_screen_file:open,html\nkeybind = chain=write_screen_file:open,html\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nkeybind = t/all:KeyA=close_tab\nkeybind = ÿ/ctrl+a>b=new_split\ncustom-shader = ~/x\nbackground-image = a//b/\nalpha-blending = native\nsearch-selected-foreground = red\ncustom-shader = ?Ã©.yen\n",
+				"d e.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\n",
+				"Ã©.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nbackground-image-fit = cover\nkey-remap = x\nconfig-file = Ã©.yen\n",
+				"config": "keybind = f24=ignore\r\nconfig-file = \"sub/b.yen\"\r\nconfig-file = \"sub\"\r\nkeybind = chain=new_split:right\r\n",
+				"themes/one": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = ÿ/global:Ã©=move_tab:+2\nclick-repeat-interval = 99999999999999999999\nkey-remap = \nkeybind = t/shift=write_screen_file:copy\nbackground-image = theme.png",
+				"themes/two": "keybind = f24=ignore\r\nkey-remap = left_opt=alt\r\nbackground-image = theme.png",
+				"../resources/themes/both": "keybind = f24=ignore\nconfig-file = \"sub/b.yen\"\nconfig-file = sub/deep/c.yen\ngtk-custom-css = ?\ngtk-custom-css = sub/b.yen\nconfig-file = \"gone.yen\"\ntheme = both\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\nkeybind = all:Ã©=unbind\nconfig-file = ?\"d e.yen\"\nkeybind = t/catch_all=quit\nadjust-cursor-height = -20%\nconfig-file = ?a.yen",
+				"config.yen": "keybind = f24=ignore\r\nkeybind = t/all:ctrl+a=ignore\r\n",
+				"a.yen": "keybind = f24=ignore\nkeybind = ÿ/digit_1=move_tab:+2\nkeybind = chain=scroll_page_lines:-3\n",
+				"sub/b.yen": "keybind = f24=ignore\r\nmacos-secure-input-indication = F\r\n"
+			},
+			"out": {
+				"adjust-cursor-height": [
+					"-19.999999999999996%"
+				],
+				"unfocused-split-fill": [
+					"#aabbcc"
+				],
+				"fullscreen": [
+					"non-native-visible-menu"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"t/catch_all=quit",
+					"t/ctrl+a=ignore",
+					"t/Ã©=write_screen_file:open,html",
+					"chain=write_screen_file:open,html",
+					"ÿ/digit_1=move_tab:2",
+					"chain=scroll_page_lines:-3"
+				],
+				"config-file": [
+					"$DIR/sub/b.yen",
+					"$DIR/sub",
+					"?$DIR/sub/b.yen",
+					"?$HOME/Library/Application Support/com.yenchat.yen/d e.yen",
+					"?$HOME/Library/Application Support/com.yenchat.yen/a.yen"
+				]
+			},
+			"err": [
+				"config.yen:5:keybind: unknown error error.InvalidFormat",
+				"config.yen:8:keybind: unknown error error.InvalidFormat",
+				"config-file $DIR/sub: not reading because file type is directory",
+				"config-file $DIR/sub/b.yen: cycle detected"
+			]
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nminimum-contrast = 0.5\r\nbell-audio-path = \r\nadjust-cell-width = \r\napp-notifications = config-reload",
+			"files": {
+				"a.yen": "keybind = f24=ignore\n",
+				"sub/b.yen": "keybind = f24=ignore\nclipboard-write = NONE\n",
+				"sub/deep/c.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ntheme = gone\nkeybind = chain=quit\n",
+				"d e.yen": "keybind = f24=ignore",
+				"Ã©.yen": "keybind = f24=ignore\ntitle = été\npalette-harmonious = 1\nkey-remap = right_ctrl=left_cmd\nlink-osc8 = TRUE\nkeybind = global:a+b=resize_split:up\nwindow-padding-y = 0x4",
+				"config": "keybind = f24=ignore\ntheme = sub\nfont-variation-bold = wgh=1\nkeybind = ÿ/performable:ctrl+=goto_tab:3\nkeybind = t/ÿ=quit\nfont-variation-bold-italic = wght=x\nconfig-file = \"sub\"\nkeybind = chain=resize_split:up\ncursor-color = cell-foreground",
+				"themes/one": "keybind = f24=ignore\ntitle = été\nfont-shaping-break = nope\ntitle = été\nconfig-file = \"gone.yen\"\npalette = ",
+				"themes/two": "keybind = f24=ignore\ngtk-custom-css = \"\"\ntitle = été\nkeybind = chain=\nconfig-file = ?sub/deep/c.yen\nkeybind = t/performable:catch_all=quit:x\n",
+				"../resources/themes/both": "keybind = f24=ignore\nconfig-file = ?\"sub/deep/c.yen\"\nbell-audio-path = ?sub/b.yen\nconfig-file = \"../a.yen\"\nlinux-cgroup = alwÃays\nconfig-file = \"\"\nwait-after-command = yes\nbell-audio-path = ?\"q x\"\ngtk-horizontal-tab-scroll = F\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\ntitle = été\nkeybind = t/performable:ctrl+==copy_to_clipboard\ntitle = été\nkeybind = a+/digit_1=csi:0m\nkeybind = ÿ/ctrl+catch_all=activate_key_table:t\nclipboard-read = nope\ntheme = sub\nmouse-hide-while-typing = \n",
+				"config.yen": "keybind = f24=ignore\nkeybind = a+/super+c=increase_font_size:1.50\nadjust-font-baseline = +2\n"
+			},
+			"out": {
+				"adjust-font-baseline": [
+					"2"
+				],
+				"theme": [
+					"sub"
+				],
+				"cursor-color": [
+					"cell-foreground"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"ÿ/ctrl+unidentified=goto_tab:3",
+					"ÿ/ctrl+catch_all=activate_key_table:t",
+					"t/ctrl+==copy_to_clipboard:mixed"
+				],
+				"config-file": [
+					"$DIR/sub"
+				]
+			},
+			"err": [
+				"config:3:font-variation-bold: invalid value \"wgh=1\"",
+				"config:5:keybind: unknown error error.InvalidFormat",
+				"config:6:font-variation-bold-italic: invalid value \"wght=x\"",
+				"config:8:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:5:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:7:clipboard-read: invalid value \"nope\", valid values are: allow, deny, ask",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:2:keybind: unknown error error.InvalidFormat",
+				"config-file $DIR/sub: not reading because file type is directory",
+				"not reading theme from \"sub\": it is a directory"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\nselection-clear-on-copy = t\r\nconfirm-close-surface = always\r\ncustom-shader = a//b/\r\nkeybind = KeyA=text:ÿ\r\ninitial-window = TRUE\r\nconfig-file = Ã©.yen\r\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nconfig-file = ?\"d e.yen\"\n",
+				"sub/b.yen": "",
+				"sub/deep/c.yen": "keybind = f24=ignore\nkeybind = ctrl+ctrl+a=write_screen_file:copy\nadjust-underline-position = 1.5\nbell-audio-path = pic.png\nkey-remap = super=x\n",
+				"Ã©.yen": "",
+				"themes/one": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nquick-terminal-size = .50%\nforeground = \nwindow-padding-color = background\nbackground-image = theme.png\n",
+				"themes/two": "keybind = f24=ignore\nkeybind = performable:a=new_tab\ngtk-custom-css = sub\nconfig-file = \"d e.yen\"\nkeybind = chain=unbind\nkeybind = a+/global:>a=write_screen_file:copy\nbell-audio-path = \nbackground-image-fit = none\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\ntheme = light:ÿ,dark:both\r\nmacos-applescript = 1\r\nconfig-file = ?\r\nkeybind = t/all:super+c=csi:0m\r\n",
+				"a.yen": "keybind = f24=ignore\nconfig-file = \"\"\nkeybind = a+/all:ÿ=ignore\nkeybind = global:ctrl+a>b=move_tab:+2\nkeybind = clear"
+			},
+			"out": {
+				"theme": [
+					"light:ÿ,dark:both"
+				],
+				"selection-clear-on-copy": [
+					"true"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"key_a=text:ÿ",
+					"t/super+c=csi:0m"
+				],
+				"window-theme": [
+					"system"
+				],
+				"config-file": [
+					"$DIR/Ã©.yen"
+				],
+				"confirm-close-surface": [
+					"always"
+				],
+				"custom-shader": [
+					"$DIR/a/b"
+				]
+			},
+			"err": [
+				"config.yen:6:initial-window: invalid value \"TRUE\"",
+				"theme \"ÿ\" not found, tried path \"$DIR/themes/ÿ\"",
+				"theme \"ÿ\" not found, tried path \"$UP/resources/themes/ÿ\""
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\nvt-xt-checksum-extension = true\r\nkey-remap = x=x\r\ntheme = $HOME/x\r\nkeybind = t/chain=close_tab\r\nkeybind = ÿ/global:Ã©=text:\\x41b\r\ntheme = a/b\r\n",
+			"files": {
+				"sub/b.yen": "keybind = f24=ignore\ncustom-shader = ?sub/x\ntitle = été\ngtk-custom-css = ?\nkeybind = t/unconsumed:ctrl+==copy_to_clipboard:html\nbell-audio-path = ?sub\nconfig-file = \"\"\nmacos-titlebar-proxy-icon = visible\ntheme = ÿ\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nmacos-icon-ghost-color = nocolor\nkeybind = chain=resize_split:up\ncursor-opacity = \nkey-remap = x\ngtk-custom-css = ~/x\nsearch-selected-background = cell-background",
+				"d e.yen": "keybind = f24=ignore\r\nkeybind = chain=text:\\x41b\r\nalpha-blending = linear\r\nconfig-file = ?sub/deep/c.yen\r\nconfig-file = \"../a.yen\"\r\nkeybind = a+/ctrl+==ignore\r\ntheme = a/b\r\nkeybind = a+/physical:one=goto_tab:x\r\n",
+				"Ã©.yen": "keybind = f24=ignore\nkeybind = ÿ/performable:a=quit:x\ncustom-shader = .\ntheme = sub\n",
+				"themes/one": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = t/>a=text:a=b\r\nkeybind = ctrl+a>b>c=scroll_page_lines:-3\r\nbackground-image-opacity = 1_0.5\r\ngtk-custom-css = ?\"q x\"\r\nbell-audio-path = ?/abs/x\r\nbackground-image = ~\r\nkeybind = a+/>a=move_tab:+2\r\nkey-remap = alt=left_super\r\n",
+				"themes/two": "keybind = f24=ignore\ngtk-custom-css = ../x\ntitle = été\nkeybind = t/chain=write_screen_file:copy\nwindow-padding-color = extend\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\nconfig-file = \"sub/deep/c.yen\"\r\ntitle = été\r\n",
+				"config.yen": "",
+				"sub/b.yen": "keybind = f24=ignore\r\nkeybind = =\r\nkeybind = chain=scroll_page_lines:-3\r\nconfig-file = ?\r\ngtk-custom-css = ?\r\nkeybind = t/chain=goto_tab:1_0\r\nkeybind = ÿ/unconsumed:ctrl+catch_all=copy_to_clipboard\r\nconfig-file = ?gone.yen\r\nbackground-image = .\r\n"
+			},
+			"out": {
+				"theme": [
+					"a/b"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"ÿ/Ã©=text:\\x41b"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/deep/c.yen"
+				],
+				"vt-xt-checksum-extension": [
+					"negate,attributes,trim,undrawn,full"
+				],
+				"vt-xt-checksum-extension#c": [
+					"31"
+				]
+			},
+			"err": [
+				"config.yen:3:key-remap: invalid value \"x=x\"",
+				"config.yen:5:keybind: unknown error error.InvalidFormat",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/sub/deep/c.yen: error.FileNotFound",
+				"theme \"a/b\" cannot include path separators unless it is an absolute path"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"a.yen": "keybind = f24=ignore\ntheme = ÿ\nkeybind = chain=activate_key_table:t",
+				"sub/b.yen": "keybind = f24=ignore\nkeybind = t/chain=write_screen_file:open,html\nkeybind = t/chain=new_split:right",
+				"sub/deep/c.yen": "keybind = f24=ignore\r\nadjust-font-baseline = 10%\r\nenv = \r\ngtk-custom-css = ./sub/../x\r\nkeybind = chain=resize_split:up,10\r\n",
+				"config": "",
+				"themes/one": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = t/chain=ignore\nkeybind = chain=close_tab\n",
+				"themes/two": "keybind = f24=ignore\r\ncursor-style = block_hollow\r\nbackground-image = theme.png\r\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"sub/b.yen": "keybind = f24=ignore\r\ntitle = été\r\ngtk-tabs-location = NON"
+			},
+			"out": {},
+			"err": []
+		},
+		{
+			"in": "keybind = f24=ignore\nfont-codepoint-map = U+100-U+200=Co8urier New\nconfig-file = \"\"\ntitle = été\ntitle = été\ntheme = $HOME/x\n",
+			"files": {
+				"sub/deep/c.yen": "keybind = f24=ignore\ngtk-titlebar = true\nfont-variation-italic = wght=1e2\nconfig-file = \ngtk-custom-css = a.yen\nkeybind = all:ctrl+catch_all=new_tab:\nmaximize = t\nkey-remap = alt=opt\n",
+				"d e.yen": "keybind = f24=ignore\ntitle = été",
+				"Ã©.yen": "keybind = f24=ignore\ncustom-shader = pic.png\nkeybind = a+/opt+left=close_tab\nconfig-file = a.yen\nbell-audio-path = .\n",
+				"themes/one": "keybind = f24=ignore\r\nconfig-file = gone.yen\r\ngtk-titlebar-style = native\r\ngtk-custom-css = a.yen\r\n",
+				"themes/two": "keybind = f24=ignore\r\nkey-remap = right_opt=x\r\nwindow-padding-balance = true\r\nconfig-file = \"\"\r\nkeybind = performable:a=text:a=b\r\nbell-audio-path = ?sub/b.yen\r\nmacos-option-as-alt = nope\r\nkey-remap = fn=ctrl\r\ngtk-custom-css = sub/x\r\n",
+				"../resources/themes/both": "keybind = f24=ignore\nkeybind = opt+left=quit:x\nkeybind = a+/all:shift+cmd+Z=csi:0m\nkeybind = a+/ÿ=resize_split:up,10\nvt-kam-allowed = true\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\nkeybind = t/unconsumed:super+shift+v=quit:x\nsearch-selected-background = #12\n",
+				"config.yen": "keybind = f24=ignore\r\nconfig-file = \"sub/b.yen\"\r\nwindow-step-resize = t\r\nselection-clear-on-typing = yes\r\nmacos-dock-drop-behavior = new-tab\r\nright-click-action = NONE\r\nkeybind = a+/all:f1=write_screen_file:open,html\r\nkeybind = performable:super+c=goto_tab:3\r\nbell-audio-path = ",
+				"a.yen": "keybind = f24=ignore\nkeybind = global:digit_1=resize_split:up\nkeybind = t/super+shift+v=goto_tab:x\nkeybind = unconsumed:opt+left=write_screen_file:open,html\nwindow-width = 4294967295\nkey-remap = ctrl=ctrl\ntitle = été\nconfig-file = ./a.yen\n"
+			},
+			"out": {
+				"font-codepoint-map": [
+					"U+0100-U+0200=Co8urier New"
+				],
+				"theme": [
+					"$HOME/x"
+				],
+				"title": [
+					"été"
+				],
+				"keybind": [
+					"super+shift+,=reload_config",
+					"super+,=open_config:os_open",
+					"copy=copy_to_clipboard:mixed",
+					"paste=paste_from_clipboard",
+					"super+c=goto_tab:3",
+					"super+v=paste_from_clipboard",
+					"super+==increase_font_size:1",
+					"super++=increase_font_size:1",
+					"super+-=decrease_font_size:1",
+					"super+0=reset_font_size",
+					"super+ctrl+shift+u=write_screen_file:copy,plain",
+					"super+shift+u=write_screen_file:paste,plain",
+					"super+alt+shift+u=write_screen_file:open,plain",
+					"shift+arrow_left=adjust_selection:left",
+					"shift+arrow_right=adjust_selection:right",
+					"shift+arrow_up=adjust_selection:up",
+					"shift+arrow_down=adjust_selection:down",
+					"shift+page_up=adjust_selection:page_up",
+					"shift+page_down=adjust_selection:page_down",
+					"shift+home=adjust_selection:home",
+					"shift+end=adjust_selection:end",
+					"ctrl+shift+tab=previous_tab",
+					"ctrl+tab=next_tab",
+					"super+digit_1=goto_tab:1",
+					"super+1=goto_tab:1",
+					"super+digit_2=goto_tab:2",
+					"super+2=goto_tab:2",
+					"super+digit_3=goto_tab:3",
+					"super+3=goto_tab:3",
+					"super+digit_4=goto_tab:4",
+					"super+4=goto_tab:4",
+					"super+digit_5=goto_tab:5",
+					"super+5=goto_tab:5",
+					"super+digit_6=goto_tab:6",
+					"super+6=goto_tab:6",
+					"super+digit_7=goto_tab:7",
+					"super+7=goto_tab:7",
+					"super+digit_8=goto_tab:8",
+					"super+8=goto_tab:8",
+					"super+9=last_tab",
+					"super+enter=toggle_fullscreen",
+					"ctrl+backquote=toggle_quick_terminal",
+					"shift+enter=text:\\x0d",
+					"super+shift+enter=toggle_split_zoom",
+					"super+shift+p=toggle_command_palette",
+					"super+q=quit",
+					"super+k=clear_screen",
+					"super+a=select_all",
+					"super+shift+t=undo",
+					"super+z=undo",
+					"super+shift+z=redo",
+					"super+home=scroll_to_top",
+					"super+end=scroll_to_bottom",
+					"super+page_up=scroll_page_up",
+					"super+page_down=scroll_page_down",
+					"super+j=scroll_to_selection",
+					"super+shift+arrow_up=jump_to_prompt:-1",
+					"super+shift+arrow_down=jump_to_prompt:1",
+					"super+n=new_window",
+					"super+w=close_surface",
+					"super+alt+w=close_tab:this",
+					"super+shift+w=close_window",
+					"super+alt+shift+w=close_all_windows",
+					"super+t=new_tab",
+					"super+shift+[=previous_tab",
+					"super+shift+]=next_tab",
+					"super+d=new_split:right",
+					"super+shift+d=new_split:down",
+					"super+[=goto_split:previous",
+					"super+]=goto_split:next",
+					"super+alt+arrow_up=goto_split:up",
+					"super+alt+arrow_down=goto_split:down",
+					"super+alt+arrow_left=goto_split:left",
+					"super+alt+arrow_right=goto_split:right",
+					"super+ctrl+arrow_up=resize_split:up,10",
+					"super+ctrl+arrow_down=resize_split:down,10",
+					"super+ctrl+arrow_left=resize_split:left,10",
+					"super+ctrl+arrow_right=resize_split:right,10",
+					"super+ctrl+==equalize_splits",
+					"super+arrow_up=jump_to_prompt:-1",
+					"super+arrow_down=jump_to_prompt:1",
+					"super+f=start_search",
+					"super+e=search_selection",
+					"super+shift+f=end_search",
+					"escape=end_search",
+					"super+g=navigate_search:next",
+					"super+shift+g=navigate_search:previous",
+					"super+alt+i=inspector:toggle",
+					"super+ctrl+f=toggle_fullscreen",
+					"super+shift+v=paste_from_selection",
+					"super+arrow_right=text:\\x05",
+					"super+arrow_left=text:\\x01",
+					"super+backspace=text:\\x15",
+					"alt+arrow_left=esc:b",
+					"alt+arrow_right=esc:f",
+					"f24=ignore"
+				],
+				"window-step-resize": [
+					"true"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/b.yen"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config:2:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:3:search-selected-background: invalid value \"#12\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:4:selection-clear-on-typing: invalid value \"yes\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:6:right-click-action: invalid value \"NONE\", valid values are: ignore, paste, copy, copy-or-paste, context-menu",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:7:keybind: unknown error error.InvalidFormat",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/sub/b.yen: error.FileNotFound",
+				"failed to load theme from the path \"$HOME/x\""
+			]
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ngtk-custom-css = ",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nkeybind = a+/performable:ctrl+=new_split\nkeybind = shift=unbind\nkeybind = t/unconsumed:f1=goto_tab:x\nmouse-scroll-multiplier = other:1\nfont-style-italic = false\ncustom-shader = ./sub/../x\nadjust-cell-width = -4\n",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = t/\nconfig-file = \"sub\"",
+				"d e.yen": "keybind = f24=ignore\ntheme = sub\nunfocused-split-fill = #102030\nprogress-style = 0\n",
+				"themes/one": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = t/opt+left=text:a=b\nconfig-file = \"./a.yen\"\nkeybind = all:opt+left=resize_split:up,10\nconfig-file = Ã©.yen\nkeybind = t/chain=scroll_page_lines:-3\nbackground-image = theme.png\n",
+				"themes/two": "keybind = f24=ignore\nwindow-width = 0b2101\nunfocused-split-fill = \nkeybind = t/Ã©=text:\\x41b\nconfig-file = \"sub\"\nbell-audio-path = \nkeybind = chain=scroll_page_lines:-3\ncustom-shader = /abs/x\ntheme = light:one",
+				"../resources/themes/both": "keybind = f24=ignore\nkeybind = x\nnotify-on-command-finish-action = no-bell, notify\nkeybind = all:super+c=copy_to_clipboard:html\nbackground-image = ?./sub/../x\ntheme = a,b\nkey-remap = \nmacos-hidden = always\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\nconfig-file = \"sub/b.yen\"\r\nbell-audio-path = \r\nbackground-image = \r\n",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore"
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/b.yen"
+				]
+			},
+			"err": []
+		},
+		{
+			"in": "keybind = f24=ignore",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nconfig-file = ../a.yen\nkeybind = performable:x>=goto_tab:3\nconfig-file = ?\"d e.yen\"\nbackground-opacity = 1__0\n",
+				"d e.yen": "keybind = f24=ignore\nabnormal-command-exit-runtime = 0x\n",
+				"themes/two": "keybind = f24=ignore\nkeybind = ÿ/global:digit_1=resize_split:up,10\ntitle = été\ntitle = été\ntitle = été\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nconfig-file = \"a.yen\"\r\nbell-audio-path = ~\r\ngtk-tabs-inverted = false\r\ntitle = été\r\nmacos-icon-screen-color = \r\nkey-remap = x\r\nkeybind = x>=nope\r\nwindow-show-tab-bar = alwaysalways\r\n",
+				"config.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = ÿ/Ã©=unbind\n"
+			},
+			"out": {
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/a.yen"
+				],
+				"bell-audio-path": [
+					"$HOME/Library/Application Support/com.yenchat.yen/~"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config:8:key-remap: invalid value \"x\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:9:keybind: unknown error error.InvalidAction",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:10:window-show-tab-bar: invalid value \"alwaysalways\", valid values are: always, auto, never",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/a.yen: error.FileNotFound"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\nadjust-icon-height = 10%\r\ncustom-shader = ?/abs/x",
+			"files": {
+				"a.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore",
+				"sub/b.yen": "keybind = f24=ignore\r\nkeybind = super+c=\r\nconfig-file = ?./a.yen\r\nsplit-inherit-working-directory = yes\r\nscrollback-limit-bytes = 0x1+0\r\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\ncustom-shader = sub/b.yen\nx11-instance-name = \n",
+				"d e.yen": "",
+				"Ã©.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ncursor-style = b3lock\nsearch-background = #102030\ntitle = été",
+				"themes/one": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\ncustom-shader = ?~/x\r\nconfirm-close-surface = NONE\r\nbell-audio-volume = 1e\r\nconfig-file = \"Ã©.yen\"\r\nmacos-window-buttons = hidden\r\nkey-remap = left_ctrl=fn\r\nkeybind = chain=write_screen_file:copy\r\ntab-inherit-working-directory = F",
+				"../resources/themes/both": "keybind = f24=ignore\ntitle = été\ntheme = gone\nbell-audio-path = Ã©.yen\nconfig-file = ?../a.yen\nkeybind = chain=\nkeybind = performable:f1=goto_tab:1_0\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"sub/b.yen": "keybind = f24=ignore\nkeybind = t/all:ctrl+a=move_tab:+2\nkeybind = t/global:ctrl+catch_all=goto_tab:3\nmaximize = false"
+			},
+			"out": {
+				"adjust-icon-height": [
+					"10.000000000000009%"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"custom-shader": [
+					"?/abs/x"
+				]
+			},
+			"err": []
+		},
+		{
+			"in": "keybind = f24=ignore\nclass = \"two words\"\"two words\"\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nmacos-icon-ghost-color = abc\nconfig-file = a.yen\nvt-window-resize-allowed = \nkeybind = unconsumed:a+b=copy_to_clipboard",
+				"sub/b.yen": "",
+				"sub/deep/c.yen": "keybind = f24=ignore\nkeybind = a+/unconsumed:KeyA=unbind\nbell-audio-path = ?sub/x\nkeybind = clear\nkeybind = ÿ/performable:f1=new_tab:\nkeybind = physical:one=goto_tab:1_0\nfaint-opacity = 0.5\ntitle = été\ngtk-custom-css = \n",
+				"d e.yen": "keybind = f24=ignore\nbackground-opacity = 1e2\nbell-audio-path = \nbackground-image = Ã©.yen\n",
+				"Ã©.yen": "keybind = f24=ignore\n",
+				"themes/one": "keybind = f24=ignore\ngtk-opengl-debug = \nscrollback-limit-lines = 99999999999999999999\ntitle = été\nunfocused-split-opacity = 0.5\nbackground-image = theme.png\n",
+				"themes/two": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nclick-repeat-interval = \nbackground-image = theme.png",
+				"../resources/themes/both": "keybind = f24=ignore\nbackground-image = theme.png",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "",
+				"config.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\n",
+				"a.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nenv = C=x=yC=x=y\nkey-remap = \nkeybind = t/ctrl+ctrl+a=write_screen_file:open,html\nfont-variation = \ntheme = a/b\nkeybind = clear\n"
+			},
+			"out": {
+				"class": [
+					"two words\"\"two words"
+				],
+				"keybind+": [
+					"f24=ignore"
+				]
+			},
+			"err": []
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nlinux-cgroup-processes-limit = 0xFF\nkey-remap = \nkeybind = t/global:ctrl++=nope\nkeybind = a+b=new_split:right\n",
+			"files": {
+				"a.yen": "",
+				"sub/b.yen": "keybind = f24=ignore\nvt-kam-allowed = \nconfig-file = \"Ã©.yen\"\nfont-family = \nfont-thicken = true\n",
+				"d e.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ngtk-tabs-location = bottom\n",
+				"Ã©.yen": "keybind = f24=ignore\r\nkey-remap = fn=left_fn\r\nkeybind = chain=move_tab:+2\r\n",
+				"themes/one": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nbackground-image = theme.png\n",
+				"themes/two": "keybind = f24=ignore\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\ntitle = \r\ngtk-custom-css = ?sub/x\r\nkeybind = global:ctrl+==goto_tab:x\r\ncustom-shader = ?sub\r\ngtk-custom-css = ~/x\r\nbackground-image = theme.png\r\n",
+				"../resources/themes/both": "",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\n",
+				"a.yen": ""
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore"
+				],
+				"linux-cgroup-processes-limit": [
+					"255"
+				]
+			},
+			"err": [
+				"config.yen:5:keybind: unknown error error.InvalidAction",
+				"config.yen:6:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\ntitle = été\nconfig-file = ?\"sub/b.yen\"\nbackground-image = /abs/x\nquit-after-last-window-closed = 1\ntitle = été\nright-click-action = ignore\n",
+			"files": {
+				"d e.yen": "keybind = f24=ignore\nbell-audio-path = \nquick-terminal-animation-duration = 1e2\nkeybind = performable:ctrl+a>b>c=new_tab\nenquiry-response = hÃ©llo\n",
+				"themes/one": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = global:>a=nope\nmouse-hide-while-typing = false\nconfig-file = d e.yen\n",
+				"themes/two": "keybind = f24=ignore\r\nbackground-image = theme.png\r\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "keybind = f24=ignore\nconfig-file = a.yen\n",
+				"a.yen": "keybind = f24=ignore\nbackground-image = a//b/\nlink-url = \nkeybind = a+/super+t=goto_tab:3\nbell-audio-path = a//b/\n",
+				"sub/b.yen": "keybind = f24=ignore\nconfig-file = ?\nbackground-image = ?../x\ntheme = light:one\nkeybind = KeyA=unbind\ngtk-custom-css = \"q x\"\nfont-variation-italic = slnt = -5.5\nfont-style-italic = default"
+			},
+			"out": {
+				"background-image": [
+					"$HOME/Library/Application Support/com.yenchat.yen/a/b"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"right-click-action": [
+					"ignore"
+				],
+				"config-file": [
+					"?$DIR/sub/b.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/a.yen"
+				],
+				"quit-after-last-window-closed": [
+					"true"
+				],
+				"bell-audio-path": [
+					"$HOME/Library/Application Support/com.yenchat.yen/a/b"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/a.yen:4:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\nconfig-file = ?sub/b.yen\ntheme = one\nkeybind = t/chain=close_tab\nconfig-file = ?gone.yen\nkeybind = a+/global:super+shift+v=text:ÿ\nnotify-on-command-finish-action = bell\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nconfig-file = ?\"sub/b.yen\"\ntheme = a/b\nkey-remap = opt=left_cmd\ngtk-custom-css = \nkeybind = all:ctrl+catch_all=resize_split:up,10\nconfig-file = \"\"\nkeybind = t/shift=new_split\n",
+				"sub/b.yen": "keybind = f24=ignore\r\n",
+				"d e.yen": "keybind = f24=ignore\nkeybind = chain=write_screen_file:copy\nadjust-underline-thickness = 3\ngtk-custom-css = /abs/x\nkeybind = chain=text:\\x41b\nmouse-reporting = F\nbackground-image = ~",
+				"config": "keybind = f24=ignore\r\nwindow-padding-balance = nopÃe\r\n",
+				"themes/one": "keybind = f24=ignore\r\ntitle = été\r\ntheme = $HOME/x\r\nkeybind = t/\r\nfont-style = false\r\nkeybind = performable:ÿ=open_config\r\nbackground-image = theme.png\r\n",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"a.yen": "keybind = f24=ignore\nwindow-close-tab-focus = left\nkeybind = chain=goto_tab:1_0\ntitle = été\nconfig-file = \"Ã©.yen\"\nkeybind = Ã©=goto_tab:1_0\ncustom-shader = ~\n"
+			},
+			"out": {
+				"font-style": [
+					"false"
+				],
+				"theme": [
+					"one"
+				],
+				"background-image": [
+					"$DIR/theme.png"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"config-file": [
+					"?$DIR/sub/b.yen",
+					"?$DIR/gone.yen"
+				]
+			},
+			"err": [
+				"themes/one:6:keybind: unknown error error.InvalidFormat",
+				"window-padding-balance: invalid value \"nopÃe\", valid values are: false, true, equal",
+				"keybind: unknown error error.InvalidFormat",
+				"keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\nsearch-selected-foreground = re©d\r\nkeybind = x>=new_split",
+			"files": {
+				"a.yen": "keybind = f24=ignore\ninput = other:x\nkey-remap = right_fn=left_super\nconfig-file = \"sub/deep/c.yen\"\nconfig-file = ?\"./a.yen\"",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nbackground-blur = false\nkeybind = t/\nkeybind = global:KeyA=close_tab\nconfig-file = d e.yen\nterm = \"two words\"\nkeybind = chain=resize_split:up\ngtk-custom-css = ?sub/x\nkeybind = unconsumed:ctrl+a=quit:x",
+				"sub/deep/c.yen": "keybind = f24=ignore\ntitle = été\nlink-previews = \nadjust-underline-thickness = +2",
+				"d e.yen": "keybind = f24=ignore\r\nbackground-image = ?sub/b.yen\r\nenv = A=3\r\ncommand-palette-entry = title:F,action: increase_font_size:1.5\r\nkeybind = a+/all:physical:one=open_config\r\nmouse-scroll-multiplier = 99999\r\n",
+				"Ã©.yen": "keybind = f24=ignore\nkeybind = global:catch_all=text:ÿ\nconfig-file = ?Ã©.yen\nbackground-image = sub/x\nconfig-file = gone.yen\ntitle = été\nkeybind = chain=text:ÿ\nkeybind = a+/unconsumed:digit_1=move_tab:+2\nscrollback-limit-bytes = 100",
+				"themes/one": "keybind = f24=ignore\r\ntheme = dark:\"both\", light : both\r\nbell-audio-path = a//b/\r\nconfig-file = \r\nbackground-image = ~/x\r\nconfig-file = gone.yen\r\nfont-family-bold-italic = M\r\n",
+				"themes/two": "keybind = f24=ignore\r\nlink-url = \r\nbackground-image = theme.png\r\n",
+				"../resources/themes/both": "keybind = f24=ignore\nadjust-underline-thickness = x%\nfont-thicken-strength = 0x1F\nlink = xx\ntitle = été\ninitial-command = ÿ\nbackground-image = /abs/x\ntitle = été\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\ntitle = été\nmacos-icon-screen-color = #102030\nkeybind = t/chain=resize_split:up,10\nkeybind = =\ngtk-custom-css = ?a//b/\ntheme = light:$HOME/x,dark:both\nbell-audio-path = \n",
+				"a.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nbell-audio-path = /abs/x\r\nkey-remap = opt=left_super\r\nquick-terminal-screen = \r\nkeybind = ctrl+==new_tab:\r\nbackground-image = \r\nkeybind = global:ctrl+=move_tab:+2\r\n",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\ncustom-shader = \"q x\"\r\nconfig-file = ./a.yen\r\n"
+			},
+			"out": {
+				"theme": [
+					"light:$HOME/x,dark:both"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"window-theme": [
+					"system"
+				],
+				"macos-icon-screen-color": [
+					"#102030"
+				],
+				"gtk-custom-css": [
+					"?$HOME/Library/Application Support/com.yenchat.yen/a/b"
+				]
+			},
+			"err": [
+				"config.yen:2:search-selected-foreground: invalid value \"re©d\"",
+				"config.yen:3:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:4:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:5:keybind: unknown error error.InvalidFormat",
+				"failed to load theme from the path \"$HOME/x\""
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\nkeybind = unconsumed:super+c=unbind\r\nkeybind = ctrl+catch_all=increase_font_size:1.50\r\nbell-audio-path = a.yen\r\nkeybind = performable:super+t=write_screen_file:open,html\r\nconfig-file = sub/deep/c.yen",
+			"files": {
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = \"sub/b.yen\"\nkeybind = t/unconsumed:ctrl++=unbind\ntitle = été\nkeybind = ÿ/performable:KeyA=goto_tab:3\nkeybind = a+/all:shift+cmd+Z=write_screen_file:copy\ntheme = sub\n",
+				"d e.yen": "keybind = f24=ignore\nsearch-background = #12\nbackground-image-opacity = .25.25\n",
+				"themes/one": "keybind = f24=ignore\nconfig-file = \"../a.yen\"\nkeybind = ctrl+a=quit\nkeybind = ctrl+a>b>c=quit:x\nkeybind = unconsumed:super+t=unbind\nforeground = #102030\nkeybind = chain=nope\nkey-remap = opt=x\n",
+				"themes/two": "keybind = f24=ignore\nkeybind = chain=resize_split:up\nconfig-file = sub/deep/c.yen\nconfig-file = \"d e.yen\"\nkeybind = a+/global:Ã©=goto_tab:3\nkeybind = t/unconsumed:ctrl+==new_split:right\nconfig-file = \"sub/deep/c.yen\"\nwindow-width = x\nbackground-image = theme.png\n",
+				"../resources/themes/both": "keybind = f24=ignore\nsearch-selected-foreground = red\napp-notifications = no-clipboard-copy, config-reload\nresize-overlay-duration = 5ms\nconfig-file = ?\"sub\"\nfullscreen = true\nunfocused-split-fill = red\nkeybind = global:>a=goto_tab:x\nconfig-file = \nbackground-image = theme.png",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\ntheme = both\nkeybind = ÿ/all:ctrl+ctrl+a=close_tab\nnotify-on-command-finish-after = 5ms\nmiddle-click-action = clipboard-paste\nwindow-titlebar-foreground = medium spring green\nkeybind = t/global:super+t=goto_tab:1_0\nselection-clear-on-typing = 1\nbackground-image = sub/x",
+				"config.yen": "keybind = f24=ignore\n",
+				"a.yen": "keybind = f24=ignore\r\nkey-remap = \r\nkeybind = ÿ/catch_all=move_tab:+2\r\n"
+			},
+			"out": {
+				"theme": [
+					"both"
+				],
+				"background-image": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/x"
+				],
+				"unfocused-split-fill": [
+					"#ff0000"
+				],
+				"search-selected-foreground": [
+					"#ff0000"
+				],
+				"notify-on-command-finish-after": [
+					"5ms"
+				],
+				"fullscreen": [
+					"true"
+				],
+				"keybind": [
+					"super+shift+,=reload_config",
+					"super+,=open_config:os_open",
+					"copy=copy_to_clipboard:mixed",
+					"paste=paste_from_clipboard",
+					"f24=ignore",
+					"super+v=paste_from_clipboard",
+					"super+==increase_font_size:1",
+					"super++=increase_font_size:1",
+					"super+-=decrease_font_size:1",
+					"super+0=reset_font_size",
+					"super+ctrl+shift+u=write_screen_file:copy,plain",
+					"super+shift+u=write_screen_file:paste,plain",
+					"super+alt+shift+u=write_screen_file:open,plain",
+					"shift+arrow_left=adjust_selection:left",
+					"shift+arrow_right=adjust_selection:right",
+					"shift+arrow_up=adjust_selection:up",
+					"shift+arrow_down=adjust_selection:down",
+					"shift+page_up=adjust_selection:page_up",
+					"shift+page_down=adjust_selection:page_down",
+					"shift+home=adjust_selection:home",
+					"shift+end=adjust_selection:end",
+					"ctrl+shift+tab=previous_tab",
+					"ctrl+tab=next_tab",
+					"super+digit_1=goto_tab:1",
+					"super+1=goto_tab:1",
+					"super+digit_2=goto_tab:2",
+					"super+2=goto_tab:2",
+					"super+digit_3=goto_tab:3",
+					"super+3=goto_tab:3",
+					"super+digit_4=goto_tab:4",
+					"super+4=goto_tab:4",
+					"super+digit_5=goto_tab:5",
+					"super+5=goto_tab:5",
+					"super+digit_6=goto_tab:6",
+					"super+6=goto_tab:6",
+					"super+digit_7=goto_tab:7",
+					"super+7=goto_tab:7",
+					"super+digit_8=goto_tab:8",
+					"super+8=goto_tab:8",
+					"super+9=last_tab",
+					"super+enter=toggle_fullscreen",
+					"ctrl+backquote=toggle_quick_terminal",
+					"shift+enter=text:\\x0d",
+					"super+shift+enter=toggle_split_zoom",
+					"super+shift+p=toggle_command_palette",
+					"super+q=quit",
+					"super+k=clear_screen",
+					"super+a=select_all",
+					"super+shift+t=undo",
+					"super+z=undo",
+					"super+shift+z=redo",
+					"super+home=scroll_to_top",
+					"super+end=scroll_to_bottom",
+					"super+page_up=scroll_page_up",
+					"super+page_down=scroll_page_down",
+					"super+j=scroll_to_selection",
+					"super+shift+arrow_up=jump_to_prompt:-1",
+					"super+shift+arrow_down=jump_to_prompt:1",
+					"super+n=new_window",
+					"super+w=close_surface",
+					"super+alt+w=close_tab:this",
+					"super+shift+w=close_window",
+					"super+alt+shift+w=close_all_windows",
+					"super+t=write_screen_file:open,html",
+					"super+shift+[=previous_tab",
+					"super+shift+]=next_tab",
+					"super+d=new_split:right",
+					"super+shift+d=new_split:down",
+					"super+[=goto_split:previous",
+					"super+]=goto_split:next",
+					"super+alt+arrow_up=goto_split:up",
+					"super+alt+arrow_down=goto_split:down",
+					"super+alt+arrow_left=goto_split:left",
+					"super+alt+arrow_right=goto_split:right",
+					"super+ctrl+arrow_up=resize_split:up,10",
+					"super+ctrl+arrow_down=resize_split:down,10",
+					"super+ctrl+arrow_left=resize_split:left,10",
+					"super+ctrl+arrow_right=resize_split:right,10",
+					"super+ctrl+==equalize_splits",
+					"super+arrow_up=jump_to_prompt:-1",
+					"super+arrow_down=jump_to_prompt:1",
+					"super+f=start_search",
+					"super+e=search_selection",
+					"super+shift+f=end_search",
+					"escape=end_search",
+					"super+g=navigate_search:next",
+					"super+shift+g=navigate_search:previous",
+					"super+alt+i=inspector:toggle",
+					"super+ctrl+f=toggle_fullscreen",
+					"super+shift+v=paste_from_selection",
+					"super+arrow_right=text:\\x05",
+					"super+arrow_left=text:\\x01",
+					"super+backspace=text:\\x15",
+					"alt+arrow_left=esc:b",
+					"alt+arrow_right=esc:f",
+					"ctrl+catch_all=increase_font_size:1.5",
+					"t/super+t=goto_tab:10"
+				],
+				"window-titlebar-foreground": [
+					"#00fa9a"
+				],
+				"resize-overlay-duration": [
+					"5ms"
+				],
+				"middle-click-action": [
+					"clipboard-paste"
+				],
+				"config-file": [
+					"$DIR/sub/deep/c.yen"
+				],
+				"bell-audio-path": [
+					"$DIR/a.yen"
+				],
+				"app-notifications": [
+					"no-clipboard-copy,config-reload"
+				],
+				"notify-on-command-finish-after#c": [
+					"5"
+				],
+				"resize-overlay-duration#c": [
+					"5"
+				],
+				"app-notifications#c": [
+					"2"
+				]
+			},
+			"err": [
+				"$UP/resources/themes/both:8:keybind: unknown error error.InvalidFormat",
+				"keybind: unknown error error.InvalidFormat",
+				"error opening config-file $DIR/sub/deep/c.yen: error.FileNotFound"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = a+/ÿ=goto_tab:3\nkeybind = t/KeyA=\n",
+				"d e.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ntitle = ÿþ\nconfig-file = gone.yen\nkey-remap = left_super=x\ncustom-shader = sub/x\nconfig-file = \"d e.yen\"\nkeybind = t/physical:one=open_config\nwindow-width = \nconfig-file = ?sub/deep/c.yen\n",
+				"Ã©.yen": "keybind = f24=ignore\n",
+				"config": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore",
+				"themes/one": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = t/unconsumed:ctrl++=goto_tab:3\r\n",
+				"themes/two": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ntheme = dark:\"both\", light : ÿ\ntitle = été\nkeybind = t/chain=new_tab:\nconfig-file = \"sub/b.yen\"\nconfig-file = \"sub/b.yen\"\nworking-directory = \" /ya \"\ninput = path:/tmp/in\nbackground-image = theme.png\n",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nfont-style = Heavy\nkeybind = super+shift+v=csi:0m\nconfig-file = ?\"d e.yen\"\nterm = a=\nbackground-image = theme.png",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "",
+				"config.yen": "keybind = f24=ignore\nscrollback-compression = \nkeybind = a+/super+t=resize_split:up\nconfig-file = \nkeybind = chain=unbind\nkeybind = chain=new_split:right\nbackground-blur = truetrue\nkeybind = t/catch_all=new_split:right\nkeybind = shift=scroll_page_lines:-3\n"
+			},
+			"out": {
+				"background-blur": [
+					"0"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"chain=new_split:right",
+					"shift+unidentified=scroll_page_lines:-3",
+					"t/catch_all=new_split:right"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:3:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:5:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:7:background-blur: invalid value \"truetrue\""
+			]
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nconfig-file = \"sub/deep/c.yen\"\r\nscrollbar = NONE\r\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\r\nauto-update = download\r\nbell-audio-path = ?ÿ\r\nfont-thicken-strength = 1.5\r\ncustom-shader = ?sub\r\n",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = t/super+c=move_tab:+2\nkey-remap = left_x=x\nmacos-option-as-alt = \ncustom-shader = /abs/x\nquick-terminal-position = center\nconfig-file = ?\"Ã©.yen\"\nadjust-box-thickness = -100%\n",
+				"sub/deep/c.yen": "keybind = f24=ignore",
+				"Ã©.yen": "keybind = f24=ignore\r\nkey-remap = fn=left_fn\r\nclick-repeat-interval = 1_\r\nkeybind = t/performable:ÿ=write_screen_file:copy\r\ngtk-custom-css = a//b/\r\nabnormal-command-exit-runtime = 4294967295\r\nkeybind = chain=copy_to_clipboard\r\nlink-url = t\r\n",
+				"themes/two": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\ngtk-custom-css = ?a//b/\r\nquick-terminal-animation-duration = 1-7\r\nbell-audio-path = .\r\nkey-remap = x\r\nkey-remap = ctrl=ctrl\r\ngtk-horizontal-tab-scroll = TRUE\r\nbell-audio-path = ~\r\nbackground-image = theme.png",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nadjust-icon-height = 3\nwindow-step-resize = t\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\n",
+				"config.yen": "",
+				"sub/b.yen": "keybind = f24=ignore\nforeground = recd\nkeybind = ÿ/all:ctrl+a=text:\\x41b\nwindow-padding-balance = nope\nasync-backend = NONE\nconfig-file = \"d e.yen\"\nkey-remap = left_ctrl=right_x\nkeybind = t/global:ctrl+a>b=activate_key_table:t"
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore"
+				],
+				"config-file": [
+					"$DIR/sub/deep/c.yen"
+				]
+			},
+			"err": [
+				"config.yen:4:scrollbar: invalid value \"NONE\", valid values are: system, never"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"sub/b.yen": "",
+				"sub/deep/c.yen": "keybind = f24=ignore\nsearch-foreground = red\nkeybind = ÿ/f1=scroll_page_lines:-3\nkey-remap = x\ncustom-shader = ~\ninitial-command = direct:ls  -l\nconfig-file = sub\n",
+				"d e.yen": "keybind = f24=ignore\nkeybind = t/ctrl+ctrl+a=resize_split:up,10\ntitle = été",
+				"Ã©.yen": "keybind = f24=ignore\r\nconfig-file = ?sub/b.yen\r\nkeybind = t/super+t=write_screen_file:open,html\r\nlink-osc8 = 1\r\nconfig-file = ?\"a.yen\"\r\nkeybind = t/unconsumed:ctrl+ctrl+a=close_tab\r\nbell-audio-path = ?Ã©.yen",
+				"themes/one": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = a+/unconsumed:ÿ=write_screen_file:copy\r\ntheme = \r\nconfig-file = ../a.yen\r\ntitle-report = tz\r\nbackground-image = theme.png\r\n",
+				"themes/two": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ntheme = gone\nconfig-file = ?sub\nadjust-icon-height = 3\nbackground-image = ~/x\nkeybind = chain=resize_split:up\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "",
+				"config.yen": "keybind = f24=ignore\nscrollback-limit-lines = 100\nkeybind = t/chain=activate_key_table:t\nkeybind = t/performable:super+shift+v=quit\nlinux-cgroup-hard-fail = F\n",
+				"a.yen": "keybind = f24=ignore\r\nconfig-file = gone.yen\r\ncustom-shader = ÿ\r\nkey-remap = \r\ncopy-on-select = clipboard\r\nkeybind = t/performable:ctrl+=resize_split:up,10\r\n",
+				"sub/b.yen": "keybind = f24=ignore\ncopy-on-select = both\ntheme = light:gone,dark:a/b\nkeybind = all:x>=scroll_page_lines:-3\nadjust-strikethrough-thickness = -4\nkeybind = ÿ/all:KeyA=text:\\x41b\nkeybind = all:super+c=goto_tab:x\ncommand-palette-entry = title:\\q,action:new_tab\n"
+			},
+			"out": {
+				"scrollback-limit-lines": [
+					"100"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"t/super+shift+v=quit"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:3:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"sub/b.yen": "keybind = f24=ignore\nkeybind = ÿ/unconsumed:catch_all=new_tab:\nbell-audio-path = ?a//b/\nconfig-file = \"\"\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nfont-style-bold-italic = \nmacos-secure-input-indication = true\nkeybind = a+/unconsumed:catch_all=goto_tab:1_0",
+				"config": "keybind = f24=ignore\nbackground-image = ../x\nquick-terminal-space-behavior = remain\ncursor-style-blink = \nbell-audio-path = ÿ\nconfig-file = sub/deep/c.yen\ntheme = light:one\n",
+				"themes/one": "keybind = f24=ignore\r\nconfig-file = a.yen\r\nlink-previews = false\r\ntheme = a/b\r\nkeybind = t/global:ctrl+a>b=goto_tab:3\r\nlink-osc8 = yes\r\nbell-audio-path = \r\nkeybind = t/ÿ=open_config\r\n",
+				"../resources/themes/both": "keybind = f24=ignore\ngtk-horizontal-tab-scroll = 1\nquick-terminal-animation-duration = \ncustom-shader = sub\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = ?../a.yen\nkeybind = ÿ/all:ctrl+ctrl+a=new_tab\nkeybind = chain=write_screen_file:open,html\nkeybind = t/unconsumed:super+shift+v=new_split\nconfig-file = d e.yen\n",
+				"a.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = =\r\nfont-style-italic = fal\r\nkeybind = t/all:ctrl+=text:a=b\r\nwindow-inherit-font-size = true\r\nkey-remap = left_cmd=right_cmd\r\ntheme = light:two,dark:one\r\nfocus-follows-mouse = t\r\n"
+			},
+			"out": {
+				"background-image": [
+					"$UP/x"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"t/super+shift+v=new_split:auto"
+				],
+				"config-file": [
+					"$DIR/sub/deep/c.yen",
+					"?$HOME/Library/Application Support/a.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/d e.yen"
+				],
+				"quick-terminal-space-behavior": [
+					"remain"
+				],
+				"bell-audio-path": [
+					"$DIR/ÿ"
+				]
+			},
+			"err": [
+				"config:7:theme: invalid value \"light:one\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:4:keybind: unknown error error.InvalidFormat",
+				"sub/deep/c.yen:4:keybind: unknown error error.InvalidFormat",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/d e.yen: error.FileNotFound"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\n",
+			"files": {
+				"sub/deep/c.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ncursor-click-to-move = \nconfig-file = \"\"\n",
+				"themes/one": "keybind = f24=ignore\ngtk-titlebar-style = native\ngtk-custom-css = ?./sub/../x\ntitle = été\nclipboard-paste-protection = t\nconfig-file = ?./a.yen\nfont-family-bold = \nconfig-file = a.yen\nkeybind = t/performable:x>=open_config\nbackground-image = theme.png\n",
+				"themes/two": "keybind = f24=ignore\r\nkey-remap = x\r\ntheme = one\r\nkeybind = ÿ/catch_all=move_tab:+2\r\nkeybind = ÿ=text:\\x41b\r\nfont-size = .125\r\nlink = \r\nbackground-image = theme.png\r\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\nbell-audio-path = pic.png\r\nconfig-file = ?\"../a.yen\"\r\nkeybind = chain=increase_font_size:1.50\r\nbackground-image-opacity = \r\nkeybind = shift+cmd+Z=goto_tab:3\r\n",
+				"config.yen": "keybind = f24=ignore\r\nkey-remap = x\r\nbackground-image = .\r\nkeybind = all:ÿ=write_screen_file:copy\r\nbackground-image-opacity = .25\r\nkeybind = ctrl++=new_tab:\r\nquick-terminal-autohide = \r\nbell-audio-path = ./sub/../x\r\nwindow-width = 1_",
+				"sub/b.yen": "keybind = f24=ignore\nkey-remap = x=fn\nconfig-file = \"../a.yen\"\nvt-xt-checksum-extension = \npalette-generate = 0\nconfig-file = d e.yen\nbell-audio-path = \nconfig-file = \"sub\"\nbell-audio-path = ?~\n"
+			},
+			"out": {
+				"background-image": [
+					"$HOME/Library/Application Support/com.yenchat.yen"
+				],
+				"background-image-opacity": [
+					"0.25"
+				],
+				"keybind": [
+					"super+shift+,=reload_config",
+					"super+,=open_config:os_open",
+					"copy=copy_to_clipboard:mixed",
+					"paste=paste_from_clipboard",
+					"super+c=copy_to_clipboard:mixed",
+					"super+v=paste_from_clipboard",
+					"super+==increase_font_size:1",
+					"super++=increase_font_size:1",
+					"super+-=decrease_font_size:1",
+					"super+0=reset_font_size",
+					"super+ctrl+shift+u=write_screen_file:copy,plain",
+					"super+shift+u=write_screen_file:paste,plain",
+					"super+alt+shift+u=write_screen_file:open,plain",
+					"shift+arrow_left=adjust_selection:left",
+					"shift+arrow_right=adjust_selection:right",
+					"shift+arrow_up=adjust_selection:up",
+					"shift+arrow_down=adjust_selection:down",
+					"shift+page_up=adjust_selection:page_up",
+					"shift+page_down=adjust_selection:page_down",
+					"shift+home=adjust_selection:home",
+					"shift+end=adjust_selection:end",
+					"ctrl+shift+tab=previous_tab",
+					"ctrl+tab=next_tab",
+					"super+digit_1=goto_tab:1",
+					"super+1=goto_tab:1",
+					"super+digit_2=goto_tab:2",
+					"super+2=goto_tab:2",
+					"super+digit_3=goto_tab:3",
+					"super+3=goto_tab:3",
+					"super+digit_4=goto_tab:4",
+					"super+4=goto_tab:4",
+					"super+digit_5=goto_tab:5",
+					"super+5=goto_tab:5",
+					"super+digit_6=goto_tab:6",
+					"super+6=goto_tab:6",
+					"super+digit_7=goto_tab:7",
+					"super+7=goto_tab:7",
+					"super+digit_8=goto_tab:8",
+					"super+8=goto_tab:8",
+					"super+9=last_tab",
+					"super+enter=toggle_fullscreen",
+					"ctrl+backquote=toggle_quick_terminal",
+					"shift+enter=text:\\x0d",
+					"super+shift+enter=toggle_split_zoom",
+					"super+shift+p=toggle_command_palette",
+					"super+q=quit",
+					"super+k=clear_screen",
+					"super+a=select_all",
+					"super+shift+t=undo",
+					"super+z=undo",
+					"super+shift+z=goto_tab:3",
+					"super+home=scroll_to_top",
+					"super+end=scroll_to_bottom",
+					"super+page_up=scroll_page_up",
+					"super+page_down=scroll_page_down",
+					"super+j=scroll_to_selection",
+					"super+shift+arrow_up=jump_to_prompt:-1",
+					"super+shift+arrow_down=jump_to_prompt:1",
+					"super+n=new_window",
+					"super+w=close_surface",
+					"super+alt+w=close_tab:this",
+					"super+shift+w=close_window",
+					"super+alt+shift+w=close_all_windows",
+					"super+t=new_tab",
+					"super+shift+[=previous_tab",
+					"super+shift+]=next_tab",
+					"super+d=new_split:right",
+					"super+shift+d=new_split:down",
+					"super+[=goto_split:previous",
+					"super+]=goto_split:next",
+					"super+alt+arrow_up=goto_split:up",
+					"super+alt+arrow_down=goto_split:down",
+					"super+alt+arrow_left=goto_split:left",
+					"super+alt+arrow_right=goto_split:right",
+					"super+ctrl+arrow_up=resize_split:up,10",
+					"super+ctrl+arrow_down=resize_split:down,10",
+					"super+ctrl+arrow_left=resize_split:left,10",
+					"super+ctrl+arrow_right=resize_split:right,10",
+					"super+ctrl+==equalize_splits",
+					"super+arrow_up=jump_to_prompt:-1",
+					"super+arrow_down=jump_to_prompt:1",
+					"super+f=start_search",
+					"super+e=search_selection",
+					"super+shift+f=end_search",
+					"escape=end_search",
+					"super+g=navigate_search:next",
+					"super+shift+g=navigate_search:previous",
+					"super+alt+i=inspector:toggle",
+					"super+ctrl+f=toggle_fullscreen",
+					"super+shift+v=paste_from_selection",
+					"super+arrow_right=text:\\x05",
+					"super+arrow_left=text:\\x01",
+					"super+backspace=text:\\x15",
+					"alt+arrow_left=esc:b",
+					"alt+arrow_right=esc:f",
+					"f24=ignore"
+				],
+				"config-file": [
+					"?$HOME/Library/Application Support/a.yen"
+				],
+				"bell-audio-path": [
+					"$HOME/Library/Application Support/com.yenchat.yen/x"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:2:key-remap: invalid value \"x\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:4:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:6:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:9:window-width: invalid value \"1_\""
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\ntitle = été\r\nconfig-file = \"gone.yen\"\r\ntab-inherit-working-directory = F\r\nscroll-to-bottom = no-keystroke, output\r\ntheme = a/b\r\nclick-repeat-interval = 1\r\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\n",
+				"sub/deep/c.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ncursor-style = bar\n",
+				"d e.yen": "keybind = f24=ignore\npalette = 255=abc\ngtk-opengl-debug = F\nbackground-blur = -1\n",
+				"Ã©.yen": "keybind = f24=ignore\nconfig-file = ?sub/deep/c.yen\ncursor-text = \nkeybind = t/chain=unbind\ncursor-style = nope\nkeybind = t/global:ctrl+a=write_screen_file:open,html\ncustom-shader = pic.png",
+				"config": "keybind = f24=ignore\r\nbackground-image = ?pic.png\r\nkeybind = chain=copy_to_clipboard:html\r\nwindow-close-tab-focus = left\r\nbackground-image-repeat = 1",
+				"themes/one": "keybind = f24=ignore\r\nkeybind = performable:super+c=quit:x\r\nconfig-file = sub/b.yen\r\nkeybind = ÿ/all:Ã©=new_split",
+				"themes/two": "keybind = f24=ignore\nkeybind = f1=increase_font_size:1.50\nkeybind = ÿ/performable:a=text:\\x41b",
+				"../resources/themes/both": "keybind = f24=ignore\r\nfullscreen = \r\nlink-url = x0\r\nconfig-file = \"sub\"\r\nbackground-image = theme.png\r\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = x\nkey-remap = right_cmd=shift\nmacos-shortcuts = deny\nconfig-file = ?\"sub\"\ngtk-titlebar = 1\nkeybind = ÿ/x>=copy_to_clipboard\ncustom-shader = ?sub/x\n",
+				"config.yen": "keybind = f24=ignore\nkeybind = chain=text:a=b\nkeybind = ÿ/global:a+b=unbind\nkeybind = ÿ/a+b=quit\nbell-audio-volume = 1e-7\nconfig-file = ?\"../a.yen\"\n",
+				"a.yen": "keybind = f24=ignore\nkeybind = x\nkey-remap = right_x=right_ctrl\nconfig-file = gone.yen\ngtk-custom-css = .\nconfig-file = ?\"a.yen\"\nscrollback-limit-lines = -1\nkeybind = t/chain=goto_tab:3\nwindow-show-tab-bar = ONE\n"
+			},
+			"out": {
+				"theme": [
+					"a/b"
+				],
+				"background-image": [
+					"?$DIR/pic.png"
+				],
+				"background-image-repeat": [
+					"true"
+				],
+				"scroll-to-bottom": [
+					"no-keystroke,output"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"chain=text:a=b"
+				],
+				"key-remap": [
+					"right_super=left_shift"
+				],
+				"tab-inherit-working-directory": [
+					"false"
+				],
+				"window-close-tab-focus": [
+					"left"
+				],
+				"click-repeat-interval": [
+					"1"
+				],
+				"config-file": [
+					"$DIR/gone.yen",
+					"?$HOME/Library/Application Support/com.yenchat.yen/sub",
+					"?$HOME/Library/Application Support/a.yen"
+				],
+				"custom-shader": [
+					"?$HOME/Library/Application Support/com.yenchat.yen/sub/x"
+				],
+				"bell-audio-volume": [
+					"0.0000001"
+				],
+				"macos-shortcuts": [
+					"deny"
+				],
+				"scroll-to-bottom#c": [
+					"2"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config:3:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:8:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:3:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:4:keybind: unknown error error.InvalidFormat",
+				"error opening config-file $DIR/gone.yen: error.FileNotFound",
+				"theme \"a/b\" cannot include path separators unless it is an absolute path"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"sub/b.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = ÿ=close_tab\r\ntitle = été\r\ngtk-custom-css = a//b/\r\nkeybind = unconsumed:Ã©=copy_to_clipboard:html\r\ntitle = été\r\ncursor-style = underline\r\ngtk-titlebar-hide-when-maximized = yes\r\ncustom-shader = a//b/\r\n",
+				"sub/deep/c.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = >a=activate_key_table:t\r\nkey-remap = right_fn=left_alt\r\nmacos-dock-drop-behavior = \r\ngtk-custom-css = \r\nkeybind = ÿ/super+shift+v=goto_tab:1_0\r\nfont-variation-bold = wgh=1\r\nbell-audio-path = Ã©.yen\r\n",
+				"d e.yen": "keybind = f24=ignore\r\nkeybind = clear\r\nkey-remap = left_x=right_cmd\r\ncustom-shader = a//b/\r\nkeybind = f1=nope\r\nconfig-file = sub/b.yen\r\nkeybind = chain=copy_to_clipboard:html\r\n",
+				"Ã©.yen": "keybind = f24=ignore\r\nwindow-padding-balance = false\r\n",
+				"themes/one": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = chain=new_split:right\r\ncustom-shader = ?sub\r\ndrag-handle = auto\r\nbackground-image = ?~/x\r\nkeybind = t/chain=nope\r\nkeybind = t/digit_1=new_tab:\r\nkeybind = t/KeyA=copy_to_clipboard:html\r\ncustom-shader = Ã©.yen\r\nbackground-image = theme.png\r\n",
+				"themes/two": "keybind = f24=ignore\ntitle = hÃ©llo\nconfig-file = ?\"../a.yen\"\ngtk-custom-css = \ncustom-shader = Ã©.yen\ntitle = été",
+				"../resources/themes/both": "keybind = f24=ignore\nundo-timeout = \nbackground-image-repeat = true\ngtk-toolbar-style = nope\nbell-audio-path = \nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\ngtk-custom-css = sub/x\nconfig-file = \"sub\"\nkeybind = =\nkeybind = a+/unconsumed:shift=text:a=b\nkey-remap = x=left_super\nbell-audio-path = sub/b.yen\nmacos-dock-drop-behavior = NONE\nconfig-file = a.yen",
+				"config.yen": "keybind = f24=ignore\n",
+				"sub/b.yen": "keybind = f24=ignore\r\ntheme = one\r\n"
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub",
+					"$HOME/Library/Application Support/com.yenchat.yen/a.yen"
+				],
+				"bell-audio-path": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/b.yen"
+				],
+				"gtk-custom-css": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/x"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config:4:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:5:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:6:key-remap: invalid value \"x=left_super\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:8:macos-dock-drop-behavior: invalid value \"NONE\", valid values are: new-tab, new-window",
+				"config-file $HOME/Library/Application Support/com.yenchat.yen/sub: not reading because file type is directory",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/a.yen: error.FileNotFound"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\nkeybind = t/unconsumed:ctrl+ctrl+a=goto_tab:3\r\nkeybind = ctrl+a>b=new_tab:\r\nconfig-file = sub/b.yen\r\ntitle = été\r\nfont-size = 1__0\r\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\n",
+				"sub/b.yen": "keybind = f24=ignore\nfont-codepoint-map = U+1=ÿ\ncustom-shader = /abs/x\nkeybind = a+/unconsumed:a=quit:x\nwindow-width = 0x\nkeybind = chain=open_config\nkey-remap = left_opt=right_cmd\n",
+				"sub/deep/c.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = \"sub/deep/c.yen\"\nmacos-dock-drop-behavior = NONE\nconfig-file = \"Ã©.yen\"\nasync-backend = epoll\nadjust-overline-thickness = 1.5\nmacos-hidden = never\nkey-remap = x=left_ctrl\n",
+				"d e.yen": "keybind = f24=ignore\nkeybind = ÿ/global:catch_all=goto_tab:3",
+				"Ã©.yen": "keybind = f24=ignore\nkeybind = unconsumed:ctrl+a=new_split:right\ngtk-wide-tabs = 0",
+				"config": "keybind = f24=ignore\r\nunfocused-split-fill = abc\r\ntitle = ÿþ\r\ncustom-shader = .\r\nkeybind = t/chain=close_tab\r\n",
+				"themes/one": "",
+				"themes/two": "keybind = f24=ignore\r\ntheme = sub\r\nadjust-strikethrough-thickness = x%\r\nconfig-file = ?\r\nbackground-image = \r\ntheme = two\r\nconfig-file = ../a.yen\r\nbackground-image = theme.png",
+				"../resources/themes/both": "keybind = f24=ignore\r\nconfig-file = \"a.yen\"\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\nkeybind = t/unconsumed:f1=nope\r\nbackground-image = theme.png\r\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\n",
+				"a.yen": "keybind = f24=ignore\r\nquick-terminal-keyboard-interactivity = exclusive\r\nkeybind = chain=new_tab\r\ngtk-quick-terminal-layer = toptop\r\ngtk-titlebar-hide-when-maximized = F\r\ntheme = sub\r\nbell-audio-path = sub/x\r\nconfig-file = \"sub/deep/c.yen\"\r\n",
+				"sub/b.yen": "keybind = f24=ignore\nbackground-image-fit = stretch\nquick-terminal-space-behavior = NONE\nbackground-image = ÿ\nkey-remap = \nkeybind = t/performable:KeyA=open_config\nkey-remap = right_cmd=shift\nwindow-colorspace = nope\n"
+			},
+			"out": {
+				"theme": [
+					"light:one,dark:two"
+				],
+				"unfocused-split-fill": [
+					"#aabbcc"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"chain=open_config:os_open"
+				],
+				"key-remap": [
+					"left_alt=right_super"
+				],
+				"window-theme": [
+					"system"
+				],
+				"config-file": [
+					"$DIR/sub/b.yen"
+				],
+				"custom-shader": [
+					"$DIR",
+					"/abs/x"
+				]
+			},
+			"err": [
+				"keybind: unknown error error.InvalidFormat",
+				"keybind: unknown error error.InvalidFormat",
+				"keybind: unknown error error.InvalidFormat",
+				"font-size: invalid value \"1__0\"",
+				"font-codepoint-map: invalid value \"U+1=ÿ\"",
+				"keybind: unknown error error.InvalidFormat",
+				"window-width: invalid value \"0x\""
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\nbackground-image = \ntitle = été",
+			"files": {
+				"sub/b.yen": "keybind = f24=ignore\nkeybind = t/performable:ÿ=unbind",
+				"Ã©.yen": "keybind = f24=ignore\nbackground-image-opacity = 1__0\ntheme = $HOME/x\nscrollback-limit-bytes = 1.5\nconfig-file = ?\"sub/b.yen\"\nkey-remap = alt=alt\n",
+				"themes/one": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nkeybind = t/a=unbind\r\nconfirm-close-surface = always\r\nwindow-subtitle = working-directory\r\nbackground-image = theme.png\r\n",
+				"themes/two": "keybind = f24=ignore\r\ngtk-custom-css = Ã©.yen\r\nmacos-dock-drop-behavior = \r\ntitle = été\r\nkeybind = shift+cmd+Z=close_tab\r\nkeybind = KeyA=quit\r\nkeybind = t/performable:shift+cmd+Z=quit:x\r\nwindow-padding-color = #12\r\nbackground-image = theme.png\r\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\nkeybind = unconsumed:>a=nope\nquick-terminal-animation-duration = 1__0\nmiddle-click-action = clipboard-paste\ngtk-titlebar = \nkeybind = chain=new_tab:",
+				"a.yen": "keybind = f24=ignore\nkeybind = performable:>a=resize_split:up,10\ntitle = été\napp-notifications = clipboard-copy,no-config-reload\n"
+			},
+			"out": {
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"middle-click-action": [
+					"clipboard-paste"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config:2:keybind: unknown error error.InvalidAction",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:3:quick-terminal-animation-duration: invalid value \"1__0\"",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:6:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\n",
+			"files": {
+				"sub/b.yen": "keybind = f24=ignore\nkeybind = t/chain=quit:x\nkeybind = ctrl++=unbind\nbackground = #102030\ntheme = one\nkeybind = t/ctrl+a=copy_to_clipboard\ntheme = ÿ\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\n",
+				"d e.yen": "keybind = f24=ignore\nwindow-position-y = 32767\ntitle = été\nbackground-image = a.yen\nkeybind = all:super+t=resize_split:up,10\n",
+				"themes/one": "keybind = f24=ignore\nconfig-file = \"../a.yen\"\n",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = t/chain=new_tab:\nshell-integration-features = title\ntitle = été\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ngtk-custom-css = ?~/x\ndrag-handle = NONE\nwindow-position-y = -0x10\nbell-audio-path = \nconfig-file = sub\nkeybind = t/chain=copy_to_clipboard:html\n",
+				"sub/b.yen": "keybind = f24=ignore"
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore"
+				],
+				"window-position-y": [
+					"-16"
+				],
+				"config-file": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub"
+				],
+				"gtk-custom-css": [
+					"?$HOME/x"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:4:drag-handle: invalid value \"NONE\", valid values are: always, auto, never",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:8:keybind: unknown error error.InvalidFormat",
+				"config-file $HOME/Library/Application Support/com.yenchat.yen/sub: not reading because file type is directory"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\n",
+			"files": {
+				"a.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nsplit-inherit-working-directory = t\nconfig-file = \"sub\"\nbackground-image = ?/abs/x",
+				"sub/b.yen": "keybind = f24=ignore\r\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nkeybind = global:KeyA=increase_font_size:1.50\n",
+				"d e.yen": "keybind = f24=ignore\ngtk-custom-css = ?\"q x\"\nconfig-file = \"sub\"\ninput = other:x\nkeybind = a+/a=ignore\napp-notifications = nope\nbell-audio-path = .\nconfig-file = \"sub/b.yen\"\n",
+				"Ã©.yen": "keybind = f24=ignore\r\nkeybind = t/digit_1=new_split\r\nkeybind = a+/all:ÿ=write_screen_file:open,html\r\nsearch-selected-foreground = #gggggg\r\nfont-thicken-strength = 0x1F\r\n",
+				"themes/one": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\nconfig-file = ?./a.yen\r\nwindow-title-font-family = one\r\nbackground-image = theme.png\r\n",
+				"../resources/themes/both": "keybind = f24=ignore\nkey-remap = fn=fn\nkeybind = chain=text:\\x41b\nwindow-colorspace = srgb\nbackground-image = theme.png",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "keybind = f24=ignore\r\ncustom-shader = sub\r\nkeybind = ctrl+catch_all=resize_split:up\r\nkeybind = ÿ/ÿ=goto_tab:x\r\ngtk-quick-terminal-layer = background\r\nkeybind = chain=resize_split:up,10\r\nquick-terminal-position = top\r\nlanguage = \"two words\"\r\nsplit-inherit-working-directory = 1",
+				"a.yen": ""
+			},
+			"out": {
+				"language": [
+					"two words"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"chain=resize_split:up,10"
+				],
+				"gtk-quick-terminal-layer": [
+					"background"
+				],
+				"custom-shader": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:3:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:4:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"sub/b.yen": "keybind = f24=ignore\r\ntheme = \r\nbell-audio-path = \r\nkeybind = ÿ/shift+cmd+Z=new_split:right\r\ntheme = a/b\r\nkeybind = chain=new_tab\r\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\nkeybind = physical:one=new_tab:\r\nconfig-file = \"Ã©.yen\"\r\nconfig-file = ?\"gone.yen\"\r\nbell-audio-path = \r\ntitle = été\r\nkeybind = t/global:physical:one=goto_tab:1_0\r\n",
+				"d e.yen": "keybind = f24=ignore\ngtk-custom-css = \"q x\"\nkeybind = chain=csi:0m\ncustom-shader = ./sub/../x\nkeybind = a+/all:catch_all=scroll_page_lines:-3\ntitle = été\n",
+				"config": "keybind = f24=ignore\r\nconfig-file = gone.yen\r\nbell-audio-path = ",
+				"themes/one": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\n",
+				"themes/two": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = a+/all:f1=copy_to_clipboard\nconfig-file = \"a.yen\"\nkeybind = all:a+b=copy_to_clipboard\nconfig-file = ?\"gone.yen\"\ntitle = été\ntitle = été\nkey-remap = \n",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = performable:ctrl++=text:a=b\ncustom-shader = a//b/\nkeybind = Ã©=move_tab:+2\nkey-remap = left_ctrl=fn\nconfig-file = ?sub/b.yen\nkeybind = a+/shift+cmd+Z=copy_to_clipboard:html\nkeybind = global:ctrl+a>b>c=goto_tab:1_0\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\nminimum-contrast = nan\r\n"
+			},
+			"out": {
+				"keybind+": [
+					"f24=ignore"
+				],
+				"config-file": [
+					"$DIR/gone.yen"
+				]
+			},
+			"err": [
+				"error opening config-file $DIR/gone.yen: error.FileNotFound"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\nsearch-background = \nconfig-file = \"a.yen\"\nconfig-file = \"Ã©.yen\"",
+			"files": {
+				"a.yen": "keybind = f24=ignore\r\ncustom-shader = ?sub/x\r\ntitle = été\r\nkeybind = unconsumed:shift+cmd+Z=ignore\r\nkeybind = ÿ/global:ctrl++=close_tab\r\ntheme = both\r\ntitle = été\r\nlinux-cgroup-processes-limit = 1_\r\nconfig-file = ?",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = \"gone.yen\"\ngtk-custom-css = /abs/x\nkeybind = chain=quit:x\ncustom-shader = ?../x\nminimum-contrast = -3\nbackground-image = ?a//b/\nbackground-image-opacity = nan\nconfig-file = ?d e.yen\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\r\nadjust-font-baseline = -150%\r\nbackground-image = ?sub/x\r\nkeybind = ÿ/ctrl+catch_all=text:ÿ\r\nbell-audio-path = ?/abs/x\r\nkeybind = t/performable:opt+left=close_tab\r\nconfig-file = ../a.yen",
+				"Ã©.yen": "keybind = f24=ignore\nconfig-file = \"d e.yen\"\n",
+				"themes/one": "keybind = f24=ignore\nadjust-strikethrough-position = 1.5\nkey-remap = left_fn=ctrl\nconfig-file = ?\ntitle = été\nbackground-image = theme.png\n",
+				"themes/two": "keybind = f24=ignore\nkeybind = performable:super+c=\nkeybind = x\nbell-audio-path = .",
+				"../resources/themes/both": "keybind = f24=ignore\nkeybind = performable:super+c=unbind\nconfig-file = sub\nconfig-file = ?\"sub/b.yen\"\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {},
+			"out": {
+				"theme": [
+					"both"
+				],
+				"background-image": [
+					"$DIR/theme.png"
+				],
+				"title": [
+					"été"
+				],
+				"keybind": [
+					"super+shift+,=reload_config",
+					"super+,=open_config:os_open",
+					"copy=copy_to_clipboard:mixed",
+					"paste=paste_from_clipboard",
+					"f24=ignore",
+					"super+v=paste_from_clipboard",
+					"super+==increase_font_size:1",
+					"super++=increase_font_size:1",
+					"super+-=decrease_font_size:1",
+					"super+0=reset_font_size",
+					"super+ctrl+shift+u=write_screen_file:copy,plain",
+					"super+shift+u=write_screen_file:paste,plain",
+					"super+alt+shift+u=write_screen_file:open,plain",
+					"shift+arrow_left=adjust_selection:left",
+					"shift+arrow_right=adjust_selection:right",
+					"shift+arrow_up=adjust_selection:up",
+					"shift+arrow_down=adjust_selection:down",
+					"shift+page_up=adjust_selection:page_up",
+					"shift+page_down=adjust_selection:page_down",
+					"shift+home=adjust_selection:home",
+					"shift+end=adjust_selection:end",
+					"ctrl+shift+tab=previous_tab",
+					"ctrl+tab=next_tab",
+					"super+digit_1=goto_tab:1",
+					"super+1=goto_tab:1",
+					"super+digit_2=goto_tab:2",
+					"super+2=goto_tab:2",
+					"super+digit_3=goto_tab:3",
+					"super+3=goto_tab:3",
+					"super+digit_4=goto_tab:4",
+					"super+4=goto_tab:4",
+					"super+digit_5=goto_tab:5",
+					"super+5=goto_tab:5",
+					"super+digit_6=goto_tab:6",
+					"super+6=goto_tab:6",
+					"super+digit_7=goto_tab:7",
+					"super+7=goto_tab:7",
+					"super+digit_8=goto_tab:8",
+					"super+8=goto_tab:8",
+					"super+9=last_tab",
+					"super+enter=toggle_fullscreen",
+					"ctrl+backquote=toggle_quick_terminal",
+					"shift+enter=text:\\x0d",
+					"super+shift+enter=toggle_split_zoom",
+					"super+shift+p=toggle_command_palette",
+					"super+q=quit",
+					"super+k=clear_screen",
+					"super+a=select_all",
+					"super+shift+t=undo",
+					"super+z=undo",
+					"super+shift+z=ignore",
+					"super+home=scroll_to_top",
+					"super+end=scroll_to_bottom",
+					"super+page_up=scroll_page_up",
+					"super+page_down=scroll_page_down",
+					"super+j=scroll_to_selection",
+					"super+shift+arrow_up=jump_to_prompt:-1",
+					"super+shift+arrow_down=jump_to_prompt:1",
+					"super+n=new_window",
+					"super+w=close_surface",
+					"super+alt+w=close_tab:this",
+					"super+shift+w=close_window",
+					"super+alt+shift+w=close_all_windows",
+					"super+t=new_tab",
+					"super+shift+[=previous_tab",
+					"super+shift+]=next_tab",
+					"super+d=new_split:right",
+					"super+shift+d=new_split:down",
+					"super+[=goto_split:previous",
+					"super+]=goto_split:next",
+					"super+alt+arrow_up=goto_split:up",
+					"super+alt+arrow_down=goto_split:down",
+					"super+alt+arrow_left=goto_split:left",
+					"super+alt+arrow_right=goto_split:right",
+					"super+ctrl+arrow_up=resize_split:up,10",
+					"super+ctrl+arrow_down=resize_split:down,10",
+					"super+ctrl+arrow_left=resize_split:left,10",
+					"super+ctrl+arrow_right=resize_split:right,10",
+					"super+ctrl+==equalize_splits",
+					"super+arrow_up=jump_to_prompt:-1",
+					"super+arrow_down=jump_to_prompt:1",
+					"super+f=start_search",
+					"super+e=search_selection",
+					"super+shift+f=end_search",
+					"escape=end_search",
+					"super+g=navigate_search:next",
+					"super+shift+g=navigate_search:previous",
+					"super+alt+i=inspector:toggle",
+					"super+ctrl+f=toggle_fullscreen",
+					"super+shift+v=paste_from_selection",
+					"super+arrow_right=text:\\x05",
+					"super+arrow_left=text:\\x01",
+					"super+backspace=text:\\x15",
+					"alt+arrow_left=esc:b",
+					"alt+arrow_right=esc:f",
+					"ÿ/ctrl++=close_tab:this"
+				],
+				"config-file": [
+					"$DIR/sub",
+					"?$DIR/sub/b.yen",
+					"$DIR/a.yen",
+					"$DIR/Ã©.yen",
+					"$DIR/d e.yen"
+				],
+				"custom-shader": [
+					"?$DIR/sub/x"
+				]
+			},
+			"err": [
+				"linux-cgroup-processes-limit: invalid value \"1_\"",
+				"error opening config-file $DIR/d e.yen: error.FileNotFound"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\r\nconfig-file = \"./a.yen\"\r\nconfig-file = Ã©.yen\r\nenv = \r\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nbell-audio-path = ?a.yen\r\nconfig-file = ?\"gone.yen\"\r\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nbackground-image-fit = \ncustom-shader-animation = true\nkeybind = performable:ctrl+ctrl+a=open_config\nconfig-file = sub\n",
+				"Ã©.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nmiddle-click-action = primary-paste\ntitle = été",
+				"config": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nlanguage = \nconfig-file = \"./a.yen\"\nkeybind = t/chain=text:\\x41b\nbackground-opacity = 1e2\ntheme = a/b\nadjust-underline-thickness = 0.5%\nconfig-file = ?\"sub/deep/c.yen\"\nkeybind = unconsumed:ctrl+a=copy_to_clipboard\n",
+				"themes/two": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = ./a.yen\nfont-size = \nwindow-close-tab-focus = right\nkeybind = t/all:ctrl+=new_tab\nfont-thicken = \nminimum-contrast = \nbackground-image = theme.png",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = a+/unconsumed:ctrl+a>b=quit:x\nkeybind = chain=move_tab:+2\nconfig-file = ?\nkeybind = x\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "",
+				"config.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = \"./a.yen\"\nkeybind = chain=scroll_page_lines:-3",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nfont-feature = -liga\nquit-after-last-window-closed-delay = 1.5s\nkeybind = a+/unconsumed:>a=goto_tab:1_0\nkeybind = t/KeyA=goto_tab:3\nkeybind = t/chain=increase_font_size:1.50"
+			},
+			"out": {
+				"adjust-underline-thickness": [
+					"0.49999999999998934%"
+				],
+				"theme": [
+					"a/b"
+				],
+				"background-opacity": [
+					"100"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"ctrl+a=copy_to_clipboard:mixed"
+				],
+				"config-file": [
+					"$DIR/a.yen",
+					"?$DIR/sub/deep/c.yen",
+					"$DIR/a.yen",
+					"$DIR/Ã©.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/a.yen",
+					"$DIR/sub/deep/sub"
+				]
+			},
+			"err": [
+				"config:5:keybind: unknown error error.InvalidFormat",
+				"sub/deep/c.yen:4:keybind: unknown error error.InvalidFormat",
+				"config-file $DIR/a.yen: cycle detected",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/a.yen: error.FileNotFound",
+				"error opening config-file $DIR/sub/deep/sub: error.FileNotFound",
+				"theme \"a/b\" cannot include path separators unless it is an absolute path"
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\nsearch-background = redred\nkeybind = t/ctrl++=new_split:right\ntitle = été\nx11-instance-name = hÃ©llo\n",
+			"files": {
+				"sub/deep/c.yen": "keybind = f24=ignore\nkeybind = global:ctrl+catch_all=quit\nbackground-image = sub/x\nquit-after-last-window-closed-delay = 1h x\nkeybind = all:Ã©=\nkeybind = chain=text:\\x41b\nadjust-overline-position = 0.5%\nkey-remap = opt=fn\nforeground = nocolor\n",
+				"d e.yen": "keybind = f24=ignore\nconfig-file = ?\"sub/b.yen\"\nbackground-image-fit = cover\n",
+				"Ã©.yen": "keybind = f24=ignore\nwindow-padding-color = #gggggg\nconfig-file = gone.yen\nalpha-blending = \nkeybind = chain=copy_to_clipboard:html\nbell-audio-path = ~/x\nkeybind = a+/performable:shift+cmd+Z=activate_key_table:t\n",
+				"themes/one": "",
+				"themes/two": "keybind = f24=ignore\nselection-clear-on-copy = TRUE\nkey-remap = left_x=right_opt\nkeybind = t/all:shift+cmd+Z=csi:0m\nfont-variation = a\nscroll-to-bottom = no-keystroke, output",
+				"../resources/themes/both": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nclipboard-codepoint-map = U+5=\ngtk-custom-css = \"\"\nconfig-file = \nfreetype-load-flags = no-hinting, light\nunfocused-split-fill = #102030\nkeybind = t/chain=quit\nkeybind = t/>a=text:ÿ\nbackground-image = theme.png\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\nfont-feature = -l\r\ndesktop-notifications = false\r\ngtk-custom-css = a//b/\r\nkeybind = t/ctrl+a>b>c=goto_tab:3\r\ncustom-shader = /abs/x\r\n",
+				"config.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\n"
+			},
+			"out": {
+				"font-feature": [
+					"-l"
+				],
+				"title": [
+					"été"
+				],
+				"x11-instance-name": [
+					"hÃ©llo"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"t/ctrl++=new_split:right",
+					"t/ctrl+a>b>c=goto_tab:3"
+				],
+				"custom-shader": [
+					"/abs/x"
+				],
+				"gtk-custom-css": [
+					"$HOME/Library/Application Support/com.yenchat.yen/a/b"
+				],
+				"desktop-notifications": [
+					"false"
+				]
+			},
+			"err": [
+				"config.yen:2:search-background: invalid value \"redred\""
+			]
+		},
+		{
+			"in": "",
+			"files": {
+				"a.yen": "keybind = f24=ignore\ntitle = été\ntheme = light:one,dark:gone\nadjust-cell-width = -20%\nconfig-file = \"a.yen\"\ntitle = été\ntheme = a/b\ntheme = ÿ",
+				"sub/b.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nconfig-file = d e.yen\n",
+				"sub/deep/c.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\n",
+				"d e.yen": "",
+				"Ã©.yen": "keybind = f24=ignore\nbackground-image = \ncustom-shader = a//b/\nlink-osc8 = 0\ngtk-custom-css = ?\"q x\"",
+				"themes/one": "keybind = f24=ignore\r\nkeybind = ctrl+a>b>c=unbind\r\ncustom-shader = ?\"q x\"\r\ntitle = été\r\nkeybind = x>=resize_split:up,10\r\n",
+				"themes/two": "keybind = f24=ignore\nkey-remap = cmd=fn\nkeybind = t/global:Ã©=write_screen_file:open,html\nkeybind = unconsumed:physical:one=new_split\nmouse-hide-while-typing = 11\nfont-size = 1_0.5\nkey-remap = left_alt=shift\nbackground-image = theme.png\n",
+				"../resources/themes/both": "",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\nlink = x\nlink-previews = false\ngtk-titlebar-hide-when-maximized = TRUE\nconfig-file = ?\"a.yen\"\ntheme = light:sub,dark:two\nconfig-file = gone.yen\ntitle = été\n",
+				"config.yen": ""
+			},
+			"out": {
+				"theme": [
+					"light:sub,dark:two"
+				],
+				"link-previews": [
+					"false"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore"
+				],
+				"window-theme": [
+					"system"
+				],
+				"config-file": [
+					"?$HOME/Library/Application Support/com.yenchat.yen/a.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/gone.yen"
+				]
+			},
+			"err": [
+				"$HOME/Library/Application Support/com.yenchat.yen/config:2:link: unknown error error.NotImplemented",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:4:gtk-titlebar-hide-when-maximized: invalid value \"TRUE\"",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/gone.yen: error.FileNotFound",
+				"not reading theme from \"sub\": it is a directory"
+			]
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nkeybind = \n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nkeybind = chain=quit:x\nwindow-inherit-working-directory = 1\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\ntheme = two\n",
+				"d e.yen": "keybind = f24=ignore\r\ntitle = été\r\nmouse-scroll-multiplier = 2\r\ngtk-custom-css = Ã©.yen\r\n",
+				"Ã©.yen": "keybind = f24=ignore\nkeybind = chain=increase_font_size:1.50\ntitle = été\n",
+				"config": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\ncustom-shader = \nkeybind = t/\nconfig-file = \ncustom-shader = a//b/\ncursor-click-to-move = t\nkeybind = a+/unconsumed:KeyA=\ncustom-shader = sub/x\ntitle = été\n",
+				"themes/one": "keybind = f24=ignore\r\ntheme = two\r\nkeybind = all:ctrl+ctrl+a=close_tab\r\nfont-variation-bold-italic = wght\r\ntheme = \r\nbackground-image = theme.png\r\n",
+				"themes/two": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\n",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": ""
+			},
+			"out": {
+				"title": [
+					"été"
+				],
+				"custom-shader": [
+					"$DIR/a/b",
+					"$DIR/sub/x"
+				]
+			},
+			"err": [
+				"config:8:keybind: unknown error error.InvalidFormat"
+			]
+		},
+		{
+			"in": "ï»¿keybind = f24=ignore\r\nkeybind = f24=ignore\r\nbell-audio-path = pic.png\r\nfont-family-bold-italic = MenloMenlo\r\ntheme = a,b\r\nconfig-file = \"../a.yen\"\r\nconfig-file = ./a.yen\r\nwindow-padding-color = #12\r\ntheme = a/b\r\nadjust-strikethrough-position = x%",
+			"files": {
+				"a.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\nbackground = medium spring green\nconfig-file = \"Ã©.yen\"\nconfig-file = ?\"d e.yen\"\nclipboard-read = ask",
+				"sub/b.yen": "keybind = f24=ignore\r\nkeybind = ÿ/all:f1=new_tab\r\nmacos-window-shadow = 1\r\nconfig-file = sub/deep/c.yen\r\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nkeybind = t/ctrl+=increase_font_size:1.50\n",
+				"d e.yen": "keybind = f24=ignore\nkeybind = t/chain=resize_split:up\ntitle = été\ntheme = ÿ\nkey-remap = left_ctrl=fn\nkey-remap = right_shift=left_x\nsearch-selected-foreground = cell-foreground\nconfig-file = \"sub/deep/c.yen\"\nkeybind = t/global:shift=text:a=b",
+				"Ã©.yen": "",
+				"themes/two": "keybind = f24=ignore\nkeybind = performable:shift+cmd+Z=copy_to_clipboard:html\nbell-audio-path = .\nconfig-file = a.yen\nmacos-applescript = F\nmacos-icon = microchip\nkeybind = t/physical:one=write_screen_file:copy\nkeybind = t/a=goto_tab:x\nbell-audio-path = ?~/x\nbackground-image = theme.png",
+				"../resources/themes/both": "keybind = f24=ignore\r\nlinux-cgroup-memory-limit = 0xFF\r\nkeybind = t/unconsumed:catch_all=ignore\r\ntheme = light:gone,dark:a/b\r\nbackground-image = \r\nbell-audio-path = ?../x\r\nkeybind = all:ctrl+a>b>c=resize_split:up\r\nkeybind = a+/global:a=increase_font_size:1.50\r\nbackground-image = theme.png",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config": "keybind = f24=ignore\r\ngtk-titlebar-style = nope\r\nconfig-file = ?sub\r\nclipboard-paste-bracketed-safe = t\r\nkeybind = performable:>a=increase_font_size:1.50\r\nmacos-icon-frame = plastic\r\nscrollback-compression = 0\r\napp-notifications = no-clipboard-copy, config-reload\r\nconfig-file = \"gone.yen\"",
+				"config.yen": "keybind = f24=ignore\nconfig-file = \"sub/b.yen\"\nkeybind = unconsumed:a+b=activate_key_table:t\nconfig-file = \"d e.yen\"\n",
+				"sub/b.yen": "keybind = f24=ignore\ngtk-custom-css = ?/abs/x\nkeybind = a+/ctrl++=new_tab\nkeybind = ctrl++=text:\\x41b\ncustom-shader = sub/x\nfaint-opacity = 1e2\nconfig-file = \"../a.yen\"\nkeybind = ctrl+a>b>c=activate_key_table:t\n"
+			},
+			"out": {
+				"font-family-bold-italic": [
+					"MenloMenlo"
+				],
+				"theme": [
+					"ÿ"
+				],
+				"background": [
+					"#00fa9a"
+				],
+				"search-selected-foreground": [
+					"cell-foreground"
+				],
+				"scrollback-compression": [
+					"false"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"ctrl++=text:\\x41b",
+					"ctrl+a>b>c=activate_key_table:t",
+					"t/shift+unidentified=text:a=b",
+					"t/ctrl+unidentified=increase_font_size:1.5"
+				],
+				"config-file": [
+					"$UP/a.yen",
+					"$DIR/a.yen",
+					"?$HOME/Library/Application Support/com.yenchat.yen/sub",
+					"$HOME/Library/Application Support/com.yenchat.yen/gone.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/b.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/d e.yen",
+					"$DIR/Ã©.yen",
+					"?$DIR/d e.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/a.yen",
+					"$DIR/sub/deep/c.yen"
+				],
+				"custom-shader": [
+					"$HOME/Library/Application Support/com.yenchat.yen/sub/sub/x"
+				],
+				"bell-audio-path": [
+					"$DIR/pic.png"
+				],
+				"app-notifications": [
+					"no-clipboard-copy,config-reload"
+				],
+				"macos-icon-frame": [
+					"plastic"
+				],
+				"gtk-custom-css": [
+					"?/abs/x"
+				],
+				"faint-opacity": [
+					"1"
+				],
+				"app-notifications#c": [
+					"2"
+				]
+			},
+			"err": [
+				"config.yen:5:theme: invalid value \"a,b\"",
+				"config.yen:8:window-padding-color: invalid value \"#12\", valid values are: background, extend, extend-always",
+				"config.yen:10:adjust-strikethrough-position: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:2:gtk-titlebar-style: invalid value \"nope\", valid values are: native, tabs",
+				"$HOME/Library/Application Support/com.yenchat.yen/config:5:keybind: unknown error error.InvalidFormat",
+				"$HOME/Library/Application Support/com.yenchat.yen/config.yen:3:keybind: unknown error error.InvalidFormat",
+				"error opening config-file $UP/a.yen: error.FileNotFound",
+				"config-file $HOME/Library/Application Support/com.yenchat.yen/sub: not reading because file type is directory",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/gone.yen: error.FileNotFound",
+				"$HOME/Library/Application Support/com.yenchat.yen/sub/b.yen:3:keybind: unknown error error.InvalidFormat",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/d e.yen: error.FileNotFound",
+				"d e.yen:2:keybind: unknown error error.InvalidFormat",
+				"d e.yen:5:key-remap: invalid value \"left_ctrl=fn\"",
+				"d e.yen:6:key-remap: invalid value \"right_shift=left_x\"",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/a.yen: error.FileNotFound",
+				"theme \"ÿ\" not found, tried path \"$DIR/themes/ÿ\"",
+				"theme \"ÿ\" not found, tried path \"$UP/resources/themes/ÿ\""
+			]
+		},
+		{
+			"in": "keybind = f24=ignore\nvt-xt-checksum-extension = negate\ntheme = one\nquit-after-last-window-closed = yes\nconfig-file = ?\"Ã©.yen\"\ntitle = été\n",
+			"files": {
+				"a.yen": "keybind = f24=ignore\nkey-remap = opt=fn\nfocus-follows-mouse = \ntheme = two\n",
+				"sub/deep/c.yen": "keybind = f24=ignore\nconfig-file = ?\"../a.yen\"\nkeybind = chain=write_screen_file:copy\ntitle = été\nkeybind = chain=unbind\ntheme = both\nquick-terminal-autohide = 0\ntheme = two\nwindow-vsync = TRUE\n",
+				"Ã©.yen": "ï»¿keybind = f24=ignore\nkeybind = f24=ignore\npalette-harmonious = true\nconfig-file = ?\"d e.yen\"\nbackground-image-position = t_op-right\nconfig-file = sub/deep/c.yen\ntheme = \nadjust-strikethrough-position = x%\nscrollbar = \n",
+				"config": "keybind = f24=ignore\nkeybind = t/performable:a=text:a=b\nunfocused-split-opacity = 1e-7\ncursor-text = cell-foreground\nconfig-file = sub/deep/c.yen\nkey-remap = shift=right_shift\nkeybind = =\nkey-remap = \nwindow-position-x = -0x10",
+				"themes/one": "keybind = f24=ignore\n",
+				"themes/two": "keybind = f24=ignore\n",
+				"../resources/themes/both": "keybind = f24=ignore\ngtk-custom-css = \"\"\nkeybind = chain=close_tab\ncustom-shader = ./sub/../x\nconfig-file = \"sub/b.yen\"\nbackground-image = theme.png",
+				"themes/sub/x": ""
+			},
+			"support": {
+				"config.yen": "keybind = f24=ignore\r\nbackground-image = ./sub/../x\r\nconfig-file = a.yen\r\n"
+			},
+			"out": {
+				"background-image": [
+					"$HOME/Library/Application Support/com.yenchat.yen/x"
+				],
+				"palette-harmonious": [
+					"true"
+				],
+				"cursor-text": [
+					"cell-foreground"
+				],
+				"unfocused-split-opacity": [
+					"0.15"
+				],
+				"title": [
+					"été"
+				],
+				"keybind+": [
+					"f24=ignore",
+					"t/a=text:a=b"
+				],
+				"window-position-x": [
+					"-16"
+				],
+				"config-file": [
+					"$DIR/sub/deep/c.yen",
+					"?$DIR/Ã©.yen",
+					"$HOME/Library/Application Support/com.yenchat.yen/a.yen",
+					"?$DIR/sub/a.yen",
+					"?$DIR/d e.yen",
+					"$DIR/sub/deep/c.yen"
+				],
+				"quick-terminal-autohide": [
+					"false"
+				]
+			},
+			"err": [
+				"config:7:keybind: unknown error error.InvalidFormat",
+				"config.yen:4:quit-after-last-window-closed: invalid value \"yes\"",
+				"sub/deep/c.yen:5:keybind: unknown error error.InvalidFormat",
+				"sub/deep/c.yen:9:window-vsync: invalid value \"TRUE\"",
+				"Ã©.yen:5:background-image-position: invalid value \"t_op-right\", valid values are: top-left, top-center, top-right, center-left, center-center, center-right, bottom-left, bottom-center, bottom-right, center",
+				"Ã©.yen:8:adjust-strikethrough-position: unknown error error.InvalidFormat",
+				"error opening config-file $HOME/Library/Application Support/com.yenchat.yen/a.yen: error.FileNotFound",
+				"config-file $DIR/sub/deep/c.yen: cycle detected"
+			]
 		}
 	]
 }
