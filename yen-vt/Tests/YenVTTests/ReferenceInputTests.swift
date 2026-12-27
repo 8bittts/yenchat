@@ -331,4 +331,14 @@ struct ReferenceInputTests {
         }
         #expect(try pane.capture().text[0] != "row 34")
     }
+
+    // MARK: search
+    @Test func matchAcrossASoftWrapIsDrawnAndReadAsOneLine() throws {
+        let (pane, _) = try quiet("abcdefneedle", cols: 9)
+        defer { pane.close(grace: 0) }
+        let result = try pane.search("needle")
+        #expect(result.total == 1)
+        #expect(result.selectedText == "needle")
+        #expect(!result.viewportMatches.isEmpty)
+    }
 }
