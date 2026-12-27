@@ -56,7 +56,7 @@ struct SessionPreparationTests {
     }
 
     private func session(_ input: LaunchSpec, resources: ShellResources?) throws -> Prepared {
-        (input, nil)
+        try input.preparingDirectSession(resources: resources)
     }
 
     private func prepare(_ paths: Paths, _ overrides: [String: String], resources: ShellResources?,

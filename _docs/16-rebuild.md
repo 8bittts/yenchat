@@ -493,6 +493,15 @@ Pass the selected pane's name and optional saved helper only through host overri
 A new name alone must use the bundled helper.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
 Prepare the inner command once, before adding a login or session wrapper.
+For a resolved direct command, call [preparingDirectSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) before wrapping the result in login.
+Supply only session settings vetted by the host and the same bundle inventory used for the child.
+A valid name has 1 to 64 ASCII letters, digits or hyphens.
+Prefer the recorded executable to the current bundled one, and pass each argument literally.
+Unlike the retained existence check, a helper must resolve to an executable regular file.
+Use the plain command if neither helper is usable.
+Report a tty record path only for an absolute socket directory.
+The daemon creates that record.
+Neither a launch plan nor a record path proves the session attached.
 Select detection, a specific shell or no integration.
 Only inject a loader after the host verifies the selected component.
 Call `ShellResources.inventory(in:)` on the trusted bundle, or pass its resolved Resources directory.
