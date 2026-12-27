@@ -65,7 +65,7 @@ struct ReferenceInputTests {
     }
 
     @Test func aComposingKeySendsNothing() throws {
-        let key = KeyInput(key: GHOSTTY_KEY_BACKSPACE, action: .repeatPress, text: "\u{7f}", composing: true)
+        let key = KeyInput(key: GHOSTTY_KEY_ARROW_LEFT, action: .repeatPress, composing: true)
         #expect(try sent([key]).isEmpty)
     }
 
