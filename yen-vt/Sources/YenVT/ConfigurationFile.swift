@@ -14,6 +14,7 @@ public struct ConfigurationFile: Sendable {
         public enum Issue: Equatable, Sendable {
             case color(ConfigurationColors.Key, ConfigurationColors.Diagnostic)
             case optionAsAlt(OptionAsAltSetting.Diagnostic)
+            case fontValueRequired(key: String)
             case fontFeatureValueRequired
             case fontVariation(FontVariationSetting.Face, FontVariationSetting.Diagnostic)
             case lineTooLong
@@ -47,6 +48,7 @@ public struct ConfigurationFile: Sendable {
     private(set) var readFailures: [ReadFailure] = []
     public private(set) var diagnostics: [Diagnostic] = []
     public private(set) var colors = ConfigurationColors()
+    public private(set) var fonts = ConfigurationFonts()
     public private(set) var fontFeatures = FontFeatureSetting()
     public private(set) var fontVariations = FontVariationSetting()
     public private(set) var optionAsAlt = OptionAsAltSetting()
@@ -121,14 +123,11 @@ public struct ConfigurationFile: Sendable {
                 consumeVariation(value, face: face, origin: origin)
                 return
             }
-            switch name {
-            case "keybind", "key-remap":
+            if name == "keybind" || name == "key-remap" {
                 bindingTokens.append(token)
-            case "font-family", "font-family-bold", "font-family-italic", "font-family-bold-italic",
-                 "font-style", "font-style-bold", "font-style-italic", "font-style-bold-italic",
-                 "font-feature", "font-size", "font-codepoint-map", "macos-option-as-alt":
+            } else if ConfigurationFonts.Key(name) != nil || name == "font-feature" || name == "font-size"
+                        || name == "font-codepoint-map" || name == "macos-option-as-alt" {
                 diagnostics.append(Diagnostic(origin: origin, issue: .invalidUTF8(key: name)))
-            default: break
             }
         }
     }
@@ -157,6 +156,14 @@ public struct ConfigurationFile: Sendable {
         }
         if let face = FontVariationSetting.Face(rawValue: entry.key) {
             consumeVariation(entry.value.map { Array($0.utf8) }, face: face, origin: entry.origin)
+            return
+        }
+        if let key = ConfigurationFonts.Key(entry.key) {
+            guard let value = entry.value else {
+                diagnostics.append(Diagnostic(origin: entry.origin, issue: .fontValueRequired(key: entry.key)))
+                return
+            }
+            fonts.assign(value, to: key, at: entry.origin)
             return
         }
         switch entry.key {

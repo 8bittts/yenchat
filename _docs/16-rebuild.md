@@ -408,6 +408,11 @@ The engine reserves two bytes of its 4,096-byte line buffer for an option prefix
 A carriage return counts toward the remaining 4,094 bytes, but the line feed does not.
 An overlong line stops that file and retains its origin as a warning.
 Count setting errors separately, as the engine excludes this warning from its diagnostics list.
+The [font settings](../yen-vt/Sources/YenVT/ConfigurationFonts.swift) keep ordered family names and a separate style for each of the four faces.
+An empty family resets only that face.
+After replay, a face with no families inherits the final regular list and its source lines.
+A style can be the default, disabled or a named style.
+Reporting a missing value leaves earlier assignments intact.
 The [font feature list](../yen-vt/Sources/YenVT/FontFeatureSetting.swift) keeps repeated tags in order and clears configured features on an empty assignment.
 The shaper’s defaults stay separate from that list.
 The [font variation reader](../yen-vt/Sources/YenVT/FontVariationSetting.swift) accepts four raw bytes for the axis tag, including bytes outside UTF-8.

@@ -146,7 +146,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Position multi-glyph clusters without painting over the next cell.
   Compare presentation selectors and zero-width joiners in the running pane.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
-  Read the font keys from the user's file, because the engine's getter gives no list-type key.
+  Resolve each configured family and style to an installed face and verify fallback order after reload.
+  Check font size, synthetic styles and disabled faces in a running pane.
+  Use the parsed lists from the user's file, because the engine's getter gives no list-type key.
   Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
   Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
 - [ ] **Decide after phase 3 by the measurements.**
