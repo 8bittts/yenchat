@@ -31,6 +31,7 @@ final class PaneSurface {
     private let installed = Mutex<Installed?>(nil)
     private var worker: RenderWorker?
     private var clock: DisplayClock?
+    private(set) var reports = 0
 
     init(view: PaneView, layer: CAMetalLayer, screen: PaneScreen, geometry: Geometry, output: MetalPaneOutput) throws {
         self.layer = layer
@@ -74,7 +75,8 @@ final class PaneSurface {
             try current.draw(frame) { [weak self, weak view, frame] error in
                 let success = error == nil
                 DispatchQueue.main.async { [weak self, weak view] in
-                    guard self?.worker != nil else { return }
+                    guard let self, worker != nil else { return }
+                    reports += 1
                     view?.completed(frame, projection: current.projection, success: success)
                 }
                 complete(error)
