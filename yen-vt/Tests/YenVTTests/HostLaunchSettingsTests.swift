@@ -36,7 +36,7 @@ struct HostLaunchSettingsTests {
             env = OWNER=file
             working-directory = \(files.root.path)/folder
             input = raw:first\\n
-            input = path:typed
+            input = path:\(files.root.path)/typed
             """, script: """
             printf '[%s][%s][%s][%s]' "$TERM" "$GREETING" "$OWNER" "${PWD##*/}"
             read a; read b; printf '[%s-%s]' "$a" "$b"

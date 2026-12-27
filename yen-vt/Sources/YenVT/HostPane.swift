@@ -97,7 +97,9 @@ public final class HostPane {
             guard let layout = try PhysicalPaneLayout(
                 data: resolved.face.data, points: points, scale: scale, size: area, insets: resolved.padding,
                 balance: resolved.values.windowPaddingBalance, settings: resolved.face.settings) else { return nil }
-            try open(launch.configuration(resolved, scheme: scheme), layout: layout)
+            let input = try launch.input(resolved.values)
+            try open(launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst), layout: layout, input: input)
+            Self.isFirst = false
         } catch {
             end()
             delegate?.paneSent(.launchFailed(String(describing: error)))
@@ -105,7 +107,7 @@ public final class HostPane {
         return pane
     }
 
-    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout) throws {
+    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout, input: [UInt8]) throws {
         let started = ContinuousClock.now
         let observe: @Sendable (PaneEvent) -> Void = { [weak self] event in
             MainActor.assumeIsolated { self?.received(event, started: started) }
@@ -133,7 +135,7 @@ public final class HostPane {
         view.frame.size = layout.size
         view.addSubview(content)
         if focused { attempt { _ = try pane.focus(true) } }
-        if let input = launch.initialInput { pane.write(Array(input.utf8)) }
+        if !input.isEmpty { pane.write(input) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
         sendConfiguredTitle()
         watchPasswordPrompt()
