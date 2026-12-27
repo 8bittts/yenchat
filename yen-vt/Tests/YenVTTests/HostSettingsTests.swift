@@ -297,6 +297,63 @@ struct HostSettingsTests {
         #expect(await host.until { host.pane.text(visibleOnly: false).contains("^[[?997;2n") })
     }
 
+    /// YEN's engine puts the configured cursor back on a reload (src/termio/stream_handler.zig changeConfig),
+    /// but never inside a sequence that the program is still sending.
+    @Test(arguments: ["", "\u{1B}[3"]) func aReloadTakesTheCursorBackFromAProgram(unfinished: String) async throws {
+        let files = try SettingsFixture()
+        let host = try await live("true", "", files)
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        pane.core.write(Array(("\u{1B}[H\u{1B}[2J\u{1B}[5 q" + unfinished).utf8))
+        #expect(try pane.capture().cursor?.style == GHOSTTY_CURSOR_STYLE_BAR.rawValue)
+        host.pane.apply(try files.load("cursor-style = underline\ncursor-style-blink = false\npalette = 1=#123456\n"))
+        pane.core.write(Array((unfinished.isEmpty ? "\u{1B}[31m@" : "1m@").utf8))
+        let frame = try pane.capture()
+        #expect(frame.cursor?.style == GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue && frame.cursor?.blinking == false)
+        #expect(color(of: "@", in: frame) == Self.rgb(0x123456))
+    }
+
+    /// Only what the person sends is dropped (src/Surface.zig queueIo); the report comes from the terminal (src/termio/Termio.zig).
+    @Test func aReadOnlyPaneStillTellsTheProgramAboutTheAppearance() async throws {
+        let host = try HostFixture(#"stty -echo raw; printf '\033[?2031hREADY'; exec cat -vu"#, settings: SettingsFixture().load(""))
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        host.pane.pane?.readOnly = true
+        host.pane.setScheme(.light)
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("^[[?997;2n") })
+    }
+
+    /// The engine keeps at least 1 cell (src/renderer/size.zig GridSize.update).
+    @Test func aPaneStartsWhenThePaddingLeavesNoRoom() async throws {
+        let files = try SettingsFixture()
+        let host = try HostFixture("stty size; read line; stty size", settings: files.load("window-padding-x = 500\n"))
+        defer { host.pane.close() }
+        let small = CGSize(width: 400, height: 200)
+        _ = host.pane.resize(to: small, scale: 2)
+        let pane = try #require(host.pane.start())
+        let rows = pane.geometry.rows
+        #expect(pane.geometry.cols == 1 && rows > 1)
+        #expect(host.pane.view.frame.size == small)
+        // Without the padding the pane gets its room back.
+        host.pane.apply(try files.load(""))
+        #expect(pane.geometry.cols > 40 && pane.geometry.rows == rows)
+        host.pane.send(text: "\n")
+        #expect(await host.until { host.closed == [true] })
+        #expect(host.pane.text(visibleOnly: false).contains("\(rows) \(pane.geometry.cols)"))
+    }
+
+    @Test func settingsWithoutAFileEqualAnEmptyFile() throws {
+        let font = try HostFixture.settings().dark.face.data
+        let plain = HostSettings(font: font).dark, empty = try SettingsFixture().load("").dark
+        #expect(plain.scrollback == empty.scrollback)
+        for layout in ["com.apple.keylayout.US", "com.apple.keylayout.German"] {
+            #expect(plain.option.resolved(layoutID: layout) == empty.option.resolved(layoutID: layout))
+        }
+        #expect(plain.input == empty.input && plain.face.points == empty.face.points)
+        #expect(HostSettings(font: font, points: 20).light.face.points == 20)
+    }
+
     @Test func aConfiguredTitleHidesTheTitlesOfPrograms() async throws {
         let files = try SettingsFixture()
         let host = try await live(#"printf '\033]7;file://localhost/tmp\007\033]2;program\007'"#, "title = Fixed\n", files)
