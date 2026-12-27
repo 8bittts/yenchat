@@ -60,15 +60,21 @@ extension CLIAction {
         return 0
     }
 
-    /// Every file in the folder counts, because only the crash handler writes there.
+    /// macOS writes a report for each crash of an app without its own handler. Earlier versions had one, and only that
+    /// one writes to its folder, so every file there counts.
     static func crashReport(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
         try arguments.parse([:])
-        let folder = URL(filePath: system.state + "/yen/crash")
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []
-        let reports = files.compactMap { file -> (name: String, time: Date)? in
+        let files = { (folder: String) in
+            (try? FileManager.default.contentsOfDirectory(
+                at: URL(filePath: folder), includingPropertiesForKeys: Array(keys))) ?? []
+        }
+        let written = files(system.home + "/Library/Logs/DiagnosticReports").filter { file in
+            file.lastPathComponent.hasPrefix("yen-") && file.pathExtension == "ips"
+        }
+        let reports = (files(system.state + "/yen/crash") + written).compactMap { file -> (name: String, time: Date)? in
             guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
                   let time = values.contentModificationDate else { return nil }
             return (file.lastPathComponent, time)

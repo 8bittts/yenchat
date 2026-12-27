@@ -390,7 +390,7 @@
 			"YEN_CLI_SUPPORT_ACTIONS": "1"
 		},
 		"status": 0,
-		"out": "The `crash-report` command is used to inspect and send crash reports.\n\nWhen executed without any arguments, this will list existing crash reports.\n\nThis command currently only supports listing crash reports. Viewing\nand sending crash reports is unimplemented and will be added in the future.\n",
+		"out": "The `crash-report` command lists the crash reports of YEN on this Mac.\n\nmacOS writes them to `~/Library/Logs/DiagnosticReports`. The records of\nearlier YEN versions are in `~/.local/state/yen/crash`.\n",
 		"err": ""
 	},
 	{

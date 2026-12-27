@@ -359,12 +359,10 @@ Flags:
     style. Valid options are `text` and `emoji`. If unset, the presentation
     style of a codepoint will be inferred from the Unicode standard.
 >>> crash-report
-The `crash-report` command is used to inspect and send crash reports.
+The `crash-report` command lists the crash reports of YEN on this Mac.
 
-When executed without any arguments, this will list existing crash reports.
-
-This command currently only supports listing crash reports. Viewing
-and sending crash reports is unimplemented and will be added in the future.
+macOS writes them to `~/Library/Logs/DiagnosticReports`. The records of
+earlier YEN versions are in `~/.local/state/yen/crash`.
 >>> boo
 The `boo` command is used to display the animation from the YEN website in the terminal
 >>> new-window

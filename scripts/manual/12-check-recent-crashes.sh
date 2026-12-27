@@ -1,12 +1,14 @@
 #!/bin/bash
 # Check recent crash reports for currently shipped YEN runtime binaries before shipping.
 #
-# Two sources: macOS `.ips` reports in DiagnosticReports, and the bundled crash
-# reporter's `.yencrash` files in ~/.local/state/yen/crash. An abort inside a
-# framework (an AttributeGraph precondition, for one) writes only the second, so
-# a scan of `.ips` alone passes over it. A `.yencrash` counts only when its main
+# Two sources: macOS `.ips` reports in DiagnosticReports, and the `.yencrash`
+# files in ~/.local/state/yen/crash of a YEN that links the engine. That engine's
+# reporter takes an abort inside a framework (an AttributeGraph precondition, for
+# one) before macOS sees it, so a scan of `.ips` alone passes over it; without the
+# engine, macOS reports each crash. A `.yencrash` counts only when its main
 # executable is the installed /Applications/YEN.app; test hosts and Debug builds
-# write the same directory and are not shipped binaries.
+# write the same directory and are not shipped binaries. A folder or a report that
+# cannot be read fails the check, also with --allow.
 #
 # zmx session daemons crash as zmx*.ips: the installed app's bin/zmx and the
 # byte copies of it each session runs (<session dir>/bin/zmx-<digest>). Their
@@ -106,7 +108,7 @@ while [ "$#" -gt 0 ]; do
             exit 0
             ;;
         -h|--help)
-            sed -n '2,31p' "$0"
+            sed -n '2,34p' "$0"
             exit 0
             ;;
         *)
@@ -150,6 +152,27 @@ is_shipped_zmx_report() {
     [ -n "$uuid" ] && grep -Fxq "$uuid" <<< "$SHIPPED_ZMX_UUIDS"
 }
 
+# The recent reports in folder $1 with the name pattern $2.
+list_reports() {
+    if ! { [ -r "$1" ] && [ -x "$1" ] && find "$1" -maxdepth 1 -type f -name "$2" -mtime "-${DAYS}"; }; then
+        echo "ERROR: cannot read the reports in $1" >&2
+        return 1
+    fi
+}
+
+require_readable() {
+    if [ ! -r "$1" ]; then
+        echo "ERROR: cannot read the report $1"
+        exit 1
+    fi
+}
+
+IPS_REPORTS="$(list_reports "$DIAG_DIR" "*.ips")" || exit 1
+YENCRASH_REPORTS=""
+if [ -e "$CRASH_DIR" ]; then
+    YENCRASH_REPORTS="$(list_reports "$CRASH_DIR" "*.yencrash")" || exit 1
+fi
+
 MATCHED_COUNT=0
 MATCHED_REPORTS=""
 TRIAGED_COUNT=0
@@ -178,26 +201,24 @@ while IFS= read -r report; do
     base="$(basename "$report")"
     if echo "$base" | grep -Eq '^(yen|YEN)-[0-9]{4}-[0-9]{2}-[0-9]{2}.*\.ips$'; then
         record_report "$report"
-    elif echo "$base" | grep -Eq '^zmx.*\.ips$' && is_shipped_zmx_report "$report"; then
-        record_report "$report"
+    elif echo "$base" | grep -Eq '^zmx.*\.ips$'; then
+        require_readable "$report"
+        if is_shipped_zmx_report "$report"; then
+            record_report "$report"
+        fi
     fi
-done <<EOF
-$(find "$DIAG_DIR" -maxdepth 1 -type f -name "*.ips" -mtime "-${DAYS}" 2>/dev/null || true)
-EOF
+done <<< "$IPS_REPORTS"
 
 # Grep the file itself: under pipefail, `head | grep -q` reads as a miss whenever
 # grep exits early and head takes SIGPIPE.
-if [ -d "$CRASH_DIR" ]; then
-    while IFS= read -r report; do
-        [ -n "$report" ] || continue
-        YENCRASH_SCANNED=$((YENCRASH_SCANNED + 1))
-        if LC_ALL=C grep -aFq "$SHIPPED_EXECUTABLE" "$report"; then
-            record_report "$report"
-        fi
-    done <<EOF
-$(find "$CRASH_DIR" -maxdepth 1 -type f -name "*.yencrash" -mtime "-${DAYS}" 2>/dev/null || true)
-EOF
-fi
+while IFS= read -r report; do
+    [ -n "$report" ] || continue
+    YENCRASH_SCANNED=$((YENCRASH_SCANNED + 1))
+    require_readable "$report"
+    if LC_ALL=C grep -aFq "$SHIPPED_EXECUTABLE" "$report"; then
+        record_report "$report"
+    fi
+done <<< "$YENCRASH_REPORTS"
 
 # --triage-all: mark all currently-matched (untriaged) reports as triaged
 if [ "$ACTION" = "triage-all" ]; then

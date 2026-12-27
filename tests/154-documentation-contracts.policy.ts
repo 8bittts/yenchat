@@ -144,6 +144,25 @@ describe("documentation contracts", () => {
 		}
 	});
 
+	test("privacy and the crash list name the same two crash folders", () => {
+		const privacy = read("components/docs/legal-privacy-content.tsx");
+		const help = read("yen-vt/Sources/YenVT/CLIHelpText.swift");
+		const list = read("yen-vt/Sources/YenVT/CLIAction+Lists.swift");
+		const start = privacy.indexOf(">Crash records</h3>");
+		expect(start).toBeGreaterThan(0);
+		const crash = privacy.slice(start, privacy.indexOf("</div>", start));
+		for (const folder of [
+			"~/Library/Logs/DiagnosticReports",
+			"~/.local/state/yen/crash",
+		]) {
+			expect(crash).toContain(folder);
+			expect(help).toContain(folder);
+		}
+		expect(list).toContain('"/Library/Logs/DiagnosticReports"');
+		expect(list).toContain('"/yen/crash"');
+		expect(crash.replace(/\s+/g, " ")).toContain("YEN uploads neither");
+	});
+
 	test("public docs and privacy say Dictation runs only on this Mac", () => {
 		const manual = read("app/docs/docs-client.tsx").replace(/\s+/g, " ");
 		const privacy = read("components/docs/legal-privacy-content.tsx").replace(

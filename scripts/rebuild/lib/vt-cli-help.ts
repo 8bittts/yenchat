@@ -7,6 +7,20 @@ export const HELP_FILE = "yen-vt/Sources/YenVT/CLIHelpText.swift";
 
 const MARK = ">>> ";
 
+/** YEN has no crash handler of its own, so this help differs from the engine's. */
+export const CRASH_HELP = {
+	engine: `The \`crash-report\` command is used to inspect and send crash reports.
+
+When executed without any arguments, this will list existing crash reports.
+
+This command currently only supports listing crash reports. Viewing
+and sending crash reports is unimplemented and will be added in the future.`,
+	yen: `The \`crash-report\` command lists the crash reports of YEN on this Mac.
+
+macOS writes them to \`~/Library/Logs/DiagnosticReports\`. The records of
+earlier YEN versions are in \`~/.local/state/yen/crash\`.`,
+};
+
 function section(name: string, entries: [name: string, text: string][]) {
 	const text = entries
 		.map(([key, text]) => `${MARK}${key}\n${text && `${text}\n`}`)

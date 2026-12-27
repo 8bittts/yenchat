@@ -122,8 +122,9 @@ The `zmx` build input id covers this script, the `scripts/lib/engine-prep/` fold
 - Xcode records each built app in the LaunchServices database, a scratch `HOME` does not move that record, and the record outlives the build folder, so an open by bundle identifier can reach a scratch copy.
   The rebuild's build scripts remove the records under their work folder and fail when one stays ([Engine](16-rebuild.md#engine), [Clean-root builds](16-rebuild.md#clean-root-builds-and-maps)).
 - Finder-prone clean targets go through `remove_dir_robust`, which sweeps `.DS_Store` and retries; a plain `rm -rf` of `zig-out` races Finder and aborts under `set -e`.
-- `scripts/manual/12-check-recent-crashes.sh --days 3` blocks a release while recent `yen` crash reports exist: macOS `.ips` reports and the bundled reporter's `~/.local/state/yen/crash/*.yencrash` files whose main executable is `/Applications/YEN.app`.
-  A framework abort, such as an AttributeGraph precondition, writes only the `.yencrash`, so the `.ips` scan alone misses it.
+- `scripts/manual/12-check-recent-crashes.sh --days 3` blocks a release while recent `yen` crash reports exist: macOS `.ips` reports, and the `~/.local/state/yen/crash/*.yencrash` files of an installed `/Applications/YEN.app` that links the engine.
+  With the engine's handler, a framework abort such as an AttributeGraph precondition writes only the `.yencrash`, so the `.ips` scan alone misses it.
+  A report folder or a report that it cannot read fails the check, also with an override.
   It also counts `zmx*.ips` reports whose `slice_uuid` is a UUID of the installed `Contents/Resources/bin/zmx` (`dwarfdump --uuid`), which covers the per-session `zmx-<digest>` copies; the report path is redacted, and local zmx builds have other UUIDs.
   Installing a new release changes that UUID, so the previous build's reports stop counting (guard: `tests/151-recent-crash-gate.test.ts`).
   Override only with `YEN_ALLOW_RECENT_CRASHES=1` after triage.
@@ -250,7 +251,7 @@ A dSYM holds the same paths as the debug map: never upload one, and never attach
 No script copies the archive to another disk, so it needs its own backup.
 
 **Crash reports.** A report from a user's Mac holds addresses and no function name of YEN's executable; the archived dSYM gives the function, the file and the line.
-- A `.yencrash` record holds a minidump and the path, load address and UUID of each loaded image, and no function name (`yen-terminal/ghostty/src/crash/sentry.zig` and its Breakpad backend).
+- A `.yencrash` record of a YEN that links the engine holds a minidump and the path, load address and UUID of each loaded image, and no function name (`yen-terminal/ghostty/src/crash/sentry.zig` and its Breakpad backend).
 - An `.ips` report shows YEN's frames as the image name and an offset.
 
 Find the archive folder by the app's UUID in the report (`debug_id` in a `.yencrash`, `slice_uuid` in an `.ips`), then give `atos` the app's load address and the addresses of the frames:
