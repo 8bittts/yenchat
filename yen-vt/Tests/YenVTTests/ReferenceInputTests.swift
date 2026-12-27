@@ -278,4 +278,16 @@ struct ReferenceInputTests {
             eventNumber: 1, clickCount: 1, pressure: 1)))
         try check(pane, "\(esc)[<0;1;1M")
     }
+
+    // MARK: selection
+    @Test func shiftClickExtendsTheSelection() throws {
+        let (pane, view) = try quiet("alpha bravo charlie")
+        defer { pane.close(grace: 0) }
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 0, row: 0, time: 1))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 4.3, row: 0, time: 1.1))
+        view.mouseUp(with: try pointer(view, .leftMouseUp, column: 4.3, row: 0, time: 1.2))
+        try #require(try pane.selectionText() == "alpha")
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 10.3, row: 0, .shift, time: 9))
+        try checkSelection(pane, "alpha bravo")
+    }
 }
