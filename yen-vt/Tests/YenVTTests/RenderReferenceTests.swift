@@ -1,0 +1,77 @@
+import AppKit
+import Metal
+import Synchronization
+import Testing
+@testable import YenVT
+
+@MainActor
+struct RenderReferenceTests {
+    private struct Shown: Sendable {
+        let width: Int
+        let bytes: [UInt8]
+
+        func pixel(_ x: Int, _ y: Int) -> RGB {
+            let i = (y * width + x) * 4
+            return RGB(bytes[i + 2], bytes[i + 1], bytes[i])
+        }
+    }
+
+    private final class Sink: Sendable {
+        let frames = Mutex<[Shown]>([])
+
+        func destination(_ device: any MTLDevice) -> PaneScreen.Destination {
+            { [self] layer in
+                let drawable = try MetalDrawable(device: device, layer: layer)
+                return { { source, commands in try self.encode(drawable, source, commands) } }
+            }
+        }
+
+        private struct Copy: @unchecked Sendable { let texture: any MTLTexture }
+
+        private func encode(_ output: MetalDrawable, _ source: any MTLTexture,
+                            _ commands: any MTLCommandBuffer) throws {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
+                width: source.width, height: source.height, mipmapped: false)
+            descriptor.usage = .renderTarget
+            descriptor.storageMode = .shared
+            let copy = Copy(texture: try #require(source.device.makeTexture(descriptor: descriptor)))
+            try output.encode(source: source, destination: copy.texture, commands: commands)
+            commands.addCompletedHandler { [self] _ in
+                let w = copy.texture.width, h = copy.texture.height
+                var bytes = [UInt8](repeating: 0, count: w * h * 4)
+                copy.texture.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+                frames.withLock { $0.append(Shown(width: w, bytes: bytes)) }
+            }
+        }
+    }
+
+    private func layers(_ view: PaneView) -> [CAMetalLayer] {
+        view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } ?? []
+    }
+
+    private func wait(_ view: PaneView, _ sink: Sink, until done: (Shown) -> Bool) async throws -> Shown? {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            view.displayTick()
+            if let last = sink.frames.withLock({ $0.last }), done(last) { return last }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        return nil
+    }
+
+    // Ghostty draws into one layer, which keeps its last contents until the next frame (metal/IOSurfaceLayer.zig).
+    @Test func resizeKeepsTheShownFrameUntilTheNextOne() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try physicalTestView(pane, scale: 1)
+        let sink = Sink()
+        try view.showSurface(device: device, scale: 1, destination: sink.destination(device))
+        _ = try #require(try await wait(view, sink) { _ in true })
+        let shown = try #require(layers(view).first)
+        let columns = pane.geometry.cols
+        view.setFrameSize(CGSize(width: view.frame.width + 40, height: view.frame.height))
+        try #require(pane.geometry.cols > columns)
+        #expect(layers(view).contains { $0 === shown }, "Only a layer that never presented is left")
+    }
+}
