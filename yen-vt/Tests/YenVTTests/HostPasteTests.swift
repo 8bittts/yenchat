@@ -33,7 +33,7 @@ struct HostPasteTests {
         let host = try await reading(#"\033[?5522h"#)
         defer { host.pane.close() }
         #expect(host.pane.perform(action: action))
-        #expect(await shown(":mime=Lg==;" + encoded("text/plain image/png\n"), host))
+        #expect(await shown(";" + encoded("text/plain image/png\n") + #"^[\"#, host))
         #expect(await shown("type=read:status=OK\(location):pw=", host))
         #expect(!host.pane.text(visibleOnly: true).contains("one"))
         #expect(host.recorder.actions.isEmpty && host.recorder.questions.isEmpty)

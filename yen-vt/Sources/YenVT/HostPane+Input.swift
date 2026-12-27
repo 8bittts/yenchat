@@ -120,6 +120,16 @@ extension HostPane {
         attempt { _ = try pane.paste(text, allowUnsafe: true) }
     }
 
+    /// Paste a clipboard, or only name its types to a program that asked for that (src/Surface.zig startClipboardRequest).
+    /// Answers whether the app or the pane could start it.
+    func paste(from clipboard: HostClipboard, _ pane: Pane) throws -> Bool {
+        guard try pane.takesPasteEvents() else { return delegate?.panePerform(.paste(clipboard)) == true }
+        guard let types = delegate?.paneReads(clipboard, mimes: [], list: true).available else { return false }
+        try pane.pasteEvent(types, from: clipboard == .standard ? GHOSTTY_CLIPBOARD_LOCATION_STANDARD
+            : GHOSTTY_CLIPBOARD_LOCATION_SELECTION)
+        return true
+    }
+
     /// From the clipboard or a drop: unsafe text asks first.
     public func paste(_ text: String) {
         guard !text.isEmpty, let pane = start(), !processExited else { return }

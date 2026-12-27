@@ -30,7 +30,7 @@ extension HostPane {
         if contents.isEmpty {
             // Nothing to disclose. OSC 52 gets no answer from an empty clipboard.
             if request.reportsStatus { serve() }
-        } else if access == .allow {
+        } else if access == .allow || request.granted {
             serve()
         } else {
             delegate?.paneAsks(HostQuestion(kind: .clipboardRead, text: Self.summary(contents)) { [weak self] allow in
@@ -48,7 +48,7 @@ extension HostPane {
             let done = delegate?.panePerform(.copy(contents, place)) == true
             reply(request.reply(done ? .done : .failed))
         }
-        guard access == .ask else { return commit() }
+        guard access == .ask, !request.granted else { return commit() }
         delegate?.paneAsks(HostQuestion(kind: .clipboardWrite, text: Self.summary(contents)) { [weak self] allow in
             if allow { commit() } else { self?.reply(request.refusal) }
         })

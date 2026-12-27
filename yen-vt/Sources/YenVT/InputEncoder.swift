@@ -317,31 +317,49 @@ final class InputEncoder: @unchecked Sendable {
 
     /// guide-input, Paste: the terminal frames the text for its modes and
     /// writes it through the write_pty effect.
+    /// Text for the program. Only a paste of a clipboard can be an event, and `pasteEvent` sends that.
     func paste(_ text: String, allowUnsafe: Bool) throws -> PasteOutcome {
-        let source = PasteSource(text)
-        let mime: StaticString = "text/plain"
-        var mimes = [GhosttyString(ptr: mime.utf8Start, len: mime.utf8CodeUnitCount)]
+        let outcome = try paste(Array(text.utf8), types: ["text/plain"], from: GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
+                                source: GHOSTTY_PASTE_SOURCE_TEXT, allowUnsafe: allowUnsafe)
+        guard outcome != nil else { throw VTError.host("The terminal accepted the paste but sent no text") }
+        return outcome == true ? .pasted : .needsConfirmation
+    }
+
+    /// Give a program in mode 5522 the types of a clipboard. It reads the ones it wants with the password of the event.
+    func pasteEvent(_ types: [String], from location: GhosttyClipboardLocation) throws {
+        _ = try paste([], types: types, from: location, source: GHOSTTY_PASTE_SOURCE_CLIPBOARD, allowUnsafe: true)
+    }
+
+    /// False when the text needs the person's answer, and nil when nothing was sent.
+    private func paste(_ bytes: [UInt8], types: [String], from location: GhosttyClipboardLocation,
+                       source kind: GhosttyPasteSource, allowUnsafe: Bool) throws -> Bool? {
+        let source = PasteSource(bytes), names = types.map { ContiguousArray($0.utf8) }
         let (result, pasted) = core.perform { t in
             withExtendedLifetime(source) {
-                mimes.withUnsafeMutableBufferPointer { buf -> (GhosttyResult, Bool) in
-                    var p = GhosttyPaste()
-                    p.size = MemoryLayout<GhosttyPaste>.size
-                    p.location = GHOSTTY_CLIPBOARD_LOCATION_STANDARD
-                    p.source = GHOSTTY_PASTE_SOURCE_CLIPBOARD
-                    p.mimes = UnsafePointer(buf.baseAddress)
-                    p.mimes_len = buf.count
-                    p.reader = GhosttyMimeReader(read: readPaste, userdata: Unmanaged.passUnretained(source).toOpaque())
-                    p.allow_unsafe = allowUnsafe
-                    var pasted = false
-                    let r = ghostty_terminal_paste(t, &p, &pasted)
-                    return (r, pasted)
+                ContiguousArray(names.joined()).withUnsafeBufferPointer { text -> (GhosttyResult, Bool) in
+                    var start = 0
+                    let mimes = names.map { name in
+                        defer { start += name.count }
+                        return GhosttyString(ptr: text.baseAddress.map { $0 + start }, len: name.count)
+                    }
+                    return mimes.withUnsafeBufferPointer { mimes in
+                        var p = GhosttyPaste()
+                        p.size = MemoryLayout<GhosttyPaste>.size
+                        p.location = location
+                        p.source = kind
+                        p.mimes = mimes.baseAddress
+                        p.mimes_len = mimes.count
+                        p.reader = GhosttyMimeReader(read: readPaste, userdata: Unmanaged.passUnretained(source).toOpaque())
+                        p.allow_unsafe = allowUnsafe
+                        var pasted = false
+                        return (ghostty_terminal_paste(t, &p, &pasted), pasted)
+                    }
                 }
             }
         }
-        if result == GHOSTTY_REJECTED { return .needsConfirmation }
+        if result == GHOSTTY_REJECTED { return false }
         try vt(result, "terminal_paste")
-        guard pasted else { throw VTError.host("The terminal accepted the paste but sent no text") }
-        return .pasted
+        return pasted ? true : nil
     }
 
     // MARK: Selection gesture
@@ -476,7 +494,7 @@ final class InputEncoder: @unchecked Sendable {
 /// The text a paste offers; the pane never reads the system pasteboard.
 private final class PasteSource {
     let bytes: [UInt8]
-    init(_ text: String) { bytes = Array(text.utf8) }
+    init(_ bytes: [UInt8]) { self.bytes = bytes }
 }
 
 private let readPaste: GhosttyMimeReaderFn = { userdata, _, writer in

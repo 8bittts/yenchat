@@ -290,9 +290,24 @@ public final class Pane: @unchecked Sendable {
         guard !text.isEmpty else { return .pasted }
         return try core.perform { _ in
             // The library writes a paste itself, past `write`.
-            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: allowUnsafe)
+            let trusted = allowUnsafe || !input.settings.protectsPaste
+            if !trusted, !input.settings.trustsBracketedPaste, try mode(2004), !Self.isSafe(text) { return .needsConfirmation }
+            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: trusted)
             if outcome == .pasted { try followOutput() }
             return outcome
+        }
+    }
+
+    private static func isSafe(_ text: String) -> Bool {
+        Array(text.utf8).withUnsafeBytes { ghostty_paste_is_safe($0.bindMemory(to: CChar.self).baseAddress, $0.count) }
+    }
+
+    /// Whether the program wants the types of a clipboard instead of its text (mode 5522).
+    func takesPasteEvents() throws -> Bool { try mode(5522) }
+
+    func pasteEvent(_ types: [String], from location: GhosttyClipboardLocation) throws {
+        try core.perform { _ in
+            if !readOnly { try input.pasteEvent(types, from: location) }
         }
     }
 

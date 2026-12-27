@@ -153,8 +153,8 @@ extension HostPane {
             guard let link = try pane.shownLink() else { return false }
             let contents = [ClipboardContent(mime: "text/plain", data: Array(link.text.utf8))]
             _ = delegate?.panePerform(.copy(contents, .standard))
-        case "paste_from_clipboard": return delegate?.panePerform(.paste(.standard)) == true
-        case "paste_from_selection": return delegate?.panePerform(.paste(.selection)) == true
+        case "paste_from_clipboard": return try paste(from: .standard, pane)
+        case "paste_from_selection": return try paste(from: .selection, pane)
         default: return nil
         }
         return true
