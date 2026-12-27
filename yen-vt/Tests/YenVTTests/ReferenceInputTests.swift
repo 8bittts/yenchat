@@ -169,4 +169,12 @@ struct ReferenceInputTests {
         view.keyDown(with: try key(0x07, [], "x"))
         #expect(try pane.capture().text.last == "row 39")
     }
+
+    @Test func pasteScrollsToTheBottom() throws {
+        let (pane, _) = try quiet((0..<40).map { "row \($0)" }.joined(separator: "\r\n"))
+        defer { pane.close(grace: 0) }
+        try pane.scrollToTop()
+        #expect(try pane.paste("x") == .pasted)
+        #expect(try pane.capture().text.last == "row 39")
+    }
 }
