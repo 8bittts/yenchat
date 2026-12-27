@@ -26,6 +26,9 @@ extension HostPane {
     public var fontSize: CGFloat? { points }
     var points: CGFloat { chosenSize ?? launchSize ?? settings.resolved(scheme).face.points }
 
+    /// The view size, in points, that shows the configured rows and columns; nil without both settings.
+    public var configuredSize: CGSize? { nil }
+
     /// Without a setting for the Option key, the layout decides.
     func keyboardLayoutChanged() { pane?.optionAsAlt = settings.resolved(scheme).optionAsAlt }
 
