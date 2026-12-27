@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { ACTIONS } from "./vt-cli-cases";
+import type { CliOracle } from "./vt-cli-oracle";
+
+export const HELP_FILE = "yen-vt/Sources/YenVT/CLIHelpText.swift";
+
+const MARK = ">>> ";
+
+function section(name: string, entries: [name: string, text: string][]) {
+	const text = entries
+		.map(([key, text]) => `${MARK}${key}\n${text && `${text}\n`}`)
+		.join("");
+	assert(!text.includes('"""##'), "The help text ends its own literal");
+	assert.equal(text.split(`${MARK}`).length - 1, entries.length);
+	return `    static let ${name} = ##"""\n${text}"""##\n`;
+}
+
+/** `# text` lines, then `key = value` lines, for each setting. */
+function options(text: string) {
+	const entries = new Map<string, string>();
+	let help: string[] = [];
+	for (const line of text.split("\n")) {
+		if (line.startsWith("# ")) help.push(line.slice(2));
+		const key = line.match(/^([a-z][a-z0-9-]*) = /)?.[1];
+		if (!key) continue;
+		if (!entries.has(key)) entries.set(key, help.join("\n"));
+		help = [];
+	}
+	return [...entries];
+}
+
+/** The engine's own help texts, which the reader of `CLIHelp.swift` splits again. */
+export async function helpText(oracle: CliOracle) {
+	const env = { YEN_CLI_SUPPORT_ACTIONS: "1", YEN_CLI_INTERNAL_ACTIONS: "1" };
+	const ask = async (...args: string[]) => {
+		const answer = await oracle.run({ args, env });
+		assert.equal(answer.status, 0, `${args} failed: ${answer.err}`);
+		return answer.out;
+	};
+	const actions: [string, string][] = [];
+	for (const name of ACTIONS) {
+		if (name === "version" || name === "help") actions.push([name, ""]);
+		else
+			actions.push([
+				name,
+				(await ask(`+${name}`, "--help")).replace(/\n$/, ""),
+			]);
+	}
+	const settings = options(await ask("+show-config", "--default", "--docs"));
+	const names = (await ask("+list-actions")).trim().split("\n");
+	const texts: [string, string][] = [];
+	for (const name of names) {
+		const answer = await oracle.run({
+			args: ["+explain-config", `--keybind=${name}`],
+		});
+		const text = answer.status === 0 ? answer.out.replace(/\n$/, "") : "";
+		texts.push([name, text]);
+	}
+	return [
+		"// Written by scripts/rebuild/138-vt-cli-answers.ts from the engine's own output. Do not edit.",
+		"enum CLIHelpText {",
+		section("actions", actions),
+		section("options", settings),
+		section("bindings", texts).trimEnd(),
+		"}\n",
+	].join("\n");
+}

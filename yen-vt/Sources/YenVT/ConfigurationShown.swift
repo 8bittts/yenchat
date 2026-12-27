@@ -1,5 +1,3 @@
-@testable import YenVT
-
 /// Writes values and errors as the engine's `+show-config` and diagnostics do. Each character is one byte.
 enum Shown {
     typealias Values = ConfigurationValues

@@ -1,0 +1,696 @@
+[
+	{
+		"args": [],
+		"status": null,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"--version=1"
+		],
+		"status": null,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"-e",
+			"yen",
+			"+version"
+		],
+		"status": null,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+"
+		],
+		"status": 1,
+		"out": "",
+		"err": "YEN failed to initialize! If you're executing YEN from the command line\nthen this is usually because an invalid action or multiple actions were specified.\nActions start with the `+` character.\n\nView all available actions by running `yen +help`.\n"
+	},
+	{
+		"args": [
+			"+bogus"
+		],
+		"status": 1,
+		"out": "",
+		"err": "YEN failed to initialize! If you're executing YEN from the command line\nthen this is usually because an invalid action or multiple actions were specified.\nActions start with the `+` character.\n\nView all available actions by running `yen +help`.\n"
+	},
+	{
+		"args": [
+			"+version",
+			"+help"
+		],
+		"status": 1,
+		"out": "",
+		"err": "YEN failed to initialize! If you're executing YEN from the command line\nthen this is usually because an invalid action or multiple actions were specified.\nActions start with the `+` character.\n\nView all available actions by running `yen +help`.\n"
+	},
+	{
+		"args": [
+			"+version"
+		],
+		"status": 0,
+		"out": "YEN 2.0.0\n\nVersion\n  - version: 2.0.0\n  - channel: stable\nBuild Config\n  - Zig version   : 0.17.0\n  - build mode    : .fast\n  - app runtime   : .none\n  - font engine   : .coretext\n  - renderer      : renderer.generic.Renderer(renderer.Metal)\n  - libxev        : kqueue\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"--version"
+		],
+		"status": 0,
+		"out": "YEN 2.0.0\n\nVersion\n  - version: 2.0.0\n  - channel: stable\nBuild Config\n  - Zig version   : 0.17.0\n  - build mode    : .fast\n  - app runtime   : .none\n  - font engine   : .coretext\n  - renderer      : renderer.generic.Renderer(renderer.Metal)\n  - libxev        : kqueue\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"--version",
+			"+bogus"
+		],
+		"status": 0,
+		"out": "YEN 2.0.0\n\nVersion\n  - version: 2.0.0\n  - channel: stable\nBuild Config\n  - Zig version   : 0.17.0\n  - build mode    : .fast\n  - app runtime   : .none\n  - font engine   : .coretext\n  - renderer      : renderer.generic.Renderer(renderer.Metal)\n  - libxev        : kqueue\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+bogus",
+			"--version"
+		],
+		"status": 1,
+		"out": "",
+		"err": "YEN failed to initialize! If you're executing YEN from the command line\nthen this is usually because an invalid action or multiple actions were specified.\nActions start with the `+` character.\n\nView all available actions by running `yen +help`.\n"
+	},
+	{
+		"args": [
+			"+version",
+			"--help"
+		],
+		"status": 0,
+		"out": "YEN 2.0.0\n\nVersion\n  - version: 2.0.0\n  - channel: stable\nBuild Config\n  - Zig version   : 0.17.0\n  - build mode    : .fast\n  - app runtime   : .none\n  - font engine   : .coretext\n  - renderer      : renderer.generic.Renderer(renderer.Metal)\n  - libxev        : kqueue\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+version",
+			"extra"
+		],
+		"status": 0,
+		"out": "YEN 2.0.0\n\nVersion\n  - version: 2.0.0\n  - channel: stable\nBuild Config\n  - Zig version   : 0.17.0\n  - build mode    : .fast\n  - app runtime   : .none\n  - font engine   : .coretext\n  - renderer      : renderer.generic.Renderer(renderer.Metal)\n  - libxev        : kqueue\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+version",
+			"-e",
+			"foo"
+		],
+		"status": 0,
+		"out": "YEN 2.0.0\n\nVersion\n  - version: 2.0.0\n  - channel: stable\nBuild Config\n  - Zig version   : 0.17.0\n  - build mode    : .fast\n  - app runtime   : .none\n  - font engine   : .coretext\n  - renderer      : renderer.generic.Renderer(renderer.Metal)\n  - libxev        : kqueue\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+help"
+		],
+		"status": 0,
+		"out": "Usage: yen [+action] [options]\n\nRun the YEN terminal emulator or a specific helper action.\n\nIf no `+action` is specified, run the YEN terminal emulator.\nAll configuration keys are available as command line options.\nTo specify a configuration key, use the `--<key>=<value>` syntax\nwhere key and value are the same format you'd put into a configuration\nfile. For example, `--font-size=12` or `--font-family=\"Fira Code\"`.\n\nTo see a list of all available configuration options, please see\nthe `src/config/Config.zig` file. A future update will allow seeing\nthe list of configuration options from the command line.\n\nA special command line argument `-e <command>` can be used to run\nthe specific command inside the terminal emulator. For example,\n`yen -e top` will run the `top` command inside the terminal.\n\nOn macOS, launching the terminal emulator from the CLI is not\nsupported and only actions are supported. Use `open -na YEN.app`\ninstead, or `open -na yen.app --args --foo=bar --baz=quz` to pass\narguments.\n\nAvailable actions:\n\n  +version\n  +help\n  +list-fonts\n  +list-keybinds\n  +list-themes\n  +list-colors\n  +list-actions\n  +ssh\n  +ssh-cache\n  +edit-config\n  +explain-config\n  +validate-config\n  +show-face\n  +new-window\n  +new-tab\n  +toggle-quick-terminal\n\nSupport-only actions are hidden by default. Set\n`YEN_CLI_SUPPORT_ACTIONS=1` to reveal and run them.\nInternal debug actions remain hidden unless explicitly enabled with\n`YEN_CLI_INTERNAL_ACTIONS=1`.\n\nSpecify `+<action> --help` to see the help for a specific action,\nwhere `<action>` is one of actions listed above.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"--help"
+		],
+		"status": 0,
+		"out": "Usage: yen [+action] [options]\n\nRun the YEN terminal emulator or a specific helper action.\n\nIf no `+action` is specified, run the YEN terminal emulator.\nAll configuration keys are available as command line options.\nTo specify a configuration key, use the `--<key>=<value>` syntax\nwhere key and value are the same format you'd put into a configuration\nfile. For example, `--font-size=12` or `--font-family=\"Fira Code\"`.\n\nTo see a list of all available configuration options, please see\nthe `src/config/Config.zig` file. A future update will allow seeing\nthe list of configuration options from the command line.\n\nA special command line argument `-e <command>` can be used to run\nthe specific command inside the terminal emulator. For example,\n`yen -e top` will run the `top` command inside the terminal.\n\nOn macOS, launching the terminal emulator from the CLI is not\nsupported and only actions are supported. Use `open -na YEN.app`\ninstead, or `open -na yen.app --args --foo=bar --baz=quz` to pass\narguments.\n\nAvailable actions:\n\n  +version\n  +help\n  +list-fonts\n  +list-keybinds\n  +list-themes\n  +list-colors\n  +list-actions\n  +ssh\n  +ssh-cache\n  +edit-config\n  +explain-config\n  +validate-config\n  +show-face\n  +new-window\n  +new-tab\n  +toggle-quick-terminal\n\nSupport-only actions are hidden by default. Set\n`YEN_CLI_SUPPORT_ACTIONS=1` to reveal and run them.\nInternal debug actions remain hidden unless explicitly enabled with\n`YEN_CLI_INTERNAL_ACTIONS=1`.\n\nSpecify `+<action> --help` to see the help for a specific action,\nwhere `<action>` is one of actions listed above.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"-h"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+help",
+			"--help"
+		],
+		"status": 0,
+		"out": "Usage: yen [+action] [options]\n\nRun the YEN terminal emulator or a specific helper action.\n\nIf no `+action` is specified, run the YEN terminal emulator.\nAll configuration keys are available as command line options.\nTo specify a configuration key, use the `--<key>=<value>` syntax\nwhere key and value are the same format you'd put into a configuration\nfile. For example, `--font-size=12` or `--font-family=\"Fira Code\"`.\n\nTo see a list of all available configuration options, please see\nthe `src/config/Config.zig` file. A future update will allow seeing\nthe list of configuration options from the command line.\n\nA special command line argument `-e <command>` can be used to run\nthe specific command inside the terminal emulator. For example,\n`yen -e top` will run the `top` command inside the terminal.\n\nOn macOS, launching the terminal emulator from the CLI is not\nsupported and only actions are supported. Use `open -na YEN.app`\ninstead, or `open -na yen.app --args --foo=bar --baz=quz` to pass\narguments.\n\nAvailable actions:\n\n  +version\n  +help\n  +list-fonts\n  +list-keybinds\n  +list-themes\n  +list-colors\n  +list-actions\n  +ssh\n  +ssh-cache\n  +edit-config\n  +explain-config\n  +validate-config\n  +show-face\n  +new-window\n  +new-tab\n  +toggle-quick-terminal\n\nSupport-only actions are hidden by default. Set\n`YEN_CLI_SUPPORT_ACTIONS=1` to reveal and run them.\nInternal debug actions remain hidden unless explicitly enabled with\n`YEN_CLI_INTERNAL_ACTIONS=1`.\n\nSpecify `+<action> --help` to see the help for a specific action,\nwhere `<action>` is one of actions listed above.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+help",
+			"--help=x"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+help",
+			"-x"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions"
+		],
+		"status": 0,
+		"out": "ignore\nunbind\ncsi\nesc\ntext\ncursor_key\nreset\ncopy_to_clipboard\npaste_from_clipboard\npaste_from_selection\ncopy_url_to_clipboard\ncopy_title_to_clipboard\nincrease_font_size\ndecrease_font_size\nreset_font_size\nset_font_size\nsearch\nsearch_selection\nnavigate_search\nstart_search\nend_search\nclear_screen\nselect_all\nscroll_to_top\nscroll_to_bottom\nscroll_to_selection\nscroll_to_row\nscroll_page_up\nscroll_page_down\nscroll_page_fractional\nscroll_page_lines\nadjust_selection\njump_to_prompt\nwrite_scrollback_file\nwrite_screen_file\nwrite_selection_file\nnew_window\nnew_tab\nprevious_tab\nnext_tab\nlast_tab\ngoto_tab\nmove_tab\nmove_tab_to_new_window\ntoggle_tab_overview\nprompt_surface_title\nprompt_tab_title\nprompt_window_title\nset_surface_title\nset_tab_title\nset_window_title\nnew_split\ngoto_split\ngoto_window\ntoggle_split_zoom\ntoggle_readonly\nresize_split\nequalize_splits\nreset_window_size\ninspector\nshow_gtk_inspector\nshow_on_screen_keyboard\nopen_config\nreload_config\nset_window_theme\nclose_surface\nclose_tab\nclose_window\nclose_all_windows\ntoggle_maximize\ntoggle_fullscreen\ntoggle_window_decorations\ntoggle_window_float_on_top\ntoggle_secure_input\ntoggle_mouse_reporting\ntoggle_command_palette\ntoggle_quick_terminal\ntoggle_visibility\ntoggle_background_opacity\ncheck_for_updates\nundo\nredo\nend_key_sequence\nactivate_key_table\nactivate_key_table_once\ndeactivate_key_table\ndeactivate_all_key_tables\nquit\ncrash\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"--docs"
+		],
+		"status": 0,
+		"out": "sha256:4b92c76e04c1fe051b5c03659baff793937570933c1a384d7b44f422d469fa2b",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"--docs="
+		],
+		"status": 0,
+		"out": "ignore\nunbind\ncsi\nesc\ntext\ncursor_key\nreset\ncopy_to_clipboard\npaste_from_clipboard\npaste_from_selection\ncopy_url_to_clipboard\ncopy_title_to_clipboard\nincrease_font_size\ndecrease_font_size\nreset_font_size\nset_font_size\nsearch\nsearch_selection\nnavigate_search\nstart_search\nend_search\nclear_screen\nselect_all\nscroll_to_top\nscroll_to_bottom\nscroll_to_selection\nscroll_to_row\nscroll_page_up\nscroll_page_down\nscroll_page_fractional\nscroll_page_lines\nadjust_selection\njump_to_prompt\nwrite_scrollback_file\nwrite_screen_file\nwrite_selection_file\nnew_window\nnew_tab\nprevious_tab\nnext_tab\nlast_tab\ngoto_tab\nmove_tab\nmove_tab_to_new_window\ntoggle_tab_overview\nprompt_surface_title\nprompt_tab_title\nprompt_window_title\nset_surface_title\nset_tab_title\nset_window_title\nnew_split\ngoto_split\ngoto_window\ntoggle_split_zoom\ntoggle_readonly\nresize_split\nequalize_splits\nreset_window_size\ninspector\nshow_gtk_inspector\nshow_on_screen_keyboard\nopen_config\nreload_config\nset_window_theme\nclose_surface\nclose_tab\nclose_window\nclose_all_windows\ntoggle_maximize\ntoggle_fullscreen\ntoggle_window_decorations\ntoggle_window_float_on_top\ntoggle_secure_input\ntoggle_mouse_reporting\ntoggle_command_palette\ntoggle_quick_terminal\ntoggle_visibility\ntoggle_background_opacity\ncheck_for_updates\nundo\nredo\nend_key_sequence\nactivate_key_table\nactivate_key_table_once\ndeactivate_key_table\ndeactivate_all_key_tables\nquit\ncrash\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"--docs=maybe"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"--docs=false"
+		],
+		"status": 0,
+		"out": "ignore\nunbind\ncsi\nesc\ntext\ncursor_key\nreset\ncopy_to_clipboard\npaste_from_clipboard\npaste_from_selection\ncopy_url_to_clipboard\ncopy_title_to_clipboard\nincrease_font_size\ndecrease_font_size\nreset_font_size\nset_font_size\nsearch\nsearch_selection\nnavigate_search\nstart_search\nend_search\nclear_screen\nselect_all\nscroll_to_top\nscroll_to_bottom\nscroll_to_selection\nscroll_to_row\nscroll_page_up\nscroll_page_down\nscroll_page_fractional\nscroll_page_lines\nadjust_selection\njump_to_prompt\nwrite_scrollback_file\nwrite_screen_file\nwrite_selection_file\nnew_window\nnew_tab\nprevious_tab\nnext_tab\nlast_tab\ngoto_tab\nmove_tab\nmove_tab_to_new_window\ntoggle_tab_overview\nprompt_surface_title\nprompt_tab_title\nprompt_window_title\nset_surface_title\nset_tab_title\nset_window_title\nnew_split\ngoto_split\ngoto_window\ntoggle_split_zoom\ntoggle_readonly\nresize_split\nequalize_splits\nreset_window_size\ninspector\nshow_gtk_inspector\nshow_on_screen_keyboard\nopen_config\nreload_config\nset_window_theme\nclose_surface\nclose_tab\nclose_window\nclose_all_windows\ntoggle_maximize\ntoggle_fullscreen\ntoggle_window_decorations\ntoggle_window_float_on_top\ntoggle_secure_input\ntoggle_mouse_reporting\ntoggle_command_palette\ntoggle_quick_terminal\ntoggle_visibility\ntoggle_background_opacity\ncheck_for_updates\nundo\nredo\nend_key_sequence\nactivate_key_table\nactivate_key_table_once\ndeactivate_key_table\ndeactivate_all_key_tables\nquit\ncrash\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"--bogus"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"word"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"word",
+			"-h"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"-h",
+			"word"
+		],
+		"status": 0,
+		"out": "The `list-actions` command is used to list all the available keybind\nactions for YEN. These are distinct from the CLI Actions which can\nbe listed via `+help`\n\nFlags:\n\n  * `--docs`: will print out the documentation for each action.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"--docs=T"
+		],
+		"status": 0,
+		"out": "sha256:4b92c76e04c1fe051b5c03659baff793937570933c1a384d7b44f422d469fa2b",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-colors"
+		],
+		"status": 0,
+		"out": "alice blue = #f0f8ff\nAliceBlue = #f0f8ff\nantique white = #faebd7\nAntiqueWhite = #faebd7\nAntiqueWhite1 = #ffefdb\nAntiqueWhite2 = #eedfcc\nAntiqueWhite3 = #cdc0b0\nAntiqueWhite4 = #8b8378\naqua = #00ffff\naquamarine = #7fffd4\naquamarine1 = #7fffd4\naquamarine2 = #76eec6\naquamarine3 = #66cdaa\naquamarine4 = #458b74\nazure = #f0ffff\nazure1 = #f0ffff\nazure2 = #e0eeee\nazure3 = #c1cdcd\nazure4 = #838b8b\nbeige = #f5f5dc\nbisque = #ffe4c4\nbisque1 = #ffe4c4\nbisque2 = #eed5b7\nbisque3 = #cdb79e\nbisque4 = #8b7d6b\nblack = #000000\nblanched almond = #ffebcd\nBlanchedAlmond = #ffebcd\nblue = #0000ff\nblue violet = #8a2be2\nblue1 = #0000ff\nblue2 = #0000ee\nblue3 = #0000cd\nblue4 = #00008b\nBlueViolet = #8a2be2\nbrown = #a52a2a\nbrown1 = #ff4040\nbrown2 = #ee3b3b\nbrown3 = #cd3333\nbrown4 = #8b2323\nburlywood = #deb887\nburlywood1 = #ffd39b\nburlywood2 = #eec591\nburlywood3 = #cdaa7d\nburlywood4 = #8b7355\ncadet blue = #5f9ea0\nCadetBlue = #5f9ea0\nCadetBlue1 = #98f5ff\nCadetBlue2 = #8ee5ee\nCadetBlue3 = #7ac5cd\nCadetBlue4 = #53868b\nchartreuse = #7fff00\nchartreuse1 = #7fff00\nchartreuse2 = #76ee00\nchartreuse3 = #66cd00\nchartreuse4 = #458b00\nchocolate = #d2691e\nchocolate1 = #ff7f24\nchocolate2 = #ee7621\nchocolate3 = #cd661d\nchocolate4 = #8b4513\ncoral = #ff7f50\ncoral1 = #ff7256\ncoral2 = #ee6a50\ncoral3 = #cd5b45\ncoral4 = #8b3e2f\ncornflower blue = #6495ed\nCornflowerBlue = #6495ed\ncornsilk = #fff8dc\ncornsilk1 = #fff8dc\ncornsilk2 = #eee8cd\ncornsilk3 = #cdc8b1\ncornsilk4 = #8b8878\ncrimson = #dc143c\ncyan = #00ffff\ncyan1 = #00ffff\ncyan2 = #00eeee\ncyan3 = #00cdcd\ncyan4 = #008b8b\ndark blue = #00008b\ndark cyan = #008b8b\ndark goldenrod = #b8860b\ndark gray = #a9a9a9\ndark green = #006400\ndark grey = #a9a9a9\ndark khaki = #bdb76b\ndark magenta = #8b008b\ndark olive green = #556b2f\ndark orange = #ff8c00\ndark orchid = #9932cc\ndark red = #8b0000\ndark salmon = #e9967a\ndark sea green = #8fbc8f\ndark slate blue = #483d8b\ndark slate gray = #2f4f4f\ndark slate grey = #2f4f4f\ndark turquoise = #00ced1\ndark violet = #9400d3\nDarkBlue = #00008b\nDarkCyan = #008b8b\nDarkGoldenrod = #b8860b\nDarkGoldenrod1 = #ffb90f\nDarkGoldenrod2 = #eead0e\nDarkGoldenrod3 = #cd950c\nDarkGoldenrod4 = #8b6508\nDarkGray = #a9a9a9\nDarkGreen = #006400\nDarkGrey = #a9a9a9\nDarkKhaki = #bdb76b\nDarkMagenta = #8b008b\nDarkOliveGreen = #556b2f\nDarkOliveGreen1 = #caff70\nDarkOliveGreen2 = #bcee68\nDarkOliveGreen3 = #a2cd5a\nDarkOliveGreen4 = #6e8b3d\nDarkOrange = #ff8c00\nDarkOrange1 = #ff7f00\nDarkOrange2 = #ee7600\nDarkOrange3 = #cd6600\nDarkOrange4 = #8b4500\nDarkOrchid = #9932cc\nDarkOrchid1 = #bf3eff\nDarkOrchid2 = #b23aee\nDarkOrchid3 = #9a32cd\nDarkOrchid4 = #68228b\nDarkRed = #8b0000\nDarkSalmon = #e9967a\nDarkSeaGreen = #8fbc8f\nDarkSeaGreen1 = #c1ffc1\nDarkSeaGreen2 = #b4eeb4\nDarkSeaGreen3 = #9bcd9b\nDarkSeaGreen4 = #698b69\nDarkSlateBlue = #483d8b\nDarkSlateGray = #2f4f4f\nDarkSlateGray1 = #97ffff\nDarkSlateGray2 = #8deeee\nDarkSlateGray3 = #79cdcd\nDarkSlateGray4 = #528b8b\nDarkSlateGrey = #2f4f4f\nDarkTurquoise = #00ced1\nDarkViolet = #9400d3\ndeep pink = #ff1493\ndeep sky blue = #00bfff\nDeepPink = #ff1493\nDeepPink1 = #ff1493\nDeepPink2 = #ee1289\nDeepPink3 = #cd1076\nDeepPink4 = #8b0a50\nDeepSkyBlue = #00bfff\nDeepSkyBlue1 = #00bfff\nDeepSkyBlue2 = #00b2ee\nDeepSkyBlue3 = #009acd\nDeepSkyBlue4 = #00688b\ndim gray = #696969\ndim grey = #696969\nDimGray = #696969\nDimGrey = #696969\ndodger blue = #1e90ff\nDodgerBlue = #1e90ff\nDodgerBlue1 = #1e90ff\nDodgerBlue2 = #1c86ee\nDodgerBlue3 = #1874cd\nDodgerBlue4 = #104e8b\nfirebrick = #b22222\nfirebrick1 = #ff3030\nfirebrick2 = #ee2c2c\nfirebrick3 = #cd2626\nfirebrick4 = #8b1a1a\nfloral white = #fffaf0\nFloralWhite = #fffaf0\nforest green = #228b22\nForestGreen = #228b22\nfuchsia = #ff00ff\ngainsboro = #dcdcdc\nghost white = #f8f8ff\nGhostWhite = #f8f8ff\ngold = #ffd700\ngold1 = #ffd700\ngold2 = #eec900\ngold3 = #cdad00\ngold4 = #8b7500\ngoldenrod = #daa520\ngoldenrod1 = #ffc125\ngoldenrod2 = #eeb422\ngoldenrod3 = #cd9b1d\ngoldenrod4 = #8b6914\ngray = #bebebe\ngray0 = #000000\ngray1 = #030303\ngray10 = #1a1a1a\ngray100 = #ffffff\ngray11 = #1c1c1c\ngray12 = #1f1f1f\ngray13 = #212121\ngray14 = #242424\ngray15 = #262626\ngray16 = #292929\ngray17 = #2b2b2b\ngray18 = #2e2e2e\ngray19 = #303030\ngray2 = #050505\ngray20 = #333333\ngray21 = #363636\ngray22 = #383838\ngray23 = #3b3b3b\ngray24 = #3d3d3d\ngray25 = #404040\ngray26 = #424242\ngray27 = #454545\ngray28 = #474747\ngray29 = #4a4a4a\ngray3 = #080808\ngray30 = #4d4d4d\ngray31 = #4f4f4f\ngray32 = #525252\ngray33 = #545454\ngray34 = #575757\ngray35 = #595959\ngray36 = #5c5c5c\ngray37 = #5e5e5e\ngray38 = #616161\ngray39 = #636363\ngray4 = #0a0a0a\ngray40 = #666666\ngray41 = #696969\ngray42 = #6b6b6b\ngray43 = #6e6e6e\ngray44 = #707070\ngray45 = #737373\ngray46 = #757575\ngray47 = #787878\ngray48 = #7a7a7a\ngray49 = #7d7d7d\ngray5 = #0d0d0d\ngray50 = #7f7f7f\ngray51 = #828282\ngray52 = #858585\ngray53 = #878787\ngray54 = #8a8a8a\ngray55 = #8c8c8c\ngray56 = #8f8f8f\ngray57 = #919191\ngray58 = #949494\ngray59 = #969696\ngray6 = #0f0f0f\ngray60 = #999999\ngray61 = #9c9c9c\ngray62 = #9e9e9e\ngray63 = #a1a1a1\ngray64 = #a3a3a3\ngray65 = #a6a6a6\ngray66 = #a8a8a8\ngray67 = #ababab\ngray68 = #adadad\ngray69 = #b0b0b0\ngray7 = #121212\ngray70 = #b3b3b3\ngray71 = #b5b5b5\ngray72 = #b8b8b8\ngray73 = #bababa\ngray74 = #bdbdbd\ngray75 = #bfbfbf\ngray76 = #c2c2c2\ngray77 = #c4c4c4\ngray78 = #c7c7c7\ngray79 = #c9c9c9\ngray8 = #141414\ngray80 = #cccccc\ngray81 = #cfcfcf\ngray82 = #d1d1d1\ngray83 = #d4d4d4\ngray84 = #d6d6d6\ngray85 = #d9d9d9\ngray86 = #dbdbdb\ngray87 = #dedede\ngray88 = #e0e0e0\ngray89 = #e3e3e3\ngray9 = #171717\ngray90 = #e5e5e5\ngray91 = #e8e8e8\ngray92 = #ebebeb\ngray93 = #ededed\ngray94 = #f0f0f0\ngray95 = #f2f2f2\ngray96 = #f5f5f5\ngray97 = #f7f7f7\ngray98 = #fafafa\ngray99 = #fcfcfc\ngreen = #00ff00\ngreen yellow = #adff2f\ngreen1 = #00ff00\ngreen2 = #00ee00\ngreen3 = #00cd00\ngreen4 = #008b00\nGreenYellow = #adff2f\ngrey = #bebebe\ngrey0 = #000000\ngrey1 = #030303\ngrey10 = #1a1a1a\ngrey100 = #ffffff\ngrey11 = #1c1c1c\ngrey12 = #1f1f1f\ngrey13 = #212121\ngrey14 = #242424\ngrey15 = #262626\ngrey16 = #292929\ngrey17 = #2b2b2b\ngrey18 = #2e2e2e\ngrey19 = #303030\ngrey2 = #050505\ngrey20 = #333333\ngrey21 = #363636\ngrey22 = #383838\ngrey23 = #3b3b3b\ngrey24 = #3d3d3d\ngrey25 = #404040\ngrey26 = #424242\ngrey27 = #454545\ngrey28 = #474747\ngrey29 = #4a4a4a\ngrey3 = #080808\ngrey30 = #4d4d4d\ngrey31 = #4f4f4f\ngrey32 = #525252\ngrey33 = #545454\ngrey34 = #575757\ngrey35 = #595959\ngrey36 = #5c5c5c\ngrey37 = #5e5e5e\ngrey38 = #616161\ngrey39 = #636363\ngrey4 = #0a0a0a\ngrey40 = #666666\ngrey41 = #696969\ngrey42 = #6b6b6b\ngrey43 = #6e6e6e\ngrey44 = #707070\ngrey45 = #737373\ngrey46 = #757575\ngrey47 = #787878\ngrey48 = #7a7a7a\ngrey49 = #7d7d7d\ngrey5 = #0d0d0d\ngrey50 = #7f7f7f\ngrey51 = #828282\ngrey52 = #858585\ngrey53 = #878787\ngrey54 = #8a8a8a\ngrey55 = #8c8c8c\ngrey56 = #8f8f8f\ngrey57 = #919191\ngrey58 = #949494\ngrey59 = #969696\ngrey6 = #0f0f0f\ngrey60 = #999999\ngrey61 = #9c9c9c\ngrey62 = #9e9e9e\ngrey63 = #a1a1a1\ngrey64 = #a3a3a3\ngrey65 = #a6a6a6\ngrey66 = #a8a8a8\ngrey67 = #ababab\ngrey68 = #adadad\ngrey69 = #b0b0b0\ngrey7 = #121212\ngrey70 = #b3b3b3\ngrey71 = #b5b5b5\ngrey72 = #b8b8b8\ngrey73 = #bababa\ngrey74 = #bdbdbd\ngrey75 = #bfbfbf\ngrey76 = #c2c2c2\ngrey77 = #c4c4c4\ngrey78 = #c7c7c7\ngrey79 = #c9c9c9\ngrey8 = #141414\ngrey80 = #cccccc\ngrey81 = #cfcfcf\ngrey82 = #d1d1d1\ngrey83 = #d4d4d4\ngrey84 = #d6d6d6\ngrey85 = #d9d9d9\ngrey86 = #dbdbdb\ngrey87 = #dedede\ngrey88 = #e0e0e0\ngrey89 = #e3e3e3\ngrey9 = #171717\ngrey90 = #e5e5e5\ngrey91 = #e8e8e8\ngrey92 = #ebebeb\ngrey93 = #ededed\ngrey94 = #f0f0f0\ngrey95 = #f2f2f2\ngrey96 = #f5f5f5\ngrey97 = #f7f7f7\ngrey98 = #fafafa\ngrey99 = #fcfcfc\nhoneydew = #f0fff0\nhoneydew1 = #f0fff0\nhoneydew2 = #e0eee0\nhoneydew3 = #c1cdc1\nhoneydew4 = #838b83\nhot pink = #ff69b4\nHotPink = #ff69b4\nHotPink1 = #ff6eb4\nHotPink2 = #ee6aa7\nHotPink3 = #cd6090\nHotPink4 = #8b3a62\nindian red = #cd5c5c\nIndianRed = #cd5c5c\nIndianRed1 = #ff6a6a\nIndianRed2 = #ee6363\nIndianRed3 = #cd5555\nIndianRed4 = #8b3a3a\nindigo = #4b0082\nivory = #fffff0\nivory1 = #fffff0\nivory2 = #eeeee0\nivory3 = #cdcdc1\nivory4 = #8b8b83\nkhaki = #f0e68c\nkhaki1 = #fff68f\nkhaki2 = #eee685\nkhaki3 = #cdc673\nkhaki4 = #8b864e\nlavender = #e6e6fa\nlavender blush = #fff0f5\nLavenderBlush = #fff0f5\nLavenderBlush1 = #fff0f5\nLavenderBlush2 = #eee0e5\nLavenderBlush3 = #cdc1c5\nLavenderBlush4 = #8b8386\nlawn green = #7cfc00\nLawnGreen = #7cfc00\nlemon chiffon = #fffacd\nLemonChiffon = #fffacd\nLemonChiffon1 = #fffacd\nLemonChiffon2 = #eee9bf\nLemonChiffon3 = #cdc9a5\nLemonChiffon4 = #8b8970\nlight blue = #add8e6\nlight coral = #f08080\nlight cyan = #e0ffff\nlight goldenrod = #eedd82\nlight goldenrod yellow = #fafad2\nlight gray = #d3d3d3\nlight green = #90ee90\nlight grey = #d3d3d3\nlight pink = #ffb6c1\nlight salmon = #ffa07a\nlight sea green = #20b2aa\nlight sky blue = #87cefa\nlight slate blue = #8470ff\nlight slate gray = #778899\nlight slate grey = #778899\nlight steel blue = #b0c4de\nlight yellow = #ffffe0\nLightBlue = #add8e6\nLightBlue1 = #bfefff\nLightBlue2 = #b2dfee\nLightBlue3 = #9ac0cd\nLightBlue4 = #68838b\nLightCoral = #f08080\nLightCyan = #e0ffff\nLightCyan1 = #e0ffff\nLightCyan2 = #d1eeee\nLightCyan3 = #b4cdcd\nLightCyan4 = #7a8b8b\nLightGoldenrod = #eedd82\nLightGoldenrod1 = #ffec8b\nLightGoldenrod2 = #eedc82\nLightGoldenrod3 = #cdbe70\nLightGoldenrod4 = #8b814c\nLightGoldenrodYellow = #fafad2\nLightGray = #d3d3d3\nLightGreen = #90ee90\nLightGrey = #d3d3d3\nLightPink = #ffb6c1\nLightPink1 = #ffaeb9\nLightPink2 = #eea2ad\nLightPink3 = #cd8c95\nLightPink4 = #8b5f65\nLightSalmon = #ffa07a\nLightSalmon1 = #ffa07a\nLightSalmon2 = #ee9572\nLightSalmon3 = #cd8162\nLightSalmon4 = #8b5742\nLightSeaGreen = #20b2aa\nLightSkyBlue = #87cefa\nLightSkyBlue1 = #b0e2ff\nLightSkyBlue2 = #a4d3ee\nLightSkyBlue3 = #8db6cd\nLightSkyBlue4 = #607b8b\nLightSlateBlue = #8470ff\nLightSlateGray = #778899\nLightSlateGrey = #778899\nLightSteelBlue = #b0c4de\nLightSteelBlue1 = #cae1ff\nLightSteelBlue2 = #bcd2ee\nLightSteelBlue3 = #a2b5cd\nLightSteelBlue4 = #6e7b8b\nLightYellow = #ffffe0\nLightYellow1 = #ffffe0\nLightYellow2 = #eeeed1\nLightYellow3 = #cdcdb4\nLightYellow4 = #8b8b7a\nlime = #00ff00\nlime green = #32cd32\nLimeGreen = #32cd32\nlinen = #faf0e6\nmagenta = #ff00ff\nmagenta1 = #ff00ff\nmagenta2 = #ee00ee\nmagenta3 = #cd00cd\nmagenta4 = #8b008b\nmaroon = #b03060\nmaroon1 = #ff34b3\nmaroon2 = #ee30a7\nmaroon3 = #cd2990\nmaroon4 = #8b1c62\nmedium aquamarine = #66cdaa\nmedium blue = #0000cd\nmedium orchid = #ba55d3\nmedium purple = #9370db\nmedium sea green = #3cb371\nmedium slate blue = #7b68ee\nmedium spring green = #00fa9a\nmedium turquoise = #48d1cc\nmedium violet red = #c71585\nMediumAquamarine = #66cdaa\nMediumBlue = #0000cd\nMediumOrchid = #ba55d3\nMediumOrchid1 = #e066ff\nMediumOrchid2 = #d15fee\nMediumOrchid3 = #b452cd\nMediumOrchid4 = #7a378b\nMediumPurple = #9370db\nMediumPurple1 = #ab82ff\nMediumPurple2 = #9f79ee\nMediumPurple3 = #8968cd\nMediumPurple4 = #5d478b\nMediumSeaGreen = #3cb371\nMediumSlateBlue = #7b68ee\nMediumSpringGreen = #00fa9a\nMediumTurquoise = #48d1cc\nMediumVioletRed = #c71585\nmidnight blue = #191970\nMidnightBlue = #191970\nmint cream = #f5fffa\nMintCream = #f5fffa\nmisty rose = #ffe4e1\nMistyRose = #ffe4e1\nMistyRose1 = #ffe4e1\nMistyRose2 = #eed5d2\nMistyRose3 = #cdb7b5\nMistyRose4 = #8b7d7b\nmoccasin = #ffe4b5\nnavajo white = #ffdead\nNavajoWhite = #ffdead\nNavajoWhite1 = #ffdead\nNavajoWhite2 = #eecfa1\nNavajoWhite3 = #cdb38b\nNavajoWhite4 = #8b795e\nnavy = #000080\nnavy blue = #000080\nNavyBlue = #000080\nold lace = #fdf5e6\nOldLace = #fdf5e6\nolive = #808000\nolive drab = #6b8e23\nOliveDrab = #6b8e23\nOliveDrab1 = #c0ff3e\nOliveDrab2 = #b3ee3a\nOliveDrab3 = #9acd32\nOliveDrab4 = #698b22\norange = #ffa500\norange red = #ff4500\norange1 = #ffa500\norange2 = #ee9a00\norange3 = #cd8500\norange4 = #8b5a00\nOrangeRed = #ff4500\nOrangeRed1 = #ff4500\nOrangeRed2 = #ee4000\nOrangeRed3 = #cd3700\nOrangeRed4 = #8b2500\norchid = #da70d6\norchid1 = #ff83fa\norchid2 = #ee7ae9\norchid3 = #cd69c9\norchid4 = #8b4789\npale goldenrod = #eee8aa\npale green = #98fb98\npale turquoise = #afeeee\npale violet red = #db7093\nPaleGoldenrod = #eee8aa\nPaleGreen = #98fb98\nPaleGreen1 = #9aff9a\nPaleGreen2 = #90ee90\nPaleGreen3 = #7ccd7c\nPaleGreen4 = #548b54\nPaleTurquoise = #afeeee\nPaleTurquoise1 = #bbffff\nPaleTurquoise2 = #aeeeee\nPaleTurquoise3 = #96cdcd\nPaleTurquoise4 = #668b8b\nPaleVioletRed = #db7093\nPaleVioletRed1 = #ff82ab\nPaleVioletRed2 = #ee799f\nPaleVioletRed3 = #cd6889\nPaleVioletRed4 = #8b475d\npapaya whip = #ffefd5\nPapayaWhip = #ffefd5\npeach puff = #ffdab9\nPeachPuff = #ffdab9\nPeachPuff1 = #ffdab9\nPeachPuff2 = #eecbad\nPeachPuff3 = #cdaf95\nPeachPuff4 = #8b7765\nperu = #cd853f\npink = #ffc0cb\npink1 = #ffb5c5\npink2 = #eea9b8\npink3 = #cd919e\npink4 = #8b636c\nplum = #dda0dd\nplum1 = #ffbbff\nplum2 = #eeaeee\nplum3 = #cd96cd\nplum4 = #8b668b\npowder blue = #b0e0e6\nPowderBlue = #b0e0e6\npurple = #a020f0\npurple1 = #9b30ff\npurple2 = #912cee\npurple3 = #7d26cd\npurple4 = #551a8b\nrebecca purple = #663399\nRebeccaPurple = #663399\nred = #ff0000\nred1 = #ff0000\nred2 = #ee0000\nred3 = #cd0000\nred4 = #8b0000\nrosy brown = #bc8f8f\nRosyBrown = #bc8f8f\nRosyBrown1 = #ffc1c1\nRosyBrown2 = #eeb4b4\nRosyBrown3 = #cd9b9b\nRosyBrown4 = #8b6969\nroyal blue = #4169e1\nRoyalBlue = #4169e1\nRoyalBlue1 = #4876ff\nRoyalBlue2 = #436eee\nRoyalBlue3 = #3a5fcd\nRoyalBlue4 = #27408b\nsaddle brown = #8b4513\nSaddleBrown = #8b4513\nsalmon = #fa8072\nsalmon1 = #ff8c69\nsalmon2 = #ee8262\nsalmon3 = #cd7054\nsalmon4 = #8b4c39\nsandy brown = #f4a460\nSandyBrown = #f4a460\nsea green = #2e8b57\nSeaGreen = #2e8b57\nSeaGreen1 = #54ff9f\nSeaGreen2 = #4eee94\nSeaGreen3 = #43cd80\nSeaGreen4 = #2e8b57\nseashell = #fff5ee\nseashell1 = #fff5ee\nseashell2 = #eee5de\nseashell3 = #cdc5bf\nseashell4 = #8b8682\nsienna = #a0522d\nsienna1 = #ff8247\nsienna2 = #ee7942\nsienna3 = #cd6839\nsienna4 = #8b4726\nsilver = #c0c0c0\nsky blue = #87ceeb\nSkyBlue = #87ceeb\nSkyBlue1 = #87ceff\nSkyBlue2 = #7ec0ee\nSkyBlue3 = #6ca6cd\nSkyBlue4 = #4a708b\nslate blue = #6a5acd\nslate gray = #708090\nslate grey = #708090\nSlateBlue = #6a5acd\nSlateBlue1 = #836fff\nSlateBlue2 = #7a67ee\nSlateBlue3 = #6959cd\nSlateBlue4 = #473c8b\nSlateGray = #708090\nSlateGray1 = #c6e2ff\nSlateGray2 = #b9d3ee\nSlateGray3 = #9fb6cd\nSlateGray4 = #6c7b8b\nSlateGrey = #708090\nsnow = #fffafa\nsnow1 = #fffafa\nsnow2 = #eee9e9\nsnow3 = #cdc9c9\nsnow4 = #8b8989\nspring green = #00ff7f\nSpringGreen = #00ff7f\nSpringGreen1 = #00ff7f\nSpringGreen2 = #00ee76\nSpringGreen3 = #00cd66\nSpringGreen4 = #008b45\nsteel blue = #4682b4\nSteelBlue = #4682b4\nSteelBlue1 = #63b8ff\nSteelBlue2 = #5cacee\nSteelBlue3 = #4f94cd\nSteelBlue4 = #36648b\ntan = #d2b48c\ntan1 = #ffa54f\ntan2 = #ee9a49\ntan3 = #cd853f\ntan4 = #8b5a2b\nteal = #008080\nthistle = #d8bfd8\nthistle1 = #ffe1ff\nthistle2 = #eed2ee\nthistle3 = #cdb5cd\nthistle4 = #8b7b8b\ntomato = #ff6347\ntomato1 = #ff6347\ntomato2 = #ee5c42\ntomato3 = #cd4f39\ntomato4 = #8b3626\nturquoise = #40e0d0\nturquoise1 = #00f5ff\nturquoise2 = #00e5ee\nturquoise3 = #00c5cd\nturquoise4 = #00868b\nviolet = #ee82ee\nviolet red = #d02090\nVioletRed = #d02090\nVioletRed1 = #ff3e96\nVioletRed2 = #ee3a8c\nVioletRed3 = #cd3278\nVioletRed4 = #8b2252\nweb gray = #808080\nweb green = #008000\nweb grey = #808080\nweb maroon = #800000\nweb purple = #800080\nWebGray = #808080\nWebGreen = #008000\nWebGrey = #808080\nWebMaroon = #800000\nWebPurple = #800080\nwheat = #f5deb3\nwheat1 = #ffe7ba\nwheat2 = #eed8ae\nwheat3 = #cdba96\nwheat4 = #8b7e66\nwhite = #ffffff\nwhite smoke = #f5f5f5\nWhiteSmoke = #f5f5f5\nx11 gray = #bebebe\nx11 green = #00ff00\nx11 grey = #bebebe\nx11 maroon = #b03060\nx11 purple = #a020f0\nX11Gray = #bebebe\nX11Green = #00ff00\nX11Grey = #bebebe\nX11Maroon = #b03060\nX11Purple = #a020f0\nyellow = #ffff00\nyellow green = #9acd32\nyellow1 = #ffff00\nyellow2 = #eeee00\nyellow3 = #cdcd00\nyellow4 = #8b8b00\nYellowGreen = #9acd32\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-colors",
+			"--plain"
+		],
+		"status": 0,
+		"out": "alice blue = #f0f8ff\nAliceBlue = #f0f8ff\nantique white = #faebd7\nAntiqueWhite = #faebd7\nAntiqueWhite1 = #ffefdb\nAntiqueWhite2 = #eedfcc\nAntiqueWhite3 = #cdc0b0\nAntiqueWhite4 = #8b8378\naqua = #00ffff\naquamarine = #7fffd4\naquamarine1 = #7fffd4\naquamarine2 = #76eec6\naquamarine3 = #66cdaa\naquamarine4 = #458b74\nazure = #f0ffff\nazure1 = #f0ffff\nazure2 = #e0eeee\nazure3 = #c1cdcd\nazure4 = #838b8b\nbeige = #f5f5dc\nbisque = #ffe4c4\nbisque1 = #ffe4c4\nbisque2 = #eed5b7\nbisque3 = #cdb79e\nbisque4 = #8b7d6b\nblack = #000000\nblanched almond = #ffebcd\nBlanchedAlmond = #ffebcd\nblue = #0000ff\nblue violet = #8a2be2\nblue1 = #0000ff\nblue2 = #0000ee\nblue3 = #0000cd\nblue4 = #00008b\nBlueViolet = #8a2be2\nbrown = #a52a2a\nbrown1 = #ff4040\nbrown2 = #ee3b3b\nbrown3 = #cd3333\nbrown4 = #8b2323\nburlywood = #deb887\nburlywood1 = #ffd39b\nburlywood2 = #eec591\nburlywood3 = #cdaa7d\nburlywood4 = #8b7355\ncadet blue = #5f9ea0\nCadetBlue = #5f9ea0\nCadetBlue1 = #98f5ff\nCadetBlue2 = #8ee5ee\nCadetBlue3 = #7ac5cd\nCadetBlue4 = #53868b\nchartreuse = #7fff00\nchartreuse1 = #7fff00\nchartreuse2 = #76ee00\nchartreuse3 = #66cd00\nchartreuse4 = #458b00\nchocolate = #d2691e\nchocolate1 = #ff7f24\nchocolate2 = #ee7621\nchocolate3 = #cd661d\nchocolate4 = #8b4513\ncoral = #ff7f50\ncoral1 = #ff7256\ncoral2 = #ee6a50\ncoral3 = #cd5b45\ncoral4 = #8b3e2f\ncornflower blue = #6495ed\nCornflowerBlue = #6495ed\ncornsilk = #fff8dc\ncornsilk1 = #fff8dc\ncornsilk2 = #eee8cd\ncornsilk3 = #cdc8b1\ncornsilk4 = #8b8878\ncrimson = #dc143c\ncyan = #00ffff\ncyan1 = #00ffff\ncyan2 = #00eeee\ncyan3 = #00cdcd\ncyan4 = #008b8b\ndark blue = #00008b\ndark cyan = #008b8b\ndark goldenrod = #b8860b\ndark gray = #a9a9a9\ndark green = #006400\ndark grey = #a9a9a9\ndark khaki = #bdb76b\ndark magenta = #8b008b\ndark olive green = #556b2f\ndark orange = #ff8c00\ndark orchid = #9932cc\ndark red = #8b0000\ndark salmon = #e9967a\ndark sea green = #8fbc8f\ndark slate blue = #483d8b\ndark slate gray = #2f4f4f\ndark slate grey = #2f4f4f\ndark turquoise = #00ced1\ndark violet = #9400d3\nDarkBlue = #00008b\nDarkCyan = #008b8b\nDarkGoldenrod = #b8860b\nDarkGoldenrod1 = #ffb90f\nDarkGoldenrod2 = #eead0e\nDarkGoldenrod3 = #cd950c\nDarkGoldenrod4 = #8b6508\nDarkGray = #a9a9a9\nDarkGreen = #006400\nDarkGrey = #a9a9a9\nDarkKhaki = #bdb76b\nDarkMagenta = #8b008b\nDarkOliveGreen = #556b2f\nDarkOliveGreen1 = #caff70\nDarkOliveGreen2 = #bcee68\nDarkOliveGreen3 = #a2cd5a\nDarkOliveGreen4 = #6e8b3d\nDarkOrange = #ff8c00\nDarkOrange1 = #ff7f00\nDarkOrange2 = #ee7600\nDarkOrange3 = #cd6600\nDarkOrange4 = #8b4500\nDarkOrchid = #9932cc\nDarkOrchid1 = #bf3eff\nDarkOrchid2 = #b23aee\nDarkOrchid3 = #9a32cd\nDarkOrchid4 = #68228b\nDarkRed = #8b0000\nDarkSalmon = #e9967a\nDarkSeaGreen = #8fbc8f\nDarkSeaGreen1 = #c1ffc1\nDarkSeaGreen2 = #b4eeb4\nDarkSeaGreen3 = #9bcd9b\nDarkSeaGreen4 = #698b69\nDarkSlateBlue = #483d8b\nDarkSlateGray = #2f4f4f\nDarkSlateGray1 = #97ffff\nDarkSlateGray2 = #8deeee\nDarkSlateGray3 = #79cdcd\nDarkSlateGray4 = #528b8b\nDarkSlateGrey = #2f4f4f\nDarkTurquoise = #00ced1\nDarkViolet = #9400d3\ndeep pink = #ff1493\ndeep sky blue = #00bfff\nDeepPink = #ff1493\nDeepPink1 = #ff1493\nDeepPink2 = #ee1289\nDeepPink3 = #cd1076\nDeepPink4 = #8b0a50\nDeepSkyBlue = #00bfff\nDeepSkyBlue1 = #00bfff\nDeepSkyBlue2 = #00b2ee\nDeepSkyBlue3 = #009acd\nDeepSkyBlue4 = #00688b\ndim gray = #696969\ndim grey = #696969\nDimGray = #696969\nDimGrey = #696969\ndodger blue = #1e90ff\nDodgerBlue = #1e90ff\nDodgerBlue1 = #1e90ff\nDodgerBlue2 = #1c86ee\nDodgerBlue3 = #1874cd\nDodgerBlue4 = #104e8b\nfirebrick = #b22222\nfirebrick1 = #ff3030\nfirebrick2 = #ee2c2c\nfirebrick3 = #cd2626\nfirebrick4 = #8b1a1a\nfloral white = #fffaf0\nFloralWhite = #fffaf0\nforest green = #228b22\nForestGreen = #228b22\nfuchsia = #ff00ff\ngainsboro = #dcdcdc\nghost white = #f8f8ff\nGhostWhite = #f8f8ff\ngold = #ffd700\ngold1 = #ffd700\ngold2 = #eec900\ngold3 = #cdad00\ngold4 = #8b7500\ngoldenrod = #daa520\ngoldenrod1 = #ffc125\ngoldenrod2 = #eeb422\ngoldenrod3 = #cd9b1d\ngoldenrod4 = #8b6914\ngray = #bebebe\ngray0 = #000000\ngray1 = #030303\ngray10 = #1a1a1a\ngray100 = #ffffff\ngray11 = #1c1c1c\ngray12 = #1f1f1f\ngray13 = #212121\ngray14 = #242424\ngray15 = #262626\ngray16 = #292929\ngray17 = #2b2b2b\ngray18 = #2e2e2e\ngray19 = #303030\ngray2 = #050505\ngray20 = #333333\ngray21 = #363636\ngray22 = #383838\ngray23 = #3b3b3b\ngray24 = #3d3d3d\ngray25 = #404040\ngray26 = #424242\ngray27 = #454545\ngray28 = #474747\ngray29 = #4a4a4a\ngray3 = #080808\ngray30 = #4d4d4d\ngray31 = #4f4f4f\ngray32 = #525252\ngray33 = #545454\ngray34 = #575757\ngray35 = #595959\ngray36 = #5c5c5c\ngray37 = #5e5e5e\ngray38 = #616161\ngray39 = #636363\ngray4 = #0a0a0a\ngray40 = #666666\ngray41 = #696969\ngray42 = #6b6b6b\ngray43 = #6e6e6e\ngray44 = #707070\ngray45 = #737373\ngray46 = #757575\ngray47 = #787878\ngray48 = #7a7a7a\ngray49 = #7d7d7d\ngray5 = #0d0d0d\ngray50 = #7f7f7f\ngray51 = #828282\ngray52 = #858585\ngray53 = #878787\ngray54 = #8a8a8a\ngray55 = #8c8c8c\ngray56 = #8f8f8f\ngray57 = #919191\ngray58 = #949494\ngray59 = #969696\ngray6 = #0f0f0f\ngray60 = #999999\ngray61 = #9c9c9c\ngray62 = #9e9e9e\ngray63 = #a1a1a1\ngray64 = #a3a3a3\ngray65 = #a6a6a6\ngray66 = #a8a8a8\ngray67 = #ababab\ngray68 = #adadad\ngray69 = #b0b0b0\ngray7 = #121212\ngray70 = #b3b3b3\ngray71 = #b5b5b5\ngray72 = #b8b8b8\ngray73 = #bababa\ngray74 = #bdbdbd\ngray75 = #bfbfbf\ngray76 = #c2c2c2\ngray77 = #c4c4c4\ngray78 = #c7c7c7\ngray79 = #c9c9c9\ngray8 = #141414\ngray80 = #cccccc\ngray81 = #cfcfcf\ngray82 = #d1d1d1\ngray83 = #d4d4d4\ngray84 = #d6d6d6\ngray85 = #d9d9d9\ngray86 = #dbdbdb\ngray87 = #dedede\ngray88 = #e0e0e0\ngray89 = #e3e3e3\ngray9 = #171717\ngray90 = #e5e5e5\ngray91 = #e8e8e8\ngray92 = #ebebeb\ngray93 = #ededed\ngray94 = #f0f0f0\ngray95 = #f2f2f2\ngray96 = #f5f5f5\ngray97 = #f7f7f7\ngray98 = #fafafa\ngray99 = #fcfcfc\ngreen = #00ff00\ngreen yellow = #adff2f\ngreen1 = #00ff00\ngreen2 = #00ee00\ngreen3 = #00cd00\ngreen4 = #008b00\nGreenYellow = #adff2f\ngrey = #bebebe\ngrey0 = #000000\ngrey1 = #030303\ngrey10 = #1a1a1a\ngrey100 = #ffffff\ngrey11 = #1c1c1c\ngrey12 = #1f1f1f\ngrey13 = #212121\ngrey14 = #242424\ngrey15 = #262626\ngrey16 = #292929\ngrey17 = #2b2b2b\ngrey18 = #2e2e2e\ngrey19 = #303030\ngrey2 = #050505\ngrey20 = #333333\ngrey21 = #363636\ngrey22 = #383838\ngrey23 = #3b3b3b\ngrey24 = #3d3d3d\ngrey25 = #404040\ngrey26 = #424242\ngrey27 = #454545\ngrey28 = #474747\ngrey29 = #4a4a4a\ngrey3 = #080808\ngrey30 = #4d4d4d\ngrey31 = #4f4f4f\ngrey32 = #525252\ngrey33 = #545454\ngrey34 = #575757\ngrey35 = #595959\ngrey36 = #5c5c5c\ngrey37 = #5e5e5e\ngrey38 = #616161\ngrey39 = #636363\ngrey4 = #0a0a0a\ngrey40 = #666666\ngrey41 = #696969\ngrey42 = #6b6b6b\ngrey43 = #6e6e6e\ngrey44 = #707070\ngrey45 = #737373\ngrey46 = #757575\ngrey47 = #787878\ngrey48 = #7a7a7a\ngrey49 = #7d7d7d\ngrey5 = #0d0d0d\ngrey50 = #7f7f7f\ngrey51 = #828282\ngrey52 = #858585\ngrey53 = #878787\ngrey54 = #8a8a8a\ngrey55 = #8c8c8c\ngrey56 = #8f8f8f\ngrey57 = #919191\ngrey58 = #949494\ngrey59 = #969696\ngrey6 = #0f0f0f\ngrey60 = #999999\ngrey61 = #9c9c9c\ngrey62 = #9e9e9e\ngrey63 = #a1a1a1\ngrey64 = #a3a3a3\ngrey65 = #a6a6a6\ngrey66 = #a8a8a8\ngrey67 = #ababab\ngrey68 = #adadad\ngrey69 = #b0b0b0\ngrey7 = #121212\ngrey70 = #b3b3b3\ngrey71 = #b5b5b5\ngrey72 = #b8b8b8\ngrey73 = #bababa\ngrey74 = #bdbdbd\ngrey75 = #bfbfbf\ngrey76 = #c2c2c2\ngrey77 = #c4c4c4\ngrey78 = #c7c7c7\ngrey79 = #c9c9c9\ngrey8 = #141414\ngrey80 = #cccccc\ngrey81 = #cfcfcf\ngrey82 = #d1d1d1\ngrey83 = #d4d4d4\ngrey84 = #d6d6d6\ngrey85 = #d9d9d9\ngrey86 = #dbdbdb\ngrey87 = #dedede\ngrey88 = #e0e0e0\ngrey89 = #e3e3e3\ngrey9 = #171717\ngrey90 = #e5e5e5\ngrey91 = #e8e8e8\ngrey92 = #ebebeb\ngrey93 = #ededed\ngrey94 = #f0f0f0\ngrey95 = #f2f2f2\ngrey96 = #f5f5f5\ngrey97 = #f7f7f7\ngrey98 = #fafafa\ngrey99 = #fcfcfc\nhoneydew = #f0fff0\nhoneydew1 = #f0fff0\nhoneydew2 = #e0eee0\nhoneydew3 = #c1cdc1\nhoneydew4 = #838b83\nhot pink = #ff69b4\nHotPink = #ff69b4\nHotPink1 = #ff6eb4\nHotPink2 = #ee6aa7\nHotPink3 = #cd6090\nHotPink4 = #8b3a62\nindian red = #cd5c5c\nIndianRed = #cd5c5c\nIndianRed1 = #ff6a6a\nIndianRed2 = #ee6363\nIndianRed3 = #cd5555\nIndianRed4 = #8b3a3a\nindigo = #4b0082\nivory = #fffff0\nivory1 = #fffff0\nivory2 = #eeeee0\nivory3 = #cdcdc1\nivory4 = #8b8b83\nkhaki = #f0e68c\nkhaki1 = #fff68f\nkhaki2 = #eee685\nkhaki3 = #cdc673\nkhaki4 = #8b864e\nlavender = #e6e6fa\nlavender blush = #fff0f5\nLavenderBlush = #fff0f5\nLavenderBlush1 = #fff0f5\nLavenderBlush2 = #eee0e5\nLavenderBlush3 = #cdc1c5\nLavenderBlush4 = #8b8386\nlawn green = #7cfc00\nLawnGreen = #7cfc00\nlemon chiffon = #fffacd\nLemonChiffon = #fffacd\nLemonChiffon1 = #fffacd\nLemonChiffon2 = #eee9bf\nLemonChiffon3 = #cdc9a5\nLemonChiffon4 = #8b8970\nlight blue = #add8e6\nlight coral = #f08080\nlight cyan = #e0ffff\nlight goldenrod = #eedd82\nlight goldenrod yellow = #fafad2\nlight gray = #d3d3d3\nlight green = #90ee90\nlight grey = #d3d3d3\nlight pink = #ffb6c1\nlight salmon = #ffa07a\nlight sea green = #20b2aa\nlight sky blue = #87cefa\nlight slate blue = #8470ff\nlight slate gray = #778899\nlight slate grey = #778899\nlight steel blue = #b0c4de\nlight yellow = #ffffe0\nLightBlue = #add8e6\nLightBlue1 = #bfefff\nLightBlue2 = #b2dfee\nLightBlue3 = #9ac0cd\nLightBlue4 = #68838b\nLightCoral = #f08080\nLightCyan = #e0ffff\nLightCyan1 = #e0ffff\nLightCyan2 = #d1eeee\nLightCyan3 = #b4cdcd\nLightCyan4 = #7a8b8b\nLightGoldenrod = #eedd82\nLightGoldenrod1 = #ffec8b\nLightGoldenrod2 = #eedc82\nLightGoldenrod3 = #cdbe70\nLightGoldenrod4 = #8b814c\nLightGoldenrodYellow = #fafad2\nLightGray = #d3d3d3\nLightGreen = #90ee90\nLightGrey = #d3d3d3\nLightPink = #ffb6c1\nLightPink1 = #ffaeb9\nLightPink2 = #eea2ad\nLightPink3 = #cd8c95\nLightPink4 = #8b5f65\nLightSalmon = #ffa07a\nLightSalmon1 = #ffa07a\nLightSalmon2 = #ee9572\nLightSalmon3 = #cd8162\nLightSalmon4 = #8b5742\nLightSeaGreen = #20b2aa\nLightSkyBlue = #87cefa\nLightSkyBlue1 = #b0e2ff\nLightSkyBlue2 = #a4d3ee\nLightSkyBlue3 = #8db6cd\nLightSkyBlue4 = #607b8b\nLightSlateBlue = #8470ff\nLightSlateGray = #778899\nLightSlateGrey = #778899\nLightSteelBlue = #b0c4de\nLightSteelBlue1 = #cae1ff\nLightSteelBlue2 = #bcd2ee\nLightSteelBlue3 = #a2b5cd\nLightSteelBlue4 = #6e7b8b\nLightYellow = #ffffe0\nLightYellow1 = #ffffe0\nLightYellow2 = #eeeed1\nLightYellow3 = #cdcdb4\nLightYellow4 = #8b8b7a\nlime = #00ff00\nlime green = #32cd32\nLimeGreen = #32cd32\nlinen = #faf0e6\nmagenta = #ff00ff\nmagenta1 = #ff00ff\nmagenta2 = #ee00ee\nmagenta3 = #cd00cd\nmagenta4 = #8b008b\nmaroon = #b03060\nmaroon1 = #ff34b3\nmaroon2 = #ee30a7\nmaroon3 = #cd2990\nmaroon4 = #8b1c62\nmedium aquamarine = #66cdaa\nmedium blue = #0000cd\nmedium orchid = #ba55d3\nmedium purple = #9370db\nmedium sea green = #3cb371\nmedium slate blue = #7b68ee\nmedium spring green = #00fa9a\nmedium turquoise = #48d1cc\nmedium violet red = #c71585\nMediumAquamarine = #66cdaa\nMediumBlue = #0000cd\nMediumOrchid = #ba55d3\nMediumOrchid1 = #e066ff\nMediumOrchid2 = #d15fee\nMediumOrchid3 = #b452cd\nMediumOrchid4 = #7a378b\nMediumPurple = #9370db\nMediumPurple1 = #ab82ff\nMediumPurple2 = #9f79ee\nMediumPurple3 = #8968cd\nMediumPurple4 = #5d478b\nMediumSeaGreen = #3cb371\nMediumSlateBlue = #7b68ee\nMediumSpringGreen = #00fa9a\nMediumTurquoise = #48d1cc\nMediumVioletRed = #c71585\nmidnight blue = #191970\nMidnightBlue = #191970\nmint cream = #f5fffa\nMintCream = #f5fffa\nmisty rose = #ffe4e1\nMistyRose = #ffe4e1\nMistyRose1 = #ffe4e1\nMistyRose2 = #eed5d2\nMistyRose3 = #cdb7b5\nMistyRose4 = #8b7d7b\nmoccasin = #ffe4b5\nnavajo white = #ffdead\nNavajoWhite = #ffdead\nNavajoWhite1 = #ffdead\nNavajoWhite2 = #eecfa1\nNavajoWhite3 = #cdb38b\nNavajoWhite4 = #8b795e\nnavy = #000080\nnavy blue = #000080\nNavyBlue = #000080\nold lace = #fdf5e6\nOldLace = #fdf5e6\nolive = #808000\nolive drab = #6b8e23\nOliveDrab = #6b8e23\nOliveDrab1 = #c0ff3e\nOliveDrab2 = #b3ee3a\nOliveDrab3 = #9acd32\nOliveDrab4 = #698b22\norange = #ffa500\norange red = #ff4500\norange1 = #ffa500\norange2 = #ee9a00\norange3 = #cd8500\norange4 = #8b5a00\nOrangeRed = #ff4500\nOrangeRed1 = #ff4500\nOrangeRed2 = #ee4000\nOrangeRed3 = #cd3700\nOrangeRed4 = #8b2500\norchid = #da70d6\norchid1 = #ff83fa\norchid2 = #ee7ae9\norchid3 = #cd69c9\norchid4 = #8b4789\npale goldenrod = #eee8aa\npale green = #98fb98\npale turquoise = #afeeee\npale violet red = #db7093\nPaleGoldenrod = #eee8aa\nPaleGreen = #98fb98\nPaleGreen1 = #9aff9a\nPaleGreen2 = #90ee90\nPaleGreen3 = #7ccd7c\nPaleGreen4 = #548b54\nPaleTurquoise = #afeeee\nPaleTurquoise1 = #bbffff\nPaleTurquoise2 = #aeeeee\nPaleTurquoise3 = #96cdcd\nPaleTurquoise4 = #668b8b\nPaleVioletRed = #db7093\nPaleVioletRed1 = #ff82ab\nPaleVioletRed2 = #ee799f\nPaleVioletRed3 = #cd6889\nPaleVioletRed4 = #8b475d\npapaya whip = #ffefd5\nPapayaWhip = #ffefd5\npeach puff = #ffdab9\nPeachPuff = #ffdab9\nPeachPuff1 = #ffdab9\nPeachPuff2 = #eecbad\nPeachPuff3 = #cdaf95\nPeachPuff4 = #8b7765\nperu = #cd853f\npink = #ffc0cb\npink1 = #ffb5c5\npink2 = #eea9b8\npink3 = #cd919e\npink4 = #8b636c\nplum = #dda0dd\nplum1 = #ffbbff\nplum2 = #eeaeee\nplum3 = #cd96cd\nplum4 = #8b668b\npowder blue = #b0e0e6\nPowderBlue = #b0e0e6\npurple = #a020f0\npurple1 = #9b30ff\npurple2 = #912cee\npurple3 = #7d26cd\npurple4 = #551a8b\nrebecca purple = #663399\nRebeccaPurple = #663399\nred = #ff0000\nred1 = #ff0000\nred2 = #ee0000\nred3 = #cd0000\nred4 = #8b0000\nrosy brown = #bc8f8f\nRosyBrown = #bc8f8f\nRosyBrown1 = #ffc1c1\nRosyBrown2 = #eeb4b4\nRosyBrown3 = #cd9b9b\nRosyBrown4 = #8b6969\nroyal blue = #4169e1\nRoyalBlue = #4169e1\nRoyalBlue1 = #4876ff\nRoyalBlue2 = #436eee\nRoyalBlue3 = #3a5fcd\nRoyalBlue4 = #27408b\nsaddle brown = #8b4513\nSaddleBrown = #8b4513\nsalmon = #fa8072\nsalmon1 = #ff8c69\nsalmon2 = #ee8262\nsalmon3 = #cd7054\nsalmon4 = #8b4c39\nsandy brown = #f4a460\nSandyBrown = #f4a460\nsea green = #2e8b57\nSeaGreen = #2e8b57\nSeaGreen1 = #54ff9f\nSeaGreen2 = #4eee94\nSeaGreen3 = #43cd80\nSeaGreen4 = #2e8b57\nseashell = #fff5ee\nseashell1 = #fff5ee\nseashell2 = #eee5de\nseashell3 = #cdc5bf\nseashell4 = #8b8682\nsienna = #a0522d\nsienna1 = #ff8247\nsienna2 = #ee7942\nsienna3 = #cd6839\nsienna4 = #8b4726\nsilver = #c0c0c0\nsky blue = #87ceeb\nSkyBlue = #87ceeb\nSkyBlue1 = #87ceff\nSkyBlue2 = #7ec0ee\nSkyBlue3 = #6ca6cd\nSkyBlue4 = #4a708b\nslate blue = #6a5acd\nslate gray = #708090\nslate grey = #708090\nSlateBlue = #6a5acd\nSlateBlue1 = #836fff\nSlateBlue2 = #7a67ee\nSlateBlue3 = #6959cd\nSlateBlue4 = #473c8b\nSlateGray = #708090\nSlateGray1 = #c6e2ff\nSlateGray2 = #b9d3ee\nSlateGray3 = #9fb6cd\nSlateGray4 = #6c7b8b\nSlateGrey = #708090\nsnow = #fffafa\nsnow1 = #fffafa\nsnow2 = #eee9e9\nsnow3 = #cdc9c9\nsnow4 = #8b8989\nspring green = #00ff7f\nSpringGreen = #00ff7f\nSpringGreen1 = #00ff7f\nSpringGreen2 = #00ee76\nSpringGreen3 = #00cd66\nSpringGreen4 = #008b45\nsteel blue = #4682b4\nSteelBlue = #4682b4\nSteelBlue1 = #63b8ff\nSteelBlue2 = #5cacee\nSteelBlue3 = #4f94cd\nSteelBlue4 = #36648b\ntan = #d2b48c\ntan1 = #ffa54f\ntan2 = #ee9a49\ntan3 = #cd853f\ntan4 = #8b5a2b\nteal = #008080\nthistle = #d8bfd8\nthistle1 = #ffe1ff\nthistle2 = #eed2ee\nthistle3 = #cdb5cd\nthistle4 = #8b7b8b\ntomato = #ff6347\ntomato1 = #ff6347\ntomato2 = #ee5c42\ntomato3 = #cd4f39\ntomato4 = #8b3626\nturquoise = #40e0d0\nturquoise1 = #00f5ff\nturquoise2 = #00e5ee\nturquoise3 = #00c5cd\nturquoise4 = #00868b\nviolet = #ee82ee\nviolet red = #d02090\nVioletRed = #d02090\nVioletRed1 = #ff3e96\nVioletRed2 = #ee3a8c\nVioletRed3 = #cd3278\nVioletRed4 = #8b2252\nweb gray = #808080\nweb green = #008000\nweb grey = #808080\nweb maroon = #800000\nweb purple = #800080\nWebGray = #808080\nWebGreen = #008000\nWebGrey = #808080\nWebMaroon = #800000\nWebPurple = #800080\nwheat = #f5deb3\nwheat1 = #ffe7ba\nwheat2 = #eed8ae\nwheat3 = #cdba96\nwheat4 = #8b7e66\nwhite = #ffffff\nwhite smoke = #f5f5f5\nWhiteSmoke = #f5f5f5\nx11 gray = #bebebe\nx11 green = #00ff00\nx11 grey = #bebebe\nx11 maroon = #b03060\nx11 purple = #a020f0\nX11Gray = #bebebe\nX11Green = #00ff00\nX11Grey = #bebebe\nX11Maroon = #b03060\nX11Purple = #a020f0\nyellow = #ffff00\nyellow green = #9acd32\nyellow1 = #ffff00\nyellow2 = #eeee00\nyellow3 = #cdcd00\nyellow4 = #8b8b00\nYellowGreen = #9acd32\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-colors",
+			"--plain=2"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+boo"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +boo is internal-only and blocked in release builds. Re-run with YEN_CLI_INTERNAL_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+boo",
+			"--help"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +boo is internal-only and blocked in release builds. Re-run with YEN_CLI_INTERNAL_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+show-config"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +show-config is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+crash-report"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +crash-report is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+help"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"status": 0,
+		"out": "Usage: yen [+action] [options]\n\nRun the YEN terminal emulator or a specific helper action.\n\nIf no `+action` is specified, run the YEN terminal emulator.\nAll configuration keys are available as command line options.\nTo specify a configuration key, use the `--<key>=<value>` syntax\nwhere key and value are the same format you'd put into a configuration\nfile. For example, `--font-size=12` or `--font-family=\"Fira Code\"`.\n\nTo see a list of all available configuration options, please see\nthe `src/config/Config.zig` file. A future update will allow seeing\nthe list of configuration options from the command line.\n\nA special command line argument `-e <command>` can be used to run\nthe specific command inside the terminal emulator. For example,\n`yen -e top` will run the `top` command inside the terminal.\n\nOn macOS, launching the terminal emulator from the CLI is not\nsupported and only actions are supported. Use `open -na YEN.app`\ninstead, or `open -na yen.app --args --foo=bar --baz=quz` to pass\narguments.\n\nAvailable actions:\n\n  +version\n  +help\n  +list-fonts\n  +list-keybinds\n  +list-themes\n  +list-colors\n  +list-actions\n  +ssh\n  +ssh-cache\n  +edit-config\n  +show-config\n  +explain-config\n  +validate-config\n  +show-face\n  +crash-report\n  +new-window\n  +new-tab\n  +toggle-quick-terminal\n\nSupport-only actions are hidden by default. Set\n`YEN_CLI_SUPPORT_ACTIONS=1` to reveal and run them.\nInternal debug actions remain hidden unless explicitly enabled with\n`YEN_CLI_INTERNAL_ACTIONS=1`.\n\nSpecify `+<action> --help` to see the help for a specific action,\nwhere `<action>` is one of actions listed above.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+help"
+		],
+		"env": {
+			"YEN_CLI_INTERNAL_ACTIONS": "1"
+		},
+		"status": 0,
+		"out": "Usage: yen [+action] [options]\n\nRun the YEN terminal emulator or a specific helper action.\n\nIf no `+action` is specified, run the YEN terminal emulator.\nAll configuration keys are available as command line options.\nTo specify a configuration key, use the `--<key>=<value>` syntax\nwhere key and value are the same format you'd put into a configuration\nfile. For example, `--font-size=12` or `--font-family=\"Fira Code\"`.\n\nTo see a list of all available configuration options, please see\nthe `src/config/Config.zig` file. A future update will allow seeing\nthe list of configuration options from the command line.\n\nA special command line argument `-e <command>` can be used to run\nthe specific command inside the terminal emulator. For example,\n`yen -e top` will run the `top` command inside the terminal.\n\nOn macOS, launching the terminal emulator from the CLI is not\nsupported and only actions are supported. Use `open -na YEN.app`\ninstead, or `open -na yen.app --args --foo=bar --baz=quz` to pass\narguments.\n\nAvailable actions:\n\n  +version\n  +help\n  +list-fonts\n  +list-keybinds\n  +list-themes\n  +list-colors\n  +list-actions\n  +ssh\n  +ssh-cache\n  +edit-config\n  +explain-config\n  +validate-config\n  +show-face\n  +new-window\n  +new-tab\n  +toggle-quick-terminal\n\nSupport-only actions are hidden by default. Set\n`YEN_CLI_SUPPORT_ACTIONS=1` to reveal and run them.\nInternal debug actions remain hidden unless explicitly enabled with\n`YEN_CLI_INTERNAL_ACTIONS=1`.\n\nSpecify `+<action> --help` to see the help for a specific action,\nwhere `<action>` is one of actions listed above.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--help"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "YES"
+		},
+		"status": 0,
+		"out": "The `show-config` command shows the current configuration in a valid YEN\nconfiguration file format.\n\nWhen executed without any arguments this will output the current\nconfiguration that is different from the default configuration. If you're\nusing the default configuration this will output nothing.\n\nIf you are a new user and want to see all available options with\ndocumentation, run `yen +show-config --default --docs`.\n\nThe output is not in any specific order, but the order should be consistent\nbetween runs. The output is not guaranteed to be exactly match the input\nconfiguration files, but it will result in the same behavior. Comments,\nwhitespace, and other formatting is not preserved from user configuration\nfiles.\n\nFlags:\n\n  * `--default`: Show the default configuration instead of loading\n    the user configuration.\n\n  * `--changes-only`: Only show the options that have been changed\n    from the default. This has no effect if `--default` is specified.\n\n  * `--docs`: Print the documentation above each option as a comment,\n    This is very noisy but is very useful to learn about available\n    options, especially paired with `--default`.\n\n  * `--no-pager`: Disable automatic paging of output.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--help"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "tRue"
+		},
+		"status": 0,
+		"out": "The `show-config` command shows the current configuration in a valid YEN\nconfiguration file format.\n\nWhen executed without any arguments this will output the current\nconfiguration that is different from the default configuration. If you're\nusing the default configuration this will output nothing.\n\nIf you are a new user and want to see all available options with\ndocumentation, run `yen +show-config --default --docs`.\n\nThe output is not in any specific order, but the order should be consistent\nbetween runs. The output is not guaranteed to be exactly match the input\nconfiguration files, but it will result in the same behavior. Comments,\nwhitespace, and other formatting is not preserved from user configuration\nfiles.\n\nFlags:\n\n  * `--default`: Show the default configuration instead of loading\n    the user configuration.\n\n  * `--changes-only`: Only show the options that have been changed\n    from the default. This has no effect if `--default` is specified.\n\n  * `--docs`: Print the documentation above each option as a comment,\n    This is very noisy but is very useful to learn about available\n    options, especially paired with `--default`.\n\n  * `--no-pager`: Disable automatic paging of output.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--help"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "0"
+		},
+		"status": 2,
+		"out": "",
+		"err": "Error: +show-config is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+show-config",
+			"--help"
+		],
+		"env": {
+			"YEN_CLI_INTERNAL_ACTIONS": "1"
+		},
+		"status": 2,
+		"out": "",
+		"err": "Error: +show-config is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+crash-report",
+			"--help"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"status": 0,
+		"out": "The `crash-report` command is used to inspect and send crash reports.\n\nWhen executed without any arguments, this will list existing crash reports.\n\nThis command currently only supports listing crash reports. Viewing\nand sending crash reports is unimplemented and will be added in the future.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+boo",
+			"--help"
+		],
+		"env": {
+			"YEN_CLI_INTERNAL_ACTIONS": "1"
+		},
+		"status": 0,
+		"out": "The `boo` command is used to display the animation from the YEN website in the terminal\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `list-fonts` command is used to list all the available fonts for\nYEN. This uses the exact same font discovery mechanism YEN uses to\nfind fonts to use.\n\nWhen executed with no arguments, this will list all available fonts, sorted\nby family name, then font name. If a family name is given with `--family`,\nthe sorting will be disabled and the results instead will be shown in the\nsame priority order YEN would use to pick a font.\n\nFlags:\n\n  * `--bold`: Filter results to specific bold styles. It is not guaranteed\n    that only those styles are returned. They are only prioritized.\n\n  * `--italic`: Filter results to specific italic styles. It is not guaranteed\n    that only those styles are returned. They are only prioritized.\n\n  * `--style`: Filter results based on the style string advertised by a font.\n    It is not guaranteed that only those styles are returned. They are only\n    prioritized.\n\n  * `--family`: Filter results to a specific font family. The family handling\n    is identical to the `font-family` set of YEN configuration values, so\n    this can be used to debug why your desired font may not be loading.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-fonts",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `list-fonts` command is used to list all the available fonts for\nYEN. This uses the exact same font discovery mechanism YEN uses to\nfind fonts to use.\n\nWhen executed with no arguments, this will list all available fonts, sorted\nby family name, then font name. If a family name is given with `--family`,\nthe sorting will be disabled and the results instead will be shown in the\nsame priority order YEN would use to pick a font.\n\nFlags:\n\n  * `--bold`: Filter results to specific bold styles. It is not guaranteed\n    that only those styles are returned. They are only prioritized.\n\n  * `--italic`: Filter results to specific italic styles. It is not guaranteed\n    that only those styles are returned. They are only prioritized.\n\n  * `--style`: Filter results based on the style string advertised by a font.\n    It is not guaranteed that only those styles are returned. They are only\n    prioritized.\n\n  * `--family`: Filter results to a specific font family. The family handling\n    is identical to the `font-family` set of YEN configuration values, so\n    this can be used to debug why your desired font may not be loading.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `list-keybinds` command is used to list all the available keybinds for\nYEN.\n\nWhen executed without any arguments this will list the current keybinds\nloaded by the config file. If no config file is found or there aren't any\nchanges to the keybinds it will print out the default ones configured for\nYEN\n\nFlags:\n\n  * `--default`: will print out all the default keybinds\n\n  * `--docs`: currently does nothing, intended to print out documentation\n    about the action associated with the keybinds\n\n  * `--plain`: will disable formatting and make the output more\n    friendly for Unix tooling. This is default when not printing to a tty.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `list-keybinds` command is used to list all the available keybinds for\nYEN.\n\nWhen executed without any arguments this will list the current keybinds\nloaded by the config file. If no config file is found or there aren't any\nchanges to the keybinds it will print out the default ones configured for\nYEN\n\nFlags:\n\n  * `--default`: will print out all the default keybinds\n\n  * `--docs`: currently does nothing, intended to print out documentation\n    about the action associated with the keybinds\n\n  * `--plain`: will disable formatting and make the output more\n    friendly for Unix tooling. This is default when not printing to a tty.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `list-themes` command is used to preview or list all the available\nthemes for YEN.\n\nIf this command is run from a TTY, a TUI preview of the themes will be\nshown. While in the preview, `F1` will bring up a help screen and `ESC` will\nexit the preview. Other keys that can be used to navigate the preview are\nlisted in the help screen.\n\nIf this command is not run from a TTY, or the output is piped to another\ncommand, a plain list of theme names will be printed to the screen. A plain\nlist can be forced using the `--plain` CLI flag.\n\nTwo different directories will be searched for themes.\n\nThe first directory is the `themes` subdirectory of your YEN\nconfiguration directory. This is `$XDG_CONFIG_HOME/yen/themes` or\n`~/.config/yen/themes`.\n\nThe second directory is the `themes` subdirectory of the YEN resources\ndirectory. YEN ships with a multitude of themes that will be installed\ninto this directory. On macOS, this directory is the\n`YEN.app/Contents/Resources/yen/themes`. On Linux, this directory\nis the `share/yen/themes` (wherever you installed the YEN \"share\"\ndirectory). If you're running YEN from the source, this is the\n`zig-out/share/yen/themes` directory.\n\nYou can also set the `YEN_RESOURCES_DIR` environment variable to point\nto the resources directory.\n\nFlags:\n\n  * `--path`: Show the full path to the theme.\n\n  * `--plain`: Force a plain listing of themes.\n\n  * `--color`: Specify the color scheme of the themes included in the list.\n               This can be `dark`, `light`, or `all`. The default is `all`.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-themes",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `list-themes` command is used to preview or list all the available\nthemes for YEN.\n\nIf this command is run from a TTY, a TUI preview of the themes will be\nshown. While in the preview, `F1` will bring up a help screen and `ESC` will\nexit the preview. Other keys that can be used to navigate the preview are\nlisted in the help screen.\n\nIf this command is not run from a TTY, or the output is piped to another\ncommand, a plain list of theme names will be printed to the screen. A plain\nlist can be forced using the `--plain` CLI flag.\n\nTwo different directories will be searched for themes.\n\nThe first directory is the `themes` subdirectory of your YEN\nconfiguration directory. This is `$XDG_CONFIG_HOME/yen/themes` or\n`~/.config/yen/themes`.\n\nThe second directory is the `themes` subdirectory of the YEN resources\ndirectory. YEN ships with a multitude of themes that will be installed\ninto this directory. On macOS, this directory is the\n`YEN.app/Contents/Resources/yen/themes`. On Linux, this directory\nis the `share/yen/themes` (wherever you installed the YEN \"share\"\ndirectory). If you're running YEN from the source, this is the\n`zig-out/share/yen/themes` directory.\n\nYou can also set the `YEN_RESOURCES_DIR` environment variable to point\nto the resources directory.\n\nFlags:\n\n  * `--path`: Show the full path to the theme.\n\n  * `--plain`: Force a plain listing of themes.\n\n  * `--color`: Specify the color scheme of the themes included in the list.\n               This can be `dark`, `light`, or `all`. The default is `all`.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-colors",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `list-colors` command is used to list all the named RGB colors in\nYEN.\n\nFlags:\n\n  * `--plain`: will disable formatting and make the output more\n    friendly for Unix tooling. This is default when not printing to a tty.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-colors",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `list-colors` command is used to list all the named RGB colors in\nYEN.\n\nFlags:\n\n  * `--plain`: will disable formatting and make the output more\n    friendly for Unix tooling. This is default when not printing to a tty.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `list-actions` command is used to list all the available keybind\nactions for YEN. These are distinct from the CLI Actions which can\nbe listed via `+help`\n\nFlags:\n\n  * `--docs`: will print out the documentation for each action.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-actions",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `list-actions` command is used to list all the available keybind\nactions for YEN. These are distinct from the CLI Actions which can\nbe listed via `+help`\n\nFlags:\n\n  * `--docs`: will print out the documentation for each action.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+ssh",
+			"--help"
+		],
+		"status": 0,
+		"out": "Wrap `ssh` to automatically configure YEN terminal integration on\nremote hosts.\n\nAny arguments that aren't recognized as `+ssh` flags are passed to\nthe real `ssh` binary unchanged. You can use `--` as an explicit\ndisambiguator if needed, though it's almost never required: `ssh`\nhas no long flags, and `+ssh` defines no short flags, so there's\nnothing to collide.\n\nThis is typically called via YEN's shell integration. When\n`shell-integration-features` includes `ssh-env` or `ssh-terminfo`,\neach shell defines an `ssh` function that runs:\n\n    yen +ssh <flags> -- \"$@\"\n\nYou can also run `yen +ssh` directly, or alias it yourself (e.g.\n`alias ssh='yen +ssh --'`) if you prefer not to use the shell\nintegration.\n\nBefore it starts `ssh`, `+ssh` can do two pieces of setup. Both are\non by default, and each has its own flag:\n\n  1. **Forward YEN's environment** (`--forward-env`). Asks `ssh` to\n     send `COLORTERM`, `TERM_PROGRAM`, and `TERM_PROGRAM_VERSION` to the\n     remote host using `SendEnv`. Programs on the remote host can use\n     these to tell that they're running inside YEN. The remote\n     server only accepts them if its `sshd_config` allows them:\n\n         AcceptEnv COLORTERM TERM_PROGRAM TERM_PROGRAM_VERSION\n\n  2. **Install YEN's terminfo** (`--terminfo`). The first time you\n     connect to a host, `+ssh` copies YEN's terminfo entry to it and\n     compiles it with `tic`. This teaches programs on the remote host\n     how to use the `xterm-yen` terminal type. Successful installs\n     are cached (see `yen +ssh-cache`), so later connections to the\n     same host skip this step.\n\nSSH authentication messages remain visible during setup, including\nkeyboard-interactive prompts and instructions. Remote installer stderr\nstays quiet unless `--verbose` is enabled.\n\nWhen either flag is enabled, `+ssh` also sets `TERM` for the remote\nsession:\n\n  * `xterm-yen` if the terminfo entry was just installed, or if the\n    host is already in the cache.\n\n  * `xterm-256color` in every other case. This includes\n    `--terminfo=false` and installs that fail, for example because the\n    remote host has no `tic`. A failed install prints a warning, and the\n    connection continues. Almost every system knows `xterm-256color`,\n    so it's a safe fallback.\n\n`+ssh` skips the install when `ssh` won't open a remote terminal, which\nis the only place `TERM` is used. For example: `ssh host cmd` without\n`-t`, `ssh -N`, `ssh -W`, or `SessionType none` in your ssh config.\n\n`+ssh` sets `TERM` in the environment of the `ssh` process instead of\npassing `-o SetEnv=TERM=...`. `ssh` always sends `TERM` when it opens a\nremote terminal, so the server doesn't need to allow it with\n`AcceptEnv`. This also keeps any `SetEnv` lines in your `~/.ssh/config`\nworking. `ssh` only uses the first `SetEnv` it finds, so a `SetEnv` on\nthe command line would quietly replace yours.\n\nWhen both flags are disabled, `+ssh` leaves `TERM` alone and runs\n`ssh` with your environment unchanged.\n\nFlags:\n\n  * `--forward-env=<bool>`: Send `COLORTERM`, `TERM_PROGRAM`, and\n    `TERM_PROGRAM_VERSION` to the remote host. Default: `true`.\n\n  * `--terminfo=<bool>`: Install YEN's terminfo on the first\n    connection to each host, and use `xterm-yen` as `TERM` when it's\n    available. Default: `true`.\n\n  * `--cache=<bool>`: Use the terminfo install cache. Default: `true`.\n    When `false`, both the cache read (skip-if-installed) and the\n    cache write (record-on-success) are bypassed, and every\n    connection performs the install. To one-shot reinstall a single\n    host while keeping the cache in use, prefer `yen +ssh-cache\n    --remove=<host>` followed by a normal connection.\n\n  * `--ssh=<path>`: Path to the `ssh` binary to execute. Default: the\n    first `ssh` found on `PATH`.\n\n  * `--verbose`: Print +ssh status lines to stderr, and surface\n    remote stderr during the terminfo install.\n\nExamples:\n\n    # Basic invocation using defaults:\n    yen +ssh user@example.com\n\n    # Forward YEN env vars but skip the terminfo install.\n    # The remote session uses TERM=xterm-256color:\n    yen +ssh --terminfo=false user@example.com\n\n    # Install terminfo but don't send any extra env vars:\n    yen +ssh --forward-env=false user@example.com\n\n    # SetEnv lines in your ssh config still apply. With this entry in\n    # ~/.ssh/config:\n    #\n    #   Host dev\n    #       SetEnv EDITOR=vim\n    #\n    # ssh still sends EDITOR=vim, along with the TERM chosen by +ssh:\n    yen +ssh dev\n\n    # `ssh` flags (short-form `-p`, etc.) pass through unchanged:\n    yen +ssh -p 2222 -i ~/.ssh/id_ed25519 user@example.com\n\n    # Use `--` explicitly if your ssh args might collide with our flags:\n    yen +ssh -- --some-rare-ssh-arg user@example.com\n\nPass `--verbose` to see what `+ssh` is doing. For cache inspection\nand management, see `yen +ssh-cache`.\n\nAvailable since: 1.4.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+ssh",
+			"-h"
+		],
+		"status": 255,
+		"out": "",
+		"err": "Warning: could not resolve ssh destination; skipping terminfo install\nssh: illegal option -- h\nusage: ssh [-46AaCfGgKkMNnqsTtVvXxYyZ] [-B bind_interface] [-b bind_address]\n           [-c cipher_spec] [-D [bind_address:]port] [-E log_file]\n           [-e escape_char] [-F configfile] [-I pkcs11] [-i identity_file]\n           [-J destination] [-L address] [-l login_name] [-m mac_spec]\n           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]\n           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]\n           destination [command [argument ...]]\n       ssh [-Q query_option]\n"
+	},
+	{
+		"args": [
+			"+ssh-cache",
+			"--help"
+		],
+		"status": 0,
+		"out": "Manage the SSH terminfo cache for automatic remote host setup.\n\nThe `+ssh` action installs YEN's terminfo on remote hosts and records\neach success in this cache so it doesn't re-upload on later connections.\n(`+ssh` runs automatically from the shell integration when\n`shell-integration-features` includes `ssh-terminfo`.) This command\ninspects and maintains that cache.\n\nThe cache stores destinations (a hostname or user@hostname) along with\ntimestamps. A destination on a port other than 22 carries it as a\n`:port` suffix (`user@hostname:2222`, or `user@[2001:db8::1]:2222` for an\nIPv6 address), since each port can be a different machine.\n\nA positional destination queries the cache: `user@hostname` shows that\nexact entry, while a bare `hostname` shows every cached entry for that\nhost regardless of user and port, and a bare `hostname:port` every entry\nfor that port. With no destination and no action, the entire cache is\nlisted. A query that matches nothing exits 1.\n\nAt most one action (`--clear`, `--add`, `--remove`, or `--prune`) may be\nspecified, and not together with a positional destination; combining them\nis an error.\n\n`--prune` takes a duration with unit suffixes (`s`, `m`, `h`, `d`, `w`,\n`y`) and removes every entry older than it, e.g. `--prune=30d`,\n`--prune=6h`, `--prune=1y`.\n\nExamples:\n\n    yen +ssh-cache                           # List all cached destinations\n    yen +ssh-cache user@example.com          # Show that destination\n    yen +ssh-cache example.com               # Show all users on that host\n    yen +ssh-cache user@example.com:2222     # Show that destination on port 2222\n    yen +ssh-cache --add=user@example.com    # Manually add a destination\n    yen +ssh-cache --remove=user@example.com # Remove a destination\n    yen +ssh-cache --prune=30d               # Remove entries older than 30 days\n    yen +ssh-cache --clear                   # Clear entire cache\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+ssh-cache",
+			"-h"
+		],
+		"status": 0,
+		"out": "Manage the SSH terminfo cache for automatic remote host setup.\n\nThe `+ssh` action installs YEN's terminfo on remote hosts and records\neach success in this cache so it doesn't re-upload on later connections.\n(`+ssh` runs automatically from the shell integration when\n`shell-integration-features` includes `ssh-terminfo`.) This command\ninspects and maintains that cache.\n\nThe cache stores destinations (a hostname or user@hostname) along with\ntimestamps. A destination on a port other than 22 carries it as a\n`:port` suffix (`user@hostname:2222`, or `user@[2001:db8::1]:2222` for an\nIPv6 address), since each port can be a different machine.\n\nA positional destination queries the cache: `user@hostname` shows that\nexact entry, while a bare `hostname` shows every cached entry for that\nhost regardless of user and port, and a bare `hostname:port` every entry\nfor that port. With no destination and no action, the entire cache is\nlisted. A query that matches nothing exits 1.\n\nAt most one action (`--clear`, `--add`, `--remove`, or `--prune`) may be\nspecified, and not together with a positional destination; combining them\nis an error.\n\n`--prune` takes a duration with unit suffixes (`s`, `m`, `h`, `d`, `w`,\n`y`) and removes every entry older than it, e.g. `--prune=30d`,\n`--prune=6h`, `--prune=1y`.\n\nExamples:\n\n    yen +ssh-cache                           # List all cached destinations\n    yen +ssh-cache user@example.com          # Show that destination\n    yen +ssh-cache example.com               # Show all users on that host\n    yen +ssh-cache user@example.com:2222     # Show that destination on port 2222\n    yen +ssh-cache --add=user@example.com    # Manually add a destination\n    yen +ssh-cache --remove=user@example.com # Remove a destination\n    yen +ssh-cache --prune=30d               # Remove entries older than 30 days\n    yen +ssh-cache --clear                   # Clear entire cache\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+edit-config",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `edit-config` command opens the YEN configuration file in the\neditor specified by the `$VISUAL` or `$EDITOR` environment variables.\n\nIMPORTANT: This command will not reload the configuration after\nediting. You will need to manually reload the configuration using the\napplication menu, configured keybind, or by restarting YEN. We\nplan to auto-reload in the future, but YEN isn't capable of\nthis yet.\n\nThe filepath opened is the default user-specific configuration\nfile, which is typically located at `$XDG_CONFIG_HOME/yen/config.yen`.\nOn macOS, this may also be located at\n`~/Library/Application Support/com.yenchat.yen/config.yen`.\nOn macOS, whichever path exists and is non-empty will be prioritized,\nprioritizing the Application Support directory if neither are\nnon-empty.\n\nThis command prefers the `$VISUAL` environment variable over `$EDITOR`,\nif both are set. If neither are set, it will print an error\nand exit.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+edit-config",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `edit-config` command opens the YEN configuration file in the\neditor specified by the `$VISUAL` or `$EDITOR` environment variables.\n\nIMPORTANT: This command will not reload the configuration after\nediting. You will need to manually reload the configuration using the\napplication menu, configured keybind, or by restarting YEN. We\nplan to auto-reload in the future, but YEN isn't capable of\nthis yet.\n\nThe filepath opened is the default user-specific configuration\nfile, which is typically located at `$XDG_CONFIG_HOME/yen/config.yen`.\nOn macOS, this may also be located at\n`~/Library/Application Support/com.yenchat.yen/config.yen`.\nOn macOS, whichever path exists and is non-empty will be prioritized,\nprioritizing the Application Support directory if neither are\nnon-empty.\n\nThis command prefers the `$VISUAL` environment variable over `$EDITOR`,\nif both are set. If neither are set, it will print an error\nand exit.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--help"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +show-config is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+show-config",
+			"-h"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +show-config is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `explain-config` command prints the documentation for a single\nYEN configuration option or keybind action.\n\nExamples:\n\n  yen +explain-config font-size\n  yen +explain-config copy_to_clipboard\n  yen +explain-config --option=font-size\n  yen +explain-config --keybind=copy_to_clipboard\n\nFlags:\n\n  * `--option`: The name of the configuration option to explain.\n  * `--keybind`: The name of the keybind action to explain.\n  * `--no-pager`: Disable automatic paging of output.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `explain-config` command prints the documentation for a single\nYEN configuration option or keybind action.\n\nExamples:\n\n  yen +explain-config font-size\n  yen +explain-config copy_to_clipboard\n  yen +explain-config --option=font-size\n  yen +explain-config --keybind=copy_to_clipboard\n\nFlags:\n\n  * `--option`: The name of the configuration option to explain.\n  * `--keybind`: The name of the keybind action to explain.\n  * `--no-pager`: Disable automatic paging of output.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `validate-config` command is used to validate a YEN config file.\n\nWhen executed without any arguments, this will load the config from the default\nlocation.\n\nFlags:\n\n  * `--config-file`: can be passed to validate a specific target config file in\n    a non-default location\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `validate-config` command is used to validate a YEN config file.\n\nWhen executed without any arguments, this will load the config from the default\nlocation.\n\nFlags:\n\n  * `--config-file`: can be passed to validate a specific target config file in\n    a non-default location\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `show-face` command shows what font face YEN will use to render a\nspecific codepoint. Note that this command does not take into consideration\ngrapheme clustering or any other Unicode features that might modify the\npresentation of a codepoint, so this may show a different font face than\nYEN uses to render a codepoint in a terminal session.\n\nFlags:\n\n  * `--cp`: Find the face for a single codepoint. The codepoint may be specified\n    in decimal (`--cp=65`), hexadecimal (`--cp=0x41`), octal (`--cp=0o101`), or\n    binary (`--cp=0b1000001`).\n\n  * `--string`: Find the face for all of the codepoints in a string. The\n    string must be a valid UTF-8 sequence.\n\n  * `--style`: Search for a specific style. Valid options are `regular`, `bold`,\n    `italic`, and `bold_italic`.\n\n  * `--presentation`: If set, force searching for a specific presentation\n    style. Valid options are `text` and `emoji`. If unset, the presentation\n    style of a codepoint will be inferred from the Unicode standard.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `show-face` command shows what font face YEN will use to render a\nspecific codepoint. Note that this command does not take into consideration\ngrapheme clustering or any other Unicode features that might modify the\npresentation of a codepoint, so this may show a different font face than\nYEN uses to render a codepoint in a terminal session.\n\nFlags:\n\n  * `--cp`: Find the face for a single codepoint. The codepoint may be specified\n    in decimal (`--cp=65`), hexadecimal (`--cp=0x41`), octal (`--cp=0o101`), or\n    binary (`--cp=0b1000001`).\n\n  * `--string`: Find the face for all of the codepoints in a string. The\n    string must be a valid UTF-8 sequence.\n\n  * `--style`: Search for a specific style. Valid options are `regular`, `bold`,\n    `italic`, and `bold_italic`.\n\n  * `--presentation`: If set, force searching for a specific presentation\n    style. Valid options are `text` and `emoji`. If unset, the presentation\n    style of a codepoint will be inferred from the Unicode standard.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+crash-report",
+			"--help"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +crash-report is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+crash-report",
+			"-h"
+		],
+		"status": 2,
+		"out": "",
+		"err": "Error: +crash-report is support-only and hidden by default. Re-run with YEN_CLI_SUPPORT_ACTIONS=1.\n"
+	},
+	{
+		"args": [
+			"+new-window",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `new-window` will use native platform IPC to open up a new window in a\nrunning instance of YEN.\n\nIf the `--class` flag is not set, the `new-window` command will try and\nconnect to a running instance of YEN based on what optimizations the\nYEN CLI was compiled with. Otherwise the `new-window` command will try\nand contact a running YEN instance that was configured with the same\n`class` as was given on the command line.\n\nAll of the arguments after the `+new-window` argument (except for the\n`--class` flag) will be sent to the remote YEN instance and will be\nparsed as command line flags. These flags will override certain settings\nwhen creating the first surface in the new window. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute path\nrelative to the current working directory that the `yen +new-window`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-window` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new window, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--command`: The command to be executed in the first surface of the new window.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new window. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new window instead of the\n    default command.\n\nAvailable since: 1.2.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-window",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `new-window` will use native platform IPC to open up a new window in a\nrunning instance of YEN.\n\nIf the `--class` flag is not set, the `new-window` command will try and\nconnect to a running instance of YEN based on what optimizations the\nYEN CLI was compiled with. Otherwise the `new-window` command will try\nand contact a running YEN instance that was configured with the same\n`class` as was given on the command line.\n\nAll of the arguments after the `+new-window` argument (except for the\n`--class` flag) will be sent to the remote YEN instance and will be\nparsed as command line flags. These flags will override certain settings\nwhen creating the first surface in the new window. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute path\nrelative to the current working directory that the `yen +new-window`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-window` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new window, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--command`: The command to be executed in the first surface of the new window.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new window. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new window instead of the\n    default command.\n\nAvailable since: 1.2.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-tab",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `new-tab` will use native platform IPC to open up a new tab in a running\ninstance of YEN.\n\nIf the `--class` flag is not set, the `new-tab` command will try and connect\nto a running instance of YEN based on what optimizations the YEN\nCLI was compiled with. Otherwise the `new-tab` command will try and contact\na running YEN instance that was configured with the same `class` as was\ngiven on the command line.\n\nAll of the arguments after the `+new-tab` argument (except for the `--class`\nand `--surface-id` flag) will be sent to the remote YEN instance and\nwill be parsed as command line flags. These flags will override certain\nsettings when creating the first surface in the new tab. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute\npath relative to the current working directory that the `yen +new-tab`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-tab` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new tab, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--surface-id=<surface id>`: If set, specifies a YEN surface ID.\n    This is used to identify the window that the new tab will be added to.\n    If the surface ID is not specified or is `0` the currently focused\n    surface will be used.\n\n  * `--command`: The command to be executed in the first surface of the new tab.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new tab. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new tab instead of the\n    default command.\n\nAvailable since: 1.4.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+new-tab",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `new-tab` will use native platform IPC to open up a new tab in a running\ninstance of YEN.\n\nIf the `--class` flag is not set, the `new-tab` command will try and connect\nto a running instance of YEN based on what optimizations the YEN\nCLI was compiled with. Otherwise the `new-tab` command will try and contact\na running YEN instance that was configured with the same `class` as was\ngiven on the command line.\n\nAll of the arguments after the `+new-tab` argument (except for the `--class`\nand `--surface-id` flag) will be sent to the remote YEN instance and\nwill be parsed as command line flags. These flags will override certain\nsettings when creating the first surface in the new tab. Currently, only\n`--working-directory`, `--command`, `--shell-integration=<mode>`, and\n`--title` are supported. `-e` will also work as an alias for `--command`, except that if\n`-e` is found on the command line all following arguments will become part\nof the command and no more arguments will be parsed for configuration\nsettings.\n\nIf `--working-directory` is found on the command line and is a relative\npath (i.e. doesn't start with `/`) it will be resolved to an absolute\npath relative to the current working directory that the `yen +new-tab`\ncommand is run from. `~/` prefixes will also be expanded to the user's home\ndirectory.\n\nIf `--working-directory` is _not_ found on the command line, the working\ndirectory that `yen +new-tab` is run from will be passed to YEN.\n\nGTK uses an application ID to identify instances of applications. If YEN\nis compiled with release optimizations, the default application ID will be\n`com.yenchat.yen`. If YEN is compiled with debug optimizations,\nthe default application ID will be `com.yenchat.yen-debug`.  The\n`class` configuration entry can be used to set up a custom application\nID. The class name must follow the requirements defined [in the GTK\ndocumentation](https://docs.gtk.org/gio/type_func.Application.id_is_valid.html)\nor it will be ignored and YEN will use the default as defined above.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running for this to open a new tab, making it suitable for binding\nto keys in your window manager (if other methods for configuring global\nshortcuts are unavailable). D-Bus will handle launching a new instance\nof YEN if it is not already running. See the YEN website for\ninformation on properly configuring D-Bus activation.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, open up a new window in a custom instance of\n    YEN. The class must be a valid GTK application ID.\n\n  * `--surface-id=<surface id>`: If set, specifies a YEN surface ID.\n    This is used to identify the window that the new tab will be added to.\n    If the surface ID is not specified or is `0` the currently focused\n    surface will be used.\n\n  * `--command`: The command to be executed in the first surface of the new tab.\n\n  * `--shell-integration=<mode>`: Whether to enable shell integration and\n    which shell to use. See the main configuration documentation for\n    supported values.\n\n  * `--working-directory=<directory>`: The working directory to pass to YEN.\n\n  * `--title`: A title that will override the title of the first surface in\n    the new tab. The title override may be edited or removed later.\n\n  * `-e`: Any arguments after this will be interpreted as a command to\n    execute inside the first surface of the new tab instead of the\n    default command.\n\nAvailable since: 1.4.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal",
+			"--help"
+		],
+		"status": 0,
+		"out": "The `+toggle-quick-terminal` command will use native platform IPC to toggle\nthe quick terminal in a running instance of YEN.\n\nIf the `--class` flag is not set, the command will try and connect to the\ndefault running YEN instance. Otherwise it will contact a YEN\ninstance configured with the given `class`.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running, as D-Bus will handle launching a new instance if it is not\nalready running.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, connect to a custom instance of YEN.\n    The class must be a valid GTK application ID.\n\nAvailable since: 1.4.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+toggle-quick-terminal",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `+toggle-quick-terminal` command will use native platform IPC to toggle\nthe quick terminal in a running instance of YEN.\n\nIf the `--class` flag is not set, the command will try and connect to the\ndefault running YEN instance. Otherwise it will contact a YEN\ninstance configured with the given `class`.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running, as D-Bus will handle launching a new instance if it is not\nalready running.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, connect to a custom instance of YEN.\n    The class must be a valid GTK application ID.\n\nAvailable since: 1.4.0\n",
+		"err": ""
+	}
+]
