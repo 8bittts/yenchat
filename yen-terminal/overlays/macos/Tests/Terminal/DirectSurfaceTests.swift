@@ -287,6 +287,61 @@ struct DirectSurfaceTests {
         #expect(await pane.until { pane.view.derivedConfig.backgroundColor == app.config.backgroundColor })
     }
 
+    /// The app gives itself and each pane the same appearance (BaseTerminalController updateColorSchemeForSurfaceTree).
+    @Test(arguments: [true, false]) func aNewAppearanceReachesTheWindowColors(direct: Bool) async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let folder = NSTemporaryDirectory() + "themes-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try Data("background = #ffffff\n".utf8).write(to: URL(fileURLWithPath: folder + "/day"))
+        try Data("background = #101010\n".utf8).write(to: URL(fileURLWithPath: folder + "/night"))
+        let before = NSApp.effectiveAppearance.isDark
+        var pane: Pane?
+        func appear(dark: Bool) {
+            NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            app.setDarkMode(dark)
+            pane?.view.surfaceModel?.setDarkMode(dark)
+        }
+        defer {
+            appear(dark: before)
+            NSApp.appearance = nil
+            try? load("")
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        appear(dark: false)
+        try load("theme = light:\(folder)/day,dark:\(folder)/night\n")
+        pane = try Pane("/bin/sleep 60", direct: direct)
+        let view = try #require(pane?.view)
+        for (dark, white) in [(true, 16.0 / 255), (false, 1), (true, 16.0 / 255)] {
+            appear(dark: dark)
+            let shown = await pane?.until {
+                let color = NSColor(view.derivedConfig.backgroundColor).usingColorSpace(.sRGB)
+                return abs((color?.greenComponent ?? -1) - white) < 0.001
+            }
+            #expect(shown == true, "dark: \(dark)")
+        }
+    }
+
+    /// A pane that asks for a reload gives every reader the new files.
+    @Test(arguments: [true, false]) func aReloadFromAPaneReadsTheNewFiles(direct: Bool) async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        defer { try? load("") }
+        try load("font-size = 15\n")
+        let pane = try Pane("/bin/sleep 60", direct: direct)
+        let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
+        try Data("font-size = 18\n".utf8).write(to: URL(fileURLWithPath: path))
+        nonisolated(unsafe) var sizes: [Double] = []
+        let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
+            let config = $0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config
+            sizes.append(Double(config?.settings.values(.light).fontSize ?? 0))
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        #expect(pane.view.surfaceModel?.perform(action: "reload_config") == true)
+        // One for the app and one for the pane's view.
+        #expect(await pane.until { sizes.count >= 2 })
+        #expect(sizes.allSatisfy { $0 == 18 })
+        #expect(app.config.settings.values(.light).fontSize == 18)
+    }
+
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.
     private func hexPane(_ modes: String = "") async throws -> Pane {
         let script = #"stty raw -echo; printf "\#(modes)=\e]2;ready\a"; while read -rk1 c; do printf "%02x" "'$c"; done"#
