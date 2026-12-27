@@ -7,7 +7,9 @@ extension HostPane {
 
     public var ttyName: String? { nil }
 
-    public var selection: HostSelection? { nil }
+    public var selection: HostSelection? {
+        read { core in try core.installedSelection().map { try describe($0, in: core) } }
+    }
 
     /// The word under the pointer, for Quick Look.
     public var wordAtPointer: (text: String, origin: CGPoint)? { nil }
@@ -40,10 +42,33 @@ extension HostPane {
         attempt { value = try core.perform { _ in try body(core) } }
         return value
     }
+
+    /// Text and place of a range (src/Surface.zig dumpTextLocked).
+    private func describe(_ range: GhosttySelection, in core: TerminalCore) throws -> HostSelection {
+        let text = try core.untrimmedText(range)
+        guard let content, let view = content.projection, let face = content.physical?.font,
+              let (start, end) = try core.viewportCells(of: range) else {
+            return HostSelection(text: text, offset: 0, length: 0, origin: CGPoint(x: -1, y: -1))
+        }
+        let scale = CGFloat(view.scale)
+        let columns = Int(view.grid.cols), offset = start.y * columns + start.x
+        let baseline = (start.y + 1) * Int(view.grid.cellHeight) - face.baseline
+        return HostSelection(text: text, offset: offset, length: end.y * columns + end.x - offset,
+                             origin: CGPoint(x: view.layerFrame.minX + CGFloat(start.x * Int(view.grid.cellWidth)) / scale,
+                                             y: view.layerFrame.minY + CGFloat(baseline) / scale))
+    }
 }
 
 /// Selections and references stay valid only inside one `perform`.
 extension TerminalCore {
+    fileprivate func installedSelection() throws -> GhosttySelection? {
+        try perform { t in
+            var range = GhosttySelection()
+            return try vtValue(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_SELECTION, &range),
+                               "terminal_get(SELECTION)") ? range : nil
+        }
+    }
+
     /// Accessibility and Quick Look keep written spaces; the clipboard text is trimmed.
     fileprivate func untrimmedText(_ range: GhosttySelection) throws -> String {
         try perform { t in
@@ -60,6 +85,28 @@ extension TerminalCore {
             try vt(ghostty_formatter_format_alloc(formatter, nil, &bytes, &count), "formatter_format_alloc")
             defer { ghostty_free(nil, bytes, count) }
             return String(decoding: UnsafeBufferPointer(start: bytes, count: count), as: UTF8.self)
+        }
+    }
+
+    /// The first and last cell in viewport coordinates, or nil when no part is visible. The first cell is
+    /// clamped to the viewport. The last one is not, because the engine counts cells below the viewport too.
+    fileprivate func viewportCells(of range: GhosttySelection) throws -> (start: (x: Int, y: Int), end: (x: Int, y: Int))? {
+        try perform { t in
+            var range = range, ordered = GhosttySelection()
+            try vt(ghostty_terminal_selection_ordered(t, &range, GHOSTTY_SELECTION_ORDER_FORWARD, &ordered),
+                   "terminal_selection_ordered")
+            func screenCell(_ ref: GhosttyGridRef) throws -> (x: Int, y: Int) {
+                var ref = ref, point = GhosttyPointCoordinate()
+                try vt(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_SCREEN, &point),
+                       "terminal_point_from_grid_ref")
+                return (Int(point.x), Int(point.y))
+            }
+            let top = try screenCell(gridRef(x: 0, y: 0)).y
+            var start = try screenCell(ordered.start), end = try screenCell(ordered.end)
+            start.y -= top
+            end.y -= top
+            guard end.y >= 0, start.y < Int(geometry.rows) else { return nil }
+            return (start.y < 0 ? (0, 0) : start, end)
         }
     }
 }
