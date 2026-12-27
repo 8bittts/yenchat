@@ -48,7 +48,8 @@ final class FaceList {
             let others = grid.styles.families.compactMap { FontQuery(family: $0, bold: bold, italic: italic).fonts().first }
             return try (grid.member(role).map { [TextFace(font: $0)] } ?? []) + others.map { font in
                 let sized = CTFontCreateCopyWithAttributes(font, CTFontGetSize(grid.font), nil, nil)
-                return TextFace(font: grid.settings?.applying(to: sized) ?? sized)
+                let varied = PhysicalFont.applying(grid.styles.variations[role], to: sized)
+                return TextFace(font: grid.settings?.applying(to: varied) ?? varied)
             }
         }
         entries = grid.completed(own).map { $0.map { Entry($0, fallback: false) } }
