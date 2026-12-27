@@ -26,5 +26,11 @@ public struct HostSettings: Sendable {
         self.dark = dark
     }
 
+    /// The engine's defaults with one regular face.
+    public init(font: Data, points: CGFloat = 13) {
+        let resolved = Resolved(face: Face(data: font, points: points))
+        self.init(light: resolved, dark: resolved)
+    }
+
     func resolved(_ scheme: ColorScheme) -> Resolved { scheme == .dark ? dark : light }
 }

@@ -48,6 +48,18 @@ public final class HostPane {
 
     isolated deinit { close() }
 
+    /// Prove that the linked library is the verified one and parses text. Answers its version.
+    public static func verifyLibrary() throws -> String {
+        try VTLibrary.bootstrap()
+        let terminal = try TerminalCore(geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16),
+                                        scrollback: .reference, label: "startup")
+        terminal.write(Array("YEN-FAIL\rYEN-PASS".utf8))
+        guard try terminal.text().trimmingCharacters(in: .whitespacesAndNewlines) == "YEN-PASS" else {
+            throw VTError.host("the VT library returned unexpected text")
+        }
+        return VTLibrary.linkedVersion
+    }
+
     // MARK: Lifetime
 
     private func startIfLaidOut() {
@@ -147,6 +159,11 @@ public final class HostPane {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
         attempt { _ = try pane.focus(focused) }
+    }
+
+    public func setScheme(_ scheme: ColorScheme) {
+        self.scheme = scheme
+        pane?.colorScheme = scheme
     }
 
     public func setVisible(_ visible: Bool) { view.isHidden = !visible }
