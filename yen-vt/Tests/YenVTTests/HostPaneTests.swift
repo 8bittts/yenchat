@@ -54,7 +54,8 @@ final class HostFixture {
     static func quiet(_ output: String, _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
         let host = try HostFixture("printf RUNS; exec sleep 60", settings: settings)
         let pane = try #require(host.pane.start())
-        try #require(waitUntil { host.pane.text(visibleOnly: true).hasSuffix("RUNS") })
+        try #require(waitUntil { host.pane.text(visibleOnly: true).hasSuffix("RUNS") },
+                     "The pane shows: \(host.pane.text(visibleOnly: true)) \(host.recorder.events)")
         pane.writeOutput("\u{1b}c" + output)
         return (host, pane)
     }
