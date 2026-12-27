@@ -15,6 +15,13 @@ lag          a short session that fits the scrollback: the second client reads
              is redrawn, gets no line twice, and ends on the session's state.
 leader-stop  the leader stops for HOLD s; the second client keeps getting
              output, and both end on the session's state with no line twice.
+leader-full  the leader takes nothing until a flood far over the 4 MiB kept
+             for it is done, then reads: it gets the kept lines in order, then
+             the session's state, and the daemon gives the memory back.
+leader-gone  the leader never reads again: the program and the second client
+             go on to the end.
+three        the leader and the second client read slowly, a third never does:
+             the leader gets every line, the second ends on the session's state.
 kill         the only client stops, then `zmx kill`: the daemon is gone within
              KILL_LIMIT_S, and with PANE=closed (the pty closed first, as when
              YEN closes a pane) so is the client.
@@ -52,6 +59,8 @@ LAG_LIVE, LAG_LINES = 3_000, 9_500  # the whole lag session fits the 10,000-line
 ALT_LINES = 150_000
 HOLD = 6.0
 PAUSE = 4.0  # longer than the 1 s after which a stopped leader no longer holds the program
+KEPT_LINES = 38_000  # 4 MiB of these lines, less what the messages around them take
+KEPT_MIB = 4
 READ_LIMIT = 90.0
 LIMIT_MIB = 32
 # Limits that hold on a loaded Mac: a held leader lets about 2,500 lines
@@ -82,7 +91,10 @@ ALT = (
     + (f'select(undef, undef, undef, 0.2) until -e "{trigger}"; print "{LEAVE}BACK\\n"; ' if case == "modes-alt" else "")
 )
 PROGRAM = {"lag": SHORT + "sleep 120;", "leader-pause": SHORT + "sleep 120;", "end": SHORT + "exit 0;", "modes": ALT + "sleep 120;", "modes-alt": ALT + "sleep 120;"}
-TOTAL = LAG_LINES if case in ("lag", "end", "leader-pause") else LINES
+SLOW_LINES = 60_000
+if case == "three":
+    FLOOD = FLOOD.replace(f"0..{LINES - 1}", f"0..{SLOW_LINES - 1}")
+TOTAL = LAG_LINES if case in ("lag", "end", "leader-pause") else SLOW_LINES if case == "three" else LINES
 LINE_RE = re.compile(rb"L(\d+) y")
 fail = []
 peak = {}
@@ -153,8 +165,9 @@ def find_daemon():
     sys.exit(2)
 
 
-def pump(readers, secs, until=lambda: False, watch=None):
-    """Read the readers for up to secs or until until() holds; sample footprints each second."""
+def pump(readers, secs, until=lambda: False, watch=None, nap=0.0):
+    """Read the readers for up to secs or until until() holds, napping after
+    each round; sample footprints each second."""
     def sample():
         for k, pid in (watch or {}).items():
             peak[k] = max(peak.get(k, 0), footprint_mib(pid))
@@ -168,6 +181,7 @@ def pump(readers, secs, until=lambda: False, watch=None):
             time.sleep(0.1)
         for c in readers:
             c.read()
+        time.sleep(nap)
         if time.time() - last >= 1.0:
             sample()
             last = time.time()
@@ -439,6 +453,40 @@ def run():
         for label, c in (("leader", c1), ("second client", c2)):
             complete(label, c)
             same_state(label, c, want)
+        return
+    if case == "three":
+        c3 = Client([])
+        pump([c1, c2, c3], 0.3)
+        pump([c1, c2], READ_LIMIT, until=lambda: c1.has(b"L%d y" % (TOTAL - 1)),
+             watch={"stalled": c3.pid, "daemon": d}, nap=0.01)
+        want = finish([c1, c2])
+        complete("leader", c1)
+        if c2.repeated():
+            fail.append(f"second client got {c2.repeated()} lines twice")
+        for label, c in (("leader", c1), ("second client", c2)):
+            same_state(label, c, want)
+        return
+    if case in ("leader-full", "leader-gone"):
+        pump([c2], READ_LIMIT, until=lambda: c2.has(b"L%d y" % (TOTAL - 1)), watch={"client": c1.pid, "daemon": d})
+        quiet([c2])
+        want = session_state()
+        same_state("second client", c2, want)
+        if c2.numbers()[-1] != TOTAL - 1:
+            fail.append(f"second client ended at line {c2.numbers()[-1]}")
+        if case == "leader-gone":
+            return
+        full = footprint_mib(d)
+        finish([c1, c2])
+        after = footprint_mib(d)
+        redrawn_once("leader", c1)
+        same_state("leader", c1, want)
+        nums = c1.numbers()
+        kept = next((i for i, n in enumerate(nums) if n != i), len(nums))
+        print(f"leader_kept_lines={kept} daemon_mib_full={full} after={after}")
+        if kept < KEPT_LINES:
+            fail.append(f"leader has only the first {kept} lines without a gap")
+        if full - after < KEPT_MIB - 1:
+            fail.append(f"daemon held {full} MiB with the kept output and {after} MiB after it was read")
         return
     if case == "leader-stop":
         pump([c2], 1.0, watch={"client": c1.pid, "daemon": d})

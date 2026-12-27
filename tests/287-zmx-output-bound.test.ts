@@ -27,6 +27,9 @@ type Mode =
 	| "leader-pause"
 	| "lag"
 	| "leader-stop"
+	| "leader-full"
+	| "leader-gone"
+	| "three"
 	| "kill"
 	| "modes"
 	| "modes-alt"
@@ -86,6 +89,18 @@ describe("zmx output queues", () => {
 
 	test("keep a second client fed when the leader stops reading, and redraw the leader when it reads again", () => {
 		expectPass("leader-stop");
+	}, 180_000);
+
+	test("keep 4 MiB for a leader that stops, redraw it after them, and give the memory back", () => {
+		expectPass("leader-full");
+	}, 180_000);
+
+	test("let the program and a second client go on when the leader never reads again", () => {
+		expectPass("leader-gone");
+	}, 180_000);
+
+	test("give a slow leader every line beside a slow client and one that never reads", () => {
+		expectPass("three");
 	}, 180_000);
 
 	test("end the daemon within 3 s of zmx kill while the reader is stopped", () => {
