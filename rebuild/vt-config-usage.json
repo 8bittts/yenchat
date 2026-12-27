@@ -1295,7 +1295,7 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Settings.swift applyFont",
-			"HostPane.swift start"
+			"HostPane.swift layout"
 		]
 	},
 	"window-padding-color": {
