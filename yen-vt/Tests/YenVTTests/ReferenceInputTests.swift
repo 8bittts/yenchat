@@ -79,6 +79,21 @@ struct ReferenceInputTests {
         try check(pane, "か")
     }
 
+    @Test func heldKeyKeepsReachingTheInputMethodWhileComposing() throws {
+        let pane = try readyHexPane("")
+        defer { pane.close(grace: 0) }
+        let view = managed(pane)
+        view.setMarkedText("かな", selectedRange: NSRange(location: 2, length: 0), replacementRange: anywhere)
+        view.routeKey(try key(0x33, [], "\u{7f}")) {
+            view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0), replacementRange: anywhere)
+        }
+        view.routeKey(try key(0x33, [], "\u{7f}", repeats: true)) {
+            view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: anywhere)
+        }
+        #expect(!view.hasMarkedText())
+        try check(pane, "")
+    }
+
     @Test func tabThatCommitsTextSendsTheText() throws {
         let pane = try readyHexPane("")
         defer { pane.close(grace: 0) }
