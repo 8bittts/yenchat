@@ -319,7 +319,9 @@ extension PaneSurfaceTests {
         let recovered = try await presented(next, column: 0)
         #expect(recovered.count == 209 * 126 * 4)
         let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
-        #expect(rect == CGRect(x: 2, y: 3, width: 9.5, height: 21))
+        #expect(rect == CGRect(x: 2, y: 3, width: 0, height: 21))
+        let cell = view.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
+        #expect(cell == CGRect(x: 2, y: 3, width: 9.5, height: 21))
 
         let oldCount = first.frames.withLock { $0.count }
         let count = next.frames.withLock { $0.count }

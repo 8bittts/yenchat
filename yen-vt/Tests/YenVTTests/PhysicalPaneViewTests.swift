@@ -160,7 +160,90 @@ struct PhysicalPaneViewTests {
     }
 
     private func candidate(_ view: PaneView) -> CGRect {
-        view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
+        let cell = view.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
+        let caret = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
+        #expect(caret == CGRect(x: cell.minX, y: cell.minY, width: 0, height: cell.height))
+        return cell
+    }
+
+    @Test func caretTracksMarkedTextAtBackingScale() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try physicalTestView(pane)
+        let grid = try #require(view.projection)
+        pane.writeOutput("\u{1b}[2;4H")
+        view.completed(try pane.capture(), projection: grid, success: true)
+        let none = NSRange(location: NSNotFound, length: 0)
+        func check(_ index: Int, _ x: CGFloat) {
+            var actual = none
+            let wanted = NSRange(location: index, length: 0)
+            let rect = view.firstRect(forCharacterRange: wanted, actualRange: &actual)
+            #expect(rect == CGRect(x: x, y: 24, width: 0, height: 21))
+            #expect(actual == wanted)
+        }
+        check(0, 30.5)
+        view.setMarkedText("ka", selectedRange: NSRange(location: 1, length: 0), replacementRange: none)
+        try #require(view.hasMarkedText())
+        check(0, 30.5)
+        check(1, 40)
+        check(2, 49.5)
+        view.unmarkText()
+        check(0, 30.5)
+        try pane.resize(cellWidth: 12, cellHeight: 22)
+        #expect(view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil) == .zero)
+    }
+
+    @Test func candidateRangeUsesDrawnCellsAndUTF16Boundaries() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try physicalTestView(pane)
+        let grid = try #require(view.projection)
+        pane.writeOutput("\u{1b}[2;4H")
+        view.completed(try pane.capture(), projection: grid, success: true)
+        let none = NSRange(location: NSNotFound, length: 0)
+        view.setMarkedText("e\u{301}日\u{1F600}x", selectedRange: NSRange(location: 5, length: 0), replacementRange: none)
+        try #require(view.markedRange() == NSRange(location: 0, length: 6))
+        func check(_ request: NSRange, _ start: Int, _ count: Int, x: CGFloat, width: CGFloat) {
+            var actual = none
+            let rect = view.firstRect(forCharacterRange: request, actualRange: &actual)
+            #expect(rect == CGRect(x: x, y: 24, width: width, height: 21))
+            #expect(actual == NSRange(location: start, length: count))
+        }
+        check(NSRange(location: 1, length: 0), 0, 0, x: 30.5, width: 0)
+        check(NSRange(location: 1, length: 1), 0, 2, x: 30.5, width: 9.5)
+        check(NSRange(location: 2, length: 2), 2, 3, x: 40, width: 38)
+        check(NSRange(location: 4, length: 0), 3, 0, x: 59, width: 0)
+        check(NSRange(location: 5, length: 0), 5, 0, x: 78, width: 0)
+        check(NSRange(location: 5, length: Int.max), 5, 1, x: 78, width: 9.5)
+    }
+
+    @Test func candidateRangeStopsAtRightEdgeWithoutInventingText() throws {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try physicalTestView(pane)
+        let grid = try #require(view.projection)
+        try #require(grid.grid.cols == 10 && grid.layerFrame.maxX == 97)
+        pane.writeOutput("\u{1b}[2;10H")
+        view.completed(try pane.capture(), projection: grid, success: true)
+        let none = NSRange(location: NSNotFound, length: 0)
+        let first = NSRange(location: 0, length: 1)
+        let afterFirst = NSRange(location: 1, length: 0)
+        func check(_ requested: NSRange, _ reported: NSRange, x: CGFloat, width: CGFloat) {
+            var actual = NSRange(location: 9, length: 1)
+            let rect = view.firstRect(forCharacterRange: requested, actualRange: &actual)
+            #expect(rect == CGRect(x: x, y: 24, width: width, height: 21))
+            #expect(actual == reported)
+        }
+        for text in ["ka", "日"] {
+            let count = text.utf16.count
+            view.setMarkedText(text, selectedRange: afterFirst, replacementRange: none)
+            check(NSRange(location: 0, length: count), first, x: 87.5, width: 9.5)
+            check(NSRange(location: count, length: 0), afterFirst, x: 97, width: 0)
+            check(none, none, x: 87.5, width: 0)
+        }
+        view.unmarkText()
+        check(first, first, x: 87.5, width: 9.5)
+        check(NSRange(location: NSNotFound, length: 1), none, x: 87.5, width: 0)
     }
 
     @Test func completedCursorFollowsCommittedScaleOnly() throws {

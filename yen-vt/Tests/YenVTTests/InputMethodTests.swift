@@ -85,5 +85,6 @@ struct InputMethodTests {
         let g = pane.geometry
         #expect(rect.origin.x == CGFloat(3 * Int(g.cellWidth)))
         #expect(rect.height == CGFloat(g.cellHeight))
+        #expect(rect.width == 0)
     }
 }
