@@ -377,6 +377,22 @@ struct HostActionTests {
 
     // MARK: Search
 
+    @Test func theSearchActionsAnswerWhetherASearchRuns() async throws {
+        let (host, _) = try quiet("cat cat")
+        defer { host.pane.close() }
+        for action in ["search:", "navigate_search:next", "navigate_search:previous", "end_search"] {
+            #expect(!host.pane.perform(action: action), "\(action)")
+        }
+        #expect(host.pane.perform(action: "search:cat"))
+        #expect(await host.until { host.recorder.events.contains(.searchTotal(2)) })
+        #expect(host.pane.perform(action: "navigate_search:next"))
+        #expect(await host.until { host.recorder.events.contains(.searchSelected(0)) })
+        #expect(host.pane.perform(action: "navigate_search:previous"))
+        #expect(await host.until { host.recorder.events.contains(.searchSelected(1)) })
+        #expect(host.pane.perform(action: "end_search"))
+        #expect(!host.pane.perform(action: "end_search"))
+    }
+
     @Test func aSearchStartsEmptyOrWithTheSelection() throws {
         let (host, pane) = try quiet("one two")
         defer { host.pane.close() }
