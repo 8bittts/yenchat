@@ -65,9 +65,7 @@ struct GlyphPresenterTests {
 
 extension GlyphPresenterTests {
     private func featurePane() throws -> Pane {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let url = URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf")
-        let data = try Data(contentsOf: url)
+        let data = try Fixture.font()
         let spec = try #require(FontSpec(face: data, size: 13))
         let config = PaneConfiguration(launch: Fixture.command("exec /bin/sleep 60"), cols: 12, rows: 3,
                                        font: spec, identity: Fixture.identity)
