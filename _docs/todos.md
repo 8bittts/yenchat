@@ -206,7 +206,9 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
   Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
   Verify displayed shortcuts and action availability in the live pane.
-  Check that dispatch retains the selected action across table changes and reloads.
+  Connect the live action handler to synchronous dispatch and check table changes, reloads and nested keys.
+  Compare byte order when a nested key flushes a prefix and when an earlier action ends the sequence.
+  Try an invalid nested key with and without an ignore binding and verify a single queue decision.
   Compare key releases, failed actions and prefix delivery with the engine.
   Preserve a queued prefix when a closing action leaves the pane open and the next binding needs those bytes.
   Give each of the 214 keys and 89 actions one answer: works, or does not exist on macOS.

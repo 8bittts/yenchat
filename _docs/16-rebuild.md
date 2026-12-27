@@ -236,6 +236,14 @@ Replacing the configuration clears the stack and prefix.
 [Local action results](../yen-vt/Sources/YenVT/BindingResolution.swift) decide whether the binding consumes the event and any pending prefix.
 Record one result per action, in order, on the original selection.
 Use the report interface only while that selection stays unchanged.
+For actions that can change bindings, call `dispatch` once and use the cursor passed to its synchronous callback.
+The cursor spends the matching one-shot table before calling the first action.
+Reloading or changing tables affects later lookups and keeps the original chain and mapped trigger for this event.
+Deliver the prefix result of a nested key before sending its own bytes to the shell.
+An invalid continuation drains the queue once, even when it arrives inside another action.
+Drain any queued bytes immediately on a successful `end_key_sequence`, and discard them when installing a configuration.
+A request alone does not replace the configuration.
+If the callback starts a new sequence, a nonclosing outer action finishes that sequence.
 A consumed leaf remembers the physical key, unshifted code point and mapped modifiers across repeated releases.
 A reload preserves that record but remaps each new event with the current settings.
 The next leaf clears the old record before it runs.

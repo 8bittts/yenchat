@@ -16,18 +16,14 @@ struct BindingResolution: Equatable, Sendable {
     }
 
     static func finish(
-        _ leaf: BindingTable.Leaf, results: [Result], pending: Bool
+        _ leaf: BindingTable.Leaf, performed: Bool, prefixState: Prefix
     ) -> Self {
-        var performed = false
         var closes = false
         var ignores = false
-        var flushed = false
-        for (action, result) in zip(leaf.actions, results) {
-            if result == .performed { performed = true }
+        for action in leaf.actions {
             switch action.name {
             case "close_surface", "close_window", "close_tab": closes = true
             case "ignore": ignores = true
-            case "end_key_sequence" where result == .performed: flushed = true
             default: break
             }
         }
@@ -42,10 +38,10 @@ struct BindingResolution: Equatable, Sendable {
             effect = .consumed
         }
 
-        // A performed end_key_sequence already flushed the prefix before final consumption.
+        // Only a still-queued prefix follows the final effect of the chain.
         let prefix: Prefix
-        if !pending { prefix = .none }
-        else if flushed || effect == .proceed { prefix = .flush }
+        if prefixState != .extend { prefix = prefixState }
+        else if effect == .proceed { prefix = .flush }
         else if effect == .closed { prefix = .none }
         else { prefix = .drop }
         return Self(effect, performed: performed, prefix: prefix)

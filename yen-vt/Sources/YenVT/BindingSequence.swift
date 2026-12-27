@@ -36,6 +36,9 @@ struct BindingSequence: Sendable {
     private var continuations: Entries?
     private var lastTrigger: ReleaseKey?
 
+    // A leaf clears lookup before its actions run. Its encoded leaders stay queued until drained.
+    private var actionPrefix: BindingResolution.Prefix?
+
     /// Supply persistent tables in activation order, outermost first.
     init(_ bindings: ConfigurationBindings, activeTables: [[UInt8]] = []) {
         self.bindings = bindings
@@ -63,10 +66,14 @@ struct BindingSequence: Sendable {
         return true
     }
 
+    /// Drop the host's queued bytes when installing the replacement, even during dispatch.
     mutating func reload(_ bindings: ConfigurationBindings) {
+        endPrefix(.drop)
         let prior = lastTrigger
+        let prefix = actionPrefix
         self = Self(bindings)
         lastTrigger = prior
+        actionPrefix = prefix
     }
 
     /// Preview a raw stroke without spending a one-shot table or changing the sequence.
@@ -86,22 +93,39 @@ struct BindingSequence: Sendable {
         return (match(root), false)
     }
 
-    /// Selection only. Use resolve for the entire event stream when tracking consumed releases.
+    /// Selection only. Use dispatch or resolve for the full stream to track consumed releases.
     mutating func advance(_ event: KeyInput) -> Step {
         let input = bindings.bindingInput(for: event)
         return commit(select(input), for: input)
     }
 
-    /// Apply one ordered report per action from lookup. Invalid reports leave the cursor untouched.
+    /// For precomputed reports, the cursor must stay unchanged between lookup and resolution.
     mutating func resolve(
         _ event: KeyInput, results: [BindingResolution.Result] = []
+    ) throws(BindingResolution.Error) -> BindingResolution {
+        try process(event, reportCount: results.count) { index, _, _ in results[index] }
+    }
+
+    /// Run local actions in order after committing the selection. Reenter through the supplied cursor.
+    /// Flush queued bytes before returning .performed for end_key_sequence.
+    /// Apply the final disposition only to bytes still queued.
+    mutating func dispatch(
+        _ event: KeyInput,
+        perform: (BindingDeclaration.Action, inout Self) -> BindingResolution.Result
+    ) throws(BindingResolution.Error) -> BindingResolution {
+        try process(event, reportCount: nil) { _, action, cursor in perform(action, &cursor) }
+    }
+
+    private mutating func process(
+        _ event: KeyInput, reportCount: Int?,
+        report: (Int, BindingDeclaration.Action, inout Self) -> BindingResolution.Result
     ) throws(BindingResolution.Error) -> BindingResolution {
         let input = bindings.bindingInput(for: event)
         let selection = select(input)
         if case .leaf(let leaf) = selection.entry {
             guard !leaf.flags.contains(.all), !leaf.flags.contains(.global) else { throw .nonlocalBinding }
-            guard results.count == leaf.actions.count else { throw .resultCount }
-        } else if !results.isEmpty {
+            if let reportCount, reportCount != leaf.actions.count { throw .resultCount }
+        } else if let reportCount, reportCount != 0 {
             throw .resultCount
         }
 
@@ -114,8 +138,23 @@ struct BindingSequence: Sendable {
         case .invalid(.flush): return .init(.proceed, prefix: .flush)
         case .invalid(.drop): return .init(.ignored, prefix: .drop)
         case .match(let leaf):
-            let resolution = BindingResolution.finish(leaf, results: results, pending: pending)
+            let outer = actionPrefix
+            actionPrefix = .some(pending || outer == .extend ? .extend : .none)
+            var performed = false
+            for (index, action) in leaf.actions.enumerated() {
+                guard report(index, action, &self) == .performed else { continue }
+                performed = true
+                if action.name == "end_key_sequence" { endPrefix(.flush) }
+            }
+
+            // A new leader takes precedence over an earlier flush or drop.
+            let prefix: BindingResolution.Prefix = isActive ? .extend : (actionPrefix ?? .none)
+            let resolution = BindingResolution.finish(leaf, performed: performed, prefixState: prefix)
+            // A nested leaf must drain inherited bytes before its own key can reach the shell.
+            actionPrefix = outer == .extend ? .some(.none) : outer
+            if resolution.effect != .closed { cancel() }
             if resolution.effect == .consumed { lastTrigger = ReleaseKey(input) }
+
             return resolution
         }
     }
@@ -133,9 +172,17 @@ struct BindingSequence: Sendable {
             return .match(leaf)
         case nil:
             guard isActive, event.action != .release, !isModifier(event.key) else { return .unbound }
+            let invalid = invalidContinuation
+            // The miss returns its own disposition before an enclosing action finishes.
+            if actionPrefix != nil { actionPrefix = .some(.none) }
             cancel()
-            return .invalid(invalidContinuation)
+            return .invalid(invalid)
         }
+    }
+
+    private mutating func endPrefix(_ disposition: BindingResolution.Prefix) {
+        if actionPrefix != nil && (isActive || actionPrefix == .extend) { actionPrefix = disposition }
+        cancel()
     }
 
     mutating func cancel() {
