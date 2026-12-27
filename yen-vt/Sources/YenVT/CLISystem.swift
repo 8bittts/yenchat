@@ -15,8 +15,9 @@ public struct CLISystem {
     var support: String
     /// The folder with the themes and the shell integration.
     var resources: String?
-    var writeOutput: ([UInt8]) -> Void = { Self.write($0, to: STDOUT_FILENO) }
-    var writeError: ([UInt8]) -> Void = { Self.write($0, to: STDERR_FILENO) }
+    var input = STDIN_FILENO
+    var output = STDOUT_FILENO
+    var error = STDERR_FILENO
     /// Runs a program in place of this one.
     var replaceProcess: ([String]) -> Replacement
 
@@ -44,8 +45,10 @@ public struct CLISystem {
         replaceProcess = { Self.replaceProcess($0, environment) }
     }
 
-    func output(_ text: String) { writeOutput(Array(text.utf8)) }
-    func errorOutput(_ text: String) { writeError(Array(text.utf8)) }
+    func output(_ text: String) { write(Array(text.utf8)) }
+    func errorOutput(_ text: String) { Self.write(Array(text.utf8), to: error) }
+    func write(_ bytes: [UInt8]) { Self.write(bytes, to: output) }
+    func isTerminal(_ descriptor: Int32) -> Bool { isatty(descriptor) == 1 }
 
     /// The first of these variables that has a value.
     func variable(_ names: String...) -> String? {
@@ -57,14 +60,15 @@ public struct CLISystem {
         return value == "1" || ["true", "yes"].contains(value.lowercased())
     }
 
-    static func write(_ bytes: [UInt8], to descriptor: Int32) {
+    @discardableResult static func write(_ bytes: [UInt8], to descriptor: Int32) -> Bool {
         var rest = bytes[...]
         while !rest.isEmpty {
             let count = rest.withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
             if count < 0 && errno == EINTR { continue }
-            guard count > 0 else { return }
+            guard count > 0 else { return false }
             rest = rest.dropFirst(count)
         }
+        return true
     }
 
     private static func replaceProcess(_ command: [String], _ environment: [String: String]) -> Replacement {

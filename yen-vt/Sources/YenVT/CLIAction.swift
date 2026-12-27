@@ -81,6 +81,8 @@ public enum CLIAction: String, CaseIterable, Sendable {
         case .help: return try Self.showHelp(arguments, system)
         case .listActions: return try Self.listActions(arguments, system)
         case .listColors: return try Self.listColors(arguments, system)
+        case .ssh: return try Self.ssh(arguments, system)
+        case .sshCache: return try Self.sshCache(arguments, system)
         case .listFonts: return try Self.listFonts(arguments, system)
         case .listThemes: return try Self.listThemes(arguments, system)
         case .newWindow, .newTab, .toggleQuickTerminal: return try refuse(arguments, system)

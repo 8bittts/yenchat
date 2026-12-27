@@ -26,7 +26,7 @@ extension CLIAction {
         let entry = { (line: String) in "keybind = \(line)\n" }
         let root = bindings.isEmpty ? entry("")
             : bindings.groups.map { (docs ? "\n" : "") + $0.map(entry).joined() }.joined()
-        system.writeOutput(Self.bytes(root + bindings.tableLines.map(entry).joined()))
+        system.write(Self.bytes(root + bindings.tableLines.map(entry).joined()))
         return 0
     }
 
@@ -77,7 +77,7 @@ extension CLIAction {
 
     private static func report(_ configuration: CLIConfiguration, _ system: CLISystem) -> Int32 {
         let errors = configuration.errors
-        system.writeOutput(bytes(errors.map { $0 + "\n" }.joined()))
+        system.write(bytes(errors.map { $0 + "\n" }.joined()))
         return errors.isEmpty ? 0 : 1
     }
 

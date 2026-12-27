@@ -97,7 +97,6 @@ struct CLIHome {
     }
 
     func run(_ arguments: [String], _ extra: [String: String] = [:]) -> (status: Int32?, out: String, err: String) {
-        var out: [UInt8] = [], err: [UInt8] = []
         var environment = ["CFFIXED_USER_HOME": path, "HOME": path, "PATH": "/usr/bin:/bin", "SHELL": "/bin/zsh",
                            "TMPDIR": "\(path)/tmp", "XDG_CACHE_HOME": "\(path)/.cache",
                            "XDG_CONFIG_HOME": "\(path)/.config", "XDG_STATE_HOME": "\(path)/.local/state"]
@@ -111,10 +110,12 @@ struct CLIHome {
             support: "\(path)/Library/Application Support", resources: environment["YEN_RESOURCES_DIR"]
         )
         system.directory = path
-        system.writeOutput = { out += $0 }
-        system.writeError = { err += $0 }
+        system.input = open("/dev/null", O_RDONLY)
+        system.output = open("\(path)/tmp/out", O_CREAT | O_WRONLY | O_APPEND, 0o600)
+        system.error = open("\(path)/tmp/err", O_CREAT | O_WRONLY | O_APPEND, 0o600)
+        defer { [system.input, system.output, system.error].forEach { close($0) } }
         system.replaceProcess = { command in run(command, environment) }
         let status = CLIAction.run(system)
-        return (status, plain(String(decoding: out, as: UTF8.self)), plain(String(decoding: err, as: UTF8.self)))
+        return (status, text("tmp/out") ?? "", text("tmp/err") ?? "")
     }
 }

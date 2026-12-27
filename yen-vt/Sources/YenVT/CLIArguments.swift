@@ -31,6 +31,15 @@ struct CLIArguments {
             }
         }
 
+        static func duration(_ set: @escaping (ConfigurationValues.Duration?) -> Void) -> Self {
+            Self { value throws(Failure) in
+                guard let value else { throw .valueRequired }
+                guard !value.isEmpty else { return set(nil) }
+                guard let duration = try? ConfigurationValues.Duration(Array(value.utf8)) else { throw .invalidValue }
+                set(duration)
+            }
+        }
+
         static func text(_ set: @escaping (String?) -> Void) -> Self {
             Self { value throws(Failure) in
                 guard let value else { throw .valueRequired }
