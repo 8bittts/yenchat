@@ -229,29 +229,15 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Control: `macos-option-as-alt` reversed changes the bytes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  Pass the selected [bundle inventory](16-rebuild.md#terminal-backend) and account home to shell setup before wrapping the command.
-  Verify that a missing optional loader leaves the other shells and the child environment usable through the host.
-  In [signed acceptance](#acceptance-matrix), use two physical Macs and the existing trusted connection.
-  Isolate one test session and stall only its link.
-  Check the output produced while detached, a fresh reply from the same process and remote pane restoration.
-  A command-line disconnect rehearsal leaves the signed Hosts checks open.
-  For Fish and Nushell, compare startup with readable and search-only discovery directories.
-  Check inherited variables for launches from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
-  Through login and session attachment, check that a nested launch drops the inherited launch source and preserves explicit child overrides.
-  Open a new session with the previous pane's name and helper in the parent environment.
-  Require the bundled helper for a new name alone and a plain child when the host requests no session.
-  Through the host, check login behavior after Bash or Nushell injection and literal arguments when injection is bypassed.
-  Compare shell text with the engine when the host must identify an executable before injection.
-  Connect the session plan to local launch and verify marker removal through login, including an absent or invalid name.
-  Check a saved helper after an update, the bundled fallback and a missing helper with a real daemon.
-  To prove a reconnection, request a different command on the second attach and require a fresh reply from the original process.
-  Verify a quoted shell command through a real attachment and a separate login, with and without an account.
-  Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
-  Check automatic detection, forced modes and disabled integration through the host.
-  Include Bash script arguments on both sides of `--` and check the final data path after module loading.
-  Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
-  Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
-  Control: without the session's tty record the password check fails.
+  Read `shell-integration` and `shell-integration-features` from the configuration, because a direct pane still uses the engine's defaults.
+  The real fish, Elvish and Nushell loaders are open: this Mac has none of these shells, so stand-ins proved only their arguments and environment.
+  With a real session daemon, check a helper saved before an update, a missing helper, and a quoted shell command with and without an account.
+  These checks need more than this Mac without its screen:
+  - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
+  - A guest account: the whole login path with the username, hushlogin, logical directory and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
+  - The second Mac, in [signed acceptance](#acceptance-matrix) over the existing trusted connection: stall only one test session's link, then check the output made while detached, a fresh reply from the same process and the restored remote pane.
+  - A person: the signed Hosts checks, which a disconnect from the command line leaves open.
+  Proof: the session rows on direct panes, the same first prompt as an engine pane in a current Bash and fish, and `DirectSessionTests` still green.
   Stop: a session is lost at quit or update, or a session of the previous `zmx` cannot be attached.
 - [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
   Each of the 63 engine events becomes one typed event that both backends send.
