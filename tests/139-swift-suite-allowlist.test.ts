@@ -56,7 +56,8 @@ function suitesIn(testsRoot: string): Set<string> {
 		const source = readFileSync(join(testsRoot, path), "utf8");
 		if (source.startsWith(DIRECT_FLAG)) continue;
 		// Only count types that actually hold tests.
-		const hasSwiftTestingCases = /^\s*@Test\b/m.test(source);
+		const hasSwiftTestingCases =
+			/^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*@Test\b/m.test(source);
 		for (const m of source.matchAll(
 			/^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:public\s+|internal\s+|final\s+)*(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^{]*)?\{/gm,
 		)) {
