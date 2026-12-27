@@ -692,5 +692,983 @@
 		"status": 0,
 		"out": "The `+toggle-quick-terminal` command will use native platform IPC to toggle\nthe quick terminal in a running instance of YEN.\n\nIf the `--class` flag is not set, the command will try and connect to the\ndefault running YEN instance. Otherwise it will contact a YEN\ninstance configured with the given `class`.\n\nOn GTK, D-Bus activation must be properly configured. YEN does not need\nto be running, as D-Bus will handle launching a new instance if it is not\nalready running.\n\nOnly supported on GTK.\n\nFlags:\n\n  * `--class=<class>`: If set, connect to a custom instance of YEN.\n    The class must be a valid GTK application ID.\n\nAvailable since: 1.4.0\n",
 		"err": ""
+	},
+	{
+		"args": [
+			"+edit-config"
+		],
+		"read": [
+			"Library/Application Support/com.yenchat.yen/config.yen",
+			".config/yen/config.yen"
+		],
+		"status": 1,
+		"out": "",
+		"err": "The $EDITOR or $VISUAL environment variable is not set or is empty.\nThis environment variable is required to edit the YEN configuration\nvia this CLI command.\n\nPlease set the environment variable to your preferred terminal\ntext editor and try again.\n\nIf you prefer to edit the configuration file another way,\nyou can find the configuration file at the following path:\n\n\u001b]8;;file://$HOME/Library/Application Support/com.yenchat.yen/config.yen\u001b\\$HOME/Library/Application Support/com.yenchat.yen/config.yen\u001b]8;;\u001b\\\n",
+		"after": {
+			"Library/Application Support/com.yenchat.yen/config.yen": "# This is the configuration file for YEN.\n#\n# This template file has been automatically created at the following\n# path since YEN couldn't find any existing config files on your system:\n#\n#   $HOME/Library/Application Support/com.yenchat.yen/config.yen\n#\n# The template does not set any default options, since YEN ships\n# with sensible defaults for all options.\n# Note that you should not paste the output of `yen +show-config\n# --default` into your config: some default options actually conflict with each other\n# when explicitly set in a configuration file. Instead, only set the\n# options you actually need.\n#\n# Run `yen +show-config --default --docs` to view a list of\n# all available config options and their default values.\n#\n# Additionally, each config option is also explained in detail\n# on YEN's website, at https://yen.chat/docs/config.\n#\n# YEN can reload the configuration while running by using the menu\n# options or the bound key (default: Command + Shift + comma on macOS and\n# Control + Shift + comma on other platforms). Not all config options can be\n# reloaded while running; some only apply to new windows and others may require\n# a full restart to take effect.\n\n# Config syntax crash course\n# ==========================\n# # The config file consists of simple key-value pairs,\n# # separated by equals signs.\n# font-family = Iosevka\n# window-padding-x = 2\n#\n# # Spacing around the equals sign does not matter.\n# # All of these are identical:\n# key=value\n# key= value\n# key =value\n# key = value\n#\n# # Any line beginning with a # is a comment. It's not possible to put\n# # a comment after a config option, since it would be interpreted as a\n# # part of the value. For example, this will have a value of \"#123abc\":\n# background = #123abc\n#\n# # Empty values are used to reset config keys to default.\n# key =\n#\n# # Some config options have unique syntaxes for their value,\n# # which is explained in the docs for that config option.\n# # Just for example:\n# resize-overlay-duration = 4s 200ms\n",
+			".config/yen/config.yen": null
+		}
+	},
+	{
+		"args": [
+			"+edit-config",
+			"--nope"
+		],
+		"read": [
+			"Library/Application Support/com.yenchat.yen/config.yen"
+		],
+		"status": 1,
+		"out": "",
+		"err": "",
+		"after": {
+			"Library/Application Support/com.yenchat.yen/config.yen": null
+		}
+	},
+	{
+		"args": [
+			"+edit-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "title = a"
+		},
+		"status": 1,
+		"out": "",
+		"err": "The $EDITOR or $VISUAL environment variable is not set or is empty.\nThis environment variable is required to edit the YEN configuration\nvia this CLI command.\n\nPlease set the environment variable to your preferred terminal\ntext editor and try again.\n\nIf you prefer to edit the configuration file another way,\nyou can find the configuration file at the following path:\n\n\u001b]8;;file://$HOME/.config/yen/config.yen\u001b\\$HOME/.config/yen/config.yen\u001b]8;;\u001b\\\n"
+	},
+	{
+		"args": [
+			"+edit-config"
+		],
+		"files": {
+			"Library/Application Support/com.yenchat.yen/config": "title = a",
+			".config/yen/config.yen": "title = b"
+		},
+		"status": 1,
+		"out": "",
+		"err": "The $EDITOR or $VISUAL environment variable is not set or is empty.\nThis environment variable is required to edit the YEN configuration\nvia this CLI command.\n\nPlease set the environment variable to your preferred terminal\ntext editor and try again.\n\nIf you prefer to edit the configuration file another way,\nyou can find the configuration file at the following path:\n\n\u001b]8;;file://$HOME/Library/Application Support/com.yenchat.yen/config\u001b\\$HOME/Library/Application Support/com.yenchat.yen/config\u001b]8;;\u001b\\\n"
+	},
+	{
+		"args": [
+			"+edit-config"
+		],
+		"env": {
+			"VISUAL": "$HOME/ed -w",
+			"EDITOR": "vi",
+			"EDITOR_STATUS": "7"
+		},
+		"files": {
+			"ed": "#!/bin/sh\nprintf \"%s|\" \"$@\" > \"$HOME/edited\"\nexit \"$EDITOR_STATUS\"\n"
+		},
+		"read": [
+			"edited"
+		],
+		"status": 7,
+		"out": "",
+		"err": "",
+		"after": {
+			"edited": "-w|$HOME/Library/Application Support/com.yenchat.yen/config.yen|"
+		}
+	},
+	{
+		"args": [
+			"+edit-config"
+		],
+		"env": {
+			"VISUAL": "",
+			"EDITOR": "$HOME/ed",
+			"EDITOR_STATUS": "0",
+			"XDG_CONFIG_HOME": "$HOME/a 'b' (c) $d"
+		},
+		"files": {
+			"ed": "#!/bin/sh\nprintf \"%s|\" \"$@\" > \"$HOME/edited\"\nexit \"$EDITOR_STATUS\"\n",
+			"a 'b' (c) $d/yen/config.yen": "title = a"
+		},
+		"read": [
+			"edited",
+			"Library/Application Support/com.yenchat.yen/config.yen"
+		],
+		"status": 0,
+		"out": "",
+		"err": "",
+		"after": {
+			"edited": "$HOME/a 'b' (c) $d/yen/config.yen|",
+			"Library/Application Support/com.yenchat.yen/config.yen": null
+		}
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"read": [
+			"Library/Application Support/com.yenchat.yen/config.yen",
+			".config/yen/config.yen"
+		],
+		"status": 0,
+		"out": "",
+		"err": "",
+		"after": {
+			"Library/Application Support/com.yenchat.yen/config.yen": "# This is the configuration file for YEN.\n#\n# This template file has been automatically created at the following\n# path since YEN couldn't find any existing config files on your system:\n#\n#   $HOME/Library/Application Support/com.yenchat.yen/config.yen\n#\n# The template does not set any default options, since YEN ships\n# with sensible defaults for all options.\n# Note that you should not paste the output of `yen +show-config\n# --default` into your config: some default options actually conflict with each other\n# when explicitly set in a configuration file. Instead, only set the\n# options you actually need.\n#\n# Run `yen +show-config --default --docs` to view a list of\n# all available config options and their default values.\n#\n# Additionally, each config option is also explained in detail\n# on YEN's website, at https://yen.chat/docs/config.\n#\n# YEN can reload the configuration while running by using the menu\n# options or the bound key (default: Command + Shift + comma on macOS and\n# Control + Shift + comma on other platforms). Not all config options can be\n# reloaded while running; some only apply to new windows and others may require\n# a full restart to take effect.\n\n# Config syntax crash course\n# ==========================\n# # The config file consists of simple key-value pairs,\n# # separated by equals signs.\n# font-family = Iosevka\n# window-padding-x = 2\n#\n# # Spacing around the equals sign does not matter.\n# # All of these are identical:\n# key=value\n# key= value\n# key =value\n# key = value\n#\n# # Any line beginning with a # is a comment. It's not possible to put\n# # a comment after a config option, since it would be interpreted as a\n# # part of the value. For example, this will have a value of \"#123abc\":\n# background = #123abc\n#\n# # Empty values are used to reset config keys to default.\n# key =\n#\n# # Some config options have unique syntaxes for their value,\n# # which is explained in the docs for that config option.\n# # Just for example:\n# resize-overlay-duration = 4s 200ms\n",
+			".config/yen/config.yen": null
+		}
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "title = a"
+		},
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "foreground = zz\nkeybind = x\nbogus = 1\nfont-size\nconfig-file = b.yen\nconfig-file = ?c.yen\nwindow-theme = zz\nconfig-file\npalette = 300=#111111\nkeybind = a=nope\nconfig-file = d.yen",
+			".config/yen/d.yen": "font-size = x\nconfig-file = config.yen\nconfig-file = d.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:foreground: invalid value \"zz\"\n$HOME/.config/yen/config.yen:2:keybind: unknown error error.InvalidFormat\n$HOME/.config/yen/config.yen:3:bogus: unknown field\n$HOME/.config/yen/config.yen:4:font-size: value required\n$HOME/.config/yen/config.yen:7:window-theme: invalid value \"zz\", valid values are: auto, system, light, dark, yen\n$HOME/.config/yen/config.yen:8:config-file: value required\n$HOME/.config/yen/config.yen:9:palette: unknown error error.Overflow\n$HOME/.config/yen/config.yen:10:keybind: unknown error error.InvalidAction\nerror opening config-file $HOME/.config/yen/b.yen: error.FileNotFound\n$HOME/.config/yen/d.yen:1:font-size: invalid value \"x\"\n$HOME/.config/yen/config.yen:1:foreground: invalid value \"zz\"\n$HOME/.config/yen/config.yen:2:keybind: unknown error error.InvalidFormat\n$HOME/.config/yen/config.yen:3:bogus: unknown field\n$HOME/.config/yen/config.yen:4:font-size: value required\n$HOME/.config/yen/config.yen:7:window-theme: invalid value \"zz\", valid values are: auto, system, light, dark, yen\n$HOME/.config/yen/config.yen:8:config-file: value required\n$HOME/.config/yen/config.yen:9:palette: unknown error error.Overflow\n$HOME/.config/yen/config.yen:10:keybind: unknown error error.InvalidAction\nconfig-file $HOME/.config/yen/d.yen: cycle detected\nconfig-file $HOME/.config/yen/b.yen: cycle detected\nconfig-file $HOME/.config/yen/c.yen: cycle detected\nconfig-file $HOME/.config/yen/d.yen: cycle detected\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "config-file = sub",
+			".config/yen/sub/x": ""
+		},
+		"status": 1,
+		"out": "config-file $HOME/.config/yen/sub: not reading because file type is directory\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "theme = light:red"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:theme: invalid value \"light:red\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=a.yen"
+		],
+		"files": {
+			"a.yen": "font-size = 9\nz = 1\n",
+			".config/yen/config.yen": "bogus = 1"
+		},
+		"status": 1,
+		"out": "$HOME/a.yen:2:z: unknown field\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=$HOME/a.yen"
+		],
+		"files": {
+			"a.yen": "font-size = 9\n"
+		},
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=a.yen"
+		],
+		"files": {
+			"a.yen": ""
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file="
+		],
+		"files": {
+			".config/yen/config.yen": "bogus = 1"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:bogus: unknown field\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=missing.yen"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=tmp"
+		],
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--nope"
+		],
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "x = 1\ntheme = missing\nconfig-file = b.yen\n",
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:x: unknown field\n$HOME/.config/yen/b.yen:1:font-size: invalid value \"y\"\nconfig-file $HOME/.config/yen/b.yen: cycle detected\ntheme \"missing\" not found, tried path \"$HOME/.config/yen/themes/missing\"\ntheme \"missing\" not found, tried path \"$HOME/res/themes/missing\"\ntheme \"missing\" not found, tried path \"$HOME/.config/yen/themes/missing\"\ntheme \"missing\" not found, tried path \"$HOME/res/themes/missing\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=$HOME/a.yen"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n",
+			"a.yen": "x = 1\ntheme = missing\nconfig-file = b.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/a.yen:1:x: unknown field\n$HOME/b.yen:1:font-size: invalid value \"y\"\nerror opening config-file $HOME/c.yen: error.FileNotFound\ntheme \"missing\" not found, tried path \"$HOME/.config/yen/themes/missing\"\ntheme \"missing\" not found, tried path \"$HOME/res/themes/missing\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "x = 1\ntheme = a/b\nconfig-file = b.yen\n",
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:x: unknown field\n$HOME/.config/yen/b.yen:1:font-size: invalid value \"y\"\nconfig-file $HOME/.config/yen/b.yen: cycle detected\ntheme \"a/b\" cannot include path separators unless it is an absolute path\ntheme \"a/b\" cannot include path separators unless it is an absolute path\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=$HOME/a.yen"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n",
+			"a.yen": "x = 1\ntheme = a/b\nconfig-file = b.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/a.yen:1:x: unknown field\n$HOME/b.yen:1:font-size: invalid value \"y\"\nerror opening config-file $HOME/c.yen: error.FileNotFound\ntheme \"a/b\" cannot include path separators unless it is an absolute path\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "x = 1\ntheme = $HOME/none\nconfig-file = b.yen\n",
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:x: unknown field\n$HOME/.config/yen/b.yen:1:font-size: invalid value \"y\"\nconfig-file $HOME/.config/yen/b.yen: cycle detected\nfailed to load theme from the path \"$HOME/none\"\nfailed to load theme from the path \"$HOME/none\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=$HOME/a.yen"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n",
+			"a.yen": "x = 1\ntheme = $HOME/none\nconfig-file = b.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/a.yen:1:x: unknown field\n$HOME/b.yen:1:font-size: invalid value \"y\"\nerror opening config-file $HOME/c.yen: error.FileNotFound\nfailed to load theme from the path \"$HOME/none\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "x = 1\ntheme = ~/none\nconfig-file = b.yen\n",
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:x: unknown field\n$HOME/.config/yen/b.yen:1:font-size: invalid value \"y\"\nconfig-file $HOME/.config/yen/b.yen: cycle detected\nfailed to load theme from the path \"$HOME/none\"\nfailed to load theme from the path \"$HOME/none\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=$HOME/a.yen"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n",
+			"a.yen": "x = 1\ntheme = ~/none\nconfig-file = b.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/a.yen:1:x: unknown field\n$HOME/b.yen:1:font-size: invalid value \"y\"\nerror opening config-file $HOME/c.yen: error.FileNotFound\nfailed to load theme from the path \"$HOME/none\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "x = 1\ntheme = red\nconfig-file = b.yen\n",
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/res/themes/red:2:bad: unknown field\n$HOME/res/themes/red:3:font-size: invalid value \"x\"\nbad: unknown field\nfont-size: invalid value \"x\"\nx: unknown field\nfont-size: invalid value \"y\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=$HOME/a.yen"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n",
+			"a.yen": "x = 1\ntheme = red\nconfig-file = b.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/res/themes/red:2:bad: unknown field\n$HOME/res/themes/red:3:font-size: invalid value \"x\"\nx: unknown field\nfont-size: invalid value \"y\"\nerror opening config-file $HOME/c.yen: error.FileNotFound\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "x = 1\ntheme = light:red,dark:gone\nconfig-file = b.yen\n",
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/res/themes/red:2:bad: unknown field\n$HOME/res/themes/red:3:font-size: invalid value \"x\"\nbad: unknown field\nfont-size: invalid value \"x\"\nx: unknown field\nfont-size: invalid value \"y\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config",
+			"--config-file=$HOME/a.yen"
+		],
+		"env": {
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			"res/themes/red": "foreground = red\nbad = 1\nfont-size = x\n",
+			".config/yen/b.yen": "font-size = y\nconfig-file = b.yen\n",
+			"b.yen": "font-size = y\nconfig-file = c.yen\n",
+			"a.yen": "x = 1\ntheme = light:red,dark:gone\nconfig-file = b.yen\n"
+		},
+		"status": 1,
+		"out": "$HOME/res/themes/red:2:bad: unknown field\n$HOME/res/themes/red:3:font-size: invalid value \"x\"\nx: unknown field\nfont-size: invalid value \"y\"\nerror opening config-file $HOME/c.yen: error.FileNotFound\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": ""
+		},
+		"status": 0,
+		"out": "command = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = $CLICK\nauto-update-channel = stable\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1"
+		},
+		"read": [
+			"Library/Application Support/com.yenchat.yen/config.yen"
+		],
+		"status": 0,
+		"out": "command = /bin/zsh\nworking-directory = inherit\nclick-repeat-interval = $CLICK\nauto-update-channel = stable\n",
+		"err": "",
+		"after": {
+			"Library/Application Support/com.yenchat.yen/config.yen": "# This is the configuration file for YEN.\n#\n# This template file has been automatically created at the following\n# path since YEN couldn't find any existing config files on your system:\n#\n#   $HOME/Library/Application Support/com.yenchat.yen/config.yen\n#\n# The template does not set any default options, since YEN ships\n# with sensible defaults for all options.\n# Note that you should not paste the output of `yen +show-config\n# --default` into your config: some default options actually conflict with each other\n# when explicitly set in a configuration file. Instead, only set the\n# options you actually need.\n#\n# Run `yen +show-config --default --docs` to view a list of\n# all available config options and their default values.\n#\n# Additionally, each config option is also explained in detail\n# on YEN's website, at https://yen.chat/docs/config.\n#\n# YEN can reload the configuration while running by using the menu\n# options or the bound key (default: Command + Shift + comma on macOS and\n# Control + Shift + comma on other platforms). Not all config options can be\n# reloaded while running; some only apply to new windows and others may require\n# a full restart to take effect.\n\n# Config syntax crash course\n# ==========================\n# # The config file consists of simple key-value pairs,\n# # separated by equals signs.\n# font-family = Iosevka\n# window-padding-x = 2\n#\n# # Spacing around the equals sign does not matter.\n# # All of these are identical:\n# key=value\n# key= value\n# key =value\n# key = value\n#\n# # Any line beginning with a # is a comment. It's not possible to put\n# # a comment after a config option, since it would be interpreted as a\n# # part of the value. For example, this will have a value of \"#123abc\":\n# background = #123abc\n#\n# # Empty values are used to reset config keys to default.\n# key =\n#\n# # Some config options have unique syntaxes for their value,\n# # which is explained in the docs for that config option.\n# # Just for example:\n# resize-overlay-duration = 4s 200ms\n"
+		}
+	},
+	{
+		"args": [
+			"+show-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo\nfont-size = 19\nfont-feature = -calt, liga\nfont-feature = ss01=2\ntitle = Ä \"b\"\npalette = 1=#010203\nkey-remap = ctrl=super\nkey-remap = right_alt=left_shift\ncursor-color = cell-foreground\nwindow-padding-x = 2,4\nquick-terminal-size = 50%,200px\nenv = A=b\ntheme = red",
+			"res/themes/red": "foreground = red\ncursor-text = blue\n"
+		},
+		"status": 0,
+		"out": "font-family = Menlo\nfont-family-bold = Menlo\nfont-family-italic = Menlo\nfont-family-bold-italic = Menlo\nfont-feature = -calt, liga\nfont-feature = ss01=2\nfont-size = 19\ntheme = red\nforeground = #ff0000\npalette = 0=#1d1f21\npalette = 1=#010203\npalette = 2=#b5bd68\npalette = 3=#f0c674\npalette = 4=#81a2be\npalette = 5=#b294bb\npalette = 6=#8abeb7\npalette = 7=#c5c8c6\npalette = 8=#666666\npalette = 9=#d54e53\npalette = 10=#b9ca4a\npalette = 11=#e7c547\npalette = 12=#7aa6da\npalette = 13=#c397d8\npalette = 14=#70c0b1\npalette = 15=#eaeaea\npalette = 16=#000000\npalette = 17=#00005f\npalette = 18=#000087\npalette = 19=#0000af\npalette = 20=#0000d7\npalette = 21=#0000ff\npalette = 22=#005f00\npalette = 23=#005f5f\npalette = 24=#005f87\npalette = 25=#005faf\npalette = 26=#005fd7\npalette = 27=#005fff\npalette = 28=#008700\npalette = 29=#00875f\npalette = 30=#008787\npalette = 31=#0087af\npalette = 32=#0087d7\npalette = 33=#0087ff\npalette = 34=#00af00\npalette = 35=#00af5f\npalette = 36=#00af87\npalette = 37=#00afaf\npalette = 38=#00afd7\npalette = 39=#00afff\npalette = 40=#00d700\npalette = 41=#00d75f\npalette = 42=#00d787\npalette = 43=#00d7af\npalette = 44=#00d7d7\npalette = 45=#00d7ff\npalette = 46=#00ff00\npalette = 47=#00ff5f\npalette = 48=#00ff87\npalette = 49=#00ffaf\npalette = 50=#00ffd7\npalette = 51=#00ffff\npalette = 52=#5f0000\npalette = 53=#5f005f\npalette = 54=#5f0087\npalette = 55=#5f00af\npalette = 56=#5f00d7\npalette = 57=#5f00ff\npalette = 58=#5f5f00\npalette = 59=#5f5f5f\npalette = 60=#5f5f87\npalette = 61=#5f5faf\npalette = 62=#5f5fd7\npalette = 63=#5f5fff\npalette = 64=#5f8700\npalette = 65=#5f875f\npalette = 66=#5f8787\npalette = 67=#5f87af\npalette = 68=#5f87d7\npalette = 69=#5f87ff\npalette = 70=#5faf00\npalette = 71=#5faf5f\npalette = 72=#5faf87\npalette = 73=#5fafaf\npalette = 74=#5fafd7\npalette = 75=#5fafff\npalette = 76=#5fd700\npalette = 77=#5fd75f\npalette = 78=#5fd787\npalette = 79=#5fd7af\npalette = 80=#5fd7d7\npalette = 81=#5fd7ff\npalette = 82=#5fff00\npalette = 83=#5fff5f\npalette = 84=#5fff87\npalette = 85=#5fffaf\npalette = 86=#5fffd7\npalette = 87=#5fffff\npalette = 88=#870000\npalette = 89=#87005f\npalette = 90=#870087\npalette = 91=#8700af\npalette = 92=#8700d7\npalette = 93=#8700ff\npalette = 94=#875f00\npalette = 95=#875f5f\npalette = 96=#875f87\npalette = 97=#875faf\npalette = 98=#875fd7\npalette = 99=#875fff\npalette = 100=#878700\npalette = 101=#87875f\npalette = 102=#878787\npalette = 103=#8787af\npalette = 104=#8787d7\npalette = 105=#8787ff\npalette = 106=#87af00\npalette = 107=#87af5f\npalette = 108=#87af87\npalette = 109=#87afaf\npalette = 110=#87afd7\npalette = 111=#87afff\npalette = 112=#87d700\npalette = 113=#87d75f\npalette = 114=#87d787\npalette = 115=#87d7af\npalette = 116=#87d7d7\npalette = 117=#87d7ff\npalette = 118=#87ff00\npalette = 119=#87ff5f\npalette = 120=#87ff87\npalette = 121=#87ffaf\npalette = 122=#87ffd7\npalette = 123=#87ffff\npalette = 124=#af0000\npalette = 125=#af005f\npalette = 126=#af0087\npalette = 127=#af00af\npalette = 128=#af00d7\npalette = 129=#af00ff\npalette = 130=#af5f00\npalette = 131=#af5f5f\npalette = 132=#af5f87\npalette = 133=#af5faf\npalette = 134=#af5fd7\npalette = 135=#af5fff\npalette = 136=#af8700\npalette = 137=#af875f\npalette = 138=#af8787\npalette = 139=#af87af\npalette = 140=#af87d7\npalette = 141=#af87ff\npalette = 142=#afaf00\npalette = 143=#afaf5f\npalette = 144=#afaf87\npalette = 145=#afafaf\npalette = 146=#afafd7\npalette = 147=#afafff\npalette = 148=#afd700\npalette = 149=#afd75f\npalette = 150=#afd787\npalette = 151=#afd7af\npalette = 152=#afd7d7\npalette = 153=#afd7ff\npalette = 154=#afff00\npalette = 155=#afff5f\npalette = 156=#afff87\npalette = 157=#afffaf\npalette = 158=#afffd7\npalette = 159=#afffff\npalette = 160=#d70000\npalette = 161=#d7005f\npalette = 162=#d70087\npalette = 163=#d700af\npalette = 164=#d700d7\npalette = 165=#d700ff\npalette = 166=#d75f00\npalette = 167=#d75f5f\npalette = 168=#d75f87\npalette = 169=#d75faf\npalette = 170=#d75fd7\npalette = 171=#d75fff\npalette = 172=#d78700\npalette = 173=#d7875f\npalette = 174=#d78787\npalette = 175=#d787af\npalette = 176=#d787d7\npalette = 177=#d787ff\npalette = 178=#d7af00\npalette = 179=#d7af5f\npalette = 180=#d7af87\npalette = 181=#d7afaf\npalette = 182=#d7afd7\npalette = 183=#d7afff\npalette = 184=#d7d700\npalette = 185=#d7d75f\npalette = 186=#d7d787\npalette = 187=#d7d7af\npalette = 188=#d7d7d7\npalette = 189=#d7d7ff\npalette = 190=#d7ff00\npalette = 191=#d7ff5f\npalette = 192=#d7ff87\npalette = 193=#d7ffaf\npalette = 194=#d7ffd7\npalette = 195=#d7ffff\npalette = 196=#ff0000\npalette = 197=#ff005f\npalette = 198=#ff0087\npalette = 199=#ff00af\npalette = 200=#ff00d7\npalette = 201=#ff00ff\npalette = 202=#ff5f00\npalette = 203=#ff5f5f\npalette = 204=#ff5f87\npalette = 205=#ff5faf\npalette = 206=#ff5fd7\npalette = 207=#ff5fff\npalette = 208=#ff8700\npalette = 209=#ff875f\npalette = 210=#ff8787\npalette = 211=#ff87af\npalette = 212=#ff87d7\npalette = 213=#ff87ff\npalette = 214=#ffaf00\npalette = 215=#ffaf5f\npalette = 216=#ffaf87\npalette = 217=#ffafaf\npalette = 218=#ffafd7\npalette = 219=#ffafff\npalette = 220=#ffd700\npalette = 221=#ffd75f\npalette = 222=#ffd787\npalette = 223=#ffd7af\npalette = 224=#ffd7d7\npalette = 225=#ffd7ff\npalette = 226=#ffff00\npalette = 227=#ffff5f\npalette = 228=#ffff87\npalette = 229=#ffffaf\npalette = 230=#ffffd7\npalette = 231=#ffffff\npalette = 232=#080808\npalette = 233=#121212\npalette = 234=#1c1c1c\npalette = 235=#262626\npalette = 236=#303030\npalette = 237=#3a3a3a\npalette = 238=#444444\npalette = 239=#4e4e4e\npalette = 240=#585858\npalette = 241=#626262\npalette = 242=#6c6c6c\npalette = 243=#767676\npalette = 244=#808080\npalette = 245=#8a8a8a\npalette = 246=#949494\npalette = 247=#9e9e9e\npalette = 248=#a8a8a8\npalette = 249=#b2b2b2\npalette = 250=#bcbcbc\npalette = 251=#c6c6c6\npalette = 252=#d0d0d0\npalette = 253=#dadada\npalette = 254=#e4e4e4\npalette = 255=#eeeeee\ncursor-color = cell-foreground\ncursor-text = #0000ff\ncommand = /bin/zsh\nenv = A=b\ntitle = Ä \"b\"\nworking-directory = inherit\nkey-remap = right_alt=left_shift\nkey-remap = right_ctrl=left_super\nkey-remap = left_ctrl=left_super\nwindow-padding-x = 2,4\nclick-repeat-interval = $CLICK\nquick-terminal-size = 50%,200px\nauto-update-channel = stable\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--docs"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-size = 19\nquick-terminal-size = 1px"
+		},
+		"status": 0,
+		"out": "# Font size in points. This value can be a non-integer and the nearest integer\n# pixel size will be selected. If you have a high dpi display where 1pt = 2px\n# then you can get an odd numbered pixel size by specifying a half point.\n# \n# For example, 13.5pt @ 2px/pt = 27px\n# \n# Changing this configuration at runtime will only affect existing\n# terminals that have NOT manually adjusted their font size in some way\n# (e.g. increased or decreased the font size). Terminals that have manually\n# adjusted their font size will retain their manually adjusted size.\n# Otherwise, the font size of existing terminals will be updated on\n# reload.\n# \n# On Linux with GTK, font size is scaled according to both display-wide and\n# text-specific scaling factors, which are often managed by your desktop\n# environment (e.g. the GNOME display scale and large text settings).\nfont-size = 19\n\n# The command to run, usually a shell. If this is not an absolute path, it'll\n# be looked up in the `PATH`. If this is not set, a default will be looked up\n# from your system. The rules for the default lookup are:\n# \n#   * `SHELL` environment variable\n# \n#   * `passwd` entry (user information)\n# \n# This can contain additional arguments to run the command with. If additional\n# arguments are provided, the command will be executed using `/bin/sh -c`\n# to offload shell argument expansion.\n# \n# To avoid shell expansion altogether, prefix the command with `direct:`, e.g.\n# `direct:nvim foo`. This will avoid the roundtrip to `/bin/sh` but will also\n# not support any shell parsing such as arguments with spaces, filepaths with\n# `~`, globs, etc. (Available since: 1.2.0)\n# \n# You can also explicitly prefix the command with `shell:` to always wrap the\n# command in a shell. This can be used to ensure our heuristics to choose the\n# right mode are not used in case they are wrong. (Available since: 1.2.0)\n# \n# This command will be used for all new terminal surfaces, i.e. new windows,\n# tabs, etc. If you want to run a command only for the first terminal surface\n# created when YEN starts, use the `initial-command` configuration.\n# \n# YEN supports the common `-e` flag for executing a command with\n# arguments. For example, `yen -e fish --with --custom --args`.\n# This flag sets the `initial-command` configuration, see that for more\n# information.\ncommand = /bin/zsh\n\n# The directory to change to after starting the command.\n# \n# This setting is secondary to the `window-inherit-working-directory`\n# setting. If a previous YEN terminal exists in the same process,\n# `window-inherit-working-directory` will take precedence. Otherwise, this\n# setting will be used. Typically, this setting is used only for the first\n# window.\n# \n# The default is `inherit` except in special scenarios listed next. On macOS,\n# if YEN can detect it is launched from launchd (double-clicked) or\n# `open`, then it defaults to `home`. On Linux with GTK, if YEN can detect\n# it was launched from a desktop launcher, then it defaults to `home`.\n# \n# The value of this must be an absolute path, a path prefixed with `~/`\n# (the tilde will be expanded to the user's home directory), or\n# one of the special values below:\n# \n#   * `home` - The home directory of the executing user.\n# \n#   * `inherit` - The working directory of the launching process.\nworking-directory = inherit\n\n# The time in milliseconds between clicks to consider a click a repeat\n# (double, triple, etc.) or an entirely new single click. A value of zero will\n# use a platform-specific default. The default on macOS is determined by the\n# OS settings. On every other platform it is 500ms.\nclick-repeat-interval = $CLICK\n\n# The size of the quick terminal.\n# \n# The size can be specified either as a percentage of the screen dimensions\n# (height/width), or as an absolute size in pixels. Percentage values are\n# suffixed with `%` (e.g. `20%`) while pixel values are suffixed with `px`\n# (e.g. `300px`). A bare value without a suffix is a config error.\n# \n# When only one size is specified, the size parameter affects the size of\n# the quick terminal on its *primary axis*, which depends on its position:\n# height for quick terminals placed on the top or bottom, and width for left\n# or right. The primary axis of a centered quick terminal depends on the\n# monitor's orientation: height when on a landscape monitor, and width when\n# on a portrait monitor.\n# \n# The *secondary axis* would be maximized for non-center positioned\n# quick terminals unless another size parameter is specified, separated\n# from the first by a comma (`,`). Percentage and pixel sizes can be mixed\n# together: for instance, a size of `50%,500px` for a top-positioned quick\n# terminal would be half a screen tall, and 500 pixels wide.\n# \n# Available since: 1.2.0\nquick-terminal-size = 1px\n\n# The release channel to use for auto-updates.\n# \n# The default value of this matches the release channel of the currently\n# running YEN version. If you download a pre-release version of YEN\n# then this will be set to `tip` and you will receive pre-release updates.\n# If you download a stable version of YEN then this will be set to\n# `stable` and you will receive stable updates.\n# \n# Valid values are:\n# \n#  * `stable` - Stable, tagged releases such as \"1.0.0\".\n#  * `tip` - Pre-release versions generated from each commit to the\n#    main branch. This is the version that was in use during private\n#    beta testing by thousands of people. It is generally stable but\n#    will likely have more bugs than the stable channel.\n# \n# Changing this value at runtime takes effect at the next update check.\n# \n# This only works on macOS since only macOS has an auto-update feature.\nauto-update-channel = stable\n\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--changes-only=false",
+			"--no-pager"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo\nfont-size = 19\nfont-feature = -calt, liga\nfont-feature = ss01=2\ntitle = Ä \"b\"\npalette = 1=#010203\nkey-remap = ctrl=super\nkey-remap = right_alt=left_shift\ncursor-color = cell-foreground\nwindow-padding-x = 2,4\nquick-terminal-size = 50%,200px\nenv = A=b\ntheme = red",
+			"res/themes/red": "foreground = red\ncursor-text = blue\n"
+		},
+		"status": 0,
+		"out": "sha256:2d1e2e94d2ba23fc4312eb77741c0e4d25df12433c83239897bd458a30bf2ed3",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--default"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo\nfont-size = 19\nfont-feature = -calt, liga\nfont-feature = ss01=2\ntitle = Ä \"b\"\npalette = 1=#010203\nkey-remap = ctrl=super\nkey-remap = right_alt=left_shift\ncursor-color = cell-foreground\nwindow-padding-x = 2,4\nquick-terminal-size = 50%,200px\nenv = A=b\ntheme = red",
+			"res/themes/red": "foreground = red\ncursor-text = blue\n"
+		},
+		"status": 0,
+		"out": "sha256:35f5de77b6fa1fe19f181af8a3fedf0031b585bf3aca4657168f485d4694ca07",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--default",
+			"--docs"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo\nfont-size = 19\nfont-feature = -calt, liga\nfont-feature = ss01=2\ntitle = Ä \"b\"\npalette = 1=#010203\nkey-remap = ctrl=super\nkey-remap = right_alt=left_shift\ncursor-color = cell-foreground\nwindow-padding-x = 2,4\nquick-terminal-size = 50%,200px\nenv = A=b\ntheme = red",
+			"res/themes/red": "foreground = red\ncursor-text = blue\n"
+		},
+		"status": 0,
+		"out": "sha256:a0f919ff9756e2b8f7a74cdc578fd6d33a76261ab954f40d92b1596517bb0f9b",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--changes-only=0",
+			"--docs"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "",
+			"res/themes/red": "foreground = red\ncursor-text = blue\n"
+		},
+		"status": 0,
+		"out": "sha256:7b2757dafc9ff66f516f30f11684570d45c80f1cf4153d2a89db3b270a77909c",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = a=quit\nkeybind = ctrl+shift+super+alt+up=new_split\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard\nkeybind = zero=goto_tab:+1_0\nkeybind = ctrl+a>b=new_tab\nkeybind = f5=increase_font_size:1.50\nkeybind = ctrl+a>c=new_window\nkeybind = ctrl+a>c>+=close_tab\nkeybind = global:physical:kp_add=write_screen_file:copy\nkeybind = catch_all=ignore\nkeybind = alt+catch_all=resize_split:up,+10\nkeybind = =+ctrl=quit\nkeybind = one/a=goto_split:top\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = super+digit_1=goto_split:bottom"
+		},
+		"status": 0,
+		"out": "command = /bin/zsh\nworking-directory = inherit\nkeybind = super+shift+,=reload_config\nkeybind = super+,=open_config:os_open\nkeybind = copy=copy_to_clipboard:mixed\nkeybind = paste=paste_from_clipboard\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard:mixed\nkeybind = super+v=paste_from_clipboard\nkeybind = super+==increase_font_size:1\nkeybind = super++=increase_font_size:1\nkeybind = super+-=decrease_font_size:1\nkeybind = super+0=reset_font_size\nkeybind = super+ctrl+shift+u=write_screen_file:copy,plain\nkeybind = super+shift+u=write_screen_file:paste,plain\nkeybind = super+alt+shift+u=write_screen_file:open,plain\nkeybind = shift+arrow_left=adjust_selection:left\nkeybind = shift+arrow_right=adjust_selection:right\nkeybind = shift+arrow_up=adjust_selection:up\nkeybind = shift+arrow_down=adjust_selection:down\nkeybind = shift+page_up=adjust_selection:page_up\nkeybind = shift+page_down=adjust_selection:page_down\nkeybind = shift+home=adjust_selection:home\nkeybind = shift+end=adjust_selection:end\nkeybind = ctrl+shift+tab=previous_tab\nkeybind = ctrl+tab=next_tab\nkeybind = super+digit_1=goto_split:down\nkeybind = super+1=goto_tab:1\nkeybind = super+digit_2=goto_tab:2\nkeybind = super+2=goto_tab:2\nkeybind = super+digit_3=goto_tab:3\nkeybind = super+3=goto_tab:3\nkeybind = super+digit_4=goto_tab:4\nkeybind = super+4=goto_tab:4\nkeybind = super+digit_5=goto_tab:5\nkeybind = super+5=goto_tab:5\nkeybind = super+digit_6=goto_tab:6\nkeybind = super+6=goto_tab:6\nkeybind = super+digit_7=goto_tab:7\nkeybind = super+7=goto_tab:7\nkeybind = super+digit_8=goto_tab:8\nkeybind = super+8=goto_tab:8\nkeybind = super+9=last_tab\nkeybind = super+enter=toggle_fullscreen\nkeybind = ctrl+backquote=toggle_quick_terminal\nkeybind = shift+enter=text:\\x0d\nkeybind = super+shift+enter=toggle_split_zoom\nkeybind = super+shift+p=toggle_command_palette\nkeybind = super+q=quit\nkeybind = super+k=clear_screen\nkeybind = super+a=select_all\nkeybind = super+shift+t=undo\nkeybind = super+z=undo\nkeybind = super+shift+z=redo\nkeybind = super+home=scroll_to_top\nkeybind = super+end=scroll_to_bottom\nkeybind = super+page_up=scroll_page_up\nkeybind = super+page_down=scroll_page_down\nkeybind = super+j=scroll_to_selection\nkeybind = super+shift+arrow_up=jump_to_prompt:-1\nkeybind = super+shift+arrow_down=jump_to_prompt:1\nkeybind = super+n=new_window\nkeybind = super+w=close_surface\nkeybind = super+alt+w=close_tab:this\nkeybind = super+shift+w=close_window\nkeybind = super+alt+shift+w=close_all_windows\nkeybind = super+t=new_tab\nkeybind = super+shift+[=previous_tab\nkeybind = super+shift+]=next_tab\nkeybind = super+d=new_split:right\nkeybind = super+shift+d=new_split:down\nkeybind = super+[=goto_split:previous\nkeybind = super+]=goto_split:next\nkeybind = super+alt+arrow_up=goto_split:up\nkeybind = super+alt+arrow_down=goto_split:down\nkeybind = super+alt+arrow_left=goto_split:left\nkeybind = super+alt+arrow_right=goto_split:right\nkeybind = super+ctrl+arrow_up=resize_split:up,10\nkeybind = super+ctrl+arrow_down=resize_split:down,10\nkeybind = super+ctrl+arrow_left=resize_split:left,10\nkeybind = super+ctrl+arrow_right=resize_split:right,10\nkeybind = super+ctrl+==equalize_splits\nkeybind = super+arrow_up=jump_to_prompt:-1\nkeybind = super+arrow_down=jump_to_prompt:1\nkeybind = super+f=start_search\nkeybind = super+e=search_selection\nkeybind = super+shift+f=end_search\nkeybind = escape=end_search\nkeybind = super+g=navigate_search:next\nkeybind = super+shift+g=navigate_search:previous\nkeybind = super+alt+i=inspector:toggle\nkeybind = super+ctrl+f=toggle_fullscreen\nkeybind = super+shift+v=paste_from_selection\nkeybind = super+arrow_right=text:\\x05\nkeybind = super+arrow_left=text:\\x01\nkeybind = super+backspace=text:\\x15\nkeybind = alt+arrow_left=esc:b\nkeybind = alt+arrow_right=esc:f\nkeybind = a=quit\nkeybind = super+ctrl+alt+shift+arrow_up=new_split:auto\nkeybind = 0=goto_tab:10\nkeybind = ctrl+a>b=new_tab\nkeybind = ctrl+a>c>+=close_tab:this\nkeybind = f5=increase_font_size:1.5\nkeybind = numpad_add=write_screen_file:copy,plain\nkeybind = catch_all=ignore\nkeybind = alt+catch_all=resize_split:up,10\nkeybind = ctrl+==quit\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = one/a=goto_split:up\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config:os_open\nclick-repeat-interval = $CLICK\nauto-update-channel = stable\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = clear"
+		},
+		"status": 0,
+		"out": "command = /bin/zsh\nworking-directory = inherit\nkeybind = \nclick-repeat-interval = $CLICK\nauto-update-channel = stable\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-config",
+			"--what"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": ""
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"font-size"
+		],
+		"status": 0,
+		"out": "Font size in points. This value can be a non-integer and the nearest integer\npixel size will be selected. If you have a high dpi display where 1pt = 2px\nthen you can get an odd numbered pixel size by specifying a half point.\n\nFor example, 13.5pt @ 2px/pt = 27px\n\nChanging this configuration at runtime will only affect existing\nterminals that have NOT manually adjusted their font size in some way\n(e.g. increased or decreased the font size). Terminals that have manually\nadjusted their font size will retain their manually adjusted size.\nOtherwise, the font size of existing terminals will be updated on\nreload.\n\nOn Linux with GTK, font size is scaled according to both display-wide and\ntext-specific scaling factors, which are often managed by your desktop\nenvironment (e.g. the GNOME display scale and large text settings).\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"copy_to_clipboard"
+		],
+		"status": 0,
+		"out": "Copy the selected text to the clipboard.\n\nValid values:\n\n  - `plain`\n\n    Copy the selection as plain text only.\n\n  - `vt`\n\n    Copy the selection as plain text, preserving terminal escape\n    sequences (such as colors and styles).\n\n  - `html`\n\n    Copy the selection as HTML, preserving colors and styles as\n    HTML markup.\n\n  - `mixed` (default)\n\n    Place multiple representations on the clipboard at once\n    (e.g. plain text and HTML), each tagged with its content type\n    so the receiving OS or application can pick the most appropriate\n    representation when pasting.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--option=copy_to_clipboard"
+		],
+		"status": 1,
+		"out": "Unknown: 'copy_to_clipboard'.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--keybind=font-size"
+		],
+		"status": 1,
+		"out": "Unknown: 'font-size'.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--keybind=copy_to_clipboard"
+		],
+		"status": 0,
+		"out": "Copy the selected text to the clipboard.\n\nValid values:\n\n  - `plain`\n\n    Copy the selection as plain text only.\n\n  - `vt`\n\n    Copy the selection as plain text, preserving terminal escape\n    sequences (such as colors and styles).\n\n  - `html`\n\n    Copy the selection as HTML, preserving colors and styles as\n    HTML markup.\n\n  - `mixed` (default)\n\n    Place multiple representations on the clipboard at once\n    (e.g. plain text and HTML), each tagged with its content type\n    so the receiving OS or application can pick the most appropriate\n    representation when pasting.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"nope"
+		],
+		"status": 1,
+		"out": "Unknown: 'nope'.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--option="
+		],
+		"status": 1,
+		"out": "Unknown: ''.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Usage: yen +explain-config <option>\n       yen +explain-config --option=<option>\n       yen +explain-config --keybind=<action>\n"
+	},
+	{
+		"args": [
+			"+explain-config",
+			"-x"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Usage: yen +explain-config <option>\n       yen +explain-config --option=<option>\n       yen +explain-config --keybind=<action>\n"
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--bogus"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Usage: yen +explain-config <option>\n       yen +explain-config --option=<option>\n       yen +explain-config --keybind=<action>\n"
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--no-pager"
+		],
+		"status": 1,
+		"out": "",
+		"err": "Usage: yen +explain-config <option>\n       yen +explain-config --option=<option>\n       yen +explain-config --keybind=<action>\n"
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--option=font-size",
+			"--keybind=quit"
+		],
+		"status": 0,
+		"out": "Quit YEN.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"--no-pager",
+			"theme",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `explain-config` command prints the documentation for a single\nYEN configuration option or keybind action.\n\nExamples:\n\n  yen +explain-config font-size\n  yen +explain-config copy_to_clipboard\n  yen +explain-config --option=font-size\n  yen +explain-config --keybind=copy_to_clipboard\n\nFlags:\n\n  * `--option`: The name of the configuration option to explain.\n  * `--keybind`: The name of the keybind action to explain.\n  * `--no-pager`: Disable automatic paging of output.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"font-family-bold"
+		],
+		"status": 1,
+		"out": "Unknown: 'font-family-bold'.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"unbind"
+		],
+		"status": 0,
+		"out": "Unbind a previously bound key binding.\n\nThis cannot unbind bindings that were not bound by YEN or the user\n(e.g. bindings set by the OS or some other application).\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"quit",
+			"font-size"
+		],
+		"status": 0,
+		"out": "Font size in points. This value can be a non-integer and the nearest integer\npixel size will be selected. If you have a high dpi display where 1pt = 2px\nthen you can get an odd numbered pixel size by specifying a half point.\n\nFor example, 13.5pt @ 2px/pt = 27px\n\nChanging this configuration at runtime will only affect existing\nterminals that have NOT manually adjusted their font size in some way\n(e.g. increased or decreased the font size). Terminals that have manually\nadjusted their font size will retain their manually adjusted size.\nOtherwise, the font size of existing terminals will be updated on\nreload.\n\nOn Linux with GTK, font size is scaled according to both display-wide and\ntext-specific scaling factors, which are often managed by your desktop\nenvironment (e.g. the GNOME display scale and large text settings).\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"quick-terminal-size"
+		],
+		"status": 0,
+		"out": "The size of the quick terminal.\n\nThe size can be specified either as a percentage of the screen dimensions\n(height/width), or as an absolute size in pixels. Percentage values are\nsuffixed with `%` (e.g. `20%`) while pixel values are suffixed with `px`\n(e.g. `300px`). A bare value without a suffix is a config error.\n\nWhen only one size is specified, the size parameter affects the size of\nthe quick terminal on its *primary axis*, which depends on its position:\nheight for quick terminals placed on the top or bottom, and width for left\nor right. The primary axis of a centered quick terminal depends on the\nmonitor's orientation: height when on a landscape monitor, and width when\non a portrait monitor.\n\nThe *secondary axis* would be maximized for non-center positioned\nquick terminals unless another size parameter is specified, separated\nfrom the first by a comma (`,`). Percentage and pixel sizes can be mixed\ntogether: for instance, a size of `50%,500px` for a top-positioned quick\nterminal would be half a screen tall, and 500 pixels wide.\n\nAvailable since: 1.2.0\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"scroll_page_down"
+		],
+		"status": 0,
+		"out": "Scroll the screen down by one page.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+explain-config",
+			"link"
+		],
+		"status": 0,
+		"out": "Match a regular expression against the terminal text and associate clicking\nit with an action. This can be used to match URLs, file paths, etc. Actions\ncan be opening using the system opener (e.g. `open` or `xdg-open`) or\nexecuting any arbitrary binding action.\n\nLinks that are configured earlier take precedence over links that are\nconfigured later.\n\nA default link that matches a URL and opens it in the system opener always\nexists. This can be disabled using `link-url`.\n\nTODO: This can't currently be set!\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds"
+		],
+		"read": [
+			"Library/Application Support/com.yenchat.yen/config.yen"
+		],
+		"status": 0,
+		"out": "keybind = super+shift+,=reload_config\nkeybind = super+,=open_config:os_open\nkeybind = copy=copy_to_clipboard:mixed\nkeybind = paste=paste_from_clipboard\nkeybind = super+c=copy_to_clipboard:mixed\nkeybind = super+v=paste_from_clipboard\nkeybind = super+==increase_font_size:1\nkeybind = super++=increase_font_size:1\nkeybind = super+-=decrease_font_size:1\nkeybind = super+0=reset_font_size\nkeybind = super+ctrl+shift+u=write_screen_file:copy,plain\nkeybind = super+shift+u=write_screen_file:paste,plain\nkeybind = super+alt+shift+u=write_screen_file:open,plain\nkeybind = shift+arrow_left=adjust_selection:left\nkeybind = shift+arrow_right=adjust_selection:right\nkeybind = shift+arrow_up=adjust_selection:up\nkeybind = shift+arrow_down=adjust_selection:down\nkeybind = shift+page_up=adjust_selection:page_up\nkeybind = shift+page_down=adjust_selection:page_down\nkeybind = shift+home=adjust_selection:home\nkeybind = shift+end=adjust_selection:end\nkeybind = ctrl+shift+tab=previous_tab\nkeybind = ctrl+tab=next_tab\nkeybind = super+digit_1=goto_tab:1\nkeybind = super+1=goto_tab:1\nkeybind = super+digit_2=goto_tab:2\nkeybind = super+2=goto_tab:2\nkeybind = super+digit_3=goto_tab:3\nkeybind = super+3=goto_tab:3\nkeybind = super+digit_4=goto_tab:4\nkeybind = super+4=goto_tab:4\nkeybind = super+digit_5=goto_tab:5\nkeybind = super+5=goto_tab:5\nkeybind = super+digit_6=goto_tab:6\nkeybind = super+6=goto_tab:6\nkeybind = super+digit_7=goto_tab:7\nkeybind = super+7=goto_tab:7\nkeybind = super+digit_8=goto_tab:8\nkeybind = super+8=goto_tab:8\nkeybind = super+9=last_tab\nkeybind = super+enter=toggle_fullscreen\nkeybind = ctrl+backquote=toggle_quick_terminal\nkeybind = shift+enter=text:\\x0d\nkeybind = super+shift+enter=toggle_split_zoom\nkeybind = super+shift+p=toggle_command_palette\nkeybind = super+q=quit\nkeybind = super+k=clear_screen\nkeybind = super+a=select_all\nkeybind = super+shift+t=undo\nkeybind = super+z=undo\nkeybind = super+shift+z=redo\nkeybind = super+home=scroll_to_top\nkeybind = super+end=scroll_to_bottom\nkeybind = super+page_up=scroll_page_up\nkeybind = super+page_down=scroll_page_down\nkeybind = super+j=scroll_to_selection\nkeybind = super+shift+arrow_up=jump_to_prompt:-1\nkeybind = super+shift+arrow_down=jump_to_prompt:1\nkeybind = super+n=new_window\nkeybind = super+w=close_surface\nkeybind = super+alt+w=close_tab:this\nkeybind = super+shift+w=close_window\nkeybind = super+alt+shift+w=close_all_windows\nkeybind = super+t=new_tab\nkeybind = super+shift+[=previous_tab\nkeybind = super+shift+]=next_tab\nkeybind = super+d=new_split:right\nkeybind = super+shift+d=new_split:down\nkeybind = super+[=goto_split:previous\nkeybind = super+]=goto_split:next\nkeybind = super+alt+arrow_up=goto_split:up\nkeybind = super+alt+arrow_down=goto_split:down\nkeybind = super+alt+arrow_left=goto_split:left\nkeybind = super+alt+arrow_right=goto_split:right\nkeybind = super+ctrl+arrow_up=resize_split:up,10\nkeybind = super+ctrl+arrow_down=resize_split:down,10\nkeybind = super+ctrl+arrow_left=resize_split:left,10\nkeybind = super+ctrl+arrow_right=resize_split:right,10\nkeybind = super+ctrl+==equalize_splits\nkeybind = super+arrow_up=jump_to_prompt:-1\nkeybind = super+arrow_down=jump_to_prompt:1\nkeybind = super+f=start_search\nkeybind = super+e=search_selection\nkeybind = super+shift+f=end_search\nkeybind = escape=end_search\nkeybind = super+g=navigate_search:next\nkeybind = super+shift+g=navigate_search:previous\nkeybind = super+alt+i=inspector:toggle\nkeybind = super+ctrl+f=toggle_fullscreen\nkeybind = super+shift+v=paste_from_selection\nkeybind = super+arrow_right=text:\\x05\nkeybind = super+arrow_left=text:\\x01\nkeybind = super+backspace=text:\\x15\nkeybind = alt+arrow_left=esc:b\nkeybind = alt+arrow_right=esc:f\n",
+		"err": "",
+		"after": {
+			"Library/Application Support/com.yenchat.yen/config.yen": "# This is the configuration file for YEN.\n#\n# This template file has been automatically created at the following\n# path since YEN couldn't find any existing config files on your system:\n#\n#   $HOME/Library/Application Support/com.yenchat.yen/config.yen\n#\n# The template does not set any default options, since YEN ships\n# with sensible defaults for all options.\n# Note that you should not paste the output of `yen +show-config\n# --default` into your config: some default options actually conflict with each other\n# when explicitly set in a configuration file. Instead, only set the\n# options you actually need.\n#\n# Run `yen +show-config --default --docs` to view a list of\n# all available config options and their default values.\n#\n# Additionally, each config option is also explained in detail\n# on YEN's website, at https://yen.chat/docs/config.\n#\n# YEN can reload the configuration while running by using the menu\n# options or the bound key (default: Command + Shift + comma on macOS and\n# Control + Shift + comma on other platforms). Not all config options can be\n# reloaded while running; some only apply to new windows and others may require\n# a full restart to take effect.\n\n# Config syntax crash course\n# ==========================\n# # The config file consists of simple key-value pairs,\n# # separated by equals signs.\n# font-family = Iosevka\n# window-padding-x = 2\n#\n# # Spacing around the equals sign does not matter.\n# # All of these are identical:\n# key=value\n# key= value\n# key =value\n# key = value\n#\n# # Any line beginning with a # is a comment. It's not possible to put\n# # a comment after a config option, since it would be interpreted as a\n# # part of the value. For example, this will have a value of \"#123abc\":\n# background = #123abc\n#\n# # Empty values are used to reset config keys to default.\n# key =\n#\n# # Some config options have unique syntaxes for their value,\n# # which is explained in the docs for that config option.\n# # Just for example:\n# resize-overlay-duration = 4s 200ms\n"
+		}
+	},
+	{
+		"args": [
+			"+list-keybinds",
+			"--default"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = a=quit\nkeybind = ctrl+shift+super+alt+up=new_split\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard\nkeybind = zero=goto_tab:+1_0\nkeybind = ctrl+a>b=new_tab\nkeybind = f5=increase_font_size:1.50\nkeybind = ctrl+a>c=new_window\nkeybind = ctrl+a>c>+=close_tab\nkeybind = global:physical:kp_add=write_screen_file:copy\nkeybind = catch_all=ignore\nkeybind = alt+catch_all=resize_split:up,+10\nkeybind = =+ctrl=quit\nkeybind = one/a=goto_split:top\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = super+digit_1=goto_split:bottom"
+		},
+		"status": 0,
+		"out": "keybind = super+shift+,=reload_config\nkeybind = super+,=open_config:os_open\nkeybind = copy=copy_to_clipboard:mixed\nkeybind = paste=paste_from_clipboard\nkeybind = super+c=copy_to_clipboard:mixed\nkeybind = super+v=paste_from_clipboard\nkeybind = super+==increase_font_size:1\nkeybind = super++=increase_font_size:1\nkeybind = super+-=decrease_font_size:1\nkeybind = super+0=reset_font_size\nkeybind = super+ctrl+shift+u=write_screen_file:copy,plain\nkeybind = super+shift+u=write_screen_file:paste,plain\nkeybind = super+alt+shift+u=write_screen_file:open,plain\nkeybind = shift+arrow_left=adjust_selection:left\nkeybind = shift+arrow_right=adjust_selection:right\nkeybind = shift+arrow_up=adjust_selection:up\nkeybind = shift+arrow_down=adjust_selection:down\nkeybind = shift+page_up=adjust_selection:page_up\nkeybind = shift+page_down=adjust_selection:page_down\nkeybind = shift+home=adjust_selection:home\nkeybind = shift+end=adjust_selection:end\nkeybind = ctrl+shift+tab=previous_tab\nkeybind = ctrl+tab=next_tab\nkeybind = super+digit_1=goto_tab:1\nkeybind = super+1=goto_tab:1\nkeybind = super+digit_2=goto_tab:2\nkeybind = super+2=goto_tab:2\nkeybind = super+digit_3=goto_tab:3\nkeybind = super+3=goto_tab:3\nkeybind = super+digit_4=goto_tab:4\nkeybind = super+4=goto_tab:4\nkeybind = super+digit_5=goto_tab:5\nkeybind = super+5=goto_tab:5\nkeybind = super+digit_6=goto_tab:6\nkeybind = super+6=goto_tab:6\nkeybind = super+digit_7=goto_tab:7\nkeybind = super+7=goto_tab:7\nkeybind = super+digit_8=goto_tab:8\nkeybind = super+8=goto_tab:8\nkeybind = super+9=last_tab\nkeybind = super+enter=toggle_fullscreen\nkeybind = ctrl+backquote=toggle_quick_terminal\nkeybind = shift+enter=text:\\x0d\nkeybind = super+shift+enter=toggle_split_zoom\nkeybind = super+shift+p=toggle_command_palette\nkeybind = super+q=quit\nkeybind = super+k=clear_screen\nkeybind = super+a=select_all\nkeybind = super+shift+t=undo\nkeybind = super+z=undo\nkeybind = super+shift+z=redo\nkeybind = super+home=scroll_to_top\nkeybind = super+end=scroll_to_bottom\nkeybind = super+page_up=scroll_page_up\nkeybind = super+page_down=scroll_page_down\nkeybind = super+j=scroll_to_selection\nkeybind = super+shift+arrow_up=jump_to_prompt:-1\nkeybind = super+shift+arrow_down=jump_to_prompt:1\nkeybind = super+n=new_window\nkeybind = super+w=close_surface\nkeybind = super+alt+w=close_tab:this\nkeybind = super+shift+w=close_window\nkeybind = super+alt+shift+w=close_all_windows\nkeybind = super+t=new_tab\nkeybind = super+shift+[=previous_tab\nkeybind = super+shift+]=next_tab\nkeybind = super+d=new_split:right\nkeybind = super+shift+d=new_split:down\nkeybind = super+[=goto_split:previous\nkeybind = super+]=goto_split:next\nkeybind = super+alt+arrow_up=goto_split:up\nkeybind = super+alt+arrow_down=goto_split:down\nkeybind = super+alt+arrow_left=goto_split:left\nkeybind = super+alt+arrow_right=goto_split:right\nkeybind = super+ctrl+arrow_up=resize_split:up,10\nkeybind = super+ctrl+arrow_down=resize_split:down,10\nkeybind = super+ctrl+arrow_left=resize_split:left,10\nkeybind = super+ctrl+arrow_right=resize_split:right,10\nkeybind = super+ctrl+==equalize_splits\nkeybind = super+arrow_up=jump_to_prompt:-1\nkeybind = super+arrow_down=jump_to_prompt:1\nkeybind = super+f=start_search\nkeybind = super+e=search_selection\nkeybind = super+shift+f=end_search\nkeybind = escape=end_search\nkeybind = super+g=navigate_search:next\nkeybind = super+shift+g=navigate_search:previous\nkeybind = super+alt+i=inspector:toggle\nkeybind = super+ctrl+f=toggle_fullscreen\nkeybind = super+shift+v=paste_from_selection\nkeybind = super+arrow_right=text:\\x05\nkeybind = super+arrow_left=text:\\x01\nkeybind = super+backspace=text:\\x15\nkeybind = alt+arrow_left=esc:b\nkeybind = alt+arrow_right=esc:f\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = a=quit\nkeybind = ctrl+shift+super+alt+up=new_split\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard\nkeybind = zero=goto_tab:+1_0\nkeybind = ctrl+a>b=new_tab\nkeybind = f5=increase_font_size:1.50\nkeybind = ctrl+a>c=new_window\nkeybind = ctrl+a>c>+=close_tab\nkeybind = global:physical:kp_add=write_screen_file:copy\nkeybind = catch_all=ignore\nkeybind = alt+catch_all=resize_split:up,+10\nkeybind = =+ctrl=quit\nkeybind = one/a=goto_split:top\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = super+digit_1=goto_split:bottom"
+		},
+		"status": 0,
+		"out": "keybind = super+shift+,=reload_config\nkeybind = super+,=open_config:os_open\nkeybind = copy=copy_to_clipboard:mixed\nkeybind = paste=paste_from_clipboard\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard:mixed\nkeybind = super+v=paste_from_clipboard\nkeybind = super+==increase_font_size:1\nkeybind = super++=increase_font_size:1\nkeybind = super+-=decrease_font_size:1\nkeybind = super+0=reset_font_size\nkeybind = super+ctrl+shift+u=write_screen_file:copy,plain\nkeybind = super+shift+u=write_screen_file:paste,plain\nkeybind = super+alt+shift+u=write_screen_file:open,plain\nkeybind = shift+arrow_left=adjust_selection:left\nkeybind = shift+arrow_right=adjust_selection:right\nkeybind = shift+arrow_up=adjust_selection:up\nkeybind = shift+arrow_down=adjust_selection:down\nkeybind = shift+page_up=adjust_selection:page_up\nkeybind = shift+page_down=adjust_selection:page_down\nkeybind = shift+home=adjust_selection:home\nkeybind = shift+end=adjust_selection:end\nkeybind = ctrl+shift+tab=previous_tab\nkeybind = ctrl+tab=next_tab\nkeybind = super+digit_1=goto_split:down\nkeybind = super+1=goto_tab:1\nkeybind = super+digit_2=goto_tab:2\nkeybind = super+2=goto_tab:2\nkeybind = super+digit_3=goto_tab:3\nkeybind = super+3=goto_tab:3\nkeybind = super+digit_4=goto_tab:4\nkeybind = super+4=goto_tab:4\nkeybind = super+digit_5=goto_tab:5\nkeybind = super+5=goto_tab:5\nkeybind = super+digit_6=goto_tab:6\nkeybind = super+6=goto_tab:6\nkeybind = super+digit_7=goto_tab:7\nkeybind = super+7=goto_tab:7\nkeybind = super+digit_8=goto_tab:8\nkeybind = super+8=goto_tab:8\nkeybind = super+9=last_tab\nkeybind = super+enter=toggle_fullscreen\nkeybind = ctrl+backquote=toggle_quick_terminal\nkeybind = shift+enter=text:\\x0d\nkeybind = super+shift+enter=toggle_split_zoom\nkeybind = super+shift+p=toggle_command_palette\nkeybind = super+q=quit\nkeybind = super+k=clear_screen\nkeybind = super+a=select_all\nkeybind = super+shift+t=undo\nkeybind = super+z=undo\nkeybind = super+shift+z=redo\nkeybind = super+home=scroll_to_top\nkeybind = super+end=scroll_to_bottom\nkeybind = super+page_up=scroll_page_up\nkeybind = super+page_down=scroll_page_down\nkeybind = super+j=scroll_to_selection\nkeybind = super+shift+arrow_up=jump_to_prompt:-1\nkeybind = super+shift+arrow_down=jump_to_prompt:1\nkeybind = super+n=new_window\nkeybind = super+w=close_surface\nkeybind = super+alt+w=close_tab:this\nkeybind = super+shift+w=close_window\nkeybind = super+alt+shift+w=close_all_windows\nkeybind = super+t=new_tab\nkeybind = super+shift+[=previous_tab\nkeybind = super+shift+]=next_tab\nkeybind = super+d=new_split:right\nkeybind = super+shift+d=new_split:down\nkeybind = super+[=goto_split:previous\nkeybind = super+]=goto_split:next\nkeybind = super+alt+arrow_up=goto_split:up\nkeybind = super+alt+arrow_down=goto_split:down\nkeybind = super+alt+arrow_left=goto_split:left\nkeybind = super+alt+arrow_right=goto_split:right\nkeybind = super+ctrl+arrow_up=resize_split:up,10\nkeybind = super+ctrl+arrow_down=resize_split:down,10\nkeybind = super+ctrl+arrow_left=resize_split:left,10\nkeybind = super+ctrl+arrow_right=resize_split:right,10\nkeybind = super+ctrl+==equalize_splits\nkeybind = super+arrow_up=jump_to_prompt:-1\nkeybind = super+arrow_down=jump_to_prompt:1\nkeybind = super+f=start_search\nkeybind = super+e=search_selection\nkeybind = super+shift+f=end_search\nkeybind = escape=end_search\nkeybind = super+g=navigate_search:next\nkeybind = super+shift+g=navigate_search:previous\nkeybind = super+alt+i=inspector:toggle\nkeybind = super+ctrl+f=toggle_fullscreen\nkeybind = super+shift+v=paste_from_selection\nkeybind = super+arrow_right=text:\\x05\nkeybind = super+arrow_left=text:\\x01\nkeybind = super+backspace=text:\\x15\nkeybind = alt+arrow_left=esc:b\nkeybind = alt+arrow_right=esc:f\nkeybind = a=quit\nkeybind = super+ctrl+alt+shift+arrow_up=new_split:auto\nkeybind = 0=goto_tab:10\nkeybind = ctrl+a>b=new_tab\nkeybind = ctrl+a>c>+=close_tab:this\nkeybind = f5=increase_font_size:1.5\nkeybind = numpad_add=write_screen_file:copy,plain\nkeybind = catch_all=ignore\nkeybind = alt+catch_all=resize_split:up,10\nkeybind = ctrl+==quit\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = one/a=goto_split:up\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config:os_open\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds",
+			"--docs",
+			"--plain"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = a=quit\nkeybind = ctrl+shift+super+alt+up=new_split\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard\nkeybind = zero=goto_tab:+1_0\nkeybind = ctrl+a>b=new_tab\nkeybind = f5=increase_font_size:1.50\nkeybind = ctrl+a>c=new_window\nkeybind = ctrl+a>c>+=close_tab\nkeybind = global:physical:kp_add=write_screen_file:copy\nkeybind = catch_all=ignore\nkeybind = alt+catch_all=resize_split:up,+10\nkeybind = =+ctrl=quit\nkeybind = one/a=goto_split:top\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = super+digit_1=goto_split:bottom"
+		},
+		"status": 0,
+		"out": "\nkeybind = super+shift+,=reload_config\n\nkeybind = super+,=open_config:os_open\n\nkeybind = copy=copy_to_clipboard:mixed\n\nkeybind = paste=paste_from_clipboard\n\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard:mixed\n\nkeybind = super+v=paste_from_clipboard\n\nkeybind = super+==increase_font_size:1\n\nkeybind = super++=increase_font_size:1\n\nkeybind = super+-=decrease_font_size:1\n\nkeybind = super+0=reset_font_size\n\nkeybind = super+ctrl+shift+u=write_screen_file:copy,plain\n\nkeybind = super+shift+u=write_screen_file:paste,plain\n\nkeybind = super+alt+shift+u=write_screen_file:open,plain\n\nkeybind = shift+arrow_left=adjust_selection:left\n\nkeybind = shift+arrow_right=adjust_selection:right\n\nkeybind = shift+arrow_up=adjust_selection:up\n\nkeybind = shift+arrow_down=adjust_selection:down\n\nkeybind = shift+page_up=adjust_selection:page_up\n\nkeybind = shift+page_down=adjust_selection:page_down\n\nkeybind = shift+home=adjust_selection:home\n\nkeybind = shift+end=adjust_selection:end\n\nkeybind = ctrl+shift+tab=previous_tab\n\nkeybind = ctrl+tab=next_tab\n\nkeybind = super+digit_1=goto_split:down\n\nkeybind = super+1=goto_tab:1\n\nkeybind = super+digit_2=goto_tab:2\n\nkeybind = super+2=goto_tab:2\n\nkeybind = super+digit_3=goto_tab:3\n\nkeybind = super+3=goto_tab:3\n\nkeybind = super+digit_4=goto_tab:4\n\nkeybind = super+4=goto_tab:4\n\nkeybind = super+digit_5=goto_tab:5\n\nkeybind = super+5=goto_tab:5\n\nkeybind = super+digit_6=goto_tab:6\n\nkeybind = super+6=goto_tab:6\n\nkeybind = super+digit_7=goto_tab:7\n\nkeybind = super+7=goto_tab:7\n\nkeybind = super+digit_8=goto_tab:8\n\nkeybind = super+8=goto_tab:8\n\nkeybind = super+9=last_tab\n\nkeybind = super+enter=toggle_fullscreen\n\nkeybind = ctrl+backquote=toggle_quick_terminal\n\nkeybind = shift+enter=text:\\x0d\n\nkeybind = super+shift+enter=toggle_split_zoom\n\nkeybind = super+shift+p=toggle_command_palette\n\nkeybind = super+q=quit\n\nkeybind = super+k=clear_screen\n\nkeybind = super+a=select_all\n\nkeybind = super+shift+t=undo\n\nkeybind = super+z=undo\n\nkeybind = super+shift+z=redo\n\nkeybind = super+home=scroll_to_top\n\nkeybind = super+end=scroll_to_bottom\n\nkeybind = super+page_up=scroll_page_up\n\nkeybind = super+page_down=scroll_page_down\n\nkeybind = super+j=scroll_to_selection\n\nkeybind = super+shift+arrow_up=jump_to_prompt:-1\n\nkeybind = super+shift+arrow_down=jump_to_prompt:1\n\nkeybind = super+n=new_window\n\nkeybind = super+w=close_surface\n\nkeybind = super+alt+w=close_tab:this\n\nkeybind = super+shift+w=close_window\n\nkeybind = super+alt+shift+w=close_all_windows\n\nkeybind = super+t=new_tab\n\nkeybind = super+shift+[=previous_tab\n\nkeybind = super+shift+]=next_tab\n\nkeybind = super+d=new_split:right\n\nkeybind = super+shift+d=new_split:down\n\nkeybind = super+[=goto_split:previous\n\nkeybind = super+]=goto_split:next\n\nkeybind = super+alt+arrow_up=goto_split:up\n\nkeybind = super+alt+arrow_down=goto_split:down\n\nkeybind = super+alt+arrow_left=goto_split:left\n\nkeybind = super+alt+arrow_right=goto_split:right\n\nkeybind = super+ctrl+arrow_up=resize_split:up,10\n\nkeybind = super+ctrl+arrow_down=resize_split:down,10\n\nkeybind = super+ctrl+arrow_left=resize_split:left,10\n\nkeybind = super+ctrl+arrow_right=resize_split:right,10\n\nkeybind = super+ctrl+==equalize_splits\n\nkeybind = super+arrow_up=jump_to_prompt:-1\n\nkeybind = super+arrow_down=jump_to_prompt:1\n\nkeybind = super+f=start_search\n\nkeybind = super+e=search_selection\n\nkeybind = super+shift+f=end_search\n\nkeybind = escape=end_search\n\nkeybind = super+g=navigate_search:next\n\nkeybind = super+shift+g=navigate_search:previous\n\nkeybind = super+alt+i=inspector:toggle\n\nkeybind = super+ctrl+f=toggle_fullscreen\n\nkeybind = super+shift+v=paste_from_selection\n\nkeybind = super+arrow_right=text:\\x05\n\nkeybind = super+arrow_left=text:\\x01\n\nkeybind = super+backspace=text:\\x15\n\nkeybind = alt+arrow_left=esc:b\n\nkeybind = alt+arrow_right=esc:f\n\nkeybind = a=quit\n\nkeybind = super+ctrl+alt+shift+arrow_up=new_split:auto\n\nkeybind = 0=goto_tab:10\n\nkeybind = ctrl+a>b=new_tab\nkeybind = ctrl+a>c>+=close_tab:this\n\nkeybind = f5=increase_font_size:1.5\n\nkeybind = numpad_add=write_screen_file:copy,plain\n\nkeybind = catch_all=ignore\n\nkeybind = alt+catch_all=resize_split:up,10\n\nkeybind = ctrl+==quit\n\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = one/a=goto_split:up\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config:os_open\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = super+c=unbind\nkeybind = super+n=unbind\nkeybind = ctrl+a>b=quit\nkeybind = ctrl+a>b=unbind\nkeybind = super+t>x>y=quit\nkeybind = super+d>x=unbind\nkeybind = super+w>x>y=unbind\nkeybind = super+z>q=quit"
+		},
+		"status": 0,
+		"out": "keybind = super+shift+,=reload_config\nkeybind = super+,=open_config:os_open\nkeybind = copy=copy_to_clipboard:mixed\nkeybind = paste=paste_from_clipboard\nkeybind = alt+arrow_right=esc:f\nkeybind = super+v=paste_from_clipboard\nkeybind = super+==increase_font_size:1\nkeybind = super++=increase_font_size:1\nkeybind = super+-=decrease_font_size:1\nkeybind = super+0=reset_font_size\nkeybind = super+ctrl+shift+u=write_screen_file:copy,plain\nkeybind = super+shift+u=write_screen_file:paste,plain\nkeybind = super+alt+shift+u=write_screen_file:open,plain\nkeybind = shift+arrow_left=adjust_selection:left\nkeybind = shift+arrow_right=adjust_selection:right\nkeybind = shift+arrow_up=adjust_selection:up\nkeybind = shift+arrow_down=adjust_selection:down\nkeybind = shift+page_up=adjust_selection:page_up\nkeybind = shift+page_down=adjust_selection:page_down\nkeybind = shift+home=adjust_selection:home\nkeybind = shift+end=adjust_selection:end\nkeybind = ctrl+shift+tab=previous_tab\nkeybind = ctrl+tab=next_tab\nkeybind = super+digit_1=goto_tab:1\nkeybind = super+1=goto_tab:1\nkeybind = super+digit_2=goto_tab:2\nkeybind = super+2=goto_tab:2\nkeybind = super+digit_3=goto_tab:3\nkeybind = super+3=goto_tab:3\nkeybind = super+digit_4=goto_tab:4\nkeybind = super+4=goto_tab:4\nkeybind = super+digit_5=goto_tab:5\nkeybind = super+5=goto_tab:5\nkeybind = super+digit_6=goto_tab:6\nkeybind = super+6=goto_tab:6\nkeybind = super+digit_7=goto_tab:7\nkeybind = super+7=goto_tab:7\nkeybind = super+digit_8=goto_tab:8\nkeybind = super+8=goto_tab:8\nkeybind = super+9=last_tab\nkeybind = super+enter=toggle_fullscreen\nkeybind = ctrl+backquote=toggle_quick_terminal\nkeybind = shift+enter=text:\\x0d\nkeybind = super+shift+enter=toggle_split_zoom\nkeybind = super+shift+p=toggle_command_palette\nkeybind = super+q=quit\nkeybind = super+k=clear_screen\nkeybind = super+a=select_all\nkeybind = super+shift+t=undo\nkeybind = super+shift+z=redo\nkeybind = super+home=scroll_to_top\nkeybind = super+end=scroll_to_bottom\nkeybind = super+page_up=scroll_page_up\nkeybind = super+page_down=scroll_page_down\nkeybind = super+j=scroll_to_selection\nkeybind = super+shift+arrow_up=jump_to_prompt:-1\nkeybind = super+shift+arrow_down=jump_to_prompt:1\nkeybind = alt+arrow_left=esc:b\nkeybind = super+d=new_split:right\nkeybind = super+alt+w=close_tab:this\nkeybind = super+shift+w=close_window\nkeybind = super+alt+shift+w=close_all_windows\nkeybind = super+backspace=text:\\x15\nkeybind = super+shift+[=previous_tab\nkeybind = super+shift+]=next_tab\nkeybind = super+t>x>y=quit\nkeybind = super+shift+d=new_split:down\nkeybind = super+[=goto_split:previous\nkeybind = super+]=goto_split:next\nkeybind = super+alt+arrow_up=goto_split:up\nkeybind = super+alt+arrow_down=goto_split:down\nkeybind = super+alt+arrow_left=goto_split:left\nkeybind = super+alt+arrow_right=goto_split:right\nkeybind = super+ctrl+arrow_up=resize_split:up,10\nkeybind = super+ctrl+arrow_down=resize_split:down,10\nkeybind = super+ctrl+arrow_left=resize_split:left,10\nkeybind = super+ctrl+arrow_right=resize_split:right,10\nkeybind = super+ctrl+==equalize_splits\nkeybind = super+arrow_up=jump_to_prompt:-1\nkeybind = super+arrow_down=jump_to_prompt:1\nkeybind = super+f=start_search\nkeybind = super+e=search_selection\nkeybind = super+shift+f=end_search\nkeybind = escape=end_search\nkeybind = super+g=navigate_search:next\nkeybind = super+shift+g=navigate_search:previous\nkeybind = super+alt+i=inspector:toggle\nkeybind = super+ctrl+f=toggle_fullscreen\nkeybind = super+shift+v=paste_from_selection\nkeybind = super+arrow_right=text:\\x05\nkeybind = super+arrow_left=text:\\x01\nkeybind = super+z>q=quit\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = clear"
+		},
+		"status": 0,
+		"out": "keybind = \n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = clear\nkeybind = one/"
+		},
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "keybind = a=quit\nkeybind = ctrl+shift+super+alt+up=new_split\nkeybind = super+c=text:x y\nkeybind = chain=text:\\x0d\nkeybind = chain=copy_to_clipboard\nkeybind = zero=goto_tab:+1_0\nkeybind = ctrl+a>b=new_tab\nkeybind = f5=increase_font_size:1.50\nkeybind = ctrl+a>c=new_window\nkeybind = ctrl+a>c>+=close_tab\nkeybind = global:physical:kp_add=write_screen_file:copy\nkeybind = catch_all=ignore\nkeybind = alt+catch_all=resize_split:up,+10\nkeybind = =+ctrl=quit\nkeybind = one/a=goto_split:top\nkeybind = one/b>c=jump_to_prompt:-1\nkeybind = chain=quit\nkeybind = two/x=open_config\nkeybind = shift+Ä=csi:1;2\nkeybind = chain=set_font_size:12\nkeybind = super+digit_1=goto_split:bottom\nkeybind = "
+		},
+		"status": 0,
+		"out": "keybind = super+shift+,=reload_config\nkeybind = super+,=open_config:os_open\nkeybind = copy=copy_to_clipboard:mixed\nkeybind = paste=paste_from_clipboard\nkeybind = super+c=copy_to_clipboard:mixed\nkeybind = super+v=paste_from_clipboard\nkeybind = super+==increase_font_size:1\nkeybind = super++=increase_font_size:1\nkeybind = super+-=decrease_font_size:1\nkeybind = super+0=reset_font_size\nkeybind = super+ctrl+shift+u=write_screen_file:copy,plain\nkeybind = super+shift+u=write_screen_file:paste,plain\nkeybind = super+alt+shift+u=write_screen_file:open,plain\nkeybind = shift+arrow_left=adjust_selection:left\nkeybind = shift+arrow_right=adjust_selection:right\nkeybind = shift+arrow_up=adjust_selection:up\nkeybind = shift+arrow_down=adjust_selection:down\nkeybind = shift+page_up=adjust_selection:page_up\nkeybind = shift+page_down=adjust_selection:page_down\nkeybind = shift+home=adjust_selection:home\nkeybind = shift+end=adjust_selection:end\nkeybind = ctrl+shift+tab=previous_tab\nkeybind = ctrl+tab=next_tab\nkeybind = super+digit_1=goto_tab:1\nkeybind = super+1=goto_tab:1\nkeybind = super+digit_2=goto_tab:2\nkeybind = super+2=goto_tab:2\nkeybind = super+digit_3=goto_tab:3\nkeybind = super+3=goto_tab:3\nkeybind = super+digit_4=goto_tab:4\nkeybind = super+4=goto_tab:4\nkeybind = super+digit_5=goto_tab:5\nkeybind = super+5=goto_tab:5\nkeybind = super+digit_6=goto_tab:6\nkeybind = super+6=goto_tab:6\nkeybind = super+digit_7=goto_tab:7\nkeybind = super+7=goto_tab:7\nkeybind = super+digit_8=goto_tab:8\nkeybind = super+8=goto_tab:8\nkeybind = super+9=last_tab\nkeybind = super+enter=toggle_fullscreen\nkeybind = ctrl+backquote=toggle_quick_terminal\nkeybind = shift+enter=text:\\x0d\nkeybind = super+shift+enter=toggle_split_zoom\nkeybind = super+shift+p=toggle_command_palette\nkeybind = super+q=quit\nkeybind = super+k=clear_screen\nkeybind = super+a=select_all\nkeybind = super+shift+t=undo\nkeybind = super+z=undo\nkeybind = super+shift+z=redo\nkeybind = super+home=scroll_to_top\nkeybind = super+end=scroll_to_bottom\nkeybind = super+page_up=scroll_page_up\nkeybind = super+page_down=scroll_page_down\nkeybind = super+j=scroll_to_selection\nkeybind = super+shift+arrow_up=jump_to_prompt:-1\nkeybind = super+shift+arrow_down=jump_to_prompt:1\nkeybind = super+n=new_window\nkeybind = super+w=close_surface\nkeybind = super+alt+w=close_tab:this\nkeybind = super+shift+w=close_window\nkeybind = super+alt+shift+w=close_all_windows\nkeybind = super+t=new_tab\nkeybind = super+shift+[=previous_tab\nkeybind = super+shift+]=next_tab\nkeybind = super+d=new_split:right\nkeybind = super+shift+d=new_split:down\nkeybind = super+[=goto_split:previous\nkeybind = super+]=goto_split:next\nkeybind = super+alt+arrow_up=goto_split:up\nkeybind = super+alt+arrow_down=goto_split:down\nkeybind = super+alt+arrow_left=goto_split:left\nkeybind = super+alt+arrow_right=goto_split:right\nkeybind = super+ctrl+arrow_up=resize_split:up,10\nkeybind = super+ctrl+arrow_down=resize_split:down,10\nkeybind = super+ctrl+arrow_left=resize_split:left,10\nkeybind = super+ctrl+arrow_right=resize_split:right,10\nkeybind = super+ctrl+==equalize_splits\nkeybind = super+arrow_up=jump_to_prompt:-1\nkeybind = super+arrow_down=jump_to_prompt:1\nkeybind = super+f=start_search\nkeybind = super+e=search_selection\nkeybind = super+shift+f=end_search\nkeybind = escape=end_search\nkeybind = super+g=navigate_search:next\nkeybind = super+shift+g=navigate_search:previous\nkeybind = super+alt+i=inspector:toggle\nkeybind = super+ctrl+f=toggle_fullscreen\nkeybind = super+shift+v=paste_from_selection\nkeybind = super+arrow_right=text:\\x05\nkeybind = super+arrow_left=text:\\x01\nkeybind = super+backspace=text:\\x15\nkeybind = alt+arrow_left=esc:b\nkeybind = alt+arrow_right=esc:f\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+list-keybinds",
+			"--docs=x"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": ""
+		},
+		"status": 1,
+		"out": "",
+		"err": ""
 	}
 ]

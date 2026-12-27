@@ -140,7 +140,12 @@ export class CliOracle {
 		const plain = (text: string) =>
 			text
 				.replaceAll(home, "$HOME")
-				.replaceAll(home.replace(/^\/private/, ""), "$HOME");
+				.replaceAll(home.replace(/^\/private/, ""), "$HOME")
+				// This one follows the mouse settings of the account.
+				.replace(
+					/^(click-repeat-interval = )[1-9]\d*$/m,
+					(_, key) => `${key}$CLICK`,
+				);
 		const answer: CliAnswer = {
 			status: status === NO_ACTION ? null : status,
 			out: plain(Buffer.concat(out).toString("utf8")),
