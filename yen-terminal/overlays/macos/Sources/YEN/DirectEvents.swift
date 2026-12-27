@@ -10,7 +10,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
     private var app: YEN.App? { (NSApp.delegate as? AppDelegate)?.yen }
     private var controller: BaseTerminalController? { view?.window?.windowController as? BaseTerminalController }
 
-    private func post(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) {
+    func post(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) {
         NotificationCenter.default.post(name: name, object: view, userInfo: info)
     }
 

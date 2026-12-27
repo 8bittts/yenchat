@@ -11,6 +11,8 @@ public final class PaneView: NSView {
     private var healthy = true {
         didSet { if healthy != oldValue { onHealth?(healthy) } }
     }
+    /// Physical pixels of a new cell size.
+    var onCell: ((UInt32, UInt32) -> Void)?
     private var pressedButtons = 0
     private var hostActive: Bool?
     private var firstResponder = false
@@ -38,20 +40,21 @@ public final class PaneView: NSView {
     /// The cursor cell of the last refresh, for the candidate window.
     var lastCursor: (x: Int, y: Int)?
 
-    typealias PhysicalFace = (data: Data, points: CGFloat, font: PhysicalFont, insets: NSEdgeInsets)
+    typealias PhysicalFace = (data: Data, points: CGFloat, font: PhysicalFont, insets: NSEdgeInsets,
+                               balance: PhysicalViewGeometry.Balance)
     private(set) var physical: PhysicalFace?
     private(set) var projection: PhysicalViewGeometry?
     private var cursorGeometry: Geometry?
     private var deferredScale: Int?
-    /// The size the person chose, which a render hold can keep from the grid for a moment.
-    private(set) var points: CGFloat?
+    /// The surface on screen still draws the face before the last change.
+    private var newFace = false
     private var releaseWorker: (id: UUID, worker: RenderWorker)?
     private var retry: Task<Void, Never>?
 
     convenience init(pane: Pane, initial: PhysicalPaneLayout) {
         self.init(pane: pane)
         super.setFrameSize(initial.size)
-        physical = (initial.data, initial.points, initial.font, initial.insets)
+        physical = (initial.data, initial.points, initial.font, initial.insets, initial.balance)
         projection = initial.geometry
     }
 
@@ -66,7 +69,7 @@ public final class PaneView: NSView {
         let font = try settings.measure(data: physicalData, points: points, scale: scale)
         self.init(pane: pane)
         super.setFrameSize(size)
-        physical = (physicalData, points, font, insets)
+        physical = (physicalData, points, font, insets, .false)
         try fitPhysical(scale: scale)
     }
 
@@ -311,7 +314,8 @@ public final class PaneView: NSView {
                 width: CGFloat(columns) * CGFloat(face.font.width) / scale + (inset.left + inset.right),
                 height: CGFloat(rows) * CGFloat(face.font.height) / scale + (inset.top + inset.bottom))
             let rect = CGRect(origin: bounds.origin, size: size)
-            guard var next = try PhysicalViewGeometry.fitting(bounds: rect, insets: inset, font: face.font),
+            guard var next = try PhysicalViewGeometry.fitting(bounds: rect, insets: inset, balance: face.balance,
+                                                                font: face.font),
                   next.grid.cols == columns, next.grid.rows == rows, try next.commit(to: pane) else { return false }
             super.setFrameSize(size)
             installFit(next, face: face)
@@ -323,25 +327,31 @@ public final class PaneView: NSView {
         }
     }
 
+    /// Replace the face and the padding. A face that cannot draw leaves the pane as it was.
+    func apply(data: Data, points: CGFloat, settings: PhysicalPaneSettings, insets: NSEdgeInsets,
+               balance: PhysicalViewGeometry.Balance) throws {
+        guard let current = physical else { return }
+        let font = try settings.measure(data: data, points: points, scale: current.font.displayScale)
+        if font == current.font && data == current.data && balance == current.balance
+            && NSEdgeInsetsEqual(insets, current.insets) { return }
+        physical = (data, points, font, insets, balance)
+        newFace = true
+        try updateFit()
+    }
+
     private func measured(_ current: PhysicalFace, scale: Int) throws -> PhysicalFace {
-        guard current.font.displayScale != scale || (points ?? current.points) != current.points else { return current }
+        guard current.font.displayScale != scale else { return current }
         var face = current
-        face.points = points ?? current.points
         face.font = try PhysicalFont(data: face.data, points: face.points, scale: scale,
                                      settings: current.font.settings, styles: current.font.styles)
         return face
     }
 
-    /// Change the font size. The grid follows now, or after a render hold ends.
-    func setPoints(_ points: CGFloat) {
-        self.points = points
-        reconcileSurface()
-    }
-
     func fitPhysical(scale: Int) throws {
         guard let current = physical else { return }
         let face = try measured(current, scale: scale)
-        guard var next = try PhysicalViewGeometry.fitting(bounds: bounds, insets: face.insets, font: face.font) else {
+        guard var next = try PhysicalViewGeometry.fitting(bounds: bounds, insets: face.insets, balance: face.balance,
+                                                                font: face.font) else {
             deferredScale = nil
             physical = face
             projection = nil
@@ -359,6 +369,12 @@ public final class PaneView: NSView {
 
     private func installFit(_ next: PhysicalViewGeometry, face: PhysicalFace) {
         deferredScale = nil
+        let grid = projection?.grid
+        defer {
+            if grid?.cellWidth != next.grid.cellWidth || grid?.cellHeight != next.grid.cellHeight {
+                onCell?(next.grid.cellWidth, next.grid.cellHeight)
+            }
+        }
         if projection?.grid != next.grid || projection?.layerFrame != next.layerFrame || projection?.scale != next.scale {
             lastCursor = nil
         }
@@ -511,7 +527,7 @@ public final class PaneView: NSView {
         stopWaiting()
         guard physical == nil || projection != nil else { return collapseSurface() }
         let moved = surface?.projection?.layerFrame != projection?.layerFrame
-            || surface?.projection?.scale != projection?.scale
+            || surface?.projection?.scale != projection?.scale || newFace
         guard let geometry = PaneSurface.replacement(for: surface?.geometry, in: pane, moved: moved) else {
             // A hold can begin between committing the fit and replacing the layer.
             if moved { deferredScale = display.scale }
@@ -525,6 +541,7 @@ public final class PaneView: NSView {
             surface = nil
             surface = try PaneSurface(view: self, layer: screenLayer, screen: display, geometry: geometry, output: output)
         }
+        newFace = false
         guard screenLayer.superlayer == nil else { return }
         layer.contents = nil
         layer.addSublayer(screenLayer)

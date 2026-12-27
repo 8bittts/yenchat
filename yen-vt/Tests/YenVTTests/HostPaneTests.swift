@@ -50,13 +50,16 @@ final class HostFixture {
         box.closed = { [weak self] in self?.closed.append($0) }
     }
 
-    /// A pane that shows only `output`. login(1) prints the last login before it runs the script, so wait for the script.
-    static func quiet(_ output: String, _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("printf RUNS; exec sleep 60", settings: settings)
+    /// A pane whose program prints nothing more, with `output` on an empty screen. login prints before the script runs.
+    static func quiet(_ output: String, settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
+        let host = try HostFixture("printf READY; sleep 60", settings: settings)
         let pane = try #require(host.pane.start())
-        try #require(waitUntil { host.pane.text(visibleOnly: true).hasSuffix("RUNS") },
-                     "The pane shows: \(host.pane.text(visibleOnly: true)) \(host.recorder.events)")
-        pane.writeOutput("\u{1b}c" + output)
+        let end = ContinuousClock.now + .seconds(20)
+        while !host.pane.text(visibleOnly: false).contains("READY") {
+            try #require(ContinuousClock.now < end, "The program did not start")
+            usleep(2000)
+        }
+        pane.writeOutput("\u{1b}[H\u{1b}[2J\u{1b}[3J" + output)
         return (host, pane)
     }
 
@@ -105,6 +108,17 @@ struct HostPaneTests {
         defer { host.pane.close() }
         host.pane.setFocused(focused)
         #expect(host.pane.start()?.isFocused == focused)
+    }
+
+    @Test func aProgramHearsBothFocusChanges() async throws {
+        let host = try HostFixture(#"stty raw -echo; printf '\033[?1004hREADY'; dd bs=1 count=6 2>/dev/null | od -An -tx1"#)
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        host.pane.setFocused(false)
+        #expect(host.pane.pane?.isFocused == false)
+        host.pane.setFocused(true)
+        #expect(await host.until { host.pane.text(visibleOnly: false).filter { !$0.isWhitespace }.contains("1b5b4f1b5b49") })
     }
 
     @Test func terminalEventsArriveInOrder() async throws {

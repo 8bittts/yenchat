@@ -4,13 +4,8 @@ import Testing
 @testable import YenVT
 
 struct PhysicalFontTests {
-    private func fixture() throws -> Data {
-        let path = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        return try Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("JetBrainsMono-Regular.ttf"))
-    }
-
     @Test func gridAtPhysicalSize() throws {
-        let bytes = try fixture()
+        let bytes = try Fixture.font()
         // JetBrains Mono 2.304, 1000 units/em. hmtx 600, typo 1020/-300/0, post -155/50, strike 320/50.
         for (pt, scale, width, height, bottom, underline, strike) in [
             (13, 1, 8, 17, 4, 15, 9), (13, 2, 16, 34, 8, 30, 18),
@@ -31,7 +26,7 @@ struct PhysicalFontTests {
     }
 
     @Test func shapingUsesFeatureOrderFromUnregisteredData() throws {
-        let bytes = try fixture()
+        let bytes = try Fixture.font()
         for scale in [1, 2] {
             for (value, enabled) in [("", true), ("+calt,-calt", false), ("-calt,+calt", true)] {
                 var features = FontFeatureSetting()
@@ -47,7 +42,7 @@ struct PhysicalFontTests {
     }
 
     @Test func physicalFaceRejectsInvalidBytesAndSizes() throws {
-        let bytes = try fixture()
+        let bytes = try Fixture.font()
         for bad in [Data(), Data("broken".utf8), Data(bytes.prefix(12))] {
             #expect(throws: VTError.self) { try PhysicalFont(data: bad, points: 13, scale: 1) }
         }

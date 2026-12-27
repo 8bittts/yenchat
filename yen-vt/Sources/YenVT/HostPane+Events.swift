@@ -4,7 +4,10 @@ import GhosttyVt
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
         if case .clipboard(let request) = event { return answer(request) }
+        // A configured title hides every other one (src/Surface.zig handleMessage).
+        let titled = settings.resolved(scheme).values.title != nil
         for event in reported(event, started: started) {
+            if titled, case .title = event { continue }
             delegate?.paneSent(event)
             if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
         }

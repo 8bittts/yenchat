@@ -25,6 +25,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { outerEnvironment } from "./fixtures/outer-environment";
 import { pinSparkleTools, SPARKLE_TOOLS } from "./fixtures/sparkle-pins";
 
 // A case starts a shell for each fault of each tool.
@@ -121,7 +122,7 @@ describe("the build of a release", () => {
 			{
 				cwd: root,
 				encoding: "utf8",
-				env: { ...process.env, PATH: `${at("bin")}:/usr/bin:/bin` },
+				env: { ...outerEnvironment(), PATH: `${at("bin")}:/usr/bin:/bin` },
 			},
 		);
 		return { status: r.status, out: `${r.stdout}${r.stderr}` };
@@ -145,6 +146,15 @@ describe("the build of a release", () => {
 	test("asks the key tool when the tools are the pinned ones", () => {
 		expect(preflight().out).toContain("Release credentials verified");
 		expect(readFileSync(at("calls"), "utf8")).toBe("generate_keys -p\n");
+	});
+
+	test("does not judge a variable of the terminal that runs the tests", () => {
+		process.env.YEN_TEST_INHERITED = "1";
+		try {
+			expect(preflight().out).toContain("Release credentials verified");
+		} finally {
+			delete process.env.YEN_TEST_INHERITED;
+		}
 	});
 
 	test("stops before it runs a tool that is not the pinned one", () => {

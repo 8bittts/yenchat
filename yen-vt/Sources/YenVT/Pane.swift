@@ -38,6 +38,9 @@ public struct PaneConfiguration: Sendable {
     public var graphemeClustering: Bool
     /// The reference's `cursor-style-blink`; nil is unset, which blinks.
     public var cursorBlink: Bool?
+    var cursorStyle = ConfigurationValues.CursorStyle.block
+    /// Bytes of Kitty images; nil keeps the library's limit.
+    var imageStorageLimit: UInt64?
     public var label: String
     /// A pane that sends clipboard requests to its host reports write access with feature 52.
     var clipboardWritable = true
@@ -145,6 +148,8 @@ public final class Pane: @unchecked Sendable {
         core = try TerminalCore(geometry: geometry, scrollback: c.scrollback, label: c.label)
         try core.applyStartModes(graphemeClustering: c.graphemeClustering, cursorBlink: c.cursorBlink)
         try core.applyTheme(c.theme)
+        try core.applyCursorStyle(c.cursorStyle)
+        try core.applyImageStorageLimit(c.imageStorageLimit)
         renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
                                       endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
         find = LiveSearch(core: core, redraw: display.request)

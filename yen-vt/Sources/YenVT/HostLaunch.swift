@@ -30,7 +30,7 @@ public struct HostLaunch: Sendable {
         self.scale = scale
     }
 
-    func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
+    @MainActor func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
         let account = getpwuid(getuid())?.pointee
         let home = account.map { String(cString: $0.pw_dir) }
         let terminal = startedInTerminal
@@ -46,6 +46,8 @@ public struct HostLaunch: Sendable {
                                      colorScheme: scheme, kittyTempDirectory: temporaryFolder, theme: settings.theme,
                                      cursorBlink: settings.cursorBlink)
         pane.clipboardWritable = settings.clipboardWrite != .deny
+        pane.cursorStyle = settings.values.cursorStyle
+        pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
         return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
                                             terminalProgramVersion: version)
     }

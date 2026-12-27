@@ -13,7 +13,7 @@ private let alt = UInt16(GHOSTTY_MODS_ALT)
 @MainActor
 struct HostPointerTests {
     private func quiet(_ output: String = "", _ change: (inout InputSettings) -> Void = { _ in }) throws -> (HostFixture, Pane) {
-        try HostFixture.quiet(output, HostFixture.settings { change(&$0.input) })
+        try HostFixture.quiet(output, settings: HostFixture.settings { change(&$0.input) })
     }
 
     private func rows(_ count: Int) -> String { (0..<count).map { "row \($0)" }.joined(separator: "\r\n") }
