@@ -281,9 +281,12 @@ extension HostPane {
         case "search_selection":
             guard let text = try pane.selectionText() else { return false }
             delegate?.paneSent(.searchStarted(needle: text))
+        case "search": return search(action.text)
+        case "navigate_search": return selectMatch(next: action.text == "next")
         case "end_search":
+            let ended = search("")
             delegate?.paneSent(.searchEnded)
-            return false
+            return ended
         default: return nil
         }
         return true
