@@ -33,7 +33,7 @@ const pane = (mode: string) =>
 	`Pane work /x/${mode}\nVT 1.1.0 ${mode} passed 707 tests, isolated control verified\n`;
 const good: Record<Gate, string> = {
 	check:
-		"$ biome check\nChecked 597 files in 433ms. No fixes applied.\n$ tsc --noEmit\n",
+		"$ biome check\nChecked 597 files in 433ms. No fixes applied.\n$ tsc --noEmit --incremental false\n",
 	build:
 		"[bundle-leaks] scanned 24 credentials against 267 artifacts (28 client)\n",
 	test: suite,

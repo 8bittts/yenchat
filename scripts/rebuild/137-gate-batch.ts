@@ -123,7 +123,7 @@ function suite(log: string, files: string[]) {
 
 const judges: Record<Gate, (log: string, files: Files) => string> = {
 	check: (log) => {
-		receipt(log, /^\$ tsc --noEmit$/m);
+		receipt(log, /^\$ tsc --noEmit --incremental false$/m);
 		return receipt(log, /^Checked [1-9]\d* files/m);
 	},
 	build: (log) =>
