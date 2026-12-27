@@ -1,0 +1,207 @@
+import CoreText
+import Foundation
+import Metal
+import Synchronization
+import Testing
+@testable import YenVT
+
+/// Every expected value comes from src/renderer/generic.zig: updateCustomShaderUniformsFromState,
+/// updateCustomShaderUniformsForFrame and the last part of drawFrame.
+struct CustomShaderPassTests {
+    private let device: any MTLDevice
+    private let queue: any MTLCommandQueue
+    private let canvas = PaneEffects.Canvas(width: 64, height: 40, x: 3, y: 2)
+
+    init() throws {
+        device = try #require(MTLCreateSystemDefaultDevice())
+        queue = try #require(device.makeCommandQueue())
+    }
+
+    private func frame(cursor: CursorModel? = nil, focused: Bool = true, dirty: String = "full") -> FrameModel {
+        let row = RowModel(id: [1], revision: 1, cells: (0..<7).map { _ in
+            CellModel(text: "", foreground: nil, background: nil, flags: 0, wide: 0)
+        })
+        var frame = FrameModel(cols: 7, rows: 2, cellWidth: 8, cellHeight: 16, background: RGB(10, 20, 30),
+                               foreground: RGB(40, 50, 60), cursorColor: RGB(70, 80, 90), lines: [row, row],
+                               cursor: cursor, images: [], dirty: dirty, rowsRebuilt: 0, rowsReused: 0, held: false)
+        frame.palette = (0..<256).map { RGB(UInt8($0), UInt8(255 - $0), 7) }
+        frame.cursorColors.text = .rgb(RGBColor(red: 1, green: 2, blue: 3))
+        frame.selectionColors = SelectionColors(foreground: .rgb(RGBColor(red: 4, green: 5, blue: 6)),
+                                                background: .rgb(RGBColor(red: 7, green: 8, blue: 9)))
+        frame.focused = focused
+        return frame
+    }
+
+    private func effects(_ bodies: String..., helpers: String = "", failed: @escaping @Sendable (Error) -> Void = {
+        Issue.record("Shader failed: \($0)")
+    }) async throws -> PaneEffects {
+        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        var files: [CustomShaders.File] = []
+        for body in bodies {
+            let path = root + "/pass-\(UUID().uuidString)"
+            try Data("\(helpers)\nvoid mainImage(out vec4 c, in vec2 p) { \(body) }".utf8).write(to: URL(fileURLWithPath: path))
+            files.append(.init(path: Array(path.utf8), optional: false))
+        }
+        let effects = PaneEffects(failed: failed)
+        effects.setShaders(try await CustomShaders.load(files), animation: .focused)
+        return effects
+    }
+
+    private func texture(_ width: Int, _ height: Int, _ pixel: (Int, Int) -> [UInt8]) throws -> any MTLTexture {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width,
+                                                                  height: height, mipmapped: false)
+        descriptor.storageMode = .shared
+        let texture = try #require(device.makeTexture(descriptor: descriptor))
+        let bytes = (0..<height).flatMap { y in (0..<width).flatMap { x in pixel(x, y) } }
+        texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: width * 4)
+        return texture
+    }
+
+    private func cells() throws -> any MTLTexture {
+        try texture(56, 32) { x, y in [UInt8(x * 4), UInt8(y * 7), 200, 255] }
+    }
+
+    private func draw(_ effects: PaneEffects, _ frame: FrameModel, cells: (any MTLTexture)? = nil,
+                      seconds: Double = 0) throws -> [[UInt8]] {
+        let commands = try #require(queue.makeCommandBuffer())
+        let font = CTFontCreateWithName("Menlo" as CFString, 12, nil)
+        let result = try effects.draw(frame, cursor: CursorPaint(frame, scale: 1, font: font), cells: cells ?? self.cells(),
+                                      on: canvas, commands: commands, now: 1_000_000_000 + UInt64(seconds * 1e9))
+        #expect(result.width == canvas.width && result.height == canvas.height && result.pixelFormat == .rgba8Unorm)
+        let copy = try texture(result.width, result.height) { _, _ in [0, 0, 0, 0] }
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        blit.copy(from: result, to: copy)
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(commands.status == .completed)
+        var bytes = [UInt8](repeating: 0, count: result.width * result.height * 4)
+        copy.getBytes(&bytes, bytesPerRow: result.width * 4, from: MTLRegionMake2D(0, 0, result.width, result.height), mipmapLevel: 0)
+        return stride(from: 0, to: bytes.count, by: 4).map { Array(bytes[$0..<$0 + 4]) }
+    }
+
+    /// The terminal as a shader sees it: the cells at their place, the background color around them.
+    private func terminal() -> [[UInt8]] {
+        (0..<canvas.height).flatMap { y in
+            (0..<canvas.width).map { x in
+                let cell = (x: x - 3, y: y - 2)
+                guard (0..<56).contains(cell.x), (0..<32).contains(cell.y) else { return [10, 20, 30, 255] }
+                return [UInt8(cell.x * 4), UInt8(cell.y * 7), 200, 255]
+            }
+        }
+    }
+
+    @Test func aShaderReadsTheTerminalWithItsPadding() async throws {
+        let effects = try await effects("c = texture(iChannel0, p / iResolution.xy);")
+        #expect(try draw(effects, frame()) == terminal())
+    }
+
+    @Test func theOriginIsTheTopLeftPixel() async throws {
+        let effects = try await effects("c = vec4(floor(p) / 255.0, fract(p.x), 1.0);")
+        let pixels = try draw(effects, frame())
+        #expect(pixels[0] == [0, 0, 128, 255])
+        #expect(pixels[5 * canvas.width + 9] == [9, 5, 128, 255])
+    }
+
+    @Test func eachShaderReadsTheOneBeforeIt() async throws {
+        let half = "c = texture(iChannel0, p / iResolution.xy); c.rgb *= 0.5;"
+        let add = "c = texture(iChannel0, p / iResolution.xy); c.rgb += 0.2;"
+        // 200 halves to 100 and gains 51; the other order gives 125.5.
+        #expect(try draw(try await effects(half, add), frame())[5 * 64 + 9][2] == 151)
+        let reversed = try draw(try await effects(add, half), frame())[5 * 64 + 9][2]
+        #expect(reversed == 125 || reversed == 126)
+        // An odd and an even number of passes both end in the returned texture.
+        #expect(try draw(try await effects(add, half, add), frame())[5 * 64 + 9][2] == reversed + 51)
+    }
+
+    private static let values = [
+        "iResolution.x", "iResolution.y", "iResolution.z", "iTime", "iTimeDelta", "iFrameRate", "float(iFrame)",
+        "iChannelTime[0]", "iChannelResolution[0].x", "iChannelResolution[0].y", "iChannelResolution[0].z",
+        "iChannelResolution[1].x", "iMouse.x", "iDate.w", "iSampleRate",
+        "iCurrentCursor.x", "iCurrentCursor.y", "iCurrentCursor.z", "iCurrentCursor.w",
+        "iPreviousCursor.x", "iPreviousCursor.y", "iPreviousCursor.z", "iPreviousCursor.w",
+        "iCurrentCursorColor.r * 255.0", "iCurrentCursorColor.a", "iPreviousCursorColor.r * 255.0", "iPreviousCursorColor.a",
+        "float(iCurrentCursorStyle)", "float(iPreviousCursorStyle)", "float(iCursorVisible)",
+        "iTimeCursorChange", "iTimeFocus", "float(iFocus)",
+        "iPalette[0].g * 255.0", "iPalette[200].r * 255.0", "iPalette[255].b * 255.0",
+        "iBackgroundColor.r * 255.0", "iForegroundColor.g * 255.0", "iCursorColor.b * 255.0", "iCursorText.r * 255.0",
+        "iSelectionForegroundColor.g * 255.0", "iSelectionBackgroundColor.b * 255.0",
+    ]
+
+    private func read(_ effects: PaneEffects, _ frame: FrameModel, seconds: Double) throws -> [String: Int] {
+        let pixels = try draw(effects, frame, seconds: seconds)
+        return Dictionary(uniqueKeysWithValues: Self.values.enumerated().map { ($1, Int(pixels[$0][0])) })
+    }
+
+    @Test func uniformsFollowTheTerminalAndTheClock() async throws {
+        let chain = Self.values.enumerated().map { "if (i == \($0)) return \($1);" }.joined(separator: "\n")
+        let effects = try await effects("c = vec4(value(int(p.x)) / 255.0, 0.0, 0.0, 1.0);",
+                                        helpers: "float value(int i) {\n\(chain)\nreturn 0.0; }")
+        var expected = Dictionary(uniqueKeysWithValues: Self.values.map { ($0, 0) })
+        func expect(_ changes: [String: Int], _ frame: FrameModel, seconds: Double, line: Int = #line) throws {
+            expected.merge(changes) { $1 }
+            let actual = try read(effects, frame, seconds: seconds)
+            for name in Self.values where actual[name] != expected[name] {
+                Issue.record("line \(line): \(name) is \(actual[name] ?? -1), expected \(expected[name] ?? -1)")
+            }
+        }
+        func cursor(_ x: Int, _ y: Int, _ style: UInt32, visible: Bool = true) -> CursorModel {
+            CursorModel(x: x, y: y, visible: visible, style: style, blinking: false)
+        }
+        // The library counts bar, block, underline, hollow; a shader counts block, hollow, bar, underline.
+        try expect([
+            "iResolution.x": 64, "iResolution.y": 40, "iResolution.z": 1, "iFrameRate": 60, "float(iFrame)": 1,
+            "iChannelResolution[0].x": 64, "iChannelResolution[0].y": 40, "iChannelResolution[0].z": 1,
+            // Column 2 and row 1 in cells of 8 by 16, inside a padding of 3 and 2. The y value is the bottom edge.
+            "iCurrentCursor.x": 19, "iCurrentCursor.y": 34, "iCurrentCursor.z": 8, "iCurrentCursor.w": 16,
+            "iCurrentCursorColor.r * 255.0": 70, "iCurrentCursorColor.a": 1,
+            "float(iCursorVisible)": 1, "float(iFocus)": 1,
+            "iPalette[0].g * 255.0": 255, "iPalette[200].r * 255.0": 200, "iPalette[255].b * 255.0": 7,
+            "iBackgroundColor.r * 255.0": 10, "iForegroundColor.g * 255.0": 50, "iCursorColor.b * 255.0": 90,
+            "iCursorText.r * 255.0": 1, "iSelectionForegroundColor.g * 255.0": 5, "iSelectionBackgroundColor.b * 255.0": 9,
+        ], frame(cursor: cursor(2, 1, 1)), seconds: 0)
+        // The bar sits one pixel left of its cell and one pixel wide.
+        try expect([
+            "iTime": 3, "iTimeDelta": 3, "float(iFrame)": 2,
+            "iCurrentCursor.x": 34, "iCurrentCursor.y": 18, "iCurrentCursor.z": 1,
+            "iPreviousCursor.x": 19, "iPreviousCursor.y": 34, "iPreviousCursor.z": 8, "iPreviousCursor.w": 16,
+            "iPreviousCursorColor.r * 255.0": 70, "iPreviousCursorColor.a": 1,
+            "float(iCurrentCursorStyle)": 2, "iTimeCursorChange": 3,
+        ], frame(cursor: cursor(4, 0, 0)), seconds: 3)
+        // A frame without new terminal output keeps both styles; a hidden cursor keeps its last place.
+        try expect(["iTime": 5, "iTimeDelta": 2, "float(iFrame)": 3],
+                   frame(cursor: cursor(4, 0, 0), dirty: "clean"), seconds: 5)
+        try expect(["iTime": 6, "iTimeDelta": 1, "float(iFrame)": 4, "float(iCursorVisible)": 0,
+                    "float(iPreviousCursorStyle)": 2, "float(iCurrentCursorStyle)": 3],
+                   frame(cursor: cursor(5, 1, 2, visible: false), dirty: "partial"), seconds: 6)
+        // Without focus the drawn cursor is a hollow block, but the style is the one the terminal asks for.
+        try expect(["iTime": 8, "iTimeDelta": 2, "float(iFrame)": 5, "float(iCursorVisible)": 1, "float(iFocus)": 0,
+                    "float(iPreviousCursorStyle)": 3, "float(iCurrentCursorStyle)": 3, "iTimeCursorChange": 8,
+                    "iPreviousCursor.x": 34, "iPreviousCursor.y": 18, "iPreviousCursor.z": 1,
+                    "iCurrentCursor.x": 43, "iCurrentCursor.y": 34, "iCurrentCursor.z": 8],
+                   frame(cursor: cursor(5, 1, 2), focused: false, dirty: "partial"), seconds: 8)
+        try expect(["iTime": 9, "iTimeDelta": 1, "float(iFrame)": 6, "float(iFocus)": 1, "iTimeFocus": 9],
+                   frame(cursor: cursor(5, 1, 3), dirty: "clean"), seconds: 9)
+    }
+
+    /// Ghostty keeps no pass at all after such a failure and shows an empty pane; YEN shows the plain terminal.
+    @Test func textThatMetalRefusesLeavesThePlainTerminal() async throws {
+        let failures = Mutex<[String]>([])
+        let good = try await effects("c = vec4(0.0);")
+        let effects = PaneEffects { error in failures.withLock { $0.append(String(describing: error)) } }
+        effects.setShaders(good.shaders + ["not Metal"], animation: .focused)
+        for _ in 0..<2 { #expect(try draw(effects, frame()) == terminal()) }
+        #expect(failures.withLock { $0.count } == 1)
+    }
+
+    @Test func animationFollowsTheSettingAndTheFocus() async throws {
+        let effects = try await effects("c = vec4(1.0);")
+        #expect(effects.isActive && effects.animates(focused: true) && !effects.animates(focused: false))
+        effects.setShaders(effects.shaders, animation: .always)
+        #expect(effects.animates(focused: true) && effects.animates(focused: false))
+        effects.setShaders(effects.shaders, animation: .never)
+        #expect(!effects.animates(focused: true) && !effects.animates(focused: false))
+        effects.setShaders([], animation: .always)
+        #expect(!effects.isActive && !effects.animates(focused: true))
+    }
+}
