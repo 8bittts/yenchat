@@ -88,6 +88,14 @@ struct InputSettings: Sendable, Equatable {
     var clearsSelectionOnCopy = false
     /// `copy-on-select`
     var copyOnSelect = CopyOnSelect.both
+    /// `right-click-action`
+    var rightClick = RightClick.menu
+    /// `middle-click-action`
+    var middleClick = MiddleClick.selection
+    /// `mouse-scroll-multiplier`
+    var scrollMultiplier = ScrollMultiplier()
+    /// `mouse-hide-while-typing`
+    var hidesPointerWhileTyping = false
 
     /// Whether a program that tracks the mouse also gets clicks made with Shift.
     enum ShiftCapture: Sendable, Equatable {
@@ -96,6 +104,19 @@ struct InputSettings: Sendable, Equatable {
 
     enum CopyOnSelect: Sendable, Equatable {
         case none, primary, clipboard, both
+    }
+
+    enum RightClick: Sendable, Equatable {
+        case ignore, paste, copy, copyOrPaste, menu
+    }
+
+    /// The clipboard a middle click pastes.
+    enum MiddleClick: Sendable, Equatable {
+        case selection, clipboard, ignore
+    }
+
+    struct ScrollMultiplier: Sendable, Equatable {
+        var precise = 1.0, discrete = 3.0
     }
 }
 
