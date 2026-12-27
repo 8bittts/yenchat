@@ -91,4 +91,13 @@ struct TextParityTests {
             }
         }
     }
+
+    // discovery.zig refuses LastResort, and run.zig then shapes U+FFFD.
+    @Test func characterWithoutAFontDrawsTheReplacement() throws {
+        for f in try InkFixture.cases() {
+            let page = try f.page()
+            let missing = try pixels("\u{0378}", page), replacement = try pixels("\u{FFFD}", page)
+            #expect(missing.pixels == replacement.pixels)
+        }
+    }
 }
