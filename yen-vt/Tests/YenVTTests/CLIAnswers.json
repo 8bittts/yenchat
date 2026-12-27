@@ -2143,6 +2143,607 @@
 	},
 	{
 		"args": [
+			"+show-face"
+		],
+		"status": 1,
+		"out": "You must specify a codepoint with --cp or a string with --string\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp"
+		],
+		"status": 1,
+		"out": "config error: cli:2:cp: value required\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp="
+		],
+		"status": 1,
+		"out": "You must specify a codepoint with --cp or a string with --string\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=x"
+		],
+		"status": 1,
+		"out": "config error: cli:2:cp: invalid value \"x\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=-1"
+		],
+		"status": 1,
+		"out": "config error: cli:2:cp: invalid value \"-1\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x200000"
+		],
+		"status": 1,
+		"out": "config error: cli:2:cp: invalid value \"0x200000\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--nope"
+		],
+		"status": 1,
+		"out": "You must specify a codepoint with --cp or a string with --string\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"word"
+		],
+		"status": 1,
+		"out": "You must specify a codepoint with --cp or a string with --string\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x41"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0o101"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0b1000001"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=6_5"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=9"
+		],
+		"status": 0,
+		"out": "U+09 « \t » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0xd800"
+		],
+		"status": 0,
+		"out": "U+D800 « � » not found.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x2500",
+			"--style=bold"
+		],
+		"status": 0,
+		"out": "U+2500 « ─ » is handled by YEN's internal sprites.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0xe0b0"
+		],
+		"status": 0,
+		"out": "U+E0B0 «  » is handled by YEN's internal sprites.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0xf31b"
+		],
+		"status": 0,
+		"out": "U+F31B «  » found in face “Symbols Nerd Font”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x1f642"
+		],
+		"status": 0,
+		"out": "U+1F642 « 🙂 » found in face “Apple Color Emoji”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x2764",
+			"--presentation=emoji"
+		],
+		"status": 0,
+		"out": "U+2764 « ❤ » found in face “Apple Color Emoji”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x31",
+			"--presentation=emoji"
+		],
+		"status": 0,
+		"out": "U+31 « 1 » found in face “Apple Color Emoji”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x31",
+			"--presentation=text"
+		],
+		"status": 0,
+		"out": "U+31 « 1 » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x31",
+			"--presentation="
+		],
+		"status": 0,
+		"out": "U+31 « 1 » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--presentation=x"
+		],
+		"status": 1,
+		"out": "config error: cli:3:presentation: invalid value \"x\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--presentation"
+		],
+		"status": 1,
+		"out": "config error: cli:3:presentation: value required\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style"
+		],
+		"status": 1,
+		"out": "config error: cli:3:style: value required, valid values are: regular, bold, italic, bold_italic\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=bold"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=italic"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=bold_italic"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=regular"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style="
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=x"
+		],
+		"status": 1,
+		"out": "config error: cli:3:style: invalid value \"x\", valid values are: regular, bold, italic, bold_italic\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--string=A─🙂"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\nU+2500 « ─ » is handled by YEN's internal sprites.\nU+1F642 « 🙂 » found in face “Apple Color Emoji”.\nU+F31B «  » found in face “Symbols Nerd Font”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--string=ab",
+			"--cp=99"
+		],
+		"status": 0,
+		"out": "U+63 « c » found in face “JetBrains Mono”.\nU+61 « a » found in face “JetBrains Mono”.\nU+62 « b » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--string="
+		],
+		"status": 1,
+		"out": "You must specify a codepoint with --cp or a string with --string\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--string"
+		],
+		"status": 1,
+		"out": "config error: cli:2:string: value required\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--font-family=Menlo"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “Menlo”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--nope=1"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\nconfig error: cli:3:nope: unknown field\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--font-size=x"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\nconfig error: cli:3:font-size: invalid value \"x\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"word"
+		],
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\nconfig error: cli:3:word: invalid field\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"-h"
+		],
+		"status": 0,
+		"out": "The `show-face` command shows what font face YEN will use to render a\nspecific codepoint. Note that this command does not take into consideration\ngrapheme clustering or any other Unicode features that might modify the\npresentation of a codepoint, so this may show a different font face than\nYEN uses to render a codepoint in a terminal session.\n\nFlags:\n\n  * `--cp`: Find the face for a single codepoint. The codepoint may be specified\n    in decimal (`--cp=65`), hexadecimal (`--cp=0x41`), octal (`--cp=0o101`), or\n    binary (`--cp=0b1000001`).\n\n  * `--string`: Find the face for all of the codepoints in a string. The\n    string must be a valid UTF-8 sequence.\n\n  * `--style`: Search for a specific style. Valid options are `regular`, `bold`,\n    `italic`, and `bold_italic`.\n\n  * `--presentation`: If set, force searching for a specific presentation\n    style. Valid options are `text` and `emoji`. If unset, the presentation\n    style of a codepoint will be inferred from the Unicode standard.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Menlo”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=bold_italic"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Menlo”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0xe0b0"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo"
+		},
+		"status": 0,
+		"out": "U+E0B0 «  » is handled by YEN's internal sprites.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=0x1f642"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo\nfont-family = Apple Color Emoji"
+		},
+		"status": 0,
+		"out": "U+1F642 « 🙂 » found in face “Apple Color Emoji”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--string=AЖ"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo\nfont-family = Helvetica Neue"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Menlo”.\nU+416 « Ж » found in face “Menlo”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family-bold = Helvetica Neue"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=bold"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family-bold = Helvetica Neue"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Helvetica Neue”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=bold_italic"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family-bold = Helvetica Neue"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=bold"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Menlo\nfont-family-bold = Helvetica Neue\nfont-style-bold = false"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Menlo”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-family = Helvetica Neue\nfont-style = light"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Helvetica Neue”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--string=ABC─"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-codepoint-map = U+0041-U+0042,U+2500=Helvetica Neue"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Helvetica Neue”.\nU+42 « B » found in face “Helvetica Neue”.\nU+43 « C » found in face “JetBrains Mono”.\nU+2500 « ─ » found in face “Helvetica Neue”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65",
+			"--style=italic"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "font-codepoint-map = U+0041=Helvetica Neue"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “Helvetica Neue”.\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+show-face",
+			"--cp=65"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "bogus = 1\nfont-size = x"
+		},
+		"status": 0,
+		"out": "U+41 « A » found in face “JetBrains Mono”.\nconfig error: $HOME/.config/yen/config.yen:1:bogus: unknown field\nconfig error: $HOME/.config/yen/config.yen:2:font-size: invalid value \"x\"\n",
+		"err": ""
+	},
+	{
+		"args": [
 			"+new-window"
 		],
 		"status": 1,

@@ -267,6 +267,45 @@ const fonts = [
 	run("+list-fonts --bold=x"),
 ];
 
+/** A character that only the user's own fonts have would name them, so none is here. */
+const faces = [
+	...["", "--cp", "--cp=", "--cp=x", "--cp=-1", "--cp=0x200000", "--nope"],
+	...["word", "--cp=65", "--cp=0x41", "--cp=0o101", "--cp=0b1000001"],
+	...["--cp=6_5", "--cp=9", "--cp=0xd800", "--cp=0x2500 --style=bold"],
+	...["--cp=0xe0b0", "--cp=0xf31b", "--cp=0x1f642"],
+	...["--cp=0x2764 --presentation=emoji", "--cp=0x31 --presentation=emoji"],
+	...["--cp=0x31 --presentation=text", "--cp=0x31 --presentation="],
+	...["--cp=65 --presentation=x", "--cp=65 --presentation", "--cp=65 --style"],
+	...["bold", "italic", "bold_italic", "regular", "", "x"].map(
+		(style) => `--cp=65 --style=${style}`,
+	),
+	...["--string=A\u2500\u{1f642}\uf31b", "--string=ab --cp=99", "--string="],
+	...["--string", "--cp=65 --font-family=Menlo", "--cp=65 --nope=1"],
+	...["--cp=65 --font-size=x", "--cp=65 word", "--cp=65 -h"],
+].map((options) => run(`+show-face ${options}`.trim()));
+
+const chosen = [
+	["font-family = Menlo", "--cp=65"],
+	["font-family = Menlo", "--cp=65 --style=bold_italic"],
+	["font-family = Menlo", "--cp=0xe0b0"],
+	["font-family = Menlo\nfont-family = Apple Color Emoji", "--cp=0x1f642"],
+	["font-family = Menlo\nfont-family = Helvetica Neue", "--string=A\u0416"],
+	["font-family-bold = Helvetica Neue", "--cp=65"],
+	["font-family-bold = Helvetica Neue", "--cp=65 --style=bold"],
+	["font-family-bold = Helvetica Neue", "--cp=65 --style=bold_italic"],
+	[
+		"font-family = Menlo\nfont-family-bold = Helvetica Neue\nfont-style-bold = false",
+		"--cp=65 --style=bold",
+	],
+	["font-family = Helvetica Neue\nfont-style = light", "--cp=65"],
+	[
+		"font-codepoint-map = U+0041-U+0042,U+2500=Helvetica Neue",
+		"--string=ABC\u2500",
+	],
+	["font-codepoint-map = U+0041=Helvetica Neue", "--cp=65 --style=italic"],
+	["bogus = 1\nfont-size = x", "--cp=65"],
+].map(([text, options]) => configured(`+show-face ${options}`, text));
+
 const windows = ["+new-window", "+new-tab"].flatMap((action) =>
 	[
 		...["", "--title=a", "--class=x", "--class= -h", "-e top --help", "word"],
@@ -338,6 +377,7 @@ const crashes = [
 export const CLI_CASES: CliCase[] = [
 	...[...basics, ...tiers, ...help],
 	...[...edit, ...validate, ...show, ...explain, ...keybinds],
-	...[...themes, ...fonts, ...windows, ...quick, ...SSH_CASES, ...crashes],
+	...[...themes, ...fonts, ...faces, ...chosen, ...windows, ...quick],
+	...[...SSH_CASES, ...crashes],
 	...terminals,
 ];
