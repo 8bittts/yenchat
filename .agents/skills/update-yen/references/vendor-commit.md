@@ -5,7 +5,7 @@ Commit after Step V3 passed: VA-01 to VA-04. The vendor phase runs no app build 
 ## Record the Engine
 
 After a Ghostty bump, or a change to a patch or a Zig overlay, the app build refuses the engine until its record is renewed (`_docs/16-rebuild.md` → Engine).
-A repair or a port in Step V3 that changes `yen-terminal/prepare-engine.sh`, `scripts/lib/engine-prep/` or a Zig overlay also changes the engine input id, so build zmx again first; the V2 run built it before that change:
+A change in Step V3 to `yen-vt/vt-inputs.json`, `scripts/lib/vt-release.py` or `scripts/48-vendor-zmx.sh` changes the zmx build input id, so build zmx again first; the V2 run built it before that change:
 
 ```bash
 bash $HOME/Documents/yenchat/scripts/48-vendor-zmx.sh

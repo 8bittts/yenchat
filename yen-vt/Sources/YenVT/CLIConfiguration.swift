@@ -50,9 +50,7 @@ struct CLIConfiguration {
         }
 
         func writeTemplate() {
-            let text = CLIHelpText.template.replacing("{path}", with: all[0]) + "\n"
-            try? FileManager.default.createDirectory(atPath: support, withIntermediateDirectories: true)
-            try? Data(text.utf8).write(to: URL(filePath: all[0]))
+            ConfigurationRoots.writeTemplate(to: all[0])
         }
     }
 }
@@ -102,13 +100,17 @@ extension CLIConfiguration {
         for token in theme.file.tokens { written[token.origin.place] = token.shown }
         // An include or a theme that does not open is no error of its line.
         let elsewhere = files.diagnostics.filter { $0.issue != .valueRequired }.map(\.origin.place)
-            + theme.diagnostics.filter { ![.valueRequired, .invalidValue].contains($0.issue) }.map(\.origin.place)
+            + theme.diagnostics.filter {
+                if case .named = $0.issue { return false }
+                return ![.valueRequired, .invalidValue].contains($0.issue)
+            }.map(\.origin.place)
         var result: [String: String] = [:]
         for error in Owned(theme, bindings: ConfigurationBindings(theme.file), palette: []).errors {
             let place = "\(error.source):\(error.line)"
             guard !elsewhere.contains(place), let (key, value) = written[place] else { continue }
             result[place] = "\(key): \(Owned.message(error.text, key: key, value: value))"
         }
+        for error in Shown.placed(theme) { result["\(error.source):\(error.line)"] = error.text }
         for error in resolution.diagnostics {
             guard let origin = error.origin else { continue }
             result[origin.place] = Shown.located(error).text
@@ -125,7 +127,8 @@ extension CLIConfiguration {
             "error opening config-file \(Shown.latin(path.utf8)): error.\(failure.engineName)"
         case .resolve(let path, let failure):
             "error resolving file path \(Shown.latin(path.utf8)): error.\(failure.engineName)"
-        case .valueRequired, .readFailure, .unsupportedPathBytes, .invalidURL, .homeUnavailable, .homePathTooLong: nil
+        case .valueRequired, .readFailure, .unsupportedPathBytes, .invalidURL, .homeUnavailable, .homePathTooLong,
+             .invalidArgument, .missingCommand: nil
         }
     }
 
@@ -146,7 +149,7 @@ extension CLIConfiguration {
             let path = Shown.latin(path)
             return [(isPath ? "failed to load theme from the path \"\(path)\""
                         : "failed to load theme \"\(name)\" from the file \"\(path)\"") + ": error.\(failure.engineName)"]
-        case .valueRequired, .invalidValue, .readFailure, .lineTooLong: return []
+        case .valueRequired, .invalidValue, .named, .readFailure, .lineTooLong: return []
         }
     }
 
@@ -204,8 +207,8 @@ struct CLISettings: Sendable {
 
     /// The defaults before the engine derives any value from the computer.
     static let defaults = Self(
-        ConfigurationTraversal(paths: [], home: nil, allowOpaque: true, resolve: { _, _ in .failure(.missing) },
-                               open: { _ in nil })
+        ConfigurationTraversal(paths: [], home: nil, resolve: { _, _ in .failure(.missing) },
+                               open: { _ in .failure(.missing) })
             .resolvingTheme(.light, paths: .init(user: "", bundled: nil, home: nil)),
         .initial
     )

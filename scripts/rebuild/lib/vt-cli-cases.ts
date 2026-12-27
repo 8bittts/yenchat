@@ -123,6 +123,11 @@ const validate = [
 		".config/yen/sub/x": "",
 	}),
 	configured("+validate-config", "theme = light:red"),
+	configured("+validate-config", "theme = "),
+	configured("+validate-config", "theme = light:red,sepia:red"),
+	configured("+validate-config", "theme = red", {
+		"res/themes/red": "theme = light:x\nforeground = red\n",
+	}),
 	run("+validate-config --config-file=a.yen", {
 		files: { "a.yen": "font-size = 9\nz = 1\n", [CONFIG]: "bogus = 1" },
 	}),

@@ -5,6 +5,9 @@ struct BindingTable: Sendable {
         let triggers: [BindingTrigger.Parsed]
         let flags: Set<BindingDeclaration.Flag>
         fileprivate(set) var actions: [BindingDeclaration.Action]
+
+        /// False for `all:` and `global:`, whose actions belong to every pane.
+        var isLocal: Bool { flags.isDisjoint(with: [.all, .global]) }
     }
 
     enum Entry: Sendable {

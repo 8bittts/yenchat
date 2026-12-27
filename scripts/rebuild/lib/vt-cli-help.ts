@@ -72,18 +72,12 @@ export async function helpText(oracle: CliOracle) {
 	const names = (await ask("+list-actions")).trim().split("\n");
 	const texts: [string, string][] = [];
 	for (const name of names) texts.push([name, await explain("keybind", name)]);
-	const file = "Library/Application Support/com.yenchat.yen/config.yen";
-	const answer = await oracle.run({ args: ["+validate-config"], read: [file] });
-	const written = answer.after?.[file];
-	assert(written, "The engine wrote no template");
-	const template = `    /// What the engine writes to {path} when no configuration exists.\n    static let template = ##"""\n${written.replace(`$HOME/${file}`, "{path}")}"""##`;
 	return [
 		"// Written by scripts/rebuild/138-vt-cli-answers.ts from the engine's own output. Do not edit.",
 		"enum CLIHelpText {",
 		section("actions", actions),
 		section("options", settings),
 		section("bindings", texts),
-		template.trimEnd(),
 		"}\n",
 	].join("\n");
 }

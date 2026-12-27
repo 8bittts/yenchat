@@ -15,6 +15,7 @@ public struct LaunchSpec: Sendable, Equatable {
     public var workingDirectory: String?
     /// Nil before preparation. Even a shell without overrides must be prepared only once.
     var shellIdentityOverrides: Set<String>?
+    var commandForm: CommandForm = .direct
 
     public init(executable: String, arguments: [String], environment: [String: String],
                 workingDirectory: String?) {
@@ -474,6 +475,15 @@ final class PTYProcess: @unchecked Sendable {
     /// process queries.
     var foregroundProcessGroup: pid_t {
         isClosed ? -1 : descriptor.use { yen_vt_pty_foreground($0) } ?? -1
+    }
+
+    /// The child reads a line without echo.
+    var readsPassword: Bool {
+        guard !isClosed else { return false }
+        return descriptor.use { fd in
+            var mode = termios()
+            return tcgetattr(fd, &mode) == 0 && mode.c_lflag & tcflag_t(ICANON | ECHO) == tcflag_t(ICANON)
+        } ?? false
     }
 
     private func startExitWatch(on exitQueue: DispatchQueue) {

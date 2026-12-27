@@ -879,6 +879,52 @@
 	},
 	{
 		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "theme = "
+		},
+		"status": 0,
+		"out": "",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "theme = light:red,sepia:red"
+		},
+		"status": 1,
+		"out": "$HOME/.config/yen/config.yen:1:theme: invalid value \"light:red,sepia:red\"\n",
+		"err": ""
+	},
+	{
+		"args": [
+			"+validate-config"
+		],
+		"env": {
+			"YEN_CLI_SUPPORT_ACTIONS": "1",
+			"YEN_RESOURCES_DIR": "$HOME/res"
+		},
+		"files": {
+			".config/yen/config.yen": "theme = red",
+			"res/themes/red": "theme = light:x\nforeground = red\n"
+		},
+		"status": 1,
+		"out": "$HOME/res/themes/red:1:theme: invalid value \"light:x\"\ntheme: invalid value \"light:x\"\n",
+		"err": ""
+	},
+	{
+		"args": [
 			"+validate-config",
 			"--config-file=a.yen"
 		],

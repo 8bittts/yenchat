@@ -1,902 +1,2598 @@
 {
 	"language": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"font-family": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-family-bold": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-family-italic": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-family-bold-italic": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-style": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-style-bold": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig", "renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig",
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-style-italic": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig", "renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig",
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-style-bold-italic": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig", "renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig",
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "a-text",
+		"need": "Find the font by its name or style."
 	},
 	"font-synthetic-style": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"font-feature": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "b-values",
+		"need": "Merge part 2: no pane is built from a file's settings yet."
 	},
 	"font-size": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"font-variation": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "b-values",
+		"need": "Merge part 2: no pane is built from a file's settings yet."
 	},
 	"font-variation-bold": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "b-values",
+		"need": "Merge part 2: no pane is built from a file's settings yet."
 	},
 	"font-variation-italic": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "b-values",
+		"need": "Merge part 2: no pane is built from a file's settings yet."
 	},
 	"font-variation-bold-italic": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		],
+		"owner": "b-values",
+		"need": "Merge part 2: no pane is built from a file's settings yet."
 	},
 	"font-codepoint-map": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"clipboard-codepoint-map": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-keys",
+		"need": "No pane code does this yet."
 	},
 	"font-thicken": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"font-thicken-strength": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"font-shaping-break": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"alpha-blending": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"adjust-cell-width": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-cell-height": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-font-baseline": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-underline-position": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-underline-thickness": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-strikethrough-position": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-strikethrough-thickness": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-overline-position": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-overline-thickness": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-cursor-thickness": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-cursor-height": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-box-thickness": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"adjust-icon-height": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-text",
+		"need": "No pane code does this yet."
 	},
 	"grapheme-width-method": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-process",
+		"need": "Pass the value to the library, which has an option for it."
 	},
 	"freetype-load-flags": {
-		"use": ["pane"],
-		"read": ["font/SharedGridSet.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"font/SharedGridSet.zig"
+		],
+		"answer": "not on macOS",
+		"by": [],
+		"need": "Only the FreeType font backend uses it."
 	},
 	"theme": {
-		"use": ["loading"],
-		"read": []
+		"use": [
+			"loading"
+		],
+		"read": [],
+		"answer": "works",
+		"by": [
+			"ConfigurationTheme.swift observe"
+		]
 	},
 	"background": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"renderer/generic.zig",
 			"termio/Termio.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
-		]
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"foreground": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig", "termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig",
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"background-image": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"background-image-opacity": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"renderer/generic.zig",
 			"yen-terminal/overlays/macos/Sources/YEN/EngineBoundary.swift"
-		]
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"background-image-position": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"background-image-fit": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"background-image-repeat": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"selection-foreground": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"selection-background": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"selection-clear-on-typing": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"selection-clear-on-copy": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"selection-word-chars": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"minimum-contrast": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"palette": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"palette-generate": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"palette-harmonious": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"cursor-color": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig", "termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig",
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"cursor-opacity": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"cursor-style": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"cursor-style-blink": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"cursor-text": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"cursor-click-to-move": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"mouse-hide-while-typing": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"scroll-to-bottom": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-keys",
+		"need": "Apply the `output` part; `keystroke` only needs the value."
 	},
 	"mouse-shift-capture": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"mouse-reporting": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"mouse-scroll-multiplier": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"background-opacity": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"apprt/embedded.zig",
 			"renderer/generic.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
-		]
+		],
+		"answer": "open",
+		"by": [
+			"WindowBlur.swift set"
+		],
+		"owner": "a-render",
+		"need": "Paint with the typed value; only the blur reads it."
 	},
 	"background-opacity-cells": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"background-blur": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"apprt/embedded.zig",
 			"renderer/generic.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
-		]
+		],
+		"answer": "open",
+		"by": [
+			"WindowBlur.swift set"
+		],
+		"owner": "b-surface",
+		"need": "Call WindowBlur.set where EngineBoundary asks the engine for the blur."
 	},
 	"unfocused-split-opacity": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceView.swift",
+			"TerminalSplitTreeView.swift body"
+		]
 	},
 	"unfocused-split-fill": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceView.swift",
+			"TerminalSplitTreeView.swift body"
+		]
 	},
 	"split-divider-color": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"InspectorView.swift",
+			"TerminalSplitTreeView.swift body"
+		]
 	},
 	"split-preserve-zoom": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"BaseTerminalController.swift yenDidFocusSplit"
+		]
 	},
 	"search-foreground": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"search-background": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"search-selected-foreground": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"search-selected-background": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"command": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "apprt/embedded.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"apprt/embedded.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"initial-command": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"notify-on-command-finish": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"DirectEvents.swift commandFinished"
 		]
 	},
 	"notify-on-command-finish-action": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"DirectEvents.swift commandFinished"
 		]
 	},
 	"notify-on-command-finish-after": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"DirectEvents.swift commandFinished"
 		]
 	},
 	"env": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "apprt/embedded.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"apprt/embedded.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"input": {
-		"use": ["pane"],
-		"read": ["apprt/embedded.zig", "termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"apprt/embedded.zig",
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"wait-after-command": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "apprt/embedded.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"apprt/embedded.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"abnormal-command-exit-runtime": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"DirectEvents.swift childExited"
 		]
 	},
 	"scrollback-limit-bytes": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"scrollback-limit-lines": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"scrollback-compression": {
-		"use": ["pane"],
-		"read": ["renderer/Thread.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/Thread.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-process",
+		"need": "The library has no option for it: do it in YEN, or record a gap."
 	},
 	"scrollbar": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceScrollView.swift synchronizeAppearance",
+			"SurfaceView_AppKit.swift init",
+			"SettingsController.swift managedConfigSettings"
+		]
 	},
 	"link": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"link-url": {
-		"use": ["loading"],
-		"read": []
+		"use": [
+			"loading"
+		],
+		"read": [],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"link-osc8": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"link-previews": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"maximize": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift init"
+		]
 	},
 	"fullscreen": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift goFullscreen"
 		]
 	},
 	"title": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
-		]
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"class": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"x11-instance-name": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/winproto/x11.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/winproto/x11.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"working-directory": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "apprt/embedded.zig", "apprt/surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"apprt/embedded.zig",
+			"apprt/surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"keybind": {
-		"use": ["pane"],
-		"read": ["App.zig", "Surface.zig", "apprt/embedded.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"App.zig",
+			"Surface.zig",
+			"apprt/embedded.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"key-remap": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"window-padding-x": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"window-padding-y": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"window-padding-balance": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"window-padding-color": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"window-vsync": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"window-inherit-working-directory": {
-		"use": ["pane"],
-		"read": ["apprt/surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"apprt/surface.zig"
+		],
+		"answer": "works",
+		"by": [
+			"DirectSurface.swift inheritsWorkingDirectory"
+		]
 	},
 	"tab-inherit-working-directory": {
-		"use": ["pane"],
-		"read": ["apprt/surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"apprt/surface.zig"
+		],
+		"answer": "works",
+		"by": [
+			"DirectSurface.swift inheritsWorkingDirectory"
+		]
 	},
 	"split-inherit-working-directory": {
-		"use": ["pane"],
-		"read": ["apprt/surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"apprt/surface.zig"
+		],
+		"answer": "works",
+		"by": [
+			"DirectSurface.swift inheritsWorkingDirectory"
+		]
 	},
 	"window-inherit-font-size": {
-		"use": ["pane"],
-		"read": ["apprt/embedded.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"apprt/embedded.zig"
+		],
+		"answer": "works",
+		"by": [
+			"DirectSurface.swift inherited"
+		]
 	},
 	"window-decoration": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift windowNibName",
+			"TerminalWindow.swift awakeFromNib",
+			"Ghostty.App.swift newTab",
+			"DirectEvents.swift tabs"
+		]
 	},
 	"window-title-font-family": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift syncAppearance",
+			"SurfaceView_AppKit.swift init"
+		]
 	},
 	"window-subtitle": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"window-theme": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"NSAppearance+Extension.swift init"
+		]
 	},
 	"window-colorspace": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"window-height": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-surface",
+		"need": "Use the typed value where a pane or its window asks."
 	},
 	"window-width": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-surface",
+		"need": "Use the typed value where a pane or its window asks."
 	},
 	"window-position-x": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift goFullscreen"
+		]
 	},
 	"window-position-y": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift goFullscreen"
+		]
 	},
 	"window-save-state": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift syncRestoration",
+			"AppDelegate.swift yenConfigDidChange",
+			"TerminalRestorable.swift restoreWindow"
+		]
 	},
 	"window-step-resize": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"BaseTerminalController.swift cellSizeDidChange"
+		]
 	},
 	"window-new-tab-position": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift newTab"
+		]
 	},
 	"window-close-tab-focus": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift selectTabBeforeClosing"
+		]
 	},
 	"window-show-tab-bar": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"window-titlebar-background": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"window-titlebar-foreground": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"drag-handle": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceView.swift",
+			"TerminalSplitTreeView.swift body"
+		]
 	},
 	"resize-overlay": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceView.swift"
+		]
 	},
 	"resize-overlay-position": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceView.swift"
+		]
 	},
 	"resize-overlay-duration": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceView.swift"
+		]
 	},
 	"focus-follows-mouse": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"BaseTerminalController.swift focusFollowsMouse"
+		]
 	},
 	"clipboard-read": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-surface",
+		"need": "Use the typed value where a pane or its window asks."
 	},
 	"clipboard-write": {
-		"use": ["pane"],
-		"read": ["Surface.zig", "termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig",
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-surface",
+		"need": "Use the typed value where a pane or its window asks."
 	},
 	"clipboard-write-limit-bytes": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-process",
+		"need": "Pass the value to the library, which has an option for it."
 	},
 	"clipboard-trim-trailing-spaces": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"clipboard-paste-protection": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-surface",
+		"need": "Use the typed value where a pane or its window asks."
 	},
 	"clipboard-paste-bracketed-safe": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-surface",
+		"need": "Use the typed value where a pane or its window asks."
 	},
 	"title-report": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-process",
+		"need": "Pass the value to the library, which has an option for it."
 	},
 	"image-storage-limit": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"copy-on-select": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"right-click-action": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"middle-click-action": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"click-repeat-interval": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Fill HostSettings.Resolved.input from the typed value; the pane already has the behavior."
 	},
 	"config-file": {
-		"use": ["loading"],
-		"read": []
+		"use": [
+			"loading"
+		],
+		"read": [],
+		"answer": "works",
+		"by": [
+			"ConfigurationTheme.swift failure",
+			"ConfigurationTraversal.swift observe"
+		]
 	},
 	"config-default-files": {
-		"use": ["loading"],
-		"read": []
+		"use": [
+			"loading"
+		],
+		"read": [],
+		"answer": "works",
+		"by": [
+			"ConfigurationArguments.swift init"
+		]
 	},
 	"confirm-close-surface": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-surface",
+		"need": "Use the typed value where a pane or its window asks."
 	},
 	"quit-after-last-window-closed": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift applicationShouldTerminateAfterLastWindowClosed"
+		]
 	},
 	"quit-after-last-window-closed-delay": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"initial-window": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift launchInitialTerminalWindowIfNeeded"
+		]
 	},
 	"undo-timeout": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"BaseTerminalController.swift undoExpiration"
+		]
 	},
 	"quick-terminal-position": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift makeQuickController"
+		]
 	},
 	"quick-terminal-size": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"QuickTerminalController.swift windowDidLoad"
+		]
 	},
 	"gtk-quick-terminal-layer": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/winproto/wayland.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/winproto/wayland.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-quick-terminal-namespace": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/winproto/wayland.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/winproto/wayland.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"quick-terminal-screen": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"QuickTerminalController.swift animateIn"
+		]
 	},
 	"quick-terminal-animation-duration": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"QuickTerminalController.swift animateWindowIn",
+			"SlidingUtilityPanel.swift currentAnimationDuration"
+		]
 	},
 	"quick-terminal-autohide": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"QuickTerminalController.swift windowDidResignKey"
+		]
 	},
 	"quick-terminal-space-behavior": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"QuickTerminalController.swift windowDidResignKey"
+		]
 	},
 	"quick-terminal-keyboard-interactivity": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/winproto/wayland.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/winproto/wayland.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"shell-integration": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-sessions",
+		"need": "Take the value into the shell preparation of a pane."
 	},
 	"shell-integration-features": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-sessions",
+		"need": "Take the value into the shell preparation of a pane."
 	},
 	"command-palette-entry": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"CommandEntity.swift entities",
+			"IntentPermission.swift resolveAutomationCommand",
+			"TerminalCommandPalette.swift customCommands",
+			"ManagedConfigDocument.swift repeatableKeys"
+		]
 	},
 	"osc-color-report-format": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-process",
+		"need": "The library has no option for it: do it in YEN, or record a gap."
 	},
 	"vt-kam-allowed": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-keys",
+		"need": "No pane code does this yet."
 	},
 	"vt-window-resize-allowed": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"vt-xt-checksum-report": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-process",
+		"need": "Pass the value to the library, which has an option for it."
 	},
 	"vt-xt-checksum-extension": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-process",
+		"need": "Pass the value to the library, which has an option for it."
 	},
 	"custom-shader": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"custom-shader-animation": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"bell-features": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"BaseTerminalController.swift computeTitle",
+			"SurfaceView.swift",
+			"AppDelegate.swift yenBellDidRing"
+		]
 	},
 	"bell-audio-path": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift yenBellDidRing",
+			"ManagedConfigDocument.swift pathKeys"
+		]
 	},
 	"bell-audio-volume": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift yenBellDidRing"
+		]
 	},
 	"app-notifications": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"macos-non-native-fullscreen": {
-		"use": ["pane", "host"],
+		"use": [
+			"pane",
+			"host"
+		],
 		"read": [
 			"Surface.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"DirectEvents.swift panePerform"
 		]
 	},
 	"macos-window-buttons": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift init",
+			"TerminalWindow.swift awakeFromNib",
+			"TitlebarTabsTahoeTerminalWindow.swift setupTabBar"
+		]
 	},
 	"macos-titlebar-style": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalController.swift windowNibName",
+			"TerminalWindow.swift init",
+			"TransparentTitlebarTerminalWindow.swift syncTitlebarBackground",
+			"TerminalView.swift windowBorderChromeMode"
+		]
 	},
 	"macos-titlebar-proxy-icon": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"BaseTerminalController.swift pwdDidChange"
+		]
 	},
 	"macos-dock-drop-behavior": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift application"
+		]
 	},
 	"macos-option-as-alt": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Merge part 2 (b-values-aa34), which applies it to a live pane."
 	},
 	"macos-window-shadow": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"TerminalWindow.swift syncAppearance",
+			"SurfaceView_AppKit.swift init"
+		]
 	},
 	"macos-hidden": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift yenConfigDidChange"
+		]
 	},
 	"macos-auto-secure-input": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"Ghostty.App.swift toggleSecureInput",
+			"DirectEvents.swift interaction"
+		]
 	},
 	"macos-secure-input-indication": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"SurfaceView.swift"
+		]
 	},
 	"macos-applescript": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate+AppleScript.swift isAppleScriptEnabled"
+		]
 	},
 	"macos-icon": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "opted out",
+		"by": []
 	},
 	"macos-custom-icon": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "opted out",
+		"by": []
 	},
 	"macos-icon-frame": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "opted out",
+		"by": []
 	},
 	"macos-icon-ghost-color": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "opted out",
+		"by": []
 	},
 	"macos-icon-screen-color": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "opted out",
+		"by": []
 	},
 	"macos-shortcuts": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"IntentPermission.swift resolveMacOSShortcutsConfig"
+		]
 	},
 	"linux-cgroup": {
-		"use": ["not on macOS"],
+		"use": [
+			"not on macOS"
+		],
 		"read": [
 			"apprt/gtk/post_fork.zig",
 			"apprt/gtk/pre_exec.zig",
 			"os/cgroup.zig"
-		]
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"linux-cgroup-memory-limit": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/post_fork.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/post_fork.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"linux-cgroup-processes-limit": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/post_fork.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/post_fork.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"linux-cgroup-hard-fail": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/post_fork.zig", "apprt/gtk/pre_exec.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/post_fork.zig",
+			"apprt/gtk/pre_exec.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-opengl-debug": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-single-instance": {
-		"use": ["not on macOS"],
+		"use": [
+			"not on macOS"
+		],
 		"read": [
 			"apprt/gtk/class/application.zig",
 			"apprt/gtk/post_fork.zig",
 			"apprt/gtk/pre_exec.zig"
-		]
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-titlebar": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-tabs-location": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-tabs-inverted": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-titlebar-hide-when-maximized": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-toolbar-style": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-titlebar-style": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-wide-tabs": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/window.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/window.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-horizontal-tab-scroll": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/surface.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/surface.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"gtk-custom-css": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"desktop-notifications": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"progress-style": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"Ghostty.App.swift progressReport",
+			"DirectEvents.swift progress"
+		]
 	},
 	"bold-color": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"faint-opacity": {
-		"use": ["pane"],
-		"read": ["renderer/generic.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"renderer/generic.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "a-render",
+		"need": "Paint with the typed value."
 	},
 	"term": {
-		"use": ["pane"],
-		"read": ["Surface.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"Surface.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"enquiry-response": {
-		"use": ["pane"],
-		"read": ["termio/Termio.zig"]
+		"use": [
+			"pane"
+		],
+		"read": [
+			"termio/Termio.zig"
+		],
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Read it in HostSettings or HostLaunch; the pane already has the field."
 	},
 	"async-backend": {
-		"use": ["not on macOS"],
-		"read": ["apprt/gtk/class/application.zig"]
+		"use": [
+			"not on macOS"
+		],
+		"read": [
+			"apprt/gtk/class/application.zig"
+		],
+		"answer": "not on macOS",
+		"by": []
 	},
 	"auto-update": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "works",
+		"by": [
+			"AppDelegate.swift yenConfigDidChange"
+		]
 	},
 	"auto-update-channel": {
-		"use": ["host"],
-		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+		"use": [
+			"host"
+		],
+		"read": [
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		],
+		"answer": "opted out",
+		"by": []
 	}
 }
