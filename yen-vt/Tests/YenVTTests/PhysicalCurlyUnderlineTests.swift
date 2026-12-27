@@ -239,4 +239,18 @@ struct PhysicalCurlyUnderlineTests {
             #expect(cells[1].flags & StyleBit.strikethrough != 0)
         }
     }
+
+    @Test func physicalCurlyFaintCapsCompositeInColumnOrder() throws {
+        let white = RGB(255, 255, 255)
+        for f in try InkFixture.cases() where f.points == 13 {
+            let wave = Wave(f.scale), s = try Screen(f.font)
+            try s.draw("\u{1b}[?25l\u{1b}[4:3m \u{1b}[2m \u{1b}[22m ") { x, y in
+                let left = wave.alpha(x, y)
+                let mask = wave.alpha(x - f.w, y)
+                let alpha = Double(mask) / 255 * (128.0 / 255)
+                let value = UInt8((255 * alpha + Double(left) * (1 - alpha)).rounded())
+                return over(white, RGB(value, value, value), wave.alpha(x - 2 * f.w, y))
+            }
+        }
+    }
 }
