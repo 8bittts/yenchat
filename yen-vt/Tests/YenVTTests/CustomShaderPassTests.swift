@@ -1,5 +1,6 @@
 import CoreText
 import Foundation
+import ImageIO
 import Metal
 import Synchronization
 import Testing
@@ -176,6 +177,43 @@ struct CustomShaderPassTests {
                    frame(cursor: cursor(5, 1, 2), focused: false, dirty: "partial"), seconds: 8)
         try expect(["iTime": 9, "iTimeDelta": 1, "float(iFrame)": 6, "float(iFocus)": 1, "iTimeFocus": 9],
                    frame(cursor: cursor(5, 1, 3), dirty: "clean"), seconds: 9)
+    }
+
+    /// Effects/engine-shaders.sh made the picture with Ghostty's own translator and uniform code.
+    @Test func timeAndCursorShadersMatchTheEngine() async throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Effects")
+        let times = try JSONDecoder().decode([Double].self, from: Data(contentsOf: folder.appendingPathComponent("custom-shader.json")))
+        let source = try #require(CGImageSourceCreateWithURL(folder.appendingPathComponent("custom-shader.png") as CFURL, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        try #require(times.count == 6 && image.width == 384 && image.height == 160 && image.bytesPerRow == 1536)
+        let sheet = Array(try #require(image.dataProvider?.data) as Data)
+        // The steps of engine-shaders.zig.
+        func cursor(_ x: Int, _ y: Int, _ style: UInt32, visible: Bool = true) -> CursorModel {
+            CursorModel(x: x, y: y, visible: visible, style: style, blinking: false)
+        }
+        var translucent = frame(cursor: cursor(5, 1, 0))
+        translucent.paint.cursorOpacity = 0.5
+        let steps = [
+            frame(cursor: cursor(2, 1, 1)), frame(cursor: cursor(4, 0, 0)), frame(cursor: cursor(4, 0, 0), dirty: "clean"),
+            frame(cursor: cursor(5, 1, 1), focused: false), translucent, frame(cursor: cursor(0, 0, 2, visible: false)),
+        ]
+        for row in 0..<4 {
+            let path = folder.appendingPathComponent(["shader-time.glsl", "shader-cursor.glsl"][row % 2]).path
+            let effects = PaneEffects { Issue.record("Shader failed: \($0)") }
+            effects.setShaders(try await CustomShaders.load([.init(path: Array(path.utf8), optional: false)]), animation: .focused)
+            for (column, step) in steps.enumerated() {
+                var step = step
+                step.paint.blending = row < 2 ? .native : .linear
+                let pixels = try draw(effects, step, seconds: times[column])
+                var worst = 0
+                for (i, pixel) in pixels.enumerated() {
+                    let place = ((row * 40 + i / 64) * 384 + column * 64 + i % 64) * 4
+                    for channel in 0..<4 { worst = max(worst, abs(Int(pixel[channel]) - Int(sheet[place + channel]))) }
+                }
+                #expect(worst <= 1, "row \(row), step \(column)")
+            }
+        }
     }
 
     /// Ghostty keeps no pass at all after such a failure and shows an empty pane; YEN shows the plain terminal.
