@@ -3,9 +3,22 @@ import GhosttyVt
 
 /// Each comment names the engine function that the answer must match.
 extension HostPane {
-    public var needsConfirmQuit: Bool { pane != nil && !processExited }
+    /// The engine's default `confirm-close-surface = true` (src/Surface.zig needsConfirmQuit).
+    public var needsConfirmQuit: Bool {
+        guard pane != nil, !processExited else { return false }
+        return read { try !$0.cursorIsAtPrompt() } ?? true
+    }
 
-    public var ttyName: String? { nil }
+    /// The path of the child's terminal. login(1) runs as root, so `proc_pidinfo` refuses it and `sysctl` does not.
+    public var ttyName: String? {
+        guard let pid = pane?.childPID else { return nil }
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var query = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&query, UInt32(query.count), &info, &size, nil, 0) == 0, size > 0,
+              let name = devname(info.kp_eproc.e_tdev, S_IFCHR) else { return nil }
+        return "/dev/" + String(cString: name)
+    }
 
     public var selection: HostSelection? {
         read { core in try core.installedSelection().map { try describe($0, in: core) } }
@@ -29,8 +42,11 @@ extension HostPane {
         }
     }
 
-    /// The regular face at its size in points.
-    public var textFont: CTFont? { content?.physical?.font.font }
+    /// The regular face at its size in points. The renderer's copy is in pixels.
+    public var textFont: CTFont? {
+        guard let face = content?.physical?.font else { return nil }
+        return CTFontCreateCopyWithAttributes(face.font, CTFontGetSize(face.font) / CGFloat(face.displayScale), nil, nil)
+    }
 
     public func text(visibleOnly: Bool) -> String {
         read { core in
@@ -84,6 +100,15 @@ extension HostPane {
 
 /// Selections and references stay valid only inside one `perform`.
 extension TerminalCore {
+    fileprivate func cursorIsAtPrompt() throws -> Bool {
+        try perform { t in
+            var atPrompt = false
+            try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_CURSOR_AT_PROMPT, &atPrompt),
+                   "terminal_get(CURSOR_AT_PROMPT)")
+            return atPrompt
+        }
+    }
+
     fileprivate func cursor() throws -> (x: UInt16, y: Int) {
         try perform { t in
             var x: UInt16 = 0, y: UInt16 = 0
