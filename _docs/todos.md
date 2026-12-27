@@ -51,9 +51,12 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 1. **Phase 2.** Verify the direct developer split and measure it beside an engine pane. Keep the engine as the default.
 2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and a passed phase 3 decision.
-3. **The release.** Every item marked `signed`, then the hands-on session, then ship on the operator's word.
+3. **The release.** Run the automated checks on the signed build before the hands-on session.
+   After the session, verify all six update rehearsals and every other signed and hands-on result before asking the operator to publish.
 
-The operator does every hands-on check in one session with the final signed build, from one prepared checklist: the pane moved between 2 displays, the 2 checks by hand, `ur-click`, `ur-next`, the sitting at the guest's screen and a look at the finished pages.
+Prepare one checklist for the operator to use in one session with the final signed build.
+Include moving a pane between two displays, the two checks by hand, the guest session and a review of the finished pages.
+Steps 12 and 13 of the guest session cover `ur-click` and `ur-next`.
 No phase waits for that session.
 
 On hold until phase 9 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the final speed measurement and the screenshots.
@@ -146,6 +149,10 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Check fallback beyond the initial CoreText runs when no run font covers the whole emoji.
   Compare presentation selectors and zero-width joiners in the running pane.
   Check layered emoji next to text with cursor and selection overlap.
+  Change the background between a character and its presentation selector and compare both cells at both scales.
+  Move the block cursor onto and off the second cell and compare the partial redraw with a full frame.
+  Switch to inverse video before a presentation selector and check selection across both cells.
+  Drag across styled, inverse and wide characters, then clear the selection and check the restored colors.
   Compare vertical offsets, mixed direction and fallback across multiple faces.
   Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
   Resolve each configured family and style to an installed face and verify fallback order after reload.
@@ -269,7 +276,7 @@ This work makes YEN worse if a retired row hides a defect in a feature that ship
 
 Each pending row names what ends it in its `waits_for`: a run, a native suite, a step of the [sitting](16-rebuild.md#one-sitting-at-the-guests-screen) or a [check by hand on this Mac](16-rebuild.md#checks-by-hand-on-this-mac).
 No row is waived.
-Only the live download and signing checks can wait until publication.
+Only the live checks in `scripts/06-verify-download-links.sh` and `tests/10-production.prod.ts` can wait until publication.
 Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
 
 - [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
@@ -316,7 +323,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
-- [ ] `signed` Verify all 6 rehearsals against the final appcast digest.
+- [ ] `signed` After the hands-on session, verify all 6 rehearsals against the final appcast digest.
   Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
   Recheck every human judgment and command receipt against the final image using [the recording procedure](16-rebuild.md#what-a-person-saw).
 

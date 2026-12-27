@@ -176,15 +176,14 @@ struct GlyphLayout {
             guard cell.flags & ~supported == 0, underline <= 5 else {
                 throw VTError.host("Unsupported decoration")
             }
-            // A spacer paints its own decorations, but selection and the block cursor follow the lead.
+            // A late presentation selector can give the spacer its own background and decorations.
             let tail = cell.wide == 2
-            let owner = tail ? max(0, col - 1) : col
+            let owner = cell.leadingColumn(col)
             let x = col * w
-            var fg = cell.foreground ?? frame.foreground
-            var bg = cell.background ?? frame.background
-            if (cell.flags & StyleBit.inverse != 0) != (line.selection?.contains(owner) ?? false) { swap(&fg, &bg) }
-            if !tail && bg != frame.background {
-                result.backgrounds.append(.fill(x, 0, cell.wide == 1 ? 2 * w : w, h, bg))
+            let selected = line.selection?.contains(owner) ?? false
+            let (fg, bg) = cell.colors(in: frame, selected: selected)
+            if bg != frame.background {
+                result.backgrounds.append(.fill(x, 0, w, h, bg))
             }
             if cell.flags & StyleBit.invisible != 0 { continue }
             let color = cell.underlineColor ?? fg

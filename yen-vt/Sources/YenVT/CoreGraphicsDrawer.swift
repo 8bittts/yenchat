@@ -8,18 +8,6 @@ import CoreText
 import Foundation
 import GhosttyVt
 
-/// GhosttyStyleFlags bits the drawer reads (style.h).
-enum StyleBit {
-    static let bold: UInt16 = 0x1
-    static let italic: UInt16 = 0x2
-    static let faint: UInt16 = 0x4
-    static let inverse: UInt16 = 0x10
-    static let invisible: UInt16 = 0x20
-    static let strikethrough: UInt16 = 0x40
-    static let overline: UInt16 = 0x80
-    static func underline(_ flags: UInt16) -> UInt16 { (flags >> 8) & 0x7 }
-}
-
 /// Where decorations sit in a cell, from the regular font's metrics.
 private struct LineMetrics {
     let descent: CGFloat
@@ -65,12 +53,11 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         for (y, line) in frame.lines.enumerated() {
             let bottom = height - CGFloat(y + 1) * ch
             let cw = CGFloat(frame.cellWidth)
-            for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
-                let selected = line.selection?.contains(x) ?? false
-                let inverse = (cell.flags & StyleBit.inverse != 0) != selected
-                let bg = inverse ? cell.foreground ?? frame.foreground : cell.background ?? frame.background
+            for (x, cell) in line.cells.enumerated() {
+                let selected = line.selection?.contains(cell.leadingColumn(x)) ?? false
+                let bg = cell.colors(in: frame, selected: selected).background
                 if bg != frame.background {
-                    fill(ctx, bg, CGRect(x: CGFloat(x) * cw, y: bottom, width: cw * (cell.wide == 1 ? 2 : 1), height: ch))
+                    fill(ctx, bg, CGRect(x: CGFloat(x) * cw, y: bottom, width: cw, height: ch))
                 }
             }
         }
@@ -111,11 +98,8 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
             let rect = CGRect(x: CGFloat(x) * cw, y: bottom, width: cw * (cell.wide == 1 ? 2 : 1),
                               height: CGFloat(frame.cellHeight))
-            let selected = line.selection.map { $0.contains(x) } ?? false
-            var fg = cell.foreground ?? frame.foreground
-            var bg = cell.background ?? frame.background
-            if (cell.flags & StyleBit.inverse != 0) != selected { swap(&fg, &bg) }
-            if block == x { fg = frame.background }
+            let selected = line.selection?.contains(x) ?? false
+            let fg = block == x ? frame.background : cell.colors(in: frame, selected: selected).foreground
             guard cell.flags & StyleBit.invisible == 0 else { continue }
             if x < shaped.count, let text = shaped[x] {
                 let alpha: CGFloat = cell.flags & StyleBit.faint != 0 ? 0.5 : 1

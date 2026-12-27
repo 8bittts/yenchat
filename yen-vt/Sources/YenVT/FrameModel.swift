@@ -15,6 +15,18 @@ public struct RGB: Sendable, Equatable, Hashable {
     }
 }
 
+/// GhosttyStyleFlags in style.h.
+enum StyleBit {
+    static let bold: UInt16 = 0x1
+    static let italic: UInt16 = 0x2
+    static let faint: UInt16 = 0x4
+    static let inverse: UInt16 = 0x10
+    static let invisible: UInt16 = 0x20
+    static let strikethrough: UInt16 = 0x40
+    static let overline: UInt16 = 0x80
+    static func underline(_ flags: UInt16) -> UInt16 { (flags >> 8) & 0x7 }
+}
+
 public struct CellModel: Sendable, Equatable {
     public var text: String
     public var foreground: RGB?
@@ -26,6 +38,17 @@ public struct CellModel: Sendable, Equatable {
     public var wide: UInt8
     /// The SGR 58 underline color, or nil for the text color.
     public var underlineColor: RGB? = nil
+
+    func leadingColumn(_ column: Int) -> Int {
+        wide == 2 ? max(0, column - 1) : column
+    }
+
+    func colors(in frame: FrameModel, selected: Bool) -> (foreground: RGB, background: RGB) {
+        if selected { return (frame.background, frame.foreground) }
+        let fg = foreground ?? frame.foreground
+        let bg = background ?? frame.background
+        return flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+    }
 }
 
 public struct RowModel: Sendable, Equatable {

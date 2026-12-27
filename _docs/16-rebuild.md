@@ -124,9 +124,14 @@ When a font covers the cluster, shape it again on that face without the presenta
 Keep the zero-width joiners and the original bytes in the atlas key.
 For a supported bitmap run on one face, fit each glyph within two cells and retain the shaped offsets.
 Publish the atlas entries together and draw each layer in run order before the next cell.
+Otherwise draw the original CoreText line.
 Draw the first cell’s underline before the glyph and the second cell’s underline over it.
 Keep selection and block cursor coverage across the pair.
-Otherwise draw the original CoreText line.
+Paint each cell’s own background before the glyph in both Metal and Core Graphics.
+A presentation selector after a color change can widen a character without making both backgrounds equal.
+A wide character and its trailing cell use the leading column to determine selection.
+With no selection overrides, draw selected text in the terminal background color on the terminal foreground color.
+Ignore the cell's own colors and inverse flag for this default.
 Text colors share the same mask.
 [CoreText runs](../yen-vt/Sources/YenVT/GlyphRun.swift) group printable ASCII cells of the same style and selection.
 Spaces, the viewport cursor, wide cells and hidden text break a run.
