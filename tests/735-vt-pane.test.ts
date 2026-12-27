@@ -5,6 +5,7 @@ import {
 	appendFileSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -16,6 +17,7 @@ import {
 	verifyFolders,
 	verifyPair,
 	verifySuite,
+	watched,
 } from "../scripts/rebuild/133-vt-pane";
 
 const widening = "issue15462PreservesLongCellsWhenWideningWithoutReflow";
@@ -355,4 +357,59 @@ test("the sanitizer requires the isolated process suite and its exact complement
 	).toThrow();
 	expect(() => verifySuite(log, both)).toThrow();
 	expect(() => verifySuite(log, both, { log: group, expected: [] })).toThrow();
+});
+
+describe("a command that the runner watches", () => {
+	let folder: string;
+	const limits = { look: 1000, limit: 3000 };
+	beforeEach(() => {
+		folder = mkdtempSync(join(tmpdir(), "yen-735-watched-"));
+	});
+	afterEach(() => rmSync(folder, { recursive: true, force: true }));
+	const alive = () =>
+		spawnSync("/usr/bin/pgrep", ["-f", folder], { encoding: "utf8" }).stdout;
+
+	test("is stopped and named when the sanitizer deadlocks in a fork", async () => {
+		const program = join(folder, "deadlock");
+		const source = join(import.meta.dir, "fixtures/fork-deadlock.c");
+		const built = spawnSync(
+			"/usr/bin/xcrun",
+			["clang", "-fsanitize=thread", source, "-lobjc", "-framework"].concat(
+				"Foundation",
+				"-o",
+				program,
+			),
+			{ encoding: "utf8" },
+		);
+		expect(built.stderr).toBe("");
+		// The test process is a grandchild of the runner, as under swift test.
+		const cmd = ["/bin/sh", "-c", `${program}; exit 0`];
+		const end = await watched(cmd, join(folder, "log"), {
+			look: 1000,
+			limit: 60000,
+		});
+		expect(end).toBe("deadlock");
+		expect(alive()).toBe("");
+	}, 60000);
+
+	test("fails at its limit, and leaves no process, when it only waits", async () => {
+		const script = join(folder, "wait.sh");
+		writeFileSync(script, "echo started\n/bin/sleep 60\n/bin/echo end\n");
+		const log = join(folder, "log");
+		expect(watched(["/bin/sh", script], log, limits)).rejects.toThrow(log);
+		await watched(["/bin/sleep", "4"], join(folder, "other"), {
+			look: 1000,
+			limit: 20000,
+		});
+		expect(readFileSync(log, "utf8")).toBe("started\n");
+		expect(alive()).toBe("");
+	}, 30000);
+
+	test("reports its own exit status", async () => {
+		const log = join(folder, "log");
+		expect(
+			await watched(["/bin/sh", "-c", "echo out; exit 3"], log, limits),
+		).toBe(3);
+		expect(readFileSync(log, "utf8")).toBe("out\n");
+	});
 });
