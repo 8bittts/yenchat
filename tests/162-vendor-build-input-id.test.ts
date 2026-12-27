@@ -411,7 +411,7 @@ describe("48-vendor-zmx.sh build step", () => {
 		return body as string;
 	};
 
-	test("a caller's ZIG_LOCAL_CACHE_DIR does not reach zig build; the global cache does", () => {
+	test("neither Zig cache of a caller reaches zig build", () => {
 		const dir = mkdtempSync(join(root, "zmx-env-"));
 		const bin = join(dir, "bin");
 		mkdirSync(bin);
@@ -455,7 +455,7 @@ describe("48-vendor-zmx.sh build step", () => {
 			[],
 		);
 		expect(seen).toContain(
-			`ZIG_GLOBAL_CACHE_DIR=${join(dir, "caller-global-cache")}`,
+			`ZIG_GLOBAL_CACHE_DIR=${join(dir, "src/.zig-global-cache")}`,
 		);
 		// ReleaseSafe ends a session cleanly where the library has undefined
 		// behavior, and --system makes Zig fetch nothing.
