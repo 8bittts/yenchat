@@ -22,6 +22,9 @@ extension HostPane {
     /// Run one configured action, such as `scroll_page_up` or `new_tab`.
     public func perform(action: String) -> Bool { false }
 
+    /// Take the bindings and input settings of a loaded configuration.
+    func applyInput(_ settings: HostSettings.Resolved) {}
+
     // MARK: Text
 
     /// Typed by a program on the person's behalf: never a question.
