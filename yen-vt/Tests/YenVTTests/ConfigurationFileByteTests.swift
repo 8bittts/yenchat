@@ -103,4 +103,12 @@ struct ConfigurationFileByteTests {
         #expect(file.diagnostics == [.init(origin: .init(source: source, line: 2),
                                            issue: .invalidUTF8(key: "font-size"))])
     }
+
+    @Test func aByteValueOfAnyOtherSettingIsKeptOrReported() {
+        // The engine keeps the bytes of a title: it copies the value without a UTF-8 check.
+        for key in ["title", "command", "env", "working-directory"] {
+            let file = ConfigurationFile(bytes: Array("\(key)=caf".utf8) + [0xe9], source: "bytes")
+            #expect(!file.entries.isEmpty || !file.diagnostics.isEmpty, "\(key) is lost without a report")
+        }
+    }
 }
