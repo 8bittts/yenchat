@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	cleanEnvironment,
+	committed,
 	type Gate,
 	KNOWN_FAILURES,
 	type Run,
+	retryLog,
 	summarize,
+	timedOut,
 } from "../scripts/rebuild/137-gate-batch";
 
 const files = ["tests/01-other.test.ts", ...Object.keys(KNOWN_FAILURES)];
@@ -161,4 +165,134 @@ test("a gate sees no variable of the terminal or the agent that starts it", () =
 			AI_AGENT: "x",
 		}),
 	).toEqual(kept);
+});
+
+describe("a test that hits its limit while the suite runs", () => {
+	const late = "tests/01-other.test.ts";
+	const slow = "(fail) a group > waits [5000.10ms]";
+	const mark = "  ^ this test timed out after 5000ms.";
+	const crowded = (rows: string, tests = 9, fail = 8) =>
+		suite
+			.replace(
+				"(pass) a group > works [1.00ms]",
+				`(pass) a group > works [1.00ms]\n${rows}`,
+			)
+			.replace(ran(8, files.length, 1, 7), ran(tests, files.length, 1, fail));
+	const alone = (rows: string[], pass: number, fail = 0, file = late) =>
+		[`${file}:`, ...rows, ran(pass + fail, 1, pass, fail)].join("\n");
+	const works = "(pass) a group > works [2.00ms]";
+	const waits = "(pass) a group > waits [900.00ms]";
+	const retry = (log: string | null, code = 0, file = late) => {
+		if (log !== null) writeFileSync(join(dir, retryLog(file)), log);
+		return summarize(
+			dir,
+			runs(),
+			{ test: files, policy: 3, prod: 1 },
+			{ [file]: { code, seconds: 1 } },
+		);
+	};
+	const write = (log: string) => writeFileSync(join(dir, "test.log"), log);
+
+	test("is accepted when its whole file passes alone, with both times", () => {
+		write(crowded(`${slow}\n${mark}`));
+		expect(timedOut(dir, files)).toEqual([late]);
+		const summary = retry(alone([works, waits], 2));
+		expect(summary.gates.test.problem).toBeUndefined();
+		expect(summary.accepted).toBe(true);
+		expect(summary.timeouts).toEqual([
+			{ test: `${late}: a group > waits`, suiteMs: 5000.1, aloneMs: 900 },
+		]);
+	});
+
+	test("is accepted when another test of its file has the same name", () => {
+		const twin = "(pass) a group > waits [1.00ms]";
+		write(
+			crowded(`${twin}\n${slow}\n${mark}`, 10, 8).replace(" 1 pass", " 2 pass"),
+		);
+		expect(retry(alone([works, twin, waits], 3)).timeouts).toEqual([
+			{ test: `${late}: a group > waits`, suiteMs: 5000.1, aloneMs: 900 },
+		]);
+		expect(retry(alone([works, waits], 2)).accepted).toBe(false);
+	});
+
+	test("lists no timeout for a suite without one", () => {
+		expect(timedOut(dir, files)).toEqual([]);
+		expect(judge().timeouts).toEqual([]);
+	});
+
+	test.each([
+		["did not run alone", null, 0],
+		["ends badly alone", alone([works, waits], 2), 1],
+		["fails alone", alone([works, slow], 1, 1), 1],
+		["hits its limit again", alone([works, `${slow}\n${mark}`], 1, 1), 1],
+		["is missing alone", alone([works], 1), 0],
+		["loses another test of its file", alone([waits], 1), 0],
+		["ran another file", alone([works, waits], 2, 0, "tests/x.test.ts"), 0],
+	] as const)("is refused when it %s", (_, log, code) => {
+		write(crowded(`${slow}\n${mark}`));
+		const summary = retry(log, code);
+		expect(summary.gates.test.problem).toBeTruthy();
+		expect(summary.accepted).toBe(false);
+	});
+
+	test("is refused without its second run", () => {
+		write(crowded(`${slow}\n${mark}`));
+		expect(judge().accepted).toBe(false);
+	});
+
+	test.each([
+		["has no mark", slow],
+		["has the mark in another place", `${slow}\n(note)\n${mark}`],
+	])("is an ordinary failure when it %s", (_, rows) => {
+		write(crowded(rows));
+		expect(timedOut(dir, files)).toEqual([]);
+		expect(retry(alone([works, waits], 2)).accepted).toBe(false);
+	});
+
+	test("does not excuse another failure of the suite", () => {
+		write(crowded(`${slow}\n${mark}\n(fail) a group > breaks [1.00ms]`, 10, 9));
+		expect(timedOut(dir, files)).toEqual([]);
+		expect(
+			retry(alone([works, waits, "(pass) a group > breaks [1.00ms]"], 3))
+				.accepted,
+		).toBe(false);
+	});
+
+	test("in a file with known failures needs exactly those alone", () => {
+		const [file = "", names = []] = known[0] ?? [];
+		const rows = names.map((name) => `(fail) ${name} [2.00ms]`);
+		write(
+			suite
+				.replace(`\n${file}:`, `\n${file}:\n${works}\n${slow}\n${mark}`)
+				.replace(ran(8, files.length, 1, 7), ran(10, files.length, 2, 8)),
+		);
+		expect(timedOut(dir, files)).toEqual([file]);
+		const count = rows.length;
+		const again = (own: string[], pass: number, fail: number) =>
+			retry(alone([works, ...own], pass, fail, file), fail ? 1 : 0, file)
+				.accepted;
+		expect(again([waits, ...rows], 2, count)).toBe(true);
+		expect(again([slow, mark, ...rows], 1, count + 1)).toBe(false);
+		const passing = rows.map((row) => row.replace("(fail)", "(pass)"));
+		expect(again([waits, ...passing], 2 + count, 0)).toBe(false);
+	});
+});
+
+test("a batch proves a commit, so it refuses a checkout with other files", () => {
+	const git = (...args: string[]) =>
+		spawnSync(
+			"git",
+			["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args],
+			{ cwd: dir, encoding: "utf8" },
+		).stdout.trim();
+	git("init", "-q");
+	git("add", "-A");
+	git("commit", "-q", "-m", "all");
+	expect(committed(dir)).toBe(git("rev-parse", "HEAD"));
+	writeFileSync(join(dir, "new.txt"), "");
+	expect(() => committed(dir)).toThrow("new.txt");
+	rmSync(join(dir, "new.txt"));
+	writeFileSync(join(dir, "check.log"), "changed");
+	expect(() => committed(dir)).toThrow("check.log");
+	expect(() => committed(join(dir, "absent"))).toThrow();
 });
