@@ -82,6 +82,15 @@ struct HostClipboardTests {
         #expect(await shows("status=DATA:mime=\(alias);eWVu", host))
     }
 
+    // Ghostty.App.swift readClipboard: one representation is loaded once, however often a program names it.
+    @Test func aRepeatedTypeIsReadOnce() async throws {
+        let names = Data("image/png UTF8_STRING image/png TEXT".utf8).base64EncodedString()
+        let host = try asking(#"\033]5522;type=read;"# + names + #"\033\\"#, clipboard: [yen, image]) { $0.clipboardRead = .allow }
+        defer { host.pane.close() }
+        #expect(await shows("type=read:status=DONE", host))
+        #expect(host.recorder.mimesRead == [["image/png", "text/plain"]])
+    }
+
     // A list of types tells no contents, and an empty clipboard has none, so neither asks.
     @Test(arguments: [("Lg==", "DATA:mime=Lg==;" + Data("text/plain\n".utf8).base64EncodedString()), (plain, #"OK^[\^[]5522;type=read:status=DONE"#)])
     func aReadThatDisclosesNothingDoesNotAsk(_ types: String, _ reply: String) async throws {
