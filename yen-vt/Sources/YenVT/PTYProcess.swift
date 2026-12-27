@@ -199,6 +199,8 @@ final class PTYProcess: @unchecked Sendable {
     private let exitSource: DispatchSourceProcess
     // Owned by writeQueue.
     private var pending: [UInt8] = []
+    /// Bytes at the front of `pending` the child already has.
+    private var sent = 0
     private var writeSource: DispatchSourceWrite?
     private var writeSuspended = true
     private let lock = NSLock()
@@ -351,6 +353,11 @@ final class PTYProcess: @unchecked Sendable {
     func write(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
         writeQueue.async { [self] in
+            // Dropping the sent half keeps the moves in proportion to the bytes.
+            if sent > pending.count / 2 {
+                pending.removeFirst(sent)
+                sent = 0
+            }
             pending.append(contentsOf: bytes)
             flush()
         }
@@ -374,16 +381,14 @@ final class PTYProcess: @unchecked Sendable {
 
     private func flush() {
         while !pending.isEmpty {
-            if isClosed {
-                pending.removeAll()
-                return
-            }
+            if isClosed { return dropPending() }
             let (n, code) = descriptor.use { fd -> (Int, Int32) in
-                let n = pending.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
+                let n = pending.withUnsafeBytes { Darwin.write(fd, $0.baseAddress! + sent, $0.count - sent) }
                 return (n, errno)
             } ?? (0, 0)
             if n > 0 {
-                pending.removeFirst(n)
+                sent += n
+                if sent == pending.count { dropPending() }
                 continue
             }
             if n < 0 && code == EINTR { continue }
@@ -391,9 +396,13 @@ final class PTYProcess: @unchecked Sendable {
                 waitWritable()
                 return
             }
-            pending.removeAll()
-            return
+            return dropPending()
         }
+    }
+
+    private func dropPending() {
+        pending.removeAll()
+        sent = 0
     }
 
     private func waitWritable() {
@@ -518,7 +527,7 @@ final class PTYProcess: @unchecked Sendable {
                 if writeSuspended { writeSource?.resume() }
                 writeSuspended = false
                 writeSource = nil
-                pending.removeAll()
+                dropPending()
             }
             closeWhenSourcesFinish()
         }
