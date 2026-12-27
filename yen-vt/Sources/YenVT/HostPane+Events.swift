@@ -37,6 +37,7 @@ extension HostPane {
         case .scrollbar(let total, let offset, let visible):
             return .scrollbar(total: total, offset: offset, visible: visible)
         case .pointerShape(let name): return .mouseShape(name)
+        case .colorChanged(let role, let color): return .colorChanged(role, color)
         case .childExited(let exit):
             let runtime = (ContinuousClock.now - started) / .milliseconds(1)
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))

@@ -253,6 +253,14 @@ final class TerminalCore: @unchecked Sendable {
         }
     }
 
+    /// Nil when the terminal has no such color.
+    func color(_ data: GhosttyTerminalData) throws -> GhosttyColorRgb? {
+        try perform { t in
+            var color = GhosttyColorRgb()
+            return try vtValue(ghostty_terminal_get(t, data, &color), "terminal_get(\(data.rawValue))") ? color : nil
+        }
+    }
+
     /// The W3C cursor name the program selected with OSC 22.
     func pointerShape() throws -> String {
         try perform { t in

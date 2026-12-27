@@ -41,6 +41,8 @@ public enum PaneEvent: Sendable, Equatable {
     case scrollbar(total: UInt64, offset: UInt64, visible: UInt64)
     /// The W3C cursor name the program selected with OSC 22.
     case pointerShape(String)
+    /// A color a program set, or the default after it dropped its own.
+    case colorChanged(HostColorRole, RGBColor)
     /// The host must answer it.
     case clipboard(ClipboardRequest)
     case childExited(ProcessExit)
