@@ -59,7 +59,7 @@ extension CLISystem {
     }
 
     /// A configuration can hold any character, and a control character would act on the terminal.
-    private static func printable(_ text: some StringProtocol) -> String {
+    static func printable(_ text: some StringProtocol) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .control }))
     }
 

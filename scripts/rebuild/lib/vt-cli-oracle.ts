@@ -26,6 +26,11 @@ const NO_ACTION = 200;
 /** It returns this when its terminal failed. */
 const NO_TERMINAL = 201;
 
+/** Ends each step in the output of a case with keys. */
+export const STEP = "\x1e";
+/** Starts a step that draws no frame. */
+export const SILENT = "\x1d";
+
 export interface CliAnswer {
 	/** `null` when the arguments name no action. */
 	status: number | null;
@@ -167,6 +172,8 @@ export class CliOracle {
 					XDG_CONFIG_HOME: join(home, ".config"),
 					XDG_STATE_HOME: join(home, ".local/state"),
 					...(input.columns ? { ORACLE_COLUMNS: `${input.columns}` } : {}),
+					...(input.rows ? { ORACLE_ROWS: `${input.rows}` } : {}),
+					...(input.steps ? { ORACLE_STEPS: input.steps.join(STEP) } : {}),
 					...Object.fromEntries(
 						Object.entries(input.env ?? {}).map(([k, v]) => [k, expand(v)]),
 					),
@@ -213,6 +220,14 @@ export class CliOracle {
 	}
 
 	async all(cases: CliCase[]) {
+		return (await this.each(cases)).map((answer) =>
+			answer.columns
+				? { ...answer, ...ends(answer.out) }
+				: { ...answer, out: kept(answer.out) },
+		);
+	}
+
+	async each(cases: CliCase[]) {
 		const answers: (CliCase & CliAnswer)[] = new Array(cases.length);
 		let next = 0;
 		const worker = async () => {
@@ -220,10 +235,7 @@ export class CliOracle {
 				const index = next++;
 				const input = cases[index];
 				if (!input) continue;
-				const answer = await this.run(input);
-				answers[index] = input.columns
-					? { ...input, ...answer, ...ends(answer.out) }
-					: { ...input, ...answer, out: kept(answer.out) };
+				answers[index] = { ...input, ...(await this.run(input)) };
 			}
 		};
 		await Promise.all(

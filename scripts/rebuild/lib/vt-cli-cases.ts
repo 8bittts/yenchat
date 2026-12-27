@@ -6,6 +6,10 @@ export interface CliCase {
 	env?: Record<string, string>;
 	/** Runs on a terminal of this many columns. The answer is then what the terminal gets. */
 	columns?: number;
+	/** The rows of that terminal, 60 without a value. */
+	rows?: number;
+	/** What a person types there, one step for each frame. */
+	steps?: string[];
 	/** Files below the home, written before the run. */
 	files?: Record<string, string>;
 	/** How many seconds ago a file below the home changed. */
