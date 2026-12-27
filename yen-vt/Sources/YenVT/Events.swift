@@ -45,6 +45,8 @@ public enum PaneEvent: Sendable, Equatable {
     case colorChanged(HostColorRole, RGBColor)
     /// The host must answer it.
     case clipboard(ClipboardRequest)
+    /// The program asks for the title, and only the host knows which one it shows.
+    case titleReport
     case childExited(ProcessExit)
     case outputEnded
     /// A fault that does not stop the pane.

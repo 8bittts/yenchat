@@ -135,4 +135,20 @@ struct HostProgramSettingsTests {
         #expect(await host.until { ((try? core.memory().residentBytes) ?? .max) < before.residentBytes / 2 })
         #expect(host.pane.text(visibleOnly: false) == text)
     }
+
+    // The timer of the compression can hold the last reference.
+    @Test func aTerminalCanEndOnItsOwnQueue() async throws {
+        weak var ended: TerminalCore?
+        do {
+            let core = try TerminalCore(geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16),
+                                        scrollback: .reference, label: "own queue")
+            ended = core
+            core.queue.async { [core] in
+                usleep(50_000)
+                _ = core.isOnQueue
+            }
+        }
+        for _ in 0..<100 where ended != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(ended == nil)
+    }
 }

@@ -87,7 +87,9 @@ extension HostPane {
             guard parts.count == 2, let direction = Self.directions[String(parts[0])],
                   let amount = BindingActionParameter.number(parts[1], as: UInt16.self) else { return nil }
             return .resizeSplit(direction, amount)
-        case "set_surface_title": return .setPaneTitle(value)
+        case "set_surface_title":
+            shownTitle = value
+            return .setPaneTitle(value)
         case "set_tab_title": return .setTabTitle(value)
         case "inspector": return .inspector(value == "show" ? .show : value == "hide" ? .hide : .toggle)
         default: return nil

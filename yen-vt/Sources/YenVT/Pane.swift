@@ -42,8 +42,7 @@ public struct PaneConfiguration: Sendable {
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
     public var label: String
-    /// A pane that sends clipboard requests to its host reports write access with feature 52.
-    var clipboardWritable = true
+    var program = ProgramSettings()
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
                 scrollback: ScrollbackLimits = .reference, identity: Identity, optionAsAlt: OptionAsAlt = .none,
@@ -157,7 +156,7 @@ public final class Pane: @unchecked Sendable {
         let writer = PTYWriterBox()
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
-        effects.clipboardWritable = c.clipboardWritable
+        try effects.apply(c.program, to: core)
         effects.renderer = renderer
         effects.prompts = core.prompts
         core.selectionChanged = { sink.send(.selectionChanged) }
@@ -460,11 +459,6 @@ public final class Pane: @unchecked Sendable {
             core.perform { _ in effects.colorScheme = newValue }
             display.request()
         }
-    }
-
-    var clipboardWritable: Bool {
-        get { core.perform { _ in effects.clipboardWritable } }
-        set { core.perform { _ in effects.clipboardWritable = newValue } }
     }
 
     public func effectCounts() -> [String: Int] {

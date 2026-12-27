@@ -68,6 +68,7 @@ final class TerminalCore: @unchecked Sendable {
     /// Runs on `queue` after each write, when no callback of that write can follow.
     var written: (() -> Void)?
     let prompts = PromptClicks()
+    private(set) lazy var compression = HistoryCompression(core: self)
     /// Work that waits until the program's present sequence is complete; owned by `queue`.
     private var groundWork: [() -> Void] = []
     /// Writes refused because a callback made them from inside a write; a
@@ -91,7 +92,9 @@ final class TerminalCore: @unchecked Sendable {
 
     deinit {
         // Free on the owning queue; nothing else holds the handle by now.
+        // A timer on that queue can hold the last reference.
         let h = handle
+        if isOnQueue { return ghostty_terminal_free(h) }
         queue.sync { ghostty_terminal_free(h) }
     }
 
@@ -133,6 +136,7 @@ final class TerminalCore: @unchecked Sendable {
             written?()
             prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)
             if !groundWork.isEmpty { runGroundWork() }
+            compression.wake()
         }
     }
 
@@ -161,6 +165,7 @@ final class TerminalCore: @unchecked Sendable {
         try perform { t in
             try vt(ghostty_terminal_resize(t, g.cols, g.rows, g.cellWidth, g.cellHeight), "terminal_resize")
             geometry = g
+            compression.wake()
         }
     }
 
@@ -194,7 +199,10 @@ final class TerminalCore: @unchecked Sendable {
     }
 
     func scrollViewport(_ behavior: GhosttyTerminalScrollViewport) throws {
-        try perform { try vt(ghostty_terminal_scroll_viewport($0, behavior), "terminal_scroll_viewport") }
+        try perform { t in
+            try vt(ghostty_terminal_scroll_viewport(t, behavior), "terminal_scroll_viewport")
+            compression.wake()
+        }
     }
 
     func memory() throws -> MemoryReport {

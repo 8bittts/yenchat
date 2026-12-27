@@ -4,10 +4,14 @@ import GhosttyVt
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
         if case .clipboard(let request) = event { return answer(request) }
+        if event == .titleReport { pane?.write(Array("\u{1b}]l\(shownTitle)\u{1b}\\".utf8)) }
         // A configured title hides every other one (src/Surface.zig handleMessage).
         let titled = settings.resolved(scheme).values.title != nil
         for event in reported(event, started: started) {
-            if titled, case .title = event { continue }
+            if case .title(let title) = event {
+                if titled { continue }
+                shownTitle = title
+            }
             delegate?.paneSent(event)
             if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
         }
@@ -46,7 +50,7 @@ extension HostPane {
             let runtime = (ContinuousClock.now - started) / .milliseconds(1)
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
         case .bell, .title, .workingDirectory, .notification, .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
-             .clipboardWritten, .clipboardRead, .clipboard, .outputEnded: return nil
+             .clipboardWritten, .clipboardRead, .clipboard, .titleReport, .outputEnded: return nil
         }
     }
 

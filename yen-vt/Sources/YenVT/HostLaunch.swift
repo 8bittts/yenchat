@@ -47,7 +47,8 @@ public struct HostLaunch: Sendable {
                                      cursorBlink: settings.cursorBlink)
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
-        pane.clipboardWritable = settings.values.clipboardWrite != .deny
+        pane.graphemeClustering = settings.values.graphemeWidthMethod == .unicode
+        pane.program = ProgramSettings(settings.values)
         return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
                                             terminalProgramVersion: version)
     }

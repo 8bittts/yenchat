@@ -28,6 +28,8 @@ public final class HostPane {
     private(set) var scale: Int
     private var focused = true
     var reports = HostReports()
+    /// What the app was last told to show (src/apprt/embedded.zig getTitle).
+    var shownTitle = ""
     var commandStarted: ContinuousClock.Instant?
     var passwordPrompt = false
     private var passwordWatch: Task<Void, Never>?
