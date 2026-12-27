@@ -57,8 +57,9 @@ The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas
 
 The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the worker to a display link and a Metal layer.
 It creates a fresh [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) for each visible grid size and display scale.
-Hiding the pane, covering the window or shrinking the view to zero stops the worker and detaches the layer.
-Keep the last complete layer until its replacement has a presenter and a destination.
+Hiding the pane or covering the window stops the worker and frees the glyphs, and the layer keeps its last frame.
+A view too small for one cell removes the layer.
+The layer keeps its last frame until the next one is complete, also after a new font or size.
 A transient setup error gets one retry even on a quiet pane, including after an explicit resize.
 The child reports the fitted cell and pixel dimensions before and after an explicit resize.
 Hiding the pane cancels that retry.
