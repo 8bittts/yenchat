@@ -175,6 +175,18 @@ describe("the first phase of a release build", () => {
 		});
 	});
 
+	test("does not judge a variable of the terminal that runs the tests", () => {
+		process.env.YEN_TEST_INHERITED = "1";
+		try {
+			expect(preflight()).toMatchObject({
+				out: expect.stringContaining("PASSED"),
+				status: 0,
+			});
+		} finally {
+			delete process.env.YEN_TEST_INHERITED;
+		}
+	});
+
 	test.each([
 		["customizations/validate-environment.sh", "exit 3", "Environment"],
 		["codesign", "exit 1", "signing certificate unavailable"],
