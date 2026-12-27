@@ -216,6 +216,25 @@ struct ReferenceInputTests {
     }
 
     // MARK: mouse reports
+    @Test func x10ModeReportsPresses() throws {
+        let pane = try readyHexPane("\\e[?9h\\e[?1006h")
+        defer { pane.close(grace: 0) }
+        let view = PaneView(pane: pane)
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 2, row: 1))
+        view.mouseUp(with: try pointer(view, .leftMouseUp, column: 2, row: 1))
+        try check(pane, "\(esc)[<0;3;2M")
+    }
+
+    // A reset of the newest tracking mode turns reports off even if an older mode is still set
+    // (stream_handler.zig, setMode), so the pointer must select again.
+    @Test func resettingTheNewestTrackingModeSelectsAgain() throws {
+        let (pane, view) = try quiet("alpha bravo\(esc)[?1002h\(esc)[?1000h\(esc)[?1000l")
+        defer { pane.close(grace: 0) }
+        view.mouseDown(with: try pointer(view, .leftMouseDown, column: 0, row: 0))
+        view.mouseDragged(with: try pointer(view, .leftMouseDragged, column: 4.3, row: 0))
+        try checkSelection(pane, "alpha")
+    }
+
     @Test func dragInsideOneCellReportsOnce() throws {
         let pane = try readyHexPane("\\e[?1002h\\e[?1006h")
         defer { pane.close(grace: 0) }
