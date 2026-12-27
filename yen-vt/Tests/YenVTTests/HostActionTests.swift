@@ -11,9 +11,11 @@ private let esc = "\u{1b}"
 @MainActor
 struct HostActionTests {
     private func quiet(_ output: String = "", _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: settings)
+        // Login writes its own text first. The child clears it and marks the end with cursor key mode.
+        let host = try HostFixture(#"printf '\033c\033[?1h'; sleep 60"#, settings: settings)
         let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
+        try #require(waitUntil(20) { try pane.mode(1) })
+        pane.writeOutput("\(esc)[?1l" + output)
         return (host, pane)
     }
 

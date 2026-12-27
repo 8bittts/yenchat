@@ -13,7 +13,7 @@ struct HeldTerminalTests {
     // the reference reports the exit and shows all the text while a job stays behind.
     @Test func outputEndsWhenABackgroundJobOutlivesTheChild() throws {
         let stall = try StalledTerminal(
-            bytes: 66_304, script: "(trap '' HUP; : > ready; exec /bin/sleep 30) & echo $! > job; "
+            bytes: 66_304, script: "unsetopt BG_NICE; (trap '' HUP; : > ready; exec /bin/sleep 30) & echo $! > job; "
                 + "until [ -e ready ]; do /bin/sleep 0.01; done; /bin/cat input; : > written; exit 7")
         defer { stall.finish() }
         try stall.whileStalled {
