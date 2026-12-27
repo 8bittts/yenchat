@@ -4,6 +4,7 @@ import Testing
 @testable import YenVT
 
 /// Expected values come from the engine's src/termio/yen_session.zig.
+@MainActor
 struct HostSessionTests {
     private let name = "7E5C2D1A-0000-4000-9000-ABCDEF012345"
 

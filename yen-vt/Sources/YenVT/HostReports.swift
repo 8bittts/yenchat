@@ -3,7 +3,7 @@ import Foundation
 /// The titles, folders, bells and notifications of one pane, after the engine's checks.
 @MainActor
 struct HostReports {
-    private var folder = ""
+    private(set) var folder = ""
     private var titled = false
     private var lastBell: ContinuousClock.Instant?
     /// All panes share this limit (src/Surface.zig showDesktopNotification).
@@ -49,16 +49,16 @@ struct HostReports {
     private static func localPath(_ report: String) -> String? {
         let isRaw = report.hasPrefix("kitty-shell-cwd://")
         guard isRaw || report.hasPrefix("file://"), let start = report.range(of: "://")?.upperBound else { return nil }
-        let rest = report[start...]
-        let end = rest.firstIndex { "/?#".contains($0) } ?? rest.endIndex
+        let rest = report[start...].unicodeScalars
+        let end = rest.firstIndex { $0 == "/" || $0 == "?" || $0 == "#" } ?? rest.endIndex
         var host = rest[..<end]
         if let user = host.lastIndex(of: "@") { host = host[host.index(after: user)...] }
         if let colon = host.firstIndex(of: ":") {
-            guard UInt16(host[host.index(after: colon)...]) != nil else { return nil }
+            guard UInt16(Substring(host[host.index(after: colon)...])) != nil else { return nil }
             host = host[..<colon]
         }
-        guard isLocal(decoded(host)) else { return nil }
-        return isRaw ? String(rest[end...]) : decoded(rest[end...].prefix { $0 != "?" && $0 != "#" })
+        guard isLocal(decoded(Substring(host))) else { return nil }
+        return isRaw ? String(rest[end...]) : decoded(Substring(rest[end...].prefix { $0 != "?" && $0 != "#" }))
     }
 
     private static func isLocal(_ host: String) -> Bool {

@@ -1,4 +1,5 @@
-// Run the app's direct pane tests (`DirectSurfaceTests`, `DirectSessionTests`) without launching the app.
+// Run the app's direct pane tests (`DirectSurfaceTests`, `DirectSessionTests`) and its typed
+// settings beside the engine's (`TypedConfigTests`) without launching the app.
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
 //
@@ -27,6 +28,7 @@ const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
 const SUITES = [
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
+	"Tests/Terminal/TypedConfigTests.swift",
 ].map((path) => join(OVERLAYS, path));
 const FEATURES = [
 	"DisableOutwardActorInference",
@@ -172,11 +174,9 @@ function build(root: string, link: { includes: string[]; library: string }) {
 export function verifyAppTests(log: string, expected: number) {
 	const total =
 		/^\S+ Test run with (\d+) tests? in (\d+) suites? passed after /m;
-	assert.deepEqual(
-		total.exec(log)?.slice(1).map(Number),
-		[expected, SUITES.length],
-		"Incomplete app tests",
-	);
+	const [, tests, suites] = total.exec(log) ?? [];
+	assert.equal(Number(tests), expected, "Incomplete app tests");
+	assert.equal(Number(suites), SUITES.length, "Missing app suite");
 }
 
 function runTests(root: string, binary: string, filter?: string) {

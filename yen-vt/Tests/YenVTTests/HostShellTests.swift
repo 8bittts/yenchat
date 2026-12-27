@@ -4,6 +4,7 @@ import Testing
 @testable import YenVT
 
 /// A bundle's `Resources` folder with stand-in loaders and helper.
+@MainActor
 struct HostBundle {
     let resources: String
     var yen: String { resources + "/yen" }
@@ -54,6 +55,7 @@ struct HostBundle {
 }
 
 /// Expected values come from the engine's src/termio/Exec.zig Subprocess.init and src/termio/shell_integration.zig.
+@MainActor
 struct HostShellTests {
     @Test func zshLoadsTheBundledIntegration() throws {
         let bundle = try HostBundle()

@@ -32,7 +32,7 @@ struct BindingResolution: Equatable, Sendable {
         let effect: Effect
         if performed && closes { effect = .closed }
         else if performed && ignores { effect = .ignored }
-        else if leaf.flags.contains(.unconsumed) || (!performed && leaf.flags.contains(.performable)) {
+        else if (leaf.flags.contains(.unconsumed) && leaf.isLocal) || (!performed && leaf.flags.contains(.performable)) {
             effect = .proceed
         } else {
             effect = .consumed

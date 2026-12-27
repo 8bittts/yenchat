@@ -1,0 +1,902 @@
+{
+	"language": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"font-family": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-family-bold": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-family-italic": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-family-bold-italic": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-style": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-style-bold": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig", "renderer/generic.zig"]
+	},
+	"font-style-italic": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig", "renderer/generic.zig"]
+	},
+	"font-style-bold-italic": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig", "renderer/generic.zig"]
+	},
+	"font-synthetic-style": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-feature": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"font-size": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"font-variation": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-variation-bold": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-variation-italic": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-variation-bold-italic": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"font-codepoint-map": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"clipboard-codepoint-map": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"font-thicken": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"font-thicken-strength": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"font-shaping-break": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"alpha-blending": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"adjust-cell-width": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-cell-height": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-font-baseline": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-underline-position": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-underline-thickness": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-strikethrough-position": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-strikethrough-thickness": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-overline-position": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-overline-thickness": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-cursor-thickness": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-cursor-height": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-box-thickness": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"adjust-icon-height": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"grapheme-width-method": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"freetype-load-flags": {
+		"use": ["pane"],
+		"read": ["font/SharedGridSet.zig"]
+	},
+	"theme": {
+		"use": ["loading"],
+		"read": []
+	},
+	"background": {
+		"use": ["pane", "host"],
+		"read": [
+			"renderer/generic.zig",
+			"termio/Termio.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"foreground": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig", "termio/Termio.zig"]
+	},
+	"background-image": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"background-image-opacity": {
+		"use": ["pane", "host"],
+		"read": [
+			"renderer/generic.zig",
+			"yen-terminal/overlays/macos/Sources/YEN/EngineBoundary.swift"
+		]
+	},
+	"background-image-position": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"background-image-fit": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"background-image-repeat": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"selection-foreground": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"selection-background": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"selection-clear-on-typing": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"selection-clear-on-copy": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"selection-word-chars": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"minimum-contrast": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"palette": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"palette-generate": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"palette-harmonious": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"cursor-color": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig", "termio/Termio.zig"]
+	},
+	"cursor-opacity": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"cursor-style": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"cursor-style-blink": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "termio/Termio.zig"]
+	},
+	"cursor-text": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"cursor-click-to-move": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"mouse-hide-while-typing": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"scroll-to-bottom": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "renderer/generic.zig"]
+	},
+	"mouse-shift-capture": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"mouse-reporting": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"mouse-scroll-multiplier": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"background-opacity": {
+		"use": ["pane", "host"],
+		"read": [
+			"apprt/embedded.zig",
+			"renderer/generic.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"background-opacity-cells": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"background-blur": {
+		"use": ["pane", "host"],
+		"read": [
+			"apprt/embedded.zig",
+			"renderer/generic.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"unfocused-split-opacity": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"unfocused-split-fill": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"split-divider-color": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"split-preserve-zoom": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"search-foreground": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"search-background": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"search-selected-foreground": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"search-selected-background": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"command": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "apprt/embedded.zig"]
+	},
+	"initial-command": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"notify-on-command-finish": {
+		"use": ["pane", "host"],
+		"read": [
+			"Surface.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"notify-on-command-finish-action": {
+		"use": ["pane", "host"],
+		"read": [
+			"Surface.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"notify-on-command-finish-after": {
+		"use": ["pane", "host"],
+		"read": [
+			"Surface.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"env": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "apprt/embedded.zig"]
+	},
+	"input": {
+		"use": ["pane"],
+		"read": ["apprt/embedded.zig", "termio/Termio.zig"]
+	},
+	"wait-after-command": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "apprt/embedded.zig"]
+	},
+	"abnormal-command-exit-runtime": {
+		"use": ["pane", "host"],
+		"read": [
+			"Surface.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"scrollback-limit-bytes": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"scrollback-limit-lines": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"scrollback-compression": {
+		"use": ["pane"],
+		"read": ["renderer/Thread.zig"]
+	},
+	"scrollbar": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"link": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "renderer/generic.zig"]
+	},
+	"link-url": {
+		"use": ["loading"],
+		"read": []
+	},
+	"link-osc8": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"link-previews": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"maximize": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"fullscreen": {
+		"use": ["pane", "host"],
+		"read": [
+			"Surface.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"title": {
+		"use": ["pane", "host"],
+		"read": [
+			"Surface.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"class": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"x11-instance-name": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/winproto/x11.zig"]
+	},
+	"working-directory": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "apprt/embedded.zig", "apprt/surface.zig"]
+	},
+	"keybind": {
+		"use": ["pane"],
+		"read": ["App.zig", "Surface.zig", "apprt/embedded.zig"]
+	},
+	"key-remap": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"window-padding-x": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"window-padding-y": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"window-padding-balance": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"window-padding-color": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"window-vsync": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"window-inherit-working-directory": {
+		"use": ["pane"],
+		"read": ["apprt/surface.zig"]
+	},
+	"tab-inherit-working-directory": {
+		"use": ["pane"],
+		"read": ["apprt/surface.zig"]
+	},
+	"split-inherit-working-directory": {
+		"use": ["pane"],
+		"read": ["apprt/surface.zig"]
+	},
+	"window-inherit-font-size": {
+		"use": ["pane"],
+		"read": ["apprt/embedded.zig"]
+	},
+	"window-decoration": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-title-font-family": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-subtitle": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"window-theme": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-colorspace": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"window-height": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"window-width": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"window-position-x": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-position-y": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-save-state": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-step-resize": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-new-tab-position": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-close-tab-focus": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"window-show-tab-bar": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"window-titlebar-background": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"window-titlebar-foreground": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"drag-handle": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"resize-overlay": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"resize-overlay-position": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"resize-overlay-duration": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"focus-follows-mouse": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"clipboard-read": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"clipboard-write": {
+		"use": ["pane"],
+		"read": ["Surface.zig", "termio/Termio.zig"]
+	},
+	"clipboard-write-limit-bytes": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"clipboard-trim-trailing-spaces": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"clipboard-paste-protection": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"clipboard-paste-bracketed-safe": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"title-report": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"image-storage-limit": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"copy-on-select": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"right-click-action": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"middle-click-action": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"click-repeat-interval": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"config-file": {
+		"use": ["loading"],
+		"read": []
+	},
+	"config-default-files": {
+		"use": ["loading"],
+		"read": []
+	},
+	"confirm-close-surface": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"quit-after-last-window-closed": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"quit-after-last-window-closed-delay": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"initial-window": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"undo-timeout": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"quick-terminal-position": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"quick-terminal-size": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"gtk-quick-terminal-layer": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/winproto/wayland.zig"]
+	},
+	"gtk-quick-terminal-namespace": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/winproto/wayland.zig"]
+	},
+	"quick-terminal-screen": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"quick-terminal-animation-duration": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"quick-terminal-autohide": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"quick-terminal-space-behavior": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"quick-terminal-keyboard-interactivity": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/winproto/wayland.zig"]
+	},
+	"shell-integration": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"shell-integration-features": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"command-palette-entry": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"osc-color-report-format": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"vt-kam-allowed": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"vt-window-resize-allowed": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"vt-xt-checksum-report": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"vt-xt-checksum-extension": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"custom-shader": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"custom-shader-animation": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"bell-features": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"bell-audio-path": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"bell-audio-volume": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"app-notifications": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"macos-non-native-fullscreen": {
+		"use": ["pane", "host"],
+		"read": [
+			"Surface.zig",
+			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
+		]
+	},
+	"macos-window-buttons": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-titlebar-style": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-titlebar-proxy-icon": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-dock-drop-behavior": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-option-as-alt": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"macos-window-shadow": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-hidden": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-auto-secure-input": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-secure-input-indication": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-applescript": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-icon": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-custom-icon": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-icon-frame": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-icon-ghost-color": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-icon-screen-color": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"macos-shortcuts": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"linux-cgroup": {
+		"use": ["not on macOS"],
+		"read": [
+			"apprt/gtk/post_fork.zig",
+			"apprt/gtk/pre_exec.zig",
+			"os/cgroup.zig"
+		]
+	},
+	"linux-cgroup-memory-limit": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/post_fork.zig"]
+	},
+	"linux-cgroup-processes-limit": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/post_fork.zig"]
+	},
+	"linux-cgroup-hard-fail": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/post_fork.zig", "apprt/gtk/pre_exec.zig"]
+	},
+	"gtk-opengl-debug": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"gtk-single-instance": {
+		"use": ["not on macOS"],
+		"read": [
+			"apprt/gtk/class/application.zig",
+			"apprt/gtk/post_fork.zig",
+			"apprt/gtk/pre_exec.zig"
+		]
+	},
+	"gtk-titlebar": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"gtk-tabs-location": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"gtk-tabs-inverted": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"gtk-titlebar-hide-when-maximized": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"gtk-toolbar-style": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"gtk-titlebar-style": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"gtk-wide-tabs": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/window.zig"]
+	},
+	"gtk-horizontal-tab-scroll": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/surface.zig"]
+	},
+	"gtk-custom-css": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"desktop-notifications": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"progress-style": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"bold-color": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"faint-opacity": {
+		"use": ["pane"],
+		"read": ["renderer/generic.zig"]
+	},
+	"term": {
+		"use": ["pane"],
+		"read": ["Surface.zig"]
+	},
+	"enquiry-response": {
+		"use": ["pane"],
+		"read": ["termio/Termio.zig"]
+	},
+	"async-backend": {
+		"use": ["not on macOS"],
+		"read": ["apprt/gtk/class/application.zig"]
+	},
+	"auto-update": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	},
+	"auto-update-channel": {
+		"use": ["host"],
+		"read": ["yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"]
+	}
+}

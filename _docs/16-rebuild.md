@@ -625,8 +625,25 @@ A denied shared memory operation leaves image handling unverified.
 Keep `pane-inputs.json`, `swift.log`, `control.log` and `pane-verified.json` together from each successful run.
 The input record identifies the archive, extracted framework, package files, engine manifest and runner by digest.
 The verified record binds the input record, compiled package sources and both logs to the mode.
-Accept the pair only when `both` prints `VT pane pair verified` after matching input records and compiled files.
+Accept the pair only when `both` or `pair` prints `VT pane pair verified` after matching input records and compiled files.
+Two processes can run the modes at the same time, because each run has its own folder.
+`133-vt-pane.ts pair <strict-dir> <tsan-dir>` then hashes both folders again and compares them with each other and the current tree.
 An input record alone identifies an attempt.
+
+#### Run the gates of a landing
+
+[The batch](../scripts/rebuild/137-gate-batch.ts) runs every gate of a checkout and puts each log in one new folder.
+Pass the `compare-verified.json` of an earlier batch to run the comparison only when one of its inputs changed.
+
+```sh
+bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
+```
+
+The Bun suite runs alone, because some of its tests have short limits.
+The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Change no file until the batch ends, and keep 40 GiB free.
+It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+Remove those names when a signed build renews the records.
 
 #### Check VT at Debug startup
 

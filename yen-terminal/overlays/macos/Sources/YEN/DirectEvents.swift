@@ -175,6 +175,11 @@ extension YEN.DirectSurface: HostPaneDelegate {
             undo.redo()
         case .focusWindow(let next): return focusWindow(next: next)
         case .inspector: return false
+        case .copy(let contents, let clipboard): clipboard.board.take(contents)
+        case .paste(let clipboard):
+            guard let text = clipboard.board.getOpinionatedStringContents() else { return false }
+            pasteText(text)
+        case .everyPane(let work): Self.performEverywhere(work)
         case .closeAllWindows, .toggleVisibility, .toggleQuickTerminal, .setWindowTheme, .openConfig, .reloadConfig,
              .checkForUpdates, .quit:
             return application(action)
@@ -301,6 +306,23 @@ extension YEN.DirectSurface: HostPaneDelegate {
         "vertical-text": YEN_MOUSE_SHAPE_VERTICAL_TEXT, "context-menu": YEN_MOUSE_SHAPE_CONTEXT_MENU,
         "crosshair": YEN_MOUSE_SHAPE_CROSSHAIR, "not-allowed": YEN_MOUSE_SHAPE_NOT_ALLOWED,
     ]
+}
+
+private extension HostClipboard {
+    var board: NSPasteboard {
+        switch self {
+        case .standard: .general
+        case .selection: .yenSelection
+        }
+    }
+}
+
+private extension NSPasteboard {
+    func take(_ contents: [YenVT.ClipboardContent]) {
+        let items = contents.compactMap { item in PasteboardType(mimeType: item.mime).map { ($0, Data(item.data)) } }
+        declareTypes(items.map(\.0), owner: nil)
+        for (type, data) in items { setData(data, forType: type) }
+    }
 }
 
 private extension HostColorRole {

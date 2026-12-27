@@ -30,7 +30,7 @@ public struct HostLaunch: Sendable {
         self.scale = scale
     }
 
-    func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
+    @MainActor func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
         let account = getpwuid(getuid())?.pointee
         let home = account.map { String(cString: $0.pw_dir) }
         let terminal = startedInTerminal
@@ -41,8 +41,11 @@ public struct HostLaunch: Sendable {
         let spec = LaunchSpec(executable: "", arguments: [], environment: childEnvironment, workingDirectory: folder)
         var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
                                      identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
-                                     colorScheme: scheme, theme: settings.theme, cursorBlink: settings.cursorBlink)
+                                     colorScheme: scheme, kittyTempDirectory: temporaryFolder, theme: settings.theme,
+                                     cursorBlink: settings.cursorBlink)
             .withTerminalEnvironment(resourcesDirectory: bundle?.directory, terminalProgramVersion: version)
+        pane.cursorStyle = settings.values.cursorStyle
+        pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
         (pane.launch, pane.sessionRecord) = try LaunchSpec.hosted(
             line: shell, resources: bundle,
             account: account.map { (String(cString: $0.pw_name), String(cString: $0.pw_dir)) },
@@ -56,6 +59,12 @@ public struct HostLaunch: Sendable {
         guard let real = realpath(path, nil) else { return nil }
         defer { free(real) }
         return String(cString: real)
+    }
+
+    private var temporaryFolder: String {
+        guard var folder = inherited["TMPDIR"] ?? inherited["TMP"] else { return "/tmp" }
+        while folder.hasSuffix("/") { folder.removeLast() }
+        return folder
     }
 
     /// The engine's desktop test (src/os/desktop.zig launchedFromDesktop).
