@@ -41,7 +41,11 @@ struct SessionPreparationTests {
             let script = #"""
             #!/bin/sh
             set -eu
-            [ -t 0 ] && [ -t 1 ] && [ -t 2 ] || exit 31
+            lost=0
+            [ -t 0 ] || lost=1
+            [ -t 1 ] || lost=$((lost + 2))
+            [ -t 2 ] || lost=$((lost + 4))
+            [ "$lost" = 0 ] || exit $((40 + lost))
             [ "$HOME" -ef . ] || exit 32
             printf '%s\000' '\#(role)' "$@"
             printf '%s\000' "${ZMX_SESSION+x}" "${YEN_PERSISTENT_SESSION+x}" "${YEN_PERSISTENT_SESSION_ZMX+x}"
