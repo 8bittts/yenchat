@@ -706,7 +706,7 @@ extension ConfigurationRootsTests {
         }
     }
 
-    @Test func vtArgumentCommandRunsOnceWhateverTheFilesSay() throws {
+    @Test func vtArgumentCommandTakesTheRestOfTheLine() throws {
         try withHome { home in
             let run = try launched(["--title=a", "-e", "vim", "+10", "--title=b"], in: home)
             #expect(run.values.title?.bytes == Array("a".utf8) && run.errors.isEmpty)
@@ -720,6 +720,24 @@ extension ConfigurationRootsTests {
             let theme = try launched(["--theme=Sea", "-e", "ls"], in: home).traversal
                 .resolvingTheme(.light, paths: .init(user: home + "/themes", bundled: nil, home: nil))
             #expect(theme.file.command == [Array("ls".utf8)] && theme.path != nil)
+        }
+    }
+
+    /// The engine's answers for `-e ls`: a file that config-file names follows the command, unless a theme replays both.
+    @Test func vtIncludedFilesFollowTheArgumentCommandWithoutATheme() throws {
+        try withHome { home in
+            let late = "quit-after-last-window-closed=false\nquit-after-last-window-closed-delay=5s\nshell-integration=fish"
+            try write(late + "\ninitial-command=top", to: home + "/work/late")
+            try write("title=theme", to: home + "/themes/Sea")
+            let load = try launched(["--theme=Sea", "--config-file=late", "-e", "ls"], in: home).traversal
+            let paths = ConfigurationTheme.Paths(user: home + "/themes", bundled: nil, home: nil)
+            for (file, included) in [(load.file, true), (load.resolvingTheme(.light, paths: paths).file, false)] {
+                let values = ConfigurationValues.resolve(file, themesDiffer: false, host: ConfigurationValuesTests.host).values
+                #expect(values.quitAfterLastWindowClosed == !included)
+                #expect((values.quitAfterLastWindowClosedDelay == nil) == !included)
+                #expect(values.shellIntegration == (included ? .fish : .detect))
+                #expect((values.initialCommand == .direct([.init(Array("ls".utf8))])) == !included)
+            }
         }
     }
 
