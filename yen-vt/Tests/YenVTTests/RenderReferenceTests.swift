@@ -133,4 +133,16 @@ struct RenderReferenceTests {
         let changed = GlyphRun.substitutions(line, cursor: nil) { text, _ in text == "->" ? [10, 11] : [] }
         #expect(changed == [0: 10, 1: 11])
     }
+
+    // Ghostty logs a glyph it cannot draw and continues with the next cell (renderer/generic.zig rebuildRow).
+    // One cell holds at most 64 code points (terminal/page.zig grapheme_max_len); font sizes end at 255 points.
+    @Test func oneOversizedCellLeavesTheOtherRowsDrawn() throws {
+        let font = try PhysicalFont(data: #require(InkFixture.cases().first).data, points: 160, scale: 2)
+        let screen = try PhysicalDoubleUnderlineTests.Screen(font)
+        let marks = String(repeating: "\u{301}", count: 63)
+        #expect(throws: Never.self) {
+            let image = try screen.readback("\u{1b}[?25la\(marks)\u{1b}[3;1H\u{1b}[48;2;0;200;0m \u{1b}[0m")
+            #expect(image.pixel(x: font.width / 2, y: 2 * font.height + font.height / 2) == RGB(0, 200, 0))
+        }
+    }
 }
