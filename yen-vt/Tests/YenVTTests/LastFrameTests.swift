@@ -120,6 +120,19 @@ final class LastFrameTests {
         #expect(!layer.isOpaque)
     }
 
+    @Test func layerHasTheConfiguredColorSpace() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try await shown(pane, device)
+        let layer = try #require(view.layer?.sublayers?.first as? CAMetalLayer)
+        #expect(layer.colorspace?.name == CGColorSpace.sRGB)
+        view.paint.displayP3 = true
+        #expect(layer.colorspace?.name == CGColorSpace.displayP3)
+        view.paint.displayP3 = false
+        #expect(layer.colorspace?.name == CGColorSpace.sRGB)
+    }
+
     // Ghostty floors the padding to whole pixels (Surface.zig, DerivedConfig.scaledPadding).
     @Test func paddingCoversWholePixels() throws {
         let font = try #require(InkFixture.cases().first { $0.points == 16 && $0.scale == 1 }).font

@@ -83,6 +83,14 @@ public final class PaneView: NSView {
     public override var acceptsFirstResponder: Bool { !inputInvalidated }
     public override var isFlipped: Bool { true }
 
+    var paint: PaintSettings {
+        get { pane.core.perform { _ in pane.core.paint } }
+        set {
+            pane.core.perform { _ in pane.core.paint = newValue }
+            pane.display.request()
+        }
+    }
+
     /// The offscreen reference and input method tests use the bitmap drawer.
     @discardableResult
     public func refresh() throws -> FrameModel {

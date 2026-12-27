@@ -6,6 +6,10 @@ struct PaintSettings: Sendable, Equatable {
     enum Bold: Sendable, Equatable {
         case color(RGBColor), bright
     }
+    /// `alpha-blending`.
+    enum Blending: Sendable, Equatable {
+        case native, linear, corrected
+    }
     /// `window-padding-color`.
     enum Padding: Sendable, Equatable {
         case background, extend, extendAlways
@@ -20,6 +24,9 @@ struct PaintSettings: Sendable, Equatable {
     var backgroundOpacity = 1.0
     /// `background-opacity-cells`: a color that a program chose is translucent too.
     var translucentCells = false
+    /// `window-colorspace = display-p3`.
+    var displayP3 = false
+    var blending = Blending.native
 }
 
 /// A cell's background over the pane's.
