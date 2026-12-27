@@ -110,8 +110,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 
 **Input: keys, mouse, selection, search**
 
-- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-21: the pane's own key code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys and split characters.
-  Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
+- [ ] Delete the key and input method code of the pane's own drawing view, because the app's view takes all input of a direct pane.
 - [ ] Run the window, tab, split and app actions of a direct pane from a key or a menu: the pane performs its own actions and hands these to the app.
 
 **Host app**
