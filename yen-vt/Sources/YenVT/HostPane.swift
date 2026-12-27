@@ -200,7 +200,7 @@ public final class HostPane {
         self.focused = focused
         guard let pane, pane.isFocused != focused else { return }
         showPointer()
-        if focused { attempt { _ = try pane.focus(true) } }
+        attempt { _ = try pane.focus(focused) }
         watchPasswordPrompt()
     }
 
