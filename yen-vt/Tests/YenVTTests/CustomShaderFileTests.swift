@@ -45,6 +45,8 @@ struct CustomShaderFileTests {
         #expect(await failure([good, try file("needed", nil)])?.hasSuffix("/needed: No such file or directory") == true)
         let broken = try file("broken", "void mainImage(", optional: true)
         #expect(await failure([good, broken])?.contains("/broken: ERROR: ") == true)
+        let second = try file("second", "// first line\nvoid mainImage(out vec4 c, in vec2 p) { c = missing; }")
+        #expect(await failure([second])?.contains("ERROR: 0:2: 'missing' : undeclared identifier") == true)
         let directory = CustomShaders.File(path: Array(folder.path.utf8), optional: true)
         #expect(await failure([directory])?.hasSuffix(": Is a directory") == true)
     }

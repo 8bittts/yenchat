@@ -43,6 +43,28 @@ test("the engine still pins the same shader compilers", () => {
 		expect(engine).toContain(`"url": "${source.engine}"`);
 });
 
+test("a custom shader sees the declarations of the vendored engine", () => {
+	const lines = (text: string) =>
+		text
+			.split("\n")
+			.map((line) => line.trim())
+			.filter((line) => line && !line.startsWith("//"));
+	const engine = readFileSync(
+		join(
+			repo,
+			"yen-terminal/ghostty/src/renderer/shaders/shadertoy_prefix.glsl",
+		),
+		"utf8",
+	);
+	const swift = readFileSync(
+		join(repo, "yen-vt/Sources/YenVT/CustomShaders.swift"),
+		"utf8",
+	);
+	const own = /prefix = """\n([\s\S]*?)#line 1\n/.exec(swift)?.[1] ?? "";
+	expect(lines(own)).toEqual(lines(engine));
+	expect(lines(engine).length).toBeGreaterThan(40);
+});
+
 test("each shader compiler has a license notice", () => {
 	const notices = readFileSync(
 		join(repo, "yen-terminal/customizations/notices/ThirdPartyComponents.txt"),
