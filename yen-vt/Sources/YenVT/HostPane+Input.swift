@@ -106,7 +106,7 @@ extension HostPane {
         hideFinishedSequence()
         pane?.optionAsAlt = settings.optionAsAlt
         pane?.inputSettings = settings.input
-        pane?.clipboardWritable = settings.clipboardWrite != .deny
+        pane?.clipboardWritable = settings.values.clipboardWrite != .deny
         if !settings.input.hidesPointerWhileTyping { showPointer() }
     }
 

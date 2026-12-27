@@ -5,6 +5,7 @@ import GhosttyVt
 extension HostPane {
     /// The engine's default `confirm-close-surface = true` (src/Surface.zig needsConfirmQuit).
     public var needsConfirmQuit: Bool {
+        if pane?.readOnly == true { return true }
         guard pane != nil, !processExited else { return false }
         return read { try !$0.cursorIsAtPrompt() } ?? true
     }
@@ -25,7 +26,7 @@ extension HostPane {
     }
 
     /// The word under the pointer, for Quick Look.
-    public var wordAtPointer: (text: String, origin: CGPoint)? { nil }
+    public var wordAtPointer: (text: String, origin: CGPoint)? { word(at: pointer) }
 
     /// The word at a view point, clamped to the grid (src/apprt/embedded.zig yen_surface_quicklook_word).
     func word(at point: CGPoint) -> (text: String, origin: CGPoint)? {
@@ -35,8 +36,9 @@ extension HostPane {
         }
         let x = cell(pixels.x, size: view.grid.cellWidth, count: view.grid.cols)
         let y = cell(pixels.y, size: view.grid.cellHeight, count: view.grid.rows)
+        let boundaries = pane?.inputSettings.wordBoundaries
         return read { core in
-            guard let range = try core.word(at: core.gridRef(x: x, y: UInt32(y))) else { return nil }
+            guard let range = try core.word(at: core.gridRef(x: x, y: UInt32(y)), boundaries: boundaries) else { return nil }
             let word = try describe(range, in: core)
             return word.text.isEmpty ? nil : (word.text, word.origin)
         }
@@ -126,13 +128,20 @@ extension TerminalCore {
         }
     }
 
-    fileprivate func word(at cell: GhosttyGridRef) throws -> GhosttySelection? {
+    /// Nil boundaries are the library's own.
+    fileprivate func word(at cell: GhosttyGridRef, boundaries: [UInt32]?) throws -> GhosttySelection? {
         try perform { t in
             var options = GhosttyTerminalSelectWordOptions()
             options.size = MemoryLayout<GhosttyTerminalSelectWordOptions>.size
             options.ref = cell
-            var range = GhosttySelection()
-            return try vtValue(ghostty_terminal_select_word(t, &options, &range), "terminal_select_word") ? range : nil
+            return try (boundaries ?? []).withUnsafeBufferPointer { codepoints in
+                if boundaries != nil {
+                    options.boundary_codepoints = codepoints.baseAddress
+                    options.boundary_codepoints_len = codepoints.count
+                }
+                var range = GhosttySelection()
+                return try vtValue(ghostty_terminal_select_word(t, &options, &range), "terminal_select_word") ? range : nil
+            }
         }
     }
 

@@ -10,7 +10,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
     private var app: YEN.App? { (NSApp.delegate as? AppDelegate)?.yen }
     private var controller: BaseTerminalController? { view?.window?.windowController as? BaseTerminalController }
 
-    private func post(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) {
+    func post(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) {
         NotificationCenter.default.post(name: name, object: view, userInfo: info)
     }
 
@@ -132,6 +132,18 @@ extension YEN.DirectSurface: HostPaneDelegate {
         view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind) { _, allow, _ in
             question.answer(allow: allow)
         }
+    }
+
+    func paneReads(mimes: [String], list: Bool) -> (contents: [YenVT.ClipboardContent], available: [String]) {
+        Self.read(.general, mimes: mimes, list: list)
+    }
+
+    static func read(_ board: NSPasteboard, mimes: [String],
+                     list: Bool) -> (contents: [YenVT.ClipboardContent], available: [String]) {
+        let contents = mimes.compactMap { mime in
+            board.yenData(forMime: mime).map { YenVT.ClipboardContent(mime: mime, data: Array($0)) }
+        }
+        return (contents, list ? board.yenAvailableMimes() : [])
     }
 
     // MARK: Actions

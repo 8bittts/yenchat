@@ -13,7 +13,7 @@ import {
 	routeBlogHostPath,
 } from "@/lib/http/blog-host";
 import { resolveRequestHostSignals } from "@/lib/http/request-host";
-import { RETIRED_PAGES } from "@/lib/http/retired-pages";
+import { appLinkTarget, RETIRED_PAGES } from "@/lib/http/retired-pages";
 
 const retired: ReadonlySet<string> = new Set(RETIRED_PAGES);
 
@@ -156,6 +156,11 @@ function routeBlogHost(request: NextRequest): NextResponse | null {
 	return null;
 }
 
+function mainHostTarget({ nextUrl: { pathname, search } }: NextRequest) {
+	const blogUrl = blogUrlForMainHostPath(pathname);
+	return blogUrl ? `${blogUrl}${search}` : appLinkTarget(pathname);
+}
+
 export function proxy(request: NextRequest) {
 	const { hasConflict, host } = resolveRequestHostSignals({
 		nextUrlHost: request.nextUrl.host,
@@ -199,10 +204,8 @@ export function proxy(request: NextRequest) {
 			return blogResponse;
 		}
 	} else if (host === "yen.chat") {
-		const blogUrl = blogUrlForMainHostPath(pathname);
-		if (blogUrl) {
-			return NextResponse.redirect(`${blogUrl}${request.nextUrl.search}`, 308);
-		}
+		const target = mainHostTarget(request);
+		if (target) return NextResponse.redirect(target, 308);
 	}
 
 	const canonicalStaticPath = findCanonicalStaticPath(pathname);

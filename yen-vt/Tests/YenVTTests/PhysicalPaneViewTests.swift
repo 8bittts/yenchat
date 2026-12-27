@@ -6,8 +6,7 @@ import Testing
 @MainActor
 func physicalTestView(_ pane: Pane, scale: Int = 2) throws -> PaneView {
     let size = CGSize(width: 104.25, height: 69.75)
-    let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-    let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+    let data = try Fixture.font()
     return try PaneView(pane: pane, physicalData: data, points: 16, scale: scale, size: size,
                         insets: NSEdgeInsets(top: 3, left: 2, bottom: 3, right: 2))
 }
@@ -42,8 +41,7 @@ struct PhysicalPaneViewTests {
     }
 
     @Test func physicalResizeRoundTripsFractionalInsets() throws {
-        let path = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         let insets = NSEdgeInsets(top: 3.25, left: 6.4, bottom: 3.25, right: 6.4)
         let size = CGSize(width: 22.8, height: 27.5)
         let layout = try PhysicalPaneLayout(data: data, points: 16, scale: 1, size: size, insets: insets)
@@ -339,8 +337,7 @@ extension PhysicalPaneViewTests {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
         defer { pane.close(grace: 0) }
         let before = pane.geometry
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         for right in [CGFloat.nan, CGFloat.infinity] {
             #expect(throws: VTError.self) {
                 _ = try PaneView(pane: pane, physicalData: data, points: 16, scale: 2,
@@ -438,8 +435,7 @@ extension PhysicalPaneViewTests {
     @Test func translatedOriginKeepsOddPixelGridAligned() throws {
         let pane = try readyHexPane("")
         defer { pane.close() }
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         let view = try PaneView(pane: pane, physicalData: data, points: 11, scale: 2,
                                 size: CGSize(width: 74.25, height: 46.5),
                                 insets: NSEdgeInsets(top: 0.75, left: 1.25, bottom: 2.25, right: 1.5))

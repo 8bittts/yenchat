@@ -96,6 +96,8 @@ struct HostEventTests {
         ("file://localhost/tmp/two%20words", "/tmp/two words"), ("file://localhost/h%C3%B6st?a#b", "/höst"),
         ("file://localhost/50%", "/50%"), ("kitty-shell-cwd://localhost/a%20b?c", "/a%20b?c"),
         ("file://me@localhost:22/tmp", "/tmp"), ("", ""),
+        // A combining mark joins the "/" or "?" before it into one Character.
+        ("file://localhost/\u{301}x", "/\u{301}x"), ("file://localhost/a?\u{301}", "/a"),
     ])
     func aFolderReportGivesItsPath(_ report: String, _ path: String) async throws {
         let wanted: [HostEvent] = [.workingDirectory(path), .title(path)]

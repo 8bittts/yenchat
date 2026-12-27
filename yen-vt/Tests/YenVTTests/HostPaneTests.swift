@@ -87,6 +87,25 @@ struct HostPaneTests {
         #expect(host.pane.text(visibleOnly: false).contains("\(grid.rows) \(grid.cols)"))
     }
 
+    /// A tab behind another one starts without focus, and its cursor must not blink.
+    @Test(arguments: [true, false]) func aPaneStartsWithTheFocusOfItsView(focused: Bool) throws {
+        let host = try HostFixture("sleep 60")
+        defer { host.pane.close() }
+        host.pane.setFocused(focused)
+        #expect(host.pane.start()?.isFocused == focused)
+    }
+
+    @Test func aProgramHearsBothFocusChanges() async throws {
+        let host = try HostFixture(#"stty raw -echo; printf '\033[?1004hREADY'; dd bs=1 count=6 2>/dev/null | od -An -tx1"#)
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        host.pane.setFocused(false)
+        #expect(host.pane.pane?.isFocused == false)
+        host.pane.setFocused(true)
+        #expect(await host.until { host.pane.text(visibleOnly: false).filter { !$0.isWhitespace }.contains("1b5b4f1b5b49") })
+    }
+
     @Test func terminalEventsArriveInOrder() async throws {
         let host = try HostFixture(#"printf '\033]2;one\007\007\033]9;4;1;40\007\033]2;two\007'"#)
         defer { host.pane.close() }
