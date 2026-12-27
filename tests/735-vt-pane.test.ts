@@ -14,6 +14,7 @@ import { join } from "node:path";
 import {
 	paneTestNames,
 	verifyControl,
+	verifyDeadlock,
 	verifyFolders,
 	verifyPair,
 	verifySuite,
@@ -393,16 +394,17 @@ describe("a command that the runner watches", () => {
 	}, 60000);
 
 	test("fails at its limit, and leaves no process, when it only waits", async () => {
-		const script = join(folder, "wait.sh");
-		writeFileSync(script, "echo started\n/bin/sleep 60\n/bin/echo end\n");
 		const log = join(folder, "log");
-		expect(watched(["/bin/sh", script], log, limits)).rejects.toThrow(log);
-		await watched(["/bin/sleep", "4"], join(folder, "other"), {
-			look: 1000,
-			limit: 20000,
-		});
-		expect(readFileSync(log, "utf8")).toBe("started\n");
+		const cmd = ["/bin/sh", "-c", `echo started; /usr/bin/tail -f ${log}; :`];
+		await expect(watched(cmd, log, limits)).rejects.toThrow(log);
+		expect(readFileSync(log, "utf8")).toStartWith("started\n");
 		expect(alive()).toBe("");
+	}, 30000);
+
+	test("goes on when it is slow but not at its limit", async () => {
+		const cmd = ["/bin/sleep", "2"];
+		const slow = { look: 500, limit: 30000 };
+		expect(await watched(cmd, join(folder, "log"), slow)).toBe(0);
 	}, 30000);
 
 	test("reports its own exit status", async () => {
@@ -411,5 +413,13 @@ describe("a command that the runner watches", () => {
 			await watched(["/bin/sh", "-c", "echo out; exit 3"], log, limits),
 		).toBe(3);
 		expect(readFileSync(log, "utf8")).toBe("out\n");
+	});
+
+	test("starts again after a deadlock at most twice, and never after a finding", () => {
+		verifyDeadlock("part", "✔ Test a() passed", 1);
+		verifyDeadlock("part", "✔ Test a() passed", 2);
+		expect(() => verifyDeadlock("part", "", 3)).toThrow("again");
+		for (const finding of ["WARNING: ThreadSanitizer: x", "recorded an issue"])
+			expect(() => verifyDeadlock("part", finding, 1)).toThrow("Findings");
 	});
 });
