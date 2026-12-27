@@ -27,6 +27,8 @@ public protocol PaneClipboard: AnyObject, Sendable {
     func read(location: Int32, mimes: [String], granted: Bool) -> [ClipboardContent]?
 }
 
+enum ClipboardAccess: Sendable { case allow, deny, ask }
+
 public final class DenyingClipboard: PaneClipboard {
     public init() {}
     public var allowsWrite: Bool { false }

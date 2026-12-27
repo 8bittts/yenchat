@@ -11,6 +11,10 @@ final class HostRecorder: HostPaneDelegate {
     func paneSent(_ event: HostEvent) { events.append(event) }
     func panePerform(_ action: HostAction) -> Bool { actions.append(action); return performs }
     func paneAsks(_ question: HostQuestion) { questions.append(question) }
+    var clipboard: [ClipboardContent] = []
+    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) {
+        (clipboard.filter { mimes.contains($0.mime) }, list ? clipboard.map(\.mime) : [])
+    }
 }
 
 @MainActor

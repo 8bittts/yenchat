@@ -19,6 +19,9 @@ public struct HostSettings: Sendable {
         var waitAfterCommand = false
         var windowResizeAllowed = false
         var notifications = true
+        /// What a program may do with the clipboard (src/config/Config.zig clipboard-read, clipboard-write).
+        var clipboardRead = ClipboardAccess.ask
+        var clipboardWrite = ClipboardAccess.allow
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
