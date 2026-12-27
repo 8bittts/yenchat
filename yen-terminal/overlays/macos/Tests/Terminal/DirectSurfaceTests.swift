@@ -22,11 +22,11 @@ struct DirectSurfaceTests {
             insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
 
-        func key(_ code: UInt16, _ characters: String, _ mods: NSEvent.ModifierFlags = [], repeats: Bool = false,
-                 type: NSEvent.EventType = .keyDown) throws -> NSEvent {
+        func key(_ code: UInt16, _ characters: String, _ mods: NSEvent.ModifierFlags = [], plain: String? = nil,
+                 repeats: Bool = false, type: NSEvent.EventType = .keyDown) throws -> NSEvent {
             try #require(NSEvent.keyEvent(
                 with: type, location: .zero, modifierFlags: mods, timestamp: 1, windowNumber: 0, context: nil,
-                characters: characters, charactersIgnoringModifiers: characters, isARepeat: repeats, keyCode: code))
+                characters: characters, charactersIgnoringModifiers: plain ?? characters, isARepeat: repeats, keyCode: code))
         }
     }
 
@@ -252,17 +252,19 @@ struct DirectSurfaceTests {
         "/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'"
     }
 
-    /// A pane reads the configuration files when it opens, and again on each reload of the app.
-    @Test func aReloadChangesALivePane() async throws {
-        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+    /// Write the app's configuration file and reload it.
+    private func load(_ text: String) throws {
         let environment = ProcessInfo.processInfo.environment
         let path = try #require(environment["YEN_CONFIG_PATH"])
         // Only the test tool's own file may be written.
         try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
-        func load(_ text: String) throws {
-            try Data(text.utf8).write(to: URL(fileURLWithPath: path))
-            app.reloadConfig()
-        }
+        try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+        try #require((NSApp.delegate as? AppDelegate)?.yen).reloadConfig()
+    }
+
+    /// A pane reads the configuration files when it opens, and again on each reload of the app.
+    @Test func aReloadChangesALivePane() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         defer { try? load("") }
 
         try load("background = #112233\nfont-size = 15\nright-click-action = ignore\n")
@@ -341,6 +343,30 @@ struct DirectSurfaceTests {
         }
         #expect(repeats == [false, true, true])
         await expect(pane, received: "")
+    }
+
+    /// With Option as Alt the input method sees the key without Option, so no dead key starts and no symbol appears.
+    @Test(arguments: [
+        ("", UInt16(0x03), "Ï", "F", NSEvent.ModifierFlags([.option, .shift]), "F", "\u{1B}F"),
+        ("", UInt16(0x0E), "", "e", NSEvent.ModifierFlags.option, "e", "\u{1B}e"),
+        (#"\e[>4;2m"#, UInt16(0x03), "ƒ", "f", NSEvent.ModifierFlags.option, "f", "\u{1B}[27;3;102~"),
+    ])
+    func optionAsAltReachesTheInputMethodAsAPlainKey(
+        _ modes: String, _ code: UInt16, _ characters: String, _ plain: String, _ mods: NSEvent.ModifierFlags,
+        _ typed: String, _ received: String
+    ) async throws {
+        try load("macos-option-as-alt = true\n")
+        defer { try? load("") }
+        let pane = try await hexPane(modes)
+        var seen: [NSEvent] = []
+        pane.view.inputMethod = { [unowned view = pane.view] event in
+            seen.append(event)
+            view.commit((event.characters ?? "") as NSString)
+        }
+        pane.view.keyDown(with: try pane.view.key(code, characters, mods, plain: plain))
+        #expect(seen.map(\.characters) == [typed])
+        #expect(seen.first?.modifierFlags.contains(.option) == false)
+        await expect(pane, received: received)
     }
 
     /// AppKit beeps for Control+/ unless the view takes it as Control+_.
