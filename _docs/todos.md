@@ -185,6 +185,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
   Classify each as unchanged, adapted, rewritten or retired with the engine.
   Preserve each behavior and its negative control until its requirement changes.
   Repeat all release evidence on the final build.
+  Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
+  Verify that test with both `umask 022` and `umask 077` before recording its new digest.
 - [ ] Repeat affected [reference checks](16-rebuild.md#terminal-backend) when comparison inputs change.
   Keep all 55 checks mapped, including AppleScript and rendering.
   Preserve the `e8472f12` archive and the matching `e96bf385` guest records outside the runners’ fixed output paths.

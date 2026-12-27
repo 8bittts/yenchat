@@ -302,7 +302,8 @@ describe("a config.yen that YEN must not replace", () => {
 
 	test.each(writers)("one the user made read-only, by %s", (_name, write) => {
 		const at = folder();
-		writeFileSync(at.path, "font-size = 20", { mode: 0o444 });
+		writeFileSync(at.path, "font-size = 20");
+		chmodSync(at.path, 0o444);
 		expect(statSync(at.path).mode & 0o777).toBe(0o444);
 		const link = `${at.path}-link`;
 		symlinkSync(at.path, link);

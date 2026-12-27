@@ -67,7 +67,7 @@ struct PaneSurfaceTests {
         #expect(surfaces() == 1)
     }
 
-    @Test func quietPaneCanRecoverAfterTwoMissedDrawables() async throws {
+    @Test func quietPaneCanRecoverAfterTwoMissedDrawables() throws {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 8, rows: 3)
         defer { pane.close() }
         let view = PaneView(pane: pane)
@@ -83,7 +83,13 @@ struct PaneSurfaceTests {
             }
         }
         defer { #expect(attempts.withLock { $0 } == 3) }
-        try await match(view, sink, 1, count: 1)
+        // This offscreen view has no display link. Drive its ticks independently of other main-actor tests.
+        let until = ContinuousClock.now + .seconds(5)
+        while sink.frames.withLock({ $0.isEmpty }) && ContinuousClock.now < until {
+            view.displayTick()
+            usleep(5_000)
+        }
+        try checkFrame(view, sink, 1, count: 1)
     }
 
     private func match(_ view: PaneView, _ sink: Readback, _ scale: Int, count: Int) async throws {
@@ -92,6 +98,10 @@ struct PaneSurfaceTests {
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
+        try checkFrame(view, sink, scale, count: count)
+    }
+
+    private func checkFrame(_ view: PaneView, _ sink: Readback, _ scale: Int, count: Int) throws {
         let frames = sink.frames.withLock { $0 }
         try #require(frames.count == count)
         let pixels = try #require(frames.last)

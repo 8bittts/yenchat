@@ -207,6 +207,7 @@ function fixtureApp(dir: string, extra: string[] = []): string {
 		put(`${path}/Contents/MacOS/${name}`, null);
 	};
 	put("Contents/Info.plist", plist("com.example.copy", "yen"));
+	chmodSync(join(app, "Contents/Info.plist"), 0o644);
 	put("Contents/MacOS/yen", null);
 	put("Contents/Resources/bin/zmx", null);
 	put("Contents/Resources/bin/yazi", null);

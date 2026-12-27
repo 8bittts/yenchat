@@ -17,7 +17,7 @@ import { join } from "node:path";
 // extracts beside the archive with macOS bsdtar, drops __MACOSX, places one
 // top-level entry as itself, wraps several in a folder named after the archive,
 // and gives a taken name a _N suffix the way yazi names copies. Each folder
-// keeps the mode the archive gives it, and no hidden work folder stays behind,
+// keeps its extracted mode after the move, and no hidden work folder remains,
 // whether the extraction worked or not.
 
 setDefaultTimeout(90_000);
@@ -202,6 +202,7 @@ function roundTrip(
 	entries: string[],
 	modes: Record<string, number>,
 	spoil?: (archive: string) => void,
+	mask: "022" | "077" = "022",
 ) {
 	const { dir, src } = workspace();
 	for (const file of ["pack/inner/a.txt", "other/b.txt"])
@@ -211,9 +212,32 @@ function roundTrip(
 	const packed = join(dir, name);
 	archive(packed, src, entries);
 	spoil?.(packed);
-	return { dir, r: extract(packed) };
+	const r = spawnSync(
+		"/bin/sh",
+		["-c", 'umask "$1" && exec "$2" "$3"', "extract", mask, helper, packed],
+		{ encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+	);
+	return { dir, r };
 }
 const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+
+test("the file browser honors the restricted extraction mask", () => {
+	const { dir, r } = roundTrip(
+		"private.tar",
+		["pack"],
+		{
+			"pack/inner": 0o555,
+			pack: 0o555,
+		},
+		undefined,
+		"077",
+	);
+	expect([r.status, r.stderr]).toEqual([0, ""]);
+	expect([mode(join(dir, "pack")), mode(join(dir, "pack/inner"))]).toEqual([
+		"500",
+		"500",
+	]);
+});
 
 describe("yen-yazi-extract keeps folder modes", () => {
 	test("one private folder, and one read-only folder that holds a read-only folder", () => {
