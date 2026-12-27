@@ -33,6 +33,16 @@ public struct ConfigurationFile: Sendable {
         let cause: any Error
     }
 
+    /// One input that ended, in load order.
+    struct LoadedFile: Equatable, Sendable {
+        let source: String
+        let kind: InputKind
+        /// The file gave no bytes.
+        let isEmpty: Bool
+        /// The number of tokens up to the end of this file.
+        let tokenEnd: Int
+    }
+
     // Keep positions for records omitted from the UTF-8 view, without storing every entry twice.
     private enum Omission: Sendable {
         case malformed(ConfigurationScanner.Token)
@@ -44,6 +54,7 @@ public struct ConfigurationFile: Sendable {
     private var omissions: [(offset: Int, record: Omission)] = []
     // Byte-string actions can carry values that cannot appear in the UTF-8 entry list.
     private(set) var bindingTokens: [ConfigurationScanner.Token] = []
+    private(set) var loadedFiles: [LoadedFile] = []
     // Extra context for existing read warnings. A theme and a root can share a path and line.
     private(set) var readFailures: [ReadFailure] = []
     public private(set) var diagnostics: [Diagnostic] = []
@@ -52,6 +63,22 @@ public struct ConfigurationFile: Sendable {
     public private(set) var fontFeatures = FontFeatureSetting()
     public private(set) var fontVariations = FontVariationSetting()
     public private(set) var optionAsAlt = OptionAsAltSetting()
+
+    /// Every assignment in source order, including the ones that are not UTF-8.
+    var tokens: [ConfigurationScanner.Token] {
+        var result: [ConfigurationScanner.Token] = []
+        var next = 0
+        for (offset, record) in omissions {
+            result += entries[next..<offset].map { .entry($0) }
+            next = offset
+            if case .malformed(let token) = record { result.append(token) }
+        }
+        return result + entries[next...].map { .entry($0) }
+    }
+
+    private var tokenCount: Int {
+        entries.count + omissions.count { if case .malformed = $0.record { true } else { false } }
+    }
 
     /// The engine logs oversized lines without adding them to its settings errors.
     public var errors: [Diagnostic] { diagnostics.filter { $0.issue != .lineTooLong } }
@@ -76,8 +103,14 @@ public struct ConfigurationFile: Sendable {
         source: String, kind: InputKind = .configuration,
         read: () throws -> Chunk?, observe: (ConfigurationScanner.Token) -> Void = { _ in }
     ) -> ConfigurationScanner.Status {
+        var isEmpty = true
         let status = ConfigurationScanner.scan(
-            source: source, stripBOM: kind == .configuration, read: read,
+            source: source, stripBOM: kind == .configuration,
+            read: {
+                let chunk = try read()
+                if let chunk, !chunk.isEmpty { isEmpty = false }
+                return chunk
+            },
             onReadFailure: { origin, error in
                 readFailures.append(.init(kind: kind, origin: origin, cause: error))
             }
@@ -86,6 +119,7 @@ public struct ConfigurationFile: Sendable {
             accept(token)
         }
         if kind == .configuration, case .lineTooLong(let origin) = status { lineTooLong(origin) }
+        loadedFiles.append(.init(source: source, kind: kind, isEmpty: isEmpty, tokenEnd: tokenCount))
         return status
     }
 
@@ -96,6 +130,10 @@ public struct ConfigurationFile: Sendable {
 
     mutating func replay(_ overrides: ConfigurationFile) {
         readFailures.append(contentsOf: overrides.readFailures)
+        let start = tokenCount
+        loadedFiles += overrides.loadedFiles.map {
+            .init(source: $0.source, kind: $0.kind, isEmpty: $0.isEmpty, tokenEnd: start + $0.tokenEnd)
+        }
         var remaining = overrides.entries[...]
         for (offset, record) in overrides.omissions {
             while remaining.startIndex < offset { accept(.entry(remaining.removeFirst())) }
