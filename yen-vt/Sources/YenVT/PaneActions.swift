@@ -195,7 +195,7 @@ private extension TerminalCore {
                 _ codepoints: [InputSettings.CopiedCodepoints] = []) throws -> String {
         try perform { t in
             var text = codepoints.applied(to: try text(selection: range, unwrap: true, trim: trim, emit: emit), as: emit,
-                                          trimmed: trim)
+                                          written: codepoints.changesSpaces ? try writtenSpaces(range, as: emit, trim: trim) : [])
             guard emit != GHOSTTY_FORMATTER_FORMAT_PLAIN else { return text }
             let html = emit == GHOSTTY_FORMATTER_FORMAT_HTML
             var palette = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
@@ -226,6 +226,70 @@ private extension TerminalCore {
             }
             return text
         }
+    }
+
+    /// Whether a program wrote each space that the formatter gives for a range. The other spaces stand for blank
+    /// cells, which the formatter counts and writes before the next text (terminal/formatter.zig, formatWithStateEmit).
+    private func writtenSpaces(_ range: GhosttySelection, as emit: GhosttyFormatterFormat, trim: Bool) throws -> [Bool] {
+        let plain = emit == GHOSTTY_FORMATTER_FORMAT_PLAIN, steps = emit == GHOSTTY_FORMATTER_FORMAT_VT
+        var result = [Bool](), blanks = 0
+        for row in try rows(of: range) where row.cells.contains(where: { $0.scalar != 0 || steps && $0.background }) {
+            if !row.continues { blanks = 0 }
+            for (index, cell) in row.cells.enumerated() where !cell.spacer {
+                let empty = cell.scalar == 0
+                if plain ? empty || trim && cell.scalar == 0x20 : empty && !cell.styled {
+                    blanks += 1
+                    continue
+                }
+                // VT output steps over the blanks and the backgrounds of a row.
+                if !steps || blanks > index { result += repeatElement(false, count: blanks) }
+                blanks = 0
+                if cell.scalar == 0x20 || empty && !(steps && cell.background) { result.append(!empty) }
+            }
+        }
+        return result
+    }
+
+    private struct CopiedCell {
+        var scalar: UInt32 = 0
+        var styled = false, background = false, spacer = false
+    }
+
+    private func rows(of range: GhosttySelection) throws -> [(cells: [CopiedCell], continues: Bool)] {
+        try perform { t in
+            var range = range, ordered = GhosttySelection()
+            try vt(ghostty_terminal_selection_ordered(t, &range, GHOSTTY_SELECTION_ORDER_FORWARD, &ordered),
+                   "terminal_selection_ordered")
+            let first = try screenPoint(of: ordered.start), last = try screenPoint(of: ordered.end)
+            return try (first.y...last.y).compactMap { y in
+                var left = ordered.rectangle || y == first.y ? first.x : 0
+                let right = ordered.rectangle || y == last.y ? last.x : geometry.cols - 1
+                var ref = try gridRef(x: left, y: y, tag: GHOSTTY_POINT_TAG_SCREEN), row: GhosttyRow = 0, continues = false
+                try vt(ghostty_grid_ref_row(&ref, &row), "grid_ref_row")
+                try vt(ghostty_row_get(row, GHOSTTY_ROW_DATA_WRAP_CONTINUATION, &continues), "row_get(WRAP_CONTINUATION)")
+                let wide = try copiedCell(left, y).wide
+                // The range takes a wide character whole, and leaves out a row that starts after its last character.
+                if left > 0, wide == GHOSTTY_CELL_WIDE_SPACER_HEAD { return nil }
+                if left > 0, wide == GHOSTTY_CELL_WIDE_SPACER_TAIL { left -= 1 }
+                return (try (left...right).map { try copiedCell($0, y).cell }, continues)
+            }
+        }
+    }
+
+    private func copiedCell(_ x: UInt16, _ y: UInt32) throws -> (cell: CopiedCell, wide: GhosttyCellWide) {
+        var ref = try gridRef(x: x, y: y, tag: GHOSTTY_POINT_TAG_SCREEN), raw: GhosttyCell = 0
+        var wide = GHOSTTY_CELL_WIDE_NARROW, tag = GHOSTTY_CELL_CONTENT_CODEPOINT, cell = CopiedCell()
+        try vt(ghostty_grid_ref_cell(&ref, &raw), "grid_ref_cell")
+        try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide), "cell_get(WIDE)")
+        try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_CONTENT_TAG, &tag), "cell_get(CONTENT_TAG)")
+        cell.background = tag == GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE || tag == GHOSTTY_CELL_CONTENT_BG_COLOR_RGB
+        if !cell.background {
+            try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_CODEPOINT, &cell.scalar), "cell_get(CODEPOINT)")
+        }
+        try vt(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_HAS_STYLING, &cell.styled), "cell_get(HAS_STYLING)")
+        cell.styled = cell.styled || cell.background || wide == GHOSTTY_CELL_WIDE_WIDE
+        cell.spacer = wide == GHOSTTY_CELL_WIDE_SPACER_TAIL || wide == GHOSTTY_CELL_WIDE_SPACER_HEAD
+        return (cell, wide)
     }
 
     private func hex(_ color: GhosttyColorRgb, _ separator: String = "") -> String {
