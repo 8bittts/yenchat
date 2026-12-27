@@ -302,6 +302,8 @@ The search proves that code reads a setting, not that the pane shows it: the tes
 | `--font-family` always replaces the families of the files | It replaces them without a theme, and joins them with one | The documented meaning is to replace |
 | `-e vim +10` runs `vim +10` | It drops each word that starts with `+` | The program must get its own arguments |
 | An error in a user's file keeps its file and line with a theme | A theme makes it lose them | A person must find the line |
+| A bad `background-blur` keeps the value before it | The value becomes radius 0 | A line with an error changes nothing |
+| `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
 
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
