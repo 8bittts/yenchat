@@ -10,10 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	ENGINE_DIR,
-	readManifest,
-} from "../scripts/lib/third-party-components";
+import { readManifest } from "../scripts/lib/third-party-components";
 import {
 	licenseProblem,
 	matchesLicense,
@@ -54,10 +51,10 @@ const sourceIssues = (root: string) =>
 const binaryIssues = (root: string, bin: string) =>
 	run("third_party_tool_binary_issues", [root, bin]);
 
-function withTempDir(body: (dir: string) => void): void {
+function withTempDir<T>(body: (dir: string) => T): T {
 	const dir = mkdtempSync(join(tmpdir(), "yen-tool-libraries-"));
 	try {
-		body(dir);
+		return body(dir);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
@@ -151,25 +148,56 @@ describe("the libraries inside the shipped tools", () => {
 			expect(binaryIssues(repoRoot, bin)).toEqual({ status: 0, lines: [] });
 		}));
 
-	test("the zmx list names each library the engine's terminal module links", () => {
-		const engine = join(repoRoot, ENGINE_DIR, "src/build");
-		const body = (file: string, name: string): string => {
-			const text = readFileSync(join(engine, file), "utf8");
-			const start = text.indexOf(`fn ${name}(`);
-			expect(start).toBeGreaterThan(-1);
-			return text.slice(start, text.indexOf("\n}\n", start));
-		};
-		const module = body("YENZig.zig", "initVt");
-		expect(module).toContain("addSimd(");
-		const linked = new Set(
-			[
-				...`${module}${body("SharedDeps.zig", "addSimd")}`.matchAll(
-					/lazyDependency\("(\w+)"|addImport\("(\w+)", deps\./g,
-				),
-			].map((match) => match[1] ?? match[2] ?? ""),
-		);
-		expect(linked.size).toBeGreaterThan(0);
+	// The build compares this list with the released engine it compiles, whose
+	// sources are not in this repository.
+	const zmxEngine = JSON.parse(
+		readFileSync(
+			join(repoRoot, "yen-terminal/customizations/tool-libraries.json"),
+			"utf8",
+		),
+	).zmx.engine as string[];
 
+	test("a zmx build stops when the engine links another set of libraries", () => {
+		const recipe = readFileSync(
+			join(repoRoot, "scripts/48-vendor-zmx.sh"),
+			"utf8",
+		);
+		const check = /^check_engine_libraries\(\) \{[\s\S]*?^\}/m.exec(
+			recipe,
+		)?.[0];
+		expect(check).toBeDefined();
+		expect(recipe).toMatch(
+			/^ +check_engine_libraries "\$\S+" >&2 \|\| return 1$/m,
+		);
+		const [module = "", ...linked] = zmxEngine;
+		const status = (lazy: string[]) =>
+			withTempDir((engine) => {
+				const build = join(engine, "src/build");
+				mkdirSync(build, { recursive: true });
+				writeFileSync(
+					join(build, "GhosttyZig.zig"),
+					`fn initVt(\n) !void {\n    vt.addImport("${module}", deps.${module}_mod);\n}\nfn other() void {\n    b.lazyDependency("unrelated", .{});\n}\n`,
+				);
+				writeFileSync(
+					join(build, "SharedDeps.zig"),
+					`pub fn addSimd(\n) !void {\n${lazy.map((name) => `    b.lazyDependency("${name}", .{});\n`).join("")}}\n`,
+				);
+				return spawnSync(
+					"/bin/bash",
+					[
+						"-c",
+						`REPO_ROOT="$2"\n${check}\ncheck_engine_libraries "$1"`,
+					].concat("check", engine, repoRoot),
+					{ encoding: "utf8" },
+				).status;
+			});
+		expect(status(linked)).toBe(0);
+		expect(status([...linked, "another"])).toBe(1);
+		expect(status(linked.slice(1))).toBe(1);
+		expect(status([])).toBe(1);
+	});
+
+	test("the zmx list names each library the released engine links", () => {
 		const names = new Map(
 			readManifest(repoRoot).bundled.map((entry) => [entry.key, entry.name]),
 		);
@@ -179,9 +207,7 @@ describe("the libraries inside the shipped tools", () => {
 			...zmx.matchAll(/^- .*; ThirdPartyComponents\.txt: (.+)$/gm),
 		].map((match) => match[1]);
 		expect(listed.toSorted()).toEqual(
-			[...linked]
-				.map((key) => names.get(key) ?? `no notice: ${key}`)
-				.toSorted(),
+			zmxEngine.map((key) => names.get(key) ?? `no notice: ${key}`).toSorted(),
 		);
 	});
 
