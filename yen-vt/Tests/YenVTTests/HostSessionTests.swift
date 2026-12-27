@@ -107,6 +107,33 @@ struct HostSessionPasswordTests {
         }
     }
 
+    @Test func theQuestionEndsWithTheSession() async throws {
+        try await prompts(record: true) { host, terminal, _ in
+            terminal.echo(false)
+            #expect(await host.until { answers(host) == [true] })
+            let child = try #require(host.pane.foregroundPID)
+            #expect(kill(child, SIGTERM) == 0)
+            // The app holds secure input for a pane until the pane reports its end.
+            #expect(await host.until { host.pane.processExited && answers(host) == [true, false] })
+            terminal.echo(true)
+            terminal.echo(false)
+            #expect(await !host.until(.seconds(1)) { answers(host) != [true, false] })
+        }
+    }
+
+    @Test func aPaneOutOfFocusOrClosedDoesNotAsk() async throws {
+        try await prompts(record: true) { host, terminal, _ in
+            host.pane.setFocused(false)
+            terminal.echo(false)
+            #expect(await !host.until(.seconds(1)) { !answers(host).isEmpty })
+            host.pane.setFocused(true)
+            #expect(await host.until { answers(host) == [true] })
+            host.pane.close()
+            terminal.echo(true)
+            #expect(await !host.until(.seconds(1)) { answers(host) != [true] })
+        }
+    }
+
     @Test func withoutTheRecordNoPromptIsSeen() async throws {
         try await prompts(record: false) { host, terminal, _ in
             terminal.echo(false)
