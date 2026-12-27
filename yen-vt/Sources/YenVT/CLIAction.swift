@@ -81,6 +81,11 @@ public enum CLIAction: String, CaseIterable, Sendable {
         case .help: return try Self.showHelp(arguments, system)
         case .listActions: return try Self.listActions(arguments, system)
         case .listColors: return try Self.listColors(arguments, system)
+        case .listKeybinds: return try Self.listKeybinds(arguments, system)
+        case .showConfig: return try Self.showConfig(arguments, system)
+        case .explainConfig: return try Self.explainConfig(arguments, system)
+        case .validateConfig: return try Self.validateConfig(arguments, system)
+        case .editConfig: return try Self.editConfig(arguments, system)
         default:
             try arguments.parse([:])
             return 1
@@ -99,7 +104,7 @@ extension CLIAction {
 
             Version
               - version: \(system.version)
-              - channel: \(system.channel.rawValue)
+              - channel: \(system.host.channel.rawValue)
             Build Config
               - VT library    : \(VTLibrary.linkedVersion)
               - build mode    : .\(modes[mode] ?? "unknown")
@@ -114,9 +119,8 @@ extension CLIAction {
     private static func showHelp(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
-        var help = false
         // `--help` is a flag of this action, and `-h` alone is an error, as in the engine.
-        try arguments.parse(["help": .flag { help = $0 }], showsHelp: false)
+        try arguments.parse(["help": .flag { _ in }], showsHelp: false)
         let visible = allCases.filter { action in
             action != .boo && action.restriction.map { system.isSet($0.variable) } ?? true
         }
@@ -187,8 +191,7 @@ extension CLIAction {
     private static func listColors(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
-        var plain = false
-        try arguments.parse(["plain": .flag { plain = $0 }])
+        try arguments.parse(["plain": .flag { _ in }])
         guard let entries = ghostty_color_x11_names() else { return 1 }
         let colors = (0..<ghostty_color_x11_name_count()).compactMap { index -> (name: String, color: RGBColor)? in
             let entry = entries[index]

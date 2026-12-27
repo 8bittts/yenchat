@@ -72,7 +72,21 @@ struct CLIHome {
         (try? String(contentsOfFile: "\(path)/\(name)", encoding: .utf8)).map(plain)
     }
 
-    func plain(_ text: String) -> String { text.replacing(path, with: "$HOME") }
+    func plain(_ text: String) -> String {
+        text.replacing(path, with: "$HOME").replacing("click-repeat-interval = 321\n", with: "click-repeat-interval = $CLICK\n")
+    }
+
+    /// Runs the program that would replace this one, in the private home.
+    private func run(_ command: [String], _ environment: [String: String]) -> CLISystem.Replacement {
+        let process = Process()
+        process.executableURL = URL(filePath: command[0])
+        process.arguments = Array(command.dropFirst())
+        process.environment = environment
+        process.currentDirectoryURL = URL(filePath: path)
+        do { try process.run() } catch { return .failed(errno: ENOENT) }
+        process.waitUntilExit()
+        return .status(process.terminationStatus)
+    }
 
     func run(_ arguments: [String], _ extra: [String: String] = [:]) -> (status: Int32?, out: String, err: String) {
         var out: [UInt8] = [], err: [UInt8] = []
@@ -80,12 +94,18 @@ struct CLIHome {
                            "TMPDIR": "\(path)/tmp", "XDG_CACHE_HOME": "\(path)/.cache",
                            "XDG_CONFIG_HOME": "\(path)/.config", "XDG_STATE_HOME": "\(path)/.local/state"]
         environment.merge(extra.mapValues { $0.replacing("$HOME", with: path) }) { $1 }
+        let place = { (text: String) in text.replacing("$HOME", with: path) }
+        var host = ConfigurationValuesTests.host
+        host.home = Array(path.utf8)
+        host.shell = Array("/bin/zsh".utf8)
         var system = CLISystem(
-            arguments: arguments.map { $0.replacing("$HOME", with: path) }, environment: environment,
-            version: "2.0.0", channel: .stable
+            arguments: arguments.map(place), environment: environment, version: "2.0.0", host: host,
+            support: "\(path)/Library/Application Support", resources: environment["YEN_RESOURCES_DIR"]
         )
+        system.directory = path
         system.writeOutput = { out += $0 }
         system.writeError = { err += $0 }
+        system.replaceProcess = { command in run(command, environment) }
         let status = CLIAction.run(system)
         return (status, plain(String(decoding: out, as: UTF8.self)), plain(String(decoding: err, as: UTF8.self)))
     }

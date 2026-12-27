@@ -59,7 +59,7 @@ extension ConfigurationValues {
     }
 
     // The engine starts from these three values, but an empty assignment restores the field's own default.
-    private static let initial: Self = {
+    static let initial: Self = {
         var values = Self()
         values.macosTitlebarStyle = .tabs
         values.commandPaletteEntry = .bundled

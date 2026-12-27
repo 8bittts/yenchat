@@ -1,0 +1,259 @@
+import Foundation
+import GhosttyVt
+
+/// The user's configuration as an action reads it. In the texts here each character is one byte, as in `Shown`.
+struct CLIConfiguration {
+    let files: ConfigurationTraversal
+    let theme: ConfigurationTheme.Resolution
+    let resolution: ConfigurationValues.Resolution
+    /// The engine resolves the theme of the default files two times and reports it two times.
+    let isDefault: Bool
+
+    /// Reads the default files. The engine writes a first file when there is none.
+    init(_ system: CLISystem) {
+        let paths = Paths(system)
+        if !paths.all.contains(where: FileManager.default.fileExists) { paths.writeTemplate() }
+        var environment = system.environment
+        environment["YEN_CONFIG_PATH"] = nil
+        let roots = ConfigurationRoots(
+            environment: environment, homeDirectory: system.home,
+            applicationSupportDirectory: system.support, bundleIdentifier: "com.yenchat.yen"
+        )
+        self.init(roots.read(), system, isDefault: true)
+    }
+
+    init(_ files: ConfigurationTraversal, _ system: CLISystem, isDefault: Bool) {
+        self.files = files
+        self.isDefault = isDefault
+        theme = files.resolvingTheme(.light, paths: .init(
+            user: Paths(system).themes, bundled: system.resources.map { $0 + "/themes" }, home: system.home
+        ))
+        resolution = ConfigurationValues.resolve(
+            theme.file, themesDiffer: theme.reference.map { $0.light != $0.dark } ?? false, host: system.host
+        )
+    }
+
+    struct Paths {
+        private let user: String
+        private let support: String
+
+        init(_ system: CLISystem) {
+            user = (system.variable("XDG_CONFIG_HOME") ?? system.home + "/.config") + "/yen"
+            support = system.support + "/com.yenchat.yen"
+        }
+
+        var themes: String { user + "/themes" }
+        var all: [String] { [support, user].flatMap { [$0 + "/config.yen", $0 + "/config"] } }
+        /// The file to edit: the first one with text.
+        var preferred: String {
+            all.first { ConfigurationInput.isNonemptyRegularFile(Array($0.utf8)) } ?? all[0]
+        }
+
+        func writeTemplate() {
+            let text = CLIHelpText.template.replacing("{path}", with: all[0]) + "\n"
+            try? FileManager.default.createDirectory(atPath: support, withIntermediateDirectories: true)
+            try? Data(text.utf8).write(to: URL(filePath: all[0]))
+        }
+    }
+}
+
+extension CLISystem {
+    var home: String { environment["HOME"] ?? String(decoding: host.home, as: UTF8.self) }
+}
+
+// MARK: Errors
+
+extension CLIConfiguration {
+    /// Every error in the engine's words and order.
+    var errors: [String] {
+        guard theme.path != nil else {
+            let failure = theme.diagnostics.flatMap(themeErrors)
+            return fileErrors(from: 0, located: true, includes: true) + failure + (isDefault ? failure : [])
+        }
+        // The engine reads the theme first and then the user's lines again, without their places.
+        return fileErrors(from: 0, to: 1, located: true, includes: false)
+            + fileErrors(from: isDefault ? 0 : 1, located: false, includes: !isDefault)
+    }
+
+    private func fileErrors(from first: Int, to last: Int? = nil, located: Bool, includes: Bool) -> [String] {
+        let inputs = theme.file.loadedFiles
+        let tokens = theme.file.tokens
+        let texts = tokenErrors
+        let themes = theme.path == nil ? 0 : 1
+        func included(before file: Int) -> [String] {
+            zip(files.diagnostics, files.diagnosticPlaces).filter { includes && $1 == file }.compactMap { includeError($0.0) }
+        }
+        var result: [String] = []
+        for file in first..<(last ?? inputs.count) {
+            result += included(before: file - themes)
+            let start = file == 0 ? 0 : inputs[file - 1].tokenEnd
+            for origin in tokens[start..<inputs[file].tokenEnd].map(\.origin) {
+                guard let text = texts[origin.place] else { continue }
+                result.append((located ? Shown.latin(origin.place.utf8) + ":" : "") + text)
+            }
+        }
+        return result + included(before: inputs.count - themes)
+    }
+
+    /// The errors of single lines, by place.
+    private var tokenErrors: [String: String] {
+        var written: [String: (key: String, value: String)] = [:]
+        for token in theme.file.tokens { written[token.origin.place] = token.shown }
+        // An include or a theme that does not open is no error of its line.
+        let elsewhere = files.diagnostics.filter { $0.issue != .valueRequired }.map(\.origin.place)
+            + theme.diagnostics.filter { ![.valueRequired, .invalidValue].contains($0.issue) }.map(\.origin.place)
+        var result: [String: String] = [:]
+        for error in Owned(theme, bindings: ConfigurationBindings(theme.file), palette: []).errors {
+            let place = "\(error.source):\(error.line)"
+            guard !elsewhere.contains(place), let (key, value) = written[place] else { continue }
+            result[place] = "\(key): \(Owned.message(error.text, key: key, value: value))"
+        }
+        for error in resolution.diagnostics {
+            guard let origin = error.origin else { continue }
+            result[origin.place] = Shown.located(error).text
+        }
+        return result
+    }
+
+    private func includeError(_ error: ConfigurationTraversal.Diagnostic) -> String? {
+        switch error.issue {
+        case .cycle(let path): "config-file \(Shown.latin(path.utf8)): cycle detected"
+        case .open(let path, .notFile):
+            "config-file \(Shown.latin(path.utf8)): not reading because file type is \(Self.kind(Array(path.utf8)))"
+        case .open(let path, let failure):
+            "error opening config-file \(Shown.latin(path.utf8)): error.\(failure.engineName)"
+        case .resolve(let path, let failure):
+            "error resolving file path \(Shown.latin(path.utf8)): error.\(failure.engineName)"
+        case .valueRequired, .readFailure, .unsupportedPathBytes, .invalidURL, .homeUnavailable, .homePathTooLong: nil
+        }
+    }
+
+    private func themeErrors(_ error: ConfigurationTheme.Diagnostic) -> [String] {
+        guard let reference = theme.reference else { return [] }
+        let name = Shown.latin(reference.light)
+        let isPath = name.hasPrefix("/") || name.hasPrefix("~/")
+        switch error.issue {
+        case .invalidPath:
+            return ["theme \"\(name)\" cannot include path separators unless it is an absolute path"]
+        case .open(let path, .missing):
+            let path = Shown.latin(path)
+            return [isPath ? "failed to load theme from the path \"\(path)\""
+                        : "theme \"\(name)\" not found, tried path \"\(path)\""]
+        case .open(let path, .notFile):
+            return ["not reading theme from \"\(isPath ? Shown.latin(path) : name)\": it is a \(Self.kind(path))"]
+        case .open(let path, let failure):
+            let path = Shown.latin(path)
+            return [(isPath ? "failed to load theme from the path \"\(path)\""
+                        : "failed to load theme \"\(name)\" from the file \"\(path)\"") + ": error.\(failure.engineName)"]
+        case .valueRequired, .invalidValue, .readFailure, .lineTooLong: return []
+        }
+    }
+
+    private static func kind(_ path: [UInt8]) -> String {
+        var info = stat()
+        guard stat(String(decoding: path, as: UTF8.self), &info) == 0 else { return "unknown" }
+        return switch info.st_mode & S_IFMT {
+        case S_IFDIR: "directory"
+        case S_IFCHR: "character_device"
+        case S_IFBLK: "block_device"
+        case S_IFIFO: "named_pipe"
+        case S_IFSOCK: "unix_domain_socket"
+        default: "unknown"
+        }
+    }
+}
+
+private extension ConfigurationTraversal.Failure {
+    var engineName: String {
+        switch self {
+        case .missing, .missingDirectory: "FileNotFound"
+        case .denied, .inaccessibleDirectory: "AccessDenied"
+        case .notFile, .other: "Unexpected"
+        }
+    }
+}
+
+private extension ConfigurationFile.Origin {
+    var place: String { "\(source):\(line)" }
+}
+
+extension ConfigurationScanner.Token {
+    var origin: ConfigurationFile.Origin {
+        switch self {
+        case .entry(let entry): entry.origin
+        case .malformed(let origin, _, _): origin
+        }
+    }
+
+    var shown: (key: String, value: String) {
+        switch self {
+        case .entry(let entry): (Shown.latin(entry.key.utf8), Shown.latin((entry.value ?? "").utf8))
+        case .malformed(_, let key, let value): (Shown.latin(key), Shown.latin(value ?? []))
+        }
+    }
+}
+
+// MARK: Values
+
+/// The lines that the engine prints for each setting.
+struct CLISettings: Sendable {
+    private var values: [String: [String]]
+    private let bindings: CLIBindings
+
+    /// The defaults before the engine derives any value from the computer.
+    static let defaults = Self(
+        ConfigurationTraversal(paths: [], home: nil, allowOpaque: true, resolve: { _, _ in .failure(.missing) },
+                               open: { _ in nil })
+            .resolvingTheme(.light, paths: .init(user: "", bundled: nil, home: nil)),
+        .initial
+    )
+
+    init(_ configuration: CLIConfiguration) {
+        self.init(configuration.theme, configuration.resolution.values)
+        for face in ["-bold", "-italic", "-bold-italic"] where values["font-family" + face] == [""] {
+            values["font-family" + face] = values["font-family"]
+        }
+    }
+
+    private init(_ theme: ConfigurationTheme.Resolution, _ resolved: ConfigurationValues) {
+        var colors = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
+        ghostty_color_palette_default(&colors)
+        let palette = colors.enumerated().map {
+            "\($0)=" + Shown.color(RGBColor(red: $1.r, green: $1.g, blue: $1.b))
+        }
+        let read = ConfigurationBindings(theme.file)
+        bindings = CLIBindings(read)
+        values = Owned(theme, bindings: read, palette: palette).values
+        values.merge(Shown.lines(of: resolved)) { $1 }
+        values["key-remap"] = read.remaps.lines.isEmpty ? [""] : read.remaps.lines
+        values["keybind"] = bindings.lines
+        values["font-feature"] = Self.features(theme.file)
+    }
+
+    /// The engine keeps the lines as written. An empty one removes those before it.
+    private static func features(_ file: ConfigurationFile) -> [String] {
+        let lines = file.tokens.map(\.shown).filter { $0.key == "font-feature" }.map(\.value)
+        let kept = lines.lastIndex(of: "").map { Array(lines[($0 + 1)...]) } ?? lines
+        return kept.isEmpty ? [""] : kept
+    }
+
+    func text(changedOnly: Bool, docs: Bool) -> String {
+        var result = ""
+        for name in CLIHelp.options.names where !changedOnly || differs(name) {
+            let help = docs ? CLIHelp.options.text(name) : nil
+            if let help { result += lines(help).map { "# \($0)\n" }.joined() }
+            result += (values[name] ?? []).map { "\(name) = \($0)\n" }.joined()
+            if help != nil { result += "\n" }
+        }
+        return result
+    }
+
+    private func differs(_ name: String) -> Bool {
+        name == "keybind" ? bindings.identity != Self.defaults.bindings.identity
+            : values[name] != Self.defaults.values[name]
+    }
+
+    private func lines(_ help: String) -> [Substring] {
+        Shown.latin(help.utf8).split(separator: "\n", omittingEmptySubsequences: false)
+    }
+}

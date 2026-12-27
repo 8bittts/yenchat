@@ -21,6 +21,8 @@ struct ConfigurationTraversal {
     private(set) var theme = ConfigurationTheme()
     let file: ConfigurationFile
     let diagnostics: [Diagnostic]
+    /// For each diagnostic, the number of files that ended before it.
+    private(set) var diagnosticPlaces: [Int] = []
 
     private struct Include {
         var path: [UInt8]
@@ -81,8 +83,13 @@ struct ConfigurationTraversal {
     ) {
         var result = ConfigurationFile()
         var selected = ConfigurationTheme()
+        var places: [Int] = []
         var queue = Queue(home: home.flatMap { Self.absolute($0) ? $0 : nil }, allowOpaque: allowOpaque)
+        func place() {
+            places += Array(repeating: result.loadedFiles.count, count: queue.diagnostics.count - places.count)
+        }
         func load(_ item: Include) {
+            defer { place() }
             let label = Self.label(item.path)
             guard let opened = open(item.path) else {
                 queue.diagnostics.append(.init(origin: item.origin, issue: .unsupportedPathBytes))
@@ -109,6 +116,7 @@ struct ConfigurationTraversal {
             let origin = ConfigurationFile.Origin(source: Self.label(path), line: 1)
             guard Self.absolute(path) else {
                 queue.diagnostics.append(.init(origin: origin, issue: .invalidURL))
+                place()
                 continue
             }
             load(.init(path: path, optional: optional, origin: origin))
@@ -125,11 +133,13 @@ struct ConfigurationTraversal {
                 load(item)
             } else {
                 queue.diagnostics.append(.init(origin: item.origin, issue: .cycle(Self.label(item.path))))
+                place()
             }
         }
         theme = selected
         file = result
         diagnostics = queue.diagnostics
+        diagnosticPlaces = places
     }
 
     private static func absolutePath(_ url: URL) -> String? {
