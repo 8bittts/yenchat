@@ -75,7 +75,16 @@ public enum HostAction: Sendable, Equatable {
     case promptPaneTitle, promptTabTitle, setPaneTitle(String), setTabTitle(String), copyTitle
     case inspector(Toggle), setWindowTheme(WindowTheme)
     case openConfig, reloadConfig, checkForUpdates, undo, redo, quit
+    /// Put these representations of one text on a clipboard together.
+    case copy([ClipboardContent], HostClipboard)
+    /// Read the clipboard's text and give it to `HostPane.paste`.
+    case paste(HostClipboard)
+    /// `all:` and `global:` run this configured action in every pane.
+    case everyPane(String)
 }
+
+/// The system clipboard, or the app's own clipboard of the last selection.
+public enum HostClipboard: Sendable { case standard, selection }
 
 /// A key event as the app has it: the macOS key code and the modifier bits that both engines share.
 public struct HostKey: Sendable, Equatable {
