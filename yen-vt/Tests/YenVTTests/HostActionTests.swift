@@ -301,6 +301,14 @@ struct HostActionTests {
         #expect(try await host.received() == "")
     }
 
+    @Test func aReadOnlyPaneAlwaysAsksBeforeItCloses() throws {
+        let (host, pane) = try quiet("\(esc)]133;A\u{7}> \(esc)]133;B\u{7}")
+        defer { host.pane.close() }
+        #expect(!host.pane.needsConfirmQuit)
+        pane.readOnly = true
+        #expect(host.pane.needsConfirmQuit)
+    }
+
     @Test func aReadOnlyPaneStillAnswersItsProgram() async throws {
         let host = try HostFixture(#"stty raw -echo; printf READY; dd bs=1 count=1 2>/dev/null; printf '\033[5n'; dd bs=1 count=4 2>/dev/null | cat -v"#)
         defer { host.pane.close() }
