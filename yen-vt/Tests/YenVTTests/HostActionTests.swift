@@ -78,6 +78,39 @@ struct HostActionTests {
         #expect(try pane.screenText() == "now!\nbelow")
     }
 
+    /// PageList.zig eraseActive removes whole rows, whatever the margins, origin mode and color are.
+    @Test(arguments: ["\(esc)[3;6r", "\(esc)[3;6r\(esc)[?6h\(esc)[?6l", "\(esc)[?69h\(esc)[3;5s", "\(esc)[?69h\(esc)[2;4r\(esc)[3;5s",
+                      "\(esc)[44m"])
+    func clearRemovesTheRowsAboveWhateverTheProgramSet(_ state: String) throws {
+        let (host, pane) = try quiet(rows(8) + "\r\nnow" + state + "\(esc)[9;1H")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "clear_screen"))
+        #expect(try pane.screenText() == "now")
+        #expect(try pane.scrollbackRows() == 0)
+        #expect(try pane.capture().lines.allSatisfy { $0.cells.allSatisfy { $0.background == nil } })
+    }
+
+    @Test func clearKeepsTheMarginsOriginColorAndPendingWrap() throws {
+        let (host, pane) = try quiet(rows(8) + "\(esc)[?69h\(esc)[2;4r\(esc)[3;20s\(esc)[?6h\(esc)[44m\(esc)[3;1H")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "clear_screen"))
+        pane.writeOutput("a")
+        // The cursor stays in its column of its row, which is the first now.
+        #expect(try pane.capture().text[0] == "roa 3")
+        #expect(try pane.capture().lines[0].cells[2].background != nil)
+        #expect(try pane.mode(6) && pane.mode(69))
+        pane.writeOutput("\(esc)[2J\(esc)[1;1Hx\(esc)[3;1Hy\nz")
+        #expect(try Array(pane.capture().text.prefix(4)) == ["", "", "  y", "   z"])
+
+        let (wrapping, full) = try quiet()
+        defer { wrapping.pane.close() }
+        let line = String(repeating: "x", count: Int(full.geometry.cols))
+        full.writeOutput("above\r\n" + line)
+        #expect(wrapping.pane.perform(action: "clear_screen"))
+        full.writeOutput("!")
+        #expect(try full.screenText() == line + "\n!")
+    }
+
     @Test func clearAtAPromptEmptiesTheScreenAndAsksTheShellToRedraw() async throws {
         let host = try await HostFixture.typing()
         defer { host.pane.close() }
@@ -130,6 +163,20 @@ struct HostActionTests {
     }
 
     // MARK: Selection
+
+    /// The engine's own conversions have no defined result out of range, so these stop at the end of the history.
+    @Test(arguments: ["scroll_page_fractional:1e30", "scroll_page_fractional:inf", "scroll_to_row:18446744073709551615"])
+    func aScrollPastEveryNumberStopsAtTheNewestRow(_ action: String) throws {
+        let (host, pane) = try quiet(rows(200))
+        defer { host.pane.close() }
+        try pane.scrollToTop()
+        #expect(host.pane.perform(action: action))
+        #expect(try pane.capture().text.last == "row 199")
+        #expect(host.pane.perform(action: "scroll_page_fractional:nan"))
+        #expect(try pane.capture().text.last == "row 199")
+        #expect(host.pane.perform(action: "scroll_page_fractional:-1e30"))
+        #expect(try pane.capture().text[0] == "row 0")
+    }
 
     @Test func theSelectionIsShownAdjustedAndLeftAloneWhenThereIsNone() throws {
         let (host, pane) = try quiet(rows(200))

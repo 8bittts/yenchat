@@ -50,6 +50,21 @@ struct HostEventTests {
         }
     }
 
+    /// A reload can bring a padding (a 32-bit setting) that no window has while the program asks for a size.
+    @Test func aWindowPaddingPastTheRangeOfASizeStopsAtItsEnd() async throws {
+        let host = try HostFixture("sleep 60")
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.start())
+        host.pane.settings = try HostFixture.settings {
+            $0.windowResizeAllowed = true
+            $0.padding.left = CGFloat(UInt32.max)
+        }
+        pane.writeOutput("\u{1b}[8;30;90t")
+        #expect(await host.until {
+            host.recorder.events.contains { if case .resizeWindow(UInt32.max, _) = $0 { true } else { false } }
+        })
+    }
+
     /// src/termio/Exec.zig termiosTimer: a line read without echo is a password, checked while the pane has focus.
     @Test func aPasswordPromptReportsItsStartAndEnd() async throws {
         let host = try HostFixture("stty -echo; read -r line; stty echo; echo DONE; read -r line")

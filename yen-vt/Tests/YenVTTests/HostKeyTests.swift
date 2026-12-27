@@ -146,6 +146,19 @@ struct HostKeyTests {
 
     // MARK: Tables
 
+    /// Surface.zig updateConfig ends every table and tells the app, but only when there is one.
+    @Test func aReloadEndsTheKeyTablesAndTellsTheApp() async throws {
+        let host = try await HostFixture.typing("keybind=ctrl+a=activate_key_table:nav\nkeybind=nav/n=new_tab")
+        defer { host.pane.close() }
+        let reloaded = try HostFixture.bindings("keybind=ctrl+b=new_window").dark
+        host.pane.applyInput(reloaded)
+        #expect(host.recorder.tables == [])
+        #expect(host.pane.send(.letter("a", ctrl)))
+        host.pane.applyInput(try HostFixture.bindings("keybind=ctrl+a=activate_key_table:nav\nkeybind=nav/n=new_tab").dark)
+        #expect(host.recorder.tables == [.deactivateAll])
+        #expect(try await host.received() == "^A")
+    }
+
     @Test func aKeyTableAppliesUntilItIsLeft() async throws {
         let host = try await HostFixture.typing("""
         keybind=ctrl+a=activate_key_table:nav
@@ -254,6 +267,12 @@ struct HostKeyTests {
                 #expect(host.pane.perform(action: name) == performs, "\(name)")
                 #expect(host.recorder.actions == [action], "\(name)")
             }
+        }
+        // A number past the range of the app's own arithmetic stops at its end.
+        for (name, action) in [("move_tab:-9223372036854775808", HostAction.moveTab(Int(Int32.min))),
+                               ("move_tab:9223372036854775807", .moveTab(Int(Int32.max)))] {
+            _ = host.pane.perform(action: name)
+            #expect(host.recorder.actions.last == action, "\(name)")
         }
         _ = host.pane.resize(to: CGSize(width: 200, height: 400), scale: 2)
         _ = host.pane.perform(action: "new_split:auto")
