@@ -3,6 +3,7 @@ import GhosttyVt
 
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
+        if case .clipboard(let request) = event { return answer(request) }
         for event in reported(event, started: started) {
             delegate?.paneSent(event)
             if case .childExited(_, let runtime) = event, closesAfter(runtime) { _ = delegate?.panePerform(.closePane) }
@@ -36,11 +37,12 @@ extension HostPane {
         case .scrollbar(let total, let offset, let visible):
             return .scrollbar(total: total, offset: offset, visible: visible)
         case .pointerShape(let name): return .mouseShape(name)
+        case .colorChanged(let role, let color): return .colorChanged(role, color)
         case .childExited(let exit):
             let runtime = (ContinuousClock.now - started) / .milliseconds(1)
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
         case .bell, .title, .workingDirectory, .notification, .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
-             .clipboardWritten, .clipboardRead, .outputEnded: return nil
+             .clipboardWritten, .clipboardRead, .clipboard, .outputEnded: return nil
         }
     }
 
