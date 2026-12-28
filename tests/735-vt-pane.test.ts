@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	paneInventory,
 	paneTestNames,
 	verifyControl,
 	verifyDeadlock,
@@ -91,6 +92,48 @@ test("the inventory names each pane test or refuses the source", () => {
 		"@Test(arguments: [1]) @MainActor func marked(_ value: Int) {}",
 	])
 		expect(() => paneTestNames(`${source}\n${unknown}`)).toThrow();
+});
+
+describe("the inventory of a package", () => {
+	let folder: string;
+	const put = (file: string, ...names: string[]) =>
+		writeFileSync(
+			join(folder, "Tests/YenVTTests", file),
+			names.map((name) => `    @Test func ${name}() {}\n`).join(""),
+		);
+	beforeEach(() => {
+		folder = mkdtempSync(join(tmpdir(), "yen-735-inventory-"));
+		mkdirSync(join(folder, "Tests/YenVTTests"), { recursive: true });
+		put("ProcessTests.swift", "ends");
+		put("OneTests.swift", "draws", "scrolls");
+	});
+	afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+	test("holds each test, and the process tests apart", () => {
+		const { expected, processes } = paneInventory(folder);
+		expect(expected.sort()).toEqual(["draws", "ends", "scrolls"]);
+		expect(processes).toEqual(["ends"]);
+	});
+
+	test("refuses a name that two files use, and names both", () => {
+		put("OtherTests.swift", "scrolls");
+		const both =
+			/scrolls: (?=.*YenVTTests\/OneTests\.swift)(?=.*YenVTTests\/OtherTests\.swift)/;
+		expect(() => paneInventory(folder)).toThrow(both);
+		put("OtherTests.swift", "zooms", "zooms");
+		expect(() => paneInventory(folder)).toThrow("zooms");
+	});
+
+	test("refuses a package without tests", () => {
+		rmSync(join(folder, "Tests"), { recursive: true });
+		expect(() => paneInventory(folder)).toThrow();
+	});
+});
+
+test("the pane tests of this tree have different names", () => {
+	const { expected } = paneInventory(join(import.meta.dir, "../yen-vt"));
+	expect(new Set(expected).size).toBe(expected.length);
+	expect(expected).toContain(widening);
 });
 
 test("an unrelated test cannot replace the issue 15462 stream", () => {

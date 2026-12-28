@@ -99,6 +99,26 @@ export function paneTestNames(source: string) {
 	});
 }
 
+/** The tests of a package. The log of a run names no suite, so each name must be the only one. */
+export function paneInventory(pkg: string) {
+	const files = new Map<string, string[]>();
+	const processes: string[] = [];
+	for (const file of new Bun.Glob("Tests/**/*.swift").scanSync({ cwd: pkg }))
+		for (const name of paneTestNames(readFileSync(join(pkg, file), "utf8"))) {
+			files.set(name, [...(files.get(name) ?? []), file]);
+			if (file === "Tests/YenVTTests/ProcessTests.swift") processes.push(name);
+		}
+	const doubled = [...files].filter(([, places]) => places.length > 1);
+	assert.equal(
+		doubled.map(([name, places]) => `${name}: ${places.join(", ")}`).join("\n"),
+		"",
+		"Pane tests with the same name",
+	);
+	const expected = [...files.keys()];
+	assert(expected.length > 0, `No pane test in ${pkg}`);
+	return { expected, processes };
+}
+
 function verifyResults(log: string, expected: string[], skips: string[]) {
 	const names = (result: string) =>
 		Array.from(
@@ -182,16 +202,6 @@ function copyPackage(
 		`enum VTRelease { static let version = "${version}" }\n`,
 		{ flag: "wx" },
 	);
-	const expected: string[] = [];
-	const processes: string[] = [];
-	for (const file of new Bun.Glob("Tests/**/*.swift").scanSync({ cwd: dest })) {
-		const text = readFileSync(join(dest, file), "utf8");
-		const names = paneTestNames(text);
-		expected.push(...names);
-		if (file === "Tests/YenVTTests/ProcessTests.swift")
-			processes.push(...names);
-	}
-	return { expected, processes };
 }
 
 function descendants(pid: number): number[] {
@@ -361,9 +371,10 @@ export async function prepareDebug(
 	proof: "startup" | "native" = "startup",
 ) {
 	const inputs = paneInputs();
+	const { expected, processes } = paneInventory(join(REPO_ROOT, "yen-vt"));
 	const { root, xc, version, zip } = await preparePane(input, parent);
 	console.log(`Pane work ${root}`);
-	const { expected, processes } = copyPackage(root, version, inputs.files);
+	copyPackage(root, version, inputs.files);
 	const framework = frameworkFiles(xc);
 	const manifest = JSON.stringify(
 		{ version, zip, framework, ...inputs },

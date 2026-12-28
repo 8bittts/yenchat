@@ -1,15 +1,24 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	cleanEnvironment,
 	committed,
 	type Gate,
+	isStillAt,
 	KNOWN_FAILURES,
+	LISTS,
 	type Run,
 	retryLog,
+	SKIP_CHECK,
 	summarize,
 	timedOut,
 } from "../scripts/rebuild/137-gate-batch";
@@ -35,7 +44,11 @@ const receipt =
 	"RAN|vt-replay|paired=390 key_cells=672 cell=65 reviewed=printer-status reflow=20";
 const pane = (mode: string) =>
 	`Pane work /x/${mode}\nVT 1.1.0 ${mode} passed 707 tests, isolated control verified\n`;
+const tracked = "RAN|tracked-host|check files=205 engine=compared findings=0";
 const good: Record<Gate, string> = {
+	tracked: `${tracked}\n`,
+	lists: ran(119, 6, 119),
+	skips: `${files.map((file) => `${file}:\nLooked for skips in /x/${file}\n`).join("\n")}\n`,
 	check:
 		"$ biome check\nChecked 597 files in 433ms. No fixes applied.\n$ tsc --noEmit --incremental false\n",
 	build:
@@ -75,6 +88,15 @@ test("a batch passes when every gate left its receipt", () => {
 	expect(Object.keys(summary.gates).sort()).toEqual([...gates].sort());
 });
 
+test("the lists run first, and each of their files exists", () => {
+	expect(Object.keys(judge().gates).slice(0, 3)).toEqual([
+		"tracked",
+		"lists",
+		"skips",
+	]);
+	expect(LISTS.filter((file) => !existsSync(file))).toEqual([]);
+});
+
 test("a comparison with the same inputs is reused by the digest of its receipt", () => {
 	put("compare", receipt, `Reused comparison ${"b".repeat(64)}`);
 	expect(judge().accepted).toBe(true);
@@ -104,6 +126,11 @@ describe("a batch fails", () => {
 	);
 
 	test.each([
+		["tracked", "files=205", "files=0"],
+		["tracked", "findings=0", "findings=1"],
+		["lists", "across 6 files", "across 5 files"],
+		["lists", " 0 fail", " 1 fail"],
+		["skips", "Looked for skips in /x/tests/01", "/x/tests/01"],
 		["check", "Checked 597 files", "Checked 0 files"],
 		["build", "scanned 24 credentials", "scanned 0 credentials"],
 		["policy", "across 3 files", "across 2 files"],
@@ -117,6 +144,59 @@ describe("a batch fails", () => {
 	] as const)("when the count of %s changes: %s", (gate, from, to) => {
 		put(gate, from, to);
 		expect(judge().accepted).toBe(false);
+	});
+});
+
+describe("a test that would skip on this Mac", () => {
+	const source = `import { describe, test } from "bun:test";
+test("runs", () => { throw new Error("a test body ran"); });
+test.skipIf(false)("runs too", () => {});
+test.if(true)("and this", () => {});`;
+	const look = (text: string) => {
+		mkdirSync(join(dir, "tests"));
+		writeFileSync(join(dir, "tests/01-other.test.ts"), text);
+		const [program = "", ...args] = SKIP_CHECK;
+		const { status, stdout, stderr } = spawnSync(program, args, {
+			cwd: dir,
+			encoding: "utf8",
+			env: cleanEnvironment(process.env) as NodeJS.ProcessEnv,
+		});
+		writeFileSync(join(dir, "skips.log"), stdout + stderr);
+		return summarize(
+			dir,
+			{ skips: { code: status, seconds: 1 } },
+			{ test: ["tests/01-other.test.ts"], policy: 3, prod: 1 },
+		).gates.skips;
+	};
+
+	test("is absent when every condition lets its test run", () => {
+		expect(look(source).problem).toBeUndefined();
+	});
+
+	test("is named with its file, in each form, before any test runs", () => {
+		const { problem } = look(`${source}
+test.skipIf(!Bun.which("no-such-shell"))("needs a shell", () => {});
+test.skipIf(true).each([1, 2])("needs %d", () => {});
+test.if(false)("needs a Mac", () => {});
+test.skip("is off", () => {});
+test.todo("is planned");
+describe("a group", () => {
+	describe.skipIf(true)("needs a file", () => { test("inside", () => {}); });
+});`);
+		for (const name of [
+			"needs a shell",
+			"needs %d",
+			"needs a Mac",
+			"is off",
+			"is planned",
+			"a group > needs a file",
+		])
+			expect(problem).toContain(`tests/01-other.test.ts: ${name}`);
+		expect(problem).not.toContain("runs");
+	});
+
+	test("is not taken for absent when a file does not load", () => {
+		expect(look(`${source}\nthrow new Error("broken");`).problem).toBeTruthy();
 	});
 });
 
@@ -157,6 +237,7 @@ test("a gate sees no variable of the terminal or the agent that starts it", () =
 	expect(
 		cleanEnvironment({
 			...kept,
+			TMPDIR: "/var/folders/x/T/",
 			YEN_PROJECT_ENV_FILES: "1",
 			_YEN_X: "1",
 			YEN_ALLOW_MISSING_VENDOR_TREE: "1",
@@ -164,7 +245,42 @@ test("a gate sees no variable of the terminal or the agent that starts it", () =
 			CLAUDE_CODE_ENTRYPOINT: "cli",
 			AI_AGENT: "x",
 		}),
-	).toEqual(kept);
+	).toEqual({ ...kept, TMPDIR: "/var/folders/x/T/" });
+});
+
+describe("the temporary folder of a batch", () => {
+	const batch = join(import.meta.dir, "../scripts/rebuild/137-gate-batch.ts");
+	const use = (end: string) => {
+		const { stdout, status } = spawnSync(
+			"bun",
+			[
+				"-e",
+				`const { cleanEnvironment, ownFolder } = await import(${JSON.stringify(batch)});
+				ownFolder();
+				const { stdout } = Bun.spawnSync(["/bin/sh", "-c", 'echo made > "$TMPDIR/file"; echo "$TMPDIR"; ls "$TMPDIR"'], { env: cleanEnvironment(process.env) });
+				process.stdout.write(stdout);
+				${end}`,
+			],
+			{ encoding: "utf8" },
+		);
+		const [folder = "", ...content] = stdout.trim().split("\n");
+		return { folder, content, status };
+	};
+
+	test.each([
+		["ends", "", 0],
+		["is refused", "process.exit(1)", 1],
+		["breaks", 'throw new Error("broken")', 1],
+	])(
+		"is small, serves each gate and goes when the batch %s",
+		(_, end, code) => {
+			const { folder, content, status } = use(end);
+			expect(status).toBe(code);
+			expect(folder).toMatch(/^\/private\/tmp\/yg-\w{6}$/);
+			expect(content).toEqual(["file"]);
+			expect(existsSync(folder)).toBe(false);
+		},
+	);
 });
 
 describe("a test that hits its limit while the suite runs", () => {
@@ -295,4 +411,8 @@ test("a batch proves a commit, so it refuses a checkout with other files", () =>
 	writeFileSync(join(dir, "check.log"), "changed");
 	expect(() => committed(dir)).toThrow("check.log");
 	expect(() => committed(join(dir, "absent"))).toThrow();
+	expect(isStillAt(dir, git("rev-parse", "HEAD"))).toBe(false);
+	git("commit", "-qam", "more");
+	expect(isStillAt(dir, git("rev-parse", "HEAD"))).toBe(true);
+	expect(isStillAt(dir, git("rev-parse", "HEAD~"))).toBe(false);
 });

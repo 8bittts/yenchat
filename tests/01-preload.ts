@@ -9,7 +9,6 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 // [CRITICAL] A test process must never hold a live provider credential.
@@ -30,7 +29,12 @@ for (const name of Object.keys(process.env)) {
 // under `$HOME`. Every run of this preload gets its own scratch directory; a test
 // that asserts on state still passes its own.
 // `tests/201-test-home-isolation.test.ts` proves the `gh` stub and the absent login.
-const scratch = mkdtempSync(join(tmpdir(), "yen-test-home-"));
+//
+// It is also the temporary folder of the file and its children, and it is not in the user's own
+// one: Bun reads every parent folder of a script that it starts, and that folder can hold
+// hundreds of thousands of entries. Measured with 368,549: 2 s for each start, against 0.06 s.
+const scratch = mkdtempSync("/tmp/yen-test-");
+process.env.TMPDIR = scratch;
 // Bun emits no `exit` event here, so a hook removes the directory. Measured: without
 // `--parallel` the preload runs once and the hook fires after the last file; with it, the
 // preload runs again for each file and the hook fires after that file.
