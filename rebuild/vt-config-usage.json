@@ -275,10 +275,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"adjust-cell-width": {
 		"use": [
@@ -626,10 +626,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"palette": {
 		"use": [
@@ -687,10 +687,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"cursor-style": {
 		"use": [
@@ -817,6 +817,7 @@
 		],
 		"answer": "open",
 		"by": [
+			"HostSettings.swift init",
 			"WindowBlur.swift set"
 		],
 		"owner": "a-render",
@@ -829,10 +830,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"background-blur": {
 		"use": [
@@ -909,10 +910,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"search-background": {
 		"use": [
@@ -921,10 +922,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"search-selected-foreground": {
 		"use": [
@@ -933,10 +934,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"search-selected-background": {
 		"use": [
@@ -945,10 +946,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"command": {
 		"use": [
@@ -1313,10 +1314,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"window-vsync": {
 		"use": [
@@ -1435,10 +1436,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"window-height": {
 		"use": [
@@ -2519,10 +2520,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"faint-opacity": {
 		"use": [
@@ -2531,10 +2532,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"term": {
 		"use": [

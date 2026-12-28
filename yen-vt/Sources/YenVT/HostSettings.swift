@@ -26,6 +26,7 @@ public struct HostSettings: Sendable {
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
         var input = InputSettings()
+        var paint = PaintSettings()
         /// Every other setting.
         var values = ConfigurationValues()
         var errors: [String] = []
@@ -130,7 +131,50 @@ private extension HostSettings.Resolved {
         clipboardWrite = values.clipboardWrite
         bindings = ConfigurationBindings(file)
         input = InputSettings(values)
+        paint = PaintSettings(values)
         self.values = values
+    }
+}
+
+private extension PaintSettings {
+    init(_ values: ConfigurationValues) {
+        self.init(bold: values.boldColor.map(Bold.init), faintOpacity: values.faintOpacity,
+                  minimumContrast: values.minimumContrast, cursorOpacity: values.cursorOpacity,
+                  search: SearchColors(
+                    match: .init(foreground: values.searchForeground, background: values.searchBackground),
+                    selected: .init(foreground: values.searchSelectedForeground, background: values.searchSelectedBackground)),
+                  padding: Padding(values.windowPaddingColor), backgroundOpacity: values.backgroundOpacity,
+                  translucentCells: values.backgroundOpacityCells, displayP3: values.windowColorspace == .displayP3,
+                  blending: Blending(values.alphaBlending))
+    }
+}
+
+private extension PaintSettings.Bold {
+    init(_ value: ConfigurationValues.BoldColor) {
+        self = switch value {
+        case .color(let color): .color(color)
+        case .bright: .bright
+        }
+    }
+}
+
+private extension PaintSettings.Padding {
+    init(_ value: ConfigurationValues.WindowPaddingColor) {
+        self = switch value {
+        case .background: .background
+        case .extend: .extend
+        case .extendAlways: .extendAlways
+        }
+    }
+}
+
+private extension PaintSettings.Blending {
+    init(_ value: ConfigurationValues.AlphaBlending) {
+        self = switch value {
+        case .native: .native
+        case .linear: .linear
+        case .linearCorrected: .corrected
+        }
     }
 }
 

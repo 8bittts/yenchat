@@ -66,13 +66,7 @@ export const OPEN_KEYS: Open[] = [
 	{
 		owner: "a-render",
 		need: "Paint with the typed value.",
-		names: [
-			...["cursor-opacity", "faint-opacity", "bold-color", "alpha-blending"],
-			...["minimum-contrast", "background-opacity-cells"],
-			...["window-padding-color", "window-colorspace"],
-			...["window-vsync", "search-foreground", "search-background"],
-			...["search-selected-foreground", "search-selected-background"],
-		],
+		names: ["window-vsync"],
 	},
 	{
 		owner: "b-drafts",
