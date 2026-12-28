@@ -424,6 +424,136 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { [first, second, third].allSatisfy { $0.window?.isVisible != true } })
     }
 
+    /// A command that adds a line with its pid to `file` each time it starts.
+    private func counted(in file: URL) -> String { "/bin/sh -c 'echo $$ >> \(file.path); exec /bin/sleep 600'" }
+
+    private func starts(_ file: URL) -> [String] {
+        ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+    }
+
+    private func newFile() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
+
+    /// Undo takes back one step at a time, as when a person makes each with its own event.
+    private func step<Result>(_ manager: UndoManager, _ body: () throws -> Result) rethrows -> Result {
+        manager.groupsByEvent = false
+        manager.beginUndoGrouping()
+        defer {
+            manager.endUndoGrouping()
+            manager.groupsByEvent = true
+        }
+        return try body()
+    }
+
+    private func insert(_ command: String, in controller: TerminalController) throws -> YEN.SurfaceView {
+        let anchor = try #require(controller.focusedSurface), factory = try #require(app.paneFactory)
+        var config = YEN.SurfaceConfiguration()
+        config.command = command
+        let make = { controller.insertSplit(at: anchor, direction: .right) { factory.make(config) } }
+        return try #require(directly(make))
+    }
+
+    @Test(arguments: [true, false])
+    func undoCannotLaunchAClosedSplit(afterDeadline: Bool) async throws {
+        try configure()
+        let controller = try await open(), file = newFile()
+        defer { close(controller) }
+        let manager = try #require(controller.undoManager)
+        try #require(await until { manager.groupingLevel == 0 })
+        let pane = try step(manager) { try insert(counted(in: file), in: controller) }
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(surface.ttyName == nil && pane.window == nil)
+        step(manager) { controller.closeSurface(pane, withConfirmation: false) }
+        try #require(!controller.surfaceTree.contains { $0 === pane })
+        if afterDeadline {
+            try await Task.sleep(for: .milliseconds(1500))
+            #expect(starts(file).isEmpty && surface.ttyName == nil)
+        }
+        try #require(manager.canUndo)
+        manager.undo()
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(starts(file).isEmpty && surface.ttyName == nil)
+        #expect(controller.surfaceTree.count == 1)
+    }
+
+    @Test func undoingInsertionCancelsThePendingLaunch() async throws {
+        try configure()
+        let controller = try await open(), file = newFile()
+        defer { close(controller) }
+        let manager = try #require(controller.undoManager)
+        try #require(await until { manager.groupingLevel == 0 })
+        let pane = try step(manager) { try insert(counted(in: file), in: controller) }
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(surface.ttyName == nil && pane.window == nil)
+        manager.undo()
+        try #require(controller.surfaceTree.count == 1 && manager.canRedo)
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(starts(file).isEmpty && surface.ttyName == nil)
+        manager.redo()
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(controller.surfaceTree.count == 1)
+        #expect(starts(file).isEmpty && surface.ttyName == nil)
+    }
+
+    @Test func movingTheLastPaneBeforeLayoutKeepsItsLaunch() async throws {
+        try configure()
+        let source = try await open(), destination = try await open(), file = newFile()
+        defer { close(destination); close(source) }
+        let anchor = try #require(destination.focusedSurface), factory = try #require(app.paneFactory)
+        var config = YEN.SurfaceConfiguration()
+        config.command = counted(in: file)
+        let pane = directly { factory.make(config) }
+        source.surfaceTree = .init(view: pane)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(surface.ttyName == nil && pane.window == nil)
+        destination.performSplitAction(.drop(.init(payload: pane, destination: anchor, zone: .right)))
+        try #require(destination.surfaceTree.contains(pane))
+        #expect(await until { pane.window === destination.window && starts(file).count == 1 })
+        #expect(source.window?.isVisible != true)
+        #expect(surface.ttyName != nil && !pane.processExited)
+    }
+
+    @Test func aWindowClosedBeforeLayoutCannotLaunchItsSplit() async throws {
+        try configure()
+        let controller = try await open(), file = newFile()
+        let pane = try insert(counted(in: file), in: controller)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(surface.ttyName == nil && pane.window == nil)
+        close(controller)
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(starts(file).isEmpty && surface.ttyName == nil)
+    }
+
+    /// Its view leaves the window and comes back, and new panes would now run in a session.
+    @Test func aPaneKeepsItsProgramWhenItsViewMoves() async throws {
+        try configure()
+        let controller = try await open(), file = newFile()
+        defer { close(controller) }
+        let manager = try #require(controller.undoManager), other = try #require(controller.focusedSurface)
+        try #require(await until { manager.groupingLevel == 0 })
+        let pane = try step(manager) { try insert(counted(in: file), in: controller) }
+        #expect(await until { starts(file).count == 1 && pane.window != nil })
+        // The app keeps no sessions in a test host, so the name of the host goes for as long as this test moves views.
+        let host = try #require(ProcessInfo.processInfo.environment["XCTestBundlePath"])
+        unsetenv("XCTestBundlePath")
+        UserDefaults.standard.set(true, forKey: PersistentSessions.enabledDefaultsKey)
+        defer {
+            UserDefaults.standard.removeObject(forKey: PersistentSessions.enabledDefaultsKey)
+            setenv("XCTestBundlePath", host, 1)
+        }
+        try #require(PersistentSessions.isEnabled)
+        #expect(try act(.toggleSplitZoom, in: other))
+        #expect(await until { pane.window == nil })
+        #expect(try act(.toggleSplitZoom, in: other))
+        #expect(await until { pane.window != nil })
+        step(manager) { controller.closeSurface(pane, withConfirmation: false) }
+        #expect(await until { pane.window == nil })
+        manager.undo()
+        #expect(await until { pane.window != nil })
+        #expect(starts(file).count == 1 && !pane.processExited)
+        let program = try #require(starts(file).first.flatMap { Int32($0) })
+        #expect(kill(program, 0) == 0)
+    }
+
     @Test func aBroadcastSkipsAClosedSplitUntilUndo() async throws {
         try configure("command = /bin/cat")
         let controller = try await open()

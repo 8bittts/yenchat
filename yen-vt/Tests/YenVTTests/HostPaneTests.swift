@@ -114,6 +114,46 @@ struct HostPaneTests {
         #expect(host.pane.processExited)
     }
 
+    @Test func aLaunchWaitsForAWindowAndAWholeCell() async throws {
+        let host = try HostFixture("printf READY; exec sleep 60")
+        defer { host.pane.close() }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: .borderless,
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let cell = CGSize(width: 8, height: 17), whole = CGSize(width: 404, height: 204)
+        _ = host.pane.resize(to: whole, scale: 2)
+        #expect(host.pane.pane == nil)
+        _ = host.pane.resize(to: CGSize(width: cell.width - 1, height: cell.height), scale: 2)
+        window.contentView?.addSubview(host.pane.view)
+        #expect(host.pane.pane == nil)
+        _ = host.pane.resize(to: CGSize(width: cell.width, height: cell.height - 1), scale: 2)
+        #expect(host.pane.pane == nil)
+        _ = host.pane.resize(to: cell, scale: 2)
+        let first = try #require(host.pane.pane)
+        _ = host.pane.resize(to: whole, scale: 2)
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        let child = first.childPID
+        host.pane.view.removeFromSuperview()
+        _ = host.pane.resize(to: CGSize(width: 300, height: 150), scale: 2)
+        window.contentView?.addSubview(host.pane.view)
+        _ = host.pane.resize(to: whole, scale: 2)
+        #expect(host.pane.pane === first && first.childPID == child && !host.pane.processExited)
+    }
+
+    @Test func aPaneClosedWhileItWaitsNeverStarts() async throws {
+        let host = try HostFixture("printf READY; exec sleep 60", deadline: .milliseconds(50))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: .borderless,
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        host.pane.close()
+        #expect(host.closed == [true])
+        _ = host.pane.resize(to: CGSize(width: 404, height: 204), scale: 2)
+        window.contentView?.addSubview(host.pane.view)
+        host.pane.send(text: "x")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(host.pane.pane == nil && host.closed == [true])
+    }
+
     @Test func aPaneWithoutLayoutStartsAtTheEngineSize() async throws {
         let host = try HostFixture("stty size", deadline: .milliseconds(20))
         defer { host.pane.close() }
