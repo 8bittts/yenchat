@@ -9,17 +9,11 @@ import Testing
 struct PaneSurfaceTests {
     @Test func viewDrawsPartialAndReplacementSurfacesAtBothScales() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
-        let script = #"""
-        stty -echo
-        printf READY
-        while read -r line; do
-            if [[ "$line" == a ]]; then printf '\e[1;1H\e[38;2;16;139;76mupdate\e[0m'
-            else printf '\e[6;1H\r\nlast row'; fi
-        done
-        """#
-        let pane = try Fixture.pane(Fixture.command(script), cols: 23, rows: 6)
+        let pane = try Fixture.quietShell(#"""
+        if [[ "$line" == a ]]; then printf '\e[1;1H\e[38;2;16;139;76mupdate\e[0m'
+        else printf '\e[6;1H\r\nlast row'; fi
+        """#, cols: 23, rows: 6)
         defer { pane.close() }
-        try #require(try waitUntil { try pane.screenText().contains("READY") })
         let view = PaneView(pane: pane)
         view.onError = { Issue.record("Display error: \($0)") }
         pane.writeOutput("\u{1b}[1;1H\u{1b}[?25l\u{1b}[31mfirst\r\n\u{1b}[0mblocks ███")

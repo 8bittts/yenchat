@@ -23,13 +23,6 @@ struct HostClipboardTests {
         await host.until { host.pane.text(visibleOnly: true).contains(text) }
     }
 
-    /// The reply to a later query proves that nothing came before it.
-    private func onlyAnswer(_ host: HostFixture) async -> Bool {
-        guard await shows("^[[0n", host) else { return false }
-        let text = host.pane.text(visibleOnly: true)
-        return !text.contains("52;") && host.recorder.questions.isEmpty
-    }
-
     private let yen = ClipboardContent(mime: "text/plain", data: Array("yen".utf8))
     private let image = ClipboardContent(mime: "image/png", data: [0, 1, 254, 255])
 
@@ -101,11 +94,12 @@ struct HostClipboardTests {
 
     @Test func aDeniedOrEmptyReadIsSilent() async throws {
         for access in [ConfigurationValues.ClipboardAccess.deny, .ask] {
-            let host = try asking(#"\033]52;c;?\033\\\033[5n"#, clipboard: access == .deny ? [yen] : []) {
+            let host = try asking(#"\033]52;c;?\033\\"# + HostFixture.lastRequest, clipboard: access == .deny ? [yen] : []) {
                 $0.values.clipboardRead = access
             }
             defer { host.pane.close() }
-            #expect(await onlyAnswer(host))
+            #expect(await host.answers() == "")
+            #expect(host.recorder.questions.isEmpty)
         }
     }
 
@@ -123,15 +117,10 @@ struct HostClipboardTests {
     @Test(arguments: [(#"\033]52;c;eWVu\007"#, HostClipboard.standard, ""), (#"\033]52;s;eWVu\007"#, .selection, ""),
                       (write, .standard, #"^[]5522;type=write:status=DONE:id=w1^[\"#)])
     func anAllowedWriteReachesTheClipboard(_ query: String, _ place: HostClipboard, _ reply: String) async throws {
-        let host = try asking(query + #"\033[5n"#)
+        let host = try asking(query + HostFixture.lastRequest)
         defer { host.pane.close() }
         #expect(await host.until { host.recorder.actions == [.copy([yen], place)] })
-        #expect(await shows("^[[0n", host))
-        if reply.isEmpty {
-            #expect(!host.pane.text(visibleOnly: true).contains("52;"))
-        } else {
-            #expect(await shows(reply, host))
-        }
+        #expect(await host.answers() == reply)
         #expect(host.recorder.questions.isEmpty)
     }
 
@@ -185,13 +174,11 @@ struct HostClipboardTests {
         return Array("\(head)\u{7}\u{1b}]5522;type=wdata:mime=\(plain);\(base64(text))\u{7}\u{1b}]5522;type=wdata\u{7}".utf8)
     }
 
-    /// How many questions stand after a request and the answer to a later query.
+    /// How many questions stand after a request.
     private func questions(_ host: HostFixture, after output: [UInt8]) async throws -> Int {
         let core = try #require(host.pane.pane).core
-        core.write(Array("\u{1b}[2J\u{1b}[H".utf8) + output + Array("\u{1b}[5n".utf8))
-        try #require(await shows("^[[0n", host))
-        // Requests and their answers pass the main queue.
-        try await Task.sleep(for: .milliseconds(50))
+        core.write(Array("\u{1b}[2J\u{1b}[H".utf8) + output + Array(HostFixture.lastRequest.utf8))
+        _ = try #require(await host.answers())
         return host.recorder.questions.count
     }
 

@@ -45,6 +45,9 @@ final class PaneOutput<Destination>: Sendable {
     private struct State: Sendable {
         var visible: Visible?
         var acquiring: [Wait] = []
+        /// The surfaces share a layer, which shows the drawable that came last. So the next surface waits
+        /// for the last frame of the one before it.
+        var submitting = false
     }
 
     private let state = Mutex(State())
@@ -94,7 +97,7 @@ final class PaneOutput<Destination>: Sendable {
         // One replacement can bypass a stalled drawable. Further replacements share
         // the visible slot until either acquisition returns.
         let work = state.withLock { state -> (Wait, Acquire)? in
-            guard state.acquiring.count < 2, let visible = state.visible, let wait = visible.waiting,
+            guard !state.submitting, state.acquiring.count < 2, let visible = state.visible, let wait = visible.waiting,
                   !state.acquiring.contains(where: { $0 === wait }) else { return nil }
             state.acquiring.append(wait)
             return (wait, visible.acquire)
@@ -106,10 +109,15 @@ final class PaneOutput<Destination>: Sendable {
                 state.acquiring.removeAll { $0 === wait }
                 guard state.visible?.waiting === wait else { return nil }
                 state.visible?.waiting = nil
+                state.submitting = destination != nil
                 return state.visible
             }
             guard let current else { return schedule() }
             guard let destination else { return wait.finish(NoPaneDrawable()) }
+            defer {
+                state.withLock { $0.submitting = false }
+                schedule()
+            }
             do {
                 try current.submit(wait.frame, current.scale, destination, wait.finish)
             } catch {

@@ -56,8 +56,8 @@ final class GlyphPresenter: Sendable {
         try self.init(device: device) { scale, _ in .points(font, scale: scale) }
     }
 
-    convenience init(device: any MTLDevice, pane: Pane) throws {
-        try self.init(device: device) { scale, _ in .points(pane.currentFont, scale: scale) }
+    convenience init(device: any MTLDevice, pane: Pane, queue: (any MTLCommandQueue)? = nil) throws {
+        try self.init(device: device, queue: queue) { scale, _ in .points(pane.currentFont, scale: scale) }
     }
 
     convenience init(device: any MTLDevice, physicalData: Data, points: CGFloat,
@@ -68,9 +68,10 @@ final class GlyphPresenter: Sendable {
     }
 
     convenience init(device: any MTLDevice, physicalData: Data, points: CGFloat, settings: PaneFontFeatures?,
-                     styles: PhysicalFont.Styles, pane: Pane) throws {
-        try self.init(device: device, raster: Self.physicalRaster(physicalData: physicalData, points: points,
-                                                                  initial: settings, styles: { styles }, pane: pane))
+                     styles: PhysicalFont.Styles, pane: Pane, queue: any MTLCommandQueue) throws {
+        try self.init(device: device, queue: queue,
+                      raster: Self.physicalRaster(physicalData: physicalData, points: points, initial: settings,
+                                                  styles: { styles }, pane: pane))
     }
 
     static func physicalRaster(physicalData: Data, points: CGFloat, features: FontFeatureSetting = .init(),
@@ -95,8 +96,9 @@ final class GlyphPresenter: Sendable {
         }
     }
 
-    private init(device: any MTLDevice, raster: @escaping @Sendable (Int, GlyphRaster?) throws -> GlyphRaster) throws {
-        guard let queue = device.makeCommandQueue() else { throw VTError.host("Missing Metal queue") }
+    private init(device: any MTLDevice, queue: (any MTLCommandQueue)? = nil,
+                 raster: @escaping @Sendable (Int, GlyphRaster?) throws -> GlyphRaster) throws {
+        guard let queue = queue ?? device.makeCommandQueue() else { throw VTError.host("Missing Metal queue") }
         self.queue = queue
         self.raster = raster
     }

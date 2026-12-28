@@ -63,11 +63,26 @@ final class HostFixture {
         return (host, pane)
     }
 
-    /// A program that sends `query` and shows every byte it gets back, with ^[ for escape. It is not started.
+    /// A program that clears what login printed, sends `query` and shows every byte it gets back, with ^[ for escape.
+    /// It is not started.
     static func asking(_ query: String, _ change: (inout HostSettings.Resolved) -> Void = { _ in }) throws -> HostFixture {
-        let host = try HostFixture("stty raw -echo; printf '\(query)'; exec cat -vu", settings: settings(change))
+        let host = try HostFixture("stty raw -echo; printf '\u{1b}[H\u{1b}[2J\(query)'; exec cat -vu", settings: settings(change))
         _ = host.pane.resize(to: CGSize(width: 1604, height: 344), scale: 2)
         return host
+    }
+
+    /// The host refuses this read in every configuration, after all earlier clipboard requests. The terminal answers
+    /// a status report itself, so that can overtake them, as in the engine (src/termio/stream_handler.zig
+    /// deviceStatusReport and clipboardContents).
+    static let lastRequest = "\u{1b}]5522;type=read:id=last:loc=primary;\(Data("text/plain".utf8).base64EncodedString())\u{7}"
+
+    /// All that the program got before the answer to `lastRequest`, or nil without that answer.
+    func answers() async -> String? {
+        func parts() -> [Substring] {
+            pane.text(visibleOnly: true).split(separator: /\^\[\]5522;type=read:status=(ENOSYS|EPERM):id=last\^G/,
+                                               omittingEmptySubsequences: false)
+        }
+        return await until { parts().count == 2 } ? String(parts()[0]) : nil
     }
 
     func until(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {

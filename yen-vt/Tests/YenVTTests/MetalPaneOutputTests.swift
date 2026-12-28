@@ -175,4 +175,28 @@ struct MetalPaneOutputTests {
         #expect(try draw(target) == nil)
         #expect(acquired.withLock { $0 } == 1)
     }
+
+    /// The surfaces share a layer, and it shows the drawable that came last.
+    @Test func newSurfaceDrawsAfterTheLastFrameOfTheOldOne() throws {
+        let target = Target(request: {})
+        let began = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+        let order = Mutex<[String]>([])
+        target.show(scale: 1, acquire: { Pixels() }) { _, _, _, complete in
+            began.signal()
+            _ = release.wait(timeout: .now() + 5)
+            order.withLock { $0.append("old") }
+            complete(nil)
+        }
+        target.draw(frame) { _ in done.signal() }
+        try #require(began.wait(timeout: .now() + 3) == .success)
+        target.show(scale: 1, acquire: { Pixels() }) { _, _, _, complete in
+            order.withLock { $0.append("new") }
+            complete(nil)
+        }
+        target.draw(frame) { _ in done.signal() }
+        _ = done.wait(timeout: .now() + 0.3)
+        release.signal()
+        for _ in 0..<2 where order.withLock({ $0.count }) < 2 { _ = done.wait(timeout: .now() + 3) }
+        #expect(order.withLock { $0 } == ["old", "new"])
+    }
 }
