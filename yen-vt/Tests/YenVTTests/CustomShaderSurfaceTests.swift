@@ -10,6 +10,11 @@ struct CustomShaderSurfaceTests {
     private final class Screen: Sendable {
         private struct Copy: @unchecked Sendable { let texture: any MTLTexture }
         private let last = Mutex<(count: Int, copy: Copy?)>((0, nil))
+        private struct Source: @unchecked Sendable { weak var texture: (any MTLTexture)? }
+        private let source = Mutex(Source())
+
+        /// The pane still holds the texture that it showed last.
+        var isHeld: Bool { source.withLock { $0.texture != nil } }
 
         var count: Int { last.withLock { $0.count } }
         var size: CGSize {
@@ -23,6 +28,7 @@ struct CustomShaderSurfaceTests {
             let copy = Copy(texture: try #require(source.device.makeTexture(descriptor: descriptor)))
             let blit = try #require(commands.makeBlitCommandEncoder())
             blit.copy(from: source, to: copy.texture)
+            self.source.withLock { $0.texture = source }
             blit.endEncoding()
             commands.addCompletedHandler { [self] _ in last.withLock { $0 = ($0.count + 1, copy) } }
         }
@@ -176,6 +182,27 @@ struct CustomShaderSurfaceTests {
         let last = screen.count
         try await write("x", to: pane, view, screen)
         #expect(screen.count == last + 1)
+    }
+
+    /// generic.zig setVisible: a hidden surface releases its custom shader textures.
+    @Test func aHiddenPaneHoldsNoShaderTexture() async throws {
+        let (pane, view, screen) = try open(scale: 2)
+        defer { pane.close(grace: 0) }
+        view.setShaders(try await shader("c = vec4(1.0, 0.0, 0.0, 1.0);"), animation: .always)
+        try await ticks(view, screen, until: 5)
+        #expect(screen.isHeld)
+
+        view.isHidden = true
+        view.viewDidHide()
+        let end = ContinuousClock.now + .seconds(5)
+        while screen.isHeld && ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!screen.isHeld)
+
+        let hidden = screen.count
+        view.isHidden = false
+        view.viewDidUnhide()
+        try await ticks(view, screen, until: hidden + 2)
+        #expect(screen.isHeld && Array(screen.pixels().prefix(4)) == [255, 0, 0, 255])
     }
 
     @Test func aResizeGivesTheShaderTheNewSize() async throws {

@@ -103,6 +103,22 @@ struct HostEffectsTests {
         #expect(view.effects.shaders.isEmpty)
     }
 
+    /// A reload can reach a pane that has no layout yet, so its files can end before there is a view.
+    @Test func settingsBeforeTheStartReachThePane() async throws {
+        let host = try HostFixture("sleep 60")
+        defer { host.pane.close() }
+        host.pane.apply(try settings {
+            $0.backgroundImage = try path(picture)
+            $0.customShader = shaders(try store(shader))
+        })
+        await host.pane.effects.loads.picture?.value
+        await host.pane.effects.loads.shaders?.value
+        host.pane.start()
+        let view = try #require(host.pane.content)
+        #expect(await host.until { view.effects.shaders.count == 1 && view.paint.picture != nil })
+        #expect(failures(host).isEmpty)
+    }
+
     /// The panes of one load share the texture, and a late file of an old load changes nothing.
     @Test func thePanesOfOneLoadShareTheFiles() async throws {
         let settings = try settings { $0.backgroundImage = try path(picture) }
