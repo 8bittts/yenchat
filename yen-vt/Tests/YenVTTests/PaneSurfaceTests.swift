@@ -92,6 +92,34 @@ struct PaneSurfaceTests {
         try checkFrame(view, sink, 1, count: 1)
     }
 
+    /// renderer/generic.zig syncDisplayLink: without the setting nothing waits for the display.
+    /// Config.zig window-vsync: a change only affects new terminals.
+    @Test(arguments: [("", "window-vsync = false\n"), ("window-vsync = false\n", "")])
+    func onlyAPaneWithVsyncWaitsForTheDisplay(_ text: String, _ later: String) async throws {
+        let files = try SettingsFixture(), quiet = "cursor-style-blink = false\n"
+        let host = try HostFixture("sleep 60", settings: files.load(quiet + text))
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
+        let pane = try #require(host.pane.start()), view = try #require(host.pane.content)
+        let drawn = Mutex(0)
+        // No display ticks here.
+        try view.showSurface(device: #require(MTLCreateSystemDefaultDevice()), scale: 2) { _ in
+            { { _, _ in drawn.withLock { $0 += 1 } } }
+        }
+        #expect(await host.until { drawn.withLock { $0 } > 0 })
+        host.pane.apply(try files.load(quiet + later))
+        var more = false
+        // The first change can still be part of the frame that is due.
+        for text in ["one", "two"] {
+            let before = drawn.withLock { $0 }
+            pane.writeOutput(text)
+            more = await host.until(later.isEmpty ? .seconds(10) : .milliseconds(500)) { drawn.withLock { $0 } > before }
+        }
+        #expect(more == later.isEmpty)
+        let layer = view.layer?.sublayers?.lazy.compactMap { $0 as? CAMetalLayer }.first
+        #expect(layer?.displaySyncEnabled == !later.isEmpty)
+    }
+
     private func match(_ view: PaneView, _ sink: Readback, _ scale: Int, count: Int) async throws {
         let until = ContinuousClock.now + .seconds(5)
         while sink.frames.withLock({ $0.count }) < count && ContinuousClock.now < until {
