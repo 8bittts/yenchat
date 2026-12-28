@@ -63,12 +63,26 @@ struct CustomShaderPassTests {
         try texture(64, 40) { x, y in [UInt8(x * 4), UInt8(y * 6), 200, 255] }
     }
 
+    /// The first frame that shows the shaders.
     private func draw(_ effects: PaneEffects, _ frame: FrameModel, cells: (any MTLTexture)? = nil,
                       seconds: Double = 0) throws -> [[UInt8]] {
+        let first = try render(effects, frame, cells: cells, seconds: seconds)
+        guard first.isPlain && !effects.shaders.isEmpty else { return first.pixels }
+        #expect(effects.finishCompiling())
+        return try render(effects, frame, cells: cells, seconds: seconds).pixels
+    }
+
+    private func drawOnce(_ effects: PaneEffects, _ frame: FrameModel) throws -> [[UInt8]] {
+        try render(effects, frame, cells: nil, seconds: 0).pixels
+    }
+
+    private func render(_ effects: PaneEffects, _ frame: FrameModel, cells: (any MTLTexture)?,
+                        seconds: Double) throws -> (pixels: [[UInt8]], isPlain: Bool) {
+        let cells = try cells ?? self.cells()
         let commands = try #require(queue.makeCommandBuffer())
         let font = CTFontCreateWithName("Menlo" as CFString, 12, nil)
         var targets: PaneEffects.Targets?
-        let result = try effects.draw(frame, cursor: CursorPaint(frame, scale: 1, font: font), cells: cells ?? self.cells(),
+        let result = try effects.draw(frame, cursor: CursorPaint(frame, scale: 1, font: font), cells: cells,
                                       targets: &targets, commands: commands, now: 1_000_000_000 + UInt64(seconds * 1e9))
         #expect(result.width == canvas.width && result.height == canvas.height && result.pixelFormat == .rgba8Unorm)
         let copy = try texture(result.width, result.height) { _, _ in [0, 0, 0, 0] }
@@ -80,7 +94,7 @@ struct CustomShaderPassTests {
         #expect(commands.status == .completed)
         var bytes = [UInt8](repeating: 0, count: result.width * result.height * 4)
         copy.getBytes(&bytes, bytesPerRow: result.width * 4, from: MTLRegionMake2D(0, 0, result.width, result.height), mipmapLevel: 0)
-        return stride(from: 0, to: bytes.count, by: 4).map { Array(bytes[$0..<$0 + 4]) }
+        return (stride(from: 0, to: bytes.count, by: 4).map { Array(bytes[$0..<$0 + 4]) }, result === cells)
     }
 
     private func terminal() -> [[UInt8]] {
@@ -223,7 +237,10 @@ struct CustomShaderPassTests {
         let good = try await effects("c = vec4(0.0);")
         let effects = PaneEffects { error in failures.withLock { $0.append(String(describing: error)) } }
         effects.setShaders(good.shaders + ["not Metal"], animation: .true)
-        for _ in 0..<2 { #expect(try draw(effects, frame()) == terminal()) }
+        #expect(try drawOnce(effects, frame()) == terminal())
+        #expect(await until { failures.withLock { !$0.isEmpty } })
+        for _ in 0..<2 { #expect(try drawOnce(effects, frame()) == terminal()) }
+        #expect(!effects.run)
         #expect(failures.withLock { $0.count } == 1)
     }
 
@@ -261,10 +278,10 @@ struct CustomShaderPassTests {
     @Test func theTerminalShowsWhileMetalCompiles() async throws {
         let compiler = SlowCompiler(), effects = slow(compiler)
         effects.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
-        for _ in 0..<3 { #expect(try draw(effects, frame()) == terminal()) }
+        for _ in 0..<3 { #expect(try drawOnce(effects, frame()) == terminal()) }
         #expect(compiler.ended == 0)
         compiler.open()
-        #expect(try await until { try draw(effects, frame()) == Array(repeating: [255, 255, 255, 255], count: 64 * 40) })
+        #expect(try await until { try drawOnce(effects, frame()) == Array(repeating: [255, 255, 255, 255], count: 64 * 40) })
         #expect(compiler.ended == 1)
     }
 
@@ -272,16 +289,16 @@ struct CustomShaderPassTests {
         let compiler = SlowCompiler(), effects = slow(compiler)
         let black = Array(repeating: [0, 0, 0, 255] as [UInt8], count: 64 * 40)
         effects.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
-        #expect(try draw(effects, frame()) == terminal())
+        #expect(try drawOnce(effects, frame()) == terminal())
         effects.setShaders(try await self.effects("c = vec4(0.0, 0.0, 0.0, 1.0);").shaders, animation: .true)
-        #expect(try await until { try draw(effects, frame()) == black })
+        #expect(try await until { try drawOnce(effects, frame()) == black })
         #expect(compiler.ended == 1)
         compiler.open()
         #expect(await until { compiler.ended == 2 })
         try await Task.sleep(for: .milliseconds(50))
-        #expect(try draw(effects, frame()) == black)
+        #expect(try drawOnce(effects, frame()) == black)
         effects.setShaders([], animation: .true)
-        #expect(try draw(effects, frame()) == terminal())
+        #expect(try drawOnce(effects, frame()) == terminal())
     }
 
     @Test func aClosedPaneDoesNotWaitForTheCompiler() async throws {
@@ -289,7 +306,7 @@ struct CustomShaderPassTests {
         var effects: PaneEffects? = slow(compiler)
         weak var closed = effects
         effects?.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
-        #expect(try draw(try #require(effects), frame()) == terminal())
+        #expect(try drawOnce(try #require(effects), frame()) == terminal())
         effects = nil
         #expect(closed == nil && compiler.ended == 0)
         compiler.open()
@@ -305,5 +322,14 @@ struct CustomShaderPassTests {
         #expect(!effects.animates(focused: true) && !effects.animates(focused: false))
         effects.setShaders([], animation: .always)
         #expect(!effects.animates(focused: true))
+    }
+}
+
+extension PaneEffects {
+    /// Wait for the compile that the last draw started.
+    func finishCompiling() -> Bool {
+        let end = ContinuousClock.now + .seconds(10)
+        while !run && ContinuousClock.now < end { Thread.sleep(forTimeInterval: 0.001) }
+        return run
     }
 }

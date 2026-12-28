@@ -71,12 +71,13 @@ struct CustomShaderSurfaceTests {
         }
     }
 
-    /// Wait for a frame after `count`, then draw until nothing asks for one any more.
+    /// Wait for a frame after `count`, then draw until Metal is done and nothing asks for a frame any more.
     private func settle(_ view: PaneView, _ screen: Screen, after count: Int) async throws {
         try await ticks(view, screen, until: count + 1)
-        var seen = -1
-        while seen != screen.count {
+        var seen = -1, compiling = true
+        while seen != screen.count || compiling {
             seen = screen.count
+            compiling = !view.effects.shaders.isEmpty && !view.effects.run
             try await ticks(view, screen, until: .max, within: .milliseconds(250))
         }
     }
@@ -210,6 +211,7 @@ struct CustomShaderSurfaceTests {
         let (pane, view, screen) = try open(scale: 1)
         defer { pane.close(grace: 0) }
         try await settle(view, screen, after: 0)
+        try await write("\u{1b}[?25l", to: pane, view, screen)
         let plain = screen.pixels()
         let sum = Array(repeating: "iTime * \(Float.random(in: 1..<2))", count: 40_000).joined(separator: "+")
         let slow = try await shader("c = vec4(1.0, 0.0, min(0.0, \(sum)), 1.0);")
