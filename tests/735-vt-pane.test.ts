@@ -484,11 +484,17 @@ describe("a command that the runner watches", () => {
 		expect(built.stderr).toBe("");
 		// The test process is a grandchild of the runner, as under swift test.
 		const cmd = ["/bin/sh", "-c", `${program}; exit 0`];
+		const beside = watched(["/bin/sleep", "8"], join(folder, "beside"), {
+			look: 500,
+			limit: 60000,
+		});
 		const end = await watched(cmd, join(folder, "log"), {
 			look: 1000,
 			limit: 60000,
 		});
 		expect(end).toBe("deadlock");
+		// A group that runs beside it goes on to its own end.
+		expect(await beside).toBe(0);
 		expect(await gone()).toBe(true);
 	}, 60000);
 
