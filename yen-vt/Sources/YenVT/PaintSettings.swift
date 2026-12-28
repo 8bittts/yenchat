@@ -37,15 +37,17 @@ extension PaintSettings {
     func alpha(of cell: CellModel, mark: CellMark?) -> UInt8 {
         if mark != nil || cell.flags & StyleBit.inverse != 0 { return 255 }
         guard cell.background != nil else { return 0 }
-        return translucentCells ? UInt8(255 * min(1, max(0, backgroundOpacity))) : 255
+        return translucentCells ? UInt8(255 * Self.share(backgroundOpacity)) : 255
     }
 
     var colorSpace: CGColorSpace? { CGColorSpace(name: displayP3 ? CGColorSpace.displayP3 : CGColorSpace.sRGB) }
-    var backgroundAlpha: UInt8 { glass ? 0 : UInt8((255 * min(1, max(0, backgroundOpacity))).rounded()) }
+    var backgroundAlpha: UInt8 { glass ? 0 : UInt8((255 * Self.share(backgroundOpacity)).rounded()) }
     var faintAlpha: UInt8 { Self.alpha(faintOpacity) }
     var cursorAlpha: UInt8 { Self.alpha(cursorOpacity) }
 
-    private static func alpha(_ opacity: Double) -> UInt8 { UInt8((255 * min(1, max(0, opacity))).rounded(.up)) }
+    private static func alpha(_ opacity: Double) -> UInt8 { UInt8((255 * share(opacity)).rounded(.up)) }
+    /// NaN counts as 1, as in the engine (renderer/generic.zig DerivedConfig).
+    private static func share(_ opacity: Double) -> Double { .maximum(0, .minimum(1, opacity)) }
 
     /// The background that text blends with: the cell's color over the pane's (shaders.metal cell_text_vertex).
     func paper(_ color: RGB, alpha: UInt8, over under: RGB) -> RGB {

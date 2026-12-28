@@ -49,7 +49,11 @@ extension YEN.Config {
     /// The engine's errors, and those that only YEN's own reader has, such as a file above its limit.
     var allErrors: [String] {
         let known = errors
-        return known + settings.errors(scheme).filter { !known.contains($0) }
+        return known + settings.errors(scheme).filter { error in
+            // The engine's text ends at a NUL byte, and has no `file:line:` when it read the lines again for a theme.
+            let text = error.prefix { $0 != "\0" }
+            return !known.contains { text == $0 || text.hasSuffix(":" + $0) }
+        }
     }
 
     static func typedSettings(at path: String?) -> HostSettings {

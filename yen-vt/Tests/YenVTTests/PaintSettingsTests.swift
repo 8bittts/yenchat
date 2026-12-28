@@ -97,4 +97,14 @@ struct PaintSettingsTests {
         let reference = try Screen(f.font).readback(hidden + "\u{1b}[34;41ma\u{1b}[31;44mb")
         #expect(try screen.readback(frame).rgba.elementsEqual(reference.rgba))
     }
+
+    // renderer/generic.zig @max(0, @min(1, x)): Zig's @min and @max answer the other value for a value that is no number.
+    @Test(arguments: [(Double.nan, 255), (-.nan, 255), (.infinity, 255), (-.infinity, 0), (2, 255), (-1, 0)] as [(Double, UInt8)])
+    func anOpacityOutsideItsRangePaintsAsTheEngine(opacity: Double, alpha: UInt8) throws {
+        let paint = PaintSettings(cursorOpacity: opacity, backgroundOpacity: opacity, translucentCells: true)
+        #expect(paint.backgroundAlpha == alpha && paint.cursorAlpha == alpha)
+        let screen = try Screen(try #require(try InkFixture.cases().first).font)
+        screen.core.write(Array("\u{1b}[41ma".utf8))
+        #expect(paint.alpha(of: try screen.pipeline.capture().lines[0].cells[0], mark: nil) == alpha)
+    }
 }
