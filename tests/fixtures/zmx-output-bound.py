@@ -595,6 +595,10 @@ def run():
         redrawn_once("second client", c2)
         same_state("second client", c2, Term(bytes(c1.got)).state())
         return
+    # The second client lags only once the output has passed it, and a loaded
+    # Mac can need longer than HOLD for that.
+    mark = last if case == "lag" else b"END"
+    pump([c1], READ_LIMIT, until=lambda: c1.has(mark, 4096))
     if case == "lag":
         want = finish([c1, c2])
         complete("leader", c1)
