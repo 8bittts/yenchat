@@ -51,6 +51,17 @@ struct FrameWorkTests {
         #expect(shaped.shapings == first + 1)
     }
 
+    // datastruct/cache_table.zig: a full bucket drops the run that was not used for the longest time.
+    @Test func aRunThatShowsInEveryFrameStaysShaped() {
+        let runs = ShapedRuns(), prompt = TextRun(face: .sprite, units: [.init(scalar: 0x24, cell: 0)])
+        for scalar in UInt32(0x4E00)..<0x5A00 {
+            for run in [prompt, TextRun(face: .sprite, units: [.init(scalar: scalar, cell: 0)])] {
+                _ = runs.shaped(run) { _ in [] }
+            }
+        }
+        #expect(runs.shapings == 0x5A00 - 0x4E00 + 1)
+    }
+
     @Test func framesShareOneBufferUntilOneNeedsMore() throws {
         let f = try #require(try InkFixture.cases().first)
         let screen = try PhysicalDoubleUnderlineTests.Screen(f.font)
