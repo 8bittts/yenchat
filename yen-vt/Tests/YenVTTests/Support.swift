@@ -171,7 +171,10 @@ extension Pane {
     @discardableResult
     func selectionGesture(_ kind: GestureKind, x: Double, y: Double, timeNs: UInt64) throws -> String? {
         let selection = try input.gesture(kind, x: x, y: y, timeNs: timeNs, geometry: geometry)
-        if selection != nil || kind == .press { try core.setSelection(selection) }
+        if selection != nil || kind == .press {
+            try core.setSelection(selection)
+            display.request()
+        }
         return try core.selectionText()
     }
 
