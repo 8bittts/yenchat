@@ -154,16 +154,20 @@ struct HostProgramSettingsTests {
 
     /// A pane that closes during a step of the compression must not end the app.
     @Test func aTerminalCanEndDuringACompression() async {
-        await #expect(processExitsWith: .success) {
-            let history = Array(String(repeating: "a line that stays in the history\r\n", count: 20_000).utf8)
-            DispatchQueue.concurrentPerform(iterations: 200) { index in
-                guard let core = try? TerminalCore(geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16),
-                                                   scrollback: .reference, label: "ends \(index)") else { exit(2) }
-                core.write(history)
-                core.perform { _ in core.compression.isEnabled = true }
-                // The first step comes after 250 ms.
-                usleep(250_000 + UInt32(index % 20) * 1_000)
-            }
+        // The exit helper cannot start under the sanitizer (TestChild).
+        if TestChild.sanitizer != nil { return Self.endDuringCompressions() }
+        await #expect(processExitsWith: .success) { HostProgramSettingsTests.endDuringCompressions() }
+    }
+
+    private nonisolated static func endDuringCompressions() {
+        let history = Array(String(repeating: "a line that stays in the history\r\n", count: 20_000).utf8)
+        DispatchQueue.concurrentPerform(iterations: 200) { index in
+            guard let core = try? TerminalCore(geometry: Geometry(cols: 80, rows: 24, cellWidth: 8, cellHeight: 16),
+                                               scrollback: .reference, label: "ends \(index)") else { exit(2) }
+            core.write(history)
+            core.perform { _ in core.compression.isEnabled = true }
+            // The first step comes after 250 ms.
+            usleep(250_000 + UInt32(index % 20) * 1_000)
         }
     }
 }
