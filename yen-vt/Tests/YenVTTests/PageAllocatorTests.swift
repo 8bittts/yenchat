@@ -8,13 +8,21 @@ import Testing
 struct PageAllocatorTests {
     /// Other tests change the memory of a shared process.
     @Test func deletedPicturesLeaveTheProcess() throws {
+        try Self.alone("deletedPictures", Self.checkPictures)
+    }
+
+    @Test func freedPagesServeTheNextPictureAndThenLeave() throws {
+        try Self.alone("freedPages", Self.checkSparePages)
+    }
+
+    private static func alone(_ test: String, _ check: () throws -> Void) throws {
         let marker = "YEN_VT_PICTURE_CHILD"
         let receipt = "Verified picture memory"
         if ProcessInfo.processInfo.environment[marker] == "1" {
-            try Self.checkPictures()
+            try check()
             return print(receipt)
         }
-        let child = try TestChild.process("PageAllocatorTests/deletedPictures", [marker: "1"])
+        let child = try TestChild.process("PageAllocatorTests/\(test)", [marker: "1"])
         let output = Pipe()
         child.standardOutput = output
         child.standardError = output
@@ -53,6 +61,52 @@ struct PageAllocatorTests {
         #expect(table.alloc(nil, .max, 0, 0) == nil)
     }
 
+    /// free chooses by the size it gets, so a block that crosses the threshold must move.
+    @Test func aBlockThatCrossesTheThresholdMoves() throws {
+        let table = PageAllocator.shared.pointee.vtable.pointee
+        let remap = try #require(table.remap)
+        let limit = PageAllocator.threshold
+        for (old, new) in [(limit - 1, limit), (limit, limit - 1), (limit, 1), (100, 200), (limit, 1 << 50), (limit, .max)] {
+            let block = try #require(table.alloc(nil, old, 0, 0))
+            #expect(remap(nil, block, old, 0, new, 0) == nil, "\(old) to \(new)")
+            table.free(nil, block, old, 0, 0)
+        }
+    }
+
+    @Test func growingBlocksKeepTheirBytesOnEveryThread() throws {
+        let table = PageAllocator.shared.pointee.vtable.pointee
+        let remap = try #require(table.remap)
+        let page = Int(getpagesize())
+        let sizes = [5, 6, 7, 40, 9, 5, 300, 64].flatMap { [$0 * page - 1, $0 * page, $0 * page + 1] }
+        let wrong = Mutex(0), kept = Mutex(0)
+        DispatchQueue.concurrentPerform(iterations: 4) { pane in
+            for turn in 0..<200 {
+                let mark = UInt8(pane * 50 + turn % 50)
+                var size = sizes[turn % sizes.count]
+                guard var block = table.alloc(nil, size, 0, 0) else { return wrong.withLock { $0 += 1 } }
+                memset(block, Int32(mark), size)
+                for new in sizes {
+                    if let same = remap(nil, block, size, 0, new, 0) {
+                        if same != block { wrong.withLock { $0 += 1 } }
+                        kept.withLock { $0 += 1 }
+                    } else {
+                        guard let copy = table.alloc(nil, new, 0, 0) else { return wrong.withLock { $0 += 1 } }
+                        memcpy(copy, block, min(size, new))
+                        table.free(nil, block, size, 0, 0)
+                        block = copy
+                    }
+                    let bytes = UnsafeRawBufferPointer(start: block, count: min(size, new))
+                    if !bytes.allSatisfy({ $0 == mark }) { wrong.withLock { $0 += 1 } }
+                    memset(block, Int32(mark), new)
+                    size = new
+                }
+                table.free(nil, block, size, 0, 0)
+            }
+        }
+        #expect(wrong.withLock { $0 } == 0)
+        #expect(kept.withLock { $0 } > 0)
+    }
+
     @Test func plainOutputMapsNoPages() throws {
         try Ledger.withTerminal { terminal, ledger in
             for line in 1...50_000 { Self.write("line \(line) \u{1b}[31mred\u{1b}[0m e\u{301} \u{1F468}\u{200D}\u{1F469}\r\n", to: terminal) }
@@ -66,6 +120,7 @@ struct PageAllocatorTests {
             let data = Data(repeating: 77, count: 512 * 512 * 4).base64EncodedString()
             for id in 1...4 { Self.write("\u{1b}_Ga=T,q=2,f=32,i=\(id),s=512,v=512;\(data)\u{1b}\\", to: terminal) }
             #expect(ledger.large >= 4)
+            #expect(ledger.grown > 0)
             try vt(ghostty_terminal_resize(terminal, 200, 60, 10, 20), "resize")
             return ledger
         }
@@ -104,6 +159,44 @@ struct PageAllocatorTests {
         #expect(deleted < start + 100 << 20)
     }
 
+    private static func checkSparePages() throws {
+        let table = PageAllocator.shared.pointee.vtable.pointee
+        let remap = try #require(table.remap)
+        let size = 1 << 20
+        let whole = try #require(table.alloc(nil, 4 * size, 0, 0))
+        memset(whole, 1, 4 * size)
+        table.free(nil, whole, 4 * size, 0, 0)
+        #expect(isMapped(whole), "The next picture pays for new pages")
+
+        let first = try #require(table.alloc(nil, size, 0, 0))
+        let second = try #require(table.alloc(nil, size, 0, 0))
+        try #require(first == whole && second == whole + size)
+        memset(first, 2, size)
+        memset(second, 3, size)
+        #expect(remap(nil, first, size, 0, 2 * size, 0) == nil, "The next address is in use")
+        table.free(nil, second, size, 0, 0)
+        #expect(remap(nil, first, size, 0, 3 * size, 0) == first)
+        #expect(remap(nil, first, 3 * size, 0, size, 0) == first)
+        #expect(UnsafeRawBufferPointer(start: first, count: size).allSatisfy { $0 == 2 })
+
+        #expect(waitUntil(2) { !isMapped(first + size) && !isMapped(first + 4 * size - 1) }, "Spare pages stay")
+        #expect(isMapped(first))
+        // No page waits now, so the kernel gives the pages behind the block.
+        #expect(remap(nil, first, size, 0, 2 * size, 0) == first)
+        memset(first, 4, 2 * size)
+        table.free(nil, first, 2 * size, 0, 0)
+
+        let large = try #require(table.alloc(nil, 200 * size, 0, 0))
+        table.free(nil, large, 200 * size, 0, 0)
+        #expect(!isMapped(large + 100 * size), "The spare pages have no limit")
+        #expect(waitUntil(2) { !isMapped(large) && !isMapped(first) }, "Spare pages stay")
+    }
+
+    private static func isMapped(_ address: UnsafeMutableRawPointer) -> Bool {
+        var residency: CChar = 0
+        return mincore(UnsafeMutableRawPointer(bitPattern: Int(bitPattern: address) & -Int(getpagesize())), 1, &residency) == 0
+    }
+
     private static func fill(_ core: TerminalCore?, pictures: Int) throws {
         let core = try #require(core)
         let side = 512
@@ -133,6 +226,7 @@ struct PageAllocatorTests {
 private final class Ledger {
     var blocks: [UnsafeMutableRawPointer: (Int, UInt8)] = [:]
     var large = 0
+    var grown = 0
     var mismatches = 0
     var refusing = false
     var refusals = 0
@@ -158,6 +252,16 @@ private final class Ledger {
             let ledger = Ledger.from(context)
             if let block, ledger.blocks.removeValue(forKey: block).map({ $0 == (size, alignment) }) != true { ledger.mismatches += 1 }
             PageAllocator.shared.pointee.vtable.pointee.free(nil, block, size, alignment, caller)
+        }
+        table.remap = { context, block, size, alignment, new, caller in
+            let ledger = Ledger.from(context)
+            if let block, ledger.blocks[block].map({ $0 == (size, alignment) }) != true { ledger.mismatches += 1 }
+            let moved = PageAllocator.shared.pointee.vtable.pointee.remap?(nil, block, size, alignment, new, caller)
+            if let moved {
+                ledger.blocks[moved] = (new, alignment)
+                ledger.grown += 1
+            }
+            return moved
         }
         return try withUnsafePointer(to: table) { table in
             try withExtendedLifetime(ledger) {
