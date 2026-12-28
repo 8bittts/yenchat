@@ -234,7 +234,7 @@ private final class OutputWindow: @unchecked Sendable {
     }
 }
 
-// Registration may overlap another forkpty. Objective-C method lookup on a
+// Registration may overlap another fork. Objective-C method lookup on a
 // FileHandle can stall against the runtime's fork preparation under TSan.
 private final class LaunchWriter: Sendable {
     private let descriptor: Atomic<Int32>
@@ -338,7 +338,7 @@ final class PTYProcess: @unchecked Sendable {
                                         spec.executable, &cArgs, &cEnv, cwd, ready, &stage)
         }
         try Self.checkSpawn(child, stage: stage)
-        guard fd >= 0 else { throw VTError.host("forkpty returned no master descriptor") }
+        guard fd >= 0 else { throw VTError.host("The PTY start returned no master descriptor") }
         pid = child
         descriptor = Descriptor(fd)
         self.onOutput = onOutput

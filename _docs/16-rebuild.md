@@ -622,16 +622,16 @@ Apply explicit settings after those defaults and set `PWD` from the selected wor
 
 Pass trusted shell syntax as a shell command and literal arguments as a direct command to [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift).
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
-The direct pane creates a controlling terminal with `forkpty`.
+The direct pane [opens its terminal itself](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c), because `forkpty` can hang for ever: the kernel can give a new terminal the number of one whose `/dev` node is not removed yet, and `grantpt` never returns for a terminal without a node.
+A start uses only a terminal with a new node and tries the next one otherwise.
 The child waits for the master reader to register before starting the requested executable.
 It replaces itself with `POSIX_SPAWN_SETEXEC` and passes only standard input, output and error through `POSIX_SPAWN_CLOEXEC_DEFAULT`.
 An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Registration and cancellation share one pipe writer.
 Only the first callback sends a decision and closes the pipe.
-The parent sets close-on-exec before releasing the spawn lock.
-If it cannot read or set the descriptor flags, it closes the master while it still holds the lock.
+Both sides open with close-on-exec, so starts need no lock between them.
 If setup fails after the fork, the parent closes the master and reaps the child before returning the error.
-Launch errors identify preparation, `forkpty` or master setup and preserve the original error number.
+Launch errors identify preparation, the terminal and fork (`forkpty`) or master setup and preserve the original error number.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
 While a shell stays open and the parser keeps up, the master must be the only extra PTY or pipe descriptor.

@@ -471,7 +471,7 @@ test.skipIf(process.platform !== "darwin")(
 	"PTY setup failure closes the master and reaps the waiting child",
 	() => {
 		const result = checkChild(join(import.meta.dir, "735-vt-pty-failure.c"));
-		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(3);
+		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(2);
 	},
 	30000,
 );
@@ -481,7 +481,8 @@ test.skipIf(process.platform !== "darwin")(
 	() => {
 		const result = checkChild(join(import.meta.dir, "735-vt-pty-node.c"));
 		expect(result.match(/started 1,/g)).toHaveLength(4);
-		expect(result.match(/granted bad 0,/g)).toHaveLength(5);
+		expect(result.match(/granted bad 0,/g)).toHaveLength(6);
+		expect(result.match(/private 1,/g)).toHaveLength(4);
 	},
 	30000,
 );
