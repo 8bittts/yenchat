@@ -62,8 +62,8 @@ gate_begin() {
     # A shell has one EXIT trap, so callers hand their cleanup to gate_begin: a
     # second trap would replace this one.
     trap 'gate_receipt_abort' EXIT
-    trap 'gate_receipt_abort' INT
-    trap 'gate_receipt_abort' TERM
+    trap 'gate_receipt_abort SIGINT' INT
+    trap 'gate_receipt_abort SIGTERM' TERM
 }
 
 gate_unit_is_declared() {
@@ -226,10 +226,10 @@ gate_receipt_finish() {
 # subprocess error, an interrupt — must never leave its earlier "✓" lines reading
 # as a verdict.
 gate_receipt_abort() {
-    local rc=$?
+    local rc=$? cause="${1:+ended by $1}"
     trap - EXIT INT TERM
     if [ "$GATE_COMPLETED" != "1" ]; then
-        echo "  X ${GATE_NAME:-gate} aborted before emitting a RECEIPT — nothing above was verified (exit=$rc)" >&2
+        echo "  X ${GATE_NAME:-gate} aborted before emitting a RECEIPT — nothing above was verified (${cause:-exit=$rc})" >&2
         [ -n "$GATE_CLEANUP_FN" ] && "$GATE_CLEANUP_FN"
         rm -f "$GATE_RECEIPT_FILE" 2>/dev/null || true
         exit 1

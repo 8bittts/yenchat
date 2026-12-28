@@ -95,6 +95,7 @@ describe("a gate", () => {
 			'echo "  all fine"\nexit 0',
 			"aborted before emitting a RECEIPT",
 		],
+		["that a time limit ends", "alpha\n", "kill -TERM $$", "ended by SIGTERM"],
 	])("%s fails", (_, units, body, reason) => {
 		const { out, status } = gate(units, body);
 		expect(out).toContain(reason);
