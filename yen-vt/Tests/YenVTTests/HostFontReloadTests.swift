@@ -33,12 +33,9 @@ struct HostFontReloadTests {
             }
         }
 
-        /// Stops the next frame before it reaches the screen. `begin` must ask for that frame.
-        @MainActor func hold(at stage: Stage, _ begin: () -> Void) async throws {
-            hold.withLock { $0.next = stage }
-            begin()
-            while hold.withLock({ !$0.active }) { try await Task.sleep(for: .milliseconds(5)) }
-        }
+        /// Stops the next frame before it reaches the screen.
+        func hold(at stage: Stage) { hold.withLock { $0.next = stage } }
+        var holdsFrame: Bool { hold.withLock { $0.active } }
 
         func release() {
             hold.withLock { $0.event }?.signaledValue = 1
@@ -185,10 +182,10 @@ struct HostFontReloadTests {
         let old = shots.last
 
         defer { shots.release() }
-        try await shots.hold(at: stage) {
-            pane.display.request()
-            view.displayTick()
-        }
+        shots.hold(at: stage)
+        pane.display.request()
+        // The frame before it can still be on its way, and then the first tick only ends that one.
+        try await tick(view) { shots.holdsFrame }
         host.pane.apply(try files.load("cursor-style-blink = false\nfont-family = Monaco\nfont-size = 17"))
         // The new surface draws more than one frame when it shows, and the last of them would hide the fault.
         for _ in 0..<100 {
