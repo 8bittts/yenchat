@@ -1,5 +1,6 @@
 #if DEBUG && YEN_VT_DEBUG
 import AppKit
+import Sparkle
 import Testing
 import YENKit
 import YenVT
@@ -9,84 +10,10 @@ import YenVT
 /// on YEN's own engine. The test tool keeps every window transparent.
 @MainActor
 @Suite(.serialized)
-struct DirectWindowTests {
-    // A closed window that is gone can end the tool, as in the app's own test host.
-    private static var retained: [NSWindowController] = []
-    /// The delegate takes these two only when the app launches.
-    private static let requests: Void = {
-        for (name, selector) in [(YEN.Notification.yenNewTab, "yenNewTab:"), (YEN.Notification.yenNewWindow, "yenNewWindow:")] {
-            NotificationCenter.default.addObserver(NSApp.delegate as Any, selector: Selector(selector), name: name, object: nil)
-        }
-    }()
+struct DirectWindowTests: DirectAppTests {
+    let app: YEN.App
 
-    private let app: YEN.App
-
-    init() throws {
-        app = try #require((NSApp.delegate as? AppDelegate)?.yen)
-        Self.requests
-    }
-
-    /// The panes that `body` makes run on YEN's own engine.
-    private func directly<Result>(_ body: () throws -> Result) rethrows -> Result {
-        UserDefaults.yen.set(true, forKey: YEN.DirectSurface.settingKey)
-        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
-        return try body()
-    }
-
-    /// The app reads its configuration file again with these lines in it, as a reload does.
-    private func configure(_ lines: String = "") throws {
-        let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
-        try Data("command = /bin/sleep 600\nconfirm-close-surface = false\n\(lines)\n".utf8).write(to: URL(fileURLWithPath: path))
-        app.reloadConfig()
-        // Every window shares this one, so it holds what the tests before did.
-        (NSApp.delegate as? AppDelegate)?.undoManager.removeAllActions()
-    }
-
-    private func until(_ condition: () -> Bool) async -> Bool {
-        let end = ContinuousClock.now + .seconds(20)
-        while !condition() {
-            guard ContinuousClock.now < end else { return false }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        return true
-    }
-
-    private func open() async throws -> TerminalController {
-        let controller = directly { TerminalController.newWindow(app) }
-        Self.retained.append(controller)
-        let window = try #require(controller.window)
-        try #require(await until { window.isVisible && controller.focusedSurface?.window != nil })
-        return controller
-    }
-
-    @discardableResult
-    private func act(_ action: HostAction, in view: YEN.SurfaceView?) throws -> Bool {
-        let pane = try #require(view?.surfaceModel as? YEN.DirectSurface)
-        return directly { pane.panePerform(action) }
-    }
-
-    /// Where the pane is in its window, from the bottom left.
-    private func place(_ view: YEN.SurfaceView) -> NSRect { view.convert(view.bounds, to: nil) }
-
-    private func split(_ controller: TerminalController, _ direction: HostDirection = .right) async throws -> YEN.SurfaceView {
-        let before = controller.surfaceTree.map(\.id)
-        try act(.newSplit(direction), in: controller.focusedSurface)
-        let pane = try #require(controller.surfaceTree.first { !before.contains($0.id) })
-        try #require(await until { controller.focusedSurface === pane && pane.window?.firstResponder === pane })
-        return pane
-    }
-
-    private func close(_ controller: TerminalController) {
-        controller.window?.tabGroup?.windows.forEach { ($0.windowController as? TerminalController)?.window?.close() }
-        controller.window?.close()
-    }
-
-    /// Replaces an AppKit method that the tool must not run or can not answer. The result puts it back.
-    private func replace(_ type: AnyClass, _ selector: Selector, _ block: Any) throws -> () -> Void {
-        let method = try #require(class_getInstanceMethod(type, selector))
-        let before = method_setImplementation(method, imp_implementationWithBlock(block))
-        return { method_setImplementation(method, before) }
-    }
+    init() throws { app = try Self.testedApp() }
 
     // MARK: Splits
 
@@ -165,16 +92,6 @@ struct DirectWindowTests {
         #expect(await until { controller.focusedSurface === left && left.window?.firstResponder === left })
     }
 
-    /// The window's own drawing without the panes' text, which Metal draws.
-    private func color(_ controller: TerminalController, at point: NSPoint) throws -> NSColor {
-        let view = try #require(controller.window?.contentView)
-        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: image)
-        let scale = CGFloat(image.pixelsWide) / view.bounds.width
-        let color = image.colorAt(x: Int(point.x * scale), y: Int((view.bounds.height - point.y) * scale))
-        return try #require(color?.usingColorSpace(.sRGB))
-    }
-
     @Test func anUnfocusedPaneIsVeiled() async throws {
         // Config.zig unfocused-split-opacity: 1 is a pane without a veil.
         for (fill, opacity) in [("ff0000", 0.4), ("0000ff", 0.7), ("0000ff", 1)] {
@@ -219,10 +136,9 @@ struct DirectWindowTests {
         let window = try #require(controller.window)
         #expect(await until { place(left).width < 500 })
         // The tool never activates, so without this none of its windows is the key window.
-        let method = try #require(class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.isKeyWindow)))
         let isKey: @convention(block) (NSWindow) -> Bool = { $0 === window }
-        let before = method_setImplementation(method, imp_implementationWithBlock(isKey))
-        defer { method_setImplementation(method, before) }
+        let restore = try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey)
+        defer { restore() }
         left.mouseMoved(with: try #require(NSEvent.mouseEvent(
             with: .mouseMoved, location: NSPoint(x: place(left).midX, y: place(left).midY), modifierFlags: [], timestamp: 1,
             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)))
@@ -234,16 +150,6 @@ struct DirectWindowTests {
     }
 
     // MARK: Tabs
-
-    private func tab(_ controller: TerminalController) async throws -> TerminalController {
-        let window = try #require(controller.window), before = window.tabGroup?.windows ?? [window]
-        try act(.newTab, in: controller.focusedSurface)
-        try #require(await until { (window.tabGroup?.windows.count ?? 1) == before.count + 1 })
-        let new = try #require(window.tabGroup?.windows.first { !before.contains($0) }?.windowController as? TerminalController)
-        Self.retained.append(new)
-        try #require(await until { new.focusedSurface?.window === new.window })
-        return new
-    }
 
     /// Selects the tab at `index` with the action of its key.
     private func select(_ index: Int, in group: NSWindowTabGroup) async throws {
@@ -307,7 +213,8 @@ struct DirectWindowTests {
     @Test(arguments: ["right", "left"], [3, 4])
     func aClosedTabGivesTheKeysToItsNeighbor(_ side: String, _ count: Int) async throws {
         try configure("window-close-tab-focus = \(side)")
-        for closed in 0..<count {
+        // The edges are the same with 3 tabs.
+        for closed in count == 3 ? 0..<3 : 1..<3 {
             for previous in 0..<count where previous != closed {
                 let all = try await tabs(count), group = try #require(all[0].window?.tabGroup)
                 defer { all.forEach { $0.window?.close() } }
@@ -390,7 +297,7 @@ struct DirectWindowTests {
         #expect(try act(.undo, in: all[2].focusedSurface))
         #expect(await until { group.windows.count == 3 && pane.window != nil })
         let back = try #require(group.windows[1].windowController as? TerminalController)
-        Self.retained.append(back)
+        keep(back)
         #expect(back.surfaceTree.contains { $0 === pane })
         #expect(await until { group.selectedWindow === back.window })
         back.window?.close()
@@ -468,10 +375,8 @@ struct DirectWindowTests {
         defer { close(controller) }
         let window = try #require(controller.window)
         #expect(try act(.setTabTitle("title words"), in: controller.focusedSurface))
-        func labels(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(labels) }
-        let frame = try #require(window.contentView?.superview)
-        #expect(await until { labels(frame).contains { $0.stringValue == "title words" && $0.font?.familyName == family } },
-                "\(labels(frame).map { ($0.stringValue, $0.font?.familyName) })")
+        let labels = { views(window.contentView?.superview).compactMap { $0 as? NSTextField } }
+        #expect(await until { labels().contains { $0.stringValue == "title words" && $0.font?.familyName == family } })
         #expect(window.tab.attributedTitle?.attribute(.font, at: 0, effectiveRange: nil).map { ($0 as? NSFont)?.familyName } == family)
     }
 
@@ -486,6 +391,531 @@ struct DirectWindowTests {
         #expect(window.backgroundColor.alphaComponent == 1)
         #expect(try act(.toggleBackgroundOpacity, in: controller.focusedSurface))
         #expect(!window.isOpaque)
+    }
+
+    // MARK: Windows
+
+    @Test func windowActionsOpenSelectAndCloseWindows() async throws {
+        try configure()
+        let first = try await open()
+        let known = Set(TerminalController.all.map(ObjectIdentifier.init))
+        #expect(try act(.newWindow, in: first.focusedSurface))
+        let second = try #require(TerminalController.all.first { !known.contains(ObjectIdentifier($0)) })
+        keep(second)
+        #expect(await until { second.window?.isVisible == true && second.focusedSurface?.window != nil })
+        #expect(second.focusedSurface?.surfaceModel is YEN.DirectSurface)
+
+        nonisolated(unsafe) var asked: [NSWindow] = []
+        let isKey: @convention(block) (NSWindow) -> Bool = { [weak window = first.window] in $0 === window }
+        let ask: @convention(block) (NSWindow, AnyObject?) -> Void = { window, _ in asked.append(window) }
+        let restore = [try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey),
+                       try replace(NSWindow.self, #selector(NSWindow.makeKeyAndOrderFront(_:)), ask)]
+        for next in [true, false] { #expect(try act(.focusWindow(next: next), in: first.focusedSurface)) }
+        restore.forEach { $0() }
+        #expect(asked == [second.window, second.window])
+
+        #expect(try act(.closeWindow, in: second.focusedSurface))
+        #expect(await until { second.window?.isVisible != true })
+        #expect(first.window?.isVisible == true)
+        // One window has no other to go to.
+        #expect(try !act(.focusWindow(next: true), in: first.focusedSurface))
+        let third = try await open()
+        #expect(try act(.closeAllWindows, in: third.focusedSurface))
+        #expect(await until { [first, second, third].allSatisfy { $0.window?.isVisible != true } })
+    }
+
+    @Test(arguments: [("", true), ("undo-timeout = 50ms", false)])
+    func aClosedPaneComesBackUntilItsTimeIsOver(_ setting: String, _ inTime: Bool) async throws {
+        try configure(setting)
+        let controller = try await open()
+        defer { close(controller) }
+        let old = try #require(controller.focusedSurface), new = try await split(controller)
+        #expect(try act(.closePane, in: new))
+        #expect(await until { controller.surfaceTree.count == 1 && controller.focusedSurface === old })
+        try await Task.sleep(for: .milliseconds(500))
+        // The split itself is undone when the close no longer can be.
+        let undone = try act(.undo, in: old)
+        #expect(undone == inTime)
+        guard inTime else { return #expect(controller.surfaceTree.count == 1) }
+        #expect(await until { controller.surfaceTree.contains { $0 === new } && new.window != nil })
+        #expect(try act(.redo, in: old))
+        #expect(await until { controller.surfaceTree.count == 1 && new.window == nil })
+    }
+
+    @Test func aWindowOpensAtTheSizeOfTheScreenWhenMaximized() async throws {
+        try configure("maximize = true")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), screen = try #require(window.screen ?? NSScreen.main)
+        #expect(await until { window.frame == screen.visibleFrame }, "\(window.frame) of \(screen.visibleFrame)")
+    }
+
+    @Test func theFrameActionsZoomAndResetTheWindow() async throws {
+        try configure("window-width = 60\nwindow-height = 20")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = controller.focusedSurface
+        try await Task.sleep(for: .milliseconds(300))
+        let first = window.frame, screen = try #require(window.screen ?? NSScreen.main)
+        #expect(try act(.toggleMaximize, in: pane))
+        #expect(await until { window.frame.height > screen.visibleFrame.height - 2 }, "\(window.frame)")
+        #expect(try act(.toggleMaximize, in: pane))
+        #expect(await until { window.frame.size == first.size }, "\(window.frame) \(first)")
+        window.setFrame(first.insetBy(dx: -50, dy: -40), display: false)
+        #expect(try act(.resetWindowSize, in: pane))
+        #expect(await until { window.frame.size == first.size }, "\(window.frame) \(first)")
+        #expect(try act(.toggleFloating, in: pane))
+        #expect(window.level == .floating)
+        #expect(try act(.toggleFloating, in: pane))
+        #expect(window.level == .normal)
+    }
+
+    @Test func theCommandPaletteOpensAndCloses() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let fields = { views(controller.window?.contentView).compactMap { $0 as? NSTextField }.filter(\.isEditable).count }
+        let before = fields()
+        #expect(try act(.toggleCommandPalette, in: controller.focusedSurface))
+        #expect(await until { fields() == before + 1 })
+        #expect(try act(.toggleCommandPalette, in: controller.focusedSurface))
+        #expect(await until { fields() == before })
+    }
+
+    @Test(arguments: [HostAction.promptPaneTitle, .promptTabTitle]) func aPromptedTitleReachesTheWindow(_ action: HostAction) async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window)
+        #expect(try act(action, in: controller.focusedSurface))
+        #expect(await until { window.attachedSheet != nil })
+        let sheet = views(window.attachedSheet?.contentView)
+        let field = try #require(sheet.compactMap { $0 as? NSTextField }.first { $0.isEditable })
+        let button = try #require(sheet.compactMap { $0 as? NSButton }.first { $0.title == "OK" })
+        field.stringValue = "typed words"
+        button.performClick(nil)
+        #expect(await until { window.title == "typed words" && window.attachedSheet == nil }, "\(window.title)")
+    }
+
+    // MARK: Full screen
+
+    /// Runs `body` and counts what AppKit's own full screen is asked for. The tool never starts it.
+    private func fullscreenRequests(_ body: () async throws -> Void) async throws -> Int {
+        nonisolated(unsafe) var requests = 0
+        let count: @convention(block) (NSWindow, AnyObject?) -> Void = { _, _ in requests += 1 }
+        let restore = try replace(NSWindow.self, #selector(NSWindow.toggleFullScreen(_:)), count)
+        defer { restore() }
+        try await body()
+        return requests
+    }
+
+    @Test(arguments: ["false", "true", "visible-menu", "padded-notch"])
+    func theFullscreenActionTakesTheConfiguredKind(_ kind: String) async throws {
+        try configure("macos-non-native-fullscreen = \(kind)")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = controller.focusedSurface
+        let before = window.frame, screen = try #require(window.screen ?? NSScreen.main)
+        let requests = try await fullscreenRequests { () async throws in
+            #expect(try act(.toggleFullscreen, in: pane))
+            guard kind != "false" else { return }
+            let notch = kind == "padded-notch" ? screen.safeAreaInsets.top : 0
+            #expect(await until { window.frame == NSRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
+                                                          height: screen.frame.height - notch) }, "\(window.frame) of \(screen.frame)")
+            #expect(!window.styleMask.contains(.titled))
+            #expect(NSApp.presentationOptions.contains(.autoHideMenuBar) == (kind != "visible-menu"))
+            #expect(try act(.toggleFullscreen, in: pane))
+            #expect(await until { window.frame == before && window.styleMask.contains(.titled) }, "\(window.frame) \(before)")
+        }
+        #expect(requests == (kind == "false" ? 1 : 0))
+    }
+
+    @Test(arguments: [("true", 1), ("non-native", 0)]) func aWindowOpensInFullScreen(_ value: String, _ expected: Int) async throws {
+        try configure("fullscreen = \(value)")
+        let requests = try await fullscreenRequests { () async throws in
+            let controller = try await open()
+            defer { close(controller) }
+            let window = try #require(controller.window), screen = try #require(window.screen ?? NSScreen.main)
+            if expected == 0 { #expect(await until { window.frame == screen.frame }) }
+        }
+        #expect(requests == expected)
+    }
+
+    // MARK: Window frame
+
+    @Test func aWindowWithoutDecorationHasNoTitleBarAndNoTabs() async throws {
+        try configure("window-decoration = none")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window)
+        #expect(!window.styleMask.contains(.titled))
+        #expect(try act(.newTab, in: controller.focusedSurface))
+        #expect((window.tabGroup?.windows.count ?? 1) == 1)
+    }
+
+    /// Config.zig macos-titlebar-style and macos-window-buttons.
+    @Test func theTitleBarHasItsStyleAndButtons() async throws {
+        for (style, buttons) in [("native", "visible"), ("transparent", "hidden"), ("tabs", "visible"), ("hidden", "visible")] {
+            try configure("macos-titlebar-style = \(style)\nmacos-window-buttons = \(buttons)\nbackground = #204060")
+            let controller = try await open()
+            defer { close(controller) }
+            let window = try #require(controller.window)
+            let shown = style != "hidden" && buttons == "visible"
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                #expect((window.standardWindowButton(button).map { !$0.isHidden } ?? false) == shown, "\(style) \(button.rawValue)")
+            }
+            #expect((window.titleVisibility == .hidden) == (style == "hidden" || style == "tabs"), "\(style)")
+            let bar = try #require((window as? TerminalWindow)?.titlebarContainer)
+            let color = bar.firstDescendant(withClassName: "NSTitlebarView")?.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))
+            switch style {
+            case "native":
+                #expect(bar.firstDescendant(withClassName: "NSTitlebarBackgroundView")?.isHidden == false)
+                #expect(color == nil)
+            case "hidden":
+                #expect(window.contentView?.frame.height == window.frame.height)
+            default:
+                #expect(bar.firstDescendant(withClassName: "NSTitlebarBackgroundView")?.isHidden == true)
+                #expect(bytes(color) == [0x20, 0x40, 0x60], "\(style)")
+            }
+        }
+    }
+
+    @Test(arguments: [true, false]) func shadowIconAndStepsFollowTheirSettings(_ on: Bool) async throws {
+        try configure("macos-window-shadow = \(on)\nmacos-titlebar-proxy-icon = \(on ? "visible" : "hidden")\nwindow-step-resize = \(on)")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        #expect(await until { window.hasShadow == on })
+        #expect(await until { pane.cellSize.width > 0 })
+        #expect(await until { window.contentResizeIncrements == (on ? pane.cellSize : NSSize(width: 1, height: 1)) },
+                "\(window.contentResizeIncrements) \(pane.cellSize)")
+        let folder = NSTemporaryDirectory()
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        surface.paneSent(.workingDirectory(folder))
+        #expect(await until { pane.pwd != nil })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect((window.representedURL != nil) == on)
+    }
+
+    @Test(arguments: ["system", "never"]) func theScrollBarFollowsItsSetting(_ value: String) async throws {
+        try configure("scrollbar = \(value)")
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface)
+        #expect(pane.enclosingScrollView?.hasVerticalScroller == (value == "system"))
+    }
+
+    @Test(arguments: ["always", "never"]) func theDragHandleFollowsItsSetting(_ value: String) async throws {
+        try configure("drag-handle = \(value)")
+        let controller = try await open()
+        defer { close(controller) }
+        let handles = { views(controller.window?.contentView).filter { "\(type(of: $0))" == "SurfaceDragSourceView" }.count }
+        if value == "always" { #expect(await until { handles() == 1 }) }
+        else {
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(handles() == 0)
+        }
+    }
+
+    @Test func theSizeShowsWhereAndAsLongAsItsSettingsSay() async throws {
+        for (setting, corner, stays) in [("always\nresize-overlay-position = top-left\nresize-overlay-duration = 10s", "top-left", true),
+                                         ("always\nresize-overlay-position = bottom-right\nresize-overlay-duration = 100ms", "bottom-right", false),
+                                         ("never\nresize-overlay-position = top-left", "", false)] {
+            try configure("resize-overlay = \(setting)")
+            let controller = try await open()
+            defer { close(controller) }
+            let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+            // A pane that just got the keys does not show its size.
+            try await Task.sleep(for: .seconds(1.2))
+            func shows(_ name: String) -> Bool {
+                let frame = place(pane)
+                let point = name == "top-left" ? NSPoint(x: frame.minX + 8, y: frame.maxY - 14) : NSPoint(x: frame.maxX - 8, y: frame.minY + 14)
+                return (try? color(controller, at: point).alphaComponent).map { $0 > 0.5 } == true
+            }
+            window.setFrame(window.frame.insetBy(dx: 40, dy: 40), display: true)
+            var seen: Set<String> = []
+            let end = ContinuousClock.now + .seconds(1.5)
+            while ContinuousClock.now < end {
+                for name in ["top-left", "bottom-right"] where shows(name) { seen.insert(name) }
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            #expect(seen == (corner.isEmpty ? [] : [corner]), "\(setting)")
+            #expect(shows("top-left") == stays, "\(setting)")
+        }
+    }
+
+    // MARK: Quick terminal
+
+    /// Only positions away from the Dock: at its edge the quick terminal hides the person's Dock.
+    @Test func theQuickTerminalOpensWhereAndHowItsSettingsSay() async throws {
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        func quick(_ lines: String) throws { try configure("quick-terminal-position = center\nquick-terminal-size = 50%,400px\n\(lines)") }
+        try quick("quick-terminal-animation-duration = 0\nquick-terminal-autohide = false\nquick-terminal-space-behavior = remain")
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = controller.focusedSurface
+        let screen = try #require(NSScreen.main), visible = screen.visibleFrame
+        #expect(try act(.toggleQuickTerminal, in: pane))
+        let quickly = delegate.quickController, window = try #require(quickly.window)
+        defer { window.orderOut(nil) }
+        #expect(await until { window.isVisible && window.level == .floating })
+        #expect(quickly.focusedSurface?.surfaceModel is YEN.DirectSurface)
+        #expect(abs(window.frame.midX - visible.midX) <= 1 && abs(window.frame.midY - visible.midY) <= 1, "\(window.frame) in \(visible)")
+        #expect(window.collectionBehavior.contains(.moveToActiveSpace) && !window.collectionBehavior.contains(.canJoinAllSpaces))
+        let lostKeys = Notification(name: NSWindow.didResignKeyNotification, object: window)
+        quickly.windowDidResignKey(lostKeys)
+        #expect(quickly.visible)
+
+        try quick("quick-terminal-animation-duration = 0\nquick-terminal-autohide = true\nquick-terminal-space-behavior = move")
+        #expect(window.collectionBehavior.contains(.canJoinAllSpaces) && !window.collectionBehavior.contains(.moveToActiveSpace))
+        quickly.windowDidResignKey(lostKeys)
+        #expect(await until { !quickly.visible && !window.isVisible })
+
+        // A person who asks macOS for less motion gets none, also not here.
+        let restore = try replace(NSWorkspace.self, #selector(getter: NSWorkspace.accessibilityDisplayShouldReduceMotion),
+                                  { _ in false } as @convention(block) (NSWorkspace) -> Bool)
+        defer { restore() }
+        try quick("quick-terminal-animation-duration = 1.5")
+        let start = ContinuousClock.now
+        #expect(try act(.toggleQuickTerminal, in: pane))
+        #expect(await until { window.isVisible && window.level == .floating })
+        #expect(ContinuousClock.now - start > .seconds(1.2))
+        #expect(try act(.toggleQuickTerminal, in: pane))
+        #expect(await until { !window.isVisible })
+    }
+
+    @Test func eachQuickTerminalPositionIsAtItsEdge() throws {
+        let screen = try #require(NSScreen.main), area = screen.visibleFrame
+        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        for position in [QuickTerminalPosition.top, .bottom, .left, .right, .center] {
+            position.setFinal(in: window, on: screen, terminalSize: .init())
+            let frame = window.frame
+            #expect(area.contains(frame))
+            switch position {
+            case .top: #expect(frame.maxY == area.maxY)
+            case .bottom: #expect(frame.minY == area.minY)
+            case .left: #expect(frame.minX == area.minX)
+            case .right: #expect(frame.maxX == area.maxX)
+            case .center: #expect(abs(frame.midX - area.midX) <= 1 && abs(frame.midY - area.midY) <= 1)
+            }
+        }
+    }
+
+    // MARK: Bell, notifications and progress
+
+    @Test(arguments: [true, false]) func theBellShowsInTheTitleAndAtTheBorder(_ on: Bool) async throws {
+        try configure("bell-features = \(on ? "title,border" : "no-title,no-border"),no-attention\ntitle = words")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        #expect(await until { window.title == "words" })
+        try sent(.bell, to: pane)
+        let edge = NSPoint(x: place(pane).minX + 1.5, y: place(pane).midY)
+        #expect(await until { pane.bell })
+        if on { #expect(await until { window.title == "🔔 words" && (try? color(controller, at: edge).alphaComponent).map { $0 > 0.4 } == true }) }
+        else {
+            try await Task.sleep(for: .milliseconds(600))
+            #expect(try window.title == "words" && color(controller, at: edge).alphaComponent < 0.05)
+        }
+    }
+
+    /// The system's beep is only for a person: it can not be recorded, and it would sound.
+    @Test(arguments: [true, false]) func theBellPlaysItsSoundAtItsVolume(_ on: Bool) async throws {
+        let path = "/System/Library/Sounds/Ping.aiff"
+        try configure("bell-features = \(on ? "audio" : "no-audio"),no-system,no-attention\nbell-audio-path = \(path)\nbell-audio-volume = 0.25")
+        let expected = try #require(NSSound(contentsOfFile: path, byReference: true)).duration
+        nonisolated(unsafe) var played: [(Float, TimeInterval)] = []
+        let play: @convention(block) (NSSound) -> Bool = { played.append(($0.volume, $0.duration)); return true }
+        let restore = try replace(NSSound.self, #selector(NSSound.play), play)
+        defer { restore() }
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        _ = delegate.perform(Selector(("yenBellDidRing:")), with: Notification(name: .yenBellDidRing) as NSNotification)
+        if on { #expect(await until { played.count == 1 }) }
+        else { try await Task.sleep(for: .milliseconds(500)) }
+        #expect(played.map(\.0) == (on ? [0.25] : []))
+        #expect(played.allSatisfy { $0.1 == expected })
+    }
+
+    /// The pane's list holds what it gave to Notification Center, which a test host never reaches.
+    @Test func aFinishedCommandNotifiesAsItsSettingsSay() async throws {
+        for (when, focused, seconds, action, notes, bells) in [
+            ("never", false, 9, "bell,notify", 0, 0), ("always", true, 9, "bell,notify", 1, 1), ("always", true, 6, "bell,notify", 0, 0),
+            ("unfocused", true, 9, "bell,notify", 0, 0), ("unfocused", false, 9, "no-bell,notify", 1, 0), ("unfocused", false, 9, "bell,no-notify", 0, 1),
+        ] {
+            try configure("notify-on-command-finish = \(when)\nnotify-on-command-finish-after = 8s\nnotify-on-command-finish-action = \(action)")
+            let controller = try await open()
+            defer { close(controller) }
+            let pane = try #require(controller.focusedSurface)
+            pane.focusDidChange(focused)
+            #expect(pane.focused == focused)
+            nonisolated(unsafe) var rung = 0
+            let token = NotificationCenter.default.addObserver(forName: .yenBellDidRing, object: pane, queue: nil) { _ in rung += 1 }
+            defer { NotificationCenter.default.removeObserver(token) }
+            try sent(.commandFinished(exitCode: 0, nanoseconds: UInt64(seconds) * 1_000_000_000), to: pane)
+            #expect(pane.notificationIdentifiers.count == notes && rung == bells, "\(when) \(focused) \(seconds) \(action)")
+        }
+    }
+
+    @Test(arguments: [true, false]) func progressIsABarAtTheTop(_ on: Bool) async throws {
+        try configure("progress-style = \(on)")
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface)
+        try sent(.progress(state: 1, percent: 90), to: pane)
+        func bar() -> Bool {
+            stride(from: 0.5, through: 3, by: 0.5).contains {
+                (try? color(controller, at: NSPoint(x: place(pane).midX, y: place(pane).maxY - $0)).alphaComponent).map { $0 > 0.5 } == true
+            }
+        }
+        if on {
+            #expect(await until { bar() })
+            try sent(.progress(state: 0, percent: 0), to: pane)
+            #expect(await until { !bar() })
+        } else {
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(!bar())
+        }
+    }
+
+    // MARK: The app
+
+    /// AppKit still lists the closed windows of the tests before.
+    private func forgetWindows() {
+        for controller in TerminalController.all {
+            keep(controller)
+            controller.window = nil
+        }
+    }
+
+    @Test func theAppStartsAndEndsAsItsSettingsSay() async throws {
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        for stays in [true, false] {
+            try configure("quit-after-last-window-closed = \(!stays)\ninitial-window = \(stays)")
+            #expect(delegate.applicationShouldTerminateAfterLastWindowClosed(NSApp) == !stays)
+            forgetWindows()
+            try #require(TerminalController.all.isEmpty)
+            // A test host opens no first window of its own.
+            let mark = "XCTestBundlePath", value = try #require(ProcessInfo.processInfo.environment[mark])
+            unsetenv(mark)
+            directly { delegate.launchInitialTerminalWindowIfNeeded() }
+            setenv(mark, value, 1)
+            #expect(TerminalController.all.count == (stays ? 1 : 0))
+            for controller in TerminalController.all {
+                keep(controller)
+                #expect(await until { controller.window?.isVisible == true })
+                close(controller)
+            }
+        }
+    }
+
+    @Test(arguments: ["never", "default", "always"]) func windowsAreSavedAsTheirSettingSays(_ value: String) async throws {
+        try configure("window-save-state = \(value)")
+        // The setting that macOS itself reads.
+        let stored = UserDefaults.standard.persistentDomain(forName: "com.yenchat.vt-app-tests")?["NSQuitAlwaysKeepsWindows"] as? Bool
+        #expect(stored == ["never": false, "always": true][value])
+        let controller = try await open()
+        defer { close(controller) }
+        #expect(controller.window?.isRestorable == (value != "never"))
+    }
+
+    @Test(arguments: [("new-tab", 0), ("new-window", 1)]) func aFolderDroppedOnTheDockOpensAsItsSettingSays(_ value: String, _ windows: Int) async throws {
+        try configure("macos-dock-drop-behavior = \(value)")
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        forgetWindows()
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window)
+        #expect(directly { delegate.application(NSApp, openFile: "/private/tmp") })
+        let new = try #require(TerminalController.all.first { $0 !== controller })
+        keep(new)
+        #expect(await until { new.window?.isVisible == true })
+        #expect((window.tabGroup?.windows.count ?? 1) == 2 - windows)
+        if windows == 1 { new.window?.close() }
+    }
+
+    @Test func scriptsRunOnlyWhenAllowed() throws {
+        for allowed in [true, false] {
+            try configure("macos-applescript = \(allowed)")
+            let command = NSScriptCommand()
+            #expect(NSApp.validateScript(command: command) == allowed)
+            #expect(command.scriptErrorNumber == (allowed ? 0 : errAEEventNotPermitted))
+        }
+    }
+
+    @Test func theDockIconFollowsItsSetting() throws {
+        nonisolated(unsafe) var asked: [Int] = []
+        let set: @convention(block) (NSApplication, Int) -> Bool = { asked.append($1); return true }
+        let restore = try replace(NSApplication.self, #selector(NSApplication.setActivationPolicy(_:)), set)
+        defer { restore() }
+        for value in ["always", "never"] { try configure("macos-hidden = \(value)") }
+        #expect(asked == [NSApplication.ActivationPolicy.accessory.rawValue, NSApplication.ActivationPolicy.regular.rawValue])
+    }
+
+    @Test func updateChecksFollowTheirSetting() async throws {
+        let model = try #require(NSApp.delegate as? AppDelegate).updateController.settingsModel
+        for (value, checks) in [("off", false), ("check", true), ("off", false), ("download", true)] {
+            try configure("auto-update = \(value)")
+            #expect(await until { model.automaticChecks == checks && model.automaticChecksLocked })
+        }
+        try configure()
+        #expect(await until { !model.automaticChecksLocked })
+    }
+
+    @Test func theUpdateActionAsksForTheNewestVersion() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        nonisolated(unsafe) var checks = 0
+        let check: @convention(block) (SPUUpdater) -> Void = { _ in checks += 1 }
+        let restore = [try replace(SPUUpdater.self, #selector(SPUUpdater.checkForUpdates), check),
+                       try replace(SPUUpdater.self, #selector(getter: SPUUpdater.sessionInProgress),
+                                   { _ in false } as @convention(block) (SPUUpdater) -> Bool)]
+        defer { restore.forEach { $0() } }
+        #expect(try act(.checkForUpdates, in: controller.focusedSurface))
+        #expect(checks == 1)
+    }
+
+    @Test func theConfigurationFileOpensAndLoadsAgain() async throws {
+        try configure("background = #112233")
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface), path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
+        nonisolated(unsafe) var opened: [URL] = []
+        let open: @convention(block) (NSWorkspace, NSArray, NSURL, AnyObject, AnyObject?) -> Void = { _, urls, _, _, _ in
+            opened += urls as? [URL] ?? []
+        }
+        let restore = try replace(NSWorkspace.self, Selector(("openURLs:withApplicationAtURL:configuration:completionHandler:")), open)
+        #expect(try act(.openConfig, in: pane))
+        restore()
+        #expect(opened.map(\.path) == [path])
+
+        try Data("background = #445566\n".utf8).write(to: URL(fileURLWithPath: path))
+        #expect(try act(.reloadConfig, in: pane))
+        #expect(await until { bytes(NSColor(pane.derivedConfig.backgroundColor)) == [0x44, 0x55, 0x66] })
+    }
+
+    @Test func hidingAndQuittingAskMacOS() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = controller.focusedSurface
+        nonisolated(unsafe) var asked: [String] = [], active = true
+        let note = { (name: String) -> @convention(block) (NSApplication, AnyObject?) -> Void in { _, _ in asked.append(name) } }
+        let show: @convention(block) (NSApplication) -> Void = { _ in asked.append("show") }
+        let isActive: @convention(block) (NSApplication) -> Bool = { _ in active }
+        let key: @convention(block) (NSApplication) -> NSWindow? = { _ in window }
+        let restore = [try replace(NSApplication.self, #selector(getter: NSApplication.isActive), isActive),
+                       try replace(NSApplication.self, #selector(getter: NSApplication.keyWindow), key),
+                       try replace(NSApplication.self, #selector(NSApplication.hide(_:)), note("hide")),
+                       try replace(NSApplication.self, #selector(NSApplication.terminate(_:)), note("quit")),
+                       try replace(NSApplication.self, Selector(("activate")), show)]
+        #expect(try act(.toggleVisibility, in: pane))
+        active = false
+        #expect(try act(.toggleVisibility, in: pane))
+        #expect(try act(.quit, in: pane))
+        restore.forEach { $0() }
+        #expect(asked == ["hide", "show", "quit"])
     }
 }
 #endif

@@ -310,9 +310,76 @@ const APP_PROOFS = [
 		"DirectWindowTests.theWindowTakesItsTheme DirectWindowTests.aTitleBarInTheBackgroundColorTakesItsTheme",
 		"window-theme",
 	),
+	effect(
+		"DirectWindowTests.aFinishedCommandNotifiesAsItsSettingsSay",
+		"notify-on-command-finish notify-on-command-finish-action notify-on-command-finish-after",
+	),
+	effect("DirectWindowTests.theScrollBarFollowsItsSetting", "scrollbar"),
+	effect(
+		"DirectWindowTests.aWindowOpensAtTheSizeOfTheScreenWhenMaximized",
+		"maximize",
+	),
+	effect("DirectWindowTests.aWindowOpensInFullScreen", "fullscreen"),
+	effect(
+		"DirectWindowTests.theFullscreenActionTakesTheConfiguredKind",
+		"macos-non-native-fullscreen",
+	),
+	effect(
+		"DirectWindowTests.aWindowWithoutDecorationHasNoTitleBarAndNoTabs",
+		"window-decoration",
+	),
+	effect(
+		"DirectWindowTests.windowsAreSavedAsTheirSettingSays",
+		"window-save-state",
+	),
+	effect(
+		"DirectWindowTests.shadowIconAndStepsFollowTheirSettings",
+		"window-step-resize macos-titlebar-proxy-icon macos-window-shadow",
+	),
+	effect(
+		"DirectWindowTests.theTitleBarHasItsStyleAndButtons",
+		"macos-titlebar-style macos-window-buttons",
+	),
+	effect("DirectWindowTests.theDragHandleFollowsItsSetting", "drag-handle"),
+	effect(
+		"DirectWindowTests.theSizeShowsWhereAndAsLongAsItsSettingsSay",
+		"resize-overlay resize-overlay-position resize-overlay-duration",
+	),
+	effect(
+		"DirectWindowTests.theAppStartsAndEndsAsItsSettingsSay",
+		"quit-after-last-window-closed initial-window",
+	),
+	effect(
+		"DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver",
+		"undo-timeout",
+	),
+	effect(
+		"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay DirectWindowTests.eachQuickTerminalPositionIsAtItsEdge",
+		"quick-terminal-position",
+	),
+	effect(
+		"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay",
+		"quick-terminal-animation-duration quick-terminal-autohide quick-terminal-space-behavior",
+	),
+	effect(
+		"DirectWindowTests.theBellShowsInTheTitleAndAtTheBorder DirectWindowTests.theBellPlaysItsSoundAtItsVolume",
+		"bell-features",
+	),
+	effect(
+		"DirectWindowTests.theBellPlaysItsSoundAtItsVolume",
+		"bell-audio-path bell-audio-volume",
+	),
+	effect(
+		"DirectWindowTests.aFolderDroppedOnTheDockOpensAsItsSettingSays",
+		"macos-dock-drop-behavior",
+	),
+	effect("DirectWindowTests.theDockIconFollowsItsSetting", "macos-hidden"),
+	effect("DirectWindowTests.scriptsRunOnlyWhenAllowed", "macos-applescript"),
+	effect("DirectWindowTests.progressIsABarAtTheTop", "progress-style"),
+	effect("DirectWindowTests.updateChecksFollowTheirSetting", "auto-update"),
 	arrival(
 		APP_VALUE,
-		"notify-on-command-finish notify-on-command-finish-action notify-on-command-finish-after scrollbar maximize fullscreen window-decoration window-save-state window-step-resize drag-handle resize-overlay resize-overlay-position resize-overlay-duration quit-after-last-window-closed initial-window undo-timeout quick-terminal-position quick-terminal-screen quick-terminal-animation-duration quick-terminal-autohide quick-terminal-space-behavior bell-features bell-audio-path bell-audio-volume macos-non-native-fullscreen macos-window-buttons macos-titlebar-style macos-titlebar-proxy-icon macos-dock-drop-behavior macos-window-shadow macos-hidden macos-auto-secure-input macos-secure-input-indication macos-applescript progress-style auto-update",
+		"quick-terminal-screen macos-auto-secure-input macos-secure-input-indication",
 	),
 ];
 
@@ -427,12 +494,53 @@ export const ACTION_PROOFS = [
 		`${APP_REQUEST} DirectWindowTests.theWindowTakesItsTheme`,
 		"set_window_theme",
 	),
-	arrival(
-		WINDOW_REQUEST,
-		"prompt_surface_title prompt_tab_title prompt_window_title goto_window reset_window_size close_window toggle_maximize toggle_fullscreen toggle_window_float_on_top toggle_secure_input toggle_command_palette undo redo",
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.aPromptedTitleReachesTheWindow`,
+		"prompt_surface_title prompt_tab_title prompt_window_title",
 	),
-	arrival(
-		APP_REQUEST,
-		"new_window open_config reload_config close_surface close_all_windows toggle_quick_terminal toggle_visibility check_for_updates quit",
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.windowActionsOpenSelectAndCloseWindows`,
+		"goto_window close_window",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.theFrameActionsZoomAndResetTheWindow`,
+		"reset_window_size toggle_maximize toggle_window_float_on_top",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.theFullscreenActionTakesTheConfiguredKind`,
+		"toggle_fullscreen",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.theCommandPaletteOpensAndCloses`,
+		"toggle_command_palette",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver`,
+		"undo redo",
+	),
+	arrival(WINDOW_REQUEST, "toggle_secure_input"),
+	effect(
+		`${APP_REQUEST} DirectWindowTests.windowActionsOpenSelectAndCloseWindows`,
+		"new_window close_all_windows",
+	),
+	effect(
+		`${APP_REQUEST} DirectWindowTests.theConfigurationFileOpensAndLoadsAgain`,
+		"open_config reload_config",
+	),
+	effect(
+		`${APP_REQUEST} DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver`,
+		"close_surface",
+	),
+	effect(
+		`${APP_REQUEST} DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay`,
+		"toggle_quick_terminal",
+	),
+	effect(
+		`${APP_REQUEST} DirectWindowTests.hidingAndQuittingAskMacOS`,
+		"toggle_visibility quit",
+	),
+	effect(
+		`${APP_REQUEST} DirectWindowTests.theUpdateActionAsksForTheNewestVersion`,
+		"check_for_updates",
 	),
 ];

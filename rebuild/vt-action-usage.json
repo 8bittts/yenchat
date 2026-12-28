@@ -365,9 +365,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.windowActionsOpenSelectAndCloseWindows"
 		]
 	},
 	"new_tab": {
@@ -457,9 +458,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aPromptedTitleReachesTheWindow"
 		]
 	},
 	"prompt_tab_title": {
@@ -467,9 +469,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aPromptedTitleReachesTheWindow"
 		]
 	},
 	"prompt_window_title": {
@@ -477,9 +480,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aPromptedTitleReachesTheWindow"
 		]
 	},
 	"set_surface_title": {
@@ -536,9 +540,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.windowActionsOpenSelectAndCloseWindows"
 		]
 	},
 	"toggle_split_zoom": {
@@ -589,9 +594,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.theFrameActionsZoomAndResetTheWindow"
 		]
 	},
 	"inspector": {
@@ -617,9 +623,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.theConfigurationFileOpensAndLoadsAgain"
 		]
 	},
 	"reload_config": {
@@ -627,9 +634,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.theConfigurationFileOpensAndLoadsAgain"
 		]
 	},
 	"set_window_theme": {
@@ -648,9 +656,10 @@
 		"by": [
 			"HostPane+Actions.swift performPaneAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver"
 		]
 	},
 	"close_tab": {
@@ -670,9 +679,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.windowActionsOpenSelectAndCloseWindows"
 		]
 	},
 	"close_all_windows": {
@@ -680,9 +690,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.windowActionsOpenSelectAndCloseWindows"
 		]
 	},
 	"toggle_maximize": {
@@ -690,9 +701,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.theFrameActionsZoomAndResetTheWindow"
 		]
 	},
 	"toggle_fullscreen": {
@@ -700,9 +712,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.theFullscreenActionTakesTheConfiguredKind"
 		]
 	},
 	"toggle_window_decorations": {
@@ -715,9 +728,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.theFrameActionsZoomAndResetTheWindow"
 		]
 	},
 	"toggle_secure_input": {
@@ -745,9 +759,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.theCommandPaletteOpensAndCloses"
 		]
 	},
 	"toggle_quick_terminal": {
@@ -755,9 +770,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay"
 		]
 	},
 	"toggle_visibility": {
@@ -765,9 +781,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.hidingAndQuittingAskMacOS"
 		]
 	},
 	"toggle_background_opacity": {
@@ -786,9 +803,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.theUpdateActionAsksForTheNewestVersion"
 		]
 	},
 	"undo": {
@@ -796,9 +814,10 @@
 		"by": [
 			"HostPane+Actions.swift performEverywhere"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver"
 		]
 	},
 	"redo": {
@@ -806,9 +825,10 @@
 		"by": [
 			"HostPane+Actions.swift performEverywhere"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver"
 		]
 	},
 	"end_key_sequence": {
@@ -866,9 +886,10 @@
 		"by": [
 			"HostPane+Actions.swift appActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.hidingAndQuittingAskMacOS"
 		]
 	},
 	"crash": {
