@@ -29,6 +29,8 @@ public final class PaneView: NSView {
     private let screenLayer = CAMetalLayer()
     private let pipelines = MetalDrawable.Pipelines()
     private var display: PaneScreen?
+    /// Every surface of the layer uses it, because Metal keeps the order of frames only in one queue.
+    private var queue: (any MTLCommandQueue)?
     private(set) lazy var effects = PaneEffects { [weak self] error in
         DispatchQueue.main.async { [weak self] in self?.onError?(error) }
     }
@@ -554,7 +556,10 @@ public final class PaneView: NSView {
         } else {
             surface?.stop()
             surface = nil
-            surface = try PaneSurface(view: self, layer: screenLayer, screen: display, geometry: geometry, output: output)
+            if queue?.device !== display.device { queue = display.device.makeCommandQueue() }
+            guard let queue else { throw VTError.host("Missing Metal queue") }
+            surface = try PaneSurface(view: self, layer: screenLayer, screen: display, geometry: geometry, output: output,
+                                      queue: queue)
         }
         newFace = false
         guard screenLayer.superlayer == nil else { return }

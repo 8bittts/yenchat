@@ -41,7 +41,8 @@ final class PaneSurface {
     private var clock: DisplayClock?
     private(set) var reports = 0
 
-    init(view: PaneView, layer: CAMetalLayer, screen: PaneScreen, geometry: Geometry, output: MetalPaneOutput) throws {
+    init(view: PaneView, layer: CAMetalLayer, screen: PaneScreen, geometry: Geometry, output: MetalPaneOutput,
+         queue: any MTLCommandQueue) throws {
         self.layer = layer
         self.output = output
         self.geometry = geometry
@@ -50,9 +51,9 @@ final class PaneSurface {
         let pane = view.pane
         if let face = view.physical {
             presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points,
-                                           settings: face.font.settings, styles: face.font.styles, pane: pane)
+                                           settings: face.font.settings, styles: face.font.styles, pane: pane, queue: queue)
         } else {
-            presenter = try GlyphPresenter(device: device, pane: pane)
+            presenter = try GlyphPresenter(device: device, pane: pane, queue: queue)
         }
         if layer.device !== device {
             layer.device = device
