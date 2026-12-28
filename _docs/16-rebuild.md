@@ -320,7 +320,6 @@ The search proves that code reads a setting, not that the pane shows it: the tes
 | The theme preview needs a terminal for its input too, and `w` says why it cannot write | It checks only the output, and says nothing | Its keys come from the input |
 | A theme that does not open stays in the preview with its error | It ends the preview | 1 broken link must not hide the other themes |
 | `w` in the theme preview writes nothing when `auto/theme.yen` is a link to the person's configuration, and says so (delegated decision) | It replaces the configuration with 1 theme line | A theme must not destroy the person's settings |
-| The theme preview says why it cannot read keys from `/dev/tty` as its input | It opens `/dev/tty` itself | macOS cannot watch that device with kqueue |
 | `+crash-report` removes control characters from names on a terminal, and fails when it cannot read a folder | It prints them, and says that no report exists | A name can come from anywhere, and an unread folder is no answer |
 
 **What the outside checks need.**

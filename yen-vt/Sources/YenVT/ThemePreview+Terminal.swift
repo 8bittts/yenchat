@@ -3,6 +3,25 @@ import Foundation
 extension CLISystem {
     /// Shows the preview until a key, a signal or a failed write ends it, and then gives the terminal back.
     func show(_ preview: ThemePreview) -> Int32 {
+        guard let device = controllingTerminal() else { return run(preview) }
+        defer { close(device) }
+        var system = self
+        system.input = device
+        return system.run(preview)
+    }
+
+    /// Opens the terminal itself when the input is /dev/tty, which macOS refuses in a kqueue.
+    private func controllingTerminal() -> Int32? {
+        var given = stat(), alias = stat(), process = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard fstat(input, &given) == 0, stat("/dev/tty", &alias) == 0, given.st_rdev == alias.st_rdev,
+              given.st_mode & S_IFMT == S_IFCHR, proc_pidinfo(getpid(), PROC_PIDTBSDINFO, 0, &process, size) == size,
+              let name = devname(dev_t(bitPattern: process.e_tdev), S_IFCHR) else { return nil }
+        let device = open("/dev/" + String(cString: name), O_RDWR | O_NOCTTY | O_CLOEXEC)
+        return device >= 0 ? device : nil
+    }
+
+    private func run(_ preview: ThemePreview) -> Int32 {
         var preview = preview
         func refuse() -> Int32 {
             errorOutput("The preview cannot read keys from this input: \(String(cString: strerror(errno)))\n")
@@ -16,7 +35,6 @@ extension CLISystem {
 
         let ends = [SIGHUP, SIGINT, SIGQUIT, SIGTERM]
         var watched = (ends + [SIGWINCH]).map { Self.event(UInt($0), EVFILT_SIGNAL) } + [Self.event(UInt(input), EVFILT_READ)]
-        // macOS refuses /dev/tty here.
         guard kevent(queue, &watched, Int32(watched.count), nil, 0, nil) == 0 else { return refuse() }
         // The queue still gets a signal that the process ignores.
         let actions = ends.map { signal($0, SIG_IGN) }
