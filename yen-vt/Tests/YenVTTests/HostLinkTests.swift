@@ -18,10 +18,7 @@ struct HostLinkTests {
     private static let page = "see https://example.com/a now\r\n\(esc)]8;;https://yen.chat/b\(esc)\\two words\(esc)]8;;\(esc)\\ end"
 
     private func quiet(_ output: String = page, _ change: (inout InputSettings) -> Void = { _ in }) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: HostFixture.settings { change(&$0.input) })
-        let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
-        return (host, pane)
+        try HostFixture.quiet(output, settings: HostFixture.settings { change(&$0.input) })
     }
 
     private func move(_ host: HostFixture, _ column: Double, _ row: Double, mods: UInt16 = command) throws {

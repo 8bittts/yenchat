@@ -108,6 +108,7 @@ extension TerminalCommand.Direction {
 extension YEN.Config {
     var canApply: Bool { loaded && config != nil }
 
+    #if !YEN_TYPED_CONFIG
     var backgroundImageOpacity: Double {
         guard let config = self.config else { return 1 }
         var v: Float = 1
@@ -115,6 +116,7 @@ extension YEN.Config {
         _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
         return Double(v)
     }
+    #endif
 }
 
 extension QuickTerminalSize {

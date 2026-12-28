@@ -27,6 +27,11 @@ extension YEN {
         /// configuration (i.e. font size) from the previously focused window. This would override this.
         @Published private(set) var config: Config
 
+        #if DEBUG && YEN_VT_DEBUG
+        /// The files of a reload, until the engine reports the change.
+        private var reloading: Config?
+        #endif
+
         /// Preferred config file than the default ones
         private var configPath: String?
         /// The yen app instance. We only have one of these for the entire app, although I guess
@@ -160,6 +165,10 @@ extension YEN {
                 return
             }
 
+            #if DEBUG && YEN_VT_DEBUG
+            reloading = newConfig
+            defer { reloading = nil }
+            #endif
             yen_app_update_config(app, newConfig.config!)
             /// applied config will be updated in ``Self.configChange(_:target:v:)``
         }
@@ -2273,7 +2282,15 @@ extension YEN {
                 // this but since we async send the config out below we have to own the lifetime.
                 // A future improvement might be to add reference counting to config or
                 // something so apprt's do not have to do this.
+                #if DEBUG && YEN_VT_DEBUG
+                guard let data = yen_app_userdata(app) else { return }
+                let owner = Unmanaged<App>.fromOpaque(data).takeUnretainedValue()
+                let config = Config(
+                    clone: v.config, settings: (owner.reloading ?? owner.config).settings,
+                    scheme: NSApplication.shared.effectiveAppearance.isDark ? .dark : .light)
+                #else
                 let config = Config(clone: v.config)
+                #endif
 
                 switch target.tag {
                 case YEN_TARGET_APP:
@@ -2292,6 +2309,9 @@ extension YEN {
                     guard let app_ud = yen_app_userdata(app) else { return }
                     let yen = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
                     yen.config = config
+                    #if DEBUG && YEN_VT_DEBUG
+                    MainActor.assumeIsolated { DirectSurface.applyEverywhere(config) }
+                    #endif
 
                     return
 

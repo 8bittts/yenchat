@@ -17,11 +17,32 @@ extension YEN {
             for pane in live.allObjects { _ = pane.perform(action: action) }
         }
 
+        static func applyEverywhere(_ config: YEN.Config) {
+            for pane in live.allObjects { pane.apply(config) }
+        }
+
+        /// The Debug library ships its font beside it.
+        static let font: Data = {
+            guard let image = class_getImageName(HostPane.self) else { return Data() }
+            let file = URL(fileURLWithPath: String(cString: image)).deletingLastPathComponent()
+                .appendingPathComponent("JetBrainsMono-Regular.ttf")
+            return (try? Data(contentsOf: file)) ?? Data()
+        }()
+
+        /// `nil` when the bundle lacks one of them. The pane then does not open.
+        static let fallbacks = try? FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
+            YEN.logger.error("The app lacks the font \(name, privacy: .public)")
+            throw YEN.Error.apiFailed
+        }
+
         let host: HostPane
         private(set) weak var view: SurfaceView?
         private var scale: Int
 
         init(_ config: SurfaceConfiguration, in view: SurfaceView) throws {
+            guard !Self.font.isEmpty, Self.fallbacks != nil, let app = (NSApp.delegate as? AppDelegate)?.yen else {
+                throw YEN.Error.apiFailed
+            }
             scale = NSScreen.main.map { Int($0.backingScaleFactor) } ?? 1
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             var launch = HostLaunch(
@@ -32,7 +53,7 @@ extension YEN {
             launch.initialInput = config.initialInput
             launch.waitAfterCommand = config.waitAfterCommand
             launch.fontSize = config.fontSize.flatMap { $0 > 0 ? CGFloat($0) : nil }
-            host = HostPane(launch: launch, settings: try Self.settings(),
+            host = HostPane(launch: launch, settings: app.config.settings,
                             scheme: view.effectiveAppearance.isDark ? .dark : .light) { ok in
                 if !ok { YEN.logger.error("A pane closed without its child's status") }
             }
@@ -41,18 +62,6 @@ extension YEN {
             host.view.autoresizingMask = .minYMargin
             view.addSubview(host.view)
             Self.live.add(self)
-        }
-
-        /// The Debug library ships its font beside it.
-        private static func settings() throws -> HostSettings {
-            guard let image = class_getImageName(HostPane.self) else { throw YEN.Error.apiFailed }
-            let font = URL(fileURLWithPath: String(cString: image)).deletingLastPathComponent()
-                .appendingPathComponent("JetBrainsMono-Regular.ttf")
-            let fallbacks = try FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
-                YEN.logger.error("The app lacks the font \(name, privacy: .public)")
-                throw YEN.Error.apiFailed
-            }
-            return HostSettings(font: try Data(contentsOf: font), fallbacks: fallbacks)
         }
     }
 }
@@ -94,7 +103,10 @@ extension YEN.DirectSurface: YEN.Surface {
     func setFocused(_ focused: Bool) { host.setFocused(focused) }
     func setVisible(_ visible: Bool) { host.setVisible(visible) }
     func setDarkMode(_ dark: Bool) { host.setScheme(dark ? .dark : .light) }
-    func apply(_ config: YEN.Config) {}
+    func apply(_ config: YEN.Config) {
+        host.apply(config.settings)
+        post(.yenConfigDidChange, [Notification.Name.YENConfigChangeKey: config])
+    }
 
     func splitConfiguration() -> YEN.SurfaceConfiguration { inherited(YEN_SURFACE_CONTEXT_SPLIT) }
 

@@ -27,7 +27,7 @@ const controlsByMode = {
 	strict: "negativeControlClosingAMonitoredDescriptorTraps",
 } as const;
 type Mode = keyof typeof controlsByMode;
-const controls = Object.values(controlsByMode);
+const controls: string[] = Object.values(controlsByMode);
 
 export function verifyControl(mode: Mode, status: number | null, log: string) {
 	assert.equal(status, 1);
@@ -69,10 +69,39 @@ export function verifyControl(mode: Mode, status: number | null, log: string) {
 	);
 }
 
+/** The regular tests of a Swift source. An attribute it cannot read is refused, not skipped. */
+export function paneTestNames(source: string) {
+	const names = Array.from(
+		source.matchAll(
+			/^\s*(?:@\w+\s+)*@Test(?:\((?:(?!@Test)[\s\S])*?\))?\s+func\s+(\w+)/gm,
+		),
+		(match) => ({ name: match[1] ?? "", attribute: match[0] }),
+	);
+	assert.equal(
+		names.length,
+		source.match(/@Test\b/g)?.length ?? 0,
+		"Unreadable test attribute",
+	);
+	return names.flatMap(({ name, attribute }) => {
+		if (controls.includes(name)) return [];
+		assert.match(
+			attribute,
+			/@Test(?:\(arguments:|\s)/,
+			`Unknown trait: ${name}`,
+		);
+		return [name];
+	});
+}
+
 function verifyResults(log: string, expected: string[], skips: string[]) {
 	const names = (result: string) =>
 		Array.from(
-			log.matchAll(new RegExp(`^\\S+ Test (\\w+)\\(\\) ${result}\\b`, "gm")),
+			log.matchAll(
+				new RegExp(
+					`^\\S+ Test (\\w+)\\((?:\\)|[\\w:]+\\) with \\d+ test cases?) ${result}\\b`,
+					"gm",
+				),
+			),
 			(match) => match[1],
 		).sort();
 	assert(expected.length > 0);
@@ -151,12 +180,10 @@ function copyPackage(
 	const processes: string[] = [];
 	for (const file of new Bun.Glob("Tests/**/*.swift").scanSync({ cwd: dest })) {
 		const text = readFileSync(join(dest, file), "utf8");
-		for (const match of text.matchAll(/^\s*@Test\s+func\s+(\w+)/gm)) {
-			assert(match[1]);
-			expected.push(match[1]);
-			if (file === "Tests/YenVTTests/ProcessTests.swift")
-				processes.push(match[1]);
-		}
+		const names = paneTestNames(text);
+		expected.push(...names);
+		if (file === "Tests/YenVTTests/ProcessTests.swift")
+			processes.push(...names);
 	}
 	return { expected, processes };
 }
