@@ -60,6 +60,8 @@ One [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) serves a visible pane, 
 Hiding the pane or covering the window stops the worker and frees the glyphs, and the layer keeps its last frame.
 A view too small for one cell removes the layer.
 The layer keeps its last frame until the next one is complete, also after a new font or size.
+All surfaces of one layer send their frames through one Metal command queue, because Metal keeps the order only within a queue.
+With a queue for each surface, a late frame of the old font can cover the first frame of the new one.
 A transient setup error gets one retry even on a quiet pane, including after an explicit resize.
 The child reports the fitted cell and pixel dimensions before and after an explicit resize.
 Hiding the pane cancels that retry.
@@ -194,6 +196,7 @@ The engine answers clipboard requests late in the same way.
 The library writes color replies with 16 bits only, so the pane rewrites them for `osc-color-report-format`.
 A title request reaches the app side as an event, because the reply holds the title that the app shows.
 The library never compresses history on its own: 250 ms after the last change the pane compresses it in small steps on the terminal queue, unless `scrollback-compression` is off.
+A step holds the terminal until it returns, because the pane can close while the step runs.
 Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
@@ -682,6 +685,18 @@ Two processes can run the modes at the same time, because each run has its own f
 `133-vt-pane.ts pair <strict-dir> <tsan-dir>` then hashes both folders again and compares them with each other and the current tree.
 An input record alone identifies an attempt.
 
+A new pane test follows these rules, because each one has failed a run or changed something outside it:
+
+- Write it as `@Test func`, `@Test(arguments:)` or `@Test(.enabled(if:))`, without `private` or a title; the runner refuses a form that it cannot read.
+- While it waits for a frame, tick the display again and again, with a time limit.
+  One tick can go to the frame before it, and then no other tick follows.
+- Wait for what the program read, never for the terminal's echo, which can come first.
+- Load a font from its bytes or its file.
+  A request by the name of a font that is not installed can make macOS offer a download on the screen.
+- Compare fonts of the two engines by name, family and size.
+  Each engine makes its own font object, and two such objects are not equal.
+- Give each test shell its own history, startup and configuration files; a private `HOME` alone is not enough.
+
 #### Run the gates of a landing
 
 [The batch](../scripts/rebuild/137-gate-batch.ts) runs every gate of a checkout and puts each log in one new folder.
@@ -702,6 +717,8 @@ It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch
 When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
 It accepts them only if every other test of the file passes alone, and the summary lists both times.
 Remove those names when a signed build renews the records.
+Run the whole Bun suite on the final commit of a landing: some tests read every Swift test and document, so a selection of test files misses them.
+Use `refs/heads/rebuild` in a range, because `rebuild` also names a folder.
 
 #### Check the pane's text
 
@@ -755,6 +772,10 @@ Run it without launching the app or using the screen:
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
 ```
+
+The tool gives its process clipboards of its own, so a test names one through `YEN.DirectSurface.board` and never through `NSPasteboard.general`.
+Do not run two copies at once: both use the preferences of `com.yenchat.vt-app-tests`.
+The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
 
 Do not use this build for candidate evidence.
 The private Debug library contains upstream type names and ABI metadata.
