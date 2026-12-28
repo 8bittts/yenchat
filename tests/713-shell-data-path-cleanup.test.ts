@@ -25,7 +25,7 @@ const SHELLS = [
 		shell: "elvish",
 		args: ["-norc"],
 		script: (code: string) =>
-			`use str\n${code}\nprint $E:XDG_DATA_DIRS"|"(has-env YEN_SHELL_INTEGRATION_XDG_DIR)`,
+			`use str\n${code}\nprint $E:XDG_DATA_DIRS"|"(to-string (has-env YEN_SHELL_INTEGRATION_XDG_DIR))`,
 		gone: "|$false",
 	},
 	{

@@ -250,8 +250,8 @@ struct DirectSurfaceTests {
 
     /// Names only: both hold what the person copied.
     @Test func eachClipboardIsItsOwnPasteboard() {
-        #expect(HostClipboard.standard.board.name == .general)
-        #expect(HostClipboard.selection.board.name == NSPasteboard.yenSelection.name)
+        #expect(YEN.DirectSurface.board(.standard).name == .general)
+        #expect(YEN.DirectSurface.board(.selection).name == NSPasteboard.yenSelection.name)
     }
 
     /// src/App.zig performAllAction, and src/apprt/embedded.zig newSurfaceOptions for the size a new pane takes.

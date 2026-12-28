@@ -99,7 +99,7 @@ struct HostLaunchSettingsTests {
         #expect(input.recorder.events.contains { if case .launchFailed(let text) = $0 { text.contains("input") } else { false } })
     }
 
-    @Test func aReloadChangesTheAnswerToAnEnquiry() async throws {
+    @Test func aReloadChangesTheAnswerThatAProgramShows() async throws {
         let text = "command = /bin/sh \(files.root.path)/script\n"
         let host = try host(text + "enquiry-response = one\n", script: #"stty -echo raw; printf '\005'; cat -v"#)
         defer { host.pane.close() }

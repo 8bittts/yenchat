@@ -156,8 +156,9 @@ private func roundTrip() async {
     requireCheck(noChildren() && masters().isEmpty && pipes() == initialPipes, "invalid launch cleanup")
     print("Rejected an invalid launch without a child or PTY")
 
+    // The staged folder holds no resource bundle, so the pane names the fallback terminal.
     let script = #"""
-    [ "$ONLY" = fixture ] && [ "$TERM" = xterm-yen ] && [ "$TERM_PROGRAM_VERSION" = 1.0.42 ] || exit 31
+    [ "$ONLY" = fixture ] && [ "$TERM" = xterm-256color ] && [ "$TERM_PROGRAM_VERSION" = 1.0.42 ] || exit 31
     /bin/stty -echo -icanon min 1 time 0
     printf '\033]2;named\007\033[?1004hREADY\n'
     value=$(/bin/dd bs=1 count=7 2>/dev/null)
