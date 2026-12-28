@@ -1,10 +1,10 @@
 // The clipboard side of OSC 52, OSC 1337 and OSC 5522. The library asks
 // synchronously and must be answered before the callback returns
-// (guide-effects: Clipboard writes and reads), so a provider answers from
-// state it already has. The package ships only the denying provider; tests
-// inject a fake, and no part of the package touches the system pasteboard.
-import Dispatch
+// (guide-effects: Clipboard writes and reads). A provider answers from state it
+// already has. A pane without one sends each request to its host, which can ask
+// the person. No part of the package touches the system pasteboard.
 import Foundation
+import Synchronization
 
 public struct ClipboardContent: Sendable, Equatable {
     public let mime: String
@@ -17,15 +17,23 @@ public struct ClipboardContent: Sendable, Equatable {
 }
 
 public protocol PaneClipboard: AnyObject, Sendable {
-    /// Whether writes are allowed at all; DA1 reports clipboard access only
-    /// when they are, as the reference does.
+    /// Whether a write can succeed, now or after the person agrees; DA1 reports
+    /// clipboard access unless writes are denied, as the reference does.
     var allowsWrite: Bool { get }
     /// Commit every representation together, or refuse. Called on the
     /// terminal queue: never block.
     func write(location: Int32, contents: [ClipboardContent], granted: Bool) -> Bool
     /// The requested representations, or nil to deny.
     func read(location: Int32, mimes: [String], granted: Bool) -> [ClipboardContent]?
+    /// The names of every type on the clipboard, for a program that asks for the list.
+    func types(location: Int32) -> [String]
 }
+
+extension PaneClipboard {
+    public func types(location: Int32) -> [String] { [] }
+}
+
+typealias ClipboardAccess = ConfigurationValues.ClipboardAccess
 
 public final class DenyingClipboard: PaneClipboard {
     public init() {}
@@ -34,106 +42,67 @@ public final class DenyingClipboard: PaneClipboard {
     public func read(location: Int32, mimes: [String], granted: Bool) -> [ClipboardContent]? { nil }
 }
 
-/// A pane's clipboard that answers from a stored per-pane decision, so a
-/// callback never waits for the host. `ask` denies the request now and sends
-/// it to the host's queue; the host asks the user there and stores the answer
-/// with `decide`, which the next request uses. Allowed writes are stored and
-/// handed to the host's queue (the main queue in the app) to reach the
-/// system pasteboard; the host keeps the readable contents current with
-/// `setContents`. `granted` is ignored: the stored decision is the grant.
-public final class DecidedClipboard: PaneClipboard, @unchecked Sendable {
-    public enum Decision: Sendable, Equatable { case allow, deny, ask }
-    public enum Access: Sendable, Equatable { case read, write }
+/// A program's request that waits for the host. The library wants its answer before the callback returns,
+/// so the pane refuses there, keeps the refusal instead of sending it, and answers the program later.
+public struct ClipboardRequest: Sendable, Equatable {
+    enum Access: Sendable, Equatable { case read(mimes: [String], list: Bool), write([ClipboardContent]) }
+    enum Status: String { case refused = "EPERM", unsupported = "ENOSYS", failed = "EIO", done = "DONE" }
 
-    public struct Request: Sendable, Equatable {
-        public let access: Access
-        public let location: Int32
-        public let mimes: [String]
+    let access: Access
+    /// A `GhosttyClipboardLocation`.
+    let location: Int32
+    let refusal: [UInt8]
+    /// The program sent the password of a paste event, so the person already agreed.
+    var granted = false
+
+    /// Every name of the one text representation (src/terminal/clipboard.zig isTextMime).
+    static let textTypes: Set = ["text/plain", "text/plain;charset=utf-8", "UTF8_STRING", "TEXT", "STRING"]
+
+    /// OSC 5522 reports how a request ended. OSC 52 cannot.
+    var reportsStatus: Bool { refusal.starts(with: "\u{1B}]5522;".utf8) }
+
+    func reply(_ status: Status) -> [UInt8] {
+        guard reportsStatus else { return [] }
+        return Array(String(decoding: refusal, as: UTF8.self)
+            .replacing("status=EPERM", with: "status=\(status.rawValue)").utf8)
     }
 
-    private let lock = NSLock()
-    // Owned by lock.
-    private var readDecision: Decision
-    private var writeDecision: Decision
-    private var stored: [ClipboardContent] = []
-    private let hostQueue: DispatchQueue
-    private let onRequest: @Sendable (Request) -> Void
-    private let onWrite: @Sendable ([ClipboardContent]) -> Void
-
-    public init(read: Decision = .ask, write: Decision = .ask, hostQueue: DispatchQueue = .main,
-                onRequest: @escaping @Sendable (Request) -> Void = { _ in },
-                onWrite: @escaping @Sendable ([ClipboardContent]) -> Void = { _ in }) {
-        readDecision = read
-        writeDecision = write
-        self.hostQueue = hostQueue
-        self.onRequest = onRequest
-        self.onWrite = onWrite
-    }
-
-    /// Store the host's answer for later requests of this pane.
-    public func decide(_ access: Access, _ decision: Decision) {
-        lock.lock()
-        defer { lock.unlock() }
-        switch access {
-        case .read: readDecision = decision
-        case .write: writeDecision = decision
+    /// `contents` name their text "text/plain", but the program gets each type under the name it asked for.
+    /// The library's own encoding: another terminal reads the same request and answers it at once.
+    func reply(serving contents: [ClipboardContent], available: [String]) throws -> [UInt8] {
+        guard case .read(let mimes, let list) = access else { return [] }
+        let end = refusal.last == 7 ? "\u{7}" : "\u{1B}\\"
+        let head = String(decoding: refusal.dropLast(end.utf8.count), as: UTF8.self).replacing(":status=EPERM", with: "")
+        let types = Data(((list ? ["."] : []) + mimes).joined(separator: " ").utf8).base64EncodedString()
+        let served = mimes.compactMap { mime in
+            contents.first { $0.mime == mime || Self.textTypes.isSuperset(of: [$0.mime, mime]) }
+                .map { ClipboardContent(mime: mime, data: $0.data) }
         }
-    }
-
-    public func setContents(_ contents: [ClipboardContent]) {
-        lock.lock()
-        stored = contents
-        lock.unlock()
-    }
-
-    public var contents: [ClipboardContent] {
-        lock.lock()
-        defer { lock.unlock() }
-        return stored
-    }
-
-    public var allowsWrite: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return writeDecision == .allow
-    }
-
-    public func write(location: Int32, contents: [ClipboardContent], granted: Bool) -> Bool {
-        lock.lock()
-        let decision = writeDecision
-        if decision == .allow { stored = contents }
-        lock.unlock()
-        switch decision {
-        case .allow:
-            let handler = onWrite
-            hostQueue.async { handler(contents) }
-            return true
-        case .deny:
-            return false
-        case .ask:
-            ask(Request(access: .write, location: location, mimes: contents.map(\.mime)))
-            return false
+        let core = try TerminalCore(geometry: Geometry(cols: 1, rows: 1, cellWidth: 1, cellHeight: 1),
+                                    scrollback: .reference, label: "clipboard")
+        let bytes = Mutex<[UInt8]>([])
+        let effects = EffectContext(sink: EventSink { _ in }, writePTY: { sent in bytes.withLock { $0 += sent } },
+                                    clipboard: ServedClipboard(contents: served, available: available),
+                                    identity: .yen(version: ""), colorScheme: .dark, geometry: core.geometry, enquiry: "")
+        try core.perform { t in
+            try installEffects(t, context: effects, switches: EffectSwitches())
+            core.own(callbackContext: effects)
         }
+        core.write(Array((head + (reportsStatus ? ";" + types : "?") + end).utf8))
+        return bytes.withLock { $0 }
+    }
+}
+
+private final class ServedClipboard: PaneClipboard {
+    let contents: [ClipboardContent], available: [String]
+    let allowsWrite = false
+
+    init(contents: [ClipboardContent], available: [String]) {
+        self.contents = contents
+        self.available = available
     }
 
-    public func read(location: Int32, mimes: [String], granted: Bool) -> [ClipboardContent]? {
-        lock.lock()
-        let decision = readDecision
-        let answer = stored
-        lock.unlock()
-        switch decision {
-        case .allow:
-            return answer.isEmpty ? nil : answer
-        case .deny:
-            return nil
-        case .ask:
-            ask(Request(access: .read, location: location, mimes: mimes))
-            return nil
-        }
-    }
-
-    private func ask(_ request: Request) {
-        let handler = onRequest
-        hostQueue.async { handler(request) }
-    }
+    func write(location: Int32, contents: [ClipboardContent], granted: Bool) -> Bool { false }
+    func read(location: Int32, mimes: [String], granted: Bool) -> [ClipboardContent]? { contents }
+    func types(location: Int32) -> [String] { available }
 }

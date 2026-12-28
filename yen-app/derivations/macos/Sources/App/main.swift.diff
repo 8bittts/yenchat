@@ -5,7 +5,7 @@
 @@ -5 +4 @@
 -// Initialize Ghostty global state. We do this once right away because the
 +// Initialize YEN global state. We do this once right away because the
-@@ -8,2 +7,26 @@
+@@ -8,2 +7,27 @@
 -if ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) != GHOSTTY_SUCCESS {
 -    Ghostty.logger.critical("ghostty_init failed")
 +let arguments = CommandLine.arguments
@@ -27,6 +27,7 @@
 +    engineArguments.append(CommandLine.unsafeArgv[index])
 +    index += 1
 +}
++if let status = YEN.answerAction(engineArguments) { exit(status) }
 +let engineCount = engineArguments.count
 +engineArguments.append(nil)
 +// The engine retains argv for configuration reloads. AppKit receives the original argv.
@@ -34,16 +35,16 @@
 +engineArgv.initialize(from: engineArguments, count: engineArguments.count)
 +if !YEN.initialize(count: engineCount, arguments: engineArgv) {
 +    YEN.logger.critical("yen_init failed")
-@@ -12 +35 @@
+@@ -12 +36 @@
 -    switch Ghostty.launchSource {
 +    switch YEN.launchSource {
-@@ -16 +39 @@
+@@ -16 +40 @@
 -            "Ghostty failed to initialize! If you're executing Ghostty from the command line\n" +
 +            "YEN failed to initialize! If you're executing YEN from the command line\n" +
-@@ -19 +42 @@
+@@ -19 +43 @@
 -            "View all available actions by running `ghostty +help`.\n")
 +            "View all available actions by running `yen +help`.\n")
-@@ -30,2 +53,2 @@
+@@ -30,2 +54,2 @@
 -// action is a command starting with a `+`, such as `ghostty +boo`.
 -ghostty_cli_try_action()
 +// action is a command starting with a `+`, such as `yen +boo`.

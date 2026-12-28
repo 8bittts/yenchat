@@ -38,10 +38,14 @@ public struct PaneConfiguration: Sendable {
     public var graphemeClustering: Bool
     /// The reference's `cursor-style-blink`; nil is unset, which blinks.
     public var cursorBlink: Bool?
+    /// The file that names the terminal of a pane's session; nil without a session.
+    var sessionRecord: String?
     var cursorStyle = ConfigurationValues.CursorStyle.block
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
     public var label: String
+    /// A pane that sends clipboard requests to its host reports write access with feature 52.
+    var clipboardWritable = true
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
                 scrollback: ScrollbackLimits = .reference, identity: Identity, optionAsAlt: OptionAsAlt = .none,
@@ -124,7 +128,7 @@ public final class Pane: @unchecked Sendable {
                       testSwitches: PaneTestSwitches())
     }
 
-    init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(), sink: EventSink,
+    init(configuration c: PaneConfiguration, clipboard: PaneClipboard? = DenyingClipboard(), sink: EventSink,
          drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches) throws {
         guard !c.identity.terminfoName.isEmpty, !c.identity.terminfoName.utf8.contains(0) else {
             throw VTError.host("The terminal name cannot be empty or contain a null byte")
@@ -159,9 +163,11 @@ public final class Pane: @unchecked Sendable {
         let writer = PTYWriterBox()
         effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
+        effects.clipboardWritable = c.clipboardWritable
         effects.renderer = renderer
         effects.prompts = core.prompts
         core.selectionChanged = { sink.send(.selectionChanged) }
+        core.written = { [effects] in effects.settle() }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
@@ -188,6 +194,7 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        renderer.newRows = { [weak self] in try self?.followNewRows() }
         renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
         process.startReading()
     }
@@ -198,6 +205,10 @@ public final class Pane: @unchecked Sendable {
     }
 
     private func configureImages(_ t: GhosttyTerminal, tempDirectory: String?) throws {
+        // The reference's image-storage-limit; the library alone keeps 10 MB.
+        var limit: UInt64 = 320_000_000
+        try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &limit),
+               "terminal_set(KITTY_IMAGE_STORAGE_LIMIT)")
         var on = tempDirectory != nil
         try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_FILE, &on),
                "terminal_set(KITTY_IMAGE_MEDIUM_FILE)")
@@ -282,13 +293,32 @@ public final class Pane: @unchecked Sendable {
     }
 
     /// Text that does not come from a key event goes through paste.
-    public func paste(_ text: String, allowUnsafe: Bool = false) throws -> PasteOutcome {
+    public func paste(_ text: String, allowUnsafe: Bool = false, trustsBrackets: Bool = true) throws -> PasteOutcome {
         guard !text.isEmpty else { return .pasted }
         return try core.perform { _ in
+            // The library trusts a bracketed paste, so the stricter rule comes first.
+            if !readOnly, !allowUnsafe, !trustsBrackets, !ghostty_paste_is_safe(text, text.utf8.count) {
+                return .needsConfirmation
+            }
             // The library writes a paste itself, past `write`.
-            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: allowUnsafe)
+            let trusted = allowUnsafe || !input.settings.protectsPaste
+            if !trusted, !input.settings.trustsBracketedPaste, try mode(2004), !Self.isSafe(text) { return .needsConfirmation }
+            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: trusted)
             if outcome == .pasted { try followOutput() }
             return outcome
+        }
+    }
+
+    private static func isSafe(_ text: String) -> Bool {
+        Array(text.utf8).withUnsafeBytes { ghostty_paste_is_safe($0.bindMemory(to: CChar.self).baseAddress, $0.count) }
+    }
+
+    /// Whether the program wants the types of a clipboard instead of its text (mode 5522).
+    func takesPasteEvents() throws -> Bool { try mode(5522) }
+
+    func pasteEvent(_ types: [String], from location: GhosttyClipboardLocation) throws {
+        try core.perform { _ in
+            if !readOnly { try input.pasteEvent(types, from: location) }
         }
     }
 
@@ -305,6 +335,20 @@ public final class Pane: @unchecked Sendable {
         guard try core.selection() != nil else { return }
         try core.setSelection(nil)
         display.request()
+    }
+
+    /// Whether the program turned the keyboard off (KAM) and may.
+    func keyboardLocked() throws -> Bool {
+        try core.perform { _ in try input.settings.allowsKeyboardLock && mode(2, ansi: true) }
+    }
+
+    /// Show the last row when it is not the one of the last frame (renderer/generic.zig updateFrame).
+    private func followNewRows() throws {
+        guard input.settings.scrollsToBottomOnOutput else { return }
+        let last = try core.gridRef(x: 0, y: UInt32(core.geometry.rows) - 1, tag: GHOSTTY_POINT_TAG_ACTIVE)
+        guard last.node != lastRow?.node || last.y != lastRow?.y else { return }
+        lastRow = last
+        try core.scrollViewport(GhosttyTerminalScrollViewport(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM, value: .init()))
     }
 
     /// Show the newest rows again after input.
@@ -341,7 +385,7 @@ public final class Pane: @unchecked Sendable {
     /// The system double-click interval, which the view passes in.
     public var repeatClickInterval: TimeInterval {
         get { core.perform { _ in TimeInterval(input.settings.clickIntervalNs) / 1_000_000_000 } }
-        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
+        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(saturating: newValue * 1_000_000_000) } }
     }
 
     public var optionAsAlt: OptionAsAlt {
@@ -446,7 +490,6 @@ public final class Pane: @unchecked Sendable {
     }
 
     public var title: String { (try? core.string(GHOSTTY_TERMINAL_DATA_TITLE, "TITLE")) ?? "" }
-    public var workingDirectory: String { (try? core.string(GHOSTTY_TERMINAL_DATA_PWD, "PWD")) ?? "" }
 
     public func mode(_ value: UInt16, ansi: Bool = false) throws -> Bool {
         try core.mode(ghostty_mode_new(value, ansi))
@@ -458,6 +501,11 @@ public final class Pane: @unchecked Sendable {
             core.perform { _ in effects.colorScheme = newValue }
             display.request()
         }
+    }
+
+    var clipboardWritable: Bool {
+        get { core.perform { _ in effects.clipboardWritable } }
+        set { core.perform { _ in effects.clipboardWritable = newValue } }
     }
 
     public func effectCounts() -> [String: Int] {
@@ -511,6 +559,7 @@ public final class Pane: @unchecked Sendable {
     private(set) var markedText: String?
     private var heldKey = HeldKey()
     var pointer = PanePointer()
+    private var lastRow: GhosttyGridRef?
     private var _readOnly = false
 
     var readOnly: Bool {

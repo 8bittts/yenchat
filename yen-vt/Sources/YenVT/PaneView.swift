@@ -6,6 +6,11 @@ public final class PaneView: NSView {
     public let pane: Pane
     /// Errors from forwarded events, for the host to surface.
     public var onError: ((Error) -> Void)?
+    /// False after a failed GPU frame, true after the next good one.
+    var onHealth: ((Bool) -> Void)?
+    private var healthy = true {
+        didSet { if healthy != oldValue { onHealth?(healthy) } }
+    }
     /// Physical pixels of a new cell size.
     var onCell: ((UInt32, UInt32) -> Void)?
     private var pressedButtons = 0
@@ -212,7 +217,7 @@ public final class PaneView: NSView {
         forward {
             try pane.core.perform { _ in
                 if let projection, projection.grid != pane.core.geometry { return }
-                let tracking = try pane.mode(1000) || pane.mode(1002) || pane.mode(1003)
+                let tracking = try pane.input.tracksMouse()
                 if tracking && !flags.contains(.shift) {
                     let xy = try projection?.mousePoint(p) ?? (x: Float(p.x), y: Float(p.y))
                     try pane.send(mouse: MouseInput(action: action, button: button, mods: mods,
@@ -388,9 +393,15 @@ public final class PaneView: NSView {
         projection = next
     }
 
+    func failed(_ error: Error) {
+        if error is DrawFailure { healthy = false }
+        onError?(error)
+    }
+
     func completed(_ frame: FrameModel, projection drawn: PhysicalViewGeometry?, success: Bool) {
         if deferredScale != nil && !frame.held { reconcileSurface() }
         guard success else { return }
+        healthy = true
         let geometry = projection?.grid ?? pane.geometry
         guard PaneSurface.accepts(frame, for: geometry), projection?.layerFrame == drawn?.layerFrame,
               projection?.scale == drawn?.scale else { return }

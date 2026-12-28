@@ -86,13 +86,18 @@ function DesktopPrivacy() {
 			<div>
 				<h3 className="text-heading-sm mb-2">Crash records</h3>
 				<p className="text-body-sm text-text-muted mb-4">
-					If YEN crashes, it writes a crash record to{" "}
-					<code className="inline-code-brand">~/.local/state/yen/crash</code> on
-					your Mac. The record holds the app version, system details, and a
-					snapshot of part of the app&apos;s memory, which can contain fragments
-					of terminal text. It stays on your Mac: YEN does not upload crash
-					reports, and you choose whether to send one. You can delete the folder
-					at any time.
+					If YEN crashes, macOS writes a crash report to{" "}
+					<code className="inline-code-brand">
+						~/Library/Logs/DiagnosticReports
+					</code>{" "}
+					on your Mac. It holds the app version, system details, and what each
+					part of the app was running. macOS shares it with Apple only if you
+					turn on analytics sharing in System Settings. Versions of YEN before
+					2.000 wrote their own crash record to{" "}
+					<code className="inline-code-brand">~/.local/state/yen/crash</code>,
+					with a snapshot of part of the app&apos;s memory, which can contain
+					fragments of terminal text. YEN uploads neither, and you choose
+					whether to send one. You can delete both at any time.
 				</p>
 			</div>
 			<div>

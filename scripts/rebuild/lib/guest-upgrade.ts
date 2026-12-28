@@ -7,7 +7,7 @@
 // `limactl shell ... /bin/sh -s` and prints `key=value` step markers.
 
 import { canonicalLine } from "../../lib/rebuild-data";
-import { need, RUN_DIR } from "./guest-run";
+import { need, REPORTS, RUN_DIR } from "./guest-run";
 import { SV_DIR } from "./guest-survival";
 import type { Pins } from "./guest-survival-check";
 
@@ -98,8 +98,9 @@ echo "marker=up-quit-${label}"
 export function crashCountScript(label: string): string {
 	need(LABEL.test(label), "label");
 	return `set -e
-n=$( { find "$HOME/.local/state/yen/crash" -type f 2> /dev/null; find "$HOME/Library/Logs/DiagnosticReports" -type f -iname 'yen*' 2> /dev/null; } | wc -l | tr -d ' ')
-echo "crash_records=$n"
+${REPORTS}
+own=$(reports "$OWN_REPORTS"); system=$(reports "$SYSTEM_REPORTS" 'yen*')
+echo "crash_records=$((own + system))"
 echo "marker=up-crash-${label}"
 `;
 }

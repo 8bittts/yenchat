@@ -22,11 +22,11 @@ struct DirectSurfaceTests {
             insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
 
-        func key(_ code: UInt16, _ characters: String, _ mods: NSEvent.ModifierFlags = [], repeats: Bool = false,
-                 type: NSEvent.EventType = .keyDown) throws -> NSEvent {
+        func key(_ code: UInt16, _ characters: String, _ mods: NSEvent.ModifierFlags = [], plain: String? = nil,
+                 repeats: Bool = false, type: NSEvent.EventType = .keyDown) throws -> NSEvent {
             try #require(NSEvent.keyEvent(
                 with: type, location: .zero, modifierFlags: mods, timestamp: 1, windowNumber: 0, context: nil,
-                characters: characters, charactersIgnoringModifiers: characters, isARepeat: repeats, keyCode: code))
+                characters: characters, charactersIgnoringModifiers: plain ?? characters, isARepeat: repeats, keyCode: code))
         }
     }
 
@@ -233,6 +233,27 @@ struct DirectSurfaceTests {
         #expect(await pane.shows("got word"))
     }
 
+    /// Only the types a program names are loaded, and only a listing names the others.
+    @Test func aProgramReadsTheTypesItNames() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.declareTypes([.string, .png], owner: nil)
+        board.setString("word", forType: .string)
+        board.setData(Data([1, 2, 255]), forType: .png)
+        let read = YEN.DirectSurface.read(board, mimes: ["image/png", "text/html"], list: false)
+        #expect(read.contents == [.init(mime: "image/png", data: [1, 2, 255])])
+        #expect(read.available.isEmpty)
+        let listed = YEN.DirectSurface.read(board, mimes: [], list: true)
+        #expect(listed.contents.isEmpty)
+        #expect(Set(listed.available).isSuperset(of: ["text/plain", "image/png"]))
+    }
+
+    /// Names only: both hold what the person copied.
+    @Test func eachClipboardIsItsOwnPasteboard() {
+        #expect(YEN.DirectSurface.board(.standard).name == .general)
+        #expect(YEN.DirectSurface.board(.selection).name == NSPasteboard.yenSelection.name)
+    }
+
     /// src/App.zig performAllAction, and src/apprt/embedded.zig newSurfaceOptions for the size a new pane takes.
     @Test func workForEveryPaneReachesEachAndANewPaneTakesTheFontSize() async throws {
         let first = try Pane("/bin/sleep 60"), second = try Pane("/bin/sleep 60")
@@ -252,17 +273,37 @@ struct DirectSurfaceTests {
         "/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'"
     }
 
-    /// A pane reads the configuration files when it opens, and again on each reload of the app.
-    @Test func aReloadChangesALivePane() async throws {
-        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+    /// Write the app's configuration file and reload it.
+    private func load(_ text: String) throws {
         let environment = ProcessInfo.processInfo.environment
         let path = try #require(environment["YEN_CONFIG_PATH"])
         // Only the test tool's own file may be written.
         try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
-        func load(_ text: String) throws {
-            try Data(text.utf8).write(to: URL(fileURLWithPath: path))
-            app.reloadConfig()
-        }
+        try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+        try #require((NSApp.delegate as? AppDelegate)?.yen).reloadConfig()
+    }
+
+    /// src/Surface.zig recomputeInitialSize: at the start, and again when the cell size changes.
+    @Test func theWindowSizeComesFromTheConfiguration() async throws {
+        defer { try? load("") }
+        let grid = "window-width = 61\nwindow-height = 17\n"
+        try load(grid + "font-size = 13\n")
+        let pane = try Pane("/bin/sleep 60")
+        let first = try #require(pane.view.initialSize)
+        pane.view.sizeDidChange(first)
+        #expect(await pane.until { pane.view.surfaceSize?.columns == 61 && pane.view.surfaceSize?.rows == 17 })
+        try load(grid + "font-size = 26\n")
+        let second = try #require(pane.view.initialSize)
+        #expect(second.width > first.width && second.height > first.height)
+        // The engine sends no size without both settings, so the last one stays.
+        try load("window-width = 61\nfont-size = 13\n")
+        #expect(pane.view.initialSize == second)
+        #expect(try Pane("/bin/sleep 60").view.initialSize == nil)
+    }
+
+    /// A pane reads the configuration files when it opens, and again on each reload of the app.
+    @Test func aReloadChangesALivePane() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         defer { try? load("") }
 
         try load("background = #112233\nfont-size = 15\nright-click-action = ignore\n")
@@ -283,6 +324,61 @@ struct DirectSurfaceTests {
         #expect(surface.host.fontSize == 18)
         #expect(!surface.sendMouseButton(rightPress))
         #expect(await pane.until { pane.view.derivedConfig.backgroundColor == app.config.backgroundColor })
+    }
+
+    /// The app gives itself and each pane the same appearance (BaseTerminalController updateColorSchemeForSurfaceTree).
+    @Test(arguments: [true, false]) func aNewAppearanceReachesTheWindowColors(direct: Bool) async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let folder = NSTemporaryDirectory() + "themes-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try Data("background = #ffffff\n".utf8).write(to: URL(fileURLWithPath: folder + "/day"))
+        try Data("background = #101010\n".utf8).write(to: URL(fileURLWithPath: folder + "/night"))
+        let before = NSApp.effectiveAppearance.isDark
+        var pane: Pane?
+        func appear(dark: Bool) {
+            NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            app.setDarkMode(dark)
+            pane?.view.surfaceModel?.setDarkMode(dark)
+        }
+        defer {
+            appear(dark: before)
+            NSApp.appearance = nil
+            try? load("")
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        appear(dark: false)
+        try load("theme = light:\(folder)/day,dark:\(folder)/night\n")
+        pane = try Pane("/bin/sleep 60", direct: direct)
+        let view = try #require(pane?.view)
+        for (dark, white) in [(true, 16.0 / 255), (false, 1), (true, 16.0 / 255)] {
+            appear(dark: dark)
+            let shown = await pane?.until {
+                let color = NSColor(view.derivedConfig.backgroundColor).usingColorSpace(.sRGB)
+                return abs((color?.greenComponent ?? -1) - white) < 0.001
+            }
+            #expect(shown == true, "dark: \(dark)")
+        }
+    }
+
+    /// A pane that asks for a reload gives every reader the new files.
+    @Test(arguments: [true, false]) func aReloadFromAPaneReadsTheNewFiles(direct: Bool) async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        defer { try? load("") }
+        try load("font-size = 15\n")
+        let pane = try Pane("/bin/sleep 60", direct: direct)
+        let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
+        try Data("font-size = 18\n".utf8).write(to: URL(fileURLWithPath: path))
+        nonisolated(unsafe) var sizes: [Double] = []
+        let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
+            let config = $0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config
+            sizes.append(Double(config?.settings.values(.light).fontSize ?? 0))
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        #expect(pane.view.surfaceModel?.perform(action: "reload_config") == true)
+        // One for the app and one for the pane's view.
+        #expect(await pane.until { sizes.count >= 2 })
+        #expect(sizes.allSatisfy { $0 == 18 })
+        #expect(app.config.settings.values(.light).fontSize == 18)
     }
 
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.
@@ -341,6 +437,30 @@ struct DirectSurfaceTests {
         }
         #expect(repeats == [false, true, true])
         await expect(pane, received: "")
+    }
+
+    /// With Option as Alt the input method sees the key without Option, so no dead key starts and no symbol appears.
+    @Test(arguments: [
+        ("", UInt16(0x03), "Ï", "F", NSEvent.ModifierFlags([.option, .shift]), "F", "\u{1B}F"),
+        ("", UInt16(0x0E), "", "e", NSEvent.ModifierFlags.option, "e", "\u{1B}e"),
+        (#"\e[>4;2m"#, UInt16(0x03), "ƒ", "f", NSEvent.ModifierFlags.option, "f", "\u{1B}[27;3;102~"),
+    ])
+    func optionAsAltReachesTheInputMethodAsAPlainKey(
+        _ modes: String, _ code: UInt16, _ characters: String, _ plain: String, _ mods: NSEvent.ModifierFlags,
+        _ typed: String, _ received: String
+    ) async throws {
+        try load("macos-option-as-alt = true\n")
+        defer { try? load("") }
+        let pane = try await hexPane(modes)
+        var seen: [NSEvent] = []
+        pane.view.inputMethod = { [unowned view = pane.view] event in
+            seen.append(event)
+            view.commit((event.characters ?? "") as NSString)
+        }
+        pane.view.keyDown(with: try pane.view.key(code, characters, mods, plain: plain))
+        #expect(seen.map(\.characters) == [typed])
+        #expect(seen.first?.modifierFlags.contains(.option) == false)
+        await expect(pane, received: received)
     }
 
     /// AppKit beeps for Control+/ unless the view takes it as Control+_.

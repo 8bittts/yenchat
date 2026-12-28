@@ -8,7 +8,7 @@ struct ConfigurationFileTokenTests {
     private func append(_ bytes: [UInt8], _ source: String, _ kind: ConfigurationFile.InputKind = .configuration,
                         to file: inout ConfigurationFile) {
         var input = Optional(bytes)
-        _ = file.append(source: source, kind: kind) { defer { input = nil }; return input }
+        _ = file.append(source: source, kind: kind, folder: kind == .theme ? nil : Array(source.utf8)) { defer { input = nil }; return input }
     }
 
     private func entry(_ source: String, _ line: Int, _ key: String, _ value: String?) -> Token {
@@ -29,10 +29,8 @@ struct ConfigurationFileTokenTests {
             entry("/b", 1, "class", "c")
         ])
         #expect(file.loadedFiles == [
-            .init(source: "/a", kind: .configuration, isEmpty: false, tokenEnd: 3),
-            .init(source: "/empty", kind: .configuration, isEmpty: true, tokenEnd: 3),
-            .init(source: "/note", kind: .configuration, isEmpty: false, tokenEnd: 3),
-            .init(source: "/b", kind: .configuration, isEmpty: false, tokenEnd: 4)
+            .init(folder: Array("/a".utf8), tokenEnd: 3), .init(folder: nil, tokenEnd: 3),
+            .init(folder: Array("/note".utf8), tokenEnd: 3), .init(folder: Array("/b".utf8), tokenEnd: 4)
         ])
     }
 
@@ -45,8 +43,7 @@ struct ConfigurationFileTokenTests {
 
         #expect(theme.tokens == [entry("/theme", 1, "title", "theme")] + user.tokens)
         #expect(theme.loadedFiles == [
-            .init(source: "/theme", kind: .theme, isEmpty: false, tokenEnd: 1),
-            .init(source: "/user", kind: .configuration, isEmpty: false, tokenEnd: 3)
+            .init(folder: nil, tokenEnd: 1), .init(folder: Array("/user".utf8), tokenEnd: 3)
         ])
     }
 

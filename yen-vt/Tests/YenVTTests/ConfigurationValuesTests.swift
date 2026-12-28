@@ -10,6 +10,7 @@ struct ConfigurationValuesTests {
             let `in`: String
             let files: [String: String]?
             let app: Bool?
+            let support: [String: String]?
             let out: [String: [String]]
             let err: [String]
         }
@@ -50,7 +51,7 @@ struct ConfigurationValuesTests {
 
     @Test func vtConfigurationComparisonFindsOneChangedDefault() throws {
         var record = try JSONDecoder().decode(Record.self, from: Data(contentsOf: try #require(Self.records.first)))
-        record.cases = [.init(in: "", files: nil, app: nil, out: [:], err: [])]
+        record.cases = [.init(in: "", files: nil, app: nil, support: nil, out: [:], err: [])]
         #expect(try differences(record) == [])
         record.base["cursor-opacity"] = ["0.5"]
         #expect(try differences(record) == ["0 cursor-opacity: engine [\"0.5\"], reader [\"1\"]"])
@@ -85,17 +86,26 @@ struct ConfigurationValuesTests {
                     expected[key] = lines
                 }
             }
-            // The reader keeps parsed features, and ConfigurationKeyRemapTests covers the remaps.
+            // The reader keeps parsed features, bindings and remaps, so it reads the engine's lines again.
             expected["font-feature"] = Owned.features(expected["font-feature"] ?? [])
-            expected["key-remap"] = nil
+            expected["keybind"] = Bound.lines(of: Bound.reread(expected["keybind"] ?? [], key: "keybind"))
+            expected["key-remap"] = Bound.remaps(expected["key-remap"] ?? [])
             // After an error the engine's blur is half written: a radius it never set.
             if sample.err.contains(where: { $0.contains(":background-blur") }) {
                 for key in ["background-blur", "background-blur#c"] { expected[key] = found.values[key] }
             }
             for key in Set(expected.keys).union(found.values.keys) where expected[key] != found.values[key] {
-                differences.append("\(index) \(key): engine \(expected[key] ?? []), reader \(found.values[key] ?? [])")
+                var (engine, reader) = (expected[key] ?? [], found.values[key] ?? [])
+                if ["keybind", "key-remap"].contains(key) {
+                    let sets = (CountedSet(engine), CountedSet(reader))
+                    (engine, reader) = (sets.0.minus(sets.1), sets.1.minus(sets.0))
+                }
+                differences.append("\(index) \(key): engine \(engine), reader \(reader)")
             }
-            let errors = CountedSet(found.errors), wanted = CountedSet(sample.err)
+            // The reader does not know what else a path is, nor the name of each cause.
+            let errors = CountedSet(found.errors.map(Shown.text)), wanted = CountedSet(sample.err.map {
+                Shown.text($0).replacing(/(file type is|it is a) \w+$/, with: "it is not a file").replacing(/: error.NotDir$/, with: "")
+            })
             if errors.counts != wanted.counts {
                 differences.append("\(index) errors: engine \(wanted.minus(errors)), reader \(errors.minus(wanted))")
             }
@@ -141,7 +151,7 @@ struct ConfigurationValuesTests {
         let inputs = [(Array("/a".utf8), ""), (folder, "# note"), (Array("/c".utf8), "a")]
         for (path, text) in inputs {
             var input = Optional(Array(text.utf8))
-            _ = user.append(source: ConfigurationTraversal.label(path + Array("/x".utf8))) { defer { input = nil }; return input }
+            _ = user.append(source: "/x", folder: path) { defer { input = nil }; return input }
         }
         var file = ConfigurationFile()
         var input = Optional(Array("background-image = p".utf8))
@@ -164,42 +174,64 @@ struct ConfigurationValuesTests {
         -> (values: [String: [String]], errors: [String]) {
         let dir = root.appending(path: "case/yen")
         try? FileManager.default.removeItem(at: root.appending(path: "case"))
-        let home = root.appending(path: "home").path
-        try write(sample.in.replacing("$HOME", with: home), to: dir.appending(path: "config.yen"))
-        for (name, text) in sample.files ?? [:] { try write(text, to: dir.appending(path: name)) }
+        let home = root.appending(path: sample.support == nil ? "home" : "case/home").path
+        func write(_ text: String, _ name: String, in folder: String) throws {
+            // A name is Latin-1 text of its bytes, like every other text of a record.
+            let name = String(decoding: name.unicodeScalars.map { UInt8($0.value) }, as: UTF8.self)
+            try self.write(text.replacing("$HOME", with: home), to: folder + "/" + name)
+        }
+        try write(sample.in, "config.yen", in: dir.path)
+        for (name, text) in sample.files ?? [:] { try write(text, name, in: dir.path) }
+        let support = home + "/Library/Application Support/com.yenchat.yen"
+        for (name, text) in sample.support ?? [:] { try write(text, name, in: support) }
 
         var host = Self.host
         host.home = Array(home.utf8)
         host.startedFromCommandLine = sample.app != true
         let main = Array(dir.appending(path: "config.yen").path.utf8)
-        let theme = ConfigurationTraversal.load(rootBytes: main, homeBytes: host.home)
-            .resolvingTheme(.light, paths: .init(user: "/none", bundled: nil, home: home))
+        let load = if sample.support == nil {
+            ConfigurationTraversal.load(rootBytes: main, homeBytes: host.home)
+        } else {
+            ConfigurationRoots(
+                environment: ["HOME": home, "XDG_CONFIG_HOME": root.appending(path: "case").path], homeDirectory: home,
+                applicationSupportDirectory: home + "/Library/Application Support", bundleIdentifier: "com.yenchat.yen"
+            ).read()
+        }
+        let theme = load.resolvingTheme(.light, paths: .init(
+            user: dir.path + "/themes", bundled: root.appending(path: "case/resources/themes").path, home: home))
         let resolution = ConfigurationValues.resolve(
             theme.file, themesDiffer: theme.reference.map { $0.light != $0.dark } ?? false, host: host
         )
         let plain = { (text: String) in
             guard text.utf8.count > root.path.utf8.count, text.contains(root.path) else { return text }
-            return text.replacing(dir.path, with: "$DIR").replacing(root.appending(path: "case").path, with: "$UP")
-                .replacing(home, with: "$HOME")
+            return text.replacing(dir.path, with: "$DIR").replacing(home, with: "$HOME")
+                .replacing(root.appending(path: "case").path, with: "$UP")
         }
         // The other types keep the place of an error, but not each key and value.
         let written = Dictionary(theme.file.tokens.map(Self.written)) { first, _ in first }
-        let owned = Owned(theme, bindings: ConfigurationBindings(theme.file), palette: palette)
+        let bindings = ConfigurationBindings(theme.file)
+        let owned = Owned(theme, bindings: bindings, palette: palette)
         var values = owned.values
         for (key, lines) in Shown.lines(of: resolution.values) { values[key] = lines }
+        // The engine prints the path that a home name becomes.
+        values["theme"] = values["theme"]?.map { $0.replacing("~/", with: home + "/") }
+        values["keybind"] = Bound.lines(of: bindings)
+        values["key-remap"] = Bound.remaps(of: bindings)
         if values["click-repeat-interval"] == ["\(host.clickInterval)"] { values["click-repeat-interval"] = ["$CLICK"] }
         let ownedErrors = owned.errors.map { error in
             let (key, value) = written["\(error.source):\(error.line)"] ?? ("", "")
             let text = "\(key): \(Owned.message(error.text, key: key, value: value))"
             return Shown.Located(source: error.source, line: error.line, text: text)
         }
-        let errors = (ownedErrors + resolution.diagnostics.map(Shown.located)).map { error in
+        let located = resolution.diagnostics.filter { if case .path = $0.issue { false } else { true } }
+        let errors = (ownedErrors + Shown.placed(theme) + located.map(Shown.located)).map { error in
             // After a theme the engine repeats the user's errors without their lines.
             let place = error.source == String(decoding: theme.path ?? [], as: UTF8.self) || theme.path == nil
-            let source = place ? "\(error.source):\(error.line):" : ""
+            let source = place ? "\(Shown.latin(error.source.utf8)):\(error.line):" : ""
             return plain(source + error.text).replacing("$DIR/", with: "", maxReplacements: 1)
         }
-        return (values.mapValues { $0.map(plain) }, errors)
+        let unplaced = Shown.unplaced(theme, resolution.diagnostics).map { plain(Shown.latin($0.utf8)) }
+        return (values.mapValues { $0.map(plain) }, errors + unplaced)
     }
 
     private static func written(_ token: ConfigurationScanner.Token) -> (String, (String, String)) {
@@ -219,8 +251,15 @@ struct ConfigurationValuesTests {
         return URL(filePath: String(cString: realpath(root.path, nil)))
     }
 
-    private func write(_ text: String, to path: URL) throws {
-        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(text.unicodeScalars.map { UInt8($0.value) }).write(to: path)
+    private func write(_ text: String, to path: URL) throws { try write(text, to: path.path) }
+
+    // A URL would decompose the name, and the engine shows the name on the disk.
+    private func write(_ text: String, to path: String) throws {
+        let folder = URL(filePath: path).deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = try #require(fopen(path, "w"))
+        defer { fclose(file) }
+        let bytes = text.unicodeScalars.map { UInt8($0.value) }
+        #expect(fwrite(bytes, 1, bytes.count, file) == bytes.count)
     }
 }

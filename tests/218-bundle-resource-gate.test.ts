@@ -155,7 +155,7 @@ function runCheck(app: string, list?: string): string {
 describe("the required resource list", () => {
 	test("every path of each gated class has a list entry", () => {
 		const entries = readList();
-		expect(CLASSES.length).toBe(10);
+		expect(CLASSES.length).toBe(11);
 		const uncovered: string[] = [];
 		for (const [cls, rows] of classPaths()) {
 			expect(rows.length, `class ${cls} holds no path`).toBeGreaterThan(0);

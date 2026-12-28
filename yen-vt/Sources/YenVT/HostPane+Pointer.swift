@@ -4,7 +4,7 @@ import GhosttyVt
 
 /// Points are measured from the top left of the pane.
 extension HostPane {
-    public var mouseCaptured: Bool { (try? pane?.core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING)) == true }
+    public var mouseCaptured: Bool { (try? pane?.input.tracksMouse()) == true }
 
     /// Answers whether the pane used the press.
     public func press(_ button: HostButton, down: Bool, mods: UInt16) -> Bool {
@@ -22,7 +22,7 @@ extension HostPane {
             copyOnSelect(selected, to: pane.inputSettings.copyOnSelect)
             if let link { open(link) }
             guard !used, down else { return }
-            if button == .middle { pasteWithMiddleButton(pane) }
+            if button == .middle { try pasteWithMiddleButton(pane) }
             if button == .right { used = try pressRight(pane) }
         }
         return used
@@ -61,10 +61,10 @@ extension HostPane {
         return pane
     }
 
-    private func pasteWithMiddleButton(_ pane: Pane) {
+    private func pasteWithMiddleButton(_ pane: Pane) throws {
         switch pane.inputSettings.middleClick {
-        case .selection: _ = delegate?.panePerform(.paste(.selection))
-        case .clipboard: _ = delegate?.panePerform(.paste(.standard))
+        case .selection: _ = try paste(from: .selection, pane)
+        case .clipboard: _ = try paste(from: .standard, pane)
         case .ignore: break
         }
     }
@@ -78,7 +78,7 @@ extension HostPane {
         if let selected { _ = delegate?.panePerform(.copy(selected, .standard)) }
         try pane.clearSelection()
         if action == .paste || action == .copyOrPaste && selected == nil {
-            _ = delegate?.panePerform(.paste(.standard))
+            _ = try paste(from: .standard, pane)
         }
         return true
     }

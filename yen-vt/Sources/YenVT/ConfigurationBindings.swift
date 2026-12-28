@@ -13,16 +13,18 @@ struct ConfigurationBindings: Sendable {
     private(set) var diagnostics: [Diagnostic] = []
 
     // Zig compares table names byte for byte, including canonically equivalent Unicode spellings.
-    private var tables: [[UInt8]: BindingTable] = [:]
+    private(set) var tables: [[UInt8]: BindingTable] = [:]
+    /// The names of the tables, in the order that the files name them.
+    private(set) var tableNames: [[UInt8]] = []
     private var chainTable: [UInt8]?
-    private var remaps = ModifierRemaps()
+    private(set) var remaps = ModifierRemaps()
 
     init(_ file: ConfigurationFile) {
         apply(file)
     }
 
     mutating func apply(_ file: ConfigurationFile) {
-        for token in file.bindingTokens {
+        for token in file.tokens {
             switch token {
             case .entry(let entry):
                 apply(entry.key, entry.value.map { Array($0.utf8) }, at: entry.origin)
@@ -36,8 +38,11 @@ struct ConfigurationBindings: Sendable {
 
     private mutating func apply(_ key: String, _ value: [UInt8]?, at origin: ConfigurationFile.Origin) {
         do {
-            if key == "key-remap" { try remaps.assign(value) }
-            else { try assign(value) }
+            switch key {
+            case "keybind": try assign(value)
+            case "key-remap": try remaps.assign(value)
+            default: break
+            }
         } catch {
             diagnostics.append(.init(origin: origin, issue: error))
         }
@@ -79,6 +84,7 @@ struct ConfigurationBindings: Sendable {
         if value.isEmpty || value.elementsEqual("clear".utf8) {
             root = value.isEmpty ? .macOSDefaults : BindingTable()
             tables = [:]
+            tableNames = []
             chainTable = nil
             return
         }
@@ -89,6 +95,7 @@ struct ConfigurationBindings: Sendable {
            slash != body.startIndex, body[slash] == UInt8(ascii: "/") {
             let name = Array(body[..<slash])
             body = body[(slash + 1)...]
+            if tables[name] == nil { tableNames.append(name) }
             if body.isEmpty {
                 tables[name] = BindingTable()
                 chainTable = nil

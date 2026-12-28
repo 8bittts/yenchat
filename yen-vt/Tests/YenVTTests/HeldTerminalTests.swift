@@ -1,0 +1,105 @@
+import Darwin
+import Dispatch
+import Foundation
+import Testing
+@testable import YenVT
+
+/// While the parser stalls, the backend keeps a descriptor of its own on the child's
+/// terminal. Nothing the child or the user can see may change because of it.
+struct HeldTerminalTests {
+    // The session leader's exit ends the terminal for every other process on it, so
+    // the reference reports the exit and shows all the text while a job stays behind.
+    @Test func outputEndsWhenABackgroundJobOutlivesTheChild() throws {
+        let stall = try StalledTerminal(
+            bytes: 66_304, script: "(trap '' HUP; : > ready; exec /bin/sleep 30) & echo $! > job; "
+                + "until [ -e ready ]; do /bin/sleep 0.01; done; /bin/cat input; : > written; exit 7")
+        defer { stall.finish() }
+        try stall.whileStalled {
+            try #require(waitUntil(5) { stall.process.exit?.code == 7 })
+        }
+        try #require(stall.ended.wait(timeout: .now() + 5) == .success)
+        #expect(stall.process.totalBytesRead == 66_304)
+        let job = try #require(stall.job)
+        #expect(kill(job, 0) == 0)
+        kill(job, SIGKILL)
+    }
+
+    @Test(arguments: [
+        "/bin/sleep 30 & echo $! > job; /bin/cat input; : > written; exec /bin/sleep 30",
+        // The foreground job has a group of its own, as in an interactive shell.
+        "set -m; /bin/sh -c 'echo $$ > job; /bin/cat input; : > written; exec /bin/sleep 30'",
+    ])
+    func closeHangsUpTheSessionDuringAStall(script: String) throws {
+        let stall = try StalledTerminal(bytes: 48_000, script: script)
+        defer { stall.finish() }
+        try stall.whileStalled {
+            try stall.waitUntilWritten()
+            let job = try #require(stall.job)
+            // A shell that still starts the job takes the hangup itself, and the job never sees it.
+            var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            try #require(waitUntil(5) {
+                proc_pidpath(job, &path, UInt32(path.count)) > 0 && strcmp(path, "/bin/sleep") == 0
+            })
+            #expect(stall.process.terminate()?.signal == SIGHUP)
+            #expect(waitUntil(5) { kill(job, 0) == -1 && errno == ESRCH })
+        }
+        try #require(waitUntil { !stall.process.descriptorIsOpen })
+    }
+
+    @Test func foregroundGroupAndTerminalNameStay() throws {
+        let stall = try StalledTerminal(
+            bytes: 48_000,
+            script: "tty > before; read -r line; /bin/cat input; tty > after; : > /dev/tty && : > written; exec /bin/sleep 30")
+        defer { stall.finish() }
+        try stall.whileStalled {
+            try #require(waitUntil { stall.text("before")?.hasSuffix("\n") == true })
+            #expect(stall.process.foregroundProcessGroup == stall.process.pid)
+            stall.process.write([10])
+            try stall.waitUntilWritten()
+            #expect(stall.process.foregroundProcessGroup == stall.process.pid)
+            #expect(stall.text("before")?.hasPrefix("/dev/ttys") == true)
+            #expect(stall.text("after") == stall.text("before"))
+        }
+    }
+}
+
+/// A child whose output waits for a parser that does not run.
+struct StalledTerminal {
+    let root: URL
+    let process: PTYProcess
+    let ended = DispatchSemaphore(value: 0)
+    private let gate = DispatchGroup()
+
+    init(bytes: Int, script: String) throws {
+        root = Fixture.scratch.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        try Data(repeating: 65, count: bytes).write(to: root.appendingPathComponent("input"))
+        process = try PTYProcess(
+            spec: Fixture.command("stty raw -echo; " + script, cwd: root.path),
+            geometry: TeardownTests.geometry, label: "stalled",
+            onOutput: { [gate] _ in
+                if gate.wait(timeout: .now() + 20) != .success { Issue.record("Parser gate expired") }
+            },
+            onEnd: { [ended] in ended.signal() }, onExit: { _ in })
+    }
+
+    func whileStalled(_ body: () throws -> Void) throws {
+        gate.enter()
+        defer { gate.leave() }
+        process.startReading()
+        try body()
+    }
+
+    func waitUntilWritten() throws { try #require(waitUntil(5) { text("written") != nil }) }
+
+    func text(_ name: String) -> String? {
+        try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
+    }
+
+    var job: pid_t? { text("job").flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) } }
+
+    func finish() {
+        process.terminate(grace: 0)
+        try? FileManager.default.removeItem(at: root)
+    }
+}

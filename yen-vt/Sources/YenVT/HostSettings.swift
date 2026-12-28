@@ -19,6 +19,9 @@ public struct HostSettings: Sendable {
         var waitAfterCommand = false
         var windowResizeAllowed = false
         var notifications = true
+        /// What a program may do with the clipboard (src/config/Config.zig clipboard-read, clipboard-write).
+        var clipboardRead = ClipboardAccess.ask
+        var clipboardWrite = ClipboardAccess.allow
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
@@ -41,14 +44,18 @@ public struct HostSettings: Sendable {
     }
 
     /// The engine's defaults with one regular face.
-    public init(font: Data, points: CGFloat = 13) {
-        let resolved = Resolved(face: Face(data: font, points: points))
+    public init(font: Data, points: CGFloat = 13, fallbacks: FallbackFonts) {
+        var values = ConfigurationValues()
+        // A file's settings get the system's double-click time here.
+        values.clickRepeatInterval = 500
+        var resolved = Resolved(ConfigurationFile(), values: values, font: font, fallbacks: fallbacks)
+        resolved.face.points = points
         self.init(light: resolved, dark: resolved)
     }
 
     /// Read the files once and resolve them for both appearances.
     /// Font names are not resolved yet, so every pane uses `font`.
-    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, font: Data,
+    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, font: Data, fallbacks: FallbackFonts?,
                      host: ConfigurationValues.Host) -> HostSettings {
         let files = roots.read()
         func resolved(_ appearance: ConfigurationTheme.Appearance) -> Resolved {
@@ -59,14 +66,14 @@ public struct HostSettings: Sendable {
             }
             let differ = theme.reference.map { name($0.light) != name($0.dark) } ?? false
             return Resolved(theme.file, values: ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host).values,
-                            font: font)
+                            font: font, fallbacks: fallbacks ?? .none)
         }
         return HostSettings(light: resolved(.light), dark: resolved(.dark))
     }
 
     /// The configuration of this process. `resources` is the bundle's `Resources` folder.
     @MainActor
-    public static func load(font: Data, resources: String?, bundleIdentifier: String?,
+    public static func load(font: Data, fallbacks: FallbackFonts?, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
         let account = FileManager.default.homeDirectoryForCurrentUser.path
@@ -79,7 +86,8 @@ public struct HostSettings: Sendable {
         // src/config/theme.zig Location.dir
         let themes = ConfigurationTheme.Paths(user: (xdg.isEmpty ? home + "/.config" : xdg) + "/yen/themes",
                                               bundled: resources.map { $0 + "/yen/themes" }, home: home)
-        return load(roots, themes: themes, font: font, host: .current(environment: environment, channel: channel))
+        return load(roots, themes: themes, font: font, fallbacks: fallbacks,
+                    host: .current(environment: environment, channel: channel))
     }
 
     /// The settings that the app itself reads.
@@ -92,10 +100,11 @@ public struct HostSettings: Sendable {
 }
 
 private extension HostSettings.Resolved {
-    init(_ file: ConfigurationFile, values: ConfigurationValues, font: Data) {
+    init(_ file: ConfigurationFile, values: ConfigurationValues, font: Data, fallbacks: FallbackFonts) {
         // src/Surface.zig updateConfig limits the size.
         self.init(face: .init(data: font, points: CGFloat(min(255, max(1, values.fontSize))),
                               settings: PhysicalPaneSettings(configuration: file)))
+        face.settings.styles.fallbacks = fallbacks
         var theme = file.colors.paneTheme
         if values.paletteGenerate { theme.generation = values.paletteHarmonious ? .harmonious : .darkToLight }
         self.theme = theme
@@ -111,6 +120,8 @@ private extension HostSettings.Resolved {
         abnormalExit = .milliseconds(values.abnormalCommandExitRuntime)
         windowResizeAllowed = values.vtWindowResizeAllowed
         notifications = values.desktopNotifications
+        clipboardRead = values.clipboardRead
+        clipboardWrite = values.clipboardWrite
         bindings = ConfigurationBindings(file)
         input = InputSettings(values)
         self.values = values
@@ -121,6 +132,9 @@ private extension InputSettings {
     init(_ values: ConfigurationValues) {
         self.init(clearsSelectionOnTyping: values.selectionClearOnTyping,
                   scrollsToBottomOnKeystroke: values.scrollToBottom.contains(.keystroke),
+                  protectsPaste: values.clipboardPasteProtection, trustsBracketedPaste: values.clipboardPasteBracketedSafe,
+                  scrollsToBottomOnOutput: values.scrollToBottom.contains(.output), allowsKeyboardLock: values.vtKamAllowed,
+                  copiedCodepoints: values.clipboardCodepointMap.items.map(CopiedCodepoints.init),
                   clickIntervalNs: UInt64(values.clickRepeatInterval) * 1_000_000,
                   wordBoundaries: values.selectionWordChars.scalars, reportsMouse: values.mouseReporting,
                   shiftCapture: ShiftCapture(values.mouseShiftCapture),
@@ -132,6 +146,16 @@ private extension InputSettings {
                   hidesPointerWhileTyping: values.mouseHideWhileTyping, movesCursorOnClick: values.cursorClickToMove,
                   matchesURLs: values.linkUrl, followsHyperlinks: values.linkOsc8,
                   linkPreviews: LinkPreviews(values.linkPreviews))
+    }
+}
+
+private extension InputSettings.CopiedCodepoints {
+    init(_ entry: ConfigurationValues.ClipboardCodepoints.Entry) {
+        let text = switch entry.replacement {
+        case .codepoint(let scalar): Unicode.Scalar(scalar).map { String($0) } ?? ""
+        case .text(let text): String(decoding: text.bytes, as: UTF8.self)
+        }
+        self.init(range: entry.range, text: text)
     }
 }
 

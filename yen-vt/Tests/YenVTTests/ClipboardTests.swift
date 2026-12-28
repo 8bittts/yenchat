@@ -1,11 +1,11 @@
 // A clipboard callback runs inside the write call on the terminal queue: it
 // must answer from state it already has, never wait for the host, and never
 // write to its own terminal (guide-effects: The rules for callbacks).
-// DecidedClipboard answers from a stored per-pane decision and sends every
-// question to the host's queue; the negative controls break each rule and
-// see it caught.
+// HostClipboardTests covers the answers; the negative controls here break each
+// rule and see it caught.
 import Dispatch
 import Foundation
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -20,23 +20,6 @@ private final class PaneBox: @unchecked Sendable {
         get { lock.lock(); defer { lock.unlock() }; return _pane }
         set { lock.lock(); _pane = newValue; lock.unlock() }
     }
-}
-
-/// What reached the host queue, and whether it ran on the terminal queue.
-private final class HostLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _requests: [DecidedClipboard.Request] = []
-    private var _onTerminalQueue: [Bool] = []
-    private var _written: [[ClipboardContent]] = []
-    func request(_ r: DecidedClipboard.Request, _ onQueue: Bool) {
-        lock.lock(); _requests.append(r); _onTerminalQueue.append(onQueue); lock.unlock()
-    }
-    func wrote(_ c: [ClipboardContent], _ onQueue: Bool) {
-        lock.lock(); _written.append(c); _onTerminalQueue.append(onQueue); lock.unlock()
-    }
-    var requests: [DecidedClipboard.Request] { lock.lock(); defer { lock.unlock() }; return _requests }
-    var written: [[ClipboardContent]] { lock.lock(); defer { lock.unlock() }; return _written }
-    var onTerminalQueue: [Bool] { lock.lock(); defer { lock.unlock() }; return _onTerminalQueue }
 }
 
 private func text(_ s: String) -> [ClipboardContent] {
@@ -101,77 +84,16 @@ private final class SelfWritingClipboard: PaneClipboard, @unchecked Sendable {
 
 @Suite("Clipboard callbacks")
 struct ClipboardTests {
-    // `ask` denies now and sends the question to the host; once the host
-    // stores `allow` and the contents, the next read is answered from them.
-    @Test func clipboardAnswersFromTheStoredDecision() throws {
+    // The callback returns while the host's queue is busy, because the request only waits there.
+    @Test func aRequestDoesNotWaitForTheHost() throws {
         let host = DispatchQueue(label: "yen-vt.test.host")
-        let box = PaneBox()
-        let log = HostLog()
-        let clipboard = DecidedClipboard(
-            read: .ask, write: .allow, hostQueue: host,
-            onRequest: { log.request($0, box.pane?.core.isOnQueue ?? true) },
-            onWrite: { log.wrote($0, box.pane?.core.isOnQueue ?? true) })
-        let pane = try readyHexPane("", clipboard: clipboard)
-        defer { pane.close() }
-        box.pane = pane
-        pane.writeOutput(osc52Read)
-        host.sync {}
-        #expect(log.requests.map(\.access) == [.read])
-        #expect(log.requests.first?.location == 0)
-        #expect(waitUntil { (try? pane.hexScreen()) == hex("\(esc)]52;c;\(esc)\\") })
-        clipboard.setContents(text("yen"))
-        clipboard.decide(.read, .allow)
-        pane.writeOutput(osc52Read)
-        #expect(waitUntil { (try? pane.hexScreen().contains(hex("\(esc)]52;c;eWVu"))) ?? false })
-        #expect(log.requests.count == 1)
-        // A write the decision allows is stored and handed to the host queue.
-        pane.writeOutput("\(esc)]52;c;b2s=\u{07}")
-        host.sync {}
-        #expect(clipboard.contents == text("ok"))
-        #expect(log.written == [text("ok")])
-        #expect(log.onTerminalQueue == [false, false])
-        #expect(pane.core.refusedNestedWrites == 0)
-    }
-
-    @Test func clipboardDeniesWhatTheDecisionDenies() throws {
-        let host = DispatchQueue(label: "yen-vt.test.host")
-        let clipboard = DecidedClipboard(read: .deny, write: .deny, hostQueue: host)
-        clipboard.setContents(text("keep"))
-        let pane = try Fixture.pane(Fixture.command("sleep 10"), clipboard: clipboard)
-        defer { pane.close() }
-        pane.writeOutput("\(esc)]52;c;eWVu\u{07}")
-        #expect(clipboard.contents == text("keep"))
-        #expect(!clipboard.allowsWrite)
-        #expect(clipboard.read(location: 0, mimes: ["text/plain"], granted: false) == nil)
-    }
-
-    // With the default host queue, the question reaches the main thread,
-    // where the app's UI work runs, and never the terminal queue.
-    @Test func clipboardHostWorkRunsOnTheMainQueue() throws {
-        let box = PaneBox()
-        let seen = HostLog()
-        let clipboard = DecidedClipboard(read: .ask, write: .deny, onRequest: { request in
-            // Recorded as true when it ran anywhere but the main thread.
-            seen.request(request, !Thread.isMainThread || (box.pane?.core.isOnQueue ?? true))
-        })
-        let pane = try Fixture.pane(Fixture.command("sleep 10"), clipboard: clipboard)
-        defer { pane.close() }
-        box.pane = pane
-        pane.writeOutput(osc52Read)
-        #expect(waitUntil { seen.requests.count == 1 })
-        #expect(seen.onTerminalQueue == [false])
-    }
-
-    // The callback answers while the host's queue is busy (a dialog open on
-    // the main actor), because it never waits for the host.
-    @Test func clipboardAnswersWhileTheHostIsBusy() throws {
-        let host = DispatchQueue(label: "yen-vt.test.host")
-        let clipboard = DecidedClipboard(read: .allow, write: .deny, hostQueue: host)
-        clipboard.setContents(text("yen"))
-        let pane = try readyHexPane("", clipboard: clipboard)
+        let asked = Mutex(0)
+        let sink = EventSink(queue: host) { if case .clipboard = $0 { asked.withLock { $0 += 1 } } }
+        let configuration = PaneConfiguration(launch: Fixture.command("sleep 10"), identity: Fixture.identity)
+        let pane = try Pane(configuration: configuration, clipboard: nil, sink: sink, testSwitches: PaneTestSwitches())
         defer { pane.close() }
         #expect(try answersWhileHostBlocked(pane, host: host, output: osc52Read, seconds: 10))
-        #expect(waitUntil { (try? pane.hexScreen().contains(hex("\(esc)]52;c;eWVu"))) ?? false })
+        #expect(waitUntil { asked.withLock { $0 } == 1 })
     }
 
     // Negative control: a clipboard that waits for the host is caught.

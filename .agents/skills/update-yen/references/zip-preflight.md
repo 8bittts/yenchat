@@ -20,7 +20,8 @@ If this prompts for password, enter it. A locked keychain causes misleading "tim
 bash $HOME/Documents/yenchat/scripts/manual/12-check-recent-crashes.sh --days 3
 ```
 - Exit 0: No untriaged crashes. Proceed.
-- It scans macOS `.ips` reports and the bundled reporter's `~/.local/state/yen/crash/*.yencrash` files, counting a `.yencrash` only when its main executable is `/Applications/YEN.app`, and prints `Scanned <n> .ips and <n> .yencrash file(s)`. A framework abort writes only the `.yencrash`; read its JSON header with `head -c 4000` and the unified log near its timestamp to triage it.
+- It scans macOS `.ips` reports and the `~/.local/state/yen/crash/*.yencrash` files of a YEN that links the engine, counting a `.yencrash` only when its main executable is `/Applications/YEN.app`, and prints `Scanned <n> .ips and <n> .yencrash file(s)`. With the engine's handler, a framework abort writes only the `.yencrash`; read its JSON header with `head -c 4000` and the unified log near its timestamp to triage it.
+- Exit 1 with `ERROR: cannot read`: the scan did not run. Repair the access; no override applies.
 - Exit 1: Crashes found. Triage each with `--triage <report>` or set `YEN_ALLOW_RECENT_CRASHES=1` for emergency override.
 
 After triaging a crash report, mark it so later runs do not block on it: `bash $HOME/Documents/yenchat/scripts/manual/12-check-recent-crashes.sh --triage <report>.ips` (or `<report>.yencrash`) for one report, or `--triage-all` for every current report. Previously triaged reports are skipped automatically. `YEN_ALLOW_RECENT_CRASHES=1` is an emergency override only.

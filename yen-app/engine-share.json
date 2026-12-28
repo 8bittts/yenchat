@@ -253,8 +253,8 @@
 		},
 		{
 			"path": "yen/shell-integration/elvish/lib/ghostty-integration.elv",
-			"sha256": "15669a6ab08c1372567fe8ad9804beaadb986ee66cde3498f8d095ce6501c20d",
-			"size": 4061
+			"sha256": "f66a9cd4aed1ede1828a1f58a749e0dc8f44bf2cd1aa0ad64fcda1f74098b8f8",
+			"size": 4143
 		},
 		{
 			"path": "yen/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish",
@@ -263,8 +263,8 @@
 		},
 		{
 			"path": "yen/shell-integration/nushell/vendor/autoload/ghostty.nu",
-			"sha256": "ab861c2239e1d5d958e9d65eb65334f82b3a0d399cc79f4d4db24a23b882942e",
-			"size": 1692
+			"sha256": "77705659df5af3514c961c2e3d62ac5192e6b3cb345644e870d8550f31a46def",
+			"size": 1734
 		},
 		{
 			"path": "yen/shell-integration/zsh/.zshenv",
