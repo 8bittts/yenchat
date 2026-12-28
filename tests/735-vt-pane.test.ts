@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	paneGroups,
 	paneInventory,
 	paneTestNames,
 	verifyControl,
@@ -23,53 +24,141 @@ import {
 } from "../scripts/rebuild/133-vt-pane";
 
 const widening = "issue15462PreservesLongCellsWhenWideningWithoutReflow";
+const processes = [
+	"shortChildrenReportExitAndDrainOutput",
+	"exitStatusIsReported",
+];
 const cases = [
 	...Array.from({ length: 107 }, (_, index) => `pane${index}`),
 	widening,
+	...processes,
 ];
-const log = [
-	...cases.map((name) => `✔ Test ${name}() passed after 0.1 seconds.`),
-	"➜ Test negativeControlBypassingTheQueueRaces() skipped.",
-	"➜ Test negativeControlClosingAMonitoredDescriptorTraps() skipped.",
-	"✔ Test run with 110 tests in 24 suites passed after 1 second.",
-].join("\n");
+const passed = (name: string) => `✔ Test ${name}() passed after 0.1 seconds.`;
+const total = (count: number) =>
+	`✔ Test run with ${count} tests in 24 suites passed after 1 second.`;
+/** The logs of a run in 3 parts, which hold both intentional skips. */
+const parts = {
+	children: [...processes.map(passed), total(2)].join("\n"),
+	early: [
+		...cases.slice(0, 50).map(passed),
+		"➜ Test negativeControlBypassingTheQueueRaces() skipped.",
+		total(51),
+	].join("\n"),
+	late: [
+		...cases.slice(50, 108).map(passed),
+		"➜ Test negativeControlClosingAMonitoredDescriptorTraps() skipped.",
+		total(59),
+	].join("\n"),
+};
+type Part = keyof typeof parts;
+const changed = (part: Part, from: string, to: string) => {
+	expect(parts[part]).toContain(from);
+	return { ...parts, [part]: parts[part].replace(from, to) };
+};
 
 test("pane receipt accounts for every regular test and both intentional skips", () => {
-	verifySuite(log, cases);
-	const prior = log
-		.slice(log.indexOf("\n") + 1)
-		.replace("110 tests", "109 tests");
-	expect(() => verifySuite(prior, cases.slice(1))).toThrow();
+	verifySuite(parts, cases, processes);
 	for (const broken of [
-		log.replace("pane1()", "pane2()"),
-		log.replace("pane0() passed", "pane0() skipped"),
-		log.replace(
+		changed("early", "pane1()", "pane2()"),
+		changed("early", "pane0() passed", "pane0() skipped"),
+		changed(
+			"late",
 			"negativeControlClosingAMonitoredDescriptorTraps",
 			"unexpected",
 		),
-		log.replace("110 tests", "109 tests"),
-		log.slice(0, log.lastIndexOf("\n")),
-		`${log}\nWARNING: ThreadSanitizer: data race`,
+		changed("late", "59 tests", "58 tests"),
+		changed("late", total(59), ""),
+		changed("late", total(59), `${total(59)}\n${total(59)}`),
+		changed("early", total(51), "WARNING: ThreadSanitizer: data race"),
+		changed("early", total(51), `${total(51)}\nWARNING: ThreadSanitizer: x`),
+		changed("late", total(59), `${total(59)}\n✘ Test a() recorded an issue`),
 	])
-		expect(() => verifySuite(broken, cases)).toThrow();
-	expect(() => verifySuite(log, [])).toThrow();
+		expect(() => verifySuite(broken, cases, processes)).toThrow();
+	expect(() => verifySuite(parts, cases.slice(1), processes)).toThrow();
+	expect(() => verifySuite(parts, [], processes)).toThrow();
+	expect(() => verifySuite(parts, cases, [])).toThrow();
+});
+
+test("each test runs in exactly one part", () => {
+	const twice = changed("late", total(59), `${passed("pane0")}\n${total(60)}`);
+	expect(() => verifySuite(twice, cases, processes)).toThrow();
+	const lost = {
+		...parts,
+		early: parts.early
+			.replace(`${passed("pane0")}\n`, "")
+			.replace("51 tests", "50 tests"),
+	};
+	expect(() => verifySuite(lost, cases, processes)).toThrow();
+	for (const part of Object.keys(parts) as Part[])
+		expect(() =>
+			verifySuite({ ...parts, [part]: "" }, cases, processes),
+		).toThrow();
+});
+
+test("the process tests run apart from every other test", () => {
+	const swapped = {
+		...parts,
+		children: parts.children.replace("exitStatusIsReported", "pane10"),
+		early: parts.early.replace("pane10()", "exitStatusIsReported()"),
+	};
+	expect(() => verifySuite(swapped, cases, processes)).toThrow();
+	const extra = changed(
+		"children",
+		total(2),
+		`➜ Test unexpected() skipped.\n${total(3)}`,
+	);
+	expect(() => verifySuite(extra, cases, processes)).toThrow();
 });
 
 test("a test with arguments counts once, by its name", () => {
 	const line = "✔ Test pane0() passed";
-	const withCases = log.replace(
+	const withCases = changed(
+		"early",
 		line,
 		"✔ Test pane0(_:to:) with 4 test cases passed",
 	);
-	expect(withCases).not.toBe(log);
-	verifySuite(withCases, cases);
-	expect(() => verifySuite(withCases, cases.slice(1))).toThrow();
+	verifySuite(withCases, cases, processes);
+	expect(() => verifySuite(withCases, cases.slice(1), processes)).toThrow();
 	expect(() =>
 		verifySuite(
-			log.replace(line, "✘ Test pane0(_:to:) with 4 test cases failed"),
+			changed("early", line, "✘ Test pane0(_:to:) with 4 test cases failed"),
 			cases,
+			processes,
 		),
 	).toThrow();
+});
+
+test("each suite belongs to one group, and the last group takes what is left", () => {
+	const groups = Object.entries(paneGroups());
+	const takes = (id: string) =>
+		groups
+			.filter(([, flags]) => {
+				const values = (flag: string) =>
+					flags.filter((_, index) => flags[index - 1] === flag);
+				const matches = (pattern: string) => new RegExp(pattern).test(id);
+				const filters = values("--filter");
+				return (
+					(!filters.length || filters.some(matches)) &&
+					!values("--skip").some(matches)
+				);
+			})
+			.map(([name]) => name);
+	const suites = [
+		...new Bun.Glob("**/*.swift").scanSync(
+			join(import.meta.dir, "../yen-vt/Tests"),
+		),
+	].map((file) => file.replace(/^.*\/|\.swift$/g, ""));
+	expect(suites.length).toBeGreaterThan(100);
+	const owners = suites.map((suite) => takes(`YenVTTests.${suite}/works()`));
+	expect(owners.filter((owner) => owner.length !== 1)).toEqual([]);
+	expect(new Set(owners.flat()).size).toBe(groups.length);
+	expect(takes("YenVTTests.ProcessTests/works()")).toEqual(["children"]);
+	expect(takes("YenVTTests.ConfigurationBoundsTests/works()")).toEqual([
+		"bounds",
+	]);
+	const last = groups.at(-1)?.[0] ?? "";
+	expect(takes("YenVTTests._NewTests/works()")).toEqual([last]);
+	expect(takes("YenVTTests.works()")).toEqual([last]);
 });
 
 test("the inventory names each pane test or refuses the source", () => {
@@ -139,7 +228,7 @@ test("the pane tests of this tree have different names", () => {
 test("an unrelated test cannot replace the issue 15462 stream", () => {
 	const substitute = cases.map((name) => (name === widening ? "other" : name));
 	expect(() =>
-		verifySuite(log.replace(widening, "other"), substitute),
+		verifySuite(changed("late", widening, "other"), substitute, processes),
 	).toThrow();
 });
 
@@ -362,46 +451,6 @@ test.skipIf(process.platform !== "darwin")(
 	},
 	30000,
 );
-
-const processes = [
-	"shortChildrenReportExitAndDrainOutput",
-	"exitStatusIsReported",
-];
-const group = [
-	...processes.map((name) => `✔ Test ${name}() passed after 1 second.`),
-	"✔ Test run with 2 tests in 1 suite passed after 1 second.",
-].join("\n");
-const both = [...cases, ...processes];
-
-test("the sanitizer requires the isolated process suite and its exact complement", () => {
-	verifySuite(log, both, { log: group, expected: processes });
-	for (const broken of [
-		"",
-		group.replace("2 tests", "1 test"),
-		group.replace("exitStatusIsReported", "pane10"),
-		group.replace(
-			"exitStatusIsReported",
-			"shortChildrenReportExitAndDrainOutput",
-		),
-		`${group}\n➜ Test unexpected() skipped.`,
-		`${group}\nWARNING: ThreadSanitizer: data race`,
-		`${group}\n✔ Test run with 2 tests in 1 suite passed after 1 second.`,
-	]) {
-		expect(() =>
-			verifySuite(log, both, { log: broken, expected: processes }),
-		).toThrow();
-	}
-	const swapped = log.replace("pane10()", "exitStatusIsReported()");
-	const wrong = group.replace("exitStatusIsReported()", "pane10()");
-	expect(() =>
-		verifySuite(swapped, both, { log: wrong, expected: processes }),
-	).toThrow();
-	expect(() =>
-		verifySuite(log, cases, { log: group, expected: processes }),
-	).toThrow();
-	expect(() => verifySuite(log, both)).toThrow();
-	expect(() => verifySuite(log, both, { log: group, expected: [] })).toThrow();
-});
 
 describe("a command that the runner watches", () => {
 	let folder: string;
