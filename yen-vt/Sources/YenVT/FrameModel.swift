@@ -4,6 +4,8 @@
 // (guide-rendering: Row identity).
 
 import Dispatch
+import Metal
+import Synchronization
 
 public struct RGB: Sendable, Equatable, Hashable {
     public let r: UInt8
@@ -171,13 +173,58 @@ public struct CursorModel: Sendable, Equatable {
     public let blinking: Bool
 }
 
-/// Decoded RGBA pixels of one image generation, top-left origin.
-public struct ImagePixels: Sendable {
+/// Straight RGBA pixels of one image generation, top-left origin. The first drawing on a GPU moves them
+/// into a texture, which every frame and presenter then shares.
+public final class ImagePixels: Sendable {
+    private enum Store: @unchecked Sendable {
+        case bytes([UInt8])
+        case texture(any MTLTexture)
+    }
+
     public let width: Int
     public let height: Int
-    public let rgba: [UInt8]
+    private let store: Mutex<Store>
+
+    init(width: Int, height: Int, rgba: [UInt8]) {
+        self.width = width
+        self.height = height
+        store = Mutex(.bytes(rgba))
+    }
+
+    public var rgba: [UInt8] { store.withLock { bytes(of: $0) } }
+
     /// What the process holds next to the library's image and the texture.
-    var heldBytes: Int { rgba.count }
+    var heldBytes: Int {
+        store.withLock { if case .bytes(let bytes) = $0 { bytes.count } else { 0 } }
+    }
+
+    // The texture decodes sRGB, so a stretched image mixes light (renderer/Metal.zig imageTextureOptions).
+    func texture(on device: any MTLDevice) throws -> any MTLTexture {
+        try store.withLock { store in
+            if case .texture(let texture) = store, texture.device === device { return texture }
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: width,
+                                                                     height: height, mipmapped: false)
+            descriptor.storageMode = .shared
+            descriptor.usage = .shaderRead
+            guard let texture = device.makeTexture(descriptor: descriptor) else {
+                throw VTError.host("Cannot stage an image")
+            }
+            texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                            withBytes: bytes(of: store), bytesPerRow: 4 * width)
+            store = .texture(texture)
+            return texture
+        }
+    }
+
+    private func bytes(of store: Store) -> [UInt8] {
+        switch store {
+        case .bytes(let bytes): return bytes
+        case .texture(let texture):
+            var bytes = [UInt8](repeating: 0, count: 4 * width * height)
+            texture.getBytes(&bytes, bytesPerRow: 4 * width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            return bytes
+        }
+    }
 }
 
 public struct ImagePlacementModel: Sendable, Equatable {
