@@ -239,85 +239,76 @@ struct GlyphLayout {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
         var result = Row()
-        let line = frame.lines[row]
-        let shaped = page.substitutions(line, cursor: cursor)
-        var run = 0, glyph = 0
-        result.glyphs.reserveCapacity(shaped.runs.reduce(0) { $0 + $1.shaped.glyphs.count })
+        let line = frame.lines[row], cells = line.cells, paint = frame.paint
+        let shaped = page.substitutions(line, cursor: cursor), texts = shaped.texts
+        var glyphs = page.glyphs(of: shaped)
+        result.glyphs.reserveCapacity(glyphs.count)
         let physical = page.physical
         // The reference keeps text steady under SGR 5. Only the cursor blinks.
         let decorations: UInt16 = physical == nil ? 0
             : (7 << 8) | StyleBit.strikethrough | StyleBit.overline | StyleBit.blink | StyleBit.faint
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
-        for (col, cell) in line.cells.enumerated() where composed?.columns.contains(col) != true {
-            let underline = StyleBit.underline(cell.flags)
-            guard cell.flags & ~supported == 0, underline <= 5 else {
+        let marked = line.selection != nil || !line.highlights.isEmpty
+        let faint = paint.faintAlpha
+        for col in cells.indices where composed?.columns.contains(col) != true {
+            let flags = cells[col].flags, underline = StyleBit.underline(flags)
+            guard flags & ~supported == 0, underline <= 5 else {
                 throw VTError.host("Unsupported decoration")
             }
             // A late presentation selector can give the spacer its own background and decorations.
-            let tail = cell.wide == 2
-            let owner = cell.leadingColumn(col)
+            let tail = cells[col].wide == 2
+            let owner = cells[col].leadingColumn(col)
             let x = col * w
-            let mark = line.mark(owner)
-            let (fg, bg) = cell.colors(in: frame, mark: mark)
-            let cover = frame.paint.alpha(of: cell, mark: mark)
+            let mark = marked ? line.mark(owner) : nil
+            let (fg, bg) = cells[col].colors(in: frame, mark: mark)
+            let cover = paint.alpha(of: cells[col], mark: mark)
             // A later frame can place an image behind this cached row, even under a cell matching the backdrop.
             if cover > 0 {
                 var fill = GlyphQuad.fill(x, 0, w, h, bg)
                 fill.opacity = cover
                 result.backgrounds.append(fill)
             }
-            if cell.flags & StyleBit.invisible != 0 { continue }
+            if flags & StyleBit.invisible != 0 { continue }
             let firstInk = result.glyphs.count
-            let paper = frame.paint.paper(bg, alpha: cover, over: frame.background)
-            let color = cell.underlineColor ?? fg
-            if underline == 1, let physical {
-                result.line(physical.underline, at: owner, x: x, font: physical, color: color)
-            } else if underline == 2, let physical {
-                result.doubleUnderline(at: owner, x: x, font: physical, color: color)
-            } else if underline == 3, let physical {
-                let wave = try curl ?? CurlyUnderline(physical)
-                curl = wave
-                result.curly(wave, at: owner, x: x, height: h, color: color)
-            } else if underline == 4 || underline == 5, let physical {
-                let strips = try patterns ?? UnderlinePatterns(physical)
-                patterns = strips
-                result.segmented(underline == 4 ? strips.dots : strips.dashes, in: strips,
-                                 at: owner, x: x, height: h, color: color)
+            let paper = paint.paper(bg, alpha: cover, over: frame.background)
+            if underline != 0, let physical {
+                let color = cells[col].underlineColor ?? fg
+                switch underline {
+                case 1: result.line(physical.underline, at: owner, x: x, font: physical, color: color)
+                case 2: result.doubleUnderline(at: owner, x: x, font: physical, color: color)
+                case 3:
+                    let wave = try curl ?? CurlyUnderline(physical)
+                    curl = wave
+                    result.curly(wave, at: owner, x: x, height: h, color: color)
+                default:
+                    let strips = try patterns ?? UnderlinePatterns(physical)
+                    patterns = strips
+                    result.segmented(underline == 4 ? strips.dots : strips.dashes, in: strips,
+                                     at: owner, x: x, height: h, color: color)
+                }
             }
-            if cell.flags & StyleBit.overline != 0, let physical {
+            if flags & StyleBit.overline != 0, let physical {
                 result.line(physical.overline, at: owner, x: x, font: physical, color: fg)
             }
             let text = result.glyphs.count
             // The library places the parts of an image that placeholder cells ask for.
-            let placeholder = cell.text.unicodeScalars.first == "\u{10EEEE}"
-            if !tail && !placeholder && !cell.text.isEmpty && cell.text != " " {
+            if !tail, !texts[col].isBlank, texts[col].scalar != RunSplitter.placeholder {
                 if shaped.decided[col] {
-                    while run < shaped.runs.count {
-                        guard glyph < shaped.runs[run].shaped.glyphs.count else {
-                            (run, glyph) = (run + 1, 0)
-                            continue
-                        }
-                        let column = shaped.column(glyph, of: shaped.runs[run])
-                        if column > col { break }
-                        if column == col {
-                            result.text(try page.tile(glyph, of: shaped.runs[run], in: shaped), at: col, x: x, height: h, color: fg)
-                        }
-                        glyph += 1
-                    }
+                    while let tile = try glyphs.next(at: col) { result.text(tile, at: col, x: x, height: h, color: fg) }
                 } else {
-                    result.text(try page.glyphs(cell.text, flags: cell.flags, wide: cell.wide == 1), at: col, x: x,
+                    result.text(try page.glyphs(cells[col].text, flags: flags, wide: cells[col].wide == 1), at: col, x: x,
                                 height: h, color: fg)
                 }
             }
-            let drawn = PaintSettings.isDrawn(cell.text) ? text..<result.glyphs.count : text..<text
-            if cell.flags & StyleBit.strikethrough != 0, let physical {
+            let drawn = PaintSettings.isDrawn(texts[col].scalar) ? text..<result.glyphs.count : text..<text
+            if flags & StyleBit.strikethrough != 0, let physical {
                 result.line(physical.strike, at: owner, x: x, font: physical, color: fg)
             }
-            let alpha = cell.flags & StyleBit.faint != 0 ? frame.paint.faintAlpha : 255
+            let alpha = flags & StyleBit.faint != 0 ? faint : 255
             for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {
                 result.glyphs[index].quad.opacity = alpha
                 result.glyphs[index].quad.paper = paper
-                if !drawn.contains(index) { result.glyphs[index].quad.contrast(with: paper, by: frame.paint) }
+                if paint.minimumContrast > 1, !drawn.contains(index) { result.glyphs[index].quad.contrast(with: paper, by: paint) }
             }
         }
         if let composed {

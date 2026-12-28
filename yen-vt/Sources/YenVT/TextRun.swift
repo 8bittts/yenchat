@@ -40,10 +40,12 @@ struct CellText {
     let scalar: UInt32
     /// Whether more characters follow the first.
     let isCluster: Bool
+    /// Whether the cell shows no character. A space with a mark is not blank.
+    var isBlank: Bool { scalar == 0 || scalar == 0x20 && !isCluster }
 
     init(_ text: String) {
-        if text.utf8.count == 1, let byte = text.utf8.first {
-            (scalar, isCluster) = (UInt32(byte), false)
+        if text.utf8.count == 1 {
+            (scalar, isCluster) = (UInt32(text.utf8[text.startIndex]), false)
         } else {
             var scalars = text.unicodeScalars.makeIterator()
             scalar = scalars.next()?.value ?? 0

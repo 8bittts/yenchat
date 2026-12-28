@@ -2,7 +2,9 @@
 /// The rules are constraintWidth in the engine's renderer/cell.zig and is_symbol in build/uucode_config.zig.
 enum CellSymbols {
     static func contains(_ scalar: UInt32) -> Bool {
-        switch scalar {
+        // Most text ends here.
+        if scalar < 0x2190 { return false }
+        return switch scalar {
         case 0x2190...0x21FF, 0x2460...0x24FF, 0x2600...0x26FF, 0x2700...0x27BF, 0x1F100...0x1F1FF,
              0x1F300...0x1F5FF, 0x1F600...0x1F64F, 0x1F680...0x1F6FF: true
         case 0xE000...0xF8FF, 0xF0000...0xFFFFD, 0x100000...0x10FFFD: true

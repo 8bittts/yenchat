@@ -236,18 +236,51 @@ final class GlyphPage {
         return tiles.count - 1
     }
 
-    /// The tile of one glyph of a run. The run remembers it until its cell holds another character or covers other cells.
-    func tile(_ index: Int, of run: RowGlyphs.Run, in row: RowGlyphs) throws -> GlyphTile {
-        let glyph = run.shaped.glyphs[index], column = run.start + glyph.cell
-        let scalar = row.texts[column].scalar, cells = Int32(CellSymbols.width(column, in: row.cells, row.texts))
-        let at: Int
-        if let known = run.shaped.tiles[index], known.scalar == scalar, known.cells == cells {
-            at = Int(known.index)
-        } else {
-            at = try place(row.placed(index, of: run))
-            run.shaped.tiles[index] = .init(scalar: scalar, cells: cells, index: Int32(at))
+    func glyphs(of row: RowGlyphs) -> TileReader { TileReader(row, self) }
+
+    /// Reads the tiles of a row by column. The columns must go up.
+    struct TileReader {
+        private let row: RowGlyphs, page: GlyphPage
+        /// Copies, because each look into a class costs a check.
+        private var tiles: [GlyphTile], known = [ShapedRun.Tile?](), glyphs = [ShapedGlyph]()
+        private var run = -1, start = 0, index = 0
+
+        fileprivate init(_ row: RowGlyphs, _ page: GlyphPage) {
+            self.row = row
+            self.page = page
+            tiles = page.tiles
         }
-        return tiles[at].moved(right: glyph.x, up: glyph.y)
+
+        var count: Int { row.runs.reduce(0) { $0 + $1.shaped.glyphs.count } }
+
+        mutating func next(at column: Int) throws -> GlyphTile? {
+            while true {
+                while index < glyphs.count {
+                    let place = start + glyphs[index].cell
+                    if place > column { return nil }
+                    index += 1
+                    if place == column { return try tile(index - 1, column) }
+                }
+                guard run + 1 < row.runs.count else { return nil }
+                (run, index) = (run + 1, 0)
+                start = row.runs[run].start
+                glyphs = row.runs[run].shaped.glyphs
+                known = row.runs[run].shaped.tiles
+            }
+        }
+
+        /// The run remembers a tile until its cell holds another character or covers other cells.
+        private mutating func tile(_ index: Int, _ column: Int) throws -> GlyphTile {
+            let scalar = row.texts[column].scalar, cells = Int32(CellSymbols.width(column, in: row.cells, row.texts))
+            let x = glyphs[index].x, y = glyphs[index].y
+            if let hit = known[index], hit.scalar == scalar, hit.cells == cells {
+                return tiles[Int(hit.index)].moved(right: x, up: y)
+            }
+            let place = try page.place(row.placed(index, of: row.runs[run]))
+            row.runs[run].shaped.tiles[index] = .init(scalar: scalar, cells: cells, index: Int32(place))
+            tiles = page.tiles
+            return tiles[place].moved(right: x, up: y)
+        }
     }
 
     private func draw(_ placed: PlacedGlyph, _ key: Key) throws -> GlyphTile {
