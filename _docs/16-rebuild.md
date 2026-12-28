@@ -536,6 +536,7 @@ Pass the selected pane's name and optional saved helper only through host overri
 A new name alone must use the bundled helper, and a saved helper counts only at an absolute path that exists.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
 For a pane in a session, ask the terminal that `<ZMX_DIR>/<name>.tty` names whether a program reads a password, because `zmx` keeps the pane's own terminal raw.
+Use that terminal only while the session's own program is on it: a record can outlive a killed helper, and the system gives the terminal to another program.
 Prepare the inner command once, before adding a login or session wrapper.
 Start local launch without login, prepare the child, then call [preparingLocalSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) once, even without persistence or a local account.
 It removes the session settings, attaches the session and applies login.
