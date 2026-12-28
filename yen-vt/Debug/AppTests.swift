@@ -61,6 +61,12 @@ private func keepOffTheScreen() {
 // Runs the app's direct pane tests with the app's own delegate and without launching the app:
 // no window can be seen and the process never activates.
 setvbuf(stdout, nil, _IOLBF, 0)
+if CommandLine.arguments.dropFirst().first == "--read-config" {
+    precondition(YEN.initialize(count: Int(CommandLine.argc) - 1, arguments: CommandLine.unsafeArgv + 1), "yen_init failed")
+    let answers = try MainActor.assumeIsolated { try JSONEncoder().encode(TypedConfigTests.answers()) }
+    print(String(decoding: answers, as: UTF8.self))
+    exit(0)
+}
 precondition(yen_init(1, CommandLine.unsafeArgv) == 0, "yen_init failed")
 NSApplication.shared.setActivationPolicy(.prohibited)
 MainActor.assumeIsolated { keepOffTheScreen() }

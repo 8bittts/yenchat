@@ -125,6 +125,57 @@ struct TypedConfigTests {
         }
     }
 
+    /// What both readers answer after the engine took the words of a command line, which it takes once in a process.
+    static func answers() -> [String: [String]] {
+        let config = YEN.Config(at: ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"]), typed = Typed(config)
+        var answers = Dictionary(uniqueKeysWithValues: reads.map { ($0.name, [words($0.engine(config)), words($0.typed(typed))]) })
+        answers["errors"] = [config.errors, config.settings.errors(config.scheme)].map { $0.joined(separator: "\n") }
+        if case .direct(let words) = config.settings.values(config.scheme).initialCommand {
+            answers["command"] = [words.map(\.string).joined(separator: " ")]
+        }
+        return answers
+    }
+
+    /// The file has a title. Each case names the words and what the app must read after them.
+    @Test(arguments: [
+        (["--title=words", "--quick-terminal-position=left"], ["title": "words", "quickTerminalPosition": "left", "errors": ""]),
+        // src/config/Config.zig loadRecursiveFiles: included files come last, and theirs is relative to the start folder.
+        (["--title=words", "--config-file=more"], ["title": "more", "errors": ""]),
+        (["--theme=FOLDER/day"], ["backgroundColor": "#1.0000 1.0000 1.0000 1.0000", "title": "file"]),
+        (["--config-default-files=false"], ["title": "nil", "errors": ""]),
+        (["--title=words", "-e", "/bin/echo", "--title=no"],
+         ["title": "words", "command": "/bin/echo --title=no", "shouldQuitAfterLastWindowClosed": "true"]),
+        (["--font-size=big", "stray", "--nothing=1", "--config-file=missing", "-e"], ["title": "file"]),
+    ]) func theCommandLineReachesBothReaders(_ words: [String], _ expected: [String: String]) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("words-\(UUID().uuidString)")
+        let start = folder.appendingPathComponent("start")
+        try FileManager.default.createDirectory(at: start, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("title = file\n".utf8).write(to: folder.appendingPathComponent("config"))
+        try Data("title = more\n".utf8).write(to: start.appendingPathComponent("more"))
+        try Data("background = #ffffff\n".utf8).write(to: folder.appendingPathComponent("day"))
+
+        let child = Process(), output = Pipe()
+        child.executableURL = Bundle.main.executableURL
+        child.arguments = ["--read-config"] + words.map { $0.replacingOccurrences(of: "FOLDER", with: folder.path) }
+        child.currentDirectoryURL = start
+        child.environment = ProcessInfo.processInfo.environment.merging(
+            ["YEN_CONFIG_PATH": folder.appendingPathComponent("config").path]) { $1 }
+        child.standardOutput = output
+        try child.run()
+        let data = try #require(try output.fileHandleForReading.readToEnd())
+        child.waitUntilExit()
+        #expect(child.terminationStatus == 0)
+        let answers = try JSONDecoder().decode([String: [String]].self, from: data)
+        #expect(answers.count >= Self.reads.count + 1)
+        for (name, both) in answers { #expect(both.first == both.last, "\(name)") }
+        for (name, value) in expected {
+            let read = try #require(answers[name]?.last, "\(name)")
+            #expect(read == value || read == "Optional(\"\(value)\")", "\(name)")
+        }
+        #expect(answers["errors"]?.first?.isEmpty == !words.contains("stray"))
+    }
+
     @Test func theDefaultsAreTheEngineDefaults() throws {
         #expect(try differences("") == [])
     }
