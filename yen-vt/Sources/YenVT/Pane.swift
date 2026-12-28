@@ -40,6 +40,7 @@ public struct PaneConfiguration: Sendable {
     public var cursorBlink: Bool?
     /// The file that names the terminal of a pane's session; nil without a session.
     var sessionRecord: String?
+    var sessionInput: SessionInput?
     var cursorStyle = ConfigurationValues.CursorStyle.block
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
@@ -184,7 +185,7 @@ public final class Pane: @unchecked Sendable {
         let exitedSignal = exited
         process = try PTYProcess(
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
-            onFailure: { sink.send(.failed($0)) },
+            sessionInput: c.sessionInput, onFailure: { sink.send(.failed($0)) },
             onOutput: { [display, blink] bytes in
                 core.write(bytes)
                 blink.restart()

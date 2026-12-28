@@ -31,7 +31,7 @@ public struct HostLaunch: Sendable {
     }
 
     @MainActor func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme,
-                                  isFirst: Bool = false) throws -> PaneConfiguration {
+                                  isFirst: Bool = false, reattachOnly: Bool = false) throws -> PaneConfiguration {
         let account = getpwuid(getuid())?.pointee
         let home = account.map { String(cString: $0.pw_dir) }
         let terminal = startedInTerminal
@@ -54,7 +54,9 @@ public struct HostLaunch: Sendable {
         pane.graphemeClustering = settings.values.graphemeWidthMethod == .unicode
         pane.program = ProgramSettings(settings.values)
         (pane.launch, pane.sessionRecord) = try LaunchSpec.hosted(
-            command: configuredCommand(settings.values, isFirst: isFirst) ?? .shell(shell), resources: bundle,
+            command: reattachOnly ? .direct(executable: "/usr/bin/false", arguments: [])
+                : configuredCommand(settings.values, isFirst: isFirst) ?? .shell(shell),
+            resources: bundle,
             integration: settings.values.shellIntegration, features: settings.values.shellFeatures,
             account: account.map { (String(cString: $0.pw_name), String(cString: $0.pw_dir)) },
             hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,

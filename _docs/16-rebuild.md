@@ -420,6 +420,8 @@ Keep this stream separate from the historical engine comparison.
 
 Use the same release directory and ignored workspace as the comparison.
 Prepare the YENKit artifact from `yen-app/engine.json` first.
+The pane runner verifies the vendored `zmx` against `yen-terminal/.zmx-baseline` and includes both in the input record.
+[Session tests](../yen-vt/Tests/YenVTTests/HostSessionTests.swift) run that helper in private directories and count lines read by the child.
 Keep the pinned JetBrains Mono package in the engine’s Zig cache for the contextual glyph test.
 The runner checks the font digest, copies the file into test storage and checks it again after testing.
 Core Text reads the file without registering the font on the Mac.
@@ -581,6 +583,14 @@ Use the plain command if neither helper is usable.
 Report a tty record path only for an absolute socket directory.
 The daemon creates that record.
 Neither a launch plan nor a record path proves the session attached.
+For startup input, wait for raw mode and match both ends of the Unix socket between the foreground client and the daemon.
+Only the client that parented the daemon sends the input, ahead of any queued keystrokes.
+A join can replace labels and replay the creation message, so neither identifies the creator.
+If the connection cannot be verified within 20 seconds, discard queued input, stop the stalled attachment and report the failure.
+Limit forced cleanup to the outer process group while the pane still owns its session leader.
+The persistent daemon and its programs run separately.
+A missing input file blocks a new command but permits a join to a live session.
+In that case, pass `/usr/bin/false` as the creation command in case the session ends before attachment.
 Select detection, a specific shell or no integration.
 Only inject a loader after the host verifies the selected component.
 Call `ShellResources.inventory(in:)` on the trusted bundle, or pass its resolved Resources directory.

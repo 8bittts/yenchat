@@ -213,11 +213,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
   In that check, see whether the sweep of unused sessions ends a session of `1.313`, because YEN must end no program itself.
   - [ ] Slice 9: verify actual shell loaders keep disabled features off when the parent sets `YEN_SHELL_FEATURES=path,title`.
-  - [ ] Slice 8: tie initial input to the creation of the session.
-    A socket check before `zmx attach` can miss input when the daemon exits or duplicate it when two panes start together.
-    An attach can replace the session labels, and the history can replay the creation message.
-    Test both races through the direct pane with real `zmx`, including an interrupted attach and a saved helper.
-    Count bytes read by the child and require one delivery to each new shell and none on reattach.
+  - [ ] Slice 8: verify [session startup input](16-rebuild.md#terminal-backend) on the integrated branch with the bundled helper and a saved helper from an earlier build.
+    Require one delivery per new shell and none on reattach, including simultaneous starts, replacement, cancellation and missing input files.
+    Check that a failed attach reports the error and a retry can join the winner without replaying input.
 
   These checks of slice 9 need more than this Mac without its screen:
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.

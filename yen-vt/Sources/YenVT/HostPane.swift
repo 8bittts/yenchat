@@ -101,10 +101,25 @@ public final class HostPane {
         do {
             let resolved = settings.resolved(scheme)
             guard let layout = try layout(area, resolved) ?? layout(paddedCell(area, resolved), resolved) else { return nil }
-            let configuration = try launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst)
-            // The input is the start of a command, and in a session that still runs the command started long ago.
-            let continues = configuration.sessionRecord.map(SessionTerminal.sessionRuns) ?? false
-            try open(configuration, layout: layout, input: continues ? [] : launch.input(resolved.values))
+            let startup = Result { try launch.input(resolved.values) }
+            let input: [UInt8]
+            var configuration: PaneConfiguration
+            switch startup {
+            case .success(let bytes):
+                configuration = try launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst)
+                if let record = configuration.sessionRecord, !bytes.isEmpty {
+                    configuration.sessionInput = SessionInput(record: record, bytes: bytes)
+                    input = []
+                } else {
+                    input = bytes
+                }
+            case .failure(let error):
+                // A join never consumes startup input. If the daemon disappears, do not run the user's command.
+                configuration = try launch.configuration(resolved, scheme: scheme, reattachOnly: true)
+                guard let record = configuration.sessionRecord, SessionTerminal(record: record).isLive else { throw error }
+                input = []
+            }
+            try open(configuration, layout: layout, input: input)
             Self.isFirst = false
             view.frame.size = area
         } catch {

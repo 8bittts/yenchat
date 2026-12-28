@@ -281,6 +281,7 @@ final class PTYProcess: @unchecked Sendable {
     private var window: OutputWindow?
     private let exitSource: DispatchSourceProcess
     // Owned by writeQueue.
+    private var awaitingSession = false
     private var pending: [UInt8] = []
     /// Bytes at the front of `pending` the child already has.
     private var sent = 0
@@ -295,6 +296,7 @@ final class PTYProcess: @unchecked Sendable {
     /// Start the child. Nothing reaches the parser until `startReading()`. `onOutput`
     /// consumes the bytes in order before the end notification. `onExit` runs once with the wait status.
     init(spec: LaunchSpec, geometry: Geometry, label: String, term: String = IdentityEnvironment.term,
+         sessionInput: SessionInput? = nil,
          duplicate: (String) -> UnsafeMutablePointer<CChar>? = { strdup($0) },
          openChildSide: @escaping @Sendable (Int32) -> Int32 = { yen_vt_pty_open_child_side($0) },
          onFailure: @escaping @Sendable (String) -> Void = { _ in },
@@ -348,8 +350,13 @@ final class PTYProcess: @unchecked Sendable {
         exitSource = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: exitQueue)
         // The reader must be registered independently of the host wiring the reply path.
         delivery.suspend()
+        awaitingSession = sessionInput != nil
         installReader(launchWriter)
         startExitWatch(on: exitQueue)
+        if let sessionInput {
+            let deadline = DispatchTime.now() + .seconds(20)
+            writeQueue.async { [weak self] in self?.deliver(sessionInput, by: deadline) }
+        }
     }
 
     static func checkSpawn(_ child: pid_t, stage: yen_vt_pty_stage) throws {
@@ -448,11 +455,50 @@ final class PTYProcess: @unchecked Sendable {
 
     // MARK: Writing
 
+    /// Hold later keystrokes until the helper is raw and the daemon has a session leader.
+    private func deliver(_ input: SessionInput, by deadline: DispatchTime) {
+        guard !isClosed, exit == nil else {
+            awaitingSession = false
+            return dropPending()
+        }
+        let raw = descriptor.use { fd in
+            var mode = termios()
+            return tcgetattr(fd, &mode) == 0 && mode.c_lflag & tcflag_t(ICANON | ECHO) == 0
+        }
+        let created = raw == true ? SessionTerminal(record: input.record).created(by: foregroundProcessGroup) : nil
+        guard DispatchTime.now() < deadline else {
+            dropPending()
+            cancelStalledAttachment()
+            onFailure("Could not confirm session ownership. Canceling the attachment.")
+            // terminate waits for this queue. Keep writes gated until it closes the PTY.
+            DispatchQueue.global().async { [self] in terminate(grace: 0.5) }
+            return
+        }
+        guard let created else {
+            writeQueue.asyncAfter(deadline: .now() + .milliseconds(25)) { [weak self] in
+                self?.deliver(input, by: deadline)
+            }
+            return
+        }
+        if created { pending.insert(contentsOf: input.bytes, at: 0) }
+        awaitingSession = false
+        flush()
+    }
+
+    /// login can leave a stuck helper behind on hangup. Only the outer PTY group belongs to this attachment.
+    private func cancelStalledAttachment() {
+        reapLock.lock()
+        defer { reapLock.unlock() }
+        guard !isClosed, exit == nil, pid > 1, getsid(pid) == pid, getpgid(pid) == pid else { return }
+        killpg(pid, SIGKILL)
+    }
+
     /// Queue bytes for the child, in order. Never blocks the caller, so an
     /// effect callback may call it.
     func write(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
         writeQueue.async { [self] in
+            guard !isClosed else { return }
             // Dropping the sent half keeps the moves in proportion to the bytes.
             if sent > pending.count / 2 {
                 pending.removeFirst(sent)
@@ -467,7 +513,7 @@ final class PTYProcess: @unchecked Sendable {
     func drainWrites() {
         writeQueue.sync {}
         while true {
-            let empty = writeQueue.sync { pending.isEmpty || isClosed }
+            let empty = writeQueue.sync { (!awaitingSession && pending.isEmpty) || isClosed }
             if empty { return }
             usleep(1000)
         }
@@ -480,6 +526,7 @@ final class PTYProcess: @unchecked Sendable {
     }
 
     private func flush() {
+        guard !awaitingSession else { return }
         while !pending.isEmpty {
             if isClosed { return dropPending() }
             let (n, code) = descriptor.use { fd -> (Int, Int32) in
