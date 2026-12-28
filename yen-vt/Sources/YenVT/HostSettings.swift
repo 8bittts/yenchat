@@ -145,6 +145,7 @@ private extension PaintSettings {
                     match: .init(foreground: values.searchForeground, background: values.searchBackground),
                     selected: .init(foreground: values.searchSelectedForeground, background: values.searchSelectedBackground)),
                   padding: Padding(values.windowPaddingColor), backgroundOpacity: values.backgroundOpacity,
+                  glass: values.backgroundBlur == .glassRegular || values.backgroundBlur == .glassClear,
                   translucentCells: values.backgroundOpacityCells, displayP3: values.windowColorspace == .displayP3,
                   blending: Blending(values.alphaBlending))
     }
