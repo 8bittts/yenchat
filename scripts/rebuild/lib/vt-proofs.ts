@@ -43,10 +43,7 @@ const FONT_PROOFS = [
 		"HostFontSettingsTests.aMissingStyleIsMadeFromTheRegularFace",
 		"font-synthetic-style",
 	),
-	effect(
-		"HostFontSettingsTests.aFeatureAppliesToTheUsersText",
-		"font-feature",
-	),
+	effect("HostFontSettingsTests.aFeatureAppliesToTheUsersText", "font-feature"),
 	effect(
 		"HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding",
 		"font-size",
@@ -228,10 +225,7 @@ const PANE_PROOFS = [
 		"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDo",
 		"desktop-notifications vt-window-resize-allowed",
 	),
-	effect(
-		"HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms",
-		"title",
-	),
+	effect("HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms", "title"),
 	effect(
 		"DirectSurfaceTests.aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo",
 		"window-inherit-working-directory tab-inherit-working-directory split-inherit-working-directory",

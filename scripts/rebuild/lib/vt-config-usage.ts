@@ -13,6 +13,7 @@ import {
 	OPTED_OUT,
 	type Open,
 } from "./vt-open-answers";
+import { ACTION_PROOFS, KEY_PROOFS, type Proof } from "./vt-proofs";
 
 export const USAGE_FILE = "rebuild/vt-config-usage.json";
 export const ACTIONS_FILE = "rebuild/vt-action-usage.json";
@@ -39,6 +40,9 @@ export interface Usage {
 	/** Who does the rest, and what. */
 	owner?: string;
 	need?: string;
+	/** What the tests of a row that works show; vt-proofs.ts explains both words. */
+	shows?: Proof["shows"];
+	tests?: string[];
 }
 
 type Answer = "works" | "open" | "not on macOS" | "opted out";
@@ -190,6 +194,41 @@ export function answered(name: string, by: string[], list: Open[]) {
 	return { answer: "works" as const, by };
 }
 
+const TESTS = ["yen-vt/Tests", "yen-terminal/overlays/macos/Tests"];
+
+/** The text of each Swift test file, by its name without the extension. */
+const testFiles = new Map(
+	TESTS.flatMap((root) =>
+		[...new Glob("**/*.swift").scanSync(join(REPO_ROOT, root))].map(
+			(name): [string, string] => [
+				name.replace(/^.*\/|\.swift$/g, ""),
+				code(join(REPO_ROOT, root, name)),
+			],
+		),
+	),
+);
+
+function isTest(name: string) {
+	const [file = "", method] = name.split(".");
+	return new RegExp(
+		`@Test(?:(?!\\bfunc\\b)[\\s\\S])*\\bfunc ${method}\\(`,
+	).test(testFiles.get(file) ?? "");
+}
+
+/** A row that works names its tests; any other row has none. */
+export function proven(name: string, answer: Answer, proofs: Proof[]) {
+	const found = proofs.filter(({ names }) => names.includes(name));
+	if (answer !== "works") {
+		assert(found.length === 0, `${name} is ${answer}: vt-proofs.ts has it`);
+		return {};
+	}
+	const [proof, another] = found;
+	assert(proof, `No test proves ${name}: add it to vt-proofs.ts`);
+	assert(!another, `${name} has 2 proofs`);
+	for (const test of proof.tests) assert(isTest(test), `${test} is not a test`);
+	return { shows: proof.shows, tests: proof.tests };
+}
+
 /** Where the engine and the host read each key, by a search of their sources. */
 export function configUsage(): Record<string, Usage> {
 	const engine = engineFiles();
@@ -219,7 +258,11 @@ export function configUsage(): Record<string, Usage> {
 			if (use[0] === "not on macOS")
 				return [key, { use, read, answer: "not on macOS", by: [] }];
 			const by = appliedBy(key, use, swift);
-			return [key, { use, read, ...answered(key, by, OPEN_KEYS) }];
+			const row = answered(key, by, OPEN_KEYS);
+			return [
+				key,
+				{ use, read, ...row, ...proven(key, row.answer, KEY_PROOFS) },
+			];
 		}),
 	);
 }
@@ -248,7 +291,8 @@ export function actionUsage() {
 	return Object.fromEntries(
 		engineActions().map((name) => {
 			const by = places(files, new RegExp(`"${name}"`));
-			return [name, answered(name, by, OPEN_ACTIONS)];
+			const row = answered(name, by, OPEN_ACTIONS);
+			return [name, { ...row, ...proven(name, row.answer, ACTION_PROOFS) }];
 		}),
 	);
 }

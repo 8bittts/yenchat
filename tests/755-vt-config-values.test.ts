@@ -25,8 +25,8 @@ import {
 	configUsage,
 	engineActions,
 	proven,
-	type Usage,
 	USAGE_FILE,
+	type Usage,
 } from "../scripts/rebuild/lib/vt-config-usage";
 import {
 	NOT_ON_MACOS,
@@ -73,8 +73,7 @@ test("work that is done names a test that exists", () => {
 	const proof = (test: string): Proof[] => [
 		{ shows: "effect", tests: [test], names: ["title"] },
 	];
-	const real =
-		"HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms";
+	const real = "HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms";
 	expect(proven("title", "works", proof(real))).toEqual({
 		shows: "effect",
 		tests: [real],
