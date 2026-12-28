@@ -20,17 +20,39 @@ struct ConfigurationBoundsTests {
         return try #require(value, "The reader did not end", sourceLocation: location)
     }
 
-    /// Nil when the reader does not end within a limit, in seconds.
+    /// Nil when the reader has not ended after `cpu` seconds of its own work, or after `clock` seconds.
     private static func read<Value: Sendable>(
         cpu: Double, clock: Double, _ body: @escaping @Sendable () -> Value
     ) -> Value? {
-        let box = Box<Value>()
-        let ended = DispatchSemaphore(value: 0)
+        let box = Box<Value>(), reader = Box<mach_port_t>()
+        let started = DispatchSemaphore(value: 0), ended = DispatchSemaphore(value: 0)
+        let last = DispatchTime.now() + clock
         Thread.detachNewThread {
+            reader.value = pthread_mach_thread_np(pthread_self())
+            started.signal()
             box.value = body()
             ended.signal()
         }
-        return ended.wait(timeout: .now() + cpu) == .success ? box.value : nil
+        guard started.wait(timeout: last) == .success, let thread = reader.value else { return nil }
+        while ended.wait(timeout: min(last, .now() + 0.1)) != .success {
+            guard DispatchTime.now() < last, work(of: thread) < cpu else {
+                return ended.wait(timeout: .now()) == .success ? box.value : nil
+            }
+        }
+        return box.value
+    }
+
+    /// The seconds that a thread had a processor, and 0 for a thread that is gone.
+    private static func work(of thread: mach_port_t) -> Double {
+        var info = thread_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return 0 }
+        return [info.user_time, info.system_time].reduce(0) { $0 + Double($1.seconds) + Double($1.microseconds) / 1e6 }
     }
 
     // MARK: The alarm
