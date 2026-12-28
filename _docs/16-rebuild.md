@@ -291,7 +291,7 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 
 | Gap | Effect on YEN |
 |-----|---------------|
-| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The pane answers later in its own write, so nothing waits. The library records a remembered answer only in the callback, so `ClipboardPasswords` reads the password from the output and keeps the answers itself |
+| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The pane answers later in its own write, so nothing waits. The library records a remembered answer only in the callback, so `ClipboardPasswords` reads the password from the output and keeps the answers itself. The library's parser tells it where a sequence starts, and a request that the library could read differently has no password |
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
