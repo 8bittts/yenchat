@@ -33,11 +33,12 @@ final class PaneLifetime: @unchecked Sendable {
         host: DispatchQueue = .main,
         worker: DispatchQueue = .global(qos: .utility),
         everyEvent: Bool = false,
+        switches: PaneTestSwitches = PaneTestSwitches(),
         observe: @escaping @Sendable (PaneEvent) -> Void = { _ in },
         finish: @escaping @Sendable (ProcessExit?) -> Void
     ) throws -> (PaneLifetime, Pane) {
         let session = PaneLifetime(host: host, worker: worker, observe: observe, finish: finish)
-        return (session, try session.connect(configuration, everyEvent: everyEvent))
+        return (session, try session.connect(configuration, everyEvent: everyEvent, switches: switches))
     }
 
     private init(host: DispatchQueue, worker: DispatchQueue, observe: @escaping @Sendable (PaneEvent) -> Void,
@@ -48,7 +49,7 @@ final class PaneLifetime: @unchecked Sendable {
         self.finish = finish
     }
 
-    private func connect(_ config: PaneConfiguration, everyEvent: Bool) throws -> Pane {
+    private func connect(_ config: PaneConfiguration, everyEvent: Bool, switches: PaneTestSwitches) throws -> Pane {
         let sink = EventSink(queue: host, processOnly: !everyEvent) { [self] event in
             switch event {
             case .childExited(let exit): status = exit
@@ -59,7 +60,7 @@ final class PaneLifetime: @unchecked Sendable {
             advance()
         }
         let pane = try Pane(configuration: config, clipboard: everyEvent ? nil : DenyingClipboard(), sink: sink,
-                            testSwitches: PaneTestSwitches())
+                            testSwitches: switches)
         host.async { self.pane = pane; self.advance() }
         return pane
     }

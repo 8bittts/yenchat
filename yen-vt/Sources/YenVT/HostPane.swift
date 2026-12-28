@@ -41,6 +41,7 @@ public final class HostPane {
     var chosenSize, launchSize: CGFloat?
     private var layoutObserver: (any NSObjectProtocol)?
     private var deadline: Task<Void, Never>?
+    var testSwitches = PaneTestSwitches()
     var pointerHidden = false
     var effects = HostEffects()
     /// Where the app last put the pointer; negative outside the pane.
@@ -158,7 +159,8 @@ public final class HostPane {
         configuration.cols = grid.cols
         configuration.rows = grid.rows
         configuration.initialCellPixels = (grid.cellWidth, grid.cellHeight)
-        let (session, pane) = try PaneLifetime.open(configuration, everyEvent: true, observe: observe, finish: finish)
+        let (session, pane) = try PaneLifetime.open(configuration, everyEvent: true, switches: testSwitches,
+                                                    observe: observe, finish: finish)
         deadline?.cancel()
         self.session = session
         self.pane = pane

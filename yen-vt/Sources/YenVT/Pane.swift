@@ -84,6 +84,8 @@ struct PaneTestSwitches: Sendable {
     var probe: ExecutorProbe?
     var endUpdateOnTerminalQueue = false
     var searchTickOnTerminalQueue = false
+    /// Runs where the child starts, just before it.
+    var beforeStart: (@Sendable () throws -> Void)?
 }
 
 public final class Pane: @unchecked Sendable {
@@ -179,6 +181,7 @@ public final class Pane: @unchecked Sendable {
         let core = core
         let endedSignal = ended
         let exitedSignal = exited
+        try testSwitches.beforeStart?()
         process = try PTYProcess(
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
             sessionInput: c.sessionInput, onFailure: { sink.send(.failed($0)) },
