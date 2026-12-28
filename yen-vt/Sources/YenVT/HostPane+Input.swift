@@ -108,7 +108,6 @@ extension HostPane {
         hideFinishedSequence()
         pane?.optionAsAlt = settings.optionAsAlt
         pane?.inputSettings = settings.input
-        pane?.clipboardWritable = settings.clipboardWrite != .deny
         if !settings.input.hidesPointerWhileTyping { showPointer() }
     }
 
@@ -137,7 +136,7 @@ extension HostPane {
             let values = settings.resolved(scheme).values
             guard try pane.paste(text, allowUnsafe: !values.clipboardPasteProtection,
                                  trustsBrackets: values.clipboardPasteBracketedSafe) == .needsConfirmation else { return }
-            delegate?.paneAsks(HostQuestion(kind: .unsafePaste, text: text) { [weak self] allow in
+            delegate?.paneAsks(HostQuestion(kind: .unsafePaste, text: text) { [weak self] allow, _ in
                 if allow { self?.send(text: text) }
             })
         }

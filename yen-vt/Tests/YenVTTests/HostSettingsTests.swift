@@ -178,7 +178,7 @@ struct HostSettingsTests {
         expected.linkPreviews = .hyperlinks
         #expect(settings.input == expected)
         #expect(!settings.notifications && settings.windowResizeAllowed)
-        #expect(settings.clipboardRead == .deny && settings.clipboardWrite == .ask)
+        #expect(settings.values.clipboardRead == .deny && settings.values.clipboardWrite == .ask)
     }
 
     @Test func unsetPointerSettingsAreTheEngineDefaults() throws {

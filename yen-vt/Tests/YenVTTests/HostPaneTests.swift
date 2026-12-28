@@ -63,6 +63,13 @@ final class HostFixture {
         return (host, pane)
     }
 
+    /// A program that sends `query` and shows every byte it gets back, with ^[ for escape. It is not started.
+    static func asking(_ query: String, _ change: (inout HostSettings.Resolved) -> Void = { _ in }) throws -> HostFixture {
+        let host = try HostFixture("stty raw -echo; printf '\(query)'; exec cat -vu", settings: settings(change))
+        _ = host.pane.resize(to: CGSize(width: 1604, height: 344), scale: 2)
+        return host
+    }
+
     func until(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {
         let end = ContinuousClock.now + timeout
         while !condition() {

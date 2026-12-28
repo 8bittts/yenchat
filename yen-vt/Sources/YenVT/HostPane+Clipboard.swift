@@ -12,7 +12,7 @@ extension HostPane {
     }
 
     private func read(_ request: ClipboardRequest, _ mimes: [String], list: Bool) {
-        let access = settings.resolved(scheme).clipboardRead
+        let access = settings.resolved(scheme).values.clipboardRead
         guard access != .deny else { return reply(request.reply(.refused)) }
         // OSC 52 reads the standard clipboard whatever it names.
         guard let place = request.reportsStatus ? request.place : .standard else { return reply(request.reply(.unsupported)) }
@@ -33,14 +33,12 @@ extension HostPane {
         } else if access == .allow || request.granted {
             serve()
         } else {
-            delegate?.paneAsks(HostQuestion(kind: .clipboardRead, text: Self.summary(contents)) { [weak self] allow in
-                if allow { serve() } else { self?.reply(request.refusal) }
-            })
+            ask(request, .clipboardRead, contents, then: serve)
         }
     }
 
     private func write(_ request: ClipboardRequest, _ contents: [ClipboardContent]) {
-        let access = settings.resolved(scheme).clipboardWrite
+        let access = settings.resolved(scheme).values.clipboardWrite
         guard access != .deny else { return reply(request.reply(.refused)) }
         guard let place = request.place else { return reply(request.reply(.unsupported)) }
         let commit = { [weak self] in
@@ -49,8 +47,18 @@ extension HostPane {
             reply(request.reply(done ? .done : .failed))
         }
         guard access == .ask, !request.granted else { return commit() }
-        delegate?.paneAsks(HostQuestion(kind: .clipboardWrite, text: Self.summary(contents)) { [weak self] allow in
-            if allow { commit() } else { self?.reply(request.refusal) }
+        ask(request, .clipboardWrite, contents, then: commit)
+    }
+
+    private func ask(_ request: ClipboardRequest, _ kind: HostQuestion.Kind, _ contents: [ClipboardContent],
+                     then work: @escaping () -> Void) {
+        delegate?.paneAsks(HostQuestion(kind: kind, text: Self.summary(contents), contents: contents,
+                                        canRemember: request.password != nil) { [weak self] allow, remember in
+            guard allow else { self?.reply(request.refusal); return }
+            if remember, let password = request.password, let core = self?.pane?.core {
+                core.perform { _ in core.passwords.remember(request.kind, password) }
+            }
+            work()
         })
     }
 

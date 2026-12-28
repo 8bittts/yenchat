@@ -155,13 +155,6 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 
 **Processes**
 
-- [ ] PR-1 (high): decode the folder a shell reports, and ignore one that belongs to another computer.
-- [ ] PR-2 (high): pass the temporary image folder at launch, because file, temporary-file and shared-memory images are off without it.
-- [ ] PR-3 (TE-1): repeat the hangup until a young child exits; one hangup can be lost, and the close then waits 2 seconds and kills the child.
-- [ ] PR-4 (TE-2): keep the last output when a live child closes its terminal while the parser is busy, with bounded memory.
-  The engine loses it too when it starts the program directly, so a documented limit is acceptable if no small design works.
-- [ ] PR-5, PR-6: erase a whole UTF-8 character in a plain line, and use the engine's image storage limit.
-- [ ] PR-7, PR-8, PR-9, PR-11: start when the folder cannot be entered, do not copy the rest of a paste after each write, tell programs about the clipboard when writes ask, and keep the data of three events.
 - [ ] PR-10: draw translucent images with the correct brightness.
 
 **Tests and gates**
