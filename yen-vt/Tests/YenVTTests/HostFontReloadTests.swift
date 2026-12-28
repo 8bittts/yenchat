@@ -10,11 +10,33 @@ struct HostFontReloadTests {
     /// Keeps the last picture that the pane's own surface drew.
     private final class Shots: Sendable {
         struct Shot: Equatable { var width = 0, pixels: [UInt8] = [] }
-        private let state = Mutex((count: 0, last: Shot()))
+        private let state = Mutex((begun: 0, count: 0, shown: 0, last: Shot()))
+        private enum Hold { case none, next, active }
+        private let hold = Mutex(Hold.none)
+        private let released = DispatchSemaphore(value: 0)
         var count: Int { state.withLock { $0.count } }
         var last: Shot { state.withLock { $0.last } }
 
+        /// Stops the next frame before it reaches the screen. `begin` must ask for that frame.
+        @MainActor func hold(_ begin: () -> Void) async throws {
+            hold.withLock { $0 = .next }
+            begin()
+            while hold.withLock({ $0 != .active }) { try await Task.sleep(for: .milliseconds(5)) }
+        }
+        func release() { released.signal() }
+
         func encode(_ output: MetalDrawable, _ source: any MTLTexture, _ commands: any MTLCommandBuffer) throws {
+            let holds = hold.withLock { hold in
+                guard hold == .next else { return false }
+                hold = .active
+                return true
+            }
+            if holds { released.wait() }
+            // The GPU can finish the frames of 2 surfaces in another order than the screen gets them.
+            let place = state.withLock { state in
+                state.begun += 1
+                return state.begun
+            }
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: source.width,
                                                                       height: source.height, mipmapped: false)
             descriptor.usage = .renderTarget
@@ -24,7 +46,10 @@ struct HostFontReloadTests {
             commands.addCompletedHandler { [self] buffer in
                 guard buffer.status == .completed else { return }
                 let shot = Shot(width: result.texture.width, pixels: result.rgba())
-                state.withLock { $0 = ($0.count + 1, shot) }
+                state.withLock { state in
+                    if place > state.shown { (state.shown, state.last) = (place, shot) }
+                    state.count += 1
+                }
             }
         }
     }
@@ -43,6 +68,14 @@ struct HostFontReloadTests {
         }
     }
 
+    private func show(_ view: PaneView, _ shots: Shots) throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        try view.showSurface(device: device, scale: 2) { layer in
+            let drawable = try MetalDrawable(device: device, layer: layer)
+            return { { source, commands in try shots.encode(drawable, source, commands) } }
+        }
+    }
+
     /// The font changes 60 times while a program writes. Each last picture equals the one of a new surface.
     @Test func theFamilyChangesWhileOutputRuns() async throws {
         let files = try SettingsFixture()
@@ -58,14 +91,11 @@ struct HostFontReloadTests {
         }
         _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
         host.pane.start()
-        let view = try #require(host.pane.content), device = try #require(MTLCreateSystemDefaultDevice())
+        let view = try #require(host.pane.content)
         var errors: [String] = []
         view.onError = { errors.append("\($0)") }
         let shots = Shots()
-        try view.showSurface(device: device, scale: 2) { layer in
-            let drawable = try MetalDrawable(device: device, layer: layer)
-            return { { source, commands in try shots.encode(drawable, source, commands) } }
-        }
+        try show(view, shots)
         #expect(await host.until { host.pane.text(visibleOnly: true).contains("ital") })
 
         // The last 2 have the same cell, so only the faces tell them apart.
@@ -99,5 +129,36 @@ struct HostFontReloadTests {
             pictures.append(kept)
         }
         #expect(errors.isEmpty)
+    }
+
+    /// A new font has a surface of its own, so a frame of the old one can still be on its way.
+    @Test func aLateFrameOfTheOldFontStaysUnderTheNewOne() async throws {
+        let files = try SettingsFixture()
+        let host = try HostFixture("printf DONE; exec sleep 60", settings: files.load("cursor-style-blink = false"))
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
+        let pane = try #require(host.pane.start()), view = try #require(host.pane.content), shots = Shots()
+        #expect(await host.until { host.pane.text(visibleOnly: true).contains("DONE") })
+        try await settle(view, shots) { try? show(view, shots) }
+        let old = shots.last
+
+        try await shots.hold {
+            pane.display.request()
+            view.displayTick()
+        }
+        host.pane.apply(try files.load("cursor-style-blink = false\nfont-family = Monaco\nfont-size = 17"))
+        // The new surface draws more than one frame when it shows, and the last of them would hide the fault.
+        for _ in 0..<100 {
+            view.displayTick()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try await settle(view, shots) { shots.release() }
+        let kept = shots.last, size = view.frame.size
+        try await settle(view, shots) {
+            view.setFrameSize(.zero)
+            view.setFrameSize(size)
+        }
+        let isNew = kept != old, isSame = kept == shots.last
+        #expect(isNew && isSame)
     }
 }
