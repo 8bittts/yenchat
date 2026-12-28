@@ -12,7 +12,6 @@ struct CLIAnswersTests {
         let env: [String: String]?
         let files: [String: String]?
         /// How many seconds ago a file changed.
-        let ages: [String: Double]?
         /// The width of the terminal, for a case that runs on one.
         let columns: UInt16?
         /// How many lines the terminal got, when `out` has only the first and last 8.
@@ -76,7 +75,6 @@ struct CLIAnswersTests {
     @Test(arguments: plainCases) func vtCLIActionAnswersAsTheEngine(_ sample: Case) throws {
         let home = try CLIHome(sample.files ?? [:])
         defer { home.remove() }
-        for (name, age) in sample.ages ?? [:] { try home.age(name, age) }
         let found = home.run(sample.args, sample.env ?? [:])
         #expect(found.status == sample.status)
         #expect(found.err == sample.err)

@@ -361,8 +361,7 @@ Flags:
 >>> crash-report
 The `crash-report` command lists the crash reports of YEN on this Mac.
 
-macOS writes them to `~/Library/Logs/DiagnosticReports`. The records of
-earlier YEN versions are in `~/.local/state/yen/crash`.
+macOS writes them to `~/Library/Logs/DiagnosticReports`.
 >>> boo
 The `boo` command is used to display the animation from the YEN website in the terminal
 >>> new-window
