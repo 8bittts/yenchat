@@ -588,7 +588,7 @@ struct DirectSurfaceTests {
         try load("font-size = 15\n")
         let pane = try Pane("/bin/sleep 60", direct: direct)
         let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
-        try Data("font-size = 18\n".utf8).write(to: URL(fileURLWithPath: path))
+        try Data("font-size = 18\nbackground-opacity = 0.5\n".utf8).write(to: URL(fileURLWithPath: path))
         nonisolated(unsafe) var sizes: [Double] = []
         let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
             let config = $0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config
@@ -600,6 +600,9 @@ struct DirectSurfaceTests {
         #expect(await pane.until { sizes.count >= 2 })
         #expect(sizes.allSatisfy { $0 == 18 })
         #expect(app.config.settings.values(.light).fontSize == 18)
+        // The typed switch changes where these two come from.
+        #expect(app.config.backgroundOpacity == 0.5)
+        #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.5 })
     }
 
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.
