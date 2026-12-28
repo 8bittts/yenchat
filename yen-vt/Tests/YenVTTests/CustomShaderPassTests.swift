@@ -67,8 +67,9 @@ struct CustomShaderPassTests {
                       seconds: Double = 0) throws -> [[UInt8]] {
         let commands = try #require(queue.makeCommandBuffer())
         let font = CTFontCreateWithName("Menlo" as CFString, 12, nil)
+        var targets: PaneEffects.Targets?
         let result = try effects.draw(frame, cursor: CursorPaint(frame, scale: 1, font: font), cells: cells ?? self.cells(),
-                                      commands: commands, now: 1_000_000_000 + UInt64(seconds * 1e9))
+                                      targets: &targets, commands: commands, now: 1_000_000_000 + UInt64(seconds * 1e9))
         #expect(result.width == canvas.width && result.height == canvas.height && result.pixelFormat == .rgba8Unorm)
         let copy = try texture(result.width, result.height) { _, _ in [0, 0, 0, 0] }
         let blit = try #require(commands.makeBlitCommandEncoder())

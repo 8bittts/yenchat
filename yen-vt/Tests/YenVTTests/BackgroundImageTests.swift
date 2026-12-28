@@ -120,7 +120,8 @@ struct BackgroundImageTests {
         mutating func draw(_ effects: PaneEffects? = nil) throws -> [UInt8] {
             let commands = try #require(queue.makeCommandBuffer())
             previous = try pass.encode(frame, atlas: atlas, into: target, commands: commands, previous: previous)
-            let shown = try effects?.draw(frame, cursor: nil, cells: target, commands: commands, now: 1) ?? target
+            var targets: PaneEffects.Targets?
+            let shown = try effects?.draw(frame, cursor: nil, cells: target, targets: &targets, commands: commands, now: 1) ?? target
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 64, height: 40, mipmapped: false)
             descriptor.storageMode = .shared
             let copy = try #require(queue.device.makeTexture(descriptor: descriptor))

@@ -46,6 +46,7 @@ final class GlyphPresenter: Sendable {
         let pass: GlyphPass
         let target: any MTLTexture
         var previous: GlyphPresentation?
+        var shaderTargets: PaneEffects.Targets?
     }
     private let store = FrameStore<Backing>()
     private let queue: any MTLCommandQueue
@@ -133,7 +134,8 @@ final class GlyphPresenter: Sendable {
             backing.previous = try backing.pass.encode(frame, atlas: backing.atlas, into: backing.target,
                                                        commands: commands, previous: backing.previous)
             let shown = try effects?.draw(frame, cursor: backing.previous?.layout.cursor, cells: backing.target,
-                                          commands: commands, now: DispatchTime.now().uptimeNanoseconds)
+                                          targets: &backing.shaderTargets, commands: commands,
+                                          now: DispatchTime.now().uptimeNanoseconds)
             try output(shown ?? backing.target, commands)
             current = backing
         }

@@ -29,7 +29,9 @@ struct HostEffects {
 }
 
 extension HostPane {
+    /// `start` calls this again, because a file that arrives before there is a view would be lost.
     func applyEffects() {
+        guard content != nil else { return }
         let values = settings.resolved(scheme).values, shared = settings.files
         if values.backgroundImage?.bytes != effects.path {
             effects.path = values.backgroundImage?.bytes

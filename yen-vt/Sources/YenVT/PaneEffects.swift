@@ -7,13 +7,9 @@ final class PaneEffects: Sendable {
     /// When a shader gets frames that the terminal did not ask for.
     typealias Animation = ConfigurationValues.CustomShaderAnimation
 
-    private struct Targets {
-        let queue: any MTLCommandQueue
-        let front, back: any MTLTexture
-
-        func fits(_ cells: any MTLTexture, _ queue: any MTLCommandQueue) -> Bool {
-            self.queue === queue && back.width == cells.width && back.height == cells.height
-        }
+    /// Two textures as large as the terminal's. The surface owns them, so a hidden pane holds none.
+    struct Targets {
+        fileprivate let front, back: any MTLTexture
     }
 
     private struct Passes {
@@ -32,7 +28,6 @@ final class PaneEffects: Sendable {
     private struct Drawing {
         var uniforms = ShaderUniforms()
         var passes: Passes?
-        var targets: Targets?
     }
 
     private let settings = Mutex(Settings())
@@ -61,12 +56,12 @@ final class PaneEffects: Sendable {
     }
 
     /// Encode the passes and return the texture that holds the result. It stays valid until the next draw.
-    func draw(_ frame: FrameModel, cursor: CursorPaint?, cells: any MTLTexture,
+    func draw(_ frame: FrameModel, cursor: CursorPaint?, cells: any MTLTexture, targets kept: inout Targets?,
               commands: any MTLCommandBuffer, now: UInt64) throws -> any MTLTexture {
         let shaders = self.shaders
         return try drawing.withLockUnchecked { state in
             guard !shaders.isEmpty else {
-                (state.passes, state.targets) = (nil, nil)
+                (state.passes, kept) = (nil, nil)
                 return cells
             }
             state.uniforms.advance(frame, cursor: cursor, size: SIMD2(Float(cells.width), Float(cells.height)), now: now)
@@ -75,14 +70,13 @@ final class PaneEffects: Sendable {
             if state.passes?.device !== commands.device || state.passes?.sources != shaders || state.passes?.format != format {
                 state.passes = try compile(shaders, format, on: commands.device)
             }
-            guard let passes = state.passes, !passes.shaders.isEmpty else { return cells }
-            if state.targets?.fits(cells, commands.commandQueue) != true {
-                state.targets = Targets(queue: commands.commandQueue, front: try target(like: cells),
-                                        back: try target(like: cells))
+            guard let passes = state.passes, !passes.shaders.isEmpty else {
+                kept = nil
+                return cells
             }
-            guard var (source, destination) = state.targets.map({ (cells, $0.front) }), let targets = state.targets else {
-                throw VTError.host("Missing shader textures")
-            }
+            let targets = try kept ?? Targets(front: target(like: cells), back: target(like: cells))
+            kept = targets
+            var (source, destination) = (cells, targets.front)
             let uniforms = try state.uniforms.buffer(on: commands.device)
             for pipeline in passes.shaders {
                 let input = try view(source, format)
