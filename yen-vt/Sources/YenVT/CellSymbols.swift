@@ -18,9 +18,9 @@ enum CellSymbols {
         }
     }
 
-    static func width(_ column: Int, in cells: [CellModel]) -> Int {
+    static func width(_ column: Int, in cells: [CellModel], _ texts: [CellText]) -> Int {
         if cells[column].wide == 1 { return 2 }
-        func scalar(_ column: Int) -> UInt32 { cells[column].text.unicodeScalars.first?.value ?? 0 }
+        func scalar(_ column: Int) -> UInt32 { texts[column].scalar }
         guard contains(scalar(column)), column + 1 < cells.count else { return 1 }
         // Neighboring icons keep one size.
         if column > 0, contains(scalar(column - 1)), !isGraphic(scalar(column - 1)) { return 1 }

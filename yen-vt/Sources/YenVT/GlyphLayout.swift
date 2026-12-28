@@ -241,8 +241,8 @@ struct GlyphLayout {
         var result = Row()
         let line = frame.lines[row]
         let shaped = page.substitutions(line, cursor: cursor)
-        var next = shaped.placed.startIndex
-        result.glyphs.reserveCapacity(shaped.placed.count)
+        var run = 0, glyph = 0
+        result.glyphs.reserveCapacity(shaped.runs.reduce(0) { $0 + $1.shaped.glyphs.count })
         let physical = page.physical
         // The reference keeps text steady under SGR 5. Only the cursor blinks.
         let decorations: UInt16 = physical == nil ? 0
@@ -292,10 +292,17 @@ struct GlyphLayout {
             let placeholder = cell.text.unicodeScalars.first == "\u{10EEEE}"
             if !tail && !placeholder && !cell.text.isEmpty && cell.text != " " {
                 if shaped.decided[col] {
-                    while next < shaped.placed.endIndex, shaped.placed[next].column < col { next += 1 }
-                    while next < shaped.placed.endIndex, shaped.placed[next].column == col {
-                        result.text(try page.tile(shaped.placed[next].glyph), at: col, x: x, height: h, color: fg)
-                        next += 1
+                    while run < shaped.runs.count {
+                        guard glyph < shaped.runs[run].shaped.glyphs.count else {
+                            (run, glyph) = (run + 1, 0)
+                            continue
+                        }
+                        let column = shaped.column(glyph, of: shaped.runs[run])
+                        if column > col { break }
+                        if column == col {
+                            result.text(try page.tile(glyph, of: shaped.runs[run], in: shaped), at: col, x: x, height: h, color: fg)
+                        }
+                        glyph += 1
                     }
                 } else {
                     result.text(try page.glyphs(cell.text, flags: cell.flags, wide: cell.wide == 1), at: col, x: x,
