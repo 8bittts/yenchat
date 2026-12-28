@@ -95,7 +95,13 @@ extension YEN.DirectSurface: YEN.Surface {
     func setDisplayID(_ id: UInt32) {}
     func setFocused(_ focused: Bool) { host.setFocused(focused) }
     func setVisible(_ visible: Bool) { host.setVisible(visible) }
-    func setDarkMode(_ dark: Bool) { host.setScheme(dark ? .dark : .light) }
+    func setDarkMode(_ dark: Bool) {
+        let before = host.scheme
+        host.setScheme(dark ? .dark : .light)
+        // The view has the colors of the appearance before (src/Surface.zig colorSchemeCallback asks for a reload).
+        if host.scheme != before, let config = app?.config { apply(config) }
+    }
+
     func apply(_ config: YEN.Config) {
         host.apply(config.settings)
         post(.yenConfigDidChange, [Notification.Name.YENConfigChangeKey: config])

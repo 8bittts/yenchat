@@ -7,7 +7,7 @@ import YenVT
 /// Turns what a pane reports and asks into the properties and notifications the app already watches.
 /// `Ghostty.App.swift` does the same for the engine's action callbacks.
 extension YEN.DirectSurface: HostPaneDelegate {
-    private var app: YEN.App? { (NSApp.delegate as? AppDelegate)?.yen }
+    var app: YEN.App? { (NSApp.delegate as? AppDelegate)?.yen }
     private var controller: BaseTerminalController? { view?.window?.windowController as? BaseTerminalController }
 
     func post(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) {
