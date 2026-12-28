@@ -310,20 +310,37 @@ struct ThemePreviewTests {
     }
 
     /// kqueue refuses /dev/tty, so the preview reads the terminal behind it. A child process can have its own one.
-    @Test func vtThemePreviewReadsKeysFromTheControllingTerminal() async {
-        await #expect(processExitsWith: .success) {
-            let home = try CLIHome(["res/themes/one": "background = #102030\n"])
-            defer { home.remove() }
-            let terminal = try PreviewTerminal(columns: 80, rows: 24)
-            // The end of the test closes the terminal of this session.
-            signal(SIGHUP, SIG_IGN)
-            let input = try terminal.control(), settings = terminal.settings
-            terminal.start(home, ["+list-themes"], ["YEN_RESOURCES_DIR": "$HOME/res"], input: input)
-            _ = try terminal.frame()
-            terminal.type("q")
-            try #require(try terminal.end() == 0)
-            try #require(terminal.settings == settings)
+    /// An exit test cannot do this: its child starts without the sanitizer's library, and the sanitizer then ends it.
+    @Test func vtThemePreviewReadsKeysFromTheControllingTerminal() throws {
+        let marker = "YEN_VT_TERMINAL_CHILD", receipt = "Verified keys from the controlling terminal"
+        if ProcessInfo.processInfo.environment[marker] == "1" {
+            try Self.readKeysFromTheControllingTerminal()
+            return print(receipt)
         }
+        let child = try TestChild.process("ThemePreviewTests/vtThemePreviewReadsKeysFromTheControllingTerminal", [marker: "1"])
+        let output = Pipe()
+        child.standardOutput = output
+        child.standardError = output
+        try child.run()
+        let log = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        child.waitUntilExit()
+        try #require(child.terminationReason == .exit && child.terminationStatus == 0, "\(log)")
+        try #require(!log.contains("WARNING: ThreadSanitizer"), "\(log)")
+        try #require(log.split(separator: "\n").contains(Substring(receipt)), "\(log)")
+    }
+
+    private static func readKeysFromTheControllingTerminal() throws {
+        let home = try CLIHome(["res/themes/one": "background = #102030\n"])
+        defer { home.remove() }
+        let terminal = try PreviewTerminal(columns: 80, rows: 24)
+        // The end of the test closes the terminal of this session.
+        signal(SIGHUP, SIG_IGN)
+        let input = try terminal.control(), settings = terminal.settings
+        terminal.start(home, ["+list-themes"], ["YEN_RESOURCES_DIR": "$HOME/res"], input: input)
+        _ = try terminal.frame()
+        terminal.type("q")
+        try #require(try terminal.end() == 0)
+        try #require(terminal.settings == settings)
     }
 
     @Test func vtThemePreviewSaysWhyItCannotReadKeys() throws {
@@ -440,6 +457,8 @@ final class PreviewTerminal: @unchecked Sendable {
 
     /// Makes this the controlling terminal of a new session, and opens it as /dev/tty.
     func control() throws -> Int32 {
+        // Foundation makes its child the leader of a group, which setsid refuses.
+        try #require(setpgid(0, getpgid(getppid())) == 0)
         try #require(setsid() > 0 && ioctl(terminal, UInt(TIOCSCTTY), 0) == 0)
         let device = open("/dev/tty", O_RDWR)
         try #require(device >= 0)
