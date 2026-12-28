@@ -1260,5 +1260,114 @@
 			"\u25f9",
 			"\u25fa"
 		]
+	},
+	{
+		"name": "chosen-menlo",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family=",
+			"--font-family=Menlo"
+		],
+		"texts": [
+			"abX",
+			"\u001b[1mabX",
+			"\u001b[3mabX",
+			"\u001b[1;3mabX",
+			"\u001b[4mg",
+			"\u6c34X",
+			"\u2665X"
+		]
+	},
+	{
+		"name": "chosen-none",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family="
+		],
+		"texts": [
+			"abX",
+			"\u001b[1mabX",
+			"\u001b[3mabX",
+			"\u001b[1;3mabX",
+			"\u26a1X",
+			"\u2665X",
+			"\u001b[1m\u2192X"
+		]
+	},
+	{
+		"name": "chosen-bold",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family=",
+			"--font-family-bold=Courier New"
+		],
+		"texts": [
+			"abX",
+			"\u001b[1mabX",
+			"\u001b[3mabX",
+			"\u001b[1;3mabX"
+		]
+	},
+	{
+		"name": "chosen-names",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family=",
+			"--font-family=Menlo",
+			"--font-style=Bold",
+			"--font-style-bold=italic",
+			"--font-style-italic=Bold Italic",
+			"--font-style-bold-italic=Regular"
+		],
+		"texts": [
+			"abX",
+			"\u001b[1mabX",
+			"\u001b[3mabX",
+			"\u001b[1;3mabX"
+		]
+	},
+	{
+		"name": "chosen-monaco",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family=",
+			"--font-family=YenNoSuchFamily",
+			"--font-family=Monaco"
+		],
+		"texts": [
+			"abX",
+			"\u001b[1mabX",
+			"\u001b[3mabX",
+			"\u001b[1;3mabX"
+		]
+	},
+	{
+		"name": "chosen-axes",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [
+			"--font-family=",
+			"--font-family=Skia",
+			"--font-variation=wght=2",
+			"--font-variation-bold=wght=0.5",
+			"--font-variation-italic=wght=3"
+		],
+		"texts": [
+			"abX",
+			"\u001b[1mabX",
+			"\u001b[3mabX",
+			"\u001b[1;3mabX"
+		]
 	}
 ]

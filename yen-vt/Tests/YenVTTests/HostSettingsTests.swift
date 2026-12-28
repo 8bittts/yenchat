@@ -18,7 +18,7 @@ struct SettingsFixture {
     }
 
     /// The settings of one configuration text.
-    func load(_ text: String, font: Data? = nil) throws -> HostSettings {
+    func load(_ text: String, fallbacks: FallbackFonts = TextReference.fallbacks) throws -> HostSettings {
         try write("config.yen", text)
         let roots = ConfigurationRoots(environment: ["YEN_CONFIG_PATH": root.path + "/config.yen", "HOME": root.path],
                                        homeDirectory: root.path, applicationSupportDirectory: root.path,
@@ -27,7 +27,7 @@ struct SettingsFixture {
             home: Array(root.path.utf8), accountShell: Array("/bin/zsh".utf8), accountHome: Array(root.path.utf8),
             shell: nil, startedFromCommandLine: false, clickInterval: 500, channel: .stable)
         return HostSettings.load(roots, themes: .init(user: root.path + "/themes", bundled: nil, home: root.path),
-                                 font: try font ?? HostFixture.settings().dark.face.data, fallbacks: nil, host: host)
+                                 fallbacks: fallbacks, host: host)
     }
 }
 
@@ -358,13 +358,13 @@ struct HostSettingsTests {
 
     @Test func settingsWithoutAFileEqualAnEmptyFile() throws {
         let font = try HostFixture.settings().dark.face.data
-        let plain = HostSettings(font: font, fallbacks: .none).dark, empty = try SettingsFixture().load("").dark
+        let plain = HostSettings(font: font, fallbacks: TextReference.fallbacks).dark, empty = try SettingsFixture().load("").dark
         #expect(plain.scrollback == empty.scrollback)
         for layout in ["com.apple.keylayout.US", "com.apple.keylayout.German"] {
             #expect(plain.option.resolved(layoutID: layout) == empty.option.resolved(layoutID: layout))
         }
         #expect(plain.input == empty.input && plain.face.points == empty.face.points)
-        #expect(HostSettings(font: font, points: 20, fallbacks: .none).light.face.points == 20)
+        #expect(HostSettings(font: font, points: 20, fallbacks: TextReference.fallbacks).light.face.points == 20)
     }
 
     @Test func aConfiguredTitleHidesTheTitlesOfPrograms() async throws {
