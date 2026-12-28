@@ -485,7 +485,7 @@ describe("the listings of a dead session's socket", () => {
 		if (!hasZmx()) return;
 		expect(factsOf(false)).toEqual(result(true, true));
 		expect(factsOf(true)).toEqual(result(false, false));
-	}, 240_000);
+	}, 60_000);
 });
 
 describe("the check of the records", () => {

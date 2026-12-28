@@ -130,7 +130,7 @@ function capture(rows: string[]) {
 		[join(root, harnessRelativePath), "capture"],
 		{
 			encoding: "utf8",
-			timeout: 60_000,
+			timeout: 20_000,
 			env: {
 				NODE_ENV: "test",
 				PATH: `${join(root, "bin")}:/usr/bin:/bin`,
@@ -195,5 +195,5 @@ describe("dictation live matrix capture", () => {
 		expect(launch).toBe("NSUnbufferedIO=YES");
 		expect(status).toBe(0);
 		expect(logReaders()).toEqual([]);
-	}, 60_000);
+	}, 30_000);
 });

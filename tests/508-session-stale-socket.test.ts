@@ -118,7 +118,7 @@ describeWithZmx("a session socket on disk", (sessions, zmxTest) => {
 			spawnSync(old, args, {
 				encoding: "utf8",
 				env: sessions.environment({ ZMX_DIR: directory, ZMX_DIR_MODE: "0700" }),
-				timeout: 40_000,
+				timeout: 10_000,
 			});
 		const ran = run("run", paneID, "-d", "/bin/sleep", "120");
 		expect(ran.status, ran.stderr).toBe(0);
