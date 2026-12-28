@@ -63,9 +63,8 @@ struct RenderWorkerTests {
     }
 
     @Test func shellOutputWakesIdleDisplay() throws {
-        let pane = try Fixture.pane(Fixture.command("stty -echo; printf READY; while read -r line; do printf '%s' $line; done"))
+        let pane = try Fixture.quietShell("printf '%s' $line")
         defer { pane.close() }
-        try #require(try waitUntil { try pane.screenText().contains("READY") })
         let display = Display()
         let worker = display.worker(pane)
         defer { worker.stop() }
@@ -276,9 +275,8 @@ extension RenderWorkerTests {
     }
 
     @Test func persistentDrawableFailureReturnsToIdleAndNewInputCanWakeIt() throws {
-        let pane = try Fixture.pane(Fixture.command("stty -echo; printf READY; while read -r line; do printf '%s' $line; done"))
+        let pane = try Fixture.quietShell("printf '%s' $line")
         defer { pane.close() }
-        try #require(try waitUntil { try pane.screenText().contains("READY") })
         let display = Display()
         let worker = display.worker(pane)
         defer { worker.stop() }
