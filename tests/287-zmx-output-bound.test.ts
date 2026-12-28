@@ -29,6 +29,8 @@ type Mode =
 	| "lag"
 	| "leader-stop"
 	| "leader-full"
+	| "leader-change"
+	| "leaders-many"
 	| "leader-gone"
 	| "three"
 	| "kill"
@@ -94,6 +96,14 @@ describe("zmx output queues", () => {
 
 	test("keep 4 MiB for a leader that stops, redraw it after them, and give the memory back", () => {
 		expectPass("leader-full");
+	}, 180_000);
+
+	test("give a leader every line it missed when a second client types while it is behind", () => {
+		expectPass("leader-change");
+	}, 180_000);
+
+	test("bound the output kept for 6 clients that led in turn and stopped, then bring each up to date", () => {
+		expectPass("leaders-many");
 	}, 180_000);
 
 	test("let the program and a second client go on when the leader never reads again", () => {
