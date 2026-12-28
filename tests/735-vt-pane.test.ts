@@ -80,14 +80,26 @@ test("the inventory names each pane test or refuses the source", () => {
     ]) func lines(_ text: String) {}
     @Test(.enabled(if: ProcessInfo.processInfo.environment["YEN_VT_TSAN_NEGATIVE"] == "1"))
     func negativeControlBypassingTheQueueRaces() {}
+    @Test(.enabled(if: NSScreen.main != nil && isAwake(CGMainDisplayID()), "The display sleeps"))
+    func drawn() {}
 `;
-	expect(paneTestNames(source)).toEqual(["plain", "onMain", "pairs", "lines"]);
+	expect(paneTestNames(source)).toEqual([
+		...["plain", "onMain", "pairs", "lines", "drawn"],
+	]);
 	for (const unknown of [
 		"@Test(.disabled()) func hidden() {}",
 		'@Test("A title") func titled() {}',
 		"@Test(arguments: [1]) @MainActor func marked(_ value: Int) {}",
 	])
 		expect(() => paneTestNames(`${source}\n${unknown}`)).toThrow();
+});
+
+test("a test that its condition skips fails the run", () => {
+	const line = "✔ Test pane0() passed";
+	expect(log).toContain(line);
+	expect(() =>
+		verifySuite(log.replace(line, "➜ Test pane0() skipped"), cases),
+	).toThrow();
 });
 
 test("an unrelated test cannot replace the issue 15462 stream", () => {
