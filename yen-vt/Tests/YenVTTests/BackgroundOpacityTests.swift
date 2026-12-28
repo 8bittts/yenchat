@@ -41,6 +41,20 @@ struct BackgroundOpacityTests {
         #expect(bytes(image, f.w, 0) == [255, 255, 255, 255])
     }
 
+    // The app's glass view paints the background at its opacity (renderer/generic.zig:1683).
+    @Test func glassLeavesTheBackgroundToTheApp() throws {
+        let f = try #require(try InkFixture.cases().first)
+        let screen = try screen(f, margins: Margins(left: 2, top: 2, right: 2, bottom: 2)) {
+            $0.backgroundOpacity = 0.5
+            $0.translucentCells = true
+            $0.glass = true
+        }
+        let image = try screen.readback(start + " \u{1b}[48;2;0;200;0m \u{1b}[7m ")
+        #expect(bytes(image, 0, 0) == [0, 0, 0, 0] && bytes(image, 2, 2) == [0, 0, 0, 0])
+        #expect(bytes(image, 2 + f.w, 2) == [0, 100, 0, 127])
+        #expect(bytes(image, 2 + 2 * f.w, 2) == [255, 255, 255, 255])
+    }
+
     @Test func inkCoversATranslucentBackground() throws {
         for f in try InkFixture.cases() {
             let text = "\u{1b}[?25l\u{1b}[4mag\u{1b}[2mb\u{1b}[0m\u{1b}[1;5H\u{2592}"
