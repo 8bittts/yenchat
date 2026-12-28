@@ -410,6 +410,43 @@ struct DirectSurfaceTests {
         #expect(spoken[0][0].selected == nil && spoken[0][1].selected?.hasSuffix("last") == true)
     }
 
+    /// macOS counts UTF-16 units: an emoji has 2, a flag 4, a family 8, and an e with a combining accent 2.
+    @Test(arguments: [false, true]) func accessibilityCountsUTF16Units(_ direct: Bool) async throws {
+        let pane = try Pane(#"""
+        /bin/sh -c 'printf "\033[H\033[2J\033[3J"; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
+        echo "😀 $n"; done; printf "a😀🇯🇵e\314\201x 日本 two\n👨‍👩‍👧 END"; sleep 60'
+        """#, direct: direct), view = pane.view
+        #expect(await pane.until { view.surfaceModel?.contents(visibleOnly: false).contains("END") == true })
+        let text = try #require(view.accessibilityValue() as? NSString)
+        #expect(view.accessibilityNumberOfCharacters() == text.length)
+        #expect(view.accessibilityVisibleCharacterRange() == NSRange(location: 0, length: text.length))
+        for (word, line) in [("😀 1\n", 0), ("😀 25", 24), ("a😀", 25), ("🇯🇵", 25), ("e\u{301}", 25), ("本", 25),
+                             ("👨‍👩‍👧", 26), ("END", 26)] {
+            let range = text.range(of: word, options: .literal)
+            try #require(range.location != NSNotFound, "\(word)")
+            #expect(view.accessibilityLine(for: range.location) == line, "\(word)")
+            #expect(view.accessibilityString(for: range) == word)
+            #expect(view.accessibilityAttributedString(for: range)?.string == word)
+        }
+        #expect(view.accessibilityLine(for: text.length) == 26)
+
+        let grid = try #require(view.surfaceSize), surface = try #require(view.surfaceModel)
+        // Points of a cell, with the row counted from the last one.
+        func point(_ column: Double, _ up: Int) -> YEN.Input.MousePosEvent {
+            .init(x: 2 + column * view.cellSize.width, y: 2 + (Double(Int(grid.rows) - up) - 0.5) * view.cellSize.height)
+        }
+        for (from, to, up, word) in [(6.1, 6.9, 1, "x"), (8.1, 11.9, 1, "日本"), (1.1, 4.9, 1, "😀🇯🇵"), (5.1, 6.9, 1, "e\u{301}x"), (3.1, 5.9, 0, "END")] {
+            surface.sendMousePos(point(from, up))
+            _ = surface.sendMouseButton(.init(action: .press, button: .left))
+            surface.sendMousePos(point(to, up))
+            _ = surface.sendMouseButton(.init(action: .release, button: .left))
+            #expect(view.accessibilitySelectedText() == word)
+            let range = view.accessibilitySelectedTextRange()
+            #expect(view.accessibilityString(for: range) == word)
+            #expect(range == text.range(of: word, options: .literal), "\(word) \(range)")
+        }
+    }
+
     private func zsh(_ script: String) -> String {
         "/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'"
     }
@@ -653,6 +690,39 @@ struct DirectSurfaceTests {
         pane.view.focusDidChange(true)
         #expect(pane.view.performKeyEquivalent(with: try pane.view.key(0x2C, "/", .control)))
         await expect(pane, received: "\u{1F}")
+    }
+
+    @Test func commandUpAcrossFocus() async throws {
+        try load("keybind = super+arrow_up=unbind\n")
+        defer { try? load("") }
+        let owner = try await hexPane(#"\e[>3u"#)
+        defer { owner.surface?.host.close() }
+        let peer = try await hexPane(#"\e[>3u"#)
+        defer { peer.surface?.host.close() }
+        let window = owner.window
+        try #require(window.contentView).addSubview(peer.view)
+        peer.view.focusDidChange(false)
+        try #require(window.makeFirstResponder(owner.view))
+        owner.view.flagsChanged(with: try owner.view.key(0x37, "", .command, type: .flagsChanged))
+        owner.view.keyDown(with: try owner.view.key(0x7E, "\u{F700}", [.command, .function]))
+
+        try #require(window.makeFirstResponder(peer.view))
+        try #require(!owner.view.focused && peer.view.focused)
+        let responder = try #require(window.firstResponder as? TypingView)
+        responder.flagsChanged(with: try responder.key(0x37, "", type: .flagsChanged))
+
+        func releaseUp() throws {
+            let event = try responder.key(0x7E, "\u{F700}", .function, type: .keyUp)
+            window.firstResponder?.keyUp(with: event)
+        }
+        try releaseUp()
+        #expect(window.firstResponder === peer.view)
+        await expect(owner, received: "\u{1B}[1;9:1A\u{1B}[1;9:3A")
+
+        // The peer must still deliver the next press and its own release.
+        responder.keyDown(with: try responder.key(0x7E, "\u{F700}", .function))
+        try releaseUp()
+        await expect(peer, received: "\u{1B}[1;1:1A\u{1B}[1;1:3A")
     }
 
     @Test func aModifierAloneReachesAProgramThatAsksForIt() async throws {

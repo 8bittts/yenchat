@@ -54,6 +54,18 @@ test("the table of readers covers every setting and matches the sources", () => 
 	expect(table).toEqual(configUsage());
 });
 
+test.each(["window-position-x", "window-position-y"])(
+	"window position evidence for %s stops at the configured value",
+	(key) => {
+		const table: Record<string, Usage> = JSON.parse(read(USAGE_FILE));
+		expect(table[key]).toMatchObject({
+			shows: "arrival",
+			by: ["TerminalController.swift showWindow"],
+			tests: ["TypedConfigTests.changedSettingsAreTheEngineValues"],
+		});
+	},
+);
+
 test("the table of actions covers every action and matches the sources", () => {
 	const table = JSON.parse(read(ACTIONS_FILE));
 	expect(Object.keys(table)).toHaveLength(89);
