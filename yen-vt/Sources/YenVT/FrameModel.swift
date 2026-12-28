@@ -199,16 +199,14 @@ public final class ImagePixels: Sendable {
     }
 
     // The texture decodes sRGB, so a stretched image mixes light (renderer/Metal.zig imageTextureOptions).
-    func texture(on device: any MTLDevice) throws -> any MTLTexture {
-        try store.withLock { store in
+    func texture(on device: any MTLDevice) -> (any MTLTexture)? {
+        store.withLock { store in
             if case .texture(let texture) = store, texture.device === device { return texture }
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: width,
                                                                      height: height, mipmapped: false)
             descriptor.storageMode = .shared
             descriptor.usage = .shaderRead
-            guard let texture = device.makeTexture(descriptor: descriptor) else {
-                throw VTError.host("Cannot stage an image")
-            }
+            guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
             texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
                             withBytes: bytes(of: store), bytesPerRow: 4 * width)
             store = .texture(texture)

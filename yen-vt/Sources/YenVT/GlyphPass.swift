@@ -106,7 +106,10 @@ final class GlyphPass {
         attachment.loadAction = layout.rows.count == frame.rows ? .dontCare : .load
         attachment.storeAction = .store
         try atlas.encodeUploads(into: commands)
-        let images = try frame.imagePixels.mapValues { try $0.texture(on: pipeline.device) }
+        let images = try frame.imagePixels.mapValues { pixels in
+            guard let texture = pixels.texture(on: pipeline.device) else { throw VTError.host("Cannot stage an image") }
+            return texture
+        }
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else {
             throw VTError.host("Cannot begin glyph pass")
         }

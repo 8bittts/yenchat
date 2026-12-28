@@ -34,8 +34,8 @@ struct FrameWorkTests {
     }
 
     // A frame is a copy of the whole screen, so finished ones must not pile up behind a busy app.
-    @Test(.enabled(if: NSScreen.main != nil && CGDisplayIsAsleep(CGMainDisplayID()) == 0, "The display sleeps"))
-    func busyMainThreadGetsOnlyTheNewestFinishedFrame() async throws {
+    @Test func busyMainThreadGetsOnlyTheNewestFinishedFrame() async throws {
+        try #require(CGDisplayIsAsleep(CGMainDisplayID()) == 0, "The display sleeps")
         let device = try #require(MTLCreateSystemDefaultDevice())
         let screen = try #require(NSScreen.main)
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
