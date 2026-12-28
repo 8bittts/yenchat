@@ -18,10 +18,11 @@
 		}
 	],
 	"translator": {
-		"include/YenShader/YenShader.h": "46a8f3a5ef473bc1094cc5dc16e047aba7df4ad63e31b6cde4c53d5197755510",
+		"glslang.patch": "b8a1e0508486c77274ccd30fec9404935e0931d60acf8558111cdfbf9affc529",
+		"include/YenShader/YenShader.h": "f0afa1309b21a24b2dcf3da7a76a53ca435a6bd9ebbe1bfc24e60d25319e08f1",
 		"include/YenShader/module.modulemap": "75fbe33bb52b868070347629d6c11524923f0bdfb55d48b028dcc5b55e421099",
-		"translate.cpp": "30e9ef262f282aaec65b85f1d2d3672110373aa0a7a60ee39caa07f85bc7006f"
+		"translate.cpp": "e26ff7a61e64e45aa932c506998cbacc73b5ad0333ea97bfee0e0c4080c8a617"
 	},
 	"compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
-	"library": "9576121f8a08299cad8724f91cfff96477d4e301d912fac2ae953d9323d797a5"
+	"library": "ec20fe1673f3a1e13456fdca91db9860cbc7ebdd944becd8709b4002f7681650"
 }

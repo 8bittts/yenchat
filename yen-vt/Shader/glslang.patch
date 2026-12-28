@@ -1,0 +1,22 @@
+--- a/glslang/MachineIndependent/preprocessor/PpContext.h
++++ b/glslang/MachineIndependent/preprocessor/PpContext.h
+@@ -361,9 +361,19 @@
+     // Get the next token from *stack* of input sources, popping input sources
+     // that are out of tokens, down until an input source is found that has a token.
+     // Return EndOfInput when there are no more tokens to be found by doing this.
++    int scannedTokens = 0;
+     int scanToken(TPpToken* ppToken)
+     {
+         int token = EndOfInput;
++
++        // YEN: macros can expand without end, and the compiler recurses at most once per token.
++        const int maxTokens = 1 << 18;
++        if (scannedTokens > maxTokens)
++            return token;
++        if (scannedTokens++ == maxTokens) {
++            parseContext.ppError(parseContext.getCurrentLoc(), "more than 262144 tokens after macro expansion", "", "");
++            return token;
++        }
+ 
+         while (! inputStack.empty()) {
+             token = inputStack.back()->scan(ppToken);

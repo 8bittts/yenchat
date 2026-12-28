@@ -13,8 +13,8 @@ enum CustomShaders {
         guard !files.isEmpty else { return [] }
         return try await withCheckedThrowingContinuation { done in
             let thread = Thread { done.resume(with: Result { try files.compactMap(translate) }) }
-            // The compiler recurses through an expression, and a worker thread has only 512 KiB.
-            thread.stackSize = 16 << 20
+            // The deepest shader within the compiler's token limit needs a quarter of this. Unused pages cost nothing.
+            thread.stackSize = 512 << 20
             thread.name = "yen.shader"
             thread.start()
         }

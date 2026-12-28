@@ -67,13 +67,20 @@ struct CustomShaderFileTests {
 
     /// A shader comes from a stranger, so no file may end the app. Each of these is smaller than 4 MiB.
     private enum Flood: String, CaseIterable {
-        case sum, condition
+        case sum, condition, doubled, doubledCondition, nested
 
         var text: (before: String, value: String) {
             switch self {
             case .sum: ("", String(repeating: "iTime+", count: 600_000) + "iTime")
             case .condition: ("#if " + String(repeating: "!", count: 2_000_000) + "1\n#endif", "1.0")
+            case .doubled: (Self.doubled("iTime", "+"), "m40")
+            case .doubledCondition: (Self.doubled("!", " ") + "#if m40 1\n#endif", "1.0")
+            case .nested: ("#define f(x) x", String(repeating: "f(", count: 20_000) + "1.0" + String(repeating: ")", count: 20_000))
             }
+        }
+
+        private static func doubled(_ first: String, _ separator: String) -> String {
+            "#define m0 \(first)\n" + (0..<40).map { "#define m\($0 + 1) m\($0)\(separator)m\($0)\n" }.joined()
         }
     }
 
@@ -83,6 +90,13 @@ struct CustomShaderFileTests {
         let error = try #require(await failure([try file(flood.rawValue, before + "\n" + fill(value))]))
         #expect(error.contains("/\(flood.rawValue): ERROR: 0:"), "\(error)")
         #expect(error.contains("more than 262144 tokens after macro expansion"), "\(error)")
+    }
+
+    /// The compiler writes out the comparison of every element.
+    @Test func aFileThatNeedsTooMuchMemoryIsRefused() async throws {
+        let large = "void mainImage(out vec4 c, in vec2 p) { float a[100000000], b[100000000]; c = vec4(a == b); }"
+        #expect(await failure([try file("large", large)])?.hasSuffix("/large: needs more than 1 GiB of memory") == true)
+        #expect(try await CustomShaders.load([try file("next", fill("1.0"))]).count == 1)
     }
 
     @Test func everyDocumentedUniformIsDeclared() async throws {

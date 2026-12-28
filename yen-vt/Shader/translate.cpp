@@ -3,9 +3,36 @@
 #include "glslang/Include/glslang_c_interface.h"
 #include "glslang/Public/resource_limits_c.h"
 #include "spirv_cross_c.h"
+#include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <string>
+
+namespace {
+// Neither compiler limits what a file makes it build, such as the comparison of 2 large arrays.
+// The count never goes down, and a normal shader needs a few megabytes.
+constexpr size_t limit = size_t(1) << 30;
+thread_local size_t used = 0;
+thread_local bool limited = false;
+} // namespace
+
+// Only this library sees these operators, because the build exports one function.
+void *operator new(size_t size) {
+    if (limited && (size > limit || (used += size) > limit)) throw std::bad_alloc();
+    if (void *memory = malloc(size ? size : 1)) return memory;
+    throw std::bad_alloc();
+}
+void *operator new[](size_t size) { return operator new(size); }
+void *operator new(size_t size, const std::nothrow_t &) noexcept {
+    try {
+        return operator new(size);
+    } catch (const std::bad_alloc &) {
+        return nullptr;
+    }
+}
+void operator delete(void *memory) noexcept { free(memory); }
+void operator delete[](void *memory) noexcept { free(memory); }
 
 namespace {
 template <auto Free> struct Delete {
@@ -73,6 +100,15 @@ bool compile(const char *glsl, std::string &text) {
 
 char *yen_shader_translate(const char *glsl, bool *translated) {
     std::string text;
-    *translated = compile(glsl, text);
+    used = 0;
+    limited = true;
+    try {
+        *translated = compile(glsl, text);
+    } catch (const std::bad_alloc &) {
+        *translated = false;
+    }
+    limited = false;
+    // SPIRV-Cross catches the exception itself and reports only its name.
+    if (!*translated && used > limit) text = "needs more than 1 GiB of memory";
     return strdup(text.c_str());
 }

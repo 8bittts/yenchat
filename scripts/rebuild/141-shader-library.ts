@@ -72,6 +72,15 @@ async function fetchSources(work: string, pins: ShaderPins, record: boolean) {
 		mustRun("/usr/bin/tar", ["-xzf", file, "-C", dir, "--strip-components=1"]);
 		console.log(`Verified ${source.name} ${source.version} ${digest}`);
 	}
+	mustRun("/usr/bin/patch", [
+		"--batch",
+		"--strip=1",
+		"--fuzz=0",
+		"--directory",
+		join(work, "glslang"),
+		"--input",
+		join(translator, "glslang.patch"),
+	]);
 	mustRun("/usr/bin/python3", [
 		"-I",
 		join(work, "glslang/build_info.py"),
