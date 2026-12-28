@@ -71,6 +71,16 @@ enum Fixture {
         config.cursorBlink = startup.cursorBlink
         return try Pane(configuration: config, clipboard: clipboard, sink: recorder.sink, testSwitches: switches)
     }
+
+    /// A shell that runs `body` for each typed line and asks for a frame only then. A start text of its own would
+    /// ask for one at an unknown time after the text is on the screen, and a blinking cursor asks every 600 ms.
+    static func quietShell(_ body: String, cols: UInt16 = 80, rows: UInt16 = 24) throws -> Pane {
+        let pane = try pane(command("stty -echo; while read -r line; do \(body); done"), cols: cols, rows: rows,
+                            startup: StartupSettings(cursorBlink: false))
+        try #require(waitUntil { pane.readsPassword }, "The shell did not turn echo off")
+        pane.writeOutput("READY")
+        return pane
+    }
 }
 
 /// The terminal settings a pane applies when it creates its terminal: the
