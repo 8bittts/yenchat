@@ -40,7 +40,7 @@ extension PaintSettings {
     }
 
     var colorSpace: CGColorSpace? { CGColorSpace(name: displayP3 ? CGColorSpace.displayP3 : CGColorSpace.sRGB) }
-    var backgroundAlpha: UInt8 { UInt8((255 * min(1, max(0, backgroundOpacity))).rounded()) }
+    var backgroundAlpha: UInt8 { glass ? 0 : UInt8((255 * min(1, max(0, backgroundOpacity))).rounded()) }
     var faintAlpha: UInt8 { Self.alpha(faintOpacity) }
     var cursorAlpha: UInt8 { Self.alpha(cursorOpacity) }
 
