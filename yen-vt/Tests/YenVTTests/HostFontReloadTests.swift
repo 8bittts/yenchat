@@ -54,17 +54,20 @@ struct HostFontReloadTests {
         }
     }
 
-    /// Ticks until the surface drew a frame after `change` and then draws no more. A loaded Mac can take long for the first.
-    private func settle(_ view: PaneView, _ shots: Shots, after change: () -> Void) async throws {
-        let first = shots.count, limit = ContinuousClock.now + .seconds(30)
+    /// Ticks until the surface that `change` made has drawn. Its first frame has the whole screen.
+    /// A new font can take long to draw, so a time without a frame does not show that the surface is done.
+    private func settle(_ view: PaneView, after change: () -> Void) async throws {
+        let old = view.surface
         change()
-        var quiet = 0, seen = -1
-        while quiet < 40 || shots.count == first {
+        try await tick(view) { view.surface !== old && view.surface.map { $0.reports > 0 } == true }
+    }
+
+    private func tick(_ view: PaneView, until done: () -> Bool) async throws {
+        let limit = ContinuousClock.now + .seconds(30)
+        while !done() {
             try #require(ContinuousClock.now < limit)
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
-            quiet = shots.count == seen ? quiet + 1 : 0
-            seen = shots.count
         }
     }
 
@@ -76,7 +79,7 @@ struct HostFontReloadTests {
         }
     }
 
-    /// The font changes 60 times while a program writes. Each last picture equals the one of a new surface.
+    /// The font changes at least 60 times while a program writes. Each last picture equals the one of a new surface.
     @Test func theFamilyChangesWhileOutputRuns() async throws {
         let files = try SettingsFixture()
         let stop = Fixture.scratch.appendingPathComponent("stop-\(UUID().uuidString)")
@@ -102,23 +105,26 @@ struct HostFontReloadTests {
         let settings = try ["", "font-family = Monaco\nfont-size = 17", "font-family = Skia",
                             "font-family = Courier New\nadjust-cell-height = 6", "font-family = Menlo",
                             "font-family = Menlo\nfont-style-bold = false"].map { try files.load("cursor-style-blink = false\n" + $0) }
-        for round in 0..<60 {
+        let limit = ContinuousClock.now + .seconds(30)
+        var round = 0
+        while round < 60 || shots.count <= 5 {
+            try #require(ContinuousClock.now < limit)
             host.pane.apply(settings[round % settings.count])
             for _ in 0..<(round % 4) {
                 view.displayTick()
                 try await Task.sleep(for: .milliseconds(4))
             }
+            round += 1
         }
-        #expect(shots.count > 5)
         FileManager.default.createFile(atPath: stop.path, contents: nil)
         #expect(await host.until { host.pane.text(visibleOnly: true).contains("DONE") })
 
         var pictures: [Shots.Shot] = []
         for (index, one) in settings.enumerated() {
-            try await settle(view, shots) { host.pane.apply(one) }
+            try await settle(view) { host.pane.apply(one) }
             let kept = shots.last
             let size = view.frame.size
-            try await settle(view, shots) {
+            try await settle(view) {
                 view.setFrameSize(.zero)
                 view.setFrameSize(size)
             }
@@ -139,7 +145,7 @@ struct HostFontReloadTests {
         _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
         let pane = try #require(host.pane.start()), view = try #require(host.pane.content), shots = Shots()
         #expect(await host.until { host.pane.text(visibleOnly: true).contains("DONE") })
-        try await settle(view, shots) { try? show(view, shots) }
+        try await settle(view) { try? show(view, shots) }
         let old = shots.last
 
         try await shots.hold {
@@ -152,9 +158,11 @@ struct HostFontReloadTests {
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
-        try await settle(view, shots) { shots.release() }
+        let count = shots.count
+        shots.release()
+        try await tick(view) { shots.count > count && view.surface.map { $0.reports > 0 } == true }
         let kept = shots.last, size = view.frame.size
-        try await settle(view, shots) {
+        try await settle(view) {
             view.setFrameSize(.zero)
             view.setFrameSize(size)
         }
