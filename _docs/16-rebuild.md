@@ -296,11 +296,11 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 
 **Every setting and action has one answer.**
 [`vt-config-usage.json`](../rebuild/vt-config-usage.json) holds the 214 settings and [`vt-action-usage.json`](../rebuild/vt-action-usage.json) the 89 actions, for a pane without the engine.
-An answer is `works` with the file and symbol that applies it, `not on macOS`, `opted out`, or `open` with an owner.
+An answer is `works` with the file and symbol that applies it and the tests that prove it, `not on macOS`, `opted out`, or `open` with an owner.
 Phase 4 ends when no answer is `open`.
-After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and run `bun scripts/rebuild/lib/vt-config-usage.ts`.
-`tests/755` fails when a `works` has no code or an `open` already has some.
-The search proves that code reads a setting, not that the pane shows it: the tests of the pane prove that.
+After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and, for finished work, name its tests in `scripts/rebuild/lib/vt-proofs.ts`; then run `bun scripts/rebuild/lib/vt-config-usage.ts`.
+`tests/755` fails when a `works` has no code or no test, or an `open` already has code.
+The field `shows` says what the tests prove: `effect` leads to what a person or a program sees, and `arrival` only shows that the value or the request reaches the app.
 
 **Known differences of the configuration reader.**
 
