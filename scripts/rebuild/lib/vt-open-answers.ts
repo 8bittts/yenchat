@@ -79,12 +79,6 @@ export const OPEN_KEYS: Open[] = [
 		],
 	},
 	{
-		owner: "a-render",
-		need: "Paint with the typed value; only the blur reads it.",
-		names: ["background-opacity"],
-		partly: true,
-	},
-	{
 		owner: "b-surface",
 		need: "Call WindowBlur.set where EngineBoundary asks the engine for the blur.",
 		names: ["background-blur"],

@@ -815,13 +815,11 @@
 			"renderer/generic.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostSettings.swift init",
 			"WindowBlur.swift set"
-		],
-		"owner": "a-render",
-		"need": "Paint with the typed value; only the blur reads it."
+		]
 	},
 	"background-opacity-cells": {
 		"use": [
