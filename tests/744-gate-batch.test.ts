@@ -193,6 +193,8 @@ describe("a group", () => {
 		])
 			expect(problem).toContain(`tests/01-other.test.ts: ${name}`);
 		expect(problem).not.toContain("runs");
+		expect(problem).toContain("Install the program");
+		expect(problem).toContain("PATH");
 	});
 
 	test("is not taken for absent when a file does not load", () => {

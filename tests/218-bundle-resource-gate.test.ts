@@ -352,7 +352,7 @@ function checkMissingLocale(folder: "missing" | "empty", reason: string): void {
 			[SCANNER, "--app", app, "--gate-mode", "enforce", "--skip-codesig"],
 			{ cwd: repoRoot, encoding: "utf8" },
 		);
-		expect(result.status).toBe(2);
+		expect(result.status, result.stdout + result.stderr).toBe(2);
 		expect(result.stdout).toContain(
 			`locale:missing|app:Contents/Resources/locale|${reason}`,
 		);

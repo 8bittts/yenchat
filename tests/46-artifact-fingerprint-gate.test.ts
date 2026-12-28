@@ -5,6 +5,7 @@ import {
 	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -23,10 +24,14 @@ const SCANNER = join(
 const scratch = mkdtempSync(join(tmpdir(), "yen-fingerprint-test-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
-function scan(args: string[], jobs = 6) {
+function scan(args: string[], jobs = 6, env: Record<string, string> = {}) {
 	const r = spawnSync("/bin/bash", [SCANNER, ...args], {
 		encoding: "utf8",
-		env: { ...process.env, YEN_FINGERPRINT_SCAN_JOBS: String(jobs) },
+		env: {
+			...process.env,
+			YEN_FINGERPRINT_SCAN_JOBS: String(jobs),
+			...env,
+		},
 	});
 	return {
 		out: r.stdout,
@@ -208,6 +213,55 @@ describe("artifact fingerprint scanner", () => {
 		);
 		expect(all.status).toBe(0);
 		expect(all.findings).toEqual(strict.findings);
+	});
+
+	test("the allowlist takes as many programs for many findings as for a few", () => {
+		const bin = join(scratch, "counting-bin");
+		const calls = join(scratch, "grep-calls");
+		mkdirSync(bin);
+		writeFileSync(
+			join(bin, "grep"),
+			`#!/bin/sh\necho >> "${calls}"\nexec /usr/bin/grep "$@"\n`,
+			{ mode: 0o755 },
+		);
+		const greps = (count: number) => {
+			const app = makeApp(
+				`findings-${count}`,
+				Object.fromEntries(
+					Array.from({ length: count }, (_, i) => [
+						`Contents/Resources/ghostty-${i}`,
+						"# text",
+					]),
+				),
+			);
+			writeFileSync(calls, "");
+			const { status, findings } = scan(["--app", app], 6, {
+				PATH: `${bin}:${process.env.PATH}`,
+			});
+			expect(status).toBe(2);
+			expect(findings).toHaveLength(count);
+			return readFileSync(calls, "utf8").length;
+		};
+		const few = greps(2);
+		expect(few).toBeGreaterThan(0);
+		expect(greps(30)).toBe(few);
+	});
+
+	test("an allowlist rule that cannot be read allows nothing", () => {
+		const app = makeApp("bad-rule", {}, "Ghostty Default Style Dark");
+		const rules = join(scratch, "bad-rules.txt");
+		for (const [text, status] of [
+			["# a comment\n\n^binary:ghostty\\|\n", 0],
+			["^binary:ghostty\\|\n(\n", 2],
+			["# a comment\n\n", 2],
+		] as const) {
+			writeFileSync(rules, text);
+			const result = scan(["--app", app, "--allowlist", rules]);
+			expect(result.status, text).toBe(status);
+			expect(result.findings, text).toEqual(
+				status ? ["binary:ghostty Contents/MacOS/yen"] : [],
+			);
+		}
 	});
 
 	test("the code signature's file list is read, unless --skip-codesig says no", () => {
