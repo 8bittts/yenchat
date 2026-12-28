@@ -222,6 +222,17 @@ pub fn createSocket(sesh: []const u8) !lib_posix.socket_t {' 1 >&2
         const tty = std.mem.sliceTo(&yen_tty_name, 0);
         _ = std.c.write(fd, tty.ptr, tty.len);
     }' 1 >&2
+    # The record goes before the socket closes: from then on a new session can
+    # take the name and write its own record.
+    patch_anchor "$source_dir/src/loop.zig" \
+        '            // for a connect.
+            lib_posix.close(server_sock_fd);' \
+        '            // for a connect.
+            var yen_record: [256]u8 = undefined; // YEN: the terminal record (src/daemonize.zig)
+            if (std.fmt.bufPrint(&yen_record, "{s}.tty", .{sesh_name})) |record| {
+                dir.deleteFile(new_io, record) catch {};
+            } else |_| {}
+            lib_posix.close(server_sock_fd);' 1 >&2
     # Bounded output queues (see the header). A slow reader makes the program
     # wait; a client that falls behind skips output and later gets the visible
     # screen and modes, after a CAN that ends any sequence cut in half.
@@ -319,8 +330,13 @@ const yen_leader_grace_ms: i64 = 1000;
 const yen_leader_stall_ms: i64 = 30_000;
 // YEN: a leader that no longer holds the pty still keeps this much of the
 // output it missed, so a pane that a busy Mac stalls for some seconds loses no
-// line. Past this it is redrawn from the visible screen.
+// line. Past this it is redrawn from the visible screen. A client that led
+// when it fell behind keeps this limit until its queue is empty, also when
+// another client types.
 const yen_leader_backlog: usize = 4 * 1024 * 1024;
+// YEN: and all of these queues together keep this much, so many clients that
+// typed in turn cannot fill the memory.
+const yen_backlog_total: usize = 8 * 1024 * 1024;
 ' 1 >&2
     patch_anchor "$source_dir/src/loop.zig" \
         '    const detach_key_disabled = util.isDetachKeyDisabled();
@@ -414,6 +430,7 @@ const yen_leader_backlog: usize = 4 * 1024 * 1024;
         const yen_now = std.Io.Timestamp.now(io, .awake).toMilliseconds();
         for (daemon.clients.items) |c| {
             if (c.write_buf.items.len < yen_output_high_water) c.yen_ok_ms = yen_now;
+            c.yen_led = daemon.leader_client_fd == c.socket_fd or (c.yen_led and c.write_buf.items.len > 0);
             if (c.write_buf.items.len == 0 and c.write_buf.capacity > 2 * yen_output_high_water) Daemon.yenGiveBack(gpa, &c.write_buf);
             if (c.yen_redraw and c.write_buf.items.len == 0) {
                 c.yen_redraw = false;
@@ -461,10 +478,9 @@ const yen_leader_backlog: usize = 4 * 1024 * 1024;
                         if (!client.wants_output) continue;
                         // YEN: an attached client that falls yen_output_high_water
                         // behind skips output and is redrawn from the session
-                        // screen once its queue is empty. The leader skips only
-                        // past yen_leader_backlog.
-                        const yen_limit = if (daemon.leader_client_fd == client.socket_fd) yen_leader_backlog else yen_output_high_water;
-                        if (client.is_terminal and (client.yen_redraw or client.write_buf.items.len >= yen_limit)) {
+                        // screen once its queue is empty. One that led skips
+                        // later (yenLimit).
+                        if (client.is_terminal and (client.yen_redraw or client.write_buf.items.len >= daemon.yenLimit(client))) {
                             client.yen_redraw = true;
                             continue;
                         }
@@ -478,6 +494,7 @@ const yen_leader_backlog: usize = 4 * 1024 * 1024;
         '    wants_output: bool = false, // subscribed to .Output/.TaskComplete (sent .Init, .Run, or .Tail)' \
         '    wants_output: bool = false, // subscribed to .Output/.TaskComplete (sent .Init, .Run, or .Tail)
     yen_redraw: bool = false, // YEN: skipped output; send the screen when its queue empties
+    yen_led: bool = false, // YEN: leads, or led and has not caught up
     yen_ok_ms: i64 = 0, // YEN: when it was last under the mark or written to' 1 >&2
     patch_anchor "$source_dir/src/loop.zig" \
         '    quiet: bool = false,
@@ -496,6 +513,16 @@ const yen_leader_backlog: usize = 4 * 1024 * 1024;
             if (c.socket_fd == fd) return c;
         }
         return null;
+    }
+
+    /// YEN: how far a client may fall behind before it skips output.
+    fn yenLimit(self: *const Daemon, client: *const Client) usize {
+        if (!client.yen_led and self.leader_client_fd != client.socket_fd) return yen_output_high_water;
+        var others: usize = 0;
+        for (self.clients.items) |c| {
+            if (c != client and c.yen_led) others += c.write_buf.items.len;
+        }
+        return @max(yen_output_high_water, @min(yen_leader_backlog, yen_backlog_total -| others));
     }
 
     /// YEN: the leader wants output and is yen_output_high_water behind.

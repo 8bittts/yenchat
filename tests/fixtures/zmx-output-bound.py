@@ -18,6 +18,13 @@ leader-stop  the leader stops for HOLD s; the second client keeps getting
 leader-full  the leader takes nothing until a flood far over the 4 MiB kept
              for it is done, then reads: it gets the kept lines in order, then
              the session's state, and the daemon gives the memory back.
+leader-change the leader stops, and the second client types while the leader is
+             behind; the first client still gets every line.
+leaders-many LEADERS clients type in turn and then stop, each behind by more than
+             4 MiB: the first keeps its lines, the daemon stays bounded, and
+             each ends on the session's state when it reads again.
+record       the terminal's record is there while a session runs and goes with it,
+             after its program ends and after a kill, also when the name is reused.
 leader-gone  the leader never reads again: the program and the second client
              go on to the end.
 three        the leader and the second client read slowly, a third never does:
@@ -92,9 +99,18 @@ ALT = (
 )
 PROGRAM = {"lag": SHORT + "sleep 120;", "leader-pause": SHORT + "sleep 120;", "end": SHORT + "exit 0;", "modes": ALT + "sleep 120;", "modes-alt": ALT + "sleep 120;"}
 SLOW_LINES = 25_000
+LEADERS, BLOCK = 6, 60_000  # a block is 6 MiB
+MANY_MIB = 14  # 8 MiB for all leaders together, 256 KiB for each client, and room to grow
+KEYS = {"leader-change": (2, SLOW_LINES // 2), "leaders-many": (LEADERS, BLOCK)}
 if case == "three":
     FLOOD = FLOOD.replace(f"0..{LINES - 1}", f"0..{SLOW_LINES - 1}")
-TOTAL = LAG_LINES if case in ("lag", "end", "leader-pause") else SLOW_LINES if case == "three" else LINES
+if case in KEYS:
+    # Each block after the first waits for a key, so the client that typed it leads.
+    parts, size = KEYS[case]
+    FLOOD = "system('stty raw -echo onlcr opost'); " + WAIT + "$| = 1; " + "".join(
+        ("sysread(STDIN, $k, 1); " if n or case == "leaders-many" else "")
+        + f"$| = 0; print {LINE} for {n * size}..{(n + 1) * size - 1}; $| = 1; " for n in range(parts))
+TOTAL = KEYS[case][0] * KEYS[case][1] if case in KEYS else LAG_LINES if case in ("lag", "end", "leader-pause") else SLOW_LINES if case == "three" else LINES
 LINE_RE = re.compile(rb"L(\d+) y")
 fail = []
 peak = {}
@@ -380,6 +396,24 @@ def finish(readers):
 
 
 def run():
+    if case == "record":
+        record = os.path.join(sock, name + ".tty")
+        for end in ("exit", "kill", "exit"):
+            c = Client(["/bin/sh", "-c", "read x"])
+            pump([c], 20.0, until=lambda: os.path.exists(record) and os.path.getsize(record) > 0)
+            pump([c], 0.5, watch={"daemon": find_daemon()})
+            if not os.path.exists(record):
+                fail.append(f"no record while the session runs ({end})")
+            if end == "exit":
+                os.write(c.fd, b"\r")
+            else:
+                subprocess.run([zmx, "kill", name], env=env, capture_output=True, timeout=30)
+            pump([c], 20.0, until=lambda: not c.open and not os.path.exists(os.path.join(sock, name)))
+            if os.path.exists(os.path.join(sock, name)):
+                fail.append(f"the session did not end ({end})")
+            if os.path.exists(record):
+                fail.append(f"the record outlived its session ({end})")
+        return
     if case == "kill":
         c1 = Client(["/usr/bin/perl", "-e", FLOOD + "sleep 120;"])
         d = find_daemon()
@@ -453,6 +487,39 @@ def run():
         for label, c in (("leader", c1), ("second client", c2)):
             complete(label, c)
             same_state(label, c, want)
+        return
+    if case == "leader-change":
+        half = b"L%d y" % (TOTAL // 2 - 1)
+        pump([c2], READ_LIMIT, until=lambda: c2.has(half), watch={"client": c1.pid, "daemon": d})
+        os.write(c2.fd, b"k")
+        pump([c2], READ_LIMIT, until=lambda: c2.has(b"L%d y" % (TOTAL - 1)))
+        want = finish([c1, c2])
+        complete("first client", c1)
+        for label, c in (("first client", c1), ("second client", c2)):
+            same_state(label, c, want)
+        return
+    if case == "leaders-many":
+        group = [c1, c2] + [Client([]) for _ in range(LEADERS - 1)]
+        pump(group, 1.5)
+        for n in range(LEADERS):
+            os.write(group[n].fd, b"k")
+            pump(group[n + 1 :], READ_LIMIT, until=lambda: group[-1].has(b"L%d y" % ((n + 1) * BLOCK - 1)), watch={"daemon": d})
+            quiet(group[n + 1 :], 0.5)
+        full = footprint_mib(d)
+        want = finish(group)
+        after = footprint_mib(d)
+        nums = c1.numbers()
+        kept = next((i for i, n in enumerate(nums) if n != i), len(nums))
+        print(f"first_leader_kept_lines={kept} daemon_mib_full={full} after={after}")
+        if kept < KEPT_LINES:
+            fail.append(f"the first leader has only the first {kept} lines without a gap")
+        # What stays after the queues are empty is the session's own scrollback.
+        if full - after > MANY_MIB:
+            fail.append(f"the daemon held {full - after} MiB for {LEADERS} clients that led")
+        for n, c in enumerate(group):
+            if c.repeated():
+                fail.append(f"client {n} got {c.repeated()} lines twice")
+            same_state(f"client {n}", c, want)
         return
     if case == "three":
         c3 = Client([])

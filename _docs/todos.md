@@ -316,6 +316,9 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
+- [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
+  The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
+  Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
 - [ ] Before phase 2 ends: verify coverage and failing controls across the 9 families for the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
 - [ ] Before direct panes become the default: the 16 families for fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts, and the 40 planned rewrites due at this stage.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
