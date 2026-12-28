@@ -4,6 +4,10 @@ import GhosttyVt
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
         if case .clipboard(let request) = event { return answer(request) }
+        if case .childExited = event, !ended {
+            watchPasswordPrompt()
+            checkPasswordPrompt()
+        }
         // A configured title hides every other one (src/Surface.zig handleMessage).
         let titled = settings.resolved(scheme).values.title != nil
         for event in reported(event, started: started) {
@@ -75,7 +79,7 @@ extension HostPane {
     }
 
     func checkPasswordPrompt() {
-        let reads = pane?.readsPassword == true
+        let reads = !processExited && (sessionTerminal?.readsPassword() ?? pane?.readsPassword == true)
         guard reads != passwordPrompt else { return }
         passwordPrompt = reads
         delegate?.paneSent(.secureInput(reads))

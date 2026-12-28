@@ -148,8 +148,10 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] CF-5: repair a theme name in single quotes, which the engine does not accept.
 - [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
 - [ ] CF-8: keep one token list and remove the paths that only tests use.
-- [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
-  The new reader does not, so 2.000 fixes it. The operator decided: no `1.313.x` fix and no upstream report.
+- [ ] CF-1: the current engine can hang or stop at launch when a file or a theme starts with `keybind = chain=...`.
+  The new reader loads these files, and `ConfigurationBoundsTests` locks that, so 2.000 fixes it.
+  The operator decided: no `1.313.x` fix and no upstream report.
+  This line closes when the app itself loads the new reader.
 
 **Processes**
 
@@ -177,10 +179,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Moving a pane between connected displays and unplugging a display are separate checks.
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add these cases to `ExitTailTests`.
-    With a stalled parser, require all 131,073 and all 131,076 bytes after it resumes, then repeat with one byte of credit returned first.
-    Cancel while both buffers are full.
-    Read for the first time after the child exits.
+  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add this case to `ExitTailTests`.
     Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
   - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.
@@ -281,29 +280,14 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Control: `macos-option-as-alt` reversed changes the bytes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  Pass the selected [bundle inventory](16-rebuild.md#terminal-backend) and account home to shell setup before wrapping the command.
-  Verify that a missing optional loader leaves the other shells and the child environment usable through the host.
-  In [signed acceptance](#acceptance-matrix), use two physical Macs and the existing trusted connection.
-  Isolate one test session and stall only its link.
-  Check the output produced while detached, a fresh reply from the same process and remote pane restoration.
-  A command-line disconnect rehearsal leaves the signed Hosts checks open.
-  For Fish and Nushell, compare startup with readable and search-only discovery directories.
-  Check inherited variables for launches from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
-  Through login and session attachment, check that a nested launch drops the inherited launch source and preserves explicit child overrides.
-  Open a new session with the previous pane's name and helper in the parent environment.
-  Require the bundled helper for a new name alone and a plain child when the host requests no session.
-  Through the host, check login behavior after Bash or Nushell injection and literal arguments when injection is bypassed.
-  Compare shell text with the engine when the host must identify an executable before injection.
-  Connect the session plan to local launch and verify marker removal through login, including an absent or invalid name.
-  Check a saved helper after an update, the bundled fallback and a missing helper with a real daemon.
-  To prove a reconnection, request a different command on the second attach and require a fresh reply from the original process.
-  Verify a quoted shell command through a real attachment and a separate login, with and without an account.
-  Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
-  Check automatic detection, forced modes and disabled integration through the host.
-  Include Bash script arguments on both sides of `--` and check the final data path after module loading.
-  Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
-  Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
-  Control: without the session's tty record the password check fails.
+  The real fish, Elvish and Nushell loaders are open: this Mac has none of these shells, so stand-ins proved only their arguments and environment.
+  With a real session daemon, check a helper saved before an update, a missing helper, and a quoted shell command with and without an account.
+  These checks need more than this Mac without its screen:
+  - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
+  - A guest account: the whole login path with the username, hushlogin, logical directory and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
+  - The second Mac, in [signed acceptance](#acceptance-matrix) over the existing trusted connection: stall only one test session's link, then check the output made while detached, a fresh reply from the same process and the restored remote pane.
+  - A person: the signed Hosts checks, which a disconnect from the command line leaves open.
+  Proof: the session rows on direct panes, the same first prompt as an engine pane in a current Bash and fish, and `DirectSessionTests` still green.
   Stop: a session is lost at quit or update, or a session of the previous `zmx` cannot be attached.
 - [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
   Each of the 63 engine events becomes one typed event that both backends send.

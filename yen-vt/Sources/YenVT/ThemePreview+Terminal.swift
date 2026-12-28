@@ -1,0 +1,96 @@
+import Foundation
+
+extension CLISystem {
+    /// Shows the preview until a key, a signal or a failed write ends it, and then gives the terminal back.
+    func show(_ preview: ThemePreview) -> Int32 {
+        var preview = preview
+        let queue = kqueue()
+        var settings = termios()
+        guard queue >= 0, tcgetattr(input, &settings) == 0 else { return 1 }
+        defer { close(queue) }
+
+        let ends = [SIGHUP, SIGINT, SIGQUIT, SIGTERM]
+        var watched = (ends + [SIGWINCH]).map { Self.event(UInt($0), EVFILT_SIGNAL) } + [Self.event(UInt(input), EVFILT_READ)]
+        guard kevent(queue, &watched, Int32(watched.count), nil, 0, nil) == 0 else { return 1 }
+        // The queue still gets a signal that the process ignores.
+        let actions = ends.map { signal($0, SIG_IGN) }
+        defer { for (number, action) in zip(ends, actions) { signal(number, action) } }
+
+        var raw = settings
+        cfmakeraw(&raw)
+        guard tcsetattr(input, TCSANOW, &raw) == 0 else { return 1 }
+        defer {
+            // The other screen has its own keyboard state, so the exact keys end before it closes.
+            output("\u{1b}[?1003;1006;2031l\u{1b}[<u\u{1b}[0m\u{1b}[?1049l\u{1b}[?25h")
+            // Reports that are still on their way would reach the shell.
+            tcsetattr(input, TCSAFLUSH, &settings)
+        }
+        output("\u{1b}[?1049h\u{1b}]2;YEN Theme Preview\u{1b}\\\u{1b}[>1u\u{1b}[?1003;1006;2031h\u{1b}[?996n")
+
+        var keys = CLIKeys()
+        guard draw(&preview) else { return 1 }
+        while true {
+            let events: [CLIEvent]
+            switch next(queue, &keys) {
+            case .signal(SIGWINCH): events = []
+            case .signal(let number): return 128 + number
+            case .closed: return 1
+            case .events(let read):
+                if read.isEmpty { continue }
+                events = read
+            }
+            for event in events {
+                switch preview.update(event) {
+                case .quit: return 0
+                case .copy(let text): output("\u{1b}]52;c;\(Data(text.utf8).base64EncodedString())\u{1b}\\")
+                case .write(let name): preview.failure = write(theme: name)
+                case nil: break
+                }
+            }
+            guard draw(&preview) else { return 1 }
+        }
+    }
+
+    private func draw(_ preview: inout ThemePreview) -> Bool {
+        var size = winsize()
+        let isKnown = ioctl(output, TIOCGWINSZ, &size) == 0 && size.ws_col > 0 && size.ws_row > 0
+        let screen = preview.screen(columns: isKnown ? Int(size.ws_col) : 80, rows: isKnown ? Int(size.ws_row) : 24)
+        return Self.write(screen.bytes, to: output)
+    }
+
+    private enum Input { case events([CLIEvent]), signal(Int32), closed }
+
+    private func next(_ queue: Int32, _ keys: inout CLIKeys) -> Input {
+        var event = kevent()
+        // The rest of a key arrives in this time. A person who presses ESC does not notice it.
+        var wait = timespec(tv_sec: 0, tv_nsec: 100_000_000)
+        let count = keys.isWaiting ? kevent(queue, nil, 0, &event, 1, &wait) : kevent(queue, nil, 0, &event, 1, nil)
+        if count == 0 { return .events(keys.events([], isLast: true)) }
+        guard count > 0 else { return errno == EINTR ? .events([]) : .closed }
+        if event.filter == EVFILT_SIGNAL { return .signal(Int32(event.ident)) }
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        let size = read(input, &bytes, bytes.count)
+        return size > 0 ? .events(keys.events(Array(bytes.prefix(size)))) : .closed
+    }
+
+    private static func event(_ number: UInt, _ filter: Int32) -> kevent {
+        kevent(ident: number, filter: Int16(filter), flags: UInt16(EV_ADD), fflags: 0, data: 0, udata: nil)
+    }
+
+    /// Returns why the file could not be written.
+    private func write(theme name: String) -> String? {
+        guard !name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+            return "A configuration cannot hold the name of this theme."
+        }
+        let folder = URL(filePath: CLIConfiguration.Paths(self).preferred).deletingLastPathComponent().appending(path: "auto")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // A rename would replace a link, and a person can keep the file elsewhere.
+            let file = folder.appending(path: "theme.yen").resolvingSymlinksInPath()
+            try Data("theme = \(name)\n".utf8).write(to: file, options: .atomic)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+}

@@ -1,5 +1,3 @@
-@testable import YenVT
-
 /// Writes values and errors as the engine's `+show-config` and diagnostics do. Each character is one byte.
 enum Shown {
     typealias Values = ConfigurationValues
@@ -7,6 +5,33 @@ enum Shown {
 
     static func latin(_ bytes: some Sequence<UInt8>) -> String {
         String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))
+    }
+
+    /// The bytes of a text in which each character is one byte.
+    static func bytes(_ latin: String) -> [UInt8] {
+        latin.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
+    }
+
+    /// The words a person sees: a byte outside UTF-8 becomes a replacement character.
+    static func text(_ latin: String) -> String { String(decoding: bytes(latin), as: UTF8.self) }
+
+    /// The engine gives an error of a path no place and no key. The reader names the line that set the path.
+    static func unplaced(_ theme: ConfigurationTheme.Resolution, _ diagnostics: [Values.Diagnostic]) -> [String] {
+        messages(theme).filter { $0.1.hasPrefix(" ") }.map { String($0.1.dropFirst()) } + diagnostics.compactMap {
+            if case .path = $0.issue { String(decoding: $0.message, as: UTF8.self) } else { nil }
+        }
+    }
+
+    /// The errors with a key, which the engine places on their line.
+    static func placed(_ theme: ConfigurationTheme.Resolution) -> [Located] {
+        messages(theme).filter { !$0.1.hasPrefix(" ") }.map {
+            Located(source: $0.0.source, line: $0.0.line, text: latin($0.1.utf8))
+        }
+    }
+
+    private static func messages(_ theme: ConfigurationTheme.Resolution) -> [(ConfigurationFile.Origin, String)] {
+        theme.diagnostics.filter(\.isError).map { ($0.origin, $0.message) }
+            + theme.traversalDiagnostics.filter(\.isError).map { ($0.origin, $0.message) }
     }
 
     static func located(_ diagnostic: Values.Diagnostic) -> Located {
@@ -184,7 +209,7 @@ enum Shown {
         }
     }
 
-    private static func duration(_ nanoseconds: UInt64) -> String {
+    static func duration(_ nanoseconds: UInt64) -> String {
         var rest = nanoseconds
         var parts: [String] = []
         for unit in Values.Duration.units where unit.name != "us" && rest >= unit.factor {
@@ -267,10 +292,7 @@ struct Owned {
     }
 
     private mutating func addErrors(_ theme: ConfigurationTheme.Resolution, _ bindings: ConfigurationBindings) {
-        // ConfigurationValues reports the text of these two again.
-        let repeated: [ConfigurationFile.Diagnostic.Issue] = [.invalidUTF8(key: "font-size"),
-                                                              .invalidUTF8(key: "font-codepoint-map")]
-        for error in theme.file.errors where !repeated.contains(error.issue) {
+        for error in theme.file.errors {
             add(error.origin, Self.required(error.issue))
         }
         for error in bindings.diagnostics {
@@ -281,8 +303,6 @@ struct Owned {
             case .invalidAction: add(error.origin, false, name: "InvalidAction")
             }
         }
-        for error in theme.diagnostics { add(error.origin, error.issue == .valueRequired) }
-        for error in theme.traversalDiagnostics { add(error.origin, error.issue == .valueRequired) }
     }
 
     private static func required(_ issue: ConfigurationFile.Diagnostic.Issue) -> Bool {

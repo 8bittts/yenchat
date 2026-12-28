@@ -7,6 +7,8 @@ export interface Case {
 	files?: Record<string, string>;
 	/** The app started the engine, so the account and not SHELL names the shell. */
 	app?: true;
+	/** Files of Application Support. With these the engine finds its default files itself, under a home of its own. */
+	support?: Record<string, string>;
 }
 
 const utf8 = (text: string) => Buffer.from(text, "utf8").toString("latin1");
@@ -141,7 +143,7 @@ const KINDS: [pattern: RegExp, kind: string][] = [
 	[/Color$|^ColorList$/, "color"],
 ];
 
-function names(field: Field) {
+export function names(field: Field) {
 	const limit = field.zig.startsWith("Limit(") ? "Limit(" : field.zig;
 	const valid = VALID[field.key] ?? VALID[limit] ?? [...field.names];
 	if (field.flags) {
@@ -236,6 +238,10 @@ const FINAL = [
 		),
 	),
 	file("minimum-contrast = 90", "mouse-scroll-multiplier = 1e9"),
+	file(
+		'mouse-scroll-multiplier = a"b:"c\\"',
+		'command-palette-entry = a"b:"c\\"',
+	),
 	file("window-width = 1", "window-height = 1"),
 	file("window-width = 100", "window-height = 50"),
 	file("link-url = false"),
@@ -254,6 +260,7 @@ const themes = (light: string, dark: string) =>
 export const THEMES: Record<string, string> = {
 	one: THEMED,
 	two: "background = #202020\ncursor-color = red\nnope = 1\nwindow-width = x\n",
+	nested: "theme = a,b\nconfig-file\nconfig-file = a.yen\ntheme = one\n",
 	paths:
 		"background-image = theme.png\ncustom-shader = theme.glsl\nfont-size = 20\n",
 };
@@ -294,6 +301,16 @@ const FILES: Case[] = [
 	),
 	file("theme"),
 	file("config-file"),
+	file('theme = light:"a""b",dark:c'),
+	file('theme = light:"\\q",dark:b', 'theme = light:"a,dark:b'),
+	file('theme = light:"a\\"'),
+	...["a/b", "/gone", "/tmp", "~/gone"].map((name) => file(`theme = ${name}`)),
+	file("config-file = gone", "config-file = ./gone", "config-file = ?/tmp"),
+	file("config-file = config.yen/x", "background-image = config.yen/x"),
+	{
+		in: "theme = $HOME/.themes/nested",
+		files: { "a.yen": "title = never" },
+	},
 	{ in: "", app: true },
 	{ in: "command = ls\nworking-directory = inherit", app: true },
 	{ in: "working-directory = home" },
@@ -307,7 +324,7 @@ export const fixedCases = (): Case[] => [
 ];
 
 /** A small generator with a seed, so a failing file can be made again. */
-function random(seed: number) {
+export function random(seed: number) {
 	let state = seed * 2654435761 + 1;
 	return (limit: number) => {
 		state = Math.imul(state ^ (state >>> 15), 2246822519) >>> 0;
@@ -318,7 +335,7 @@ function random(seed: number) {
 
 const NOISE = [...' \t,:="\\?%-+_.0123456789abcxyzU{}#\xff\xc3\xa9'];
 
-function damage(value: string, next: (limit: number) => number) {
+export function damage(value: string, next: (limit: number) => number) {
 	const at = next(value.length + 1);
 	const noise = NOISE[next(NOISE.length)] ?? "";
 	return [

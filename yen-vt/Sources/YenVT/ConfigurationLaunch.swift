@@ -42,19 +42,25 @@ extension ConfigurationValues {
             public internal(set) var value: Text
         }
 
-        public private(set) var items: [Variable] = []
+        /// A variable that was taken out leaves a gap, so each line costs the same.
+        private var slots: [Variable?] = []
+        private var places: [Text: Int] = [:]
+
+        public var items: [Variable] { slots.compactMap(\.self) }
+
+        public static func == (left: Self, right: Self) -> Bool { left.items == right.items }
 
         mutating func update(_ token: [UInt8]) throws(ConfigurationIssue) {
             guard let separator = token.firstIndex(of: UInt8(ascii: "=")) else { throw .valueRequired }
             let name = Text(ConfigurationValues.trimWhitespace(token[..<separator]))
             let value = Text(ConfigurationValues.trimWhitespace(token[(separator + 1)...]))
-            let index = items.firstIndex { $0.name == name }
             if value.bytes.isEmpty {
-                if let index { items.remove(at: index) }
-            } else if let index {
-                items[index].value = value
+                if let place = places.removeValue(forKey: name) { slots[place] = nil }
+            } else if let place = places[name] {
+                slots[place]?.value = value
             } else {
-                items.append(.init(name: name, value: value))
+                places[name] = slots.count
+                slots.append(.init(name: name, value: value))
             }
         }
     }

@@ -30,26 +30,78 @@ public struct HostLaunch: Sendable {
         self.scale = scale
     }
 
-    @MainActor func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme) throws -> PaneConfiguration {
+    @MainActor func configuration(_ settings: HostSettings.Resolved, scheme: ColorScheme,
+                                  isFirst: Bool = false) throws -> PaneConfiguration {
         let account = getpwuid(getuid())?.pointee
         let home = account.map { String(cString: $0.pw_dir) }
         let terminal = startedInTerminal
-        let shell = command ?? (terminal ? inherited["SHELL"] : nil) ?? account.map { String(cString: $0.pw_shell) }
-        let folder = workingDirectory.flatMap(Self.usableFolder)
-            ?? (terminal ? FileManager.default.currentDirectoryPath : home)
-        let spec = try LaunchSpec.local(
-            command: .shell(shell), loginName: account.map { String(cString: $0.pw_name) },
-            hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
-            environment: childEnvironment.merging(overrides) { $1 }, workingDirectory: folder)
+        let shell = (terminal ? inherited["SHELL"] : nil) ?? account.map { String(cString: $0.pw_shell) }
+        let folder = workingDirectory.flatMap(Self.usableFolder) ?? configuredFolder(
+            settings.values, unset: terminal ? FileManager.default.currentDirectoryPath : home)
+        let bundle = resources.flatMap(Self.realPath).flatMap { try? ShellResources.inventory(in: $0) }
+        let spec = LaunchSpec(executable: "", arguments: [], environment: childEnvironment, workingDirectory: folder)
+        var identity = Identity.yen(version: version)
+        identity.terminfoName = settings.values.term.string
         var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
-                                     identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
-                                     colorScheme: scheme, kittyTempDirectory: temporaryFolder, theme: settings.theme,
+                                     identity: identity, optionAsAlt: settings.optionAsAlt,
+                                     colorScheme: scheme, enquiryResponse: settings.values.enquiryResponse.string,
+                                     kittyTempDirectory: temporaryFolder, theme: settings.theme,
                                      cursorBlink: settings.cursorBlink)
+            .withTerminalEnvironment(resourcesDirectory: bundle?.directory, terminalProgramVersion: version)
         pane.clipboardWritable = settings.clipboardWrite != .deny
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
-        return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
-                                            terminalProgramVersion: version)
+        (pane.launch, pane.sessionRecord) = try LaunchSpec.hosted(
+            command: configuredCommand(settings.values, isFirst: isFirst) ?? .shell(shell), resources: bundle,
+            integration: settings.values.shellIntegration, features: settings.values.shellFeatures,
+            account: account.map { (String(cString: $0.pw_name), String(cString: $0.pw_dir)) },
+            hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
+            environment: pane.launch.environment, overrides: configuredOverrides(settings.values),
+            workingDirectory: folder)
+        return pane
+    }
+
+    /// The bundle check refuses links, and the engine also reads its bundle at the real path.
+    private static func realPath(_ path: String) -> String? {
+        guard let real = realpath(path, nil) else { return nil }
+        defer { free(real) }
+        return String(cString: real)
+    }
+
+    /// The first pane's own command wins even over one the app asks for (src/Surface.zig init).
+    func configuredCommand(_ values: ConfigurationValues, isFirst: Bool) -> LaunchSpec.LocalCommand? {
+        if isFirst, let initial = values.initialCommand { return .init(initial) }
+        return command.map { .shell($0) } ?? values.command.map(LaunchSpec.LocalCommand.init)
+    }
+
+    /// A folder that is gone must not stop a new pane (src/termio/Exec.zig start).
+    func configuredFolder(_ values: ConfigurationValues, unset: String?) -> String? {
+        switch values.workingDirectory {
+        case .path(let path): access(path.string, F_OK) == 0 ? path.string : nil
+        case .inherit: nil
+        case .home, nil: unset
+        }
+    }
+
+    /// The app's variables for this pane win over those of the files.
+    func configuredOverrides(_ values: ConfigurationValues) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: values.env.items.map { ($0.name.string, $0.value.string) })
+            .merging(overrides) { $1 }
+    }
+
+    /// What the pane types first. A file that cannot be read stops the start (src/termio/Termio.zig threadEnter).
+    func input(_ values: ConfigurationValues) throws -> [UInt8] {
+        if let initialInput { return Array(initialInput.utf8) }
+        return try values.input.items.flatMap { source -> [UInt8] in
+            guard case .path = source else { return source.decoded }
+            let limit = 10 << 20
+            let path = String(decoding: source.decoded, as: UTF8.self)
+            guard let file = FileHandle(forReadingAtPath: path), let data = try? file.read(upToCount: limit + 1),
+                  data.count <= limit else {
+                throw VTError.host("A configured `input` path was not found, was not readable, or was too large")
+            }
+            return Array(data)
+        }
     }
 
     private var temporaryFolder: String {
@@ -85,5 +137,14 @@ public struct HostLaunch: Sendable {
         guard path.hasPrefix("/"), let folder = opendir(path) else { return nil }
         closedir(folder)
         return path
+    }
+}
+
+extension LaunchSpec.LocalCommand {
+    init(_ command: ConfigurationValues.Command) {
+        switch command {
+        case .shell(let line): self = .shell(line.string)
+        case .direct(let words): self = .direct(executable: words[0].string, arguments: words.dropFirst().map(\.string))
+        }
     }
 }

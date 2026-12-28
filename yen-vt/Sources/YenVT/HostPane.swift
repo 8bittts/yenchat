@@ -16,6 +16,8 @@ public protocol HostPaneDelegate: AnyObject {
 public final class HostPane {
     public let view: NSView = HostPaneView()
     public weak var delegate: (any HostPaneDelegate)?
+    /// Only the app's first pane runs `initial-command`.
+    static var isFirst = true
 
     let launch: HostLaunch
     var settings: HostSettings
@@ -30,8 +32,9 @@ public final class HostPane {
     var reports = HostReports()
     var commandStarted: ContinuousClock.Instant?
     var passwordPrompt = false
+    private(set) var sessionTerminal: SessionTerminal?
     private var passwordWatch: Task<Void, Never>?
-    private var ended = false
+    private(set) var ended = false
     /// Points the person chose, and points inherited at the start until the next reload.
     var chosenSize, launchSize: CGFloat?
     private var layoutObserver: (any NSObjectProtocol)?
@@ -94,10 +97,11 @@ public final class HostPane {
         let area = size ?? CGSize(width: 800 / CGFloat(scale), height: 600 / CGFloat(scale))
         do {
             let resolved = settings.resolved(scheme)
-            guard let layout = try PhysicalPaneLayout(
-                data: resolved.face.data, points: points, scale: scale, size: area, insets: resolved.padding,
-                balance: resolved.values.windowPaddingBalance, settings: resolved.face.settings) else { return nil }
-            try open(launch.configuration(resolved, scheme: scheme), layout: layout)
+            guard let layout = try layout(area, resolved) ?? layout(paddedCell(area, resolved), resolved) else { return nil }
+            let input = try launch.input(resolved.values)
+            try open(launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst), layout: layout, input: input)
+            Self.isFirst = false
+            view.frame.size = area
         } catch {
             end()
             delegate?.paneSent(.launchFailed(String(describing: error)))
@@ -105,7 +109,22 @@ public final class HostPane {
         return pane
     }
 
-    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout) throws {
+    private func layout(_ size: CGSize, _ settings: HostSettings.Resolved) throws -> PhysicalPaneLayout? {
+        try PhysicalPaneLayout(data: settings.face.data, points: points, scale: scale, size: size, insets: settings.padding,
+                               balance: settings.values.windowPaddingBalance, settings: settings.face.settings)
+    }
+
+    /// An area that holds a cell but not its padding still gets 1 cell (src/renderer/size.zig GridSize.update).
+    private func paddedCell(_ area: CGSize, _ settings: HostSettings.Resolved) throws -> CGSize {
+        let font = try settings.face.settings.measure(data: settings.face.data, points: points, scale: scale)
+        let cell = CGSize(width: CGFloat(font.width) / CGFloat(scale), height: CGFloat(font.height) / CGFloat(scale))
+        guard area.width >= cell.width, area.height >= cell.height else { return area }
+        let padding = settings.padding
+        return CGSize(width: max(area.width, padding.left + padding.right + cell.width),
+                      height: max(area.height, padding.top + padding.bottom + cell.height))
+    }
+
+    private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout, input: [UInt8]) throws {
         let started = ContinuousClock.now
         let observe: @Sendable (PaneEvent) -> Void = { [weak self] event in
             MainActor.assumeIsolated { self?.received(event, started: started) }
@@ -123,6 +142,7 @@ public final class HostPane {
         deadline?.cancel()
         self.session = session
         self.pane = pane
+        sessionTerminal = configuration.sessionRecord.map(SessionTerminal.init(record:))
         pane.inputSettings = settings.resolved(scheme).input
         let content = PaneView(pane: pane, initial: layout)
         // The app's view owns input, so the drawing view must never take focus.
@@ -134,7 +154,7 @@ public final class HostPane {
         view.frame.size = layout.size
         view.addSubview(content)
         if focused { attempt { _ = try pane.focus(true) } }
-        if let input = launch.initialInput { pane.write(Array(input.utf8)) }
+        if !input.isEmpty { pane.write(input) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
         sendConfiguredTitle()
         watchPasswordPrompt()
@@ -142,9 +162,10 @@ public final class HostPane {
 
     /// No event tells that a program stopped the echo, so the engine also asks every 200 ms while the pane
     /// has focus (src/termio/Exec.zig termiosTimer).
-    private func watchPasswordPrompt() {
+    func watchPasswordPrompt() {
         passwordWatch?.cancel()
-        guard focused, pane != nil, !ended else { return }
+        sessionTerminal?.close()
+        guard focused, pane != nil, !processExited, !ended else { return }
         passwordWatch = Task { [weak self] in
             while !Task.isCancelled {
                 self?.checkPasswordPrompt()
@@ -164,7 +185,7 @@ public final class HostPane {
         guard !ended else { return }
         guard let session else { return end() }
         ended = true
-        passwordWatch?.cancel()
+        watchPasswordPrompt()
         content?.removeFromSuperview()
         content = nil
         session.requestClose()

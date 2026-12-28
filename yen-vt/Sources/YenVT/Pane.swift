@@ -38,6 +38,8 @@ public struct PaneConfiguration: Sendable {
     public var graphemeClustering: Bool
     /// The reference's `cursor-style-blink`; nil is unset, which blinks.
     public var cursorBlink: Bool?
+    /// The file that names the terminal of a pane's session; nil without a session.
+    var sessionRecord: String?
     var cursorStyle = ConfigurationValues.CursorStyle.block
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
@@ -291,9 +293,13 @@ public final class Pane: @unchecked Sendable {
     }
 
     /// Text that does not come from a key event goes through paste.
-    public func paste(_ text: String, allowUnsafe: Bool = false) throws -> PasteOutcome {
+    public func paste(_ text: String, allowUnsafe: Bool = false, trustsBrackets: Bool = true) throws -> PasteOutcome {
         guard !text.isEmpty else { return .pasted }
         return try core.perform { _ in
+            // The library trusts a bracketed paste, so the stricter rule comes first.
+            if !readOnly, !allowUnsafe, !trustsBrackets, !ghostty_paste_is_safe(text, text.utf8.count) {
+                return .needsConfirmation
+            }
             // The library writes a paste itself, past `write`.
             let trusted = allowUnsafe || !input.settings.protectsPaste
             if !trusted, !input.settings.trustsBracketedPaste, try mode(2004), !Self.isSafe(text) { return .needsConfirmation }

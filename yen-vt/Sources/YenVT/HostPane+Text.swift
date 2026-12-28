@@ -3,11 +3,15 @@ import GhosttyVt
 
 /// Each comment names the engine function that the answer must match.
 extension HostPane {
-    /// The engine's default `confirm-close-surface = true` (src/Surface.zig needsConfirmQuit).
+    /// src/Surface.zig needsConfirmQuit
     public var needsConfirmQuit: Bool {
         if pane?.readOnly == true { return true }
         guard pane != nil, !processExited else { return false }
-        return read { try !$0.cursorIsAtPrompt() } ?? true
+        return switch settings.resolved(scheme).values.confirmCloseSurface {
+        case .always: true
+        case .false: false
+        case .true: read { try !$0.cursorIsAtPrompt() } ?? true
+        }
     }
 
     /// The path of the child's terminal. login(1) runs as root, so `proc_pidinfo` refuses it and `sysctl` does not.

@@ -5,6 +5,16 @@
 
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { canonicalJson } from "../scripts/lib/rebuild-data";
 import type { Pins } from "../scripts/rebuild/lib/guest-survival-check";
 import {
@@ -188,6 +198,41 @@ describe("the guest scripts", () => {
 		for (const s of scripts) {
 			expect(spawnSync("/bin/sh", ["-n"], { input: s }).status).toBe(0);
 			expect(s).not.toMatch(/\b(pkill|killall|sudo)\b|rm -[a-zA-Z]*[rR]/);
+		}
+	});
+	test("count the crash records of both folders, and fail on a folder they cannot read", () => {
+		const home = mkdtempSync(join(tmpdir(), "guest-crash-"));
+		const folders = [
+			".local/state/yen/crash",
+			"Library/Logs/DiagnosticReports",
+		].map((f) => join(home, f));
+		const count = () => {
+			const r = spawnSync("/bin/sh", ["-s"], {
+				input: crashCountScript("after"),
+				encoding: "utf8",
+				env: { NODE_ENV: "test", HOME: home, PATH: "/usr/bin:/bin" },
+			});
+			return { ok: r.status === 0, out: r.stdout.trim().split("\n") };
+		};
+		const counted = (n: number) => ({
+			ok: true,
+			out: [`crash_records=${n}`, "marker=up-crash-after"],
+		});
+		try {
+			expect(count()).toEqual(counted(0));
+			for (const f of folders) mkdirSync(f, { recursive: true });
+			expect(count()).toEqual(counted(0));
+			for (const name of ["yen a.ips", "yen-b.ips", "Safari-c.ips"])
+				for (const f of folders) writeFileSync(join(f, name), "x");
+			expect(count()).toEqual(counted(5));
+			for (const f of folders) {
+				chmodSync(f, 0o000);
+				expect(count()).toEqual({ ok: false, out: [""] });
+				chmodSync(f, 0o700);
+			}
+		} finally {
+			for (const f of folders) if (existsSync(f)) chmodSync(f, 0o700);
+			rmSync(home, { recursive: true, force: true });
 		}
 	});
 	test("refuse an unsafe label or count", () => {

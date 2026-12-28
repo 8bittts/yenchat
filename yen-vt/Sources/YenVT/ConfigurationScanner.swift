@@ -12,9 +12,7 @@ enum ConfigurationScanner {
 
     /// A nil chunk ends the stream. A thrown read discards only the unfinished line.
     static func scan<Chunk: Collection<UInt8>>(
-        source: String, stripBOM: Bool = true, read: () throws -> Chunk?,
-        onReadFailure: (Origin, any Error) -> Void = { _, _ in },
-        emit: (Token) -> Void
+        source: String, stripBOM: Bool = true, read: () throws -> Chunk?, emit: (Token) -> Void
     ) -> Status {
         var number = 1
         var bytes: [UInt8] = []
@@ -40,7 +38,6 @@ enum ConfigurationScanner {
                 }
             }
         } catch {
-            onReadFailure(origin, error)
             return .readFailure(origin)
         }
         if let token = token(bytes[...], origin: origin) { emit(token) }
@@ -59,6 +56,10 @@ enum ConfigurationScanner {
             }
             return token
         }
+        return token(key, value, origin: origin)
+    }
+
+    static func token(_ key: ArraySlice<UInt8>, _ value: ArraySlice<UInt8>?, origin: Origin) -> Token {
         let decoded = value.flatMap { String(validating: $0, as: UTF8.self) }
         guard let name = String(validating: key, as: UTF8.self), value == nil || decoded != nil else {
             return .malformed(origin: origin, key: Array(key), value: value.map(Array.init))

@@ -18,6 +18,8 @@ struct BindingTable: Sendable {
     private var committed: [BindingTrigger: Entry] = [:]
     private var chainParent: Leaf?
     private var needsFlush = false
+    /// What applied, in order. The engine lists its bindings by it.
+    private(set) var log: [BindingDeclaration] = []
 
     var entries: [BindingTrigger: Entry] {
         guard needsFlush else { return committed }
@@ -42,6 +44,7 @@ struct BindingTable: Sendable {
             }
         }
         needsFlush = chainParent != nil
+        log.append(declaration)
     }
 
     // A later file can continue the chain even after its leaf is installed.

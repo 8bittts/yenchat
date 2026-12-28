@@ -28,6 +28,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .childExited(let exit, let runtime): childExited(exit, runtime, in: view)
         case .cellSize(let width, let height):
             view.cellSize = view.convertFromBacking(NSSize(width: Int(width), height: Int(height)))
+            if let size = host.configuredSize { view.initialSize = size }
         case .resizeWindow(let width, let height):
             _ = (controller as? TerminalController)?
                 .resizeWindow(view, to: NSSize(width: Int(width), height: Int(height)))
@@ -132,6 +133,19 @@ extension YEN.DirectSurface: HostPaneDelegate {
         view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind) { _, allow, _ in
             question.answer(allow: allow)
         }
+    }
+
+    func paneReads(_ clipboard: HostClipboard, mimes: [String],
+                   list: Bool) -> (contents: [YenVT.ClipboardContent], available: [String]) {
+        Self.read(clipboard.board, mimes: mimes, list: list)
+    }
+
+    static func read(_ board: NSPasteboard, mimes: [String],
+                     list: Bool) -> (contents: [YenVT.ClipboardContent], available: [String]) {
+        let contents = mimes.compactMap { mime in
+            board.yenData(forMime: mime).map { YenVT.ClipboardContent(mime: mime, data: Array($0)) }
+        }
+        return (contents, list ? board.yenAvailableMimes() : [])
     }
 
     // MARK: Actions
@@ -308,7 +322,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
     ]
 }
 
-private extension HostClipboard {
+extension HostClipboard {
     var board: NSPasteboard {
         switch self {
         case .standard: .general

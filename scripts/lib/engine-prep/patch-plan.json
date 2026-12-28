@@ -202,5 +202,19 @@
 			"persistent-session-threaddata-init": 1,
 			"persistent-session-termios-poll": 1
 		}
+	},
+	"elvish-data-path": {
+		"target": "src/shell-integration/elvish/lib/ghostty-integration.elv",
+		"reason": "The loader removes only its own whole entry from XDG_DATA_DIRS, so the last entry and one that ends with the same path stay right.",
+		"edits": {
+			"elvish-data-path": 1
+		}
+	},
+	"nushell-data-path": {
+		"target": "src/shell-integration/nushell/vendor/autoload/ghostty.nu",
+		"reason": "The loader removes only its own whole entry from XDG_DATA_DIRS, so the last entry and one that ends with the same path stay right.",
+		"edits": {
+			"nushell-data-path": 1
+		}
 	}
 }

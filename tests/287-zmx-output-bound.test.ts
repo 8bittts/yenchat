@@ -13,8 +13,9 @@ import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 // would on a plain terminal while the leader reads. A client that falls
 // behind is redrawn from the visible session screen, with its modes reset
 // first. A leader that takes nothing stops holding the pty after 1 s when
-// another client reads, and after 30 s when it is alone. This runs the
-// real vendored binary in a PTY and fails if a zmx bump undoes it.
+// another client reads, and after 30 s when it is alone; 4 MiB of what it
+// misses wait for it, and past that it is redrawn too. This runs the real
+// vendored binary in a PTY and fails if a zmx bump undoes it.
 
 const repoRoot = join(import.meta.dir, "..");
 const zmx = join(repoRoot, "yen-terminal/customizations/vendor/zmx/zmx");
@@ -23,8 +24,13 @@ const probe = join(import.meta.dir, "fixtures/zmx-output-bound.py");
 type Mode =
 	| "stopped"
 	| "two"
+	| "two-pause"
+	| "leader-pause"
 	| "lag"
 	| "leader-stop"
+	| "leader-full"
+	| "leader-gone"
+	| "three"
 	| "kill"
 	| "modes"
 	| "modes-alt"
@@ -70,12 +76,32 @@ describe("zmx output queues", () => {
 		expectPass("two");
 	}, 180_000);
 
+	test("let a leader that pauses read every line while a second client is stalled", () => {
+		expectPass("two-pause");
+	}, 180_000);
+
+	test("give a leader that paused while a second client read every line it missed", () => {
+		expectPass("leader-pause");
+	}, 180_000);
+
 	test("redraw a lagging client with the screen only: no line twice, and the session screen at the end", () => {
 		expectPass("lag");
 	}, 180_000);
 
 	test("keep a second client fed when the leader stops reading, and redraw the leader when it reads again", () => {
 		expectPass("leader-stop");
+	}, 180_000);
+
+	test("keep 4 MiB for a leader that stops, redraw it after them, and give the memory back", () => {
+		expectPass("leader-full");
+	}, 180_000);
+
+	test("let the program and a second client go on when the leader never reads again", () => {
+		expectPass("leader-gone");
+	}, 180_000);
+
+	test("give a slow leader every line beside a slow client and one that never reads", () => {
+		expectPass("three");
 	}, 180_000);
 
 	test("end the daemon within 3 s of zmx kill while the reader is stopped", () => {
