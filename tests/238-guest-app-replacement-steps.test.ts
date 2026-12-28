@@ -5,6 +5,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -176,7 +177,7 @@ describe("a guest script signals or replaces only after it proved its target", (
 		);
 		tool("pgrep", 'exit "$NO_APP"');
 		tool("ditto", '[ -z "$NO_COPY" ] || exit 1; exec /bin/cp -R "$@"');
-		tool("sleep", ":");
+		symlinkSync("/usr/bin/true", join(guest, "bin/sleep"));
 		put(join(sv, "facts.pl"), FACTS_PL);
 		put(join(sv, "t0.txt"), `${T0}\n`);
 	});
