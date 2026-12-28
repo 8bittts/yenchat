@@ -25,6 +25,27 @@ final class SessionTerminal {
         return reads
     }
 
+    /// zmx starts a new session when the socket beside the record is absent or refuses a connection, and else joins the
+    /// one that runs (src/loop.zig ensureSession).
+    static func sessionRuns(record: String) -> Bool {
+        var address = sockaddr_un()
+        let path = Array(record.utf8.dropLast(".tty".utf8.count))
+        guard path.count < MemoryLayout.size(ofValue: address.sun_path) else { return false }
+        address.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path) }
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return true }
+        defer { Darwin.close(fd) }
+        _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(fd, F_SETFL, O_NONBLOCK)
+        let result = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        return result == 0 || (errno != ENOENT && errno != ECONNREFUSED)
+    }
+
     static func readsPassword(_ fd: Int32) -> Bool? {
         var mode = termios()
         guard tcgetattr(fd, &mode) == 0 else { return nil }

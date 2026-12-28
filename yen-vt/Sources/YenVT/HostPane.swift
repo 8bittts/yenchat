@@ -100,8 +100,10 @@ public final class HostPane {
         do {
             let resolved = settings.resolved(scheme)
             guard let layout = try layout(area, resolved) ?? layout(paddedCell(area, resolved), resolved) else { return nil }
-            let input = try launch.input(resolved.values)
-            try open(launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst), layout: layout, input: input)
+            let configuration = try launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst)
+            // The input is the start of a command, and in a session that still runs the command started long ago.
+            let continues = configuration.sessionRecord.map(SessionTerminal.sessionRuns) ?? false
+            try open(configuration, layout: layout, input: continues ? [] : launch.input(resolved.values))
             Self.isFirst = false
             view.frame.size = area
         } catch {
