@@ -708,9 +708,25 @@ The comparison covers the shape and place of each glyph, and not its color or th
 The size and place of each icon come from the engine's Nerd Font table.
 After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
 
-One difference is accepted: more ink outside the engine's glyph box.
-CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
-The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
+A glyph's ink ends at the engine's box: the whole pixels around the outline, with one more on each side for `font-thicken`.
+CoreText can draw antialiased pixels outside that box at 1x, and the engine cuts them off.
+The pane does the same, although they are part of the glyph, because the engine is the reference and an accepted difference could hide a later defect (decided under the delegated rebuild rulings).
+The outline triangles have their own test, which allows one antialiasing sample of 16 for each pixel.
+
+#### Run the gates of a landing
+
+[The batch](../scripts/rebuild/137-gate-batch.ts) runs every gate of a checkout and puts each log in one new folder.
+Pass the `compare-verified.json` of an earlier batch to run the comparison only when one of its inputs changed.
+
+```sh
+bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
+```
+
+The Bun suite runs alone, because some of its tests have short limits.
+The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Change no file until the batch ends, and keep 40 GiB free.
+It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+Remove those names when a signed build renews the records.
 
 #### Check VT at Debug startup
 

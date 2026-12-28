@@ -142,6 +142,7 @@ case "$MODE" in
                 -only-testing:YENTests/SplitPaneWorktreeLabelStoreTests
                 -only-testing:YENTests/AgentWorkingDirectoryTests
                 -only-testing:YENTests/HelperProcessTests
+                -only-testing:YENTests/InstalledFontTests
                 -only-testing:YENTests/SettingsGeneralStateTests
                 -only-testing:YENTests/TokenPlanUsageTests
                 -only-testing:YENTests/TokenClaudeLimitsTests

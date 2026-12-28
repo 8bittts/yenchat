@@ -43,6 +43,13 @@ struct HostSettingsTests {
 
     // MARK: Loading
 
+    @Test func bothAppearancesUseTheFontsOfTheApp() throws {
+        let settings = try SettingsFixture().load("font-size = 15")
+        for resolved in [settings.light, settings.dark] {
+            #expect(resolved.face.settings.styles.fallbacks === TextReference.fallbacks)
+        }
+    }
+
     @Test func eachAppearanceUsesItsOwnThemeUnderTheSameUserSettings() throws {
         let files = try SettingsFixture()
         try files.write("themes/Day", "background = #ffffff\npalette = 1=#aa0000\ncursor-style = bar\n")

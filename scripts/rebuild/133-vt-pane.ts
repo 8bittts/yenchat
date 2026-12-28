@@ -17,7 +17,7 @@ import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
 import { coexist } from "./lib/vt-coexist";
-import { fontDigest, fontName } from "./lib/vt-debug";
+import { fontDigest, fontName, paneFont } from "./lib/vt-debug";
 import {
 	fileHashes,
 	frameworkFiles,
@@ -72,7 +72,10 @@ export function verifyControl(mode: Mode, status: number | null, log: string) {
 	);
 }
 
-/** The regular tests of a Swift source. An attribute it cannot read is refused, not skipped. */
+/**
+ * The regular tests of a Swift source. An attribute it cannot read is refused, not skipped.
+ * A test with a condition stays expected, so a run that skips it fails.
+ */
 export function paneTestNames(source: string) {
 	const names = Array.from(
 		source.matchAll(
@@ -89,7 +92,7 @@ export function paneTestNames(source: string) {
 		if (controls.includes(name)) return [];
 		assert.match(
 			attribute,
-			/@Test(?:\(arguments:|\s)/,
+			/@Test(?:\(arguments:|\(\.enabled\(if:|\s)/,
 			`Unknown trait: ${name}`,
 		);
 		return [name];
@@ -260,23 +263,9 @@ export function verifyDeadlock(path: string, log: string, attempt: number) {
 }
 
 function stagePaneFont(scratch: string) {
-	const reference = JSON.parse(
-		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
-	) as { engine: { dependencies: { name: string; hash: string | null }[] } };
-	const pin = reference.engine.dependencies.find(
-		(dep) => dep.name === "jetbrains_mono",
-	)?.hash;
-	assert(pin && /^[\w-]+$/.test(pin), "Missing JetBrains Mono pin");
-	const path = join(
-		REPO_ROOT,
-		"yen-terminal/ghostty/zig-pkg",
-		pin,
-		"fonts/ttf",
-		fontName,
-	);
-	verifyInput(path, fontDigest);
+	verifyInput(paneFont, fontDigest);
 	const target = join(scratch, fontName);
-	writeFileSync(target, readFileSync(path), { flag: "wx" });
+	writeFileSync(target, readFileSync(paneFont), { flag: "wx" });
 	verifyInput(target, fontDigest);
 	return target;
 }

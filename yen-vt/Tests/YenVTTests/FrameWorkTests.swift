@@ -33,6 +33,39 @@ struct FrameWorkTests {
         #expect(enough.wait(timeout: .now() + 5) == .success, "\(drawn.withLock { $0 }) frames")
     }
 
+    // A frame is a copy of the whole screen, so finished ones must not pile up behind a busy app.
+    @Test(.enabled(if: NSScreen.main != nil && CGDisplayIsAsleep(CGMainDisplayID()) == 0, "The display sleeps"))
+    func busyMainThreadGetsOnlyTheNewestFinishedFrame() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let screen = try #require(NSScreen.main)
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let view = try physicalTestView(pane, scale: 1)
+        let drawn = Mutex(0)
+        try view.showSurface(device: device, scale: 1, link: { screen.displayLink(target: $0, selector: $1) }) { _ in
+            { { _, _ in drawn.withLock { $0 += 1 } } }
+        }
+        // A blinking cursor would add a frame of its own.
+        pane.writeOutput("\u{1b}[2 q")
+        func feed() {
+            for _ in 0..<1000 where drawn.withLock({ $0 }) < 10 {
+                pane.writeOutput("x")
+                pane.display.request()
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+            pane.writeOutput("\r\nabc")
+            pane.display.request()
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        feed()
+        let surface = try #require(view.surface)
+        try #require(drawn.withLock { $0 } > 10 && surface.reports == 0)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(surface.reports == 1)
+        let cursor = try #require(try pane.capture().cursor)
+        #expect(cursor.x == 3 && view.lastCursor.map { [$0.x, $0.y] } == [cursor.x, cursor.y])
+    }
+
     // font/shaper/Cache.zig keeps shaped runs, so text that comes again is not shaped again.
     @Test func knownRunsAreNotShapedAgain() throws {
         let f = try #require(try InkFixture.cases().first)

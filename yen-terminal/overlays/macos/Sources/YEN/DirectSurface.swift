@@ -21,7 +21,7 @@ extension YEN {
             for pane in live.allObjects { pane.apply(config) }
         }
 
-        /// Nil when the app lacks one of the fonts that it carries.
+        /// `nil` when the bundle lacks one of them. The pane then does not open.
         static let fallbacks = try? FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
             YEN.logger.error("The app lacks the font \(name, privacy: .public)")
             throw YEN.Error.apiFailed

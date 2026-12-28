@@ -49,7 +49,7 @@ extension YEN {
 
         #if DEBUG && YEN_VT_DEBUG
         /// The files of the last load, and the appearance this value answers for.
-        private(set) var settings = HostSettings(font: Data(), fallbacks: FallbackFonts(nil) { _ in })
+        private(set) var settings = HostSettings(font: Data(), fallbacks: .none)
         private(set) var scheme = YenVT.ColorScheme.light
 
         convenience init(clone config: yen_config_t, settings: HostSettings, scheme: YenVT.ColorScheme) {

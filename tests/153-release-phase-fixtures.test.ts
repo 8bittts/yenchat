@@ -1014,10 +1014,10 @@ describe("resource bundling phases", () => {
 				"fonts",
 				"lib",
 			]);
-			// The list of the fonts is for this repository.
+			// The list of the fonts and the test font are for this repository.
 			expect(readdirSync(join(shipped, "fonts")).sort()).toEqual(
 				readdirSync(join(custom, "fonts"))
-					.filter((name) => name !== "manifest.json")
+					.filter((name) => name.endsWith(".ttf"))
 					.sort(),
 			);
 			expect(readFileSync(join(shipped, "YENMenuMark.svg"))).toEqual(

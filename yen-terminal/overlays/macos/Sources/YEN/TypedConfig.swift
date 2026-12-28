@@ -26,7 +26,7 @@ extension YEN.Config {
         if let path { environment["YEN_CONFIG_PATH"] = path }
         // The app loads its configuration on the main thread.
         return MainActor.assumeIsolated {
-            HostSettings.load(fallbacks: YEN.DirectSurface.fallbacks ?? FallbackFonts(nil) { _ in },
+            HostSettings.load(fallbacks: YEN.DirectSurface.fallbacks ?? .none,
                               resources: Bundle.main.resourcePath, bundleIdentifier: Bundle.main.bundleIdentifier, environment: environment)
         }
     }
