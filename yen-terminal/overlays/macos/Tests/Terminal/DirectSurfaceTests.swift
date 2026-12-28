@@ -302,6 +302,50 @@ struct DirectSurfaceTests {
         }
     }
 
+    /// What VoiceOver reads from a pane: the text, its lines and ranges, and the selection.
+    private struct Spoken: Equatable {
+        let text, selected: String?
+        let count, line: Int
+        let visible, range: NSRange
+        let part: String?
+        let font: NSFont?
+
+        init(_ view: YEN.SurfaceView) {
+            text = view.accessibilityValue() as? String
+            count = view.accessibilityNumberOfCharacters()
+            visible = view.accessibilityVisibleCharacterRange()
+            line = view.accessibilityLine(for: count)
+            let place = NSRange(location: 20, length: 40)
+            part = view.accessibilityString(for: place)
+            font = view.accessibilityAttributedString(for: place)?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+            selected = view.accessibilitySelectedText()
+            range = view.accessibilitySelectedTextRange()
+        }
+    }
+
+    /// Text above the screen, wide and combined characters, written and missing spaces at the end, a wrapped line.
+    @Test func voiceOverReadsTheSameInBothEngines() async throws {
+        let script = #"""
+            printf "\e[H\e[2J\e[3J"
+            for i in {1..40}; do print -r -- "row $i  "; done
+            printf "\346\274\242\345\255\227 e\314\201 \360\237\230\200\tend\n\n%0200d\nlast\e]2;ready\a"
+            sleep 60
+            """#
+        var spoken: [[Spoken]] = []
+        for direct in [true, false] {
+            let pane = try Pane(zsh(script), direct: direct), view = pane.view
+            #expect(await pane.until { view.title == "ready" })
+            let steps = ["scroll_to_bottom", "select_all", "adjust_selection:up", "adjust_selection:left", "scroll_to_top"]
+            spoken.append(steps.map { step in
+                _ = view.surfaceModel?.perform(action: step)
+                return Spoken(view)
+            })
+        }
+        #expect(spoken[0] == spoken[1])
+        #expect(spoken[0][0].text?.contains("row 1  \n") == true && spoken[0][0].text?.contains("漢字 e\u{301} 😀") == true)
+        #expect(spoken[0][0].selected == nil && spoken[0][1].selected?.hasSuffix("last") == true)
+    }
+
     private func zsh(_ script: String) -> String {
         "/usr/bin/env LC_ALL=C /bin/zsh -f -c '\(script.replacingOccurrences(of: "'", with: #"'\''"#))'"
     }

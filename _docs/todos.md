@@ -179,9 +179,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
   Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
-  - [ ] Slice 8: the same bytes reach the PTY for one key matrix on other layouts, and the accessibility text and ranges are equal.
+  - [ ] Slice 8: the accessibility text and ranges are equal in both engines (`DirectSurfaceTests` compares them; it has not run in the app yet).
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both running panes.
-  Control: `macos-option-as-alt` reversed changes the bytes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
   With a real session daemon, check a helper saved before a later `2.x` update, a missing helper, and a quoted shell command with and without an account.

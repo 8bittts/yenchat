@@ -415,6 +415,8 @@ The 1.1.0 headers add Win32 input mode 9001 and key event accessors.
 Leave that mode disabled on macOS.
 The [key encoder](../yen-vt/Sources/YenVT/InputEncoder.swift) borrows the text until encoding finishes.
 If the buffer fills, retry once with the size the encoder reports before releasing the text.
+[`KeyMatrixTests`](../yen-vt/Tests/YenVTTests/KeyMatrixTests.swift) compares its bytes for the keys of 14 keyboard layouts with the bytes of Ghostty's own encoder.
+Run [the generator](../yen-vt/Tests/Keys/engine-keys.sh) again after a change of the engine pin or of the way the app reads a key.
 A long composition can exceed the initial buffer.
 When a program asks for associated text, the encoded key can also exceed the length of the original text.
 The new mouse shift capture and modifyOtherKeys queries are optional.
