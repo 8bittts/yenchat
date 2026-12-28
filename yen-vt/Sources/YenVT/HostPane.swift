@@ -148,6 +148,7 @@ public final class HostPane {
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()
         content.paint = settings.resolved(scheme).paint
+        content.vsync = settings.resolved(scheme).values.windowVsync
         content.onError = { [weak self] error in self?.delegate?.paneSent(.failed(String(describing: error))) }
         content.onHealth = { [weak self] healthy in self?.delegate?.paneSent(.rendererHealthy(healthy)) }
         content.onCell = { [weak self] in self?.delegate?.paneSent(.cellSize(width: $0, height: $1)) }
