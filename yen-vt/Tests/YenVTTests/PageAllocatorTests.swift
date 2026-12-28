@@ -95,8 +95,9 @@ struct PageAllocatorTests {
                         table.free(nil, block, size, 0, 0)
                         block = copy
                     }
-                    let bytes = UnsafeRawBufferPointer(start: block, count: min(size, new))
-                    if !bytes.allSatisfy({ $0 == mark }) { wrong.withLock { $0 += 1 } }
+                    // Every byte equals the one before it and the first one is the mark.
+                    let count = min(size, new)
+                    if block.load(as: UInt8.self) != mark || memcmp(block, block + 1, count - 1) != 0 { wrong.withLock { $0 += 1 } }
                     memset(block, Int32(mark), new)
                     size = new
                 }
@@ -192,9 +193,17 @@ struct PageAllocatorTests {
         #expect(waitUntil(2) { !isMapped(large) && !isMapped(first) }, "Spare pages stay")
     }
 
+    /// Darwin's mincore also succeeds for an address without a mapping.
     private static func isMapped(_ address: UnsafeMutableRawPointer) -> Bool {
-        var residency: CChar = 0
-        return mincore(UnsafeMutableRawPointer(bitPattern: Int(bitPattern: address) & -Int(getpagesize())), 1, &residency) == 0
+        var start = mach_vm_address_t(UInt(bitPattern: address)), size: mach_vm_size_t = 0, object: mach_port_t = 0
+        var info = vm_region_basic_info_data_64_t()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_region_basic_info_data_64_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                mach_vm_region(mach_task_self_, &start, &size, VM_REGION_BASIC_INFO_64, $0, &count, &object)
+            }
+        }
+        return result == KERN_SUCCESS && start <= UInt(bitPattern: address)
     }
 
     private static func fill(_ core: TerminalCore?, pictures: Int) throws {
