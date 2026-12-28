@@ -332,11 +332,11 @@ const yen_leader_stall_ms: i64 = 30_000;
 // output it missed, so a pane that a busy Mac stalls for some seconds loses no
 // line. Past this it is redrawn from the visible screen. A client that led
 // when it fell behind keeps this limit until its queue is empty, also when
-// another client types.
+// another client types. All such former leaders share this much once more:
+// past it, the one that has taken nothing for the longest time gives up its
+// output (Daemon.yenMakeRoom), so clients that typed in turn cannot fill the
+// memory.
 const yen_leader_backlog: usize = 4 * 1024 * 1024;
-// YEN: and all of these queues together keep this much, so many clients that
-// typed in turn cannot fill the memory.
-const yen_backlog_total: usize = 8 * 1024 * 1024;
 ' 1 >&2
     patch_anchor "$source_dir/src/loop.zig" \
         '    const detach_key_disabled = util.isDetachKeyDisabled();
@@ -486,8 +486,29 @@ const yen_backlog_total: usize = 8 * 1024 * 1024;
                         }
                         ipc.appendMessage(gpa, &client.write_buf, .Output, buf[0..n]) catch |err| {' 1 >&2
     patch_anchor "$source_dir/src/loop.zig" \
+        '                        client.has_pending_output = true;
+                    }
+                }
+            }
+        }
+' \
+        '                        client.has_pending_output = true;
+                    }
+                    daemon.yenMakeRoom(gpa);
+                }
+            }
+        }
+' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '            client.write_buf.clearRetainingCapacity();
+            client.has_pending_output = false;' \
+        '            client.write_buf.clearRetainingCapacity();
+            client.yen_front = 0;
+            client.has_pending_output = false;' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
         '                    client.write_buf.replaceRange(gpa, 0, n, &[_]u8{}) catch unreachable;' \
-        '                    client.write_buf.replaceRange(gpa, 0, n, &[_]u8{}) catch unreachable;
+        '                    client.yenWrote(n);
+                    client.write_buf.replaceRange(gpa, 0, n, &[_]u8{}) catch unreachable;
                     client.yen_ok_ms = yen_now;
                     daemon.yen_drain_idle_since_ms = 0;' 1 >&2
     patch_anchor "$source_dir/src/loop.zig" \
@@ -495,7 +516,42 @@ const yen_backlog_total: usize = 8 * 1024 * 1024;
         '    wants_output: bool = false, // subscribed to .Output/.TaskComplete (sent .Init, .Run, or .Tail)
     yen_redraw: bool = false, // YEN: skipped output; send the screen when its queue empties
     yen_led: bool = false, // YEN: leads, or led and has not caught up
-    yen_ok_ms: i64 = 0, // YEN: when it was last under the mark or written to' 1 >&2
+    yen_ok_ms: i64 = 0, // YEN: when it was last under the mark or written to
+    yen_front: usize = 0, // YEN: bytes at the front of write_buf that end a message partly written' 1 >&2
+    patch_anchor "$source_dir/src/loop.zig" \
+        '    pub fn deinit(self: *Client, gpa: std.mem.Allocator) void {' \
+        '    /// YEN: the size of the message that starts at `at`.
+    fn yenMessage(self: *const Client, at: usize) usize {
+        const header = std.mem.bytesToValue(ipc.Header, self.write_buf.items[at..][0..@sizeOf(ipc.Header)]);
+        return @sizeOf(ipc.Header) + header.len;
+    }
+
+    /// YEN: call before the `n` bytes leave write_buf.
+    fn yenWrote(self: *Client, n: usize) void {
+        var at = self.yen_front;
+        while (at < n) at += self.yenMessage(at);
+        self.yen_front = at - n;
+    }
+
+    /// YEN: drop the waiting output and redraw the client once it has read the
+    /// rest: the end of a message partly written, and every other answer.
+    fn yenDropOutput(self: *Client, gpa: std.mem.Allocator) !void {
+        const all = self.write_buf.items;
+        var kept: std.ArrayList(u8) = .empty;
+        errdefer kept.deinit(gpa);
+        try kept.appendSlice(gpa, all[0..self.yen_front]);
+        var at = self.yen_front;
+        while (at < all.len) {
+            const size = self.yenMessage(at);
+            if (all[at] != @intFromEnum(ipc.Tag.Output)) try kept.appendSlice(gpa, all[at..][0..size]);
+            at += size;
+        }
+        Daemon.yenGiveBack(gpa, &self.write_buf);
+        self.write_buf = kept;
+        self.yen_redraw = true;
+    }
+
+    pub fn deinit(self: *Client, gpa: std.mem.Allocator) void {' 1 >&2
     patch_anchor "$source_dir/src/loop.zig" \
         '    quiet: bool = false,
 
@@ -517,12 +573,26 @@ const yen_backlog_total: usize = 8 * 1024 * 1024;
 
     /// YEN: how far a client may fall behind before it skips output.
     fn yenLimit(self: *const Daemon, client: *const Client) usize {
-        if (!client.yen_led and self.leader_client_fd != client.socket_fd) return yen_output_high_water;
-        var others: usize = 0;
-        for (self.clients.items) |c| {
-            if (c != client and c.yen_led) others += c.write_buf.items.len;
+        return if (client.yen_led or self.leader_client_fd == client.socket_fd) yen_leader_backlog else yen_output_high_water;
+    }
+
+    /// YEN: while several former leaders wait with more than yen_leader_backlog
+    /// together, the one that has taken nothing for the longest time gives way.
+    fn yenMakeRoom(self: *Daemon, gpa: std.mem.Allocator) void {
+        while (true) {
+            var waiting: usize = 0;
+            var count: usize = 0;
+            var oldest: ?*Client = null;
+            for (self.clients.items) |c| {
+                if (!c.yen_led or c.socket_fd == self.leader_client_fd or c.write_buf.items.len < yen_output_high_water) continue;
+                waiting += c.write_buf.items.len;
+                count += 1;
+                if (oldest == null or c.yen_ok_ms < oldest.?.yen_ok_ms) oldest = c;
+            }
+            if (count < 2 or waiting <= yen_leader_backlog) return;
+            oldest.?.yen_led = false;
+            oldest.?.yenDropOutput(gpa) catch {};
         }
-        return @max(yen_output_high_water, @min(yen_leader_backlog, yen_backlog_total -| others));
     }
 
     /// YEN: the leader wants output and is yen_output_high_water behind.

@@ -122,23 +122,40 @@ enum SessionForeground {
     /// The foreground process group of the terminal `device`, or nil when no
     /// process has it as its controlling terminal.
     nonisolated static func foregroundProcessGroup(ofTTY device: dev_t) -> pid_t? {
+        for pid in processes(onTTY: device) {
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
+                  info.e_tdev == UInt32(bitPattern: device), info.e_tpgid > 0 else { continue }
+            return pid_t(bitPattern: info.e_tpgid)
+        }
+        return nil
+    }
+
+    /// Whether the session `name` runs on the terminal `device`. A record can
+    /// outlive its session, and the system then gives the terminal to another
+    /// program. zmx starts a session's first program from a process that has
+    /// the session's name as an argument.
+    nonisolated static func isTerminal(_ device: dev_t, ofSession name: String) -> Bool {
+        processes(onTTY: device).contains { pid in
+            var info = proc_bsdshortinfo()
+            let size = Int32(MemoryLayout<proc_bsdshortinfo>.stride)
+            return getsid(pid) == pid && proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size
+                && RemotePanes.arguments(of: pid_t(bitPattern: info.pbsi_ppid)).contains(name)
+        }
+    }
+
+    nonisolated private static func processes(onTTY device: dev_t) -> [pid_t] {
         let typeInfo = UInt32(bitPattern: device)
         let needed = proc_listpids(UInt32(PROC_TTY_ONLY), typeInfo, nil, 0)
-        guard needed > 0 else { return nil }
+        guard needed > 0 else { return [] }
         // Slack for processes that start between the two calls.
         var pids = [pid_t](repeating: 0, count: Int(needed) / MemoryLayout<pid_t>.stride + 16)
         let filled = pids.withUnsafeMutableBytes { buffer in
             proc_listpids(UInt32(PROC_TTY_ONLY), typeInfo, buffer.baseAddress, Int32(buffer.count))
         }
-        guard filled > 0 else { return nil }
-        for pid in pids.prefix(Int(filled) / MemoryLayout<pid_t>.stride) where pid > 0 {
-            var info = proc_bsdinfo()
-            let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
-            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
-                  info.e_tdev == typeInfo, info.e_tpgid > 0 else { continue }
-            return pid_t(bitPattern: info.e_tpgid)
-        }
-        return nil
+        guard filled > 0 else { return [] }
+        return pids.prefix(Int(filled) / MemoryLayout<pid_t>.stride).filter { $0 > 0 }
     }
 
     /// The name of the session's foreground program, or nil when the record,
@@ -154,7 +171,9 @@ enum SessionForeground {
               let path = innerTTYPath(fromRecord: String(decoding: data, as: UTF8.self)) else { return nil }
         var status = stat()
         guard stat(path, &status) == 0, status.st_mode & S_IFMT == S_IFCHR,
-              let group = foregroundProcessGroup(ofTTY: status.st_rdev) else { return nil }
+              let group = foregroundProcessGroup(ofTTY: status.st_rdev),
+              // Asked last: a session that still runs here had this group.
+              isTerminal(status.st_rdev, ofSession: PersistentSessions.sessionName(for: paneID)) else { return nil }
         return PaneActivity.processName(pid: group)
     }
 }
