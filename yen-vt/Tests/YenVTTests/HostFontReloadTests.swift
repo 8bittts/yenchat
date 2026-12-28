@@ -29,10 +29,13 @@ struct HostFontReloadTests {
         }
     }
 
-    /// Ticks until the surface draws no more frames.
-    private func settle(_ view: PaneView, _ shots: Shots) async throws {
+    /// Ticks until the surface drew a frame after `change` and then draws no more. A loaded Mac can take long for the first.
+    private func settle(_ view: PaneView, _ shots: Shots, after change: () -> Void) async throws {
+        let first = shots.count, limit = ContinuousClock.now + .seconds(30)
+        change()
         var quiet = 0, seen = -1
-        while quiet < 40 {
+        while quiet < 40 || shots.count == first {
+            try #require(ContinuousClock.now < limit)
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
             quiet = shots.count == seen ? quiet + 1 : 0
@@ -48,7 +51,7 @@ struct HostFontReloadTests {
         let host = try HostFixture("""
             i=0; while [ ! -e '\(stop.path)' ]; do i=$((i+1)); printf '\(line)' $i; done
             printf '\\033[1mDONE \\033[3mend \\033[0m\u{1F642} \u{2500}'; exec sleep 60
-            """, settings: files.load(""))
+            """, settings: files.load("cursor-style-blink = false"))
         defer {
             host.pane.close()
             try? FileManager.default.removeItem(at: stop)
@@ -68,7 +71,7 @@ struct HostFontReloadTests {
         // The last 2 have the same cell, so only the faces tell them apart.
         let settings = try ["", "font-family = Monaco\nfont-size = 17", "font-family = Skia",
                             "font-family = Courier New\nadjust-cell-height = 6", "font-family = Menlo",
-                            "font-family = Menlo\nfont-style-bold = false"].map { try files.load($0) }
+                            "font-family = Menlo\nfont-style-bold = false"].map { try files.load("cursor-style-blink = false\n" + $0) }
         for round in 0..<60 {
             host.pane.apply(settings[round % settings.count])
             for _ in 0..<(round % 4) {
@@ -82,19 +85,18 @@ struct HostFontReloadTests {
 
         var pictures: [Shots.Shot] = []
         for (index, one) in settings.enumerated() {
-            host.pane.apply(one)
-            try await settle(view, shots)
-            let kept = (count: shots.count, last: shots.last)
+            try await settle(view, shots) { host.pane.apply(one) }
+            let kept = shots.last
             let size = view.frame.size
-            view.setFrameSize(.zero)
-            view.setFrameSize(size)
-            try await settle(view, shots)
-            #expect(shots.count > kept.count)
-            let isSame = shots.last == kept.last
+            try await settle(view, shots) {
+                view.setFrameSize(.zero)
+                view.setFrameSize(size)
+            }
+            let isSame = shots.last == kept
             #expect(isSame, "font \(index)")
-            let isNew = !pictures.contains(kept.last)
+            let isNew = !pictures.contains(kept)
             #expect(isNew, "font \(index)")
-            pictures.append(kept.last)
+            pictures.append(kept)
         }
         #expect(errors.isEmpty)
     }
