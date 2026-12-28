@@ -166,12 +166,22 @@ extension YEN {
             }
 
             #if DEBUG && YEN_VT_DEBUG
-            reloading = newConfig
-            defer { reloading = nil }
-            #endif
+            applying(newConfig) { yen_app_update_config(app, newConfig.config!) }
+            #else
             yen_app_update_config(app, newConfig.config!)
+            #endif
             /// applied config will be updated in ``Self.configChange(_:target:v:)``
         }
+
+        #if DEBUG && YEN_VT_DEBUG
+        /// The engine answers an update before it returns, with a config that has no files of its own.
+        func applying(_ config: Config, _ update: () -> Void) {
+            let outer = reloading
+            reloading = config
+            defer { reloading = outer }
+            update()
+        }
+        #endif
 
         // MARK: Notifications
 
@@ -2265,7 +2275,11 @@ extension YEN {
                     YEN.logger.warning("failed to reload configuration")
                     return
                 }
+                #if DEBUG && YEN_VT_DEBUG
+                yen.applying(config) { yen_surface_update_config(surface, value) }
+                #else
                 yen_surface_update_config(surface, value)
+                #endif
 
             default:
                 assertionFailure()

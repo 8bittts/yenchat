@@ -733,7 +733,11 @@ extension YEN {
             // Update our derived config
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                #if DEBUG && YEN_VT_DEBUG
+                self.derivedConfig = (self.surfaceModel as? YEN.DirectSurface)?.derive(config) ?? DerivedConfig(config)
+                #else
                 self.derivedConfig = DerivedConfig(config)
+                #endif
 
                 // If the cached OSC 11 background color disagrees with the new
                 // config-derived background, drop it so window chrome follows

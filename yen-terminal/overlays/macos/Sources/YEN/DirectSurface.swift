@@ -101,6 +101,10 @@ extension YEN.DirectSurface: YEN.Surface {
         post(.yenConfigDidChange, [Notification.Name.YENConfigChangeKey: config])
     }
 
+    func derive(_ config: YEN.Config) -> YEN.SurfaceView.DerivedConfig {
+        .init(YEN.AppearanceValues(config.settings, host.scheme))
+    }
+
     func splitConfiguration() -> YEN.SurfaceConfiguration { inherited(YEN_SURFACE_CONTEXT_SPLIT) }
 
     func inherited(_ context: yen_surface_context_e) -> YEN.SurfaceConfiguration {

@@ -360,6 +360,33 @@ struct DirectSurfaceTests {
         }
     }
 
+    /// A window wallpaper gives each pane its own file. src/Surface.zig updateConfig reads it for the pane's appearance.
+    @Test(arguments: [true, false]) func aPanesOwnFileKeepsItsAppearance(direct: Bool) async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let folder = NSTemporaryDirectory() + "own-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (name, text) in [("day", "background = #ffffff\n"), ("night", "background = #101010\n"),
+                             ("own", "theme = light:\(folder)/day,dark:\(folder)/night\nbackground-opacity = 0\n")] {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/\(name)"))
+        }
+        let before = NSApp.effectiveAppearance.isDark
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        app.setDarkMode(true)
+        defer {
+            NSApp.appearance = nil
+            app.setDarkMode(before)
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        let pane = try Pane("/bin/sleep 60", direct: direct), view = pane.view
+        view.surfaceModel?.setDarkMode(true)
+        view.surfaceModel?.apply(YEN.Config(at: folder + "/own"))
+        #expect(await pane.until { view.derivedConfig.backgroundOpacity == 0 })
+        let color = try #require(NSColor(view.derivedConfig.backgroundColor).usingColorSpace(.sRGB))
+        #expect(abs(color.greenComponent - 16.0 / 255) < 0.001)
+        // src/config/Config.zig finalize: a light and dark theme makes window-theme follow the system.
+        #expect(view.derivedConfig.windowAppearance == nil)
+    }
+
     /// A pane that asks for a reload gives every reader the new files.
     @Test(arguments: [true, false]) func aReloadFromAPaneReadsTheNewFiles(direct: Bool) async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)

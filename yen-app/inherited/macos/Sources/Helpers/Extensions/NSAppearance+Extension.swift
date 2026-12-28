@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 
 extension NSAppearance {
     /// Returns true if the appearance is some kind of dark.
@@ -8,7 +8,11 @@ extension NSAppearance {
 
     /// Initialize a desired NSAppearance for the YEN configuration.
     convenience init?(yenConfig config: YEN.Config) {
-        guard let theme = config.windowTheme else { return nil }
+        self.init(theme: config.windowTheme, background: config.backgroundColor)
+    }
+
+    convenience init?(theme: String?, background: Color) {
+        guard let theme else { return nil }
         switch theme {
         case "dark":
             self.init(named: .darkAqua)
@@ -17,7 +21,7 @@ extension NSAppearance {
             self.init(named: .aqua)
 
         case "auto":
-            let color = NSColor(config.backgroundColor)
+            let color = NSColor(background)
             if color.isLightColor {
                 self.init(named: .aqua)
             } else {
