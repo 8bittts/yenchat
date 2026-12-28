@@ -29,7 +29,10 @@ public final class PaneView: NSView {
     private let screenLayer = CAMetalLayer()
     private let pipelines = MetalDrawable.Pipelines()
     private var display: PaneScreen?
-    private(set) lazy var effects = PaneEffects { [weak self] error in
+    var shaderCompiler: PaneEffects.Compile = PaneEffects.pipelines
+    private(set) lazy var effects = PaneEffects(compile: shaderCompiler, ready: { [display = pane.display] in
+        display.request()
+    }) { [weak self] error in
         DispatchQueue.main.async { [weak self] in self?.onError?(error) }
     }
     /// Input-method state: the marked text and its selection.

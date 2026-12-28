@@ -783,9 +783,8 @@ A shader file can come from a stranger, so no file may end the app:
 - The translator refuses a file that needs more than about 1 GiB of memory, and its thread has a 512 MiB stack, of which the deepest accepted expression needs less than a third.
 
 A refused file gives an error with its name.
-Two limits remain.
-A file below these limits can still keep its own loader thread busy for a long time, and the pane shows the plain terminal until then.
-A shader that Metal's compiler needs long for delays the next frame of its pane, but not the main thread.
+A file below these limits can still take minutes to translate or to compile.
+The pane shows the plain terminal until the shaders are ready and switches between two frames; a newer setting or a closed pane drops the late result.
 
 The behavior differs from Ghostty in these cases:
 

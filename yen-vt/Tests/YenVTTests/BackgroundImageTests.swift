@@ -244,6 +244,8 @@ struct BackgroundImageTests {
         let plain = try canvas.draw(effects)
         let source = try store(Data("void mainImage(out vec4 c, in vec2 p) { c = 1.0 - texture(iChannel0, p / iResolution.xy); c.a = 1.0; }".utf8))
         effects.setShaders(try await CustomShaders.load([.init(path: source, optional: false)]), animation: .false)
+        _ = try canvas.draw(effects)
+        #expect(effects.finishCompiling())
         let inverted = try canvas.draw(effects)
         #expect(plain.indices.allSatisfy { $0 % 4 == 3 || inverted[$0] == 255 - plain[$0] })
     }

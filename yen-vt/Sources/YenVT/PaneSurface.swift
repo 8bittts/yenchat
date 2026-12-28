@@ -84,7 +84,7 @@ final class PaneSurface {
             if let projection = current.projection { frame.margins = projection.margins }
             try current.draw(frame) { [weak self, weak view, frame] error in
                 let success = error == nil
-                if success, effects.animates(focused: frame.focused) { pane.display.animate(paced: pane.vsync) }
+                if success, effects.run, effects.animates(focused: frame.focused) { pane.display.animate(paced: pane.vsync) }
                 self?.report(Finished(frame: frame, projection: current.projection, success: success), to: view)
                 complete(error)
             }
