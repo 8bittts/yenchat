@@ -185,7 +185,7 @@ struct HostSessionInputTests {
 
     @Test(arguments: Before.allCases) func onlyANewSessionGetsTheConfiguredInput(before: Before) async throws {
         let bundle = try HostBundle()
-        try "#!/bin/sh\necho started; exec /bin/cat\n".write(toFile: bundle.resources + "/bin/zmx", atomically: false, encoding: .utf8)
+        try "#!/bin/sh\necho started; read line; echo \"got-$line\"; exec /bin/sleep 60\n".write(toFile: bundle.resources + "/bin/zmx", atomically: false, encoding: .utf8)
         // A socket path holds 103 bytes, which the usual scratch folder is too long for.
         var template = Array("/tmp/yen-input-XXXXXX".utf8CString)
         let folder = String(cString: try #require(mkdtemp(&template)))
@@ -200,10 +200,13 @@ struct HostSessionInputTests {
         }
         defer { host.pane.close() }
         host.pane.start()
-        #expect(await host.until { host.pane.text(visibleOnly: false).contains("started") })
-        #expect(await host.until(before == .running ? .seconds(1) : .seconds(20)) {
-            host.pane.text(visibleOnly: false).contains("typed")
-        } == (before != .running))
+        let text = { host.pane.text(visibleOnly: false) }
+        if before == .running {
+            #expect(await host.until(.seconds(20)) { text().contains("started") }, "\(text())")
+            #expect(await !host.until(.seconds(1)) { text().contains("typed") })
+        } else {
+            #expect(await host.until(.seconds(20)) { text().contains("got-typed") }, "\(text())")
+        }
     }
 
     private func listen(_ path: String) throws -> Int32 {
