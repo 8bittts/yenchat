@@ -7,11 +7,12 @@ import Testing
 
 @MainActor
 struct HostFontReloadTests {
+    enum Stage: CaseIterable { case encoding, scheduling }
+
     /// Keeps the last picture that the pane's own surface drew.
     private final class Shots: Sendable {
         struct Shot: Equatable { var width = 0, pixels: [UInt8] = [] }
         private let state = Mutex((scheduled: 0, count: 0, shown: 0, last: Shot()))
-        enum Stage: CaseIterable { case encoding, scheduling }
         private struct Hold {
             var next: Stage?
             var event: (any MTLSharedEvent)?
@@ -161,8 +162,8 @@ struct HostFontReloadTests {
     }
 
     /// A new font has a surface of its own, so a frame of the old one can still be on its way.
-    @Test(arguments: Shots.Stage.allCases)
-    private func aLateFrameOfTheOldFontStaysUnderTheNewOne(_ stage: Shots.Stage) async throws {
+    @Test(arguments: Stage.allCases)
+    func aLateFrameOfTheOldFontStaysUnderTheNewOne(_ stage: Stage) async throws {
         let files = try SettingsFixture()
         let host = try HostFixture("printf DONE; exec sleep 60", settings: files.load("cursor-style-blink = false"))
         defer { host.pane.close() }
