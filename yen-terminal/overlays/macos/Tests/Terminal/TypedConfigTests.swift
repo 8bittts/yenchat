@@ -235,5 +235,33 @@ struct TypedConfigTests {
     func edgesAreTheEngineValues(_ line: String) throws {
         #expect(try differences(line) == [])
     }
+
+    /// The error window shows each of the engine's errors once, and then what only YEN's reader can say.
+    @Test func theErrorWindowGetsTheErrorsOfBothReaders() throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let environment = ProcessInfo.processInfo.environment
+        let path = try #require(environment["YEN_CONFIG_PATH"])
+        // Only the test tool's own file may be written.
+        try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
+        func load(_ text: String) throws -> YEN.Config {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: path))
+            app.reloadConfig()
+            return app.config
+        }
+        defer { _ = try? load("") }
+        let theme = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("window-theme-test").path
+        try Data("background = #ffffff\nfont-size = small\n".utf8).write(to: URL(fileURLWithPath: theme))
+        defer { unlink(theme) }
+        let bad = "font-size = big\nnothing = 1\nconfig-file = missing\n"
+        // The theme paths are absolute, because only the app itself has a folder of bundled themes.
+        for text in ["", bad, "theme = \(theme)-missing\ntitle\nmaximize = 7\n", "theme = \(theme)\n" + bad] {
+            let config = try load(text)
+            #expect(config.settings.errors(config.scheme) == config.errors)
+            #expect(config.allErrors == config.errors && config.errors.isEmpty == text.isEmpty)
+        }
+        let large = try load("font-size = big\n" + String(repeating: "# a comment that fills the file\n", count: 140_000))
+        #expect(large.errors.count == 1 && large.allErrors.count == 2)
+        #expect(large.allErrors.last?.hasSuffix("the rest of it is not read") == true)
+    }
 }
 #endif

@@ -1124,7 +1124,11 @@ class AppDelegate: NSObject,
 
         // If we have configuration errors, we need to show them.
         let c = ConfigurationErrorsController.sharedInstance
+        #if DEBUG && YEN_VT_DEBUG
+        c.errors = config.allErrors
+        #else
         c.errors = config.errors
+        #endif
         if (c.errors.count > 0 && !isRunningUnderXCTest()) {
             if (c.window == nil || !c.window!.isVisible) {
                 c.showWindow(self)

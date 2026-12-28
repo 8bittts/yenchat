@@ -28,6 +28,7 @@ public struct HostSettings: Sendable {
         var input = InputSettings()
         /// Every other setting.
         var values = ConfigurationValues()
+        var errors: [String] = []
 
         /// With no setting, the current keyboard layout decides.
         @MainActor var optionAsAlt: OptionAsAlt {
@@ -65,8 +66,12 @@ public struct HostSettings: Sendable {
                 name.starts(with: "~/".utf8) ? host.home + name.dropFirst() : name
             }
             let differ = theme.reference.map { name($0.light) != name($0.dark) } ?? false
-            return Resolved(theme.file, values: ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host).values,
-                            font: font)
+            let resolution = ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host)
+            var settings = Resolved(theme.file, values: resolution.values, font: font)
+            settings.errors = CLIConfiguration(files, theme, resolution).errors.map {
+                String(decoding: Shown.bytes($0), as: UTF8.self)
+            }
+            return settings
         }
         return HostSettings(light: resolved(.light), dark: resolved(.dark))
     }
@@ -90,7 +95,7 @@ public struct HostSettings: Sendable {
     }
 
     /// What is wrong in the files, in the engine's words and order.
-    public func errors(_ scheme: ColorScheme) -> [String] { [] }
+    public func errors(_ scheme: ColorScheme) -> [String] { resolved(scheme).errors }
 
     /// The settings that the app itself reads.
     public func values(_ scheme: ColorScheme) -> ConfigurationValues { resolved(scheme).values }

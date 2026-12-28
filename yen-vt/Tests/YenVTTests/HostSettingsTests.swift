@@ -61,7 +61,7 @@ struct HostSettingsTests {
         }
     }
 
-    /// The same words as `+validate-config`, whose answers are the engine's own (CLIAnswersTests).
+    /// The words and order of the engine in the app (TypedConfigTests) and in `+validate-config` (CLIAnswersTests).
     @Test func thePersonLearnsWhatIsWrongInTheFiles() throws {
         let files = try SettingsFixture()
         let path = files.root.path
@@ -76,7 +76,7 @@ struct HostSettingsTests {
         let include = "error opening config-file \(path)/missing: error.FileNotFound"
         #expect(settings.errors(.light) == bad + [include])
         let theme = "theme \"Nig\u{e9}t\" not found, tried path \"\(path)/themes/Nig\u{e9}t\""
-        #expect(settings.errors(.dark) == ["\(path)/config.yen:2:" + bad[0], "\(path)/config.yen:3:" + bad[1], include, theme, theme])
+        #expect(settings.errors(.dark) == ["\(path)/config.yen:2:" + bad[0], "\(path)/config.yen:3:" + bad[1], include, theme])
         #expect(try files.load("font-size = 14\n").errors(.light).isEmpty)
     }
 

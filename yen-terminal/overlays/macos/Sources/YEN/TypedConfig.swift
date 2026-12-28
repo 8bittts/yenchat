@@ -21,6 +21,12 @@ extension YEN.Config: YEN.TypedConfig {
 #endif
 
 extension YEN.Config {
+    /// The engine's errors, and those that only YEN's own reader has, such as a file above its limit.
+    var allErrors: [String] {
+        let known = errors
+        return known + settings.errors(scheme).filter { !known.contains($0) }
+    }
+
     static func typedSettings(at path: String?) -> HostSettings {
         var environment = ProcessInfo.processInfo.environment
         if let path { environment["YEN_CONFIG_PATH"] = path }
