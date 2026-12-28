@@ -215,11 +215,13 @@ struct TypedConfigTests {
 
     @Test func changedSettingsAreTheEngineValues() throws {
         #expect(try differences(Self.changed) == [])
-        let engine = YEN.Config(at: nil), path = NSTemporaryDirectory() + "typed-all.yen"
+        // The default file is the one that the other suites write.
+        let path = NSTemporaryDirectory() + "typed-all.yen", empty = NSTemporaryDirectory() + "typed-none.yen"
         try Data(Self.changed.utf8).write(to: URL(fileURLWithPath: path))
-        defer { unlink(path) }
-        let changed = YEN.Config(at: path)
-        let same = Self.reads.filter { Self.words($0.engine(engine)) == Self.words($0.engine(changed)) }
+        try Data().write(to: URL(fileURLWithPath: empty))
+        defer { [path, empty].forEach { unlink($0) } }
+        let changed = YEN.Config(at: path), unchanged = YEN.Config(at: empty)
+        let same = Self.reads.filter { Self.words($0.engine(unchanged)) == Self.words($0.engine(changed)) }
         #expect(same.map(\.name) == [])
     }
 

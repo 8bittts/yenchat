@@ -3,11 +3,67 @@ import Testing
 @testable import YEN
 import YENKit
 
+/// Keeps the person's screen and clipboard as they are while the app's own windows run: each window
+/// stays fully transparent, no call can activate the app, change its Dock icon or start full screen,
+/// and each clipboard is one of the tool's own.
+@MainActor
+private func keepOffTheScreen() {
+    func replace(_ type: AnyClass, _ name: String, _ body: (IMP) -> Any) {
+        guard let method = class_getInstanceMethod(type, Selector(name)) else { preconditionFailure("No \(name)") }
+        method_setImplementation(method, imp_implementationWithBlock(body(method_getImplementation(method))))
+    }
+    typealias Create = @convention(c) (Unmanaged<NSWindow>, Selector, NSRect, UInt, UInt, Bool) -> Unmanaged<NSWindow>?
+    typealias SetAlpha = @convention(c) (NSWindow, Selector, CGFloat) -> Void
+    let create = "initWithContentRect:styleMask:backing:defer:", setAlpha = "setAlphaValue:"
+    replace(NSWindow.self, setAlpha) { original in
+        let call = unsafeBitCast(original, to: SetAlpha.self)
+        let block: @convention(block) (NSWindow, CGFloat) -> Void = { window, _ in call(window, Selector(setAlpha), 0) }
+        return block
+    }
+    replace(NSWindow.self, create) { original in
+        let call = unsafeBitCast(original, to: Create.self)
+        let block: @convention(block) (Unmanaged<NSWindow>, NSRect, UInt, UInt, Bool) -> Unmanaged<NSWindow>? = {
+            let window = call($0, Selector(create), $1, $2, $3, $4)
+            window?.takeUnretainedValue().alphaValue = 0
+            window?.takeUnretainedValue().ignoresMouseEvents = true
+            return window
+        }
+        return block
+    }
+    // Every app shares the general clipboard and the ones with a name, as Find does.
+    typealias Named = @convention(c) (AnyObject, Selector, NSString) -> NSPasteboard
+    guard let general = class_getClassMethod(NSPasteboard.self, Selector("generalPasteboard")),
+          let named = class_getClassMethod(NSPasteboard.self, Selector("pasteboardWithName:")) else {
+        preconditionFailure("No pasteboards")
+    }
+    let open = unsafeBitCast(method_getImplementation(named), to: Named.self)
+    func own(_ name: String) -> NSPasteboard {
+        open(NSPasteboard.self, Selector("pasteboardWithName:"), "vt-app-tests.\(getpid()).\(name)" as NSString)
+    }
+    let ownGeneral: @convention(block) (AnyObject) -> NSPasteboard = { _ in own("general") }
+    let ownNamed: @convention(block) (AnyObject, NSString) -> NSPasteboard = { own($1 as String) }
+    method_setImplementation(general, imp_implementationWithBlock(ownGeneral))
+    method_setImplementation(named, imp_implementationWithBlock(ownNamed))
+    let ignore: @convention(block) (NSObject) -> Void = { _ in }
+    let refuse: @convention(block) (NSObject) -> Bool = { _ in false }
+    for name in ["activate", "activateIgnoringOtherApps:"] { replace(NSApplication.self, name) { _ in ignore } }
+    // Full screen of the app's own kind reads these back to place its window.
+    nonisolated(unsafe) var options: UInt = 0
+    let setOptions: @convention(block) (NSObject, UInt) -> Void = { options = $1 }
+    let getOptions: @convention(block) (NSObject) -> UInt = { _ in options }
+    replace(NSApplication.self, "setPresentationOptions:") { _ in setOptions }
+    replace(NSApplication.self, "presentationOptions") { _ in getOptions }
+    replace(NSApplication.self, "setActivationPolicy:") { _ in refuse }
+    replace(NSRunningApplication.self, "activateWithOptions:") { _ in refuse }
+    replace(NSWindow.self, "toggleFullScreen:") { _ in ignore }
+}
+
 // Runs the app's direct pane tests with the app's own delegate and without launching the app:
-// no window reaches the screen and the process never activates.
+// no window can be seen and the process never activates.
 setvbuf(stdout, nil, _IOLBF, 0)
 precondition(yen_init(1, CommandLine.unsafeArgv) == 0, "yen_init failed")
 NSApplication.shared.setActivationPolicy(.prohibited)
+MainActor.assumeIsolated { keepOffTheScreen() }
 let delegate = AppDelegate()
 NSApp.delegate = delegate
 Task { @MainActor in

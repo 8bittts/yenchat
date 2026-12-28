@@ -1,4 +1,4 @@
-// Run the app's direct pane tests (`DirectSurfaceTests`, `DirectSessionTests`) and its typed
+// Run the app's direct pane tests (`Direct*Tests`) and its typed
 // settings beside the engine's (`TypedConfigTests`) without launching the app.
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
@@ -18,7 +18,7 @@ import {
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
 import { REPO_ROOT } from "./lib/host";
@@ -28,6 +28,7 @@ const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
 export const SUITES = [
 	"Tests/Terminal/DirectSessionTests.swift",
 	"Tests/Terminal/DirectSurfaceTests.swift",
+	"Tests/Terminal/DirectWindowTests.swift",
 	"Tests/Terminal/TypedConfigTests.swift",
 ].map((path) => join(OVERLAYS, path));
 const FEATURES = [
@@ -71,6 +72,24 @@ function toolFlags(root: string, includes: string[], sparkle: string) {
 		),
 		...["-I", join(INHERITED, "Helpers"), "-F", sparkle],
 	];
+}
+
+/** The app's windows, which the controllers load by name. */
+function installWindows(contents: string) {
+	const features = join(INHERITED, "Features");
+	const windows = [...new Bun.Glob("**/*.xib").scanSync({ cwd: features })];
+	assert(windows.length > 0, "No window files");
+	for (const file of windows)
+		execFileSync(
+			"/usr/bin/ibtool",
+			[
+				...["--module", "YEN", "--target-device", "mac"],
+				...["--minimum-deployment-target", "27.0", "--compile"],
+				join(contents, "Resources", `${basename(file, ".xib")}.nib`),
+				join(features, file),
+			],
+			{ stdio: ["ignore", "inherit", 2] },
+		);
 }
 
 /** The bundle's terminfo, shell loaders, command line tool, session helper and fonts, installed as a build does. */
@@ -125,6 +144,7 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
 	writeFileSync(join(contents, "Info.plist"), PLIST);
 	installResources(contents);
+	installWindows(contents);
 	const flags = toolFlags(root, link.includes, sparkle);
 	const run = (tool: string, args: string[]) =>
 		execFileSync(tool, args, { cwd: root, stdio: ["ignore", "inherit", 2] });
@@ -191,7 +211,9 @@ export function runTests(root: string, binary: string, filter?: string) {
 	mkdirSync(home);
 	const config = join(home, "config.yen");
 	writeFileSync(config, "");
-	const result = spawnSync(binary, filter ? ["--filter", filter] : [], {
+	// Every suite writes this one configuration file.
+	const args = ["--no-parallel", ...(filter ? ["--filter", filter] : [])];
+	const result = spawnSync(binary, args, {
 		cwd: root,
 		encoding: "utf8",
 		timeout: 300000,
@@ -203,6 +225,8 @@ export function runTests(root: string, binary: string, filter?: string) {
 			TMPDIR: home,
 			SHELL: "/bin/zsh",
 			YEN_CONFIG_PATH: config,
+			// Else a window opens at the size that an earlier run left in the shared domain.
+			YEN_USER_DEFAULTS_SUITE: join(home, "preferences"),
 			// The delegate repairs the configuration only outside a test host.
 			XCTestBundlePath: "none",
 		},

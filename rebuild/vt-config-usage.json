@@ -1143,9 +1143,9 @@
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.anUnfocusedPaneIsVeiled"
 		]
 	},
 	"unfocused-split-fill": {
@@ -1160,9 +1160,9 @@
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.anUnfocusedPaneIsVeiled"
 		]
 	},
 	"split-divider-color": {
@@ -1177,9 +1177,9 @@
 			"InspectorView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theLineBetweenPanesHasItsColor"
 		]
 	},
 	"split-preserve-zoom": {
@@ -1193,9 +1193,9 @@
 		"by": [
 			"BaseTerminalController.swift yenDidFocusSplit"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aZoomedPaneFillsTheWindow"
 		]
 	},
 	"search-foreground": {
@@ -1862,9 +1862,9 @@
 			"TerminalController.swift syncAppearance",
 			"SurfaceView_AppKit.swift init"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theTitleTakesItsFont"
 		]
 	},
 	"window-subtitle": {
@@ -1888,9 +1888,10 @@
 		"by": [
 			"NSAppearance+Extension.swift init"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theWindowTakesItsTheme",
+			"DirectWindowTests.aTitleBarInTheBackgroundColorTakesItsTheme"
 		]
 	},
 	"window-colorspace": {
@@ -2021,9 +2022,9 @@
 		"by": [
 			"TerminalController.swift newTab"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aNewTabOpensWhereItsSettingSays"
 		]
 	},
 	"window-close-tab-focus": {
@@ -2037,9 +2038,9 @@
 		"by": [
 			"TerminalController.swift selectTabBeforeClosing"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aClosedTabGivesTheKeysToItsNeighbor"
 		]
 	},
 	"window-show-tab-bar": {
@@ -2148,9 +2149,9 @@
 		"by": [
 			"BaseTerminalController.swift focusFollowsMouse"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.thePointerTakesTheKeysWhenItsSettingSaysSo"
 		]
 	},
 	"clipboard-read": {
