@@ -76,12 +76,22 @@ public struct HostSettings: Sendable {
     public static func load(arguments: [[UInt8]], fallbacks: FallbackFonts, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
-        let roots = ConfigurationRoots(
+        let roots = roots(bundleIdentifier, resources: resources, environment)
+        return load(roots, arguments: arguments, themes: roots.themes, fallbacks: fallbacks,
+                    host: .current(environment: environment, channel: channel))
+    }
+
+    /// The file that Open Config opens. It exists afterwards, unless the environment names it.
+    public static func fileToOpen(bundleIdentifier: String?, environment: [String: String]) -> String {
+        roots(bundleIdentifier, resources: nil, environment).fileToOpen()
+    }
+
+    private static func roots(_ bundleIdentifier: String?, resources: String?,
+                              _ environment: [String: String]) -> ConfigurationRoots {
+        ConfigurationRoots(
             environment: environment, homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
             applicationSupportDirectory: URL.applicationSupportDirectory.path(percentEncoded: false),
             bundleIdentifier: bundleIdentifier, resourcesDirectory: resources.map { $0 + "/yen" })
-        return load(roots, arguments: arguments, themes: roots.themes, fallbacks: fallbacks,
-                    host: .current(environment: environment, channel: channel))
     }
 
     /// What is wrong in the files, in the engine's words and order.

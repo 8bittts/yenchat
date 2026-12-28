@@ -179,7 +179,8 @@ struct ConfigurationRootsTests {
             let named = home + "/mine.yen"
             #expect(roots(home, ["YEN_CONFIG_PATH": named]).fileToOpen() == named)
             #expect(roots(home, bundle: verify).fileToOpen() == home + "/Library/Application Support/\(verify)/config.yen")
-            #expect(try FileManager.default.contentsOfDirectory(atPath: home).isEmpty)
+            let made = try FileManager.default.contentsOfDirectory(atPath: home)
+            #expect(made.isEmpty)
         }
     }
 

@@ -136,7 +136,11 @@ extension YEN {
         }
 
         func openConfig() {
+            #if DEBUG && YEN_VT_DEBUG
+            let str = Config.fileToOpen(at: configPath)
+            #else
             let str = configPath ?? YEN.AllocatedString(yen_config_open_path()).string
+            #endif
             guard !str.isEmpty else { return }
             let fileURL = URL(fileURLWithPath: str).absoluteString
             fileURL.withCString { cStr in
