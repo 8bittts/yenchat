@@ -21,7 +21,7 @@ public final class HostPane {
 
     let launch: HostLaunch
     var settings: HostSettings
-    var scheme: ColorScheme
+    public internal(set) var scheme: ColorScheme
     private(set) var pane: Pane?
     private(set) var content: PaneView?
     private var session: PaneLifetime?

@@ -1,7 +1,19 @@
 --- a/macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift
 +++ b/macos/Sources/Helpers/Extensions/NSAppearance+Extension.swift
-@@ -9,2 +9,2 @@
+@@ -1 +1 @@
+-import AppKit
++import SwiftUI
+@@ -9,3 +9,7 @@
 -    /// Initialize a desired NSAppearance for the Ghostty configuration.
 -    convenience init?(ghosttyConfig config: Ghostty.Config) {
+-        guard let theme = config.windowTheme else { return nil }
 +    /// Initialize a desired NSAppearance for the YEN configuration.
 +    convenience init?(yenConfig config: YEN.Config) {
++        self.init(theme: config.windowTheme, background: config.backgroundColor)
++    }
++
++    convenience init?(theme: String?, background: Color) {
++        guard let theme else { return nil }
+@@ -20 +24 @@
+-            let color = NSColor(config.backgroundColor)
++            let color = NSColor(background)
