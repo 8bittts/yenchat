@@ -79,12 +79,12 @@ enum ThemeConfigRepair {
             // A `light:,dark:` pair and a theme given by path are left to the engine.
             if reference.contains(":") || reference.contains(",") { return nil }
             if reference.hasPrefix("/") || reference.hasPrefix("~") { return nil }
-            if themeResolves(reference) { return nil }
+            if themeResolves(engineName(in: lines[themeLineIndex])) { return nil }
 
             // A user theme saved as `Name.yen` and referenced as `Name` is the
             // user's own theme under the wrong name, not a removed one.
-            let suffixed = "\(reference).yen"
-            let replacement = themeResolves(suffixed) ? suffixed : defaultThemeName
+            let own = [reference, "\(reference).yen"].first(where: themeResolves)
+            let replacement = own ?? defaultThemeName
             guard replacement != defaultThemeName || defaultAvailable else { return nil }
             var repaired = lines
             repaired[themeLineIndex] = "theme = \(replacement)"
@@ -102,6 +102,14 @@ enum ThemeConfigRepair {
 
         if contents.isEmpty { return "theme = \(defaultThemeName)\n" }
         return contents + (contents.hasSuffix("\n") ? "" : "\n") + "theme = \(defaultThemeName)\n"
+    }
+
+    /// The name the engine looks for. It removes one pair of double quotes, spaces and tabs, and nothing else.
+    private static func engineName(in line: String) -> String {
+        let blanks = CharacterSet(charactersIn: " \t")
+        let name = line.drop { $0 != "=" }.dropFirst().trimmingCharacters(in: blanks.union(["\r"]))
+        guard name.count >= 2, name.hasPrefix("\""), name.hasSuffix("\"") else { return name }
+        return name.dropFirst().dropLast().trimmingCharacters(in: blanks)
     }
 
     /// A `theme` line with each renamed theme under its shipped name, alone or in

@@ -56,7 +56,8 @@ function suitesIn(testsRoot: string): Set<string> {
 		const source = readFileSync(join(testsRoot, path), "utf8");
 		if (source.startsWith(DIRECT_FLAG)) continue;
 		// Only count types that actually hold tests.
-		const hasSwiftTestingCases = /^\s*@Test\b/m.test(source);
+		const hasSwiftTestingCases =
+			/^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*@Test\b/m.test(source);
 		for (const m of source.matchAll(
 			/^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:public\s+|internal\s+|final\s+)*(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^{]*)?\{/gm,
 		)) {
@@ -95,6 +96,20 @@ describe("Swift suite allowlist drift", () => {
 			},
 			"add each unrun suite to the -only-testing list of scripts/native/01-macos-smoke.sh",
 		).toEqual({ unrun: [], unknown: [] });
+	});
+
+	test("a suite whose tests all have a leading attribute counts too", () => {
+		const root = mkdtempSync(join(tmpdir(), "yen-139-led-"));
+		try {
+			writeFileSync(
+				join(root, "Led.swift"),
+				"struct LedTests {\n    @MainActor @Test func a() {}\n}\n",
+			);
+			writeFileSync(join(root, "None.swift"), "struct NoneTests {}\n");
+			expect([...suitesIn(root)]).toEqual(["LedTests"]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	test("the direct pane runner runs every suite that only its flag compiles", () => {

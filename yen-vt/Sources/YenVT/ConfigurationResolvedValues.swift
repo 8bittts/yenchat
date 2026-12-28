@@ -6,6 +6,8 @@ extension ConfigurationValues {
         case tokens(ArraySlice<ConfigurationScanner.Token>)
         /// The engine resolves relative paths now, from the folder of the file that ended.
         case end(folder: [UInt8])
+        /// The words after `-e` and what they imply.
+        case command([[UInt8]])
     }
 
     /// The theme ends without resolving a path. An empty root file is refused, and an empty include adds no path.
@@ -15,9 +17,7 @@ extension ConfigurationValues {
         return file.loadedFiles.flatMap { input -> [Step] in
             defer { start = input.tokenEnd }
             let read = Step.tokens(tokens[start..<input.tokenEnd])
-            guard input.kind == .configuration, !input.isEmpty,
-                  let folder = ConfigurationTraversal.folder(of: input.source) else { return [read] }
-            return [read, .end(folder: folder)]
+            return [read] + (input.command.map { [.command($0)] } ?? []) + (input.folder.map { [.end(folder: $0)] } ?? [])
         }
     }
 
@@ -52,6 +52,7 @@ extension ConfigurationValues {
             case .tokens(let tokens): tokens.forEach { reader.apply($0) }
             case .end(let folder):
                 reader.resolvePaths(from: .init(folder: folder, home: host.home, open: open))
+            case .command(let words): reader.values.run(words)
             }
         }
         reader.values.finalize(themesDiffer: themesDiffer, host: host)
@@ -59,7 +60,7 @@ extension ConfigurationValues {
     }
 
     // The engine starts from these three values, but an empty assignment restores the field's own default.
-    private static let initial: Self = {
+    static let initial: Self = {
         var values = Self()
         values.macosTitlebarStyle = .tabs
         values.commandPaletteEntry = .bundled
@@ -132,6 +133,15 @@ extension ConfigurationValues {
 
     private mutating func renamed(_ token: [UInt8]?, to key: Key) -> Bool {
         (try? assign(token, to: key)) ?? false
+    }
+
+    /// `-e` runs one command and then lets the app quit, whatever the files say.
+    fileprivate mutating func run(_ command: [[UInt8]]) {
+        initialCommand = .direct(command.map { Text($0) })
+        gtkSingleInstance = .false
+        quitAfterLastWindowClosed = true
+        quitAfterLastWindowClosedDelay = nil
+        if shellIntegration != .none { shellIntegration = .detect }
     }
 
     fileprivate mutating func finalize(themesDiffer: Bool, host: Host) {

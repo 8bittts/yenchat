@@ -146,6 +146,20 @@ struct HostKeyTests {
 
     // MARK: Tables
 
+    /// Surface.zig updateConfig ends every table and tells the app, but only when there is one.
+    @Test func aReloadEndsTheKeyTablesAndTellsTheApp() async throws {
+        let host = try await HostFixture.typing("keybind=ctrl+a=activate_key_table:nav\nkeybind=nav/n=new_tab")
+        defer { host.pane.close() }
+        let tables = try HostFixture.bindings("keybind=ctrl+a=activate_key_table:nav\nkeybind=nav/n=new_tab").dark
+        host.pane.applyInput(tables)
+        #expect(host.recorder.tables == [])
+        #expect(host.pane.send(.letter("a", ctrl)))
+        host.pane.applyInput(tables)
+        #expect(host.recorder.tables == [.activate("nav"), .deactivateAll])
+        #expect(host.pane.send(.letter("n")))
+        #expect(try await host.received() == "n")
+    }
+
     @Test func aKeyTableAppliesUntilItIsLeft() async throws {
         let host = try await HostFixture.typing("""
         keybind=ctrl+a=activate_key_table:nav
@@ -192,7 +206,7 @@ struct HostKeyTests {
             var actions: [HostAction] = []
             func paneSent(_ event: HostEvent) {}
             func paneAsks(_ question: HostQuestion) {}
-            func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) { ([], []) }
+            func paneReads(_ clipboard: HostClipboard, mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) { ([], []) }
             func panePerform(_ action: HostAction) -> Bool {
                 actions.append(action)
                 return action == .newTab ? pane?.perform(action: "activate_key_table:nav") == true : true
@@ -255,6 +269,12 @@ struct HostKeyTests {
                 #expect(host.pane.perform(action: name) == performs, "\(name)")
                 #expect(host.recorder.actions == [action], "\(name)")
             }
+        }
+        // A number past the range of the app's own arithmetic stops at its end.
+        for (name, action) in [("move_tab:-9223372036854775808", HostAction.moveTab(Int(Int32.min))),
+                               ("move_tab:9223372036854775807", .moveTab(Int(Int32.max)))] {
+            _ = host.pane.perform(action: name)
+            #expect(host.recorder.actions.last == action, "\(name)")
         }
         _ = host.pane.resize(to: CGSize(width: 200, height: 400), scale: 2)
         _ = host.pane.perform(action: "new_split:auto")
@@ -328,6 +348,29 @@ struct HostKeyTests {
     }
 
     // MARK: Other keys
+
+    /// Surface.zig keyCallback: a program can lock the keyboard (mode 2) when the setting allows it. Bindings still run.
+    @Test func aProgramLocksTheKeyboardOnlyWhenAllowed() async throws {
+        for allowed in [false, true] {
+            let host = try await HostFixture.typing("keybind=ctrl+a=new_tab", modes: #"\033[2h"#)
+            defer { host.pane.close() }
+            host.pane.pane?.inputSettings.allowsKeyboardLock = allowed
+            #expect(host.pane.send(.letter("n")))
+            #expect(host.pane.send(.letter("n", 0, .release)) == allowed)
+            #expect(host.pane.send(.letter("a", ctrl)))
+            #expect(host.recorder.actions == [.newTab])
+            #expect(try await host.received() == (allowed ? "" : "n"))
+        }
+    }
+
+    @Test func aProgramThatEndedNoLongerLocksTheKeyboard() async throws {
+        let host = try HostFixture(#"printf '\033[2h'"#, settings: HostFixture.settings { $0.input.allowsKeyboardLock = true })
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.processExited })
+        #expect(host.pane.send(.letter("n")))
+        #expect(host.recorder.actions == [.closePane])
+    }
 
     @Test func aKeyClosesAPaneWhoseProgramEnded() async throws {
         let host = try HostFixture("true")

@@ -29,12 +29,20 @@ extension YEN {
             return (try? Data(contentsOf: file)) ?? Data()
         }()
 
+        /// Nil when the app lacks one of the fonts that it carries for missing characters.
+        static let fallbacks = try? FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
+            YEN.logger.error("The app lacks the font \(name, privacy: .public)")
+            throw YEN.Error.apiFailed
+        }
+
         let host: HostPane
         private(set) weak var view: SurfaceView?
         private var scale: Int
 
         init(_ config: SurfaceConfiguration, in view: SurfaceView) throws {
-            guard !Self.font.isEmpty, let app = (NSApp.delegate as? AppDelegate)?.yen else { throw YEN.Error.apiFailed }
+            guard !Self.font.isEmpty, Self.fallbacks != nil, let app = (NSApp.delegate as? AppDelegate)?.yen else {
+                throw YEN.Error.apiFailed
+            }
             scale = NSScreen.main.map { Int($0.backingScaleFactor) } ?? 1
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             var launch = HostLaunch(
@@ -50,6 +58,7 @@ extension YEN {
                 if !ok { YEN.logger.error("A pane closed without its child's status") }
             }
             self.view = view
+            view.initialSize = host.configuredSize
             host.delegate = self
             host.view.autoresizingMask = .minYMargin
             view.addSubview(host.view)

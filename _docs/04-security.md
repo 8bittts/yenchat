@@ -203,6 +203,8 @@ Reconsider the name if users report SSH errors that these options do not solve, 
 The name is an input of the engine, so a switch builds it again and needs an allowance in the fingerprint scan.
 Before switching, ship both entries for one release and verify old and new session daemons with both clients.
 Verify that the SSH helper checks the entry actually requested.
+`+ssh` installs the definition in one call of the system `ssh` of its own, with `ControlMaster=yes`, `ControlPersist=no`, `ClearAllForwardings=yes` and a random `ControlPath` in the temporary folder, so the call joins no other connection and its socket ends with it.
+It passes no host-key option, and the user's session is a second, separate `ssh` call.
 
 ### AppleScript Vendor Posture
 
@@ -318,6 +320,7 @@ The scan reads only file headers in those folders: it cannot see third-party cod
 A header that carries its own license statement, such as the GPLv3 header of a Kitty-derived script, is reported by the scan and gets no entry from this check.
 Three shell files derived from Kitty are GPLv3, and the rest of YEN is MIT.
 `LICENSE` carries that sentence.
+The app also ships the engine's embedded fonts as files in `Contents/Resources/fonts/`, from the tracked `yen-terminal/customizations/fonts/`; `tests/772-bundled-fonts.test.ts` fails when a file differs from the SHA-256 in `manifest.json` there or its archive has no section in `ThirdPartyComponents.txt`.
 libintl is LGPL-2.1 and linked statically; its section points to the public YEN source, the pinned upstream engine commit (`yen-terminal/.ghostty-baseline`) and the libintl archive so a user can rebuild with a modified libintl, and that pointer must stay while YEN links libintl.
 
 ### High-Priority Watch Items
@@ -586,8 +589,14 @@ It refuses a local file that can run code, and a file that macOS follows to anot
 
 ## Crash records
 
-A crash record (`~/.local/state/yen/crash/*.yencrash`) holds part of the app's memory, so it can hold terminal text.
-The engine writes it as 0644 in a 0755 folder and keeps its pending copy in `~/.cache/yen/sentry`, and a macOS home folder can be open to other accounts.
+YEN has no crash handler of its own.
+macOS writes a report for each crash of an app without one, as `~/Library/Logs/DiagnosticReports/yen-*.ips`; it holds the app's version, system details and the state of each thread, and no copy of the memory.
+macOS sends a report to Apple only when the user shares analytics in System Settings; YEN never sends one.
+
+A YEN that links the engine has the engine's handler instead.
+Its record (`~/.local/state/yen/crash/*.yencrash`) holds part of the app's memory, so it can hold terminal text.
+YEN keeps the records of earlier versions, `+crash-report` lists them beside the system's reports, and only the user deletes them.
+The engine writes a record as 0644 in a 0755 folder and keeps its pending copy in `~/.cache/yen/sentry`, and a macOS home folder can be open to other accounts.
 At each launch `PersistentSessions.secureUserFolders` therefore takes group and other access off `~/.local/state/yen` and `~/.cache/yen`, and creates them private when they are missing (`tests/605-private-state-folders.test.ts`).
 It follows `XDG_STATE_HOME`, as the engine does, and leaves a symlink or a folder another account owns unchanged.
 

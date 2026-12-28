@@ -73,6 +73,16 @@ struct InputSettings: Sendable, Equatable {
     var clearsSelectionOnTyping = true
     /// `scroll-to-bottom = keystroke`
     var scrollsToBottomOnKeystroke = true
+    /// `clipboard-paste-protection`: unsafe text asks first.
+    var protectsPaste = true
+    /// `clipboard-paste-bracketed-safe`: text in a bracketed paste is safe.
+    var trustsBracketedPaste = true
+    /// `scroll-to-bottom = output`
+    var scrollsToBottomOnOutput = false
+    /// `vt-kam-allowed`
+    var allowsKeyboardLock = false
+    /// `clipboard-codepoint-map`; the last entry that holds a codepoint counts.
+    var copiedCodepoints: [CopiedCodepoints] = []
     /// `click-repeat-interval`: the longest gap between presses that counts as a repeat click.
     /// The host passes the system double-click interval.
     var clickIntervalNs: UInt64 = 500_000_000
@@ -127,6 +137,12 @@ struct InputSettings: Sendable, Equatable {
         case none, hyperlinks, all
     }
 
+    /// Text that takes the place of some codepoints in a copy.
+    struct CopiedCodepoints: Sendable, Equatable {
+        let range: ClosedRange<UInt32>
+        let text: String
+    }
+
     struct ScrollMultiplier: Sendable, Equatable {
         var precise = 1.0, discrete = 3.0
     }
@@ -155,6 +171,9 @@ final class InputEncoder: @unchecked Sendable {
     private let keyEvent: GhosttyKeyEvent
     private let mouseEncoder: GhosttyMouseEncoder
     private let mouseEvent: GhosttyMouseEvent
+    /// Asks what a press would report without touching the last cell of `mouseEncoder`.
+    private let trackingEncoder: GhosttyMouseEncoder
+    private let trackingPress: GhosttyMouseEvent
     private let gesture: GhosttySelectionGesture
     var optionAsAlt: OptionAsAlt
     var settings = InputSettings()
@@ -170,27 +189,42 @@ final class InputEncoder: @unchecked Sendable {
         var kv: GhosttyKeyEvent?
         var me: GhosttyMouseEncoder?
         var mv: GhosttyMouseEvent?
+        var te: GhosttyMouseEncoder?
+        var tp: GhosttyMouseEvent?
         var g: GhosttySelectionGesture?
         try vt(ghostty_key_encoder_new(nil, &ke), "key_encoder_new")
         try vt(ghostty_key_event_new(nil, &kv), "key_event_new")
         try vt(ghostty_mouse_encoder_new(nil, &me), "mouse_encoder_new")
         try vt(ghostty_mouse_event_new(nil, &mv), "mouse_event_new")
+        try vt(ghostty_mouse_encoder_new(nil, &te), "mouse_encoder_new")
+        try vt(ghostty_mouse_event_new(nil, &tp), "mouse_event_new")
         try vt(ghostty_selection_gesture_new(nil, &g), "selection_gesture_new")
-        guard let ke, let kv, let me, let mv, let g else { throw VTError.host("encoder handles missing") }
+        guard let ke, let kv, let me, let mv, let te, let tp, let g else { throw VTError.host("encoder handles missing") }
         keyEncoder = ke
         keyEvent = kv
         mouseEncoder = me
         mouseEvent = mv
+        trackingEncoder = te
+        trackingPress = tp
         gesture = g
         var track = true
         try vt(ghostty_mouse_encoder_set(me, GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL, &track),
                "mouse_encoder_set(TRACK_LAST_CELL)")
+        var size = GhosttyMouseEncoderSize()
+        size.size = MemoryLayout<GhosttyMouseEncoderSize>.size
+        (size.screen_width, size.screen_height, size.cell_width, size.cell_height) = (1, 1, 1, 1)
+        try vt(ghostty_mouse_encoder_set(te, GHOSTTY_MOUSE_ENCODER_OPT_SIZE, &size), "mouse_encoder_set(SIZE)")
+        try vt(ghostty_mouse_event_set_action(tp, GHOSTTY_MOUSE_ACTION_PRESS), "mouse_event_set_action")
+        try vt(ghostty_mouse_event_set_button(tp, GHOSTTY_MOUSE_BUTTON_LEFT), "mouse_event_set_button")
     }
 
     deinit {
         let (ke, kv, me, mv, g) = (keyEncoder, keyEvent, mouseEncoder, mouseEvent, gesture)
+        let (te, tp) = (trackingEncoder, trackingPress)
         core.perform { t in
             ghostty_selection_gesture_free(g, t)
+            ghostty_mouse_event_free(tp)
+            ghostty_mouse_encoder_free(te)
             ghostty_mouse_event_free(mv)
             ghostty_mouse_encoder_free(me)
             ghostty_key_event_free(kv)
@@ -241,6 +275,19 @@ final class InputEncoder: @unchecked Sendable {
     }
 
     // MARK: Mouse
+
+    /// Whether the program gets the mouse. The terminal's own flag stays on while any tracking mode is set, but a
+    /// program that resets one of 2 modes ends its tracking. Only the encoder follows that, and every tracking mode
+    /// reports a left press.
+    func tracksMouse() throws -> Bool {
+        try core.perform { t in
+            try vt(ghostty_mouse_encoder_set_from_terminal(trackingEncoder, t), "mouse_encoder_set_from_terminal")
+            var out = [UInt8](repeating: 0, count: 64), written = 0
+            try vt(ghostty_mouse_encoder_encode(trackingEncoder, trackingPress, &out, out.count, &written),
+                   "mouse_encoder_encode")
+            return written > 0
+        }
+    }
 
     func encode(_ input: MouseInput, geometry g: Geometry) throws -> [UInt8] {
         try core.perform { t in
@@ -301,31 +348,49 @@ final class InputEncoder: @unchecked Sendable {
 
     /// guide-input, Paste: the terminal frames the text for its modes and
     /// writes it through the write_pty effect.
+    /// Text for the program. Only a paste of a clipboard can be an event, and `pasteEvent` sends that.
     func paste(_ text: String, allowUnsafe: Bool) throws -> PasteOutcome {
-        let source = PasteSource(text)
-        let mime: StaticString = "text/plain"
-        var mimes = [GhosttyString(ptr: mime.utf8Start, len: mime.utf8CodeUnitCount)]
+        let outcome = try paste(Array(text.utf8), types: ["text/plain"], from: GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
+                                source: GHOSTTY_PASTE_SOURCE_TEXT, allowUnsafe: allowUnsafe)
+        guard outcome != nil else { throw VTError.host("The terminal accepted the paste but sent no text") }
+        return outcome == true ? .pasted : .needsConfirmation
+    }
+
+    /// Give a program in mode 5522 the types of a clipboard. It reads the ones it wants with the password of the event.
+    func pasteEvent(_ types: [String], from location: GhosttyClipboardLocation) throws {
+        _ = try paste([], types: types, from: location, source: GHOSTTY_PASTE_SOURCE_CLIPBOARD, allowUnsafe: true)
+    }
+
+    /// False when the text needs the person's answer, and nil when nothing was sent.
+    private func paste(_ bytes: [UInt8], types: [String], from location: GhosttyClipboardLocation,
+                       source kind: GhosttyPasteSource, allowUnsafe: Bool) throws -> Bool? {
+        let source = PasteSource(bytes), names = types.map { ContiguousArray($0.utf8) }
         let (result, pasted) = core.perform { t in
             withExtendedLifetime(source) {
-                mimes.withUnsafeMutableBufferPointer { buf -> (GhosttyResult, Bool) in
-                    var p = GhosttyPaste()
-                    p.size = MemoryLayout<GhosttyPaste>.size
-                    p.location = GHOSTTY_CLIPBOARD_LOCATION_STANDARD
-                    p.source = GHOSTTY_PASTE_SOURCE_CLIPBOARD
-                    p.mimes = UnsafePointer(buf.baseAddress)
-                    p.mimes_len = buf.count
-                    p.reader = GhosttyMimeReader(read: readPaste, userdata: Unmanaged.passUnretained(source).toOpaque())
-                    p.allow_unsafe = allowUnsafe
-                    var pasted = false
-                    let r = ghostty_terminal_paste(t, &p, &pasted)
-                    return (r, pasted)
+                ContiguousArray(names.joined()).withUnsafeBufferPointer { text -> (GhosttyResult, Bool) in
+                    var start = 0
+                    let mimes = names.map { name in
+                        defer { start += name.count }
+                        return GhosttyString(ptr: text.baseAddress.map { $0 + start }, len: name.count)
+                    }
+                    return mimes.withUnsafeBufferPointer { mimes in
+                        var p = GhosttyPaste()
+                        p.size = MemoryLayout<GhosttyPaste>.size
+                        p.location = location
+                        p.source = kind
+                        p.mimes = mimes.baseAddress
+                        p.mimes_len = mimes.count
+                        p.reader = GhosttyMimeReader(read: readPaste, userdata: Unmanaged.passUnretained(source).toOpaque())
+                        p.allow_unsafe = allowUnsafe
+                        var pasted = false
+                        return (ghostty_terminal_paste(t, &p, &pasted), pasted)
+                    }
                 }
             }
         }
-        if result == GHOSTTY_REJECTED { return .needsConfirmation }
+        if result == GHOSTTY_REJECTED { return false }
         try vt(result, "terminal_paste")
-        guard pasted else { throw VTError.host("The terminal accepted the paste but sent no text") }
-        return .pasted
+        return pasted ? true : nil
     }
 
     // MARK: Selection gesture
@@ -460,7 +525,7 @@ final class InputEncoder: @unchecked Sendable {
 /// The text a paste offers; the pane never reads the system pasteboard.
 private final class PasteSource {
     let bytes: [UInt8]
-    init(_ text: String) { bytes = Array(text.utf8) }
+    init(_ bytes: [UInt8]) { self.bytes = bytes }
 }
 
 private let readPaste: GhosttyMimeReaderFn = { userdata, _, writer in

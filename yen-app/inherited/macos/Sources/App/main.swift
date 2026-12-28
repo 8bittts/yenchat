@@ -23,6 +23,7 @@ while index < arguments.count {
     engineArguments.append(CommandLine.unsafeArgv[index])
     index += 1
 }
+if let status = YEN.answerAction(engineArguments) { exit(status) }
 let engineCount = engineArguments.count
 engineArguments.append(nil)
 // The engine retains argv for configuration reloads. AppKit receives the original argv.

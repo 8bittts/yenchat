@@ -64,7 +64,7 @@ extension BindingTrigger {
         return .physical(key, mods: mods)
     }
 
-    private static func physicalKey(_ name: String) -> GhosttyKey? {
+    static func physicalKey(_ name: String) -> GhosttyKey? {
         if let key = physicalKeys[name.lowercased()] { return key }
         var snake = ""
         for character in name {
@@ -75,13 +75,13 @@ extension BindingTrigger {
         return physicalKeys[snake]
     }
 
-    private static let characterNames: [String: Unicode.Scalar] = [
+    static let characterNames: [String: Unicode.Scalar] = [
         "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
         "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
         "plus": "+", "apostrophe": "'"
     ]
 
-    private static let legacyKeys: [String: GhosttyKey] = [
+    static let legacyKeys: [String: GhosttyKey] = [
         "zero": GHOSTTY_KEY_DIGIT_0, "one": GHOSTTY_KEY_DIGIT_1, "two": GHOSTTY_KEY_DIGIT_2,
         "three": GHOSTTY_KEY_DIGIT_3, "four": GHOSTTY_KEY_DIGIT_4, "five": GHOSTTY_KEY_DIGIT_5,
         "six": GHOSTTY_KEY_DIGIT_6, "seven": GHOSTTY_KEY_DIGIT_7, "eight": GHOSTTY_KEY_DIGIT_8,
@@ -107,7 +107,7 @@ extension BindingTrigger {
         "right_super": GHOSTTY_KEY_META_RIGHT,
     ]
 
-    private static let physicalKeys: [String: GhosttyKey] = [
+    static let physicalKeys: [String: GhosttyKey] = [
         "unidentified": GHOSTTY_KEY_UNIDENTIFIED, "backquote": GHOSTTY_KEY_BACKQUOTE,
         "backslash": GHOSTTY_KEY_BACKSLASH, "bracket_left": GHOSTTY_KEY_BRACKET_LEFT,
         "bracket_right": GHOSTTY_KEY_BRACKET_RIGHT, "comma": GHOSTTY_KEY_COMMA, "digit_0": GHOSTTY_KEY_DIGIT_0,

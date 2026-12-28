@@ -471,10 +471,12 @@ interface Consumers {
 function consumers(sources: SwiftTree): Consumers {
 	const configPath = findSwift(sources, "Ghostty.Config.swift");
 	const props = parseConfigProperties(readFileSync(configPath, "utf8"));
+	// The bridge's second half: the same properties, answered from the typed values.
+	const typedPath = "/YEN/TypedConfig.swift";
 	const used = new Set<string>();
 	const checks = new Set<string>();
 	for (const path of swiftFiles(sources)) {
-		if (path === configPath) continue;
+		if (path === configPath || path.endsWith(typedPath)) continue;
 		const text = readFileSync(path, "utf8");
 		for (const prop of props.keys())
 			if (new RegExp(`\\.${prop}\\b`).test(text)) used.add(prop);

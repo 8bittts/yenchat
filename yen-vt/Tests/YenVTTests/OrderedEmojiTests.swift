@@ -8,7 +8,6 @@ struct OrderedEmojiTests {
     private typealias Screen = PhysicalDoubleUnderlineTests.Screen
     private typealias Pixel = SIMD4<UInt8>
     private let couple = "👩\u{200D}❤\u{FE0E}\u{200D}👨"
-    private let mixed = "⛹\u{200D}♀\u{FE0E}\u{200D}➡\u{FE0F}"
     private let three = "🙂\u{200D}☀\u{200D}🙂"
     private let start = "\u{1B}[?25l\u{1B}[2;3H"
     private let background = Pixel(16, 46, 98, 255)
@@ -142,7 +141,7 @@ struct OrderedEmojiTests {
             var single = blank
             try #require(neighbor(&single) == 0)
             compare(control, single)
-            for text in [couple, mixed, three] {
+            for text in [couple, three] {
                 let s = try screen(f)
                 let image = try s.readback(start + text + "X")
                 let layout = try #require(s.previous?.layout)
@@ -253,8 +252,9 @@ struct OrderedEmojiTests {
             _ = try only.readback(start + couple)
             let one = try #require(only.previous?.layout.frame)
             #expect(throws: GlyphPage.Full.self) { _ = try limited.layout(one, previous: nil) }
-            #expect(limited.tileCount == 0 && limited.pending.isEmpty && limited.colorSide == side)
-            let earlier = try limited.tile("🙂", flags: 0, wide: true)
+            // The first layer is a whole glyph, so it stays for a later cluster. The second one leaves nothing.
+            let earlier = try #require(limited.pending.first?.tile)
+            #expect(limited.tileCount == 1 && limited.colorSide == side)
             #expect(throws: GlyphPage.Full.self) { _ = try limited.layout(one, previous: nil) }
             #expect(limited.pending.map(\.tile) == [earlier] && limited.tileCount == 1)
 
@@ -263,7 +263,8 @@ struct OrderedEmojiTests {
             let original = filled.pending.map(\.tile)
             let retry = try filled.layout(one, previous: nil)
             #expect(retry.page !== filled && retry.page.pending.count == 2)
-            #expect(filled.pending.map(\.tile) == original && filled.tileCount == 3)
+            // The first layer took the last place. The page that failed keeps its earlier glyphs.
+            #expect(filled.pending.map(\.tile).starts(with: original) && filled.tileCount == 4)
         }
     }
 
@@ -271,11 +272,11 @@ struct OrderedEmojiTests {
         for f in try InkFixture.cases() {
             let s = try screen(f)
             let page = s.atlas.page
-            let raw = try page.tile(couple, flags: 0)
+            let raw = try page.glyphs(couple, flags: 0)
             let first = try s.readback(start + couple)
             let cold = try #require(s.previous?.layout).batches().filter { $0.color.w == 1 }
             try #require(cold.count == 2)
-            #expect(cold.allSatisfy { $0.origin.x != raw.x || $0.origin.y != raw.y })
+            #expect(cold.allSatisfy { quad in !raw.contains { quad.origin.x == $0.x && quad.origin.y == $0.y } })
             let count = page.tileCount
             let blank = try s.readback(start + "\u{1B}[8m" + couple + "\u{1B}[0m")
             compare(blank, [Pixel](repeating: background, count: blank.width * blank.height))

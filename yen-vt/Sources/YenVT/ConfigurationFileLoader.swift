@@ -23,6 +23,10 @@ final class ConfigurationInput {
         regularFile(path).map { $0.input.read }
     }
 
+    static func isMissing(_ path: [UInt8]) -> Bool {
+        if case .failure(.missing) = open(path) { true } else { false }
+    }
+
     static func isNonemptyRegularFile(_ path: [UInt8]) -> Bool {
         guard case .success(let file) = regularFile(path) else { return false }
         return file.size > 0

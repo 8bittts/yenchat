@@ -69,15 +69,15 @@ struct DiagonalTests {
     @Test func diagonalScopePreservesFontRendering() throws {
         for f in try InkFixture.cases() {
             let page = try f.page()
-            func mask(_ p: GlyphPage, _ text: String, wide: Bool = false, glyph: CGGlyph? = nil) throws -> [UInt8] {
-                let tile = try p.tile(text, flags: 0, substitution: glyph, wide: wide)
-                return try #require(p.pending.first { $0.tile == tile }).pixels
+            func mask(_ p: GlyphPage, _ text: String, glyph: CGGlyph? = nil) throws -> [UInt8] {
+                try p.glyphs(text, flags: 0, substitution: glyph.map(GlyphPage.regular)).flatMap { tile in
+                    try #require(p.pending.first { $0.tile.x == tile.x && $0.tile.y == tile.y }).pixels
+                }
             }
             let normal = try mask(page, "╱")
-            let wide = try mask(page, "╱", wide: true)
             let combined = try mask(page, "╱\u{0301}")
             let point = try mask(GlyphPage(font: #require(FontSpec(face: f.data, size: CGFloat(f.points))), scale: f.scale), "╱")
-            #expect(normal != wide && normal != combined && normal != point)
+            #expect(normal != combined && normal != point)
             let forced = try mask(page, "╱", glyph: 40)
             let other = try mask(page, "E", glyph: 40)
             #expect(forced == other && forced != normal)

@@ -22,7 +22,7 @@ struct GlyphRunTests {
             #expect(text == "->")
             return [10, 11]
         }
-        #expect(changed == [1: 10, 2: 11, 28: 10, 29: 11])
+        #expect(changed == [1: 10, 2: 11, 7: 10, 8: 11, 28: 10, 29: 11])
     }
 
     @Test func substitutionsRespectSelectionAndStyleWithinRun() {
@@ -45,5 +45,28 @@ struct GlyphRunTests {
         #expect(!GlyphRun.aligned(indices: [0,1], positions: [.zero, CGPoint(x: 7.8, y: 1)], advance: 7.8))
         #expect(!GlyphRun.aligned(indices: [0,1], positions: [.zero, CGPoint(x: 6, y: 0)], advance: 7.8))
         #expect(GlyphRun.aligned(indices: [0,1], positions: [.zero, CGPoint(x: 7.8, y: 0)], advance: 7.8))
+    }
+
+    private func runs(_ line: RowModel) -> [String] {
+        var texts = [String]()
+        _ = GlyphRun.substitutions(line, cursor: nil) { text, _ in
+            texts.append(text)
+            return []
+        }
+        return texts
+    }
+
+    // shaper/run.zig comparableStyle: the background is painted under the glyph and does not break a run.
+    @Test func backgroundChangeKeepsTheRun() {
+        var line = row("->")
+        line.cells[1].background = RGB(1,2,3)
+        #expect(runs(line) == ["->"])
+    }
+
+    // shaper/run.zig breaks a run inside fl, fi and st.
+    @Test func badLigaturesSplitTheRun() {
+        #expect(runs(row("affix")) == ["aff", "ix"])
+        #expect(runs(row("afflux")) == ["aff", "lux"])
+        #expect(runs(row("asstop")) == ["ass", "top"])
     }
 }

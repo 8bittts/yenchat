@@ -64,7 +64,7 @@ struct ConfigurationThemeHandoffTests {
         theme += Array("font-variation-bold-italic=wdth=80\nfont-variation=bad=3\nmacos-option-as-alt=right".utf8)
         var settings = Array("font-feature=-kern\nfont-variation-bold=\ntheme=Base\nfont-variation-italic=".utf8)
         settings += [0xfe,98,99,100] + Array("=7\nfont-feature\nconfig-file=/end".utf8)
-        let last = Array("font-variation-bold=wght=650\nfont-variation-bold-italic=\nfont-size=".utf8) + [0xff]
+        let last = Array("font-variation-bold=wght=650\nfont-variation-bold-italic=\nfont-style=".utf8) + [0xff]
         let traversal = ConfigurationTraversal(rootBytes: Array("/main".utf8), resolveRelative: { _,_ in .failure(.missing) }) {
             .success(read($0 == Array("/main".utf8) ? settings : last))
         }
@@ -81,7 +81,7 @@ struct ConfigurationThemeHandoffTests {
         #expect(file.errors == [
             .init(origin: .init(source: "/user/Base", line: 6), issue: .fontVariation(.regular, .invalidValue)),
             .init(origin: .init(source: "/main", line: 5), issue: .fontFeatureValueRequired),
-            .init(origin: .init(source: "/end", line: 3), issue: .invalidUTF8(key: "font-size"))
+            .init(origin: .init(source: "/end", line: 3), issue: .invalidUTF8(key: "font-style"))
         ])
         #expect(traversal.file.fontVariations[.regular].isEmpty)
     }
@@ -106,7 +106,7 @@ struct ConfigurationThemeHandoffTests {
         #expect(raw(ConfigurationBindings(result.file).binding(for: a)) == [Array("reset".utf8)])
         #expect(result.traversalDiagnostics == [.init(origin: .init(source: "/settings", line: 3), issue: .open("/missing", .missing))])
         #expect(result.diagnostics == [
-            .init(origin: .init(source: "/settings", line: 2), issue: .invalidValue),
+            .init(origin: .init(source: "/settings", line: 2), issue: .invalidValue, subject: Array("light:Bad".utf8)),
             .init(origin: .init(source: "/themes/Sky", line: 4), issue: .readFailure)
         ])
         #expect(result.file.diagnostics.map(\.origin) == [.init(source: "/themes/Sky", line: 3), .init(source: "/settings", line: 5)])
@@ -157,7 +157,7 @@ struct ConfigurationThemeHandoffTests {
         #expect(raw(first.binding(for: b)) == [Array("ignore".utf8),Array("reset".utf8)])
     }
 
-    @Test func vtHandoffAttributesReaderCausesWithoutRepeatingWarnings() throws {
+    @Test func vtHandoffNamesEachInterruptedFileOnce() throws {
         typealias Load = ConfigurationTraversal
         func interrupted(_ first: String, _ cause: Load.Failure) -> Load.Reader {
             let input = read(Array(first.utf8))
@@ -182,12 +182,8 @@ struct ConfigurationThemeHandoffTests {
             .init(origin: shared, issue: .readFailure), .init(origin: child, issue: .readFailure)
         ])
         #expect(result.file.diagnostics.isEmpty)
-        let failures = result.file.readFailures
-        #expect(failures.map(\.origin) == [shared, shared, child])
-        #expect(failures.map(\.kind) == [.theme, .configuration, .configuration])
-        #expect(failures.map { $0.cause as? Load.Failure } == [.denied, .other, .denied])
         let retry = load.resolvingTheme(.light, paths: paths) { _ in .success(read([])) }
-        #expect(retry.file.readFailures.map(\.origin) == [shared, child])
+        #expect(retry.traversalDiagnostics == result.traversalDiagnostics)
         #expect(retry.diagnostics.isEmpty)
     }
 }

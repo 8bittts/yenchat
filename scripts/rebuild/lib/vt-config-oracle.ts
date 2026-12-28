@@ -4,11 +4,10 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { availableParallelism, tmpdir, userInfo } from "node:os";
+import { availableParallelism, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { ENGINE_DIR } from "../../lib/third-party-components";
 import { REPO_ROOT } from "./host";
@@ -19,6 +18,8 @@ const FRAMEWORKS =
 
 /** Bytes travel as Latin-1 text, because a configuration need not be UTF-8. */
 const account = userInfo();
+
+const SUPPORT = "Library/Application Support/com.yenchat.yen";
 
 const bytes = (text: string) => Buffer.from(text, "latin1");
 
@@ -31,7 +32,8 @@ export interface Answer {
 
 /** The pinned engine, linked from the framework that the host app links. */
 export class Oracle {
-	readonly root = realpathSync(mkdtempSync(join(tmpdir(), "yen-config-")));
+	// The temporary folder has 2 names, and Foundation and the file system would each show another one.
+	readonly root = mkdtempSync("/Users/Shared/yen-config-");
 	private readonly program = join(this.root, "oracle");
 	private readonly home = join(this.root, "home");
 	private base = new Map<string, string[]>();
@@ -64,8 +66,7 @@ export class Oracle {
 
 	/** Proves that the engine reads the private home, then keeps its defaults. */
 	async prepare(themes = THEMES) {
-		const support = join(this.home, "Library/Application Support");
-		const config = join(support, "com.yenchat.yen/config.yen");
+		const config = join(this.home, SUPPORT, "config.yen");
 		mkdirSync(dirname(config), { recursive: true });
 		writeFileSync(config, "class = private-home\n");
 		const probe = await this.run({ in: "" });
@@ -86,10 +87,18 @@ export class Oracle {
 	private async run(input: Case) {
 		const dir = join(this.root, `case-${this.count++}`);
 		const main = join(dir, "yen/config.yen");
-		this.write(main, input.in.replaceAll("$HOME", this.home));
+		const home = input.support ? join(dir, "home") : this.home;
+		const write = (path: string, text: string) =>
+			this.write(
+				path,
+				text.replaceAll("$HOME", () => home),
+			);
+		write(main, input.in);
 		for (const [name, text] of Object.entries(input.files ?? {}))
-			this.write(join(dir, "yen", name), text);
-		const support = `${account.homedir}/Library/Application Support/com.yenchat.yen`;
+			write(join(dir, "yen", bytes(name).toString()), text);
+		for (const [name, text] of Object.entries(input.support ?? {}))
+			write(join(home, SUPPORT, bytes(name).toString()), text);
+		const support = `${account.homedir}/${SUPPORT}`;
 		const child = spawn(
 			"/usr/bin/sandbox-exec",
 			[
@@ -104,15 +113,17 @@ export class Oracle {
 				env: {
 					NODE_ENV: "test",
 					ANSWER: join(dir, "answer"),
-					CASE: main,
-					CFFIXED_USER_HOME: this.home,
-					HOME: this.home,
+					...(!input.support && { CASE: main }),
+					CFFIXED_USER_HOME: home,
+					HOME: home,
 					SHELL: "/opt/shell",
 					XDG_CONFIG_HOME: dir,
+					YEN_RESOURCES_DIR: join(dir, "resources"),
 					YEN_CLI_SUPPORT_ACTIONS: "1",
 					...(input.app && { YEN_MAC_LAUNCH_SOURCE: "app" }),
 				},
 				stdio: ["ignore", "pipe", "ignore"],
+				timeout: 60_000,
 			},
 		);
 		const chunks: Buffer[] = [];
@@ -121,8 +132,8 @@ export class Oracle {
 		const plain = (text: string) =>
 			text
 				.replaceAll(join(dir, "yen"), "$DIR")
+				.replaceAll(home, "$HOME")
 				.replaceAll(dir, "$UP")
-				.replaceAll(this.home, "$HOME")
 				.replaceAll(account.homedir, "$ACCOUNT");
 		const answer = plain(readFileSync(join(dir, "answer"), "latin1")).split(
 			"\n",
@@ -133,6 +144,8 @@ export class Oracle {
 		this.interval ??= interval?.[0];
 		if (interval?.[0] === this.interval)
 			values.set("click-repeat-interval", ["$CLICK"]);
+		// The engine prints no line for no bindings beside an empty key table.
+		if (!values.has("keybind")) values.set("keybind", [""]);
 		if (values.get("command")?.[0] === account.shell)
 			values.set("command", ["$SHELL"]);
 		if (status !== 0) return { values, answer: null };
@@ -153,7 +166,6 @@ export class Oracle {
 		if (!answer) return { out: {}, err: "crash" };
 		const out: Record<string, string[]> = {};
 		for (const [key, value] of values) {
-			if (key === "keybind") continue;
 			const base = this.base.get(key) ?? [];
 			if (`${value}` === `${base}`) continue;
 			out[key] =
@@ -174,7 +186,7 @@ export class Oracle {
 	async record(cases: Case[], themes = THEMES) {
 		await this.prepare(themes);
 		const answers = await this.all(cases);
-		const { keybind: _, ...base } = Object.fromEntries(this.base);
+		const base = Object.fromEntries(this.base);
 		return {
 			themes,
 			base,

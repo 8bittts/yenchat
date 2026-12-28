@@ -110,16 +110,9 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 
 **Input: keys, mouse, selection, search**
 
-- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-12, KE-15, KE-21: the pane's own key and mouse code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys, Shift clicks and split characters.
+- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-21: the pane's own key code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys and split characters.
   Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
-- [ ] KE-4, KE-5, KE-19: typing, a paste and a composition must clear the selection or return to the bottom, as their settings say.
-- [ ] KE-6: Option text must stay plain text in the Kitty keyboard protocol, with one rule for consumed modifiers.
-- [ ] KE-7: focus loss must release the held key and its modifiers.
-- [ ] KE-10, KE-11, KE-13, KE-14: report a drag once for each cell, clear the selection on a reported click, report a click in the padding, and support mouse mode 9.
-  The library cannot tell which tracking mode was set last; record that gap.
-- [ ] KE-16, KE-17, KE-18: scroll during a drag past the edge, select a rectangle with Option, and select command output with Command and three clicks.
-- [ ] KE-20, KE-22: show a search match across a soft wrap, search away from the caller's thread, and accept an empty paste.
-- [ ] Run all pane actions from a key or a menu: the parser accepts all 88 public actions and nothing performs them yet.
+- [ ] Run the window, tab, split and app actions of a direct pane from a key or a menu: the pane performs its own actions and hands these to the app.
 
 **Host app**
 
@@ -156,8 +149,10 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] CF-5: repair a theme name in single quotes, which the engine does not accept.
 - [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
 - [ ] CF-8: keep one token list and remove the paths that only tests use.
-- [ ] CF-1: the current engine can hang at launch when a file starts with `keybind = chain=...`.
-  The new reader does not, so 2.000 fixes it. The operator decided: no `1.313.x` fix and no upstream report.
+- [ ] CF-1: the current engine can hang or stop at launch when a file or a theme starts with `keybind = chain=...`.
+  The new reader loads these files, and `ConfigurationBoundsTests` locks that, so 2.000 fixes it.
+  The operator decided: no `1.313.x` fix and no upstream report.
+  This line closes when the app itself loads the new reader.
 
 **Processes**
 
@@ -185,10 +180,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Moving a pane between connected displays and unplugging a display are separate checks.
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add these cases to `ExitTailTests`.
-    With a stalled parser, require all 131,073 and all 131,076 bytes after it resumes, then repeat with one byte of credit returned first.
-    Cancel while both buffers are full.
-    Read for the first time after the child exits.
+  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add this case to `ExitTailTests`.
     Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
   - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.

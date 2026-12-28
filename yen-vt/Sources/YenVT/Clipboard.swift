@@ -50,6 +50,8 @@ public struct ClipboardRequest: Sendable, Equatable {
     /// A `GhosttyClipboardLocation`.
     let location: Int32
     let refusal: [UInt8]
+    /// The program sent the password of a paste event, so the person already agreed.
+    var granted = false
 
     /// Every name of the one text representation (src/terminal/clipboard.zig isTextMime).
     static let textTypes: Set = ["text/plain", "text/plain;charset=utf-8", "UTF8_STRING", "TEXT", "STRING"]

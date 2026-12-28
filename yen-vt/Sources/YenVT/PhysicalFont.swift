@@ -6,11 +6,26 @@ struct PhysicalFont: Equatable {
     struct Styles: Sendable, Equatable {
         var variations = FontVariationSetting()
         var bold, italic, boldItalic: Data?
+        /// The styles that may be drawn from another face when the family lacks them.
+        var synthetic: Set<FontVariationSetting.Face> = [.bold, .italic, .boldItalic]
+        /// The styles that the user turned off. They use the regular faces.
         var disabled: Set<FontVariationSetting.Face> = []
+        /// The families after the first one, in the user's order.
+        var families = [String]()
+        var fallbacks = FallbackFonts.none
+        var adjustments = GridMetrics.Adjustments()
+        /// The strength of font smoothing, or nil for the plain outline.
+        var thicken: UInt8?
+        /// The families that the user chose for some characters. A later entry wins.
+        var codepoints = [CodepointFamily]()
+        /// Whether the cursor ends a run, so that a ligature under it opens.
+        var breaksAtCursor = true
 
         static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.disabled == rhs.disabled, lhs.bold == rhs.bold, lhs.italic == rhs.italic,
-                  lhs.boldItalic == rhs.boldItalic else { return false }
+            guard lhs.synthetic == rhs.synthetic, lhs.disabled == rhs.disabled, lhs.breaksAtCursor == rhs.breaksAtCursor,
+                  lhs.families == rhs.families, lhs.adjustments == rhs.adjustments,
+                  lhs.thicken == rhs.thicken, lhs.codepoints == rhs.codepoints, lhs.fallbacks === rhs.fallbacks,
+                  lhs.bold == rhs.bold, lhs.italic == rhs.italic, lhs.boldItalic == rhs.boldItalic else { return false }
             // A parsed NaN must compare equal to itself when deciding whether to keep an atlas.
             return FontVariationSetting.Face.allCases.allSatisfy { role in
                 lhs.variations[role].elementsEqual(rhs.variations[role]) {
@@ -20,18 +35,33 @@ struct PhysicalFont: Equatable {
         }
     }
 
+    struct CodepointFamily: Sendable, Equatable {
+        let characters: ClosedRange<UInt32>
+        let family: String
+    }
+
+    /// The text styles by their flag bits.
+    static let roles: [FontVariationSetting.Face] = [.regular, .bold, .italic, .boldItalic]
+
+    let points: CGFloat
+    let metrics: FaceMetrics
     let displayScale: Int
     let settings: PaneFontFeatures?
     let styles: Styles
     private let unvaried: CTFont
     let font: CTFont
-    let width, height: Int
+    let grid: GridMetrics
+    var width: Int { grid.width }
+    var height: Int { grid.height }
     /// Ghostty measures its cell baseline from the bottom and sprite rows from the top.
-    let baseline: Int
+    var baseline: Int { grid.baseline }
     var topBaseline: Int { height - baseline }
-    let advance, faceHeight, faceY: CGFloat
+    var advance: CGFloat { grid.faceWidth }
+    var faceHeight: CGFloat { grid.faceHeight }
+    var faceY: CGFloat { grid.faceY }
     var inset: CGFloat { (CGFloat(width) - advance) / 2 }
-    let underline, strike: Range<Int>
+    /// The rows of each line, cut to the quarter cell that a sprite can use outside its cell.
+    let underline, strike, overline: Range<Int>
 
     init(data: Data, points: CGFloat, scale: Int, features: FontFeatureSetting = .init(),
          variations: FontVariationSetting = .init(), face: FontVariationSetting.Face = .regular) throws {
@@ -44,88 +74,98 @@ struct PhysicalFont: Equatable {
         guard points.isFinite, points > 0, points <= 512, scale == 1 || scale == 2 else {
             throw VTError.host("Invalid font size or display scale")
         }
+        self.points = points
         self.settings = settings
         self.styles = styles
-        // face.zig computes the raster size with single-precision points and 72 dpi per scale on macOS.
-        let size = CGFloat(Float(points) * Float(72 * scale) / 72)
+        let size = Self.pixels(Float(points), scale: scale)
         guard size > 0 else { throw VTError.host("Font size underflow") }
         unvaried = try Self.load(data, size: size)
         let varied = Self.applying(styles.variations[role], to: unvaried)
         let face = settings?.applying(to: varied) ?? varied
-        let unsupported = VTError.host("Unsupported physical font metrics")
-        guard CTFontGetSize(face) == size, CTFontGetSymbolicTraits(face).contains(.traitMonoSpace),
-              let os2 = CTFontCopyTable(face, 0x4F532F32, []) as Data?, os2.count >= 74,
-              let post = CTFontCopyTable(face, 0x706F7374, []) as Data?, post.count >= 12,
-              let hhea = CTFontCopyTable(face, 0x68686561, []) as Data?, hhea.count >= 10,
-              CTFontGetUnitsPerEm(face) > 0 else { throw unsupported }
+        metrics = FaceMetrics(face)
+        grid = GridMetrics(metrics, adjusting: styles.adjustments)
+        guard CTFontGetSize(face) == size, metrics.lineHeight <= 65535, metrics.cellWidth <= 65535,
+              grid.baseline <= 65535 else {
+            throw VTError.host("Unsupported physical font metrics")
+        }
         displayScale = scale
         font = face
-        let unit = size / CGFloat(CTFontGetUnitsPerEm(face))
-        func px(_ table: Data, _ offset: Int) -> CGFloat {
-            let bits = UInt16(table[offset]) << 8 | UInt16(table[offset + 1])
-            return CGFloat(Int16(bitPattern: bits)) * unit
+        let extra = grid.height / 4, limit = grid.height + extra
+        // An underline moves up to stay whole. The other lines are cut.
+        let thickness = min(grid.underlineThickness, limit), top = min(grid.underlineTop, limit - thickness)
+        underline = top..<(top + thickness)
+        func rows(_ top: Int, _ thickness: Int) -> Range<Int> {
+            let first = min(max(-extra, top), limit)
+            return first..<min(max(first, top + thickness), limit)
         }
-        // face/coretext.zig prefers OS/2 typo metrics when USE_TYPO_METRICS is set.
-        let typo = os2[63] & 0x80 != 0 || (px(hhea, 4) == 0 && px(hhea, 6) == 0)
-        let ascent = typo ? px(os2, 68) : px(hhea, 4)
-        let descent = typo ? px(os2, 70) : px(hhea, 6)
-        let gap = typo ? px(os2, 72) : px(hhea, 8)
-        let raw = ascent - descent + gap
-        let h = raw.rounded()
-        let natural = gap / 2 - descent
-        let bottom = (natural - (h - raw) / 2).rounded()
-        let chars = Array(UInt16(32)..<127)
-        var glyphs = [CGGlyph](repeating: 0, count: chars.count)
-        var advances = [CGSize](repeating: .zero, count: chars.count)
-        guard CTFontGetGlyphsForCharacters(face, chars, &glyphs, chars.count) else { throw unsupported }
-        _ = CTFontGetAdvancesForGlyphs(face, .horizontal, glyphs, &advances, chars.count)
-        guard let widest = advances.map(\.width).max(), (1...65535).contains(widest.rounded()),
-              (1...65535).contains(h), (0...h).contains(bottom), ascent > descent else { throw unsupported }
-        advance = widest
-        faceHeight = raw
-        faceY = bottom - natural
-        width = Int(widest.rounded())
-        height = Int(h)
-        baseline = Int(bottom)
-        func rows(_ position: CGFloat, _ thickness: CGFloat, padding: Int = 0) throws -> Range<Int> {
-            let top = (h - bottom - position).rounded()
-            let end = top + ceil(thickness)
-            guard thickness > 0, top >= 0, end <= h + CGFloat(padding) else { throw unsupported }
-            return Int(top)..<Int(end)
-        }
-        underline = try rows(px(post, 8), px(post, 10), padding: height / 4)
-        strike = try rows(px(os2, 28), px(os2, 26))
+        strike = rows(grid.strikeTop, grid.strikeThickness)
+        overline = rows(grid.overlineTop, grid.overlineThickness)
     }
 
-    func styled(_ role: FontVariationSetting.Face) throws -> CTFont {
-        if styles.disabled.contains(role) { return font }
-        let data: Data?
-        switch role {
-        case .regular: return font
-        case .bold: data = styles.bold
-        case .italic: data = styles.italic
-        case .boldItalic: data = styles.boldItalic
+    /// The engine's font/face.zig keeps points in single precision. A Mac has 72 dots per inch for each scale.
+    private static func pixels(_ points: Float, scale: Int) -> CGFloat { CGFloat(points * Float(72 * scale) / 72) }
+
+    /// `font` at the size that makes its characters as large as this face's.
+    func matching(_ font: CTFont) -> CTFont {
+        let factor = Float(metrics.factor(for: FaceMetrics(font)))
+        return CTFontCreateCopyWithAttributes(font, Self.pixels(Float(points) * factor, scale: displayScale), nil, nil)
+    }
+
+    /// The first family's face for a style.
+    func styled(_ role: FontVariationSetting.Face) throws -> TextFace {
+        if role == .regular || styles.disabled.contains(role) { return TextFace(font: font) }
+        let own = try Self.roles.map { try member($0).map { [TextFace(font: $0)] } ?? [] }
+        return completed(own)[Self.roles.firstIndex(of: role)!][0]
+    }
+
+    /// Fills each style that no family has, as completeStyles in the engine's font/Collection.zig. A style that is
+    /// turned off can still be the base of another one.
+    func completed(_ faces: [[TextFace]]) -> [[TextFace]] {
+        let regular = TextFace(font: font), bold = faces[1].first
+        func missing(_ role: FontVariationSetting.Face, _ face: @autoclosure () -> TextFace) -> [TextFace] {
+            [styles.synthetic.contains(role) ? face() : regular]
         }
-        // Symbolic trait lookup can carry the regular face's coordinates into the selected style.
-        let size = CTFontGetSize(unvaried)
-        let selected = try data.map { try Self.load($0, size: size) }
-            ?? FontSpec.styled(unvaried, size: size, bold: role != .italic, italic: role != .bold)
-        let varied = Self.applying(styles.variations[role], to: selected)
-        let result = settings?.applying(to: varied) ?? varied
-        guard CTFontGetSize(result) == size, CTFontGetSymbolicTraits(result).contains(.traitMonoSpace) else {
-            throw VTError.host("Unsupported physical font metrics")
+        var result = faces
+        if faces[1].isEmpty { result[1] = missing(.bold, .thickened(font, points: points)) }
+        if faces[2].isEmpty { result[2] = missing(.italic, .slanted(font)) }
+        if faces[3].isEmpty {
+            result[3] = missing(.boldItalic, bold.map { .slanted($0.font) } ?? .thickened(result[2][0].font, points: points))
         }
         return result
     }
 
-    private static func load(_ data: Data, size: CGFloat) throws -> CTFont {
+    /// The family's own face for a style, or the regular face when it has axis values for that style.
+    func member(_ role: FontVariationSetting.Face) throws -> CTFont? {
+        if role == .regular { return font }
+        let data = role == .bold ? styles.bold : role == .italic ? styles.italic : styles.boldItalic
+        // Symbolic trait lookup can carry the regular face's coordinates into the selected style.
+        let size = CTFontGetSize(unvaried)
+        let selected = try data.map { try Self.load($0, size: size) }
+            ?? Self.sibling(of: unvaried, bold: role != .italic, italic: role != .bold)
+        guard selected != nil || !styles.variations[role].isEmpty else { return nil }
+        let varied = Self.applying(styles.variations[role], to: selected ?? unvaried)
+        let result = settings?.applying(to: varied) ?? varied
+        guard CTFontGetSize(result) == size else { throw VTError.host("Unsupported physical font metrics") }
+        return result
+    }
+
+    private static func sibling(of font: CTFont, bold: Bool, italic: Bool) -> CTFont? {
+        var wanted = CTFontSymbolicTraits()
+        if bold { wanted.insert(.traitBold) }
+        if italic { wanted.insert(.traitItalic) }
+        guard let found = CTFontCreateCopyWithSymbolicTraits(font, CTFontGetSize(font), nil, wanted, wanted),
+              CTFontGetSymbolicTraits(found).isSuperset(of: wanted) else { return nil }
+        return found
+    }
+
+    static func load(_ data: Data, size: CGFloat) throws -> CTFont {
         guard let provider = CGDataProvider(data: data as CFData), let graphics = CGFont(provider) else {
             throw VTError.host("Invalid font data")
         }
         return CTFontCreateWithGraphicsFont(graphics, size, nil, nil)
     }
 
-    private static func applying(_ coordinates: [FontVariationSetting.Coordinate], to base: CTFont) -> CTFont {
+    static func applying(_ coordinates: [FontVariationSetting.Coordinate], to base: CTFont) -> CTFont {
         guard !coordinates.isEmpty, let axes = CTFontCopyVariationAxes(base) as? [[String: Any]],
               !axes.isEmpty else { return base }
         var descriptor = CTFontCopyFontDescriptor(base)

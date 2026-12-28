@@ -4,14 +4,13 @@ struct ConfigurationTraversal {
     enum Failure: Error, Equatable { case missing, missingDirectory, inaccessibleDirectory, denied, notFile, other }
     typealias Reader = () throws -> [UInt8]?
     /// Receives the declaring directory and the unnormalized relative path. Return an absolute path.
-    typealias Resolver = (_ directory: String, _ relative: String) -> Result<String, Failure>
-
     typealias ByteResolver = (_ directory: [UInt8], _ relative: [UInt8]) -> Result<[UInt8], Failure>
 
     struct Diagnostic: Equatable {
         enum Issue: Equatable {
             case cycle(String), resolve(String, Failure), open(String, Failure), readFailure, valueRequired
             case unsupportedPathBytes, invalidURL, homeUnavailable, homePathTooLong
+            case invalidArgument([UInt8]), missingCommand, tooLarge
         }
         let origin: ConfigurationFile.Origin
         let issue: Issue
@@ -21,6 +20,26 @@ struct ConfigurationTraversal {
     private(set) var theme = ConfigurationTheme()
     let file: ConfigurationFile
     let diagnostics: [Diagnostic]
+    /// For each diagnostic, the number of files that ended before it.
+    private(set) var diagnosticPlaces: [Int] = []
+    var errors: [Diagnostic] { diagnostics.filter(\.isError) }
+
+    /// The engine has no limit. Links can give one folder endless names, and a file can grow while it is read.
+    final class Budget {
+        private var left = 4 << 20
+        var isSpent: Bool { left <= 0 }
+
+        /// Each file costs a page more than its bytes, so many small files end too.
+        func limiting(_ read: @escaping Reader) -> Reader {
+            left -= 4096
+            return { [self] in
+                guard !isSpent else { throw Failure.other }
+                let chunk = try read()
+                left -= chunk?.count ?? 0
+                return chunk
+            }
+        }
+    }
 
     private struct Include {
         var path: [UInt8]
@@ -29,41 +48,11 @@ struct ConfigurationTraversal {
     }
 
     init(
-        root: URL, home: URL? = nil,
-        resolveRelative: Resolver,
-        open: (URL) -> Result<Reader, Failure>
-    ) {
-        guard let path = Self.absolutePath(root) else {
-            file = ConfigurationFile()
-            diagnostics = [.init(origin: .init(source: root.absoluteString, line: 1), issue: .invalidURL)]
-            return
-        }
-        self = Self(paths: [Array(path.utf8)], home: home.flatMap(Self.absolutePath).map { Array($0.utf8) },
-                    allowOpaque: false, resolve: { base, name in
-            guard let directory = String(validating: base, as: UTF8.self),
-                  let relative = String(validating: name, as: UTF8.self) else { return .failure(.other) }
-            return resolveRelative(directory, relative).map { Array($0.utf8) }
-        }) { bytes in
-            guard let path = String(validating: bytes, as: UTF8.self) else { return nil }
-            // URL(filePath:) can decompose Unicode on macOS. Zig compares exact path bytes.
-            var label = URLComponents()
-            label.scheme = "file"
-            label.host = ""
-            label.path = path
-            guard let url = label.url, url.path(percentEncoded: false).utf8.elementsEqual(bytes) else {
-                return nil
-            }
-            return open(url)
-        }
-    }
-
-    init(
         rootBytes: [UInt8], homeBytes: [UInt8]? = nil,
         resolveRelative: ByteResolver,
         open: ([UInt8]) -> Result<Reader, Failure>
     ) {
-        self.init(paths: [rootBytes], home: homeBytes, allowOpaque: true, resolve: resolveRelative,
-                  open: { open($0) })
+        self.init(paths: [rootBytes], home: homeBytes, resolve: resolveRelative, open: open)
     }
 
     // Valid absolute labels start with a slash. Opaque labels cannot collide with them.
@@ -76,30 +65,36 @@ struct ConfigurationTraversal {
     }
 
     init(
-        paths: [[UInt8]], optional: Bool = false, home: [UInt8]?, allowOpaque: Bool,
-        resolve: ByteResolver, open: ([UInt8]) -> Result<Reader, Failure>?
+        paths: [[UInt8]], optional: Bool = false, home: [UInt8]?,
+        arguments: (list: ConfigurationArguments, folder: [UInt8])? = nil,
+        resolve: ByteResolver, open: ([UInt8]) -> Result<Reader, Failure>
     ) {
         var result = ConfigurationFile()
         var selected = ConfigurationTheme()
-        var queue = Queue(home: home.flatMap { Self.absolute($0) ? $0 : nil }, allowOpaque: allowOpaque)
+        var places: [Int] = []
+        var queue = Queue(home: home.flatMap { Self.absolute($0) ? $0 : nil })
+        func place() {
+            places += Array(repeating: result.loadedFiles.count, count: queue.diagnostics.count - places.count)
+        }
+        func observe(_ token: ConfigurationScanner.Token) {
+            queue.observe(token)
+            selected.observe(token)
+        }
+        let budget = Budget()
         func load(_ item: Include) {
+            defer { place() }
+            guard !budget.isSpent else { return }
             let label = Self.label(item.path)
-            guard let opened = open(item.path) else {
-                queue.diagnostics.append(.init(origin: item.origin, issue: .unsupportedPathBytes))
-                return
-            }
-            switch opened {
+            switch open(item.path) {
             case .failure(let failure):
                 if item.optional && failure == .missing { return }
                 queue.diagnostics.append(.init(origin: item.origin, issue: .open(label, failure)))
             case .success(let read):
-                let status = result.append(source: label, read: read) { token in
-                    queue.observe(token)
-                    selected.observe(token)
-                }
-                queue.expand(from: item.path, using: resolve)
+                let folder = Self.folder(of: item.path)
+                let status = result.append(source: label, folder: folder, read: budget.limiting(read), observe: observe)
+                queue.expand(in: folder, using: resolve)
                 if case .readFailure(let origin) = status {
-                    queue.diagnostics.append(.init(origin: origin, issue: .readFailure))
+                    queue.diagnostics.append(.init(origin: origin, issue: budget.isSpent ? .tooLarge : .readFailure))
                 }
             }
         }
@@ -109,14 +104,21 @@ struct ConfigurationTraversal {
             let origin = ConfigurationFile.Origin(source: Self.label(path), line: 1)
             guard Self.absolute(path) else {
                 queue.diagnostics.append(.init(origin: origin, issue: .invalidURL))
+                place()
                 continue
             }
             load(.init(path: path, optional: optional, origin: origin))
         }
+        if let (list, folder) = arguments {
+            result.append(list, folder: folder, observe: observe)
+            queue.diagnostics += list.diagnostics
+            queue.expand(in: folder, using: resolve)
+            place()
+        }
         queue.phase = .recursive
         var seen: Set<[UInt8]> = []
         var index = 0
-        while queue.phase == .recursive && index < queue.items.count {
+        while queue.phase == .recursive && !budget.isSpent && index < queue.items.count {
             let item = queue.items[index]
             // A child reset replaces the list without rewinding the pinned loader's index.
             index += 1
@@ -125,24 +127,34 @@ struct ConfigurationTraversal {
                 load(item)
             } else {
                 queue.diagnostics.append(.init(origin: item.origin, issue: .cycle(Self.label(item.path))))
+                place()
             }
         }
         theme = selected
         file = result
         diagnostics = queue.diagnostics
+        diagnosticPlaces = places
     }
 
-    private static func absolutePath(_ url: URL) -> String? {
-        guard url.baseURL == nil, url.isFileURL, (url.host() ?? "").isEmpty,
-              url.query == nil, url.fragment == nil,
-              let path = url.path(percentEncoded: true).removingPercentEncoding,
-              path.utf8.first == UInt8(ascii: "/"), !path.utf8.contains(0) else { return nil }
-        return path
+    static func folder(of path: [UInt8]) -> [UInt8] {
+        let slash = UInt8(ascii: "/")
+        var parent = path[..<(path.lastIndex(of: slash) ?? 0)]
+        while parent.last == slash { parent.removeLast() }
+        return parent.isEmpty ? [slash] : Array(parent)
+    }
+
+    /// The engine's own path when a relative target is missing: it resolves dots without the file system.
+    static func lexical(_ path: [UInt8]) -> [UInt8] {
+        let slash = UInt8(ascii: "/")
+        var parts: [ArraySlice<UInt8>] = []
+        for part in path.split(separator: slash) where !part.elementsEqual(".".utf8) {
+            if part.elementsEqual("..".utf8) { _ = parts.popLast() } else { parts.append(part) }
+        }
+        return [slash] + parts.joined(separator: [slash])
     }
 
     private struct Queue {
         let home: [UInt8]?
-        let allowOpaque: Bool
         var items: [Include] = []
         var expanded = 0
         enum Phase { case root, recursive, stopped }
@@ -152,10 +164,6 @@ struct ConfigurationTraversal {
         mutating func observe(_ token: ConfigurationScanner.Token) {
             switch token {
             case .malformed(let origin, let key, let value?) where key.elementsEqual("config-file".utf8):
-                guard allowOpaque else {
-                    rejectPath(origin)
-                    return
-                }
                 enqueue(value, origin: origin)
             case .entry(let entry) where entry.key == "config-file":
                 guard let value = entry.value else {
@@ -180,25 +188,14 @@ struct ConfigurationTraversal {
                 bytes = bytes.dropFirst().dropLast()
             }
             guard !bytes.isEmpty else { return }
-            guard !bytes.contains(0) else {
-                rejectPath(origin)
-                return
-            }
-            items.append(.init(path: Array(bytes), optional: optional, origin: origin))
-        }
-
-        private mutating func rejectPath(_ origin: ConfigurationFile.Origin) {
-            diagnostics.append(.init(origin: origin, issue: .unsupportedPathBytes))
+            let usable = !bytes.contains(0)
+            if !usable { diagnostics.append(.init(origin: origin, issue: .unsupportedPathBytes)) }
             // A rejected nonempty name still occupies its slot after a child resets the list.
-            items.append(.init(path: [], optional: false, origin: origin))
+            items.append(.init(path: usable ? Array(bytes) : [], optional: optional, origin: origin))
         }
 
         // Path expansion follows parsing so a later reset can discard earlier includes.
-        mutating func expand(from source: [UInt8], using resolve: ByteResolver) {
-            guard expanded < items.count else { return }
-            let components = source.split(separator: UInt8(ascii: "/"))
-            let end = components.dropLast().last?.endIndex ?? 1
-            let directory = Array(source.prefix(end))
+        mutating func expand(in directory: [UInt8], using resolve: ByteResolver) {
             while phase != .stopped && expanded < items.count {
                 let item = items[expanded]
                 let resolved = target(for: item, directory: directory, using: resolve)
@@ -231,7 +228,7 @@ struct ConfigurationTraversal {
                 }
                 return absolute
             case .failure(.missing):
-                return relative(path, from: directory)
+                return ConfigurationTraversal.lexical(directory + Array("/".utf8) + path)
             case .failure(let error):
                 diagnostics.append(.init(origin: item.origin, issue: .resolve(ConfigurationTraversal.label(path), error)))
                 // Only recursive loading propagates a failed directory open to queued siblings.
@@ -240,20 +237,6 @@ struct ConfigurationTraversal {
                 }
                 return []
             }
-        }
-
-        func relative(_ path: [UInt8], from directory: [UInt8]) -> [UInt8] {
-            let slash = UInt8(ascii: "/")
-            let combined = directory + [slash] + path
-            var parts: [ArraySlice<UInt8>] = []
-            for part in combined.split(separator: slash) {
-                if part.elementsEqual("..".utf8) {
-                    _ = parts.popLast()
-                } else if !part.elementsEqual(".".utf8) {
-                    parts.append(part)
-                }
-            }
-            return [slash] + Array(parts.joined(separator: [slash]))
         }
     }
 }

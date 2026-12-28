@@ -121,10 +121,13 @@ Include both old and new extents when a stroke moves or disappears.
 Replay overlapping ink inside each changed band, even when only the neighboring background changed.
 [Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
 The sprite can extend into the padded canvas when a stroke is wider than the cell.
-[Rounded corners and diagonals](../yen-vt/Sources/YenVT/BoxSamples.swift) use four samples per pixel on each axis.
-The sampler rounds the directed edges on a padded canvas before cropping the ink.
+[Sprites](../yen-vt/Sources/YenVT/Sprite.swift) cover every other character that Ghostty draws itself: rounded corners, diagonals, block elements, Braille, corner triangles, Powerline separators, branch symbols and the legacy computing symbols.
+They use four samples per pixel on each axis and round the directed edges on a padded canvas before cropping the ink.
 Mirroring an already rounded mask can change the coverage at the ends of a diagonal.
-Rounded corners use the font when either cell dimension exceeds 128 pixels or the stroke is thicker than the smaller dimension.
+A sprite falls back to the font only when the stroke is thicker than the smaller cell dimension.
+The [sheet tests](../yen-vt/Tests/YenVTTests/SpriteSheetTests.swift) compare each sprite with Ghostty’s own sheets, pixel by pixel, at four cell sizes.
+All are equal except U+25F8 at two sizes, where three samples lie exactly on an edge and the engine’s rounding noise decides them.
+`yen-vt/Tests/Sprites` holds copies of those sheets with their license; copy them again when Ghostty changes `src/font/sprite/testdata`.
 A wide color emoji with one run, one glyph and usable `sbix` bounds fits within two cells.
 For a wide emoji with mixed color runs, check whether any run font covers the whole cluster.
 Draw a replacement when none does.
@@ -290,9 +293,34 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
-| No value tells which mouse tracking mode was set last | A program that sets 2 modes and resets only the newer one still gets mouse reports |
 | No value tells what a shell wants from a click at its prompt | YEN reads the option from the prompt mark in the output |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
+
+**Every setting and action has one answer.**
+[`vt-config-usage.json`](../rebuild/vt-config-usage.json) holds the 214 settings and [`vt-action-usage.json`](../rebuild/vt-action-usage.json) the 89 actions, for a pane without the engine.
+An answer is `works` with the file and symbol that applies it, `not on macOS`, `opted out`, or `open` with an owner.
+Phase 4 ends when no answer is `open`.
+After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and run `bun scripts/rebuild/lib/vt-config-usage.ts`.
+`tests/755` fails when a `works` has no code or an `open` already has some.
+The search proves that code reads a setting, not that the pane shows it: the tests of the pane prove that.
+
+**Known differences of the configuration reader.**
+
+| YEN | Engine | Reason |
+|-----|--------|--------|
+| `--font-family` always replaces the families of the files | It replaces them without a theme, and joins them with one | The documented meaning is to replace |
+| `-e vim +10` runs `vim +10` | It drops each word that starts with `+` | The program must get its own arguments |
+| An error in a user's file keeps its file and line with a theme | A theme makes it lose them | A person must find the line |
+| A bad `background-blur` keeps the value before it | The value becomes radius 0 | A line with an error changes nothing |
+| A file or theme that starts with `keybind = chain=` loads, and extends the last default, Option+Right | It extends the same key, but the launch can hang or stop | The app must start with any file |
+| The files together end at 4 MB, and a theme at 4 MB, with an error; a file counts as its size and 4 KB | No limit: 2 links to their own folder hang it | Includes through such links, and a file that grows, must not hang the launch |
+| A key sequence of more than 512 keys is an error on its line | No limit | A sequence of 2000 keys overflowed the stack of a thread in the new reader, and nobody presses so many |
+| `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
+| The first configuration file and the theme preview name `https://yen.chat/#guide` | They name `/docs/config` and `/docs/config/reference` | Those pages do not exist |
+| The theme preview shows the errors of a theme with their line and key | It draws them from memory that it used again, so they are not readable | A person must read them |
+| The theme preview fills the whole row of the selected theme, and removes control characters from names and paths | It counts bytes, so a name such as "Café" leaves a gap | A theme file can come from anywhere |
+| The theme preview needs a terminal for its input too, and `w` says why it cannot write | It checks only the output, and says nothing | Its keys come from the input |
+| A theme that does not open stays in the preview with its error | It ends the preview | 1 broken link must not hide the other themes |
 
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
@@ -621,6 +649,8 @@ Keep parallel calls inside the tests, including 32 independent font pages, overl
 The sanitizer runs `ProcessTests` in a fresh process before the other suites.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 The second process reuses the sanitized build and runs the exact complement.
+A `fork` can deadlock inside the sanitizer while another thread uses Objective-C.
+The runner takes a sample each minute, and when the sample shows this deadlock it stops the group and runs it again, at most twice.
 Require each process to exit successfully and match its test list and total.
 Keep both raw outputs in order in `swift.log`.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
@@ -651,9 +681,35 @@ bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEAS
 
 The Bun suite runs alone, because some of its tests have short limits.
 The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Commit first: the batch refuses a checkout with other files, because it proves a commit.
 Change no file until the batch ends, and keep 40 GiB free.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
+It accepts them only if every other test of the file passes alone, and the summary lists both times.
 Remove those names when a signed build renews the records.
+
+#### Check the pane's text
+
+`TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
+`yen-vt/Tests/Reference/text-cases.json` holds the texts, fonts, sizes and settings.
+`text-reference.deflate` beside it holds the engine's place and mask for each glyph.
+The fixture needs no mirror, so it stays when the mirror goes.
+After a change to the cases or the engine pin, write it again; `--check` compares a new run with the saved one:
+
+```sh
+bun scripts/rebuild/136-text-reference.ts .security-audit/<ignored folder> --write
+```
+
+The script builds the engine's font code in a clone of the mirror and gives each font a name that no Mac has.
+Fallback text uses the fonts of macOS, so a failed fallback test names the macOS build that drew the fixture.
+The comparison covers the shape and place of each glyph, and not its color or the Metal output.
+
+The size and place of each icon come from the engine's Nerd Font table.
+After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
+
+One difference is accepted: more ink outside the engine's glyph box.
+CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
+The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
 
 #### Check VT at Debug startup
 

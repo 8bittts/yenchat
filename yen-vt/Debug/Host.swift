@@ -96,6 +96,9 @@ private final class Fixture: HostPaneDelegate {
         return font
     }()
 
+    // No check here draws a character that the staged font lacks.
+    static let fallbacks = FallbackFonts(nil) { _ in }
+
     private(set) var pane: HostPane?
     private(set) var events: [HostEvent] = []
     private(set) var asked = 0, performed: [HostAction] = []
@@ -107,7 +110,7 @@ private final class Fixture: HostPaneDelegate {
                                 resources: cwd, version: "1.0.42", scale: scale)
         launch.command = command
         launch.workingDirectory = cwd
-        pane = HostPane(launch: launch, settings: HostSettings(font: Self.font, points: points), scheme: .dark) { ok in
+        pane = HostPane(launch: launch, settings: HostSettings(font: Self.font, points: points, fallbacks: Self.fallbacks), scheme: .dark) { ok in
             dispatchPrecondition(condition: .onQueue(.main))
             self.closes.append(ok)
         }
@@ -120,7 +123,7 @@ private final class Fixture: HostPaneDelegate {
         return true
     }
     func paneAsks(_ question: HostQuestion) { asked += 1 }
-    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) { ([], []) }
+    func paneReads(_ clipboard: HostClipboard, mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) { ([], []) }
 
     var exited: Bool { events.contains { if case .childExited = $0 { true } else { false } } }
     var text: String { pane?.text(visibleOnly: false) ?? "" }
@@ -153,8 +156,9 @@ private func roundTrip() async {
     requireCheck(noChildren() && masters().isEmpty && pipes() == initialPipes, "invalid launch cleanup")
     print("Rejected an invalid launch without a child or PTY")
 
+    // The staged folder holds no resource bundle, so the pane names the fallback terminal.
     let script = #"""
-    [ "$ONLY" = fixture ] && [ "$TERM" = xterm-yen ] && [ "$TERM_PROGRAM_VERSION" = 1.0.42 ] || exit 31
+    [ "$ONLY" = fixture ] && [ "$TERM" = xterm-256color ] && [ "$TERM_PROGRAM_VERSION" = 1.0.42 ] || exit 31
     /bin/stty -echo -icanon min 1 time 0
     printf '\033]2;named\007\033[?1004hREADY\n'
     value=$(/bin/dd bs=1 count=7 2>/dev/null)

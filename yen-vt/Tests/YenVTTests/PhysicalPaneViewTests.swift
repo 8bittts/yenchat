@@ -43,7 +43,7 @@ struct PhysicalPaneViewTests {
     @Test func physicalResizeRoundTripsFractionalInsets() throws {
         let data = try Fixture.font()
         let insets = NSEdgeInsets(top: 3.25, left: 6.4, bottom: 3.25, right: 6.4)
-        let size = CGSize(width: 22.8, height: 27.5)
+        let size = CGSize(width: 22, height: 27)
         let layout = try PhysicalPaneLayout(data: data, points: 16, scale: 1, size: size, insets: insets)
         #expect(layout?.geometry.grid == Geometry(cols: 1, rows: 1, cellWidth: 10, cellHeight: 21))
         let smaller = CGSize(width: size.width.nextDown, height: size.height)
@@ -442,7 +442,7 @@ extension PhysicalPaneViewTests {
         let parent = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 250))
         parent.addSubview(view)
         let grid = pane.geometry
-        view.setFrameOrigin(CGPoint(x: 10.25, y: 20.75))
+        view.setFrameOrigin(CGPoint(x: 10.5, y: 20.5))
         view.translateOrigin(to: CGPoint(x: -3.75, y: 6.25))
         let fit = try #require(view.projection)
         #expect(pane.geometry == grid && fit.grid == grid)

@@ -1,0 +1,972 @@
+[
+	{
+		"in": "$CHAINnope\nkeybind = a+/all:super+t=quit\nfont-family-bold = \nfont-style-bold = HeavyHeavy\nconfig-file = ?sub/b.yen\nbackground-image = a.yen\n",
+		"files": {
+			"a.yen": "$CHAINmove_tab:+2\r\nconfig-file = \"\"\r\nkey-remap = alt=right_alt\r\n",
+			"sub/b.yen": "",
+			"sub/deep/c.yen": "$CHAINscroll_page_lines:-3\nkeybind = a+/digit_1=scroll_page_lines:-3\nconfig-file = ",
+			"d e.yen": "$CHAINactivate_key_table:t\nkeybind = digit_1=quit\ngtk-single-instance = nope\nselection-foreground = #102030\nkeybind = t/global:ctrl+a>b>c=quit\ncustom-shader = ?a//b/\n",
+			"Ã©.yen": "$CHAIN\nkeybind = >a=write_screen_file:copy\nabnormal-command-exit-runtime = 99999999999999999999\nkeybind = Ã©=\nminimum-contrast = 0.5\n",
+			"themes/two": "$CHAINtext:\\x41b\nconfig-file = ../a.yen\nbell-audio-path = \nkey-remap = shift=left_shift\n",
+			"../resources/themes/both": "ï»¿$CHAINnope\n$CHAINnope\npalette = 0=#102030\nkey-remap = x\nkeybind = a+/unconsumed:KeyA=copy_to_clipboard\nselection-foreground = #12\nkeybind = performable:Ã©=text:ÿ\nkeybind = t/chain=ignore\nconfig-file = \"sub/b.yen\"\ngtk-single-instance = true\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINincrease_font_size:1.50\nfont-variation-italic = wght=200\ncustom-shader = ?sub\nkeybind = ctrl+a=move_tab:+2\ngtk-titlebar = \ntheme = ÿ\nkey-remap = right_super=alt\nconfig-file = ?../a.yen\nconfig-file = Ã©.yen",
+			"config.yen": "$CHAINquit\n$CHAINunbind\n",
+			"a.yen": "$CHAINactivate_key_table:t\nconfig-file = d e.yen\ngtk-custom-css = ?pic.png\nkeybind = a+/unconsumed:shift+cmd+Z=copy_to_clipboard:html\nunfocused-split-opacity = 0.05\n"
+		}
+	},
+	{
+		"in": "$CHAIN\ngtk-custom-css = Ã©.yen\nkeybind = t/chain=unbind\nsearch-selected-background = #102030\ncursor-style-blink = 0\nconfig-file = ?a.yen\nmacos-icon = glassglass",
+		"files": {
+			"sub/b.yen": "$CHAINgoto_tab:x\nconfig-file = a.yen\ngtk-custom-css = \"q x\"\ncustom-shader = sub\ncustom-shader = \"q x\"",
+			"d e.yen": "ï»¿$CHAINnew_tab:\r\n$CHAINnew_tab:\r\n",
+			"Ã©.yen": "",
+			"themes/one": "ï»¿$CHAINresize_split:up\r\n$CHAINresize_split:up\r\ngtk-custom-css = ?/abs/x\r\nkey-remap = right_x=right_alt\r\nconfig-file = ?\"./a.yen\"\r\nconfig-file = \"\"\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINcsi:0m\nbackground-image = theme.png\n",
+			"../resources/themes/both": "ï»¿$CHAINnew_tab:\r\n$CHAINnew_tab:\r\nconfig-file = ../a.yen\r\ntheme = $HOME/x\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "ï»¿$CHAINnew_split\r\n$CHAINnew_split\r\nkey-remap = right_x=x\r\ngtk-opengl-debug = 1\r\nconfig-file = \r\nterm = one\r\nselection-background = #12\r\nconfig-file = sub\r\nconfig-file = \"Ã©.yen\"\r\nkeybind = a+/ctrl+a>b>c=activate_key_table:t",
+			"a.yen": "ï»¿$CHAINwrite_screen_file:open,html\r\n$CHAINwrite_screen_file:open,html\r\ngtk-custom-css = \"\"\r\nquick-terminal-animation-duration = nan\r\nadjust-cursor-thickness = 3\r\nwindow-show-tab-bar = NONE\r\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"a.yen": "",
+			"sub/b.yen": "ï»¿$CHAINcsi:0m\r\n$CHAINcsi:0m\r\nwindow-inherit-font-size = {t\r\nbackground-image = \r\nbell-audio-path = Ã©.yen\r\nconfig-file = \"a.yen\"\r\ngtk-custom-css = \"\"",
+			"sub/deep/c.yen": "$CHAINincrease_font_size:1.50\r\nbackground-image = Ã©.yen\r\nkeybind = ctrl+a>b>c=new_split:right",
+			"d e.yen": "$CHAINcopy_to_clipboard:html\r\nkey-remap = left_ctrl=cmd\r\nkeybind = t/global:shift+cmd+Z=new_tab:\r\nkeybind = all:ctrl+==unbind\r\n",
+			"Ã©.yen": "",
+			"config": "$CHAINscroll_page_lines:-3\nkeybind = unconsumed:ctrl+a>b>c=resize_split:up,10\nkeybind = t/chain=open_config\nkeybind = f1=quit:x\nconfig-file = ?\"gone.yen\"\ngtk-custom-css = ?a//b/",
+			"themes/one": "$CHAINgoto_tab:3\nbackground-image = theme.png\n",
+			"../resources/themes/both": "$CHAINunbind\nconfig-file = ./a.yen\nkey-remap = \nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINactivate_key_table:t\r\ntheme = gone\r\nwindow-new-tab-position = NONE\r\nkeybind = t/ctrl+ctrl+a=move_tab:+2\r\nconfig-file = gone.yen\r\ngtk-custom-css = ./sub/../x",
+			"a.yen": "$CHAINunbind\r\nconfig-file = gone.yen\r\nresize-overlay-position = \r\ncustom-shader = pic.png\r\ntheme = a/b\r\nmacos-secure-input-indication = 0\r\nkeybind = all:ctrl+==resize_split:up,10\r\ncustom-shader = ~\r\ntitle = été",
+			"sub/b.yen": "$CHAINquit\nkey-remap = alt=fn\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "$CHAINignore\ntheme = sub\nconfig-file = \"sub/b.yen\"\nconfig-file = gone.yen\nsearch-foreground = rd\n$CHAINwrite_screen_file:copy",
+			"d e.yen": "ï»¿$CHAINtext:a=b\n$CHAINtext:a=b\ncustom-shader = sub\nconfig-file = ?\"../a.yen\"\ntheme = $HOME/x\n$CHAINgoto_tab:3\nscrollbar = \nfont-style-italic = Heavy\nconfig-file = \"Ã©.yen\"\n",
+			"themes/one": "ï»¿$CHAINopen_config\n$CHAINopen_config\nkeybind = super+shift+v=resize_split:up,10\n",
+			"themes/two": "$CHAINactivate_key_table:t\n$CHAINnew_split\nwindow-new-tab-position = \nconfig-file = ?sub\nkeybind = t/performable:ctrl+a>b=goto_tab:x\nconfig-file = ../a.yen\nmacos-shortcuts = allow\nconfig-file = ?\"d e.yen\"\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINopen_config\r\n$CHAINopen_config\r\n$CHAINclose_tab",
+			"a.yen": "$CHAINcopy_to_clipboard\n$CHAINnew_split\nbell-audio-path = ?a//b/\ngtk-custom-css = \n"
+		}
+	},
+	{
+		"in": "$CHAINignore\nkey-remap = left_opt=right_super\nconfig-file = sub\nmacos-hidden = always\nbell-audio-path = ?a//b/\ncustom-shader-animation = false\nkeybind = ÿ/performable:ctrl+a>b>c=text:ÿ",
+		"files": {
+			"a.yen": "$CHAINnew_tab\nkeybind = clear\nkey-remap = right_opt=left_shift\nconfig-file = a.yen\nasync-backend = auto\nconfig-file = ?\"d e.yen\"\nconfig-file = \"gone.yen\"\nkeybind = t/chain=\nkey-remap = x\n",
+			"d e.yen": "$CHAINcsi:0m\r\ntitle = été\r\ntheme = \r\nkeybind = a+b=quit:x\r\ntitle = été\r\nconfig-file = \"sub\"\r\n",
+			"config": "ï»¿$CHAINquit\r\n$CHAINquit\r\nbell-audio-path = ?sub/x\r\n$CHAINtext:ÿ\r\n$CHAINquit:x\r\n",
+			"themes/one": "$CHAINtext:\\x41b\nmacos-hidden = nope\nkeybind = a+/super+shift+v=copy_to_clipboard\nclipboard-codepoint-map = U+5=\nkeybind = catch_all=unbind\ncustom-shader = ÿ\ngtk-custom-css = ?ÿ\ntitle = été\nquick-terminal-keyboard-interactivity = on-demand\nbackground-image = theme.png",
+			"themes/two": "",
+			"../resources/themes/both": "$CHAINresize_split:up\r\nbell-audio-path = ~\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINopen_config\n$CHAINopen_config\n"
+		}
+	},
+	{
+		"in": "$CHAINnew_tab\r\nkey-remap = ctrl=right_x\r\nmouse-hide-while-typing = F\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\nbackground-image = sub/x\r\n$CHAINquit:x\r\n",
+		"files": {
+			"a.yen": "$CHAINgoto_tab:1_0\r\nkeybind = physical:one=goto_tab:x\r\ngtk-custom-css = ?.\r\ngrapheme-width-method = NONE\r\nlink-url = t\r\n$CHAINtext:a=b\r\nconfig-file = ?\"Ã©.yen\"\r\nkeybind = t/unconsumed:Ã©=activate_key_table:t\r\n",
+			"sub/b.yen": "$CHAINnew_split\nwait-after-command = 0\nkeybind = unconsumed:ctrl+a=close_tab\nconfig-file = Ã©.yen\nconfig-file = gone.yen\npalette-harmonious = t\n$CHAINtext:a=b\ngtk-custom-css = ?a//b/\nconfig-file = ?\"sub/b.yen\"\n",
+			"sub/deep/c.yen": "$CHAINscroll_page_lines:-3\r\nmouse-shift-capture = \r\nconfig-file = ?\r\nconfig-file = \"./a.yen\"\r\nkey-remap = left_x=shift\r\nkeybind = all:x>=new_tab:",
+			"d e.yen": "$CHAINmove_tab:+2\r\nkeybind = a+/digit_1=goto_tab:3\r\n$CHAINwrite_screen_file:copy\r\nconfig-file = \"\"\r\ngtk-titlebar-hide-when-maximized = \r\ntitle = été\r\nfaint-opacity = 1__0#\r\nkey-remap = cmd=left_super\r\nlinux-cgroup = single-instancesingle-instance\r\n",
+			"themes/one": "$CHAINwrite_screen_file:open,html\nkeybind = t/performable:ctrl+a>b=open_config\ntitle = été\ntheme = light:ÿ,dark:two\ngtk-tabs-location = \nkeybind = ÿ/unconsumed:physical:one=copy_to_clipboard\nkeybind = ÿ/unconsumed:shift=goto_tab:1_0\nconfig-file = \"../a.yen\"\nfont-style-bold-italic = false\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINnew_tab\ngtk-custom-css = \"q x\"\nkeybind = unconsumed:ctrl+==goto_tab:3\n$CHAINmove_tab:+2\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINunbind\r\nconfig-file = \"./a.yen\"\r\nkeybind = >a=quit:x\r\nconfig-file = ?\r\nmacos-applescript = fals\r\n",
+			"a.yen": "$CHAINquit\r\n",
+			"sub/b.yen": "$CHAINwrite_screen_file:copy"
+		}
+	},
+	{
+		"in": "$CHAINnew_split\r\nquick-terminal-size = 300px\r\ntheme = two\r\nkeybind = ctrl+catch_all=resize_split:up\r\nclipboard-paste-bracketed-safe = yes\r\nconfig-file = d e.yen\r\nbell-audio-path = ../x\r\ncustom-shader = ~/x\r\nconfig-file = ?../a.yen",
+		"files": {
+			"a.yen": "$CHAINgoto_tab:x\r\nkeybind = x\r\ntheme = a,b\r\nbell-audio-volume = ",
+			"sub/b.yen": "$CHAINnope\nkeybind = shift+cmd+Z=copy_to_clipboard:html\nkeybind = a+/ctrl+a=write_screen_file:copy\nkeybind = \nmacos-non-native-fullscreen = false\nconfig-file = ?\"Ã©.yen\"\napp-notifications = true\nkeybind = a+/shift=text:\\x41b",
+			"sub/deep/c.yen": "$CHAINwrite_screen_file:copy\n$CHAINignore\ntheme = gone\ntitle = été\n",
+			"d e.yen": "$CHAINgoto_tab:x\r\nbold-color = bright\r\nconfig-file = ?\"./a.yen\"\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"",
+			"themes/one": "ï»¿$CHAINcsi:0m\r\n$CHAINcsi:0m\r\nmacos-dock-drop-behavior = nope\r\npalette-harmonious = F\r\n$CHAINcopy_to_clipboard\r\nquit-after-last-window-closed = 0\r\ntheme = light:one\r\nconfig-file = \"sub\"\r\n$CHAINnew_split:right\r\nbackground-image = theme.png\r\n",
+			"themes/two": "ï»¿$CHAINtext:ÿ\n$CHAINtext:ÿ\nkeybind = ÿ/global:Ã©=move_tab:+2\nclick-repeat-interval = 99999999999999999999\nkey-remap = \nkeybind = t/shift=write_screen_file:copy\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINquit\nkey-remap = opt=left_cmd\nclipboard-codepoint-map = U+100-U+200=text\nbell-audio-path = ?.\nkeybind = ÿ/catch_all=goto_tab:1_0\ngtk-custom-css = sub/b.yen\nconfig-file = \"gone.yen\"\n",
+			"config.yen": "$CHAINgoto_tab:1_0\nkeybind = t/performable:>a=text:\\x41b",
+			"a.yen": "ï»¿$CHAINtext:\\x41b\n$CHAINtext:\\x41b\nquick-terminal-keyboard-interactivity = on-demad\nconfig-file = ?\ngrapheme-width-method = legacy\nconfig-file = a.yen\nconfig-file = sub/b.yen\ngtk-custom-css = .\nconfig-file = ?./a.yen\n",
+			"sub/b.yen": "ï»¿$CHAINwrite_screen_file:copy\n$CHAINwrite_screen_file:copy\ncustom-shader = sub/b.yen\n$CHAINscroll_page_lines:-3\nselection-background = \nkeybind = performable:super+c=csi:0m\nadjust-box-thickness = -4\ngtk-opengl-debug = \nkeybind = a+/all:>a=text:\\x41b"
+		}
+	},
+	{
+		"in": "$CHAINwrite_screen_file:copy\r\nconfig-file = gone.yen\r\ntitle = été\r\nbold-color = #12\r\nquick-terminal-autohide = F\r\n",
+		"files": {
+			"sub/deep/c.yen": "ï»¿$CHAINnew_split\n$CHAINnew_split\n",
+			"d e.yen": "$CHAINquit:x\nclipboard-write = NONE\n",
+			"Ã©.yen": "ï»¿$CHAINnew_split:right\r\n$CHAINnew_split:right\r\nkey-remap = \r\nconfig-file = \r\nclipboard-codepoint-map = U+41=U+42\r\nconfig-file = gone.yen\r\n",
+			"themes/one": "$CHAINgoto_tab:1_0\ntheme = a,b\ngtk-custom-css = ../x\nkeybind = a+/unconsumed:super+shift+v=increase_font_size:1.50\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\nkeybind = t/global:physical:one=\npalette-harmonious = yes\nkey-remap = left_ctrl=left_opt\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINclose_tab\r\ntitle = été\r\nconfig-file = sub/b.yen\r\ntheme = light:sub,dark:ÿ\r\nkeybind = t/all:ctrl+==resize_split:up,10\r\nconfig-file = ?\"./a.yen\"\r\nbackground-image = theme.png\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINquit:x\nclick-repeat-interval = x\nconfig-file = \"../a.yen\"\nbackground-opacity-cells = 0\nmacos-dock-drop-behavior = NONE\nkeybind = ctrl+ctrl+a=goto_tab:3\nkeybind = digit_1=new_tab\n",
+			"config.yen": "ï»¿$CHAINresize_split:up,10\n$CHAINresize_split:up,10\nwindow-titlebar-foreground = red\nlink-osc8 = 1\nkeybind = ÿ/catch_all=text:\\x41b\nfont-size = x\nbell-audio-path = ./sub/../x\nkeybind = ÿ/global:ctrl+a>b=move_tab:+2\ngtk-horizontal-tab-scroll = F\nfont-family-bold = \n",
+			"a.yen": "$CHAINnew_tab\ntitle = été\nkeybind = t/performable:ctrl+==copy_to_clipboard\ntitle = été\nkeybind = a+/digit_1=csi:0m\nkeybind = ÿ/ctrl+catch_all=activate_key_table:t\nclipboard-read = nope\ntheme = sub\nmouse-hide-while-typing = \n"
+		}
+	},
+	{
+		"in": "$CHAINscroll_page_lines:-3\ngtk-custom-css = .\nconfig-file = \"\"\nkeybind = global:super+c=resize_split:up\ntitle = été\nconfig-file = \"\"",
+		"files": {
+			"sub/b.yen": "$CHAINtext:a=b\nconfig-file = ?\"a.yen\"\nkey-remap = \nconfig-file = ?\"d e.yen\"\nscrollbar = system\nbackground-image = \nmiddle-click-action = \ncustom-shader = .\nkey-remap = opt=right_alt",
+			"themes/one": "$CHAINnew_tab\r\ncustom-shader = /abs/x\r\nkeybind = =\r\n$CHAINtext:a=b\r\nconfig-file = ?sub/deep/c.yen\r\nmacos-auto-secure-input = 00\r\nbackground-image = theme.png",
+			"themes/two": "$CHAINnew_split\nconfig-file = ./a.yen\nkeybind = ÿ/x>=scroll_page_lines:-3\nfont-codepoint-map = U+5-U+1=x\nenv = C=x=y\nkeybind = a+/performable:ctrl+==goto_tab:1_0\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINgoto_tab:3\nnotify-on-command-finish = never\nbell-audio-path = a.yen\nmacos-applescript = 1\nconfig-file = ?\nkeybind = t/all:super+c=csi:0m\nselection-foreground = red\n"
+		}
+	},
+	{
+		"in": "$CHAINscroll_page_lines:-3\r\nfont-family = \r\nkey-remap = x=x\r\ntheme = $HOME/x\r\nkeybind = t/chain=close_tab\r\n",
+		"files": {
+			"sub/b.yen": "$CHAINcopy_to_clipboard:html\r\n$CHAINnew_tab\r\nkeybind = t/all:ÿ=quit\r\n",
+			"sub/deep/c.yen": "$CHAINcopy_to_clipboard\nworking-directory = 4\ntheme = one\nbell-audio-path = ?sub\nconfig-file = \"\"\nmacos-titlebar-proxy-icon = visible\ntheme = ÿ\nkey-remap = alt=right_alt\n",
+			"d e.yen": "$CHAINnew_split\nbell-audio-path = ?a.yen\nfont-family-italic = Menlo\nselection-word-chars = abc\nkeybind = digit_1=new_tab\nkey-remap = x=left_cmd\n",
+			"Ã©.yen": "$CHAINtext:\\x41b\nconfig-file = ?sub/b.yen\nkeybind = t/unconsumed:digit_1=new_split:right\nbackground-image = ./sub/../x\nkey-remap = opt=left_ctrl\n",
+			"themes/one": "$CHAINgoto_tab:x\r\nbackground-image-position = center-left\r\nbell-audio-path = ?a//b/\r\nconfig-file = sub\r\nmacos-titlebar-style = hidden\r\nkeybind = t/shift+cmd+Z=new_split:right\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINwrite_screen_file:open,html\nkeybind = ctrl+a>b>c=scroll_page_lines:-3",
+			"../resources/themes/both": "$CHAINnew_tab:\nkeybind = f1=text:ÿ\nbackground-image = ~\nkeybind = a+/>a=move_tab:+2\nkey-remap = alt=left_super\nfullscreen = false\ncursor-click-to-move = 1\nconfig-file = \"Ã©.yen\"\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"a.yen": "$CHAINresize_split:up,10\r\nlanguage = \r\ntitle = été\r\ntheme = both\r\ngtk-custom-css = sub/b.yen\r\n",
+			"sub/b.yen": ""
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"a.yen": "$CHAINignore",
+			"sub/b.yen": "$CHAINgoto_tab:1_0\nbackground-image = Ã©.yen\ncustom-shader = ?.\nkeybind = unconsumed:x>=close_tab\ngtk-custom-css = \"q x\"\nkeybind = t/chain=increase_font_size:1.50\n",
+			"sub/deep/c.yen": "ï»¿$CHAINquit\n$CHAINquit\ncustom-shader = ./sub/../x\nconfig-file = sub\nkeybind = t/\n",
+			"config": "$CHAINignore\r\n",
+			"themes/two": "$CHAINgoto_tab:3\r\nconfig-file = ?./a.yen\r\nkeybind = ÿ/unconsumed:a=text:ÿ\r\ngtk-custom-css = ?\r\nmouse-reporting = 0\r\nbackground-image = theme.png\r\n",
+			"../resources/themes/both": "$CHAINwrite_screen_file:open,html\n$CHAINcsi:0m\nkeybind = =\nright-click-action = copy\nconfig-file = ?../a.yen\nbackground-image-repeat = t\nbell-audio-path = ?Ã©.yen\nwindow-position-y = 99999999999999999999\n$CHAINunbind\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"a.yen": "ï»¿$CHAINtext:\\x41b\n$CHAINtext:\\x41b\ncustom-shader = ?a//b/\nkeybind = t/all:ctrl+ctrl+a=resize_split:up,10\ncursor-opacity = in\ntheme = $HOME/x\nkey-remap = x\nconfig-file = ../a.yen\nkeybind = performable:shift+cmd+Z=quit\n"
+		}
+	},
+	{
+		"in": "$CHAINtext:\\x41b\n$CHAINactivate_key_table:t\n",
+		"files": {
+			"a.yen": "ï»¿$CHAINclose_tab\r\n$CHAINclose_tab\r\nconfig-file = \"sub/b.yen\"\r\nkeybind = t/super+shift+v=ignore\r\nconfig-file = \"./a.yen\"\r\nconfig-file = gone.yen",
+			"sub/deep/c.yen": "$CHAINwrite_screen_file:open,html",
+			"d e.yen": "$CHAINcopy_to_clipboard:html\nmaximize = t\nkey-remap = alt=opt\ncustom-shader = ?~/x\ntitle = été",
+			"Ã©.yen": "$CHAINnope\r\ncustom-shader = ?\r\nfont-thicken-strength = 0x1F",
+			"themes/two": "$CHAINmove_tab:+2\n$CHAINclose_tab\nkeybind = all:super+c=increase_font_size:1.50\nmacos-shortcuts = allow\ngtk-custom-css = ?\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINignore\r\nkeybind = t/ctrl++=unbind\r\nconfig-file = \"d e.yen\"\r\nkeybind = ctrl+a>b=goto_tab:1_0\r\npalette-generate = 1\r\ntheme = dark:\"ÿ\", light : gone\r\nkeybind = catch_all=close_tab\r\nbackground-image = \"q x\"\r\nbackground-image = theme.png\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINunbind",
+			"sub/b.yen": "$CHAINgoto_tab:x"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINnope\r\n$CHAINnope\r\nmacos-icon = official\r\nkeybind = ÿ/all:opt+left=resize_split:up\r\nsearch-background = \r\ntitle = été\r\nconfig-file = \"../a.yen\"\r\nkeybind = shift=unbind\r\n",
+		"files": {
+			"sub/b.yen": "$CHAINcsi:0m\nmacos-icon = custom\n",
+			"sub/deep/c.yen": "$CHAINtext:a=b\nadjust-cell-width = -4\nconfig-file = \"\"\nkeybind = ÿ/opt+left=\nkeybind = t/>a=ignore\ncursor-text = cell-background\nconfig-file = \"../a.yen\"\nkeybind = t/global:KeyA=new_split\n",
+			"Ã©.yen": "$CHAINnew_split:right\ninitial-window = 1\nbell-audio-path = ~\ngtk-custom-css = ?sub/x\ncustom-shader = /abs/x\n",
+			"config": "$CHAINnope\nwindow-padding-x = \nkey-remap = x\nwindow-titlebar-background = #gggggg\nunfocused-split-fill = \n",
+			"themes/one": "$CHAINtext:\\x41b\nkeybind = t/ctrl++=move_tab:+2\nconfig-file = ?d e.yen\nprogress-style = \ntheme = light:one",
+			"themes/two": "$CHAINresize_split:up,10\nkeybind = x\nnotify-on-command-finish-action = no-bell, notify\nkeybind = all:super+c=copy_to_clipboard:html\nbackground-image = ?./sub/../x\ntheme = a,b\nkey-remap = \nmacos-hidden = always\n",
+			"../resources/themes/both": "$CHAINcsi:0m\r\ntheme = dark:\"gone\", light : $HOME/x\r\nbell-audio-path = \r\nbackground-image = theme.png\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINnew_tab\r\n$CHAINnew_tab\r\nfullscreen = false\r\nkeybind = global:catch_all=quit:x\r\nmiddle-click-action = primary-paste\r\n$CHAIN\r\nwindow-titlebar-background = red\r\nsearch-selected-background = \r\nlanguage = one\r\n",
+			"a.yen": "$CHAINwrite_screen_file:copy\nundo-timeout = 5ms\nadjust-font-baseline = -\nwindow-titlebar-foreground = r_ed\ntheme = both\ngtk-custom-css = ?./sub/../x\nkeybind = a+/>a=\n"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINgoto_tab:3\n$CHAINgoto_tab:3\n",
+		"files": {
+			"sub/deep/c.yen": "ï»¿$CHAINnope\n$CHAINnope\nconfig-file = \"sub/b.yen\"\nkey-remap = cmd=right_shift\nright-click-action = NONE\n",
+			"Ã©.yen": "$CHAINunbind\r\nkeybind = ctrl+a=new_split\r\nbackground-image = ?Ã©.yen\r\nconfig-file = a.yen\r\ntheme = one\r\nconfig-file = \"\"\r\ntitle = été",
+			"config": "$CHAINgoto_tab:x\n$CHAIN\nbackground = abc\n",
+			"themes/one": "$CHAINclose_tab\r\nkeybind = a+/all:f1=move_tab:+2\r\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\r\nkeybind = x>=nope\r\nwindow-show-tab-bar = alwaysalways\r\nkeybind = ÿ/all:>a=resize_split:up\r\nwindow-padding-x = a\r\ntheme = sub\r\nkeybind = ÿ/performable:ctrl+a>b=unbind\r\n",
+			"themes/two": "ï»¿$CHAINtext:a=b\r\n$CHAINtext:a=b\r\nmacos-dock-drop-behavior = new-tabnew-tab\r\n$CHAINtext:\\x41b\r\nkeybind = ÿ/unconsumed:digit_1=ignore\r\nbackground-image = theme.png\r\n",
+			"../resources/themes/both": "$CHAINresize_split:up\nminimum-contrast = 0x1p3\nfont-variation = wght=17e2\nselection-clear-on-typing = 1\nconfig-file = \"sub/b.yen\"\ntitle = été\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINmove_tab:+2\n$CHAINmove_tab:+2\nbackground-image = ?ÿ\nclipboard-read = allow\nkeybind = t/a=copy_to_clipboard\nbell-audio-path = .",
+			"config.yen": "ï»¿$CHAINunbind\r\n$CHAINunbind",
+			"a.yen": "$CHAINnew_tab:\npalette-generate = TRUE\ntheme = $HOME/x\ntheme = gone\nkeybind = t/performable:a+b=write_screen_file:copy",
+			"sub/b.yen": "$CHAINgoto_tab:1_0\ntitle = été\ntheme = light:one\nkeybind = t/performable:shift=quit\nbell-audio-path = sub\n"
+		}
+	},
+	{
+		"in": "$CHAINquit:x\r\n$CHAINtext:ÿ\r\ninitial-command = direct:ls  -l\r\n",
+		"files": {
+			"a.yen": "$CHAINcopy_to_clipboard\ncustom-shader = .",
+			"sub/b.yen": "ï»¿$CHAIN\n$CHAIN\nconfig-file = ?Ã©.yen\nconfig-file = a.yen\ncopy-on-select = +\ntheme = \nsearch-background = red\n",
+			"sub/deep/c.yen": "$CHAINtext:a=b\nselection-background = redred\nkeybind = t/\nkeybind = unconsumed:a+b=quit:x",
+			"d e.yen": "$CHAINunbind\ncustom-shader = ?~/x\nconfirm-close-surface = NONE\nbell-audio-volume = 1e\nconfig-file = \"Ã©.yen\"\nmacos-window-buttons = hidden\nkey-remap = left_ctrl=fn\n$CHAINwrite_screen_file:copy\ntab-inherit-working-directory = F\n",
+			"themes/one": "",
+			"themes/two": "ï»¿$CHAINwrite_screen_file:copy\n$CHAINwrite_screen_file:copy\ntheme = both\nbackground-image = \nconfig-file = sub/deep/c.yen\nkeybind = shift=\nkeybind = t/shift=new_tab:\nbell-audio-path = ?./sub/../x\nkeybind = global:a+b=new_tab:\ngtk-custom-css = ?~/x\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINopen_config\nkey-remap = left_shift=left_alt\nkeybind = t/shift+cmd+Z=csi:0m\nconfig-file = \"\"\nenquiry-response = a=b\nkeybind = t/performable:shift+cmd+Z=new_split:right\n",
+			"a.yen": "ï»¿$CHAINactivate_key_table:t\n$CHAINactivate_key_table:t\nkey-remap = left_shift=right_x\nbackground-image = ?sub/x\nquit-after-last-window-closed-delay = 5ms\ntheme = sub\ntitle = été\nconfig-file = \"a.yen\"\nkeybind = ÿ/performable:digit_1=csi:0m\n",
+			"sub/b.yen": "$CHAINnew_split\r\nenquiry-response = \"two words\"\r\nmouse-reporting = true\r\nkeybind = t/chain=new_split:right\r\nbackground-image = ?sub/x\r\nkeybind = ÿ/shift+cmd+Z=unbind\r\nbell-audio-path = \r\ncustom-shader = \r\nselection-word-chars = \\\\\r\n"
+		}
+	},
+	{
+		"in": "$CHAINnew_tab:",
+		"files": {
+			"a.yen": "ï»¿$CHAIN\n$CHAIN\ntheme = both\nkey-remap = right_ctrl=ctrl\nkeybind = a+/opt+left=new_split\n",
+			"sub/b.yen": "$CHAINunbind\ngtk-custom-css = ~\nfaint-opacity = 0.5\nbackground-opacity = inf\nconfig-file = gone.yen\n",
+			"sub/deep/c.yen": "$CHAINscroll_page_lines:-3\r\nkeybind = ÿ/performable:f1=new_tab:",
+			"d e.yen": "$CHAINnew_tab\ncustom-shader = ?sub/x\nmacos-option-as-alt = \nfont-variation-bold = wght=200\nconfig-file = ?\"a.yen\"\nkey-remap = left_opt=right_super\ngtk-titlebar = yes\nkeybind = ÿ/super+c=move_tab:+2\n",
+			"Ã©.yen": "$CHAINwrite_screen_file:open,html\n$CHAINcopy_to_clipboard\nkeybind = ÿ/global:ÿ=new_tab:\ntitle = été\n",
+			"config": "$CHAINquit\ngtk-single-instance = nope\nbackground-image = ~/x\nbell-audio-path = \nkeybind = global:super+t=ignore",
+			"themes/one": "$CHAINtext:\\x41b\nimage-storage-limit = -0\nworking-directory = \" /a \"\nconfig-file = ../a.yen\nkeybind = t/ctrl+ctrl+a=write_screen_file:open,html\nfont-variation = \nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINclose_tab\ngtk-custom-css = sub/x\nconfig-file = ?\"sub/b.yen\"\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINnew_split:right\nconfig-file = \"d e.yen\"\nconfig-file = ../a.yen\nkey-remap = x",
+			"sub/b.yen": "$CHAINcopy_to_clipboard\r\n"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINnew_split\r\n$CHAINnew_split\r\n",
+		"files": {
+			"a.yen": "$CHAINincrease_font_size:1.50\r\n",
+			"sub/b.yen": "$CHAINnew_split:right\nkeybind = a+b=new_split:right\ntitle = été\nconfig-file = sub/b.yen\nfaint-opacity = nan\nvt-kam-allowed = \nconfig-file = \"Ã©.yen\"\nfont-family = \n",
+			"d e.yen": "ï»¿$CHAINopen_config\r\n$CHAINopen_config\r\ncursor-click-to-move = TRUE\r\n",
+			"Ã©.yen": "$CHAINtext:ÿ\ntheme = both",
+			"themes/one": "$CHAINscroll_page_lines:-3\r\ntitle = été\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAIN\r\nconfig-file = ?\"sub/deep/c.yen\"\r\n$CHAINincrease_font_size:1.50\r\nbackground-image = theme.png\r\n",
+			"../resources/themes/both": "$CHAINwrite_screen_file:open,html\nwindow-save-state = always\n$CHAIN\nadjust-overline-thickness = 0.5%\ntitle = été\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINtext:a=b\r\nbackground-image = sub/b.yen\r\nbackground-image-opacity = x\r\nconfig-file = \r\ntitle = été\r\n$CHAINclose_tab\r\nkeybind = ctrl+catch_all=text:\\x41b\r\ntab-inherit-working-directory = true6\r\ngtk-quick-terminal-namespace = ",
+			"a.yen": "",
+			"sub/b.yen": "$CHAINclose_tab\r\nbackground-image-repeat = yes\r\nkeybind = performable:ctrl++=quit\r\ntheme = $HOME/x\r\ntitle = été\r\nkeybind = unconsumed:a+b=resize_split:up\r\nbackground-image = \r\nwindow-position-y = 1_\r\n"
+		}
+	},
+	{
+		"in": "$CHAINcopy_to_clipboard:html\nconfig-file = ?\"sub/b.yen\"\nbackground-image = /abs/x\nquit-after-last-window-closed = 1\ntitle = été\n",
+		"files": {
+			"sub/b.yen": "$CHAINtext:a=b\r\ntitle = été\r\ncustom-shader = sub/x\r\nbackground-image = pic.png\r\nbell-audio-path = a.yen\r\n",
+			"sub/deep/c.yen": "$CHAINnew_tab\n$CHAINnope\nquick-terminal-position = bottom\nquick-terminal-autohide = \nkey-remap = \n",
+			"Ã©.yen": "$CHAINresize_split:up\nkeybind = ÿ/unconsumed:opt+left=goto_tab:x\nfont-style-bold = false\n",
+			"config": "$CHAINtext:\\x41b\r\nsearch-background = cell-background\r\ngtk-custom-css = ?\r\nbackground-image = a//b/\r\nlink-url = \r\nkeybind = a+/super+t=goto_tab:3\r\nbell-audio-path = a//b/\r\nkeybind = opt+left=text:ÿ\r\nkeybind = t/",
+			"themes/one": "$CHAIN\nbell-audio-path = ./sub/../x\n",
+			"themes/two": "",
+			"../resources/themes/both": "ï»¿$CHAINclose_tab\n$CHAINclose_tab\nfont-variation-italic = slnt = -5.5\nfont-style-italic = default\nkeybind = t/performable:ctrl+a>b>c=new_split:right\ntheme = ÿ\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {}
+	},
+	{
+		"in": "$CHAINincrease_font_size:1.50\ntheme = both\nbackground-image = sub/b.yen\n",
+		"files": {
+			"sub/deep/c.yen": "$CHAINignore\nclass = hÃ©lo\nkeybind = ctrl++=activate_key_table:t\nbackground-image = \nconfig-file = ?\"sub/b.yen\"\ntheme = a/b\nkey-remap = opt=left_cmd\ngtk-custom-css = \nkeybind = all:ctrl+catch_all=resize_split:up,10\n",
+			"d e.yen": "$CHAINnew_tab\r\nforeground = red\r\nadjust-strikethrough-thickness = x%\r\nkeybind = a+/performable:>a=text:ÿ\r\nbackground-image = .\r\nkeybind = t/chain=text:\\x41b\r\nconfig-file = ?sub/b.yen\r\nbell-audio-path = ~/x\r\n",
+			"Ã©.yen": "$CHAINopen_config\nkeybind = t/unconsumed:KeyA=new_split\nwindow-padding-balance = nopÃe\nkeybind = ctrl+catch_all=goto_tab:x\ntitle = été",
+			"themes/one": "$CHAINnew_split\r\ncustom-shader = sub/x\r\ngtk-custom-css = sub/b.yen\r\nconfig-file = \"../a.yen\"\r\nwindow-height = \r\nkeybind = ÿ/performable:Ã©=increase_font_size:1.50\r\nwindow-close-tab-focus = left\r\n",
+			"themes/two": "$CHAINwrite_screen_file:open,html\nkeybind = a+/performable:ctrl+=unbind\nconfig-file = ?\"gone.yen\"\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINgoto_tab:3\r\nwindow-titlebar-background = #12\r\nkey-remap = x\r\nbackground = nocolor\r\nkeybind = t/ctrl++=new_split\r\nbold-color = bright\r\n",
+			"config.yen": "$CHAINincrease_font_size:1.50",
+			"a.yen": "ï»¿$CHAINclose_tab\r\n$CHAINclose_tab\r\nconfig-file = \"sub/deep/c.yen\"\r\n"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINtext:\\x41b\n$CHAINtext:\\x41b\nkeybind = t/all:a+b=goto_tab:1_0\nkeybind = x>=new_split\ntheme = sub\nbell-audio-path = \nconfig-file = \"./a.yen\"\n",
+		"files": {
+			"a.yen": "ï»¿$CHAINunbind\n$CHAINunbind\nwindow-vsync = false\nmacos-window-buttons = visible",
+			"sub/b.yen": "$CHAIN\nbackground-image-opacity = 1_0.51_0.5\nconfig-file = d e.yen\nterm = \"two words\"\n",
+			"d e.yen": "$CHAINresize_split:up\nsearch-selected-background = #gggggg\nunfocused-split-fill = nocolor\nconfig-file = \"./a.yen\"\nkeybind = all:>a=activate_key_table:t\nbell-audio-path = sub/b.yen",
+			"themes/one": "$CHAINresize_split:up,10\nenv = A=3\ncommand-palette-entry = title:F,action: increase_font_size:1.5\nkeybind = a+/all:physical:one=open_config\nmouse-scroll-multiplier = 99999\ntheme = a,b\nfont-family-bold = MenloMenlo\nkey-remap = cmd=x\nbackground-image = theme.png",
+			"themes/two": "$CHAINquit\n$CHAINtext:ÿ\nkeybind = a+/unconsumed:digit_1=move_tab:+2\nscrollback-limit-bytes = 100\ncustom-shader = ÿ\nbackground-image = theme.png\n",
+			"../resources/themes/both": "$CHAIN\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "",
+			"a.yen": "",
+			"sub/b.yen": "$CHAINresize_split:up,10\r\nkeybind = \r\nkey-remap = alt=left_alt\r\nkeybind = unconsumed:opt+left=resize_split:up\r\nconfig-file = ?"
+		}
+	},
+	{
+		"in": "$CHAINwrite_screen_file:open,html\ntitle = hÃ©llo\ntitle = été\n",
+		"files": {
+			"sub/b.yen": "$CHAINtext:ÿ",
+			"Ã©.yen": "ï»¿$CHAINmove_tab:+2\n$CHAINmove_tab:+2\nbackground-image-opacity = inf\nbell-audio-path = Ã©.yen",
+			"config": "ï»¿$CHAINquit:x\n$CHAINquit:x\nconfig-file = \"sub/b.yen\"\nkeybind = t/unconsumed:ctrl++=unbind\ntitle = été\nkeybind = ÿ/performable:KeyA=goto_tab:3\nkeybind = a+/all:shift+cmd+Z=write_screen_file:copy\ntheme = sub\n",
+			"themes/one": "$CHAINnew_tab:\r\nconfig-file = \"sub/b.yen\"\r\ncommand-palette-entry = title:F,action:scroll_page_fractional:-1e-3\r\n",
+			"../resources/themes/both": "$CHAINopen_config\nconfig-file = \"../a.yen\"\nkeybind = ctrl+a=quit\nkeybind = ctrl+a>b>c=quit:x\nkeybind = unconsumed:super+t=unbind\nforeground = #102030\n$CHAINnope\nkey-remap = opt=x\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINwrite_screen_file:copy\nconfig-file = sub/deep/c.yen\nconfig-file = \"d e.yen\"\nkeybind = a+/global:Ã©=goto_tab:3\nkeybind = t/unconsumed:ctrl+==new_split:right\nconfig-file = \"sub/deep/c.yen\"\nwindow-width = x\n",
+			"a.yen": "ï»¿$CHAINwrite_screen_file:copy\n$CHAINwrite_screen_file:copy\nkeybind = t/chain=ignore\ndesktop-notifications = true\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "$CHAINresize_split:up,10\nconfig-file = \"a.yen\"\n",
+			"d e.yen": "$CHAINgoto_tab:1_0\r\ntheme = ÿ\r\nbackground-image = ?sub/b.yen\r\nwindow-subtitle = NONE\r\nclipboard-trim-trailing-spaces = 0\r\nnotify-on-command-finish-after = 7us\r\ncustom-shader = sub/x\r\nconfig-file = \"d e.yen\"",
+			"Ã©.yen": "",
+			"themes/one": "ï»¿$CHAINscroll_page_lines:-3\r\n$CHAINscroll_page_lines:-3\r\ntheme = sub\r\ncustom-shader = ?~/x\r\nkeybind = shift=increase_font_size:1.50\r\nkeybind = a+/unconsumed:ctrl+ctrl+a=goto_tab:3\r\nkeybind = ÿ/global:a+b=text:\\x41b\r\nconfig-file = sub/b.yen\r\n",
+			"themes/two": "$CHAINquit\n$CHAINscroll_page_lines:-3\nvt-xt-checksum-extension = attributes\n",
+			"../resources/themes/both": "ï»¿$CHAINnew_tab\r\n$CHAINnew_tab\r\ngtk-custom-css = ./sub/../x\r\nwindow-titlebar-background = #102030\r\nadjust-font-baseline = -100%\r\nbell-audio-path = /abs/x\r\nunfocused-split-opacity = 0.5\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINmove_tab:+2\r\nconfig-file = ?\"d e.yen\"\r\nterm = a=\r\nconfig-file = \"\"\r\ncustom-shader = ?~\r\nadjust-strikethrough-thickness = 0x10\r\ngtk-custom-css = Ã©.yen\r\n$CHAINquit:x\r\nkeybind = t/",
+			"a.yen": "$CHAINnew_split\ncustom-shader = a//b/\ngrapheme-width-method = \nvt-window-resize-allowed = t\nkeybind = ÿ/ÿ=new_tab\nfont-variation-bold = wght=1e2",
+			"sub/b.yen": "ï»¿$CHAINgoto_tab:3\n$CHAINgoto_tab:3\nkeybind = ÿ/global:a+b=activate_key_table:t\nbell-audio-path = ?sub/b.yen\n"
+		}
+	},
+	{
+		"in": "$CHAINresize_split:up,10\ntheme = $HOME/x\nfont-variation = wght=200\nconfig-file = ?\"sub\"\ncustom-shader = ~/x\ncustom-shader = ~",
+		"files": {
+			"a.yen": "ï»¿$CHAINgoto_tab:3\n$CHAINgoto_tab:3\ncustom-shader = ?sub\ncustom-shader = .\nkeybind = t/super+c=move_tab:+2\nkey-remap = left_x=x\nmacos-option-as-alt = \ncustom-shader = /abs/x",
+			"sub/b.yen": "$CHAINnew_split:right\r\nkeybind = unconsumed:ctrl+a=move_tab:+2\r\nkeybind = unconsumed:super+t=goto_tab:3\r\ngtk-titlebar = F\r\nkey-remap = fn=left_fn\r\nclick-repeat-interval = 1_\r\nkeybind = t/performable:ÿ=write_screen_file:copy\r\ngtk-custom-css = a//b/\r\n",
+			"themes/one": "$CHAINresize_split:up,10",
+			"themes/two": "",
+			"../resources/themes/both": "$CHAINgoto_tab:1_0\nadjust-underline-position = -100%\ngtk-custom-css = ?a//b/\nquick-terminal-animation-duration = 1-7\nbell-audio-path = .\nkey-remap = x\nkey-remap = ctrl=ctrl\ngtk-horizontal-tab-scroll = TRUE\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINignore\n$CHAINignore\nwindow-position-x = 32767\n",
+			"a.yen": ""
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "",
+			"sub/deep/c.yen": "$CHAINincrease_font_size:1.50\r\ngtk-custom-css = ?\r\nadjust-icon-height = \r\nquit-after-last-window-closed = t\r\n$CHAINcopy_to_clipboard:html\r\nconfig-file = ?\"d e.yen\"\r\nbell-audio-path = Ã©.yen\r\n",
+			"d e.yen": "$CHAINmove_tab:+2\ncursor-click-to-move = 0\n",
+			"Ã©.yen": "$CHAINresize_split:up",
+			"themes/one": "",
+			"../resources/themes/both": "$CHAINnew_tab\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"a.yen": "$CHAINquit\nconfig-file = ?sub/deep/c.yen\nkeybind = t/unconsumed:ctrl+catch_all=open_config\n$CHAINcopy_to_clipboard:html\nmacos-window-buttons = hidden",
+			"sub/b.yen": "ï»¿$CHAINwrite_screen_file:copy\n$CHAINwrite_screen_file:copy\nconfig-file = d e.yen\ncursor-click-to-move = 1\ntitle = été\nkeybind = t/unconsumed:ctrl+a>b=move_tab:+2\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "$CHAINcopy_to_clipboard\nquit-after-last-window-closed = true\nenv = A=3\nbackground = no\nenquiry-response = ÿþ\nkeybind = global:ctrl+a>b=unbind\nresize-overlay = never\nconfig-file = \"sub/deep/c.yen\"\nkey-remap = opt=right_alt",
+			"sub/deep/c.yen": "$CHAINunbind\r\nconfig-file = \"\"\r\ncursor-style-blink = \r\nbell-audio-path = ÿ\r\nconfig-file = sub/deep/c.yen\r\ntheme = light:one\r\nkeybind = f1=move_tab:+2\r\nconfig-file = a.yen\r\n",
+			"themes/one": "$CHAINcsi:0m\r\nconfig-file = ./a.yen\r\nkey-remap = opt=x\r\nbell-audio-path = \r\nkeybind = t/ÿ=open_config\r\nkey-remap = super=left_super\r\nkeybind = t/a+b=text:a=b\r\ngtk-custom-css = sub\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINcopy_to_clipboard:html\ncustom-shader = ?a.yen\nkey-remap = right_alt=alt\n$CHAINignore\nconfig-file = d e.yen\nconfig-file = ?\nkeybind = unconsumed:ctrl+a>b=open_config\nconfig-file = ?\"Ã©.yen\"\nx11-instance-name = hÃ©llo\nbackground-image = theme.png\n",
+			"../resources/themes/both": "$CHAINmove_tab:+2\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINnope\n$CHAINnope\nconfig-file = \"Ã©.yen\"\nkeybind = unconsumed:ctrl+==goto_tab:1_0\nbackground-image = a.yen\ngtk-custom-css = ?a.yen\ncustom-shader = ?sub/x\nkey-remap = left_opt=left_cmd\ncustom-shader = a.yen\nfont-thicken-strength = 255\n",
+			"config.yen": "ï»¿$CHAINnope\n$CHAINnope\n",
+			"a.yen": "$CHAINscroll_page_lines:-3\r\nbackground = red\r\ncustom-shader = sub/b.yen\r\ntheme = $HOME/x\r\nmacos-shortcuts = \r\n"
+		}
+	},
+	{
+		"in": "$CHAINgoto_tab:3\nconfig-file = ?sub/b.yen\nmiddle-click-action = clipboard-paste\nconfig-file = \"\"\nconfig-file = \"\"\nkeybind = t/performable:f1=write_screen_file:copy\nkeybind = t/ctrl+==increase_font_size:1.50\nconfig-file = \"\"",
+		"files": {
+			"sub/b.yen": "$CHAINtext:a=b\ngtk-custom-css = ?a//b/",
+			"sub/deep/c.yen": "$CHAINgoto_tab:x",
+			"d e.yen": "ï»¿$CHAINwrite_screen_file:open,html\r\n$CHAINwrite_screen_file:open,html\r\nkeybind = t/all:ctrl+a>b=text:\\x41b\r\n",
+			"themes/one": "$CHAINscroll_page_lines:-3\r\nbackground-image = ?sub/b.yen\r\ntheme = a,b\r\ngtk-custom-css = ?sub/b.yen\r\nkeybind = \r\nbell-audio-path = ?../x\r\nbackground-image = theme.png",
+			"themes/two": "$CHAINnew_split:right\ntitle = été\nconfig-file = \"a.yen\"\nconfig-file = sub\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINresize_split:up,10\nbackground-image = \nkeybind = a+/global:ctrl+ctrl+a=resize_split:up,10\nkey-remap = right_alt=left_super\nkey-remap = left_alt=opt\nadjust-underline-position = 3\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "ï»¿$CHAINnew_split:right\r\n$CHAINnew_split:right\r\ngtk-custom-css = Ã©.yen\r\nconfig-file = \r\n",
+			"sub/b.yen": "$CHAINwrite_screen_file:copy\nkeybind = a+/global:ctrl+a>b=increase_font_size:1.50\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\nclipboard-write-limit-bytes = \n$CHAINopen_config\ngtk-custom-css = sub/b.yen\nbackground-opacity-cells = F\nbell-audio-path = \nkeybind = t/ctrl+==increase_font_size:1.50"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINgoto_tab:3\n$CHAINgoto_tab:3\nconfig-file = \"gone.yen\"\ntab-inherit-working-directory = F",
+		"files": {
+			"sub/b.yen": "",
+			"sub/deep/c.yen": "$CHAINcsi:0m\r\nkeybind = t/chain=quit\r\nbackground-image = \r\ntheme = a/b\r\nkeybind = global:a+b=unbind\r\n",
+			"d e.yen": "$CHAINnew_split:right\npalette = 255=abc\ngtk-opengl-debug = F\nbackground-blur = -1\n",
+			"themes/one": "$CHAINwrite_screen_file:open,html\nconfig-file = ?Ã©.yen\nkeybind = t/chain=unbind\ncursor-style = nope\nbackground-image = theme.png\n",
+			"themes/two": "$CHAINnew_tab:\r\ncustom-shader = pic.png\r\nbackground-image = a.yen\r\nscrollback-limit-lines = 18446744073709551615\r\ntitle = été\r\n$CHAINcopy_to_clipboard:html\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINwrite_screen_file:open,html\n$CHAINwrite_screen_file:open,html\ncursor-style-blink = 11",
+			"a.yen": "$CHAINquit\n$CHAINnope\ntitle = été\nconfig-file = gone.yen\nkeybind = shift=unbind\n",
+			"sub/b.yen": "ï»¿$CHAINincrease_font_size:1.50\n$CHAINincrease_font_size:1.50\nkeybind = ÿ/ctrl+==increase_font_size:1.50\nconfig-file = \"gone.yen\"\nbackground = medium spring green\nlink-url = x0\nconfig-file = \"sub\"\ntheme = both\nprogress-style = 0\nbell-audio-path = a.yen\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "$CHAINcsi:0m\nconfig-file = ?\"sub/b.yen\"\nshell-integration-features = sudo\nquick-terminal-autohide = F\n",
+			"sub/deep/c.yen": "",
+			"d e.yen": "$CHAINscroll_page_lines:-3\nbackground-image = ?~/x\nkeybind = a+/unconsumed:ctrl++=new_tab",
+			"Ã©.yen": "ï»¿$CHAINcopy_to_clipboard:html\r\n$CHAINcopy_to_clipboard:html\r\nkeybind = >a=activate_key_table:t\r\nkey-remap = right_fn=left_alt\r\nmacos-dock-drop-behavior = \r\ngtk-custom-css = \r\nkeybind = ÿ/super+shift+v=goto_tab:1_0\r\nfont-variation-bold = wgh=1\r\nbell-audio-path = Ã©.yen\r\n",
+			"themes/one": "",
+			"themes/two": "ï»¿$CHAINnew_tab:\r\n$CHAINnew_tab:\r\nkeybind = t/chain=open_config\r\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINtext:ÿ\r\ntheme = one\r\nconfig-file = sub/b.yen\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINtext:a=b\r\ntitle = été\r\nconfig-file = ?\r\n",
+			"config.yen": "$CHAINgoto_tab:3\n$CHAINnew_tab\nbackground-image = ./sub/../x\nwindow-height = 0b101\nconfig-file = sub/deep/c.yen\ninput = \\q\n",
+			"a.yen": "$CHAINnew_tab:\nbell-audio-path = sub/b.yen\nconfig-file = d e.yen\ncustom-shader = Ã©.yen\nsearch-selected-foreground = cell-background\nconfig-file = a.yen",
+			"sub/b.yen": "ï»¿$CHAINgoto_tab:3\r\n$CHAINgoto_tab:3\r\ngtk-custom-css = \r\ncustom-shader = Ã©.yen\r\n"
+		}
+	},
+	{
+		"in": "$CHAINunbind\r\ntitle = été\r\ntitle = été\r\nnotify-on-command-finish-action = fals\r\nadjust-underline-thickness = -20%\r\nbackground-image = \r\nconfig-file = sub/b.yen\r\ntitle = été\r\nfont-size = 1__0\r\n",
+		"files": {
+			"a.yen": "ï»¿$CHAINscroll_page_lines:-3\r\n$CHAINscroll_page_lines:-3\r\nconfig-file = \"../a.yen\"\r\nkeybind = t/chain=text:a=b\r\nbell-audio-path = \r\nconfig-file = \"gone.yen\"",
+			"sub/b.yen": "$CHAINquit\n$CHAINopen_config",
+			"sub/deep/c.yen": "ï»¿$CHAINactivate_key_table:t\n$CHAINactivate_key_table:t\nkeybind = super+c=write_screen_file:copy\nkey-remap = right_shift=left_super\nkeybind = ctrl+=new_tab:\nasync-backend = epoll\nadjust-overline-thickness = 1.5",
+			"d e.yen": "$CHAINnew_tab:\r\ntitle = été\r\nadjust-cell-width = a\r\ngtk-titlebar-hide-when-maximized = F\r\nconfig-file = \"../a.yen\"\r\nwindow-show-tab-bar = auto\r\n",
+			"Ã©.yen": "$CHAINtext:\\x41b\ngtk-wide-tabs = 0\n$CHAINcopy_to_clipboard:html\nkeybind = a+/global:ctrl+==goto_tab:1_0\nquick-terminal-autohide = 3F\nconfig-file = a.yen",
+			"themes/one": "",
+			"themes/two": "$CHAINresize_split:up\nkeybind = all:KeyA=write_screen_file:open,html\nconfig-file = ?\nbackground-image = \ntheme = two\nconfig-file = ../a.yen\nconfig-file = gone.yen\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINtext:ÿ\ntheme = $HOME/x\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINnope\nnotify-on-command-finish-action = no-bell, notifyno-bell, notify",
+			"config.yen": "$CHAINnew_split:right\r\nquick-terminal-keyboard-interactivity = exclusive\r\n$CHAINnew_tab\r\ngtk-quick-terminal-layer = toptop\r\ngtk-titlebar-hide-when-maximized = F\r\ntheme = sub\r\nbell-audio-path = sub/x\r\nconfig-file = \"sub/deep/c.yen\"\r\n",
+			"a.yen": "$CHAINgoto_tab:1_0\nbell-audio-path = ?a.yen\ngtk-custom-css = ?a//b/\ncursor-click-to-move = t\nconfig-file = ?./a.yen\nkeybind = t/performable:KeyA=open_config\nkey-remap = right_cmd=shift\nwindow-colorspace = nope\npalette-generate = t\n",
+			"sub/b.yen": "ï»¿$CHAINnew_split\n$CHAINnew_split\nbackground-image = ?../x\nbackground-image = \n"
+		}
+	},
+	{
+		"in": "$CHAINgoto_tab:x\ngtk-custom-css = sub\ntheme = \ntheme = two\nkeybind = t/performable:ÿ=unbind\ncommand-palette-entry = title:N,action:new_split:left\nbackground-image-opacity = 1__0\ntheme = $HOME/x\nscrollback-limit-bytes = 1.5\n",
+		"files": {
+			"a.yen": "$CHAINopen_config\r\ntheme = $HOME/x\r\ncursor-color = cell\r\nkeybind = a+/ctrl+a=increase_font_size:1.50\r\nconfig-file = \"../a.yen\"\r\nvt-kam-allowed = ",
+			"sub/deep/c.yen": "ï»¿$CHAINgoto_tab:1_0\n$CHAINgoto_tab:1_0\nkeybind = a+/performable:physical:one=write_screen_file:copy\ntitle = été\nkeybind = shift+cmd+Z=close_tab\nkeybind = KeyA=quit\n",
+			"d e.yen": "$CHAINignore\nconfig-file = \"d e.yen\"\n",
+			"config": "$CHAINclose_tab\r\ngtk-titlebar = 0\r\nkeybind = unconsumed:>a=nope\r\nquick-terminal-animation-duration = 1__0\r\nmiddle-click-action = clipboard-paste\r\ngtk-titlebar = \r\n$CHAINnew_tab:\r\nconfig-file = \"a.yen\"",
+			"themes/one": "$CHAINresize_split:up,10\napp-notifications = clipboard-copy,no-config-reload\ngtk-opengl-debug = t\nquick-terminal-animation-duration = \nquick-terminal-screen = macos-menu-bar\nconfig-file = ?\"Ã©.yen\"\nbell-audio-path = \n",
+			"themes/two": "$CHAINnew_tab\r\nkeybind = ÿ/unconsumed:ctrl+==new_split:right\r\nconfig-file = \r\nkeybind = performable:shift=goto_tab:1_0\r\nmacos-non-native-fullscreen = padded-notch\r\nbackground-image = a//b/\r\nbackground-image = theme.png\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINwrite_screen_file:open,html\r\nkeybind = clear\r\napp-notifications = no-clipboard-copy, config-reloadno-clipboard-copy, config-reload\r\npalette-generate = \r\nbackground-image = \r\ndrag-handle = never\r\nkeybind = a+/global:ctrl+ctrl+a=write_screen_file:open,html\r\ncustom-shader = ../x\r\nclipboard-paste-bracketed-safe = yes\r\n"
+		}
+	},
+	{
+		"in": "$CHAINunbind\nkeybind = t/global:ctrl+==increase_font_size:1.50\ntitle = été\ntitle = été",
+		"files": {
+			"sub/deep/c.yen": "$CHAIN",
+			"d e.yen": "$CHAINclose_tab\r\ntheme = one\r\n",
+			"Ã©.yen": "$CHAINclose_tab\r\nconfig-file = \"\"\r\nconfig-file = \"sub/b.yen\"\r\nfont-family = Courier New\r\nwait-after-command = 1\r\nfont-family-italic = Courier New\r\ntheme = a/b\r\ntheme = a/b\r\nfont-style-italic = Heavy\r\n",
+			"themes/one": "ï»¿$CHAINnope\n$CHAINnope\ntab-inherit-working-directory = false\nbell-audio-path = ~/x\nconfig-file = \nasync-backend = auto\nkey-remap = x\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"a.yen": "$CHAINactivate_key_table:t\r\ngtk-titlebar = TRUE\r\ncursor-opacity = inf\r\ntitle = été\r\nscroll-to-bottom = output\r\nkey-remap = alt=super",
+			"sub/b.yen": "ï»¿$CHAIN\n$CHAIN\nbell-audio-path = \nkeybind = unconsumed:super+t=text:\\x41b\n$CHAINclose_tab\nconfig-file = \"a.yen\"\n"
+		}
+	},
+	{
+		"in": "$CHAINunbind\nmacos-option-as-alt = npe\nwindow-close-tab-focus = NONE\nkeybind = t/global:super+c=goto_tab:1_0\n$CHAINscroll_page_lines:-3\nselection-clear-on-copy = yes\ncustom-shader = a.yen\nconfig-file = \"\"\nconfig-file = a.yen\n",
+		"files": {
+			"sub/deep/c.yen": "ï»¿$CHAINnew_split:right\r\n$CHAINnew_split:right\r\nconfig-file = ../a.yen\r\nbackground-image = sub/b.yen\r\nlink-url = t\r\nconfig-file = ?\r\nconfig-file = \"./a.yen\"\r\nkeybind = unconsumed:>a=goto_tab:1_0\r\ntitle = été\r\nmacos-icon = bueprint\r\n",
+			"Ã©.yen": "$CHAINnope\r\nkeybind = x\r\nsearch-selected-foreground = #gggggg\r\nfont-thicken-strength = 0x1F\r\nbell-audio-path = ?\"q x\"\r\ngtk-custom-css = pic.png\r\n",
+			"themes/one": "ï»¿$CHAINnew_split\r\n$CHAINnew_split\r\nconfig-file = ?\r\nkeybind = \r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINwrite_screen_file:copy\nkey-remap = fn=fn\n$CHAINtext:\\x41b\nwindow-colorspace = srgb\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINincrease_font_size:1.50\nadjust-icon-height = -150%\nwindow-show-tab-bar = never\nkeybind = ÿ/ÿ=goto_tab:x\ngtk-quick-terminal-layer = background\n$CHAINresize_split:up,10\nquick-terminal-position = top\nlanguage = \"two words\"\n",
+			"config.yen": "$CHAINclose_tab\ntheme = a,b\nkeybind = t/chain=text:a=b",
+			"sub/b.yen": "$CHAINquit:x\nbell-audio-path = sub/x\ncustom-shader = \"\"\ntheme = a,b"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "$CHAINquit:x\r\ntheme = \r\nconfig-file = sub\r\nconfig-file = ?\"../a.yen\"\r\n",
+			"sub/deep/c.yen": "$CHAINresize_split:up\n$CHAINtext:ÿ\nkey-remap = super=opt\nconfig-file = \"gone.yen\"\ntheme = ÿ\nconfig-file = \"Ã©.yen\"\nkeybind = opt+left=unbind\nkeybind = a+/ctrl+a=unbind",
+			"d e.yen": "$CHAINignore\r\nbackground-image = \r\nfont-style-bold-italic = default\r\nbackground-image-repeat = t\r\ncustom-shader = ÿ\r\n",
+			"themes/one": "$CHAINscroll_page_lines:-3\nwindow-padding-balance = \nconfig-file = \"sub\"\nkeybind = t/ÿ=nope\ntitle = été\nbackground-image = theme.png\n",
+			"themes/two": "ï»¿$CHAINopen_config\n$CHAINopen_config",
+			"../resources/themes/both": "ï»¿$CHAINresize_split:up,10\n$CHAINresize_split:up,10\nconfig-file = \nlink-osc8 = fals\nnotify-on-command-finish = nope\nconfig-file = ?\"gone.yen\"\ntitle = été",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"a.yen": "$CHAINclose_tab\nkeybind = a+/global:super+c=goto_tab:1_0\nkeybind = all:ctrl+a>b=copy_to_clipboard\nconfig-file = ./a.yen\nkey-remap = \ntitle = été",
+			"sub/b.yen": "$CHAINquit\r\ncustom-shader = ?sub/b.yen\r\n$CHAINunbind\r\nkeybind = t/super+t=copy_to_clipboard:html\r\nsplit-divider-color = #102030\r\nmacos-hidden = nevernever\r\ntheme = ÿ\r\nkey-remap = right_super=right_opt\r\nmacos-icon-ghost-color = \r\n"
+		}
+	},
+	{
+		"in": "$CHAINopen_config",
+		"files": {
+			"sub/b.yen": "$CHAIN\r\nkeybind = t/ctrl+a=text:ÿ\r\nkeybind = t/>a=ignore\r\n$CHAINnew_split\r\ncustom-shader = ~/x\r\n",
+			"sub/deep/c.yen": "$CHAINresize_split:up\ngtk-titlebar = \nconfig-file = d e.yen\nkeybind = t/ctrl+ctrl+a=resize_split:up,10\ntitle = été\nkeybind = t/unconsumed:ctrl+a>b>c=text:ÿ\ngtk-custom-css = /abs/x\n$CHAINquit:x\n",
+			"d e.yen": "$CHAINquit:x\r\nkeybind = t/all:KeyA=new_split:right\r\nkeybind = t/performable:ctrl+a>b=ignore\r\nconfig-file = ?d e.yen\r\ntheme = one",
+			"config": "ï»¿$CHAINnew_split\n$CHAINnew_split\nbackground-image = ?sub/x\n",
+			"themes/one": "ï»¿$CHAINtext:ÿ\r\n$CHAINtext:ÿ\r\nconfig-file = sub\r\ntitle = été\r\ncopy-on-select = NONE\r\nconfig-file = ../a.yen\r\nbell-audio-path = ÿ\r\nbackground-image = theme.png\r\n",
+			"../resources/themes/both": "",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAIN\nadjust-strikethrough-position = 1.5\nkey-remap = left_fn=ctrl\nconfig-file = ?\ntitle = été",
+			"config.yen": "$CHAINcopy_to_clipboard\nkeybind = performable:super+c=\nkeybind = x\nbell-audio-path = .\n",
+			"sub/b.yen": "$CHAINgoto_tab:1_0\r\nlinux-cgroup-processes-limit = \r\ntheme = \r\nkey-remap = "
+		}
+	},
+	{
+		"in": "ï»¿$CHAINnew_tab\n$CHAINnew_tab\nkeybind = unconsumed:a+b=new_split\nbackground-image = a//b/\n",
+		"files": {
+			"a.yen": "$CHAINnew_split:right",
+			"sub/b.yen": "$CHAINresize_split:up,10\nkey-remap = x\nconfig-file = \"sub\"\nconfig-file = Ã©.yen\nkeybind = t/global:ÿ=text:a=b\nkeybind = performable:ctrl+ctrl+a=open_config\n",
+			"sub/deep/c.yen": "$CHAINcopy_to_clipboard\nconfig-file = sub/b.yen\nmacos-window-buttons = visible\nscrollback-limit-bytes = 0\nkey-remap = cmd=alt\nconfig-file = ?\"gone.yen\"\nkeybind = ÿ/ctrl+==move_tab:+2\nconfig-file = gone.yen\n",
+			"d e.yen": "ï»¿$CHAINwrite_screen_file:open,html\n$CHAINwrite_screen_file:open,html\nkey-remap = x\nmiddle-click-action = primary-paste\n",
+			"themes/one": "$CHAIN\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINtext:ÿ\nkeybind = t/all:ctrl+=new_tab\nfont-thicken = \nminimum-contrast = \ntitle = été\nkeybind = t/unconsumed:opt+left=ignore\nadjust-cursor-thickness = \ncopy-on-select = clipbord\n",
+			"config.yen": "",
+			"a.yen": "ï»¿$CHAINunbind\n$CHAINunbind\ngtk-custom-css = \"\"\n",
+			"sub/b.yen": "$CHAINnew_split\ngtk-titlebar-style = \nclipboard-paste-protection = 0\nkeybind = t/chain=close_tab\ntheme = one\nconfig-file = ?\"../a.yen\"\nkeybind = ÿ/global:ctrl++=write_screen_file:open,html\nkeybind = ctrl+=write_screen_file:open,html"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINquit\r\n$CHAINquit\r\ndesktop-notifications = t\r\n",
+		"files": {
+			"sub/deep/c.yen": "ï»¿$CHAINwrite_screen_file:open,html\n$CHAINwrite_screen_file:open,html\nconfig-file = ./a.yen\nkeybind = unconsumed:>a=nope\n$CHAINnew_tab:\n",
+			"config": "ï»¿$CHAINnew_tab\n$CHAINnew_tab\ncustom-shader = ?.\nwindow-vsync = TRUE\nforeground = medium spring green\nfont-family-bold-italic = \n",
+			"themes/one": "$CHAINmove_tab:+2\nbackground-image = theme.png\n",
+			"themes/two": "$CHAINgoto_tab:x\nkey-remap = ctrl=left_opt\nconfig-file = ?\"sub/b.yen\"",
+			"../resources/themes/both": "$CHAINcsi:0m\r\nconfig-file = \"./a.yen\"\r\nkeybind = KeyA=move_tab:+2\r\nalpha-blending = \r\n$CHAINcopy_to_clipboard:html\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINclose_tab\r\nbell-audio-path = ?a//b/\r\ntheme = one\r\nbell-audio-path = \r\n",
+			"config.yen": "ï»¿$CHAINunbind\n$CHAINunbind\ntitle = été\ncustom-shader = sub\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"a.yen": "ï»¿$CHAINnew_tab:\n$CHAINnew_tab:\ntheme = light:one,dark:gone\nadjust-cell-width = -20%\nconfig-file = \"a.yen\"\ntitle = été\ntheme = a/b\ntheme = ÿ\nclipboard-codepoint-map = x",
+			"sub/b.yen": "ï»¿$CHAINclose_tab\r\n$CHAINclose_tab\r\nkeybind = t/unconsumed:ctrl+ctrl+a=goto_tab:1_0\r\ntheme = \r\nkey-remap = super=ctrl\r\nlink-osc8 = 0\r\n",
+			"sub/deep/c.yen": "$CHAINopen_config\nbell-audio-path = \nclipboard-paste-bracketed-safe = t\nkeybind = ctrl+ctrl+a=write_screen_file:copy\nabnormal-command-exit-runtime = 1_\n",
+			"d e.yen": "$CHAINresize_split:up,10\nenquiry-response = a=b\nkey-remap = cmd=fn\nkeybind = t/global:Ã©=write_screen_file:open,html\nkeybind = unconsumed:physical:one=new_split\nmouse-hide-while-typing = 11\nfont-size = 1_0.5\n",
+			"Ã©.yen": "$CHAINwrite_screen_file:open,html\r\nlink-previews = osc8\r\ntheme = $HOME/x\r\n",
+			"themes/one": "$CHAINactivate_key_table:t\nlink-previews = false\ngtk-titlebar-hide-when-maximized = TRUE\nconfig-file = ?\"a.yen\"\ntheme = light:sub,dark:two\nconfig-file = gone.yen\n",
+			"themes/two": "",
+			"../resources/themes/both": "$CHAINclose_tab\nkey-remap = fn=left_ctrl\nconfig-file = ?gone.yen\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINwrite_screen_file:copy\r\nconfig-file = gone.yen\r\nkeybind = a+/a+b=write_screen_file:copy\r\nconfig-file = \"\"\r\n",
+			"config.yen": "$CHAINcopy_to_clipboard\r\ntitle = été\r\ntitle = été\r\n$CHAINincrease_font_size:1.50\r\n"
+		}
+	},
+	{
+		"in": "$CHAINnew_tab:\nkeybind = global:a+b=copy_to_clipboard\nkey-remap = left_alt=left_alt\nkeybind = t/shift=csi:0m\nkeybind = a=goto_tab:1_0\ntheme = two\nmouse-shift-capture = always\n",
+		"files": {
+			"sub/b.yen": "$CHAINgoto_tab:3\ntheme = a/b\nsplit-inherit-working-directory = 0\ncustom-shader = .\nconfig-file = ../a.yen\nconfig-file = a.yen\nkeybind = t/\nconfig-file = \ncustom-shader = a//b/\n",
+			"sub/deep/c.yen": "ï»¿$CHAINgoto_tab:x\r\n$CHAINgoto_tab:x\r\nwait-after-command = TRUE\r\nconfig-file = sub/deep/c.yen\r\nwindow-vsync = 0\r\nkeybind = t/x>=quit\r\nkeybind = all:ctrl+ctrl+a=close_tab\r\n",
+			"themes/one": "$CHAINunbind\ngtk-custom-css = a//b/\nconfig-file = ?../a.yen\nwindow-title-font-family = \"two words\"\nkeybind = t/performable:opt+left=increase_font_size:1.50\ntitle = été\nbell-audio-path = ?pic.png\nquick-terminal-keyboard-interactivity = \nbackground-image = theme.png",
+			"themes/two": "",
+			"../resources/themes/both": "$CHAINtext:ÿ\nkeybind = clear\nconfig-file = \"\"\nkeybind = ctrl+ctrl+a=activate_key_table:t\nkeybind = unconsumed:super+c=quit:x\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINincrease_font_size:1.50\nconfig-file = ?../a.yen\n",
+			"sub/b.yen": "$CHAINnew_tab:\n$CHAINtext:\\x41b\nasync-backend = auto\nkeybind = =\nquick-terminal-autohide = false\nselection-clear-on-typing = false"
+		}
+	},
+	{
+		"in": "$CHAINresize_split:up,10\ntitle = été\nkey-remap = \nconfig-file = \"\"\nadjust-cell-height = \n",
+		"files": {
+			"sub/b.yen": "$CHAINnew_tab:\nkeybind = t/>a=resize_split:up\ntitle = été\nbell-audio-volume = -3\nconfig-file = ?\"sub\"\nworking-directory = /tmp\ntheme = two\ngtk-custom-css = a.yen\nfont-style = default\n",
+			"themes/one": "$CHAINresize_split:up\r\ntitle = été\r\nconfig-file = ../a.yen\r\nbell-audio-path = \r\nconfig-file = a.yen\r\nkeybind = clear\r\nconfig-file = sub/deep/c.yen\r\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINquit:x\ngtk-custom-css = sub/x\nkeybind = ctrl+catch_all=text:ÿ\nalpha-blending = linear\nlinux-cgroup = never\nkeybind = t/shift+cmd+Z=goto_tab:1_0\nkey-remap = x\nconfig-file = \"sub/deep/c.yen\"\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "",
+			"config.yen": "",
+			"sub/b.yen": ""
+		}
+	},
+	{
+		"in": "$CHAINquit:x\r\nconfig-file = d e.yen\r\nbackground-image = ?pic.png\r\nwindow-titlebar-background = nocolor\r\n",
+		"files": {
+			"a.yen": "$CHAINcopy_to_clipboard\nauto-update = download\nkeybind = performable:f1=text:ÿ\nkeybind = t/global:ctrl++=copy_to_clipboard\nconfig-file = \"gone.yen\"",
+			"sub/b.yen": "$CHAINwrite_screen_file:copy\ntheme = a/b\ntitle = été\n$CHAINunbind\ntheme = both\nquick-terminal-autohide = 0\n",
+			"d e.yen": "",
+			"themes/one": "$CHAINnope\n$CHAINwrite_screen_file:open,html\nkeybind = a+/ctrl+=resize_split:up\ntitle = été\nbackground-image-position = t_op-right\nconfig-file = sub/deep/c.yen\ntheme = \nadjust-strikethrough-position = x%\nscrollbar = \nbackground-image = theme.png\n",
+			"themes/two": "$CHAINresize_split:up,10\n$CHAINtext:ÿ\nbackground-image = theme.png\n",
+			"../resources/themes/both": "ï»¿$CHAINclose_tab\n$CHAINclose_tab\ncustom-shader = ~/x\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINwrite_screen_file:copy\r\n"
+		}
+	},
+	{
+		"in": "$CHAINquit:x\nwindow-title-font-family = \nconfig-file = ?gone.yen\nkey-remap = shift=ctrl\nkeybind = performable:ÿ=unbind\n",
+		"files": {
+			"d e.yen": "$CHAINnew_tab\nwindow-position-x = \ngtk-custom-css = ./sub/../x\nconfig-file = \"sub/deep/c.yen\"\nwindow-show-tab-bar = \nquick-terminal-animation-duration = \nconfig-file = ?sub/deep/c.yen\nwindow-padding-color = \n",
+			"themes/one": "ï»¿$CHAINresize_split:up,10\n$CHAINresize_split:up,10\nbackground-image = theme.png",
+			"themes/two": "$CHAINignore\nimage-storage-limit = 99999999999999999999\ntitle = été\n$CHAINresize_split:up,10\nkeybind = ÿ/a=text:ÿ\nadjust-cursor-thickness = 10%\nclick-repeat-interval = 1_\nbell-audio-path = a.yen\n",
+			"../resources/themes/both": "ï»¿$CHAINactivate_key_table:t\n$CHAINactivate_key_table:t\nconfig-file = d e.yen\ninitial-command = direct:ls  -l\nconfig-file = ../a.yen\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "ï»¿$CHAINnew_tab:\n$CHAINnew_tab:\nbackground-image = ~/x\nbell-audio-path = ?~/x\nwindow-position-x = 32767\nfont-style-bold-italic = Heavy\n",
+			"d e.yen": "$CHAINquit:x",
+			"config": "$CHAINnew_split:right\nkeybind = performable:shift+cmd+Z=ignore\nkeybind = t/all:ctrl+=nope\nconfig-file = ?\"gone.yen\"\ngtk-titlebar-style = \nbackground-opacity-cells = 1\n",
+			"themes/one": "ï»¿$CHAINwrite_screen_file:open,html\n$CHAINwrite_screen_file:open,html\nbackground-image = \ntheme = ÿ\nbackground-image = ~\ntitle = été\nbackground-image = theme.png",
+			"themes/two": "ï»¿$CHAINgoto_tab:x\n$CHAINgoto_tab:x\nbackground-image = theme.png",
+			"../resources/themes/both": "$CHAINmove_tab:+2\nconfig-file = ?\ngtk-quick-terminal-layer = overlay\nlinux-cgroup-processes-limit = x\nkeybind = t/physical:one=close_tab\nmouse-scroll-multiplier = ",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"a.yen": ""
+		}
+	},
+	{
+		"in": "$CHAINactivate_key_table:t\nsplit-divider-color = nocolor\nkeybind = t/all:super+c=scroll_page_lines:-3\nkeybind = t/ÿ=write_screen_file:open,html\nworking-directory = ÿ9\nkeybind = x\n",
+		"files": {
+			"a.yen": "$CHAINunbind\r\nkey-remap = alt=shift\r\npalette-generate = true\r\nkeybind = t/\r\nmacos-hidden = NONE",
+			"sub/deep/c.yen": "$CHAINnew_split\n",
+			"d e.yen": "$CHAINwrite_screen_file:open,html\r\n$CHAINunbind\r\ntitle = été\r\nkey-remap = cmd=super\r\nconfig-file = ?\r\ntheme = dark:\"one\", light : sub\r\ntheme = dark:\"one\", light : a/b\r\n",
+			"Ã©.yen": "$CHAINcsi:0m\n$CHAINtext:\\x41b\n",
+			"themes/one": "$CHAINnew_tab:\nfocus-follows-mouse = 1\nkeybind = t/global:shift+cmd+Z=csi:0m\nkeybind = unconsumed:ctrl+a>b=new_split\nbell-audio-path = sub/b.yen\nbackground-image = theme.png\n",
+			"themes/two": "$CHAIN\r\nlanguage = \"two words\"\r\nkeybind = ÿ/ctrl+ctrl+a=move_tab:+2\r\nalpha-blending = natie\r\nbackground-image = theme.png\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINgoto_tab:x\nfont-style-bold = Heavy9"
+		}
+	},
+	{
+		"in": "$CHAIN",
+		"files": {
+			"a.yen": "$CHAINquit\nconfig-file = ?\n",
+			"sub/b.yen": "$CHAINopen_config\r\nlanguage = hÃ©llo\r\n$CHAINtext:\\x41b\r\nconfig-file = ?Ã©.yen\r\nkeybind = t/ctrl++=activate_key_table:t\r\nconfig-file = ?\"Ã©.yen\"\r\ncustom-shader = \r\ntheme = both\r\nkeybind = \r\n",
+			"Ã©.yen": "$CHAINclose_tab\nfocus-follows-mouse = t\nconfig-file = \"./a.yen\"\nsearch-foreground = red\nconfig-file = ?d e.yen\nasync-backend = \nkeybind = t/unconsumed:physical:one=new_split:right\nwindow-show-tab-bar = auto\nwindow-theme = auto",
+			"themes/one": "$CHAINwrite_screen_file:copy\nmacos-icon = \nmacos-icon-screen-color = ,red,\ntheme = ÿ\nconfig-file = ?\"sub/deep/c.yen\"\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINtext:ÿ\nauto-update = download\nauto-update = download\nkeybind = =\n",
+			"sub/b.yen": ""
+		}
+	},
+	{
+		"in": "ï»¿$CHAINquit\n$CHAINquit\nkey-remap = left_opt=right_ctrl\nasync-backend = auto\ncursor-click-to-move = F\nbackground-image = ?a//b/\nx11-instance-name = \"two words\"",
+		"files": {
+			"a.yen": "$CHAINtext:a=b\nsearch-selected-foreground = \nbell-audio-path = a//b/\nlinux-cgroup-memory-limit = 1\nkeybind = =\n",
+			"sub/deep/c.yen": "ï»¿$CHAINresize_split:up\n$CHAINresize_split:up",
+			"d e.yen": "$CHAINunbind\r\n",
+			"Ã©.yen": "$CHAINgoto_tab:1_0\nfaint-opacity = an\nbackground-image = sub/x\nkeybind = unconsumed:ctrl+catch_all=text:a=b\nconfig-file = \"sub/deep/c.yen\"\nscroll-to-bottom = no-keystroke, output\nconfig-file = ?\"../a.yen\"\n",
+			"themes/one": "$CHAINquit\r\nconfig-file = \"\"\r\ngtk-custom-css = sub\r\n$CHAINnew_tab\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINtext:a=b\r\nconfig-file = ../a.yen\r\nkeybind = \r\n",
+			"../resources/themes/both": "ï»¿$CHAINnew_tab\r\n$CHAINnew_tab\r\nkeybind = t/ctrl+a>b=open_config\r\nkeybind = t/a+b=goto_tab:x\r\ntheme = one\r\nconfig-file = ?sub\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINtext:a=b\r\nkeybind = t/performable:f1=ignore\r\nbackground-image = a//b/\r\nkey-remap = x\r\ntitle = été\r\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"a.yen": "$CHAINclose_tab",
+			"sub/deep/c.yen": "$CHAINnope\nkeybind = x>=unbind\nkeybind = a+/unconsumed:super+shift+v=resize_split:up\nkeybind = t/opt+left=scroll_page_lines:-3\n",
+			"d e.yen": "ï»¿$CHAINresize_split:up,10\n$CHAINresize_split:up,10\nkeybind = a+/ctrl+=text:\\x41b\nsearch-selected-background = nocolor\nbell-audio-path = \ngtk-quick-terminal-layer = nope\nconfig-file = ?a.yen\nbell-audio-path = \nmacos-titlebar-proxy-icon = visible\n",
+			"themes/one": "$CHAINnew_tab:\nconfig-file = ?\n",
+			"themes/two": "$CHAINnew_split:right\nwindow-subtitle = false\nkey-remap = x\nbackground-image = theme.png\n",
+			"../resources/themes/both": "$CHAINincrease_font_size:1.50\nwindow-height = 0b101\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINquit\nquit-after-last-window-closed-delay = 1h30m\ncustom-shader = sub/b.yen\nkeybind = t/all:shift+cmd+Z=text:ÿ\npalette-harmonious = TRUE\nconfig-file = \"Ã©.yen\"\n",
+			"sub/b.yen": "ï»¿$CHAINscroll_page_lines:-3\n$CHAINscroll_page_lines:-3"
+		}
+	},
+	{
+		"in": "$CHAINmove_tab:+2\r\nkeybind = t/catch_all=unbind\r\nconfig-file = sub/b.yen\r\nconfig-file = ?\"d e.yen\"",
+		"files": {
+			"a.yen": "ï»¿$CHAINclose_tab\r\n$CHAINclose_tab\r\nconfig-file = \r\ncustom-shader = \"q x\"\r\nconfig-file = \"a.yen\"\r\n",
+			"sub/b.yen": "$CHAINcsi:0m\nkeybind = t/unconsumed:super+shift+v=text:\\x41b\nconfig-file = \"\"\ntitle = été\ngtk-custom-css = pic.png\nconfig-file = ?\"sub\"\nadjust-overline-thickness = 3\nclipboard-write-limit-bytes = 100",
+			"sub/deep/c.yen": "ï»¿$CHAINnew_tab\n$CHAINnew_tab\nconfig-file = \nnotify-on-command-finish-after = 130m\ntitle = été\n",
+			"d e.yen": "$CHAINwrite_screen_file:copy\n",
+			"themes/two": "$CHAINquit",
+			"../resources/themes/both": "ï»¿$CHAINcsi:0m\n$CHAINcsi:0m\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINnew_tab\nkeybind = t/\nfont-family-italic = Menlo\nbell-audio-path = sub/x\n$CHAINscroll_page_lines:-3\nkey-remap = x=shift\ntheme = one\nunfocused-split-fill = \n",
+			"config.yen": "$CHAINquit:x\nkeybind = t/chain=text:\\x41b",
+			"a.yen": "$CHAINgoto_tab:3\r\n",
+			"sub/b.yen": "$CHAINtext:\\x41b\n"
+		}
+	},
+	{
+		"in": "$CHAINtext:a=b\nclass = \nwindow-colorspace = display-p3\nkeybind = t/performable:ctrl+ctrl+a=new_split",
+		"files": {
+			"a.yen": "ï»¿$CHAINopen_config\n$CHAINopen_config\ntitle = été\n",
+			"sub/b.yen": "ï»¿$CHAIN\n$CHAIN\nbell-audio-path = \nbackground-image = ?.\nmacos-icon-ghost-color = #1\n",
+			"sub/deep/c.yen": "$CHAINquit\ntitle = été\nbackground-image = a.yen\nkeybind = =\nkey-remap = left_shift=left_fn\nkeybind = ctrl+ctrl+a=increase_font_size:1.50\ntitle = été\nbackground-image = \"q x\"\n",
+			"d e.yen": "ï»¿$CHAINquit:x\n$CHAINquit:x\nkeybind = t/unconsumed:opt+left=close_tab\n$CHAINcsi:0m\nkeybind = t/global:super+shift+v=csi:0m\nkeybind = a+/unconsumed:ctrl+=activate_key_table:t\nkeybind = =\nconfig-file = \"sub\"",
+			"Ã©.yen": "$CHAINnew_tab:\nkeybind = super+shift+v=close_tab\nconfig-file = sub/deep/c.yen\nmacos-shortcuts = deny\nmouse-scroll-multiplier = p\nconfig-file = \"gone.yen\"\nbold-color = bright\n",
+			"themes/one": "$CHAINcsi:0m\n$CHAINnope\ngtk-tabs-inverted = false\nmacos-icon-screen-color = #102030",
+			"themes/two": "$CHAINcopy_to_clipboard:html\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINquit\n$CHAINquit\nimage-storage-limit = 4294967295\nlink-url = tru\ntitle = été\nkeybind = shift=goto_tab:x\nconfig-file = ?a.yen\nadjust-overline-thickness = x%\ngtk-titlebar-style = NONE\n",
+			"a.yen": "$CHAINnew_split\nkey-remap = left_alt=fn\nclipboard-paste-protection = \nconfig-file = \"a.yen\"",
+			"sub/b.yen": "$CHAINwrite_screen_file:copy\r\ntheme = sub\r\nlanguage = ÿþ\r\n"
+		}
+	},
+	{
+		"in": "$CHAINtext:ÿ\r\nconfig-file = ?sub/deep/c.yen\r\ntheme = a,b\r\nresize-overlay-duration = 9Â_µs",
+		"files": {
+			"a.yen": "$CHAINunbind\nbackground-image = ./sub/../x\ntitle = été\nconfig-file = sub/deep/c.yen\nkey-remap = opt=left_shift\napp-notifications = \nmacos-window-shadow = yes\ncommand = \ntheme = $HOME/x",
+			"Ã©.yen": "$CHAIN\nkeybind = ÿ/performable:catch_all=quit:x\n",
+			"themes/one": "$CHAINcsi:0m\nkeybind = t/chain=new_tab:\ncustom-shader = ?pic.png\ngtk-wide-tabs = 0\nbackground-image = theme.png",
+			"themes/two": "$CHAINwrite_screen_file:copy\r\ntitle = été\r\nmacos-titlebar-proxy-icon = hidden\r\nlink-osc8 = 5yes\r\nkeybind = physical:one=open_config\r\nwindow-width = 0b101\r\nconfig-file = \"\"\r\nconfig-file = \r\nbackground-image = theme.png\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINtext:ÿ\nkeybind = a+/performable:shift+cmd+Z=close_tab\n",
+			"config.yen": "ï»¿$CHAINtext:\\x41b\n$CHAINtext:\\x41b\ntitle = été\ntheme = $HOME/x\ngtk-titlebar = t\nbackground-image = pic.png\nresize-overlay = aways\nlink-url = ct\n"
+		}
+	},
+	{
+		"in": "$CHAINwrite_screen_file:copy\r\nscrollback-limit-bytes = 1844c6744073709551615\r\nkeybind = t/chain=copy_to_clipboard:html\r\n",
+		"files": {
+			"a.yen": "$CHAIN\nbell-audio-path = ?sub/b.yen\nkeybind = unconsumed:digit_1=goto_tab:x\ncustom-shader = \"q x\"\nbell-audio-path = ../x\nsplit-preserve-zoom = false\nbell-audio-path = sub/b.yen\nconfig-file = ?../a.yen\nkeybind = t/ctrl+a>b>c=text:\\x41b\n",
+			"sub/deep/c.yen": "$CHAINwrite_screen_file:open,html\n",
+			"d e.yen": "$CHAINgoto_tab:1_0\ntheme = one\nmacos-window-buttons = \n$CHAINunbind\ntitle-report = \ntitle = été\n",
+			"themes/two": "$CHAINgoto_tab:x\nkeybind = unconsumed:catch_all=increase_font_size:1.50\nconfig-file = ./a.yen\nbackground-blur = 7\n$CHAINgoto_tab:1_0\nkeybind = t/global:ctrl+=\nkeybind = global:shift=scroll_page_lines:-3\nconfig-file = \"sub\"\nbackground-image = theme.png",
+			"../resources/themes/both": "ï»¿$CHAINwrite_screen_file:open,html\n$CHAINwrite_screen_file:open,html\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"a.yen": "$CHAINmove_tab:+2\nkey-remap = right_x=left_alt\n$CHAINmove_tab:+2",
+			"sub/b.yen": ""
+		}
+	},
+	{
+		"in": "$CHAINtext:\\x41b\r\nconfig-file = \"\"\r\ncustom-shader = ?pic.png\r\ngtk-custom-css = \r\nkey-remap = left_opt=right_opt\r\nbackground-image = .\r\ndrag-handle = never\r\n",
+		"files": {
+			"a.yen": "ï»¿$CHAINgoto_tab:x\n$CHAINgoto_tab:x\ngtk-custom-css = sub/x\n",
+			"sub/b.yen": "",
+			"sub/deep/c.yen": "$CHAINunbind\nkeybind = clear\nkeybind = t/performable:shift=new_tab:\ntitle = été\n$CHAINclose_tab\ntheme = gone\ntheme = $HOME/x\nconfig-file = \"a.yen\"\ntitle = été",
+			"d e.yen": "$CHAINwrite_screen_file:copy\n$CHAINscroll_page_lines:-3\n",
+			"Ã©.yen": "$CHAINmove_tab:+2\r\nmacos-icon = official\r\nbell-audio-volume = 1__0\r\n$CHAINopen_config\r\n",
+			"config": "ï»¿$CHAINcopy_to_clipboard\r\n$CHAINcopy_to_clipboard\r\nvt-xt-checksum-extension = undrawn\r\nkeybind = t/all:ctrl+a>b>c=quit\r\n$CHAINresize_split:up\r\nunfocused-split-opacity = 1e-7\r\ngtk-custom-css = ?a//b/\r\ntheme = dark:\"gone\", light : both\r\nkeybind = performable:Ã©=quit\r\n",
+			"themes/one": "$CHAINgoto_tab:1_0\nkeybind = all:shift+cmd+Z=copy_to_clipboard:html\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINwrite_screen_file:open,html\r\nlanguage = ",
+			"sub/b.yen": "$CHAINresize_split:up,10\r\nbackground-image-opacity = nan\r\n"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINnew_tab:\n$CHAINnew_tab:\nkey-remap = left_alt=alt\ntheme = $HOME/x\ncustom-shader = a//b/",
+		"files": {
+			"sub/b.yen": "",
+			"sub/deep/c.yen": "$CHAIN\r\nkeybind = x\r\nfont-size = 0.5\r\n",
+			"d e.yen": "$CHAINtext:ÿ\nbackground-image-opacity = 0x0x\ngtk-quick-terminal-namespace = \"two words\"\nkeybind = ÿ/ctrl+==quit:x\nkey-remap = right_shift=right_opt\nkeybind = t/Ã©=new_tab:\ngtk-custom-css = ?../x\n",
+			"themes/one": "$CHAINgoto_tab:1_0\r\nkeybind = a+/ÿ=new_split\r\ntheme = a,b\r\ntheme = a/b\r\nclipboard-write = ask\r\nbackground-opacity-cells = 0?\r\nbackground-image = theme.png\r\n",
+			"themes/two": "ï»¿$CHAIN\n$CHAIN\nbackground-image = theme.png\n",
+			"../resources/themes/both": "$CHAINgoto_tab:1_0\n$CHAINgoto_tab:x\n$CHAINquit:x\nkeybind = ÿ/all:super+t=goto_tab:1_0\ntheme = gone\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINresize_split:up\r\nconfig-file = a.yen\r\nconfirm-close-surface = \r\nconfig-file = \"./a.yen\"\r\nmouse-reporting = F\r\ntheme = both\r\n",
+			"config.yen": "$CHAINgoto_tab:1_0\nconfig-file = \"gone.yen\"\ntheme = $HOME/x\nclipboard-paste-bracketed-safe = \nnotify-on-command-finish-action = \n",
+			"a.yen": "$CHAINmove_tab:+2\nadjust-underline-thickness = 3\ntitle = été\nkey-remap = \n",
+			"sub/b.yen": "$CHAINgoto_tab:1_0\r\nlink-osc8 = false\r\nkeybind = a+/super+c=unbind\r\ntheme = light:both,dark:sub\r\nkey-remap = x=x\r\nkey-remap = right_shift=fn\r\nkeybind = t/global:KeyA=quit\r\ngtk-custom-css = a//b/\r\nkeybind = all:ctrl+a>b=resize_split:up,10\r\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/deep/c.yen": "$CHAINactivate_key_table:t\r\nmacos-icon-ghost-color = #gggggg\r\nadjust-underline-position = 0x10\r\nquick-terminal-space-behavior = rem{ain\r\nadjust-cell-height = 1.5\r\nkeybind = all:Ã©=text:a=b\r\n",
+			"d e.yen": "$CHAINresize_split:up\r\nmouse-reporting = \r\ncustom-shader = \"\"\r\nkeybind = ctrl+a>b=increase_font_size:1.50\r\npalette-harmonious = 1\r\n",
+			"Ã©.yen": "$CHAINresize_split:up\r\nkeybind = global:catch_all=copy_to_clipboard:html\r\n$CHAINmove_tab:+2\r\ntheme = both\r\nkeybind = t/chain=goto_tab:x",
+			"themes/one": "ï»¿$CHAINunbind\r\n$CHAINunbind\r\nbackground-image = theme.png",
+			"themes/two": "$CHAINgoto_tab:x\r\nconfig-file = \"a.yen\"\r\nkeybind = t/performable:>a=scroll_page_lines:-3\r\nkey-remap = cmd=right_super\r\nkeybind = =\r\ntheme = sub\r\nosc-color-report-format = nope\r\nkey-remap = left_cmd=x\r\n",
+			"../resources/themes/both": "$CHAINquit:x\nnotify-on-command-finish = always\nkeybind = t/\nkeybind = t/unconsumed:f1=write_screen_file:copy\nkeybind = a+/performable:shift=text:a=b\ntitle = été\n$CHAINmove_tab:+2\n$CHAINtext:\\x41b",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINignore\r\nkeybind = ÿ/unconsumed:ÿ=resize_split:up,10\r\nwindow-step-resize = F\r\nconfig-file = d e.yen\r\nmacos-shortcuts = NONENONE\r\nconfig-file = ?a.yen\r\nkeybind = a+/all:ctrl+a>b>c=quit:x\r\nauto-update-channel = nope\r\n",
+			"config.yen": "$CHAINclose_tab\nconfig-file = \"../a.yen\"\nconfig-file = \"gone.yen\"\ntheme = one\nkey-remap = x\nclipboard-codepoint-map = xx\ninitial-window = 0\nbell-audio-path = Ã©.yen",
+			"a.yen": "$CHAINwrite_screen_file:copy\nconfig-file = \"a.yen\"\nfont-variation-bold = wgh=1\nmacos-icon = microchip\ncustom-shader = ?../x\ncommand = \" \"\nkeybind = t/a=text:a=b\nmacos-window-shadow = false\nfont-family-bold-italic = M,enlo\n",
+			"sub/b.yen": "ï»¿$CHAINgoto_tab:x\n$CHAINgoto_tab:x\nunfocused-split-opacity = 0x1p3\nkey-remap = x\nkeybind = a+/performable:ctrl+ctrl+a=quit:x\ntitle = été"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"a.yen": "",
+			"sub/deep/c.yen": "$CHAINnew_split:right\r\n",
+			"Ã©.yen": "ï»¿$CHAINunbind\r\n$CHAINunbind\r\n",
+			"themes/two": "$CHAINscroll_page_lines:-3\nwindow-step-resize = true\ngtk-custom-css = .\nconfig-file = ?\"d e.yen\"\ngtk-quick-terminal-layer = background\nmacos-dock-drop-behavior = new-ta=b\nkeybind = a+/a+b=resize_split:up,10\n",
+			"../resources/themes/both": "ï»¿$CHAINincrease_font_size:1.50\r\n$CHAINincrease_font_size:1.50\r\nconfig-file = \"\"\r\nbackground-image = theme.png\r\n",
+			"themes/sub/x": ""
+		},
+		"support": {}
+	},
+	{
+		"in": "$CHAINtext:a=b\r\nkeybind = performable:f1=new_split:right\r\nkeybind = a+/all:KeyA=text:ÿ\r\ntheme = one\r\ntitle = été\r\nwindow-decoration = nope\r\ntitle-report = true\r\nconfig-file = \"\"\r\n",
+		"files": {
+			"sub/deep/c.yen": "$CHAINnope\r\nkeybind = ctrl+a=quit:x\r\nfont-synthetic-style = true\r\nkeybind = a=close_tab\r\nkeybind = ÿ/all:>a=close_tab\r\n",
+			"d e.yen": "",
+			"Ã©.yen": "ï»¿$CHAINopen_config\r\n$CHAINopen_config\r\nlinux-cgroup-hard-fail = 1\r\n$CHAINcsi:0m\r\nkeybind = ctrl+a=nope\r\nwindow-new-tab-position = current\r\ntheme = sub\r\nkeybind = global:catch_all=resize_split:up\r\nconfig-file = \"sub/b.yen\"\r\ncustom-shader = a.yen\r\n",
+			"themes/one": "$CHAINactivate_key_table:t\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINnope\ngtk-toolbar-style = NONE\nkeybind = a+/unconsumed:super+t=\nkeybind = t/global:ÿ=nope\ngtk-custom-css = Ã©.yen\ncustom-shader = ?Ã©.yen\nkeybind = ctrl+ctrl+a=activate_key_table:t",
+			"config.yen": "ï»¿$CHAINcsi:0m\n$CHAINcsi:0m\ncustom-shader = \nconfig-file = \"../a.yen\"\nkeybind = t/ctrl+==csi:0m\nkeybind = t/all:catch_all=unbind\nclipboard-paste-protection = true\ngtk-custom-css = ?~\nscrollback-limit-lines = 0\nconfig-file = \"./a.yen\"\n",
+			"a.yen": "$CHAINcopy_to_clipboard:html\nconfig-file = \"./a.yen\"\ncustom-shader = a.yen",
+			"sub/b.yen": "$CHAINresize_split:up,10\nkeybind = ÿ=unbind\nadjust-icon-height = x%\nkey-remap = \nbackground-image = \nkeybind = =\ndrag-handle = always\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"a.yen": "$CHAINincrease_font_size:1.50\r\nkey-remap = x\r\ntitle = été\r\nfont-variation-bold-italic = a\r\n",
+			"sub/b.yen": "$CHAINwrite_screen_file:open,html",
+			"sub/deep/c.yen": "$CHAINunbind",
+			"d e.yen": "ï»¿$CHAINcopy_to_clipboard:html\r\n$CHAINcopy_to_clipboard:html\r\ntheme = two\r\nkeybind = a+/ctrl+ctrl+a=new_split\r\nkeybind = t/all:physical:one=increase_font_size:1.50\r\nkeybind = x\r\nconfig-default-files = \r\nconfig-file = ?\"gone.yen\"\r\nmacos-non-native-fullscreen = true\r\n",
+			"Ã©.yen": "ï»¿$CHAINgoto_tab:3\r\n$CHAINgoto_tab:3\r\nconfig-file = ./a.yen\r\ngtk-custom-css = \"\"\r\nkeybind = ÿ/performable:shift=increase_font_size:1.50\r\nkeybind = t/physical:one=quit",
+			"themes/one": "$CHAINquit\nsplit-inherit-working-directory = 0\nconfig-file = \nkeybind = t/f1=activate_key_table:t\n$CHAINunbind\nfont-style = \nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "ï»¿$CHAINgoto_tab:3\r\n$CHAINgoto_tab:3\r\nundo-timeout = 7us\r\nbackground-image = a//b/\r\nwindow-padding-balance = equal\r\nkey-remap = right_x=left_cmd\r\nclipboard-trim-trailing-spaces = t5rue\r\n"
+		}
+	},
+	{
+		"in": "ï»¿$CHAINignore\n$CHAINignore\ntitle = été\nkeybind = t/\nmacos-dock-drop-behavior = new-tab",
+		"files": {
+			"sub/b.yen": "ï»¿$CHAINtext:ÿ\n$CHAINtext:ÿ\nmacos-titlebar-style = tabs\ngtk-custom-css = ?a.yen\nasync-backend = auto\nkeybind = a+/x>=increase_font_size:1.50\nkey-remap = opt=x\n",
+			"sub/deep/c.yen": "$CHAINquit\r\nkeybind = x\r\ntheme = $HOME/x\r\nmouse-shift-capture = true\r\ngtk-custom-css = ?\"q x\"\r\nclipboard-codepoint-map = U+100-U+200=text \r\nvt-window-resize-allowed = TRUE\r\nlanguage = ÿþ\r\n",
+			"d e.yen": "$CHAINmove_tab:+2\r\n",
+			"Ã©.yen": "$CHAINnew_split:right\nkeybind = shift=csi:0m\nfont-family-italic = Courier New\nsplit-preserve-zoom = nope\nmacos-titlebar-style = native\nbell-audio-path = ?../x\nkeybind = clear",
+			"themes/one": "$CHAINtext:ÿ\n",
+			"themes/two": "$CHAINwrite_screen_file:open,html\nbackground-image = \"q x\"\nconfig-file = \"sub/b.yen\"\nscrollbar = no2pe\ngtk-custom-css = \nkeybind = KeyA=resize_split:up\nkeybind = t/performable:a+b=quit:x\nright-click-action = copy\nconfig-file = \"sub\"\nbackground-image = theme.png\n",
+			"../resources/themes/both": "ï»¿$CHAINcopy_to_clipboard\n$CHAINcopy_to_clipboard\nconfig-file = ?gone.yen\nconfig-file = ?\"sub/b.yen\"\nbackground-image = \"q x\"\ngtk-horizontal-tab-scroll = F\nselection-foreground = red\nkey-remap = x\nkey-remap = left_shift=fn\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "ï»¿$CHAINtext:\\x41b\n$CHAINtext:\\x41b",
+			"sub/b.yen": "$CHAINtext:\\x41b\ntitle = été\nbell-audio-path = /abs/x\nkey-remap = left_shift=left_opt\nkeybind = t/ctrl+a>b>c=new_tab:\ngtk-custom-css = a//b/\nbackground-image = ?Ã©.yen"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"a.yen": "ï»¿$CHAINclose_tab\n$CHAINclose_tab\ntheme = light:\"\\x6fne\",dark:\"t\\u{77}o\"\ntheme = $HOME/x\nkey-remap = x\n",
+			"sub/b.yen": "",
+			"sub/deep/c.yen": "$CHAINtext:ÿ\nconfig-file = sub/deep/c.yen\n",
+			"d e.yen": "ï»¿$CHAINresize_split:up,10\r\n$CHAINresize_split:up,10\r\nwindow-close-tab-focus = NONE\r\nconfig-file = \"Ã©.yen\"\r\ntitle = été\r\nkeybind = Ã©=copy_to_clipboard\r\nmacos-secure-input-indication = F\r\n",
+			"Ã©.yen": "ï»¿$CHAINcopy_to_clipboard:html\n$CHAINcopy_to_clipboard:html\ncommand = \" \"\nkeybind = a+/global:super+c=resize_split:up,10\nconfig-file = gone.yen\ngtk-titlebar-hide-when-maximized = 0\nclipboard-read = NONE\nfont-family-bold-italic = Courier New",
+			"config": "$CHAINwrite_screen_file:open,html\r\nclipboard-codepoint-map = U+41=U+zz\r\nkeybind = all:KeyA=unbind\r\n",
+			"themes/one": "$CHAINcsi:0m\r\nbackground-image = \r\nconfig-file = \"sub\"\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINnew_split:right\ntitle-report = F\nadjust-strikethrough-position = 1.5\nkey-remap = \nkey-remap = x=left_super\nkeybind = t/ctrl+==write_screen_file:copy\nunfocused-split-fill = medium sÃpring green\nkeybind = a+/performable:x>=resize_split:up\ntitle = été\n",
+			"../resources/themes/both": "$CHAINresize_split:up\r\nconfig-file = ./a.yen\r\nbackground-image = theme.png",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINopen_config\nbackground-image = sub/b.yen\n$CHAINunbind\ngtk-custom-css = Ã©.yen\n",
+			"a.yen": "$CHAINwrite_screen_file:open,html\r\nclipboard-write = ask5\r\n$CHAINquit\r\nkeybind = performable:shift+cmd+Z=close_tab\r\nwindow-vsync = F\r\nkeybind = a+/super+c=text:ÿ\r\nfaint-opacity = \\\r\n",
+			"sub/b.yen": "ï»¿$CHAINwrite_screen_file:copy\n$CHAINwrite_screen_file:copy\ntheme = ÿ\ngrapheme-width-method = unicode\nkeybind = all:super+t=\n"
+		}
+	},
+	{
+		"in": "",
+		"files": {
+			"sub/b.yen": "ï»¿$CHAINnew_split:right\n$CHAINnew_split:right\nwindow-inherit-working-directory = \ntitle = été\n$CHAINquit\nkeybind = ÿ/performable:>a=copy_to_clipboard\ntitle = été\ncustom-shader = pic.png\nkeybind = t/",
+			"sub/deep/c.yen": "$CHAINcopy_to_clipboard:html\nbell-audio-path = sub/b.yen\nworking-directory = /tmp\n",
+			"d e.yen": "$CHAINcopy_to_clipboard\nconfig-file = ?d e.yen\nmacos-auto-secure-input = 1\ngtk-custom-css = ?sub/x\npalette-harmonious = 00\nconfig-file = sub/b.yen\ntheme = two\n",
+			"Ã©.yen": "ï»¿$CHAINwrite_screen_file:open,html\n$CHAINwrite_screen_file:open,html\nkeybind = global:catch_all=goto_tab:3\nwindow-step-resize = 1\n",
+			"themes/one": "$CHAINunbind\r\nconfig-file = \"a.yen\"\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINwrite_screen_file:copy\ntitle = été\nconfig-file = ?\"sub\"\ngtk-custom-css = sub/x\nundo-timeout = 9Âµs\nbackground-image = ~\nbackground-image = theme.png\n",
+			"../resources/themes/both": "$CHAINgoto_tab:3\nbackground-image = theme.png\n",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config": "$CHAINresize_split:up\r\nconfig-file = \"sub\"\r\ntitle = ÿþ\r\ngtk-titlebar-hide-when-maximized = false\r\nadjust-icon-height = 3\r\n",
+			"a.yen": "$CHAINtext:a=b\r\nimage-storage-limit = 0o17\r\nselection-foreground = cell-background\r\nfont-variation = wght=1e2\r\ngtk-tabs-inverted = true\r\nwindow-padding-balance = true\r\nkey-remap = x\r\ngtk-titlebar-style = NONE\r\nkeybind = opt+left=goto_tab:1_0\r\n",
+			"sub/b.yen": "$CHAINgoto_tab:3\r\n"
+		}
+	},
+	{
+		"in": "$CHAINactivate_key_table:t\r\ntheme = ÿ\r\n",
+		"files": {
+			"sub/b.yen": "$CHAINunbind\nscrollback-limit-bytes = -1\nkey-remap = right_ctrl=left_opt\nbackground-image = ?a//b/\nkeybind = global:digit_1=increase_font_size:1.50\nconfig-file = ?sub/b.yen\n",
+			"sub/deep/c.yen": "$CHAINignore\r\ncursor-color = cell-foreground\r\n$CHAINtext:\\x41b\r\ngtk-toolbar-style = raised-border\r\ngtk-custom-css = ?Ã©.yen\r\n",
+			"d e.yen": "$CHAINignore\r\ntitle = été\r\nkeybind = global:a+b=quit:x\r\nconfig-file = a.yen\r\ncustom-shader = ?Ã©.yen\r\nquick-terminal-keyboard-interactivity = on-demand\r\nclipboard-paste-bracketed-safe = \r\ntitle = été\r\nresize-overlay-duration = 1h30m\r\n",
+			"Ã©.yen": "ï»¿$CHAINgoto_tab:3\r\n$CHAINgoto_tab:3\r\nbackground-image = ?\"q x\"\r\ntheme = ÿ\r\nkeybind = t/super+shift+v=new_tab:\r\n",
+			"themes/one": "$CHAINignore\r\nkeybind = a+/f1=quit\r\nbackground-image = theme.png\r\n",
+			"themes/two": "$CHAINscroll_page_lines:-3\ncursor-color = nocolor\ngtk-custom-css = ?sub/x\n$CHAINtext:\\x41b\nfont-thicken-strength = x\ntitle = été\n$CHAIN\nclick-repeat-interval = -\nbackground-image = theme.png\n",
+			"../resources/themes/both": "ï»¿$CHAINnew_split\r\n$CHAINnew_split\r\ncustom-shader = a//b/\r\nquick-terminal-autohide = TRUE\r\nsearch-selected-background = cell-background\r\ncursor-text = cell-background\r\ntheme = gone\r\nkeybind = all:ctrl+==ignore\r\nclipboard-trim-trailing-spaces = ",
+			"themes/sub/x": ""
+		},
+		"support": {
+			"config.yen": "$CHAINgoto_tab:x\r\nconfig-file = a.yen\r\nbackground-image = ?pic.png\r\nconfig-file = sub/deep/c.yen\r\nbell-audio-path = ./sub/../x\r\nkeybind = ctrl+a>b>c=unbind\r\nkeybind = t/global:ctrl+==new_tab\r\nkeybind = x>=write_screen_file:open,html\r\ncustom-shader = \"q x\"\r\n",
+			"a.yen": "ï»¿$CHAINcsi:0m\n$CHAINcsi:0m\nkeybind = t/chain=quit\nconfig-file = ./a.yen\ntitle = été\nconfig-file = \nkeybind = a+/Ã©=copy_to_clipboard\nmacos-icon = nope\nconfig-file = ?\"sub/deep/c.yen\"\n$CHAINactivate_key_table:t\n",
+			"sub/b.yen": "$CHAINwrite_screen_file:open,html\r\ngtk-custom-css = Ã©.yen"
+		}
+	}
+]

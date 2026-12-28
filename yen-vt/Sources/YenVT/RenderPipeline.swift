@@ -31,12 +31,17 @@ final class RenderPipeline: @unchecked Sendable {
     private var snapshot: Snapshot
     private let imageCapture: ImageCapture
     var imagePixelCopies: Int { imageCapture.copyCount }
+    /// Set once, before the first capture. The pane owns it.
+    weak var search: LiveSearch?
+    private var highlights: [Int: [SearchHighlight]] = [:]
     private var held = false
     private var holdStarted = DispatchTime.now()
     private var rowCache: [[UInt64]: RowModel] = [:]
     private var expiredHolds = 0
     /// Columns of the link under the pointer in each row.
     var linkColumns: (() throws -> [Int: [Int]])?
+    /// Runs on the terminal queue before a frame reads the terminal.
+    var newRows: (() throws -> Void)?
     private var link: [Int: [Int]] = [:]
     private var linkRows: [LinkRow: UInt64] = [:]
     private var reported: [PaneEvent] = [.scrollbar(total: 0, offset: 0, visible: 0), .pointerShape("text")]
@@ -151,6 +156,7 @@ final class RenderPipeline: @unchecked Sendable {
         var wasHeld = false
         let capturedImages = try core.perform { t in
             try expireHold(t)
+            if !isHeld { try newRows?() }
             renderLock.wait()
             wasHeld = held
             if !held {
@@ -160,6 +166,7 @@ final class RenderPipeline: @unchecked Sendable {
                     try vt(r, "render_state_begin_update")
                 }
                 snapshot = Snapshot(core)
+                highlights = search?.highlights() ?? [:]
                 do {
                     try reportScreen()
                     link = try linkColumns?() ?? [:]
@@ -200,7 +207,8 @@ final class RenderPipeline: @unchecked Sendable {
     private func finishFrame(held wasHeld: Bool) throws -> FrameModel {
         defer { renderLock.signal() }
         if !endUpdateOnTerminalQueue { try endUpdate() }
-        let frame = try readFrame(held: wasHeld)
+        var frame = try readFrame(held: wasHeld)
+        for (row, marks) in highlights where frame.lines.indices.contains(row) { frame.lines[row].highlights = marks }
         try vt(traced("clean") { return ghostty_render_state_clean(state) }, "render_state_clean")
         return frame
     }
