@@ -107,6 +107,25 @@ struct ReferenceInputTests {
         try check(pane, "\(esc)[1;1:1A\(esc)[1;1:3A\(esc)[O")
     }
 
+    @Test func losingFocusReleasesOnlyTheKeyStillDown() throws {
+        let pane = try readyHexPane("\\e[>3u\\e[?1004h")
+        defer { pane.close(grace: 0) }
+        try pane.send(key: up)
+        try pane.send(key: KeyInput(key: GHOSTTY_KEY_ARROW_DOWN))
+        try pane.send(key: KeyInput(key: GHOSTTY_KEY_ARROW_UP, action: .release))
+        try pane.focus(false)
+        try check(pane, "\(esc)[1;1:1A\(esc)[1;1:1B\(esc)[1;1:3A\(esc)[1;1:3B\(esc)[O")
+    }
+
+    @Test func losingFocusReleasesEveryHeldKeyOnce() throws {
+        let pane = try readyHexPane("\\e[>3u\\e[?1004h")
+        defer { pane.close(grace: 0) }
+        try pane.send(key: up)
+        try pane.send(key: KeyInput(key: GHOSTTY_KEY_ARROW_DOWN))
+        try pane.focus(false)
+        try check(pane, "\(esc)[1;1:1A\(esc)[1;1:1B\(esc)[1;1:3A\(esc)[1;1:3B\(esc)[O")
+    }
+
     @Test func losingFocusReleasesBothSidesOfAHeldModifier() throws {
         let pane = try readyHexPane("\\e[>10u")
         defer { pane.close(grace: 0) }

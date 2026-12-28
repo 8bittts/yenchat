@@ -34,7 +34,16 @@ struct HostFontReloadTests {
         }
 
         /// Stops the next frame before it reaches the screen.
-        func hold(at stage: Stage) { hold.withLock { $0.next = stage } }
+        func hold(at stage: Stage) throws {
+            let event: (any MTLSharedEvent)?
+            if stage == .scheduling {
+                let device = try #require(MTLCreateSystemDefaultDevice())
+                event = device.makeSharedEvent()
+            } else {
+                event = nil
+            }
+            hold.withLock { $0 = Hold(next: stage, event: event) }
+        }
         var holdsFrame: Bool { hold.withLock { $0.active } }
 
         func release() {
@@ -46,11 +55,8 @@ struct HostFontReloadTests {
         private func wait(_ commands: any MTLCommandBuffer) {
             let stage = hold.withLock { hold in
                 guard let stage = hold.next else { return Stage?.none }
+                if let event = hold.event { commands.encodeWaitForEvent(event, value: 1) }
                 (hold.next, hold.active) = (nil, true)
-                if stage == .scheduling, let event = commands.device.makeSharedEvent() {
-                    hold.event = event
-                    commands.encodeWaitForEvent(event, value: 1)
-                }
                 return stage
             }
             if stage == .encoding { released.wait() }
@@ -182,7 +188,7 @@ struct HostFontReloadTests {
         let old = shots.last
 
         defer { shots.release() }
-        shots.hold(at: stage)
+        try shots.hold(at: stage)
         pane.display.request()
         // The frame before it can still be on its way, and then the first tick only ends that one.
         try await tick(view) { shots.holdsFrame }

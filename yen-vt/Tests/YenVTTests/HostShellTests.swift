@@ -155,6 +155,13 @@ struct HostShellTests {
         }
     }
 
+    @Test func disablingShellFeaturesClearsInheritedFeatures() throws {
+        let bundle = try HostBundle(), files = try SettingsFixture()
+        let settings = try files.load("shell-integration-features = false\n").resolved(.dark)
+        let child = try bundle.child("zsh", inherited: ["YEN_SHELL_FEATURES": "path,title"]) { $0 = settings }
+        #expect(child.environment["YEN_SHELL_FEATURES"] == nil)
+    }
+
     /// The engine's own cases (src/termio/shell_integration.zig "setup features").
     @Test func theConfiguredFeaturesReachTheShell() throws {
         let bundle = try HostBundle(), files = try SettingsFixture()

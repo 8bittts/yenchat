@@ -35,9 +35,42 @@ struct CLIAnswersTests {
         return (try? JSONDecoder().decode([Case].self, from: data)) ?? []
     }()
 
+    @Test func linkHelpExplainsWhatTheParserAccepts() throws {
+        let home = try CLIHome([".config/yen/config.yen": "link-url = false\n"])
+        defer { home.remove() }
+        #expect(home.run(["+validate-config"]).status == 0)
+        let invalid = try CLIHome([".config/yen/config.yen": "link = custom\n"])
+        defer { invalid.remove() }
+        #expect(invalid.run(["+validate-config"]).status == 1)
+        let link = home.run(["+explain-config", "link"])
+        let urls = home.run(["+explain-config", "link-url"])
+        let docs = home.run(["+show-config", "--docs"], ["YEN_CLI_SUPPORT_ACTIONS": "1"])
+        #expect(link.out.contains("Custom link rules are unsupported"))
+        #expect(urls.out.contains("link-url = false"))
+        #expect(docs.out.contains("link-url = false"))
+        for result in [link, urls, docs] {
+            #expect(result.status == 0)
+            #expect(!result.out.contains("TODO:"))
+            #expect(!result.out.contains("use `link` and disable this"))
+        }
+    }
+
     @Test func vtCLIAnswersExist() {
         #expect(Self.plainCases.count > 70)
         #expect(Self.terminalCases.count > 6)
+    }
+
+    @Test(arguments: [["git", "status"], ["git", "--version"], ["date", "+%s"], ["echo", "+ssh"], ["git", "--help"]],
+          [true, false])
+    func vtCLIForwardsSSHArguments(_ words: [String], _ separator: Bool) throws {
+        let home = try CLIHome(["bin/ssh": "#!/bin/sh\nprintf '%s\\n' \"$@\"\n"])
+        defer { home.remove() }
+        var options = ["+ssh", "--terminfo=false", "--forward-env=false"]
+        if separator { options.append("--") }
+        let forwarded = ["host"] + words
+        let result = home.run(options + forwarded, ["PATH": "$HOME/bin"])
+        #expect(result.status == 0)
+        #expect(result.out == forwarded.joined(separator: "\n") + "\n")
     }
 
     @Test(arguments: plainCases) func vtCLIActionAnswersAsTheEngine(_ sample: Case) throws {

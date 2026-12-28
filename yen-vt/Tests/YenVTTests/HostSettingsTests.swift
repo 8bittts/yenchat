@@ -102,6 +102,45 @@ struct HostSettingsTests {
         #expect(settings.dark.values.windowTheme == .auto)
     }
 
+    @Test func theCLIAndHostCompareThemeNamesAfterHomeExpansion() throws {
+        let files = try SettingsFixture(), home = files.root.path
+        try files.write("themes/One", "background = #222222\n")
+        try files.write("themes/Two", "background = #222222\n")
+        let environment = ["HOME": home, "YEN_CONFIG_PATH": home + "/config.yen"]
+        let roots = ConfigurationRoots(environment: environment, homeDirectory: home,
+                                       applicationSupportDirectory: home, bundleIdentifier: nil)
+        let system = CLISystem(arguments: [], environment: environment, version: "2",
+                               host: .current(environment: environment, channel: .stable), support: home, resources: nil)
+        for name in ["One", "Two"] {
+            let settings = try files.load("theme = light:~/themes/One,dark:\(home)/themes/\(name)\n")
+            let cli = CLIConfiguration(roots.read(), system, isDefault: false)
+            #expect(cli.resolution.values.windowTheme == (name == "One" ? .auto : .system))
+            #expect(cli.resolution.values.windowTheme == settings.dark.values.windowTheme)
+        }
+    }
+
+    @Test func theCLIAndHostUseTheReplacementThemeDirectoryBeforeTheBundle() throws {
+        let files = try SettingsFixture(), home = files.root.path
+        try files.write("config.yen", "theme = One\n")
+        try files.write("themes/One", "background = #222222\n")
+        try FileManager.default.createDirectory(at: files.root.appending(path: "yen/themes"), withIntermediateDirectories: true)
+        try files.write("yen/themes/One", "background = #333333\n")
+        for replacement in [home, ""] {
+            let environment = ["YEN_CONFIG_PATH": home + "/config.yen", "HOME": home, "YEN_RESOURCES_DIR": replacement]
+            let roots = ConfigurationRoots(environment: environment, homeDirectory: home,
+                                           applicationSupportDirectory: home, bundleIdentifier: nil)
+            let system = CLISystem(arguments: [], environment: environment, version: "2",
+                                   host: .current(environment: environment, channel: .stable), support: home, resources: home + "/yen")
+            let cli = CLIConfiguration(roots.read(), system, isDefault: false)
+            let settings = HostSettings.load(fallbacks: TextReference.fallbacks, resources: home,
+                                             bundleIdentifier: nil, environment: environment)
+            let color = Self.color(replacement.isEmpty ? 0x333333 : 0x222222)
+            #expect(cli.theme.file.colors.background == color)
+            #expect(settings.light.theme?.background == color)
+            #expect(settings.dark.theme?.background == color)
+        }
+    }
+
     @Test func aPaneGetsEverySettingItUses() throws {
         let settings = try SettingsFixture().load("""
             font-size = 15.5

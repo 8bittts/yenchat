@@ -27,6 +27,11 @@ struct PaneImageTests {
         }
     }
 
+    @Test func anExplicitBackgroundMatchingTheDefaultCoversAnImageBehindCells() throws {
+        try check("\u{1b}[48;2;0;0;0m \u{1b}[0m " + home + image([red], "c=2,r=1,z=-1073741825"),
+                  looksLike: "\u{1b}[48;2;0;0;0m \u{1b}[48;2;255;0;0m ")
+    }
+
     @Test func imageAboveTextCoversIt() throws {
         try check("aMgMb" + "\u{1b}[1;2H" + image([red], "c=3,r=1,z=0"), looksLike: "a\u{1b}[41;31m\u{1b}[48;2;255;0;0m   \u{1b}[0mb")
     }

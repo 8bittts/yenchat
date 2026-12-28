@@ -57,6 +57,21 @@ struct ConfigurationValuesTests {
         #expect(try differences(record) == ["0 cursor-opacity: engine [\"0.5\"], reader [\"1\"]"])
     }
 
+    @Test func vtInvalidBlurLeavesTheLastValidSettingAndRadiusAlone() {
+        let cases = [("", "false", "0"), ("background-blur = true\n", "true", "20"),
+                     ("background-blur = 37\n", "37", "37"), ("background-blur = macos-glass-clear\n", "macos-glass-clear", "-2")]
+        for (prefix, setting, radius) in cases {
+            for bad in ["x", "256", "-1"] {
+                let file = ConfigurationFile(prefix + "background-blur = \(bad)", source: "x")
+                let result = ConfigurationValues.resolve(file, themesDiffer: false, host: Self.host)
+                #expect(result.diagnostics.count == 1)
+                let shown = Shown.lines(of: result.values)
+                #expect(shown["background-blur"] == [setting])
+                #expect(shown["background-blur#c"] == [radius])
+            }
+        }
+    }
+
     @MainActor @Test func vtConfigurationHostFollowsTheLaunch() {
         func shellCounts(_ environment: [String: String]) -> Bool {
             ConfigurationValues.Host.current(environment: environment, channel: .stable).startedFromCommandLine
@@ -90,9 +105,11 @@ struct ConfigurationValuesTests {
             expected["font-feature"] = Owned.features(expected["font-feature"] ?? [])
             expected["keybind"] = Bound.lines(of: Bound.reread(expected["keybind"] ?? [], key: "keybind"))
             expected["key-remap"] = Bound.remaps(expected["key-remap"] ?? [])
-            // After an error the engine's blur is half written: a radius it never set.
-            if sample.err.contains(where: { $0.contains(":background-blur") }) {
-                for key in ["background-blur", "background-blur#c"] { expected[key] = found.values[key] }
+            // The engine writes an unset radius on error. YEN keeps the last valid assignment.
+            if sample.err.contains(where: { $0.contains(":background-blur") || $0.hasPrefix("background-blur:") }) {
+                let (setting, radius) = Self.lastValidBlur(in: found.file)
+                expected["background-blur"] = [setting]
+                expected["background-blur#c"] = [radius]
             }
             for key in Set(expected.keys).union(found.values.keys) where expected[key] != found.values[key] {
                 var (engine, reader) = (expected[key] ?? [], found.values[key] ?? [])
@@ -111,6 +128,20 @@ struct ConfigurationValuesTests {
             }
         }
         return differences
+    }
+
+    private static func lastValidBlur(in file: ConfigurationFile) -> (String, String) {
+        for entry in file.entries.reversed() where entry.key == "background-blur" || entry.key == "background-blur-radius" {
+            switch entry.value {
+            case nil, "1", "t", "T", "true": return ("true", "20")
+            case "", "0", "f", "F", "false": return ("false", "0")
+            case "macos-glass-regular": return ("macos-glass-regular", "-1")
+            case "macos-glass-clear": return ("macos-glass-clear", "-2")
+            case let value?:
+                if let radius: UInt8 = ConfigurationInteger.parse(value.utf8) { return (String(radius), String(radius)) }
+            }
+        }
+        return ("false", "0")
     }
 
     /// Lines that stop the engine itself.
@@ -171,7 +202,7 @@ struct ConfigurationValuesTests {
     // MARK: The reader's answer
 
     private func answer(_ sample: Record.Case, in root: URL, palette: [String]) throws
-        -> (values: [String: [String]], errors: [String]) {
+        -> (values: [String: [String]], errors: [String], file: ConfigurationFile) {
         let dir = root.appending(path: "case/yen")
         try? FileManager.default.removeItem(at: root.appending(path: "case"))
         let home = root.appending(path: sample.support == nil ? "home" : "case/home").path
@@ -199,9 +230,7 @@ struct ConfigurationValuesTests {
         }
         let theme = load.resolvingTheme(.light, paths: .init(
             user: dir.path + "/themes", bundled: root.appending(path: "case/resources/themes").path, home: home))
-        let resolution = ConfigurationValues.resolve(
-            theme.file, themesDiffer: theme.reference.map { $0.light != $0.dark } ?? false, host: host
-        )
+        let resolution = theme.values(for: host)
         let plain = { (text: String) in
             guard text.utf8.count > root.path.utf8.count, text.contains(root.path) else { return text }
             return text.replacing(dir.path, with: "$DIR").replacing(home, with: "$HOME")
@@ -231,7 +260,7 @@ struct ConfigurationValuesTests {
             return plain(source + error.text).replacing("$DIR/", with: "", maxReplacements: 1)
         }
         let unplaced = Shown.unplaced(theme, resolution.diagnostics).map { plain(Shown.latin($0.utf8)) }
-        return (values.mapValues { $0.map(plain) }, errors + unplaced)
+        return (values.mapValues { $0.map(plain) }, errors + unplaced, theme.file)
     }
 
     private static func written(_ token: ConfigurationScanner.Token) -> (String, (String, String)) {

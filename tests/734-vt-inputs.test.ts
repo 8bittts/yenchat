@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { comparisonHolds } from "../scripts/rebuild/132-vt-replay";
 import {
 	assertCopy,
 	fixtureDigest,
@@ -106,4 +107,36 @@ test("compiled inventory detects a changed library or header inside the framewor
 		writeFileSync(lib, "pinned");
 		rmSync(header);
 		expect(frameworkFiles(root)).not.toEqual(saved);
+	}));
+
+test("replay rejects empty or substituted outcomes before checking local inputs", () =>
+	scratch((dir) => {
+		const receipt = join(dir, "verified.json");
+		const row = {
+			name: "alternate-screen/whole",
+			input: "41314228d435c287e1df822bdd4c649762401ef5bcaa86b9bc65d2550f9d8616",
+			reference: {
+				exit: 0,
+				state:
+					"5dd8f30e9f03fe78b8fa6316abc47e8b6cd82ff11f813a517e09bb27fcdc6019",
+			},
+			candidate: {
+				exit: 0,
+				state:
+					"5dd8f30e9f03fe78b8fa6316abc47e8b6cd82ff11f813a517e09bb27fcdc6019",
+			},
+		};
+		for (const [cases, reflow] of [
+			[Array(390).fill(null), Array(20).fill(null)],
+			[Array(390).fill(row), Array(20).fill(row)],
+			[{ length: 390 }, { length: 20 }],
+		]) {
+			writeFileSync(
+				receipt,
+				JSON.stringify({ cases, reflow, inputs: { mirror: ["build.zig"] } }),
+			);
+			expect(() => comparisonHolds(receipt, dir)).toThrow(
+				/comparison receipt/i,
+			);
+		}
 	}));

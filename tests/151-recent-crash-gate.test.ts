@@ -113,6 +113,53 @@ describe("recent crash gate", () => {
 		expect(out).toContain("Scanned 1 .ips and 0 .yencrash file(s)");
 	});
 
+	test("an override cannot excuse an unreadable YEN report", () => {
+		const box = sandbox();
+		const report = join(box.diag, "YEN-2026-10-22-050419.ips");
+		writeFileSync(report, "{}");
+		expect(run(box, ["--allow"]).code).toBe(0);
+		chmodSync(report, 0);
+		const { code, out } = run(box, ["--allow"]);
+		expect(out).toContain("ERROR: cannot read the report");
+		expect(code).toBe(1);
+	});
+
+	test("the default crash directory follows the engine's state home", () => {
+		const box = sandbox();
+		const folder = join(box.root, "state/yen/crash");
+		mkdirSync(folder, { recursive: true });
+		writeFileSync(
+			join(folder, "state.yencrash"),
+			envelope("/Applications/YEN.app/Contents/MacOS/yen"),
+		);
+		const { code, out } = run(box, [], {
+			XDG_STATE_HOME: join(box.root, "state"),
+			YEN_CRASH_DIR: "",
+		});
+		expect(code).toBe(1);
+		expect(out).toContain("state.yencrash");
+	});
+
+	test("a shell override cannot hide a desktop launch report or count one twice", () => {
+		const box = sandbox();
+		const state = join(box.root, ".local/state");
+		const folder = join(state, "yen/crash");
+		mkdirSync(folder, { recursive: true });
+		writeFileSync(
+			join(folder, "desktop.yencrash"),
+			envelope("/Applications/YEN.app/Contents/MacOS/yen"),
+		);
+		for (const home of [join(box.root, "other"), state, `${state}/`]) {
+			const { code, out } = run(box, [], {
+				XDG_STATE_HOME: home,
+				YEN_CRASH_DIR: "",
+			});
+			expect(code).toBe(1);
+			expect(out).toContain("Scanned 0 .ips and 1 .yencrash file(s)");
+			expect(out).toContain("desktop.yencrash");
+		}
+		expect(run(box, [], { XDG_STATE_HOME: state }).code).toBe(0);
+	});
 	test("a triaged .yencrash no longer blocks", () => {
 		const box = sandbox();
 		writeFileSync(

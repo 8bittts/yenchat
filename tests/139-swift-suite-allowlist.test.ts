@@ -12,7 +12,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { HELPERS, runTests, SUITES } from "../scripts/rebuild/135-vt-app-tests";
+import {
+	HELPERS,
+	runTests,
+	SUITES,
+} from "../scripts/rebuild/135-vt-app-tests";
 import {
 	HOST_PROJECT,
 	LANES,
@@ -133,11 +137,36 @@ describe("Swift suite allowlist drift", () => {
 });
 
 describe("the direct pane runner", () => {
-	const passed = (tests: number) =>
-		`✔ Test run with ${tests} tests in ${SUITES.length} suites passed after 1.0 seconds.`;
-	const all = SUITES.flatMap(
-		(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
-	).length;
+	const passed = (tests: number, suites = SUITES.length) =>
+		`✔ Test run with ${tests} tests in ${suites} suites passed after 1.0 seconds.`;
+	const suites = SUITES.map((file) => {
+		const source = readFileSync(file, "utf8");
+		const name = file.split("/").at(-1)?.replace(".swift", "");
+		return [
+			...Array.from(
+				source.matchAll(/@Test\b[\s\S]*?func (\w+)\(([^)]*)\)/g),
+				([attribute, test, params = ""]) => {
+					const labels = Array.from(
+						params.matchAll(/(?:^|,)\s*(\w+)/g),
+						(match) => `${match[1]}:`,
+					).join("");
+					const cases = attribute.includes("arguments:")
+						? " with 2 test cases"
+						: "";
+					return `✔ Test ${test}(${labels})${cases} passed after 0.01 seconds.`;
+				},
+			),
+			`✔ Suite ${name} passed after 0.1 seconds.`,
+		];
+	});
+	const results = suites.flat();
+	const all = results.length - suites.length;
+	const summary = passed(all);
+	const filtered = [
+		"✔ Test theFirstPromptIsTheSame(_:) with 2 test cases passed after 5.061 seconds.",
+		"✔ Suite DirectSessionTests passed after 71.909 seconds.",
+		"✔ Test run with 1 test in 1 suite passed after 71.910 seconds.",
+	].join("\n");
 
 	/** The runner with a stand-in tool that prints `last` and ends with 0. */
 	function run(last: string, filter?: string) {
@@ -163,9 +192,73 @@ describe("the direct pane runner", () => {
 		expect(() => run(passed(all - 1))).toThrow();
 	});
 
+	test("a filter cannot claim an unrelated test or just part of a suite", () => {
+		expect(() => run(filtered, "DirectSurfaceTests")).toThrow();
+		expect(() => run(filtered, "DirectSessionTests")).toThrow();
+	});
 	test("a complete run passes", () => {
-		expect(run(passed(all))).toContain("Test run with");
-		expect(run(passed(1), "DirectSurfaceTests")).toContain("Test run with");
+		expect(run([...results, summary].join("\n"))).toContain("Test run with");
+		expect(run(filtered, "theFirstPromptIsTheSame")).toContain("Test run with");
+	});
+
+	test("filters use the test module and Swift argument labels", () => {
+		const id = String.raw`^AppTests\.DirectSessionTests/theFirstPromptIsTheSame\(_:\)$`;
+		expect(run(filtered, id)).toContain("Test run with");
+		expect(() => run(filtered, id.replace("AppTests", "YEN"))).toThrow();
+		expect(() => run(filtered, id.replace("_:", ""))).toThrow();
+	});
+
+	test("both backend cases must pass even when filtered", () => {
+		const name = "aNewAppearanceReachesTheWindowColors";
+		const id = String.raw`^AppTests\.DirectSurfaceTests/${name}\(direct:\)$`;
+		const paired = filtered
+			.replace("DirectSessionTests", "DirectSurfaceTests")
+			.replace("theFirstPromptIsTheSame(_:)", `${name}(direct:)`);
+		expect(run(paired, id)).toContain("Test run with");
+		for (const cases of ["", " with 1 test case", " with 3 test cases"]) {
+			const log = paired.replace(" with 2 test cases", cases);
+			expect(() => run(log, id)).toThrow();
+		}
+		expect(() => run(paired.replace("direct:", "_:"), name)).toThrow();
+	});
+
+	test("the full run needs both session attachment orders", () => {
+		const both =
+			"bothKindsOfPaneAttachOneSession(directFirst:) with 2 test cases";
+		const log = [...results, summary].join("\n");
+		expect(log).toContain(both);
+		expect(() =>
+			run(log.replace(both, both.replace("2 test cases", "1 test case"))),
+		).toThrow();
+	});
+
+	test("the total cannot hide a skip, missing test, duplicate or missing suite", () => {
+		for (const lines of [
+			["✘ Test releasingTheViewEndsItsChild() skipped."],
+			[...results, "✘ Test releasingTheViewEndsItsChild() skipped."],
+			[],
+			results.slice(1),
+			[results[1], ...results.slice(1)],
+			results.slice(0, -1),
+			[...results, summary],
+		]) {
+			expect(() => run([...lines, summary].join("\n"))).toThrow();
+		}
+	});
+
+	test("a filtered run still needs individual passes and one final summary", () => {
+		for (const log of [
+			passed(1, 1),
+			filtered.replace("1 test in", "2 tests in"),
+			filtered.replace("1 suite", "2 suites"),
+			filtered.replace("2 test cases", "0 test cases"),
+			filtered.replace("passed after 5.061 seconds.", "skipped."),
+			filtered.replace("71.910 seconds.", ""),
+			`${filtered}\n◇ Test anotherTest() started.`,
+			`${filtered}\n${filtered}`,
+		]) {
+			expect(() => run(log, "theFirstPromptIsTheSame")).toThrow();
+		}
 	});
 });
 

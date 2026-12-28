@@ -1,5 +1,6 @@
 import CoreText
 import Foundation
+import GhosttyVt
 import ImageIO
 import Metal
 import Synchronization
@@ -141,6 +142,39 @@ struct CustomShaderPassTests {
     private func read(_ effects: PaneEffects, _ frame: FrameModel, seconds: Double) throws -> [String: Int] {
         let pixels = try draw(effects, frame, seconds: seconds)
         return Dictionary(uniqueKeysWithValues: Self.values.enumerated().map { ($1, Int(pixels[$0][0])) })
+    }
+
+    @Test func theFirstCleanFrameAfterCompilationUsesTheVisibleCursorStyle() async throws {
+        let shader = try await effects("c = vec4(float(iCurrentCursorStyle), float(iPreviousCursorStyle), 0.0, 255.0) / 255.0;")
+        let sources = shader.shaders
+        func clean(_ style: UInt32) -> FrameModel {
+            frame(cursor: CursorModel(x: 2, y: 1, visible: true, style: style, blinking: false), dirty: "clean")
+        }
+        let bar = clean(GHOSTTY_CURSOR_STYLE_BAR.rawValue)
+        #expect(try draw(shader, bar).first == [2, 0, 0, 255])
+        shader.setShaders([], animation: .true)
+        let underline = clean(GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue)
+        #expect(try drawOnce(shader, underline) == terminal())
+        shader.setShaders(sources, animation: .true)
+        #expect(try draw(shader, underline).first == [3, 2, 0, 255])
+        #expect(try draw(shader, underline, seconds: 1).first == [3, 2, 0, 255])
+    }
+
+    @Test func aShaderSeesCursorModeAndStyleOutsideTheViewport() async throws {
+        try VTLibrary.bootstrap()
+        let grid = Geometry(cols: 8, rows: 2, cellWidth: 8, cellHeight: 16)
+        let core = try TerminalCore(geometry: grid, scrollback: .reference, label: "shader-cursor")
+        let pipeline = try RenderPipeline(core: core, holdTimeout: 1, sink: EventRecorder().sink)
+        let shader = try await effects("c = vec4(float(iCursorVisible), float(iCurrentCursorStyle) / 255.0, 0.0, 1.0);")
+        core.write(Array("a\r\nb\r\nc\r\nd\u{1b}[?25h\u{1b}[6 q".utf8))
+        try core.scrollViewport(GhosttyTerminalScrollViewport(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_TOP, value: .init()))
+        let visible = try pipeline.capture()
+        try #require(visible.cursor == nil)
+        #expect(try draw(shader, visible).first == [255, 2, 0, 255])
+        core.write(Array("\u{1b}[?25l\u{1b}[4 q".utf8))
+        let hidden = try pipeline.capture()
+        try #require(hidden.cursor == nil)
+        #expect(try draw(shader, hidden).first == [0, 3, 0, 255])
     }
 
     @Test func uniformsFollowTheTerminalAndTheClock() async throws {

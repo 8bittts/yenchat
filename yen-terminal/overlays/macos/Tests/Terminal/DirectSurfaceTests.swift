@@ -410,6 +410,18 @@ struct DirectSurfaceTests {
         #expect(await pane.until { pane.view.derivedConfig.backgroundColor == app.config.backgroundColor })
     }
 
+    @Test func aChangeOfAppearanceSendsExactlyOneReport() async throws {
+        let pane = try await hexPane(#"\e[?2031h"#)
+        let surface = try #require(pane.surface)
+        let dark = surface.host.scheme == .light
+        let updates = posts(.yenConfigDidChange, from: pane.view) {
+            surface.setDarkMode(dark)
+            surface.setDarkMode(dark)
+        }
+        #expect(updates.count == 1)
+        await expect(pane, received: dark ? "\u{1B}[?997;1n" : "\u{1B}[?997;2n")
+    }
+
     /// A window takes the new colors first and then gives its panes the appearance (TerminalWindow syncAppearance).
     @Test(arguments: [true, false]) func aNewAppearanceReachesTheWindowColors(direct: Bool) async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)

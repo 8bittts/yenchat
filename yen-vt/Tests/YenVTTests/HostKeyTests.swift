@@ -109,6 +109,44 @@ struct HostKeyTests {
         #expect(try await host.received() == "")
     }
 
+    @Test func aFinishedSequenceAlsoConsumesTheLeaderRelease() async throws {
+        let host = try await HostFixture.typing("keybind=ctrl+a>n=new_tab", modes: "\\033[>11u")
+        defer { host.pane.close() }
+        #expect(host.pane.send(.letter("a", ctrl)))
+        #expect(host.pane.send(.letter("a", ctrl, .release)))
+        #expect(host.pane.send(.letter("n")))
+        #expect(host.recorder.actions == [.newTab])
+        #expect(try await host.received() == "")
+    }
+
+    @Test func aLeaderReleasedAfterTheSequenceStaysConsumed() async throws {
+        let host = try await HostFixture.typing("keybind=ctrl+a>n=new_tab", modes: "\\033[>11u")
+        defer { host.pane.close() }
+        #expect(host.pane.send(.letter("a", ctrl)))
+        #expect(host.pane.send(.letter("n")))
+        #expect(host.pane.send(.letter("a", 0, .release)))
+        #expect(host.recorder.actions == [.newTab])
+        #expect(try await host.received() == "")
+    }
+
+    @Test func aBrokenSequenceReplaysTheLeaderReleaseAfterItsPress() async throws {
+        let host = try await HostFixture.typing("keybind=ctrl+a>n=new_tab", modes: "\\033[>11u")
+        defer { host.pane.close() }
+        for key in [HostKey.letter("a", ctrl), .letter("a", ctrl, .release), .letter("x")] {
+            #expect(host.pane.send(key))
+        }
+        #expect(try await host.received() == "^[[97;5u^[[97;5:3u^[[120u")
+    }
+
+    @Test func losingFocusReleasesAReplayedLeaderStillHeld() async throws {
+        let host = try await HostFixture.typing("keybind=ctrl+a>n=new_tab", modes: "\\033[>11u\\033[?1004h")
+        defer { host.pane.close() }
+        #expect(host.pane.send(.letter("a", ctrl)))
+        #expect(host.pane.send(.letter("x")))
+        host.pane.setFocused(false)
+        #expect(try await host.received() == "^[[97;5u^[[120u^[[97;1:3u^[[120;1:3u^[[O")
+    }
+
     @Test func aBrokenSequenceSendsItsLeadersThenTheKey() async throws {
         let host = try await HostFixture.typing("keybind=ctrl+a>ctrl+b>n=new_tab")
         defer { host.pane.close() }

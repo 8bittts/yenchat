@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -97,6 +98,74 @@ struct HostLaunchSettingsTests {
         defer { input.pane.close() }
         #expect(input.pane.start() == nil)
         #expect(input.recorder.events.contains { if case .launchFailed(let text) = $0 { text.contains("input") } else { false } })
+    }
+
+    @Test func equivalentVariableNamesReportALaunchError() throws {
+        let pane = try host("env = \u{e9}=first\nenv = e\u{301}=second\n") {
+            $0.overrides = ["\u{e9}": "app"]
+        }
+        defer { pane.pane.close() }
+        #expect(pane.pane.start() == nil)
+        #expect(pane.recorder.events.contains {
+            if case .launchFailed(let text) = $0 { text.contains("env") } else { false }
+        })
+    }
+
+    @Test func inputRejectsAPipeBeforeStartingTheChild() throws {
+        let path = files.root.appendingPathComponent("pipe").path
+        try #require(mkfifo(path, 0o600) == 0)
+        // A writer lets a regressed blocking open finish instead of hanging the suite.
+        let writer = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC)
+        try #require(writer >= 0)
+        defer { close(writer) }
+        try #require(write(writer, "x", 1) == 1)
+        let pane = try host("command = /bin/echo ran\ninput = path:\(path)\n")
+        defer { pane.pane.close() }
+        #expect(pane.pane.start() == nil)
+        #expect(pane.recorder.events.contains {
+            if case .launchFailed(let text) = $0 { text.contains("input") } else { false }
+        })
+    }
+
+    @Test func inputRejectsAPipeWithoutWaitingForAWriter() throws {
+        let path = files.root.appendingPathComponent("unwritten").path
+        try #require(mkfifo(path, 0o600) == 0)
+        let launch = HostLaunch(inherited: [:], resources: nil, version: "2", scale: 1)
+        let settings = try files.load("input = path:\(path)\n").dark.values
+        let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
+        let outcome = Mutex<Result<[UInt8], Error>?>(nil)
+        Thread.detachNewThread {
+            started.signal()
+            let result = Result { try launch.input(settings) }
+            outcome.withLock { $0 = result }
+            finished.signal()
+        }
+        let ready = started.wait(timeout: .now() + 30) == .success
+        guard ready, finished.wait(timeout: .now() + 30) == .success else {
+            if ready { Issue.record("The input reader waited for a FIFO writer") }
+            else { Issue.record("The input reader did not start") }
+            // Release a blocked open and prevent a late reader from opening the pipe after the writer closes.
+            let writer = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC)
+            try #require(writer >= 0)
+            let removed = unlink(path)
+            close(writer)
+            try #require(removed == 0)
+            try #require(finished.wait(timeout: .now() + 10) == .success)
+            return
+        }
+        let result = try #require(outcome.withLock { $0 })
+        #expect(throws: VTError.self) { try result.get() }
+    }
+
+    @Test func inputAcceptsTheFileLimitAndRejectsOneMoreByte() throws {
+        let path = files.root.appendingPathComponent("large")
+        let launch = HostLaunch(inherited: [:], resources: nil, version: "2", scale: 1)
+        let settings = try files.load("input = path:\(path.path)\n").dark.values
+        let limit = 10 << 20
+        try Data(repeating: 42, count: limit).write(to: path)
+        #expect(try launch.input(settings).count == limit)
+        try Data(repeating: 42, count: limit + 1).write(to: path)
+        #expect(throws: VTError.self) { try launch.input(settings) }
     }
 
     @Test func aReloadChangesTheAnswerThatAProgramShows() async throws {

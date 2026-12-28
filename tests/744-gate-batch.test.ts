@@ -27,13 +27,14 @@ const files = ["tests/01-other.test.ts", ...Object.keys(KNOWN_FAILURES)];
 const known = Object.entries(KNOWN_FAILURES);
 const ran = (tests: number, count: number, pass: number, fail = 0) =>
 	` ${pass} pass\n ${fail} fail\nRan ${tests} tests across ${count} files. [1.00s]\n`;
+const diagnostic =
+	"error: expect(received).toEqual(expected)\n\n- []\n+ [stale]";
+const failure = (name: string) =>
+	`${diagnostic}\n      at <anonymous> (/tests/one:1:1)\n(fail) ${name} [2.00ms]`;
 const suite = [
 	"tests/01-other.test.ts:",
 	"(pass) a group > works [1.00ms]",
-	...known.flatMap(([file, names]) => [
-		`\n${file}:`,
-		...names.map((name) => `(fail) ${name} [2.00ms]`),
-	]),
+	...known.flatMap(([file, names]) => [`\n${file}:`, ...names.map(failure)]),
 	"\n7 tests failed:",
 	...known.flatMap(([, names]) =>
 		names.map((name) => `(fail) ${name} [2.00ms]`),
@@ -205,6 +206,18 @@ describe("a group", () => {
 describe("the Bun suite", () => {
 	const first = known[0]?.[1][0] ?? "";
 	test.each([
+		[
+			"a different assertion diff",
+			diagnostic,
+			diagnostic.replace("stale", "other"),
+		],
+		["a new exception", diagnostic, "error: unexpected exception"],
+		["a missing diagnostic", diagnostic, ""],
+		[
+			"a known test timing out",
+			failure(first),
+			`${failure(first)}\n  ^ this test timed out after 5000ms.`,
+		],
 		["another failure", "(pass) a group > works", "(fail) a group > works"],
 		[
 			"a known name in another file",
@@ -227,6 +240,26 @@ describe("the Bun suite", () => {
 		expect(judge().accepted).toBe(false);
 	});
 
+	test("a clean suite with no exceptions requires status zero", () => {
+		const file = "tests/01-other.test.ts";
+		writeFileSync(
+			join(dir, "test.log"),
+			[`${file}:`, "(pass) a group > works [1.00ms]", ran(1, 1, 1)].join("\n"),
+		);
+		const check = (code: number) =>
+			summarize(
+				dir,
+				{ ...runs(), test: { code, seconds: 1 } },
+				{ test: [file], policy: 3, prod: 1 },
+			).gates.test.problem;
+		expect(check(0)).toBeUndefined();
+		expect(check(1)).toBeTruthy();
+	});
+	test("the real candidate rules reject the synthetic diagnostics", () => {
+		expect(
+			summarize(dir, runs(), { test: files, policy: 3, prod: 1 }).accepted,
+		).toBe(false);
+	});
 	test("fails when it ends with status 0", () => {
 		expect(judge({ ...runs(), test: { code: 0, seconds: 1 } }).accepted).toBe(
 			false,
@@ -378,7 +411,7 @@ describe("a test that hits its limit while the suite runs", () => {
 
 	test("in a file with known failures needs exactly those alone", () => {
 		const [file = "", names = []] = known[0] ?? [];
-		const rows = names.map((name) => `(fail) ${name} [2.00ms]`);
+		const rows = names.map(failure);
 		write(
 			suite
 				.replace(`\n${file}:`, `\n${file}:\n${works}\n${slow}\n${mark}`)

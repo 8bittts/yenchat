@@ -141,6 +141,46 @@ struct PanePointerTests {
     }
 
     // MARK: Shift
+    @Test func pressingShiftDuringAReportedClickStillReportsTheRelease() throws {
+        var settings = InputSettings()
+        settings.shiftCapture = .never
+        let bytes = try reports("\(esc)[?1000h\(esc)[?1006h", settings: settings) { pane in
+            try move(pane, 2.5, 1.5)
+            _ = try pane.press(left, down: true, mods: 0)
+            _ = try pane.press(left, down: false, mods: shift)
+        }
+        #expect(bytes == hex("\(esc)[<0;3;2M\(esc)[<4;3;2m"))
+    }
+
+    @Test func releasingShiftDuringSelectionKeepsTheDragAndReleaseLocal() throws {
+        var settings = InputSettings()
+        settings.shiftCapture = .never
+        let bytes = try reports("\(esc)[?1002h\(esc)[?1006h", settings: settings) { pane in
+            try move(pane, 2.5, 1.5, mods: shift)
+            _ = try pane.press(left, down: true, mods: shift)
+            try move(pane, 3.5, 1.5)
+            _ = try pane.press(left, down: false, mods: 0)
+        }
+        #expect(bytes.isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func aReportedRightButtonPreservesALocalLeftDrag(rightFirst: Bool) throws {
+        let pane = try pane()
+        defer { pane.close(grace: 0) }
+        pane.inputSettings.shiftCapture = .never
+        pane.writeOutput("\(esc)[?1002h\(esc)[?1006h")
+        let right = GHOSTTY_MOUSE_BUTTON_RIGHT.rawValue
+        try move(pane, 0.1)
+        if rightFirst { #expect(try pane.press(right, down: true, mods: 0)) }
+        _ = try pane.press(left, down: true, mods: shift)
+        if !rightFirst { #expect(try pane.press(right, down: true, mods: 0)) }
+        try move(pane, 4.9)
+        _ = try pane.press(left, down: false, mods: 0)
+        #expect(try pane.press(right, down: false, mods: 0))
+        try checkSelection(pane, "alpha")
+    }
+
     private func shiftClick(_ modes: String, _ capture: InputSettings.ShiftCapture) throws -> Bool {
         var settings = InputSettings()
         settings.shiftCapture = capture
