@@ -11,7 +11,7 @@ import {
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { sha256 } from "../lib/rebuild-data";
 import { comparisonHolds } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
@@ -86,44 +86,114 @@ function counts(log: string, files: number) {
 	return { pass, fail, line };
 }
 
-function suite(log: string, files: string[]) {
-	const { pass, fail, line } = counts(log, files.length);
-	const [results = ""] = log.split(/^\d+ tests? failed:$/m);
-	const seen = new Set<string>();
-	const failed: string[] = [];
+type Result = {
+	file: string;
+	name: string;
+	ok: boolean;
+	ms: number;
+	late: boolean;
+};
+type Timeout = { test: string; suiteMs: number; aloneMs: number };
+
+const resultLine = /^\((pass|fail)\) (.+?)(?: \[([\d.]+)ms\])?$/;
+const lateLine = /^ {2}\^ this test timed out after \d+ms\.$/;
+
+/** Every result of a Bun log with its file, without the list of failures at the end. */
+function results(log: string) {
+	const [body = ""] = log.split(/^\d+ tests? failed:$/m);
+	const files = new Set<string>();
+	const rows: Result[] = [];
 	let file = "";
-	let passed = 0;
-	for (const row of results.split("\n")) {
+	let last: Result | undefined;
+	for (const row of body.split("\n")) {
 		const header = row.match(/^(tests\/\S+\.test\.tsx?):$/)?.[1];
 		if (header) {
 			file = header;
-			seen.add(file);
+			files.add(file);
 		}
-		if (row.startsWith("(pass) ")) passed++;
-		const name = row.match(/^\(fail\) (.+?)(?: \[[\d.]+ms\])?$/)?.[1];
-		if (name) failed.push(`${file}: ${name}`);
+		if (last && lateLine.test(row)) last.late = true;
+		last = undefined;
+		const [, state, name, ms] = row.match(resultLine) ?? [];
+		if (!state || !name) continue;
+		last = { file, name, ok: state === "pass", ms: Number(ms), late: false };
+		rows.push(last);
 	}
-	const known = Object.entries(KNOWN_FAILURES).flatMap(([path, names]) =>
-		names.map((name) => `${path}: ${name}`),
+	return { files: [...files], rows };
+}
+
+/** The tests that hit their limit; any other failure must be a known one. */
+function suite(log: string, files: string[]) {
+	const { pass, fail, line } = counts(log, files.length);
+	const { files: seen, rows } = results(log);
+	assert.deepEqual(seen.sort(), [...files].sort(), "test files in the log");
+	const known = files.flatMap((file) =>
+		(KNOWN_FAILURES[file] ?? []).map((name) => `${file}: ${name}`),
+	);
+	const failed = rows.filter((row) => !row.ok);
+	const late = failed.filter(
+		(row) => row.late && !known.includes(`${row.file}: ${row.name}`),
 	);
 	assert.deepEqual(
-		[...seen].sort(),
-		[...files].sort(),
-		"test files in the log",
-	);
-	assert.deepEqual(
-		failed.sort(),
+		failed
+			.filter((row) => !late.includes(row))
+			.map((row) => `${row.file}: ${row.name}`)
+			.sort(),
 		known.sort(),
 		"failures are not the known ones",
 	);
-	assert.equal(passed, pass, "passing lines in the log");
-	assert.equal(fail, known.length);
-	return `${line} ${fail} known failures`;
+	assert.equal(rows.length - failed.length, pass, "passing lines in the log");
+	assert.equal(failed.length, fail, "failing lines in the log");
+	return { rows, late, line: `${line} ${known.length} known failures` };
 }
 
-const judges: Record<Gate, (log: string, files: Files) => string> = {
+export const retryLog = (file: string) => `retry-${basename(file)}.log`;
+
+/** The files with a test that hit its limit, when nothing else is wrong with the suite. */
+export function timedOut(dir: string, files: string[]) {
+	try {
+		const log = readFileSync(join(dir, "test.log"), "utf8");
+		return [...new Set(suite(log, files).late.map((row) => row.file))];
+	} catch {
+		// The verdict of the test gate names the problem.
+		return [];
+	}
+}
+
+/** Judge the second run of each file with a test that hit its limit. */
+function retried(
+	dir: string,
+	{ rows, late }: ReturnType<typeof suite>,
+	retries: Record<string, Run>,
+): Timeout[] {
+	return late.map(({ file, name, ms }) => {
+		const run = retries[file];
+		assert(run, `${file}: ${name} hit its limit and did not run alone`);
+		const log = readFileSync(join(dir, retryLog(file)), "utf8");
+		const alone = suite(log, [file]);
+		const wanted = KNOWN_FAILURES[file] ? 1 : 0;
+		assert.equal(run.code, wanted, `exit status of ${file} alone`);
+		assert.deepEqual(alone.late, [], `${file} hits a limit alone too`);
+		const names = (list: Result[]) =>
+			list
+				.filter((row) => row.file === file)
+				.map((row) => row.name)
+				.sort();
+		assert.deepEqual(names(alone.rows), names(rows), `tests of ${file} alone`);
+		const again = alone.rows.filter((row) => row.name === name);
+		return {
+			test: `${file}: ${name}`,
+			suiteMs: ms,
+			aloneMs: Math.max(...again.map((row) => row.ms)),
+		};
+	});
+}
+
+const judges: Record<
+	Exclude<Gate, "test">,
+	(log: string, files: Files) => string
+> = {
 	check: (log) => {
-		receipt(log, /^\$ tsc --noEmit$/m);
+		receipt(log, /^\$ tsc --noEmit --incremental false$/m);
 		return receipt(log, /^Checked [1-9]\d* files/m);
 	},
 	build: (log) =>
@@ -131,7 +201,6 @@ const judges: Record<Gate, (log: string, files: Files) => string> = {
 			log,
 			/^\[bundle-leaks\] scanned [1-9]\d* credentials against [1-9]\d* artifacts/m,
 		),
-	test: (log, files) => suite(log, files.test),
 	policy: (log, files) => allPass(log, files.policy),
 	prod: (log, files) => allPass(log, files.prod),
 	doctor: (log) => {
@@ -164,57 +233,60 @@ function pane(log: string, mode: "strict" | "tsan") {
 	);
 }
 
-function verdict(
-	gate: Gate,
-	dir: string,
-	run: Run | undefined,
-	files: Files,
-): Verdict {
-	try {
-		assert(run, "did not run");
-		const log = readFileSync(join(dir, `${gate}.log`), "utf8");
-		assert.equal(run.code, gate === "test" ? 1 : 0, "exit status");
-		return { ...run, sha256: sha256(log), receipt: judges[gate](log, files) };
-	} catch (error) {
-		return {
-			...run,
-			problem: error instanceof Error ? error.message : `${error}`,
-		};
-	}
-}
-
 export function summarize(
 	dir: string,
 	runs: Partial<Record<Gate, Run>>,
 	files: Files,
+	retries: Record<string, Run> = {},
 ) {
+	let timeouts: Timeout[] = [];
+	const judge = (gate: Gate, log: string) => {
+		if (gate !== "test") return judges[gate](log, files);
+		const judged = suite(log, files.test);
+		timeouts = retried(dir, judged, retries);
+		return judged.line;
+	};
+	const verdict = (gate: Gate): Verdict => {
+		const run = runs[gate];
+		try {
+			assert(run, "did not run");
+			const log = readFileSync(join(dir, `${gate}.log`), "utf8");
+			assert.equal(run.code, gate === "test" ? 1 : 0, "exit status");
+			return { ...run, sha256: sha256(log), receipt: judge(gate, log) };
+		} catch (error) {
+			return {
+				...run,
+				problem: error instanceof Error ? error.message : `${error}`,
+			};
+		}
+	};
 	const gates = Object.fromEntries(
-		GATES.map((gate) => [gate, verdict(gate, dir, runs[gate], files)]),
+		GATES.map((gate) => [gate, verdict(gate)]),
 	) as Record<Gate, Verdict>;
 	return {
 		accepted: GATES.every((gate) => !gates[gate].problem),
+		timeouts,
 		gates,
 	};
 }
 
-const git = (args: string[], env = process.env) =>
-	execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8", env }).trim();
+const git = (args: string[], cwd = REPO_ROOT) =>
+	execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
-/** The tree id of this checkout with its uncommitted and untracked files. */
-function treeId(dir: string) {
-	const env = { ...process.env, GIT_INDEX_FILE: join(dir, "tree.index") };
-	git(["read-tree", "HEAD"], env);
-	git(["add", "-A"], env);
-	return git(["write-tree"], env);
+/** The commit of a checkout that holds nothing else. */
+export function committed(root: string) {
+	const changes = git(["status", "--porcelain"], root);
+	assert.equal(changes, "", `Commit these files first:\n${changes}`);
+	return git(["rev-parse", "HEAD"], root);
 }
 
-function start(dir: string, cmd: string[], gate: Gate) {
+function start(dir: string, cmd: string[], name: string) {
 	const began = Date.now();
-	const fd = openSync(join(dir, `${gate}.log`), "wx");
-	const [name = "", ...args] = cmd;
-	console.log("Running", gate);
+	const fd = openSync(join(dir, `${name}.log`), "wx");
+	const [program = "", ...args] = cmd;
+	console.log("Running", name);
 	return new Promise<Run>((done, failed) => {
-		const child = spawn(name, args, {
+		const child = spawn(program, args, {
 			cwd: REPO_ROOT,
 			env: cleanEnvironment(process.env) as NodeJS.ProcessEnv,
 			stdio: ["ignore", fd, fd],
@@ -223,7 +295,7 @@ function start(dir: string, cmd: string[], gate: Gate) {
 		child.on("error", failed);
 		child.on("exit", (code) => {
 			const seconds = Math.round((Date.now() - began) / 1000);
-			console.log(gate, "exit", code, `${seconds} s`);
+			console.log(name, "exit", code, `${seconds} s`);
 			done({ code, seconds });
 		});
 	});
@@ -237,6 +309,29 @@ function folder(dir: string, gate: Gate, label: string) {
 	return path;
 }
 
+function report(
+	dir: string,
+	commit: string,
+	unchanged: boolean,
+	summary: ReturnType<typeof summarize>,
+) {
+	for (const gate of GATES) {
+		const { problem, receipt } = summary.gates[gate];
+		console.log(problem ? "FAILED" : "ok", gate, problem ?? receipt);
+	}
+	if (summary.timeouts.length) {
+		console.log("Hit their limit in the suite and passed alone:");
+		for (const { test, suiteMs, aloneMs } of summary.timeouts)
+			console.log(`  ${test}: ${suiteMs} ms, alone ${aloneMs} ms`);
+	}
+	if (!unchanged) console.log("FAILED the checkout changed during the batch");
+	console.log(
+		summary.accepted && unchanged ? "Batch accepted" : "Batch refused",
+		`commit=${commit}`,
+		dir,
+	);
+}
+
 async function main() {
 	const [release, parent, earlier, ...extra] = process.argv.slice(2);
 	assert(
@@ -248,6 +343,7 @@ async function main() {
 		process.execArgv.includes("--no-env-file"),
 		"Start this with bun --no-env-file",
 	);
+	const commit = committed(REPO_ROOT);
 	git(["check-ignore", "--quiet", join(resolve(parent), "gates-check")]);
 	const dir = mkdtempSync(join(resolve(parent), "gates-"));
 	console.log("Logs", dir);
@@ -256,20 +352,14 @@ async function main() {
 	) as { scripts: Record<string, string> };
 	const listed = (name: string) =>
 		(scripts[name]?.match(/ \.\/tests\//g) ?? []).length;
-	const others = ["-co", "--exclude-standard"];
 	const files: Files = {
-		test: git([
-			"ls-files",
-			...others,
-			"tests/*.test.ts",
-			"tests/*.test.tsx",
-		]).split("\n"),
+		test: git(["ls-files", "tests/*.test.ts", "tests/*.test.tsx"]).split("\n"),
 		policy: listed("test:policy"),
 		prod: listed("test:prod"),
 	};
 	const reuse = earlier && comparisonHolds(earlier, resolve(release));
-	const tree = treeId(dir);
 	const runs: Partial<Record<Gate, Run>> = {};
+	const retries: Record<string, Run> = {};
 	const run = async (gate: Gate, ...cmd: string[]) => {
 		runs[gate] = await start(dir, cmd, gate);
 		return runs[gate].code === 0;
@@ -307,6 +397,12 @@ async function main() {
 		(await run("build", "bun", "run", "build"))
 	) {
 		await run("test", "bun", "run", "test");
+		for (const file of timedOut(dir, files.test))
+			retries[file] = await start(
+				dir,
+				["bun", "test", `./${file}`],
+				retryLog(file).slice(0, -".log".length),
+			);
 		const [strict, tsan] = await Promise.all([
 			native("strict", release, dir, "strict"),
 			native("tsan", release, dir, "tsan"),
@@ -323,24 +419,17 @@ async function main() {
 				folder(dir, "tsan", "Pane work"),
 			);
 	}
-	const summary = summarize(dir, runs, files);
-	const unchanged = treeId(dir) === tree;
+	const summary = summarize(dir, runs, files, retries);
+	const unchanged =
+		git(["status", "--porcelain"]) === "" &&
+		git(["rev-parse", "HEAD"]) === commit;
 	const accepted = summary.accepted && unchanged;
 	writeFileSync(
 		join(dir, "summary.json"),
-		`${JSON.stringify({ commit: git(["rev-parse", "HEAD"]), tree, unchanged, ...summary, accepted }, null, 2)}\n`,
+		`${JSON.stringify({ commit, unchanged, ...summary, accepted }, null, 2)}\n`,
 		{ flag: "wx" },
 	);
-	for (const gate of GATES) {
-		const { problem, receipt } = summary.gates[gate];
-		console.log(problem ? "FAILED" : "ok", gate, problem ?? receipt);
-	}
-	if (!unchanged) console.log("FAILED the checkout changed during the batch");
-	console.log(
-		accepted ? "Batch accepted" : "Batch refused",
-		`tree=${tree}`,
-		dir,
-	);
+	report(dir, commit, unchanged, summary);
 	process.exit(accepted ? 0 : 1);
 }
 

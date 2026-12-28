@@ -287,10 +287,15 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-keys",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostActionTests.aCopyReplacesItsCodepointsInEachFormat"
+		]
 	},
 	"font-thicken": {
 		"use": [
@@ -962,12 +967,15 @@
 			"Surface.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
 		],
-		"owner": "a-keys",
-		"need": "Apply the `output` part; `keystroke` only needs the value."
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostActionTests.newRowsAreShownOnlyWithTheirSetting"
+		]
 	},
 	"mouse-shift-capture": {
 		"use": [
@@ -1031,9 +1039,11 @@
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
 		"answer": "open",
-		"by": [],
+		"by": [
+			"WindowBlur.swift set"
+		],
 		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"need": "Paint with the typed value; only the blur reads it."
 	},
 	"background-opacity-cells": {
 		"use": [
@@ -1057,10 +1067,14 @@
 			"renderer/generic.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-host",
-		"need": "Blur the window without the engine."
+		"answer": "works",
+		"by": [
+			"WindowBlur.swift set"
+		],
+		"shows": "effect",
+		"tests": [
+			"WindowBlurTests.windowBlurCallsTheWindowServerAsTheEngine"
+		]
 	},
 	"unfocused-split-opacity": {
 		"use": [
@@ -2117,7 +2131,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostPane+Input.swift paste"
+			"HostPane+Input.swift paste",
+			"HostSettings.swift init"
 		],
 		"shows": "effect",
 		"tests": [
@@ -2133,7 +2148,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostPane+Input.swift paste"
+			"HostPane+Input.swift paste",
+			"HostSettings.swift init"
 		],
 		"shows": "effect",
 		"tests": [
@@ -2474,10 +2490,14 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-sessions",
-		"need": "Take the value into the shell preparation of a pane."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostShellTests.theConfiguredModeReplacesTheDetection"
+		]
 	},
 	"shell-integration-features": {
 		"use": [
@@ -2486,10 +2506,14 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-sessions",
-		"need": "Take the value into the shell preparation of a pane."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostShellTests.theConfiguredFeaturesReachTheShell"
+		]
 	},
 	"command-palette-entry": {
 		"use": [
@@ -2529,10 +2553,15 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-keys",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostKeyTests.aProgramLocksTheKeyboardOnlyWhenAllowed"
+		]
 	},
 	"vt-window-resize-allowed": {
 		"use": [

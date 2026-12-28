@@ -17,7 +17,7 @@ import {
 	LOAD_PL,
 	TRACK_PL,
 } from "./guest-privacy-tools";
-import { APP_PATH, BUNDLED_CLI, need, RUN_DIR } from "./guest-run";
+import { APP_PATH, BUNDLED_CLI, need, REPORTS, RUN_DIR } from "./guest-run";
 import { APP_EXECUTABLE } from "./guest-survival";
 
 export const PRIVACY_KIND = "guest-privacy";
@@ -221,8 +221,7 @@ const TEMP_LIST = `{ find "$DARWIN/T" -maxdepth 1 -name 'yen*' | sed "s|^$DARWIN
 echo "temp_count=$(wc -l < "$O.temp.txt" | tr -d ' ')"
 awk '{ printf "temp_%d=%s\\n", NR, $0 }' "$O.temp.txt"`;
 
-const CRASHES = `crashes() { find "$HOME/.local/state/yen/crash" -type f 2> /dev/null | wc -l | tr -d ' '; }
-ips() { find "$HOME/Library/Logs/DiagnosticReports" -type f 2> /dev/null | wc -l | tr -d ' '; }
+const CRASHES = `${REPORTS}
 installers() { pgrep -f 'Install Command Line Developer Tools' | wc -l | tr -d ' '; }`;
 
 /** A file another user can read, made beside the snapshot: one that misses it proves nothing. */
@@ -262,7 +261,7 @@ ${cycle ? `: > "${PV_DIR}/load"` : `test ! -e "${PV_DIR}/load" || /bin/rm "${PV_
 : > "$O.marker"; sleep 1
 ${id === "offline" ? "" : RESOLVE}
 echo "own_before=$(ps -axww -o comm= | grep -c -e "^${APP_PATH}/" -e "^$HOME/.local/state/yen/" || true)"
-c0=$(crashes); i0=$(ips); d0=$(installers)
+c0=$(reports "$OWN_REPORTS"); i0=$(reports "$SYSTEM_REPORTS"); d0=$(installers)
 echo "exe_sha256=$(shasum -a 256 "${APP_EXECUTABLE}" | cut -d' ' -f1)"
 t0=$(${NOW})
 open -a "${APP_PATH}" 2> "$O.open-err.txt" && echo "open_exit=0" || echo "open_exit=$?"
@@ -288,8 +287,9 @@ perl "${PV_DIR}/left.pl" "$O.tree" list
 ${TEMP_LIST}
 perl "${PV_DIR}/left.pl" "$O.tree" end
 fi
-echo "crash_new=$(( $(crashes) - c0 ))"
-echo "ips_new=$(( $(ips) - i0 ))"
+c1=$(reports "$OWN_REPORTS"); i1=$(reports "$SYSTEM_REPORTS")
+echo "crash_new=$((c1 - c0))"
+echo "ips_new=$((i1 - i0))"
 echo "installer_new=$(( $(installers) - d0 ))"
 echo "marker=pv-launch-${id}"
 `;

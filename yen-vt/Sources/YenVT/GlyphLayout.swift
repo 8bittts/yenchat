@@ -56,8 +56,8 @@ struct GlyphLayout {
         }
 
         /// A line that can leave its cell.
-        mutating func line(_ rows: Range<Int>, at column: Int, x: Int, font: PhysicalFont, color: RGB) {
-            glyphs.append((column, .fill(x, rows.lowerBound, font.width, rows.count, color)))
+        mutating func line(_ rows: Range<Int>, at column: Int, x: Int, cells: Int = 1, font: PhysicalFont, color: RGB) {
+            glyphs.append((column, .fill(x, rows.lowerBound, cells * font.width, rows.count, color)))
             ink = min(ink.lowerBound, rows.lowerBound < 0 ? -1 : 0)...max(ink.upperBound, rows.upperBound > font.height ? 1 : 0)
         }
 
@@ -75,6 +75,30 @@ struct GlyphLayout {
                 glyphs.append((column, .fill(x, lower, width, end - lower, color)))
             }
             if end > font.height { ink = ink.lowerBound...max(ink.upperBound, 1) }
+        }
+
+        mutating func text(_ tiles: GlyphPage.Glyphs, at column: Int, x: Int, height h: Int, color: RGB) {
+            tiles.forEach { tile in
+                let y = tile.dy
+                let lo = min(ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
+                let hi = max(ink.upperBound, (y + tile.height - 1) / h)
+                ink = lo...hi
+                glyphs.append((column, .glyph(tile, at: x, 0, color: color)))
+            }
+        }
+
+        mutating func compose(_ composed: ComposedText, in frame: FrameModel, page: GlyphPage) throws {
+            let w = frame.cellWidth * page.scale, h = frame.cellHeight * page.scale
+            for cell in composed.cells {
+                let x = cell.column * w
+                if cell.text != " " {
+                    text(try page.glyphs(cell.text, flags: 0, wide: cell.wide), at: cell.column, x: x, height: h,
+                         color: frame.foreground)
+                }
+                guard let physical = page.physical else { continue }
+                line(physical.underline, at: cell.column, x: x, cells: cell.wide ? 2 : 1, font: physical,
+                     color: frame.foreground)
+            }
         }
 
         mutating func segmented(_ strip: UnderlinePatterns.Strip, in patterns: UnderlinePatterns,
@@ -108,13 +132,12 @@ struct GlyphLayout {
     let curl: CurlyUnderline?
     private let layout: [Row]
     private let cursor: CursorPaint?
+    private let composed: ComposedText?
     let rows: [Int]
     private let height: Int
 
     init(_ frame: FrameModel, page: GlyphPage, previous: GlyphLayout?) throws {
-        guard frame.images.isEmpty, frame.preedit == nil, !frame.held else {
-            throw VTError.host("Glyph pass requires a plain text frame")
-        }
+        guard !frame.held else { throw VTError.host("Glyph pass requires a live frame") }
         try page.raster.validate(frame)
         self.frame = frame
         self.page = page
@@ -131,6 +154,8 @@ struct GlyphLayout {
         }
         cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont,
                              physical: page.physical)
+        let composed = ComposedText(frame)
+        self.composed = composed
         var shaped = 0
         var built = [Row]()
         var patterns = prior?.patterns
@@ -138,17 +163,18 @@ struct GlyphLayout {
         for (row, line) in frame.lines.enumerated() {
             // The viewport cursor breaks runs even when terminal visibility or blinking hides its paint.
             let split = GlyphRun.split(frame, row: row)
-            if let prior, let index = positions[line.id],
+            if let prior, let index = positions[line.id], composed?.row != row, prior.composed?.row != index,
                split == GlyphRun.split(prior.frame, row: index) {
                 let before = prior.frame.lines[index]
-                let samePaint = line.selection == nil || prior.frame.selectionColors == frame.selectionColors
-                if samePaint && before.selection == line.selection && Self.sameCells(before, line, full: frame.dirty == "full") {
+                if frame.marks(line, like: prior.frame), before.selection == line.selection,
+                   before.highlights == line.highlights, Self.sameCells(before, line, full: frame.dirty == "full") {
                     built.append(prior.layout[index])
                     continue
                 }
             }
             shaped += 1
-            built.append(try Self.shape(frame, row, page, cursor: split, patterns: &patterns, curl: &curl))
+            built.append(try Self.shape(frame, row, page, cursor: split, composed: composed?.row == row ? composed : nil,
+                                        patterns: &patterns, curl: &curl))
         }
         self.patterns = patterns
         self.curl = curl
@@ -170,7 +196,7 @@ struct GlyphLayout {
         }
     }
 
-    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?,
+    private static func shape(_ frame: FrameModel, _ row: Int, _ page: GlyphPage, cursor: Int?, composed: ComposedText?,
                               patterns: inout UnderlinePatterns?, curl: inout CurlyUnderline?) throws -> Row {
         let h = frame.cellHeight * page.scale
         let w = frame.cellWidth * page.scale
@@ -182,7 +208,7 @@ struct GlyphLayout {
         let decorations: UInt16 = physical == nil ? 0
             : (7 << 8) | StyleBit.strikethrough | StyleBit.overline | StyleBit.blink | StyleBit.faint
         let supported = StyleBit.inverse | StyleBit.bold | StyleBit.italic | StyleBit.invisible | decorations
-        for (col, cell) in line.cells.enumerated() {
+        for (col, cell) in line.cells.enumerated() where composed?.columns.contains(col) != true {
             let underline = StyleBit.underline(cell.flags)
             guard cell.flags & ~supported == 0, underline <= 5 else {
                 throw VTError.host("Unsupported decoration")
@@ -191,8 +217,7 @@ struct GlyphLayout {
             let tail = cell.wide == 2
             let owner = cell.leadingColumn(col)
             let x = col * w
-            let selected = line.selection?.contains(owner) ?? false
-            let (fg, bg) = cell.colors(in: frame, selected: selected)
+            let (fg, bg) = cell.colors(in: frame, mark: line.mark(owner))
             if bg != frame.background {
                 result.backgrounds.append(.fill(x, 0, w, h, bg))
             }
@@ -219,13 +244,7 @@ struct GlyphLayout {
             if !tail && !cell.text.isEmpty && cell.text != " " {
                 let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
                                              wide: cell.wide == 1)
-                glyphs.forEach { tile in
-                    let y = tile.dy
-                    let lo = min(result.ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
-                    let hi = max(result.ink.upperBound, (y + tile.height - 1) / h)
-                    result.ink = lo...hi
-                    result.glyphs.append((col, .glyph(tile, at: x, 0, color: fg)))
-                }
+                result.text(glyphs, at: col, x: x, height: h, color: fg)
             }
             if cell.flags & StyleBit.strikethrough != 0, let physical {
                 result.line(physical.strike, at: owner, x: x, font: physical, color: fg)
@@ -236,6 +255,7 @@ struct GlyphLayout {
                 }
             }
         }
+        if let composed { try result.compose(composed, in: frame, page: page) }
         return result
     }
 

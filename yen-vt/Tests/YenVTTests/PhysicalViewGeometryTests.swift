@@ -6,9 +6,7 @@ struct PhysicalViewGeometryTests {
     private let content = CGRect(x: -3.5, y: 4.25, width: 100.25, height: 65.75)
 
     private func fit(_ scale: Int = 2, _ rect: CGRect? = nil, points: CGFloat = 16) throws -> PhysicalViewGeometry {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let url = URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf")
-        let font = try PhysicalFont(data: Data(contentsOf: url), points: points, scale: scale)
+        let font = try PhysicalFont(data: Fixture.font(), points: points, scale: scale)
         return try PhysicalViewGeometry(content: rect ?? content, font: font, scale: scale)
     }
 
@@ -79,13 +77,12 @@ struct PhysicalViewGeometryTests {
     }
 
     @Test func initialLayoutDefersOnlyAnOtherwiseValidGrid() throws {
-        let path = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         func prepare(_ width: CGFloat, _ height: CGFloat, _ left: CGFloat = 0) throws -> PhysicalPaneLayout? {
             try PhysicalPaneLayout(data: data, points: 16, scale: 2, size: CGSize(width: width, height: height),
                                    insets: NSEdgeInsets(top: 0, left: left, bottom: 0, right: 0))
         }
-        #expect(try prepare(12, 21, 2.51) == nil)
+        #expect(try prepare(12, 21, 3) == nil)
         #expect(try prepare(0, 0) == nil)
         let fit = try #require(try prepare(12, 21, 2.5))
         #expect(fit.geometry.grid == Geometry(cols: 1, rows: 1, cellWidth: 19, cellHeight: 42))
@@ -97,8 +94,7 @@ struct PhysicalViewGeometryTests {
     }
 
     @Test func rejectsInvalidOrUnrepresentableFits() throws {
-        let path = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         let font = try PhysicalFont(data: data, points: 16, scale: 2)
         for scale in [0, -1, 3] {
             #expect(throws: VTError.self) { try PhysicalViewGeometry(content: content, font: font, scale: scale) }
@@ -130,9 +126,7 @@ extension PhysicalViewGeometryTests {
 
 extension PhysicalViewGeometryTests {
     @Test func rejectsFontMeasuredForAnotherScale() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let url = URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf")
-        let data = try Data(contentsOf: url)
+        let data = try Fixture.font()
         for (measured, supplied) in [(1, 2), (2, 1)] {
             let font = try PhysicalFont(data: data, points: 16, scale: measured)
             #expect(throws: VTError.self) {

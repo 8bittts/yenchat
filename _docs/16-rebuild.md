@@ -190,6 +190,9 @@ An action must answer no when the app did nothing, because a `performable:` key 
 The engine adapter copies text and selection metadata before it releases each engine buffer.
 A program's clipboard request reaches the app as an event: the pane refuses it inside the library's callback, keeps that refusal unsent, and answers the program when the app or the person decides.
 Other replies can therefore reach the program before the clipboard's, and a question cannot offer to remember its answer.
+The library writes color replies with 16 bits only, so the pane rewrites them for `osc-color-report-format`.
+A title request reaches the app side as an event, because the reply holds the title that the app shows.
+The library never compresses history on its own: 250 ms after the last change the pane compresses it in small steps on the terminal queue, unless `scrollback-compression` is off.
 Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
@@ -290,7 +293,6 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
-| No value tells which mouse tracking mode was set last | A program that sets 2 modes and resets only the newer one still gets mouse reports |
 | No value tells what a shell wants from a click at its prompt | YEN reads the option from the prompt mark in the output |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
 
@@ -314,6 +316,11 @@ The field `shows` says what the tests prove: `effect` leads to what a person or 
 | The files together end at 4 MB, and a theme at 4 MB, with an error; a file counts as its size and 4 KB | No limit: 2 links to their own folder hang it | Includes through such links, and a file that grows, must not hang the launch |
 | A key sequence of more than 512 keys is an error on its line | No limit | A sequence of 2000 keys overflowed the stack of a thread in the new reader, and nobody presses so many |
 | `+show-config` shows `config-default-files = false` as a file has it | It shows `true` | The setting works only on the command line, so only the text differs |
+| The first configuration file and the theme preview name `https://yen.chat/#guide` | They name `/docs/config` and `/docs/config/reference` | Those pages do not exist |
+| The theme preview shows the errors of a theme with their line and key | It draws them from memory that it used again, so they are not readable | A person must read them |
+| The theme preview fills the whole row of the selected theme, and removes control characters from names and paths | It counts bytes, so a name such as "Café" leaves a gap | A theme file can come from anywhere |
+| The theme preview needs a terminal for its input too, and `w` says why it cannot write | It checks only the output, and says nothing | Its keys come from the input |
+| A theme that does not open stays in the preview with its error | It ends the preview | 1 broken link must not hide the other themes |
 
 **What the outside checks need.**
 55 runs judge either backend with no edit, because they look at the running app: the captures, the frame comparison, the guest runs, most person groups and the measurements.
@@ -514,17 +521,21 @@ Only the physical Num Lock key selects that key code.
 Compare each encoded sequence and the complete PTY transcript, including keys silent in one protocol.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
-[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) is opt-in for a resolved local executable with literal arguments.
+[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) takes a resolved local executable with literal arguments, or a configured command through `hosted`.
+A `direct:` command keeps its words literal and runs without a shell, until shell setup adds arguments to it.
+`hosted` works in the engine's order: bundle paths, shell setup, the app's overrides, the [session](../yen-vt/Sources/YenVT/SessionPreparation.swift), then login.
+It keeps the words it does not change as they were typed, because the engine joins them again without their quotes.
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
 Before child overrides, the host must match the embedded engine's launch cleanup.
 With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
 Drop the app's `LANGUAGE` setting only for a desktop launch.
-Use the same account home for Bash history and the child.
+Use the same account home for Bash history and the child, unlike the engine, which reads the app's `HOME`.
 Drop an inherited `YEN_MAC_LAUNCH_SOURCE` before applying explicit child overrides so nested launches can determine their own origin.
-Discard the inherited session name and helper together.
+Discard the inherited session name and helper together, because they name the session of the pane that started the app.
 Pass the selected pane's name and optional saved helper only through host overrides.
-A new name alone must use the bundled helper.
+A new name alone must use the bundled helper, and a saved helper counts only at an absolute path that exists.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
+For a pane in a session, ask the terminal that `<ZMX_DIR>/<name>.tty` names whether a program reads a password, because `zmx` keeps the pane's own terminal raw.
 Prepare the inner command once, before adding a login or session wrapper.
 Start local launch without login, prepare the child, then call [preparingLocalSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) once, even without persistence or a local account.
 It removes the session settings, attaches the session and applies login.
@@ -563,6 +574,7 @@ The loader receives the startup flags and the file selected by the last `--rcfil
 An explicit POSIX mode or a command option cancels the rewrite.
 For zsh, save any prior `ZDOTDIR`.
 For fish, Elvish and Nushell, prepend the shared integration directory to `XDG_DATA_DIRS`.
+The loader takes that whole entry out again and keeps the others in their order.
 Nushell also imports the module at startup, except in command and language server modes.
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
@@ -637,6 +649,8 @@ Keep parallel calls inside the tests, including 32 independent font pages, overl
 The sanitizer runs `ProcessTests` in a fresh process before the other suites.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 The second process reuses the sanitized build and runs the exact complement.
+A `fork` can deadlock inside the sanitizer while another thread uses Objective-C.
+The runner takes a sample each minute, and when the sample shows this deadlock it stops the group and runs it again, at most twice.
 Require each process to exit successfully and match its test list and total.
 Keep both raw outputs in order in `swift.log`.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
@@ -667,8 +681,11 @@ bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEAS
 
 The Bun suite runs alone, because some of its tests have short limits.
 The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Commit first: the batch refuses a checkout with other files, because it proves a commit.
 Change no file until the batch ends, and keep 40 GiB free.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
+It accepts them only if every other test of the file passes alone, and the summary lists both times.
 Remove those names when a signed build renews the records.
 
 #### Check the pane's text
@@ -716,6 +733,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 ```
 
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
+`DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 Run it without launching the app or using the screen:
 
 ```sh

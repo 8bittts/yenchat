@@ -14,8 +14,10 @@ struct ConfigurationBindings: Sendable {
 
     // Zig compares table names byte for byte, including canonically equivalent Unicode spellings.
     private(set) var tables: [[UInt8]: BindingTable] = [:]
+    /// The names of the tables, in the order that the files name them.
+    private(set) var tableNames: [[UInt8]] = []
     private var chainTable: [UInt8]?
-    private var remaps = ModifierRemaps()
+    private(set) var remaps = ModifierRemaps()
 
     init(_ file: ConfigurationFile) {
         apply(file)
@@ -82,6 +84,7 @@ struct ConfigurationBindings: Sendable {
         if value.isEmpty || value.elementsEqual("clear".utf8) {
             root = value.isEmpty ? .macOSDefaults : BindingTable()
             tables = [:]
+            tableNames = []
             chainTable = nil
             return
         }
@@ -92,6 +95,7 @@ struct ConfigurationBindings: Sendable {
            slash != body.startIndex, body[slash] == UInt8(ascii: "/") {
             let name = Array(body[..<slash])
             body = body[(slash + 1)...]
+            if tables[name] == nil { tableNames.append(name) }
             if body.isEmpty {
                 tables[name] = BindingTable()
                 chainTable = nil

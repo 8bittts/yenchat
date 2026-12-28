@@ -110,16 +110,9 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 
 **Input: keys, mouse, selection, search**
 
-- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-12, KE-15, KE-21: the pane's own key and mouse code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys, Shift clicks and split characters.
+- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-21: the pane's own key code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys and split characters.
   Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
-- [ ] KE-4, KE-5, KE-19: typing, a paste and a composition must clear the selection or return to the bottom, as their settings say.
-- [ ] KE-6: Option text must stay plain text in the Kitty keyboard protocol, with one rule for consumed modifiers.
-- [ ] KE-7: focus loss must release the held key and its modifiers.
-- [ ] KE-10, KE-11, KE-13, KE-14: report a drag once for each cell, clear the selection on a reported click, report a click in the padding, and support mouse mode 9.
-  The library cannot tell which tracking mode was set last; record that gap.
-- [ ] KE-16, KE-17, KE-18: scroll during a drag past the edge, select a rectangle with Option, and select command output with Command and three clicks.
-- [ ] KE-20, KE-22: show a search match across a soft wrap, search away from the caller's thread, and accept an empty paste.
-- [ ] Run all pane actions from a key or a menu: the parser accepts all 88 public actions and nothing performs them yet.
+- [ ] Run the window, tab, split and app actions of a direct pane from a key or a menu: the pane performs its own actions and hands these to the app.
 
 **Host app**
 
@@ -157,7 +150,8 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
 - [ ] CF-8: keep one token list and remove the paths that only tests use.
 - [ ] CF-1: the current engine can hang or stop at launch when a file or a theme starts with `keybind = chain=...`.
-  The new reader loads these files, and `ConfigurationBoundsTests` locks that.
+  The new reader loads these files, and `ConfigurationBoundsTests` locks that, so 2.000 fixes it.
+  The operator decided: no `1.313.x` fix and no upstream report.
   This line closes when the app itself loads the new reader.
 
 **Processes**
@@ -186,42 +180,31 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Moving a pane between connected displays and unplugging a display are separate checks.
   It belongs to the [hands-on session](#order) and holds no phase.
 - [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Verify the [last write](16-rebuild.md#terminal-backend) during redraw with 48 placements of one 512 × 512 RGB image in a running pane.
-    Print 65,536 bytes followed by `DONE` and exit with the parser queue full.
+  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add this case to `ExitTailTests`.
+    Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
-    Compare CPU and memory during a parser stall with an engine pane on a quiet host.
-  - [ ] Measure the cost of copying and dispatching small PTY reads under load.
-    If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
-  - [ ] Verify the [developer split](16-rebuild.md#check-vt-at-debug-startup) in a signed verification copy with sessions off.
-    Check that startup uses the engine and opens no extra shell.
-    Open a direct pane beside a live local engine pane and confirm each receives only its own input.
-    Check that a pending launch waits for attachment and a whole cell before opening one shell.
+  - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.
+    Compare the bar cursor in columns zero and one, with and without left padding.
+    Compare the grid edge and the padding beside it over a faint underline and a wide character.
+  - [ ] Offscreen, state: narrow and widen a live pane on the primary and the alternate screen, and compare the text with the library's own reflow.
+    Retry one surface while another pane waits for a shell reply, then check the first cursor.
+    Hold Command, change the display scale and require one release.
+  - [ ] Offscreen, in the app's native suites: a pending launch waits for attachment and a whole cell, then opens one shell.
     Close or quit during that wait, then confirm Undo cannot start the canceled shell.
-    Check that resize and remount keep the existing child after the sessions setting changes.
-    Confirm that a closed view cannot reclaim focus.
-    Check that a held Command key releases once after changing display scale.
-    Verify the shell sees the fitted grid on its first read without an intermediate default size.
-    Check that focus follows the selected pane across clicks, sheets and window changes.
-    Verify that held keys, releases and input method text reach only the intended pane.
-    Move the insertion point inside marked text after a display change.
-    Check the candidate window with combining marks and a wide character at the right edge.
     Check quit and restart while Undo still holds a running direct pane.
-    Confirm the direct view presents its first frame and redraws at both display scales in the signed verify copy.
-  - [ ] On the signed verify copy, check the first draw after idle, burst pacing, a clean tick back to idle and texture release on hide and redraw on return.
-    Test a delayed drawable, an expired render hold, a failed GPU command and a frame too large for the atlas.
-    Collapse and restore a split during synchronized output, then check both explicit release and timeout.
-    Check recovery after a failed display scale change, a failed layer replacement and a failed capture on release.
-    Verify the first cursor after a surface retry while another pane waits for a shell reply.
-    Hide a pane after natural exit, then restore it at both scales and verify the final text and cursor.
-    Compare narrowing and widening with a live pane on the primary and alternate screens.
-    Check that stale layers ignore clicks and that input method rectangles return on recovery.
-    Compare the bar cursor in columns zero and one with and without left padding at both display scales.
-    Check the grid edge and adjacent padding over a faint underline and a wide character.
-    Check the [row redraw rules](16-rebuild.md#terminal-backend) after skipped frames, scrolling, cursor movement, selection, resize and display changes.
+    Check that a remount keeps the existing child after the sessions setting changes.
+  - [ ] On a quiet host, measure ordering, writer stalls, CPU, memory and cleanup of the last write, and the cost of copying and dispatching small PTY reads under load.
+    If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
+  - [ ] On the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
+    1. Startup uses the engine and opens no extra shell.
+    2. A direct pane beside a live engine pane shows its first frame.
+       Each pane receives only its own input across clicks, sheets and window changes, and a closed view does not take focus back.
+    3. The real display link starts after idle, stops after a clean tick, and starts again on return from a hidden tab, at both display scales.
+    4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
+    5. A collapsed split returns with its last frame during synchronized output.
   - [ ] Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
     Use a fresh trial ID for each paired target and observer.
     Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
-    Verify invalid frame status, reversed timestamps and late calibration each stop the measurement.
     Keep the original untagged records separate from the new comparison.
   - [ ] Compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
 
@@ -298,29 +281,14 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
   Control: `macos-option-as-alt` reversed changes the bytes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  Pass the selected [bundle inventory](16-rebuild.md#terminal-backend) and account home to shell setup before wrapping the command.
-  Verify that a missing optional loader leaves the other shells and the child environment usable through the host.
-  In [signed acceptance](#acceptance-matrix), use two physical Macs and the existing trusted connection.
-  Isolate one test session and stall only its link.
-  Check the output produced while detached, a fresh reply from the same process and remote pane restoration.
-  A command-line disconnect rehearsal leaves the signed Hosts checks open.
-  For Fish and Nushell, compare startup with readable and search-only discovery directories.
-  Check inherited variables for launches from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
-  Through login and session attachment, check that a nested launch drops the inherited launch source and preserves explicit child overrides.
-  Open a new session with the previous pane's name and helper in the parent environment.
-  Require the bundled helper for a new name alone and a plain child when the host requests no session.
-  Through the host, check login behavior after Bash or Nushell injection and literal arguments when injection is bypassed.
-  Compare shell text with the engine when the host must identify an executable before injection.
-  Connect the session plan to local launch and verify marker removal through login, including an absent or invalid name.
-  Check a saved helper after an update, the bundled fallback and a missing helper with a real daemon.
-  To prove a reconnection, request a different command on the second attach and require a fresh reply from the original process.
-  Verify a quoted shell command through a real attachment and a separate login, with and without an account.
-  Compare actual loader startup in Bash, zsh, fish, Elvish and Nushell with the engine.
-  Check automatic detection, forced modes and disabled integration through the host.
-  Include Bash script arguments on both sides of `--` and check the final data path after module loading.
-  Check the entire login path, including the username, hushlogin, logical directory and literal arguments in a guest account.
-  Proof: the session rows on direct panes, the same child environment and first prompt as an engine pane in zsh, bash and fish, and one session attached from both kinds of pane.
-  Control: without the session's tty record the password check fails.
+  The real fish, Elvish and Nushell loaders are open: this Mac has none of these shells, so stand-ins proved only their arguments and environment.
+  With a real session daemon, check a helper saved before an update, a missing helper, and a quoted shell command with and without an account.
+  These checks need more than this Mac without its screen:
+  - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
+  - A guest account: the whole login path with the username, hushlogin, logical directory and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
+  - The second Mac, in [signed acceptance](#acceptance-matrix) over the existing trusted connection: stall only one test session's link, then check the output made while detached, a fresh reply from the same process and the restored remote pane.
+  - A person: the signed Hosts checks, which a disconnect from the command line leaves open.
+  Proof: the session rows on direct panes, the same first prompt as an engine pane in a current Bash and fish, and `DirectSessionTests` still green.
   Stop: a session is lost at quit or update, or a session of the previous `zmx` cannot be attached.
 - [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
   Each of the 63 engine events becomes one typed event that both backends send.
@@ -468,6 +436,7 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `operator` Merge into `main` and deploy with the release.
   Verify the serving commit and the live pages.
   Run `YEN_VERIFY_PUBLISHED_ROWS=1 bun run test:prod` and require the receipt for `EPV-signing-notarization` and `EPV-download-route`.
+  Add a live check to `tests/10-production.prod.ts` that `/docs/config` and `/docs/install/release-notes/<version>` redirect; released apps open them, and they answer 404 until the site of `2.000` is live.
 
 #### After publication
 

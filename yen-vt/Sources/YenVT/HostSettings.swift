@@ -73,7 +73,7 @@ public struct HostSettings: Sendable {
 
     /// The configuration of this process. `resources` is the bundle's `Resources` folder.
     @MainActor
-    public static func load(fallbacks: FallbackFonts, resources: String?, bundleIdentifier: String?,
+    public static func load(fallbacks: FallbackFonts?, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
         let account = FileManager.default.homeDirectoryForCurrentUser.path
@@ -86,7 +86,7 @@ public struct HostSettings: Sendable {
         // src/config/theme.zig Location.dir
         let themes = ConfigurationTheme.Paths(user: (xdg.isEmpty ? home + "/.config" : xdg) + "/yen/themes",
                                               bundled: resources.map { $0 + "/yen/themes" }, home: home)
-        return load(roots, themes: themes, fallbacks: fallbacks, host: .current(environment: environment, channel: channel))
+        return load(roots, themes: themes, fallbacks: fallbacks ?? .none, host: .current(environment: environment, channel: channel))
     }
 
     /// The settings that the app itself reads.
@@ -136,6 +136,9 @@ private extension InputSettings {
     init(_ values: ConfigurationValues) {
         self.init(clearsSelectionOnTyping: values.selectionClearOnTyping,
                   scrollsToBottomOnKeystroke: values.scrollToBottom.contains(.keystroke),
+                  protectsPaste: values.clipboardPasteProtection, trustsBracketedPaste: values.clipboardPasteBracketedSafe,
+                  scrollsToBottomOnOutput: values.scrollToBottom.contains(.output), allowsKeyboardLock: values.vtKamAllowed,
+                  copiedCodepoints: values.clipboardCodepointMap.items.map(CopiedCodepoints.init),
                   clickIntervalNs: UInt64(values.clickRepeatInterval) * 1_000_000,
                   wordBoundaries: values.selectionWordChars.scalars, reportsMouse: values.mouseReporting,
                   shiftCapture: ShiftCapture(values.mouseShiftCapture),
@@ -147,6 +150,16 @@ private extension InputSettings {
                   hidesPointerWhileTyping: values.mouseHideWhileTyping, movesCursorOnClick: values.cursorClickToMove,
                   matchesURLs: values.linkUrl, followsHyperlinks: values.linkOsc8,
                   linkPreviews: LinkPreviews(values.linkPreviews))
+    }
+}
+
+private extension InputSettings.CopiedCodepoints {
+    init(_ entry: ConfigurationValues.ClipboardCodepoints.Entry) {
+        let text = switch entry.replacement {
+        case .codepoint(let scalar): Unicode.Scalar(scalar).map { String($0) } ?? ""
+        case .text(let text): String(decoding: text.bytes, as: UTF8.self)
+        }
+        self.init(range: entry.range, text: text)
     }
 }
 

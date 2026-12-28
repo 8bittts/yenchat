@@ -113,6 +113,26 @@ const PANE_PROOFS = [
 		"selection-clear-on-copy clipboard-trim-trailing-spaces",
 	),
 	effect(
+		`${INPUT_VALUE} HostActionTests.aCopyReplacesItsCodepointsInEachFormat`,
+		"clipboard-codepoint-map",
+	),
+	effect(
+		`${INPUT_VALUE} HostActionTests.newRowsAreShownOnlyWithTheirSetting`,
+		"scroll-to-bottom",
+	),
+	effect(
+		`${INPUT_VALUE} HostKeyTests.aProgramLocksTheKeyboardOnlyWhenAllowed`,
+		"vt-kam-allowed",
+	),
+	effect(
+		"HostShellTests.theConfiguredModeReplacesTheDetection",
+		"shell-integration",
+	),
+	effect(
+		"HostShellTests.theConfiguredFeaturesReachTheShell",
+		"shell-integration-features",
+	),
+	effect(
 		`${INPUT_VALUE} PanePointerTests.theWordCharactersAreASetting`,
 		"selection-word-chars",
 	),
@@ -238,6 +258,10 @@ const PANE_PROOFS = [
 
 const APP_PROOFS = [
 	effect(
+		"WindowBlurTests.windowBlurCallsTheWindowServerAsTheEngine",
+		"background-blur",
+	),
+	effect(
 		"TerminalCommandPalettePresentationTests.aRowTheUserAddsForTheSameActionStays",
 		"command-palette-entry",
 	),
@@ -295,6 +319,10 @@ export const ACTION_PROOFS = [
 	effect(
 		"HostActionTests.aSearchStartsEmptyOrWithTheSelection DirectSurfaceTests.eventsReachThePropertiesAndNotificationsTheAppWatches",
 		"search_selection start_search",
+	),
+	effect(
+		"HostActionTests.theSearchActionsAnswerWhetherASearchRuns",
+		"search navigate_search end_search",
 	),
 	effect("HostActionTests.selectAllCopiesToBothClipboards", "select_all"),
 	effect(

@@ -38,7 +38,7 @@ struct PaneSurfaceTests {
             try pane.type("b")
             try await match(view, sink, scale, count: 3)
             view.isHidden = true
-            #expect(layer.superlayer == nil)
+            #expect(layer.superlayer != nil)
             pane.writeOutput("\u{1b}[2;1Hhidden")
             #expect(sink.frames.withLock { $0.count } == 3)
             view.isHidden = false
@@ -46,7 +46,7 @@ struct PaneSurfaceTests {
             try pane.resize(cols: g.cols + 1, rows: g.rows + 1)
             try await match(view, sink, scale, count: 5)
             let replacement = try #require(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer }.first)
-            #expect(replacement !== layer)
+            #expect(replacement === layer)
             #expect(replacement.drawableSize.width == CGFloat(Int(pane.geometry.widthPixels) * scale))
         }
     }
@@ -181,11 +181,11 @@ extension PaneSurfaceTests {
         pane.writeOutput("\u{1b}[?2026l")
         pane.display.request()
         let deadline = ContinuousClock.now + .seconds(5)
-        while (previous.superlayer != nil || view.lastCursor?.x != 6) && ContinuousClock.now < deadline {
+        while view.lastCursor?.x != 6 && ContinuousClock.now < deadline {
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
-        #expect(previous.superlayer == nil)
+        #expect(try layer() === previous)
         #expect(try layer().frame.origin == CGPoint(x: 3.5, y: 7))
         #expect(view.lastCursor?.x == 6)
     }
@@ -297,8 +297,8 @@ extension PaneSurfaceTests {
             #expect(view.projection?.grid == before)
             #expect(view.projection?.scale == 1)
         } else {
-            #expect(rejected != nil)
-            #expect(rejected?.superlayer == nil)
+            #expect(rejected === old)
+            #expect(old.contentsScale == 1 && old.drawableSize == CGSize(width: 100, height: 63))
             let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
             #expect(rect == .zero)
             try pressCell()
@@ -312,9 +312,9 @@ extension PaneSurfaceTests {
         #expect(grid.cellWidth == 19 && grid.cellHeight == 42)
         if failure == .resize { #expect(grid.revision == before.revision + 1) }
         #expect(view.projection?.grid == grid && view.projection?.scale == 2)
-        #expect(old.superlayer == nil && rejected?.superlayer == nil)
         try #require(layers().count == 1)
         let current = try #require(layers().first)
+        #expect(current === old)
         try #require(current.contentsScale == 2 && current.drawableSize == CGSize(width: 209, height: 126))
         let recovered = try await presented(next, column: 0)
         #expect(recovered.count == 209 * 126 * 4)
@@ -335,7 +335,7 @@ extension PaneSurfaceTests {
         try pressCell()
         #expect(try pane.gestureClickCount() == 1)
         view.isHidden = true
-        #expect(layers().isEmpty && current.superlayer == nil)
+        #expect(layers() == [current])
     }
 }
 
@@ -466,7 +466,6 @@ extension PaneSurfaceTests {
         }
         try await check(16, cell: 10, scale: 1)
         view.isHidden = true
-        #expect(view.layer?.sublayers?.contains { $0 is CAMetalLayer } != true)
         view.setFrameSize(CGSize(width: 190, height: 84))
         do { try view.showSurface(device: device, scale: 2, destination: destination) } catch { Issue.record(error) }
         view.isHidden = false
@@ -489,8 +488,7 @@ extension PaneSurfaceTests {
     }
 
     private func finishedPhysicalPane(_ launch: LaunchSpec, end: (PaneLifetime, PaneView) throws -> Void) throws -> PaneView {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let data = try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+        let data = try Fixture.font()
         let layout = try #require(try PhysicalPaneLayout(data: data, points: 16, scale: 1,
             size: CGSize(width: 160, height: 84), insets: .init()))
         let closed = DispatchSemaphore(value: 0)

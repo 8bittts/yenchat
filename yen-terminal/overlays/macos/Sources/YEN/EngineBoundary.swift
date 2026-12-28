@@ -1,9 +1,25 @@
 import AppKit
 import YENKit
+#if DEBUG && YEN_VT_DEBUG
+import YenVT
+#endif
 
 extension YEN {
     static func initialize(count: Int, arguments: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Bool {
         yen_init(UInt(count), arguments) == YEN_SUCCESS
+    }
+
+    /// The exit status of a `+action` that YEN answers itself, or nil when the engine must look at the arguments.
+    static func answerAction(_ arguments: [UnsafeMutablePointer<CChar>?]) -> Int32? {
+        #if DEBUG && YEN_VT_DEBUG
+        let names = arguments.dropFirst().compactMap { $0.map { String(cString: $0) } }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        return MainActor.assumeIsolated {
+            CLIAction.run(CLISystem(arguments: names, version: version, channel: .stable))
+        }
+        #else
+        return nil
+        #endif
     }
 
     static func runCLIAction() {
@@ -61,8 +77,12 @@ extension YEN.App {
     }
 
     @MainActor func blurBackground(of window: NSWindow) {
+        #if DEBUG && YEN_VT_DEBUG
+        WindowBlur.set(config.settings.values(config.scheme), on: window)
+        #else
         guard let app else { return }
         yen_set_window_background_blur(app, Unmanaged.passUnretained(window).toOpaque())
+        #endif
     }
 }
 
@@ -108,6 +128,7 @@ extension TerminalCommand.Direction {
 extension YEN.Config {
     var canApply: Bool { loaded && config != nil }
 
+    #if !YEN_TYPED_CONFIG
     var backgroundImageOpacity: Double {
         guard let config = self.config else { return 1 }
         var v: Float = 1
@@ -115,6 +136,7 @@ extension YEN.Config {
         _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
         return Double(v)
     }
+    #endif
 }
 
 extension QuickTerminalSize {

@@ -57,8 +57,16 @@ struct ShellResources: Sendable {
     }
 }
 
-enum ShellIntegration: String, Sendable {
-    case none, detect, bash, fish, zsh, elvish, nushell
+typealias ShellIntegration = ConfigurationValues.ShellIntegration
+
+extension ConfigurationValues {
+    /// The features in the form the loaders read (src/termio/shell_integration.zig setupFeatures).
+    var shellFeatures: String {
+        let names = ShellIntegrationFeatures.names.enumerated()
+            .filter { shellIntegrationFeatures.rawValue & 1 << UInt32($0.offset) != 0 }.map(\.element).sorted()
+        return names.map { $0 == "cursor" ? cursorStyleBlink == false ? "cursor:steady" : "cursor:blink" : $0 }
+            .joined(separator: ",")
+    }
 }
 
 extension LaunchSpec {
@@ -68,15 +76,57 @@ extension LaunchSpec {
         guard shellIdentityOverrides == nil else { throw VTError.host("Repeated shell setup") }
         try validate()
         var result = self
+        var words = arguments.map(ShellWord.init(literal:))
         result.environment["YEN_SHELL_FEATURES"] = "path,title"
         if let resources {
             try result.addBundlePaths(resources)
-            try result.injectShell(resources, integration: integration, home: home)
+            if Self.resolved(executable) {
+                try result.injectShell(resources, integration: integration, home: home, arguments: &words)
+            }
         }
-        result.environment.merge(overrides) { _, configured in configured }
-        result.shellIdentityOverrides = Set(overrides.keys).intersection(["TERM", "TERM_PROGRAM", "COLORTERM"])
-        try result.validate()
+        result.arguments = words.map(\.value)
+        try result.applyShellOverrides(overrides)
         return result
+    }
+
+    private mutating func applyShellOverrides(_ overrides: [String: String]) throws {
+        environment.merge(overrides) { _, configured in configured }
+        shellIdentityOverrides = Set(overrides.keys).intersection(["TERM", "TERM_PROGRAM", "COLORTERM"])
+        try validate()
+    }
+
+    /// Prepare a command in the engine's order (src/termio/Exec.zig Subprocess.init):
+    /// bundle paths, shell setup, the app's overrides, the session, then login.
+    static func hosted(command: LocalCommand, resources: ShellResources?, integration: ShellIntegration = .detect,
+                       features: String = "path,title", account: (name: String, home: String)?, hushLogin: Bool,
+                       environment: [String: String], overrides: [String: String],
+                       workingDirectory: String?) throws -> (launch: Self, ttyFile: String?) {
+        let words: [ShellWord], plain: (String, [String], CommandForm)
+        switch command {
+        case .shell(let text):
+            words = ShellWord.split(text ?? "sh")
+            plain = ("/bin/sh", ["-c", text ?? "sh"], .shellText)
+        case .direct(let executable, let arguments):
+            words = ([executable] + arguments).map(ShellWord.init(literal:))
+            plain = (executable, arguments, .direct)
+        }
+        var inner = Self(executable: words.first?.value ?? "", arguments: [], environment: environment,
+                         workingDirectory: workingDirectory)
+        // An inherited request names the session of the pane that started the app.
+        for key in ["YEN_LOG", "YEN_MAC_LAUNCH_SOURCE", "YEN_PERSISTENT_SESSION", "YEN_PERSISTENT_SESSION_ZMX"] {
+            inner.environment.removeValue(forKey: key)
+        }
+        if !features.isEmpty { inner.environment["YEN_SHELL_FEATURES"] = features }
+        var arguments = Array(words.dropFirst())
+        if let resources {
+            try inner.addBundlePaths(resources)
+            try inner.injectShell(resources, integration: integration, home: account?.home, arguments: &arguments)
+        }
+        try inner.applyShellOverrides(overrides)
+        // Shell setup that adds arguments turns either form into shell text.
+        (inner.executable, inner.arguments, inner.commandForm) = arguments == Array(words.dropFirst()) ? plain
+            : ("/bin/sh", ["-c", (words.prefix(1) + arguments).map(\.source).joined(separator: " ")], .shellText)
+        return try inner.preparingLocalSession(resources: resources, loginName: account?.name, hushLogin: hushLogin)
     }
 
     fileprivate static func resolved(_ path: String) -> Bool {
@@ -125,8 +175,7 @@ extension LaunchSpec {
     }
 
     private mutating func injectShell(_ resources: ShellResources, integration: ShellIntegration,
-                                      home: String?) throws {
-        guard Self.resolved(executable) else { return }
+                                      home: String?, arguments: inout [ShellWord]) throws {
         let base = resources.directory + "/shell-integration"
         switch integration == .detect ? detectedShell : integration {
         case .zsh where resources.verified.contains(.zsh):
@@ -137,12 +186,13 @@ extension LaunchSpec {
             addIntegrationDirectory(base)
         case .nushell where resources.verified.contains(.nushell):
             addIntegrationDirectory(base)
-            if canLoadNushell {
-                arguments.insert(contentsOf: ["--execute", "use yen *"], at: 0)
+            if Self.canLoadNushell(arguments) {
+                arguments.insert(contentsOf: [ShellWord(value: "--execute", source: "--execute"),
+                                              ShellWord(literal: "use yen *")], at: 0)
                 commandForm = .injectedArguments
             }
         case .bash where resources.verified.contains(.bash):
-            try injectBash(script: base + "/bash/yen.bash", home: home)
+            try injectBash(script: base + "/bash/yen.bash", home: home, arguments: &arguments)
         default: break
         }
     }
@@ -153,11 +203,11 @@ extension LaunchSpec {
     }
 
     // Noninteractive nu still discovers the module for explicit use.
-    private var canLoadNushell: Bool {
-        for arg in arguments {
+    private static func canLoadNushell(_ arguments: [ShellWord]) -> Bool {
+        for arg in arguments.map(\.value) {
             if arg == "-" || arg == "--" { break }
             if arg == "--command" || arg == "--lsp" { return false }
-            if Self.hasCommandFlag(arg) { return false }
+            if hasCommandFlag(arg) { return false }
         }
         return true
     }
@@ -168,24 +218,24 @@ extension LaunchSpec {
             && bytes.contains(UInt8(ascii: "c"))
     }
 
-    private mutating func injectBash(script: String, home: String?) throws {
+    private mutating func injectBash(script: String, home: String?, arguments: inout [ShellWord]) throws {
         var args = arguments.makeIterator()
-        var rewritten = ["--posix"]
+        var rewritten = [ShellWord(value: "--posix", source: "--posix")]
         var flags = "1"
         var rcfile: String?
         options: while let arg = args.next() {
-            switch arg {
+            switch arg.value {
             case "--posix": return
             case "--norc", "--noprofile":
-                flags += " " + arg
+                flags += " " + arg.value
                 guard flags.utf8.count <= 32 else { throw VTError.host("Too many Bash integration flags") }
-            case "--rcfile", "--init-file": rcfile = args.next()
+            case "--rcfile", "--init-file": rcfile = args.next()?.value
             case "-", "--":
                 rewritten.append(arg)
                 rewritten.append(contentsOf: args)
                 break options
             default:
-                if Self.hasCommandFlag(arg) { return }
+                if Self.hasCommandFlag(arg.value) { return }
                 rewritten.append(arg)
             }
         }

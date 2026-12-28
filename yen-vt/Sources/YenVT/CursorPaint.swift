@@ -12,12 +12,12 @@ struct CursorPaint {
     init?(_ frame: FrameModel, scale: CGFloat, font: CTFont, physical: PhysicalFont? = nil) {
         guard let cursor = frame.cursor, cursor.visible,
               !(frame.focused && cursor.blinking && !frame.cursorBlinkOn),
-              frame.lines.indices.contains(cursor.y) else { return nil }
+              frame.lines.indices.contains(cursor.y), ComposedText(frame) == nil else { return nil }
         let cells = frame.lines[cursor.y].cells
         guard cells.indices.contains(cursor.x) else { return nil }
         // The trailing column can have its own style, even when the cursor spans both cells.
         let cell = cells[cursor.x]
-        let (ink, paper) = cell.colors(in: frame, selected: false)
+        let (ink, paper) = cell.colors(in: frame)
         column = cell.leadingColumn(cursor.x)
         row = cursor.y
         color = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground

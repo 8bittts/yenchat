@@ -18,6 +18,7 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/DictationTests.swift","id":"ENS-DictationTests","owner":"_docs/09-quality.md","suite":"DictationTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/DictationTranslationPreferencesTests.swift","id":"ENS-DictationTranslationPreferencesTests","owner":"_docs/09-quality.md","suite":"DictationTranslationPreferencesTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Dictation/DictationTwoDeviceSwitchTests.swift","id":"ENS-DictationTwoDeviceSwitchTests","owner":"_docs/09-quality.md","suite":"DictationTwoDeviceSwitchTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DirectSessionTests.swift","id":"ENS-DirectSessionTests","owner":"_docs/09-quality.md","suite":"DirectSessionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/DirectSurfaceTests.swift","id":"ENS-DirectSurfaceTests","owner":"_docs/09-quality.md","suite":"DirectSurfaceTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/DirectionalSplitShortcutTests.swift","id":"ENS-DirectionalSplitShortcutTests","owner":"_docs/09-quality.md","suite":"DirectionalSplitShortcutTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Helpers/DisabledFeatureToastTests.swift","id":"ENS-DisabledFeatureToastTests","owner":"_docs/09-quality.md","suite":"DisabledFeatureToastTests"}
@@ -106,6 +107,7 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/TokenProjectUsageTests.swift","id":"ENS-TokenProjectUsageTests","owner":"_docs/09-quality.md","suite":"TokenProjectUsageTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/TokenUsageIndexTests.swift","id":"ENS-TokenUsageIndexTests","owner":"_docs/09-quality.md","suite":"TokenUsageIndexTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Helpers/TransferablePasteboardTests.swift","id":"ENS-TransferablePasteboardTests","owner":"_docs/09-quality.md","suite":"TransferablePasteboardTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Terminal/TypedConfigTests.swift","id":"ENS-TypedConfigTests","owner":"_docs/09-quality.md","suite":"TypedConfigTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Update/UpdateStateTests.swift","id":"ENS-UpdateControllerTests","owner":"_docs/09-quality.md","suite":"UpdateControllerTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Update/UpdateSettingsModelTests.swift","id":"ENS-UpdateDownloadSizeTests","owner":"_docs/09-quality.md","suite":"UpdateDownloadSizeTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Update/UpdateSettingsModelTests.swift","id":"ENS-UpdateNotesTests","owner":"_docs/09-quality.md","suite":"UpdateNotesTests"}

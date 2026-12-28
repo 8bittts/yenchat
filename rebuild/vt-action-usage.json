@@ -157,10 +157,14 @@
 		]
 	},
 	"search": {
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Call the pane's search from HostPane+Actions."
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSearchActionsAnswerWhetherASearchRuns"
+		]
 	},
 	"search_selection": {
 		"answer": "works",
@@ -174,10 +178,14 @@
 		]
 	},
 	"navigate_search": {
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Call the pane's search from HostPane+Actions."
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSearchActionsAnswerWhetherASearchRuns"
+		]
 	},
 	"start_search": {
 		"answer": "works",
@@ -191,12 +199,14 @@
 		]
 	},
 	"end_search": {
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
 		],
-		"owner": "a-render",
-		"need": "Answer what the end of the search answers, not always false."
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSearchActionsAnswerWhetherASearchRuns"
+		]
 	},
 	"clear_screen": {
 		"answer": "works",

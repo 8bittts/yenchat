@@ -57,7 +57,7 @@ struct ConfigurationValuesTests {
         #expect(try differences(record) == ["0 cursor-opacity: engine [\"0.5\"], reader [\"1\"]"])
     }
 
-    @Test @MainActor func vtConfigurationHostFollowsTheLaunch() {
+    @MainActor @Test func vtConfigurationHostFollowsTheLaunch() {
         func shellCounts(_ environment: [String: String]) -> Bool {
             ConfigurationValues.Host.current(environment: environment, channel: .stable).startedFromCommandLine
         }

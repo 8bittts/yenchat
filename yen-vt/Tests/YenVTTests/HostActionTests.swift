@@ -11,10 +11,7 @@ private let esc = "\u{1b}"
 @MainActor
 struct HostActionTests {
     private func quiet(_ output: String = "", _ settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: settings)
-        let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
-        return (host, pane)
+        try HostFixture.quiet(output, settings: settings)
     }
 
     private func rows(_ count: Int) -> String { (0..<count).map { "row \($0)" }.joined(separator: "\r\n") }
@@ -78,6 +75,39 @@ struct HostActionTests {
         #expect(try pane.screenText() == "now!\nbelow")
     }
 
+    /// PageList.zig eraseActive removes whole rows, whatever the margins, origin mode and color are.
+    @Test(arguments: ["\(esc)[3;6r", "\(esc)[3;6r\(esc)[?6h\(esc)[?6l", "\(esc)[?69h\(esc)[3;5s", "\(esc)[?69h\(esc)[2;4r\(esc)[3;5s",
+                      "\(esc)[44m"])
+    func clearRemovesTheRowsAboveWhateverTheProgramSet(_ state: String) throws {
+        let (host, pane) = try quiet(rows(8) + "\r\nnow" + state + "\(esc)[9;1H")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "clear_screen"))
+        #expect(try pane.screenText() == "now")
+        #expect(try pane.scrollbackRows() == 0)
+        #expect(try pane.capture().lines.allSatisfy { $0.cells.allSatisfy { $0.background == nil } })
+    }
+
+    @Test func clearKeepsTheMarginsOriginColorAndPendingWrap() throws {
+        let (host, pane) = try quiet(rows(8) + "\(esc)[?69h\(esc)[2;4r\(esc)[3;20s\(esc)[?6h\(esc)[44m\(esc)[3;1H")
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "clear_screen"))
+        pane.writeOutput("a")
+        // The cursor stays in its column of its row, which is the first now.
+        #expect(try pane.capture().text[0] == "roa 3")
+        #expect(try pane.capture().lines[0].cells[2].background != nil)
+        #expect(try pane.mode(6) && pane.mode(69))
+        pane.writeOutput("\(esc)[2J\(esc)[1;1Hx\(esc)[3;1Hy\nz")
+        #expect(try Array(pane.capture().text.prefix(4)) == ["", "", "  y", "   z"])
+
+        let (wrapping, full) = try quiet()
+        defer { wrapping.pane.close() }
+        let line = String(repeating: "x", count: Int(full.geometry.cols))
+        full.writeOutput("above\r\n" + line)
+        #expect(wrapping.pane.perform(action: "clear_screen"))
+        full.writeOutput("!")
+        #expect(try full.screenText() == line + "\n!")
+    }
+
     @Test func clearAtAPromptEmptiesTheScreenAndAsksTheShellToRedraw() async throws {
         let host = try await HostFixture.typing()
         defer { host.pane.close() }
@@ -107,6 +137,20 @@ struct HostActionTests {
 
     // MARK: Scrolling
 
+    /// renderer/generic.zig updateFrame: a frame after a new row shows it, but one without a new row stays.
+    @Test func newRowsAreShownOnlyWithTheirSetting() throws {
+        for follows in [false, true] {
+            let (host, pane) = try quiet(rows(200), HostFixture.settings { $0.input.scrollsToBottomOnOutput = follows })
+            defer { host.pane.close() }
+            _ = try pane.capture()
+            try pane.scrollToTop()
+            pane.writeOutput("!\rno new row")
+            #expect(try pane.capture().text[0] == "row 0")
+            pane.writeOutput("\r\nnew")
+            #expect(try pane.capture().text[0] == (follows ? "row \(201 - Int(pane.geometry.rows))" : "row 0"))
+        }
+    }
+
     @Test func theViewportMovesByRowsPagesAndPrompts() throws {
         let (host, pane) = try quiet((0..<200).map {
             ($0 % 50 == 0 ? "\(esc)]133;A\(esc)\\" : "\(esc)]133;C\(esc)\\") + "row \($0)"
@@ -130,6 +174,20 @@ struct HostActionTests {
     }
 
     // MARK: Selection
+
+    /// The engine's own conversions have no defined result out of range, so these stop at the end of the history.
+    @Test(arguments: ["scroll_page_fractional:1e30", "scroll_page_fractional:inf", "scroll_to_row:18446744073709551615"])
+    func aScrollPastEveryNumberStopsAtTheNewestRow(_ action: String) throws {
+        let (host, pane) = try quiet(rows(200))
+        defer { host.pane.close() }
+        try pane.scrollToTop()
+        #expect(host.pane.perform(action: action))
+        #expect(try pane.capture().text.last == "row 199")
+        #expect(host.pane.perform(action: "scroll_page_fractional:nan"))
+        #expect(try pane.capture().text.last == "row 199")
+        #expect(host.pane.perform(action: "scroll_page_fractional:-1e30"))
+        #expect(try pane.capture().text[0] == "row 0")
+    }
 
     @Test func theSelectionIsShownAdjustedAndLeftAloneWhenThereIsNone() throws {
         let (host, pane) = try quiet(rows(200))
@@ -193,6 +251,32 @@ struct HostActionTests {
         let vt = try #require(copy(":vt")?["text/plain"])
         #expect(vt.hasPrefix("\(esc)]10;rgb:10/20/30\(esc)\\\(esc)]11;rgb:40/50/60\(esc)\\\(esc)[0m\(esc)[38;2;10;11;12mred"))
         #expect(try pane.selectionText() == "red <b>")
+    }
+
+    /// Surface.zig copySelectionToClipboards gives the map to each format, and terminal/formatter.zig
+    /// writeCodepointWithReplacement reads it from its end. A trimmed copy counts spaces as blank, which nothing replaces.
+    @Test func aCopyReplacesItsCodepointsInEachFormat() throws {
+        let (host, pane) = try quiet("\(esc)[31mm─é\(esc)[0m Σ<", HostFixture.settings {
+            $0.input.copiedCodepoints = [
+                .init(range: 0x2500...0x257F, text: "?"), .init(range: 0x2500...0x2500, text: "-"),
+                .init(range: 0x3A3...0x3A3, text: "S&M"), .init(range: 0x6D...0x6D, text: "é"),
+                .init(range: 0x3C...0x3C, text: ""), .init(range: 0x20...0x20, text: "_"),
+            ]
+        })
+        defer { host.pane.close() }
+        try select(pane, (0, 0), (5, 0))
+        func copy(_ format: String) throws -> [String: String] {
+            host.recorder.actions = []
+            #expect(host.pane.perform(action: "copy_to_clipboard" + format))
+            return try #require(copied(host)[.standard])
+        }
+        #expect(try copy(":plain") == ["text/plain": "é-é S&M"])
+        let html = try #require(copy("")["text/html"])
+        #expect(html.hasSuffix(#";">&#233;-&#233;</div>_S&amp;M</div>"#) && html.hasPrefix(#"<div style="font-family: monospace;"#))
+        let vt = try #require(copy(":vt")["text/plain"])
+        #expect(vt.contains("mé-é") && vt.contains("_S&M") && vt.contains("\(esc)[38;2;"))
+        // Only the clipboard gets the replacements (writeScreenFile and the selection's text have no map).
+        #expect(try pane.selectionText() == "m─é Σ<")
     }
 
     @Test func aCopyFollowsItsSettings() throws {
@@ -329,6 +413,22 @@ struct HostActionTests {
     }
 
     // MARK: Search
+
+    @Test func theSearchActionsAnswerWhetherASearchRuns() async throws {
+        let (host, _) = try quiet("cat cat")
+        defer { host.pane.close() }
+        for action in ["search:", "navigate_search:next", "navigate_search:previous", "end_search"] {
+            #expect(!host.pane.perform(action: action), "\(action)")
+        }
+        #expect(host.pane.perform(action: "search:cat"))
+        #expect(await host.until { host.recorder.events.contains(.searchTotal(2)) })
+        #expect(host.pane.perform(action: "navigate_search:next"))
+        #expect(await host.until { host.recorder.events.contains(.searchSelected(0)) })
+        #expect(host.pane.perform(action: "navigate_search:previous"))
+        #expect(await host.until { host.recorder.events.contains(.searchSelected(1)) })
+        #expect(host.pane.perform(action: "end_search"))
+        #expect(!host.pane.perform(action: "end_search"))
+    }
 
     @Test func aSearchStartsEmptyOrWithTheSelection() throws {
         let (host, pane) = try quiet("one two")

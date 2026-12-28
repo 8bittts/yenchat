@@ -38,11 +38,8 @@ public struct HostLaunch: Sendable {
         let shell = (terminal ? inherited["SHELL"] : nil) ?? account.map { String(cString: $0.pw_shell) }
         let folder = workingDirectory.flatMap(Self.usableFolder) ?? configuredFolder(
             settings.values, unset: terminal ? FileManager.default.currentDirectoryPath : home)
-        let spec = try LaunchSpec.local(
-            command: configuredCommand(settings.values, isFirst: isFirst) ?? .shell(shell), loginName: account.map { String(cString: $0.pw_name) },
-            hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
-            environment: childEnvironment.merging(configuredOverrides(settings.values)) { $1 },
-            workingDirectory: folder)
+        let bundle = resources.flatMap(Self.realPath).flatMap { try? ShellResources.inventory(in: $0) }
+        let spec = LaunchSpec(executable: "", arguments: [], environment: childEnvironment, workingDirectory: folder)
         var identity = Identity.yen(version: version)
         identity.terminfoName = settings.values.term.string
         var pane = PaneConfiguration(launch: spec, scrollback: settings.scrollback,
@@ -50,11 +47,25 @@ public struct HostLaunch: Sendable {
                                      colorScheme: scheme, enquiryResponse: settings.values.enquiryResponse.string,
                                      kittyTempDirectory: temporaryFolder, theme: settings.theme,
                                      cursorBlink: settings.cursorBlink)
+            .withTerminalEnvironment(resourcesDirectory: bundle?.directory, terminalProgramVersion: version)
+        pane.clipboardWritable = settings.clipboardWrite != .deny
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
-        pane.clipboardWritable = settings.clipboardWrite != .deny
-        return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },
-                                            terminalProgramVersion: version)
+        (pane.launch, pane.sessionRecord) = try LaunchSpec.hosted(
+            command: configuredCommand(settings.values, isFirst: isFirst) ?? .shell(shell), resources: bundle,
+            integration: settings.values.shellIntegration, features: settings.values.shellFeatures,
+            account: account.map { (String(cString: $0.pw_name), String(cString: $0.pw_dir)) },
+            hushLogin: home.map { access($0 + "/.hushlogin", F_OK) == 0 } ?? false,
+            environment: pane.launch.environment, overrides: configuredOverrides(settings.values),
+            workingDirectory: folder)
+        return pane
+    }
+
+    /// The bundle check refuses links, and the engine also reads its bundle at the real path.
+    private static func realPath(_ path: String) -> String? {
+        guard let real = realpath(path, nil) else { return nil }
+        defer { free(real) }
+        return String(cString: real)
     }
 
     /// The first pane's own command wins even over one the app asks for (src/Surface.zig init).

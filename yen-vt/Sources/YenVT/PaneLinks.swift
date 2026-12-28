@@ -43,7 +43,7 @@ extension Pane {
 
     private func hoveredLink() throws -> PaneLink? {
         guard pointer.x >= 0, pointer.y >= 0 else { return nil }
-        if try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true {
+        if try input.tracksMouse() {
             guard try pointer.shift && !programGetsShift() else { return nil }
         }
         // A drag cancels the click, so it shows no link either.
@@ -65,7 +65,7 @@ extension Pane {
         try core.perform { _ in
             var mods = pointer.mods & UInt16(GHOSTTY_MODS_SHIFT | GHOSTTY_MODS_CTRL | GHOSTTY_MODS_ALT | GHOSTTY_MODS_SUPER)
             // Shift that only frees the pointer from the program does not count.
-            if try core.flag(GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING) == true, try !programGetsShift() {
+            if try input.tracksMouse(), try !programGetsShift() {
                 mods &= ~UInt16(GHOSTTY_MODS_SHIFT)
             }
             guard mods == UInt16(GHOSTTY_MODS_SUPER) else { return nil }
@@ -102,7 +102,7 @@ extension Pane {
     func linkColumns() throws -> [Int: [Int]] {
         try core.perform { _ in
             guard let link = try shownLink() else { return [:] }
-            return link.kind == .osc8 ? try core.cells(linkedTo: link.text) : try core.viewportCells(of: link.range)
+            return link.kind == .osc8 ? try core.cells(linkedTo: link.text, at: link.range.start) : try core.viewportCells(of: link.range)
         }
     }
 }
@@ -111,10 +111,16 @@ extension InputEncoder {
     /// The viewport cell nearest to a position in the area.
     func cell(x: Double, y: Double, _ g: Geometry) -> (x: UInt16, y: UInt32) {
         let area = area(g)
-        let column = UInt16(clamping: Int(max(0, x - Double(area.left)) / Double(max(g.cellWidth, 1))))
-        let row = UInt32(clamping: Int(max(0, y - Double(area.top)) / Double(max(g.cellHeight, 1))))
+        let column = UInt16(saturating: (x - Double(area.left)) / Double(max(g.cellWidth, 1)))
+        let row = UInt32(saturating: (y - Double(area.top)) / Double(max(g.cellHeight, 1)))
         return (min(column, g.cols - 1), min(row, UInt32(g.rows) - 1))
     }
+}
+
+private struct LinkRun {
+    let y: UInt32
+    let x: ClosedRange<UInt16>
+    let id: Substring
 }
 
 private extension TerminalCore {
@@ -167,19 +173,64 @@ private extension TerminalCore {
         return wide == GHOSTTY_CELL_WIDE_NARROW ? " " : nil
     }
 
-    /// The library names no link identity, so links with one address count as one.
-    func cells(linkedTo uri: String) throws -> [Int: [Int]] {
+    /// The viewport cells of the hyperlink at `ref`, and not of another one with the same address.
+    func cells(linkedTo uri: String, at ref: GhosttyGridRef) throws -> [Int: [Int]] {
         try perform { _ in
-            var found: [Int: [Int]] = [:]
-            for y in 0..<UInt32(geometry.rows) {
-                var ref = try gridRef(x: 0, y: y), row: GhosttyRow = 0, linked = false
-                try vt(ghostty_grid_ref_row(&ref, &row), "grid_ref_row")
-                try vt(ghostty_row_get(row, GHOSTTY_ROW_DATA_HYPERLINK, &linked), "row_get(HYPERLINK)")
-                guard linked else { continue }
-                found[Int(y)] = try (0..<geometry.cols).filter { try hyperlink(at: gridRef(x: $0, y: y)) == uri }.map(Int.init)
+            let runs = try linkRuns(uri), place = try screenPoint(of: ref)
+            let y = place.y - (try screenPoint(of: gridRef(x: 0, y: 0)).y)
+            var found = runs.indices.filter { runs[$0].y == y && runs[$0].x.contains(place.x) }, next = 0
+            while next < found.count {
+                let run = found[next]
+                next += 1
+                found += try runs.indices.filter { try !found.contains($0) && isOneLink(runs, min(run, $0), max(run, $0)) }
             }
-            return found
+            return found.reduce(into: [:]) { cells, run in
+                cells[Int(runs[run].y), default: []] += runs[run].x.map(Int.init)
+            }
         }
+    }
+
+    /// The cells beside each other that belong to one link, in the order of the text.
+    private func linkRuns(_ uri: String) throws -> [LinkRun] {
+        try (0..<UInt32(geometry.rows)).flatMap { y -> [LinkRun] in
+            var ref = try gridRef(x: 0, y: y), row: GhosttyRow = 0, linked = false
+            try vt(ghostty_grid_ref_row(&ref, &row), "grid_ref_row")
+            try vt(ghostty_row_get(row, GHOSTTY_ROW_DATA_HYPERLINK, &linked), "row_get(HYPERLINK)")
+            guard linked else { return [] }
+            let columns = try (0..<geometry.cols).filter { try hyperlink(at: gridRef(x: $0, y: y)) == uri }
+            return try RangeSet(columns.map { $0..<$0 + 1 }).ranges.flatMap { try linkRuns(y, $0.lowerBound...$0.upperBound - 1) }
+        }
+    }
+
+    private func linkRuns(_ y: UInt32, _ x: ClosedRange<UInt16>) throws -> [LinkRun] {
+        let ids = try linkStarts((x.lowerBound, y), (x.upperBound, y))
+        guard ids.count > 1 else { return [LinkRun(y: y, x: x, id: ids.first ?? "")] }
+        let links = try Dictionary(grouping: x) { try linkStarts((x.lowerBound, y), ($0, y)).count - 1 }
+        return ids.indices.compactMap { n in
+            links[n].map { LinkRun(y: y, x: $0[0]...$0[$0.count - 1], id: ids[n]) }
+        }
+    }
+
+    private func isOneLink(_ runs: [LinkRun], _ first: Int, _ second: Int) throws -> Bool {
+        let a = runs[first], b = runs[second]
+        guard a.id == b.id else { return false }
+        if !a.id.isEmpty { return true }
+        // The formatter starts a link again after other text and on each page of the history.
+        let pages = Set(try (a.y...b.y).map { try gridRef(x: 0, y: $0).node }).count
+        if second == first + 1, try linkStarts((a.x.lowerBound, a.y), (b.x.upperBound, b.y)).count <= pages { return true }
+        guard a.y < b.y, a.x.overlaps(b.x) else { return false }
+        let x = max(a.x.lowerBound, b.x.lowerBound)
+        return try linkStarts((x, a.y), (x, b.y), rectangle: true).count <= pages
+    }
+
+    /// The ids of the links that start in a range of the viewport, empty for a link without one. The library has no
+    /// call for the identity of a link, but its VT text starts a link again wherever that changes.
+    private func linkStarts(_ start: (x: UInt16, y: UInt32), _ end: (x: UInt16, y: UInt32),
+                            rectangle: Bool = false) throws -> [Substring] {
+        let range = GhosttySelection(start: try gridRef(x: start.x, y: start.y), end: try gridRef(x: end.x, y: end.y),
+                                     rectangle: rectangle)
+        return try text(selection: range, emit: GHOSTTY_FORMATTER_FORMAT_VT)
+            .matches(of: /\u{1b}\]8;(?:id=([^;]*))?;[^\u{1b}]/.matchingSemantics(.unicodeScalar)).map { $0.1 ?? "" }
     }
 
     func viewportCells(of range: GhosttySelection) throws -> [Int: [Int]] {

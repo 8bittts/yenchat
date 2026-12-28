@@ -124,6 +124,7 @@ const OWN_TYPES: [RegExp, RegExp][] = [
 	],
 	[/^(keybind|key-remap)$/, /\bConfigurationBindings\((?!ConfigurationFile)/],
 	[/^link(-url)?$/, /\bvalues\.linkUrl\b/],
+	[/^shell-integration-features$/, /\bvalues\.shellFeatures\b/],
 	[/^macos-option-as-alt$/, /\bfile\.optionAsAlt\b/],
 ];
 

@@ -5,16 +5,20 @@ import {
 	appendFileSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	paneTestNames,
 	verifyControl,
+	verifyDeadlock,
 	verifyFolders,
 	verifyPair,
 	verifySuite,
+	watched,
 } from "../scripts/rebuild/133-vt-pane";
 
 const widening = "issue15462PreservesLongCellsWhenWideningWithoutReflow";
@@ -48,6 +52,45 @@ test("pane receipt accounts for every regular test and both intentional skips", 
 	])
 		expect(() => verifySuite(broken, cases)).toThrow();
 	expect(() => verifySuite(log, [])).toThrow();
+});
+
+test("a test with arguments counts once, by its name", () => {
+	const line = "✔ Test pane0() passed";
+	const withCases = log.replace(
+		line,
+		"✔ Test pane0(_:to:) with 4 test cases passed",
+	);
+	expect(withCases).not.toBe(log);
+	verifySuite(withCases, cases);
+	expect(() => verifySuite(withCases, cases.slice(1))).toThrow();
+	expect(() =>
+		verifySuite(
+			log.replace(line, "✘ Test pane0(_:to:) with 4 test cases failed"),
+			cases,
+		),
+	).toThrow();
+});
+
+test("the inventory names each pane test or refuses the source", () => {
+	const source = `
+    @Test func plain() {}
+    @MainActor @Test func onMain() {}
+    @Test(arguments: [("", 0), (";1", 1)])
+    func pairs(_ text: String, _ code: Int) {}
+    @Test(arguments: [
+        "a",
+        "b",
+    ]) func lines(_ text: String) {}
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["YEN_VT_TSAN_NEGATIVE"] == "1"))
+    func negativeControlBypassingTheQueueRaces() {}
+`;
+	expect(paneTestNames(source)).toEqual(["plain", "onMain", "pairs", "lines"]);
+	for (const unknown of [
+		"@Test(.disabled()) func hidden() {}",
+		'@Test("A title") func titled() {}',
+		"@Test(arguments: [1]) @MainActor func marked(_ value: Int) {}",
+	])
+		expect(() => paneTestNames(`${source}\n${unknown}`)).toThrow();
 });
 
 test("an unrelated test cannot replace the issue 15462 stream", () => {
@@ -315,4 +358,75 @@ test("the sanitizer requires the isolated process suite and its exact complement
 	).toThrow();
 	expect(() => verifySuite(log, both)).toThrow();
 	expect(() => verifySuite(log, both, { log: group, expected: [] })).toThrow();
+});
+
+describe("a command that the runner watches", () => {
+	let folder: string;
+	const limits = { look: 1000, limit: 3000 };
+	beforeEach(() => {
+		folder = mkdtempSync(join(tmpdir(), "yen-735-watched-"));
+	});
+	afterEach(() => rmSync(folder, { recursive: true, force: true }));
+	// A killed process stays in the list until launchd collects it.
+	const gone = async () => {
+		const end = Date.now() + 5000;
+		while (spawnSync("/usr/bin/pgrep", ["-f", folder]).status !== 1) {
+			if (Date.now() > end) return false;
+			await Bun.sleep(50);
+		}
+		return true;
+	};
+
+	test("is stopped and named when the sanitizer deadlocks in a fork", async () => {
+		const program = join(folder, "deadlock");
+		const source = join(import.meta.dir, "fixtures/fork-deadlock.c");
+		const built = spawnSync(
+			"/usr/bin/xcrun",
+			["clang", "-fsanitize=thread", source, "-lobjc", "-framework"].concat(
+				"Foundation",
+				"-o",
+				program,
+			),
+			{ encoding: "utf8" },
+		);
+		expect(built.stderr).toBe("");
+		// The test process is a grandchild of the runner, as under swift test.
+		const cmd = ["/bin/sh", "-c", `${program}; exit 0`];
+		const end = await watched(cmd, join(folder, "log"), {
+			look: 1000,
+			limit: 60000,
+		});
+		expect(end).toBe("deadlock");
+		expect(await gone()).toBe(true);
+	}, 60000);
+
+	test("fails at its limit, and leaves no process, when it only waits", async () => {
+		const log = join(folder, "log");
+		const cmd = ["/bin/sh", "-c", `echo started; /usr/bin/tail -f ${log}; :`];
+		await expect(watched(cmd, log, limits)).rejects.toThrow(log);
+		expect(readFileSync(log, "utf8")).toStartWith("started\n");
+		expect(await gone()).toBe(true);
+	}, 30000);
+
+	test("goes on when it is slow but not at its limit", async () => {
+		const cmd = ["/bin/sleep", "2"];
+		const slow = { look: 500, limit: 30000 };
+		expect(await watched(cmd, join(folder, "log"), slow)).toBe(0);
+	}, 30000);
+
+	test("reports its own exit status", async () => {
+		const log = join(folder, "log");
+		expect(
+			await watched(["/bin/sh", "-c", "echo out; exit 3"], log, limits),
+		).toBe(3);
+		expect(readFileSync(log, "utf8")).toBe("out\n");
+	});
+
+	test("starts again after a deadlock at most twice, and never after a finding", () => {
+		verifyDeadlock("part", "✔ Test a() passed", 1);
+		verifyDeadlock("part", "✔ Test a() passed", 2);
+		expect(() => verifyDeadlock("part", "", 3)).toThrow("again");
+		for (const finding of ["WARNING: ThreadSanitizer: x", "recorded an issue"])
+			expect(() => verifyDeadlock("part", finding, 1)).toThrow("Findings");
+	});
 });
