@@ -610,6 +610,7 @@ Use `strict` or `tsan` to diagnose one mode.
 Keep the release fingerprint checks intact.
 
 Each full pane run needs a successful exit and every regular test in `swift.log`.
+The log names no suite, so the runner refuses two tests with one name before it builds, and names both files.
 Schedule one test at a time in both modes so synchronous CoreText lookups cannot occupy all Swift workers across suites.
 Keep parallel calls inside the tests, including 32 independent font pages, overlapping resizes and PTY teardown.
 The sanitizer runs `ProcessTests` in a fresh process before the other suites.
@@ -649,6 +650,7 @@ The Bun suite runs alone, because some of its tests have short limits.
 The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
 Commit first: the batch refuses a checkout with other files, because it proves a commit.
 The tracked copies and the tests of the committed lists (`LISTS`) run first, so a list that is out of date stops the batch early.
+The skip check then loads every test file without running its tests, and names each test that this Mac would skip, for example because a shell is not installed.
 Change no file until the batch ends, and keep 40 GiB free.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
 When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.

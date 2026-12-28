@@ -19,6 +19,7 @@ import { REPO_ROOT } from "./lib/host";
 const GATES = [
 	"tracked",
 	"lists",
+	"skips",
 	"check",
 	"build",
 	"test",
@@ -38,6 +39,17 @@ export const LISTS = [
 	"tests/212-rebuild-tracked-host.test.ts",
 	"tests/567-baseline-of-2000.test.ts",
 	"tests/735-vt-pane.test.ts",
+];
+/** Loads every test file and runs only the tests that this Mac would skip, as failures. */
+export const SKIP_CHECK = [
+	"bun",
+	"test",
+	"--parallel=8",
+	"--pass-with-no-tests",
+	"--preload",
+	join(import.meta.dir, "lib/skip-check.ts"),
+	"--test-name-pattern",
+	"would skip: ",
 ];
 export type Gate = (typeof GATES)[number];
 export type Run = { code: number | null; seconds: number };
@@ -206,6 +218,15 @@ const judges: Record<
 	tracked: (log) =>
 		receipt(log, /^RAN\|tracked-host\|check files=[1-9]\d* .*\bfindings=0$/m),
 	lists: (log) => allPass(log, LISTS.length),
+	skips: (log, files) => {
+		const skips = results(log).rows.map(
+			({ file, name }) => `${file}: ${name.replace("would skip: ", "")}`,
+		);
+		assert(!skips.length, `These tests skip on this Mac:\n${skips.join("\n")}`);
+		const looked = log.match(/^Looked for skips in /gm)?.length;
+		assert.equal(looked, files.test.length, "test files that were read");
+		return `Read ${looked} test files, none skips a test`;
+	},
 	check: (log) => {
 		receipt(log, /^\$ tsc --noEmit --incremental false$/m);
 		return receipt(log, /^Checked [1-9]\d* files/m);
@@ -265,8 +286,9 @@ export function summarize(
 		try {
 			assert(run, "did not run");
 			const log = readFileSync(join(dir, `${gate}.log`), "utf8");
+			const receipt = judge(gate, log);
 			assert.equal(run.code, gate === "test" ? 1 : 0, "exit status");
-			return { ...run, sha256: sha256(log), receipt: judge(gate, log) };
+			return { ...run, sha256: sha256(log), receipt };
 		} catch (error) {
 			return {
 				...run,
@@ -422,6 +444,7 @@ async function main() {
 			"--check",
 		)) &&
 		(await run("lists", "bun", "test", ...LISTS.map((file) => `./${file}`))) &&
+		(await run("skips", ...SKIP_CHECK)) &&
 		(await run("check", "bun", "run", "check")) &&
 		(await run("build", "bun", "run", "build"))
 	) {
