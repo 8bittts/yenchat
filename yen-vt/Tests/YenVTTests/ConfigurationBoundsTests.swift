@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -15,14 +16,67 @@ struct ConfigurationBoundsTests {
     private func bounded<Value: Sendable>(
         _ location: SourceLocation = #_sourceLocation, _ body: @escaping @Sendable () -> Value
     ) throws -> Value {
-        let box = Box<Value>()
-        let ended = DispatchSemaphore(value: 0)
+        let value = Self.read(cpu: 60, clock: 300, body)
+        return try #require(value, "The reader did not end", sourceLocation: location)
+    }
+
+    /// Nil when the reader has not ended after `cpu` seconds of its own work, or after `clock` seconds.
+    private static func read<Value: Sendable>(
+        cpu: Double, clock: Double, _ body: @escaping @Sendable () -> Value
+    ) -> Value? {
+        let box = Box<Value>(), reader = Box<mach_port_t>()
+        let started = DispatchSemaphore(value: 0), ended = DispatchSemaphore(value: 0)
+        let last = DispatchTime.now() + clock
         Thread.detachNewThread {
+            reader.value = pthread_mach_thread_np(pthread_self())
+            started.signal()
             box.value = body()
             ended.signal()
         }
-        try #require(ended.wait(timeout: .now() + 60) == .success, "The reader did not end", sourceLocation: location)
-        return try #require(box.value, sourceLocation: location)
+        guard started.wait(timeout: last) == .success, let thread = reader.value else { return nil }
+        while ended.wait(timeout: min(last, .now() + 0.1)) != .success {
+            guard DispatchTime.now() < last, work(of: thread) < cpu else {
+                return ended.wait(timeout: .now()) == .success ? box.value : nil
+            }
+        }
+        return box.value
+    }
+
+    /// The seconds that a thread had a processor, and 0 for a thread that is gone.
+    private static func work(of thread: mach_port_t) -> Double {
+        var info = thread_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return 0 }
+        return [info.user_time, info.system_time].reduce(0) { $0 + Double($1.seconds) + Double($1.microseconds) / 1e6 }
+    }
+
+    // MARK: The alarm
+
+    @Test func vtAlarmStopsAReaderThatWorksWithoutEnd() {
+        let stop = Mutex(false), start = ContinuousClock.now
+        let ended = Self.read(cpu: 0.5, clock: 60) { while !stop.withLock({ $0 }) {}; return true }
+        #expect(ended == nil)
+        #expect(ContinuousClock.now - start < .seconds(60))
+        stop.withLock { $0 = true }
+    }
+
+    @Test func vtAlarmStopsAReaderThatWaitsWithoutEnd() {
+        let never = DispatchSemaphore(value: 0), start = ContinuousClock.now
+        let ended = Self.read(cpu: 60, clock: 0.5) { never.wait(); return true }
+        #expect(ended == nil)
+        #expect(ContinuousClock.now - start < .seconds(60))
+        never.signal()
+    }
+
+    /// On a busy Mac the reader waits for a processor most of the time.
+    @Test func vtAlarmDoesNotCountTheTimeWithoutAProcessor() {
+        let ended = Self.read(cpu: 0.5, clock: 60) { Thread.sleep(forTimeInterval: 1.5); return true }
+        #expect(ended == true)
     }
 
     private func withHome(_ files: [String: String] = [:], _ body: (String) throws -> Void) throws {
