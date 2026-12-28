@@ -71,7 +71,10 @@ struct HostPolicySettingsTests {
         func shown() -> String { host.pane.text(visibleOnly: true) }
         /// What the program gets back; the status report comes last.
         func answers(_ query: String) async -> String {
-            core.write(Array("\u{1B}[H\u{1B}[2J\(query)\u{1B}[5n".utf8))
+            core.write(Array("\u{1B}[H\u{1B}[2J\(query)".utf8))
+            // The app answers a clipboard request on the main queue, the terminal a status request at once.
+            await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+            core.write(Array("\u{1B}[5n".utf8))
             #expect(await host.until { shown().contains("^[[0n") })
             return shown()
         }
