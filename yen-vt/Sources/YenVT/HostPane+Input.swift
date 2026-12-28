@@ -5,8 +5,17 @@ import GhosttyVt
 struct HostKeys {
     var sequence: BindingSequence
     var queued: [UInt8] = []
+    // A leader can come up before the sequence finishes or after its bytes were discarded.
+    var pendingLeaders: [KeyInput] = []
+    var consumedLeaders: Set<UInt32> = []
     /// Whether the app shows a pending sequence.
     var shown = false
+
+    mutating func dropLeaders() {
+        queued = []
+        consumedLeaders.formUnion(pendingLeaders.map { $0.key.rawValue })
+        pendingLeaders.removeAll()
+    }
 }
 
 /// src/Surface.zig keyCallback and maybeHandleBinding.
@@ -33,6 +42,17 @@ extension HostPane {
     }
 
     private func dispatch(_ event: KeyInput, encoded input: KeyInput, to pane: Pane) -> BindingResolution.Effect {
+        let physical = event.key.rawValue
+        if event.action == .release {
+            if keys.consumedLeaders.remove(physical) != nil { return .consumed }
+            if let index = keys.pendingLeaders.firstIndex(where: { $0.key == event.key }) {
+                keys.pendingLeaders.remove(at: index)
+                attempt { keys.queued += try pane.encode(key: input) }
+                return .consumed
+            }
+        } else if event.action == .press {
+            keys.consumedLeaders.remove(physical)
+        }
         if keys.sequence.spendsTable(event) { delegate?.paneSent(.keyTable(.deactivate)) }
         var cursor = keys.sequence
         var result = BindingResolution(.proceed)
@@ -47,11 +67,14 @@ extension HostPane {
         switch result.prefix {
         // Only a leader reports no result; a finished action keeps what a new sequence already holds.
         case .extend where result.performed == nil:
+            if !keys.pendingLeaders.contains(where: { $0.key == event.key }) {
+                keys.pendingLeaders.append(input)
+            }
             attempt { keys.queued += try pane.encode(key: input) }
             keys.shown = true
             if let leader = cursor.leader { delegate?.paneSent(.keySequence(HostTrigger(leader))) }
         case .flush: flushLeaders()
-        case .drop: keys.queued = []
+        case .drop: keys.dropLeaders()
         case .extend, .none: break
         }
         hideFinishedSequence()
@@ -66,9 +89,9 @@ extension HostPane {
     }
 
     func flushLeaders() {
-        let bytes = keys.queued
+        pane?.write(keys.queued, holding: keys.pendingLeaders)
         keys.queued = []
-        pane?.write(bytes)
+        keys.pendingLeaders.removeAll()
     }
 
     func hideFinishedSequence() {
@@ -102,7 +125,7 @@ extension HostPane {
 
     /// Take the bindings and input settings of a loaded configuration.
     func applyInput(_ settings: HostSettings.Resolved) {
-        keys.queued = []
+        keys.dropLeaders()
         if keys.sequence.deactivateAllTables() { delegate?.paneSent(.keyTable(.deactivateAll)) }
         keys.sequence.reload(settings.bindings)
         hideFinishedSequence()

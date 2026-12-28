@@ -256,7 +256,8 @@ struct GlyphLayout {
             let mark = line.mark(owner)
             let (fg, bg) = cell.colors(in: frame, mark: mark)
             let cover = frame.paint.alpha(of: cell, mark: mark)
-            if cover > 0, bg != frame.background || frame.paint.backgroundAlpha < 255 || frame.paint.picture != nil {
+            // A later frame can place an image behind this cached row, even under a cell matching the backdrop.
+            if cover > 0 {
                 var fill = GlyphQuad.fill(x, 0, w, h, bg)
                 fill.opacity = cover
                 result.backgrounds.append(fill)

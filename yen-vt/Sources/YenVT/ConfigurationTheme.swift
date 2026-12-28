@@ -35,6 +35,15 @@ struct ConfigurationTheme: Sendable {
         let traversalDiagnostics: [ConfigurationTraversal.Diagnostic]
         let diagnostics: [Diagnostic]
 
+        func values(for host: ConfigurationValues.Host) -> ConfigurationValues.Resolution {
+            // Config.zig finalize compares the names after it expands `~/`.
+            func name(_ bytes: [UInt8]) -> [UInt8] {
+                bytes.starts(with: "~/".utf8) ? host.home + bytes.dropFirst() : bytes
+            }
+            let differ = reference.map { name($0.light) != name($0.dark) } ?? false
+            return ConfigurationValues.resolve(file, themesDiffer: differ, host: host)
+        }
+
         /// The errors the engine shows. It writes the other failures to its log.
         var errors: [String] {
             diagnostics.filter(\.isError).map { "\($0)" } + traversalDiagnostics.filter(\.isError).map { "\($0)" }

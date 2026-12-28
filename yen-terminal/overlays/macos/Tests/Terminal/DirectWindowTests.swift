@@ -812,7 +812,9 @@ struct DirectWindowTests: DirectAppTests {
     @Test(arguments: ["never", "default", "always"]) func windowsAreSavedAsTheirSettingSays(_ value: String) async throws {
         try configure("window-save-state = \(value)")
         // The setting that macOS itself reads.
-        let stored = UserDefaults.standard.persistentDomain(forName: "com.yenchat.vt-app-tests")?["NSQuitAlwaysKeepsWindows"] as? Bool
+        let domain = try #require(Bundle.main.bundleIdentifier)
+        try #require(domain.hasPrefix("com.yenchat.vt-app-tests."))
+        let stored = UserDefaults.standard.persistentDomain(forName: domain)?["NSQuitAlwaysKeepsWindows"] as? Bool
         #expect(stored == ["never": false, "always": true][value])
         let controller = try await open()
         defer { close(controller) }

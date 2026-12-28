@@ -28,6 +28,9 @@ extension YEN {
         }
 
         let host: HostPane
+        var setPasteboardData: (NSPasteboard, Data, NSPasteboard.PasteboardType) -> Bool = {
+            $0.setData($1, forType: $2)
+        }
         private(set) weak var view: SurfaceView?
         private var scale: Int
 
@@ -96,10 +99,11 @@ extension YEN.DirectSurface: YEN.Surface {
     func setFocused(_ focused: Bool) { host.setFocused(focused) }
     func setVisible(_ visible: Bool) { host.setVisible(visible) }
     func setDarkMode(_ dark: Bool) {
-        let before = host.scheme
-        host.setScheme(dark ? .dark : .light)
-        // The view has the colors of the appearance before (src/Surface.zig colorSchemeCallback asks for a reload).
-        if host.scheme != before, let config = app?.config { apply(config) }
+        let scheme: YenVT.ColorScheme = dark ? .dark : .light
+        guard host.scheme != scheme else { return }
+        let config = app?.config
+        host.setScheme(scheme, settings: config?.settings)
+        if let config { post(.yenConfigDidChange, [Notification.Name.YENConfigChangeKey: config]) }
     }
 
     func apply(_ config: YEN.Config) {

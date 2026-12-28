@@ -9,9 +9,10 @@ extension HostPane {
         applySettings()
     }
 
-    public func setScheme(_ scheme: ColorScheme) {
+    public func setScheme(_ scheme: ColorScheme, settings: HostSettings? = nil) {
         guard scheme != self.scheme else { return }
         self.scheme = scheme
+        if let settings { self.settings = settings }
         applySettings()
     }
 

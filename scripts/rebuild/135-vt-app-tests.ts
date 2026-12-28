@@ -19,7 +19,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { prepareDebug } from "./133-vt-pane";
+import { paneTestNames, prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
 import { REPO_ROOT } from "./lib/host";
 
@@ -40,15 +40,17 @@ const FEATURES = [
 	"InferSendableFromCaptures",
 	"NonisolatedNonsendingByDefault",
 ];
-const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+export function appTestPlist() {
+	return `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.yenchat.vt-app-tests</string>
+<key>CFBundleIdentifier</key><string>com.yenchat.vt-app-tests.${crypto.randomUUID()}</string>
 <key>CFBundleExecutable</key><string>tests</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>2.0.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 `;
+}
 
 /** The macOS app's Swift files, without its entry point. */
 export function appSources() {
@@ -144,7 +146,7 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	const contents = join(root, "AppTests.app/Contents");
 	const binary = join(contents, "MacOS/tests");
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
-	writeFileSync(join(contents, "Info.plist"), PLIST);
+	writeFileSync(join(contents, "Info.plist"), appTestPlist());
 	installResources(contents);
 	installWindows(contents);
 	const flags = toolFlags(root, link.includes, sparkle);
@@ -195,18 +197,70 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	return binary;
 }
 
-/** A tool can end with 0 before its tests finish, so only its last line counts. */
+/** These suites use simple parameter lists. Refuse unfamiliar declarations. */
+function appTestSignatures(source: string) {
+	return paneTestNames(source).map((name) => {
+		const declaration = new RegExp(`\\bfunc\\s+${name}\\s*\\(([^)]*)\\)`);
+		const params = declaration.exec(source)?.[1]?.trim();
+		assert(params !== undefined, `Missing test declaration: ${name}`);
+		if (!params) return `${name}()`;
+		const labels = params.split(",").map((param) => {
+			const label = /^\s*(\w+)(?:\s+\w+)?\s*:/.exec(param)?.[1];
+			assert(label, `Unreadable test parameter: ${param}`);
+			return `${label}:`;
+		});
+		return `${name}(${labels.join("")})`;
+	});
+}
+
+/** A tool can exit with 0 after skipping a test or before printing its final summary. */
 function verifyAppTests(log: string, filter?: string) {
+	const lines = log.trimEnd().split(/\r?\n/);
 	const total =
-		/^\S+ Test run with (\d+) tests? in (\d+) suites? passed after /m;
-	const [, tests, suites] = total.exec(log) ?? [];
-	assert(Number(tests) > 0, "The app tests did not finish");
-	if (filter) return;
-	const expected = SUITES.flatMap(
-		(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
+		/^✔ Test run with ([1-9]\d*) tests? in ([1-9]\d*) suites? passed after \d+(?:\.\d+)? seconds?\.$/.exec(
+			lines.pop() ?? "",
+		);
+	assert(total, "The app tests did not finish");
+	const results = lines.join("\n");
+	assert.doesNotMatch(
+		results,
+		/^\S+ (?:Test run with |(?:Test|Suite) .*\b(?:skipped|failed|recorded an issue)\b)/m,
 	);
-	assert.equal(Number(tests), expected.length, "Incomplete app tests");
-	assert.equal(Number(suites), SUITES.length, "Missing app suite");
+	const tests = Array.from(
+		results.matchAll(
+			/^✔ Test (\w+\([\w:]*\))(?: with ([1-9]\d*) test cases?)? passed after \d+(?:\.\d+)? seconds?\.$/gm,
+		),
+		([, signature, count]) => {
+			assert(signature);
+			if (/\(direct(?:First)?:\)$/.test(signature))
+				assert.equal(count, "2", `Expected both backend cases: ${signature}`);
+			return signature;
+		},
+	);
+	const suites = Array.from(
+		results.matchAll(/^✔ Suite (\w+) passed after \d+(?:\.\d+)? seconds?\.$/gm),
+		(match) => match[1],
+	);
+	assert.equal(tests.length, Number(total[1]), "Incomplete app tests");
+	assert.equal(suites.length, Number(total[2]), "Missing app suite");
+	const pattern = filter ? new RegExp(filter) : undefined;
+	const selected = SUITES.map((file) => {
+		const name = basename(file, ".swift");
+		const signatures = appTestSignatures(readFileSync(file, "utf8")).filter(
+			(test) => !pattern || pattern.test(`AppTests.${name}/${test}`),
+		);
+		return { name, tests: signatures };
+	}).filter((suite) => suite.tests.length > 0);
+	assert.deepEqual(
+		tests.sort(),
+		selected.flatMap((suite) => suite.tests).sort(),
+		"Unexpected app tests",
+	);
+	assert.deepEqual(
+		suites.sort(),
+		selected.map((suite) => suite.name).sort(),
+		"Unexpected app suites",
+	);
 }
 
 export function runTests(root: string, binary: string, filter?: string) {

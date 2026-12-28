@@ -60,12 +60,7 @@ public struct HostSettings: Sendable {
         let files = roots.read()
         func resolved(_ appearance: ConfigurationTheme.Appearance) -> Resolved {
             let theme = files.resolvingTheme(appearance, paths: themes)
-            // The engine compares the names after it expands `~/` (Config.zig finalize).
-            func name(_ name: [UInt8]) -> [UInt8] {
-                name.starts(with: "~/".utf8) ? host.home + name.dropFirst() : name
-            }
-            let differ = theme.reference.map { name($0.light) != name($0.dark) } ?? false
-            let resolution = ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host)
+            let resolution = theme.values(for: host)
             var settings = Resolved(theme.file, values: resolution.values, fallbacks: fallbacks)
             settings.errors = CLIConfiguration(files, theme, resolution).errors.map {
                 String(decoding: Shown.bytes($0), as: UTF8.self)
@@ -80,17 +75,11 @@ public struct HostSettings: Sendable {
     public static func load(fallbacks: FallbackFonts, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
-        let account = FileManager.default.homeDirectoryForCurrentUser.path
-        let home = environment["HOME"] ?? account
-        let xdg = environment["XDG_CONFIG_HOME"] ?? ""
         let roots = ConfigurationRoots(
-            environment: environment, homeDirectory: account,
+            environment: environment, homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
             applicationSupportDirectory: URL.applicationSupportDirectory.path(percentEncoded: false),
-            bundleIdentifier: bundleIdentifier)
-        // src/config/theme.zig Location.dir
-        let themes = ConfigurationTheme.Paths(user: (xdg.isEmpty ? home + "/.config" : xdg) + "/yen/themes",
-                                              bundled: resources.map { $0 + "/yen/themes" }, home: home)
-        return load(roots, themes: themes, fallbacks: fallbacks, host: .current(environment: environment, channel: channel))
+            bundleIdentifier: bundleIdentifier, resourcesDirectory: resources.map { $0 + "/yen" })
+        return load(roots, themes: roots.themes, fallbacks: fallbacks, host: .current(environment: environment, channel: channel))
     }
 
     /// What is wrong in the files, in the engine's words and order.

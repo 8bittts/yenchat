@@ -11,6 +11,8 @@ struct PanePointer {
     var mods: UInt16 = 0
     /// GhosttyMouseButton raw values.
     var pressed: Set<UInt32> = []
+    /// Each button keeps its press destination through the release, even if Shift changes.
+    var reported: Set<UInt32> = []
     /// When the last press that the gesture took happened.
     var pressTime: UInt64?
     var autoscroll: DispatchSourceTimer?
@@ -19,6 +21,7 @@ struct PanePointer {
     var restX = 0.0, restY = 0.0
 
     var leftPressed: Bool { pressed.contains(GHOSTTY_MOUSE_BUTTON_LEFT.rawValue) }
+    var localLeftDrag: Bool { leftPressed && !reported.contains(GHOSTTY_MOUSE_BUTTON_LEFT.rawValue) }
     var shift: Bool { mods & UInt16(GHOSTTY_MODS_SHIFT) != 0 }
 
     /// Add a scroll distance and take whole cells. The engine drops what is left after them.
@@ -42,21 +45,34 @@ extension Pane {
     func press(_ button: UInt32, down: Bool, mods: UInt16, timeNs: UInt64 = DispatchTime.now().uptimeNanoseconds,
                released: () throws -> Bool = { false }) throws -> Bool {
         try core.perform { _ in
-            if down { pointer.pressed.insert(button) } else { pointer.pressed.remove(button) }
             pointer.mods = mods
             let left = button == GHOSTTY_MOUSE_BUTTON_LEFT.rawValue
-            if left, down, try extendsSelection(timeNs) {
-                try pointerMoved()
-                return true
-            }
-            if left, !down {
-                try gesture(.release, timeNs: timeNs)
-                if try released() || clickPrompt() { return true }
+            if down {
+                pointer.pressed.insert(button)
+                pointer.reported.remove(button)
+                if left, try extendsSelection(timeNs) {
+                    try pointerMoved()
+                    return true
+                }
+            } else {
+                let wasPressed = pointer.pressed.remove(button) != nil
+                if pointer.reported.remove(button) != nil {
+                    if try reportsPointer() { try report(.release, button: button) }
+                    return true
+                }
+                if left {
+                    try gesture(.release, timeNs: timeNs)
+                    if try released() || clickPrompt() { return true }
+                }
+                if wasPressed { return false }
             }
             if try reportsPointer(), try !pointer.shift || programGetsShift() {
-                try clearSelection()
-                input.resetGesture()
+                if left || !pointer.localLeftDrag {
+                    try clearSelection()
+                    input.resetGesture()
+                }
                 try report(down ? .press : .release, button: button)
+                if down { pointer.reported.insert(button) }
                 return true
             }
             if left, down {
@@ -78,9 +94,8 @@ extension Pane {
     }
 
     private func pointerMoved() throws {
-        // Shift keeps a drag in the pane, but plain motion is still reported.
-        if try reportsPointer(), try !pointer.shift || pointer.pressed.isEmpty || programGetsShift() {
-            return try report(.motion, button: pointer.pressed.min())
+        if !pointer.localLeftDrag, try reportsPointer(), pointer.pressed.isEmpty || !pointer.reported.isEmpty {
+            return try report(.motion, button: pointer.reported.min())
         }
         guard pointer.leftPressed, try input.gestureClickCount() > 0, try input.gestureAnchor() != nil else { return }
         try gesture(.drag)

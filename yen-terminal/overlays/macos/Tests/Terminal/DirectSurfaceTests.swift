@@ -262,6 +262,23 @@ struct DirectSurfaceTests {
         #expect(await pane.shows("got word"))
     }
 
+    @Test func aRejectedPasteboardWriteReportsFailureToTheProgram() async throws {
+        let request = #"\033]5522;type=write:id=w1\033\\\033]5522;type=wdata:mime=dGV4dC9wbGFpbg==;eWVu\033\\\033]5522;type=wdata\033\\"#
+        let pane = try Pane(zsh(#"stty raw -echo; printf READY; read -rk1 c; printf '\#(request)'; exec cat -vu"#))
+        let surface = try #require(pane.surface)
+        try #require(await pane.shows("READY"))
+        try #require(YEN.DirectSurface.board(.standard).name.rawValue == "vt-app-tests.\(getpid()).general")
+        var rejected = false
+        surface.setPasteboardData = { _, data, type in
+            rejected = type == .string && data == Data("yen".utf8)
+            return false
+        }
+        surface.sendText("x")
+        try #require(await pane.shows("id=w1"))
+        #expect(rejected)
+        #expect(surface.contents(visibleOnly: false).contains("type=write:status=EIO:id=w1"))
+    }
+
     /// Only the types a program names are loaded, and only a listing names the others.
     @Test func aProgramReadsTheTypesItNames() throws {
         let board = NSPasteboard.withUniqueName()

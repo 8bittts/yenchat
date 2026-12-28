@@ -1,33 +1,38 @@
 import GhosttyVt
 
-/// The last key the program was told is down, so that losing focus can release it (Surface.zig, focusCallback).
+/// Keys held by the program when the pane loses focus.
 struct HeldKey {
-    private var last: KeyInput?
+    private var down: [KeyInput] = []
+    private var mods: UInt16 = 0
 
     mutating func track(_ key: KeyInput) {
-        var key = key
-        key.text = ""
+        if key.action == .release && down.isEmpty && mods == 0 { return }
+        mods = key.mods
+        guard key.key != GHOSTTY_KEY_UNIDENTIFIED, !KeyMap.isModifier(key.key) else { return }
         if key.action == .release {
-            guard let last else { return }
-            if last.key == key.key { key.key = GHOSTTY_KEY_UNIDENTIFIED }
+            down.removeAll { $0.key == key.key }
+        } else if !down.contains(where: { $0.key == key.key }) {
+            var held = key
+            held.text = ""
+            down.append(held)
         }
-        last = key.key == GHOSTTY_KEY_UNIDENTIFIED && key.mods == 0 ? nil : key
     }
 
-    /// The key, then both sides of each modifier it was held with: the event does not say which side is down.
+    /// Release ordinary keys first. The modifier mask does not say which side is down.
     mutating func releases() -> [KeyInput] {
-        guard var key = last else { return [] }
-        last = nil
-        key.action = .release
-        let held = key.key
-        var releases = held == GHOSTTY_KEY_UNIDENTIFIED ? [] : [key]
-        for (mod, sides) in Self.modifiers where key.mods & mod != 0 {
-            key.mods &= ~mod
-            for side in sides where side != held {
-                key.key = side
-                releases.append(key)
+        var releases = down
+        down = []
+        for i in releases.indices {
+            releases[i].action = .release
+            releases[i].mods = mods
+        }
+        for (mod, sides) in Self.modifiers where mods & mod != 0 {
+            mods &= ~mod
+            for side in sides {
+                releases.append(KeyInput(key: side, action: .release, mods: mods))
             }
         }
+        mods = 0
         return releases
     }
 

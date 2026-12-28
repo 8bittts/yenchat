@@ -269,9 +269,11 @@ struct TypedConfigTests {
 
     /// The engine reads the lines again for the dark theme and then loses their places (Config.zig changeConditionalState).
     /// Its text of an error also ends at a NUL byte.
-    @Test(arguments: [("theme = light:PATH,dark:PATH-missing\nfont-size = big\n", 2), ("font-size = a\u{0}b\n", 1),
-                      ("theme = light:PATH,dark:PATH-missing\nfont-size = a\u{0}b\n", 2)])
-    func theErrorWindowShowsAnErrorOnce(_ text: String, count: Int) throws {
+    @Test(arguments: [("theme = light:PATH,dark:PATH-missing\nfont-size = big\n", 2), ("font-size = a<NUL>b\n", 1),
+                      ("theme = light:PATH,dark:PATH-missing\nfont-size = a<NUL>b\n", 2)])
+    func theErrorWindowShowsAnErrorOnce(_ input: String, count: Int) throws {
+        // A literal NUL in a test argument truncates the test log before the next result.
+        let text = input.replacing("<NUL>", with: "\u{0}")
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         let environment = ProcessInfo.processInfo.environment
         let path = try #require(environment["YEN_CONFIG_PATH"])

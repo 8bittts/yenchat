@@ -102,13 +102,14 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   The engine's termios poll keeps that `/dev/tty*` path open while its timer runs, and opens it again when the record changes or a read fails (`InnerTty` in `yen_session.zig`).
   An open descriptor does not keep a session alive, because the kernel revokes the pty when the shell exits.
   Closing a pane asks its recorded backend to end the session.
-- The native backend types a configured `input` only when the pane starts the session, because `input` is the start of a command.
-  Before the launch, the pane tests the session's socket as zmx does: an absent socket or a refused connection means a new session.
+- The direct pane checks the session socket before launching `zmx attach`.
+  It sends configured `input` when the socket is absent or refuses the connection.
+  This probe and the actual attach are separate operations, so the session can change between them.
   The reaper keeps recovery records while the socket exists and gives new records one normal sweep interval to acquire a socket.
 - A session's output waits for its reader, as on a plain terminal.
   `scripts/48-vendor-zmx.sh` bounds each zmx output queue at 256 KiB, and while the client that typed last (the leader) is that far behind and still reading, the program's writes wait.
   A leader that takes no byte for 1 s while another attached client reads, or for 30 s when it is alone (a remote Mac with its lid closed), stops holding, and the program runs on.
-  Up to 4 MiB of what that leader misses waits for it, so a pane that a busy Mac stalls loses no line; the memory goes back once the pane has read it.
+  The daemon buffers up to 4 MiB for that leader and releases the memory after the client catches up.
   A client that led when it fell behind keeps its 4 MiB until it has caught up, also when another client types.
   The present leader always has its own 4 MiB, and all former leaders share 4 MiB more: past that, the one that has read nothing for the longest time drops its waiting output and is redrawn when it reads again.
   Another client that falls behind, or a leader past its limit, skips output, and when it reads again it gets the visible screen with its modes reset, not the scrollback it missed.

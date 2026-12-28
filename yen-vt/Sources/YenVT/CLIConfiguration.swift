@@ -13,25 +13,20 @@ struct CLIConfiguration {
     init(_ system: CLISystem, arguments: [String] = []) {
         let paths = Paths(system)
         if !paths.all.contains(where: FileManager.default.fileExists) { paths.writeTemplate() }
-        var environment = system.environment
-        environment["YEN_CONFIG_PATH"] = nil
-        let roots = ConfigurationRoots(
-            environment: environment, homeDirectory: system.home,
-            applicationSupportDirectory: system.support, bundleIdentifier: "com.yenchat.yen",
-            currentDirectory: system.directory
-        )
-        self.init(roots.read(arguments: arguments.map { Array($0.utf8) }), system, isDefault: true)
+        let files = paths.roots.read(arguments: arguments.map { Array($0.utf8) })
+        self.init(files, paths.roots.themes, host: system.host, isDefault: true)
     }
 
     init(_ files: ConfigurationTraversal, _ system: CLISystem, isDefault: Bool) {
+        self.init(files, Paths(system).roots.themes, host: system.host, isDefault: isDefault)
+    }
+
+    private init(_ files: ConfigurationTraversal, _ paths: ConfigurationTheme.Paths,
+                 host: ConfigurationValues.Host, isDefault: Bool) {
         self.files = files
         self.isDefault = isDefault
-        theme = files.resolvingTheme(.light, paths: .init(
-            user: Paths(system).themes, bundled: system.resources.map { $0 + "/themes" }, home: system.home
-        ))
-        resolution = ConfigurationValues.resolve(
-            theme.file, themesDiffer: theme.reference.map { $0.light != $0.dark } ?? false, host: system.host
-        )
+        theme = files.resolvingTheme(.light, paths: paths)
+        resolution = theme.values(for: host)
     }
 
     /// What the app loaded. Its engine resolves the theme once.
@@ -52,15 +47,23 @@ struct CLIConfiguration {
     }
 
     struct Paths {
+        let roots: ConfigurationRoots
         private let user: String
         private let support: String
 
         init(_ system: CLISystem) {
+            var environment = system.environment
+            environment["YEN_CONFIG_PATH"] = nil
+            roots = ConfigurationRoots(
+                environment: environment, homeDirectory: system.home,
+                applicationSupportDirectory: system.support, bundleIdentifier: "com.yenchat.yen",
+                resourcesDirectory: system.resources, currentDirectory: system.directory
+            )
             user = (system.variable("XDG_CONFIG_HOME") ?? system.home + "/.config") + "/yen"
             support = system.support + "/com.yenchat.yen"
         }
 
-        var themes: String { user + "/themes" }
+        var themes: String { roots.themes.user }
         var all: [String] { [support, user].flatMap { [$0 + "/config.yen", $0 + "/config"] } }
         /// The file to edit: the first one with text.
         var preferred: String {

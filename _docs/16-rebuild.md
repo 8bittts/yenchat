@@ -185,7 +185,8 @@ It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, th
 `YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
 [`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [Debug build with the direct library](#check-vt-at-debug-startup).
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
-`YenVT` offers the app one type, [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift), whose view only draws.
+The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
+Its view only draws.
 A pane reports to the app through `HostPaneDelegate`: events that need no answer, actions the app says it did or did not do, and questions that wait for a person.
 An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
 [`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
@@ -200,7 +201,9 @@ A step holds the terminal until it returns, because the pane can close while the
 Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
-The direct pane still relies on menu shortcuts until the host connects key lookup to action dispatch.
+`DirectSurface.binding(for:)` asks the host about a binding before dispatch.
+[`HostPane+Input.swift`](../yen-vt/Sources/YenVT/HostPane+Input.swift) resolves pane key sequences and sends unconsumed input to the program.
+The app still uses the engine for global keys and menu shortcuts.
 Only a Debug build can load both libraries.
 Each release candidate links one.
 
@@ -326,6 +329,8 @@ The field `shows` says what the tests prove: `effect` leads to what a person or 
 | The theme preview needs a terminal for its input too, and `w` says why it cannot write | It checks only the output, and says nothing | Its keys come from the input |
 | A theme that does not open stays in the preview with its error | It ends the preview | 1 broken link must not hide the other themes |
 | `w` in the theme preview writes nothing when `auto/theme.yen` is a link to the person's configuration, and says so (delegated decision) | It replaces the configuration with 1 theme line | A theme must not destroy the person's settings |
+| The CLI explains built-in URL matching and `link-url = false` | Its help suggests configuring custom `link` rules | Both parsers reject nonempty custom rules |
+| `+ssh` forwards every argument after `--` or from the first SSH argument | A remote flag can select a local action | The remote command owns its arguments |
 | `+crash-report` removes control characters from names on a terminal, and fails when it cannot read a folder | It prints them, and says that no report exists | A name can come from anywhere, and an unread folder is no answer |
 
 **What the outside checks need.**
@@ -536,6 +541,9 @@ A `direct:` command keeps its words literal and runs without a shell, until shel
 `hosted` works in the engine's order: bundle paths, shell setup, the app's overrides, the [session](../yen-vt/Sources/YenVT/SessionPreparation.swift), then login.
 It keeps the words it does not change as they were typed, because the engine joins them again without their quotes.
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
+The host rejects distinct configured environment names if Swift would merge them into one dictionary key.
+The host reads at most 10 MiB per `input = path:` file and rejects pipes and other nonregular files.
+Disabling every shell feature clears the inherited `YEN_SHELL_FEATURES` before app overrides.
 Before child overrides, the host must match the embedded engine's launch cleanup.
 With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
 Drop the app's `LANGUAGE` setting only for a desktop launch.
@@ -699,8 +707,11 @@ A new pane test follows these rules, because each one has failed a run or change
 
 #### Run the gates of a landing
 
-[The batch](../scripts/rebuild/137-gate-batch.ts) runs every gate of a checkout and puts each log in one new folder.
-Pass the `compare-verified.json` of an earlier batch to run the comparison only when one of its inputs changed.
+[The batch](../scripts/rebuild/137-gate-batch.ts) collects the web, Bun, comparison and pane checks in one new folder.
+Run the app tests and signed verification separately.
+Omit the optional receipt to run a fresh comparison.
+Receipt reuse checks the inputs, each comparison against the historical reference, reflow, key results and the cell probe.
+A changed runner or missing evidence requires a fresh comparison.
 
 ```sh
 bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
@@ -713,10 +724,14 @@ The tracked copies and the tests of the committed lists (`LISTS`) run first, so 
 The skip check then loads every test file without running its tests, and names each test that this Mac would skip, for example because a shell is not installed.
 Change no file until the batch ends, and keep 40 GiB free.
 The gates share one new temporary folder, which goes when the batch ends or fails.
-It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+The batch requires the exact candidate failures by file, test name and assertion digest.
+It refuses an unexpected pass, a missing diagnostic or a timeout under a known name.
+Compare the actual diagnostics with the unchanged base under the [checkpoint rules](todos.md#rules-of-the-phases).
+Keep the baseline fixed until the signed evidence is renewed.
 When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
 It accepts them only if every other test of the file passes alone, and the summary lists both times.
-Remove those names when a signed build renews the records.
+The judge requires status 1 for a suite with failures and status 0 for a clean suite.
+Use the declared release gates to verify a clean candidate.
 Run the whole Bun suite on the final commit of a landing: some tests read every Swift test and document, so a selection of test files misses them.
 Use `refs/heads/rebuild` in a range, because `rebuild` also names a folder.
 
@@ -767,14 +782,18 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
-Run it without launching the app or using the screen:
+`DirectWindowTests` covers window and controller behavior.
+`TypedConfigTests` compares the Swift settings with the engine's values.
+Run these four suites without launching the app or using the screen:
 
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
 ```
 
+The runner compares each passing test and suite with the selected source inventory and the final totals.
+A skipped test, duplicate, missing result or incomplete summary fails the run.
 The tool gives its process clipboards of its own, so a test names one through `YEN.DirectSurface.board` and never through `NSPasteboard.general`.
-Do not run two copies at once: both use the preferences of `com.yenchat.vt-app-tests`.
+Each test tool has a unique bundle identifier under `com.yenchat.vt-app-tests` and its own preferences.
 The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
 
 Do not use this build for candidate evidence.

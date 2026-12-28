@@ -32,6 +32,7 @@ struct ShaderUniforms {
     private var colors = Colors()
     private var started: UInt64?
     private var last: UInt64?
+    var needsCursorStyle = true
 
     /// Call once for each drawn frame. `now` counts nanoseconds.
     mutating func advance(_ frame: FrameModel, cursor: CursorPaint?, size: SIMD2<Float>, now: UInt64) {
@@ -57,11 +58,15 @@ struct ShaderUniforms {
         Self.set(&colors.cursorText, frame.cursorColors.text)
         Self.set(&colors.selectionForeground, frame.selectionColors.foreground)
         Self.set(&colors.selectionBackground, frame.selectionColors.background)
-        // A cursor outside the viewport is nil here, but the program did not hide it.
-        if let cursor = frame.cursor { head.cursorVisible = cursor.visible ? 1 : 0 }
-        guard frame.dirty != "clean" else { return }
+        guard let cursor = frame.cursor.map({ (visible: $0.visible, style: $0.style) }) ?? frame.offscreenCursor else { return }
+        head.cursorVisible = cursor.visible ? 1 : 0
+        let style = Self.style(cursor.style)
+        // A plain frame can consume the terminal's changes while Metal compiles.
+        let refresh = needsCursorStyle || frame.offscreenCursor != nil
+        needsCursorStyle = false
+        guard frame.dirty != "clean" || (refresh && style != head.style) else { return }
         head.previousStyle = head.style
-        if let cursor = frame.cursor { head.style = Self.style(cursor.style) }
+        head.style = style
     }
 
     /// The painted box. Its y value is the bottom edge, because y grows downward in Metal.

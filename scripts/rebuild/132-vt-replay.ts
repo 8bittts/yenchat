@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { sha256 } from "../lib/rebuild-data";
+import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { REPO_ROOT } from "./lib/host";
 import { cellProbe, checkCellProbe, probeInput } from "./lib/vt-cell-probe";
 import {
@@ -37,6 +37,8 @@ import {
 } from "./lib/vt-inputs";
 
 const baseline = "8ba80871670c233ae19ae80575c51e4eb945bbf4";
+const patchedDriverDigest =
+	"5c75449ef094f036bf3fbc8a5da0a8edf5f5169c9d19882bca1dbc93f99bc273";
 const keyDigest =
 	"6c7acb22f42289b35691979c9fc57a17acd36db0fa0f0a8a859b51d019561d14";
 const operationsDigest =
@@ -87,16 +89,20 @@ function exec(cmd: string, ...args: string[]) {
 function digest(path: string) {
 	return sha256(readFileSync(path));
 }
+function historicalBlob(path: string) {
+	const blob = execFileSync(
+		"git",
+		["--no-replace-objects", "cat-file", "blob", `${baseline}:${path}`],
+		{ cwd: REPO_ROOT, maxBuffer: 32 * 1024 * 1024 },
+	);
+	assert(blob.length > 0, path);
+	return blob;
+}
 function restore(root: string) {
 	const hashes: Record<string, string> = {};
 	for (const path of files) {
 		const dest = join(root, path);
-		const blob = execFileSync(
-			"git",
-			["--no-replace-objects", "cat-file", "blob", `${baseline}:${path}`],
-			{ cwd: REPO_ROOT, maxBuffer: 32 * 1024 * 1024 },
-		);
-		assert(blob.length > 0, path);
+		const blob = historicalBlob(path);
 		mkdirSync(dirname(dest), { recursive: true });
 		writeFileSync(dest, blob, { flag: "wx" });
 		hashes[path] = sha256(blob);
@@ -496,16 +502,126 @@ export function comparisonInputs(release: string, mirror: string[]) {
 	};
 }
 
+interface RecordedRun {
+	chunkings: string[];
+	cores: { reference: Record<string, { state: { replies: string } }> };
+	keys: { reference: unknown[] };
+	reference: { build_info: unknown };
+}
+
+/** The fixture pin binds every name to its input. Only the historical run supplies expected states. */
+function checkSavedCases(
+	run: RecordedRun,
+	cases: ReplayCase[],
+	reflow: ReplayCase[],
+) {
+	assert.equal(
+		fixtureDigest(cases),
+		operationsDigest,
+		"Unreviewed comparison receipt inputs",
+	);
+	const inputs = new Map(cases.map(({ name, input }) => [name, input]));
+	const expected = Object.entries(run.cores.reference).flatMap(
+		([stream, recorded]) => {
+			const state = sha256(canonicalJson(recorded.state));
+			const replies = expectedReplies(stream, recorded.state.replies);
+			const candidate = sha256(canonicalJson({ ...recorded.state, replies }));
+			return run.chunkings.map((chunk) => {
+				const name = `${stream}/${chunk}`;
+				const input = inputs.get(name);
+				assert(input, name);
+				return { name, input, state, candidate };
+			});
+		},
+	);
+	assert.equal(compareCases(expected, cases), 390);
+	assert.equal(compareReflow(run.chunkings, reflow, reflowDigest), 20);
+}
+
+function checkSavedDrivers(
+	run: RecordedRun,
+	reference: Driver["receipt"],
+	candidate: Driver["receipt"],
+) {
+	assert.deepEqual(reference.info, run.reference.build_info);
+	assert.equal(candidate.info.version, pin.version);
+	assert.equal(candidate.library, pin.macos.library);
+	assert.equal(candidate.headers, pin.macos.headers);
+	assert.equal(reference.ghostty, 0);
+	assert.equal(candidate.yen, 0);
+	assert(reference.yen > 0 && candidate.ghostty > 0);
+	for (const side of [reference, candidate]) {
+		for (const digest of [side.driver, side.library, side.headers])
+			assert.match(digest, /^[a-f0-9]{64}$/);
+		assert.equal(side.keyInput, keyDigest);
+		assert.equal(side.keyOutput, sha256(JSON.stringify(run.keys.reference)));
+		assert.equal(side.cell.input, probeInput);
+		assert.equal(
+			side.cell.state,
+			"798b1ad709ba8b82ec1602ea1ac105b86ebaa2c9f6e8ab0eb4826dad0dbffd98",
+		);
+	}
+}
+
 /** Whether a finished comparison read exactly what a new one would read. */
 export function comparisonHolds(receipt: string, release: string) {
 	const saved = JSON.parse(readFileSync(receipt, "utf8"));
-	assert.equal(saved.cases?.length, 390, "Incomplete comparison receipt");
-	assert.equal(saved.reflow?.length, 20, "Incomplete comparison receipt");
-	assert(saved.inputs?.mirror, "Comparison receipt without inputs");
-	return isDeepStrictEqual(
-		comparisonInputs(release, saved.inputs.mirror),
-		saved.inputs,
+	for (const [rows, count] of [
+		[saved.cases, 390],
+		[saved.reflow, 20],
+	] as const) {
+		assert(
+			Array.isArray(rows) &&
+				rows.length === count &&
+				rows.every((row) => row?.reference && row.candidate),
+			"Incomplete comparison receipt",
+		);
+	}
+	// MIRROR_ENTRIES belongs to the historical build, never to the receipt under review.
+	const mirror = [
+		"build.zig",
+		"build.zig.zon",
+		"src",
+		"include",
+		"pkg",
+		"vendor",
+		"zig-pkg",
+		"dist",
+		"deps",
+	];
+	assert.deepEqual(
+		saved.inputs?.mirror,
+		mirror,
+		"Incomplete comparison receipt mirror",
 	);
+	if (!isDeepStrictEqual(comparisonInputs(release, mirror), saved.inputs))
+		return false;
+	assert.equal(
+		saved.operationsDigest,
+		operationsDigest,
+		"Wrong comparison receipt inputs",
+	);
+	assert.equal(
+		saved.reflowDigest,
+		reflowDigest,
+		"Wrong comparison receipt reflow",
+	);
+	assert.equal(saved.baseline, baseline, "Wrong comparison receipt baseline");
+	const blob = historicalBlob(snapshot);
+	for (const path of files)
+		assert.equal(
+			saved.hashes[path],
+			sha256(path === snapshot ? blob : historicalBlob(path)),
+			path,
+		);
+	const run: RecordedRun = JSON.parse(blob.toString("utf8"));
+	checkSavedCases(run, saved.cases, saved.reflow);
+	checkSavedDrivers(run, saved.reference, saved.candidate);
+	assert.equal(saved.sums, pin.signed.SHA256SUMS?.sha256);
+	assert.equal(saved.zip, pin.signed[archive]?.sha256);
+	assert.equal(saved.patchedDriver, patchedDriverDigest);
+	assert.match(saved.provenance, /^[a-f0-9]{64}$/);
+	return true;
 }
 
 async function main() {
@@ -541,10 +657,7 @@ async function main() {
 		cwd: root,
 	});
 	const patchedDriver = digest(join(root, driverSource));
-	assert.equal(
-		patchedDriver,
-		"5c75449ef094f036bf3fbc8a5da0a8edf5f5169c9d19882bca1dbc93f99bc273",
-	);
+	assert.equal(patchedDriver, patchedDriverDigest);
 	writeFileSync(
 		join(root, "cell.yrp"),
 		h.chunks.encodeOps(20, 4, [{ write: cellProbe }]),

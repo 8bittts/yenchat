@@ -201,7 +201,8 @@ extension YEN.DirectSurface: HostPaneDelegate {
             undo.redo()
         case .focusWindow(let next): return focusWindow(next: next)
         case .inspector: return false
-        case .copy(let contents, let clipboard): Self.board(clipboard).take(contents)
+        case .copy(let contents, let clipboard):
+            return Self.board(clipboard).take(contents, write: setPasteboardData)
         case .paste(let clipboard):
             guard let text = Self.board(clipboard).getOpinionatedStringContents() else { return false }
             pasteText(text)
@@ -335,10 +336,12 @@ extension YEN.DirectSurface: HostPaneDelegate {
 }
 
 private extension NSPasteboard {
-    func take(_ contents: [YenVT.ClipboardContent]) {
+    func take(_ contents: [YenVT.ClipboardContent],
+              write: (NSPasteboard, Data, PasteboardType) -> Bool) -> Bool {
         let items = contents.compactMap { item in PasteboardType(mimeType: item.mime).map { ($0, Data(item.data)) } }
+        guard !items.isEmpty, items.count == contents.count else { return false }
         declareTypes(items.map(\.0), owner: nil)
-        for (type, data) in items { setData(data, forType: type) }
+        return items.allSatisfy { write(self, $0.1, $0.0) }
     }
 }
 

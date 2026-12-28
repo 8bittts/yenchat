@@ -1,6 +1,5 @@
 import Metal
 import os
-import Synchronization
 
 /// The custom shaders of one pane. They run over the finished picture of each frame.
 final class PaneEffects: Sendable {
@@ -14,13 +13,11 @@ final class PaneEffects: Sendable {
 
     typealias Compile = @Sendable ([String], MTLPixelFormat, any MTLDevice) throws -> [any MTLRenderPipelineState]
 
-    /// What one compile gives. `result` is nil until Metal is done, and empty when it refused a shader.
     private final class Passes: Sendable {
         let device: any MTLDevice
         let format: MTLPixelFormat
         let sources: [String]
         let sampler: any MTLSamplerState
-        let result = Mutex<[any MTLRenderPipelineState]?>(nil)
 
         init(_ sources: [String], _ format: MTLPixelFormat, on device: any MTLDevice) throws {
             let descriptor = MTLSamplerDescriptor()
@@ -37,42 +34,50 @@ final class PaneEffects: Sendable {
         }
     }
 
-    private struct Settings {
+    private struct Drawing {
         var shaders: [String] = []
         var animation = Animation.true
-    }
-
-    private struct Drawing {
         var uniforms = ShaderUniforms()
-        var passes: Passes?
+        var passes: Passes? {
+            didSet {
+                pipelines = []
+                uniforms.needsCursorStyle = true
+            }
+        }
+        var pipelines: [any MTLRenderPipelineState] = []
     }
 
-    private let settings = Mutex(Settings())
     private let drawing = OSAllocatedUnfairLock(uncheckedState: Drawing())
     private let compile: Compile
+    private let compileQueue: DispatchQueue
     private let ready: @Sendable () -> Void
     private let failed: @Sendable (Error) -> Void
 
     /// `ready` says that new shaders wait for the next draw.
-    init(compile: @escaping Compile = PaneEffects.pipelines, ready: @escaping @Sendable () -> Void = {},
-         failed: @escaping @Sendable (Error) -> Void) {
+    init(compile: @escaping Compile = PaneEffects.pipelines, compileQueue: DispatchQueue = .global(qos: .userInitiated),
+         ready: @escaping @Sendable () -> Void = {}, failed: @escaping @Sendable (Error) -> Void) {
+        self.compileQueue = compileQueue
         (self.compile, self.ready, self.failed) = (compile, ready, failed)
     }
 
-    var shaders: [String] { settings.withLock { $0.shaders } }
+    var shaders: [String] { drawing.withLock { $0.shaders } }
 
     /// `shaders` is the result of `CustomShaders.load`. The clock of the shaders runs on.
     func setShaders(_ shaders: [String], animation: Animation) {
-        settings.withLock { $0 = Settings(shaders: shaders, animation: animation) }
+        drawing.withLock { state in
+            if state.shaders != shaders { state.passes = nil }
+            state.shaders = shaders
+            state.animation = animation
+        }
     }
 
     /// False while Metal compiles the shaders, and after it refused one.
-    var run: Bool { drawing.withLock { $0.passes?.result.withLock { $0?.isEmpty == false } ?? false } }
+    var run: Bool { drawing.withLock { !$0.pipelines.isEmpty } }
 
     func animates(focused: Bool) -> Bool {
-        settings.withLock { settings in
-            switch settings.animation {
-            case _ where settings.shaders.isEmpty: false
+        drawing.withLock { state in
+            switch state.animation {
+            case _ where state.shaders.isEmpty: false
             case .true: focused
             case .always: true
             case .false: false
@@ -84,18 +89,13 @@ final class PaneEffects: Sendable {
     /// A compile can take minutes, so the terminal shows without the shaders until Metal is done.
     func draw(_ frame: FrameModel, cursor: CursorPaint?, cells: any MTLTexture, targets kept: inout Targets?,
               commands: any MTLCommandBuffer, now: UInt64) throws -> any MTLTexture {
-        let shaders = self.shaders
-        return try drawing.withLockUnchecked { state in
-            guard !shaders.isEmpty else {
-                (state.passes, kept) = (nil, nil)
-                return cells
-            }
+        try drawing.withLockUnchecked { state in
             // With linear blending a shader reads and writes light, as Metal.zig sets its texture formats.
             let format: MTLPixelFormat = frame.paint.blending == .native ? .rgba8Unorm : .rgba8Unorm_srgb
-            let old = state.passes.flatMap { $0.fits(shaders, format, on: commands.device) ? $0 : nil }
-            let passes = try old ?? start(shaders, format, on: commands.device)
-            state.passes = passes
-            guard let pipelines = passes.result.withLock({ $0 }), !pipelines.isEmpty else {
+            if !state.shaders.isEmpty, state.passes?.fits(state.shaders, format, on: commands.device) != true {
+                state.passes = try start(state.shaders, format, on: commands.device)
+            }
+            guard let passes = state.passes, !state.pipelines.isEmpty else {
                 kept = nil
                 return cells
             }
@@ -104,7 +104,7 @@ final class PaneEffects: Sendable {
             kept = targets
             var (source, destination) = (cells, targets.front)
             let uniforms = try state.uniforms.buffer(on: commands.device)
-            for pipeline in pipelines {
+            for pipeline in state.pipelines {
                 let input = try view(source, format)
                 try pass(into: view(destination, format), commands: commands) { encoder in
                     encoder.setRenderPipelineState(pipeline)
@@ -153,14 +153,19 @@ final class PaneEffects: Sendable {
     /// A newer setting replaces the passes and a closed pane frees them, so nobody asks for a late result.
     private func start(_ shaders: [String], _ format: MTLPixelFormat, on device: any MTLDevice) throws -> Passes {
         let passes = try Passes(shaders, format, on: device)
-        DispatchQueue.global(qos: .userInitiated).async { [weak self, weak passes, compile] in
+        compileQueue.async { [weak self, weak passes, compile] in
             let result = Result { try compile(shaders, format, device) }
-            guard let passes else { return }
-            passes.result.withLock { $0 = (try? result.get()) ?? [] }
+            guard let self, let passes else { return }
+            let current = drawing.withLock { state in
+                guard state.passes === passes else { return false }
+                state.pipelines = (try? result.get()) ?? []
+                return true
+            }
+            guard current else { return }
             switch result {
-            case .success: self?.ready()
+            case .success: ready()
             case .failure(let error):
-                self?.failed(VTError.host("Metal refused a custom shader: \(error.localizedDescription)"))
+                failed(VTError.host("Metal refused a custom shader: \(error.localizedDescription)"))
             }
         }
         return passes

@@ -301,6 +301,25 @@ struct CustomShaderPassTests {
         #expect(compiler.ended == 1)
     }
 
+    @Test func disablingAShaderDropsItsLateFailureWithoutAnotherDraw() async throws {
+        let compiler = SlowCompiler()
+        let failures = Mutex<[String]>([])
+        let queue = DispatchQueue(label: "shader-failure")
+        let effects = PaneEffects(compile: compiler.compile, compileQueue: queue) { error in
+            failures.withLock { $0.append(String(describing: error)) }
+        }
+        effects.setShaders(["not Metal"], animation: .true)
+        #expect(try drawOnce(effects, frame()) == terminal())
+        effects.setShaders([], animation: .true)
+        compiler.open()
+        let drained = Mutex(false)
+        queue.async { drained.withLock { $0 = true } }
+        try #require(await until { drained.withLock { $0 } })
+        #expect(compiler.ended == 1)
+        #expect(!effects.run)
+        #expect(failures.withLock { $0 }.isEmpty)
+    }
+
     @Test func aLateResultOfAnOldSettingIsDropped() async throws {
         let compiler = SlowCompiler(), effects = slow(compiler)
         let black = Array(repeating: [0, 0, 0, 255] as [UInt8], count: 64 * 40)

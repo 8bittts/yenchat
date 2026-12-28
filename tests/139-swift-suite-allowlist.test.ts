@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+	appTestPlist,
 	HELPERS,
 	runTests,
 	SUITES,
@@ -192,6 +193,17 @@ describe("the direct pane runner", () => {
 		expect(() => run(passed(all - 1))).toThrow();
 	});
 
+	test("two tools have distinct preference domains", () => {
+		const id = () =>
+			appTestPlist().match(
+				/<key>CFBundleIdentifier<\/key><string>([a-zA-Z0-9.-]+)<\/string>/,
+			)?.[1];
+		const first = id();
+		const second = id();
+		expect(first).toBeDefined();
+		expect(second).toBeDefined();
+		expect(first).not.toBe(second);
+	});
 	test("a filter cannot claim an unrelated test or just part of a suite", () => {
 		expect(() => run(filtered, "DirectSurfaceTests")).toThrow();
 		expect(() => run(filtered, "DirectSessionTests")).toThrow();

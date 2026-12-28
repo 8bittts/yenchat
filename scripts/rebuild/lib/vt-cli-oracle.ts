@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { ENGINE_DIR } from "../../lib/third-party-components";
 import { REPO_ROOT } from "./host";
 import type { CliCase } from "./vt-cli-cases";
-import { CRASH_HELP, GUIDE_LINK } from "./vt-cli-help";
+import { CRASH_HELP, GUIDE_LINK, linkHelp } from "./vt-cli-help";
 
 const FRAMEWORKS =
 	"AppKit Carbon CoreText CoreGraphics CoreVideo IOKit IOSurface Metal MetalKit QuartzCore UniformTypeIdentifiers";
@@ -90,9 +90,11 @@ const ordered = (name: string, text: string) =>
 export class CliOracle {
 	readonly root = realpathSync(mkdtempSync(join(tmpdir(), "yen-cli-")));
 	private count = 0;
+	private readonly reference: boolean;
 
 	/** `program` is an app's executable. Without one, the engine in the mirror is linked. */
 	constructor(private readonly program = "") {
+		this.reference = !program;
 		if (program) return;
 		this.program = join(this.root, "oracle");
 		const kit = join(
@@ -203,6 +205,11 @@ export class CliOracle {
 			out: plain(Buffer.concat(out).toString("utf8")),
 			err: plain(Buffer.concat(err).toString("utf8")),
 		};
+		if (
+			this.reference &&
+			(input.args[0] === "+explain-config" || input.args[0] === "+show-config")
+		)
+			answer.out = linkHelp(answer.out);
 		if (input.read)
 			answer.after = Object.fromEntries(
 				input.read.map((name) => {

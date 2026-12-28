@@ -286,9 +286,11 @@ public final class Pane: @unchecked Sendable {
     }
 
     /// Bytes from the person, which a read-only pane drops (Surface.zig queueIo).
-    func write(_ bytes: [UInt8]) {
+    func write(_ bytes: [UInt8], holding keys: [KeyInput] = []) {
         core.perform { _ in
-            if !readOnly { process.write(bytes) }
+            guard !readOnly else { return }
+            for key in keys { heldKey.track(key) }
+            process.write(bytes)
         }
     }
 

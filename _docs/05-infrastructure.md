@@ -124,7 +124,8 @@ These files are the inputs of the app's engine alone: `zmx` builds from the [sig
 - Finder-prone clean targets go through `remove_dir_robust`, which sweeps `.DS_Store` and retries; a plain `rm -rf` of `zig-out` races Finder and aborts under `set -e`.
 - `scripts/manual/12-check-recent-crashes.sh --days 3` blocks a release while recent `yen` crash reports exist: macOS `.ips` reports, and the `~/.local/state/yen/crash/*.yencrash` files of an installed `/Applications/YEN.app` that links the engine.
   With the engine's handler, a framework abort such as an AttributeGraph precondition writes only the `.yencrash`, so the `.ips` scan alone misses it.
-  A report folder or a report that it cannot read fails the check, also with an override.
+  The check rejects unreadable report folders and matching reports even with an override.
+  It checks both the default and `$XDG_STATE_HOME/yen/crash` when they differ, unless `YEN_CRASH_DIR` selects one folder.
   It also counts `zmx*.ips` reports whose `slice_uuid` is a UUID of the installed `Contents/Resources/bin/zmx` (`dwarfdump --uuid`), which covers the per-session `zmx-<digest>` copies; the report path is redacted, and local zmx builds have other UUIDs.
   Installing a new release changes that UUID, so the previous build's reports stop counting (guard: `tests/151-recent-crash-gate.test.ts`).
   Override only with `YEN_ALLOW_RECENT_CRASHES=1` after triage.

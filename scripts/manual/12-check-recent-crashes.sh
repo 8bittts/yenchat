@@ -190,6 +190,14 @@ YENCRASH_REPORTS=""
 if ! is_absent "$CRASH_DIR"; then
     YENCRASH_REPORTS="$(list_reports "$CRASH_DIR" "*.yencrash")" || exit 1
 fi
+# A desktop launch may not inherit the terminal's XDG_STATE_HOME.
+if [ -z "${YEN_CRASH_DIR:-}" ] && [ -n "${XDG_STATE_HOME:-}" ]; then
+    state_dir="$XDG_STATE_HOME/yen/crash"
+    if ! is_absent "$state_dir" && ! [ "$state_dir" -ef "$CRASH_DIR" ]; then
+        state_reports="$(list_reports "$state_dir" "*.yencrash")" || exit 1
+        YENCRASH_REPORTS="$YENCRASH_REPORTS"$'\n'"$state_reports"
+    fi
+fi
 
 MATCHED_COUNT=0
 MATCHED_REPORTS=""
@@ -218,6 +226,7 @@ while IFS= read -r report; do
     IPS_SCANNED=$((IPS_SCANNED + 1))
     base="$(basename "$report")"
     if grep -Eq '^(yen|YEN)-[0-9]{4}-[0-9]{2}-[0-9]{2}.*\.ips$' <<< "$base"; then
+        require_readable "$report"
         record_report "$report"
     elif grep -Eq '^zmx.*\.ips$' <<< "$base"; then
         require_readable "$report"

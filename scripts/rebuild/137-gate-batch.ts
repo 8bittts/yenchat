@@ -59,7 +59,13 @@ type Verdict = Partial<Run> & {
 	receipt?: string;
 	problem?: string;
 };
-type Files = { test: string[]; policy: number; prod: number };
+type Fingerprints = Record<string, string>;
+type Files = {
+	fingerprints?: Fingerprints;
+	test: string[];
+	policy: number;
+	prod: number;
+};
 
 /** The records of the last signed candidate, which the next signed build renews. */
 export const KNOWN_FAILURES: Record<string, string[]> = {
@@ -80,6 +86,24 @@ export const KNOWN_FAILURES: Record<string, string[]> = {
 		"the committed record > has no finding",
 		"the committed record > is refused after a change of a product file, a test file or a build",
 	],
+};
+
+// The exact assertion diffs at 3b3af7a48. Stack frames contain checkout-specific paths.
+const baseline: Fingerprints = {
+	"the committed records > stand under the rules: their judgment has no finding":
+		"7b84d9c206186fefecfd567fdc5c8a1c38d5834ae1d33bdef711af2c7277f892",
+	"the judge > the committed record holds and its rows are the writer's":
+		"321c6c2760cee7cb1a77a8a5a14cb9659ed1558c2e01aa669891eb980333b17f",
+	"the files that ran are a bundle's > every product file of this tree is in the candidate's bundle":
+		"40b61abb3bf41e9c1056a64d1dd023662a10e7951c093221471357246c9fa0aa",
+	"the committed record > has no finding":
+		"ef04f599575d64a372dfe6e7159e57fa329d64b4415da61708cc2dfc8df2bab7",
+	"the committed record > is refused after a change of a product file, a test file or a build":
+		"c542be89b3be955d3fa8b05b7224e5fdaf651ccdb0624dd85c2ab0b6c15a73f7",
+	"the record check > holds for the committed record":
+		"15e232fdabd2405ef89f6affc5df53eb261264b20c1e2793018a297557bf6319",
+	"the committed receipt proves the signed copy of its candidate":
+		"a76884eb3cb8c06377d9dedbcf97080190d169944b92a320406f1314d0ec4e74",
 };
 
 export function cleanEnvironment(env: Record<string, string | undefined>) {
@@ -126,11 +150,24 @@ type Result = {
 	ok: boolean;
 	ms: number;
 	late: boolean;
+	fingerprint: string | undefined;
 };
 type Timeout = { test: string; suiteMs: number; aloneMs: number };
 
 const resultLine = /^\((pass|fail)\) (.+?)(?: \[([\d.]+)ms\])?$/;
 const lateLine = /^ {2}\^ this test timed out after \d+ms\.$/;
+
+function fingerprint(lines: string[]) {
+	const start = lines.findIndex((line) => line.startsWith("error:"));
+	if (start < 0) return;
+	const stack = lines.findIndex((line, i) => i > start && /^\s+at /.test(line));
+	if (
+		stack < 0 ||
+		lines.slice(stack).some((line) => line.trim() && !/^\s+at /.test(line))
+	)
+		return;
+	return sha256(lines.slice(start, stack).join("\n").trim());
+}
 
 /** Every result of a Bun log with its file, without the list of failures at the end. */
 function results(log: string) {
@@ -139,24 +176,37 @@ function results(log: string) {
 	const rows: Result[] = [];
 	let file = "";
 	let last: Result | undefined;
+	const context: string[] = [];
 	for (const row of body.split("\n")) {
 		const header = row.match(/^(tests\/\S+\.test\.tsx?):$/)?.[1];
 		if (header) {
 			file = header;
 			files.add(file);
+			context.length = 0;
 		}
 		if (last && lateLine.test(row)) last.late = true;
 		last = undefined;
 		const [, state, name, ms] = row.match(resultLine) ?? [];
-		if (!state || !name) continue;
-		last = { file, name, ok: state === "pass", ms: Number(ms), late: false };
+		if (!state || !name) {
+			context.push(row);
+			continue;
+		}
+		last = {
+			file,
+			name,
+			ok: state === "pass",
+			ms: Number(ms),
+			late: false,
+			fingerprint: state === "fail" ? fingerprint(context) : undefined,
+		};
+		context.length = 0;
 		rows.push(last);
 	}
 	return { files: [...files], rows };
 }
 
 /** The tests that hit their limit; any other failure must be a known one. */
-function suite(log: string, files: string[]) {
+function suite(log: string, files: string[], fingerprints = baseline) {
 	const { pass, fail, line } = counts(log, files.length);
 	const { files: seen, rows } = results(log);
 	assert.deepEqual(seen.sort(), [...files].sort(), "test files in the log");
@@ -175,18 +225,39 @@ function suite(log: string, files: string[]) {
 		known.sort(),
 		"failures are not the known ones",
 	);
+	for (const row of failed) {
+		if (late.includes(row)) continue;
+		assert(
+			!row.late &&
+				row.fingerprint &&
+				row.fingerprint === fingerprints[row.name],
+			`Unexpected failure in ${row.file}: ${row.name}`,
+		);
+	}
 	assert.equal(rows.length - failed.length, pass, "passing lines in the log");
 	assert.equal(failed.length, fail, "failing lines in the log");
-	return { rows, late, line: `${line} ${known.length} known failures` };
+	return {
+		rows,
+		late,
+		fingerprints,
+		code: fail ? 1 : 0,
+		line: `${line} ${known.length} known failures`,
+	};
 }
 
 export const retryLog = (file: string) => `retry-${basename(file)}.log`;
 
 /** The files with a test that hit its limit, when nothing else is wrong with the suite. */
-export function timedOut(dir: string, files: string[]) {
+export function timedOut(
+	dir: string,
+	files: string[],
+	fingerprints = baseline,
+) {
 	try {
 		const log = readFileSync(join(dir, "test.log"), "utf8");
-		return [...new Set(suite(log, files).late.map((row) => row.file))];
+		return [
+			...new Set(suite(log, files, fingerprints).late.map((row) => row.file)),
+		];
 	} catch {
 		// The verdict of the test gate names the problem.
 		return [];
@@ -196,15 +267,15 @@ export function timedOut(dir: string, files: string[]) {
 /** Judge the second run of each file with a test that hit its limit. */
 function retried(
 	dir: string,
-	{ rows, late }: ReturnType<typeof suite>,
+	{ rows, late, fingerprints }: ReturnType<typeof suite>,
 	retries: Record<string, Run>,
 ): Timeout[] {
 	return late.map(({ file, name, ms }) => {
 		const run = retries[file];
 		assert(run, `${file}: ${name} hit its limit and did not run alone`);
 		const log = readFileSync(join(dir, retryLog(file)), "utf8");
-		const alone = suite(log, [file]);
-		const wanted = KNOWN_FAILURES[file] ? 1 : 0;
+		const alone = suite(log, [file], fingerprints);
+		const wanted = alone.code;
 		assert.equal(run.code, wanted, `exit status of ${file} alone`);
 		assert.deepEqual(alone.late, [], `${file} hits a limit alone too`);
 		const names = (list: Result[]) =>
@@ -289,9 +360,11 @@ export function summarize(
 	retries: Record<string, Run> = {},
 ) {
 	let timeouts: Timeout[] = [];
+	let testCode = 0;
 	const judge = (gate: Gate, log: string) => {
 		if (gate !== "test") return judges[gate](log, files);
-		const judged = suite(log, files.test);
+		const judged = suite(log, files.test, files.fingerprints);
+		testCode = judged.code;
 		timeouts = retried(dir, judged, retries);
 		return judged.line;
 	};
@@ -301,7 +374,7 @@ export function summarize(
 			assert(run, "did not run");
 			const log = readFileSync(join(dir, `${gate}.log`), "utf8");
 			const receipt = judge(gate, log);
-			assert.equal(run.code, gate === "test" ? 1 : 0, "exit status");
+			assert.equal(run.code, gate === "test" ? testCode : 0, "exit status");
 			return { ...run, sha256: sha256(log), receipt };
 		} catch (error) {
 			return {

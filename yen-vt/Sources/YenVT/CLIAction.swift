@@ -35,6 +35,7 @@ public enum CLIAction: String, CaseIterable, Sendable {
         var fallback: Self?
         var found: Self?
         for argument in arguments {
+            if found == .ssh, argument == "--" || !argument.hasPrefix("--") { return .ssh }
             switch argument {
             case "-e" where found == nil: return nil
             case "--version": return .version
@@ -75,7 +76,7 @@ public enum CLIAction: String, CaseIterable, Sendable {
     }
 
     private func perform(_ system: CLISystem) throws(CLIArguments.Failure) -> Int32 {
-        let arguments = CLIArguments(system.arguments)
+        let arguments = self == .ssh ? CLIArguments(ssh: system.arguments) : CLIArguments(system.arguments)
         switch self {
         case .version: return Self.showVersion(system)
         case .help: return try Self.showHelp(arguments, system)
@@ -97,6 +98,15 @@ public enum CLIAction: String, CaseIterable, Sendable {
             try arguments.parse([:])
             return 1
         }
+    }
+}
+
+private extension CLIArguments {
+    // A remote command can contain a literal +ssh even without a separator.
+    init(ssh arguments: [String]) {
+        var words = arguments
+        if let action = words.firstIndex(of: "+ssh") { words.remove(at: action) }
+        values = words
     }
 }
 

@@ -29,6 +29,14 @@ const ran = (tests: number, count: number, pass: number, fail = 0) =>
 	` ${pass} pass\n ${fail} fail\nRan ${tests} tests across ${count} files. [1.00s]\n`;
 const diagnostic =
 	"error: expect(received).toEqual(expected)\n\n- []\n+ [stale]";
+const fingerprints = Object.fromEntries(
+	known.flatMap(([, names]) =>
+		names.map((name) => [
+			name,
+			new Bun.CryptoHasher("sha256").update(diagnostic).digest("hex"),
+		]),
+	),
+);
 const failure = (name: string) =>
 	`${diagnostic}\n      at <anonymous> (/tests/one:1:1)\n(fail) ${name} [2.00ms]`;
 const suite = [
@@ -76,7 +84,7 @@ const runs = (): Partial<Record<Gate, Run>> =>
 		gates.map((gate) => [gate, { code: gate === "test" ? 1 : 0, seconds: 1 }]),
 	);
 const judge = (changed = runs()) =>
-	summarize(dir, changed, { test: files, policy: 3, prod: 1 });
+	summarize(dir, changed, { test: files, policy: 3, prod: 1, fingerprints });
 const put = (gate: Gate, from: string, to: string) => {
 	expect(good[gate]).toContain(from);
 	writeFileSync(join(dir, `${gate}.log`), good[gate].replace(from, to));
@@ -338,7 +346,7 @@ describe("a test that hits its limit while the suite runs", () => {
 		return summarize(
 			dir,
 			runs(),
-			{ test: files, policy: 3, prod: 1 },
+			{ test: files, policy: 3, prod: 1, fingerprints },
 			{ [file]: { code, seconds: 1 } },
 		);
 	};
@@ -346,7 +354,7 @@ describe("a test that hits its limit while the suite runs", () => {
 
 	test("is accepted when its whole file passes alone, with both times", () => {
 		write(crowded(`${slow}\n${mark}`));
-		expect(timedOut(dir, files)).toEqual([late]);
+		expect(timedOut(dir, files, fingerprints)).toEqual([late]);
 		const summary = retry(alone([works, waits], 2));
 		expect(summary.gates.test.problem).toBeUndefined();
 		expect(summary.accepted).toBe(true);
@@ -367,7 +375,7 @@ describe("a test that hits its limit while the suite runs", () => {
 	});
 
 	test("lists no timeout for a suite without one", () => {
-		expect(timedOut(dir, files)).toEqual([]);
+		expect(timedOut(dir, files, fingerprints)).toEqual([]);
 		expect(judge().timeouts).toEqual([]);
 	});
 
@@ -396,13 +404,13 @@ describe("a test that hits its limit while the suite runs", () => {
 		["has the mark in another place", `${slow}\n(note)\n${mark}`],
 	])("is an ordinary failure when it %s", (_, rows) => {
 		write(crowded(rows));
-		expect(timedOut(dir, files)).toEqual([]);
+		expect(timedOut(dir, files, fingerprints)).toEqual([]);
 		expect(retry(alone([works, waits], 2)).accepted).toBe(false);
 	});
 
 	test("does not excuse another failure of the suite", () => {
 		write(crowded(`${slow}\n${mark}\n(fail) a group > breaks [1.00ms]`, 10, 9));
-		expect(timedOut(dir, files)).toEqual([]);
+		expect(timedOut(dir, files, fingerprints)).toEqual([]);
 		expect(
 			retry(alone([works, waits, "(pass) a group > breaks [1.00ms]"], 3))
 				.accepted,
@@ -417,7 +425,7 @@ describe("a test that hits its limit while the suite runs", () => {
 				.replace(`\n${file}:`, `\n${file}:\n${works}\n${slow}\n${mark}`)
 				.replace(ran(8, files.length, 1, 7), ran(10, files.length, 2, 8)),
 		);
-		expect(timedOut(dir, files)).toEqual([file]);
+		expect(timedOut(dir, files, fingerprints)).toEqual([file]);
 		const count = rows.length;
 		const again = (own: string[], pass: number, fail: number) =>
 			retry(alone([works, ...own], pass, fail, file), fail ? 1 : 0, file)

@@ -1797,25 +1797,11 @@ Valid values:
     keybind actions, etc. but you will not have a visual UI widget showing
     a scrollbar.
 >>> link
-Match a regular expression against the terminal text and associate clicking
-it with an action. This can be used to match URLs, file paths, etc. Actions
-can be opening using the system opener (e.g. `open` or `xdg-open`) or
-executing any arbitrary binding action.
-
-Links that are configured earlier take precedence over links that are
-configured later.
-
-A default link that matches a URL and opens it in the system opener always
-exists. This can be disabled using `link-url`.
-
-TODO: This can't currently be set!
+Custom link rules are unsupported.
+Use `link-url` to control built-in URL matching.
 >>> link-url
-Enable URL matching. URLs are matched on hover with control (Linux) or
-command (macOS) pressed and open using the default system application for
-the linked URL.
-
-The URL matcher is always lowest priority of any configured links (see
-`link`). If you want to customize URL matching, use `link` and disable this.
+Enable built-in URL matching. Hold Command and click a URL to open it
+in the default application. Set `link-url = false` to disable matching.
 >>> link-osc8
 Enable hyperlinks created with the OSC 8 escape sequence. When disabled,
 OSC 8 hyperlinks are not highlighted, previewed, copied, or opened.

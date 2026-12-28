@@ -116,7 +116,7 @@ extension LaunchSpec {
         for key in ["YEN_LOG", "YEN_MAC_LAUNCH_SOURCE", "YEN_PERSISTENT_SESSION", "YEN_PERSISTENT_SESSION_ZMX"] {
             inner.environment.removeValue(forKey: key)
         }
-        if !features.isEmpty { inner.environment["YEN_SHELL_FEATURES"] = features }
+        inner.environment["YEN_SHELL_FEATURES"] = features.isEmpty ? nil : features
         var arguments = Array(words.dropFirst())
         if let resources {
             try inner.addBundlePaths(resources)

@@ -579,6 +579,9 @@ def run():
     # the live part (lag, end) or the program enter the alternate screen.
     seen = b"\x1b[?1049h" if case.startswith("modes") else b"L%d y" % (LAG_LIVE - 1)
     pump([c1, c2], READ_LIMIT, until=lambda: seen in c2.got)
+    if seen not in c2.got:
+        fail.append("second client missed its marker before the stall")
+        return
     if case.startswith("modes"):
         before = Term(bytes(c2.got)).state()
         if not before["alt"] or before["modes"][1000] is not True or before["modes"][25] is not False:
@@ -590,6 +593,9 @@ def run():
     hold, over = (READ_LIMIT, lambda: c1.has(last)) if case == "end" else (HOLD, lambda: False)
     pump([c1], hold, until=over, watch={"stalled": c2.pid, "daemon": d})
     if case == "end":
+        if not over():
+            fail.append("leader missed its last line before the second client resumed")
+            return
         pump([c1, c2], READ_LIMIT, until=lambda: not c1.open and not c2.open)
         complete("leader", c1)
         redrawn_once("second client", c2)
@@ -599,6 +605,9 @@ def run():
     # Mac can need longer than HOLD for that.
     mark = last if case == "lag" else b"END"
     pump([c1], READ_LIMIT, until=lambda: c1.has(mark, 4096))
+    if not c1.has(mark, 4096):
+        fail.append("leader missed its marker before the second client resumed")
+        return
     if case == "lag":
         want = finish([c1, c2])
         complete("leader", c1)
@@ -637,7 +646,7 @@ finally:
             pass
 
 if not peak or min(peak.values()) <= 0:
-    print(f"NO-FOOTPRINT peaks_mib={peak}")
+    print(f"NO-FOOTPRINT peaks_mib={peak}", *fail)
     sys.exit(2)
 if not all(v < LIMIT_MIB for v in peak.values()):
     fail.append(f"footprint over {LIMIT_MIB} MiB")

@@ -86,9 +86,16 @@ public struct HostLaunch: Sendable {
     }
 
     /// The app's variables for this pane win over those of the files.
-    func configuredOverrides(_ values: ConfigurationValues) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: values.env.items.map { ($0.name.string, $0.value.string) })
-            .merging(overrides) { $1 }
+    func configuredOverrides(_ values: ConfigurationValues) throws -> [String: String] {
+        // The configuration compares bytes, but Swift considers canonically equivalent names equal.
+        var result = [String: String]()
+        for item in values.env.items {
+            guard result.updateValue(item.value.string, forKey: item.name.string) == nil else {
+                throw VTError.host("Two configured `env` names resolve to the same variable")
+            }
+        }
+        result.merge(overrides) { _, app in app }
+        return result
     }
 
     /// What the pane types first. A file that cannot be read stops the start (src/termio/Termio.zig threadEnter).
@@ -96,13 +103,10 @@ public struct HostLaunch: Sendable {
         if let initialInput { return Array(initialInput.utf8) }
         return try values.input.items.flatMap { source -> [UInt8] in
             guard case .path = source else { return source.decoded }
-            let limit = 10 << 20
-            let path = String(decoding: source.decoded, as: UTF8.self)
-            guard let file = FileHandle(forReadingAtPath: path), let data = try? file.read(upToCount: limit + 1),
-                  data.count <= limit else {
-                throw VTError.host("A configured `input` path was not found, was not readable, or was too large")
+            guard let bytes = try? ConfigurationInput.contents(source.decoded, limit: 10 << 20) else {
+                throw VTError.host("A configured `input` path must be a readable regular file of at most 10 MiB")
             }
-            return Array(data)
+            return bytes
         }
     }
 

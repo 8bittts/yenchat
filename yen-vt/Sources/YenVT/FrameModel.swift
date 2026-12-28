@@ -267,6 +267,8 @@ public struct FrameModel: Sendable {
     var palette: [RGB] = []
     public var lines: [RowModel]
     public let cursor: CursorModel?
+    /// Shaders still see the terminal's cursor mode and style when it has no viewport position.
+    var offscreenCursor: (visible: Bool, style: UInt32)?
     public let images: [ImagePlacementModel]
     var imagePixels: [UInt64: ImagePixels] = [:]
     /// "clean", "partial" or "full", as the render state reported it.

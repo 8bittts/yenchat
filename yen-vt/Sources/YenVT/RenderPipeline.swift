@@ -252,13 +252,15 @@ final class RenderPipeline: @unchecked Sendable {
         rowBold = ink.bold
         var (lines, rebuilt, reused) = try readRows(full: recolored || dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL, ink: ink)
         underlineLink(in: &lines)
+        let cursor = try readCursor()
         return FrameModel(
             cols: Int(cols), rows: Int(rows),
             cellWidth: Int(snapshot.geometry.cellWidth), cellHeight: Int(snapshot.geometry.cellHeight),
             background: rgb(colors.background), foreground: rgb(colors.foreground),
             cursorColor: colors.cursor_has_value ? rgb(colors.cursor) : nil,
             paint: snapshot.paint, selectionColors: snapshot.selection, cursorColors: snapshot.cursor,
-            palette: palette, lines: lines, cursor: try readCursor(), images: try readImages(),
+            palette: palette, lines: lines, cursor: cursor.viewport, offscreenCursor: cursor.offscreen,
+            images: try readImages(),
             dirty: dirty == GHOSTTY_RENDER_STATE_DIRTY_FULL ? "full"
                 : dirty == GHOSTTY_RENDER_STATE_DIRTY_PARTIAL ? "partial" : "clean",
             rowsRebuilt: rebuilt, rowsReused: reused, held: held, geometryRevision: snapshot.geometry.revision)
@@ -381,13 +383,15 @@ final class RenderPipeline: @unchecked Sendable {
         return try vtValue(ghostty_render_state_row_cells_get(rowCells, key, &c), "row_cells_get(COLOR)") ? rgb(c) : nil
     }
 
-    private func readCursor() throws -> CursorModel? {
+    private func readCursor() throws -> (viewport: CursorModel?, offscreen: (visible: Bool, style: UInt32)?) {
         var cursor = GhosttyRenderStateCursor()
         cursor.size = MemoryLayout<GhosttyRenderStateCursor>.size
         try get(GHOSTTY_RENDER_STATE_DATA_CURSOR, &cursor, "render_state_get(CURSOR)")
-        guard cursor.viewport_has_value else { return nil }
-        return CursorModel(x: Int(cursor.viewport_x), y: Int(cursor.viewport_y), visible: cursor.visible,
-                           style: UInt32(cursor.visual_style.rawValue), blinking: cursor.blinking)
+        let style = UInt32(cursor.visual_style.rawValue)
+        guard cursor.viewport_has_value else { return (nil, (cursor.visible, style)) }
+        let viewport = CursorModel(x: Int(cursor.viewport_x), y: Int(cursor.viewport_y), visible: cursor.visible,
+                                   style: style, blinking: cursor.blinking)
+        return (viewport, nil)
     }
 
     /// Image placements come from the render state only (guide-images).

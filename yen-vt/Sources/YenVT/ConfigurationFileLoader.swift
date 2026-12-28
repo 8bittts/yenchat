@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 
 extension ConfigurationTraversal {
     static func load(rootBytes: [UInt8], homeBytes: [UInt8]? = nil) -> Self {
@@ -21,6 +22,19 @@ final class ConfigurationInput {
 
     static func open(_ path: [UInt8]) -> Result<ConfigurationTraversal.Reader, Failure> {
         regularFile(path).map { $0.input.read }
+    }
+
+    static func contents(_ path: [UInt8], limit: Int) throws -> [UInt8]? {
+        guard !path.isEmpty else { return nil }
+        let slash = UInt8(ascii: "/")
+        let absolute = path.first == slash ? path : Array(FileManager.default.currentDirectoryPath.utf8) + [slash] + path
+        guard case .success(let file) = regularFile(absolute), file.size <= limit else { return nil }
+        var bytes = [UInt8]()
+        while let chunk = try file.input.read() {
+            guard chunk.count <= limit - bytes.count else { return nil }
+            bytes += chunk
+        }
+        return bytes
     }
 
     static func isMissing(_ path: [UInt8]) -> Bool {
