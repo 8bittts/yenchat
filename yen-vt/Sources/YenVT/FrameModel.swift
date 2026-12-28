@@ -3,6 +3,8 @@
 // row that is neither new nor dirty is reused from the previous frame
 // (guide-rendering: Row identity).
 
+import Dispatch
+
 public struct RGB: Sendable, Equatable, Hashable {
     public let r: UInt8
     public let g: UInt8
@@ -83,14 +85,23 @@ public struct CellModel: Sendable, Equatable {
         wide == 2 ? max(0, column - 1) : column
     }
 
-    func colors(in frame: FrameModel, selected: Bool) -> (foreground: RGB, background: RGB) {
+    func colors(in frame: FrameModel, mark: CellMark? = nil) -> (foreground: RGB, background: RGB) {
         let fg = foreground ?? frame.foreground
         let bg = background ?? frame.background
         let pair = flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
-        guard selected else { return pair }
+        guard let mark else {
+            // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
+            let covers = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
+            return covers ? (fg, fg) : pair
+        }
+        let colors = switch mark {
+        case .selection: frame.selectionColors
+        case .match: frame.paint.search.match
+        case .selectedMatch: frame.paint.search.selected
+        }
         return (
-            frame.selectionColors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
-            frame.selectionColors.background?.resolve(ink: pair.0, paper: pair.1) ?? frame.foreground
+            colors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
+            colors.background?.resolve(ink: pair.0, paper: pair.1) ?? frame.foreground
         )
     }
 }
@@ -105,6 +116,22 @@ extension TerminalColorValue {
     }
 }
 
+enum CellMark { case selection, match, selectedMatch }
+
+/// The part of a search match on one row, as inclusive columns.
+struct SearchHighlight: Sendable, Equatable {
+    let columns: ClosedRange<Int>
+    let selected: Bool
+}
+
+/// `search-foreground`, `search-background` and their `search-selected` forms, with the engine's defaults.
+struct SearchColors: Sendable, Equatable {
+    var match = SelectionColors(foreground: .rgb(.init(red: 0, green: 0, blue: 0)),
+                                background: .rgb(.init(red: 0xFF, green: 0xE0, blue: 0x82)))
+    var selected = SelectionColors(foreground: .rgb(.init(red: 0, green: 0, blue: 0)),
+                                   background: .rgb(.init(red: 0xF2, green: 0xA5, blue: 0x7E)))
+}
+
 public struct RowModel: Sendable, Equatable {
     /// GhosttyRenderStateRowId, stable while the row moves.
     public let id: [UInt64]
@@ -114,6 +141,16 @@ public struct RowModel: Sendable, Equatable {
     public var cells: [CellModel]
     /// Inclusive selected columns of this row, if any.
     public var selection: ClosedRange<Int>?
+    var highlights: [SearchHighlight] = []
+    /// Whether shell integration marked the row as a prompt.
+    var prompt = false
+
+    /// The selection wins over a match, and the selected match over the others (renderer/generic.zig rebuildRow).
+    func mark(_ column: Int) -> CellMark? {
+        if selection?.contains(column) == true { return .selection }
+        let hits = highlights.filter { $0.columns.contains(column) }
+        return hits.isEmpty ? nil : hits.contains(where: \.selected) ? .selectedMatch : .match
+    }
 
     /// The row's text with trailing blanks trimmed.
     public var text: String {
@@ -153,6 +190,15 @@ public struct ImagePlacementModel: Sendable, Equatable {
     public let sourceWidth: UInt32
     public let sourceHeight: UInt32
     public let z: Int32
+    /// GhosttyImageLayer: 0 below the cell colors, 1 below the text, 2 above it.
+    var layer: UInt32 = 2
+    /// Pixels from the corner of the first cell.
+    var offsetX: UInt32 = 0
+    var offsetY: UInt32 = 0
+}
+
+struct Margins: Sendable, Equatable {
+    var left = 0, top = 0, right = 0, bottom = 0
 }
 
 public struct FrameModel: Sendable {
@@ -163,6 +209,9 @@ public struct FrameModel: Sendable {
     public let background: RGB
     public let foreground: RGB
     public let cursorColor: RGB?
+    var paint = PaintSettings()
+    /// Pixels between the grid and the edges of the pane.
+    var margins = Margins()
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
     public var lines: [RowModel]
@@ -179,8 +228,10 @@ public struct FrameModel: Sendable {
     public internal(set) var geometryRevision: UInt64 = 0
     /// Whether the pane has focus; an unfocused cursor is a hollow block.
     public var focused: Bool = true
-    /// The host's blink phase; a blinking cursor is hidden while it is off.
+    /// The blink phase; a blinking cursor is hidden while it is off.
     public var cursorBlinkOn: Bool = true
+    /// When this frame stops being right without any new output.
+    var changes: DispatchTime?
     /// Marked text of an input method, drawn at the cursor.
     public var preedit: String? = nil
 
@@ -188,6 +239,13 @@ public struct FrameModel: Sendable {
 }
 
 extension FrameModel {
+    /// The size of a frame's picture, with its margins.
+    func pixels(_ scale: Int) -> (width: Int, height: Int) {
+        (margins.left + cols * cellWidth * scale + margins.right, margins.top + rows * cellHeight * scale + margins.bottom)
+    }
+
+    var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
+
     /// Compare with the backing texture, since a skipped capture can consume a dirty flag.
     /// Pass nil when replacing the texture, changing scale or loading a new font.
     /// Ink can extend past the cell in either frame, even when the new glyph is blank.
@@ -196,20 +254,21 @@ extension FrameModel {
         guard !redrawAll, let previous, dirty != "full",
               cols == previous.cols, rows == previous.rows,
               cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
-              foreground == previous.foreground, background == previous.background,
+              paint == previous.paint, margins == previous.margins, foreground == previous.foreground, background == previous.background,
               images == previous.images, lines.count == previous.lines.count
         else { return Array(lines.indices) }
 
         let overlayChanged = cursor != previous.cursor || cursorColor != previous.cursorColor
             || cursorColors != previous.cursorColors
             || focused != previous.focused || preedit != previous.preedit
-            || (cursor?.blinking == true && focused && cursorBlinkOn != previous.cursorBlinkOn)
+            || (cursorBlinks && cursorBlinkOn != previous.cursorBlinkOn)
         let changed = lines.indices.filter { y in
             if overlayChanged && (cursor?.y == y || previous.cursor?.y == y) { return true }
             let current = lines[y]
             let old = previous.lines[y]
             if current.selection != nil && selectionColors != previous.selectionColors { return true }
             return current.revision != old.revision || current.id != old.id || current.selection != old.selection
+                || current.highlights != old.highlights
         }
         if changed.isEmpty || changed.count == lines.count { return changed }
         var damage = Array(repeating: false, count: lines.count)

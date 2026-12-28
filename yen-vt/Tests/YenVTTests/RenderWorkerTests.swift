@@ -202,7 +202,7 @@ extension RenderWorkerTests {
     @Test func scrollBottomRequestsDisplay() throws { try checkWake { try $0.scrollToBottom() } }
     @Test func searchRequestsDisplay() throws { try checkWake { _ = try $0.search("first") } }
     @Test func focusRequestsDisplay() throws { try checkWake { try $0.focus(false) } }
-    @Test func blinkRequestsDisplay() throws { try checkWake { $0.cursorBlinkOn = false } }
+    @Test func composedTextRequestsDisplay() throws { try checkWake { try $0.setMarkedText("ka") } }
     @Test func schemeRequestsDisplay() throws { try checkWake { $0.colorScheme = .light } }
 }
 

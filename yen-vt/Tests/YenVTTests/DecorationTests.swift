@@ -94,20 +94,20 @@ struct CursorStyleTests {
         #expect(!pixels.contains { $0.x == w / 2 && $0.y == h / 2 })
     }
 
-    // A blinking style is hidden while the host's blink phase is off; a
+    // A blinking style is hidden while the blink phase is off; a
     // steady style is not.
     @Test func blinkingCursorFollowsTheBlinkPhase() throws {
         let pane = try cursorPane()
         defer { pane.close() }
-        pane.cursorBlinkOn = false
+        pane.blink.restart(at: .now() - 0.7)
         let (blinking, hidden) = try cursorInk(pane, "\(esc)[1 q")
         #expect(blinking.cursor?.blinking == true)
         #expect(!blinking.cursorBlinkOn)
         #expect(hidden.isEmpty)
-        pane.cursorBlinkOn = true
+        pane.blink.restart()
         let (_, shown) = try cursorInk(pane, "")
         #expect(!shown.isEmpty)
-        pane.cursorBlinkOn = false
+        pane.blink.restart(at: .now() - 0.7)
         let (steady, still) = try cursorInk(pane, "\(esc)[2 q")
         #expect(steady.cursor?.blinking == false)
         #expect(!still.isEmpty)

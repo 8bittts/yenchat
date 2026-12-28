@@ -432,7 +432,7 @@ struct HostSettingsTests {
             images: [], dirty: "full", rowsRebuilt: 1, rowsReused: 0, held: false)
         let font = try PhysicalFont(data: HostFixture.settings().dark.face.data, points: 13, scale: 1).font
         func selected(_ cell: CellModel) -> [RGB] {
-            let colors = cell.colors(in: frame, selected: true)
+            let colors = cell.colors(in: frame, mark: .selection)
             return [colors.foreground, colors.background]
         }
         func cursor() -> CursorPaint? { CursorPaint(frame, scale: 1, font: font) }

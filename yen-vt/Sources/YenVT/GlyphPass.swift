@@ -1,4 +1,5 @@
 import Metal
+import Synchronization
 
 struct GlyphPresentation {
     let target: any MTLTexture
@@ -9,9 +10,18 @@ struct GlyphPresentation {
 
 final class GlyphPass {
     private let pipeline: any MTLRenderPipelineState
+    // A draw takes the buffer and gives it back when the GPU is done with it.
+    private final class Spare: Sendable {
+        struct Buffer: @unchecked Sendable { let metal: any MTLBuffer }
+        let buffer = Mutex<Buffer?>(nil)
+    }
+    private let spare = Spare()
+    private(set) var buffersMade = 0
+    private var images: [UInt64: any MTLTexture] = [:]
 
     init(device: any MTLDevice) throws {
-        guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28 else {
+        guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28,
+              MemoryLayout<GlyphQuad>.offset(of: \.paper) == 29 else {
             throw VTError.host("Unexpected Metal quad layout")
         }
         let library = try device.makeLibrary(source: Self.source, options: nil)
@@ -39,12 +49,66 @@ final class GlyphPass {
         return texture
     }
 
+    // The texture decodes sRGB, so a stretched image mixes light (renderer/Metal.zig imageTextureOptions).
+    private func stageImages(of frame: FrameModel) throws {
+        images = try frame.imagePixels.reduce(into: [:]) { next, entry in
+            let (generation, pixels) = entry
+            if let texture = images[generation] { return next[generation] = texture }
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: pixels.width,
+                                                                     height: pixels.height, mipmapped: false)
+            descriptor.storageMode = .shared
+            descriptor.usage = .shaderRead
+            guard let texture = pipeline.device.makeTexture(descriptor: descriptor) else {
+                throw VTError.host("Cannot stage an image")
+            }
+            texture.replace(region: MTLRegionMake2D(0, 0, pixels.width, pixels.height), mipmapLevel: 0,
+                            withBytes: pixels.rgba, bytesPerRow: 4 * pixels.width)
+            next[generation] = texture
+        }
+    }
+
+    /// Images need a texture each, so they split the quads into several draws.
+    private func draw(_ items: [GlyphQuad], of frame: FrameModel, scale: Int, with encoder: any MTLRenderCommandEncoder) {
+        func draw(_ range: Range<Int>) {
+            guard !range.isEmpty else { return }
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4,
+                                   instanceCount: range.count, baseInstance: range.lowerBound)
+        }
+        var start = 0
+        for (index, item) in items.enumerated() where item.color.w == GlyphQuad.image {
+            draw(start..<index)
+            start = index + 1
+            let image = frame.images[Int(item.origin.x)]
+            var place = ImagePlace(image, in: frame, scale: scale)
+            encoder.setFragmentTexture(images[image.generation], index: 4)
+            encoder.setFragmentBytes(&place, length: MemoryLayout<ImagePlace>.stride, index: 1)
+            draw(index..<index + 1)
+        }
+        draw(start..<items.count)
+    }
+
+    private func stage(_ items: [GlyphQuad], for commands: any MTLCommandBuffer) throws -> any MTLBuffer {
+        let length = items.count * MemoryLayout<GlyphQuad>.stride
+        var buffer = spare.buffer.withLock { $0.take() }?.metal
+        if buffer.map({ $0.length < length }) ?? true {
+            buffer = commands.device.makeBuffer(length: 2 * length, options: .storageModeShared)
+            buffersMade += 1
+        }
+        guard let buffer else { throw VTError.host("Cannot stage glyphs") }
+        items.withUnsafeBytes { buffer.contents().copyMemory(from: $0.baseAddress!, byteCount: length) }
+        commands.addCompletedHandler { [spare, used = Spare.Buffer(metal: buffer)] _ in
+            spare.buffer.withLock { $0 = used }
+        }
+        return buffer
+    }
+
     /// Supply only the last successful draw. A failed command invalidates the backing image and the atlas.
     @discardableResult
     func encode(_ frame: FrameModel, atlas: MetalGlyphAtlas, into target: any MTLTexture,
                 commands: any MTLCommandBuffer, previous: GlyphPresentation? = nil) throws -> GlyphPresentation {
-        guard target.pixelFormat == .rgba8Unorm, target.width == frame.cols * frame.cellWidth * atlas.page.scale,
-              target.height == frame.rows * frame.cellHeight * atlas.page.scale else {
+        guard target.pixelFormat == .rgba8Unorm,
+              target.width == frame.pixels(atlas.page.scale).width,
+              target.height == frame.pixels(atlas.page.scale).height else {
             throw VTError.host("Glyph target does not match frame")
         }
         let prior = previous?.target === target ? previous?.layout : nil
@@ -60,49 +124,121 @@ final class GlyphPass {
         attachment.loadAction = layout.rows.count == frame.rows ? .dontCare : .load
         attachment.storeAction = .store
         try atlas.encodeUploads(into: commands)
+        try stageImages(of: frame)
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else {
             throw VTError.host("Cannot begin glyph pass")
         }
         defer { encoder.endEncoding() }
-        guard let buffer = target.device.makeBuffer(bytes: items, length: items.count * MemoryLayout<GlyphQuad>.stride,
-                                                     options: .storageModeShared) else {
-            throw VTError.host("Cannot stage glyphs")
-        }
-        var size = SIMD2<Float>(Float(target.width), Float(target.height))
+        let buffer = try stage(items, for: commands)
+        var place = SIMD4<Int32>(Int32(target.width), Int32(target.height),
+                                 Int32(frame.margins.left), Int32(frame.margins.top))
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(buffer, offset: 0, index: 0)
-        encoder.setVertexBytes(&size, length: MemoryLayout.size(ofValue: size), index: 1)
+        encoder.setVertexBytes(&place, length: MemoryLayout.size(ofValue: place), index: 1)
+        var blend = Blend(frame.paint)
+        encoder.setFragmentBytes(&blend, length: MemoryLayout<Blend>.stride, index: 0)
         encoder.setFragmentTexture(atlas.masks, index: 0)
         encoder.setFragmentTexture(atlas.colors, index: 1)
         encoder.setFragmentTexture(patterns ?? atlas.masks, index: 2)
         encoder.setFragmentTexture(curl ?? atlas.masks, index: 3)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: items.count)
+        draw(items, of: frame, scale: atlas.page.scale, with: encoder)
         return presentation
     }
 
+    /// The layout must match Blend in the Metal library.
+    private struct Blend {
+        let weights: SIMD3<Float>
+        let wide, linear, corrected: Bool
+
+        init(_ paint: PaintSettings) {
+            weights = SIMD3(paint.weights)
+            wide = paint.displayP3
+            linear = paint.blending != .native
+            corrected = paint.blending == .corrected
+        }
+    }
+
+    // The functions and the matrices are those of renderer/shaders/shaders.metal.
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; };
+    struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; uchar paper[3]; };
+    struct Place { float4 target, source; };
+    struct Blend { float3 weights; bool wide, linear, corrected; };
     struct Vertex {
         float4 position [[position]];
+        float2 spot;
         int2 offset [[flat]];
         uint4 color [[flat]];
         uint opacity [[flat]];
+        float3 paper [[flat]];
     };
     vertex Vertex glyphVertex(uint v [[vertex_id]], uint i [[instance_id]],
-                              device const Quad *items [[buffer(0)]], constant float2 &size [[buffer(1)]]) {
+                              device const Quad *items [[buffer(0)]], constant int4 &place [[buffer(1)]]) {
         Quad q = items[i];
-        int2 pixel = q.rect.xy + int2(v & 1, v >> 1) * q.rect.zw;
-        float2 clip = float2(pixel) / size * float2(2,-2) + float2(-1,1);
-        return {float4(clip,0,1), q.origin - q.rect.xy, uint4(q.color), q.opacity};
+        int2 corner = q.rect.xy + place.zw;
+        int2 pixel = corner + int2(v & 1, v >> 1) * q.rect.zw;
+        float2 clip = float2(pixel) / float2(place.xy) * float2(2,-2) + float2(-1,1);
+        return {float4(clip,0,1), float2(pixel - place.zw), q.origin - corner, uint4(q.color), q.opacity,
+                float3(q.paper[0], q.paper[1], q.paper[2]) / 255.0f};
+    }
+    float3 decoded(float3 v) {
+        return select(pow((v + 0.055f) / 1.055f, 2.4f), v / 12.92f, v <= 0.04045f);
+    }
+    float3 encoded(float3 v) {
+        v = max(v, 0.0f);
+        return select(pow(v, 1.0f / 2.4f) * 1.055f - 0.055f, v * 12.92f, v <= 0.0031308f);
+    }
+    constant float3x3 wideColor = transpose(float3x3(2.40414768, -0.99010704, -0.39759019,
+                                                     -0.84239098, 1.79905954, 0.01597023,
+                                                     0.04838763, -0.09752546, 1.27393636))
+        * transpose(float3x3(0.4360747, 0.3850649, 0.1430804, 0.2225045, 0.7168786, 0.0606169,
+                             0.0139322, 0.0971045, 0.7141733));
+    // The light of a premultiplied sRGB pixel of a color glyph.
+    float3 light(uint4 ink, constant Blend &blend) {
+        if (ink.a == 0) return 0;
+        float3 rgb = decoded(float3(ink.rgb) / float(ink.a));
+        return blend.wide ? wideColor * rgb : rgb;
+    }
+    float4 linearBlend(uint4 ink, Vertex in, float4 previous, constant Blend &blend) {
+        float a = ink.a / 255.0f;
+        float4 color = float4(light(ink, blend), 1);
+        if (in.color.a != 1) {
+            color = float4(decoded(float3(in.color.rgb) / 255.0f), 1) * (in.opacity / 255.0f);
+            float front = dot(color.rgb, blend.weights), back = dot(decoded(in.paper), blend.weights);
+            if (blend.corrected && abs(front - back) > 0.001f) {
+                float mixed = decoded(mix(encoded(back), encoded(front), a)).x;
+                a = saturate((mixed - back) / (front - back));
+            }
+        }
+        color *= a;
+        color += float4(decoded(previous.rgb), previous.a) * (1 - color.a);
+        return float4(encoded(color.rgb), color.a);
     }
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],
                                   texture2d<float> patterns [[texture(2)]],
                                   texture2d<float> curl [[texture(3)]],
+                                  texture2d<float> image [[texture(4)]],
+                                  constant Blend &blend [[buffer(0)]],
+                                  constant Place &place [[buffer(1)]],
                                   float4 previous [[color(0)]]) {
         if (in.color.a == 2 && in.opacity == 255) return float4(float3(in.color.rgb) / 255.0f, 1);
+        if (in.color.a == \(GlyphQuad.backdrop)) {
+            float3 rgb = float3(in.color.rgb) / 255.0f;
+            float a = in.opacity / 255.0f;
+            return float4(blend.linear ? encoded(decoded(rgb) * a) : rgb * a, a);
+        }
+        if (in.color.a == \(GlyphQuad.image)) {
+            constexpr sampler smooth(coord::pixel, address::clamp_to_edge, filter::linear);
+            float2 part = (in.spot - place.target.xy) / place.target.zw;
+            float4 color = image.sample(smooth, place.source.xy + part * place.source.zw);
+            if (!blend.linear) color.rgb = encoded(color.rgb);
+            color.rgb *= color.a;
+            float3 prior = blend.linear ? decoded(previous.rgb) : previous.rgb;
+            color += float4(prior, previous.a) * (1 - color.a);
+            return float4(blend.linear ? encoded(color.rgb) : color.rgb, color.a);
+        }
         uint2 uv = uint2(int2(in.position.xy) + in.offset);
         uint4 ink;
         if (in.color.a == 2) {
@@ -116,18 +252,20 @@ final class GlyphPass {
             ink = in.color.a == 1 ? uint4(round(colors.read(uv) * 255.0f))
                                   : uint4(0, 0, 0, uint(round(masks.read(uv).r * 255.0f)));
         }
+        if (blend.linear) return linearBlend(ink, in, previous, blend);
+        if (in.color.a == 1 && blend.wide) ink.rgb = uint3(round(encoded(light(ink, blend)) * ink.a));
         if (in.opacity != 255) {
             uint coverage = ink.a * in.opacity;
-            uint3 prior = uint3(round(previous.rgb * 255.0f));
-            uint3 mixed = (in.color.rgb * coverage + prior * (65025u - coverage) + 32512u) / 65025u;
-            return float4(float3(mixed) / 255.0f, 1);
+            uint4 prior = uint4(round(previous * 255.0f));
+            uint4 mixed = (uint4(in.color.rgb, 255u) * coverage + prior * (65025u - coverage) + 32512u) / 65025u;
+            return float4(mixed) / 255.0f;
         }
-        uint3 dst = uint3(round(previous.rgb * 255.0f)) * (255u - ink.a);
-        uint3 src = in.color.rgb * ink.a;
+        uint4 dst = uint4(round(previous * 255.0f)) * (255u - ink.a);
+        uint4 src = uint4(in.color.rgb, 255u) * ink.a;
         // Keep the two products separate until their fractional contributions are included.
-        uint3 rgb = (src + dst + 2u + (src >> 8) + (dst >> 8)) >> 8;
-        if (in.color.a == 1) rgb = ink.rgb + (dst + 127u) / 255u;
-        return float4(float3(rgb) / 255.0f, 1);
+        uint4 mixed = (src + dst + 2u + (src >> 8) + (dst >> 8)) >> 8;
+        if (in.color.a == 1) mixed = ink + (dst + 127u) / 255u;
+        return float4(mixed) / 255.0f;
     }
     """
 }

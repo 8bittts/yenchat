@@ -38,7 +38,7 @@ struct PaneSurfaceTests {
             try pane.type("b")
             try await match(view, sink, scale, count: 3)
             view.isHidden = true
-            #expect(layer.superlayer == nil)
+            #expect(layer.superlayer != nil)
             pane.writeOutput("\u{1b}[2;1Hhidden")
             #expect(sink.frames.withLock { $0.count } == 3)
             view.isHidden = false
@@ -46,7 +46,7 @@ struct PaneSurfaceTests {
             try pane.resize(cols: g.cols + 1, rows: g.rows + 1)
             try await match(view, sink, scale, count: 5)
             let replacement = try #require(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer }.first)
-            #expect(replacement !== layer)
+            #expect(replacement === layer)
             #expect(replacement.drawableSize.width == CGFloat(Int(pane.geometry.widthPixels) * scale))
         }
     }
@@ -160,10 +160,10 @@ extension PaneSurfaceTests {
                 return { { source, commands in try sink.encode(drawable, source, commands) } }
             }
             let installed = try layer()
-            let pixels = scale == 1 ? CGSize(width: 100, height: 63) : CGSize(width: 190, height: 126)
+            let pixels = scale == 1 ? CGSize(width: 104, height: 69) : CGSize(width: 208, height: 139)
             #expect(installed.contentsScale == CGFloat(scale))
             #expect(installed.drawableSize == pixels)
-            #expect(installed.frame == CGRect(x: 2, y: 3, width: scale == 1 ? 100 : 95, height: 63))
+            #expect(installed.frame == CGRect(x: 0, y: 0, width: 104, height: scale == 1 ? 69 : 69.5))
             let deadline = ContinuousClock.now + .seconds(5)
             while view.lastCursor == nil && ContinuousClock.now < deadline {
                 view.displayTick()
@@ -181,12 +181,12 @@ extension PaneSurfaceTests {
         pane.writeOutput("\u{1b}[?2026l")
         pane.display.request()
         let deadline = ContinuousClock.now + .seconds(5)
-        while (previous.superlayer != nil || view.lastCursor?.x != 6) && ContinuousClock.now < deadline {
+        while view.lastCursor?.x != 6 && ContinuousClock.now < deadline {
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
-        #expect(previous.superlayer == nil)
-        #expect(try layer().frame.origin == CGPoint(x: 3.5, y: 7))
+        #expect(try layer() === previous)
+        #expect(try layer().frame.origin == CGPoint(x: 1.5, y: 4))
         #expect(view.lastCursor?.x == 6)
     }
 }
@@ -272,7 +272,7 @@ extension PaneSurfaceTests {
             return { { source, commands in try first.encode(output, source, commands) } }
         }
         let initial = try await presented(first, column: 0)
-        try #require(initial.count == 100 * 63 * 4)
+        try #require(initial.count == 104 * 69 * 4)
         let old = try #require(layers().first)
         let before = pane.geometry
         let next = Readback()
@@ -297,8 +297,8 @@ extension PaneSurfaceTests {
             #expect(view.projection?.grid == before)
             #expect(view.projection?.scale == 1)
         } else {
-            #expect(rejected != nil)
-            #expect(rejected?.superlayer == nil)
+            #expect(rejected === old)
+            #expect(old.contentsScale == 1 && old.drawableSize == CGSize(width: 104, height: 69))
             let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
             #expect(rect == .zero)
             try pressCell()
@@ -312,12 +312,12 @@ extension PaneSurfaceTests {
         #expect(grid.cellWidth == 19 && grid.cellHeight == 42)
         if failure == .resize { #expect(grid.revision == before.revision + 1) }
         #expect(view.projection?.grid == grid && view.projection?.scale == 2)
-        #expect(old.superlayer == nil && rejected?.superlayer == nil)
         try #require(layers().count == 1)
         let current = try #require(layers().first)
-        try #require(current.contentsScale == 2 && current.drawableSize == CGSize(width: 209, height: 126))
+        #expect(current === old)
+        try #require(current.contentsScale == 2 && current.drawableSize == CGSize(width: 218, height: 140))
         let recovered = try await presented(next, column: 0)
-        #expect(recovered.count == 209 * 126 * 4)
+        #expect(recovered.count == 218 * 140 * 4)
         let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
         #expect(rect == CGRect(x: 2, y: 3, width: 0, height: 21))
         let cell = view.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
@@ -335,7 +335,7 @@ extension PaneSurfaceTests {
         try pressCell()
         #expect(try pane.gestureClickCount() == 1)
         view.isHidden = true
-        #expect(layers().isEmpty && current.superlayer == nil)
+        #expect(layers() == [current])
     }
 }
 
@@ -408,9 +408,9 @@ extension PaneSurfaceTests {
         try #require(layers.count == 3)
         #expect(view.lastCursor?.x == (held ? 1 : 0))
         #expect(errors == [failure] && pane.geometry == committed && view.projection?.grid == committed)
-        #expect(layers[2].drawableSize == CGSize(width: 120, height: 84))
+        #expect(layers[2].drawableSize == CGSize(width: 124, height: 90))
         #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } == [layers[2]])
-        #expect(next.frames.withLock { !$0.isEmpty && $0.allSatisfy { $0.count == 120 * 84 * 4 } })
+        #expect(next.frames.withLock { !$0.isEmpty && $0.allSatisfy { $0.count == 124 * 90 * 4 } })
         #expect(old.frames.withLock { $0.count } == count)
     }
 }
@@ -466,7 +466,6 @@ extension PaneSurfaceTests {
         }
         try await check(16, cell: 10, scale: 1)
         view.isHidden = true
-        #expect(view.layer?.sublayers?.contains { $0 is CAMetalLayer } != true)
         view.setFrameSize(CGSize(width: 190, height: 84))
         do { try view.showSurface(device: device, scale: 2, destination: destination) } catch { Issue.record(error) }
         view.isHidden = false

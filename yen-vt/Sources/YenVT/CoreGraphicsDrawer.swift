@@ -54,8 +54,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
             let bottom = height - CGFloat(y + 1) * ch
             let cw = CGFloat(frame.cellWidth)
             for (x, cell) in line.cells.enumerated() {
-                let selected = line.selection?.contains(cell.leadingColumn(x)) ?? false
-                let bg = cell.colors(in: frame, selected: selected).background
+                let bg = cell.colors(in: frame, mark: line.mark(cell.leadingColumn(x))).background
                 if bg != frame.background {
                     fill(ctx, bg, CGRect(x: CGFloat(x) * cw, y: bottom, width: cw, height: ch))
                 }
@@ -98,12 +97,11 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         for (x, cell) in line.cells.enumerated() where cell.wide != 2 {
             let rect = CGRect(x: CGFloat(x) * cw, y: bottom, width: cw * (cell.wide == 1 ? 2 : 1),
                               height: CGFloat(frame.cellHeight))
-            let selected = line.selection?.contains(x) ?? false
             guard cell.flags & StyleBit.invisible == 0 else { continue }
             let cursorInk = block.flatMap { $0.column == x ? $0.textColor : nil }
-            let fg = cursorInk ?? cell.colors(in: frame, selected: selected).foreground
+            let fg = cursorInk ?? cell.colors(in: frame, mark: line.mark(x)).foreground
             if x < shaped.count, let text = shaped[x] {
-                let alpha: CGFloat = cursorInk == nil && cell.flags & StyleBit.faint != 0 ? 0.5 : 1
+                let alpha: CGFloat = cursorInk == nil && cell.flags & StyleBit.faint != 0 ? frame.paint.faintOpacity : 1
                 drawText(ctx, text, color: cg(fg, alpha: alpha), at: CGPoint(x: rect.minX, y: bottom + metrics.descent))
             }
             let underline = cursorInk ?? cell.underlineColor ?? fg
@@ -196,8 +194,8 @@ public struct CoreGraphicsDrawer: FrameDrawing {
                              width: Int(p.sourceWidth == 0 ? UInt32(px.width) : p.sourceWidth),
                              height: Int(p.sourceHeight == 0 ? UInt32(px.height) : p.sourceHeight))
             guard let cropped = image.cropping(to: src) else { continue }
-            let x = CGFloat(p.column) * CGFloat(frame.cellWidth)
-            let top = CGFloat(p.row) * CGFloat(frame.cellHeight)
+            let x = CGFloat(p.column) * CGFloat(frame.cellWidth) + CGFloat(p.offsetX)
+            let top = CGFloat(p.row) * CGFloat(frame.cellHeight) + CGFloat(p.offsetY)
             let w = CGFloat(p.pixelWidth)
             let h = CGFloat(p.pixelHeight)
             ctx.draw(cropped, in: CGRect(x: x, y: height - top - h, width: w, height: h))

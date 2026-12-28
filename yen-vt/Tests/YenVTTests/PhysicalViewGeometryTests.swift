@@ -82,7 +82,7 @@ struct PhysicalViewGeometryTests {
             try PhysicalPaneLayout(data: data, points: 16, scale: 2, size: CGSize(width: width, height: height),
                                    insets: NSEdgeInsets(top: 0, left: left, bottom: 0, right: 0))
         }
-        #expect(try prepare(12, 21, 2.51) == nil)
+        #expect(try prepare(12, 21, 3) == nil)
         #expect(try prepare(0, 0) == nil)
         let fit = try #require(try prepare(12, 21, 2.5))
         #expect(fit.geometry.grid == Geometry(cols: 1, rows: 1, cellWidth: 19, cellHeight: 42))
