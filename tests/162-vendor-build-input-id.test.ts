@@ -557,7 +557,8 @@ describe("48-vendor-zmx.sh build step", () => {
 		// symbol names in the string table, which `strings -a <file>` skips.
 		// The stand-in holds its leaks only there: the program's own text has
 		// no path and no engine name.
-		const dir = mkdtempSync(join(root, "zmx-symtab-"));
+		const dir = join(mkdtempSync(join(root, "zmx-symtab-")), "Users/dev");
+		mkdirSync(dir, { recursive: true });
 		writeFileSync(
 			join(dir, "m.c"),
 			"int ghostty_probe(void) { return 7; }\nint main(void) { return ghostty_probe(); }\n",
@@ -567,7 +568,7 @@ describe("48-vendor-zmx.sh build step", () => {
 			[join(dir, "m.o"), "-o", join(dir, "exe")],
 		])
 			expect(spawnSync("xcrun", ["clang", ...args]).status).toBe(0);
-		// The object path is the stand-in's own temporary folder.
+		// The object path holds a home folder.
 		for (const name of ["zmx_build_path_free", "zmx_build_name_free"])
 			expect(gate(name, join(dir, "exe")), name).toBe(1);
 	});

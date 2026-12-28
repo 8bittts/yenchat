@@ -82,7 +82,7 @@ describe("test preload credential strip", () => {
 // Bun reads every parent folder of a script that it starts. The user's own temporary folder can
 // hold hundreds of thousands of entries, and then each start takes seconds.
 describe("the temporary folder of a test file", () => {
-	const own = /^\/private\/tmp\/yen-test-[^/]+$/;
+	const own = /^\/tmp\/yen-test-[^/]+$/;
 
 	test("is its own small folder, here and in a child", () => {
 		expect(tmpdir()).toMatch(own);
