@@ -404,7 +404,7 @@ Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
 - [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
 - [ ] `signed` Do each run that a row waits for, and record it; [what a person saw](16-rebuild.md#what-a-person-saw) has its own record.
   Renew the config guest record with `scripts/rebuild/98-guest-config.ts` and rerun `tests/240-guest-config.test.ts`.
-  In the same run, make a crash folder that exists but cannot be read fail instead of counting as 0 in `scripts/rebuild/lib/guest-sessions.ts` and `scripts/rebuild/lib/guest-auto.ts`; the change voids the 3 `au-shell` records, so renew them then.
+  In the same run, make a crash folder that cannot be read, that a closed parent hides or that is a link fail instead of counting as 0 in `guest-sessions.ts`, `guest-auto.ts` and `reports()` of `guest-run.ts` in `scripts/rebuild/lib/`; the change voids the 3 `au-shell` records, so renew them then.
   For malformed UTF-8 in `font-family`, require validation to name the setting and exit 1.
   Require successful configuration display, an open pane and unchanged user bytes.
   For scripted quit, verify the second tab stays selected before closing the split, after closing it and on return.
