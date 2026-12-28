@@ -149,11 +149,15 @@ describe.skipIf(process.platform !== "darwin")("the text scan", () => {
 		expect(r.status).toBe(2);
 	});
 
-	test("passes the sources that ship, and needs every allowance for them", () => {
+	test("passes the sources that ship", () => {
 		const app = textApp();
 		addSources(app);
 		expect(scan(app).found).toEqual([]);
+	});
 
+	test("needs every allowance for the sources that ship", () => {
+		const app = textApp();
+		addSources(app);
 		// With no allowance in force, the files that hold the name are the list.
 		const root = scanCheckout();
 		const { allowances } = JSON.parse(
