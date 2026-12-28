@@ -137,6 +137,43 @@ struct LiveSearchTests {
         #expect(waitUntil(5) { bar.last == SearchProgress(total: 3, selected: 2) })
     }
 
+    /// Rows can fill a page and leave the screen between 2 frames.
+    @Test func matchesThatArriveBetweenTwoFramesHaveMarks() throws {
+        let pane = try pane("start\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 0 })
+        _ = try marks(pane)
+        pane.writeOutput(String(repeating: "cat\r\n", count: 30) + String(repeating: "x\r\n", count: 3000))
+        try pane.scroll(by: -4000)
+        let frame = try pane.capture()
+        #expect(frame.text == ["start", "cat", "cat", "cat", "cat"])
+        #expect(frame.lines.map { $0.highlights.map(\.columns) } == [[], [0...2], [0...2], [0...2], [0...2]])
+    }
+
+    /// A frame holds the terminal, and with it every key that the person types.
+    @Test func aFrameDoesNotPayForTheMatchesOutsideIt() throws {
+        let pane = try pane("", rows: 24)
+        defer { pane.close() }
+        try pane.core.applyScrollback(ScrollbackLimits(maxBytes: 40_000_000, maxLines: nil))
+        for _ in 0..<60 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
+        pane.writeOutput(String(repeating: "b\r\n", count: 3000))
+        func frames() throws -> Duration {
+            _ = try pane.capture()
+            return try (0..<5).map { _ in try ContinuousClock().measure { _ = try pane.capture() } }.min()!
+        }
+        let bar = Bar()
+        #expect(bar.find("zz", in: pane))
+        #expect(waitUntil(20) { bar.last?.total == 0 })
+        let without = try frames()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(60) { bar.last?.total == 60_000 * 19 })
+        let with = try frames()
+        print("FRAMES without \(without) with \(with)")
+        #expect(with < without * 3)
+    }
+
     /// src/terminal/search/terminal.zig select: a match in view does not move the rows.
     @Test func aMatchInViewDoesNotScroll() throws {
         let pane = try pane(String(repeating: "x\r\n", count: 30) + "cat\r\nend")
