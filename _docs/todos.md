@@ -156,13 +156,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Compare the grid edge and the padding beside it over a faint underline and a wide character.
   - [ ] Slice 8, offscreen, state: narrow and widen a live pane on the primary and the alternate screen, and compare the text with the library's own reflow.
     Hold Command, change the display scale and require one release.
-  - [ ] Slice 8, in the app's native suites: a pending launch waits for attachment and a whole cell, then opens one shell.
-    Close the split before layout and use Undo before and after the launch deadline.
-    Neither Undo nor Redo may run the canceled command or restore an empty split.
-    Check a whole window, a group of tabs and quitting during the wait.
+  - [ ] Slice 8: close a group of tabs or quit while a split still waits for layout.
+    Verify that Undo and Redo cannot launch the canceled command or leave an empty split.
     Check quit and restart while Undo still holds a running direct pane.
-    Moving a split between windows must preserve its pending launch.
-    A remount after the sessions setting changes must keep the existing child.
+    Move a pending split between windows and confirm it starts once.
+    Remount after changing the sessions setting and confirm the original child stays alive.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
     2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
@@ -192,7 +190,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Compare the path that Open Config opens with the engine's.
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
   - [ ] Slice 8: `window-position-x`, `window-position-y`, `quick-terminal-screen`, `macos-auto-secure-input`, `macos-secure-input-indication` and `toggle_secure_input` have no test for what the app then does.
-    For both position settings, correct the `effect` claims in the usage generator until a configured window proves the actual location.
+    Keep both position settings at `arrival` until a configured window proves the actual location.
   - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
   - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
@@ -200,12 +198,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
   Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
-  - [ ] Slice 8: verify Command+Up across a focus change in the app.
-    Restore the two event monitor orders for Command+Up across a focus change, then release Command and Up.
+  - [ ] Slice 9: hold Command+Up in a running pane, change focus and release the keys in both orders.
     Require exactly one Up release in the original pane and none in the other.
   - [ ] Slice 8: the candidate window has the same width at the right edge in both engines.
-  - [ ] Slice 8: every accessibility range, line and length counts UTF-16 units, also after an emoji, a flag and a combining accent, and the selected range points into the text that VoiceOver reads.
-    Read back one selected cell after scrollback with the reported range and compare its substring with the selected text.
+  - [ ] Slice 9: use VoiceOver to read selected text after scrollback in both running panes.
+    Include repeated words, a flag, a combining accent, a rectangular selection and output that changes during the read.
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both running panes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
@@ -286,14 +283,8 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
-- [ ] Review and integrate the fixes for landings 1 through 7 on `rebuild` under the [checkpoint rules](#rules-of-the-phases).
-  Require the launch, key, pointer, theme, shell, SSH, shader, image and link help regressions to pass in both pane modes.
-  Check the real comparison, app, batch, crash and stalled reader results against their negative controls.
-  Verify broadcast delivery through zoom, close and Undo, and verify that a failed second clipboard format preserves the previous contents.
-  Require distinct preferences and passing window restoration cases in two overlapping app test runs.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
-- [ ] Slice 8: check the crash scan with a custom `XDG_STATE_HOME` against the engine's actual report folder.
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
   Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
@@ -390,7 +381,6 @@ Public changes stay on the rebuild branch until the release.
 
 - [ ] `signed` Recapture the manual's screenshots that show changed UI, and set `LEGAL_LAST_UPDATED` when the privacy change ships.
   Confirm that the signed app no longer writes engine crash records before publishing the new disclosure.
-  Clarify that users can delete individual YEN reports without deleting the shared macOS reports folder.
 - [ ] `signed` **Finish the website's copy**: read the homepage, the manual, the blog, the release notes, `public/llms.txt`, privacy and terms against the signed app, and correct and rewrite them.
   The operator approved this without a pick for each line, and decided that no page and no release note warns a `1.313` user about settings or running sessions.
 - [ ] `operator` Look at the finished pages once before the release.
@@ -404,7 +394,7 @@ Public changes stay on the rebuild branch until the release.
 - [ ] `operator` Merge into `main` and deploy with the release.
   Verify the serving commit and the live pages.
   Run `YEN_VERIFY_PUBLISHED_ROWS=1 bun run test:prod` and require the receipt for `EPV-signing-notarization` and `EPV-download-route`.
-  Add live checks in `tests/10-production.prod.ts` for the addresses that released apps open.
+  Verify the live app links in the same run of `tests/10-production.prod.ts`.
   Require a 308 from both `/docs/config` and `/docs/config/reference` to `https://yen.chat/#guide`.
   Require a 308 from `/docs/install/release-notes/<version>` to `https://blog.yen.chat/releases`.
   Check the final destinations after promotion.

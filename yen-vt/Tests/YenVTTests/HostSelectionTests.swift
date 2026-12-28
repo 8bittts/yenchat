@@ -45,6 +45,43 @@ struct HostSelectionTests {
             == HostSelection(text: "bcde\nhijk", offset: 1, length: 13, origin: CGPoint(x: 10, y: 15)))
     }
 
+    /// macOS reads the selected range in the text of `text(visibleOnly: false)`, in UTF-16 units.
+    @Test func theTextRangeCountsUTF16UnitsOfTheWholeText() async throws {
+        let host = try await HostFixture.showing("a😀🇯🇵e\u{301}x\r\nab  \r\n\r\nlast")
+        defer { host.pane.close() }
+        #expect(host.pane.selectedTextRange == nil)
+        let text = host.pane.text(visibleOnly: false) as NSString
+        let cases: [(start: Cell, end: Cell, wanted: NSRange)] = [
+            ((0, 0), (0, 0), NSRange(location: 0, length: 1)),
+            ((1, 0), (4, 0), NSRange(location: 1, length: 6)),
+            ((5, 0), (6, 0), NSRange(location: 7, length: 3)),
+            ((6, 0), (1, 1), NSRange(location: 9, length: 4)),
+            ((0, 3), (3, 3), text.range(of: "last")),
+        ]
+        for (start, end, wanted) in cases {
+            for (from, to) in [(start, end), (end, start)] {
+                try select(host, from, to)
+                let range = try #require(host.pane.selectedTextRange)
+                #expect(range == wanted, "\(from) \(to)")
+                #expect(text.substring(with: range) == host.pane.selection?.text)
+            }
+        }
+        try select(host, (6, 0), (0, 1), rectangle: true)
+        #expect(host.pane.selectedTextRange == NSRange(location: 0, length: 15))
+    }
+
+    /// A blank cell has no unit in the text, so a range there is empty or ends with its row.
+    @Test func aRangeInBlankCellsStaysInsideTheText() async throws {
+        let host = try await HostFixture.showing("ab\r\n\r\ncd")
+        defer { host.pane.close() }
+        let length = (host.pane.text(visibleOnly: false) as NSString).length
+        for (start, end) in [((4, 0), (6, 0)), ((4, 0), (1, 2)), ((3, 1), (5, 1)), ((5, 2), (7, 2))] as [(Cell, Cell)] {
+            try select(host, start, end)
+            let range = try #require(host.pane.selectedTextRange)
+            #expect(range.location >= 0 && NSMaxRange(range) <= length, "\(start) \(end) \(range) of \(length)")
+        }
+    }
+
     @Test func offsetsCountCellsAndNotCharacters() async throws {
         let host = try await HostFixture.showing("a漢字b")
         defer { host.pane.close() }

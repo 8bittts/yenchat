@@ -150,6 +150,11 @@ function appliedBy(
 	use: Use[],
 	swift: ReturnType<typeof swiftFiles>,
 ) {
+	// The first read only checks whether to cascade. The window takes both offsets later.
+	if (/^window-position-[xy]$/.test(key)) {
+		const argument = String.raw`\.setInitialWindowPosition\([^)]*\bderivedConfig\.${camel(key)}\b`;
+		return places(swift.app, new RegExp(argument));
+	}
 	const names = [
 		`"${key}"`,
 		...getters(key).map((name) => `[cC]onfig[?!]?\\.${name}\\b`),

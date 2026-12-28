@@ -187,6 +187,10 @@ It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, th
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
+The input method uses cell offsets from the viewport.
+Accessibility uses UTF-16 offsets into the full text including scrollback.
+When a direct pane loses focus, it releases its held keys.
+The new responder drops the physical key release unless it received the press.
 A pane reports to the app through `HostPaneDelegate`: events that need no answer, actions the app says it did or did not do, and questions that wait for a person.
 An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
 [`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
@@ -748,7 +752,9 @@ It refuses an unexpected pass, a missing diagnostic or a timeout under a known n
 Compare the actual diagnostics with the unchanged base under the [checkpoint rules](todos.md#rules-of-the-phases).
 Keep the baseline fixed until the signed evidence is renewed.
 When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
-It accepts them only if every other test of the file passes alone, and the summary lists both times.
+The timed-out tests must pass alone.
+The same candidate failures must recur with identical diagnostics, and every other test in the file must pass.
+The summary lists both times.
 The judge requires status 1 for a suite with failures and status 0 for a clean suite.
 Use the declared release gates to verify a clean candidate.
 Run the whole Bun suite on the final commit of a landing: some tests read every Swift test and document, so a selection of test files misses them.

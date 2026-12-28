@@ -13,6 +13,8 @@ extension YEN {
         var processExited: Bool { get }
         var hasSelection: Bool { get }
         var selectedRange: NSRange? { get }
+        /// The place of the selection in the whole text, in UTF-16 units.
+        var selectedTextRange: NSRange? { get }
         var selectionOrigin: CGPoint? { get }
         var selectedText: String? { get }
         var textFont: CTFont? { get }
@@ -405,6 +407,35 @@ extension YEN.EngineSurface {
 
     var selectedRange: NSRange? {
         withSelection { NSRange(location: Int($0.offset_start), length: Int($0.offset_len)) }
+    }
+
+    var selectedTextRange: NSRange? {
+        guard let (end, text) = withSelection({ (Int($0.offset_start) + Int($0.offset_len), String(cString: $0.text)) }),
+              !text.isEmpty else { return nil }
+        let grid = yen_surface_size(surface)
+        let columns = Int(grid.columns)
+        guard columns > 0 else { return nil }
+
+        // The engine reports the inclusive last cell relative to the viewport. Read through that cell
+        // from the start of scrollback to distinguish repeated selections on different rows.
+        let selection = yen_selection_s(
+            top_left: .init(tag: YEN_POINT_SCREEN, coord: YEN_POINT_COORD_TOP_LEFT, x: 0, y: 0),
+            bottom_right: .init(tag: YEN_POINT_VIEWPORT, coord: YEN_POINT_COORD_EXACT,
+                                x: UInt32(end % columns), y: UInt32(end / columns)),
+            rectangle: false)
+        var prefix = yen_text_s()
+        if yen_surface_read_text(surface, selection, &prefix) {
+            defer { yen_surface_free_text(surface, &prefix) }
+            let through = String(cString: prefix.text)
+            if through.utf8.suffix(text.utf8.count).elementsEqual(text.utf8) {
+                return NSRange(location: through.utf16.count - text.utf16.count, length: text.utf16.count)
+            }
+        }
+        // Offscreen selections may have clipped coordinates. Only use an unambiguous match.
+        let content = contents(visibleOnly: false) as NSString
+        let first = content.range(of: text, options: .literal)
+        guard first.location != NSNotFound, first == content.range(of: text, options: [.literal, .backwards]) else { return nil }
+        return first
     }
 
     var selectionOrigin: CGPoint? {

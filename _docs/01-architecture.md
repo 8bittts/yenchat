@@ -102,9 +102,8 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   The engine's termios poll keeps that `/dev/tty*` path open while its timer runs, and opens it again when the record changes or a read fails (`InnerTty` in `yen_session.zig`).
   An open descriptor does not keep a session alive, because the kernel revokes the pty when the shell exits.
   Closing a pane asks its recorded backend to end the session.
-- The direct pane checks the session socket before launching `zmx attach`.
-  It sends configured `input` when the socket is absent or refuses the connection.
-  This probe and the actual attach are separate operations, so the session can change between them.
+- The direct pane sends configured `input` only through the client that created the session.
+  See [session startup](16-rebuild.md#terminal-backend) for how the pane verifies the client before it sends any input.
   The reaper keeps recovery records while the socket exists and gives new records one normal sweep interval to acquire a socket.
 - A session's output waits for its reader, as on a plain terminal.
   `scripts/48-vendor-zmx.sh` bounds each zmx output queue at 256 KiB, and while the client that typed last (the leader) is that far behind and still reading, the program's writes wait.

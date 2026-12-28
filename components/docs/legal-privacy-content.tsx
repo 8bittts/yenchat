@@ -97,7 +97,8 @@ function DesktopPrivacy() {
 					<code className="inline-code-brand">~/.local/state/yen/crash</code>,
 					with a snapshot of part of the app&apos;s memory, which can contain
 					fragments of terminal text. YEN uploads neither, and you choose
-					whether to send one. You can delete both at any time.
+					whether to send one. You can delete individual YEN reports. Keep the
+					DiagnosticReports folder because other apps also use it.
 				</p>
 			</div>
 			<div>

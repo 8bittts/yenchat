@@ -55,6 +55,7 @@ enum YEN {
         let processExited = false
         let hasSelection = false
         let selectedRange: NSRange? = nil
+        let selectedTextRange: NSRange? = nil
         let selectionOrigin: CGPoint? = nil
         let selectedText: String? = nil
         let textFont: CTFont? = nil

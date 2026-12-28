@@ -358,10 +358,7 @@ const APP_PROOFS = [
 		"ConfigTests.theQuickTerminalTakesItsConfiguredPartOfTheDisplay",
 		"quick-terminal-size",
 	),
-	effect(
-		`${APP_VALUE} NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay`,
-		"window-position-x window-position-y",
-	),
+	arrival(APP_VALUE, "window-position-x window-position-y"),
 	effect(
 		"DirectWindowTests.anUnfocusedPaneIsVeiled",
 		"unfocused-split-opacity unfocused-split-fill",

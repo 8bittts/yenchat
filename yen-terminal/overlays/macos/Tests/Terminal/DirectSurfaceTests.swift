@@ -692,7 +692,8 @@ struct DirectSurfaceTests {
         await expect(pane, received: "\u{1F}")
     }
 
-    @Test func commandUpAcrossFocus() async throws {
+    @Test(arguments: [true, false], [true, false])
+    func commandUpAcrossFocus(ownerFirst: Bool, commandFirst: Bool) async throws {
         try load("keybind = super+arrow_up=unbind\n")
         defer { try? load("") }
         let owner = try await hexPane(#"\e[>3u"#)
@@ -709,19 +710,29 @@ struct DirectSurfaceTests {
         try #require(window.makeFirstResponder(peer.view))
         try #require(!owner.view.focused && peer.view.focused)
         let responder = try #require(window.firstResponder as? TypingView)
-        responder.flagsChanged(with: try responder.key(0x37, "", type: .flagsChanged))
-
-        func releaseUp() throws {
-            let event = try responder.key(0x7E, "\u{F700}", .function, type: .keyUp)
-            window.firstResponder?.keyUp(with: event)
+        func releaseCommand() throws {
+            responder.flagsChanged(with: try responder.key(0x37, "", type: .flagsChanged))
         }
-        try releaseUp()
+        if commandFirst { try releaseCommand() }
+
+        // AppKit stops at the first monitor that consumes the event.
+        let monitors = ownerFirst ? [owner.view, peer.view] : [peer.view, owner.view]
+        func releaseUp(_ mods: NSEvent.ModifierFlags) throws {
+            var event: NSEvent? = try responder.key(0x7E, "\u{F700}", mods, type: .keyUp)
+            for view in monitors {
+                guard let next = event else { return }
+                event = view.localEventHandler(next)
+            }
+            if let event { window.firstResponder?.keyUp(with: event) }
+        }
+        try releaseUp(commandFirst ? .function : [.command, .function])
+        if !commandFirst { try releaseCommand() }
         #expect(window.firstResponder === peer.view)
         await expect(owner, received: "\u{1B}[1;9:1A\u{1B}[1;9:3A")
 
         // The peer must still deliver the next press and its own release.
         responder.keyDown(with: try responder.key(0x7E, "\u{F700}", .function))
-        try releaseUp()
+        try releaseUp(.function)
         await expect(peer, received: "\u{1B}[1;1:1A\u{1B}[1;1:3A")
     }
 

@@ -17,7 +17,7 @@
 -    ///
 -    /// Wraps a `ghostty_surface_t`
 +extension YEN {
-@@ -13,3 +8,37 @@
+@@ -13,3 +8,39 @@
 -    final class Surface {
 -        /// Nonisolated because `deinit` is nonisolated and must read this to free the surface.
 -        nonisolated(unsafe) private let surface: ghostty_surface_t
@@ -29,6 +29,8 @@
 +        var processExited: Bool { get }
 +        var hasSelection: Bool { get }
 +        var selectedRange: NSRange? { get }
++        /// The place of the selection in the whole text, in UTF-16 units.
++        var selectedTextRange: NSRange? { get }
 +        var selectionOrigin: CGPoint? { get }
 +        var selectedText: String? { get }
 +        var textFont: CTFont? { get }
@@ -58,7 +60,7 @@
 +        func apply(_ config: YEN.Config)
 +        func splitConfiguration() -> YEN.SurfaceConfiguration
 +    }
-@@ -17,5 +46,4 @@
+@@ -17,5 +48,4 @@
 -        /// Read the underlying C value for this surface. This is unsafe because the value will be
 -        /// freed when the Surface class is deinitialized.
 -        var unsafeCValue: ghostty_surface_t {
@@ -68,28 +70,28 @@
 +    final class EngineSurface {
 +        /// Deinitialization and synchronous engine callbacks use the immutable handle.
 +        nonisolated(unsafe) private let surface: yen_surface_t
-@@ -24 +52 @@
+@@ -24 +54 @@
 -        init(cSurface: ghostty_surface_t) {
 +        init(cSurface: yen_surface_t) {
-@@ -33 +61 @@
+@@ -33 +63 @@
 -                ghostty_surface_free(surface)
 +                yen_surface_free(surface)
-@@ -37 +65 @@
+@@ -37 +67 @@
 -            // calls into libghostty must happen there so we capture the surface
 +            // calls into libyen must happen there so we capture the surface
-@@ -43 +71 @@
+@@ -43 +73 @@
 -                ghostty_surface_free(surface)
 +                yen_surface_free(surface)
-@@ -56 +84 @@
+@@ -56 +86 @@
 -                ghostty_surface_text(surface, ptr, UInt(len - 1))
 +                yen_surface_text(surface, ptr, UInt(len - 1))
-@@ -69 +97 @@
+@@ -69 +99 @@
 -                ghostty_surface_paste_text(surface, ptr, UInt(len - 1))
 +                yen_surface_paste_text(surface, ptr, UInt(len - 1))
-@@ -80 +108 @@
+@@ -80 +110 @@
 -            Input.Mods(cMods: ghostty_surface_key_translation_mods(surface, mods.cMods))
 +            Input.Mods(cMods: yen_surface_key_translation_mods(surface, mods.cMods))
-@@ -83,11 +111,4 @@
+@@ -83,11 +113,4 @@
 -        /// Send a key event to the terminal.
 -        ///
 -        /// This sends the full key event including modifiers, action type, and text to the terminal.
@@ -105,7 +107,7 @@
 +        /// Unlike `sendText`, this uses the complete key event.
 +        func send(_ key: Input.RawKey) -> Bool {
 +            key.withCValue { yen_surface_key(surface, $0) }
-@@ -96,10 +117,3 @@
+@@ -96,10 +119,3 @@
 -        /// Check if a key event matches a keybinding.
 -        ///
 -        /// This checks whether the given key event would trigger a keybinding in the terminal.
@@ -119,36 +121,39 @@
 +        func binding(for key: Input.RawKey) -> Input.BindingFlags? {
 +            var flags = yen_binding_flags_e(0)
 +            guard key.withCValue({ yen_surface_key_is_binding(surface, $0, &flags) }) else { return nil }
-@@ -109,5 +122,0 @@
+@@ -109,5 +124,0 @@
 -        /// See `keyIsBinding(_ event: ghostty_input_key_s)`.
 -        func keyIsBinding(_ event: Input.KeyEvent) -> Input.BindingFlags? {
 -            event.withCValue { keyIsBinding($0) }
 -        }
 -
-@@ -120 +129 @@
+@@ -120 +131 @@
 -            ghostty_surface_mouse_captured(surface)
 +            yen_surface_mouse_captured(surface)
-@@ -125 +134 @@
+@@ -125 +136 @@
 -            let pid = ghostty_surface_foreground_pid(surface)
 +            let pid = yen_surface_foreground_pid(surface)
-@@ -132 +141 @@
+@@ -132 +143 @@
 -            let ttyName = AllocatedString(ghostty_surface_tty_name(surface)).string
 +            let ttyName = AllocatedString(yen_surface_tty_name(surface)).string
-@@ -143,2 +152,2 @@
+@@ -143,2 +154,2 @@
 -        func sendMouseButton(_ event: Input.MouseButtonEvent) {
 -            ghostty_surface_mouse_button(
 +        @discardableResult func sendMouseButton(_ event: Input.MouseButtonEvent) -> Bool {
 +            yen_surface_mouse_button(
-@@ -159 +168 @@
+@@ -159 +170 @@
 -            ghostty_surface_mouse_pos(
 +            yen_surface_mouse_pos(
-@@ -174 +183 @@
+@@ -174 +185 @@
 -            ghostty_surface_mouse_scroll(
 +            yen_surface_mouse_scroll(
-@@ -191 +200 @@
+@@ -191 +202,121 @@
 -                ghostty_surface_binding_action(surface, cString, UInt(len - 1))
 +                yen_surface_binding_action(surface, cString, UInt(len - 1))
-@@ -195,0 +205,244 @@
++            }
++        }
++    }
++}
 +
 +extension YEN.Surface {
 +    func sendKeyEvent(_ event: YEN.Input.KeyEvent) { send(YEN.Input.RawKey(event)) }
@@ -265,12 +270,12 @@
 +                if let base = src.baseAddress {
 +                    buf.copyMemory(from: base, byteCount: src.count)
 +                }
-+            }
+@@ -192,0 +324,4 @@
 +            cContents.append(yen_clipboard_content_s(
 +                mime: mime,
 +                data: buf.assumingMemoryBound(to: CChar.self),
 +                len: entry.data.count))
-+        }
+@@ -193,0 +329,20 @@
 +
 +        var cAvailable: [UnsafePointer<CChar>] = []
 +        for mime in available {
@@ -291,8 +296,7 @@
 +                yen_surface_complete_clipboard_request(surface, &complete, state)
 +            }
 +        }
-+    }
-+}
+@@ -195,0 +351,129 @@
 +
 +struct TerminalGridSize {
 +    let columns: UInt16
@@ -352,6 +356,35 @@
 +
 +    var selectedRange: NSRange? {
 +        withSelection { NSRange(location: Int($0.offset_start), length: Int($0.offset_len)) }
++    }
++
++    var selectedTextRange: NSRange? {
++        guard let (end, text) = withSelection({ (Int($0.offset_start) + Int($0.offset_len), String(cString: $0.text)) }),
++              !text.isEmpty else { return nil }
++        let grid = yen_surface_size(surface)
++        let columns = Int(grid.columns)
++        guard columns > 0 else { return nil }
++
++        // The engine reports the inclusive last cell relative to the viewport. Read through that cell
++        // from the start of scrollback to distinguish repeated selections on different rows.
++        let selection = yen_selection_s(
++            top_left: .init(tag: YEN_POINT_SCREEN, coord: YEN_POINT_COORD_TOP_LEFT, x: 0, y: 0),
++            bottom_right: .init(tag: YEN_POINT_VIEWPORT, coord: YEN_POINT_COORD_EXACT,
++                                x: UInt32(end % columns), y: UInt32(end / columns)),
++            rectangle: false)
++        var prefix = yen_text_s()
++        if yen_surface_read_text(surface, selection, &prefix) {
++            defer { yen_surface_free_text(surface, &prefix) }
++            let through = String(cString: prefix.text)
++            if through.utf8.suffix(text.utf8.count).elementsEqual(text.utf8) {
++                return NSRange(location: through.utf16.count - text.utf16.count, length: text.utf16.count)
++            }
++        }
++        // Offscreen selections may have clipped coordinates. Only use an unambiguous match.
++        let content = contents(visibleOnly: false) as NSString
++        let first = content.range(of: text, options: .literal)
++        guard first.location != NSNotFound, first == content.range(of: text, options: [.literal, .backwards]) else { return nil }
++        return first
 +    }
 +
 +    var selectionOrigin: CGPoint? {

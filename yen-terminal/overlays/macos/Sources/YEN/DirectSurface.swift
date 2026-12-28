@@ -111,6 +111,7 @@ extension YEN.DirectSurface: YEN.Surface {
 
     var hasSelection: Bool { host.selection != nil }
     var selectedRange: NSRange? { host.selection.map { NSRange(location: $0.offset, length: $0.length) } }
+    var selectedTextRange: NSRange? { host.selectedTextRange }
     var selectionOrigin: CGPoint? { host.selection?.origin }
     var selectedText: String? { host.selection?.text }
     var textFont: CTFont? { host.textFont }

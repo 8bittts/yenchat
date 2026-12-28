@@ -213,6 +213,11 @@ extension YEN {
         /// Event monitor (see individual events for why)
         private var eventMonitor: Any?
 
+        #if DEBUG && YEN_VT_DEBUG
+        // A direct pane releases its held keys on blur. AppKit sends the physical key-up to the new responder.
+        private var directKeysDown: Set<UInt16> = []
+        #endif
+
         // We need to support being a first responder so that we can get input events
         override var acceptsFirstResponder: Bool { return true }
 
@@ -409,6 +414,9 @@ extension YEN {
             // sent to stop things like mouse selection.
             if !focused {
                 suppressLeftMouseUntilRelease = false
+                #if DEBUG && YEN_VT_DEBUG
+                directKeysDown.removeAll()
+                #endif
             }
 
             surfaceModel.setFocused(focused)
@@ -611,7 +619,7 @@ extension YEN {
 
         // MARK: Local Events
 
-        private func localEventHandler(_ event: NSEvent) -> NSEvent? {
+        func localEventHandler(_ event: NSEvent) -> NSEvent? {
             return switch event.type {
             case .keyUp:
                 localEventKeyUp(event)
@@ -1067,6 +1075,9 @@ extension YEN {
                 self.interpretKeyEvents([event])
                 return
             }
+            #if DEBUG && YEN_VT_DEBUG
+            if surfaceModel is YEN.DirectSurface { directKeysDown.insert(event.keyCode) }
+            #endif
 
             // On any keyDown event we unset our bell state
             if bell { bell = false } // An equal value is published too.
@@ -1229,6 +1240,9 @@ extension YEN {
         }
 
         override func keyUp(with event: NSEvent) {
+            #if DEBUG && YEN_VT_DEBUG
+            if surfaceModel is YEN.DirectSurface, directKeysDown.remove(event.keyCode) == nil { return }
+            #endif
             _ = keyAction(.release, event: event)
         }
 
@@ -2181,7 +2195,7 @@ extension YEN.SurfaceView {
     /// This allows VoiceOver and other assistive technologies to understand
     /// what text the user has selected.
     override func accessibilitySelectedTextRange() -> NSRange {
-        return selectedRange()
+        return surfaceModel?.selectedTextRange ?? NSRange()
     }
 
     /// Returns the currently selected text as a string.
@@ -2195,22 +2209,21 @@ extension YEN.SurfaceView {
     /// This helps assistive technologies understand the size of the content.
     override func accessibilityNumberOfCharacters() -> Int {
         let content = cachedScreenContents.get()
-        return content.count
+        return content.utf16.count
     }
 
     /// Returns the visible character range for the terminal.
     /// For terminals, we typically show all content as visible.
     override func accessibilityVisibleCharacterRange() -> NSRange {
         let content = cachedScreenContents.get()
-        return NSRange(location: 0, length: content.count)
+        return NSRange(location: 0, length: content.utf16.count)
     }
 
     /// Returns the line number for a given character index.
     /// This helps assistive technologies navigate by line.
     override func accessibilityLine(for index: Int) -> Int {
         let content = cachedScreenContents.get()
-        let substring = String(content.prefix(index))
-        return substring.components(separatedBy: .newlines).count - 1
+        return content.utf16.prefix(max(0, index)).count { $0 == 0x0A }
     }
 
     /// Returns a substring for the given range.

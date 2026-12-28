@@ -83,6 +83,18 @@ describe("page policy", () => {
 
 const publication = process.env.YEN_VERIFY_PUBLISHED_ROWS === "1";
 
+async function verifyAppRedirects() {
+	for (const [path, target] of [
+		["/docs/config", "https://yen.chat/#guide"],
+		["/docs/config/reference", "https://yen.chat/#guide"],
+		["/docs/install/release-notes/1-0-313", "https://blog.yen.chat/releases"],
+	] as const) {
+		const response = await get(path);
+		expect(response.status, path).toBe(308);
+		expect(response.headers.get("location"), path).toBe(target);
+	}
+}
+
 async function verifyImage(response: Response, length: number, digest: string) {
 	if (!response.body) throw new Error("Missing DMG body");
 	const hash = new Bun.CryptoHasher("sha256");
@@ -132,6 +144,7 @@ describe("downloads", () => {
 			if (publication) {
 				expect(PROD_URL).toBe("https://yen.chat");
 				await verifyImage(dmg, Number(length), version.sha256);
+				await verifyAppRedirects();
 				const links = Bun.spawnSync([
 					"bash",
 					"scripts/06-verify-download-links.sh",

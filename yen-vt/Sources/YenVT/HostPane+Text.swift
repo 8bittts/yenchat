@@ -1,4 +1,5 @@
 import CoreText
+import Foundation
 import GhosttyVt
 
 /// Each comment names the engine function that the answer must match.
@@ -27,6 +28,19 @@ extension HostPane {
 
     public var selection: HostSelection? {
         read { core in try core.installedSelection().map { try describe($0, in: core) } }
+    }
+
+    /// Where the selection is in the whole text, in UTF-16 units. A rectangle gives the text from its first cell to its last.
+    public var selectedTextRange: NSRange? {
+        read { core in
+            try core.installedSelection().map { selection in
+                var range = try core.ordered(selection)
+                range.rectangle = false
+                let length = try core.untrimmedText(range).utf16.count
+                range.start = try core.gridRef(x: 0, y: 0, tag: GHOSTTY_POINT_TAG_SCREEN)
+                return NSRange(location: try core.untrimmedText(range).utf16.count - length, length: length)
+            }
+        }
     }
 
     /// The word under the pointer, for Quick Look.
@@ -169,13 +183,20 @@ extension TerminalCore {
         }
     }
 
-    /// The first and last cell in viewport coordinates, or nil when no part is visible. The first cell is
-    /// clamped to the viewport. The last one is not, because the engine counts cells below the viewport too.
-    fileprivate func viewportCells(of range: GhosttySelection) throws -> (start: (x: Int, y: Int), end: (x: Int, y: Int))? {
+    fileprivate func ordered(_ range: GhosttySelection) throws -> GhosttySelection {
         try perform { t in
             var range = range, ordered = GhosttySelection()
             try vt(ghostty_terminal_selection_ordered(t, &range, GHOSTTY_SELECTION_ORDER_FORWARD, &ordered),
                    "terminal_selection_ordered")
+            return ordered
+        }
+    }
+
+    /// The first and last cell in viewport coordinates, or nil when no part is visible. The first cell is
+    /// clamped to the viewport. The last one is not, because the engine counts cells below the viewport too.
+    fileprivate func viewportCells(of range: GhosttySelection) throws -> (start: (x: Int, y: Int), end: (x: Int, y: Int))? {
+        try perform { t in
+            let ordered = try ordered(range)
             func screenCell(_ ref: GhosttyGridRef) throws -> (x: Int, y: Int) {
                 var ref = ref, point = GhosttyPointCoordinate()
                 try vt(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_SCREEN, &point),

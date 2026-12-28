@@ -1952,12 +1952,11 @@
 		],
 		"answer": "works",
 		"by": [
-			"TerminalController.swift goFullscreen"
+			"TerminalController.swift showWindow"
 		],
-		"shows": "effect",
+		"shows": "arrival",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues",
-			"NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay"
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-position-y": {
@@ -1969,12 +1968,11 @@
 		],
 		"answer": "works",
 		"by": [
-			"TerminalController.swift goFullscreen"
+			"TerminalController.swift showWindow"
 		],
-		"shows": "effect",
+		"shows": "arrival",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues",
-			"NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay"
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-save-state": {

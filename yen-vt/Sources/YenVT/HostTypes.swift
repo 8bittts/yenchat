@@ -121,7 +121,7 @@ public enum HostButton: Sendable, Equatable { case left, right, middle, other(UI
 
 public struct HostSelection: Sendable, Equatable {
     public let text: String
-    /// Cell offsets from the top left of the viewport, as the engine counts them for accessibility.
+    /// Cell offsets from the top left of the viewport, as the engine counts them.
     public let offset, length: Int
     /// View points, measured from the top left.
     public let origin: CGPoint
