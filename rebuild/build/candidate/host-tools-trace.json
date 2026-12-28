@@ -1,10 +1,10 @@
 {
 	"calls": {
-		"git": 7,
+		"git": 8,
 		"msgfmt": 68,
 		"msgunfmt": 34,
 		"node": 1,
-		"python3": 91
+		"python3": 4
 	},
 	"evidence": "executed",
 	"not_seen": "A call by absolute path bypasses the wrappers, and Xcode runs its own tools from its folders; a system tool outside the listed ones is not logged.",
@@ -38,8 +38,8 @@
 		},
 		{
 			"name": "node",
-			"path": "/opt/homebrew/Cellar/node/26.15.1_1/bin/node",
-			"sha256": "d43ee9b814f9cfa96b87fb42325cedeecd7f16d4e3883f823dcf3f4073241cc9",
+			"path": "/opt/homebrew/Cellar/node/26.15.1_3/bin/node",
+			"sha256": "9e47492dedca67c5e283332a51cf7fa761fe70ede84be9fb3025e8d5e8913db9",
 			"version": "v26.15.1"
 		},
 		{
@@ -49,5 +49,5 @@
 			"version": "Python 3.15.3"
 		}
 	],
-	"wrapped": 640
+	"wrapped": 643
 }
