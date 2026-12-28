@@ -747,7 +747,7 @@ A shader file can come from a stranger, so no file may end the app:
 
 - A file has at most 4 MiB.
 - glslang reads at most 262,144 tokens after macro expansion. It has no such limit itself, so [a patch](../yen-vt/Shader/glslang.patch) counts them, and that also bounds the nesting.
-- The translator allocates at most 1 GiB, and its thread has a 512 MiB stack, of which the deepest accepted expression needs less than a third.
+- The translator refuses a file that needs more than about 1 GiB of memory, and its thread has a 512 MiB stack, of which the deepest accepted expression needs less than a third.
 
 A refused file gives an error with its name.
 Two limits remain.
