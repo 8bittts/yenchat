@@ -21,6 +21,12 @@ final class PaneDisplay: Sendable {
         target.withLock { $0.worker }?.request()
     }
 
+    /// The next frame of a shader: at the display's refresh, or after the engine's draw_interval_ms (renderer/generic.zig).
+    func animate(paced: Bool) {
+        if paced { return request() }
+        DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + .milliseconds(8)) { [self] in request() }
+    }
+
     func tick() {
         _ = target.withLock { $0.worker }?.offer()
     }
