@@ -65,6 +65,27 @@ struct HostEffectsTests {
         #expect(view.paint.picture == nil && failures(host).isEmpty)
     }
 
+    /// The renderer reads the paint at any time, so a frame without the picture would flash.
+    @Test func aReloadNeverPaintsWithoutTheImage() async throws {
+        let change = { (values: inout ConfigurationValues) in values.backgroundImage = try path(picture) }
+        let (host, view) = try open(change)
+        defer { host.pane.close() }
+        try #require(await host.until { view.paint.picture != nil })
+        let core = view.pane.core, seen = Mutex((stop: false, read: 0, missing: 0))
+        let reader = Task.detached {
+            while !seen.withLock({ $0.stop }) {
+                let shown = core.perform { _ in core.paint.picture != nil }
+                seen.withLock { $0.read += 1; $0.missing += shown ? 0 : 1 }
+            }
+        }
+        let loaded = try settings(change)
+        for _ in 0..<500 { host.pane.apply(loaded) }
+        seen.withLock { $0.stop = true }
+        await reader.value
+        let (_, read, missing) = seen.withLock { $0 }
+        #expect(read > 100 && missing == 0)
+    }
+
     @Test func aBadImageIsReportedAndTheOldOneStays() async throws {
         let (host, view) = try open { $0.backgroundImage = try path(picture) }
         defer { host.pane.close() }
