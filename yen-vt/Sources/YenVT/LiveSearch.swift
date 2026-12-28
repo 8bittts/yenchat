@@ -9,7 +9,7 @@ struct SearchProgress: Sendable, Equatable {
 }
 
 /// The pane's find bar search. It scans on its own queue and reads the terminal only in short feeds.
-/// Each captured frame feeds it too, so the highlights always belong to the rows of that frame.
+/// Each captured frame looks for the matches in view itself, so the highlights always belong to its rows.
 final class LiveSearch: @unchecked Sendable {
     private enum Command: Equatable {
         case needle(String)
@@ -20,9 +20,22 @@ final class LiveSearch: @unchecked Sendable {
     private struct Mailbox {
         var commands: [Command] = []
         var running = false
-        var active = false
+        var needle = ""
         var report: @Sendable (SearchProgress) -> Void = { _ in }
         var shown = SearchProgress()
+        var chosen: Cells?
+    }
+
+    /// The first and the last cell of a match, by page.
+    private struct Cells: Equatable {
+        let start, end: PageRow
+        let columns: [UInt16]
+
+        init(_ match: GhosttySelection) {
+            start = PageRow(match.start)
+            end = PageRow(match.end)
+            columns = [match.start.x, match.end.x]
+        }
     }
 
     private let core: TerminalCore
@@ -47,8 +60,8 @@ final class LiveSearch: @unchecked Sendable {
     /// Search for a text, or end the search with an empty one. Answers false when there is nothing to end.
     func find(_ needle: String, report: @escaping @Sendable (SearchProgress) -> Void) -> Bool {
         let ran = mailbox.withLock { box in
-            guard !needle.isEmpty || box.active else { return false }
-            box.active = !needle.isEmpty
+            guard !needle.isEmpty || !box.needle.isEmpty else { return false }
+            box.needle = needle
             box.report = report
             return true
         }
@@ -63,21 +76,34 @@ final class LiveSearch: @unchecked Sendable {
         return true
     }
 
-    var isActive: Bool { mailbox.withLock { $0.active } }
+    var isActive: Bool { mailbox.withLock { !$0.needle.isEmpty } }
     /// The newest count, which can be ahead of the last report that the app has handled.
     var progress: SearchProgress { mailbox.withLock { $0.shown } }
 
     /// The matches to mark on each viewport row. Call it on the terminal queue with the rows it belongs to.
+    /// The scan cannot serve here: each feed checks every match that it holds, and it misses rows that
+    /// arrived in a page it knows.
     func highlights() -> [Int: [SearchHighlight]] {
-        guard isActive else { return [:] }
+        let (needle, chosen) = mailbox.withLock { ($0.needle, $0.chosen) }
+        guard !needle.isEmpty else { return [:] }
         defer { post(.catchUp) }
         let found = try? core.onQueue("search_feed") { t in
-            try locked { handle in
-                try vt(ghostty_search_feed(handle), "search_feed")
-                return try matches(handle, t)
-            }
+            var view: GhosttySearch?
+            defer { ghostty_search_free(view) }
+            try vt(ghostty_search_new(nil, &view, t), "search_new")
+            guard let view else { throw VTError.host("No search was created") }
+            try Self.set(needle, on: view)
+            try vt(ghostty_search_feed(view), "search_feed")
+            return try marks(view, chosen: chosen, t)
         }
         return found ?? [:]
+    }
+
+    private static func set(_ needle: String, on handle: GhosttySearch) throws {
+        try Array(needle.utf8).withUnsafeBufferPointer { bytes in
+            var needle = GhosttyString(ptr: bytes.baseAddress, len: bytes.count)
+            try vt(ghostty_search_set(handle, GHOSTTY_SEARCH_OPT_NEEDLE, &needle), "search_set(NEEDLE)")
+        }
     }
 
     // MARK: Scan queue
@@ -101,7 +127,7 @@ final class LiveSearch: @unchecked Sendable {
             if let command { try run(command) }
             if try advance() { return true }
         } catch {
-            mailbox.withLock { $0.active = false }
+            mailbox.withLock { $0.needle = "" }
             report(SearchProgress())
         }
         return mailbox.withLock { box in
@@ -115,12 +141,7 @@ final class LiveSearch: @unchecked Sendable {
         case .needle(let text):
             try core.perform { t in
                 if handle == nil { try vt(ghostty_search_new(nil, &handle, t), "search_new") }
-                try locked { handle in
-                    try Array(text.utf8).withUnsafeBufferPointer { bytes in
-                        var needle = GhosttyString(ptr: bytes.baseAddress, len: bytes.count)
-                        try vt(ghostty_search_set(handle, GHOSTTY_SEARCH_OPT_NEEDLE, &needle), "search_set(NEEDLE)")
-                    }
-                }
+                try locked { try Self.set(text, on: $0) }
             }
             if text.isEmpty { report(SearchProgress()) }
         case .select(let next):
@@ -130,7 +151,7 @@ final class LiveSearch: @unchecked Sendable {
                                 "search_select")
                 }
             }
-        case .catchUp: return
+        case .catchUp: return try core.perform { _ in try locked { try vt(ghostty_search_feed($0), "search_feed") } }
         }
         redraw()
     }
@@ -142,24 +163,27 @@ final class LiveSearch: @unchecked Sendable {
         if status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED {
             try core.perform { _ in try locked { try vt(ghostty_search_feed($0), "search_feed") } }
         }
-        report(try locked { handle in
+        let (progress, chosen) = try locked { handle in
             var total = 0, selected = 0
+            var match = GhosttySelection()
             try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &total), "search_get(TOTAL_MATCHES)")
             let some = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_INDEX, &selected),
                                    "search_get(SELECTED_INDEX)")
-            return SearchProgress(total: total, selected: some ? selected : nil)
-        })
+            let chosen = try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &match),
+                                     "search_get(SELECTED_MATCH)") ? Cells(match) : nil
+            return (SearchProgress(total: total, selected: some ? selected : nil), chosen)
+        }
+        report(progress, chosen: chosen)
         return status != GHOSTTY_SEARCH_STATUS_COMPLETE
     }
 
-    private func report(_ progress: SearchProgress) {
-        let report = mailbox.withLock { box in
-            defer { box.shown = progress }
-            return box.shown == progress ? nil : box.report
+    private func report(_ progress: SearchProgress, chosen: Cells? = nil) {
+        let (report, moved) = mailbox.withLock { box in
+            defer { (box.shown, box.chosen) = (progress, chosen) }
+            return (box.shown == progress ? nil : box.report, box.chosen != chosen)
         }
-        guard let report else { return }
-        report(progress)
-        redraw()
+        report?(progress)
+        if report != nil || moved { redraw() }
     }
 
     private func locked<T>(_ body: (GhosttySearch) throws -> T) throws -> T {
@@ -171,14 +195,9 @@ final class LiveSearch: @unchecked Sendable {
 
     // MARK: Matches
 
-    private func matches(_ handle: GhosttySearch, _ t: GhosttyTerminal) throws -> [Int: [SearchHighlight]] {
+    private func marks(_ handle: GhosttySearch, chosen: Cells?, _ t: GhosttyTerminal) throws -> [Int: [SearchHighlight]] {
         var marks: [Int: [SearchHighlight]] = [:]
         var rows: [PageRow: Int?] = [:]
-        var selected = GhosttySelection()
-        if try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &selected),
-                       "search_get(SELECTED_MATCH)") {
-            try mark(selected, selected: true, t, rows: &rows, in: &marks)
-        }
         var list = GhosttySelectionBuffer(ptr: nil, cap: 0, len: 0)
         let status = ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &list)
         guard status == GHOSTTY_OUT_OF_SPACE else {
@@ -191,20 +210,24 @@ final class LiveSearch: @unchecked Sendable {
             try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &list),
                    "search_get(VIEWPORT_MATCHES)")
         }
-        for match in found.prefix(list.len) { try mark(match, selected: false, t, rows: &rows, in: &marks) }
+        // The chosen one comes first on its row.
+        for match in found where Cells(match) == chosen { try mark(match, selected: true, t, rows: &rows, in: &marks) }
+        for match in found { try mark(match, selected: false, t, rows: &rows, in: &marks) }
         return marks
     }
 
     private struct PageRow: Hashable {
-        let page: UnsafeMutableRawPointer?
+        let page: UInt
         let y: UInt16
+
+        init(_ ref: GhosttyGridRef) { (page, y) = (UInt(bitPattern: ref.node), ref.y) }
     }
 
     /// Mark the rows of a match that show in the viewport. The library also lists matches just outside it.
     private func mark(_ match: GhosttySelection, selected: Bool, _ t: GhosttyTerminal, rows: inout [PageRow: Int?],
                       in marks: inout [Int: [SearchHighlight]]) throws {
         func point(_ ref: GhosttyGridRef) throws -> (row: Int, column: Int)? {
-            let key = PageRow(page: ref.node, y: ref.y)
+            let key = PageRow(ref)
             if let known = rows[key] { return known.map { ($0, Int(ref.x)) } }
             var ref = ref
             var point = GhosttyPointCoordinate()
