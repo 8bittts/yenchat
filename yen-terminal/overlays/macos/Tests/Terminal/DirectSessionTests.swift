@@ -167,6 +167,8 @@ struct DirectSessionTests {
             #expect(await pane.shows("ready>"))
             pane.enter(#"echo "rc=$FROM_RC hooks=${precmd_functions[*]} home=$HOME dir=$ZDOTDIR term=$TERM""#)
             #expect(await pane.shows("rc=yes"))
+            // Text typed before the next prompt shows twice: the terminal echoes it and the shell draws it again.
+            #expect(await Self.until { pane.text.components(separatedBy: "ready>").count == 3 })
             // The system's own zshrc names the history file again, so ask the running shell.
             pane.enter(#"echo "history=$HISTFILE""#)
             #expect(await pane.shows("history=\(home.root)/home/"))
