@@ -29,48 +29,79 @@ struct RunSplitter {
 
     static let placeholder: UInt32 = 0x10EEEE
     private static let space: UInt32 = 0x20
-    private static let splitLigatures: Set = ["fi", "fl", "st"]
 
     func runs() -> [(start: Int, run: TextRun)] {
         let cells = row.cells
         let end = (cells.lastIndex { !$0.text.isEmpty }).map { $0 + 1 } ?? 0
-        var result = [(start: Int, run: TextRun)]()
-        var open = false
+        var result = [(start: Int, run: TextRun)](), open: (start: Int, run: TextRun)?
+        func close() {
+            if let open { result.append(open) }
+            open = nil
+        }
+        func append(_ scalars: some Sequence<UInt32>, _ face: FaceList.Index, at column: Int) {
+            if open?.run.face != face {
+                close()
+                var run = TextRun(face: face)
+                run.units.reserveCapacity(end - column)
+                open = (column, run)
+            }
+            guard let start = open?.start else { return }
+            for scalar in scalars { open?.run.units.append(.init(scalar: scalar, cell: column - start)) }
+        }
         for column in 0..<end {
-            let cell = cells[column]
-            if let last = result.last, open, breaks(at: column, start: last.start) { open = false }
-            if cell.flags & StyleBit.invisible != 0 {
-                open = false
+            if let start = open?.start, breaks(at: column, start: start) { close() }
+            if cells[column].flags & StyleBit.invisible != 0 {
+                close()
                 continue
             }
             // A spacer belongs to the wide character before it.
-            if cell.wide > 1 { continue }
-            let (face, scalars) = content(of: cell)
-            if !open || result[result.count - 1].run.face != face {
-                result.append((column, TextRun(face: face)))
-                open = true
+            if cells[column].wide > 1 { continue }
+            let style = Int(cells[column].flags & 3)
+            if let (scalar, face) = character(cells[column].text, style: style) {
+                append(CollectionOfOne(scalar), face, at: column)
+            } else {
+                let (face, scalars) = cluster(cells[column].text.unicodeScalars.map(\.value), style: style)
+                append(scalars, face, at: column)
             }
-            let offset = column - result[result.count - 1].start
-            result[result.count - 1].run.units += scalars.map { .init(scalar: $0, cell: offset) }
         }
+        close()
         return result
     }
 
     private func breaks(at column: Int, start: Int) -> Bool {
         if let selection = row.selection, selection.contains(column) != selection.contains(column - 1) { return true }
-        let cell = row.cells[column], first = row.cells[start], prior = row.cells[column - 1]
-        if cell.wide > 1 { return false }
+        if row.cells[column].wide > 1 { return false }
         // The background is painted under the glyph, so it does not end a run.
-        if cell.flags != first.flags || cell.foreground != first.foreground
-            || cell.underlineColor != first.underlineColor { return true }
-        if Self.splitLigatures.contains(prior.text + cell.text) { return true }
-        guard let cursor, cell.text.unicodeScalars.count < 2 else { return false }
-        return column == cursor || start == cursor && column == start + 1
+        if row.cells[column].flags != row.cells[start].flags
+            || row.cells[column].foreground != row.cells[start].foreground
+            || row.cells[column].underlineColor != row.cells[start].underlineColor { return true }
+        if splitsLigature(row.cells[column - 1].text, row.cells[column].text) { return true }
+        guard let cursor, column == cursor || start == cursor && column == start + 1 else { return false }
+        return row.cells[column].text.unicodeScalars.count < 2
     }
 
-    private func content(of cell: CellModel) -> (FaceList.Index, [UInt32]) {
-        let style = Int(cell.flags & 3)
-        let scalars = cell.text.unicodeScalars.map(\.value)
+    /// The engine keeps the letters of fi, fl and st apart.
+    private func splitsLigature(_ prior: String, _ text: String) -> Bool {
+        guard prior.utf8.count == 1, text.utf8.count == 1, let first = prior.utf8.first, let second = text.utf8.first else {
+            return false
+        }
+        return switch (first, second) {
+        case (UInt8(ascii: "f"), UInt8(ascii: "i")), (UInt8(ascii: "f"), UInt8(ascii: "l")),
+             (UInt8(ascii: "s"), UInt8(ascii: "t")): true
+        default: false
+        }
+    }
+
+    /// The face of a cell with one character, or nil when the cell needs a closer look.
+    private func character(_ text: String, style: Int) -> (scalar: UInt32, face: FaceList.Index)? {
+        let scalars = text.unicodeScalars
+        guard let first = scalars.first?.value, first < 0xFE00 || first > 0xFE0F, first != Self.placeholder,
+              scalars.index(after: scalars.startIndex) == scalars.endIndex,
+              let face = faces.index(first, style: style, presentation: nil) else { return nil }
+        return (first, face)
+    }
+
+    private func cluster(_ scalars: [UInt32], style: Int) -> (FaceList.Index, [UInt32]) {
         guard let first = scalars.first, first != Self.placeholder else {
             return (faces.index(Self.space, style: style, presentation: nil) ?? .face(style: 0, position: 0),
                     [Self.space])
