@@ -29,6 +29,7 @@ struct PaintSettings: Sendable, Equatable {
     /// `window-colorspace = display-p3`.
     var displayP3 = false
     var blending = Blending.native
+    var picture: BackgroundImage.Placement?
 }
 
 extension PaintSettings {

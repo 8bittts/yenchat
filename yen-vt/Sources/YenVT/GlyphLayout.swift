@@ -166,7 +166,7 @@ struct GlyphLayout {
     let patterns: UnderlinePatterns?
     let curl: CurlyUnderline?
     private let layout: [Row]
-    private let cursor: CursorPaint?
+    let cursor: CursorPaint?
     private let composed: ComposedText?
     let rows: [Int]
     private let height: Int
@@ -256,7 +256,7 @@ struct GlyphLayout {
             let mark = line.mark(owner)
             let (fg, bg) = cell.colors(in: frame, mark: mark)
             let cover = frame.paint.alpha(of: cell, mark: mark)
-            if cover > 0, bg != frame.background || frame.paint.backgroundAlpha < 255 {
+            if cover > 0, bg != frame.background || frame.paint.backgroundAlpha < 255 || frame.paint.picture != nil {
                 var fill = GlyphQuad.fill(x, 0, w, h, bg)
                 fill.opacity = cover
                 result.backgrounds.append(fill)

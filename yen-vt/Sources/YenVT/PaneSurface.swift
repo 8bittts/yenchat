@@ -30,6 +30,7 @@ final class PaneSurface {
 
     private(set) var geometry: Geometry
     private(set) var projection: PhysicalViewGeometry?
+    private let effects: PaneEffects
     let device: any MTLDevice
     let presenter: GlyphPresenter
     private let layer: CAMetalLayer
@@ -45,6 +46,7 @@ final class PaneSurface {
         self.output = output
         self.geometry = geometry
         device = screen.device
+        effects = view.effects
         let pane = view.pane
         if let face = view.physical {
             presenter = try GlyphPresenter(device: device, physicalData: face.data, points: face.points,
@@ -69,7 +71,7 @@ final class PaneSurface {
                 guard self?.worker != nil else { return }
                 view?.failed(error)
             }
-        }, draw: { [weak self, weak view] frame, complete in
+        }, draw: { [weak self, weak view, effects] frame, complete in
             guard let current = self?.installed.withLock({ $0 }), PaneSurface.accepts(frame, for: current.geometry) else {
                 DispatchQueue.main.async { [weak self, weak view] in
                     guard self?.worker != nil else { return }
@@ -81,6 +83,7 @@ final class PaneSurface {
             if let projection = current.projection { frame.margins = projection.margins }
             try current.draw(frame) { [weak self, weak view, frame] error in
                 let success = error == nil
+                if success, effects.animates(focused: frame.focused) { pane.display.request() }
                 self?.report(Finished(frame: frame, projection: current.projection, success: success), to: view)
                 complete(error)
             }
@@ -124,7 +127,7 @@ final class PaneSurface {
         // `show` asks the worker for a frame, which must wait for the new entry.
         installed.withLock {
             $0 = Installed(geometry: g, projection: projection,
-                           draw: output.show(presenter: presenter, scale: screen.scale, acquire: acquire))
+                           draw: output.show(presenter: presenter, scale: screen.scale, effects: effects, acquire: acquire))
         }
     }
 

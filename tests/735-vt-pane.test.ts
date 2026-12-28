@@ -27,8 +27,11 @@ const cases = [
 	...Array.from({ length: 107 }, (_, index) => `pane${index}`),
 	widening,
 ];
+const validation =
+	"2026-01-01 10:00:00.000 swiftpm-testing-helper[1:2] Metal API Validation Enabled";
 const log = [
 	...cases.map((name) => `✔ Test ${name}() passed after 0.1 seconds.`),
+	validation,
 	"➜ Test negativeControlBypassingTheQueueRaces() skipped.",
 	"➜ Test negativeControlClosingAMonitoredDescriptorTraps() skipped.",
 	"✔ Test run with 110 tests in 24 suites passed after 1 second.",
@@ -52,6 +55,9 @@ test("pane receipt accounts for every regular test and both intentional skips", 
 		`${log}\nWARNING: ThreadSanitizer: data race`,
 	])
 		expect(() => verifySuite(broken, cases)).toThrow();
+	expect(() => verifySuite(log.replace(validation, ""), cases)).toThrow(
+		/Metal did not check the draws/,
+	);
 	expect(() => verifySuite(log, [])).toThrow();
 });
 

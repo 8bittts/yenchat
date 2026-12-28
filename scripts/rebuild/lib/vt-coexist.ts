@@ -8,9 +8,10 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 import { REPO_ROOT } from "./host";
+import { verifyShaderFramework } from "./shader-library";
 import {
 	verifyDebugHost,
 	verifyVTExports,
@@ -71,6 +72,10 @@ export function coexist(
 		},
 	};
 	const vt = join(xc, "macos-arm64_x86_64");
+	const shader = verifyShaderFramework(
+		join(root, "yen-vt/YenShader.xcframework"),
+	);
+	const shaderHeaders = join(dirname(shader), "Headers");
 	const library = join(root, "libYenVT.dylib");
 	const probe = join(root, "coexist");
 	const app = join(root, "yen-vt");
@@ -112,9 +117,13 @@ export function coexist(
 		headers,
 		"-I",
 		join(vt, "Headers"),
+		"-I",
+		shaderHeaders,
 		...files,
 		"pty.o",
 		join(vt, "libghostty-vt.a"),
+		shader,
+		"-lc++",
 		...vtExportFlags(),
 		"-Xlinker",
 		"-install_name",
@@ -124,7 +133,7 @@ export function coexist(
 		library,
 	);
 	// The module exposes no C type, but Swift still loads the C modules it was built with.
-	const includes = [modules, headers, join(vt, "Headers")];
+	const includes = [modules, headers, join(vt, "Headers"), shaderHeaders];
 	const link = { includes, library, digest: sha256(readFileSync(library)) };
 	verifyVTExports(
 		execFileSync("/usr/bin/nm", ["-gjU", library], {

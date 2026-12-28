@@ -25,7 +25,9 @@ import {
 	answered,
 	configUsage,
 	engineActions,
+	proven,
 	USAGE_FILE,
+	type Usage,
 } from "../scripts/rebuild/lib/vt-config-usage";
 import {
 	NOT_ON_MACOS,
@@ -34,6 +36,7 @@ import {
 	OPTED_OUT,
 	type Open,
 } from "../scripts/rebuild/lib/vt-open-answers";
+import type { Proof } from "../scripts/rebuild/lib/vt-proofs";
 
 setDefaultTimeout(120_000);
 
@@ -65,6 +68,28 @@ test("an answer needs code, and work that is done leaves the open list", () => {
 		answer: "works",
 	});
 	expect(() => answered("title", ["A.swift b"], open)).toThrow("remove it");
+});
+
+test("work that is done names a test that exists", () => {
+	const proof = (test: string): Proof[] => [
+		{ shows: "effect", tests: [test], names: ["title"] },
+	];
+	const real = "HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms";
+	expect(proven("title", "works", proof(real))).toEqual({
+		shows: "effect",
+		tests: [real],
+	});
+	expect(() => proven("title", "works", [])).toThrow("No test proves title");
+	expect(() => proven("title", "works", proof(`${real}2`))).toThrow(
+		"is not a test",
+	);
+	expect(() => proven("title", "open", proof(real))).toThrow("title is open");
+	for (const file of [USAGE_FILE, ACTIONS_FILE]) {
+		const rows: Usage[] = Object.values(JSON.parse(read(file)));
+		const done = rows.filter(({ answer }) => answer === "works");
+		expect(done.length).toBeGreaterThan(70);
+		expect(done.filter(({ tests }) => !tests?.length)).toEqual([]);
+	}
 });
 
 test("the open work names each setting and action 1 time", () => {

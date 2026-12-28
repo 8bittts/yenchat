@@ -34,6 +34,7 @@ public struct HostSettings: Sendable {
     }
 
     let light, dark: Resolved
+    let files = PaneFiles()
 
     init(light: Resolved, dark: Resolved) {
         self.light = light

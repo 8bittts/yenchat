@@ -3,30 +3,50 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performEverywhere"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.anIgnoredKeyIsNeitherSentNorUsed"
 		]
 	},
 	"unbind": {
 		"answer": "works",
 		"by": [
 			"BindingTable.swift apply"
+		],
+		"shows": "effect",
+		"tests": [
+			"BindingTableTests.outerBindingLeaderReplacementAndUnbindRespectSiblings"
 		]
 	},
 	"csi": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift sends"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.sequencesAndTextReachTheProgramAsWritten"
 		]
 	},
 	"esc": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift sends"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.sequencesAndTextReachTheProgramAsWritten"
 		]
 	},
 	"text": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift sends"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.sequencesAndTextReachTheProgramAsWritten"
 		]
 	},
 	"cursor_key": {
@@ -38,230 +58,385 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.resetClearsTheTerminal"
 		]
 	},
 	"copy_to_clipboard": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift selects"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aCopyHasEachRepresentationOfItsFormat"
 		]
 	},
 	"paste_from_clipboard": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift sends"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aPasteAnswersWhetherTheAppStartedIt",
+			"DirectSurfaceTests.theAppsClipboardsAnswerAPane"
 		]
 	},
 	"paste_from_selection": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift sends"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aPasteAnswersWhetherTheAppStartedIt",
+			"DirectSurfaceTests.theAppsClipboardsAnswerAPane"
 		]
 	},
 	"copy_url_to_clipboard": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift sends"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLinkTests.theLinkUnderThePointerIsCopied"
 		]
 	},
 	"copy_title_to_clipboard": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"increase_font_size": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift resizesFont"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theFontSizeChangesWithinTheEngineLimitsAndGoesBack"
 		]
 	},
 	"decrease_font_size": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift resizesFont"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theFontSizeChangesWithinTheEngineLimitsAndGoesBack"
 		]
 	},
 	"reset_font_size": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift resizesFont"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theFontSizeChangesWithinTheEngineLimitsAndGoesBack"
 		]
 	},
 	"set_font_size": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift resizesFont"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theFontSizeChangesWithinTheEngineLimitsAndGoesBack"
 		]
 	},
 	"search": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSearchActionsAnswerWhetherASearchRuns"
 		]
 	},
 	"search_selection": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aSearchStartsEmptyOrWithTheSelection",
+			"DirectSurfaceTests.eventsReachThePropertiesAndNotificationsTheAppWatches"
 		]
 	},
 	"navigate_search": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSearchActionsAnswerWhetherASearchRuns"
 		]
 	},
 	"start_search": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aSearchStartsEmptyOrWithTheSelection",
+			"DirectSurfaceTests.eventsReachThePropertiesAndNotificationsTheAppWatches"
 		]
 	},
 	"end_search": {
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
 		],
-		"owner": "a-render",
-		"need": "Answer what the end of the search answers, not always false."
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSearchActionsAnswerWhetherASearchRuns"
+		]
 	},
 	"clear_screen": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.clearKeepsTheRowsFromTheCursorDown",
+			"HostActionTests.clearAtAPromptEmptiesTheScreenAndAsksTheShellToRedraw"
 		]
 	},
 	"select_all": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift selects"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.selectAllCopiesToBothClipboards"
 		]
 	},
 	"scroll_to_top": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"scroll_to_bottom": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"scroll_to_selection": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSelectionIsShownAdjustedAndLeftAloneWhenThereIsNone"
 		]
 	},
 	"scroll_to_row": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"scroll_page_up": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"scroll_page_down": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"scroll_page_fractional": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"scroll_page_lines": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"adjust_selection": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift selects"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theSelectionIsShownAdjustedAndLeftAloneWhenThereIsNone"
 		]
 	},
 	"jump_to_prompt": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift scrolls"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.theViewportMovesByRowsPagesAndPrompts"
 		]
 	},
 	"write_scrollback_file": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift selects"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aWrittenFileIsPrivateAndHoldsItsPartOfTheScreen"
 		]
 	},
 	"write_screen_file": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift selects"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aWrittenFileIsPrivateAndHoldsItsPartOfTheScreen"
 		]
 	},
 	"write_selection_file": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift selects"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aWrittenFileIsPrivateAndHoldsItsPartOfTheScreen"
 		]
 	},
 	"new_window": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"new_tab": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"previous_tab": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"next_tab": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"last_tab": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"goto_tab": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"move_tab": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"move_tab_to_new_window": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_tab_overview": {
@@ -273,30 +448,50 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"prompt_tab_title": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"prompt_window_title": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"set_surface_title": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"set_tab_title": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"set_window_title": {
@@ -308,48 +503,80 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"goto_split": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"goto_window": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_split_zoom": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_readonly": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.aReadOnlyPaneSendsNothingThePersonDoes"
 		]
 	},
 	"resize_split": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"equalize_splits": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"reset_window_size": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"inspector": {
@@ -374,54 +601,90 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"reload_config": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"set_window_theme": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"close_surface": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performPaneAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"close_tab": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowAction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"close_window": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"close_all_windows": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"toggle_maximize": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_fullscreen": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_window_decorations": {
@@ -433,102 +696,170 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_secure_input": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_mouse_reporting": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostActionTests.mouseReportingIsToggled"
 		]
 	},
 	"toggle_command_palette": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"toggle_quick_terminal": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"toggle_visibility": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"toggle_background_opacity": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift windowActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"check_for_updates": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"undo": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performEverywhere"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"redo": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performEverywhere"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
 		]
 	},
 	"end_key_sequence": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performPaneAction"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.endKeySequenceSendsTheLeadersAndNotItsOwnKey"
 		]
 	},
 	"activate_key_table": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performPaneAction"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.aKeyTableAppliesUntilItIsLeft"
 		]
 	},
 	"activate_key_table_once": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performPaneAction"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.aOneShotTableIsLeftBeforeItsActionRuns"
 		]
 	},
 	"deactivate_key_table": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performPaneAction"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.aKeyTableAppliesUntilItIsLeft"
 		]
 	},
 	"deactivate_all_key_tables": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift performPaneAction"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.aOneShotTableIsLeftBeforeItsActionRuns"
 		]
 	},
 	"quit": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift appActions"
+		],
+		"shows": "arrival",
+		"tests": [
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
 		]
 	},
 	"crash": {
 		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"CrashActionTests.theNamedThreadEndsTheApp"
 		]
 	}
 }

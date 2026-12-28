@@ -10,9 +10,10 @@ extension MetalPaneOutput {
     /// Supply a fresh presenter on return. Acquire the drawable here and encode presentation
     /// on the supplied command buffer. GlyphPresenter owns the commit.
     @discardableResult
-    func show(presenter: GlyphPresenter, scale: Int, acquire: @escaping Acquire) -> RenderWorker.Draw {
+    func show(presenter: GlyphPresenter, scale: Int, effects: PaneEffects? = nil,
+              acquire: @escaping Acquire) -> RenderWorker.Draw {
         show(scale: scale, acquire: acquire) { frame, scale, encode, complete in
-            try presenter.submit(frame, scale: scale, output: encode, complete: complete)
+            try presenter.submit(frame, scale: scale, effects: effects, output: encode, complete: complete)
         }
     }
 }

@@ -29,6 +29,9 @@ public final class PaneView: NSView {
     private let screenLayer = CAMetalLayer()
     private let pipelines = MetalDrawable.Pipelines()
     private var display: PaneScreen?
+    private(set) lazy var effects = PaneEffects { [weak self] error in
+        DispatchQueue.main.async { [weak self] in self?.onError?(error) }
+    }
     /// Input-method state: the marked text and its selection.
     var markedText: String?
     var markedSelection = NSRange(location: NSNotFound, length: 0)
@@ -571,6 +574,12 @@ public final class PaneView: NSView {
         stopWaiting()
         surface?.stop()
         surface = nil
+    }
+
+    /// `shaders` is the result of `CustomShaders.load`.
+    func setShaders(_ shaders: [String], animation: PaneEffects.Animation) {
+        effects.setShaders(shaders, animation: animation)
+        pane.display.request()
     }
 
     func displayTick() {

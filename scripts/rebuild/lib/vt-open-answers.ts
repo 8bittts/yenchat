@@ -25,11 +25,6 @@ export const NOT_ON_MACOS: Record<string, string> = {
 
 export const OPEN_KEYS: Open[] = [
 	{
-		owner: "b-sessions",
-		need: "Take the value into the shell preparation of a pane.",
-		names: ["shell-integration-features"],
-	},
-	{
 		owner: "a-render",
 		need: "Paint with the typed value.",
 		names: [
@@ -41,16 +36,6 @@ export const OPEN_KEYS: Open[] = [
 		],
 	},
 	{
-		owner: "b-drafts",
-		need: "Merge b-effects-c020, then paint with the typed value.",
-		names: [
-			...["background-image", "background-image-opacity"],
-			...["background-image-position", "background-image-fit"],
-			...["background-image-repeat", "custom-shader"],
-			"custom-shader-animation",
-		],
-	},
-	{
 		owner: "a-render",
 		need: "Paint with the typed value; only the blur reads it.",
 		names: ["background-opacity"],
@@ -59,12 +44,6 @@ export const OPEN_KEYS: Open[] = [
 ];
 
 export const OPEN_ACTIONS: Open[] = [
-	{
-		owner: "a-render",
-		need: "Answer what the end of the search answers, not always false.",
-		names: ["end_search"],
-		partly: true,
-	},
 	{
 		owner: "b-zmx",
 		need: "Build the inspector of a direct pane: DirectEvents refuses it.",

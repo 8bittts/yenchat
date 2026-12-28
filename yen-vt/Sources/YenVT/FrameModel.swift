@@ -87,24 +87,26 @@ public struct CellModel: Sendable, Equatable {
         wide == 2 ? max(0, column - 1) : column
     }
 
+    /// The cell's own ink and paper. `cell-foreground` and `cell-background` name these.
+    func pair(in frame: FrameModel) -> (ink: RGB, paper: RGB) {
+        let fg = foreground ?? frame.foreground, bg = background ?? frame.background
+        return flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+    }
+
     func colors(in frame: FrameModel, mark: CellMark? = nil) -> (foreground: RGB, background: RGB) {
-        let fg = foreground ?? frame.foreground
-        let bg = background ?? frame.background
-        let pair = flags & StyleBit.inverse == 0 ? (fg, bg) : (bg, fg)
+        let (ink, paper) = pair(in: frame)
         guard let mark else {
             // Ghostty fills a full block's cell with its color, so SGR 2 does not mix the background in.
-            let covers = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
-            return covers ? (fg, fg) : pair
+            let filled = background != nil && flags & StyleBit.inverse == 0 && text.unicodeScalars.first == "\u{2588}"
+            return (ink, filled ? ink : paper)
         }
         let colors = switch mark {
         case .selection: frame.selectionColors
         case .match: frame.paint.search.match
         case .selectedMatch: frame.paint.search.selected
         }
-        return (
-            colors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
-            colors.background?.resolve(ink: pair.0, paper: pair.1) ?? frame.foreground
-        )
+        return (colors.foreground?.resolve(ink: ink, paper: paper) ?? frame.background,
+                colors.background?.resolve(ink: ink, paper: paper) ?? frame.foreground)
     }
 }
 
@@ -261,6 +263,8 @@ public struct FrameModel: Sendable {
     var margins = Margins()
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
+    /// The 256 colors, for custom shaders.
+    var palette: [RGB] = []
     public var lines: [RowModel]
     public let cursor: CursorModel?
     public let images: [ImagePlacementModel]

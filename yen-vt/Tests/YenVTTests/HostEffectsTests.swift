@@ -1,0 +1,138 @@
+import AppKit
+import Foundation
+import Testing
+@testable import YenVT
+
+/// `background-image` and `custom-shader` from the configuration to the pane (src/renderer/generic.zig changeConfig).
+@MainActor
+struct HostEffectsTests {
+    private let picture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Effects/background-image.png").path
+    private let shader = "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }"
+
+    private func path(_ name: String) throws -> ConfigurationValues.Path {
+        try #require(ConfigurationValues.Path(Array(name.utf8)))
+    }
+
+    private func shaders(_ names: String...) -> ConfigurationValues.Paths {
+        var paths = ConfigurationValues.Paths()
+        for name in names { paths.update(Array(name.utf8)) }
+        return paths
+    }
+
+    private func store(_ text: String) throws -> String {
+        let file = Fixture.scratch.deletingLastPathComponent().appendingPathComponent("host-\(UUID().uuidString).glsl")
+        try Data(text.utf8).write(to: file)
+        return file.path
+    }
+
+    private func open(_ change: (inout ConfigurationValues) throws -> Void) throws -> (HostFixture, PaneView) {
+        let host = try HostFixture("sleep 60", settings: settings(change))
+        host.pane.start()
+        return (host, try #require(host.pane.content))
+    }
+
+    private func settings(_ change: (inout ConfigurationValues) throws -> Void) throws -> HostSettings {
+        var values = ConfigurationValues()
+        try change(&values)
+        return try HostFixture.settings { $0.values = values }
+    }
+
+    private func failures(_ host: HostFixture) -> [String] {
+        host.recorder.events.compactMap { if case .failed(let reason) = $0 { reason } else { nil } }
+    }
+
+    @Test func theImageAndItsSettingsReachThePane() async throws {
+        let (host, view) = try open {
+            $0.backgroundImage = try path(picture)
+            $0.backgroundImageOpacity = 0.4
+            $0.backgroundImagePosition = .bottomRight
+            $0.backgroundImageFit = .cover
+            $0.backgroundImageRepeat = true
+        }
+        defer { host.pane.close() }
+        #expect(await host.until { view.paint.picture != nil })
+        let first = try #require(view.paint.picture)
+        #expect(first == .init(image: first.image, opacity: 0.4, position: .bottomRight, fit: .cover, repeats: true))
+        #expect(first.image.texture.width == 576)
+
+        // A reload with the same path keeps the picture and changes the rest at once.
+        host.pane.apply(try settings { $0.backgroundImage = try path(picture) })
+        #expect(view.paint.picture == .init(image: first.image))
+        host.pane.apply(try settings { _ in })
+        #expect(view.paint.picture == nil && failures(host).isEmpty)
+    }
+
+    @Test func aBadImageIsReportedAndTheOldOneStays() async throws {
+        let (host, view) = try open { $0.backgroundImage = try path(picture) }
+        defer { host.pane.close() }
+        #expect(await host.until { view.paint.picture != nil })
+        let old = view.paint.picture
+        host.pane.apply(try settings { $0.backgroundImage = try path("/dev/yen-missing.png") })
+        #expect(await host.until { !failures(host).isEmpty })
+        #expect(failures(host) == ["background-image /dev/yen-missing.png: No such file or directory"])
+        #expect(view.paint.picture == old)
+    }
+
+    @Test func theShadersReachThePaneInTheirOrder() async throws {
+        let one = try store(shader), two = try store(shader.replacingOccurrences(of: "1.0", with: "0.5"))
+        let (host, view) = try open { $0.customShader = shaders(one, two); $0.customShaderAnimation = .always }
+        defer { host.pane.close() }
+        try #require(await host.until { view.effects.shaders.count == 2 })
+        let loaded = view.effects.shaders
+        #expect(loaded[0].contains("float4(1.0)") && loaded[1].contains("float4(0.5)"))
+        #expect(view.effects.animates(focused: false))
+
+        host.pane.apply(try settings { $0.customShader = shaders(one, two); $0.customShaderAnimation = .false })
+        #expect(view.effects.shaders == loaded && !view.effects.animates(focused: true))
+        host.pane.apply(try settings { $0.customShader = shaders(two) })
+        #expect(await host.until { view.effects.shaders == [loaded[1]] })
+        #expect(view.effects.animates(focused: true) && !view.effects.animates(focused: false))
+        host.pane.apply(try settings { _ in })
+        #expect(view.effects.shaders.isEmpty && failures(host).isEmpty)
+    }
+
+    @Test func aBadShaderIsReportedAndNoShaderRuns() async throws {
+        let good = try store(shader), bad = try store("void mainImage() { oops }")
+        let (host, view) = try open { $0.customShader = shaders(good) }
+        defer { host.pane.close() }
+        #expect(await host.until { view.effects.shaders.count == 1 })
+        host.pane.apply(try settings { $0.customShader = shaders(good, bad) })
+        #expect(await host.until { !failures(host).isEmpty })
+        #expect(failures(host).count == 1 && failures(host).allSatisfy { $0.contains("custom-shader \(bad): ") })
+        #expect(view.effects.shaders.isEmpty)
+    }
+
+    /// A reload can reach a pane that has no layout yet, so its files can end before there is a view.
+    @Test func settingsBeforeTheStartReachThePane() async throws {
+        let host = try HostFixture("sleep 60")
+        defer { host.pane.close() }
+        host.pane.apply(try settings {
+            $0.backgroundImage = try path(picture)
+            $0.customShader = shaders(try store(shader))
+        })
+        await host.pane.effects.loads.picture?.value
+        await host.pane.effects.loads.shaders?.value
+        host.pane.start()
+        let view = try #require(host.pane.content)
+        #expect(await host.until { view.effects.shaders.count == 1 && view.paint.picture != nil })
+        #expect(failures(host).isEmpty)
+    }
+
+    /// The panes of one load share the texture, and a late file of an old load changes nothing.
+    @Test func thePanesOfOneLoadShareTheFiles() async throws {
+        let settings = try settings { $0.backgroundImage = try path(picture) }
+        let hosts = try (0..<2).map { _ in try HostFixture("sleep 60", settings: settings) }
+        defer { hosts.forEach { $0.pane.close() } }
+        for host in hosts { host.pane.start() }
+        let views = try hosts.map { try #require($0.pane.content) }
+        #expect(await hosts[0].until { views.allSatisfy { $0.paint.picture != nil } })
+        #expect(views[0].paint.picture == views[1].paint.picture)
+
+        let (late, view) = try open { $0.backgroundImage = try path(picture) }
+        defer { late.pane.close() }
+        late.pane.apply(try self.settings { _ in })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(view.paint.picture == nil)
+    }
+}

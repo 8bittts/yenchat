@@ -300,11 +300,11 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 
 **Every setting and action has one answer.**
 [`vt-config-usage.json`](../rebuild/vt-config-usage.json) holds the 214 settings and [`vt-action-usage.json`](../rebuild/vt-action-usage.json) the 89 actions, for a pane without the engine.
-An answer is `works` with the file and symbol that applies it, `not on macOS`, `opted out`, or `open` with an owner.
+An answer is `works` with the file and symbol that applies it and the tests that prove it, `not on macOS`, `opted out`, or `open` with an owner.
 Phase 4 ends when no answer is `open`.
-After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and run `bun scripts/rebuild/lib/vt-config-usage.ts`.
-`tests/755` fails when a `works` has no code or an `open` already has some.
-The search proves that code reads a setting, not that the pane shows it: the tests of the pane prove that.
+After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and, for finished work, name its tests in `scripts/rebuild/lib/vt-proofs.ts`; then run `bun scripts/rebuild/lib/vt-config-usage.ts`.
+`tests/755` fails when a `works` has no code or no test, or an `open` already has code.
+The field `shows` says what the tests prove: `effect` leads to what a person or a program sees, and `arrival` only shows that the value or the request reaches the app.
 
 **Known differences of the configuration reader.**
 
@@ -423,6 +423,8 @@ The new mouse shift capture and modifyOtherKeys queries are optional.
 Test their values before using them for input dispatch.
 The pane runner copies trusted package sources into a fresh directory and generates the Swift version there.
 It runs SwiftPM with its nested sandbox disabled and a temporary home.
+Metal's API validation is on, so a draw with an unset shader buffer or sampler ends the run, and a log without Metal's own line about it fails.
+That validation does not report an unset texture.
 In the resize tests, yield the main actor while waiting for a shell reply.
 The shell can need a queued resize or key event on that actor to finish its reply.
 Use the same default for the child’s `TERM` and the `XTGETTCAP TN` reply.
@@ -754,6 +756,56 @@ Do not use this build for candidate evidence.
 The private Debug library contains upstream type names and ABI metadata.
 The existing fingerprint gate rejects it in `Contents/Frameworks`.
 Keep the library outside the shipping bundle and check the single-engine package with the unchanged gate.
+
+#### Custom shaders
+
+A custom shader is Shadertoy-style GLSL that arrives while the app runs, so the app needs a GLSL compiler.
+The public library has none, so the pane links glslang and SPIRV-Cross at the versions Ghostty pins.
+[The pins](../yen-vt/shader-inputs.json) hold each commit, the digest of its GitHub archive, the compiler and the digest of the built library.
+The library is not in git, so each build of the pane builds it when it is missing or older than its pin, and that needs a network connection.
+Another compiler version changes the bytes, and the build then stops.
+After a reviewed change of a source, the translator or the compiler, run `scripts/rebuild/141-shader-library.ts --record`: it builds twice in two folders and writes the pins only when both results are equal.
+The library shows one C function, because YENKit holds its own copy of both compilers under the same names.
+
+The first shader reads the finished terminal with its padding, and each later shader reads the one before it.
+No texture holds the previous frame, because Ghostty has none.
+The passes exist only while the pane has a shader, and a hidden pane releases their textures.
+With linear blending a shader reads and writes linear light, as in Ghostty.
+[The expected pixels](../yen-vt/Tests/Effects/custom-shader.png) come from Ghostty's own translator and uniform code; run [the generator](../yen-vt/Tests/Effects/engine-shaders.sh) again when one of them changes.
+
+A shader file can come from a stranger, so no file may end the app:
+
+- A file has at most 4 MiB.
+- glslang reads at most 262,144 tokens after macro expansion. It has no such limit itself, so [a patch](../yen-vt/Shader/glslang.patch) counts them, and that also bounds the nesting.
+- The translator refuses a file that needs more than about 1 GiB of memory, and its thread has a 512 MiB stack, of which the deepest accepted expression needs less than a third.
+
+A refused file gives an error with its name.
+Two limits remain.
+A file below these limits can still keep its own loader thread busy for a long time, and the pane shows the plain terminal until then.
+A shader that Metal's compiler needs long for delays the next frame of its pane, but not the main thread.
+
+The behavior differs from Ghostty in these cases:
+
+- When Metal refuses the translated text, the pane shows the plain terminal; Ghostty shows an empty pane.
+- A compiler message counts lines from the start of the user's file, without Ghostty's prefix.
+- An animation pauses while a program holds synchronized output.
+- `iCurrentCursor` of a bar cursor in the first column starts at x 0, not left of the grid.
+- Without `window-colorspace = display-p3`, the values of a shader and of a background image are sRGB; Ghostty shows them as Display P3, which is more saturated on such a screen.
+
+A reload reads a shader or a picture again only when its name changed, as in Ghostty.
+The app's log gets the error of a bad file; the pane then keeps its old picture and runs no shader.
+Unlike Ghostty, the pane does not wait for these files, so its first frames can come without them.
+
+#### Background image
+
+ImageIO decodes PNG and JPEG, and the content decides the type before the file name does.
+RGB values stay as they are in the file, because Ghostty ignores a color profile.
+A JPEG can differ from Ghostty by a few values, because Ghostty uses another decoder.
+A damaged or cut picture is refused, as in Ghostty; ImageIO shows a damaged PNG without an error, so the pane checks its checksums.
+Two JPEG cases differ: one that lacks only its end marker is shown, and one with damage that ImageIO cannot pass is refused, while Ghostty shows it with wrong pixels.
+The backdrop of the pane draws the picture, so a cell, a Kitty image and linear blending treat it as the background.
+All panes that show a file share one texture, and a picture above 16384 pixels on a side is refused.
+[The expected pixels](../yen-vt/Tests/Effects/background-image.png) come from Ghostty's own shader; run [the generator](../yen-vt/Tests/Effects/engine-background-image.swift) again when that shader changes.
 
 #### Native rendering boundary
 

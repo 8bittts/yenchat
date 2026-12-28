@@ -18,7 +18,7 @@ struct CursorPaint {
         guard cells.indices.contains(cursor.x) else { return nil }
         // The trailing column can have its own style, even when the cursor spans both cells.
         let cell = cells[cursor.x]
-        let (ink, paper) = cell.colors(in: frame)
+        let (ink, paper) = cell.pair(in: frame)
         column = cell.leadingColumn(cursor.x)
         row = cursor.y
         let fill = frame.cursorColor ?? frame.cursorColors.fill?.resolve(ink: ink, paper: paper) ?? frame.foreground

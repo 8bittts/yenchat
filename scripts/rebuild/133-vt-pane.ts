@@ -15,7 +15,9 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
+import { shaderLibraryReady } from "./141-shader-library";
 import { REPO_ROOT } from "./lib/host";
+import { shaderFramework, verifyShaderFramework } from "./lib/shader-library";
 import { coexist } from "./lib/vt-coexist";
 import { fontDigest, fontName, paneFont } from "./lib/vt-debug";
 import {
@@ -159,6 +161,10 @@ export function verifySuite(
 			new Set(expected).size === expected.length,
 		"Incomplete pane test inventory",
 	);
+	assert(
+		log.includes("Metal API Validation Enabled"),
+		"Metal did not check the draws",
+	);
 	if (!isolated) return verifyResults(log, expected, controls);
 	const separate = new Set(isolated.expected);
 	assert(separate.has("shortChildrenReportExitAndDrainOutput"));
@@ -176,17 +182,24 @@ function paneInputs() {
 			"rebuild/reference.json",
 			"yen-app/engine.json",
 			"yen-vt/vt-inputs.json",
+			"yen-vt/shader-inputs.json",
 			"scripts/lib/rebuild-data.ts",
 			"scripts/rebuild/132-vt-replay.ts",
 			"scripts/rebuild/133-vt-pane.ts",
-			...["host", "vt-inputs", "vt-debug", "vt-coexist", "vt-comparison"].map(
-				(name) => `scripts/rebuild/lib/${name}.ts`,
-			),
+			"scripts/rebuild/141-shader-library.ts",
+			...[
+				"host",
+				"vt-inputs",
+				"vt-debug",
+				"vt-coexist",
+				"vt-comparison",
+				"shader-library",
+			].map((name) => `scripts/rebuild/lib/${name}.ts`),
 		]),
 	};
 }
 
-function copyPackage(
+async function copyPackage(
 	root: string,
 	version: string,
 	files: Record<string, string>,
@@ -197,6 +210,10 @@ function copyPackage(
 	for (const path of ["Package.swift", "Sources", "Tests", "Debug"])
 		cpSync(join(source, path), join(dest, path), { recursive: true });
 	assert.deepEqual(paneFiles(dest), files, "Pane copy differs from source");
+	await shaderLibraryReady();
+	const shader = join(dest, "YenShader.xcframework");
+	cpSync(shaderFramework, shader, { recursive: true });
+	verifyShaderFramework(shader);
 	writeFileSync(
 		join(dest, "Sources/YenVT/VTRelease.generated.swift"),
 		`enum VTRelease { static let version = "${version}" }\n`,
@@ -295,6 +312,7 @@ async function run(root: string, mode: Mode) {
 		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
 		CLANG_MODULE_CACHE_PATH: dir("cache"),
 		LIBDISPATCH_STRICT: "1",
+		MTL_DEBUG_LAYER: "1",
 		YEN_VT_SCRATCH: dir("tests"),
 		YEN_VT_EVIDENCE: dir("evidence"),
 	};
@@ -374,7 +392,7 @@ export async function prepareDebug(
 	const { expected, processes } = paneInventory(join(REPO_ROOT, "yen-vt"));
 	const { root, xc, version, zip } = await preparePane(input, parent);
 	console.log(`Pane work ${root}`);
-	copyPackage(root, version, inputs.files);
+	await copyPackage(root, version, inputs.files);
 	const framework = frameworkFiles(xc);
 	const manifest = JSON.stringify(
 		{ version, zip, framework, ...inputs },
@@ -475,6 +493,7 @@ async function testPane(input: string, parent: string, mode: Mode) {
 		frameworkFiles(join(pkg, "GhosttyVt.xcframework")),
 		framework,
 	);
+	verifyShaderFramework(join(pkg, "YenShader.xcframework"));
 	verifyInput(join(root, "pane-inputs.json"), inputDigest);
 	const logs = fileHashes(root, ["swift.log", "control.log"]);
 	assert.equal(logs["swift.log"], sha256(suite));

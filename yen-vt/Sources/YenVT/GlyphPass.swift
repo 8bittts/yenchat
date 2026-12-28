@@ -130,6 +130,9 @@ final class GlyphPass {
         var none = SIMD8<Float>.zero
         encoder.setFragmentBytes(&none, length: MemoryLayout.size(ofValue: none), index: 1)
         encoder.setFragmentTexture(atlas.masks, index: 4)
+        var picture = frame.paint.picture?.uniforms(on: target) ?? .init()
+        encoder.setFragmentBytes(&picture, length: MemoryLayout.stride(ofValue: picture), index: 2)
+        encoder.setFragmentTexture(frame.paint.picture?.image.texture ?? atlas.masks, index: 5)
         draw(items, of: frame, images: images, scale: atlas.page.scale, with: encoder)
         return presentation
     }
@@ -137,13 +140,14 @@ final class GlyphPass {
     /// The layout must match Blend in the Metal library.
     private struct Blend {
         let weights: SIMD3<Float>
-        let wide, linear, corrected: Bool
+        let wide, linear, corrected, pictured: Bool
 
         init(_ paint: PaintSettings) {
             weights = SIMD3(paint.weights)
             wide = paint.displayP3
             linear = paint.blending != .native
             corrected = paint.blending == .corrected
+            pictured = paint.picture != nil
         }
     }
 
@@ -153,7 +157,8 @@ final class GlyphPass {
     using namespace metal;
     struct Quad { int4 rect; int2 origin; uchar4 color; uchar opacity; uchar paper[3]; };
     struct Place { float4 target, source; };
-    struct Blend { float3 weights; bool wide, linear, corrected; };
+    struct Blend { float3 weights; bool wide, linear, corrected, pictured; };
+    struct Picture { float2 offset, scale; float opacity; uint repeats; };
     struct Vertex {
         float4 position [[position]];
         float2 spot;
@@ -204,19 +209,38 @@ final class GlyphPass {
         color += float4(decoded(previous.rgb), previous.a) * (1 - color.a);
         return float4(encoded(color.rgb), color.a);
     }
+    // bg_image_fragment: the picture over the opaque background, and then the opacity of both.
+    float4 backdrop(float2 place, float3 paper, float opacity, texture2d<float> image, constant Picture &picture,
+                    constant Blend &blend) {
+        if (blend.linear) paper = decoded(paper);
+        float4 color = 0;
+        if (blend.pictured) {
+            constexpr sampler pixels(coord::pixel, address::clamp_to_zero, filter::linear);
+            float2 size = float2(image.get_width(), image.get_height());
+            float2 at = (place - picture.offset) * picture.scale;
+            if (picture.repeats) at = fmod(fmod(at, size) + size, size);
+            color = image.sample(pixels, at);
+            if (!blend.linear) color.rgb = encoded(color.rgb);
+            color.rgb *= color.a;
+            color *= min(picture.opacity, 1.0f / opacity);
+        }
+        color += max(float4(0), float4(paper, 1) * (1 - color.a));
+        color *= opacity;
+        return float4(blend.linear ? encoded(color.rgb) : color.rgb, color.a);
+    }
     fragment float4 glyphFragment(Vertex in [[stage_in]], texture2d<float> masks [[texture(0)]],
                                   texture2d<float> colors [[texture(1)]],
                                   texture2d<float> patterns [[texture(2)]],
                                   texture2d<float> curl [[texture(3)]],
                                   texture2d<float> image [[texture(4)]],
+                                  texture2d<float> wallpaper [[texture(5)]],
                                   constant Blend &blend [[buffer(0)]],
                                   constant Place &place [[buffer(1)]],
+                                  constant Picture &picture [[buffer(2)]],
                                   float4 previous [[color(0)]]) {
         if (in.color.a == 2 && in.opacity == 255) return float4(float3(in.color.rgb) / 255.0f, 1);
         if (in.color.a == \(GlyphQuad.backdrop)) {
-            float3 rgb = float3(in.color.rgb) / 255.0f;
-            float a = in.opacity / 255.0f;
-            return float4(blend.linear ? encoded(decoded(rgb) * a) : rgb * a, a);
+            return backdrop(in.position.xy, float3(in.color.rgb) / 255.0f, in.opacity / 255.0f, wallpaper, picture, blend);
         }
         if (in.color.a == \(GlyphQuad.image)) {
             constexpr sampler smooth(coord::pixel, address::clamp_to_edge, filter::linear);
