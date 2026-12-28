@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import GhosttyVt
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -24,6 +25,69 @@ struct PageAllocatorTests {
         try #require(!log.contains("WARNING: ThreadSanitizer"), "\(log)")
         try #require(log.split(separator: "\n").contains(Substring(receipt)), "\(log)")
         print(log.split(separator: "\n").filter { $0.hasPrefix("Pictures:") }.joined(separator: "\n"))
+    }
+
+    @Test func blocksKeepTheirBytesOnEveryThread() throws {
+        let table = PageAllocator.shared.pointee.vtable.pointee
+        let sizes = [1, 24, 4_096, PageAllocator.threshold - 1, PageAllocator.threshold, PageAllocator.threshold + 1, 300_001]
+        let wrong = Mutex(0)
+        DispatchQueue.concurrentPerform(iterations: 64) { turn in
+            var blocks: [(UnsafeMutableRawPointer, Int, UInt8)] = []
+            for size in sizes {
+                for alignment in UInt8(0)...16 {
+                    guard let block = table.alloc(nil, size, alignment, 0), Int(bitPattern: block) % (1 << Int(alignment)) == 0 else {
+                        return wrong.withLock { $0 += 1 }
+                    }
+                    memset(block, Int32(turn), size)
+                    blocks.append((block, size, alignment))
+                }
+            }
+            for (block, size, alignment) in blocks {
+                let bytes = UnsafeRawBufferPointer(start: block, count: size)
+                if bytes.first != UInt8(turn) || bytes.last != UInt8(turn) { wrong.withLock { $0 += 1 } }
+                table.free(nil, block, size, alignment, 0)
+            }
+        }
+        #expect(wrong.withLock { $0 } == 0)
+        #expect(table.alloc(nil, 1 << 50, 0, 0) == nil)
+        #expect(table.alloc(nil, .max, 0, 0) == nil)
+    }
+
+    @Test func plainOutputMapsNoPages() throws {
+        try Ledger.withTerminal { terminal, ledger in
+            for line in 1...50_000 { Self.write("line \(line) \u{1b}[31mred\u{1b}[0m e\u{301} \u{1F468}\u{200D}\u{1F469}\r\n", to: terminal) }
+            #expect(ledger.large == 0)
+            #expect(ledger.blocks.count > 0)
+        }
+    }
+
+    @Test func everyBlockReturnsWithItsSize() throws {
+        let ledger = try Ledger.withTerminal { terminal, ledger in
+            let data = Data(repeating: 77, count: 512 * 512 * 4).base64EncodedString()
+            for id in 1...4 { Self.write("\u{1b}_Ga=T,q=2,f=32,i=\(id),s=512,v=512;\(data)\u{1b}\\", to: terminal) }
+            #expect(ledger.large >= 4)
+            try vt(ghostty_terminal_resize(terminal, 200, 60, 10, 20), "resize")
+            return ledger
+        }
+        #expect(ledger.blocks.isEmpty)
+        #expect(ledger.mismatches == 0)
+    }
+
+    @Test func aRefusedBlockLosesOnlyThePicture() throws {
+        try Ledger.withTerminal { terminal, ledger in
+            ledger.refusing = true
+            let data = Data(repeating: 77, count: 512 * 512 * 4).base64EncodedString()
+            Self.write("\u{1b}_Ga=T,q=2,f=32,i=1,s=512,v=512;\(data)\u{1b}\\", to: terminal)
+            #expect(ledger.refusals > 0)
+            Self.write("\u{1b}[2J\u{1b}[Hstill here", to: terminal)
+            var column: UInt16 = 0
+            try vt(ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_X, &column), "cursor")
+            #expect(column == 10)
+        }
+    }
+
+    private static func write(_ text: String, to terminal: GhosttyTerminal) {
+        Array(text.utf8).withUnsafeBufferPointer { ghostty_terminal_vt_write(terminal, $0.baseAddress, $0.count) }
     }
 
     private static func checkPictures() throws {
@@ -62,5 +126,56 @@ struct PageAllocatorTests {
         }
         precondition(result == KERN_SUCCESS)
         return info.phys_footprint
+    }
+}
+
+/// Passes each call to the allocator and compares each free with its alloc. Used on one thread.
+private final class Ledger {
+    var blocks: [UnsafeMutableRawPointer: (Int, UInt8)] = [:]
+    var large = 0
+    var mismatches = 0
+    var refusing = false
+    var refusals = 0
+
+    static func withTerminal<T>(_ body: (GhosttyTerminal, Ledger) throws -> T) throws -> T {
+        try VTLibrary.bootstrap()
+        let ledger = Ledger()
+        var table = GhosttyAllocatorVtable()
+        table.alloc = { context, size, alignment, caller in
+            let ledger = Ledger.from(context)
+            if size >= PageAllocator.threshold {
+                ledger.large += 1
+                if ledger.refusing {
+                    ledger.refusals += 1
+                    return nil
+                }
+            }
+            let block = PageAllocator.shared.pointee.vtable.pointee.alloc(nil, size, alignment, caller)
+            if let block { ledger.blocks[block] = (size, alignment) }
+            return block
+        }
+        table.free = { context, block, size, alignment, caller in
+            let ledger = Ledger.from(context)
+            if let block, ledger.blocks.removeValue(forKey: block).map({ $0 == (size, alignment) }) != true { ledger.mismatches += 1 }
+            PageAllocator.shared.pointee.vtable.pointee.free(nil, block, size, alignment, caller)
+        }
+        return try withUnsafePointer(to: table) { table in
+            try withExtendedLifetime(ledger) {
+                try withUnsafePointer(to: GhosttyAllocator(ctx: Unmanaged.passUnretained(ledger).toOpaque(), vtable: table)) { allocator in
+                    var made: GhosttyTerminal?
+                    try vt(ghostty_terminal_new(allocator, &made, 80, 24), "terminal_new")
+                    let terminal = try #require(made)
+                    defer { ghostty_terminal_free(terminal) }
+                    try vt(ghostty_terminal_resize(terminal, 80, 24, 10, 20), "resize")
+                    var limit: UInt64 = 320_000_000
+                    try vt(ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &limit), "limit")
+                    return try body(terminal, ledger)
+                }
+            }
+        }
+    }
+
+    private static func from(_ context: UnsafeMutableRawPointer?) -> Ledger {
+        Unmanaged<Ledger>.fromOpaque(context!).takeUnretainedValue()
     }
 }

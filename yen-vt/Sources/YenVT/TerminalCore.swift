@@ -81,7 +81,7 @@ final class TerminalCore: @unchecked Sendable {
         queue = DispatchQueue(label: "yen-vt.terminal.\(label)")
         queue.setSpecific(key: key, value: 1)
         var made: GhosttyTerminal?
-        try vt(ghostty_terminal_new(nil, &made, geometry.cols, geometry.rows), "terminal_new")
+        try vt(ghostty_terminal_new(PageAllocator.shared, &made, geometry.cols, geometry.rows), "terminal_new")
         guard let made else { throw VTError.host("Terminal creation returned no handle") }
         handle = made
         self.geometry = geometry
