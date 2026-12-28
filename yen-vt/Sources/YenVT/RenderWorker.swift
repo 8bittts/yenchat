@@ -4,6 +4,7 @@ import Synchronization
 final class PaneDisplay: Sendable {
     private struct Target: Sendable { weak var worker: RenderWorker? }
     private let target = Mutex(Target())
+    private let waits = Mutex(false)
 
     func attach(_ worker: RenderWorker) {
         target.withLock { $0.worker = worker }
@@ -24,7 +25,12 @@ final class PaneDisplay: Sendable {
     /// The next frame of a shader: at the display's refresh, or after the engine's draw_interval_ms (renderer/generic.zig).
     func animate(paced: Bool) {
         if paced { return request() }
-        DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + .milliseconds(8)) { [self] in request() }
+        // Frames that something else asks for must not start a second chain.
+        guard !waits.withLock({ waits in defer { waits = true }; return waits }) else { return }
+        DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + .milliseconds(8)) { [self] in
+            waits.withLock { $0 = false }
+            request()
+        }
     }
 
     func tick() {
