@@ -233,7 +233,10 @@ const judges: Record<
 		const skips = results(log).rows.map(
 			({ file, name }) => `${file}: ${name.replace("would skip: ", "")}`,
 		);
-		assert(!skips.length, `These tests skip on this Mac:\n${skips.join("\n")}`);
+		assert(
+			!skips.length,
+			`These tests skip on this Mac. Install the program that each one needs, or put it first in PATH:\n${skips.join("\n")}`,
+		);
 		const looked = log.match(/^Looked for skips in /gm)?.length;
 		assert.equal(looked, files.test.length, "test files that were read");
 		return `Read ${looked} test files, none skips a test`;
