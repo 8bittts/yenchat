@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { LIVE_CREDENTIAL_NAME } from "./01-preload";
 import { createCliTemp } from "./fixtures/cli-temp";
@@ -74,5 +76,40 @@ describe("test preload credential strip", () => {
 		for (const name of ["PATH", "HOME", "NODE_ENV", "VERCEL_GIT_COMMIT_SHA"]) {
 			expect(LIVE_CREDENTIAL_NAME.test(name), name).toBe(false);
 		}
+	});
+});
+
+// Bun reads every parent folder of a script that it starts. The user's own temporary folder can
+// hold hundreds of thousands of entries, and then each start takes seconds.
+describe("the temporary folder of a test file", () => {
+	const own = /^\/private\/tmp\/yen-test-[^/]+$/;
+
+	test("is its own small folder, here and in a child", () => {
+		expect(tmpdir()).toMatch(own);
+		const child = spawnSync(
+			"/bin/sh",
+			["-c", 'dirname "$(mktemp -d "$TMPDIR/x.XXXX")"'],
+			{ encoding: "utf8" },
+		);
+		expect(child.stdout.trim()).toBe(tmpdir());
+	});
+
+	test("goes when the file ends", () => {
+		const file = join(tmpdir(), "own.test.ts");
+		writeFileSync(
+			file,
+			'import { test } from "bun:test";\nimport { tmpdir } from "node:os";\ntest("x", () => console.log(`folder=${tmpdir()}`));\n',
+		);
+		const preload = join(import.meta.dir, "01-preload.ts");
+		const run = spawnSync(
+			process.execPath,
+			["test", "--preload", preload, file],
+			{ encoding: "utf8" },
+		);
+		expect(run.status, run.stderr).toBe(0);
+		const folder = /folder=(\S+)/.exec(run.stdout)?.[1] ?? "";
+		expect(folder).toMatch(own);
+		expect(folder).not.toBe(tmpdir());
+		expect(existsSync(folder)).toBe(false);
 	});
 });
