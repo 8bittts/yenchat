@@ -27,6 +27,8 @@ struct HostLaunchSettingsTests {
     }
 
     @Test func aNewPaneStartsAsConfigured() async throws {
+        // Without a bundle the engine ignores `term` and uses xterm-256color.
+        let bundle = try HostBundle()
         try FileManager.default.createDirectory(at: files.root.appendingPathComponent("folder"), withIntermediateDirectories: true)
         try files.write("typed", "second\n")
         let host = try host("""
@@ -41,7 +43,7 @@ struct HostLaunchSettingsTests {
             printf '[%s][%s][%s][%s]' "$TERM" "$GREETING" "$OWNER" "${PWD##*/}"
             read a; read b; printf '[%s-%s]' "$a" "$b"
             """) {
-            $0.resources = files.root.path
+            $0.resources = bundle.resources
             $0.overrides = ["OWNER": "app"]
         }
         defer { host.pane.close() }
@@ -97,7 +99,7 @@ struct HostLaunchSettingsTests {
         #expect(input.recorder.events.contains { if case .launchFailed(let text) = $0 { text.contains("input") } else { false } })
     }
 
-    @Test func aReloadChangesTheAnswerToAnEnquiry() async throws {
+    @Test func aReloadChangesTheAnswerThatAProgramShows() async throws {
         let text = "command = /bin/sh \(files.root.path)/script\n"
         let host = try host(text + "enquiry-response = one\n", script: #"stty -echo raw; printf '\005'; cat -v"#)
         defer { host.pane.close() }

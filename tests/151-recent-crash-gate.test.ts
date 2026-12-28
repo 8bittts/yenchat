@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -145,6 +151,34 @@ describe("recent crash gate", () => {
 		expect(code).toBe(0);
 		expect(out).toContain("Scanned 1 .ips and 0 .yencrash file(s)");
 		expect(out).toContain("No new YEN crash reports found");
+	});
+
+	test.each([
+		["diag", 0o000],
+		["diag", 0o300],
+		["diag", 0o400],
+		["crash", 0o000],
+		["crash", 0o300],
+		["crash", 0o400],
+	] as const)(
+		"fails when it cannot read the %s folder with mode %o",
+		(name, mode) => {
+			const box = sandbox();
+			writeFileSync(join(box.diag, "yen-2026-10-22-050419.ips"), "{}");
+			chmodSync(box[name], mode);
+			const { code, out } = run(box, ["--allow"]);
+			chmodSync(box[name], 0o700);
+			expect(out).toContain(`ERROR: cannot read the reports in ${box[name]}`);
+			expect(code).toBe(1);
+		},
+	);
+
+	test("fails when it cannot read a report that it must judge", () => {
+		const box = sandbox();
+		writeFileSync(join(box.crash, "d.yencrash"), "x", { mode: 0o000 });
+		const { code, out } = run(box);
+		expect(out).toContain("ERROR: cannot read the report");
+		expect(code).toBe(1);
 	});
 
 	test("fails closed when it cannot read the installed zmx UUID", () => {

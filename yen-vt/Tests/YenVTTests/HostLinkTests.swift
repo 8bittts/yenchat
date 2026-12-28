@@ -18,10 +18,7 @@ struct HostLinkTests {
     private static let page = "see https://example.com/a now\r\n\(esc)]8;;https://yen.chat/b\(esc)\\two words\(esc)]8;;\(esc)\\ end"
 
     private func quiet(_ output: String = page, _ change: (inout InputSettings) -> Void = { _ in }) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: HostFixture.settings { change(&$0.input) })
-        let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
-        return (host, pane)
+        try HostFixture.quiet(output, settings: HostFixture.settings { change(&$0.input) })
     }
 
     private func move(_ host: HostFixture, _ column: Double, _ row: Double, mods: UInt16 = command) throws {
@@ -202,8 +199,50 @@ struct HostLinkTests {
         try move(host, 1, 1)
         #expect(try underlines(0) == "111111111111111110000000")
         #expect(try underlines(1) == "111000000000000000000000")
-        #expect(try underlines(2) == "111000000000000000000000")
+        #expect(try underlines(2) == "000000000000000000000000")
         try move(host, 1, 1, mods: 0)
         #expect(try rows(3) == plain)
+    }
+
+    /// Links with one address: `<` starts one, `<1:` starts one with an id, and `>` ends it.
+    /// One start, or one id, is one link (terminal/hyperlink.zig eql, terminal/Screen.zig startHyperlink).
+    @Test(arguments: [
+        ("<a><b>", 0, "1"), ("<a><bc>", 1, "011"), ("<a>\r\n<b>", 0, "1|"), ("<a> <b>", 0, "1"), ("<a>\u{1b}[4C<b>", 0, "1"),
+        ("<1:a> <1:b>", 0, "101"), ("<1:a><2:b>", 0, "1"), ("<1:a><b>", 0, "1"), ("<1:a> x\r\n x <1:b>", 0, "1|0001"),
+        ("<a b>", 0, "111"), ("<\u{4f60}a>", 0, "111"), ("<a\r\nb>", 0, "1|1"), ("<a\u{1b}[4Cb>", 0, "100001"),
+        ("<ab\u{1b}[2;1Hcd>\u{1b}[1;3Hx", 0, "11|11"),
+        ("<\u{4f60}><b>", 0, "11"), ("<\u{4f60}>\r\n<b>", 0, "11|"), ("<\u{4f60}>\u{1b}[2;2H<b>", 0, "11|"),
+        ("<a><\u{4f60}><c>", 1, "011"), ("<1:a><2:b><1:c>", 0, "101"),
+    ])
+    func aHyperlinkIsUnderlinedWholeAndAlone(_ page: String, _ column: Int, _ expected: String) throws {
+        let output = page.replacing(/<(?:(\d):)?/) { "\(esc)]8;\($0.1.map { "id=\($0)" } ?? "");https://a.b\(esc)\\" }
+            .replacing(">", with: "\(esc)]8;;\(esc)\\")
+        let (host, pane) = try quiet(output)
+        defer { host.pane.close() }
+        try move(host, Double(column), 0)
+        #expect(try underlined(pane, rows: expected.count { $0 == "|" } + 1) == expected)
+    }
+
+    /// The library keeps the ids of a link for each page of its history.
+    @Test func aHyperlinkIsOneAcrossThePagesOfTheHistory() throws {
+        let (host, pane) = try quiet("\(esc)]8;;https://a.b\(esc)\\" + String(repeating: "x", count: 1500 * 80) + "\(esc)]8;;\(esc)\\")
+        defer { host.pane.close() }
+        let grid = pane.geometry
+        func pages() throws -> Int {
+            try Set((0..<UInt32(grid.rows)).map { try pane.core.gridRef(x: 0, y: $0).node }).count
+        }
+        for _ in 0..<1500 where try pages() == 1 { try pane.scroll(by: -1) }
+        try #require(try pages() == 2)
+        try move(host, 0, 0)
+        #expect(try underlined(pane, rows: Int(grid.rows))
+            == Array(repeating: String(repeating: "1", count: Int(grid.cols)), count: Int(grid.rows)).joined(separator: "|"))
+    }
+
+    /// A 1 for each underlined cell, up to the last one of its row.
+    private func underlined(_ pane: Pane, rows: Int) throws -> String {
+        try pane.capture().lines.prefix(rows).map { line in
+            let marks = line.cells.map { StyleBit.underline($0.flags) == 0 ? "0" : "1" }.joined()
+            return marks.lastIndex(of: "1").map { String(marks[...$0]) } ?? ""
+        }.joined(separator: "|")
     }
 }

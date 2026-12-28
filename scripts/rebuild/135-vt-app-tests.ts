@@ -1,5 +1,5 @@
-// Run the app's direct pane tests (`DirectSurfaceTests`) and its typed settings beside the
-// engine's (`TypedConfigTests`) without launching the app.
+// Run the app's direct pane tests (`DirectSurfaceTests`, `DirectSessionTests`) and its typed
+// settings beside the engine's (`TypedConfigTests`) without launching the app.
 // It links the app's own Swift sources, YENKit and the direct library into one test
 // tool, so a pane there runs behind the same view, factory and delegate as in the app.
 //
@@ -11,7 +11,13 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { prepareDebug } from "./133-vt-pane";
 import { unregisterUnder } from "./lib/app-registration";
@@ -19,9 +25,11 @@ import { REPO_ROOT } from "./lib/host";
 
 const INHERITED = join(REPO_ROOT, "yen-app/inherited/macos/Sources");
 const OVERLAYS = join(REPO_ROOT, "yen-terminal/overlays/macos");
-const SUITES = ["DirectSurfaceTests", "TypedConfigTests"].map((name) =>
-	join(OVERLAYS, `Tests/Terminal/${name}.swift`),
-);
+export const SUITES = [
+	"Tests/Terminal/DirectSessionTests.swift",
+	"Tests/Terminal/DirectSurfaceTests.swift",
+	"Tests/Terminal/TypedConfigTests.swift",
+].map((path) => join(OVERLAYS, path));
 const FEATURES = [
 	"DisableOutwardActorInference",
 	"GlobalActorIsolatedTypesUsability",
@@ -65,6 +73,41 @@ function toolFlags(root: string, includes: string[], sparkle: string) {
 	];
 }
 
+/** The bundle's terminfo, shell loaders, command line tool, session helper and fonts, installed as a build does. */
+function installResources(contents: string) {
+	const terminal = join(REPO_ROOT, "yen-terminal");
+	const custom = join(terminal, "customizations");
+	const cli = join(REPO_ROOT, "yen-cli");
+	const resources = join(contents, "Resources");
+	const share = join(terminal, "ghostty/zig-out/share");
+	for (const [from, to] of [
+		[join(share, "terminfo"), "terminfo"],
+		[join(share, "yen/shell-integration"), "yen/shell-integration"],
+		[join(cli, "bin/yen"), "bin/yen"],
+		[join(cli, "lib"), "lib"],
+		[join(custom, "vendor/zmx/zmx"), "bin/zmx"],
+		[join(custom, "fonts"), "fonts"],
+	] as const)
+		cpSync(from, join(resources, to), { recursive: true });
+	execFileSync("/bin/bash", ["-c", 'set -e; source "$PHASE"'], {
+		stdio: ["ignore", "inherit", 2],
+		env: {
+			NODE_ENV: "test",
+			PATH: "/usr/bin:/bin",
+			PHASE: join(
+				REPO_ROOT,
+				"scripts/lib/bundle-resource-phases/05-shell-integration.sh",
+			),
+			PROJECT_ROOT: REPO_ROOT,
+			YEN_TERMINAL_DIR: terminal,
+			CUSTOMIZATIONS_DIR: custom,
+			YEN_CLI_DIR: cli,
+			VERSION_JSON: join(REPO_ROOT, "public/stable/version.json"),
+			APP_PATH: join(contents, ".."),
+		},
+	});
+}
+
 function build(root: string, link: { includes: string[]; library: string }) {
 	const sparkle = resolve(
 		process.env.SPARKLE_DIR ?? join(REPO_ROOT, "tools/sparkle"),
@@ -81,6 +124,7 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	const binary = join(contents, "MacOS/tests");
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
 	writeFileSync(join(contents, "Info.plist"), PLIST);
+	installResources(contents);
 	const flags = toolFlags(root, link.includes, sparkle);
 	const run = (tool: string, args: string[]) =>
 		execFileSync(tool, args, { cwd: root, stdio: ["ignore", "inherit", 2] });
@@ -128,15 +172,21 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	return binary;
 }
 
-export function verifyAppTests(log: string, expected: number) {
+/** A tool can end with 0 before its tests finish, so only its last line counts. */
+function verifyAppTests(log: string, filter?: string) {
 	const total =
 		/^\S+ Test run with (\d+) tests? in (\d+) suites? passed after /m;
 	const [, tests, suites] = total.exec(log) ?? [];
-	assert.equal(Number(tests), expected, "Incomplete app tests");
+	assert(Number(tests) > 0, "The app tests did not finish");
+	if (filter) return;
+	const expected = SUITES.flatMap(
+		(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
+	);
+	assert.equal(Number(tests), expected.length, "Incomplete app tests");
 	assert.equal(Number(suites), SUITES.length, "Missing app suite");
 }
 
-function runTests(root: string, binary: string, filter?: string) {
+export function runTests(root: string, binary: string, filter?: string) {
 	const home = join(root, "app-home");
 	mkdirSync(home);
 	const config = join(home, "config.yen");
@@ -161,6 +211,7 @@ function runTests(root: string, binary: string, filter?: string) {
 	writeFileSync(join(root, "app-tests.log"), log);
 	console.log(log.trimEnd());
 	assert.equal(result.status, 0, `App tests failed, see ${root}/app-tests.log`);
+	verifyAppTests(log, filter);
 	return log;
 }
 
@@ -176,11 +227,7 @@ if (import.meta.main) {
 		readFileSync(join(REPO_ROOT, "yen-vt/Debug/AppTests.swift")),
 	);
 	try {
-		const log = runTests(root, build(root, link), filter);
-		const expected = SUITES.flatMap(
-			(suite) => readFileSync(suite, "utf8").match(/^\s*@Test\b/gm) ?? [],
-		);
-		if (!filter) verifyAppTests(log, expected.length);
+		runTests(root, build(root, link), filter);
 	} finally {
 		unregisterUnder(root);
 	}

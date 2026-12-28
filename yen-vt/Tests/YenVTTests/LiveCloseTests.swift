@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -36,5 +37,33 @@ struct LiveCloseTests {
         try #require(ended.wait(timeout: .now() + 10) == .success)
         #expect(process.totalBytesRead == count)
         #expect(process.exit == nil)
+    }
+
+    // The pane starts to hold the terminal when its window is half full. A last close at that
+    // moment waits for the reader, and an open waits for that close, so the reader must not open.
+    @Test func outputSurvivesACloseWhileThePaneTakesHold() throws {
+        let sizes = Array(stride(from: 32_000, through: 35_000, by: 100))
+        let lost = Mutex<[Int: Int]>([:])
+        DispatchQueue.concurrentPerform(iterations: sizes.count) { index in
+            let size = sizes[index]
+            let script = "syswrite(STDOUT, q(A) x \(size)); close STDIN; close STDOUT; close STDERR; sleep 30"
+            let first = Atomic(true), ended = DispatchSemaphore(value: 0)
+            do {
+                let process = try PTYProcess(
+                    spec: Fixture.command("stty raw -echo; exec /usr/bin/perl -e '\(script)'"),
+                    geometry: TeardownTests.geometry, label: "take-hold",
+                    onOutput: { _ in
+                        if first.exchange(false, ordering: .relaxed) { Thread.sleep(forTimeInterval: 1.5) }
+                    },
+                    onEnd: { ended.signal() }, onExit: { _ in })
+                defer { process.terminate(grace: 0) }
+                process.startReading()
+                let end = ended.wait(timeout: .now() + 10)
+                if end != .success || process.totalBytesRead != size {
+                    lost.withLock { $0[size] = process.totalBytesRead }
+                }
+            } catch { Issue.record(error) }
+        }
+        #expect(lost.withLock { $0 } == [:])
     }
 }

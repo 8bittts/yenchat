@@ -18,6 +18,14 @@ export function need(ok: boolean, what: string): void {
 	if (!ok) throw new Error(`unsafe ${what}`);
 }
 
+/** Shell that defines `reports <folder> [name]`: the count of its files. It fails on a folder it cannot read, so assign the count under `set -e`. */
+export const REPORTS = `reports() {
+  [ -e "$1" ] || { echo 0; return; }
+  found=$(find "$1" -type f -iname "\${2:-*}") || return 1
+  printf '%s' "$found" | awk 'END { print NR }'
+}
+OWN_REPORTS="$HOME/.local/state/yen/crash"; SYSTEM_REPORTS="$HOME/Library/Logs/DiagnosticReports"`;
+
 export interface GuestStep {
 	name: string;
 	script: string;

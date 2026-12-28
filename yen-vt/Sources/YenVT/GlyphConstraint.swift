@@ -60,8 +60,8 @@ struct GlyphConstraint: Hashable {
             face.y = 0
             (rule.left, rule.right, rule.top, rule.bottom) = (max(0, left), max(0, right), max(0, top), max(0, bottom))
         }
-        // The patcher that made these icons never stretches one over two cells of a wide face.
-        let alone = size == .stretch && grid.advance > 0.9 * grid.faceHeight
+        // The patcher that made these icons never stretches one over two wide cells.
+        let alone = size == .stretch && face.width > 0.9 * face.height
         return rule.fitted(glyph, face, cells: alone ? 1 : min(maximumCells, cells))
     }
 

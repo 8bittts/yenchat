@@ -62,9 +62,7 @@ struct FontFeatureSettingTests {
     }
 
     @Test func coreTextUsesConfiguredAlternatesOnlyOnTheCopiedFont() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
-        let url = URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf")
-        let provider = try #require(CGDataProvider(url: url as CFURL))
+        let provider = try #require(CGDataProvider(data: Fixture.font() as CFData))
         let face = try #require(CGFont(provider))
         let font = CTFontCreateWithGraphicsFont(face, 13, nil, nil)
         func shape(_ text: String) throws -> [CGGlyph] {

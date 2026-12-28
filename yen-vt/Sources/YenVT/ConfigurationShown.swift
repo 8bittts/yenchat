@@ -1,5 +1,3 @@
-@testable import YenVT
-
 /// Writes values and errors as the engine's `+show-config` and diagnostics do. Each character is one byte.
 enum Shown {
     typealias Values = ConfigurationValues
@@ -8,6 +6,14 @@ enum Shown {
     static func latin(_ bytes: some Sequence<UInt8>) -> String {
         String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))
     }
+
+    /// The bytes of a text in which each character is one byte.
+    static func bytes(_ latin: String) -> [UInt8] {
+        latin.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
+    }
+
+    /// The words a person sees: a byte outside UTF-8 becomes a replacement character.
+    static func text(_ latin: String) -> String { String(decoding: bytes(latin), as: UTF8.self) }
 
     /// The engine gives an error of a path no place and no key. The reader names the line that set the path.
     static func unplaced(_ theme: ConfigurationTheme.Resolution, _ diagnostics: [Values.Diagnostic]) -> [String] {
@@ -26,11 +32,6 @@ enum Shown {
     private static func messages(_ theme: ConfigurationTheme.Resolution) -> [(ConfigurationFile.Origin, String)] {
         theme.diagnostics.filter(\.isError).map { ($0.origin, $0.message) }
             + theme.traversalDiagnostics.filter(\.isError).map { ($0.origin, $0.message) }
-    }
-
-    /// The words a person sees: a byte outside UTF-8 becomes a replacement character.
-    static func text(_ latin: String) -> String {
-        String(decoding: latin.unicodeScalars.map { UInt8($0.value) }, as: UTF8.self)
     }
 
     static func located(_ diagnostic: Values.Diagnostic) -> Located {
@@ -208,7 +209,7 @@ enum Shown {
         }
     }
 
-    private static func duration(_ nanoseconds: UInt64) -> String {
+    static func duration(_ nanoseconds: UInt64) -> String {
         var rest = nanoseconds
         var parts: [String] = []
         for unit in Values.Duration.units where unit.name != "us" && rest >= unit.factor {

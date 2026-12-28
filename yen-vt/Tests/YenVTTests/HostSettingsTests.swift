@@ -128,7 +128,14 @@ struct HostSettingsTests {
             selection-word-chars = ;,
             clipboard-trim-trailing-spaces = false
             copy-on-select = clipboard
-            scroll-to-bottom = no-keystroke
+            scroll-to-bottom = no-keystroke,output
+            vt-kam-allowed = true
+            clipboard-codepoint-map = U+2500-U+2502=U+002D
+            clipboard-codepoint-map = U+2503=pipe
+            clipboard-paste-protection = false
+            clipboard-paste-bracketed-safe = false
+            clipboard-read = deny
+            clipboard-write = ask
             click-repeat-interval = 250
             mouse-reporting = false
             mouse-shift-capture = true
@@ -151,6 +158,11 @@ struct HostSettingsTests {
         expected.trimsCopiedSpaces = false
         expected.copyOnSelect = .clipboard
         expected.scrollsToBottomOnKeystroke = false
+        expected.scrollsToBottomOnOutput = true
+        expected.allowsKeyboardLock = true
+        expected.copiedCodepoints = [.init(range: 0x2500...0x2502, text: "-"), .init(range: 0x2503...0x2503, text: "pipe")]
+        expected.protectsPaste = false
+        expected.trustsBracketedPaste = false
         expected.clickIntervalNs = 250_000_000
         expected.reportsMouse = false
         // Surface.zig mouseShiftCapture: a program can still refuse `true` and ask for `false`.
@@ -166,6 +178,7 @@ struct HostSettingsTests {
         expected.linkPreviews = .hyperlinks
         #expect(settings.input == expected)
         #expect(!settings.notifications && settings.windowResizeAllowed)
+        #expect(settings.clipboardRead == .deny && settings.clipboardWrite == .ask)
     }
 
     @Test func unsetPointerSettingsAreTheEngineDefaults() throws {
@@ -297,6 +310,63 @@ struct HostSettingsTests {
         #expect(await host.until { host.pane.text(visibleOnly: false).contains("^[[?997;2n") })
     }
 
+    /// YEN's engine puts the configured cursor back on a reload (src/termio/stream_handler.zig changeConfig),
+    /// but never inside a sequence that the program is still sending.
+    @Test(arguments: ["", "\u{1B}[3"]) func aReloadTakesTheCursorBackFromAProgram(unfinished: String) async throws {
+        let files = try SettingsFixture()
+        let host = try await live("true", "", files)
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        pane.core.write(Array(("\u{1B}[H\u{1B}[2J\u{1B}[5 q" + unfinished).utf8))
+        #expect(try pane.capture().cursor?.style == GHOSTTY_CURSOR_STYLE_BAR.rawValue)
+        host.pane.apply(try files.load("cursor-style = underline\ncursor-style-blink = false\npalette = 1=#123456\n"))
+        pane.core.write(Array((unfinished.isEmpty ? "\u{1B}[31m@" : "1m@").utf8))
+        let frame = try pane.capture()
+        #expect(frame.cursor?.style == GHOSTTY_CURSOR_STYLE_UNDERLINE.rawValue && frame.cursor?.blinking == false)
+        #expect(color(of: "@", in: frame) == Self.rgb(0x123456))
+    }
+
+    /// Only what the person sends is dropped (src/Surface.zig queueIo); the report comes from the terminal (src/termio/Termio.zig).
+    @Test func aReadOnlyPaneStillTellsTheProgramAboutTheAppearance() async throws {
+        let host = try HostFixture(#"stty -echo raw; printf '\033[?2031hREADY'; exec cat -vu"#, settings: SettingsFixture().load(""))
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("READY") })
+        host.pane.pane?.readOnly = true
+        host.pane.setScheme(.light)
+        #expect(await host.until { host.pane.text(visibleOnly: false).contains("^[[?997;2n") })
+    }
+
+    /// The engine keeps at least 1 cell (src/renderer/size.zig GridSize.update).
+    @Test func aPaneStartsWhenThePaddingLeavesNoRoom() async throws {
+        let files = try SettingsFixture()
+        let host = try HostFixture("stty size; read line; stty size", settings: files.load("window-padding-x = 500\n"))
+        defer { host.pane.close() }
+        let small = CGSize(width: 400, height: 200)
+        _ = host.pane.resize(to: small, scale: 2)
+        let pane = try #require(host.pane.start())
+        let rows = pane.geometry.rows
+        #expect(pane.geometry.cols == 1 && rows > 1)
+        #expect(host.pane.view.frame.size == small)
+        // Without the padding the pane gets its room back.
+        host.pane.apply(try files.load(""))
+        #expect(pane.geometry.cols > 40 && pane.geometry.rows == rows)
+        host.pane.send(text: "\n")
+        #expect(await host.until { host.closed == [true] })
+        #expect(host.pane.text(visibleOnly: false).contains("\(rows) \(pane.geometry.cols)"))
+    }
+
+    @Test func settingsWithoutAFileEqualAnEmptyFile() throws {
+        let font = try HostFixture.settings().dark.face.data
+        let plain = HostSettings(font: font, fallbacks: TextReference.fallbacks).dark, empty = try SettingsFixture().load("").dark
+        #expect(plain.scrollback == empty.scrollback)
+        for layout in ["com.apple.keylayout.US", "com.apple.keylayout.German"] {
+            #expect(plain.option.resolved(layoutID: layout) == empty.option.resolved(layoutID: layout))
+        }
+        #expect(plain.input == empty.input && plain.face.points == empty.face.points)
+        #expect(HostSettings(font: font, points: 20, fallbacks: TextReference.fallbacks).light.face.points == 20)
+    }
+
     @Test func aConfiguredTitleHidesTheTitlesOfPrograms() async throws {
         let files = try SettingsFixture()
         let host = try await live(#"printf '\033]7;file://localhost/tmp\007\033]2;program\007'"#, "title = Fixed\n", files)
@@ -321,7 +391,78 @@ struct HostSettingsTests {
         #expect(color(of: "~", in: plain) == Self.rgb(0x0000ff) && color(of: "~", in: generated) != Self.rgb(0x0000ff))
     }
 
+    /// src/terminal/color.zig generate256Color: the cube starts at the darker default color unless it is harmonious.
+    @Test func aHarmoniousPaletteOfALightThemeStartsAtTheBackground() async throws {
+        let files = try SettingsFixture()
+        let theme = "background = #ffffff\nforeground = #000000\npalette = 1=#aa0000\npalette-generate = true\n"
+        let host = try await live(#"printf '\033[38;5;16m@\033[0m'"#, theme, files)
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        #expect(color(of: "@", in: try pane.capture()) == Self.rgb(0x000000))
+        host.pane.apply(try files.load(theme + "palette-harmonious = true\n"))
+        #expect(color(of: "@", in: try pane.capture()) == Self.rgb(0xffffff))
+    }
+
+    /// Config.zig scrollback-limit-lines: the engine drops whole pages, so a few hundred rows more can stay.
+    /// PageList.zig minMaxSize: 2 pages always stay, however few bytes the limit names.
+    @Test(arguments: [("", 9_000...10_000), ("scrollback-limit-lines = 200\n", 200...1_000),
+                      ("scrollback-limit-bytes = 10000\n", 0...5_000)])
+    func theHistoryEndsAtItsLimit(_ text: String, _ kept: ClosedRange<Int>) async throws {
+        let host = try await live("true", text, SettingsFixture())
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        pane.writeOutput((0..<10_000).map { "row \($0)" }.joined(separator: "\r\n"))
+        #expect(kept.contains(try pane.scrollbackRows()))
+    }
+
+    /// Config.zig image-storage-limit: zero turns the image protocol off.
+    @Test func withoutImageStorageAProgramGetsNoAnswerAboutImages() async throws {
+        let files = try SettingsFixture()
+        let host = try HostFixture("stty raw -echo; printf READY; exec cat -vu", settings: files.load("image-storage-limit = 0\n"))
+        defer { host.pane.close() }
+        let core = try #require(host.pane.start()).core
+        func shown() -> String { host.pane.text(visibleOnly: true) }
+        #expect(await host.until { shown().contains("READY") })
+        for (text, answers) in [("image-storage-limit = 0\n", false), ("", true)] {
+            host.pane.apply(try files.load(text))
+            core.write(Array("\u{1B}[H\u{1B}[2J\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\\u{1B}[5n".utf8))
+            #expect(await host.until { shown().contains("^[[0n") })
+            #expect(shown().contains("Gi=31;OK") == answers)
+        }
+    }
+
+    /// Surface.zig keyCallback: Escape clears the selection whatever the setting says.
+    @Test func typingKeepsTheSelectionWhenSet() async throws {
+        let files = try SettingsFixture()
+        let host = try await live("true", "", files)
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        for (text, keeps) in [("", false), ("selection-clear-on-typing = false\n", true)] {
+            host.pane.apply(try files.load(text))
+            #expect(host.pane.perform(action: "select_all"))
+            #expect(host.pane.send(.letter("a")))
+            #expect(try (pane.selectionText() != nil) == keeps)
+            #expect(host.pane.send(.escape))
+            #expect(try pane.selectionText() == nil)
+        }
+    }
+
     // MARK: Drawing
+
+    @Test func aNewSelectionColorRedrawsOnlyTheSelectedRows() async throws {
+        let host = try await live(#"printf '\033[H\033[2Jone\r\ntwo\r\n'"#, "", SettingsFixture())
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "select_all"))
+        let pane = try #require(host.pane.pane)
+        // The first frame redraws everything.
+        _ = try pane.capture()
+        let first = try pane.capture()
+        let selected = first.lines.indices.filter { first.lines[$0].selection != nil }
+        #expect(!selected.isEmpty && selected.count < first.lines.count)
+        var next = first
+        next.selectionColors = SelectionColors(foreground: nil, background: .cellForeground)
+        #expect(next.rowsToDraw(after: first) { _, row in row...row } == selected)
+    }
 
     @Test func selectionAndCursorColorsFollowTheirRoles() throws {
         let cell = CellModel(text: "a", foreground: Self.rgb(0x010101), background: Self.rgb(0x020202), flags: 0, wide: 0)

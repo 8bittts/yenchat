@@ -7,8 +7,9 @@ import {
 	CHAINS_FILE,
 	chainedFiles,
 	fixedAnswers,
-} from "../scripts/rebuild/136-vt-config-answers";
+} from "../scripts/rebuild/139-vt-config-answers";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
+import { GUIDE_LINK } from "../scripts/rebuild/lib/vt-cli-help";
 import { CRASHES } from "../scripts/rebuild/lib/vt-config-cases";
 import {
 	COMMANDS_FILE,
@@ -24,7 +25,9 @@ import {
 	answered,
 	configUsage,
 	engineActions,
+	proven,
 	USAGE_FILE,
+	type Usage,
 } from "../scripts/rebuild/lib/vt-config-usage";
 import {
 	NOT_ON_MACOS,
@@ -33,6 +36,7 @@ import {
 	OPTED_OUT,
 	type Open,
 } from "../scripts/rebuild/lib/vt-open-answers";
+import type { Proof } from "../scripts/rebuild/lib/vt-proofs";
 
 setDefaultTimeout(120_000);
 
@@ -66,6 +70,28 @@ test("an answer needs code, and work that is done leaves the open list", () => {
 	expect(() => answered("title", ["A.swift b"], open)).toThrow("remove it");
 });
 
+test("work that is done names a test that exists", () => {
+	const proof = (test: string): Proof[] => [
+		{ shows: "effect", tests: [test], names: ["title"] },
+	];
+	const real = "HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms";
+	expect(proven("title", "works", proof(real))).toEqual({
+		shows: "effect",
+		tests: [real],
+	});
+	expect(() => proven("title", "works", [])).toThrow("No test proves title");
+	expect(() => proven("title", "works", proof(`${real}2`))).toThrow(
+		"is not a test",
+	);
+	expect(() => proven("title", "open", proof(real))).toThrow("title is open");
+	for (const file of [USAGE_FILE, ACTIONS_FILE]) {
+		const rows: Usage[] = Object.values(JSON.parse(read(file)));
+		const done = rows.filter(({ answer }) => answer === "works");
+		expect(done.length).toBeGreaterThan(70);
+		expect(done.filter(({ tests }) => !tests?.length)).toEqual([]);
+	}
+});
+
 test("the open work names each setting and action 1 time", () => {
 	const names = (list: Open[]) => list.flatMap(({ names }) => names);
 	const [keys, actions] = [names(OPEN_KEYS), names(OPEN_ACTIONS)];
@@ -79,12 +105,18 @@ test("the open work names each setting and action 1 time", () => {
 	expect(all.filter((name) => !known.has(name))).toEqual([]);
 });
 
-test("the first config file is the engine's template", () => {
+test("the first config file is the engine's template with the address of the manual", () => {
 	const engine = read(`${ENGINE_DIR}/src/config/config-template`);
 	const swift = read("yen-vt/Sources/YenVT/ConfigurationTemplate.swift");
 	const text = swift.split('"""\n')[1]?.replace(/^ {8}/gm, "").trimEnd();
 	expect(engine.length).toBeGreaterThan(1000);
-	expect(text).toBe(engine.trimEnd().replace("{[path]s}", "\\(path)"));
+	expect(engine).toMatch(GUIDE_LINK.engine);
+	expect(text).toBe(
+		engine
+			.trimEnd()
+			.replace("{[path]s}", "\\(path)")
+			.replace(GUIDE_LINK.engine, GUIDE_LINK.yen),
+	);
 });
 
 test("the recorded answers are still the engine's", async () => {

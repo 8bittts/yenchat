@@ -12,6 +12,26 @@ extension YEN {
     }
 }
 
+#if YEN_TYPED_CONFIG
+/// The app reads the typed values once this is on; the engine's getters are then not compiled.
+extension YEN.Config: YEN.TypedConfig {
+    var typed: ConfigurationValues { settings.values(scheme) }
+    var typedBackground: YenVT.RGBColor { settings.background(scheme) }
+}
+#endif
+
+extension YEN.Config {
+    static func typedSettings(at path: String?) -> HostSettings {
+        var environment = ProcessInfo.processInfo.environment
+        if let path { environment["YEN_CONFIG_PATH"] = path }
+        // The app loads its configuration on the main thread.
+        return MainActor.assumeIsolated {
+            HostSettings.load(fallbacks: YEN.DirectSurface.fallbacks, resources: Bundle.main.resourcePath,
+                              bundleIdentifier: Bundle.main.bundleIdentifier, environment: environment)
+        }
+    }
+}
+
 extension YEN.TypedConfig {
     /// Both sides use the words of the configuration file.
     private func word<Value: RawRepresentable<String>>(_ value: some RawRepresentable<String>, _ fallback: Value) -> Value {

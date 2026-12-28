@@ -25,36 +25,21 @@ export const NOT_ON_MACOS: Record<string, string> = {
 
 export const OPEN_KEYS: Open[] = [
 	{
-		owner: "b-sessions",
-		need: "Take the value into the shell preparation of a pane.",
-		names: ["shell-integration", "shell-integration-features"],
-	},
-	{
-		owner: "a-keys",
-		need: "Apply the `output` part; `keystroke` only needs the value.",
-		names: ["scroll-to-bottom"],
-		partly: true,
-	},
-	{
-		owner: "a-keys",
-		need: "No pane code does this yet.",
-		names: ["clipboard-codepoint-map", "vt-kam-allowed"],
-	},
-	{
 		owner: "a-render",
 		need: "Paint with the typed value.",
 		names: [
 			...["cursor-opacity", "faint-opacity", "bold-color", "alpha-blending"],
 			...["minimum-contrast", "background-opacity-cells"],
-			...["background-opacity", "window-padding-color", "window-colorspace"],
+			...["window-padding-color", "window-colorspace"],
 			...["window-vsync", "search-foreground", "search-background"],
 			...["search-selected-foreground", "search-selected-background"],
 		],
 	},
 	{
-		owner: "a-host",
-		need: "Blur the window without the engine.",
-		names: ["background-blur"],
+		owner: "a-render",
+		need: "Paint with the typed value; only the blur reads it.",
+		names: ["background-opacity"],
+		partly: true,
 	},
 	{
 		owner: "a-process",
@@ -78,17 +63,6 @@ export const OPEN_KEYS: Open[] = [
 ];
 
 export const OPEN_ACTIONS: Open[] = [
-	{
-		owner: "a-render",
-		need: "Call the pane's search from HostPane+Actions.",
-		names: ["search", "navigate_search"],
-	},
-	{
-		owner: "a-render",
-		need: "Answer what the end of the search answers, not always false.",
-		names: ["end_search"],
-		partly: true,
-	},
 	{
 		owner: "b-zmx",
 		need: "Build the inspector of a direct pane: DirectEvents refuses it.",

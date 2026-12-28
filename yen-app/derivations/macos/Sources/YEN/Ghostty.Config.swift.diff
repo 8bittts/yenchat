@@ -1,332 +1,356 @@
 --- a/macos/Sources/Ghostty/Ghostty.Config.swift
 +++ b/macos/Sources/YEN/Ghostty.Config.swift
-@@ -2 +2 @@
+@@ -2 +2,4 @@
 -import GhosttyKit
 +import YENKit
-@@ -4,2 +4,2 @@
++#if DEBUG && YEN_VT_DEBUG
++import YenVT
++#endif
+@@ -4,2 +7,2 @@
 -extension Ghostty {
 -    /// Maps to a `ghostty_config_t` and the various operations on that.
 +extension YEN {
 +    /// Maps to a `yen_config_t` and the various operations on that.
-@@ -7 +7 @@
+@@ -7 +10 @@
 -        // The underlying C pointer to the Ghostty config structure. This
 +        // The underlying C pointer to the YEN config structure. This
-@@ -10 +10 @@
+@@ -10 +13 @@
 -        private(set) var config: ghostty_config_t? {
 +        private(set) var config: yen_config_t? {
-@@ -14 +14 @@
+@@ -14 +17 @@
 -                ghostty_config_free(old)
 +                yen_config_free(old)
-@@ -26 +26 @@
+@@ -26 +29 @@
 -            let diagsCount = ghostty_config_diagnostics_count(cfg)
 +            let diagsCount = yen_config_diagnostics_count(cfg)
-@@ -28 +28 @@
+@@ -28 +31 @@
 -                let diag = ghostty_config_get_diagnostic(cfg, UInt32(i))
 +                let diag = yen_config_get_diagnostic(cfg, UInt32(i))
-@@ -36 +36 @@
+@@ -36 +39 @@
 -        init(config: ghostty_config_t?) {
 +        init(config: yen_config_t?) {
-@@ -44,2 +44,2 @@
+@@ -41,0 +45,3 @@
++            #if DEBUG && YEN_VT_DEBUG
++            settings = Self.typedSettings(at: path)
++            #endif
+@@ -44,2 +50,9 @@
 -        convenience init(clone config: ghostty_config_t) {
 -            self.init(config: ghostty_config_clone(config))
++        #if DEBUG && YEN_VT_DEBUG
++        /// The files of the last load, and the appearance this value answers for.
++        private(set) var settings = HostSettings(font: Data(), fallbacks: FallbackFonts(nil) { _ in })
++        private(set) var scheme = YenVT.ColorScheme.light
++
++        convenience init(clone config: yen_config_t, settings: HostSettings, scheme: YenVT.ColorScheme) {
++            self.init(clone: config)
++            self.settings = settings
++            self.scheme = scheme
+@@ -46,0 +60 @@
++        #endif
+@@ -48 +62,5 @@
+-        func clone(config: ghostty_config_t) {
 +        convenience init(clone config: yen_config_t) {
 +            self.init(config: yen_config_clone(config))
-@@ -48 +48 @@
--        func clone(config: ghostty_config_t) {
++        }
++
 +        func clone(config: yen_config_t) {
-@@ -53 +53,2 @@
+@@ -53 +71,2 @@
 -            self.config = nil
 +            // Swift skips property observers during deinitialization.
 +            yen_config_free(config)
-@@ -60 +61 @@
+@@ -60 +79 @@
 -        static func loadConfig(at path: String?, finalize: Bool) -> ghostty_config_t? {
 +        static func loadConfig(at path: String?, finalize: Bool) -> yen_config_t? {
-@@ -62,2 +63,2 @@
+@@ -62,2 +81,2 @@
 -            guard let cfg = ghostty_config_new() else {
 -                logger.critical("ghostty_config_new failed")
 +            guard let cfg = yen_config_new() else {
 +                logger.critical("yen_config_new failed")
-@@ -69 +70 @@
+@@ -69 +88 @@
 -                ghostty_config_load_file(cfg, path)
 +                yen_config_load_file(cfg, path)
-@@ -71 +72 @@
+@@ -71 +90 @@
 -                ghostty_config_load_default_files(cfg)
 +                yen_config_load_default_files(cfg)
-@@ -77 +78 @@
+@@ -77 +96 @@
 -                ghostty_config_load_cli_args(cfg)
 +                yen_config_load_cli_args(cfg)
-@@ -80 +81 @@
+@@ -80 +99 @@
 -            ghostty_config_load_recursive_files(cfg)
 +            yen_config_load_recursive_files(cfg)
-@@ -88 +89 @@
+@@ -88 +107 @@
 -                ghostty_config_finalize(cfg)
 +                yen_config_finalize(cfg)
-@@ -92 +93 @@
+@@ -92 +111 @@
 -            let diagsCount = ghostty_config_diagnostics_count(cfg)
 +            let diagsCount = yen_config_diagnostics_count(cfg)
-@@ -97 +98 @@
+@@ -97 +116 @@
 -                    let diag = ghostty_config_get_diagnostic(cfg, UInt32(i))
 +                    let diag = yen_config_get_diagnostic(cfg, UInt32(i))
-@@ -110 +111 @@
+@@ -110 +129 @@
 -        /// in the Ghostty configuration. For example `keybind = cmd+q=quit` in Ghostty
 +        /// in the YEN configuration. For example `keybind = cmd+q=quit` in YEN
-@@ -116 +117 @@
+@@ -116 +135 @@
 -            return Ghostty.keyboardShortcut(for: trigger)
 +            return YEN.keyboardShortcut(for: trigger)
-@@ -119 +120 @@
+@@ -119 +138 @@
 -        func keybindTrigger(for action: String) -> ghostty_input_trigger_s? {
 +        func keybindTrigger(for action: String) -> yen_input_trigger_s? {
-@@ -121 +122 @@
+@@ -121 +140 @@
 -            return ghostty_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
 +            return yen_config_trigger(config, action, UInt(action.lengthOfBytes(using: .utf8)))
-@@ -126 +127 @@
+@@ -123,0 +143 @@
++        #if !YEN_TYPED_CONFIG
+@@ -126 +146 @@
 -        /// For all of the configuration values below, see the associated Ghostty documentation for
 +        /// For all of the configuration values below, see the associated YEN documentation for
-@@ -134 +135 @@
+@@ -134 +154 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .defaultValue }
-@@ -140 +141 @@
+@@ -140 +160 @@
 -            var v = ghostty_config_path_s()
 +            var v = yen_config_path_s()
-@@ -142 +143 @@
+@@ -142 +162 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
-@@ -151 +152 @@
+@@ -151 +171 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -159 +160 @@
+@@ -159 +179 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .never }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .never }
-@@ -169 +170 @@
+@@ -169 +189 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -177 +178 @@
+@@ -177 +197 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -185 +186 @@
+@@ -185 +205 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.count)) else { return .init() }
 +            guard yen_config_get(config, &v, key, UInt(key.count)) else { return .init() }
-@@ -193 +194 @@
+@@ -193 +213 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -201 +202 @@
+@@ -201 +221 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -209 +210 @@
+@@ -209 +229 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
-@@ -218 +219 @@
+@@ -218 +238 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return "" }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return "" }
-@@ -227 +228 @@
+@@ -227 +247 @@
 -            return ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) ? v : nil
 +            return yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) ? v : nil
-@@ -234 +235 @@
+@@ -234 +254 @@
 -            return ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) ? v : nil
 +            return yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) ? v : nil
-@@ -241 +242 @@
+@@ -241 +261 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return "" }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return "" }
-@@ -251 +252 @@
+@@ -251 +271 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -261 +262 @@
+@@ -261 +281 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
-@@ -270 +271 @@
+@@ -270 +290 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -279 +280 @@
+@@ -279 +299 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -291 +292 @@
+@@ -291 +311 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
-@@ -317 +318 @@
+@@ -317 +337 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -338 +339 @@
+@@ -338 +358 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
-@@ -348 +349 @@
+@@ -348 +368 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -359 +360 @@
+@@ -359 +379 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -369 +370 @@
+@@ -369 +389 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -380 +381 @@
+@@ -380 +400 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -391 +392 @@
+@@ -391 +411 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -401 +402 @@
+@@ -401 +421 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -410 +411 @@
+@@ -410 +430 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -417 +418 @@
+@@ -417 +437 @@
 -            let defaultValue = NSString("~/.config/ghostty/Ghostty.icns").expandingTildeInPath
 +            let defaultValue = NSString("~/.config/yen/YEN.icns").expandingTildeInPath
-@@ -421 +422 @@
+@@ -421 +441 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -432 +433 @@
+@@ -432 +452 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -440 +441 @@
+@@ -440 +460 @@
 -            var v: ghostty_config_color_s = .init()
 +            var v: yen_config_color_s = .init()
-@@ -442,2 +443,2 @@
+@@ -442,2 +462,2 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 -            return .init(ghostty: v)
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            return .init(yen: v)
-@@ -448 +449 @@
+@@ -448 +468 @@
 -            var v: ghostty_config_color_list_s = .init()
 +            var v: yen_config_color_list_s = .init()
-@@ -450 +451 @@
+@@ -450 +470 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
-@@ -453 +454 @@
+@@ -453 +473 @@
 -            return buffer.map { .init(ghostty: $0) }
 +            return buffer.map { .init(yen: $0) }
-@@ -460 +461 @@
+@@ -460 +480 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .never }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .never }
-@@ -470 +471 @@
+@@ -470 +490 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -475 +476 @@
+@@ -475 +495 @@
 -            var color: ghostty_config_color_s = .init()
 +            var color: yen_config_color_s = .init()
-@@ -478 +479 @@
+@@ -478 +498 @@
 -                  ghostty_config_get(config, &color, bg_key, UInt(bg_key.lengthOfBytes(using: .utf8))) else {
 +                  yen_config_get(config, &color, bg_key, UInt(bg_key.lengthOfBytes(using: .utf8))) else {
-@@ -493 +494 @@
+@@ -493 +513 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -501 +502 @@
+@@ -501 +521 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -509 +510 @@
+@@ -509 +529 @@
 -            _ = ghostty_config_get(config, &opacity, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &opacity, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -516 +517 @@
+@@ -516 +536 @@
 -            var color: ghostty_config_color_s = .init()
 +            var color: yen_config_color_s = .init()
-@@ -518 +519 @@
+@@ -518 +538 @@
 -            if !ghostty_config_get(config, &color, key, UInt(key.lengthOfBytes(using: .utf8))) {
 +            if !yen_config_get(config, &color, key, UInt(key.lengthOfBytes(using: .utf8))) {
-@@ -520 +521 @@
+@@ -520 +540 @@
 -                _ = ghostty_config_get(config, &color, bg_key, UInt(bg_key.lengthOfBytes(using: .utf8)))
 +                _ = yen_config_get(config, &color, bg_key, UInt(bg_key.lengthOfBytes(using: .utf8)))
-@@ -537 +538 @@
+@@ -537 +557 @@
 -            var color: ghostty_config_color_s = .init()
 +            var color: yen_config_color_s = .init()
-@@ -539 +540 @@
+@@ -539 +559 @@
 -            if !ghostty_config_get(config, &color, key, UInt(key.lengthOfBytes(using: .utf8))) {
 +            if !yen_config_get(config, &color, key, UInt(key.lengthOfBytes(using: .utf8))) {
-@@ -554 +555 @@
+@@ -554 +574 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .top }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .top }
-@@ -564 +565 @@
+@@ -564 +584 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .main }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .main }
-@@ -567 +568 @@
+@@ -567 +587 @@
 -            return QuickTerminalScreen(fromGhosttyConfig: str) ?? .main
 +            return QuickTerminalScreen(fromYENConfig: str) ?? .main
-@@ -574 +575 @@
+@@ -574 +594 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -582 +583 @@
+@@ -582 +602 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -590 +591 @@
+@@ -590 +610 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .move }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .move }
-@@ -593 +594 @@
+@@ -593 +613 @@
 -            return QuickTerminalSpaceBehavior(fromGhosttyConfig: str) ?? .move
 +            return QuickTerminalSpaceBehavior(fromYENConfig: str) ?? .move
-@@ -598 +599 @@
+@@ -598 +618 @@
 -            var v = ghostty_config_quick_terminal_size_s()
 +            var v = yen_config_quick_terminal_size_s()
-@@ -600 +601 @@
+@@ -600 +620 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return QuickTerminalSize() }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return QuickTerminalSize() }
-@@ -608 +609 @@
+@@ -608 +628 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .after_first }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return .after_first }
-@@ -619 +620 @@
+@@ -619 +639 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -629 +630 @@
+@@ -629 +649 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -637 +638 @@
+@@ -637 +657 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -645 +646 @@
+@@ -645 +665 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return nil }
-@@ -656 +657 @@
+@@ -656 +676 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -666 +667 @@
+@@ -666 +686 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -674 +675 @@
+@@ -674 +694 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -682 +683 @@
+@@ -682 +702 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -690 +691 @@
+@@ -690 +710 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -699 +700 @@
+@@ -699 +719 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -708 +709 @@
+@@ -708 +728 @@
 -            var v: UInt32?
 +            var v: UInt32 = 0
-@@ -710,2 +711 @@
+@@ -710,2 +730 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 -            guard let v else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -720 +720 @@
+@@ -720 +739 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return defaultValue }
-@@ -726 +726 @@
+@@ -726 +745 @@
 -        var commandPaletteEntries: [Ghostty.Command] {
 +        var commandPaletteEntries: [YEN.Command] {
-@@ -728 +728 @@
+@@ -728 +747 @@
 -            var v: ghostty_config_command_list_s = .init()
 +            var v: yen_config_command_list_s = .init()
-@@ -730 +730 @@
+@@ -730 +749 @@
 -            guard ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return [] }
 +            guard yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8))) else { return [] }
-@@ -733 +733 @@
+@@ -733 +752 @@
 -            return buffer.map { Ghostty.Command(cValue: $0) }
 +            return buffer.map { YEN.Command(cValue: $0) }
-@@ -740 +740 @@
+@@ -740 +759 @@
 -            _ = ghostty_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
 +            _ = yen_config_get(config, &v, key, UInt(key.lengthOfBytes(using: .utf8)))
-@@ -748 +748 @@
+@@ -742,0 +762 @@
++        #endif
+@@ -748 +768 @@
 -extension Ghostty.Config {
 +extension YEN.Config {
-@@ -769,5 +769 @@
+@@ -769,5 +789 @@
 -                if #available(macOS 26.0, *) {
 -                    self = .macosGlassRegular
 -                } else {
 -                    self = .disabled
 -                }
 +                self = .macosGlassRegular
-@@ -775,5 +771 @@
+@@ -775,5 +791 @@
 -                if #available(macOS 26.0, *) {
 -                    self = .macosGlassClear
 -                } else {

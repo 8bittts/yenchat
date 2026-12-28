@@ -4,6 +4,7 @@
 import Dispatch
 import Foundation
 import GhosttyVt
+import Testing
 @testable import YenVT
 
 enum Fixture {
@@ -20,6 +21,12 @@ enum Fixture {
 
     /// Frames go here only when the runner asks for evidence.
     static let evidence: URL? = ProcessInfo.processInfo.environment["YEN_VT_EVIDENCE"].map(URL.init(fileURLWithPath:))
+
+    /// The pinned JetBrains Mono that the runner stages beside the scratch folder.
+    static func font() throws -> Data {
+        let root = try #require(ProcessInfo.processInfo.environment["YEN_VT_SCRATCH"])
+        return try Data(contentsOf: URL(fileURLWithPath: root).appendingPathComponent("JetBrainsMono-Regular.ttf"))
+    }
 
     /// The whole environment a child gets: nothing is inherited.
     static func environment(_ extra: [String: String] = [:]) -> [String: String] {

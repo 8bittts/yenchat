@@ -13,10 +13,7 @@ private let alt = UInt16(GHOSTTY_MODS_ALT)
 @MainActor
 struct HostPointerTests {
     private func quiet(_ output: String = "", _ change: (inout InputSettings) -> Void = { _ in }) throws -> (HostFixture, Pane) {
-        let host = try HostFixture("sleep 60", settings: HostFixture.settings { change(&$0.input) })
-        let pane = try #require(host.pane.start())
-        pane.writeOutput(output)
-        return (host, pane)
+        try HostFixture.quiet(output, settings: HostFixture.settings { change(&$0.input) })
     }
 
     private func rows(_ count: Int) -> String { (0..<count).map { "row \($0)" }.joined(separator: "\r\n") }
@@ -60,6 +57,8 @@ struct HostPointerTests {
         #expect(!host.pane.mouseCaptured)
         pane.writeOutput("\(esc)[?1002h")
         #expect(host.pane.mouseCaptured)
+        pane.writeOutput("\(esc)[?1003h\(esc)[?1003l")
+        #expect(!host.pane.mouseCaptured)
     }
 
     @Test func aFinishedSelectionIsCopied() throws {
@@ -150,6 +149,26 @@ struct HostPointerTests {
         #expect(try first(pane) == "row 101")
     }
 
+    /// A script gives the pointer and the wheel any number (Ghostty.Input.swift MouseScrollEvent).
+    @Test(arguments: [1e300, -1e300, .infinity, -.infinity, .nan])
+    func anAbsurdDistanceOrPositionDoesNotEndTheApp(_ value: Double) throws {
+        for modes in ["", "\(esc)[?1003h\(esc)[?1006h", "\(esc)[?1003h\(esc)[?1016h", "\(esc)[?1049h"] {
+            let (host, pane) = try quiet(rows(200) + modes)
+            defer { host.pane.close() }
+            for precise in [true, false] { host.pane.scroll(x: value, y: value, precise: precise, momentum: 0) }
+            try move(host, 1.5, 1.5)
+            _ = host.pane.press(.left, down: true, mods: 0)
+            host.pane.movePointer(to: CGPoint(x: value, y: value), mods: 0)
+            _ = host.pane.press(.left, down: false, mods: 0)
+            _ = host.pane.wordAtPointer
+            guard modes.isEmpty else { continue }
+            // The next event is not lost in what the absurd one left.
+            try pane.scroll(toRow: 100)
+            host.pane.scroll(x: 0, y: Double(pane.geometry.cellHeight), precise: true, momentum: 0)
+            #expect(try first(pane) == "row 99")
+        }
+    }
+
     @Test func theWheelFollowsItsMultipliers() throws {
         let (host, pane) = try quiet(rows(200)) { $0.scrollMultiplier = .init(precise: 2, discrete: 5) }
         defer { host.pane.close() }
@@ -175,6 +194,7 @@ struct HostPointerTests {
 
     @Test func theWheelMovesTheCursorOfAFullScreenProgram() async throws {
         for (modes, keys) in [(#"\033[?1049h"#, "^[[A^[[A^[[A^[[B^[[B^[[B"), (#"\033[?1049h\033[?1h"#, "^[OA^[OA^[OA^[OB^[OB^[OB"),
+                              (#"\033[?1049h\033[?1000h\033[?1002h\033[?1002l"#, "^[[A^[[A^[[A^[[B^[[B^[[B"),
                               (#"\033[?1049h\033[?1007l"#, "")] {
             let host = try await HostFixture.typing(modes: modes)
             defer { host.pane.close() }

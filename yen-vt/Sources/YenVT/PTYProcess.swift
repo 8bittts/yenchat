@@ -96,21 +96,25 @@ private final class OutputWindow: @unchecked Sendable {
     private let source: DispatchSourceRead
     private let reader: DispatchQueue
     private let descriptor: Descriptor
+    /// The descriptor stays open until everything in it has left.
+    private let users: DispatchGroup
     private weak var process: PTYProcess?
     private let consume: @Sendable (UnsafeRawBufferPointer) -> Void
     private let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: PTYProcess.chunkSize, alignment: 1)
     private var waiting: [UInt8] = []
     private var parsing = 0
     private var childSide: Descriptor?
+    private var opening = false
     private var checksExit = false
 
     init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue,
-         descriptor: Descriptor, process: PTYProcess,
+         descriptor: Descriptor, users: DispatchGroup, process: PTYProcess,
          consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
         self.parser = parser
         self.source = source
         self.reader = reader
         self.descriptor = descriptor
+        self.users = users
         self.process = process
         self.consume = consume
     }
@@ -147,9 +151,28 @@ private final class OutputWindow: @unchecked Sendable {
 
     // Darwin discards unread output 0.6 s after the last child-side descriptor
     // closes. While the window backs up, one of our own keeps that output.
+    // If that close already waits for its output, the open waits for the close,
+    // so the reader must go on reading and no lock may be held.
     private func holdChildSide() {
-        guard childSide == nil, !source.isCancelled else { return }
-        childSide = descriptor.use { yen_vt_pty_open_child_side($0) }.flatMap { $0 < 0 ? nil : Descriptor($0) }
+        guard childSide == nil, !opening, !source.isCancelled else { return }
+        opening = true
+        users.enter()
+        DispatchQueue.global().async { [self] in
+            let fd = yen_vt_pty_open_child_side(descriptor.number)
+            users.leave()
+            reader.async { [self] in opened(fd) }
+        }
+    }
+
+    private func opened(_ fd: Int32) {
+        opening = false
+        guard fd >= 0 else { return }
+        childSide = Descriptor(fd)
+        if source.isCancelled {
+            releaseChildSide()
+        } else if parsing == 0 {
+            readAvailable()
+        }
     }
 
     /// Without ours the output can end. Closing the last one waits for unread
@@ -230,8 +253,8 @@ final class PTYProcess: @unchecked Sendable {
     private let descriptor: Descriptor
     private let readQueue: DispatchQueue
     private let writeQueue: DispatchQueue
-    /// Entered for each dispatch source on the descriptor and left in that
-    /// source's cancel handler. The descriptor closes only when the group is
+    /// Entered for each dispatch source on the descriptor and left in that source's
+    /// cancel handler, and entered while the child side is being opened. The descriptor closes only when the group is
     /// empty: closed earlier, a handler that is still running could use a
     /// number the kernel has given to another pane (dispatch_source_create(3)).
     private let sources = DispatchGroup()
@@ -371,7 +394,7 @@ final class PTYProcess: @unchecked Sendable {
             writer.signal(start: self?.isClosed == false)
         }
         let window = OutputWindow(source: source, reader: readQueue, parser: delivery,
-                                  descriptor: descriptor, process: self, consume: onOutput)
+                                  descriptor: descriptor, users: sources, process: self, consume: onOutput)
         source.setEventHandler { window.readAvailable() }
         sources.enter()
         source.setCancelHandler { [sources, onEnd] in

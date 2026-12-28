@@ -92,8 +92,8 @@ struct GlyphLayout {
         }
 
         /// A line that can leave its cell.
-        mutating func line(_ rows: Range<Int>, at column: Int, x: Int, font: PhysicalFont, color: RGB) {
-            glyphs.append((column, .fill(x, rows.lowerBound, font.width, rows.count, color)))
+        mutating func line(_ rows: Range<Int>, at column: Int, x: Int, cells: Int = 1, font: PhysicalFont, color: RGB) {
+            glyphs.append((column, .fill(x, rows.lowerBound, cells * font.width, rows.count, color)))
             ink = min(ink.lowerBound, rows.lowerBound < 0 ? -1 : 0)...max(ink.upperBound, rows.upperBound > font.height ? 1 : 0)
         }
 
@@ -111,11 +111,6 @@ struct GlyphLayout {
                 glyphs.append((column, .fill(x, lower, width, end - lower, color)))
             }
             if end > font.height { ink = ink.lowerBound...max(ink.upperBound, 1) }
-        }
-
-        mutating func singleUnderline(at column: Int, x: Int, width: Int, height: Int, rows: Range<Int>, color: RGB) {
-            glyphs.append((column, .fill(x, rows.lowerBound, width, rows.count, color)))
-            if rows.upperBound > height { ink = ink.lowerBound...max(1, ink.upperBound) }
         }
 
         mutating func text(_ tiles: GlyphPage.Glyphs, at column: Int, x: Int, height h: Int, color: RGB) {
@@ -136,9 +131,9 @@ struct GlyphLayout {
                     text(try page.glyphs(cell.text, flags: 0, wide: cell.wide), at: cell.column, x: x, height: h,
                          color: frame.foreground)
                 }
-                guard let rows = page.physical?.underline else { continue }
-                singleUnderline(at: cell.column, x: x, width: cell.wide ? 2 * w : w, height: h, rows: rows,
-                                color: frame.foreground)
+                guard let physical = page.physical else { continue }
+                line(physical.underline, at: cell.column, x: x, cells: cell.wide ? 2 : 1, font: physical,
+                     color: frame.foreground)
             }
         }
 

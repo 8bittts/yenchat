@@ -75,12 +75,14 @@ private extension Pane {
         try core.perform { _ in
             try core.applyCursorStyle(settings.values.cursorStyle)
             try core.applyCursorBlink(settings.cursorBlink)
+            // YEN's engine takes the cursor back from the program here. The library has only the sequence for it.
+            core.atGround { [weak core] in core?.write(Array("\u{1B}[0 q".utf8)) }
             try core.applyTheme(settings.theme)
             try core.applyImageStorageLimit(UInt64(settings.values.imageStorageLimit))
             effects.colorScheme = scheme
             effects.enquiryReply = ReplyBytes(settings.values.enquiryResponse.string)
             // A program that asked for reports learns that its colors can have changed.
-            if try mode(2031) { write(try schemeReport(scheme)) }
+            if try mode(2031) { reply(try schemeReport(scheme)) }
         }
         display.request()
     }

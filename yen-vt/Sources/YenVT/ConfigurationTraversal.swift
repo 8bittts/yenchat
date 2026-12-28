@@ -20,6 +20,8 @@ struct ConfigurationTraversal {
     private(set) var theme = ConfigurationTheme()
     let file: ConfigurationFile
     let diagnostics: [Diagnostic]
+    /// For each diagnostic, the number of files that ended before it.
+    private(set) var diagnosticPlaces: [Int] = []
     var errors: [Diagnostic] { diagnostics.filter(\.isError) }
 
     /// The engine has no limit. Links can give one folder endless names, and a file can grow while it is read.
@@ -69,13 +71,18 @@ struct ConfigurationTraversal {
     ) {
         var result = ConfigurationFile()
         var selected = ConfigurationTheme()
+        var places: [Int] = []
         var queue = Queue(home: home.flatMap { Self.absolute($0) ? $0 : nil })
+        func place() {
+            places += Array(repeating: result.loadedFiles.count, count: queue.diagnostics.count - places.count)
+        }
         func observe(_ token: ConfigurationScanner.Token) {
             queue.observe(token)
             selected.observe(token)
         }
         let budget = Budget()
         func load(_ item: Include) {
+            defer { place() }
             guard !budget.isSpent else { return }
             let label = Self.label(item.path)
             switch open(item.path) {
@@ -97,6 +104,7 @@ struct ConfigurationTraversal {
             let origin = ConfigurationFile.Origin(source: Self.label(path), line: 1)
             guard Self.absolute(path) else {
                 queue.diagnostics.append(.init(origin: origin, issue: .invalidURL))
+                place()
                 continue
             }
             load(.init(path: path, optional: optional, origin: origin))
@@ -105,6 +113,7 @@ struct ConfigurationTraversal {
             result.append(list, folder: folder, observe: observe)
             queue.diagnostics += list.diagnostics
             queue.expand(in: folder, using: resolve)
+            place()
         }
         queue.phase = .recursive
         var seen: Set<[UInt8]> = []
@@ -118,11 +127,13 @@ struct ConfigurationTraversal {
                 load(item)
             } else {
                 queue.diagnostics.append(.init(origin: item.origin, issue: .cycle(Self.label(item.path))))
+                place()
             }
         }
         theme = selected
         file = result
         diagnostics = queue.diagnostics
+        diagnosticPlaces = places
     }
 
     static func folder(of path: [UInt8]) -> [UInt8] {

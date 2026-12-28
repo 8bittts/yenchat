@@ -45,6 +45,23 @@ struct SpriteSheet {
 }
 
 struct SpriteSheetTests {
+    @Test func hugeCellIsRefusedBeforeItIsDrawn() throws {
+        func peak() -> Int {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return usage.ru_maxrss
+        }
+        var styles = PhysicalFont.Styles()
+        styles.adjustments[.cellWidth] = .absolute(65535)
+        styles.adjustments[.cellHeight] = .absolute(20_000)
+        let font = try PhysicalFont(data: TextReference.font("GeistMono-Regular.ttf"), points: 13, scale: 2,
+                                    settings: nil, styles: styles)
+        let before = peak()
+        #expect(throws: GlyphPage.Full.self) { try GlyphPage.sampledBox("\u{2588}", grid: font, limit: 16384) }
+        // The drawing of this cell needs about 3 GB.
+        #expect(peak() - before < 200_000_000)
+    }
+
     private func expectSheet(_ first: UInt32, _ ranges: ClosedRange<UInt32>...) throws {
         var wrong = [String]()
         for sheet in try SpriteSheet.all(first) {

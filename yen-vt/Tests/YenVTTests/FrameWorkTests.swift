@@ -7,8 +7,8 @@ import Testing
 @MainActor
 struct FrameWorkTests {
     // Ghostty draws from its own thread (renderer/Thread.zig), so a busy app does not stop the output.
-    @Test(.enabled(if: NSScreen.main != nil && CGDisplayIsAsleep(CGMainDisplayID()) == 0, "The display sleeps"))
-    func outputDrawsWhileTheMainThreadIsBusy() throws {
+    @Test func outputDrawsWhileTheMainThreadIsBusy() throws {
+        try #require(CGDisplayIsAsleep(CGMainDisplayID()) == 0, "The display sleeps")
         let device = try #require(MTLCreateSystemDefaultDevice())
         let screen = try #require(NSScreen.main)
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))

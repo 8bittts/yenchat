@@ -3,7 +3,7 @@ import Testing
 @testable import YenVT
 
 /// Compares the reader with the engine's recorded answers. `tests/755-vt-config-values.test.ts` proves that the
-/// record is still what the pinned engine says. `scripts/rebuild/136-vt-config-answers.ts` adds larger records.
+/// record is still what the pinned engine says. `scripts/rebuild/139-vt-config-answers.ts` adds larger records.
 struct ConfigurationValuesTests {
     struct Record: Decodable {
         struct Case: Decodable {
@@ -57,7 +57,7 @@ struct ConfigurationValuesTests {
         #expect(try differences(record) == ["0 cursor-opacity: engine [\"0.5\"], reader [\"1\"]"])
     }
 
-    @Test @MainActor func vtConfigurationHostFollowsTheLaunch() {
+    @MainActor @Test func vtConfigurationHostFollowsTheLaunch() {
         func shellCounts(_ environment: [String: String]) -> Bool {
             ConfigurationValues.Host.current(environment: environment, channel: .stable).startedFromCommandLine
         }

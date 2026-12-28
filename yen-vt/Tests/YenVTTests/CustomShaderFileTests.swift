@@ -66,7 +66,7 @@ struct CustomShaderFileTests {
     }
 
     /// A shader comes from a stranger, so no file may end the app. Each of these is smaller than 4 MiB.
-    private enum Flood: String, CaseIterable {
+    enum Flood: String, CaseIterable {
         case sum, condition, doubled, doubledCondition, nested
 
         var text: (before: String, value: String) {
@@ -85,7 +85,7 @@ struct CustomShaderFileTests {
     }
 
     @Test(arguments: Flood.allCases)
-    private func aFileWithTooManyTokensIsRefused(_ flood: Flood) async throws {
+    func aFileWithTooManyTokensIsRefused(_ flood: Flood) async throws {
         let (before, value) = flood.text
         let error = try #require(await failure([try file(flood.rawValue, before + "\n" + fill(value))]))
         #expect(error.contains("/\(flood.rawValue): ERROR: 0:"), "\(error)")

@@ -20,6 +20,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachStyleComesFromTheUsersFamily"
 		]
 	},
 	"font-family-bold": {
@@ -33,6 +37,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.oneStyleCanHaveItsOwnFamily"
 		]
 	},
 	"font-family-italic": {
@@ -46,6 +54,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.oneStyleCanHaveItsOwnFamily"
 		]
 	},
 	"font-family-bold-italic": {
@@ -59,6 +71,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.oneStyleCanHaveItsOwnFamily"
 		]
 	},
 	"font-style": {
@@ -72,6 +88,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
 	},
 	"font-style-bold": {
@@ -86,6 +106,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
 	},
 	"font-style-italic": {
@@ -100,6 +124,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
 	},
 	"font-style-bold-italic": {
@@ -114,6 +142,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
 	},
 	"font-synthetic-style": {
@@ -126,6 +158,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.aMissingStyleIsMadeFromTheRegularFace"
 		]
 	},
 	"font-feature": {
@@ -138,6 +174,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.aFeatureAppliesToTheUsersText"
 		]
 	},
 	"font-size": {
@@ -150,6 +190,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding"
 		]
 	},
 	"font-variation": {
@@ -163,6 +207,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
 	},
 	"font-variation-bold": {
@@ -176,6 +224,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
 	},
 	"font-variation-italic": {
@@ -189,6 +241,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
 	},
 	"font-variation-bold-italic": {
@@ -202,6 +258,10 @@
 		"by": [
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
 	},
 	"font-codepoint-map": {
@@ -214,6 +274,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.theUserChoosesAFamilyForSomeCharacters"
 		]
 	},
 	"clipboard-codepoint-map": {
@@ -223,10 +287,15 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-keys",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostActionTests.aCopyReplacesItsCodepointsInEachFormat"
+		]
 	},
 	"font-thicken": {
 		"use": [
@@ -238,6 +307,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.thickTextHasTheStrengthOfTheUser"
 		]
 	},
 	"font-thicken-strength": {
@@ -250,6 +323,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.thickTextHasTheStrengthOfTheUser"
 		]
 	},
 	"font-shaping-break": {
@@ -262,6 +339,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.theCursorCutsALigature"
 		]
 	},
 	"alpha-blending": {
@@ -286,6 +367,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.anAdjustedCellChangesTheGrid"
 		]
 	},
 	"adjust-cell-height": {
@@ -298,6 +383,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.anAdjustedCellChangesTheGrid"
 		]
 	},
 	"adjust-font-baseline": {
@@ -310,6 +399,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-underline-position": {
@@ -322,6 +415,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-underline-thickness": {
@@ -334,6 +431,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-strikethrough-position": {
@@ -346,6 +447,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-strikethrough-thickness": {
@@ -358,6 +463,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-overline-position": {
@@ -370,6 +479,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-overline-thickness": {
@@ -382,6 +495,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-cursor-thickness": {
@@ -394,6 +511,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.theCursorHasTheSizeOfTheUser"
 		]
 	},
 	"adjust-cursor-height": {
@@ -406,6 +527,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.theCursorHasTheSizeOfTheUser"
 		]
 	},
 	"adjust-box-thickness": {
@@ -418,6 +543,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"adjust-icon-height": {
@@ -430,6 +559,10 @@
 		"answer": "works",
 		"by": [
 			"PhysicalViewGeometry.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
 	},
 	"grapheme-width-method": {
@@ -463,6 +596,11 @@
 		"answer": "works",
 		"by": [
 			"ConfigurationTheme.swift observe"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.eachAppearanceUsesItsOwnThemeUnderTheSameUserSettings",
+			"HostSettingsTests.anAppearanceChangeUsesTheOtherThemeAndTellsTheProgram"
 		]
 	},
 	"background": {
@@ -478,6 +616,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
 	},
 	"foreground": {
@@ -491,6 +633,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
 	},
 	"background-image": {
@@ -565,6 +711,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostSettingsTests.selectionAndCursorColorsFollowTheirRoles"
 		]
 	},
 	"selection-background": {
@@ -577,6 +728,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostSettingsTests.selectionAndCursorColorsFollowTheirRoles"
 		]
 	},
 	"selection-clear-on-typing": {
@@ -589,6 +745,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.typingKeepsTheSelectionWhenSet"
 		]
 	},
 	"selection-clear-on-copy": {
@@ -601,6 +761,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostActionTests.aCopyFollowsItsSettings"
 		]
 	},
 	"selection-word-chars": {
@@ -613,6 +778,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"PanePointerTests.theWordCharactersAreASetting"
 		]
 	},
 	"minimum-contrast": {
@@ -637,6 +807,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
 	},
 	"palette-generate": {
@@ -649,6 +823,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aGeneratedPaletteKeepsOnlyTheConfiguredColors"
 		]
 	},
 	"palette-harmonious": {
@@ -661,6 +839,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aHarmoniousPaletteOfALightThemeStartsAtTheBackground"
 		]
 	},
 	"cursor-color": {
@@ -674,6 +856,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
 	},
 	"cursor-opacity": {
@@ -699,6 +885,10 @@
 		"by": [
 			"HostLaunch.swift configuration",
 			"HostPane+Settings.swift apply"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
 	},
 	"cursor-style-blink": {
@@ -712,6 +902,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
 	},
 	"cursor-text": {
@@ -724,6 +918,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostSettingsTests.selectionAndCursorColorsFollowTheirRoles"
 		]
 	},
 	"cursor-click-to-move": {
@@ -736,6 +935,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"PromptClickTests.otherClicksSendNothing"
 		]
 	},
 	"mouse-hide-while-typing": {
@@ -748,6 +952,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostPointerTests.typingHidesThePointerWhenSet"
 		]
 	},
 	"scroll-to-bottom": {
@@ -758,12 +967,15 @@
 			"Surface.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
 		],
-		"owner": "a-keys",
-		"need": "Apply the `output` part; `keystroke` only needs the value."
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostActionTests.newRowsAreShownOnlyWithTheirSetting"
+		]
 	},
 	"mouse-shift-capture": {
 		"use": [
@@ -775,6 +987,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
+			"PanePointerTests.shiftReachesTheProgramAsTheSettingAndTheProgramAgree"
 		]
 	},
 	"mouse-reporting": {
@@ -787,6 +1004,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aReloadChangesTheKeysAndThePointerOfALivePane",
+			"PanePointerTests.aProgramGetsNothingWhenReportingIsOff"
 		]
 	},
 	"mouse-scroll-multiplier": {
@@ -799,6 +1021,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostPointerTests.theWheelFollowsItsMultipliers"
 		]
 	},
 	"background-opacity": {
@@ -812,9 +1039,11 @@
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
 		"answer": "open",
-		"by": [],
+		"by": [
+			"WindowBlur.swift set"
+		],
 		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"need": "Paint with the typed value; only the blur reads it."
 	},
 	"background-opacity-cells": {
 		"use": [
@@ -838,10 +1067,14 @@
 			"renderer/generic.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-host",
-		"need": "Blur the window without the engine."
+		"answer": "works",
+		"by": [
+			"WindowBlur.swift set"
+		],
+		"shows": "effect",
+		"tests": [
+			"WindowBlurTests.windowBlurCallsTheWindowServerAsTheEngine"
+		]
 	},
 	"unfocused-split-opacity": {
 		"use": [
@@ -854,6 +1087,10 @@
 		"by": [
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"unfocused-split-fill": {
@@ -867,6 +1104,10 @@
 		"by": [
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"split-divider-color": {
@@ -880,6 +1121,10 @@
 		"by": [
 			"InspectorView.swift",
 			"TerminalSplitTreeView.swift body"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"split-preserve-zoom": {
@@ -892,6 +1137,10 @@
 		"answer": "works",
 		"by": [
 			"BaseTerminalController.swift yenDidFocusSplit"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"search-foreground": {
@@ -953,6 +1202,10 @@
 		"answer": "works",
 		"by": [
 			"HostLaunch.swift configuredCommand"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
 	},
 	"initial-command": {
@@ -965,6 +1218,10 @@
 		"answer": "works",
 		"by": [
 			"HostLaunch.swift configuredCommand"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLaunchSettingsTests.theInitialCommandRunsInTheFirstPaneOnly"
 		]
 	},
 	"notify-on-command-finish": {
@@ -979,6 +1236,10 @@
 		"answer": "works",
 		"by": [
 			"DirectEvents.swift commandFinished"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"notify-on-command-finish-action": {
@@ -993,6 +1254,10 @@
 		"answer": "works",
 		"by": [
 			"DirectEvents.swift commandFinished"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"notify-on-command-finish-after": {
@@ -1007,6 +1272,10 @@
 		"answer": "works",
 		"by": [
 			"DirectEvents.swift commandFinished"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"env": {
@@ -1020,6 +1289,10 @@
 		"answer": "works",
 		"by": [
 			"HostLaunch.swift configuredOverrides"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
 	},
 	"input": {
@@ -1033,6 +1306,10 @@
 		"answer": "works",
 		"by": [
 			"HostLaunch.swift input"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
 	},
 	"wait-after-command": {
@@ -1046,6 +1323,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostExitTests.waitAfterCommandKeepsAShellThatEnded"
 		]
 	},
 	"abnormal-command-exit-runtime": {
@@ -1061,6 +1343,11 @@
 		"by": [
 			"HostSettings.swift limit",
 			"DirectEvents.swift childExited"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostExitTests.aShellThatEndsAtOnceStaysUntilAKeyThatTypes"
 		]
 	},
 	"scrollback-limit-bytes": {
@@ -1073,6 +1360,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.theHistoryEndsAtItsLimit"
 		]
 	},
 	"scrollback-limit-lines": {
@@ -1085,6 +1376,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.theHistoryEndsAtItsLimit"
 		]
 	},
 	"scrollback-compression": {
@@ -1111,6 +1406,10 @@
 			"SurfaceScrollView.swift synchronizeAppearance",
 			"SurfaceView_AppKit.swift init",
 			"SettingsController.swift managedConfigSettings"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"link": {
@@ -1124,6 +1423,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLinkTests.aLinkIsShownWhileCommandIsDownOverIt"
 		]
 	},
 	"link-url": {
@@ -1134,6 +1437,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostLinkTests.theSettingsTurnLinksAndTheirPreviewsOff"
 		]
 	},
 	"link-osc8": {
@@ -1146,6 +1454,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostLinkTests.theSettingsTurnLinksAndTheirPreviewsOff"
 		]
 	},
 	"link-previews": {
@@ -1158,6 +1471,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostLinkTests.theSettingsTurnLinksAndTheirPreviewsOff"
 		]
 	},
 	"maximize": {
@@ -1170,6 +1488,10 @@
 		"answer": "works",
 		"by": [
 			"TerminalController.swift init"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"fullscreen": {
@@ -1184,6 +1506,10 @@
 		"answer": "works",
 		"by": [
 			"TerminalController.swift goFullscreen"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"title": {
@@ -1199,6 +1525,10 @@
 		"by": [
 			"HostPane+Events.swift received",
 			"HostPane+Settings.swift sendConfiguredTitle"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms"
 		]
 	},
 	"class": {
@@ -1233,6 +1563,10 @@
 		"answer": "works",
 		"by": [
 			"HostLaunch.swift configuredFolder"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
 	},
 	"keybind": {
@@ -1247,6 +1581,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.aBoundKeyRunsItsActionAndTheProgramGetsNeitherItsPressNorItsRelease"
 		]
 	},
 	"key-remap": {
@@ -1259,6 +1597,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostKeyTests.aRemappedModifierIsUsedForTheBindingAndForTheProgram"
 		]
 	},
 	"window-padding-x": {
@@ -1271,6 +1613,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding"
 		]
 	},
 	"window-padding-y": {
@@ -1283,6 +1630,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding"
 		]
 	},
 	"window-padding-balance": {
@@ -1295,7 +1647,12 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Settings.swift applyFont",
-			"HostPane.swift start"
+			"HostPane.swift layout"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostSettingsTests.extraSpaceIsBalancedAsConfigured"
 		]
 	},
 	"window-padding-color": {
@@ -1332,6 +1689,10 @@
 		"answer": "works",
 		"by": [
 			"DirectSurface.swift inheritsWorkingDirectory"
+		],
+		"shows": "effect",
+		"tests": [
+			"DirectSurfaceTests.aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo"
 		]
 	},
 	"tab-inherit-working-directory": {
@@ -1344,6 +1705,10 @@
 		"answer": "works",
 		"by": [
 			"DirectSurface.swift inheritsWorkingDirectory"
+		],
+		"shows": "effect",
+		"tests": [
+			"DirectSurfaceTests.aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo"
 		]
 	},
 	"split-inherit-working-directory": {
@@ -1356,6 +1721,10 @@
 		"answer": "works",
 		"by": [
 			"DirectSurface.swift inheritsWorkingDirectory"
+		],
+		"shows": "effect",
+		"tests": [
+			"DirectSurfaceTests.aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo"
 		]
 	},
 	"window-inherit-font-size": {
@@ -1368,6 +1737,10 @@
 		"answer": "works",
 		"by": [
 			"DirectSurface.swift inherited"
+		],
+		"shows": "effect",
+		"tests": [
+			"DirectSurfaceTests.workForEveryPaneReachesEachAndANewPaneTakesTheFontSize"
 		]
 	},
 	"window-decoration": {
@@ -1383,6 +1756,10 @@
 			"TerminalWindow.swift awakeFromNib",
 			"Ghostty.App.swift newTab",
 			"DirectEvents.swift tabs"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-title-font-family": {
@@ -1396,6 +1773,10 @@
 		"by": [
 			"TerminalController.swift syncAppearance",
 			"SurfaceView_AppKit.swift init"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-subtitle": {
@@ -1418,6 +1799,10 @@
 		"answer": "works",
 		"by": [
 			"NSAppearance+Extension.swift init"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-colorspace": {
@@ -1442,6 +1827,10 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Settings.swift configuredSize"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aWindowOpensWithTheConfiguredGrid"
 		]
 	},
 	"window-width": {
@@ -1454,6 +1843,10 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Settings.swift configuredSize"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aWindowOpensWithTheConfiguredGrid"
 		]
 	},
 	"window-position-x": {
@@ -1466,6 +1859,11 @@
 		"answer": "works",
 		"by": [
 			"TerminalController.swift goFullscreen"
+		],
+		"shows": "effect",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues",
+			"NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay"
 		]
 	},
 	"window-position-y": {
@@ -1478,6 +1876,11 @@
 		"answer": "works",
 		"by": [
 			"TerminalController.swift goFullscreen"
+		],
+		"shows": "effect",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues",
+			"NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay"
 		]
 	},
 	"window-save-state": {
@@ -1492,6 +1895,10 @@
 			"TerminalController.swift syncRestoration",
 			"AppDelegate.swift yenConfigDidChange",
 			"TerminalRestorable.swift restoreWindow"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-step-resize": {
@@ -1504,6 +1911,10 @@
 		"answer": "works",
 		"by": [
 			"BaseTerminalController.swift cellSizeDidChange"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-new-tab-position": {
@@ -1516,6 +1927,10 @@
 		"answer": "works",
 		"by": [
 			"TerminalController.swift newTab"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-close-tab-focus": {
@@ -1528,6 +1943,10 @@
 		"answer": "works",
 		"by": [
 			"TerminalController.swift selectTabBeforeClosing"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"window-show-tab-bar": {
@@ -1571,6 +1990,10 @@
 		"by": [
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"resize-overlay": {
@@ -1583,6 +2006,10 @@
 		"answer": "works",
 		"by": [
 			"SurfaceView.swift"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"resize-overlay-position": {
@@ -1595,6 +2022,10 @@
 		"answer": "works",
 		"by": [
 			"SurfaceView.swift"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"resize-overlay-duration": {
@@ -1607,6 +2038,10 @@
 		"answer": "works",
 		"by": [
 			"SurfaceView.swift"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"focus-follows-mouse": {
@@ -1619,6 +2054,10 @@
 		"answer": "works",
 		"by": [
 			"BaseTerminalController.swift focusFollowsMouse"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"clipboard-read": {
@@ -1631,6 +2070,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard"
 		]
 	},
 	"clipboard-write": {
@@ -1644,6 +2087,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard"
 		]
 	},
 	"clipboard-write-limit-bytes": {
@@ -1668,6 +2115,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostActionTests.aCopyFollowsItsSettings"
 		]
 	},
 	"clipboard-paste-protection": {
@@ -1679,7 +2131,12 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostPane+Input.swift paste"
+			"HostPane+Input.swift paste",
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPasteAsksOnlyWhenConfigured"
 		]
 	},
 	"clipboard-paste-bracketed-safe": {
@@ -1691,7 +2148,12 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostPane+Input.swift paste"
+			"HostPane+Input.swift paste",
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPasteAsksOnlyWhenConfigured"
 		]
 	},
 	"title-report": {
@@ -1717,6 +2179,10 @@
 		"by": [
 			"HostLaunch.swift configuration",
 			"HostPane+Settings.swift apply"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.withoutImageStorageAProgramGetsNoAnswerAboutImages"
 		]
 	},
 	"copy-on-select": {
@@ -1729,6 +2195,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
+			"HostActionTests.copyOnSelectFollowsItsSetting"
 		]
 	},
 	"right-click-action": {
@@ -1741,6 +2212,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
+			"HostPointerTests.theRightButtonLeavesTheMenuToTheAppUnlessSetOtherwise"
 		]
 	},
 	"middle-click-action": {
@@ -1753,6 +2229,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
+			"HostPointerTests.theMiddleButtonPastesFromItsClipboard"
 		]
 	},
 	"click-repeat-interval": {
@@ -1765,6 +2246,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"PanePointerTests.theClickIntervalIsASetting"
 		]
 	},
 	"config-file": {
@@ -1776,6 +2262,10 @@
 		"by": [
 			"ConfigurationTheme.swift failure",
 			"ConfigurationTraversal.swift observe"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.eachAppearanceUsesItsOwnThemeUnderTheSameUserSettings"
 		]
 	},
 	"config-default-files": {
@@ -1786,6 +2276,10 @@
 		"answer": "works",
 		"by": [
 			"ConfigurationArguments.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"ConfigurationRootsTests.vtArgumentsCanLeaveOutTheDefaultFiles"
 		]
 	},
 	"confirm-close-surface": {
@@ -1798,6 +2292,10 @@
 		"answer": "works",
 		"by": [
 			"HostPane+Text.swift needsConfirmQuit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.closingAsksAsConfigured"
 		]
 	},
 	"quit-after-last-window-closed": {
@@ -1810,6 +2308,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate.swift applicationShouldTerminateAfterLastWindowClosed"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"quit-after-last-window-closed-delay": {
@@ -1832,6 +2334,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate.swift launchInitialTerminalWindowIfNeeded"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"undo-timeout": {
@@ -1844,6 +2350,10 @@
 		"answer": "works",
 		"by": [
 			"BaseTerminalController.swift undoExpiration"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"quick-terminal-position": {
@@ -1856,6 +2366,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate.swift makeQuickController"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"quick-terminal-size": {
@@ -1868,6 +2382,10 @@
 		"answer": "works",
 		"by": [
 			"QuickTerminalController.swift windowDidLoad"
+		],
+		"shows": "effect",
+		"tests": [
+			"ConfigTests.theQuickTerminalTakesItsConfiguredPartOfTheDisplay"
 		]
 	},
 	"gtk-quick-terminal-layer": {
@@ -1900,6 +2418,10 @@
 		"answer": "works",
 		"by": [
 			"QuickTerminalController.swift animateIn"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"quick-terminal-animation-duration": {
@@ -1913,6 +2435,10 @@
 		"by": [
 			"QuickTerminalController.swift animateWindowIn",
 			"SlidingUtilityPanel.swift currentAnimationDuration"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"quick-terminal-autohide": {
@@ -1925,6 +2451,10 @@
 		"answer": "works",
 		"by": [
 			"QuickTerminalController.swift windowDidResignKey"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"quick-terminal-space-behavior": {
@@ -1937,6 +2467,10 @@
 		"answer": "works",
 		"by": [
 			"QuickTerminalController.swift windowDidResignKey"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"quick-terminal-keyboard-interactivity": {
@@ -1956,10 +2490,14 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-sessions",
-		"need": "Take the value into the shell preparation of a pane."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostShellTests.theConfiguredModeReplacesTheDetection"
+		]
 	},
 	"shell-integration-features": {
 		"use": [
@@ -1968,10 +2506,14 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-sessions",
-		"need": "Take the value into the shell preparation of a pane."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostShellTests.theConfiguredFeaturesReachTheShell"
+		]
 	},
 	"command-palette-entry": {
 		"use": [
@@ -1986,6 +2528,10 @@
 			"IntentPermission.swift resolveAutomationCommand",
 			"TerminalCommandPalette.swift customCommands",
 			"ManagedConfigDocument.swift repeatableKeys"
+		],
+		"shows": "effect",
+		"tests": [
+			"TerminalCommandPalettePresentationTests.aRowTheUserAddsForTheSameActionStays"
 		]
 	},
 	"osc-color-report-format": {
@@ -2007,10 +2553,15 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-keys",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
+			"HostKeyTests.aProgramLocksTheKeyboardOnlyWhenAllowed"
+		]
 	},
 	"vt-window-resize-allowed": {
 		"use": [
@@ -2022,6 +2573,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDo"
 		]
 	},
 	"vt-xt-checksum-report": {
@@ -2084,6 +2639,10 @@
 			"BaseTerminalController.swift computeTitle",
 			"SurfaceView.swift",
 			"AppDelegate.swift yenBellDidRing"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"bell-audio-path": {
@@ -2097,6 +2656,10 @@
 		"by": [
 			"AppDelegate.swift yenBellDidRing",
 			"ManagedConfigDocument.swift pathKeys"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"bell-audio-volume": {
@@ -2109,6 +2672,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate.swift yenBellDidRing"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"app-notifications": {
@@ -2133,6 +2700,10 @@
 		"answer": "works",
 		"by": [
 			"DirectEvents.swift panePerform"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-window-buttons": {
@@ -2147,6 +2718,10 @@
 			"TerminalController.swift init",
 			"TerminalWindow.swift awakeFromNib",
 			"TitlebarTabsTahoeTerminalWindow.swift setupTabBar"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-titlebar-style": {
@@ -2162,6 +2737,10 @@
 			"TerminalWindow.swift init",
 			"TransparentTitlebarTerminalWindow.swift syncTitlebarBackground",
 			"TerminalView.swift windowBorderChromeMode"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-titlebar-proxy-icon": {
@@ -2174,6 +2753,10 @@
 		"answer": "works",
 		"by": [
 			"BaseTerminalController.swift pwdDidChange"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-dock-drop-behavior": {
@@ -2186,6 +2769,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate.swift application"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-option-as-alt": {
@@ -2198,6 +2785,11 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostSettingsTests.aPaneGetsEverySettingItUses",
+			"HostKeyTests.optionAsAltTakesOptionFromTheLayoutOnItsSideOnly"
 		]
 	},
 	"macos-window-shadow": {
@@ -2211,6 +2803,10 @@
 		"by": [
 			"TerminalWindow.swift syncAppearance",
 			"SurfaceView_AppKit.swift init"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-hidden": {
@@ -2223,6 +2819,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate.swift yenConfigDidChange"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-auto-secure-input": {
@@ -2236,6 +2836,10 @@
 		"by": [
 			"Ghostty.App.swift toggleSecureInput",
 			"DirectEvents.swift interaction"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-secure-input-indication": {
@@ -2248,6 +2852,10 @@
 		"answer": "works",
 		"by": [
 			"SurfaceView.swift"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-applescript": {
@@ -2260,6 +2868,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate+AppleScript.swift isAppleScriptEnabled"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"macos-icon": {
@@ -2322,6 +2934,10 @@
 		"answer": "works",
 		"by": [
 			"IntentPermission.swift resolveMacOSShortcutsConfig"
+		],
+		"shows": "effect",
+		"tests": [
+			"IntentPermissionTests.deniedShortcutsLearnNothingFromAQuery"
 		]
 	},
 	"linux-cgroup": {
@@ -2489,6 +3105,10 @@
 		"answer": "works",
 		"by": [
 			"HostSettings.swift limit"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDo"
 		]
 	},
 	"progress-style": {
@@ -2502,6 +3122,10 @@
 		"by": [
 			"Ghostty.App.swift progressReport",
 			"DirectEvents.swift progress"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"bold-color": {
@@ -2538,6 +3162,10 @@
 		"answer": "works",
 		"by": [
 			"HostLaunch.swift configuration"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
 	},
 	"enquiry-response": {
@@ -2551,6 +3179,10 @@
 		"by": [
 			"HostLaunch.swift configuration",
 			"HostPane+Settings.swift apply"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aReloadChangesTheAnswerToAnEnquiry"
 		]
 	},
 	"async-backend": {
@@ -2573,6 +3205,10 @@
 		"answer": "works",
 		"by": [
 			"AppDelegate.swift yenConfigDidChange"
+		],
+		"shows": "arrival",
+		"tests": [
+			"TypedConfigTests.changedSettingsAreTheEngineValues"
 		]
 	},
 	"auto-update-channel": {

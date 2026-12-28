@@ -12,8 +12,10 @@ final class HostRecorder: HostPaneDelegate {
     func panePerform(_ action: HostAction) -> Bool { actions.append(action); return performs }
     func paneAsks(_ question: HostQuestion) { questions.append(question) }
     var clipboard: [ClipboardContent] = []
+    private(set) var clipboardsRead: [HostClipboard] = []
     private(set) var mimesRead: [[String]] = []
-    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) {
+    func paneReads(_ place: HostClipboard, mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String]) {
+        clipboardsRead.append(place)
         mimesRead.append(mimes)
         return (clipboard.filter { mimes.contains($0.mime) }, list ? clipboard.map(\.mime) : [])
     }
@@ -46,6 +48,19 @@ final class HostFixture {
                         startDeadline: deadline) { box.closed($0) }
         pane.delegate = recorder
         box.closed = { [weak self] in self?.closed.append($0) }
+    }
+
+    /// A pane whose program prints nothing more, with `output` on an empty screen. login prints before the script runs.
+    static func quiet(_ output: String, settings: HostSettings? = nil) throws -> (HostFixture, Pane) {
+        let host = try HostFixture("printf READY; sleep 60", settings: settings)
+        let pane = try #require(host.pane.start())
+        let end = ContinuousClock.now + .seconds(20)
+        while !host.pane.text(visibleOnly: false).contains("READY") {
+            try #require(ContinuousClock.now < end, "The program did not start")
+            usleep(2000)
+        }
+        pane.writeOutput("\u{1b}[H\u{1b}[2J\u{1b}[3J" + output)
+        return (host, pane)
     }
 
     func until(_ timeout: Duration = .seconds(10), _ condition: () -> Bool) async -> Bool {
