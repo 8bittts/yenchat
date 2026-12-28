@@ -133,9 +133,7 @@ final class TerminalCore: @unchecked Sendable {
                 return
             }
             writing = true
-            passwords.feed(bytes) { part in
-                ghostty_terminal_vt_write(t, part.baseAddress?.assumingMemoryBound(to: UInt8.self), part.count)
-            }
+            passwords.feed(bytes, to: t)
             writing = false
             written?()
             prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)

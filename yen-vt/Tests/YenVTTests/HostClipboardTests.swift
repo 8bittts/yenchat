@@ -228,17 +228,71 @@ struct HostClipboardTests {
         #expect(try await questions(host, after: []) == 1)
     }
 
-    // The library starts a sequence at a C1 byte too, which must not inherit the password of the request before it.
-    @Test func aRequestWithoutAReadablePasswordAsks() async throws {
+    /// A pane whose person said yes, for the session, to the password "one".
+    private func remembering(_ kind: String) async throws -> HostFixture {
         let host = try asking("READY", clipboard: [yen]) { $0.values.clipboardWrite = .ask }
-        defer { host.pane.close() }
-        #expect(await shows("READY", host))
-        _ = try await questions(host, after: request("write", "one"))
+        try #require(await shows("READY", host))
+        try #require(try await questions(host, after: request(kind, "one")) == 1)
         host.recorder.questions.last?.answer(allow: true, remember: true)
-        let begun = request("write", "one").prefix { $0 != 7 } + [7]
-        let other = Array("\u{1b}[".utf8) + [0x9d] + request("write", "two").dropFirst(2)
-        #expect(try await questions(host, after: begun + other) == 2)
-        #expect(host.recorder.questions.last?.canRemember == false)
+        try #require(try await questions(host, after: request(kind, "one")) == 1)
+        return host
+    }
+
+    /// The first packet of a write, which stays open.
+    private func begun(_ password: String) -> [UInt8] { request("write", password).prefix { $0 != 7 } + [7] }
+
+    /// The same output with 8-bit introducers, which the parser takes inside an escape sequence.
+    private func c1(_ output: [UInt8]) -> [UInt8] {
+        output.split(separator: 0x1b, omittingEmptySubsequences: true).flatMap { part in
+            part.first == UInt8(ascii: "]") ? [0x1b, UInt8(ascii: "["), 0x9d] + part.dropFirst() : [0x1b] + part
+        }
+    }
+
+    // The library starts a sequence at a C1 byte too, and it can stand in the same output as a request with a yes.
+    @Test(arguments: ["read", "write"], [true, false])
+    func aC1RequestTakesNoOtherPassword(_ kind: String, first: Bool) async throws {
+        let host = try await remembering(kind)
+        defer { host.pane.close() }
+        let hidden = c1(request(kind, "two")), known = request(kind, "one")
+        #expect(try await questions(host, after: first ? hidden + known : known + hidden) == 2)
+    }
+
+    @Test func aC1WriteTakesNoPasswordOfAnOpenWrite() async throws {
+        let host = try await remembering("write")
+        defer { host.pane.close() }
+        #expect(try await questions(host, after: begun("one") + c1(request("write", "two"))) == 2)
+        #expect(try await questions(host, after: c1(request("write", "two")) + begun("one")) == 3)
+    }
+
+    // The library drops a head with a bad field (src/terminal/kitty/clipboard_command.zig Metadata.parse) and a sequence
+    // over 8 MiB (src/terminal/osc.zig MAX_ALLOCATING_BUF), and keeps the write that was open.
+    @Test(arguments: ["long", "field", "base64", "name", "payload"])
+    func aWriteAsksWhenItsPasswordIsUncertain(_ flaw: String) async throws {
+        let host = try await remembering("write")
+        defer { host.pane.close() }
+        let long = "x=" + String(repeating: "y", count: 5000) + ":"
+        func flawed(_ output: [UInt8], _ field: String) -> [UInt8] {
+            let start = Array("\u{1b}]5522;".utf8)
+            return start + field.utf8 + output.dropFirst(start.count)
+        }
+        let output: [UInt8] = switch flaw {
+        case "long": begun("one") + flawed(request("write", "two"), long)
+        case "field": begun("two") + flawed(begun("one"), "x:")
+        case "base64": begun("two") + flawed(begun("one"), "mime=!:")
+        case "name": begun("two") + begun("one").dropLast() + Array(":name=\(String(repeating: "eXl5", count: 100))\u{7}".utf8)
+        default: begun("two") + begun("one").dropLast() + Array(";\(String(repeating: "y", count: 9 << 20))\u{7}".utf8)
+        }
+        let data = request("write", "two").drop { $0 != 7 }.dropFirst()
+        #expect(try await questions(host, after: flaw == "long" ? output : output + data) == 2)
+    }
+
+    // CAN and SUB cancel a request, so the password in it counts for nothing.
+    @Test(arguments: [0x18, 0x1a] as [UInt8])
+    func aCanceledWriteLendsNoPassword(_ cancel: UInt8) async throws {
+        let host = try await remembering("write")
+        defer { host.pane.close() }
+        let data = request("write", "two").drop { $0 != 7 }.dropFirst()
+        #expect(try await questions(host, after: begun("two") + begun("one").dropLast() + [cancel] + data) == 2)
     }
 
     @Test func aRequestWithoutAPasswordCannotBeRemembered() async throws {
