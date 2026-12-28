@@ -102,10 +102,11 @@ extension TerminalCore {
         }
     }
 
-    private func value<T>(_ data: GhosttyTerminalData, _ initial: T) throws -> T? {
+    func value<T>(_ data: GhosttyTerminalData, _ initial: T) throws -> T? {
         try perform { t in
             var value = initial
-            return try vtValue(ghostty_terminal_get(t, data, &value), "terminal_get(\(data.rawValue))") ? value : nil
+            let status = withUnsafeMutablePointer(to: &value) { ghostty_terminal_get(t, data, $0) }
+            return try vtValue(status, "terminal_get(\(data.rawValue))") ? value : nil
         }
     }
 
@@ -298,7 +299,7 @@ private extension PromptClicks.Way {
     }
 }
 
-private extension RGB {
+extension RGB {
     init(_ color: GhosttyColorRgb) { self.init(color.r, color.g, color.b) }
 }
 
@@ -317,7 +318,7 @@ extension InspectorSnapshot.Style {
     }
 }
 
-private extension InspectorSnapshot.StyleColor {
+extension InspectorSnapshot.StyleColor {
     init(_ color: GhosttyStyleColor) {
         switch UInt32(color.tag) {
         case UInt32(GHOSTTY_STYLE_COLOR_PALETTE.rawValue): self = .palette(color.value.palette)
