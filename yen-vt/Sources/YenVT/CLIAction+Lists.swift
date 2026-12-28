@@ -5,7 +5,7 @@ extension CLIAction {
     static func listFonts(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
-        var request = FontDiscovery()
+        var request = FontQuery()
         try arguments.parse([
             "family": .text { request.family = $0 }, "style": .text { request.style = $0 },
             "bold": .flag { request.bold = $0 }, "italic": .flag { request.italic = $0 }
@@ -13,11 +13,7 @@ extension CLIAction {
         request.monospace = request.family == nil
         var families: [String] = []
         var names: [String: [String]] = [:]
-        // FontQuery cannot search by a fixed width yet.
-        let fonts = request.family != nil
-            ? FontQuery(family: request.family, bold: request.bold, italic: request.italic, style: request.style).fonts()
-            : request.fonts()
-        for font in fonts {
+        for font in request.fonts() {
             let family = CTFontCopyFamilyName(font) as String
             if names[family] == nil { families.append(family) }
             names[family, default: []].append(CTFontCopyDisplayName(font) as String)
