@@ -51,6 +51,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 The work left is these 15 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
+Tested but unreviewed work for slices 1 to 8 waits on local branches; a line goes only when its commit is on `rebuild`.
 
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
@@ -86,7 +87,11 @@ Include:
 
 - a pane moved between two displays, one of them on another graphics chip;
 - the two checks by hand, the guest session and a review of the finished pages;
-- the inspector, blur, search, a pane without vsync, two saved sessions side by side, a real input method and VoiceOver.
+- the inspector, blur, search, a pane without vsync, two saved sessions side by side, a real input method and VoiceOver;
+- native full screen, the slide of the Quick Terminal at each edge, and `quick-terminal-screen` with two displays;
+- the system beep, a notification, and the attention and badge of the Dock icon;
+- secure input: the shield at a password prompt, and other apps that then get no keys;
+- a `global:` key pressed in another app, and typing after the "Close Tab?" question, which must reach the neighbor tab.
 
 Steps 12 and 13 of the guest session cover `ur-click` and `ur-next`.
 No slice before 15 waits for that session.
@@ -130,11 +135,14 @@ The audit of the backend at `f0c3e6a2` is closed: each finding has a reviewed fi
 Fix one area in one branch, and let a reviewer who did not write it read the change.
 
 - [ ] **2. One fast pane.** A pane on the new backend is drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Slice 1: keep a pane's terminal until the compression of its history returns; a pane that closed earlier could end the app.
   - [ ] Slice 1: open the terminal and start the child off the main thread, because a stalled `openpty` stops every window.
+    A tested change waits on a branch for a failing test of each error path, a repeated attack by a second reader and both pane runs.
   - [ ] Slice 1: a search with millions of matches must not hold the main thread, and marks must show on matches found after a scroll.
-  - [ ] Slice 1: closing a tab must not bring a window behind to the front.
+    One feed of a finished scan can hold the terminal for seconds with 200 MB of scrollback: measure it, compare it with the engine and write the limit down.
   - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
+    The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
+  - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
+  - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
   - [ ] Slice 2: move `CoreGraphicsDrawer`, which only tests use, out of the shipping module.
   - [ ] Slice 8, offscreen, the [last write](16-rebuild.md#terminal-backend): add this case to `ExitTailTests`.
     Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
@@ -173,18 +181,22 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`; only the inspector action is open.
   - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
+    Compare the path that Open Config opens with the engine's.
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
   - [ ] Slice 8: `window-position-x`, `window-position-y`, `quick-terminal-screen`, `macos-auto-secure-input`, `macos-secure-input-indication` and `toggle_secure_input` have no test for what the app then does.
+  - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
   - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
   Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
-  - [ ] Slice 8: the accessibility text and ranges are equal in both engines (`DirectSurfaceTests` compares them; it has not run in the app yet).
+  - [ ] Slice 8: the candidate window has the same width at the right edge in both engines.
+  - [ ] Slice 8: every accessibility range, line and length counts UTF-16 units, also after an emoji, a flag and a combining accent, and the selected range points into the text that VoiceOver reads.
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both running panes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
   With a real session daemon, check a helper saved before a later `2.x` update, a missing helper, and a quoted shell command with and without an account.
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
+  In that check, see whether the sweep of unused sessions ends a session of `1.313`, because YEN must end no program itself.
   These checks of slice 9 need more than this Mac without its screen:
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
   - A guest account: the whole login path with the username, hushlogin, logical directory and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
@@ -197,6 +209,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
   - [ ] Slice 2: memory returns after the last frame that uses a picture, and a 1 MB picture costs no more time than before that change.
     Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
+    Keep a new allocator only if a quiet Mac shows a gain over the library's own.
   - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
   - [ ] Slice 3: finish the inspector: reading stops while the window is hidden and starts again, then the Surface, Keyboard and Terminal IO panels.
     Keys stay in memory only, at most 50, never during a password prompt or secure input, and closing the panel clears them.
@@ -207,18 +220,23 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
   - [ ] Slice 4: `YEN.App`, the pane view and the pane factory work without the engine's app handle and callbacks.
   - [ ] Slice 4: one key table of the app answers `global:` keys and keys that no pane takes, and a reverse lookup gives menus, palette and tabs their shortcuts.
+    A menu item loses its key when the user's file takes that key from its action.
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
   - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
   - [ ] Slice 6: take the 1,243 themes from the pinned archive, the shell scripts from the signed release, and `terminfo` from YEN's own source.
     Keep the completions and the editor syntax files as tracked files.
   - [ ] Slice 6: remove the translations and the empty `man` folder; the operator named the translations.
     Correct the notice lists for each library that leaves the app.
+    The step that writes these resources must work in a fresh checkout and when several tests run it at once, and the app must start in English on a Mac set to another language.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
   - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
   - [ ] Slice 7: `/update-yen` updates the pin of the signed release and audits its additions.
+    It refuses an unknown release tag, compares its 2 receipts, prints each changed definition and names a missing `minisign`.
+  - [ ] Slice 7: each full `/update-yen` run lists new, removed and changed Ghostty themes and asks the operator; it takes none without an answer.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
+    Take the engine's libraries out of the notice lists, and make the vendor phase of `/update-yen` work without the mirror.
   This phase and the work after it do not wait for the fix of upstream issue 15464, but the release does: `2.000` ships only when a signed release holds the fix and a stream of that issue passes in the comparison and in both pane runs.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
   Control: `YENKit` back in the link step fails the check.
@@ -246,6 +264,7 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
+- [ ] Slice 8: give each run of `135` its own bundle ID, because parallel runs share one preferences file.
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
   Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
