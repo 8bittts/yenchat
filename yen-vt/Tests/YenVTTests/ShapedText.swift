@@ -8,8 +8,9 @@ extension GlyphPage {
     func ligatures(_ row: RowModel, cursor: Int?) throws -> [Int: CGGlyph] {
         let grid = try #require(physical), roles: [FontVariationSetting.Face] = [.regular, .bold, .italic, .boldItalic]
         var result = [Int: CGGlyph]()
-        for (column, glyphs) in substitutions(row, cursor: cursor) {
-            guard glyphs.count == 1, case .face(let style, 0) = glyphs[0].face,
+        let shaped = substitutions(row, cursor: cursor)
+        for column in row.cells.indices {
+            guard let glyphs = shaped[column], glyphs.count == 1, case .face(let style, 0) = glyphs[0].face,
                   let scalar = row.cells[column].text.unicodeScalars.first,
                   try grid.styled(roles[style]).font.glyph(scalar.value).map(UInt32.init) != glyphs[0].glyph
             else { continue }

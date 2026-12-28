@@ -27,6 +27,20 @@ struct PlacedGlyph: Equatable {
     var x = 0, y = 0
 }
 
+/// The glyphs that shaping gave a row, in the order of their cells.
+struct RowGlyphs {
+    fileprivate(set) var placed = [(column: Int, glyph: PlacedGlyph)]()
+    /// The cells that shaping decides. One without a glyph went to a ligature.
+    fileprivate(set) var decided: [Bool]
+
+    fileprivate init(cells: Int) { decided = [Bool](repeating: false, count: cells) }
+
+    /// Nil for a cell that shaping does not decide.
+    subscript(column: Int) -> [PlacedGlyph]? {
+        decided[column] ? placed.filter { $0.column == column }.map(\.glyph) : nil
+    }
+}
+
 struct GlyphUpload {
     let tile: GlyphTile
     let pixels: [UInt8]
@@ -41,6 +55,18 @@ final class GlyphPage {
         // Swift String equality folds canonically equivalent scalar sequences.
         case text([UInt8], traits: UInt16)
         case glyph(UInt32, FaceList.Index, GlyphConstraint, cells: Int)
+
+        /// A glyph has few constraints, so its number and face find it. The comparison reads the rest.
+        func hash(into hasher: inout Hasher) {
+            switch self {
+            case .text(let text, let traits):
+                hasher.combine(text)
+                hasher.combine(traits)
+            case .glyph(let glyph, let face, _, _):
+                hasher.combine(glyph)
+                hasher.combine(face)
+            }
+        }
     }
 
     private struct Shelf {
@@ -138,27 +164,27 @@ final class GlyphPage {
         }
     }
 
-    /// The glyphs of each cell that shaping decides. A cell that a ligature took has none.
-    func substitutions(_ row: RowModel, cursor: Int?) -> [Int: [PlacedGlyph]] {
+    func substitutions(_ row: RowModel, cursor: Int?) -> RowGlyphs {
+        var result = RowGlyphs(cells: row.cells.count)
         guard let physical, let list else {
-            var result = [Int: [PlacedGlyph]]()
-            for (column, glyph) in GlyphRun.substitutions(row, cursor: cursor, shape: { text, flags in
+            let changed = GlyphRun.substitutions(row, cursor: cursor) { text, flags in
                 GlyphRun.shape(text, font: faces[Int(flags & 3)].font)
-            }) {
+            }
+            for (column, glyph) in changed.sorted(by: { $0.key < $1.key }) {
                 let face = FaceList.Index.face(style: Int(row.cells[column].flags & 3), position: 0)
-                result[column] = [PlacedGlyph(face: face, glyph: UInt32(glyph), constraint: .none, cells: 1)]
+                result.decided[column] = true
+                result.placed.append((column, PlacedGlyph(face: face, glyph: UInt32(glyph), constraint: .none, cells: 1)))
             }
             return result
         }
         let split = physical.styles.breaksAtCursor ? cursor : nil
-        var result = [Int: [PlacedGlyph]]()
         for (start, run) in RunSplitter(row: row, cursor: split, faces: list).runs() {
-            for unit in run.units { result[start + unit.cell] = [] }
+            for unit in run.units { result.decided[start + unit.cell] = true }
             for glyph in shaped.glyphs(run, shape: list.shape) {
                 let column = start + glyph.cell
                 let constraint = GlyphConstraint.of(row.cells[column].text.unicodeScalars.first?.value ?? 0)
-                result[column, default: []].append(PlacedGlyph(face: run.face, glyph: glyph.glyph, constraint: constraint,
-                    cells: CellSymbols.width(column, in: row.cells), x: glyph.x, y: glyph.y))
+                result.placed.append((column, PlacedGlyph(face: run.face, glyph: glyph.glyph, constraint: constraint,
+                    cells: CellSymbols.width(column, in: row.cells), x: glyph.x, y: glyph.y)))
             }
         }
         return result
@@ -182,7 +208,7 @@ final class GlyphPage {
         return try (alone[0] ?? []).map(tile)
     }
 
-    private func tile(_ placed: PlacedGlyph) throws -> GlyphTile {
+    func tile(_ placed: PlacedGlyph) throws -> GlyphTile {
         let key = Key.glyph(placed.glyph, placed.face, placed.constraint, cells: placed.cells)
         return try (tiles[key] ?? draw(placed, key)).moved(right: placed.x, up: placed.y)
     }

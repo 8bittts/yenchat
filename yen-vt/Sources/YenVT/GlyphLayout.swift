@@ -114,13 +114,15 @@ struct GlyphLayout {
         }
 
         mutating func text(_ tiles: GlyphPage.Glyphs, at column: Int, x: Int, height h: Int, color: RGB) {
-            tiles.forEach { tile in
-                let y = tile.dy
-                let lo = min(ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
-                let hi = max(ink.upperBound, (y + tile.height - 1) / h)
-                ink = lo...hi
-                glyphs.append((column, .glyph(tile, at: x, 0, color: color)))
-            }
+            for tile in tiles { text(tile, at: column, x: x, height: h, color: color) }
+        }
+
+        mutating func text(_ tile: GlyphTile, at column: Int, x: Int, height h: Int, color: RGB) {
+            let y = tile.dy
+            let lo = min(ink.lowerBound, y < 0 ? (y - h + 1) / h : 0)
+            let hi = max(ink.upperBound, (y + tile.height - 1) / h)
+            ink = lo...hi
+            glyphs.append((column, .glyph(tile, at: x, 0, color: color)))
         }
 
         mutating func compose(_ composed: ComposedText, in frame: FrameModel, page: GlyphPage) throws {
@@ -238,7 +240,9 @@ struct GlyphLayout {
         let w = frame.cellWidth * page.scale
         var result = Row()
         let line = frame.lines[row]
-        let substitutions = page.substitutions(line, cursor: cursor)
+        let shaped = page.substitutions(line, cursor: cursor)
+        var next = shaped.placed.startIndex
+        result.glyphs.reserveCapacity(shaped.placed.count)
         let physical = page.physical
         // The reference keeps text steady under SGR 5. Only the cursor blinks.
         let decorations: UInt16 = physical == nil ? 0
@@ -287,9 +291,16 @@ struct GlyphLayout {
             // The library places the parts of an image that placeholder cells ask for.
             let placeholder = cell.text.unicodeScalars.first == "\u{10EEEE}"
             if !tail && !placeholder && !cell.text.isEmpty && cell.text != " " {
-                let glyphs = try page.glyphs(cell.text, flags: cell.flags, substitution: substitutions[col],
-                                             wide: cell.wide == 1)
-                result.text(glyphs, at: col, x: x, height: h, color: fg)
+                if shaped.decided[col] {
+                    while next < shaped.placed.endIndex, shaped.placed[next].column < col { next += 1 }
+                    while next < shaped.placed.endIndex, shaped.placed[next].column == col {
+                        result.text(try page.tile(shaped.placed[next].glyph), at: col, x: x, height: h, color: fg)
+                        next += 1
+                    }
+                } else {
+                    result.text(try page.glyphs(cell.text, flags: cell.flags, wide: cell.wide == 1), at: col, x: x,
+                                height: h, color: fg)
+                }
             }
             let drawn = PaintSettings.isDrawn(cell.text) ? text..<result.glyphs.count : text..<text
             if cell.flags & StyleBit.strikethrough != 0, let physical {
