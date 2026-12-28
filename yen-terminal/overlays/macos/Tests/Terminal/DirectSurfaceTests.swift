@@ -252,6 +252,10 @@ struct DirectSurfaceTests {
     @Test func eachClipboardIsItsOwnPasteboard() {
         #expect(YEN.DirectSurface.board(.standard).name == NSPasteboard.general.name)
         #expect(YEN.DirectSurface.board(.selection).name == NSPasteboard.yenSelection.name)
+        // These tests write to them, and every app shares the ones with these names.
+        #expect(NSPasteboard.general.name != .general)
+        #expect(NSPasteboard.find.name != .find)
+        #expect(NSPasteboard.yenSelection.name != .init("com.yenchat.yen.selection"))
     }
 
     /// src/App.zig performAllAction, and src/apprt/embedded.zig newSurfaceOptions for the size a new pane takes.
