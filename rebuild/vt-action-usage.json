@@ -111,9 +111,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.titlesReachTheWindowAndTheClipboard"
 		]
 	},
 	"increase_font_size": {
@@ -374,9 +375,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aNewTabOpensWhereItsSettingSays"
 		]
 	},
 	"previous_tab": {
@@ -384,9 +386,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.tabActionsSelectAndMoveTabs"
 		]
 	},
 	"next_tab": {
@@ -394,9 +397,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.tabActionsSelectAndMoveTabs"
 		]
 	},
 	"last_tab": {
@@ -404,9 +408,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.tabActionsSelectAndMoveTabs"
 		]
 	},
 	"goto_tab": {
@@ -414,9 +419,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.tabActionsSelectAndMoveTabs"
 		]
 	},
 	"move_tab": {
@@ -424,9 +430,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.tabActionsSelectAndMoveTabs"
 		]
 	},
 	"move_tab_to_new_window": {
@@ -434,9 +441,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.tabActionsSelectAndMoveTabs"
 		]
 	},
 	"toggle_tab_overview": {
@@ -479,9 +487,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.titlesReachTheWindowAndTheClipboard"
 		]
 	},
 	"set_tab_title": {
@@ -489,9 +498,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.titlesReachTheWindowAndTheClipboard"
 		]
 	},
 	"set_window_title": {
@@ -504,9 +514,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aNewSplitOpensBesideItsPaneAndTakesTheKeys"
 		]
 	},
 	"goto_split": {
@@ -514,9 +525,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.goToSplitMovesTheKeys"
 		]
 	},
 	"goto_window": {
@@ -534,9 +546,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aZoomedPaneFillsTheWindow"
 		]
 	},
 	"toggle_readonly": {
@@ -554,9 +567,10 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.resizeMovesTheDividerAndEqualizeBringsItBack"
 		]
 	},
 	"equalize_splits": {
@@ -564,9 +578,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.resizeMovesTheDividerAndEqualizeBringsItBack"
 		]
 	},
 	"reset_window_size": {
@@ -622,9 +637,10 @@
 		"by": [
 			"HostPane+Actions.swift appAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed"
+			"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
+			"DirectWindowTests.theWindowTakesItsTheme"
 		]
 	},
 	"close_surface": {
@@ -642,9 +658,11 @@
 		"by": [
 			"HostPane+Actions.swift windowAction"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aClosedTabGivesTheKeysToItsNeighbor",
+			"DirectWindowTests.closingTabsLeavesTheOthers"
 		]
 	},
 	"close_window": {
@@ -757,9 +775,10 @@
 		"by": [
 			"HostPane+Actions.swift windowActions"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer"
+			"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
+			"DirectWindowTests.aSeeThroughWindowTurnsOpaqueAndBack"
 		]
 	},
 	"check_for_updates": {

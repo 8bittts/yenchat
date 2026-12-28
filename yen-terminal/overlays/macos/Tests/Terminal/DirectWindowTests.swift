@@ -149,10 +149,11 @@ struct DirectWindowTests {
         #expect(try act(.focusSplit(.previous), in: right))
         if stays {
             #expect(await until { left.window != nil && place(left).width > whole * 0.9 && right.window == nil })
+            #expect(await until { controller.focusedSurface === left && left.window?.firstResponder === left })
             #expect(try act(.toggleSplitZoom, in: left))
         }
         #expect(await until { left.window != nil && right.window != nil && place(left).width < whole * 0.55 })
-        #expect(await until { controller.focusedSurface === left })
+        #expect(await until { controller.focusedSurface === left && left.window?.firstResponder === left })
     }
 
     /// The window's own drawing without the panes' text, which Metal draws.

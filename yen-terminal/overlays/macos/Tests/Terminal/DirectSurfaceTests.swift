@@ -250,7 +250,7 @@ struct DirectSurfaceTests {
 
     /// Names only: both hold what the person copied.
     @Test func eachClipboardIsItsOwnPasteboard() {
-        #expect(YEN.DirectSurface.board(.standard).name == .general)
+        #expect(YEN.DirectSurface.board(.standard).name == NSPasteboard.general.name)
         #expect(YEN.DirectSurface.board(.selection).name == NSPasteboard.yenSelection.name)
     }
 

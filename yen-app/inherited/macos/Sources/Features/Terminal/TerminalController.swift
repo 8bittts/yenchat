@@ -755,22 +755,21 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         window.close()
     }
 
-    /// Honor window-close-tab-focus before this tab's window closes. By
-    /// default AppKit selects the right neighbor when the selected tab
-    /// closes; `left` selects the left neighbor instead. Only reroutes
-    /// when we're closing the currently selected tab and a left neighbor
-    /// exists.
+    /// Honor window-close-tab-focus before this tab's window closes. AppKit
+    /// selects the left neighbor when the last tab was selected before, so
+    /// the setting's side is selected here. Only reroutes when we're closing
+    /// the currently selected tab and it has a neighbor on that side.
     private func selectTabBeforeClosing() {
-        guard yen.config.windowCloseTabFocus == .left,
-              let window,
+        guard let window,
               let tabGroup = window.tabGroup,
               tabGroup.selectedWindow == window,
-              let index = tabGroup.windows.firstIndex(of: window),
-              index > 0 else { return }
+              let index = tabGroup.windows.firstIndex(of: window) else { return }
+        let neighbor = yen.config.windowCloseTabFocus == .left ? index - 1 : index + 1
+        guard tabGroup.windows.indices.contains(neighbor) else { return }
 
         // Select the tab the same way goto_tab does so it also becomes
         // key and its surface gets keyboard focus.
-        tabGroup.windows[index - 1].makeKeyAndOrderFront(nil)
+        tabGroup.windows[neighbor].makeKeyAndOrderFront(nil)
     }
 
     private func closeOtherTabsImmediately() {

@@ -25,6 +25,9 @@ const PANE_VALUE = "HostSettingsTests.aPaneGetsEverySettingItUses";
 const INPUT_VALUE =
 	"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting";
 const APP_VALUE = "TypedConfigTests.changedSettingsAreTheEngineValues";
+const WINDOW_REQUEST =
+	"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer";
+const APP_REQUEST = "HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed";
 
 const FONT_PROOFS = [
 	effect(
@@ -281,9 +284,35 @@ const APP_PROOFS = [
 		`${APP_VALUE} NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay`,
 		"window-position-x window-position-y",
 	),
+	effect(
+		"DirectWindowTests.anUnfocusedPaneIsVeiled",
+		"unfocused-split-opacity unfocused-split-fill",
+	),
+	effect(
+		"DirectWindowTests.theLineBetweenPanesHasItsColor",
+		"split-divider-color",
+	),
+	effect("DirectWindowTests.aZoomedPaneFillsTheWindow", "split-preserve-zoom"),
+	effect(
+		"DirectWindowTests.thePointerTakesTheKeysWhenItsSettingSaysSo",
+		"focus-follows-mouse",
+	),
+	effect(
+		"DirectWindowTests.aNewTabOpensWhereItsSettingSays",
+		"window-new-tab-position",
+	),
+	effect(
+		"DirectWindowTests.aClosedTabGivesTheKeysToItsNeighbor",
+		"window-close-tab-focus",
+	),
+	effect("DirectWindowTests.theTitleTakesItsFont", "window-title-font-family"),
+	effect(
+		"DirectWindowTests.theWindowTakesItsTheme DirectWindowTests.aTitleBarInTheBackgroundColorTakesItsTheme",
+		"window-theme",
+	),
 	arrival(
 		APP_VALUE,
-		"unfocused-split-opacity unfocused-split-fill split-divider-color split-preserve-zoom notify-on-command-finish notify-on-command-finish-action notify-on-command-finish-after scrollbar maximize fullscreen window-decoration window-title-font-family window-theme window-save-state window-step-resize window-new-tab-position window-close-tab-focus drag-handle resize-overlay resize-overlay-position resize-overlay-duration focus-follows-mouse quit-after-last-window-closed initial-window undo-timeout quick-terminal-position quick-terminal-screen quick-terminal-animation-duration quick-terminal-autohide quick-terminal-space-behavior bell-features bell-audio-path bell-audio-volume macos-non-native-fullscreen macos-window-buttons macos-titlebar-style macos-titlebar-proxy-icon macos-dock-drop-behavior macos-window-shadow macos-hidden macos-auto-secure-input macos-secure-input-indication macos-applescript progress-style auto-update",
+		"notify-on-command-finish notify-on-command-finish-action notify-on-command-finish-after scrollbar maximize fullscreen window-decoration window-save-state window-step-resize drag-handle resize-overlay resize-overlay-position resize-overlay-duration quit-after-last-window-closed initial-window undo-timeout quick-terminal-position quick-terminal-screen quick-terminal-animation-duration quick-terminal-autohide quick-terminal-space-behavior bell-features bell-audio-path bell-audio-volume macos-non-native-fullscreen macos-window-buttons macos-titlebar-style macos-titlebar-proxy-icon macos-dock-drop-behavior macos-window-shadow macos-hidden macos-auto-secure-input macos-secure-input-indication macos-applescript progress-style auto-update",
 	),
 ];
 
@@ -358,12 +387,52 @@ export const ACTION_PROOFS = [
 		"HostKeyTests.aOneShotTableIsLeftBeforeItsActionRuns",
 		"activate_key_table_once deactivate_all_key_tables",
 	),
-	arrival(
-		"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer",
-		"copy_title_to_clipboard new_tab previous_tab next_tab last_tab goto_tab move_tab move_tab_to_new_window prompt_surface_title prompt_tab_title prompt_window_title set_surface_title set_tab_title new_split goto_split goto_window toggle_split_zoom resize_split equalize_splits reset_window_size close_tab close_window toggle_maximize toggle_fullscreen toggle_window_float_on_top toggle_secure_input toggle_command_palette toggle_background_opacity undo redo",
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.aNewSplitOpensBesideItsPaneAndTakesTheKeys`,
+		"new_split",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.goToSplitMovesTheKeys`,
+		"goto_split",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.resizeMovesTheDividerAndEqualizeBringsItBack`,
+		"resize_split equalize_splits",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.aZoomedPaneFillsTheWindow`,
+		"toggle_split_zoom",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.aNewTabOpensWhereItsSettingSays`,
+		"new_tab",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.tabActionsSelectAndMoveTabs`,
+		"previous_tab next_tab last_tab goto_tab move_tab move_tab_to_new_window",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.aClosedTabGivesTheKeysToItsNeighbor DirectWindowTests.closingTabsLeavesTheOthers`,
+		"close_tab",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.titlesReachTheWindowAndTheClipboard`,
+		"copy_title_to_clipboard set_surface_title set_tab_title",
+	),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.aSeeThroughWindowTurnsOpaqueAndBack`,
+		"toggle_background_opacity",
+	),
+	effect(
+		`${APP_REQUEST} DirectWindowTests.theWindowTakesItsTheme`,
+		"set_window_theme",
 	),
 	arrival(
-		"HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed",
-		"new_window open_config reload_config set_window_theme close_surface close_all_windows toggle_quick_terminal toggle_visibility check_for_updates quit",
+		WINDOW_REQUEST,
+		"prompt_surface_title prompt_tab_title prompt_window_title goto_window reset_window_size close_window toggle_maximize toggle_fullscreen toggle_window_float_on_top toggle_secure_input toggle_command_palette undo redo",
+	),
+	arrival(
+		APP_REQUEST,
+		"new_window open_config reload_config close_surface close_all_windows toggle_quick_terminal toggle_visibility check_for_updates quit",
 	),
 ];
