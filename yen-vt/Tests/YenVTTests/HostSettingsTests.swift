@@ -378,6 +378,62 @@ struct HostSettingsTests {
         #expect(color(of: "~", in: plain) == Self.rgb(0x0000ff) && color(of: "~", in: generated) != Self.rgb(0x0000ff))
     }
 
+    /// src/terminal/color.zig generate256Color: the cube starts at the darker default color unless it is harmonious.
+    @Test func aHarmoniousPaletteOfALightThemeStartsAtTheBackground() async throws {
+        let files = try SettingsFixture()
+        let theme = "background = #ffffff\nforeground = #000000\npalette = 1=#aa0000\npalette-generate = true\n"
+        let host = try await live(#"printf '\033[38;5;16m@\033[0m'"#, theme, files)
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        #expect(color(of: "@", in: try pane.capture()) == Self.rgb(0x000000))
+        host.pane.apply(try files.load(theme + "palette-harmonious = true\n"))
+        #expect(color(of: "@", in: try pane.capture()) == Self.rgb(0xffffff))
+    }
+
+    /// Config.zig scrollback-limit-lines: the engine drops whole pages, so a few hundred rows more can stay.
+    /// PageList.zig minMaxSize: 2 pages always stay, however few bytes the limit names.
+    @Test(arguments: [("", 9_000...10_000), ("scrollback-limit-lines = 200\n", 200...1_000),
+                      ("scrollback-limit-bytes = 10000\n", 0...5_000)])
+    func theHistoryEndsAtItsLimit(_ text: String, _ kept: ClosedRange<Int>) async throws {
+        let host = try await live("true", text, SettingsFixture())
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        pane.writeOutput((0..<10_000).map { "row \($0)" }.joined(separator: "\r\n"))
+        #expect(kept.contains(try pane.scrollbackRows()))
+    }
+
+    /// Config.zig image-storage-limit: zero turns the image protocol off.
+    @Test func withoutImageStorageAProgramGetsNoAnswerAboutImages() async throws {
+        let files = try SettingsFixture()
+        let host = try HostFixture("stty raw -echo; printf READY; exec cat -vu", settings: files.load("image-storage-limit = 0\n"))
+        defer { host.pane.close() }
+        let core = try #require(host.pane.start()).core
+        func shown() -> String { host.pane.text(visibleOnly: true) }
+        #expect(await host.until { shown().contains("READY") })
+        for (text, answers) in [("image-storage-limit = 0\n", false), ("", true)] {
+            host.pane.apply(try files.load(text))
+            core.write(Array("\u{1B}[H\u{1B}[2J\u{1B}_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u{1B}\\\u{1B}[5n".utf8))
+            #expect(await host.until { shown().contains("^[[0n") })
+            #expect(shown().contains("Gi=31;OK") == answers)
+        }
+    }
+
+    /// Surface.zig keyCallback: Escape clears the selection whatever the setting says.
+    @Test func typingKeepsTheSelectionWhenSet() async throws {
+        let files = try SettingsFixture()
+        let host = try await live("true", "", files)
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.pane)
+        for (text, keeps) in [("", false), ("selection-clear-on-typing = false\n", true)] {
+            host.pane.apply(try files.load(text))
+            #expect(host.pane.perform(action: "select_all"))
+            #expect(host.pane.send(.letter("a")))
+            #expect(try (pane.selectionText() != nil) == keeps)
+            #expect(host.pane.send(.escape))
+            #expect(try pane.selectionText() == nil)
+        }
+    }
+
     // MARK: Drawing
 
     @Test func aNewSelectionColorRedrawsOnlyTheSelectedRows() async throws {
