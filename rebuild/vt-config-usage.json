@@ -1320,10 +1320,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "works",
-		"by": [
-			"HostPane.swift open"
-		]
+		"answer": "open",
+		"by": [],
+		"owner": "b-values",
+		"need": "Paint with the typed value."
 	},
 	"window-inherit-working-directory": {
 		"use": [

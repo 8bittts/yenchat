@@ -56,15 +56,14 @@ final class PaneSurface {
             layer.device = device
             layer.pixelFormat = .bgra8Unorm
         }
-        layer.displaySyncEnabled = view.vsync
         try install(geometry, projection: view.projection, screen: screen)
         var link = screen.link
         if link == nil, view.window != nil { link = { view.displayLink(target: $0, selector: $1) } }
-        if let link, view.vsync {
+        if let link {
             clock = DisplayClock(link) { [display = pane.display] in display.tick() }
         }
-        worker = RenderWorker(pane: pane, requestDisplay: { [clock, vsync = view.vsync, display = pane.display] in
-            if vsync { clock?.resume() } else { display.tick() }
+        worker = RenderWorker(pane: pane, requestDisplay: { [clock] in
+            clock?.resume()
         }, failed: { [weak self, weak view] error in
             DispatchQueue.main.async { [weak self, weak view] in
                 guard self?.worker != nil else { return }

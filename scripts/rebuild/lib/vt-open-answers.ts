@@ -53,6 +53,11 @@ export const OPEN_KEYS: Open[] = [
 		],
 	},
 	{
+		owner: "b-values",
+		need: "Paint with the typed value.",
+		names: ["window-vsync"],
+	},
+	{
 		owner: "b-drafts",
 		need: "Merge b-effects-c020, then paint with the typed value.",
 		names: [
