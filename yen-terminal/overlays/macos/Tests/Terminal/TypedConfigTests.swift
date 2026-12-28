@@ -137,7 +137,7 @@ struct TypedConfigTests {
     }
 
     /// The file has a title. Each case names the words and what the app must read after them.
-    @Test(arguments: [
+    private static let commandLines: [(words: [String], expected: [String: String])] = [
         (["--title=words", "--quick-terminal-position=left"], ["title": "words", "quickTerminalPosition": "left", "errors": ""]),
         // src/config/Config.zig loadRecursiveFiles: included files come last, and theirs is relative to the start folder.
         (["--title=words", "--config-file=more"], ["title": "more", "errors": ""]),
@@ -146,7 +146,12 @@ struct TypedConfigTests {
         (["--title=words", "-e", "/bin/echo", "--title=no"],
          ["title": "words", "command": "/bin/echo --title=no", "shouldQuitAfterLastWindowClosed": "true"]),
         (["--font-size=big", "stray", "--nothing=1", "--config-file=missing", "-e"], ["title": "file"]),
-    ]) func theCommandLineReachesBothReaders(_ words: [String], _ expected: [String: String]) async throws {
+        // After a theme the engine reads the words again, without their places and with -e last.
+        (["--theme=FOLDER/day", "stray", "--nothing=1", "--config-file=missing", "-e"], ["title": "file"]),
+        (["--theme=FOLDER/none", "stray", "--nothing=1", "-x=1", "--"], ["title": "file"]),
+    ]
+
+    @Test(arguments: commandLines) func theCommandLineReachesBothReaders(_ words: [String], _ expected: [String: String]) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("words-\(UUID().uuidString)")
         let start = folder.appendingPathComponent("start")
         try FileManager.default.createDirectory(at: start, withIntermediateDirectories: true)
