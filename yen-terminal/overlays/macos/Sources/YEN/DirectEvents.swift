@@ -337,11 +337,15 @@ extension YEN.DirectSurface: HostPaneDelegate {
 
 private extension NSPasteboard {
     func take(_ contents: [YenVT.ClipboardContent],
-              write: (NSPasteboard, Data, PasteboardType) -> Bool) -> Bool {
-        let items = contents.compactMap { item in PasteboardType(mimeType: item.mime).map { ($0, Data(item.data)) } }
-        guard !items.isEmpty, items.count == contents.count else { return false }
-        declareTypes(items.map(\.0), owner: nil)
-        return items.allSatisfy { write(self, $0.1, $0.0) }
+              write: (NSPasteboardItem, Data, PasteboardType) -> Bool) -> Bool {
+        guard !contents.isEmpty else { return false }
+        let item = NSPasteboardItem()
+        for content in contents {
+            guard let type = PasteboardType(mimeType: content.mime),
+                  write(item, Data(content.data), type) else { return false }
+        }
+        clearContents()
+        return writeObjects([item])
     }
 }
 

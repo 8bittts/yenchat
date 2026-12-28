@@ -190,9 +190,14 @@ Its view only draws.
 A pane reports to the app through `HostPaneDelegate`: events that need no answer, actions the app says it did or did not do, and questions that wait for a person.
 An action must answer no when the app did nothing, because a `performable:` key then reaches the program.
 [`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
+A broadcast reaches the direct panes in the current split trees, including neighbors hidden by zoom.
+A split kept only for Undo receives broadcasts again when restored.
 The engine adapter copies text and selection metadata before it releases each engine buffer.
 A program's clipboard request reaches the app as an event: the pane refuses it inside the library's callback, keeps that refusal unsent, and answers the program when the app or the person decides.
 Other replies can therefore reach the program before the clipboard's.
+The direct pane prepares all formats on one pasteboard item before replacing the clipboard.
+If preparing a format fails, the previous clipboard stays intact.
+OSC 5522 returns `EIO` on failure and `DONE` only after the pasteboard accepts the item.
 The engine answers clipboard requests late in the same way.
 The library writes color replies with 16 bits only, so the pane rewrites them for `osc-color-report-format`.
 A title request reaches the app side as an event, because the reply holds the title that the app shows.

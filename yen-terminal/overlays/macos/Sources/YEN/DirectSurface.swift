@@ -14,7 +14,18 @@ extension YEN {
         static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }
 
         static func performEverywhere(_ action: String) {
-            for pane in live.allObjects { _ = pane.perform(action: action) }
+            // Undo retains closed splits. A zoomed split can detach its neighbors without closing them.
+            let controllers = NSApp.windows.compactMap { window -> BaseTerminalController? in
+                guard window.contentView != nil else { return nil }
+                return window.windowController as? BaseTerminalController
+            }
+            let current = Set(controllers.flatMap { $0.surfaceTree.map(\.id) })
+            for pane in live.allObjects {
+                guard let view = pane.view else { continue }
+                let standalone = view.window != nil && view.window?.windowController == nil
+                guard standalone || current.contains(view.id) else { continue }
+                _ = pane.perform(action: action)
+            }
         }
 
         static func applyEverywhere(_ config: YEN.Config) {
@@ -28,7 +39,7 @@ extension YEN {
         }
 
         let host: HostPane
-        var setPasteboardData: (NSPasteboard, Data, NSPasteboard.PasteboardType) -> Bool = {
+        var setPasteboardData: (NSPasteboardItem, Data, NSPasteboard.PasteboardType) -> Bool = {
             $0.setData($1, forType: $2)
         }
         private(set) weak var view: SurfaceView?

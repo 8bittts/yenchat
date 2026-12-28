@@ -159,7 +159,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 8, in the app's native suites: a pending launch waits for attachment and a whole cell, then opens one shell.
     Close or quit during that wait, then confirm Undo cannot start the canceled shell.
     Let the launch deadline expire while Undo retains the closed split.
-    Broadcast an `all:text:` action and require delivery only to current panes, including after Undo and a second broadcast.
     Check quit and restart while Undo still holds a running direct pane.
     Check that a remount keeps the existing child after the sessions setting changes.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
@@ -223,9 +222,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Stop: a session of `2.000` is lost at quit or at a later update.
 - [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
   Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
-  - [ ] Slice 8: exercise a multi-format OSC 5522 write through `DirectEvents` on a private pasteboard.
-    Reject the second format after accepting the first and require `EIO`.
-    Confirm the same payload returns `DONE` when both writes succeed.
   Stop: a clipboard question freezes the window.
 - [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
   - [ ] Slice 2: memory returns after the last frame that uses a picture, and a 1 MB picture costs no more time than before that change.
@@ -290,9 +286,10 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Review and integrate the fixes for landings 1 through 7 on `rebuild` under the [checkpoint rules](#rules-of-the-phases).
   Require the launch, key, pointer, theme, shell, SSH, shader, image and link help regressions to pass in both pane modes.
   Check the real comparison, app, batch, crash and stalled reader results against their negative controls.
+  Verify broadcast delivery through zoom, close and Undo, and verify that a failed second clipboard format preserves the previous contents.
+  Require distinct preferences and passing window restoration cases in two overlapping app test runs.
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
-- [ ] Slice 8: confirm two independent runs of `135` leave the other run's preferences intact.
 - [ ] Slice 8: check the crash scan with a custom `XDG_STATE_HOME` against the engine's actual report folder.
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
