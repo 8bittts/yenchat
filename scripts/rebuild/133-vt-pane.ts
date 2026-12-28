@@ -214,10 +214,15 @@ export function paneGroups() {
 	) as Record<keyof typeof suites, string[]>;
 }
 
+const zmxPath = "yen-terminal/customizations/vendor/zmx/zmx";
+const zmxBaseline = "yen-terminal/.zmx-baseline";
+
 function paneInputs() {
 	return {
 		files: paneFiles(join(REPO_ROOT, "yen-vt")),
 		runner: fileHashes(REPO_ROOT, [
+			zmxPath,
+			zmxBaseline,
 			"rebuild/reference.json",
 			"yen-app/engine.json",
 			"yen-vt/vt-inputs.json",
@@ -338,6 +343,12 @@ function stagePaneFont(scratch: string) {
 
 /** Build once, run every group at the same time in folders of its own, then the control. */
 async function run(root: string, mode: Mode) {
+	const zmx = join(REPO_ROOT, zmxPath);
+	const expected = /^output_sha256=([a-f0-9]{64})$/m.exec(
+		readFileSync(join(REPO_ROOT, zmxBaseline), "utf8"),
+	)?.[1];
+	assert(expected, "Missing zmx digest");
+	verifyInput(zmx, expected);
 	const cache = join(root, "cache");
 	mkdirSync(cache);
 	const environment = (name: string) => {
@@ -356,6 +367,7 @@ async function run(root: string, mode: Mode) {
 			CLANG_MODULE_CACHE_PATH: cache,
 			LIBDISPATCH_STRICT: "1",
 			MTL_DEBUG_LAYER: "1",
+			YEN_VT_TEST_ZMX: zmx,
 			YEN_VT_SCRATCH: dir("tests"),
 			YEN_VT_EVIDENCE: dir("evidence"),
 		};

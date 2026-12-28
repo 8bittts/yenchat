@@ -184,28 +184,22 @@ struct HostSessionInputTests {
     enum Before: CaseIterable { case none, ended, running }
 
     @Test(arguments: Before.allCases) func onlyANewSessionGetsTheConfiguredInput(before: Before) async throws {
-        let bundle = try HostBundle()
-        try "#!/bin/sh\necho started; read line; echo \"got-$line\"; exec /bin/sleep 60\n".write(toFile: bundle.resources + "/bin/zmx", atomically: false, encoding: .utf8)
-        // A socket path holds 103 bytes, which the usual scratch folder is too long for.
-        var template = Array("/tmp/yen-input-XXXXXX".utf8CString)
-        let folder = String(cString: try #require(mkdtemp(&template)))
-        defer { try? FileManager.default.removeItem(atPath: folder) }
-        let socket = before == .none ? -1 : try listen(folder + "/one")
-        if before == .ended { Darwin.close(socket) }
-        defer { if before == .running { Darwin.close(socket) } }
-        let files = try SettingsFixture()
-        let host = try HostFixture("", settings: files.load("input = raw:typed\\n\n")) {
-            $0.resources = bundle.resources
-            $0.overrides = ["YEN_PERSISTENT_SESSION": "one", "ZMX_DIR": folder]
-        }
-        defer { host.pane.close() }
-        host.pane.start()
-        let text = { host.pane.text(visibleOnly: false) }
-        if before == .running {
-            #expect(await host.until(.seconds(20)) { text().contains("started") }, "\(text())")
-            #expect(await !host.until(.seconds(1)) { text().contains("typed") })
-        } else {
-            #expect(await host.until(.seconds(20)) { text().contains("got-typed") }, "\(text())")
+        try await withSession { session in
+            switch before {
+            case .none: break
+            case .ended: Darwin.close(try listen(session.socket))
+            case .running:
+                let existing = try await session.pause("existing")
+                try await session.attach(existing, "existing", child: "existing")
+            }
+            let current = try await session.pause("current", input: "typed")
+            try await session.attach(current, "current", child: before == .running ? "existing" : "current")
+            if before == .running {
+                #expect(session.reads == ["existing:startup", "existing:fence-existing", "existing:fence-current"])
+                #expect(await !current.until(.seconds(1)) { session.reads.contains("existing:typed") })
+            } else {
+                #expect(session.reads == ["current:typed", "current:fence-current"])
+            }
         }
     }
 
@@ -219,5 +213,278 @@ struct HostSessionInputTests {
         }
         try #require(bound == 0 && Darwin.listen(fd, 4) == 0)
         return fd
+    }
+
+    @Test func reattachingDoesNotRequireTheOriginalStartupFile() async throws {
+        try await withSession { session in
+            let original = try await session.pause("original")
+            try await session.attach(original, "original", child: "original")
+            let join = try await session.pause("join", missingFile: true)
+            try await session.attach(join, "join", child: "original")
+            #expect(session.reads == ["original:startup", "original:fence-original", "original:fence-join"])
+        }
+    }
+
+    @Test func aMissingFileCannotStartAReplacementWithoutItsInput() async throws {
+        try await withSession { session in
+            let original = try await session.pause("original")
+            try await session.attach(original, "original", child: "original")
+            let replacement = try await session.pause("replacement", missingFile: true)
+            try await session.end(original)
+            try session.release("replacement")
+            #expect(await replacement.until(.seconds(5)) { replacement.pane.processExited })
+            #expect(!replacement.pane.text(visibleOnly: false).contains("ready-replacement"))
+            #expect(session.reads == ["original:startup", "original:fence-original", "original:end"])
+        }
+    }
+
+    @Test func aStalledHelperNeverReceivesStartupOrQueuedInput() async throws {
+        try await withSession { session in
+            let original = try await session.pause("original")
+            try await session.attach(original, "original", child: "original")
+            let stalled = try await session.pause("stalled")
+            let blocked = try await session.pause("blocked")
+            try #require(await blocked.until { session.helperPID != nil })
+            let pid = try #require(session.helperPID)
+            let pane = try #require(stalled.pane.pane)
+            pane.write(Array("early\n".utf8))
+            try #require(await stalled.until(.seconds(26)) { stalled.pane.processExited })
+            // Process exit and delivery of the failure event run on different queues.
+            #expect(await stalled.until {
+                stalled.recorder.events.contains {
+                    if case .failed(let message) = $0 { return message.contains("attachment") }
+                    return false
+                }
+            })
+            try #require(await blocked.until(.seconds(26)) { blocked.pane.processExited })
+            #expect(await blocked.until(.seconds(2)) { kill(pid, 0) != 0 && errno == ESRCH }, "Stalled helper PID \(pid)")
+            try await session.fence(original, "after", child: "original")
+            #expect(session.reads == ["original:startup", "original:fence-original", "original:fence-after"])
+        }
+    }
+
+    @Test func simultaneousClientsDeliverOneStartupEvenIfOneMustRetry() async throws {
+        try await withSession { session in
+            let a = try await session.pause("twinA")
+            let b = try await session.pause("twinB")
+            try session.release("twins")
+            try #require(await a.until(.seconds(20)) { !session.reads.isEmpty })
+            let child = try #require(session.reads.first?.split(separator: ":").first.map(String.init))
+            try #require(["twinA", "twinB"].contains(child))
+            for (host, id) in [(a, "twinA"), (b, "twinB")] {
+                try #require(await host.until(.seconds(20)) {
+                    host.pane.processExited || host.pane.text(visibleOnly: false).contains("ready-" + child)
+                })
+                if host.pane.processExited {
+                    #expect(id != child)
+                    #expect(host.pane.text(visibleOnly: false).contains("AddressInUse"))
+                    let retry = try await session.pause("retry")
+                    try await session.attach(retry, "retry", child: child)
+                } else {
+                    try await session.fence(host, id, child: child)
+                }
+            }
+            #expect(session.reads.filter { $0.hasSuffix(":startup") } == [child + ":startup"])
+        }
+    }
+
+    @Test func aDirectProgramGetsStartupBeforeTheFirstKeystroke() async throws {
+        try await withSession { session in
+            let host = try await session.pause("direct", direct: true)
+            let pane = try #require(host.pane.pane)
+            pane.write(Array("early\n".utf8))
+            try await session.attach(host, "direct", child: "direct")
+            #expect(session.reads == ["direct:startup", "direct:early", "direct:fence-direct"])
+        }
+    }
+
+    @Test func cancellingAnAttachDoesNotGiveItsInputToTheNextShell() async throws {
+        try await withSession { session in
+            let cancelled = try await session.pause("cancelled", input: "discard")
+            cancelled.pane.close()
+            try #require(await cancelled.until(.seconds(20)) { cancelled.closed == [true] })
+            try #require(!session.hasSocket)
+            let next = try await session.pause("next")
+            try await session.attach(next, "next", child: "next")
+            #expect(session.reads == ["next:startup", "next:fence-next"])
+        }
+    }
+
+    @Test func twoFirstAttachesDeliverStartupInputOnlyOnce() async throws {
+        try await withSession { session in
+            let first = try await session.pause("first")
+            let second = try await session.pause("second")
+            try #require(!session.hasSocket)
+            try await session.attach(first, "first", child: "first")
+            try await session.attach(second, "second", child: "first")
+            let third = try await session.pause("third")
+            try await session.attach(third, "third", child: "first")
+            #expect(session.reads == ["first:startup", "first:fence-first", "first:fence-second", "first:fence-third"])
+        }
+    }
+
+    @Test func replacementAfterPreflightGetsItsOwnStartupInput() async throws {
+        try await withSession { session in
+            let original = try await session.pause("original")
+            try await session.attach(original, "original", child: "original")
+            let replacement = try await session.pause("replacement")
+            try #require(session.hasSocket)
+            // A saved helper may make its terminal raw before it connects.
+            try await Task.sleep(for: .milliseconds(250))
+            try await session.end(original)
+            try await session.attach(replacement, "replacement", child: "replacement")
+            let join = try await session.pause("join")
+            try await session.attach(join, "join", child: "replacement")
+            #expect(session.reads == ["original:startup", "original:fence-original", "original:end",
+                                      "replacement:startup", "replacement:fence-replacement", "replacement:fence-join"])
+        }
+    }
+
+    private func withSession(_ body: (GatedSession) async throws -> Void) async throws {
+        let session = try GatedSession()
+        defer { session.remove() }
+        do {
+            try session.prepare()
+            try await body(session)
+        } catch {
+            await session.close()
+            throw error
+        }
+        await session.close()
+    }
+}
+
+@MainActor
+private final class GatedSession {
+    private let zmx: String
+    private let folder: String
+    private let name = "s" + String(UUID().uuidString.prefix(7))
+    private var hosts: [HostFixture] = []
+    private var home: String { folder + "/home" }
+    var socket: String { folder + "/" + name }
+    var helperPID: Int32? {
+        (try? String(contentsOfFile: home + "/client", encoding: .utf8)).flatMap { Int32($0) }
+    }
+
+    var hasSocket: Bool { access(socket, F_OK) == 0 }
+    var reads: [String] {
+        let log = try? String(contentsOfFile: home + "/reads", encoding: .utf8)
+        return log?.split(separator: "\n").map(String.init) ?? []
+    }
+
+    init() throws {
+        let binary = try #require(ProcessInfo.processInfo.environment["YEN_VT_TEST_ZMX"])
+        try #require(binary.hasPrefix("/") && access(binary, X_OK) == 0)
+        zmx = binary
+        // A Darwin socket path holds 103 bytes. The native runner's scratch path can be longer.
+        let parent = Fixture.scratch.deletingLastPathComponent().deletingLastPathComponent().path
+        let base = parent.utf8.count <= 85 ? parent : "/tmp"
+        var template = Array((base + "/zXXXXXX").utf8CString)
+        folder = String(cString: try #require(mkdtemp(&template)))
+    }
+
+    func prepare() throws {
+        try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: false)
+        let helper = #"""
+        #!/bin/bash
+        set -eu
+        export HOME="$RACE_HOME" TMPDIR="$RACE_HOME"
+        if [[ "$1" == attach ]]; then
+            stty raw -echo
+            : > "$HOME/$RACE_ID.waiting"
+            gate=$RACE_ID
+            if [[ "$gate" == twin* ]]; then gate=twins; fi
+            if [[ "$gate" == blocked ]]; then
+                trap '' HUP
+                printf '%s' "$$" > "$HOME/client"
+                until [[ -e "$HOME/stop" || $SECONDS -ge 40 ]]; do /bin/sleep 0.2; done
+                exit 82
+            fi
+            if [[ "$gate" == stalled ]]; then
+                trap '' HUP
+                if IFS= read -r -t 28 line; then printf '%s\n' "$line" >> "$HOME/reads"; fi
+                exit 81
+            fi
+            until [[ -e "$HOME/$gate.go" ]]; do
+                [[ ! -e "$HOME/stop" && $SECONDS -lt 60 ]] || exit 80
+                /bin/sleep 0.02
+            done
+        fi
+        exec "$RACE_ZMX" "$@"
+
+        """#
+        try helper.write(toFile: home + "/saved", atomically: false, encoding: .utf8)
+        try #require(chmod(home + "/saved", 0o700) == 0)
+    }
+
+    // Only the program inside zmx can append a read. PTY echo and the replay screen cannot satisfy the fence.
+    private static let reader = #"""
+    stty -echo
+    printf 'ready-%s\n' "$RACE_ID"
+    while [[ ! -e "$RACE_HOME/stop" && $SECONDS -lt 90 ]]; do
+        if IFS= read -r -t 1 line; then
+            printf '%s:%s\n' "$RACE_ID" "$line" >> "$RACE_HOME/reads"
+            [[ "$line" != end ]] || exit 0
+        fi
+    done
+    """#
+
+    func pause(_ id: String, input: String = "startup", direct: Bool = false, missingFile: Bool = false) async throws -> HostFixture {
+        let source = missingFile ? "path:\(home)/missing" : "raw:\(input)\\n"
+        var config = "input = \(source)\n"
+        if direct {
+            try Self.reader.write(toFile: home + "/reader", atomically: false, encoding: .utf8)
+            config += "command = direct:/bin/bash --noprofile --norc \(home)/reader\n"
+        }
+        let settings = try SettingsFixture().load(config)
+        let host = try HostFixture(Self.reader, settings: settings) {
+            $0.command = direct ? nil : #"/bin/bash --noprofile --norc -c "$SCRIPT""#
+            $0.overrides = ["YEN_PERSISTENT_SESSION": name, "YEN_PERSISTENT_SESSION_ZMX": home + "/saved",
+                            "ZMX_DIR": folder, "RACE_HOME": home, "RACE_ID": id, "RACE_ZMX": zmx]
+        }
+        hosts.append(host)
+        try #require(host.pane.start() != nil)
+        try #require(await host.until(.seconds(20)) { access(self.home + "/" + id + ".waiting", F_OK) == 0 },
+                     "No gate for \(id): \(host.pane.text(visibleOnly: false))")
+        return host
+    }
+
+    func release(_ id: String) throws {
+        try Data().write(to: URL(fileURLWithPath: home + "/" + id + ".go"))
+    }
+
+    func attach(_ host: HostFixture, _ id: String, child: String) async throws {
+        try release(id)
+        try await fence(host, id, child: child)
+    }
+
+    func fence(_ host: HostFixture, _ id: String, child: String) async throws {
+        try #require(await host.until(.seconds(20)) { host.pane.text(visibleOnly: false).contains("ready-" + child) },
+                     "No attachment for \(id): \(host.pane.text(visibleOnly: false))")
+        let pane = try #require(host.pane.pane)
+        pane.write(Array("fence-\(id)\n".utf8))
+        try #require(await host.until(.seconds(20)) { self.reads.contains(child + ":fence-" + id) },
+                     "No fence from \(id): \(reads)")
+    }
+
+    func end(_ host: HostFixture) async throws {
+        let pane = try #require(host.pane.pane)
+        pane.write(Array("end\n".utf8))
+        try #require(await host.until(.seconds(20)) { host.pane.processExited && !self.hasSocket })
+    }
+
+    func close() async {
+        guard let first = hosts.first else { return }
+        do { try Data().write(to: URL(fileURLWithPath: home + "/stop")) }
+        catch { Issue.record(error) }
+        for host in hosts { host.pane.close() }
+        #expect(await first.until(.seconds(20)) {
+            self.hosts.allSatisfy { $0.closed == [true] } && !self.hasSocket && access(self.socket + ".tty", F_OK) != 0
+        })
+    }
+
+    func remove() {
+        do { try FileManager.default.removeItem(atPath: folder) }
+        catch { Issue.record(error) }
     }
 }
