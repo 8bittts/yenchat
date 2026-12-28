@@ -176,6 +176,8 @@ public struct ImagePixels: Sendable {
     public let width: Int
     public let height: Int
     public let rgba: [UInt8]
+    /// What the process holds next to the library's image and the texture.
+    var heldBytes: Int { rgba.count }
 }
 
 public struct ImagePlacementModel: Sendable, Equatable {

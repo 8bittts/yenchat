@@ -194,4 +194,22 @@ struct PaneImageTests {
             #expect(try pane.draw(try pane.capture()).pixel(x: 4, y: 4) == wanted, "CoreGraphics, alpha \(alpha)")
         }
     }
+
+    // The engine frees its copy after the upload (renderer/image.zig:809).
+    @Test func drawnImageKeepsOnlyItsTexture() throws {
+        let font = try #require(try InkFixture.cases().first).font
+        let screen = try Screen(font)
+        screen.core.write(Array((hidden + image([red, clear], "c=2,r=1,z=1")).utf8))
+        let frame = try screen.pipeline.capture()
+        let pixels = try #require(frame.imagePixels.values.first)
+        #expect(pixels.heldBytes == 8)
+        let first = try screen.readback(frame)
+        #expect(pixels.heldBytes == 0)
+
+        // A pane that was hidden draws with a new presenter, and a copy of the screen needs the bytes.
+        let returned = try Screen(font).readback(screen.pipeline.capture())
+        #expect(returned.rgba.elementsEqual(first.rgba))
+        #expect(pixels.rgba == red + clear && pixels.heldBytes == 0)
+        #expect(screen.pipeline.imagePixelCopies == 1)
+    }
 }
