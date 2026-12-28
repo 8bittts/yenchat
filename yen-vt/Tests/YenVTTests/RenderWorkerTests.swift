@@ -73,6 +73,7 @@ struct RenderWorkerTests {
         try #require(display.wake.wait(timeout: .now() + 3) == .success)
         #expect(!worker.offer())
         #expect(display.wake.wait(timeout: .now() + 0.1) == .timedOut)
+        #expect(display.drawn.wait(timeout: .now() + 0.7) == .timedOut, "An idle pane drew without new output")
         try pane.type("a")
         #expect(try display.frame() == "READYa")
         worker.stop()
@@ -289,7 +290,7 @@ extension RenderWorkerTests {
             try #require(display.failed.wait(timeout: .now() + 3) == .success)
         }
         #expect(display.wake.wait(timeout: .now() + 0.1) == .timedOut)
-        #expect(display.drawn.wait(timeout: .now()) == .timedOut)
+        #expect(display.drawn.wait(timeout: .now() + 0.7) == .timedOut)
         try pane.type("after")
         #expect(try display.frame() == "READYafter")
     }
