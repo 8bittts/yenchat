@@ -767,6 +767,12 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         let neighbor = yen.config.windowCloseTabFocus == .left ? index - 1 : index + 1
         guard tabGroup.windows.indices.contains(neighbor) else { return }
 
+        // A window behind stays there: its tab can end with its program.
+        guard window.isKeyWindow else {
+            tabGroup.selectedWindow = tabGroup.windows[neighbor]
+            return
+        }
+
         // Select the tab the same way goto_tab does so it also becomes
         // key and its surface gets keyboard focus.
         tabGroup.windows[neighbor].makeKeyAndOrderFront(nil)
