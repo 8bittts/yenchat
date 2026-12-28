@@ -56,6 +56,19 @@ struct LiveSearchTests {
         #expect(try pane.capture().text.contains("cat 2"))
     }
 
+    // Each lookup walks the page list on the terminal queue.
+    @Test func matchesOfOneRowShareItsLookup() throws {
+        let pane = try pane(String(repeating: "a", count: 90))
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 90 })
+        let before = pane.core.perform { _ in pane.find.rowLookups }
+        let marks = try marks(pane)
+        #expect(marks.mapValues { Set($0.map(\.columns)).count } == [0: 20, 1: 20, 2: 20, 3: 20, 4: 10])
+        #expect(pane.core.perform { _ in pane.find.rowLookups } - before == 5)
+    }
+
     @Test func marksFollowTheRowsWhenOutputScrolls() throws {
         let pane = try pane("a\r\nb\r\nc\r\nd\r\ncat")
         defer { pane.close() }
