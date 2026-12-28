@@ -31,6 +31,8 @@ final class LiveSearch: @unchecked Sendable {
     // Guards the handle. Take the terminal queue before this lock, never the other way.
     private let lock = NSLock()
     private var handle: GhosttySearch?
+    // Owned by the terminal queue.
+    private(set) var rowLookups = 0
     // Owned by `queue`.
     private var shown = SearchProgress()
 
@@ -194,6 +196,7 @@ final class LiveSearch: @unchecked Sendable {
         func point(_ ref: GhosttyGridRef) throws -> (row: Int, column: Int)? {
             var ref = ref
             var point = GhosttyPointCoordinate()
+            rowLookups += 1
             return try vtValue(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_VIEWPORT, &point),
                                "terminal_point_from_grid_ref") ? (Int(point.y), Int(point.x)) : nil
         }
