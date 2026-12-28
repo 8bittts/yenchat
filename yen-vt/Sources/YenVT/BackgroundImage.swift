@@ -2,6 +2,7 @@ import Accelerate
 import Foundation
 import ImageIO
 import Metal
+import zlib
 
 /// The picture of `background-image`. Every pane that shows it uses the same texture.
 /// Nothing writes the texture after `load`, so the threads can share it.
@@ -39,19 +40,42 @@ final class BackgroundImage: @unchecked Sendable, Equatable {
             throw failure(error.reason)
         }
         guard isSupported(data, name) else { throw failure("neither PNG nor JPEG") }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
+        guard !data.starts(with: pngSignature) || isWhole(png: data),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw failure("cannot be decoded") }
         guard let device = MTLCreateSystemDefaultDevice() else { throw failure("no Metal device") }
         // Metal ends the process for a larger texture.
         guard max(image.width, image.height) <= 16384 else { throw failure("larger than 16384 pixels") }
-        return BackgroundImage(texture: try upload(image, to: device) ?? { throw failure("cannot be decoded") }())
+        // Only the decoding, which the upload starts, tells ImageIO that a part of a JPEG is missing.
+        guard let texture = try upload(image, to: device),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { throw failure("cannot be decoded") }
+        return BackgroundImage(texture: texture)
+    }
+
+    private static let pngSignature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+
+    /// ImageIO shows a damaged PNG without a word. Like the engine's decoder, this checks each critical chunk
+    /// (a capital first letter) up to the end of the pixels, and nothing after them.
+    private static func isWhole(png data: Data) -> Bool {
+        var rest = data.dropFirst(pngSignature.count), hasPixels = false
+        func number(_ bytes: Data) -> Int { bytes.reduce(0) { $0 << 8 | Int($1) } }
+        while rest.count >= 8 {
+            let length = number(rest.prefix(4)), chunk = rest.dropFirst(4).prefix(4 + length)
+            let isPixels = chunk.starts(with: Array("IDAT".utf8))
+            if hasPixels && !isPixels { return true }
+            guard rest.count >= length + 12 else { return false }
+            let sum = chunk.withUnsafeBytes { crc32_z(0, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
+            guard chunk.first! & 0x20 != 0 || Int(sum) == number(rest.dropFirst(8 + length).prefix(4)) else { return false }
+            hasPixels = isPixels
+            rest = rest.dropFirst(length + 12)
+        }
+        return hasPixels
     }
 
     /// The content decides, and the name only when the content is unknown (src/file_type.zig).
     private static func isSupported(_ data: Data, _ name: String) -> Bool {
         let head = Array(data.prefix(12))
-        if head.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { return true }
+        if head.starts(with: pngSignature) { return true }
         if head.starts(with: [0xFF, 0xD8, 0xFF]), head.count > 3, [0xDB, 0xE0, 0xE1, 0xEE].contains(head[3]) { return true }
         let others = ["GIF87a", "GIF89a", "BM", "qoif", "RIFF"]
         if others.contains(where: { head.starts(with: $0.utf8) }) { return false }

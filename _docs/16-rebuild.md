@@ -739,9 +739,20 @@ The library shows one C function, because YENKit holds its own copy of both comp
 
 The first shader reads the finished terminal with its padding, and each later shader reads the one before it.
 No texture holds the previous frame, because Ghostty has none.
-The passes and their textures exist only while the pane has a shader.
+The passes exist only while the pane has a shader, and a hidden pane releases their textures.
 With linear blending a shader reads and writes linear light, as in Ghostty.
 [The expected pixels](../yen-vt/Tests/Effects/custom-shader.png) come from Ghostty's own translator and uniform code; run [the generator](../yen-vt/Tests/Effects/engine-shaders.sh) again when one of them changes.
+
+A shader file can come from a stranger, so no file may end the app:
+
+- A file has at most 4 MiB.
+- glslang reads at most 262,144 tokens after macro expansion. It has no such limit itself, so [a patch](../yen-vt/Shader/glslang.patch) counts them, and that also bounds the nesting.
+- The translator allocates at most 1 GiB, and its thread has a 512 MiB stack, of which the deepest accepted expression needs less than a third.
+
+A refused file gives an error with its name.
+Two limits remain.
+A file below these limits can still keep its own loader thread busy for a long time, and the pane shows the plain terminal until then.
+A shader that Metal's compiler needs long for delays the next frame of its pane, but not the main thread.
 
 The behavior differs from Ghostty in these cases:
 
@@ -760,6 +771,8 @@ Unlike Ghostty, the pane does not wait for these files, so its first frames can 
 ImageIO decodes PNG and JPEG, and the content decides the type before the file name does.
 RGB values stay as they are in the file, because Ghostty ignores a color profile.
 A JPEG can differ from Ghostty by a few values, because Ghostty uses another decoder.
+A damaged or cut picture is refused, as in Ghostty; ImageIO shows a damaged PNG without an error, so the pane checks its checksums.
+Two JPEG cases differ: one that lacks only its end marker is shown, and one with damage that ImageIO cannot pass is refused, while Ghostty shows it with wrong pixels.
 The backdrop of the pane draws the picture, so a cell, a Kitty image and linear blending treat it as the background.
 All panes that show a file share one texture, and a picture above 16384 pixels on a side is refused.
 [The expected pixels](../yen-vt/Tests/Effects/background-image.png) come from Ghostty's own shader; run [the generator](../yen-vt/Tests/Effects/engine-background-image.swift) again when that shader changes.
