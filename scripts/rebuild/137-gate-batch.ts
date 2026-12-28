@@ -9,6 +9,7 @@ import {
 	mkdtempSync,
 	openSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -88,6 +89,16 @@ export function cleanEnvironment(env: Record<string, string | undefined>) {
 				!/^(?:_?YEN_|CLAUDECODE$|CLAUDE_CODE_ENTRYPOINT$|AI_AGENT$)/.test(name),
 		),
 	);
+}
+
+/**
+ * Give every gate one new temporary folder, because each Bun start reads the user's own
+ * folder in full. Its short name leaves room for a session socket's 103 bytes.
+ */
+export function ownFolder() {
+	const folder = mkdtempSync("/private/tmp/yg-");
+	process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
+	process.env.TMPDIR = folder;
 }
 
 function receipt(log: string, pattern: RegExp) {
@@ -391,6 +402,7 @@ async function main() {
 	git(["check-ignore", "--quiet", join(resolve(parent), "gates-check")]);
 	const dir = mkdtempSync(join(resolve(parent), "gates-"));
 	console.log("Logs", dir);
+	ownFolder();
 	const { scripts } = JSON.parse(
 		readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
 	) as { scripts: Record<string, string> };

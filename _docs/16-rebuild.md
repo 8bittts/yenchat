@@ -652,6 +652,7 @@ Commit first: the batch refuses a checkout with other files, because it proves a
 The tracked copies and the tests of the committed lists (`LISTS`) run first, so a list that is out of date stops the batch early.
 The skip check then loads every test file without running its tests, and names each test that this Mac would skip, for example because a shell is not installed.
 Change no file until the batch ends, and keep 40 GiB free.
+The gates share one new temporary folder, which goes when the batch ends or fails.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
 When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
 It accepts them only if every other test of the file passes alone, and the summary lists both times.
