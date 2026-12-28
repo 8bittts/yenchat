@@ -38,6 +38,8 @@ struct DirectWindowTests {
         let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
         try Data("command = /bin/sleep 600\nconfirm-close-surface = false\n\(lines)\n".utf8).write(to: URL(fileURLWithPath: path))
         app.reloadConfig()
+        // Every window shares this one, so it holds what the tests before did.
+        (NSApp.delegate as? AppDelegate)?.undoManager.removeAllActions()
     }
 
     private func until(_ condition: () -> Bool) async -> Bool {
@@ -77,6 +79,13 @@ struct DirectWindowTests {
     private func close(_ controller: TerminalController) {
         controller.window?.tabGroup?.windows.forEach { ($0.windowController as? TerminalController)?.window?.close() }
         controller.window?.close()
+    }
+
+    /// Replaces an AppKit method that the tool must not run or can not answer. The result puts it back.
+    private func replace(_ type: AnyClass, _ selector: Selector, _ block: Any) throws -> () -> Void {
+        let method = try #require(class_getInstanceMethod(type, selector))
+        let before = method_setImplementation(method, imp_implementationWithBlock(block))
+        return { method_setImplementation(method, before) }
     }
 
     // MARK: Splits
@@ -287,18 +296,104 @@ struct DirectWindowTests {
         third.window?.close()
     }
 
-    @Test(arguments: [("left", 0), ("right", 2)])
-    func aClosedTabGivesTheKeysToItsNeighbor(_ side: String, _ expected: Int) async throws {
+    private func tabs(_ count: Int) async throws -> [TerminalController] {
+        var all = [try await open()]
+        while all.count < count { all.append(try await tab(all[all.count - 1])) }
+        return all
+    }
+
+    /// Config.zig window-close-tab-focus: the tab on that side, and at the edge the only neighbor.
+    /// AppKit alone also looks at the tab that was selected before.
+    @Test(arguments: ["right", "left"], [3, 4])
+    func aClosedTabGivesTheKeysToItsNeighbor(_ side: String, _ count: Int) async throws {
         try configure("window-close-tab-focus = \(side)")
-        let first = try await open()
-        defer { close(first) }
-        let second = try await tab(first), third = try await tab(second), all = [first, second, third]
-        let group = try #require(first.window?.tabGroup)
+        for closed in 0..<count {
+            for previous in 0..<count where previous != closed {
+                let all = try await tabs(count), group = try #require(all[0].window?.tabGroup)
+                defer { all.forEach { $0.window?.close() } }
+                try await select(previous, in: group)
+                try await select(closed, in: group)
+                #expect(try act(.closeTab(.this), in: all[closed].focusedSurface))
+                #expect(await until { all[closed].window?.isVisible != true && group.windows.count == count - 1 })
+                let asked = side == "left" ? closed - 1 : closed + 1
+                let expected = (0..<count).contains(asked) ? asked : asked < 0 ? 1 : count - 2
+                #expect(await until { group.selectedWindow === all[expected].window },
+                        "closed \(closed) after \(previous), selected \(all.firstIndex { $0.window === group.selectedWindow } ?? -1)")
+            }
+        }
+    }
+
+    @Test(arguments: ["right", "left"]) func aClosedTabThatIsNotSelectedLeavesTheSelection(_ side: String) async throws {
+        try configure("window-close-tab-focus = \(side)")
+        for (selected, closed) in [(0, 1), (1, 0), (1, 2), (2, 1)] {
+            let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
+            defer { all.forEach { $0.window?.close() } }
+            try await select(selected, in: group)
+            #expect(try act(.closeTab(.this), in: all[closed].focusedSurface))
+            #expect(await until { all[closed].window?.isVisible != true && group.windows.count == 2 })
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(group.selectedWindow === all[selected].window, "closed \(closed) beside \(selected)")
+        }
+    }
+
+    /// The program of a selected tab can end while the person works in another window.
+    @Test(arguments: ["right", "left"], [0, 1, 2])
+    func aTabThatEndsInAWindowBehindStaysBehind(_ side: String, _ closed: Int) async throws {
+        try configure("window-close-tab-focus = \(side)")
+        let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
+        defer { all.forEach { $0.window?.close() } }
+        try await select(closed == 0 ? 2 : 0, in: group)
+        try await select(closed, in: group)
+        let front = try await open()
+        defer { close(front) }
+        let window = try #require(front.window)
+        window.makeKeyAndOrderFront(nil)
+        func first() -> NSWindow? {
+            NSApp.orderedWindows.first { shown in shown === window || all.contains { $0.window === shown } }
+        }
+        #expect(await until { first() === window })
+        all[closed].closeTabImmediately()
+        let expected = closed == 1 ? (side == "left" ? 0 : 2) : 1
+        #expect(await until { group.windows.count == 2 && group.selectedWindow === all[expected].window })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(first() === window)
+        #expect(all[expected].window?.isVisible == true)
+    }
+
+    /// In the window that the person works in, the neighbor also takes the keys.
+    @Test(arguments: [("right", 2), ("left", 0)]) func aClosedTabOfTheKeyWindowPassesTheKeysOn(_ side: String, _ expected: Int) async throws {
+        try configure("window-close-tab-focus = \(side)")
+        let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
+        defer { all.forEach { $0.window?.close() } }
         try await select(1, in: group)
-        #expect(try act(.closeTab(.this), in: second.focusedSurface))
-        #expect(await until { group.windows.count == 2 })
-        #expect(await until { all[expected].window === group.selectedWindow })
-        #expect(second.window?.isVisible != true)
+        nonisolated(unsafe) var asked: [NSWindow] = []
+        let isKey: @convention(block) (NSWindow) -> Bool = { [weak window = all[1].window] in $0 === window }
+        let ask: @convention(block) (NSWindow, AnyObject?) -> Void = { window, _ in asked.append(window) }
+        let restore = [try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey),
+                       try replace(NSWindow.self, #selector(NSWindow.makeKeyAndOrderFront(_:)), ask)]
+        all[1].closeTabImmediately()
+        restore.forEach { $0() }
+        // AppKit asks again when the window goes.
+        #expect(asked.first === all[expected].window)
+    }
+
+    @Test func aClosedTabComesBackWhereItWas() async throws {
+        try configure()
+        let all = try await tabs(3), group = try #require(all[0].window?.tabGroup)
+        defer { all.forEach { $0.window?.close() } }
+        let pane = try #require(all[1].focusedSurface), undoManager = try #require(all[1].undoManager)
+        try await select(1, in: group)
+        // Steps of one event are undone together, and a person makes each step with its own.
+        #expect(await until { undoManager.groupingLevel == 0 })
+        #expect(try act(.closeTab(.this), in: pane))
+        #expect(await until { group.selectedWindow === all[2].window && undoManager.groupingLevel == 0 })
+        #expect(try act(.undo, in: all[2].focusedSurface))
+        #expect(await until { group.windows.count == 3 && pane.window != nil })
+        let back = try #require(group.windows[1].windowController as? TerminalController)
+        Self.retained.append(back)
+        #expect(back.surfaceTree.contains { $0 === pane })
+        #expect(await until { group.selectedWindow === back.window })
+        back.window?.close()
     }
 
     @Test(arguments: [(HostAction.CloseTabs.other, [1]), (.right, [0, 1])])

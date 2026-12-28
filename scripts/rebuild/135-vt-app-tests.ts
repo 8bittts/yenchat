@@ -225,6 +225,8 @@ export function runTests(root: string, binary: string, filter?: string) {
 			TMPDIR: home,
 			SHELL: "/bin/zsh",
 			YEN_CONFIG_PATH: config,
+			// Else a window opens at the size that an earlier run left in the shared domain.
+			YEN_USER_DEFAULTS_SUITE: join(home, "preferences"),
 			// The delegate repairs the configuration only outside a test host.
 			XCTestBundlePath: "none",
 		},
