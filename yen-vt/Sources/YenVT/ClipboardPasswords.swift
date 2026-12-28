@@ -1,25 +1,24 @@
-import Darwin
+import Foundation
+import GhosttyVt
 
 /// Remembered answers to clipboard questions (src/terminal/kitty/clipboard_grants.zig). The library records an answer
 /// only inside its callback and does not tell the password, so it is read from the program's bytes.
+/// Where the library could read a request differently, there is no password and the person is asked.
 /// Owned by the terminal queue.
 final class ClipboardPasswords {
     enum Kind { case read, write }
     private struct Grant: Equatable { let kind: Kind, password: [UInt8] }
 
-    private static let introducer = Array("\u{1b}]5522;".utf8)
+    private static let command = Array("5522;".utf8)
     private static let headLimit = 4096, grantLimit = 32
     private static let bell: UInt8 = 0x07, cancel: UInt8 = 0x18, substitute: UInt8 = 0x1a, escape: UInt8 = 0x1b
-    private static let c1OSC: UInt8 = 0x9d
 
     private var grants: [Grant] = []
     /// Passwords of the current read, and of the write that is not committed yet.
     private var read: [UInt8]?, write: [UInt8]?
-    /// Bytes of the introducer seen so far.
-    private var matched = 0
-    /// The fields before the payload, while a sequence is open.
+    /// The command and its fields, while an OSC sequence is open that can be a clipboard request.
     private var head: [UInt8]?
-    private var headEnded = false
+    private var headEnded = false, hasPayload = false
 
     /// The password of the request that the library reports now.
     func take(_ kind: Kind) -> [UInt8]? {
@@ -38,70 +37,50 @@ final class ClipboardPasswords {
 
     func reset() { grants = [] }
 
-    /// Hand `bytes` to `parse` in pieces that end with a clipboard sequence, so that a callback finds its password here.
-    func feed(_ bytes: UnsafeRawBufferPointer, to parse: (UnsafeRawBufferPointer) -> Void) {
-        var start = 0, index = 0
-        while index < bytes.count {
-            if head == nil { index = seek(bytes, from: index) }
-            guard head != nil, let end = collect(bytes, from: index) else { break }
+    /// Give `bytes` to the terminal. Its own parser tells where a sequence starts, and a password counts only while
+    /// the terminal takes the byte that ends the sequence.
+    func feed(_ bytes: UnsafeRawBufferPointer, to terminal: GhosttyTerminal) {
+        let bytes = bytes.bindMemory(to: UInt8.self)
+        var start = 0
+        while start < bytes.count {
+            let end = head == nil ? nil : collect(bytes[start...])
+            guard head != nil else {
+                start += advance(terminal, bytes[start...])
+                continue
+            }
+            ghostty_terminal_vt_write(terminal, bytes.baseAddress! + start, (end ?? bytes.count) - start)
+            guard let end else { return }
             finish(bytes[end])
-            parse(UnsafeRawBufferPointer(rebasing: bytes[start...end]))
-            // A read ends with its sequence. A later one that hides its password must not take this one.
+            ghostty_terminal_vt_write(terminal, bytes.baseAddress! + end, 1)
             read = nil
             start = end + 1
-            index = start
-        }
-        if start < bytes.count { parse(UnsafeRawBufferPointer(rebasing: bytes[start...])) }
-    }
-
-    /// The index after the introducer, which opens `head`, or the end. Controls inside a sequence do not count.
-    private func seek(_ bytes: UnsafeRawBufferPointer, from start: Int) -> Int {
-        var index = start
-        while index < bytes.count {
-            if matched == 0 {
-                guard let next = nextEscape(bytes, from: index) else { return bytes.count }
-                index = next
-            }
-            step(bytes[index])
-            index += 1
-            if matched == Self.introducer.count {
-                matched = 0
-                head = []
-                headEnded = false
-                return index
-            }
-        }
-        return index
-    }
-
-    private func nextEscape(_ bytes: UnsafeRawBufferPointer, from index: Int) -> Int? {
-        guard let base = bytes.baseAddress else { return nil }
-        let found = memchr(base + index, Int32(Self.escape), bytes.count - index).map { base.distance(to: $0) }
-        // The parser takes this byte as the start of a sequence that is not found here, and it can begin a write.
-        if write != nil, bytes[index..<(found ?? bytes.count)].contains(Self.c1OSC) { write = nil }
-        return found
-    }
-
-    private func step(_ byte: UInt8) {
-        if byte == Self.escape {
-            matched = 1
-        } else if byte == Self.introducer[matched] {
-            matched += 1
-        } else if byte >= 0x20 && byte != 0x7f || byte == Self.cancel || byte == Self.substitute
-                    || byte == Self.bell && matched > 1 {
-            if byte == Self.c1OSC { write = nil }
-            matched = 0
         }
     }
 
-    /// The index of the byte that ends the sequence.
-    private func collect(_ bytes: UnsafeRawBufferPointer, from start: Int) -> Int? {
-        for index in start..<bytes.count {
-            let byte = bytes[index]
+    /// Write up to the start of the next OSC sequence, and return how many bytes that took.
+    private func advance(_ terminal: GhosttyTerminal, _ bytes: Slice<UnsafeBufferPointer<UInt8>>) -> Int {
+        var stop = GhosttyTerminalWriteStop()
+        stop.size = MemoryLayout<GhosttyTerminalWriteStop>.size
+        let part = UnsafeBufferPointer(rebasing: bytes)
+        guard ghostty_terminal_vt_write_until(terminal, part.baseAddress, part.count, GHOSTTY_TERMINAL_BOUNDARY_OSC_START.rawValue,
+                                              &stop) == GHOSTTY_SUCCESS else { return part.count }
+        (head, headEnded, hasPayload) = ([], false, false)
+        return stop.consumed
+    }
+
+    /// The index of the byte that ends the sequence. `head` is nil after the first byte of another command.
+    private func collect(_ bytes: Slice<UnsafeBufferPointer<UInt8>>) -> Int? {
+        for index in bytes.indices {
+            let byte = bytes[index], count = head?.count ?? 0
             switch byte {
             case Self.bell, Self.cancel, Self.substitute, Self.escape: return index
-            case UInt8(ascii: ";"): headEnded = true
-            case 0x20... where !headEnded && (head?.count ?? 0) <= Self.headLimit: head?.append(byte)
+            case ..<0x20: break
+            case _ where count < Self.command.count && byte != Self.command[count]:
+                head = nil
+                return nil
+            case _ where headEnded: hasPayload = true
+            case UInt8(ascii: ";") where count >= Self.command.count: headEnded = true
+            case _ where count <= Self.headLimit: head?.append(byte)
             default: break
             }
         }
@@ -111,18 +90,34 @@ final class ClipboardPasswords {
     private func finish(_ end: UInt8) {
         let head = head ?? []
         self.head = nil
-        matched = end == Self.escape ? 1 : 0
         guard end == Self.escape || end == Self.bell else { return }
-        var fields: [ArraySlice<UInt8>: ArraySlice<UInt8>] = [:]
-        for field in head.split(separator: UInt8(ascii: ":")) {
-            guard let equals = field.firstIndex(of: UInt8(ascii: "=")) else { continue }
-            fields[field[..<equals]] = field[(equals + 1)...]
-        }
-        let password = head.count > Self.headLimit ? nil : fields[ArraySlice("pw".utf8)].map(Array.init)
-        switch fields[ArraySlice("type".utf8)].map(Array.init) {
+        let fields = head.count > Self.headLimit ? nil : Self.fields(head.dropFirst(Self.command.count))
+        let password = fields.flatMap(Self.password)
+        switch fields?["type"] {
         case Array("read".utf8): read = password
-        case Array("write".utf8): write = password
-        default: break
+        case Array("write".utf8): write = hasPayload ? nil : password
+        case Array("wdata".utf8), Array("walias".utf8): break
+        default: write = nil
         }
+    }
+
+    /// The last value of each field, or nil for a head that the library drops (kitty/clipboard_command.zig).
+    private static func fields(_ head: ArraySlice<UInt8>) -> [String: [UInt8]]? {
+        var fields: [String: [UInt8]] = [:]
+        for field in head.split(separator: UInt8(ascii: ":"), omittingEmptySubsequences: false) {
+            guard let equals = field.firstIndex(of: UInt8(ascii: "=")) else { return nil }
+            fields[String(decoding: field[..<equals], as: UTF8.self)] = Array(field[(equals + 1)...])
+        }
+        return fields
+    }
+
+    /// Nil also when the library refuses another value, because it then keeps the write that was open before.
+    private static func password(_ fields: [String: [UInt8]]) -> [UInt8]? {
+        let isAccepted = [("pw", 128), ("name", 256), ("mime", 256)].allSatisfy { name, limit in
+            let value = Data(fields[name] ?? [])
+            guard let text = Data(base64Encoded: value), text.base64EncodedData() == value else { return false }
+            return text.count <= limit && String(validating: text, as: UTF8.self) != nil
+        }
+        return isAccepted ? fields["pw"] : nil
     }
 }
