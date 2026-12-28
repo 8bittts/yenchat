@@ -137,7 +137,14 @@ extension YEN.DirectSurface: HostPaneDelegate {
 
     func paneReads(_ clipboard: HostClipboard, mimes: [String],
                    list: Bool) -> (contents: [YenVT.ClipboardContent], available: [String]) {
-        Self.read(clipboard.board, mimes: mimes, list: list)
+        Self.read(Self.board(clipboard), mimes: mimes, list: list)
+    }
+
+    static func board(_ clipboard: HostClipboard) -> NSPasteboard {
+        switch clipboard {
+        case .standard: .general
+        case .selection: .yenSelection
+        }
     }
 
     static func read(_ board: NSPasteboard, mimes: [String],
@@ -189,9 +196,9 @@ extension YEN.DirectSurface: HostPaneDelegate {
             undo.redo()
         case .focusWindow(let next): return focusWindow(next: next)
         case .inspector: return false
-        case .copy(let contents, let clipboard): clipboard.board.take(contents)
+        case .copy(let contents, let clipboard): Self.board(clipboard).take(contents)
         case .paste(let clipboard):
-            guard let text = clipboard.board.getOpinionatedStringContents() else { return false }
+            guard let text = Self.board(clipboard).getOpinionatedStringContents() else { return false }
             pasteText(text)
         case .everyPane(let work): Self.performEverywhere(work)
         case .closeAllWindows, .toggleVisibility, .toggleQuickTerminal, .setWindowTheme, .openConfig, .reloadConfig,
@@ -320,15 +327,6 @@ extension YEN.DirectSurface: HostPaneDelegate {
         "vertical-text": YEN_MOUSE_SHAPE_VERTICAL_TEXT, "context-menu": YEN_MOUSE_SHAPE_CONTEXT_MENU,
         "crosshair": YEN_MOUSE_SHAPE_CROSSHAIR, "not-allowed": YEN_MOUSE_SHAPE_NOT_ALLOWED,
     ]
-}
-
-extension HostClipboard {
-    var board: NSPasteboard {
-        switch self {
-        case .standard: .general
-        case .selection: .yenSelection
-        }
-    }
 }
 
 private extension NSPasteboard {
