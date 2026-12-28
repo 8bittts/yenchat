@@ -6,7 +6,9 @@ const damage = new SwiftProgram(
 		"yen-vt/Sources/YenVT/FrameModel.swift",
 		"yen-vt/Sources/YenVT/PaintSettings.swift",
 	],
+	// The picture itself needs Metal and the library; a frame only compares where it lies.
 	() => `
+enum BackgroundImage { struct Placement: Equatable {} }
 func frame(_ y: Int = 0, background: RGB = RGB(0,0,0)) -> FrameModel {
     let lines = (0..<4).map { RowModel(id: [UInt64($0)], revision: 1, cells: [], selection: nil) }
     return FrameModel(cols: 8, rows: 4, cellWidth: 8, cellHeight: 16,
