@@ -141,6 +141,10 @@ final class GlyphPass {
         encoder.setFragmentTexture(atlas.colors, index: 1)
         encoder.setFragmentTexture(patterns ?? atlas.masks, index: 2)
         encoder.setFragmentTexture(curl ?? atlas.masks, index: 3)
+        // Metal needs every argument bound, also in a frame without an image.
+        var none = SIMD8<Float>.zero
+        encoder.setFragmentBytes(&none, length: MemoryLayout.size(ofValue: none), index: 1)
+        encoder.setFragmentTexture(atlas.masks, index: 4)
         draw(items, of: frame, scale: atlas.page.scale, with: encoder)
         return presentation
     }
