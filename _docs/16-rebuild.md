@@ -653,15 +653,18 @@ Keep the release fingerprint checks intact.
 
 Each full pane run needs a successful exit and every regular test in `swift.log`.
 The log names no suite, so the runner refuses two tests with one name before it builds, and names both files.
-Schedule one test at a time in both modes so synchronous CoreText lookups cannot occupy all Swift workers across suites.
+Each mode builds once, then runs 5 groups of suites at the same time from that build (`paneGroups`).
+Each group is a process with its own home, temporary, scratch and evidence folder in the pane folder.
+The last group takes every suite that no other group names, so a new suite always runs.
+When one group becomes much slower than the others, move its longest suite.
+Within a group, schedule one test at a time so synchronous CoreText lookups cannot occupy all Swift workers across suites.
 Keep parallel calls inside the tests, including 32 independent font pages, overlapping resizes and PTY teardown.
-The sanitizer runs `ProcessTests` in a fresh process before the other suites.
+`ProcessTests` is a group of its own.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
-The second process reuses the sanitized build and runs the exact complement.
 A `fork` can deadlock inside the sanitizer while another thread uses Objective-C.
-The runner takes a sample each minute, and when the sample shows this deadlock it stops the group and runs it again, at most twice.
-Require each process to exit successfully and match its test list and total.
-Keep both raw outputs in order in `swift.log`.
+The runner takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
+Require each process to exit successfully and match its total, and require each test exactly once over all groups.
+`swift.log` holds the raw output of the groups in their order, and `build.log` the build.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
 Each mode then runs its own skipped test alone against the same build and saves the result in `control.log`.
 Strict mode must trap on the monitored descriptor with signal 5.

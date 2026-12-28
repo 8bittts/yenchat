@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-	appendFileSync,
 	closeSync,
 	cpSync,
 	mkdirSync,
@@ -121,37 +120,47 @@ export function paneInventory(pkg: string) {
 	return { expected, processes };
 }
 
-function verifyResults(log: string, expected: string[], skips: string[]) {
-	const names = (result: string) =>
-		Array.from(
-			log.matchAll(
-				new RegExp(
-					`^\\S+ Test (\\w+)\\((?:\\)|[\\w:]+\\) with \\d+ test cases?) ${result}\\b`,
-					"gm",
-				),
+const namesOf = (log: string, result: "passed" | "skipped") =>
+	Array.from(
+		log.matchAll(
+			new RegExp(
+				`^\\S+ Test (\\w+)\\((?:\\)|[\\w:]+\\) with \\d+ test cases?) ${result}\\b`,
+				"gm",
 			),
-			(match) => match[1],
-		).sort();
-	assert(expected.length > 0);
-	assert.deepEqual(names("skipped"), [...skips].sort());
-	assert.deepEqual(names("passed"), [...expected].sort());
+		),
+		(match) => match[1],
+	).sort();
+
+function verifyPart(name: string, log: string) {
+	const passed = namesOf(log, "passed");
+	const skipped = namesOf(log, "skipped");
 	const totals = Array.from(
 		log.matchAll(
 			/^\S+ Test run with (\d+) tests? in [1-9]\d* suites? passed after /gm,
 		),
 		(match) => Number(match[1]),
 	);
-	assert.deepEqual(totals, [expected.length + skips.length]);
+	assert(passed.length > 0, `No test passed in ${name}`);
+	assert.deepEqual(
+		totals,
+		[passed.length + skipped.length],
+		`Total of ${name}`,
+	);
 	assert.doesNotMatch(
 		log,
 		/WARNING: ThreadSanitizer|recorded an issue|Test run .* failed/,
 	);
+	return { passed, skipped };
 }
 
+/** Groups whose suites use no Metal, so its validation prints nothing. */
+const withoutDrawing = ["children", "bounds"];
+
+/** Over all parts, each regular test passed once and only the two controls were skipped. */
 export function verifySuite(
-	log: string,
+	logs: { children: string } & Record<string, string>,
 	expected: string[],
-	isolated?: { log: string; expected: string[] },
+	processes: string[],
 ) {
 	assert(
 		expected.length >= 108 &&
@@ -161,18 +170,48 @@ export function verifySuite(
 			new Set(expected).size === expected.length,
 		"Incomplete pane test inventory",
 	);
-	assert(
-		log.includes("Metal API Validation Enabled"),
-		"Metal did not check the draws",
+	assert(processes.includes("shortChildrenReportExitAndDrainOutput"));
+	const parts = Object.entries(logs).map(([name, log]) =>
+		verifyPart(name, log),
 	);
-	if (!isolated) return verifyResults(log, expected, controls);
-	const separate = new Set(isolated.expected);
-	assert(separate.has("shortChildrenReportExitAndDrainOutput"));
-	assert.equal(separate.size, isolated.expected.length);
-	const rest = expected.filter((name) => !separate.has(name));
-	assert.equal(rest.length + separate.size, expected.length);
-	verifyResults(isolated.log, isolated.expected, []);
-	verifyResults(log, rest, controls);
+	const all = (result: "passed" | "skipped") =>
+		parts.flatMap((part) => part[result]).sort();
+	assert.deepEqual(all("passed"), [...expected].sort());
+	assert.deepEqual(all("skipped"), [...controls].sort());
+	assert.deepEqual(namesOf(logs.children, "passed"), [...processes].sort());
+	assert.deepEqual(namesOf(logs.children, "skipped"), []);
+	for (const [name, log] of Object.entries(logs))
+		assert(
+			withoutDrawing.includes(name) ||
+				log.includes("Metal API Validation Enabled"),
+			`Metal did not check the draws of ${name}`,
+		);
+}
+
+/**
+ * The flags of each group of suites. A group takes no suite of an earlier one, and the
+ * last takes the rest. The long suites stand in different groups, because the groups
+ * run at the same time. The sanitizer can stall in Objective-C fork preparation when
+ * another thread needs the same sanitizer locks, so PTY stress has its own process.
+ */
+export function paneGroups() {
+	const suites = {
+		children: "ProcessTests",
+		bounds: "ConfigurationBoundsTests",
+		early: "[A-G]\\w*",
+		host: "[H-O]\\w*",
+		late: undefined,
+	};
+	const taken: string[] = [];
+	const flags = (suite: string | undefined) => {
+		const own = suite && `YenVTTests\\.${suite}/`;
+		const skips = taken.flatMap((pattern) => ["--skip", pattern]);
+		if (own) taken.push(own);
+		return [...(own ? ["--filter", own] : []), ...skips];
+	};
+	return Object.fromEntries(
+		Object.entries(suites).map(([name, suite]) => [name, flags(suite)]),
+	) as Record<keyof typeof suites, string[]>;
 }
 
 function paneInputs() {
@@ -297,90 +336,105 @@ function stagePaneFont(scratch: string) {
 	return target;
 }
 
+/** Build once, run every group at the same time in folders of its own, then the control. */
 async function run(root: string, mode: Mode) {
-	const dir = (name: string) => {
-		const path = join(root, name);
-		mkdirSync(path);
-		return path;
+	const cache = join(root, "cache");
+	mkdirSync(cache);
+	const environment = (name: string) => {
+		const dir = (part: string) => {
+			const path = join(root, name, part);
+			mkdirSync(path, { recursive: true });
+			return path;
+		};
+		const home = dir("home");
+		const env = {
+			NODE_ENV: "test" as const,
+			HOME: home,
+			CFFIXED_USER_HOME: home,
+			TMPDIR: dir("tmp"),
+			PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+			CLANG_MODULE_CACHE_PATH: cache,
+			LIBDISPATCH_STRICT: "1",
+			MTL_DEBUG_LAYER: "1",
+			YEN_VT_SCRATCH: dir("tests"),
+			YEN_VT_EVIDENCE: dir("evidence"),
+		};
+		return { env, font: stagePaneFont(env.YEN_VT_SCRATCH) };
 	};
-	const home = dir("home");
-	const env = {
-		NODE_ENV: "test" as const,
-		HOME: home,
-		CFFIXED_USER_HOME: home,
-		TMPDIR: dir("tmp"),
-		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
-		CLANG_MODULE_CACHE_PATH: dir("cache"),
-		LIBDISPATCH_STRICT: "1",
-		MTL_DEBUG_LAYER: "1",
-		YEN_VT_SCRATCH: dir("tests"),
-		YEN_VT_EVIDENCE: dir("evidence"),
-	};
-	const font = stagePaneFont(env.YEN_VT_SCRATCH);
 	const args = [
-		"test",
 		"--disable-sandbox",
 		"--package-path",
 		"yen-vt",
 		"--scratch-path",
 		"build",
-		// Concurrent suites can occupy every Swift worker with synchronous font requests.
-		"--no-parallel",
 		...(mode === "tsan" ? ["--sanitize=thread"] : []),
 	];
-	// The sanitizer can stall in Objective-C fork preparation when another thread
-	// needs the same sanitizer locks. Keep PTY stress in its own process, and run a
-	// group again when a sample proves that stall.
-	const children = "YenVTTests\\.ProcessTests/";
-	// Only the sanitizer runs the group "others", and it needs about 3 times as long.
-	const minutes = { all: 10, children: 10, others: 30, control: 1 };
-	async function swift(group: "all" | "children" | "others" | "control") {
-		const control = group === "control";
-		const flags = {
-			all: [],
-			children: ["--filter", children],
-			others: ["--skip-build", "--skip", children],
-			control: ["--skip-build", "--filter", controlsByMode[mode]],
-		};
-		const path = join(root, control ? "control.log" : "swift.log");
+	const minutes = (count: number) => ({
+		cwd: root,
+		look: 60000,
+		limit: count * 60000,
+	});
+	const build = join(root, "build.log");
+	const built = await watched(
+		["/usr/bin/swift", "build", "--build-tests", ...args],
+		build,
+		{ ...minutes(10), env: environment("make").env },
+	);
+	assert.equal(built, 0, `Swift ${mode} build failed, see ${build}`);
+	// The groups only read the build, so none waits for SwiftPM's lock on it. Concurrent
+	// suites in one process can occupy every Swift worker with synchronous font requests.
+	const command = ["/usr/bin/swift", "test", ...args].concat(
+		"--skip-build",
+		"--ignore-lock",
+		"--no-parallel",
+	);
+	async function group(name: string, flags: string[]) {
+		const { env, font } = environment(name);
 		for (let attempt = 1; ; attempt++) {
-			const part = join(root, `${group}-${attempt}.log`);
-			const status = await watched(
-				["/usr/bin/swift", ...args, ...flags[group]],
-				part,
-				{
-					cwd: root,
-					look: 60000,
-					limit: minutes[group] * 60000,
-					env: control
-						? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
-						: env,
-				},
-			);
+			const part = join(root, `${name}-${attempt}.log`);
+			const status = await watched([...command, ...flags], part, {
+				...minutes(10),
+				env,
+			});
 			const log = readFileSync(part, "utf8");
 			if (status === "deadlock") {
 				verifyDeadlock(part, log, attempt);
 				continue;
 			}
-			assert(
-				control || status === 0,
-				`Swift ${mode} ${group} failed, see ${part}`,
-			);
-			appendFileSync(path, log);
-			return { status, log: readFileSync(path, "utf8") };
+			assert.equal(status, 0, `Swift ${mode} ${name} failed, see ${part}`);
+			verifyInput(font, fontDigest);
+			return [name, log] as const;
 		}
 	}
-	const isolated = mode === "tsan" ? (await swift("children")).log : undefined;
-	const suite = await swift(isolated === undefined ? "all" : "others");
-	assert(
-		suite.log.includes(`Test ${controlsByMode[mode]}() skipped.`),
-		"Missing control in swift.log",
+	const ends = await Promise.allSettled(
+		Object.entries(paneGroups()).map(([name, flags]) => group(name, flags)),
 	);
-	const control = await swift("control");
-	verifyControl(mode, control.status, control.log);
+	const failures = ends.flatMap((end) =>
+		end.status === "rejected" ? [`${end.reason}`] : [],
+	);
+	assert(!failures.length, failures.join("\n"));
+	const logs = Object.fromEntries(
+		ends.flatMap((end) => (end.status === "fulfilled" ? [end.value] : [])),
+	) as Record<keyof ReturnType<typeof paneGroups>, string>;
+	writeFileSync(join(root, "swift.log"), Object.values(logs).join(""), {
+		flag: "wx",
+	});
+	const { env, font } = environment("control");
+	const path = join(root, "control.log");
+	const status = await watched(
+		[...command, "--filter", controlsByMode[mode]],
+		path,
+		{
+			...minutes(1),
+			env: { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" },
+		},
+	);
+	assert(status !== "deadlock", `The control deadlocked, see ${path}`);
+	const control = readFileSync(path, "utf8");
+	verifyControl(mode, status, control);
 	verifyInput(font, fontDigest);
 	console.log("Verified isolated control", controlsByMode[mode]);
-	return { suite: suite.log, control: control.log, isolated };
+	return { logs, control };
 }
 
 export async function prepareDebug(
@@ -477,16 +531,8 @@ async function testPane(input: string, parent: string, mode: Mode) {
 		framework,
 	} = await prepareDebug(input, parent, "native");
 	const pkg = join(root, "yen-vt");
-	const { suite, control, isolated } = await run(root, mode);
-	if (mode === "tsan") {
-		assert(isolated && suite.startsWith(isolated));
-		verifySuite(suite.slice(isolated.length), expected, {
-			log: isolated,
-			expected: processes,
-		});
-	} else {
-		verifySuite(suite, expected);
-	}
+	const { logs: parts, control } = await run(root, mode);
+	verifySuite(parts, expected, processes);
 	assert.deepEqual(paneInputs(), inputs);
 	assert.deepEqual(paneFiles(pkg), compiled);
 	assert.deepEqual(
@@ -496,7 +542,7 @@ async function testPane(input: string, parent: string, mode: Mode) {
 	verifyShaderFramework(join(pkg, "YenShader.xcframework"));
 	verifyInput(join(root, "pane-inputs.json"), inputDigest);
 	const logs = fileHashes(root, ["swift.log", "control.log"]);
-	assert.equal(logs["swift.log"], sha256(suite));
+	assert.equal(logs["swift.log"], sha256(Object.values(parts).join("")));
 	assert.equal(logs["control.log"], sha256(control));
 	const proof = {
 		mode,
