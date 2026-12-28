@@ -14,11 +14,13 @@ struct BackgroundImageTests {
         return [UInt8(i * 10), UInt8(255 - i * 9), UInt8(i % 6 * 50), alpha]
     }
 
-    private func encoded(_ type: String, _ texels: [UInt8] = texels, space: CFString = CGColorSpace.sRGB) throws -> Data {
+    private func encoded(_ type: String, _ texels: [UInt8] = texels, width: Int = 6,
+                         space: CFString = CGColorSpace.sRGB) throws -> Data {
         let provider = try #require(CGDataProvider(data: Data(texels) as CFData))
         let space = try #require(CGColorSpace(name: space))
         let image = try #require(CGImage(
-            width: 6, height: 4, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 24, space: space,
+            width: width, height: texels.count / width / 4, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: width * 4, space: space,
             bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue), provider: provider, decode: nil,
             shouldInterpolate: false, intent: .defaultIntent))
         let data = NSMutableData()
@@ -78,6 +80,44 @@ struct BackgroundImageTests {
             let error = await #expect(throws: VTError.self) { _ = try await BackgroundImage.load(path) }
             #expect(error == .host("background-image \(String(decoding: path, as: UTF8.self)): \(reason)"))
         }
+    }
+
+    private func accepts(_ data: Data) async throws -> Bool {
+        let path = try store(data)
+        do {
+            _ = try await BackgroundImage.load(path)
+            return true
+        } catch {
+            #expect(error as? VTError == .host("background-image \(String(decoding: path, as: UTF8.self)): cannot be decoded"))
+            return false
+        }
+    }
+
+    /// Each answer is that of the engine's decoder, wuffs 0.4, for the same change.
+    @Test func aDamagedPictureIsRefused() async throws {
+        var noise: [UInt8] = []
+        for i in 0..<64 * 64 { noise += [UInt8(i * 7 & 255), UInt8(i * i >> 3 & 255), UInt8(i >> 4), 255] }
+        let png = try encoded("public.png", noise, width: 64), jpeg = try encoded("public.jpeg", noise, width: 64)
+        let start = try #require(png.range(of: Data("IDAT".utf8))).lowerBound - 4, end = png.count - 12
+        func flipped(_ at: Int) -> Data {
+            var data = png
+            data[at] ^= 0x10
+            return data
+        }
+        let more = Data([1, 2, 3]), badText = Data([0, 0, 0, 1, 0x74, 0x45, 0x58, 0x74, 65, 0, 0, 0, 0])
+        let whole: [(String, Data)] = [
+            ("whole", png), ("no end", png.prefix(end)), ("end cut", png.prefix(end + 6)), ("more after the end", png + more),
+            ("bad text", png.prefix(start) + badText + png.suffix(from: start)),
+            ("whole JPEG", jpeg), ("more after a JPEG", jpeg + more),
+        ]
+        for (note, data) in whole { #expect(try await accepts(data), "\(note)") }
+        let damaged: [(String, Data)] = [
+            ("pixels", flipped((start + end) / 2)), ("checksum", flipped(end - 1)), ("size", flipped(19)),
+            ("cut checksum", png.prefix(end - 1)), ("no checksum", png.prefix(end - 4)),
+            ("cut pixels", png.prefix((start + end) / 2)), ("no pixels", png.prefix(start) + png.suffix(12)),
+            ("cut JPEG", jpeg.prefix(jpeg.count * 3 / 4)),
+        ]
+        for (note, data) in damaged { #expect(try await !accepts(data), "\(note)") }
     }
 
     /// 64 by 40 pixels with 3 cells in the middle: one default, one red, and one with the default color by choice.
