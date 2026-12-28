@@ -36,16 +36,19 @@ final class EffectContext: @unchecked Sendable {
     let writePTY: @Sendable ([UInt8]) -> Void
     /// Nil sends each request to the host.
     let clipboard: PaneClipboard?
+    /// The device attributes name write access as feature 52.
     var clipboardWritable = true
+    var colorFormat = ConfigurationValues.OSCColorReportFormat.bit16
     /// The reply that the library sends while a request is refused.
     private var refusal: [UInt8]?
     /// A write whose reply, if its protocol has one, comes after the callback.
-    private var waiting: (access: ClipboardRequest.Access, location: Int32, granted: Bool)?
+    private var waiting: ((_ refusal: [UInt8]) -> ClipboardRequest)?
     let identity: Identity
     var colorScheme: ColorScheme
     var geometry: Geometry
     weak var renderer: RenderPipeline?
     var prompts: PromptClicks?
+    var passwords: ClipboardPasswords?
     let xtversionReply: ReplyBytes
     var enquiryReply: ReplyBytes
     private(set) var effectsSeen: [String: Int] = [:]
@@ -75,16 +78,21 @@ final class EffectContext: @unchecked Sendable {
 
     /// Nothing more belongs to the waiting write.
     func settle(refusal: [UInt8] = []) {
-        guard let (access, location, granted) = waiting else { return }
+        guard let request = waiting else { return }
         waiting = nil
-        sink.send(.clipboard(ClipboardRequest(access: access, location: location, refusal: refusal, granted: granted)))
+        sink.send(.clipboard(request(refusal)))
     }
 
     /// Refuse in the library's terms and hand the request to the host.
-    func ask(_ access: ClipboardRequest.Access, location: Int32, granted: Bool, refuse: () -> Void) {
+    func ask(_ access: ClipboardRequest.Access, location: Int32, granted: Bool, canRemember: Bool, refuse: () -> Void) {
         refusal = []
         refuse()
-        waiting = (access, location, granted)
+        let kind = if case .read = access { ClipboardPasswords.Kind.read } else { ClipboardPasswords.Kind.write }
+        let password = canRemember ? passwords?.take(kind) : nil
+        let granted = granted || password.map { passwords?.isGranted(kind, $0) == true } == true
+        waiting = { refusal in
+            ClipboardRequest(access: access, location: location, refusal: refusal, granted: granted, password: password)
+        }
         let reply = refusal ?? []
         refusal = nil
         if !reply.isEmpty { settle(refusal: reply) }
@@ -106,7 +114,9 @@ private let onWritePty: GhosttyTerminalWritePtyFn = { _, ud, data, len in
     let c = context(ud)
     c.saw("write_pty")
     guard let data, len > 0 else { return }
-    c.reply(Array(UnsafeBufferPointer(start: data, count: len)))
+    let reply = c.colorFormat.rewrite(Array(UnsafeBufferPointer(start: data, count: len)))
+    if reply.starts(with: "\u{1B}]l".utf8) { return c.sink.send(.titleReport) }
+    if !reply.isEmpty { c.reply(reply) }
 }
 
 private let onBell: GhosttyTerminalBellFn = { _, ud in
@@ -204,7 +214,8 @@ private let onClipboardWrite: GhosttyTerminalClipboardWriteFn = { _, ud, request
     let items = contents(request.pointee.contents, request.pointee.contents_len)
     let location = Int32(request.pointee.location.rawValue)
     guard let clipboard = c.clipboard else {
-        return c.ask(.write(items), location: location, granted: request.pointee.granted) { answer(request, false) }
+        return c.ask(.write(items), location: location, granted: request.pointee.granted,
+                     canRemember: request.pointee.can_remember) { answer(request, false) }
     }
     let ok = clipboard.write(location: location, contents: items, granted: request.pointee.granted)
     answer(request, ok)
@@ -247,7 +258,8 @@ private let onClipboardRead: GhosttyTerminalClipboardReadFn = { _, ud, request i
     } ?? []
     let location = Int32(request.pointee.location.rawValue), list = request.pointee.list
     guard let clipboard = c.clipboard else {
-        return c.ask(.read(mimes: mimes, list: list), location: location, granted: request.pointee.granted) { answer(request, nil) }
+        return c.ask(.read(mimes: mimes, list: list), location: location, granted: request.pointee.granted,
+                     canRemember: request.pointee.can_remember) { answer(request, nil) }
     }
     let found = clipboard.read(location: location, mimes: mimes, granted: request.pointee.granted)
     answer(request, found, types: list ? clipboard.types(location: location) : [])
@@ -302,6 +314,7 @@ private let onReset: GhosttyTerminalResetFn = { _, ud in
     let c = context(ud)
     c.saw("reset")
     c.prompts?.reset()
+    c.passwords?.reset()
     c.sink.send(.reset)
 }
 

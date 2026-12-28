@@ -92,6 +92,7 @@ public enum CLIAction: String, CaseIterable, Sendable {
         case .explainConfig: return try Self.explainConfig(arguments, system)
         case .validateConfig: return try Self.validateConfig(arguments, system)
         case .editConfig: return try Self.editConfig(arguments, system)
+        case .showFace: return try Self.showFace(system)
         default:
             try arguments.parse([:])
             return 1

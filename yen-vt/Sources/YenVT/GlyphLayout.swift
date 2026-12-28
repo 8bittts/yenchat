@@ -85,9 +85,16 @@ struct GlyphLayout {
 
         func damage(at row: Int, height: Int, cursor: CursorPaint?) -> ClosedRange<Int> {
             let range = extent(at: row)
-            guard let cursor, cursor.row == row,
-                  cursor.rectangles.contains(where: { $0.maxY > CGFloat((row + 1) * height) }) else { return range }
-            return range.lowerBound...max(range.upperBound, row + 1)
+            guard let cursor, cursor.row == row else { return range }
+            let above = cursor.rectangles.contains { $0.minY < CGFloat(row * height) }
+            let below = cursor.rectangles.contains { $0.maxY > CGFloat((row + 1) * height) }
+            return min(range.lowerBound, above ? row - 1 : row)...max(range.upperBound, below ? row + 1 : row)
+        }
+
+        /// A line that can leave its cell.
+        mutating func line(_ rows: Range<Int>, at column: Int, x: Int, cells: Int = 1, font: PhysicalFont, color: RGB) {
+            glyphs.append((column, .fill(x, rows.lowerBound, cells * font.width, rows.count, color)))
+            ink = min(ink.lowerBound, rows.lowerBound < 0 ? -1 : 0)...max(ink.upperBound, rows.upperBound > font.height ? 1 : 0)
         }
 
         mutating func doubleUnderline(at column: Int, x: Int, font: PhysicalFont, color: RGB) {
@@ -104,11 +111,6 @@ struct GlyphLayout {
                 glyphs.append((column, .fill(x, lower, width, end - lower, color)))
             }
             if end > font.height { ink = ink.lowerBound...max(ink.upperBound, 1) }
-        }
-
-        mutating func singleUnderline(at column: Int, x: Int, width: Int, height: Int, rows: Range<Int>, color: RGB) {
-            glyphs.append((column, .fill(x, rows.lowerBound, width, rows.count, color)))
-            if rows.upperBound > height { ink = ink.lowerBound...max(1, ink.upperBound) }
         }
 
         mutating func text(_ tiles: GlyphPage.Glyphs, at column: Int, x: Int, height h: Int, color: RGB) {
@@ -129,9 +131,8 @@ struct GlyphLayout {
                     text(try page.glyphs(cell.text, flags: 0, wide: cell.wide), at: cell.column, x: x, height: h,
                          color: frame.foreground)
                 }
-                guard let rows = page.physical?.underline else { continue }
-                singleUnderline(at: cell.column, x: x, width: cell.wide ? 2 * w : w, height: h, rows: rows,
-                                color: frame.foreground)
+                guard let font = page.physical else { continue }
+                line(font.underline, at: cell.column, x: x, cells: cell.wide ? 2 : 1, font: font, color: frame.foreground)
             }
         }
 
@@ -187,7 +188,7 @@ struct GlyphLayout {
             for (index, line) in old.lines.enumerated() { positions[line.id] = index }
         }
         cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont,
-                             underlineTop: page.physical?.underline.lowerBound)
+                             physical: page.physical)
         let composed = ComposedText(frame)
         self.composed = composed
         var shaped = 0
@@ -264,8 +265,8 @@ struct GlyphLayout {
             let firstInk = result.glyphs.count
             let paper = frame.paint.paper(bg, alpha: cover, over: frame.background)
             let color = cell.underlineColor ?? fg
-            if underline == 1, let rows = physical?.underline {
-                result.singleUnderline(at: owner, x: x, width: w, height: h, rows: rows, color: color)
+            if underline == 1, let physical {
+                result.line(physical.underline, at: owner, x: x, font: physical, color: color)
             } else if underline == 2, let physical {
                 result.doubleUnderline(at: owner, x: x, font: physical, color: color)
             } else if underline == 3, let physical {
@@ -279,7 +280,7 @@ struct GlyphLayout {
                                  at: owner, x: x, height: h, color: color)
             }
             if cell.flags & StyleBit.overline != 0, let physical {
-                result.glyphs.append((owner, .fill(x, 0, w, physical.underline.count, fg)))
+                result.line(physical.overline, at: owner, x: x, font: physical, color: fg)
             }
             let text = result.glyphs.count
             // The library places the parts of an image that placeholder cells ask for.
@@ -290,8 +291,8 @@ struct GlyphLayout {
                 result.text(glyphs, at: col, x: x, height: h, color: fg)
             }
             let drawn = PaintSettings.isDrawn(cell.text) ? text..<result.glyphs.count : text..<text
-            if cell.flags & StyleBit.strikethrough != 0, let rows = physical?.strike {
-                result.glyphs.append((owner, .fill(x, rows.lowerBound, w, rows.count, fg)))
+            if cell.flags & StyleBit.strikethrough != 0, let physical {
+                result.line(physical.strike, at: owner, x: x, font: physical, color: fg)
             }
             let alpha = cell.flags & StyleBit.faint != 0 ? frame.paint.faintAlpha : 255
             for index in firstInk..<result.glyphs.count where result.glyphs[index].quad.color.w != 1 {

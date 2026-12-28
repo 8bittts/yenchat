@@ -546,7 +546,7 @@ public final class PaneView: NSView {
             return
         }
         if let projection, projection.grid != geometry { return }
-        if let surface, surface.device === display.device {
+        if let surface, surface.device === display.device, !newFace {
             try surface.install(geometry, projection: projection, screen: display)
         } else {
             surface?.stop()

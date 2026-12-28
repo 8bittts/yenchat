@@ -279,6 +279,27 @@ struct HostActionTests {
         #expect(try pane.selectionText() == "m─é Σ<")
     }
 
+    /// A blank cell is not a space, so nothing replaces it (terminal/formatter.zig, writeCell and splatByteAll).
+    @Test(arguments: [true, false]) func aCopyReplacesOnlyWrittenSpaces(trims: Bool) throws {
+        // Written: "a b", "c" and "d e". Blank: column 4, a cell with only a background, and columns 7 to 9.
+        let (host, pane) = try quiet("a b\(esc)[5Gc\(esc)[41m\(esc)[X\(esc)[0m\(esc)[10Gd e", HostFixture.settings {
+            $0.input.trimsCopiedSpaces = trims
+            $0.input.copiedCodepoints = [.init(range: 0x20...0x20, text: "_")]
+        })
+        defer { host.pane.close() }
+        try select(pane, (0, 0), (11, 0))
+        func copy(_ format: String, _ type: String) throws -> String {
+            host.recorder.actions = []
+            #expect(host.pane.perform(action: "copy_to_clipboard:" + format))
+            return try #require(copied(host)[.standard]?[type])
+        }
+        #expect(try copy("plain", "text/plain") == (trims ? "a b c    d e" : "a_b c    d_e"))
+        let html = try copy("html", "text/html").replacing(/<[^>]*>/, with: "")
+        #expect(html == "a_b c    d_e")
+        let vt = try copy("vt", "text/plain").replacing(/\u{1b}\][^\u{1b}]*\u{1b}\\/, with: "")
+        #expect(vt.hasPrefix("a_b\(esc)[1Cc") && vt.hasSuffix("d_e") && !vt.contains(" "))
+    }
+
     @Test func aCopyFollowsItsSettings() throws {
         let (host, pane) = try quiet("one   \r\ntwo", HostFixture.settings {
             $0.input.trimsCopiedSpaces = false

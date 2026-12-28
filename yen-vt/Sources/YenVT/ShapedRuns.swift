@@ -1,4 +1,4 @@
-/// Shaped runs of one set of faces, so text that shows again is not shaped again (font/shaper/Cache.zig).
+/// Shaped runs of one list of faces, so text that shows again is not shaped again (font/shaper/Cache.zig).
 final class ShapedRuns {
     /// The engine's cache holds 256 buckets of 8 runs.
     private static let limit = 2048

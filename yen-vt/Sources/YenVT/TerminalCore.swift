@@ -46,6 +46,7 @@ public struct MemoryReport: Sendable, Equatable {
     public let virtualBytes: UInt64
     public let imageBytes: UInt64
     public let compressionSupported: Bool
+    public let compressedPages: UInt64
 }
 
 final class TerminalCore: @unchecked Sendable {
@@ -68,6 +69,8 @@ final class TerminalCore: @unchecked Sendable {
     /// Runs on `queue` after each write, when no callback of that write can follow.
     var written: (() -> Void)?
     let prompts = PromptClicks()
+    let passwords = ClipboardPasswords()
+    private(set) lazy var compression = HistoryCompression(core: self)
     /// Work that waits until the program's present sequence is complete; owned by `queue`.
     private var groundWork: [() -> Void] = []
     /// Writes refused because a callback made them from inside a write; a
@@ -91,7 +94,9 @@ final class TerminalCore: @unchecked Sendable {
 
     deinit {
         // Free on the owning queue; nothing else holds the handle by now.
+        // A timer on that queue can hold the last reference.
         let h = handle
+        if isOnQueue { return ghostty_terminal_free(h) }
         queue.sync { ghostty_terminal_free(h) }
     }
 
@@ -121,18 +126,21 @@ final class TerminalCore: @unchecked Sendable {
     /// Feed program output to the parser. Effect callbacks run inside this
     /// call, on this queue; a write a callback makes is refused and counted.
     func write(_ bytes: UnsafeRawBufferPointer) {
-        guard let base = bytes.baseAddress, bytes.count > 0 else { return }
+        guard bytes.count > 0 else { return }
         perform { t in
             guard !writing else {
                 refusedNestedWrites += 1
                 return
             }
             writing = true
-            ghostty_terminal_vt_write(t, base.assumingMemoryBound(to: UInt8.self), bytes.count)
+            passwords.feed(bytes) { part in
+                ghostty_terminal_vt_write(t, part.baseAddress?.assumingMemoryBound(to: UInt8.self), part.count)
+            }
             writing = false
             written?()
             prompts.wrote(bytes, complete: (try? flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true)
             if !groundWork.isEmpty { runGroundWork() }
+            compression.wake()
         }
     }
 
@@ -161,6 +169,7 @@ final class TerminalCore: @unchecked Sendable {
         try perform { t in
             try vt(ghostty_terminal_resize(t, g.cols, g.rows, g.cellWidth, g.cellHeight), "terminal_resize")
             geometry = g
+            compression.wake()
         }
     }
 
@@ -194,7 +203,10 @@ final class TerminalCore: @unchecked Sendable {
     }
 
     func scrollViewport(_ behavior: GhosttyTerminalScrollViewport) throws {
-        try perform { try vt(ghostty_terminal_scroll_viewport($0, behavior), "terminal_scroll_viewport") }
+        try perform { t in
+            try vt(ghostty_terminal_scroll_viewport(t, behavior), "terminal_scroll_viewport")
+            compression.wake()
+        }
     }
 
     func memory() throws -> MemoryReport {
@@ -207,7 +219,8 @@ final class TerminalCore: @unchecked Sendable {
                 residentBytes: UInt64(usage.primary_resident_bytes) + UInt64(usage.alternate_resident_bytes),
                 virtualBytes: UInt64(usage.primary_virtual_bytes) + UInt64(usage.alternate_virtual_bytes),
                 imageBytes: UInt64(usage.primary_image_bytes) + UInt64(usage.alternate_image_bytes),
-                compressionSupported: usage.compression_supported)
+                compressionSupported: usage.compression_supported,
+                compressedPages: usage.primary_compressed_pages + usage.alternate_compressed_pages)
         }
     }
 

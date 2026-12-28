@@ -262,6 +262,7 @@ struct CLIHome {
             support: "\(path)/Library/Application Support", resources: environment["YEN_RESOURCES_DIR"]
         )
         system.directory = path
+        system.fonts = TextReference.shipped
         let nothing = open("/dev/null", O_RDONLY)
         system.input = input ?? nothing
         let file = open("\(path)/tmp/out", O_CREAT | O_TRUNC | O_WRONLY | O_APPEND, 0o600)

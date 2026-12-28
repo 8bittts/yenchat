@@ -32,6 +32,8 @@ final class LiveSearch: @unchecked Sendable {
     // Guards the handle. Take the terminal queue before this lock, never the other way.
     private let lock = NSLock()
     private var handle: GhosttySearch?
+    // Owned by the terminal queue.
+    private(set) var rowLookups = 0
 
     init(core: TerminalCore, redraw: @escaping @Sendable () -> Void) {
         self.core = core
@@ -171,10 +173,11 @@ final class LiveSearch: @unchecked Sendable {
 
     private func matches(_ handle: GhosttySearch, _ t: GhosttyTerminal) throws -> [Int: [SearchHighlight]] {
         var marks: [Int: [SearchHighlight]] = [:]
+        var rows: [PageRow: Int?] = [:]
         var selected = GhosttySelection()
         if try vtValue(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &selected),
                        "search_get(SELECTED_MATCH)") {
-            try mark(selected, selected: true, t, in: &marks)
+            try mark(selected, selected: true, t, rows: &rows, in: &marks)
         }
         var list = GhosttySelectionBuffer(ptr: nil, cap: 0, len: 0)
         let status = ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &list)
@@ -188,18 +191,28 @@ final class LiveSearch: @unchecked Sendable {
             try vt(ghostty_search_get(handle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &list),
                    "search_get(VIEWPORT_MATCHES)")
         }
-        for match in found.prefix(list.len) { try mark(match, selected: false, t, in: &marks) }
+        for match in found.prefix(list.len) { try mark(match, selected: false, t, rows: &rows, in: &marks) }
         return marks
     }
 
+    private struct PageRow: Hashable {
+        let page: UnsafeMutableRawPointer?
+        let y: UInt16
+    }
+
     /// Mark the rows of a match that show in the viewport. The library also lists matches just outside it.
-    private func mark(_ match: GhosttySelection, selected: Bool, _ t: GhosttyTerminal,
+    private func mark(_ match: GhosttySelection, selected: Bool, _ t: GhosttyTerminal, rows: inout [PageRow: Int?],
                       in marks: inout [Int: [SearchHighlight]]) throws {
         func point(_ ref: GhosttyGridRef) throws -> (row: Int, column: Int)? {
+            let key = PageRow(page: ref.node, y: ref.y)
+            if let known = rows[key] { return known.map { ($0, Int(ref.x)) } }
             var ref = ref
             var point = GhosttyPointCoordinate()
-            return try vtValue(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_VIEWPORT, &point),
-                               "terminal_point_from_grid_ref") ? (Int(point.y), Int(point.x)) : nil
+            rowLookups += 1
+            let row = try vtValue(ghostty_terminal_point_from_grid_ref(t, &ref, GHOSTTY_POINT_TAG_VIEWPORT, &point),
+                                  "terminal_point_from_grid_ref") ? Int(point.y) : nil
+            rows.updateValue(row, forKey: key)
+            return row.map { ($0, Int(ref.x)) }
         }
         // A cell above the viewport has no point, but one below it has a row past the last.
         guard let end = try point(match.end) else { return }

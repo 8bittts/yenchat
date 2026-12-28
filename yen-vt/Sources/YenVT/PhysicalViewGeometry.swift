@@ -16,12 +16,27 @@ struct PhysicalPaneSettings: Sendable {
 }
 
 extension PhysicalPaneSettings {
-    /// The caller matches alternate faces and supplies the regular face at measurement.
-    init(configuration: ConfigurationFile, bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+    /// The caller matches the faces and supplies the regular face at measurement.
+    init(configuration: ConfigurationFile, values: ConfigurationValues = .init(),
+         bold: Data? = nil, italic: Data? = nil, boldItalic: Data? = nil) {
+        let made = values.fontSyntheticStyle
+        let synthetic: [(FontVariationSetting.Face, Bool)] = [
+            (.bold, made.contains(.bold)), (.italic, made.contains(.italic)), (.boldItalic, made.contains(.boldItalic))]
         let disabled = FontVariationSetting.Face.allCases.filter { configuration.fonts[$0].style == .disabled }
-        self.init(features: configuration.fontFeatures,
-                  styles: .init(variations: configuration.fontVariations, bold: bold,
-                                italic: italic, boldItalic: boldItalic, disabled: Set(disabled)))
+        let adjustments: [GridMetrics.Part: MetricModifier?] = [
+            .cellWidth: values.adjustCellWidth, .cellHeight: values.adjustCellHeight, .baseline: values.adjustFontBaseline,
+            .underlinePosition: values.adjustUnderlinePosition, .underlineThickness: values.adjustUnderlineThickness,
+            .strikePosition: values.adjustStrikethroughPosition, .strikeThickness: values.adjustStrikethroughThickness,
+            .overlinePosition: values.adjustOverlinePosition, .overlineThickness: values.adjustOverlineThickness,
+            .cursorThickness: values.adjustCursorThickness, .cursorHeight: values.adjustCursorHeight,
+            .boxThickness: values.adjustBoxThickness, .iconHeight: values.adjustIconHeight]
+        self.init(features: configuration.fontFeatures, styles: .init(
+            variations: configuration.fontVariations, bold: bold, italic: italic, boldItalic: boldItalic,
+            synthetic: Set(synthetic.filter(\.1).map(\.0)), disabled: Set(disabled),
+            adjustments: adjustments.compactMapValues { $0 },
+            thicken: values.fontThicken ? values.fontThickenStrength : nil,
+            codepoints: values.fontCodepointMap.items.map { .init(characters: $0.range, family: $0.family.string) },
+            breaksAtCursor: values.fontShapingBreak.contains(.cursor)))
     }
 }
 
@@ -133,6 +148,12 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         return fit
     }
 
+    var margins: Margins {
+        func pixels(_ length: CGFloat) -> Int { Int((length * CGFloat(scale)).rounded()) }
+        return Margins(left: pixels(layerFrame.minX - canvas.minX), top: pixels(layerFrame.minY - canvas.minY),
+                       right: pixels(canvas.maxX - layerFrame.maxX), bottom: pixels(canvas.maxY - layerFrame.maxY))
+    }
+
     /// Split the free space evenly (src/renderer/size.zig balancePadding). Capped keeps the first row near the top.
     private mutating func balance(in bounds: CGRect, insets: NSEdgeInsets, capped: Bool) {
         let scale = CGFloat(scale)
@@ -146,12 +167,6 @@ struct PhysicalViewGeometry: Equatable, Sendable {
             top = min(top, ((sides + CGFloat(grid.cellWidth)) / 2).rounded(.down))
         }
         layerFrame.origin = CGPoint(x: bounds.minX + left / scale, y: bounds.minY + top / scale)
-    }
-
-    var margins: Margins {
-        func pixels(_ length: CGFloat) -> Int { Int((length * CGFloat(scale)).rounded()) }
-        return Margins(left: pixels(layerFrame.minX - canvas.minX), top: pixels(layerFrame.minY - canvas.minY),
-                       right: pixels(canvas.maxX - layerFrame.maxX), bottom: pixels(canvas.maxY - layerFrame.maxY))
     }
 
     static func fitting(_ content: CGRect, font: PhysicalFont) throws -> Self? {

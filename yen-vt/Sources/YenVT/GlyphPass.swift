@@ -17,7 +17,6 @@ final class GlyphPass {
     }
     private let spare = Spare()
     private(set) var buffersMade = 0
-    private var images: [UInt64: any MTLTexture] = [:]
 
     init(device: any MTLDevice) throws {
         guard MemoryLayout<GlyphQuad>.stride == 32, MemoryLayout<GlyphQuad>.offset(of: \.opacity) == 28,
@@ -49,26 +48,9 @@ final class GlyphPass {
         return texture
     }
 
-    // The texture decodes sRGB, so a stretched image mixes light (renderer/Metal.zig imageTextureOptions).
-    private func stageImages(of frame: FrameModel) throws {
-        images = try frame.imagePixels.reduce(into: [:]) { next, entry in
-            let (generation, pixels) = entry
-            if let texture = images[generation] { return next[generation] = texture }
-            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: pixels.width,
-                                                                     height: pixels.height, mipmapped: false)
-            descriptor.storageMode = .shared
-            descriptor.usage = .shaderRead
-            guard let texture = pipeline.device.makeTexture(descriptor: descriptor) else {
-                throw VTError.host("Cannot stage an image")
-            }
-            texture.replace(region: MTLRegionMake2D(0, 0, pixels.width, pixels.height), mipmapLevel: 0,
-                            withBytes: pixels.rgba, bytesPerRow: 4 * pixels.width)
-            next[generation] = texture
-        }
-    }
-
     /// Images need a texture each, so they split the quads into several draws.
-    private func draw(_ items: [GlyphQuad], of frame: FrameModel, scale: Int, with encoder: any MTLRenderCommandEncoder) {
+    private func draw(_ items: [GlyphQuad], of frame: FrameModel, images: [UInt64: any MTLTexture], scale: Int,
+                      with encoder: any MTLRenderCommandEncoder) {
         func draw(_ range: Range<Int>) {
             guard !range.isEmpty else { return }
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4,
@@ -124,7 +106,7 @@ final class GlyphPass {
         attachment.loadAction = layout.rows.count == frame.rows ? .dontCare : .load
         attachment.storeAction = .store
         try atlas.encodeUploads(into: commands)
-        try stageImages(of: frame)
+        let images = try frame.imagePixels.mapValues { try $0.texture(on: pipeline.device) }
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else {
             throw VTError.host("Cannot begin glyph pass")
         }
@@ -145,7 +127,7 @@ final class GlyphPass {
         var none = SIMD8<Float>.zero
         encoder.setFragmentBytes(&none, length: MemoryLayout.size(ofValue: none), index: 1)
         encoder.setFragmentTexture(atlas.masks, index: 4)
-        draw(items, of: frame, scale: atlas.page.scale, with: encoder)
+        draw(items, of: frame, images: images, scale: atlas.page.scale, with: encoder)
         return presentation
     }
 

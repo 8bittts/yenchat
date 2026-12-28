@@ -25,6 +25,7 @@
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/FixedShortcutCatalogTests.swift","id":"ENS-FixedShortcutCatalogTests","owner":"_docs/09-quality.md","suite":"FixedShortcutCatalogTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Git/GitClientTests.swift","id":"ENS-GitClientTests","owner":"_docs/09-quality.md","suite":"GitClientTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Helpers/HelperProcessTests.swift","id":"ENS-HelperProcessTests","owner":"_docs/09-quality.md","suite":"HelperProcessTests"}
+{"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Helpers/InstalledFontTests.swift","id":"ENS-InstalledFontTests","owner":"_docs/09-quality.md","suite":"InstalledFontTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/App/IntentPermissionTests.swift","id":"ENS-IntentPermissionTests","owner":"_docs/09-quality.md","suite":"IntentPermissionTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/TokenLimitAlertsTests.swift","id":"ENS-JPTheCatSoundTests","owner":"_docs/09-quality.md","suite":"JPTheCatSoundTests"}
 {"evidence":"source-inspected","file":"yen-terminal/overlays/macos/Tests/Settings/KeyRecorderBehaviorTests.swift","id":"ENS-KeyRecorderBehaviorTests","owner":"_docs/09-quality.md","suite":"KeyRecorderBehaviorTests"}

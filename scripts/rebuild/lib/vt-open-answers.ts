@@ -6,9 +6,6 @@ export interface Open {
 	partly?: true;
 }
 
-const faces = (key: string) =>
-	["", "-bold", "-italic", "-bold-italic"].map((face) => key + face);
-
 /** Settings that YEN leaves out by choice. `_docs/04-security.md` records each one. */
 export const OPTED_OUT = [
 	...["auto-update-channel", "macos-icon", "macos-custom-icon"],
@@ -33,27 +30,7 @@ export const OPEN_KEYS: Open[] = [
 		names: ["shell-integration-features"],
 	},
 	{
-		owner: "a-config",
-		need: "Pass the found faces from the file to the pane.",
-		names: [...faces("font-family"), ...faces("font-style")],
-		partly: true,
-	},
-	{
-		owner: "a-config",
-		need: "Pass the value from the file to the font of the pane, which can draw it.",
-		names: [
-			...["font-synthetic-style", "font-codepoint-map", "font-thicken"],
-			...["font-thicken-strength", "font-shaping-break"],
-			...["adjust-cell-width", "adjust-cell-height", "adjust-font-baseline"],
-			...["adjust-underline-position", "adjust-underline-thickness"],
-			...["adjust-strikethrough-position", "adjust-strikethrough-thickness"],
-			...["adjust-overline-position", "adjust-overline-thickness"],
-			...["adjust-cursor-thickness", "adjust-cursor-height"],
-			...["adjust-box-thickness", "adjust-icon-height"],
-		],
-	},
-	{
-		owner: "b-values",
+		owner: "a-render",
 		need: "Paint with the typed value.",
 		names: ["window-vsync"],
 	},
@@ -67,25 +44,6 @@ export const OPEN_KEYS: Open[] = [
 			"custom-shader-animation",
 		],
 	},
-	{
-		owner: "a-process",
-		need: "Pass the value to the library, which has an option for it.",
-		names: [
-			...["title-report", "vt-xt-checksum-report"],
-			...["vt-xt-checksum-extension", "grapheme-width-method"],
-			"clipboard-write-limit-bytes",
-		],
-	},
-	{
-		owner: "a-process",
-		need: "Write the color of each reply in the configured form, in YEN.",
-		names: ["osc-color-report-format"],
-	},
-	{
-		owner: "a-process",
-		need: "Check what the library does by itself; bring proof if nothing can apply the value.",
-		names: ["scrollback-compression"],
-	},
 ];
 
 export const OPEN_ACTIONS: Open[] = [
@@ -94,10 +52,5 @@ export const OPEN_ACTIONS: Open[] = [
 		need: "Build the inspector of a direct pane: DirectEvents refuses it.",
 		names: ["inspector"],
 		partly: true,
-	},
-	{
-		owner: "a-process",
-		need: "End the app on the named thread, as the engine does; the pane refuses.",
-		names: ["crash"],
 	},
 ];

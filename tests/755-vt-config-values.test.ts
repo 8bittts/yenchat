@@ -7,7 +7,7 @@ import {
 	CHAINS_FILE,
 	chainedFiles,
 	fixedAnswers,
-} from "../scripts/rebuild/136-vt-config-answers";
+} from "../scripts/rebuild/139-vt-config-answers";
 import { REPO_ROOT } from "../scripts/rebuild/lib/host";
 import { GUIDE_LINK } from "../scripts/rebuild/lib/vt-cli-help";
 import { CRASHES } from "../scripts/rebuild/lib/vt-config-cases";

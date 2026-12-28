@@ -17,7 +17,7 @@ import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
 import { coexist } from "./lib/vt-coexist";
-import { fontDigest, fontName } from "./lib/vt-debug";
+import { fontDigest, fontName, paneFont } from "./lib/vt-debug";
 import {
 	fileHashes,
 	frameworkFiles,
@@ -263,23 +263,9 @@ export function verifyDeadlock(path: string, log: string, attempt: number) {
 }
 
 function stagePaneFont(scratch: string) {
-	const reference = JSON.parse(
-		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
-	) as { engine: { dependencies: { name: string; hash: string | null }[] } };
-	const pin = reference.engine.dependencies.find(
-		(dep) => dep.name === "jetbrains_mono",
-	)?.hash;
-	assert(pin && /^[\w-]+$/.test(pin), "Missing JetBrains Mono pin");
-	const path = join(
-		REPO_ROOT,
-		"yen-terminal/ghostty/zig-pkg",
-		pin,
-		"fonts/ttf",
-		fontName,
-	);
-	verifyInput(path, fontDigest);
+	verifyInput(paneFont, fontDigest);
 	const target = join(scratch, fontName);
-	writeFileSync(target, readFileSync(path), { flag: "wx" });
+	writeFileSync(target, readFileSync(paneFont), { flag: "wx" });
 	verifyInput(target, fontDigest);
 	return target;
 }

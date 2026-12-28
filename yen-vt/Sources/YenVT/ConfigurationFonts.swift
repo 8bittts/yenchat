@@ -1,3 +1,5 @@
+import CoreText
+
 public struct ConfigurationFonts: Sendable {
     public typealias Face = FontVariationSetting.Face
 
@@ -25,6 +27,25 @@ public struct ConfigurationFonts: Sendable {
             selection.families = regular.families
         }
         return selection
+    }
+
+    /// The first installed face of each family. A search again without weight and slant finds a font that has them
+    /// only as axes (`collection` in the engine's font/SharedGridSet.zig).
+    func installed(_ variations: FontVariationSetting) -> [Face: [InstalledFace]] {
+        Dictionary(uniqueKeysWithValues: Face.allCases.map { role in
+            let selection = self[role]
+            var name: String?
+            if case .named(let style) = selection.style { name = style }
+            return (role, selection.families.compactMap { family in
+                var query = FontQuery(family: family.name, style: name)
+                query.bold = name == nil && (role == .bold || role == .boldItalic)
+                query.italic = name == nil && (role == .italic || role == .boldItalic)
+                if let face = query.fonts().first { return InstalledFace(font: face) }
+                guard role != .regular, !variations[role].isEmpty else { return nil }
+                (query.bold, query.italic) = (false, false)
+                return query.fonts().first.map(InstalledFace.init)
+            })
+        })
     }
 
     enum Key {

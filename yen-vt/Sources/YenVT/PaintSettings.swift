@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 
-
 /// How a pane paints its frame, with the engine's defaults (src/config/Config.zig).
 struct PaintSettings: Sendable, Equatable {
     enum Bold: Sendable, Equatable {
@@ -23,6 +22,8 @@ struct PaintSettings: Sendable, Equatable {
     var search = SearchColors()
     var padding = Padding.background
     var backgroundOpacity = 1.0
+    /// `background-blur` is one of the macOS glass styles.
+    var glass = false
     /// `background-opacity-cells`: a color that a program chose is translucent too.
     var translucentCells = false
     /// `window-colorspace = display-p3`.
@@ -39,7 +40,7 @@ extension PaintSettings {
     }
 
     var colorSpace: CGColorSpace? { CGColorSpace(name: displayP3 ? CGColorSpace.displayP3 : CGColorSpace.sRGB) }
-    var backgroundAlpha: UInt8 { UInt8((255 * min(1, max(0, backgroundOpacity))).rounded()) }
+    var backgroundAlpha: UInt8 { glass ? 0 : UInt8((255 * min(1, max(0, backgroundOpacity))).rounded()) }
     var faintAlpha: UInt8 { Self.alpha(faintOpacity) }
     var cursorAlpha: UInt8 { Self.alpha(cursorOpacity) }
 

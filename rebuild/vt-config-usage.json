@@ -16,12 +16,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-family-bold": {
 		"use": [
@@ -30,12 +29,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-family-italic": {
 		"use": [
@@ -44,12 +42,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-family-bold-italic": {
 		"use": [
@@ -58,12 +55,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-style": {
 		"use": [
@@ -72,12 +68,11 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-style-bold": {
 		"use": [
@@ -87,12 +82,11 @@
 			"font/SharedGridSet.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-style-italic": {
 		"use": [
@@ -102,12 +96,11 @@
 			"font/SharedGridSet.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-style-bold-italic": {
 		"use": [
@@ -117,12 +110,11 @@
 			"font/SharedGridSet.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
-		],
-		"owner": "a-config",
-		"need": "Pass the found faces from the file to the pane."
+		]
 	},
 	"font-synthetic-style": {
 		"use": [
@@ -131,10 +123,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"font-feature": {
 		"use": [
@@ -169,6 +161,7 @@
 		],
 		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		]
 	},
@@ -181,6 +174,7 @@
 		],
 		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		]
 	},
@@ -193,6 +187,7 @@
 		],
 		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		]
 	},
@@ -205,6 +200,7 @@
 		],
 		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		]
 	},
@@ -215,10 +211,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"clipboard-codepoint-map": {
 		"use": [
@@ -239,10 +235,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"font-thicken-strength": {
 		"use": [
@@ -251,10 +247,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"font-shaping-break": {
 		"use": [
@@ -263,10 +259,10 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"alpha-blending": {
 		"use": [
@@ -287,10 +283,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-cell-height": {
 		"use": [
@@ -299,10 +295,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-font-baseline": {
 		"use": [
@@ -311,10 +307,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-underline-position": {
 		"use": [
@@ -323,10 +319,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-underline-thickness": {
 		"use": [
@@ -335,10 +331,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-strikethrough-position": {
 		"use": [
@@ -347,10 +343,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-strikethrough-thickness": {
 		"use": [
@@ -359,10 +355,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-overline-position": {
 		"use": [
@@ -371,10 +367,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-overline-thickness": {
 		"use": [
@@ -383,10 +379,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-cursor-thickness": {
 		"use": [
@@ -395,10 +391,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-cursor-height": {
 		"use": [
@@ -407,10 +403,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-box-thickness": {
 		"use": [
@@ -419,10 +415,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"adjust-icon-height": {
 		"use": [
@@ -431,10 +427,10 @@
 		"read": [
 			"font/SharedGridSet.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-config",
-		"need": "Pass the value from the file to the font of the pane, which can draw it."
+		"answer": "works",
+		"by": [
+			"PhysicalViewGeometry.swift init"
+		]
 	},
 	"grapheme-width-method": {
 		"use": [
@@ -443,10 +439,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		]
 	},
 	"freetype-load-flags": {
 		"use": [
@@ -1097,10 +1093,10 @@
 		"read": [
 			"renderer/Thread.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Check what the library does by itself; bring proof if nothing can apply the value."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		]
 	},
 	"scrollbar": {
 		"use": [
@@ -1322,7 +1318,7 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "b-values",
+		"owner": "a-render",
 		"need": "Paint with the typed value."
 	},
 	"window-inherit-working-directory": {
@@ -1633,7 +1629,7 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostSettings.swift limit"
+			"HostPane+Clipboard.swift read"
 		]
 	},
 	"clipboard-write": {
@@ -1646,7 +1642,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostSettings.swift limit"
+			"HostPane+Clipboard.swift write",
+			"ProgramSettings.swift init"
 		]
 	},
 	"clipboard-write-limit-bytes": {
@@ -1656,10 +1653,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		]
 	},
 	"clipboard-trim-trailing-spaces": {
 		"use": [
@@ -1706,10 +1703,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		]
 	},
 	"image-storage-limit": {
 		"use": [
@@ -2000,10 +1997,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Write the color of each reply in the configured form, in YEN."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		]
 	},
 	"vt-kam-allowed": {
 		"use": [
@@ -2036,10 +2033,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		]
 	},
 	"vt-xt-checksum-extension": {
 		"use": [
@@ -2048,10 +2045,10 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		]
 	},
 	"custom-shader": {
 		"use": [

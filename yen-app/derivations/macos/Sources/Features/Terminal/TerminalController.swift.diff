@@ -267,6 +267,9 @@
 @@ -652 +652 @@
 -    private func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
 +    private func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
+@@ -661 +661 @@
+-            window.titlebarFont = NSFont(name: titleFontName, size: NSFont.systemFontSize)
++            window.titlebarFont = NSFont.installed(titleFontName, size: NSFont.systemFontSize)
 @@ -668 +668 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: window.preferredBackgroundColor)
 +        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: window.preferredBackgroundColor)
@@ -477,7 +480,7 @@
 -        ghostty.toggleFullscreen(surface: surface)
 +    @IBAction func toggleYENFullScreen(_ sender: Any?) {
 +        focusedSurface?.surfaceModel?.send(.toggleFullscreen)
-@@ -1526,36 +1527 @@
+@@ -1526,26 +1527 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.toggleTerminalInspector(surface: surface)
 -    }
@@ -504,8 +507,8 @@
 -            .dropFirst()
 -            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
 -            .store(in: &surfaceAppearanceCancellables)
--    }
--
++        focusedSurface?.surfaceModel?.send(.toggleInspector)
+@@ -1554,10 +1529,0 @@
 -    private func syncAppearanceOnPropertyChange(_ surface: Ghostty.SurfaceView?) {
 -        guard let surface else { return }
 -        DispatchQueue.main.async { [weak self, weak surface] in
@@ -514,7 +517,8 @@
 -            guard self.focusedSurface == surface else { return }
 -            self.syncAppearance(surface.derivedConfig)
 -        }
-+        focusedSurface?.surfaceModel?.send(.toggleInspector)
+-    }
+-
 @@ -1567 +1533 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }

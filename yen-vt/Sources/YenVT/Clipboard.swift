@@ -52,8 +52,14 @@ public struct ClipboardRequest: Sendable, Equatable {
     /// A `GhosttyClipboardLocation`.
     let location: Int32
     let refusal: [UInt8]
-    /// The program sent the password of a paste event, so the person already agreed.
+    /// The person already agreed: a remembered answer, or the password of a paste event.
     var granted = false
+    /// What a remembered answer belongs to.
+    var password: [UInt8]?
+
+    var kind: ClipboardPasswords.Kind {
+        if case .read = access { .read } else { .write }
+    }
 
     /// Every name of the one text representation (src/terminal/clipboard.zig isTextMime).
     static let textTypes: Set = ["text/plain", "text/plain;charset=utf-8", "UTF8_STRING", "TEXT", "STRING"]

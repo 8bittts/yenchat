@@ -658,7 +658,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 
         // Set the font for the window and tab titles.
         if let titleFontName = surfaceConfig.windowTitleFontFamily {
-            window.titlebarFont = NSFont(name: titleFontName, size: NSFont.systemFontSize)
+            window.titlebarFont = NSFont.installed(titleFontName, size: NSFont.systemFontSize)
         } else {
             window.titlebarFont = nil
         }
