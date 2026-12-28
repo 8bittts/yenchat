@@ -103,31 +103,35 @@ struct SplitPaneLabelRulesTests {
             close(secondary)
         }
         let ttyPath = name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-        let script = "use POSIX; POSIX::setsid() or die; open(my $t, '+<', $ARGV[0]) or die; "
+        // zmx starts the program from a process that has the session's name as an argument.
+        let paneID = UUID()
+        let script = "use POSIX; if (my $c = fork) { waitpid($c, 0); exit } POSIX::setsid() or die; open(my $t, '+<', $ARGV[0]) or die; "
             + "ioctl($t, \(TIOCSCTTY), 0) or die; my $p = fork; "
             + "if ($p == 0) { setpgid(0, 0); exec '/bin/sleep', '60' } "
             + "setpgid($p, $p); POSIX::tcsetpgrp(fileno($t), $p) or die; "
             + "if (fork == 0) { exec '/bin/sleep', '60' } exec '/usr/bin/tail', '-f', '/dev/null'"
         let argv: [UnsafeMutablePointer<CChar>?] = [
-            strdup("/usr/bin/perl"), strdup("-e"), strdup(script), strdup(ttyPath), nil,
+            strdup("/usr/bin/perl"), strdup("-e"), strdup(script), strdup(ttyPath),
+            strdup(PersistentSessions.sessionName(for: paneID)), nil,
         ]
         defer { argv.forEach { free($0) } }
-        var child: pid_t = 0
-        try #require(posix_spawn(&child, "/usr/bin/perl", nil, nil, argv, nil) == 0)
+        var helper: pid_t = 0
+        try #require(posix_spawn(&helper, "/usr/bin/perl", nil, nil, argv, nil) == 0)
         var group: pid_t?
+        var child: pid_t = 0
         defer {
-            // Perl leads no group of its own until it has called setsid.
-            kill(child, SIGKILL)
-            kill(-child, SIGKILL)
+            if child > 1 { kill(-child, SIGKILL) }
             if let group, group > 1 { kill(-group, SIGKILL) }
+            kill(helper, SIGKILL)
             var status: Int32 = 0
-            waitpid(child, &status, 0)
+            waitpid(helper, &status, 0)
         }
 
         var status = stat()
         try #require(stat(ttyPath, &status) == 0)
         for _ in 0..<2000 {
             group = SessionForeground.foregroundProcessGroup(ofTTY: status.st_rdev)
+            if let group { child = getsid(group) }
             if let group, group != child, PaneActivity.processName(pid: group) == "sleep",
                PaneActivity.processName(pid: child) == "tail" { break }
             try await Task.sleep(for: .milliseconds(10))
@@ -140,13 +144,18 @@ struct SplitPaneLabelRulesTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let paneID = UUID()
         let record = PersistentSessions.ttyRecordPath(for: paneID, socketDirectory: directory.path)
         #expect(SessionForeground.processName(paneID: paneID, socketDirectory: directory.path) == nil)
         try "/dev/null".write(toFile: record, atomically: true, encoding: .utf8)
         #expect(SessionForeground.processName(paneID: paneID, socketDirectory: directory.path) == nil)
         try ttyPath.write(toFile: record, atomically: true, encoding: .utf8)
         #expect(SessionForeground.processName(paneID: paneID, socketDirectory: directory.path) == "sleep")
+
+        // A record can outlive its session, and the system then gives the terminal to another session.
+        let ended = UUID()
+        let old = PersistentSessions.ttyRecordPath(for: ended, socketDirectory: directory.path)
+        try ttyPath.write(toFile: old, atomically: true, encoding: .utf8)
+        #expect(SessionForeground.processName(paneID: ended, socketDirectory: directory.path) == nil)
     }
 
     @Test func aHeaderKeepsTheWindowsOpacityAndItsTextReadsOnThePanesColor() {
