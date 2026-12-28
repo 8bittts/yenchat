@@ -312,7 +312,6 @@ The search proves that code reads a setting, not that the pane shows it: the tes
 |-----|--------|--------|
 | `--font-family` always replaces the families of the files | It replaces them without a theme, and joins them with one | The documented meaning is to replace |
 | `-e vim +10` runs `vim +10` | It drops each word that starts with `+` | The program must get its own arguments |
-| An error in a user's file keeps its file and line with a theme | A theme makes it lose them | A person must find the line |
 | `window-width` and `window-height` give exactly those columns and rows | At 2x the window is larger, because it adds the padding in pixels to a size in points | The settings name columns and rows |
 | A bad `background-blur` keeps the value before it | The value becomes radius 0 | A line with an error changes nothing |
 | A file or theme that starts with `keybind = chain=` loads, and extends the last default, Option+Right | It extends the same key, but the launch can hang or stop | The app must start with any file |
