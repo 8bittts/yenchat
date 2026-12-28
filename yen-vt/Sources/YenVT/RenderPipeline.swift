@@ -32,6 +32,7 @@ final class RenderPipeline: @unchecked Sendable {
 
     private var snapshot: Snapshot
     private let imageCapture: ImageCapture
+    private var updateEnded = false
     var imagePixelCopies: Int { imageCapture.copyCount }
     /// Set once, before the first capture. The pane owns it.
     weak var search: LiveSearch?
@@ -152,37 +153,34 @@ final class RenderPipeline: @unchecked Sendable {
         let capturedImages = try core.perform { t in
             try expireHold(t)
             renderLock.wait()
-            wasHeld = held
-            if !held {
-                nextPicture = try imageCapture.tick(t)
-                let r = traced("begin_update") { return ghostty_render_state_begin_update(state, t) }
-                if r != GHOSTTY_SUCCESS {
-                    renderLock.signal()
-                    try vt(r, "render_state_begin_update")
-                }
-                snapshot = Snapshot(core)
-                highlights = search?.highlights() ?? [:]
-                do {
-                    try reportScreen()
-                    link = try linkColumns?() ?? [:]
-                } catch {
-                    renderLock.signal()
-                    throw error
-                }
+            do {
+                wasHeld = held
+                if !held { try beginFrame(t) }
+                // The program can replace or delete a picture after this turn, so its pixels leave the terminal now.
+                // The library needs a finished update before anything reads the places.
+                let pictures = try !held && imageCapture.hasPlacements(t)
+                if endUpdateOnTerminalQueue || pictures { try endUpdate() }
+                next = nextPicture
+                return try imageCapture.beginCapture(pictures ? readImages() : [], t)
+            } catch {
+                renderLock.signal()
+                throw error
             }
-            if endUpdateOnTerminalQueue {
-                do { try endUpdate() } catch {
-                    renderLock.signal()
-                    throw error
-                }
-            }
-            next = nextPicture
-            return imageCapture.beginCapture()
         }
         var frame = try finishFrame(held: wasHeld)
         frame.changes = next
         frame.imagePixels = try imageCapture.pixels(for: frame.images, from: capturedImages)
         return frame
+    }
+
+    private func beginFrame(_ t: GhosttyTerminal) throws {
+        nextPicture = try imageCapture.tick(t)
+        try vt(traced("begin_update") { return ghostty_render_state_begin_update(state, t) }, "render_state_begin_update")
+        updateEnded = false
+        snapshot = Snapshot(core)
+        highlights = search?.highlights() ?? [:]
+        try reportScreen()
+        link = try linkColumns?() ?? [:]
     }
 
     /// Tell the host what it shows beside the cells, when it changed (renderer/generic.zig, scrollbar_dirty).
@@ -196,7 +194,7 @@ final class RenderPipeline: @unchecked Sendable {
 
     private func finishFrame(held wasHeld: Bool) throws -> FrameModel {
         defer { renderLock.signal() }
-        if !endUpdateOnTerminalQueue { try endUpdate() }
+        if !updateEnded { try endUpdate() }
         var frame = try readFrame(held: wasHeld)
         for (row, marks) in highlights where frame.lines.indices.contains(row) { frame.lines[row].highlights = marks }
         try vt(traced("clean") { return ghostty_render_state_clean(state) }, "render_state_clean")
@@ -205,6 +203,7 @@ final class RenderPipeline: @unchecked Sendable {
 
     private func endUpdate() throws {
         try vt(traced("end_update") { return ghostty_render_state_end_update(state) }, "render_state_end_update")
+        updateEnded = true
     }
 
     /// Note where a render-state call runs, then make it.

@@ -229,6 +229,8 @@ struct ImageCopyTests {
         core.withLock { $0 = pane.core }
         let frame = try pane.capture()
         try #require(core.withLock { $0 == nil })
+        // Nothing may read the places before the update ends (vt/render.h, begin_update).
+        #expect(probe.all.filter { $0.call == "end_update" }.map(\.onTerminalQueue) == [true])
         #expect(frame.images.count == 1 && frame.imagePixels.keys.sorted() == frame.images.map(\.generation))
         #expect(try pane.draw(frame).pixel(x: 2, y: 2) == red)
         let after = try pane.capture()

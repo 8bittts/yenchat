@@ -10,7 +10,7 @@ final class ImageCapture: @unchecked Sendable {
     struct Snapshot {
         fileprivate let ticket: UInt64
         fileprivate let cached: Pixels
-        fileprivate let held: Result<[UInt64: Source], Error>?
+        fileprivate let sources: [UInt64: Source]
     }
 
     private unowned let core: TerminalCore
@@ -21,23 +21,20 @@ final class ImageCapture: @unchecked Sendable {
     private var ticket: UInt64 = 0
     private var cache: Pixels = [:]
     private var held: Result<[UInt64: Source], Error>?
+    private var places: GhosttyKittyGraphicsPlacementIterator?
 
     init(core: TerminalCore, probe: ExecutorProbe?) {
         self.core = core
         self.probe = probe
     }
 
+    deinit { ghostty_kitty_graphics_placement_iterator_free(places) }
+
     var copyCount: Int { core.perform { _ in copies } }
 
     func startHold(_ terminal: GhosttyTerminal, placements: () throws -> [ImagePlacementModel]) {
         ticket &+= 1
-        held = Result {
-            var sources: [UInt64: Source] = [:]
-            for p in try placements() where cache[p.generation] == nil && sources[p.generation] == nil {
-                sources[p.generation] = try copy(p, from: terminal)
-            }
-            return sources
-        }
+        held = Result { try copies(of: placements(), from: terminal) }
     }
 
     func endHold() {
@@ -45,13 +42,38 @@ final class ImageCapture: @unchecked Sendable {
         held = nil
     }
 
-    func beginCapture() -> Snapshot {
+    /// A hold already copied its pictures, so it needs no placements here.
+    func beginCapture(_ placements: [ImagePlacementModel], _ terminal: GhosttyTerminal) throws -> Snapshot {
         ticket &+= 1
-        return Snapshot(ticket: ticket, cached: cache, held: held)
+        return Snapshot(ticket: ticket, cached: cache, sources: try held?.get() ?? copies(of: placements, from: terminal))
+    }
+
+    private func copies(of placements: [ImagePlacementModel], from terminal: GhosttyTerminal) throws -> [UInt64: Source] {
+        var sources: [UInt64: Source] = [:]
+        for p in placements where cache[p.generation] == nil && sources[p.generation] == nil {
+            sources[p.generation] = try copy(p, from: terminal)
+        }
+        return sources
+    }
+
+    func hasPlacements(_ t: GhosttyTerminal) throws -> Bool {
+        if places == nil {
+            try vt(ghostty_kitty_graphics_placement_iterator_new(nil, &places), "placement_iterator_new")
+        }
+        var iterator = places
+        try vt(ghostty_kitty_graphics_get(graphics(t), GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR, &iterator),
+               "kitty_graphics_get(PLACEMENT_ITERATOR)")
+        return ghostty_kitty_graphics_placement_next(places)
+    }
+
+    private func graphics(_ t: GhosttyTerminal) throws -> GhosttyKittyGraphics? {
+        var graphics: GhosttyKittyGraphics?
+        try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics),
+               "terminal_get(KITTY_GRAPHICS)")
+        return graphics
     }
 
     func pixels(for placements: [ImagePlacementModel], from snapshot: Snapshot) throws -> Pixels {
-        let pinned = try snapshot.held?.get()
         var visible = Set<UInt64>()
         let missing = placements.filter {
             visible.insert($0.generation).inserted && snapshot.cached[$0.generation] == nil
@@ -59,14 +81,8 @@ final class ImageCapture: @unchecked Sendable {
         guard !missing.isEmpty || snapshot.cached.count != visible.count else { return snapshot.cached }
         var next = snapshot.cached.filter { visible.contains($0.key) }
         for p in missing {
-            let source: Source?
-            if let pinned {
-                source = pinned[p.generation]
-            } else {
-                source = try core.perform { try copy(p, from: $0) }
-            }
-            guard let source, let rgba = toRGBA(source.bytes, format: source.format,
-                                                count: source.width * source.height) else { continue }
+            guard let source = snapshot.sources[p.generation],
+                  let rgba = toRGBA(source.bytes, format: source.format, count: source.width * source.height) else { continue }
             next[p.generation] = ImagePixels(width: source.width, height: source.height, rgba: rgba)
         }
         core.perform { _ in
@@ -81,25 +97,14 @@ final class ImageCapture: @unchecked Sendable {
 
     /// Show the pictures of playing animations that are due, and tell when the next one is.
     func tick(_ t: GhosttyTerminal) throws -> DispatchTime? {
-        var graphics: GhosttyKittyGraphics?
-        try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics),
-               "terminal_get(KITTY_GRAPHICS)")
         var next: UInt64 = 0
         let now = DispatchTime.now().uptimeNanoseconds / 1_000_000
-        guard try vtValue(ghostty_kitty_graphics_animation_tick(graphics, now, &next), "animation_tick") else { return nil }
+        guard try vtValue(ghostty_kitty_graphics_animation_tick(graphics(t), now, &next), "animation_tick") else { return nil }
         return DispatchTime(uptimeNanoseconds: next * 1_000_000)
     }
 
     private func copy(_ p: ImagePlacementModel, from t: GhosttyTerminal) throws -> Source? {
-        var graphics: GhosttyKittyGraphics?
-        try vt(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics),
-               "terminal_get(KITTY_GRAPHICS)")
-        guard let image = ghostty_kitty_graphics_image(graphics, p.imageID) else { return nil }
-        var generation: UInt64 = 0
-        try vt(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_GENERATION, &generation),
-               "kitty_graphics_image_get(GENERATION)")
-        // A newer generation arrived after the capture; the next frame gets it.
-        guard generation == p.generation else { return nil }
+        guard let image = ghostty_kitty_graphics_image(try graphics(t), p.imageID) else { return nil }
         var width: UInt32 = 0
         var height: UInt32 = 0
         var format = GHOSTTY_KITTY_IMAGE_FORMAT_RGBA
