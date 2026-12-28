@@ -23,6 +23,11 @@ Routine releases and vendor updates run through `/update-yen`.
 
 ### Build YEN directly on libghostty
 
+**Do not work from the plan below.**
+The live list for `2.000` is [`_docs/todos.md` on the `rebuild` branch](https://github.com/8bittts/yenchat/blob/rebuild/_docs/todos.md#slices), which counts the slices that are left.
+The plan below is the earlier one.
+It stays only because the tests of `main` read it, and it goes when `2.000` merges.
+
 The target is one tracked YEN macOS app that consumes the released `libghostty-vt` C API and has one owner for each behavior.
 That API provides terminal state, render state, input encoding, selection, search and snapshots.
 It has no PTY, window, renderer, font shaping, configuration file or keybinding layer, so the host owns those. [Upstream reference host](https://github.com/ghostty-org/ghostling)
