@@ -1,7 +1,7 @@
 // Keys, committed text, paste and focus as the reference surface handles them, at the pane interface.
 // Expected values come from the pinned engine: Surface.zig (keyCallback, preeditCallback,
 // completeClipboardPaste, focusCallback) and input/key_encode.zig.
-import AppKit
+import Foundation
 import GhosttyVt
 import Testing
 @testable import YenVT
@@ -80,11 +80,9 @@ struct ReferenceInputTests {
         #expect(try sent([key], modes: "\\e[>4;2m", optionAsAlt: .both) == "\(esc)[27;3;102~")
     }
 
-    @MainActor @Test func optionTextIsPlainTextInTheKittyProtocol() throws {
-        let event = try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: .option, timestamp: 1, windowNumber: 0, context: nil,
-            characters: "å", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0))
-        #expect(try sent([KeyMap.input(event)], modes: "\\e[>1u") == "å")
+    @Test func optionTextIsPlainTextInTheKittyProtocol() throws {
+        let key = KeyInput(key: GHOSTTY_KEY_A, mods: alt, consumedMods: alt, text: "å", unshifted: 0x61)
+        #expect(try sent([key], modes: "\\e[>1u") == "å")
     }
 
     @Test func modifierKeysReachAProgramThatReportsAllKeys() throws {

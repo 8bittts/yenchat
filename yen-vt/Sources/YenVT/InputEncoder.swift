@@ -20,7 +20,7 @@ public enum OptionAsAlt: Sendable, Equatable {
     }
 }
 
-/// One key event from the host, already mapped from AppKit (see KeyMap).
+/// One key event, with the key that `KeyMap` names.
 public struct KeyInput: Sendable, Equatable {
     public enum Action: Sendable { case press, release, repeatPress }
     public var key: GhosttyKey

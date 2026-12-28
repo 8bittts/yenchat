@@ -63,7 +63,6 @@ The layer keeps its last frame until the next one is complete, also after a new 
 A transient setup error gets one retry even on a quiet pane, including after an explicit resize.
 The child reports the fitted cell and pixel dimensions before and after an explicit resize.
 Hiding the pane cancels that retry.
-While the old layer and new grid disagree, suppress pointer events and input method rectangles.
 After a collapse, an outstanding render hold delays the new fit until the child releases it or the deadline expires.
 With no display link, the waiting worker must schedule its own retry after a capture error.
 The [output adapter](../yen-vt/Sources/YenVT/MetalPaneOutput.swift) limits drawable acquisition to two waits off the render queue.
@@ -79,7 +78,7 @@ Measure the face at 1× or 2× and pass the initial cell dimensions to the PTY b
 The library’s [pane factory](../yen-vt/Sources/YenVT/PaneLifetime.swift) accepts an initial fit and uses its rows, columns and cell pixels for the first PTY size.
 The host must wait for the split to lay out and fit the content inside its insets before calling that overload.
 The [view geometry](../yen-vt/Sources/YenVT/PhysicalViewGeometry.swift) fits whole cells in physical pixels and leaves unused space on the right and bottom.
-Map pointer locations and input method rectangles through the same origin and scale.
+Map the pointer and the cursor rectangle of the input method through the same origin and scale.
 The frame retains its original cell dimensions and grid revision across resize.
 A physical frame already includes the backing scale.
 Only the point-based path multiplies pixel dimensions at presentation.

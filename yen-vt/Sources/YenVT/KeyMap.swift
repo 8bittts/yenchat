@@ -1,7 +1,4 @@
-// The physical key a macOS virtual key code names, and the GHOSTTY_MODS_*
-// bits an AppKit modifier set names. This maps host codes to the library's
-// key names only; the library does all protocol encoding.
-import AppKit
+// The physical key a macOS virtual key code names. The library does all protocol encoding.
 import GhosttyVt
 
 public enum KeyMap {
@@ -61,50 +58,5 @@ public enum KeyMap {
     /// Control and Command (NSEvent+Extension.swift, yenKeyEvent).
     static func consumed(_ mods: UInt16) -> UInt16 {
         mods & ~UInt16(GHOSTTY_MODS_CTRL | GHOSTTY_MODS_SUPER)
-    }
-
-    /// AppKit modifier flags to GHOSTTY_MODS_* bits, with the right-side bits
-    /// from the device-dependent flags.
-    public static func mods(_ flags: NSEvent.ModifierFlags) -> UInt16 {
-        var m: UInt16 = 0
-        if flags.contains(.shift) { m |= UInt16(GHOSTTY_MODS_SHIFT) }
-        if flags.contains(.control) { m |= UInt16(GHOSTTY_MODS_CTRL) }
-        if flags.contains(.option) { m |= UInt16(GHOSTTY_MODS_ALT) }
-        if flags.contains(.command) { m |= UInt16(GHOSTTY_MODS_SUPER) }
-        if flags.contains(.capsLock) { m |= UInt16(GHOSTTY_MODS_CAPS_LOCK) }
-        let raw = flags.rawValue
-        if raw & 0x04 != 0 { m |= UInt16(GHOSTTY_MODS_SHIFT_SIDE) }   // NX_DEVICERSHIFTKEYMASK
-        if raw & 0x2000 != 0 { m |= UInt16(GHOSTTY_MODS_CTRL_SIDE) }  // NX_DEVICERCTLKEYMASK
-        if raw & 0x40 != 0 { m |= UInt16(GHOSTTY_MODS_ALT_SIDE) }     // NX_DEVICERALTKEYMASK
-        if raw & 0x10 != 0 { m |= UInt16(GHOSTTY_MODS_SUPER_SIDE) }   // NX_DEVICERCMDKEYMASK
-        return m
-    }
-
-    private static func printable(_ characters: String?) -> String {
-        guard let characters, characters.unicodeScalars.allSatisfy({
-            $0.value >= 0x20 && $0.value != 0x7F && !(0xF700...0xF8FF).contains($0.value)
-        }) else { return "" }
-        return characters
-    }
-
-    /// The key event AppKit delivered, as the encoder needs it.
-    @MainActor
-    public static func input(_ event: NSEvent) -> KeyInput {
-        let mods = mods(event.modifierFlags)
-        // charactersIgnoringModifiers retains Shift, including shifted punctuation.
-        let base = printable(event.characters(byApplyingModifiers: []))
-        var text = event.type == .keyDown ? (event.characters ?? "") : ""
-        if event.modifierFlags.contains(.control), text.unicodeScalars.count == 1,
-           let scalar = text.unicodeScalars.first, scalar.value < 0x20 || scalar.value == 0x7F {
-            if scalar.value == 0x7F, event.charactersIgnoringModifiers == "?" {
-                text = "?"
-            } else {
-                text = event.characters(byApplyingModifiers: event.modifierFlags.subtracting(.control)) ?? ""
-            }
-        }
-        let action: KeyInput.Action = event.type == .keyUp ? .release : (event.isARepeat ? .repeatPress : .press)
-        return KeyInput(key: key(forKeyCode: event.keyCode), action: action, mods: mods,
-                        consumedMods: consumed(mods), text: printable(text),
-                        unshifted: base.unicodeScalars.first?.value ?? 0)
     }
 }

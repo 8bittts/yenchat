@@ -186,14 +186,6 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         }
     }
 
-    func imeRect(column: Int, row: Int) -> CGRect? {
-        guard (0..<Int(grid.cols)).contains(column), (0..<Int(grid.rows)).contains(row) else { return nil }
-        let width = CGFloat(grid.cellWidth) / CGFloat(scale)
-        let height = CGFloat(grid.cellHeight) / CGFloat(scale)
-        return CGRect(x: layerFrame.origin.x + CGFloat(column) * width,
-                      y: layerFrame.origin.y + CGFloat(row) * height, width: width, height: height)
-    }
-
     /// Drags may leave the grid. The gesture and mouse encoders apply different clipping rules.
     func selectionPoint(_ point: CGPoint) throws -> CGPoint {
         let x = (point.x - layerFrame.origin.x) * CGFloat(scale)
@@ -202,15 +194,5 @@ struct PhysicalViewGeometry: Equatable, Sendable {
             throw VTError.host("Invalid physical selection point")
         }
         return CGPoint(x: x, y: y)
-    }
-
-    func mousePoint(_ point: CGPoint) throws -> (x: Float, y: Float) {
-        let pixels = try selectionPoint(point)
-        let x = Float(pixels.x), y = Float(pixels.y)
-        // SGR pixel mode rounds the Float position to a signed 32-bit integer.
-        guard Int32(exactly: x.rounded()) != nil, Int32(exactly: y.rounded()) != nil else {
-            throw VTError.host("Invalid physical mouse point")
-        }
-        return (x, y)
     }
 }

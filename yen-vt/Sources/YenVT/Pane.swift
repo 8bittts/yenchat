@@ -405,28 +405,8 @@ public final class Pane: @unchecked Sendable {
 
     // MARK: Selection (input.selection-read)
 
-    @discardableResult
-    public func selectionGesture(_ kind: GestureKind, x: Double, y: Double, timeNs: UInt64) throws -> String? {
-        let g = core.perform { _ in core.geometry }
-        // NO_VALUE is not an error: a single press selects nothing yet, and a
-        // release never produces a selection (guide-selection: Mouse
-        // gestures). A press with no selection clears the old one.
-        if let sel = try input.gesture(kind, x: x, y: y, timeNs: timeNs, geometry: g) {
-            try core.setSelection(sel)
-            display.request()
-        } else if kind == .press {
-            try core.setSelection(nil)
-            display.request()
-        }
-        return try core.selectionText()
-    }
-
     public func selectionText() throws -> String? {
         try core.selectionText()
-    }
-
-    public func gestureClickCount() throws -> Int {
-        try input.gestureClickCount()
     }
 
     // MARK: Geometry (render.geometry)

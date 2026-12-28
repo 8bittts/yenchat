@@ -60,7 +60,7 @@ struct PhysicalViewSettingsTests {
         try #require(pane.renderHoldActive && pane.geometry == grid)
         try verify(1)
         pane.writeOutput("\u{1b}[?2026l")
-        view.completed(try pane.capture(), projection: initial.geometry, success: false)
+        view.completed(success: false)
         try verify(2)
         try view.fitPhysical(scale: 1)
         try verify(1)

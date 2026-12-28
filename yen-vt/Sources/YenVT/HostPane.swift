@@ -150,8 +150,6 @@ public final class HostPane {
         sessionTerminal = configuration.sessionRecord.map(SessionTerminal.init(record:))
         pane.inputSettings = settings.resolved(scheme).input
         let content = PaneView(pane: pane, initial: layout)
-        // The app's view owns input, so the drawing view must never take focus.
-        content.invalidateInput()
         content.paint = settings.resolved(scheme).paint
         content.onError = { [weak self] error in self?.delegate?.paneSent(.failed(String(describing: error))) }
         content.onCell = { [weak self] in self?.delegate?.paneSent(.cellSize(width: $0, height: $1)) }
@@ -160,7 +158,7 @@ public final class HostPane {
         applyEffects()
         view.frame.size = layout.size
         view.addSubview(content)
-        if focused { attempt { _ = try pane.focus(true) } }
+        attempt { try pane.focus(focused) }
         if !input.isEmpty { pane.write(input) }
         delegate?.paneSent(.cellSize(width: grid.cellWidth, height: grid.cellHeight))
         sendConfiguredTitle()

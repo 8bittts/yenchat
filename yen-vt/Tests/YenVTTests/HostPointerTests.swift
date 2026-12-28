@@ -51,6 +51,28 @@ struct HostPointerTests {
             == "^[[<0;3;2M^[[<0;3;2m^[[<2;3;2M^[[<2;3;2m^[[<1;3;2M^[[<1;3;2m")
     }
 
+    /// The padding is 2 points and the scale is 2.
+    @Test func aProgramThatAsksForPixelsGetsThem() async throws {
+        let host = try await HostFixture.typing(modes: #"\033[?1002h\033[?1016h"#)
+        defer { host.pane.close() }
+        host.pane.movePointer(to: CGPoint(x: 12.5, y: 7.5), mods: 0)
+        #expect(host.pane.press(.left, down: true, mods: 0))
+        #expect(try await host.received().filter { !$0.isNewline } == "^[[<0;21;11M")
+    }
+
+    /// Surface.zig mouseSelection: a cell counts from 60% of its width, here 25.6 of the pixels 16 to 32.
+    @Test func aDragTakesACellFromThePointThatTheEngineTakesIt() throws {
+        let (host, pane) = try quiet("abcde")
+        defer { host.pane.close() }
+        try #require(pane.geometry.cellWidth == 16)
+        host.pane.movePointer(to: CGPoint(x: 2.25, y: 4), mods: 0)
+        #expect(!host.pane.press(.left, down: true, mods: 0))
+        for (x, text) in [(14.5, "a"), (15, "ab")] {
+            host.pane.movePointer(to: CGPoint(x: x, y: 4), mods: 0)
+            #expect(try pane.selectionText() == text)
+        }
+    }
+
     @Test func thePaneSaysThatTheProgramTracksTheMouse() throws {
         let (host, pane) = try quiet { $0.reportsMouse = false }
         defer { host.pane.close() }

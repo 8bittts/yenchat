@@ -191,15 +191,15 @@ struct HostEventTests {
     /// src/renderer/generic.zig frameCompleted: only a change of the GPU's result is news.
     @Test func aFailedDrawReportsTheRendererUntilTheNextFrame() async throws {
         let host = try HostFixture("exec sleep 60")
-        let pane = try #require(host.pane.start())
         defer { host.pane.close() }
-        let content = try #require(host.pane.content), frame = try pane.capture()
-        content.completed(frame, projection: nil, success: true)
+        host.pane.start()
+        let content = try #require(host.pane.content)
+        content.completed(success: true)
         content.failed(NoPaneDrawable())
         content.failed(DrawFailure(reason: nil))
         content.failed(DrawFailure(reason: nil))
-        content.completed(frame, projection: nil, success: true)
-        content.completed(frame, projection: nil, success: true)
+        content.completed(success: true)
+        content.completed(success: true)
         let health = host.recorder.events.compactMap { if case .rendererHealthy(let on) = $0 { on } else { nil } }
         #expect(health == [false, true])
     }

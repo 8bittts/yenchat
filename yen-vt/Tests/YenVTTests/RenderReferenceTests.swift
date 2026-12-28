@@ -102,7 +102,6 @@ struct RenderReferenceTests {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
         defer { pane.close(grace: 0) }
         let view = try physicalTestView(pane, scale: 1)
-        let frame = try pane.capture()
         let parsing = DispatchSemaphore(value: 0), finish = DispatchSemaphore(value: 0)
         let parsed = Mutex(false)
         pane.core.queue.async {
@@ -111,10 +110,9 @@ struct RenderReferenceTests {
             parsed.withLock { $0 = true }
         }
         parsing.wait()
-        view.completed(frame, projection: view.projection, success: true)
+        view.completed(success: true)
         #expect(!parsed.withLock { $0 }, "The main thread waited until the terminal queue was free")
         finish.signal()
-        #expect(view.lastCursor != nil)
     }
 
     // Ghostty paints a full block's cell background with the cell foreground at full opacity

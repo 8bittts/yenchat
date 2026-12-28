@@ -71,10 +71,11 @@ extension HostPane {
     /// with the cell's height and the marked text's width. The engine leaves that width in pixels and keeps the
     /// place while the pane is scrolled back (src/Surface.zig imePoint).
     public var cursorRect: CGRect? {
-        guard let content, let view = content.projection, let cursor = read({ try $0.cursor() }) else { return nil }
+        guard let content, let view = content.projection, let pane,
+              let (cursor, text) = read({ (try $0.cursor(), pane.markedText) }) else { return nil }
         let scale = CGFloat(view.scale)
         let cell = CGSize(width: CGFloat(view.grid.cellWidth), height: CGFloat(view.grid.cellHeight))
-        let marked = (content.markedText ?? "").reduce(0) { $0 + cellWidth(of: $1) }
+        let marked = (text ?? "").reduce(0) { $0 + cellWidth(of: $1) }
         let free = Int(view.grid.cols) - Int(cursor.x) - 1
         return CGRect(x: view.layerFrame.minX + (CGFloat(cursor.x) + 0.5) * cell.width / scale,
                       y: view.layerFrame.minY + CGFloat(cursor.y + 1) * cell.height / scale,

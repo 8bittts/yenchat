@@ -55,18 +55,24 @@ final class LastFrameTests {
     private let withheld = Mutex(false)
 
     private func shown(_ pane: Pane, _ device: any MTLDevice) async throws -> PaneView {
-        let view = try physicalTestView(pane, scale: 1)
+        let view = try physicalTestView(pane, scale: 1), drawn = Mutex(false)
         pane.writeOutput("\u{1b}[?25l\u{1b}[48;2;0;200;0m   \u{1b}[0m")
         try view.showSurface(device: device, scale: 1) { layer in
             let drawable = try MetalDrawable(device: device, layer: layer)
-            return { [self] in withheld.withLock { $0 } ? nil : drawable.acquire() }
+            return { [self] in
+                guard !withheld.withLock({ $0 }), let encode = drawable.acquire() else { return nil }
+                return { source, commands in
+                    try encode(source, commands)
+                    commands.addCompletedHandler { _ in drawn.withLock { $0 = true } }
+                }
+            }
         }
         let deadline = ContinuousClock.now + .seconds(5)
-        while view.lastCursor == nil && ContinuousClock.now < deadline {
+        while !drawn.withLock({ $0 }) && ContinuousClock.now < deadline {
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
-        try #require(view.lastCursor != nil)
+        try #require(drawn.withLock { $0 })
         return view
     }
 

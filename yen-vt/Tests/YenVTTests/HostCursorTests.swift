@@ -30,7 +30,7 @@ struct HostCursorTests {
     @Test func markedTextSetsTheWidthUpToTheGridEdge() async throws {
         let host = try await HostFixture.showing("ab")
         defer { host.pane.close() }
-        host.pane.content?.markedText = "漢a"
+        host.pane.setMarkedText("漢a")
         #expect(host.pane.cursorRect?.width == 48)
         host.pane.pane?.core.write(Array("cdefgh".utf8))
         #expect(host.pane.cursorRect?.width == 16)

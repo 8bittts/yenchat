@@ -115,7 +115,7 @@ struct SelectionTests {
         try pane.selectionGesture(.press, x: x, y: y, timeNs: 1_000_000_000)
         try pane.selectionGesture(.release, x: x, y: y, timeNs: 1_050_000_000)
         let text = try pane.selectionGesture(.press, x: x, y: y, timeNs: 1_100_000_000)
-        let clicks = try pane.gestureClickCount()
+        let clicks = try pane.input.gestureClickCount()
         #expect(clicks == 2, "clicks \(clicks)")
         #expect(text == "bravo")
     }

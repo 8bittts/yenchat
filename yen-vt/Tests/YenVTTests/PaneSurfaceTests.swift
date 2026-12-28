@@ -171,6 +171,15 @@ struct PaneSurfaceTests {
 }
 
 extension PaneSurfaceTests {
+    private func shown(_ sink: Readback, _ view: PaneView, after count: Int = 0) async throws -> [UInt8] {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while sink.frames.withLock({ $0.count }) <= count && ContinuousClock.now < deadline {
+            view.displayTick()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        return try #require(sink.frames.withLock { $0.count > count ? $0.last : nil })
+    }
+
     @Test func physicalSurfacePresentsOnceScaledPixelsAndDeferredOrigin() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), holdTimeout: 60)
@@ -181,8 +190,10 @@ extension PaneSurfaceTests {
         func layer() throws -> CAMetalLayer {
             try #require(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer }.first)
         }
+        var last = Readback()
         for scale in [1, 2] {
             let sink = Readback()
+            last = sink
             try view.showSurface(device: device, scale: scale) { layer in
                 let drawable = try MetalDrawable(device: device, layer: layer)
                 return { { source, commands in try sink.encode(drawable, source, commands) } }
@@ -192,13 +203,7 @@ extension PaneSurfaceTests {
             #expect(installed.contentsScale == CGFloat(scale))
             #expect(installed.drawableSize == pixels)
             #expect(installed.frame == CGRect(x: 0, y: 0, width: 104, height: scale == 1 ? 69 : 69.5))
-            let deadline = ContinuousClock.now + .seconds(5)
-            while view.lastCursor == nil && ContinuousClock.now < deadline {
-                view.displayTick()
-                try await Task.sleep(for: .milliseconds(5))
-            }
-            try #require(view.lastCursor != nil)
-            let image = try #require(sink.frames.withLock { $0.last })
+            let image = try await shown(sink, view)
             #expect(image.count == Int(pixels.width * pixels.height) * 4)
             #expect(Set(stride(from: 0, to: image.count, by: 4).map { image[$0] }).count > 1)
         }
@@ -206,16 +211,18 @@ extension PaneSurfaceTests {
         pane.writeOutput("\u{1b}[?2026hXY")
         view.setBoundsOrigin(CGPoint(x: 1.5, y: 4))
         #expect(try layer() === previous)
+        let before = try #require(last.frames.withLock { $0.last })
+        let count = last.frames.withLock { $0.count }
         pane.writeOutput("\u{1b}[?2026l")
         pane.display.request()
         let deadline = ContinuousClock.now + .seconds(5)
-        while view.lastCursor?.x != 6 && ContinuousClock.now < deadline {
+        while previous.frame.origin != CGPoint(x: 1.5, y: 4) && ContinuousClock.now < deadline {
             view.displayTick()
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(try layer() === previous)
-        #expect(try layer().frame.origin == CGPoint(x: 1.5, y: 4))
-        #expect(view.lastCursor?.x == 6)
+        #expect(previous.frame.origin == CGPoint(x: 1.5, y: 4))
+        #expect(try await shown(last, view, after: count) != before)
     }
 }
 
@@ -272,26 +279,8 @@ extension PaneSurfaceTests {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let view = try physicalTestView(pane, scale: 1)
         view.onError = { Issue.record("Unexpected display failure: \($0)") }
-        func pressCell() throws {
-            let point = view.convert(CGPoint(x: 11, y: 8), to: nil)
-            let press = try #require(NSEvent.mouseEvent(
-                with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 1,
-                windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
-            ))
-            view.mouseDown(with: press)
-        }
         func layers() -> [CAMetalLayer] {
             view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } ?? []
-        }
-        func presented(_ sink: Readback, column: Int, after count: Int = 0) async throws -> [UInt8] {
-            let deadline = ContinuousClock.now + .seconds(5)
-            while (view.lastCursor?.x != column || sink.frames.withLock({ $0.count <= count }))
-                && ContinuousClock.now < deadline {
-                view.displayTick()
-                try await Task.sleep(for: .milliseconds(5))
-            }
-            try #require(view.lastCursor?.x == column)
-            return try #require(sink.frames.withLock { $0.count > count ? $0.last : nil })
         }
 
         let first = Readback()
@@ -299,7 +288,7 @@ extension PaneSurfaceTests {
             let output = try MetalDrawable(device: device, layer: layer)
             return { { source, commands in try first.encode(output, source, commands) } }
         }
-        let initial = try await presented(first, column: 0)
+        let initial = try await shown(first, view)
         try #require(initial.count == 104 * 69 * 4)
         let old = try #require(layers().first)
         let before = pane.geometry
@@ -327,10 +316,6 @@ extension PaneSurfaceTests {
         } else {
             #expect(rejected === old)
             #expect(old.contentsScale == 1 && old.drawableSize == CGSize(width: 104, height: 69))
-            let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
-            #expect(rect == .zero)
-            try pressCell()
-            #expect(try pane.gestureClickCount() == 0)
         }
         #expect(layers().count == 1 && layers().first === old)
 
@@ -344,24 +329,19 @@ extension PaneSurfaceTests {
         let current = try #require(layers().first)
         #expect(current === old)
         try #require(current.contentsScale == 2 && current.drawableSize == CGSize(width: 218, height: 140))
-        let recovered = try await presented(next, column: 0)
+        let recovered = try await shown(next, view)
         #expect(recovered.count == 218 * 140 * 4)
-        let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
-        #expect(rect == CGRect(x: 2, y: 3, width: 0, height: 21))
-        let cell = view.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
-        #expect(cell == CGRect(x: 2, y: 3, width: 9.5, height: 21))
 
         let oldCount = first.frames.withLock { $0.count }
-        let count = next.frames.withLock { $0.count }
         try pane.type("a", enter: false)
-        let updated = try await presented(next, column: 4, after: count)
+        try #require(waitUntil { (try? pane.capture().cursor).map { [$0.x, $0.y] } == [4, 1] })
+        let count = next.frames.withLock { $0.count }
+        pane.display.request()
+        let updated = try await shown(next, view, after: count)
         #expect(pane.title == "3,11,209,126")
-        #expect(view.lastCursor?.y == 1)
         #expect(updated != recovered)
         #expect(first.frames.withLock { $0.count } == oldCount)
         #expect(layers().count == 1 && layers().first === current)
-        try pressCell()
-        #expect(try pane.gestureClickCount() == 1)
         view.isHidden = true
         #expect(layers() == [current])
     }
@@ -399,12 +379,8 @@ extension PaneSurfaceTests {
             let output = try MetalDrawable(device: device, layer: layer)
             return { { source, commands in try sink.encode(output, source, commands) } }
         }
-        let ready = ContinuousClock.now + .seconds(5)
-        while view.lastCursor == nil && ContinuousClock.now < ready {
-            view.displayTick()
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        try #require(view.lastCursor != nil && layers.count == 1)
+        _ = try await shown(old, view)
+        try #require(layers.count == 1)
         view.setFrameSize(.zero)
         try #require(layers[0].superlayer == nil && view.projection == nil)
         let count = old.frames.withLock { $0.count }
@@ -414,7 +390,7 @@ extension PaneSurfaceTests {
         try #require(errors == [failure] && layers.count == 2)
         #expect(committed.cols == 12 && committed.rows == 4 && committed.revision == before.revision + 1)
         #expect(view.frame.size == CGSize(width: 124, height: 90) && view.projection?.grid == committed)
-        #expect(layers[1].superlayer == nil && view.lastCursor == nil)
+        #expect(layers[1].superlayer == nil && next.frames.withLock { $0.isEmpty })
         if held {
             let offset = probe.all.count
             pane.writeOutput("\u{1b}[?2026hX")
@@ -428,13 +404,8 @@ extension PaneSurfaceTests {
             pane.writeOutput("\u{1b}[?2026l")
             pane.display.request()
         }
-        let deadline = ContinuousClock.now + .seconds(5)
-        while view.lastCursor == nil && ContinuousClock.now < deadline {
-            view.displayTick()
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        _ = try await shown(next, view)
         try #require(layers.count == 3)
-        #expect(view.lastCursor?.x == (held ? 1 : 0))
         #expect(errors == [failure] && pane.geometry == committed && view.projection?.grid == committed)
         #expect(layers[2].drawableSize == CGSize(width: 124, height: 90))
         #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } == [layers[2]])
@@ -474,19 +445,19 @@ extension PaneSurfaceTests {
             let width = columns * cell
             try #require(layers.count == 1 && layers[0].drawableSize == CGSize(width: width, height: 84 * scale))
             let sink = try #require(latest)
+            func ink() throws -> Set<Int> {
+                guard let pixels = sink.frames.withLock({ $0.last }) else { return [] }
+                try #require(pixels.count == width * 84 * scale * 4)
+                return Set(stride(from: 0, to: pixels.count, by: 4).filter { Int(pixels[$0 + 1]) > Int(pixels[$0]) + 60 }.map {
+                    $0 / 4 / width / (21 * scale) * columns + $0 / 4 % width / cell
+                })
+            }
             let deadline = ContinuousClock.now + .seconds(5)
-            while (view.lastCursor?.x != 4 || sink.frames.withLock { $0.isEmpty }) && ContinuousClock.now < deadline {
+            while try ink() != Set(0..<4) && ContinuousClock.now < deadline {
                 view.displayTick()
-                await Task.yield()
+                try await Task.sleep(for: .milliseconds(5))
             }
-            try #require(view.lastCursor?.x == 4)
-            let pixels = try #require(sink.frames.withLock { $0.last })
-            try #require(pixels.count == width * 84 * scale * 4)
-            var ink = Set<Int>()
-            for i in stride(from: 0, to: pixels.count, by: 4) where Int(pixels[i + 1]) > Int(pixels[i]) + 60 {
-                ink.insert(i / 4 / width / (21 * scale) * columns + i / 4 % width / cell)
-            }
-            #expect(ink == Set(0..<4))
+            #expect(try ink() == Set(0..<4))
             let frame = try pane.capture()
             #expect(frame.text.first == "DONE" && frame.geometryRevision == pane.geometry.revision)
             #expect(view.projection?.grid == pane.geometry && view.projection?.scale == scale)

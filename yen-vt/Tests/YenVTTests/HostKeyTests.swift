@@ -389,9 +389,7 @@ struct HostKeyTests {
         let pane = try #require(host.pane.start())
         host.pane.setMarkedText("か")
         #expect(pane.markedText == "か")
-        #expect(host.pane.content?.markedText == "か")
         host.pane.setMarkedText("")
         #expect(pane.markedText == nil)
-        #expect(host.pane.content?.markedText == nil)
     }
 }

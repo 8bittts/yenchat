@@ -167,6 +167,14 @@ func readyHexPane(_ query: String, identity: Identity = Fixture.identity,
 }
 
 extension Pane {
+    /// One step of a mouse selection, in pixels of the grid. Answers the selected text.
+    @discardableResult
+    func selectionGesture(_ kind: GestureKind, x: Double, y: Double, timeNs: UInt64) throws -> String? {
+        let selection = try input.gesture(kind, x: x, y: y, timeNs: timeNs, geometry: geometry)
+        if selection != nil || kind == .press { try core.setSelection(selection) }
+        return try core.selectionText()
+    }
+
     /// The screen with soft wraps joined and all whitespace removed: the
     /// hex-echo child's output as one string.
     func hexScreen() throws -> String {

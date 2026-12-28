@@ -179,7 +179,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
   Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
-  - [ ] Slice 5: delete the key and input method code of the pane's own drawing view, because the app's view takes all input.
   - [ ] Slice 8: the same bytes reach the PTY for one key matrix on other layouts, and the accessibility text and ranges are equal.
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both running panes.
   Control: `macos-option-as-alt` reversed changes the bytes.

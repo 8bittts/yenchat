@@ -19,21 +19,22 @@ struct RestoreHoldTests {
         let view = try physicalTestView(pane)
         let failure = VTError.host("Injected failure")
         let device = try #require(MTLCreateSystemDefaultDevice())
+        let drawn = Mutex(0)
         var attempts = 0
         do {
             try view.showSurface(device: device, scale: 2) { _ in
                 attempts += 1
                 if attempts == 1 { throw failure }
-                return { { _, _ in } }
+                return { { _, _ in drawn.withLock { $0 += 1 } } }
             }
             Issue.record("Expected a failed initial destination")
         } catch { #expect(error as? VTError == failure) }
         let end = ContinuousClock.now + .seconds(3)
-        while view.lastCursor == nil && ContinuousClock.now < end {
+        while drawn.withLock({ $0 }) == 0 && ContinuousClock.now < end {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(attempts == 2)
-        #expect(view.lastCursor?.x == 0)
+        #expect(drawn.withLock { $0 } > 0)
         #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer }.count == 1)
     }
 
@@ -106,7 +107,8 @@ struct RestoreHoldTests {
             if hide { view?.isHidden = true }
         }
         let device = try #require(MTLCreateSystemDefaultDevice())
-        try view.showSurface(device: device, scale: 2) { _ in { { _, _ in } } }
+        let drawn = Mutex(0)
+        try view.showSurface(device: device, scale: 2) { _ in { { _, _ in drawn.withLock { $0 += 1 } } } }
         let old = pane.geometry
         try #require(waitUntil { pane.title == "ready" })
         _ = try pane.capture()
@@ -121,6 +123,7 @@ struct RestoreHoldTests {
         let frozen = try pane.capture()
         #expect(frozen.held)
         #expect(!frozen.lines[0].cells.map(\.text).joined().contains("pending"))
+        let before = drawn.withLock { $0 }
         armed.withLock { $0 = failOnce }
         if !expiring { try pane.type("b", enter: false) }
 
@@ -132,10 +135,10 @@ struct RestoreHoldTests {
             try #require(view.isHidden)
             for _ in 0..<8 { await Task.yield() }
             #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer }.isEmpty != false)
-            #expect(view.lastCursor == nil)
+            #expect(drawn.withLock { $0 } == before)
             view.isHidden = false
         }
-        while view.lastCursor == nil && ContinuousClock.now < end {
+        while drawn.withLock({ $0 }) == before && ContinuousClock.now < end {
             if !failOnce { view.displayTick() }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -146,7 +149,7 @@ struct RestoreHoldTests {
         #expect(pane.geometry.rows == 3)
         #expect(pane.geometry.revision == old.revision + 1)
         #expect(view.projection?.grid == pane.geometry)
-        #expect(view.lastCursor?.x == 9)
+        #expect(drawn.withLock { $0 } > before)
         #expect(try pane.screenText().contains("okpending"))
         #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer }.count == 1)
     }

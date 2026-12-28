@@ -145,7 +145,6 @@ extension HostPane {
     public func setMarkedText(_ text: String?) {
         guard let pane = start() else { return }
         let text = text?.isEmpty == true ? nil : text
-        content?.markedText = text
         attempt { try pane.setMarkedText(text) }
     }
 }
