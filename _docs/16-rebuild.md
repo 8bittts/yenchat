@@ -654,7 +654,11 @@ The [test host](../yen-vt/Debug/Host.swift) links both engines, reads the YENKit
 At startup it checks carriage return, overwrite and readback on an 80 by 24 VT terminal without opening a PTY or starting a child.
 Use `link` for the startup check alone.
 Before either native suite, the host opens isolated test panes and checks input, resize, focus, titles, final output, a forced close and teardown.
-A pane starts at its first layout in a window, or after 1 second at the engine's own starting size, because a restored background tab gets no layout.
+A direct pane starts when it has a window and space for one whole cell.
+A restored background tab may get no layout, so a pending launch falls back to the last size or the engine's starting size after 1 second.
+Closing a split or window before launch cancels the command even if Undo retains the view.
+Undo and Redo omit canceled panes.
+Moving a split or hiding it behind a zoomed neighbor keeps the launch and any running child.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
 It uses the pinned 16-point face at both scales.
 Closing a pane detaches its drawing view immediately.

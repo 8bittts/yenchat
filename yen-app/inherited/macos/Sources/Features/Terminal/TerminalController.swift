@@ -180,7 +180,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         _ newTree: SplitTree<YEN.SurfaceView>,
         moveFocusTo newView: YEN.SurfaceView? = nil,
         moveFocusFrom oldView: YEN.SurfaceView? = nil,
-        undoAction: String? = nil
+        undoAction: String? = nil,
+        creatingPane: Bool = false
     ) {
         // We have a special case if our tree is empty to close our tab immediately.
         // This makes it so that undo is handled properly.
@@ -193,7 +194,8 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
             newTree,
             moveFocusTo: newView,
             moveFocusFrom: oldView,
-            undoAction: undoAction)
+            undoAction: undoAction,
+            creatingPane: creatingPane)
     }
 
     // MARK: Terminal Creation
@@ -891,6 +893,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
                 // process them on later ticks so we can't just disable undo registration.
                 if let controller = window.windowController as? TerminalController {
                     controller.cancelPendingInitialPresentation()
+                    #if DEBUG && YEN_VT_DEBUG
+                    for view in controller.surfaceTree {
+                        (view.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
+                    }
+                    #endif
                     controller.surfaceTree = .init()
                 }
 
@@ -1126,6 +1133,9 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     /// The current undo state for this controller
     var undoState: UndoState? {
         guard let window else { return nil }
+        #if DEBUG && YEN_VT_DEBUG
+        let surfaceTree = YEN.DirectSurface.restorable(self.surfaceTree, closingWindow: true)
+        #endif
         guard !surfaceTree.isEmpty else { return nil }
         return .init(
             frame: window.frame,

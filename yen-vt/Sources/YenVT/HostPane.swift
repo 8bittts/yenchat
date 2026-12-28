@@ -202,6 +202,7 @@ public final class HostPane {
 
     // MARK: Process
 
+    public var hasStarted: Bool { pane != nil }
     public var processExited: Bool { pane?.exitStatus != nil }
 
     public var foregroundPID: pid_t? {

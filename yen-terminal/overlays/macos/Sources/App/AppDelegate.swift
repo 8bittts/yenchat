@@ -540,6 +540,9 @@ class AppDelegate: NSObject,
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        #if DEBUG && YEN_VT_DEBUG
+        YEN.DirectSurface.cancelPendingLaunches()
+        #endif
         DesktopExtras.shared.stop()
         // A pane the user closed moments ago still waits for its undo window;
         // end its session now, while a close still counts as a close.

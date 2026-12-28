@@ -169,19 +169,20 @@
 +            // does not end its session.
 +            YEN.logger.warning("failed to insert split: \(error, privacy: .public)")
 +            PersistentSessions.paneLeftTree(newView.id, undoExpiration: .zero)
-@@ -313 +311 @@
+@@ -313 +311,2 @@
 -            undoAction: "New Split")
-+            undoAction: "New Pane")
-@@ -319 +317 @@
++            undoAction: "New Pane",
++            creatingPane: true)
+@@ -319 +318 @@
 -    func focusSurface(_ view: Ghostty.SurfaceView) {
 +    func focusSurface(_ view: YEN.SurfaceView) {
-@@ -325 +323 @@
+@@ -325 +324 @@
 -            Ghostty.moveFocus(to: view)
 +            YEN.moveFocus(to: view)
-@@ -336 +334 @@
+@@ -336 +335 @@
 -    func surfaceTreeDidChange(from: SplitTree<Ghostty.SurfaceView>, to: SplitTree<Ghostty.SurfaceView>) {
 +    func surfaceTreeDidChange(from: SplitTree<YEN.SurfaceView>, to: SplitTree<YEN.SurfaceView>) {
-@@ -338,0 +337,10 @@
+@@ -338,0 +338,10 @@
 +            PersistentSessions.paneLeftTree(surfaceView.id, clientEnded: surfaceView.processExited, undoExpiration: undoExpiration)
 +
 +            // Focus syncs only over the tree, so a closed pane would keep its
@@ -192,15 +193,15 @@
 +                      !surfaceView.processExited else { return }
 +                surfaceView.focusDidChange(false)
 +            }
-@@ -343,0 +352,5 @@
+@@ -343,0 +353,5 @@
 +        } else if let focusedSurface, !to.contains(focusedSurface) {
 +            // SwiftUI reports a new focus late, and never for a hidden window.
 +            // Until then this reference would keep the closed pane's terminal
 +            // open and the next close would send focus back to it.
 +            focusedSurfaceDidChange(to: Self.heir(of: focusedSurface, from: from, to: to))
-@@ -345,0 +359 @@
+@@ -345,0 +360 @@
 +        window?.invalidateRestorableState()
-@@ -348 +362,16 @@
+@@ -348 +363,16 @@
 -    /// Update all surfaces with the focus state. This ensures that libghostty has an accurate view about
 +    /// The pane that takes over from one that left the tree: the closest
 +    /// earlier pane that stays, or else the closest later one, as in
@@ -218,10 +219,10 @@
 +    }
 +
 +    /// Update all surfaces with the focus state. This ensures that libyen has an accurate view about
-@@ -351 +380 @@
+@@ -351 +381 @@
 -        var newlyFocused: Ghostty.SurfaceView?
 +        var newlyFocused: YEN.SurfaceView?
-@@ -367,9 +395,0 @@
+@@ -367,9 +396,0 @@
 -    // Call this whenever the frame changes
 -    private func windowFrameDidChange() {
 -        // We need to update our saved frame information in case of monitor
@@ -231,44 +232,85 @@
 -        savedFrame = .init(window: window.frame, screen: screen.visibleFrame)
 -    }
 -
-@@ -417 +437 @@
+@@ -417 +438 @@
 -                completion()
 +                // The question is already open, and only its answer may close.
-@@ -431 +451 @@
+@@ -431 +452 @@
 -        alert.messageText = "Change Tab Title"
 +        alert.messageText = "Rename Tab"
-@@ -459 +479 @@
+@@ -459 +480 @@
 -        _ view: Ghostty.SurfaceView,
 +        _ view: YEN.SurfaceView,
-@@ -470 +490 @@
+@@ -470 +491 @@
 -        _ node: SplitTree<Ghostty.SurfaceView>.Node,
 +        _ node: SplitTree<YEN.SurfaceView>.Node,
-@@ -483 +503 @@
+@@ -483 +504 @@
 -        // due to SwiftUI bugs (see Ghostty #560). To repeat from #560, the bug is that
 +        // due to SwiftUI bugs (see YEN #560). To repeat from #560, the bug is that
-@@ -501 +521 @@
+@@ -501 +522 @@
 -    private func findNextFocusTargetAfterClosing(node: SplitTree<Ghostty.SurfaceView>.Node) -> Ghostty.SurfaceView? {
 +    private func findNextFocusTargetAfterClosing(node: SplitTree<YEN.SurfaceView>.Node) -> YEN.SurfaceView? {
-@@ -518 +538 @@
+@@ -518 +539,7 @@
 -    private func removeSurfaceNode(_ node: SplitTree<Ghostty.SurfaceView>.Node) {
 +    private func removeSurfaceNode(_ node: SplitTree<YEN.SurfaceView>.Node) {
-@@ -520 +540 @@
++        #if DEBUG && YEN_VT_DEBUG
++        guard surfaceTree.contains(node) else { return }
++        for view in node.leaves() {
++            (view.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
++        }
++        #endif
+@@ -520 +547 @@
 -        let nextFocus: Ghostty.SurfaceView? = if node.contains(
 +        let nextFocus: YEN.SurfaceView? = if node.contains(
-@@ -541,3 +561,3 @@
+@@ -541,4 +568,5 @@
 -        _ newTree: SplitTree<Ghostty.SurfaceView>,
 -        moveFocusTo newView: Ghostty.SurfaceView? = nil,
 -        moveFocusFrom oldView: Ghostty.SurfaceView? = nil,
+-        undoAction: String? = nil
 +        _ newTree: SplitTree<YEN.SurfaceView>,
 +        moveFocusTo newView: YEN.SurfaceView? = nil,
 +        moveFocusFrom oldView: YEN.SurfaceView? = nil,
-@@ -551 +571 @@
++        undoAction: String? = nil,
++        creatingPane: Bool = false
+@@ -546,0 +575,4 @@
++        #if DEBUG && YEN_VT_DEBUG
++        let oldTree = YEN.DirectSurface.restorable(surfaceTree)
++        surfaceTree = YEN.DirectSurface.restorable(newTree)
++        #else
+@@ -548,0 +581 @@
++        #endif
+@@ -550,2 +583,5 @@
+-            DispatchQueue.main.async {
 -                Ghostty.moveFocus(to: newView, from: oldView)
++            DispatchQueue.main.async { [weak self] in
++                #if DEBUG && YEN_VT_DEBUG
++                guard self?.surfaceTree.contains(newView) == true else { return }
++                #endif
 +                YEN.moveFocus(to: newView, from: oldView)
-@@ -568 +588 @@
+@@ -555,0 +592,3 @@
++        #if DEBUG && YEN_VT_DEBUG
++        if oldTree.root == surfaceTree.root && oldTree.zoomed == surfaceTree.zoomed { return }
++        #endif
+@@ -564,0 +604,6 @@
++            #if DEBUG && YEN_VT_DEBUG
++            if creatingPane, let newView, target.surfaceTree.contains(newView) {
++                (newView.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
++            }
++            target.surfaceTree = YEN.DirectSurface.restorable(oldTree)
++            #else
+@@ -565,0 +611 @@
++            #endif
+@@ -568 +614,4 @@
 -                    Ghostty.moveFocus(to: oldView, from: target.focusedSurface)
++                    #if DEBUG && YEN_VT_DEBUG
++                    guard target.surfaceTree.contains(oldView) else { return }
++                    #endif
 +                    YEN.moveFocus(to: oldView, from: target.focusedSurface)
-@@ -587,5 +607,3 @@
+@@ -580 +629,2 @@
+-                    undoAction: undoAction)
++                    undoAction: undoAction,
++                    creatingPane: creatingPane)
+@@ -587,5 +637,3 @@
 -    @objc private func didChangeScreenParametersNotification(_ notification: Notification) {
 -        // If we have a window that is visible and it is outside the bounds of the
 -        // screen then we clamp it back to within the screen.
@@ -277,9 +319,10 @@
 +    /// A display came, went or changed its size.
 +    @objc func didChangeScreenParametersNotification(_ notification: Notification) {
 +        guard let window, window.isVisible else { return }
-@@ -595,28 +613 @@
+@@ -595 +643 @@
 -        guard !window.styleMask.contains(.fullScreen) else { return }
--
++        guard !window.yenIsEffectivelyFullscreen else { return }
+@@ -597,7 +645,3 @@
 -        guard let screen = window.screen else { return }
 -        let visibleFrame = screen.visibleFrame
 -        var newFrame = window.frame
@@ -287,11 +330,14 @@
 -        // Clamp width/height
 -        if newFrame.size.width > visibleFrame.size.width {
 -            newFrame.size.width = visibleFrame.size.width
--        }
++        if let style = fullscreenStyle as? NonNativeFullscreen, style.isFullscreen {
++            style.refill()
++            return
+@@ -605,3 +648,0 @@
 -        if newFrame.size.height > visibleFrame.size.height {
 -            newFrame.size.height = visibleFrame.size.height
 -        }
--
+@@ -609,20 +650,2 @@
 -        // Ensure the window is on-screen. We only do this if the previous frame
 -        // was also on screen. If a user explicitly wanted their window off screen
 -        // then we let it stay that way.
@@ -306,63 +352,60 @@
 -            if let savedFrame, savedFrame.window.origin.y < savedFrame.screen.origin.y {
 -                break y
 -            }
-+        guard !window.yenIsEffectivelyFullscreen else { return }
-@@ -624 +615,3 @@
+-
 -            newFrame.origin.y = visibleFrame.origin.y
-+        if let style = fullscreenStyle as? NonNativeFullscreen, style.isFullscreen {
-+            style.refill()
-+            return
-@@ -627,2 +620,2 @@
+-        }
+-
 -        // Apply the new window frame
 -        window.setFrame(newFrame, display: true)
 +        let frame = YENGeometryClamp.reachable(window.frame)
 +        if frame != window.frame { window.setFrame(frame, display: true) }
-@@ -631 +624 @@
+@@ -631 +654 @@
 -    @objc private func ghosttyConfigDidChangeBase(_ notification: Notification) {
 +    @objc private func yenConfigDidChangeBase(_ notification: Notification) {
-@@ -638,2 +631,2 @@
+@@ -638,2 +661,2 @@
 -            Notification.Name.GhosttyConfigChangeKey
 -        ] as? Ghostty.Config else { return }
 +            Notification.Name.YENConfigChangeKey
 +        ] as? YEN.Config else { return }
-@@ -645,2 +638,2 @@
+@@ -645,2 +668,2 @@
 -    @objc private func ghosttyCommandPaletteDidToggle(_ notification: Notification) {
 -        guard let surfaceView = notification.object as? Ghostty.SurfaceView else { return }
 +    @objc private func yenCommandPaletteDidToggle(_ notification: Notification) {
 +        guard let surfaceView = notification.object as? YEN.SurfaceView else { return }
-@@ -651 +644 @@
+@@ -651 +674 @@
 -    @objc private func ghosttyMaximizeDidToggle(_ notification: Notification) {
 +    @objc private func yenMaximizeDidToggle(_ notification: Notification) {
-@@ -653 +646 @@
+@@ -653 +676 @@
 -        guard let surfaceView = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let surfaceView = notification.object as? YEN.SurfaceView else { return }
-@@ -658,2 +651,2 @@
+@@ -658,2 +681,2 @@
 -    @objc private func ghosttyDidCloseSurface(_ notification: Notification) {
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +    @objc private func yenDidCloseSurface(_ notification: Notification) {
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -663 +656 @@
+@@ -663 +686 @@
 -            withConfirmation: (notification.userInfo?["process_alive"] as? Bool) ?? false)
 +            withConfirmation: RemotePanes.closeNeedsConfirmation(paneID: target.id, engineNeedsConfirm: (notification.userInfo?["process_alive"] as? Bool) ?? false))
-@@ -666 +659 @@
+@@ -666 +689 @@
 -    @objc private func ghosttyDidNewSplit(_ notification: Notification) {
 +    @objc private func yenDidNewSplit(_ notification: Notification) {
-@@ -668 +661 @@
+@@ -668 +691 @@
 -        guard let oldView = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let oldView = notification.object as? YEN.SurfaceView else { return }
-@@ -672,2 +665,2 @@
+@@ -672,2 +695,2 @@
 -        let configAny = notification.userInfo?[Ghostty.Notification.NewSurfaceConfigKey]
 -        let config = configAny as? Ghostty.SurfaceConfiguration
 +        let configAny = notification.userInfo?[YEN.Notification.NewSurfaceConfigKey]
 +        let config = configAny as? YEN.SurfaceConfiguration
-@@ -675,4 +668,2 @@
+@@ -675,4 +698,2 @@
 -        // Determine our desired direction
 -        guard let directionAny = notification.userInfo?["direction"] else { return }
 -        guard let direction = directionAny as? ghostty_action_split_direction_e else { return }
 -        let splitDirection: SplitTree<Ghostty.SurfaceView>.NewDirection
 +        guard let direction = notification.userInfo?["direction"] as? TerminalCommand.Direction else { return }
 +        let splitDirection: SplitTree<YEN.SurfaceView>.NewDirection
-@@ -680,5 +671,4 @@
+@@ -680,5 +701,4 @@
 -        case GHOSTTY_SPLIT_DIRECTION_RIGHT: splitDirection = .right
 -        case GHOSTTY_SPLIT_DIRECTION_LEFT: splitDirection = .left
 -        case GHOSTTY_SPLIT_DIRECTION_DOWN: splitDirection = .down
@@ -372,96 +415,96 @@
 +        case .left: splitDirection = .left
 +        case .down: splitDirection = .down
 +        case .up: splitDirection = .up
-@@ -690,2 +680,2 @@
+@@ -690,2 +710,2 @@
 -    @objc private func ghosttyDidEqualizeSplits(_ notification: Notification) {
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +    @objc private func yenDidEqualizeSplits(_ notification: Notification) {
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -700 +690 @@
+@@ -700 +720 @@
 -    @objc private func ghosttyDidFocusSplit(_ notification: Notification) {
 +    @objc private func yenDidFocusSplit(_ notification: Notification) {
-@@ -702 +692 @@
+@@ -702 +722 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -706,2 +696,2 @@
+@@ -706,2 +726,2 @@
 -        guard let directionAny = notification.userInfo?[Ghostty.Notification.SplitDirectionKey] else { return }
 -        guard let direction = directionAny as? Ghostty.SplitFocusDirection else { return }
 +        guard let directionAny = notification.userInfo?[YEN.Notification.SplitDirectionKey] else { return }
 +        guard let direction = directionAny as? YEN.SplitFocusDirection else { return }
-@@ -729 +719 @@
+@@ -729 +749 @@
 -            Ghostty.moveFocus(to: nextSurface, from: target)
 +            YEN.moveFocus(to: nextSurface, from: target)
-@@ -733 +723 @@
+@@ -733 +753 @@
 -    @objc private func ghosttyDidToggleSplitZoom(_ notification: Notification) {
 +    @objc private func yenDidToggleSplitZoom(_ notification: Notification) {
-@@ -735 +725 @@
+@@ -735 +755 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -757 +747 @@
+@@ -757 +777 @@
 -            Ghostty.moveFocus(to: target)
 +            YEN.moveFocus(to: target)
-@@ -761 +751 @@
+@@ -761 +781 @@
 -    @objc private func ghosttyDidResizeSplit(_ notification: Notification) {
 +    @objc private func yenDidResizeSplit(_ notification: Notification) {
-@@ -763 +753 @@
+@@ -763 +783 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -767,2 +757,2 @@
+@@ -767,2 +787,2 @@
 -        guard let directionAny = notification.userInfo?[Ghostty.Notification.ResizeSplitDirectionKey] else { return }
 -        guard let direction = directionAny as? Ghostty.SplitResizeDirection else { return }
 +        guard let directionAny = notification.userInfo?[YEN.Notification.ResizeSplitDirectionKey] else { return }
 +        guard let direction = directionAny as? YEN.SplitResizeDirection else { return }
-@@ -770 +760 @@
+@@ -770 +790 @@
 -        guard let amountAny = notification.userInfo?[Ghostty.Notification.ResizeSplitAmountKey] else { return }
 +        guard let amountAny = notification.userInfo?[YEN.Notification.ResizeSplitAmountKey] else { return }
-@@ -773,2 +763,2 @@
+@@ -773,2 +793,2 @@
 -        // Convert Ghostty.SplitResizeDirection to SplitTree.Spatial.Direction
 -        let spatialDirection: SplitTree<Ghostty.SurfaceView>.Spatial.Direction
 +        // Convert YEN.SplitResizeDirection to SplitTree.Spatial.Direction
 +        let spatialDirection: SplitTree<YEN.SurfaceView>.Spatial.Direction
-@@ -789 +779 @@
+@@ -789 +809 @@
 -            Ghostty.logger.warning("failed to resize split: \(error, privacy: .public)")
 +            YEN.logger.warning("failed to resize split: \(error, privacy: .public)")
-@@ -793,2 +783,2 @@
+@@ -793,2 +813,2 @@
 -    @objc private func ghosttyDidPresentTerminal(_ notification: Notification) {
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +    @objc private func yenDidPresentTerminal(_ notification: Notification) {
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -802,2 +792,2 @@
+@@ -802,2 +822,2 @@
 -        Ghostty.moveFocus(to: target)
 -        Ghostty.moveFocus(to: target, delay: 0.1)
 +        YEN.moveFocus(to: target)
 +        YEN.moveFocus(to: target, delay: 0.1)
-@@ -809,2 +799,2 @@
+@@ -809,2 +829,2 @@
 -    @objc private func ghosttySurfaceDragEndedNoTarget(_ notification: Notification) {
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +    @objc private func yenSurfaceDragEndedNoTarget(_ notification: Notification) {
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -828 +818 @@
+@@ -828 +848 @@
 -        let newTree = SplitTree<Ghostty.SurfaceView>(view: target)
 +        let newTree = SplitTree<YEN.SurfaceView>(view: target)
-@@ -832 +822 @@
+@@ -832 +852 @@
 -        undoManager?.setActionName("Move Split")
 +        undoManager?.setActionName("Move Pane")
-@@ -839 +829 @@
+@@ -839 +859 @@
 -            ghostty,
 +            yen,
-@@ -841 +831 @@
+@@ -841 +861 @@
 -            position: notification.userInfo?[Notification.Name.ghosttySurfaceDragEndedNoTargetPointKey] as? NSPoint,
 +            position: notification.userInfo?[Notification.Name.yenSurfaceDragEndedNoTargetPointKey] as? NSPoint,
-@@ -859 +849 @@
+@@ -859 +879 @@
 -        var surfaces: [Ghostty.SurfaceView] = surfaceTree.map { $0 }
 +        var surfaces: [YEN.SurfaceView] = surfaceTree.map { $0 }
-@@ -877 +867 @@
+@@ -877 +897 @@
 -    func focusedSurfaceDidChange(to: Ghostty.SurfaceView?) {
 +    func focusedSurfaceDidChange(to: YEN.SurfaceView?) {
-@@ -893 +883 @@
+@@ -893 +913 @@
 -                .map { [weak self] in self?.computeTitle(title: $0, bell: $1) ?? "" }
 +                .map { [weak self, weak titleSurface] in guard let self else { return "" }; return self.computeTitle(title: RemotePanes.tabTitle($0, for: titleSurface, in: self), bell: $1) }
-@@ -898 +888 @@
+@@ -898 +918 @@
 -            titleDidChange(to: "👻")
 +            titleDidChange(to: "YEN")
-@@ -899,0 +890,15 @@
+@@ -899,0 +920,15 @@
 +
 +        // When our focus changes, we update our window appearance based on the
 +        // currently focused surface.
@@ -477,7 +520,7 @@
 +            .dropFirst()
 +            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
 +            .store(in: &focusedSurfaceCancellables)
-@@ -901,0 +907,10 @@
+@@ -901,0 +937,10 @@
 +    private func syncAppearanceOnPropertyChange(_ surface: YEN.SurfaceView?) {
 +        guard let surface else { return }
 +        DispatchQueue.main.async { [weak self, weak surface] in
@@ -488,51 +531,59 @@
 +        }
 +    }
 +
-@@ -904 +919 @@
+@@ -904 +949 @@
 -        if bell && ghostty.config.bellFeatures.contains(.title) {
 +        if bell && yen.config.bellFeatures.contains(.title) {
-@@ -921 +936 @@
+@@ -921 +966 @@
 -                title: titleOverride,
 +                title: RemotePanes.tabTitle(titleOverride, in: self),
-@@ -958 +973 @@
+@@ -958 +1003 @@
 -    private func splitDidResize(node: SplitTree<Ghostty.SurfaceView>.Node, to newRatio: Double) {
 +    private func splitDidResize(node: SplitTree<YEN.SurfaceView>.Node, to newRatio: Double) {
-@@ -963 +978 @@
+@@ -963 +1008 @@
 -            Ghostty.logger.warning("failed to replace node during split resize: \(error, privacy: .public)")
 +            YEN.logger.warning("failed to replace node during split resize: \(error, privacy: .public)")
-@@ -968,2 +983,2 @@
+@@ -968,2 +1013,2 @@
 -        source: Ghostty.SurfaceView,
 -        destination: Ghostty.SurfaceView,
 +        source: YEN.SurfaceView,
 +        destination: YEN.SurfaceView,
-@@ -973 +988 @@
+@@ -973 +1018 @@
 -        let direction: SplitTree<Ghostty.SurfaceView>.NewDirection = switch zone {
 +        let direction: SplitTree<YEN.SurfaceView>.NewDirection = switch zone {
-@@ -984 +999 @@
+@@ -984 +1029 @@
 -            let newTree: SplitTree<Ghostty.SurfaceView>
 +            let newTree: SplitTree<YEN.SurfaceView>
-@@ -988 +1003 @@
+@@ -988 +1033 @@
 -                Ghostty.logger.warning("failed to insert surface during drop: \(error, privacy: .public)")
 +                YEN.logger.warning("failed to insert surface during drop: \(error, privacy: .public)")
-@@ -996 +1011 @@
+@@ -996 +1041 @@
 -                undoAction: "Move Split")
 +                undoAction: "Move Pane")
-@@ -1002 +1017 @@
+@@ -1002 +1047 @@
 -        var sourceNode: SplitTree<Ghostty.SurfaceView>.Node?
 +        var sourceNode: SplitTree<YEN.SurfaceView>.Node?
-@@ -1014 +1029 @@
+@@ -1014 +1059 @@
 -            Ghostty.logger.warning("source surface not found in any window during drop")
 +            YEN.logger.warning("source surface not found in any window during drop")
-@@ -1021 +1036 @@
+@@ -1021 +1066 @@
 -        let newTree: SplitTree<Ghostty.SurfaceView>
 +        let newTree: SplitTree<YEN.SurfaceView>
-@@ -1025 +1040 @@
+@@ -1025 +1070 @@
 -            Ghostty.logger.warning("failed to insert surface during cross-window drop: \(error, privacy: .public)")
 +            YEN.logger.warning("failed to insert surface during cross-window drop: \(error, privacy: .public)")
-@@ -1031 +1046 @@
+@@ -1031 +1076 @@
 -        undoManager?.setActionName("Move Split")
 +        undoManager?.setActionName("Move Pane")
-@@ -1046,7 +1061,2 @@
+@@ -1036 +1081,6 @@
+-        // Remove the node from the source.
++        #if DEBUG && YEN_VT_DEBUG
++        // Removing the last pane closes the source window before the destination takes ownership.
++        let moving = source.surfaceModel as? YEN.DirectSurface
++        moving?.movingBetweenWindows = true
++        defer { moving?.movingBetweenWindows = false }
++        #endif
+@@ -1046,7 +1096,2 @@
 -    func performAction(_ action: String, on surfaceView: Ghostty.SurfaceView) {
 -        guard let surface = surfaceView.surface else { return }
 -        let len = action.utf8CString.count
@@ -542,15 +593,15 @@
 -        }
 +    func performAction(_ action: String, on surfaceView: YEN.SurfaceView) {
 +        _ = surfaceView.surfaceModel?.perform(action: action)
-@@ -1062 +1072 @@
+@@ -1062 +1107 @@
 -        guard ghostty.config.backgroundOpacity < 1 else { return }
 +        guard yen.config.backgroundOpacity < 1 else { return }
-@@ -1065 +1075 @@
+@@ -1065 +1110 @@
 -        guard let window, !window.styleMask.contains(.fullScreen) else { return }
 +        guard let window, !window.yenIsEffectivelyFullscreen else { return }
-@@ -1082,0 +1093 @@
+@@ -1082,0 +1128 @@
 +    ///  - ``focusedSurfaceDidChange(to:)``
-@@ -1087,0 +1099,22 @@
+@@ -1087,0 +1134,22 @@
 +    /// The background color of the surface tree for the window around it, or nil without a surface.
 +    ///
 +    /// This background color will include alpha transparency if set. If the caller doesn't want that,
@@ -573,16 +624,16 @@
 +        return NSColor(backgroundColor).withAlphaComponent(alpha)
 +    }
 +
-@@ -1094,0 +1128,5 @@
+@@ -1094,0 +1163,5 @@
 +        logFullscreenToggleRequest(mode: mode, window: window)
 +        if shouldIgnoreFullscreenToggleRequest(mode: mode, window: window) {
 +            return
 +        }
 +
-@@ -1138 +1176 @@
+@@ -1138 +1211 @@
 -        guard let fullscreenStyle else { return }
 +        guard fullscreenStyle != nil else { return }
-@@ -1140,10 +1178,3 @@
+@@ -1140,10 +1213,3 @@
 -        // When we enter fullscreen, we want to show the update overlay so that it
 -        // is easily visible. For native fullscreen this is visible by showing the
 -        // menubar but we don't want to rely on that.
@@ -596,11 +647,11 @@
 +        // The view draws from the window's style mask, which non-native
 +        // fullscreen changes with no window event.
 +        objectWillChange.send()
-@@ -1170,3 +1200,0 @@
+@@ -1170,3 +1235,0 @@
 -
 -        // Set our update overlay state
 -        updateOverlayIsVisible = defaultUpdateOverlayVisibility()
-@@ -1175,19 +1202,0 @@
+@@ -1175,19 +1237,0 @@
 -    func defaultUpdateOverlayVisibility() -> Bool {
 -        guard let window else { return true }
 -
@@ -620,9 +671,13 @@
 -        return !window.supportsUpdateAccessory
 -    }
 -
-@@ -1236,0 +1246 @@
+@@ -1234,0 +1279,3 @@
++            #if DEBUG && YEN_VT_DEBUG
++            (surfaceView.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
++            #endif
+@@ -1236,0 +1284 @@
 +        PersistentSessions.panesLeftClosingWindow(surfaceTree.map { ($0.id, $0.processExited) }, undoExpiration: undoExpiration)
-@@ -1255 +1265,6 @@
+@@ -1255 +1303,6 @@
 -        window.undoManager?.removeAllActions(withTarget: self)
 +        // Removal inside this event's open undo group leaves canUndo true
 +        // after the group ends. Remove on the next turn, once the group has closed.
@@ -630,15 +685,15 @@
 +        DispatchQueue.main.async {
 +            closingUndo?.removeAllActions(withTarget: self)
 +        }
-@@ -1264 +1279 @@
+@@ -1264 +1317 @@
 -                Ghostty.moveFocus(to: focusedSurface)
 +                YEN.moveFocus(to: focusedSurface)
-@@ -1288,2 +1303,2 @@
+@@ -1288,2 +1341,2 @@
 -            if let surface = view.surface, view.isWindowVisible != visible {
 -                ghostty_surface_set_occlusion(surface, visible)
 +            if let surface = view.surfaceModel, view.isWindowVisible != visible {
 +                surface.setVisible(visible)
-@@ -1295,2 +1310,7 @@
+@@ -1295,2 +1348,7 @@
 -    func windowDidResize(_ notification: Notification) {
 -        windowFrameDidChange()
 +    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
@@ -648,94 +703,94 @@
 +            size: frameSize,
 +            visibleSize: screen.visibleFrame.size
 +        )
-@@ -1299,3 +1319 @@
+@@ -1299,3 +1357 @@
 -    func windowDidMove(_ notification: Notification) {
 -        windowFrameDidChange()
 -    }
 +    func windowDidResize(_ notification: Notification) {}
-@@ -1302,0 +1321,2 @@
+@@ -1302,0 +1359,2 @@
 +    func windowDidMove(_ notification: Notification) {}
 +
-@@ -1311,2 +1331 @@
+@@ -1311,2 +1369 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.requestClose(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.requestClose)
-@@ -1336,2 +1355 @@
+@@ -1336,2 +1393 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_RIGHT)
 +        focusedSurface?.surfaceModel?.send(.split(.right))
-@@ -1341,2 +1359 @@
+@@ -1341,2 +1397 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_LEFT)
 +        focusedSurface?.surfaceModel?.send(.split(.left))
-@@ -1346,2 +1363 @@
+@@ -1346,2 +1401 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_DOWN)
 +        focusedSurface?.surfaceModel?.send(.split(.down))
-@@ -1351,2 +1367 @@
+@@ -1351,2 +1405 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.split(surface: surface, direction: GHOSTTY_SPLIT_DIRECTION_UP)
 +        focusedSurface?.surfaceModel?.send(.split(.up))
-@@ -1356,2 +1371 @@
+@@ -1356,2 +1409 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.splitToggleZoom(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.toggleSplitZoom)
-@@ -1385,2 +1399 @@
+@@ -1385,2 +1437 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.splitEqualize(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.equalize)
-@@ -1390,2 +1403 @@
+@@ -1390,2 +1441 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.splitResize(surface: surface, direction: .up, amount: 10)
 +        focusedSurface?.surfaceModel?.send(.resize(.up, 10))
-@@ -1395,2 +1407 @@
+@@ -1395,2 +1445 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.splitResize(surface: surface, direction: .down, amount: 10)
 +        focusedSurface?.surfaceModel?.send(.resize(.down, 10))
-@@ -1400,2 +1411 @@
+@@ -1400,2 +1449 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.splitResize(surface: surface, direction: .left, amount: 10)
 +        focusedSurface?.surfaceModel?.send(.resize(.left, 10))
-@@ -1405,2 +1415 @@
+@@ -1405,2 +1453 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.splitResize(surface: surface, direction: .right, amount: 10)
 +        focusedSurface?.surfaceModel?.send(.resize(.right, 10))
-@@ -1409,3 +1418,2 @@
+@@ -1409,3 +1456,2 @@
 -    private func splitMoveFocus(direction: Ghostty.SplitFocusDirection) {
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.splitMoveFocus(surface: surface, direction: direction)
 +    private func splitMoveFocus(direction: YEN.SplitFocusDirection) {
 +        focusedSurface?.surfaceModel?.send(.focus(direction))
-@@ -1415,2 +1423 @@
+@@ -1415,2 +1461 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.changeFontSize(surface: surface, .increase(1))
 +        focusedSurface?.surfaceModel?.send(.increaseFontSize(1))
-@@ -1420,2 +1427 @@
+@@ -1420,2 +1465 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.changeFontSize(surface: surface, .decrease(1))
 +        focusedSurface?.surfaceModel?.send(.decreaseFontSize(1))
-@@ -1425,2 +1431 @@
+@@ -1425,2 +1469 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.changeFontSize(surface: surface, .reset)
 +        focusedSurface?.surfaceModel?.send(.resetFontSize)
-@@ -1473,2 +1478 @@
+@@ -1473,2 +1516 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.resetTerminal(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.resetTerminal)
-@@ -1478 +1482 @@
+@@ -1478 +1520 @@
 -        let macosTitlebarProxyIcon: Ghostty.MacOSTitlebarProxyIcon
 +        let macosTitlebarProxyIcon: YEN.MacOSTitlebarProxyIcon
-@@ -1481 +1485 @@
+@@ -1481 +1523 @@
 -        let splitPreserveZoom: Ghostty.Config.SplitPreserveZoom
 +        let splitPreserveZoom: YEN.Config.SplitPreserveZoom
-@@ -1490 +1494 @@
+@@ -1490 +1532 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {
-@@ -1514,3 +1517,0 @@
+@@ -1514,3 +1555,0 @@
 -    /// Calling ``ghostty_surface_set_color_scheme`` triggers
 -    /// ``syncAppearance(_:)`` via notification,
 -    /// so we avoid redundant calls.
-@@ -1523,10 +1524,2 @@
+@@ -1523,10 +1562,2 @@
 -        let themeAppearance = NSApplication.shared.effectiveAppearance
 -        let scheme: ghostty_color_scheme_e
 -        if themeAppearance.isDark {
@@ -748,41 +803,41 @@
 -        }
 +        let dark = NSApplication.shared.effectiveAppearance.isDark
 +        guard dark != appliedDarkMode else { return }
-@@ -1534,3 +1527 @@
+@@ -1534,3 +1565 @@
 -            if let surface = surfaceView.surface {
 -                ghostty_surface_set_color_scheme(surface, scheme)
 -            }
 +            surfaceView.surfaceModel?.setDarkMode(dark)
-@@ -1538 +1529 @@
+@@ -1538 +1567 @@
 -        appliedColorScheme = scheme
 +        appliedDarkMode = dark
-@@ -1564 +1555 @@
+@@ -1564 +1593 @@
 -            // Published emits synchronously from the libghostty callback. Hop
 +            // Published emits synchronously from the libyen callback. Hop
-@@ -1578,2 +1569,2 @@
+@@ -1578,2 +1607,2 @@
 -        _ request: Ghostty.ClipboardConfirmationRequest?,
 -        for target: Ghostty.SurfaceView
 +        _ request: YEN.ClipboardConfirmationRequest?,
 +        for target: YEN.SurfaceView
-@@ -1615 +1606 @@
+@@ -1615 +1644 @@
 -                    name: .ghosttyBellDidRing,
 +                    name: .yenBellDidRing,
-@@ -1631 +1622 @@
+@@ -1631 +1660 @@
 -        _ request: Ghostty.ClipboardConfirmationRequest
 +        _ request: YEN.ClipboardConfirmationRequest
-@@ -1653 +1644 @@
+@@ -1653 +1682 @@
 -    private func presentPendingClipboardConfirmation(for target: Ghostty.SurfaceView) {
 +    private func presentPendingClipboardConfirmation(for target: YEN.SurfaceView) {
-@@ -1660 +1651 @@
+@@ -1660 +1689 @@
 -    private func cancelPendingClipboardConfirmation(for target: Ghostty.SurfaceView) {
 +    private func cancelPendingClipboardConfirmation(for target: YEN.SurfaceView) {
-@@ -1715,3 +1706,3 @@
+@@ -1715,3 +1744,3 @@
 -        valueKeyPath: KeyPath<Ghostty.SurfaceView, Value>,
 -        publisherKeyPath: KeyPath<Ghostty.SurfaceView, Published<Value>.Publisher>
 -    ) -> AnyPublisher<[Ghostty.SurfaceView.ID: Value], Never> {
 +        valueKeyPath: KeyPath<YEN.SurfaceView, Value>,
 +        publisherKeyPath: KeyPath<YEN.SurfaceView, Published<Value>.Publisher>
 +    ) -> AnyPublisher<[YEN.SurfaceView.ID: Value], Never> {
-@@ -1739 +1730 @@
+@@ -1739 +1768 @@
 -    static let terminalWindowBellDidChangeNotification = Notification.Name("com.mitchellh.ghostty.terminalWindowBellDidChange")
 +    static let terminalWindowBellDidChangeNotification = Notification.Name("com.yenchat.yen.terminalWindowBellDidChange")

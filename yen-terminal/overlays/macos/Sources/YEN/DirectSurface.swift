@@ -13,6 +13,31 @@ extension YEN {
         private static let live = NSHashTable<DirectSurface>.weakObjects()
         static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }
 
+        private var launchCanceled = false
+        var movingBetweenWindows = false
+
+        func cancelPendingLaunch() {
+            guard !movingBetweenWindows && !host.hasStarted else { return }
+            launchCanceled = true
+            host.close()
+        }
+
+        static func cancelPendingLaunches() {
+            for surface in live.allObjects { surface.cancelPendingLaunch() }
+        }
+
+        /// Older Undo and Redo snapshots can still refer to a split canceled by a later close.
+        static func restorable(_ tree: SplitTree<SurfaceView>, closingWindow: Bool = false) -> SplitTree<SurfaceView> {
+            var result = tree
+            for view in tree {
+                guard let pane = view.surfaceModel as? DirectSurface else { continue }
+                if pane.launchCanceled || (closingWindow && !pane.movingBetweenWindows && !pane.host.hasStarted) {
+                    result = result.removing(.leaf(view: view))
+                }
+            }
+            return result
+        }
+
         static func performEverywhere(_ action: String) {
             // Undo retains closed splits. A zoomed split can detach its neighbors without closing them.
             let controllers = NSApp.windows.compactMap { window -> BaseTerminalController? in

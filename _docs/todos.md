@@ -157,10 +157,12 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 8, offscreen, state: narrow and widen a live pane on the primary and the alternate screen, and compare the text with the library's own reflow.
     Hold Command, change the display scale and require one release.
   - [ ] Slice 8, in the app's native suites: a pending launch waits for attachment and a whole cell, then opens one shell.
-    Close or quit during that wait, then confirm Undo cannot start the canceled shell.
-    Let the launch deadline expire while Undo retains the closed split.
+    Close the split before layout and use Undo before and after the launch deadline.
+    Neither Undo nor Redo may run the canceled command or restore an empty split.
+    Check a whole window, a group of tabs and quitting during the wait.
     Check quit and restart while Undo still holds a running direct pane.
-    Check that a remount keeps the existing child after the sessions setting changes.
+    Moving a split between windows must preserve its pending launch.
+    A remount after the sessions setting changes must keep the existing child.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
     2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
@@ -211,8 +213,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
   In that check, see whether the sweep of unused sessions ends a session of `1.313`, because YEN must end no program itself.
   - [ ] Slice 9: verify actual shell loaders keep disabled features off when the parent sets `YEN_SHELL_FEATURES=path,title`.
-  - [ ] Slice 8: test initial input with real `zmx` when the daemon exits between the socket check and attach.
-    Race two first attachments and require one delivery to the new shell and none on reattach.
+  - [ ] Slice 8: tie initial input to the creation of the session.
+    A socket check before `zmx attach` can miss input when the daemon exits or duplicate it when two panes start together.
+    An attach can replace the session labels, and the history can replay the creation message.
+    Test both races through the direct pane with real `zmx`, including an interrupted attach and a saved helper.
+    Count bytes read by the child and require one delivery to each new shell and none on reattach.
 
   These checks of slice 9 need more than this Mac without its screen:
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
