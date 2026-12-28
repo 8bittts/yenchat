@@ -56,12 +56,15 @@ extension YEN.Config {
         }
     }
 
+    /// The words that the engine got after the name of the program. Each load reads them again, as the engine does.
+    nonisolated(unsafe) static var commandLine: [[UInt8]] = []
+
     static func typedSettings(at path: String?) -> HostSettings {
         var environment = ProcessInfo.processInfo.environment
         if let path { environment["YEN_CONFIG_PATH"] = path }
         // The app loads its configuration on the main thread.
         return MainActor.assumeIsolated {
-            HostSettings.load(fallbacks: YEN.DirectSurface.fallbacks ?? .none,
+            HostSettings.load(arguments: isRunningInXcode() ? [] : commandLine, fallbacks: YEN.DirectSurface.fallbacks ?? .none,
                               resources: Bundle.main.resourcePath, bundleIdentifier: Bundle.main.bundleIdentifier, environment: environment)
         }
     }

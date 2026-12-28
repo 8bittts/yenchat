@@ -55,9 +55,9 @@ public struct HostSettings: Sendable {
     }
 
     /// Read the files once and resolve them for both appearances.
-    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, fallbacks: FallbackFonts,
-                     host: ConfigurationValues.Host) -> HostSettings {
-        let files = roots.read()
+    static func load(_ roots: ConfigurationRoots, arguments: [[UInt8]] = [], themes: ConfigurationTheme.Paths,
+                     fallbacks: FallbackFonts, host: ConfigurationValues.Host) -> HostSettings {
+        let files = roots.read(arguments: arguments)
         func resolved(_ appearance: ConfigurationTheme.Appearance) -> Resolved {
             let theme = files.resolvingTheme(appearance, paths: themes)
             let resolution = theme.values(for: host)
@@ -70,16 +70,18 @@ public struct HostSettings: Sendable {
         return HostSettings(light: resolved(.light), dark: resolved(.dark))
     }
 
-    /// The configuration of this process. `resources` is the bundle's `Resources` folder.
+    /// The configuration of this process. `resources` is the bundle's `Resources` folder, and `arguments`
+    /// are the words of the command line after the name of the program.
     @MainActor
-    public static func load(fallbacks: FallbackFonts, resources: String?, bundleIdentifier: String?,
+    public static func load(arguments: [[UInt8]], fallbacks: FallbackFonts, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
         let roots = ConfigurationRoots(
             environment: environment, homeDirectory: FileManager.default.homeDirectoryForCurrentUser.path,
             applicationSupportDirectory: URL.applicationSupportDirectory.path(percentEncoded: false),
             bundleIdentifier: bundleIdentifier, resourcesDirectory: resources.map { $0 + "/yen" })
-        return load(roots, themes: roots.themes, fallbacks: fallbacks, host: .current(environment: environment, channel: channel))
+        return load(roots, arguments: arguments, themes: roots.themes, fallbacks: fallbacks,
+                    host: .current(environment: environment, channel: channel))
     }
 
     /// What is wrong in the files, in the engine's words and order.
