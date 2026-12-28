@@ -33,15 +33,25 @@ final class FaceList {
         let scalar: UInt32
         let style: Int
         let presentation: Presentation?
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(scalar << 2 | UInt32(style))
+            hasher.combine(presentation)
+        }
     }
 
     private let grid: PhysicalFont
     private var entries: [[Entry]]
+    /// The style that draws each style. A disabled one has the regular faces.
+    private let styles: [Int]
     private var known: [Query: Index?] = [:]
+    /// The same for a character below 128 without a presentation, by character and style.
+    private var ascii = [Index??](repeating: nil, count: 4 * 128)
     private var chosen: [String: Index?] = [:]
 
     init(_ grid: PhysicalFont) throws {
         self.grid = grid
+        styles = (0..<4).map { grid.styles.disabled.contains(PhysicalFont.roles[$0]) ? 0 : $0 }
         entries = try grid.faces().map { $0.map { Entry($0, fallback: false) } }
         if entries[0].isEmpty { add(grid.font) }
         for style in 0..<4 {
@@ -83,11 +93,14 @@ final class FaceList {
     }
 
     func index(_ scalar: UInt32, style: Int, presentation: Presentation?) -> Index? {
-        let style = grid.styles.disabled.contains(PhysicalFont.roles[style]) ? 0 : style
+        let style = styles[style], place = Int(scalar) << 2 | style
+        let table = scalar < 128 && presentation == nil
+        if table, let hit = ascii[place] { return hit }
         let query = Query(scalar: scalar, style: style, presentation: presentation)
         if let hit = known[query] { return hit }
         let result = find(query)
         known[query] = .some(result)
+        if table { ascii[place] = .some(result) }
         return result
     }
 
