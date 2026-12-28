@@ -335,11 +335,15 @@ struct DirectSurfaceTests {
         for direct in [true, false] {
             let pane = try Pane(zsh(script), direct: direct), view = pane.view
             #expect(await pane.until { view.title == "ready" })
-            let steps = ["scroll_to_bottom", "select_all", "adjust_selection:up", "adjust_selection:left", "scroll_to_top"]
-            spoken.append(steps.map { step in
+            var steps: [Spoken] = []
+            for step in ["scroll_to_bottom", "select_all", "adjust_selection:up", "adjust_selection:left"] {
                 _ = view.surfaceModel?.perform(action: step)
-                return Spoken(view)
-            })
+                steps.append(Spoken(view))
+            }
+            // The engine scrolls later, on the thread of the program's output (src/Surface.zig scroll_to_top).
+            _ = view.surfaceModel?.perform(action: "scroll_to_top")
+            #expect(await pane.until { view.surfaceModel?.contents(visibleOnly: true).hasPrefix("row 1 ") == true })
+            spoken.append(steps + [Spoken(view)])
         }
         #expect(spoken[0] == spoken[1])
         #expect(spoken[0][0].text?.contains("row 1  \n") == true && spoken[0][0].text?.contains("漢字 e\u{301} 😀") == true)
