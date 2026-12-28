@@ -54,7 +54,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
    Keep the engine as the default.
 2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and a passed phase 3 decision.
 3. **The release.** Run the automated checks on the signed build before the hands-on session.
-   After the session, verify all six update rehearsals and every other signed and hands-on result before asking the operator to publish.
+   After the session, verify all six update rehearsals against the final appcast digest, and every other signed and hands-on result before asking the operator to publish.
 
 Prepare one checklist for the operator to use in one session with the final signed build.
 Include moving a pane between two displays, the two checks by hand, the guest session and a review of the finished pages.
@@ -440,8 +440,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
-- [ ] `signed` After the hands-on session, verify all 6 rehearsals against the final appcast digest.
-  Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
+- [ ] `signed` Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
   Recheck every human judgment and command receipt against the final image using [the recording procedure](16-rebuild.md#what-a-person-saw).
 
 #### Public surfaces and documentation
