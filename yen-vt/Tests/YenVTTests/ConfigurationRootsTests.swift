@@ -142,6 +142,47 @@ struct ConfigurationRootsTests {
         }
     }
 
+    // src/config/edit.zig openPath: a file with text, then an empty one, each time Application Support first.
+    @Test func vtRootsNameTheFileThatOpenConfigOpens() throws {
+        try withHome { home in
+            let support = home + "/Library/Application Support/\(release)/", xdg = home + "/.config/yen/"
+            let order = [support + "config.yen", support + "config", xdg + "config.yen", xdg + "config"]
+            let selection = roots(home)
+            #expect(selection.fileToOpen() == order[0])
+            #expect(try Data(contentsOf: URL(filePath: order[0])).isEmpty)
+            try FileManager.default.removeItem(atPath: order[0])
+            for path in order.reversed() {
+                try write("", to: path)
+                #expect(selection.fileToOpen() == path)
+            }
+            for path in order.reversed() {
+                try write("title=mine", to: path)
+                #expect(selection.fileToOpen() == path)
+                #expect(try String(contentsOfFile: path, encoding: .utf8) == "title=mine")
+            }
+        }
+    }
+
+    @Test func vtRootsOpenALinkWhoseTargetIsMissing() throws {
+        try withHome { home in
+            let support = home + "/Library/Application Support/\(release)"
+            try FileManager.default.createDirectory(atPath: support, withIntermediateDirectories: true)
+            let link = support + "/config.yen"
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: home + "/dotfiles/config.yen")
+            #expect(roots(home).fileToOpen() == link)
+            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link) == home + "/dotfiles/config.yen")
+        }
+    }
+
+    @Test func vtRootsOpenANamedFileAsItIs() throws {
+        try withHome { home in
+            let named = home + "/mine.yen"
+            #expect(roots(home, ["YEN_CONFIG_PATH": named]).fileToOpen() == named)
+            #expect(roots(home, bundle: verify).fileToOpen() == home + "/Library/Application Support/\(verify)/config.yen")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: home).isEmpty)
+        }
+    }
+
     @Test func vtRootsExplicitFailuresNeverFallBackToDefaults() throws {
         try withHome { home in
             try write("font-size=99", to: home + "/Library/Application Support/\(release)/config.yen")
