@@ -1,4 +1,4 @@
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import AppKit
 import Testing
 import YENKit
@@ -82,6 +82,9 @@ struct DirectSessionTests {
 
         init(_ command: String, direct: Bool, environment: [String: String]) throws {
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen.app)
+            // Before the view, so that both of its panes run on the same engine, as in the app.
+            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
+            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
             var idle = YEN.SurfaceConfiguration()
             idle.command = "/bin/sleep 600"
             view = YEN.SurfaceView(app, baseConfig: idle)
@@ -89,8 +92,6 @@ struct DirectSessionTests {
             config.command = command
             config.environmentVariables = environment
             config.workingDirectory = "/private/tmp"
-            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
-            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
             // The view refuses a session for a pane with its own command, so open the pane under it.
             surface = YEN.PaneFactory(app: app).open(config, in: view)
             _ = try #require(surface).resize(width: 2400, height: 600)
