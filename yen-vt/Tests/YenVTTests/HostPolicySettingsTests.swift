@@ -67,32 +67,30 @@ struct HostPolicySettingsTests {
                                    settings: files.load("clipboard-read = allow\nclipboard-write = deny"))
         defer { host.pane.close() }
         host.recorder.clipboard = [ClipboardContent(mime: "text/plain", data: Array("yen".utf8))]
+        _ = host.pane.resize(to: CGSize(width: 1604, height: 344), scale: 2)
         let core = try #require(host.pane.start()).core
-        func shown() -> String { host.pane.text(visibleOnly: true) }
-        /// What the program gets back; the status report comes last.
-        func answers(_ query: String) async -> String {
-            core.write(Array("\u{1B}[H\u{1B}[2J\(query)\u{1B}[5n".utf8))
-            #expect(await host.until { shown().contains("^[[0n") })
-            return shown()
+        func answers(_ query: String) async throws -> String {
+            core.write(Array("\u{1B}[H\u{1B}[2J\(query)\(HostFixture.lastRequest)".utf8))
+            return try #require(await host.answers())
         }
         let read = "\u{1B}]52;c;?\u{1B}\\", write = "\u{1B}]52;c;bmV3\u{7}", attributes = "\u{1B}[c"
-        #expect(await host.until { shown().contains("READY") })
+        #expect(await host.until { host.pane.text(visibleOnly: true).contains("READY") })
 
-        #expect(await answers(read).contains("52;c;eWVu"))
-        #expect(await !answers(write + attributes).contains(";52c"))
+        #expect(try await answers(read) == #"^[]52;c;eWVu^[\"#)
+        #expect(try await !answers(write + attributes).contains(";52c"))
         #expect(host.recorder.questions.isEmpty && host.recorder.actions.isEmpty)
 
         host.pane.apply(try files.load("clipboard-read = deny\nclipboard-write = ask"))
-        #expect(await !answers(read).contains("eWVu"))
+        #expect(try await answers(read) == "")
         #expect(host.recorder.questions.isEmpty)
-        #expect(await answers(write + attributes).contains(";52c"))
+        #expect(try await answers(write + attributes).contains(";52c"))
         #expect(host.recorder.questions.map(\.kind) == [.clipboardWrite] && host.recorder.actions.isEmpty)
 
         // The engine's defaults: ask to read, allow to write.
         host.pane.apply(try files.load(""))
-        #expect(await !answers(read).contains("eWVu"))
+        #expect(try await answers(read) == "")
         #expect(host.recorder.questions.map(\.kind) == [.clipboardWrite, .clipboardRead])
-        _ = await answers(write)
+        #expect(try await answers(write) == "")
         #expect(host.recorder.actions == [.copy([ClipboardContent(mime: "text/plain", data: Array("new".utf8))], .standard)])
     }
 
