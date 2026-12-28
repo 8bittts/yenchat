@@ -222,6 +222,17 @@ pub fn createSocket(sesh: []const u8) !lib_posix.socket_t {' 1 >&2
         const tty = std.mem.sliceTo(&yen_tty_name, 0);
         _ = std.c.write(fd, tty.ptr, tty.len);
     }' 1 >&2
+    # The record goes before the socket closes: from then on a new session can
+    # take the name and write its own record.
+    patch_anchor "$source_dir/src/loop.zig" \
+        '            // for a connect.
+            lib_posix.close(server_sock_fd);' \
+        '            // for a connect.
+            var yen_record: [256]u8 = undefined; // YEN: the terminal record (src/daemonize.zig)
+            if (std.fmt.bufPrint(&yen_record, "{s}.tty", .{sesh_name})) |record| {
+                dir.deleteFile(new_io, record) catch {};
+            } else |_| {}
+            lib_posix.close(server_sock_fd);' 1 >&2
     # Bounded output queues (see the header). A slow reader makes the program
     # wait; a client that falls behind skips output and later gets the visible
     # screen and modes, after a CAN that ends any sequence cut in half.

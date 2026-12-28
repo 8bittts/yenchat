@@ -7,6 +7,7 @@ final class SessionTerminal {
         let device: dev_t, file: ino_t, size: off_t, seconds, nanoseconds: Int
     }
 
+    /// `<ZMX_DIR>/<session>.tty`
     private let record: String
     private var descriptor: (number: Int32, stamp: Stamp)?
 
@@ -49,8 +50,46 @@ final class SessionTerminal {
         guard let path = path() else { return nil }
         let fd = open(path, O_RDONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { return nil }
+        guard isCurrent(fd) else {
+            Darwin.close(fd)
+            return nil
+        }
         descriptor = (fd, stamp)
         return fd
+    }
+
+    /// A record can outlive its session, and the system then gives the terminal to another program. zmx starts the
+    /// session's first program from a process that has the session's name as an argument. An open terminal keeps its
+    /// number, so one check is enough.
+    private func isCurrent(_ fd: Int32) -> Bool {
+        var info = stat()
+        guard fstat(fd, &info) == 0, let session = record.split(separator: "/").last?.dropLast(".tty".count) else { return false }
+        return Self.processes(on: info.st_rdev).contains {
+            getsid($0.kp_proc.p_pid) == $0.kp_proc.p_pid && Self.arguments(of: $0.kp_eproc.e_ppid).contains(String(session))
+        }
+    }
+
+    private static func processes(on terminal: dev_t) -> [kinfo_proc] {
+        var query = [CTL_KERN, KERN_PROC, KERN_PROC_TTY, terminal]
+        var size = 0
+        guard sysctl(&query, 4, nil, &size, nil, 0) == 0 else { return [] }
+        let stride = MemoryLayout<kinfo_proc>.stride
+        var found = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 16)
+        size = found.count * stride
+        guard sysctl(&query, 4, &found, &size, nil, 0) == 0 else { return [] }
+        return Array(found.prefix(size / stride))
+    }
+
+    /// The kernel gives the count, the program's path, zero bytes, then the arguments (xnu bsd/kern/kern_sysctl.c, sysctl_procargsx).
+    private static func arguments(of process: pid_t) -> [String] {
+        var query = [CTL_KERN, KERN_PROCARGS2, process]
+        var size = 0
+        guard sysctl(&query, 3, nil, &size, nil, 0) == 0 else { return [] }
+        var bytes = [UInt8](repeating: 0, count: size)
+        guard sysctl(&query, 3, &bytes, &size, nil, 0) == 0, size > 4 else { return [] }
+        let count = bytes.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
+        let words = bytes[4..<size].drop { $0 != 0 }.drop { $0 == 0 }
+        return words.split(separator: 0, omittingEmptySubsequences: false).prefix(Int(count)).map { String(decoding: $0, as: UTF8.self) }
     }
 
     private func path() -> String? {
