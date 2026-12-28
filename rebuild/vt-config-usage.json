@@ -839,6 +839,7 @@
 		],
 		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"WindowBlur.swift set"
 		]
 	},
