@@ -51,25 +51,6 @@ export const OPEN_KEYS: Open[] = [
 		names: ["background-opacity"],
 		partly: true,
 	},
-	{
-		owner: "a-process",
-		need: "Pass the value to the library, which has an option for it.",
-		names: [
-			...["title-report", "vt-xt-checksum-report"],
-			...["vt-xt-checksum-extension", "grapheme-width-method"],
-			"clipboard-write-limit-bytes",
-		],
-	},
-	{
-		owner: "a-process",
-		need: "Write the color of each reply in the configured form, in YEN.",
-		names: ["osc-color-report-format"],
-	},
-	{
-		owner: "a-process",
-		need: "Check what the library does by itself; bring proof if nothing can apply the value.",
-		names: ["scrollback-compression"],
-	},
 ];
 
 export const OPEN_ACTIONS: Open[] = [
@@ -78,10 +59,5 @@ export const OPEN_ACTIONS: Open[] = [
 		need: "Build the inspector of a direct pane: DirectEvents refuses it.",
 		names: ["inspector"],
 		partly: true,
-	},
-	{
-		owner: "a-process",
-		need: "End the app on the named thread, as the engine does; the pane refuses.",
-		names: ["crash"],
 	},
 ];

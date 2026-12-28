@@ -330,7 +330,7 @@ struct DirectSurfaceTests {
         #expect(await pane.until { pane.view.derivedConfig.backgroundColor == app.config.backgroundColor })
     }
 
-    /// The app gives itself and each pane the same appearance (BaseTerminalController updateColorSchemeForSurfaceTree).
+    /// A window takes the new colors first and then gives its panes the appearance (TerminalWindow syncAppearance).
     @Test(arguments: [true, false]) func aNewAppearanceReachesTheWindowColors(direct: Bool) async throws {
         let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
         let folder = NSTemporaryDirectory() + "themes-\(UUID().uuidString)"
@@ -338,11 +338,9 @@ struct DirectSurfaceTests {
         try Data("background = #ffffff\n".utf8).write(to: URL(fileURLWithPath: folder + "/day"))
         try Data("background = #101010\n".utf8).write(to: URL(fileURLWithPath: folder + "/night"))
         let before = NSApp.effectiveAppearance.isDark
-        var pane: Pane?
         func appear(dark: Bool) {
             NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             app.setDarkMode(dark)
-            pane?.view.surfaceModel?.setDarkMode(dark)
         }
         defer {
             appear(dark: before)
@@ -352,16 +350,49 @@ struct DirectSurfaceTests {
         }
         appear(dark: false)
         try load("theme = light:\(folder)/day,dark:\(folder)/night\n")
-        pane = try Pane("/bin/sleep 60", direct: direct)
-        let view = try #require(pane?.view)
+        let pane = try Pane("/bin/sleep 60", direct: direct), view = pane.view
+        let window = view.$derivedConfig.sink { _ in
+            DispatchQueue.main.async { view.surfaceModel?.setDarkMode(NSApp.effectiveAppearance.isDark) }
+        }
+        defer { window.cancel() }
         for (dark, white) in [(true, 16.0 / 255), (false, 1), (true, 16.0 / 255)] {
             appear(dark: dark)
-            let shown = await pane?.until {
+            func shown() -> Bool {
                 let color = NSColor(view.derivedConfig.backgroundColor).usingColorSpace(.sRGB)
                 return abs((color?.greenComponent ?? -1) - white) < 0.001
             }
-            #expect(shown == true, "dark: \(dark)")
+            #expect(await pane.until(shown), "dark: \(dark)")
+            // A color of the appearance before can match first.
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(shown(), "dark: \(dark), later")
         }
+    }
+
+    /// A window wallpaper gives each pane its own file. src/Surface.zig updateConfig reads it for the pane's appearance.
+    @Test(arguments: [true, false]) func aPanesOwnFileKeepsItsAppearance(direct: Bool) async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let folder = NSTemporaryDirectory() + "own-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (name, text) in [("day", "background = #ffffff\n"), ("night", "background = #101010\n"),
+                             ("own", "theme = light:\(folder)/day,dark:\(folder)/night\nbackground-opacity = 0\n")] {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/\(name)"))
+        }
+        let before = NSApp.effectiveAppearance.isDark
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        app.setDarkMode(true)
+        defer {
+            NSApp.appearance = nil
+            app.setDarkMode(before)
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+        let pane = try Pane("/bin/sleep 60", direct: direct), view = pane.view
+        view.surfaceModel?.setDarkMode(true)
+        view.surfaceModel?.apply(YEN.Config(at: folder + "/own"))
+        #expect(await pane.until { view.derivedConfig.backgroundOpacity == 0 })
+        let color = try #require(NSColor(view.derivedConfig.backgroundColor).usingColorSpace(.sRGB))
+        #expect(abs(color.greenComponent - 16.0 / 255) < 0.001)
+        // src/config/Config.zig finalize: a light and dark theme makes window-theme follow the system.
+        #expect(view.derivedConfig.windowAppearance == nil)
     }
 
     /// A pane that asks for a reload gives every reader the new files.
@@ -497,6 +528,21 @@ struct DirectSurfaceTests {
         #expect(pane.surface?.contents(visibleOnly: false).contains("two") == false)
         question.complete()
         #expect(await pane.shows("two"))
+    }
+
+    @Test func aClipboardQuestionShowsAPictureAndCanBeRemembered() throws {
+        let pane = try Pane("/bin/sleep 60")
+        let image = NSImage(size: NSSize(width: 2, height: 2), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+        let picture = YenVT.ClipboardContent(mime: "image/tiff", data: Array(try #require(image.tiffRepresentation)))
+        var answers: [[Bool]] = []
+        for remembered in [true, false] {
+            pane.surface?.paneAsks(HostQuestion(kind: .clipboardRead, text: "image", contents: remembered ? [picture] : [],
+                                                canRemember: remembered) { answers.append([$0, $1]) })
+            let question = try #require(pane.view.pendingClipboardConfirmation)
+            #expect(question.canRemember == remembered && (question.previewImage != nil) == remembered)
+            question.complete(remember: remembered)
+        }
+        #expect(answers == [[true, true], [true, false]])
     }
 }
 #endif

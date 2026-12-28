@@ -125,12 +125,14 @@ extension PhysicalViewSettingsTests {
         pane.writeOutput("\u{1b}[?25l H->  \u{1b}[1m H->  \u{1b}[0;3m H->  \u{1b}[1m H->  \u{1b}[0m")
     }
 
-    private func reference(_ pane: Pane, _ device: any MTLDevice, _ bytes: Data, _ scale: Int,
-                           _ settings: PhysicalPaneSettings) async throws -> [UInt8] {
+    /// The surface covers the whole view, so the reference frame has the view's padding.
+    private func reference(_ view: PaneView, _ device: any MTLDevice, _ bytes: Data, _ scale: Int,
+                           _ settings: PhysicalPaneSettings, points: CGFloat) async throws -> [UInt8] {
         let sink = PhysicalSurfacePixels()
-        let presenter = try GlyphPresenter(device: device, physicalData: bytes, points: 16, features: settings.features,
+        let presenter = try GlyphPresenter(device: device, physicalData: bytes, points: points, features: settings.features,
                                            styles: { settings.styles })
-        let frame = try pane.capture()
+        var frame = try view.pane.capture()
+        frame.margins = try #require(view.projection).margins
         try #require(frame.cols >= 24 && frame.lines[0].cells[19].flags & 3 == 3)
         try presenter.submit(frame, scale: scale, output: sink.encode) { error in
             if let error { Issue.record("Reference failed \(error)") }
@@ -138,24 +140,26 @@ extension PhysicalViewSettingsTests {
         return try await sink.image()
     }
 
-    private func differences(_ a: [UInt8], _ b: [UInt8], grid: Geometry) throws -> [Int] {
-        let width = Int(grid.widthPixels)
-        try #require(a.count == b.count && a.count == width * Int(grid.heightPixels) * 4)
+    private func differences(_ a: [UInt8], _ b: [UInt8], in view: PhysicalViewGeometry) throws -> [Int] {
+        let grid = view.grid, margins = view.margins
+        let width = Int(grid.widthPixels) + margins.left + margins.right
+        try #require(a.count == b.count && a.count == width * (Int(grid.heightPixels) + margins.top + margins.bottom) * 4)
         var changed = [Int](repeating: 0, count: 5)
         for pixel in 0..<(a.count / 4) {
             let offset = pixel * 4
             if !a[offset..<(offset + 4)].elementsEqual(b[offset..<(offset + 4)]) {
-                let role = pixel / width < grid.cellHeight ? pixel % width / (6 * Int(grid.cellWidth)) : 4
-                changed[min(role, 4)] += 1
+                let x = pixel % width - margins.left, y = pixel / width - margins.top
+                let inside = (0..<Int(grid.cellHeight)).contains(y) && x >= 0
+                changed[inside ? min(x / (6 * Int(grid.cellWidth)), 4) : 4] += 1
             }
         }
         return changed
     }
 
     private func check(_ pixels: [UInt8], view: PaneView, device: any MTLDevice, bytes: Data,
-                       scale: Int, settings: PhysicalPaneSettings) async throws {
-        let expected = try await reference(view.pane, device, bytes, scale, settings)
-        let delta = try differences(pixels, expected, grid: view.pane.geometry)
+                       scale: Int, settings: PhysicalPaneSettings, points: CGFloat = 16) async throws {
+        let expected = try await reference(view, device, bytes, scale, settings, points: points)
+        let delta = try differences(pixels, expected, in: #require(view.projection))
         #expect(delta == [0, 0, 0, 0, 0], "reference at \(scale)x")
         #expect(view.projection?.scale == scale && view.projection?.grid == view.pane.geometry)
     }
@@ -225,7 +229,7 @@ extension PhysicalViewSettingsTests {
         try pane.applyFontFeatures(enabled.features)
         let changed = try await sink.image(view, after: 1)
         try await check(changed, view: view, device: device, bytes: data, scale: 1, settings: enabled)
-        let delta = try differences(first, changed, grid: grid)
+        let delta = try differences(first, changed, in: #require(view.projection))
         #expect(delta[0] > 0 && delta.dropFirst().allSatisfy { $0 == 0 })
         try pane.applyFontFeatures(.init())
         let reset = try await sink.image(view, after: 2)
@@ -241,6 +245,7 @@ extension PhysicalViewSettingsTests {
         defer { pane.close(grace: 0) }
         let device = try #require(MTLCreateSystemDefaultDevice())
         let data = try mono()
+        var projection: PhysicalViewGeometry?
         func draw(_ settings: PhysicalPaneSettings, first: Bool) async throws -> [UInt8] {
             let view = try PaneView(pane: pane, physicalData: data, points: 16, scale: 1, size: size, settings: settings)
             view.onError = { Issue.record("Unexpected view error \($0)") }
@@ -249,13 +254,14 @@ extension PhysicalViewSettingsTests {
             try view.showSurface(device: device, scale: 1) { _ in { sink.encode } }
             let pixels = try await sink.image(view)
             try await check(pixels, view: view, device: device, bytes: data, scale: 1, settings: settings)
+            projection = view.projection
             view.isHidden = true
             return pixels
         }
         let first = try await draw(snapshot(475), first: true)
         let grid = pane.geometry
         let other = try await draw(snapshot(835), first: false)
-        let delta = try differences(first, other, grid: grid)
+        let delta = try differences(first, other, in: #require(projection))
         #expect(delta[1] > 0 && delta[0] == 0 && delta.dropFirst(2).allSatisfy { $0 == 0 })
         #expect(grid == pane.geometry && pane.currentFont.features == nil)
     }
@@ -279,5 +285,63 @@ extension PhysicalViewSettingsTests {
             }
             #expect(pane.geometry == before)
         }
+    }
+}
+
+extension PhysicalViewSettingsTests {
+    // The engine changes the font of a live surface and keeps drawing on it (src/Surface.zig setFontSize).
+    @Test func visiblePaneDrawsANewPointSizeOnTheSameLayer() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let data = try mono(), settings = try snapshot()
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try PaneView(pane: pane, physicalData: data, points: 16, scale: 1, size: size, settings: settings)
+        view.onError = { Issue.record("Unexpected view error \($0)") }
+        writeSpans(pane)
+        let sink = PhysicalSurfacePixels()
+        try view.showSurface(device: device, scale: 1) { _ in { sink.encode } }
+        try await check(try await sink.image(view), view: view, device: device, bytes: data, scale: 1, settings: settings)
+        let layer = try #require(view.layer?.sublayers?.first), before = pane.geometry
+        let small = try settings.measure(data: data, points: 11, scale: 1)
+        let count = sink.frames.withLock { $0.count }
+        try view.apply(data: data, points: 11, settings: settings, insets: .init(), balance: .false)
+        let pixels = try await sink.image(view, after: count)
+        #expect(pane.geometry.cellWidth == UInt32(small.width) && pane.geometry.cellHeight == UInt32(small.height))
+        #expect(pane.geometry.cols > before.cols && view.layer?.sublayers == [layer])
+        try await check(pixels, view: view, device: device, bytes: data, scale: 1, settings: settings, points: 11)
+    }
+
+    @Test func slowFrameOfTheOldGridNeverReachesTheResizedLayer() async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let data = try mono(), settings = try snapshot()
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close(grace: 0) }
+        let view = try PaneView(pane: pane, physicalData: data, points: 16, scale: 1, size: size, settings: settings)
+        view.onError = { Issue.record("Unexpected view error \($0)") }
+        writeSpans(pane)
+        let release = DispatchSemaphore(value: 0), waiting = Mutex(false), late = Mutex(0)
+        let sink = PhysicalSurfacePixels()
+        var installs = 0
+        try view.showSurface(device: device, scale: 1) { _ in
+            installs += 1
+            guard installs == 1 else { return { sink.encode } }
+            return {
+                waiting.withLock { $0 = true }
+                _ = release.wait(timeout: .now() + 10)
+                return { _, _ in late.withLock { $0 += 1 } }
+            }
+        }
+        defer { release.signal() }
+        for _ in 0..<1000 where !waiting.withLock({ $0 }) {
+            view.displayTick()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(waiting.withLock { $0 })
+        view.setFrameSize(CGSize(width: size.width, height: size.height * 2))
+        let pixels = try await sink.image(view)
+        try await check(pixels, view: view, device: device, bytes: data, scale: 1, settings: settings)
+        release.signal()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(installs == 2 && late.withLock { $0 } == 0)
     }
 }

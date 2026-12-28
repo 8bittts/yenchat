@@ -101,14 +101,15 @@ struct RunSplitter {
         guard let primary = faces.index(base, style: style, presentation: presentation) else { return nil }
         guard scalars.count > 1 else { return primary }
         let marks = scalars.dropFirst().filter { $0 != 0xFE0E && $0 != 0xFE0F && $0 != 0x200D }
-        var candidates = [primary]
+        func holdsAll(_ face: FaceList.Index) -> Bool {
+            faces.covers(face, base, presentation) && marks.allSatisfy { faces.covers(face, $0, nil) }
+        }
+        if holdsAll(primary) { return primary }
+        // The search for a mark can add a face, so it must not run before the ones ahead of it have failed.
         for mark in marks {
             guard let face = faces.index(mark, style: style, presentation: nil) else { return nil }
-            candidates.append(face)
+            if holdsAll(face) { return face }
         }
-        if let face = candidates.first(where: { face in
-            faces.covers(face, base, presentation) && marks.allSatisfy { faces.covers(face, $0, nil) }
-        }) { return face }
         // A skin tone only prefers color. A selector requires it.
         guard presentation == .emoji, scalars[1] != 0xFE0F else { return nil }
         return self.face(for: scalars, style: style, nil)

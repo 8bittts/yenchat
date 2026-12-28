@@ -112,6 +112,8 @@ struct HostSessionPasswordTests {
         try await prompts(record: true) { host, terminal, _ in
             terminal.echo(false)
             #expect(await host.until { answers(host) == [true] })
+            // The terminal has no foreground process until login starts.
+            #expect(await host.until { host.pane.foregroundPID != nil })
             let child = try #require(host.pane.foregroundPID)
             #expect(kill(child, SIGTERM) == 0)
             // The app holds secure input for a pane until the pane reports its end.

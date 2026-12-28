@@ -159,23 +159,22 @@ test.each(["NO_UPLOAD", "PUBLISH", "APP", "COMMIT"])(
 	},
 );
 
-test("each phase that fails leaves a run with --no-upload without a publication", () => {
-	const phases = [
-		"01-preflight",
-		"02-services",
-		"03-sign",
-		"04-dmg",
-		"05-metadata",
-		"06-appcast",
-	];
-	for (const phase of phases) {
-		makeRelease();
+test.each([
+	"01-preflight",
+	"02-services",
+	"03-sign",
+	"04-dmg",
+	"05-metadata",
+	"06-appcast",
+])(
+	"a run with --no-upload whose phase %s fails leaves no publication",
+	(phase) => {
 		const live = contents("public/stable");
 		appendFileSync(at(`${PHASES}/${phase}.sh`), "\nfalse\n");
 		const r = finalize("--no-upload", at(OUT));
-		expect(r.status, phase).toBe(1);
-		expect(r.out, phase).not.toContain("RAN|finalize-build");
-		expect(calls(), phase).not.toMatch(/release (create|upload)|curl/);
-		expect(contents("public/stable"), phase).toEqual(live);
-	}
-});
+		expect(r.status).toBe(1);
+		expect(r.out).not.toContain("RAN|finalize-build");
+		expect(calls()).not.toMatch(/release (create|upload)|curl/);
+		expect(contents("public/stable")).toEqual(live);
+	},
+);

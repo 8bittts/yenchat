@@ -7,7 +7,7 @@ import YenVT
 /// Turns what a pane reports and asks into the properties and notifications the app already watches.
 /// `Ghostty.App.swift` does the same for the engine's action callbacks.
 extension YEN.DirectSurface: HostPaneDelegate {
-    private var app: YEN.App? { (NSApp.delegate as? AppDelegate)?.yen }
+    var app: YEN.App? { (NSApp.delegate as? AppDelegate)?.yen }
     private var controller: BaseTerminalController? { view?.window?.windowController as? BaseTerminalController }
 
     func post(_ name: Notification.Name, _ info: [AnyHashable: Any]? = nil) {
@@ -130,8 +130,13 @@ extension YEN.DirectSurface: HostPaneDelegate {
         case .clipboardRead: .osc_52_read
         case .clipboardWrite: .osc_52_write
         }
-        view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind) { _, allow, _ in
-            question.answer(allow: allow)
+        // As Ghostty.App.swift confirmReadClipboard shows it.
+        let picture = question.contents.lazy.filter { $0.mime.hasPrefix("image/") }
+            .compactMap { NSImage(data: Data($0.data)) }.first
+        view.pendingClipboardConfirmation = .init(surface: view, contents: question.text, kind: kind,
+                                                  canRemember: question.canRemember,
+                                                  previewImage: picture) { _, allow, remember in
+            question.answer(allow: allow, remember: remember)
         }
     }
 

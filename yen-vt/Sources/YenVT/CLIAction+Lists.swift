@@ -5,7 +5,7 @@ extension CLIAction {
     static func listFonts(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
-        var request = FontDiscovery()
+        var request = FontQuery()
         try arguments.parse([
             "family": .text { request.family = $0 }, "style": .text { request.style = $0 },
             "bold": .flag { request.bold = $0 }, "italic": .flag { request.italic = $0 }
@@ -75,9 +75,18 @@ extension CLIAction {
     ) throws(CLIArguments.Failure) -> Int32 {
         try arguments.parse([:])
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
-        let files = { (folder: String) in
-            (try? FileManager.default.contentsOfDirectory(
-                at: URL(filePath: folder), includingPropertiesForKeys: Array(keys))) ?? []
+        var isComplete = true
+        func files(_ folder: String) -> [URL] {
+            do {
+                return try FileManager.default.contentsOfDirectory(
+                    at: URL(filePath: folder), includingPropertiesForKeys: Array(keys))
+            } catch {
+                let cause = (error as NSError).underlyingErrors.first as? POSIXError
+                guard ![.ENOENT, .ENOTDIR].contains(cause?.code) else { return [] }
+                isComplete = false
+                system.errorOutput("Unable to read \(folder): \(error.localizedDescription)\n")
+                return []
+            }
         }
         let written = files(system.home + "/Library/Logs/DiagnosticReports").filter { file in
             file.lastPathComponent.hasPrefix("yen-") && file.pathExtension == "ips"
@@ -87,14 +96,15 @@ extension CLIAction {
                   let time = values.contentModificationDate else { return nil }
             return (file.lastPathComponent, time)
         }.sorted { $0.time > $1.time }
-        if reports.isEmpty && system.isTerminal(system.output) { system.output("No crash reports!\n") }
+        let isTerminal = system.isTerminal(system.output)
+        if reports.isEmpty && isComplete && isTerminal { system.output("No crash reports!\n") }
         let now = Date()
         system.output(reports.map { report in
             let age = now.timeIntervalSince(report.time)
             let since = age > 0 ? Shown.duration(UInt64(age) * 1_000_000_000) + " ago" : "now"
-            return "\(report.name) (\(since))\n"
+            return "\(isTerminal ? CLISystem.printable(report.name) : report.name) (\(since))\n"
         }.joined())
-        return 0
+        return isComplete ? 0 : 1
     }
 
     private static func names(in folder: String) -> [String] {

@@ -893,9 +893,13 @@
 		]
 	},
 	"crash": {
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "End the app on the named thread, as the engine does; the pane refuses."
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		],
+		"shows": "effect",
+		"tests": [
+			"CrashActionTests.theNamedThreadEndsTheApp"
+		]
 	}
 }

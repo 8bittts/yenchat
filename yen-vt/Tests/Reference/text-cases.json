@@ -1369,5 +1369,17 @@
 			"\u001b[3mabX",
 			"\u001b[1;3mabX"
 		]
+	},
+	{
+		"name": "emoji-marks-13-2",
+		"font": "JetBrainsMono-Regular.ttf",
+		"points": 13,
+		"scale": 2,
+		"config": [],
+		"texts": [
+			"1\ufe0f\u20e3 \u21b3X",
+			"\ud83e\udd37\u200d\u2642\ufe0f \u21b3X",
+			"\ud83d\udc69\u200d\u2695\ufe0f \u21b3X"
+		]
 	}
 ]

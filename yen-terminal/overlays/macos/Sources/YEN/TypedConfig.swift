@@ -12,6 +12,31 @@ extension YEN {
     }
 }
 
+extension YEN {
+    /// The values for one appearance. The engine's getters answer only for light when a pane loads its own file.
+    struct AppearanceValues: TypedConfig {
+        let typed: ConfigurationValues
+        let typedBackground: YenVT.RGBColor
+
+        init(_ settings: HostSettings, _ scheme: YenVT.ColorScheme) {
+            typed = settings.values(scheme)
+            typedBackground = settings.background(scheme)
+        }
+    }
+}
+
+extension YEN.SurfaceView.DerivedConfig {
+    init(_ config: some YEN.TypedConfig) {
+        backgroundColor = config.backgroundColor
+        backgroundOpacity = config.backgroundOpacity
+        backgroundBlur = config.backgroundBlur
+        macosWindowShadow = config.macosWindowShadow
+        windowTitleFontFamily = config.windowTitleFontFamily
+        windowAppearance = NSAppearance(theme: config.windowTheme, background: config.backgroundColor)
+        scrollbar = config.scrollbar
+    }
+}
+
 #if YEN_TYPED_CONFIG
 /// The app reads the typed values once this is on; the engine's getters are then not compiled.
 extension YEN.Config: YEN.TypedConfig {
@@ -26,8 +51,8 @@ extension YEN.Config {
         if let path { environment["YEN_CONFIG_PATH"] = path }
         // The app loads its configuration on the main thread.
         return MainActor.assumeIsolated {
-            HostSettings.load(fallbacks: YEN.DirectSurface.fallbacks, resources: Bundle.main.resourcePath,
-                              bundleIdentifier: Bundle.main.bundleIdentifier, environment: environment)
+            HostSettings.load(fallbacks: YEN.DirectSurface.fallbacks ?? .none,
+                              resources: Bundle.main.resourcePath, bundleIdentifier: Bundle.main.bundleIdentifier, environment: environment)
         }
     }
 }

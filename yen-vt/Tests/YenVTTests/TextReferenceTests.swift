@@ -20,7 +20,7 @@ struct TextReferenceTests {
             #expect(measured.count == reference.metrics.count && zip(measured, reference.metrics).allSatisfy { abs($0 - $1) < 1e-9 },
                     "\(group.name) grid \(measured)", sourceLocation: sources)
             let result = try reference.compare(font: font)
-            print("REFERENCE \(group.name) same \(result.same) fuller \(result.fuller.count) different \(result.different.count)")
+            print("REFERENCE \(group.name) same \(result.same) different \(result.different.count)")
             #expect(result.total == group.texts.count, sourceLocation: sources)
             #expect(result.different.isEmpty, "\(group.name), drawn on macOS \(reference.system)", sourceLocation: sources)
         }

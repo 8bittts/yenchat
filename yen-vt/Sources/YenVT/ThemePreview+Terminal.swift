@@ -4,14 +4,20 @@ extension CLISystem {
     /// Shows the preview until a key, a signal or a failed write ends it, and then gives the terminal back.
     func show(_ preview: ThemePreview) -> Int32 {
         var preview = preview
-        let queue = kqueue()
+        func refuse() -> Int32 {
+            errorOutput("The preview cannot read keys from this input: \(String(cString: strerror(errno)))\n")
+            return 1
+        }
         var settings = termios()
-        guard queue >= 0, tcgetattr(input, &settings) == 0 else { return 1 }
+        guard tcgetattr(input, &settings) == 0 else { return refuse() }
+        let queue = kqueue()
+        guard queue >= 0 else { return refuse() }
         defer { close(queue) }
 
         let ends = [SIGHUP, SIGINT, SIGQUIT, SIGTERM]
         var watched = (ends + [SIGWINCH]).map { Self.event(UInt($0), EVFILT_SIGNAL) } + [Self.event(UInt(input), EVFILT_READ)]
-        guard kevent(queue, &watched, Int32(watched.count), nil, 0, nil) == 0 else { return 1 }
+        // macOS refuses /dev/tty here.
+        guard kevent(queue, &watched, Int32(watched.count), nil, 0, nil) == 0 else { return refuse() }
         // The queue still gets a signal that the process ignores.
         let actions = ends.map { signal($0, SIG_IGN) }
         defer { for (number, action) in zip(ends, actions) { signal(number, action) } }
@@ -82,15 +88,26 @@ extension CLISystem {
         guard !name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
             return "A configuration cannot hold the name of this theme."
         }
-        let folder = URL(filePath: CLIConfiguration.Paths(self).preferred).deletingLastPathComponent().appending(path: "auto")
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            // A rename would replace a link, and a person can keep the file elsewhere.
-            let file = folder.appending(path: "theme.yen").resolvingSymlinksInPath()
-            try Data("theme = \(name)\n".utf8).write(to: file, options: .atomic)
-            return nil
-        } catch {
+        let paths = CLIConfiguration.Paths(self)
+        let folder = URL(filePath: paths.preferred).deletingLastPathComponent().appending(path: "auto")
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
             return error.localizedDescription
         }
+        func reason() -> String { String(cString: strerror(errno)) }
+        let own = paths.all.compactMap { path in
+            var info = stat()
+            return stat(path, &info) == 0 ? info : nil
+        }
+        // A rename would replace a link and a read-only file.
+        let file = open(folder.appending(path: "theme.yen").path, O_WRONLY | O_CREAT | O_CLOEXEC, 0o644)
+        guard file >= 0 else { return reason() }
+        defer { close(file) }
+        var info = stat()
+        guard fstat(file, &info) == 0 else { return reason() }
+        guard !own.contains(where: { $0.st_dev == info.st_dev && $0.st_ino == info.st_ino }) else {
+            return "auto/theme.yen is a link to your configuration, which a theme must not replace."
+        }
+        guard ftruncate(file, 0) == 0, Self.write(Array("theme = \(name)\n".utf8), to: file) else { return reason() }
+        return nil
     }
 }

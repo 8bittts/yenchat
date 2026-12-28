@@ -17,7 +17,7 @@ import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
 import { coexist } from "./lib/vt-coexist";
-import { fontDigest, fontName } from "./lib/vt-debug";
+import { fontDigest, fontName, paneFont } from "./lib/vt-debug";
 import {
 	fileHashes,
 	frameworkFiles,
@@ -72,7 +72,10 @@ export function verifyControl(mode: Mode, status: number | null, log: string) {
 	);
 }
 
-/** The regular tests of a Swift source. An attribute it cannot read is refused, not skipped. */
+/**
+ * The regular tests of a Swift source. An attribute it cannot read is refused, not skipped.
+ * A test with a condition stays expected, so a run that skips it fails.
+ */
 export function paneTestNames(source: string) {
 	const names = Array.from(
 		source.matchAll(
@@ -89,11 +92,31 @@ export function paneTestNames(source: string) {
 		if (controls.includes(name)) return [];
 		assert.match(
 			attribute,
-			/@Test(?:\(arguments:|\s)/,
+			/@Test(?:\(arguments:|\(\.enabled\(if:|\s)/,
 			`Unknown trait: ${name}`,
 		);
 		return [name];
 	});
+}
+
+/** The tests of a package. The log of a run names no suite, so each name must be the only one. */
+export function paneInventory(pkg: string) {
+	const files = new Map<string, string[]>();
+	const processes: string[] = [];
+	for (const file of new Bun.Glob("Tests/**/*.swift").scanSync({ cwd: pkg }))
+		for (const name of paneTestNames(readFileSync(join(pkg, file), "utf8"))) {
+			files.set(name, [...(files.get(name) ?? []), file]);
+			if (file === "Tests/YenVTTests/ProcessTests.swift") processes.push(name);
+		}
+	const doubled = [...files].filter(([, places]) => places.length > 1);
+	assert.equal(
+		doubled.map(([name, places]) => `${name}: ${places.join(", ")}`).join("\n"),
+		"",
+		"Pane tests with the same name",
+	);
+	const expected = [...files.keys()];
+	assert(expected.length > 0, `No pane test in ${pkg}`);
+	return { expected, processes };
 }
 
 function verifyResults(log: string, expected: string[], skips: string[]) {
@@ -179,16 +202,6 @@ function copyPackage(
 		`enum VTRelease { static let version = "${version}" }\n`,
 		{ flag: "wx" },
 	);
-	const expected: string[] = [];
-	const processes: string[] = [];
-	for (const file of new Bun.Glob("Tests/**/*.swift").scanSync({ cwd: dest })) {
-		const text = readFileSync(join(dest, file), "utf8");
-		const names = paneTestNames(text);
-		expected.push(...names);
-		if (file === "Tests/YenVTTests/ProcessTests.swift")
-			processes.push(...names);
-	}
-	return { expected, processes };
 }
 
 function descendants(pid: number): number[] {
@@ -260,23 +273,9 @@ export function verifyDeadlock(path: string, log: string, attempt: number) {
 }
 
 function stagePaneFont(scratch: string) {
-	const reference = JSON.parse(
-		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
-	) as { engine: { dependencies: { name: string; hash: string | null }[] } };
-	const pin = reference.engine.dependencies.find(
-		(dep) => dep.name === "jetbrains_mono",
-	)?.hash;
-	assert(pin && /^[\w-]+$/.test(pin), "Missing JetBrains Mono pin");
-	const path = join(
-		REPO_ROOT,
-		"yen-terminal/ghostty/zig-pkg",
-		pin,
-		"fonts/ttf",
-		fontName,
-	);
-	verifyInput(path, fontDigest);
+	verifyInput(paneFont, fontDigest);
 	const target = join(scratch, fontName);
-	writeFileSync(target, readFileSync(path), { flag: "wx" });
+	writeFileSync(target, readFileSync(paneFont), { flag: "wx" });
 	verifyInput(target, fontDigest);
 	return target;
 }
@@ -315,6 +314,8 @@ async function run(root: string, mode: Mode) {
 	// needs the same sanitizer locks. Keep PTY stress in its own process, and run a
 	// group again when a sample proves that stall.
 	const children = "YenVTTests\\.ProcessTests/";
+	// Only the sanitizer runs the group "others", and it needs about 3 times as long.
+	const minutes = { all: 10, children: 10, others: 30, control: 1 };
 	async function swift(group: "all" | "children" | "others" | "control") {
 		const control = group === "control";
 		const flags = {
@@ -332,7 +333,7 @@ async function run(root: string, mode: Mode) {
 				{
 					cwd: root,
 					look: 60000,
-					limit: control ? 60000 : 600000,
+					limit: minutes[group] * 60000,
 					env: control
 						? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
 						: env,
@@ -370,9 +371,10 @@ export async function prepareDebug(
 	proof: "startup" | "native" = "startup",
 ) {
 	const inputs = paneInputs();
+	const { expected, processes } = paneInventory(join(REPO_ROOT, "yen-vt"));
 	const { root, xc, version, zip } = await preparePane(input, parent);
 	console.log(`Pane work ${root}`);
-	const { expected, processes } = copyPackage(root, version, inputs.files);
+	copyPackage(root, version, inputs.files);
 	const framework = frameworkFiles(xc);
 	const manifest = JSON.stringify(
 		{ version, zip, framework, ...inputs },

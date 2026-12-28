@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fontDigest, paneFont } from "../scripts/rebuild/lib/vt-debug";
 
 // YEN draws text and icons with these fonts when the user's font lacks a character.
 // They are the files that the upstream engine embeds, so text looks the same in both.
 
 const CUSTOM = join(import.meta.dir, "../yen-terminal/customizations");
 const FONTS = join(CUSTOM, "fonts");
+// The app does not ship this one: its phase copies only the files at the top of the folder.
+const TEST_FONT = "tests/JetBrainsMono-Regular.ttf";
 const { fonts } = JSON.parse(
 	readFileSync(join(FONTS, "manifest.json"), "utf8"),
 ) as {
@@ -27,9 +30,19 @@ describe("the bundled fonts", () => {
 			"JetBrainsMono-Italic[wght].ttf",
 			"JetBrainsMono[wght].ttf",
 			"SymbolsNerdFont-Regular.ttf",
+			TEST_FONT,
 		]);
-		expect(readdirSync(FONTS).sort()).toEqual(
-			[...fonts.map((font) => font.file), "manifest.json"].sort(),
+		expect(
+			(readdirSync(FONTS, { recursive: true }) as string[])
+				.filter((path) => statSync(join(FONTS, path)).isFile())
+				.sort(),
+		).toEqual([...fonts.map((font) => font.file), "manifest.json"].sort());
+	});
+
+	test("the pane runner stages the listed test font", () => {
+		expect(paneFont).toBe(join(FONTS, TEST_FONT));
+		expect(fonts.find((font) => font.file === TEST_FONT)?.sha256).toBe(
+			fontDigest,
 		);
 	});
 

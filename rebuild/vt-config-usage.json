@@ -572,10 +572,14 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostProgramSettingsTests.aFamilyTakesTheWidthOfItsMethod"
+		]
 	},
 	"freetype-load-flags": {
 		"use": [
@@ -1389,10 +1393,14 @@
 		"read": [
 			"renderer/Thread.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Check what the library does by itself; bring proof if nothing can apply the value."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed"
+		]
 	},
 	"scrollbar": {
 		"use": [
@@ -2074,7 +2082,7 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostSettings.swift limit"
+			"HostPane+Clipboard.swift read"
 		],
 		"shows": "effect",
 		"tests": [
@@ -2091,7 +2099,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostSettings.swift limit"
+			"HostPane+Clipboard.swift write",
+			"ProgramSettings.swift init"
 		],
 		"shows": "effect",
 		"tests": [
@@ -2105,10 +2114,14 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostProgramSettingsTests.aLargeClipboardWriteFails"
+		]
 	},
 	"clipboard-trim-trailing-spaces": {
 		"use": [
@@ -2168,10 +2181,14 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostProgramSettingsTests.aTitleIsReportedOnlyWhenAllowed"
+		]
 	},
 	"image-storage-limit": {
 		"use": [
@@ -2547,10 +2564,14 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Write the color of each reply in the configured form, in YEN."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostProgramSettingsTests.colorRepliesTakeTheConfiguredForm"
+		]
 	},
 	"vt-kam-allowed": {
 		"use": [
@@ -2592,10 +2613,14 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostProgramSettingsTests.checksumsFollowTheirSettings"
+		]
 	},
 	"vt-xt-checksum-extension": {
 		"use": [
@@ -2604,10 +2629,14 @@
 		"read": [
 			"termio/Termio.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-process",
-		"need": "Pass the value to the library, which has an option for it."
+		"answer": "works",
+		"by": [
+			"ProgramSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostProgramSettingsTests.checksumsFollowTheirSettings"
+		]
 	},
 	"custom-shader": {
 		"use": [

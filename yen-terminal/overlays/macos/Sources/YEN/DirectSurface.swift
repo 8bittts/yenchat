@@ -21,7 +21,7 @@ extension YEN {
             for pane in live.allObjects { pane.apply(config) }
         }
 
-        /// Nil when the app lacks one of the fonts that it carries.
+        /// `nil` when the bundle lacks one of them. The pane then does not open.
         static let fallbacks = try? FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
             YEN.logger.error("The app lacks the font \(name, privacy: .public)")
             throw YEN.Error.apiFailed
@@ -95,10 +95,20 @@ extension YEN.DirectSurface: YEN.Surface {
     func setDisplayID(_ id: UInt32) {}
     func setFocused(_ focused: Bool) { host.setFocused(focused) }
     func setVisible(_ visible: Bool) { host.setVisible(visible) }
-    func setDarkMode(_ dark: Bool) { host.setScheme(dark ? .dark : .light) }
+    func setDarkMode(_ dark: Bool) {
+        let before = host.scheme
+        host.setScheme(dark ? .dark : .light)
+        // The view has the colors of the appearance before (src/Surface.zig colorSchemeCallback asks for a reload).
+        if host.scheme != before, let config = app?.config { apply(config) }
+    }
+
     func apply(_ config: YEN.Config) {
         host.apply(config.settings)
         post(.yenConfigDidChange, [Notification.Name.YENConfigChangeKey: config])
+    }
+
+    func derive(_ config: YEN.Config) -> YEN.SurfaceView.DerivedConfig {
+        .init(YEN.AppearanceValues(config.settings, host.scheme))
     }
 
     func splitConfiguration() -> YEN.SurfaceConfiguration { inherited(YEN_SURFACE_CONTEXT_SPLIT) }

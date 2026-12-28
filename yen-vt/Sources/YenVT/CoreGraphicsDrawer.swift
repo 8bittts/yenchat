@@ -101,7 +101,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
             let cursorInk = block.flatMap { $0.column == x ? $0.textColor : nil }
             let fg = cursorInk ?? cell.colors(in: frame, mark: line.mark(x)).foreground
             if x < shaped.count, let text = shaped[x] {
-                let alpha: CGFloat = cursorInk == nil && cell.flags & StyleBit.faint != 0 ? 0.5 : 1
+                let alpha: CGFloat = cursorInk == nil && cell.flags & StyleBit.faint != 0 ? frame.paint.faintOpacity : 1
                 drawText(ctx, text, color: cg(fg, alpha: alpha), at: CGPoint(x: rect.minX, y: bottom + metrics.descent))
             }
             let underline = cursorInk ?? cell.underlineColor ?? fg
@@ -194,8 +194,8 @@ public struct CoreGraphicsDrawer: FrameDrawing {
                              width: Int(p.sourceWidth == 0 ? UInt32(px.width) : p.sourceWidth),
                              height: Int(p.sourceHeight == 0 ? UInt32(px.height) : p.sourceHeight))
             guard let cropped = image.cropping(to: src) else { continue }
-            let x = CGFloat(p.column) * CGFloat(frame.cellWidth)
-            let top = CGFloat(p.row) * CGFloat(frame.cellHeight)
+            let x = CGFloat(p.column) * CGFloat(frame.cellWidth) + CGFloat(p.offsetX)
+            let top = CGFloat(p.row) * CGFloat(frame.cellHeight) + CGFloat(p.offsetY)
             let w = CGFloat(p.pixelWidth)
             let h = CGFloat(p.pixelHeight)
             ctx.draw(cropped, in: CGRect(x: x, y: height - top - h, width: w, height: h))
@@ -252,7 +252,7 @@ public struct CoreGraphicsDrawer: FrameDrawing {
         guard let provider = CGDataProvider(data: Data(px.rgba) as CFData) else { return nil }
         return CGImage(width: px.width, height: px.height, bitsPerComponent: 8, bitsPerPixel: 32,
                        bytesPerRow: px.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 }

@@ -108,8 +108,12 @@ struct SettingsStudioPreview: View {
     let theme: SettingsStudioTheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The search for a family of many faces takes too long for each step of the size slider.
+    @State private var face: NSFont?
+
     private var textFont: Font {
-        .custom(controller.fontFamily, size: controller.fontSize)
+        let size = controller.fontSize
+        return Font(face?.withSize(size) ?? .monospacedSystemFont(ofSize: size, weight: .regular))
     }
 
     /// One preview line: colored runs in a single attributed string.
@@ -189,6 +193,9 @@ struct SettingsStudioPreview: View {
                 }
             }
             .font(textFont)
+            .onChange(of: controller.fontFamily, initial: true) { _, family in
+                face = .installed(family, size: controller.fontSize)
+            }
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.top, SettingsSpacing.previewTopInset + CGFloat(controller.windowPaddingY))

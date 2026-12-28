@@ -214,6 +214,29 @@ struct ImageCopyTests {
         #expect(try pane.draw(held).pixel(x: 2, y: 2) == red)
     }
 
+    // The engine prepares a frame's images under the terminal lock (renderer/generic.zig:1512).
+    @Test(arguments: [false, true]) func aFrameKeepsAPictureThatGoesRightAfterItsUpdate(deleted: Bool) throws {
+        let red = RGB(255, 0, 0), blue = RGB(0, 0, 255)
+        let next = deleted ? "\(esc)_Ga=d,d=A,q=2;\(esc)\\" : "\(esc)[H" + transmit(31, blue)
+        let core = Mutex<TerminalCore?>(nil)
+        let probe = ExecutorProbe { record in
+            guard record.call == "clean", let core = core.withLock({ $0.take() }) else { return }
+            core.write(Array(next.utf8))
+        }
+        let pane = try Fixture.pane(Fixture.hexEcho(query: transmit(31, red)), switches: PaneTestSwitches(probe: probe))
+        defer { #expect(pane.close() != nil) }
+        try #require(waitUntil { pane.title == "ready" })
+        core.withLock { $0 = pane.core }
+        let frame = try pane.capture()
+        try #require(core.withLock { $0 == nil })
+        // Nothing may read the places before the update ends (vt/render.h, begin_update).
+        #expect(probe.all.filter { $0.call == "end_update" }.map(\.onTerminalQueue) == [true])
+        #expect(frame.images.count == 1 && frame.imagePixels.keys.sorted() == frame.images.map(\.generation))
+        #expect(try pane.draw(frame).pixel(x: 2, y: 2) == red)
+        let after = try pane.capture()
+        #expect(try pane.draw(after).pixel(x: 2, y: 2) == (deleted ? after.background : blue))
+    }
+
     @Test func aSlowerConversionCannotDisplaceANewerGeneration() throws {
         try overlappingCaptures(held: false)
     }

@@ -43,6 +43,13 @@ struct HostSettingsTests {
 
     // MARK: Loading
 
+    @Test func bothAppearancesUseTheFontsOfTheApp() throws {
+        let settings = try SettingsFixture().load("font-size = 15")
+        for resolved in [settings.light, settings.dark] {
+            #expect(resolved.face.settings.styles.fallbacks === TextReference.fallbacks)
+        }
+    }
+
     @Test func eachAppearanceUsesItsOwnThemeUnderTheSameUserSettings() throws {
         let files = try SettingsFixture()
         try files.write("themes/Day", "background = #ffffff\npalette = 1=#aa0000\ncursor-style = bar\n")
@@ -178,7 +185,7 @@ struct HostSettingsTests {
         expected.linkPreviews = .hyperlinks
         #expect(settings.input == expected)
         #expect(!settings.notifications && settings.windowResizeAllowed)
-        #expect(settings.clipboardRead == .deny && settings.clipboardWrite == .ask)
+        #expect(settings.values.clipboardRead == .deny && settings.values.clipboardWrite == .ask)
     }
 
     @Test func unsetPointerSettingsAreTheEngineDefaults() throws {

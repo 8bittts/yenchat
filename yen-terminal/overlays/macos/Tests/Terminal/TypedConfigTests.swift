@@ -13,7 +13,7 @@ struct TypedConfigTests {
         let typedBackground: YenVT.RGBColor
 
         @MainActor init(_ path: String) {
-            let settings = HostSettings.load(fallbacks: nil, resources: nil, bundleIdentifier: nil,
+            let settings = HostSettings.load(fallbacks: .none, resources: nil, bundleIdentifier: nil,
                                              environment: ["YEN_CONFIG_PATH": path, "HOME": NSHomeDirectory()])
             typed = settings.values(.light)
             typedBackground = settings.background(.light)

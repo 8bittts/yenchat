@@ -157,7 +157,7 @@ struct PaneSurfaceTests {
     }
 
     // One command writes this texture. Only its completion handler reads it.
-    private struct Rendered: @unchecked Sendable {
+    struct Rendered: @unchecked Sendable {
         let texture: any MTLTexture
 
         func rgba() -> [UInt8] {
@@ -188,10 +188,10 @@ extension PaneSurfaceTests {
                 return { { source, commands in try sink.encode(drawable, source, commands) } }
             }
             let installed = try layer()
-            let pixels = scale == 1 ? CGSize(width: 100, height: 63) : CGSize(width: 190, height: 126)
+            let pixels = scale == 1 ? CGSize(width: 104, height: 69) : CGSize(width: 208, height: 139)
             #expect(installed.contentsScale == CGFloat(scale))
             #expect(installed.drawableSize == pixels)
-            #expect(installed.frame == CGRect(x: 2, y: 3, width: scale == 1 ? 100 : 95, height: 63))
+            #expect(installed.frame == CGRect(x: 0, y: 0, width: 104, height: scale == 1 ? 69 : 69.5))
             let deadline = ContinuousClock.now + .seconds(5)
             while view.lastCursor == nil && ContinuousClock.now < deadline {
                 view.displayTick()
@@ -214,7 +214,7 @@ extension PaneSurfaceTests {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(try layer() === previous)
-        #expect(try layer().frame.origin == CGPoint(x: 3.5, y: 7))
+        #expect(try layer().frame.origin == CGPoint(x: 1.5, y: 4))
         #expect(view.lastCursor?.x == 6)
     }
 }
@@ -300,7 +300,7 @@ extension PaneSurfaceTests {
             return { { source, commands in try first.encode(output, source, commands) } }
         }
         let initial = try await presented(first, column: 0)
-        try #require(initial.count == 100 * 63 * 4)
+        try #require(initial.count == 104 * 69 * 4)
         let old = try #require(layers().first)
         let before = pane.geometry
         let next = Readback()
@@ -326,7 +326,7 @@ extension PaneSurfaceTests {
             #expect(view.projection?.scale == 1)
         } else {
             #expect(rejected === old)
-            #expect(old.contentsScale == 1 && old.drawableSize == CGSize(width: 100, height: 63))
+            #expect(old.contentsScale == 1 && old.drawableSize == CGSize(width: 104, height: 69))
             let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
             #expect(rect == .zero)
             try pressCell()
@@ -343,9 +343,9 @@ extension PaneSurfaceTests {
         try #require(layers().count == 1)
         let current = try #require(layers().first)
         #expect(current === old)
-        try #require(current.contentsScale == 2 && current.drawableSize == CGSize(width: 209, height: 126))
+        try #require(current.contentsScale == 2 && current.drawableSize == CGSize(width: 218, height: 140))
         let recovered = try await presented(next, column: 0)
-        #expect(recovered.count == 209 * 126 * 4)
+        #expect(recovered.count == 218 * 140 * 4)
         let rect = view.firstRect(forCharacterRange: NSRange(location: 0, length: 0), actualRange: nil)
         #expect(rect == CGRect(x: 2, y: 3, width: 0, height: 21))
         let cell = view.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
@@ -436,9 +436,9 @@ extension PaneSurfaceTests {
         try #require(layers.count == 3)
         #expect(view.lastCursor?.x == (held ? 1 : 0))
         #expect(errors == [failure] && pane.geometry == committed && view.projection?.grid == committed)
-        #expect(layers[2].drawableSize == CGSize(width: 120, height: 84))
+        #expect(layers[2].drawableSize == CGSize(width: 124, height: 90))
         #expect(view.layer?.sublayers?.compactMap { $0 as? CAMetalLayer } == [layers[2]])
-        #expect(next.frames.withLock { !$0.isEmpty && $0.allSatisfy { $0.count == 120 * 84 * 4 } })
+        #expect(next.frames.withLock { !$0.isEmpty && $0.allSatisfy { $0.count == 124 * 90 * 4 } })
         #expect(old.frames.withLock { $0.count } == count)
     }
 }

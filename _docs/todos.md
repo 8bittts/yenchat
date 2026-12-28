@@ -35,7 +35,7 @@ No item below may add migration code, a compatibility path or a stub for an earl
 
 `2.000` ships when each of these is true, and nothing else blocks it:
 
-1. The app links one terminal library, a signed public release with the fix of upstream issue 15464, and builds with the engine tree absent.
+1. The app links one terminal library, a signed public release with the fix of upstream issue 15464, and builds with the engine tree absent and nothing left that only the engine needed.
 2. The declared gates and the native lanes pass on the tip that ships.
 3. The release gate passes on the signed build, and each of its controls fails.
 4. The guest runs of the features that ship pass on the signed build.
@@ -47,37 +47,59 @@ No item below may add migration code, a compatibility path or a stub for an earl
 The operator starts the release only when no item above [Publication](#publication) is open.
 A signed-build, release-gate or guest record counts only when it names the app that ships.
 
+#### Slices
+
+The work left is these 15 slices, and this table is the only count of it.
+Remove a slice when its last line below is done.
+
+| # | Slice | Lines | Can start |
+|---|-------|-------|-----------|
+| 1 | Pane safety: no crash or stall when a pane opens, closes or searches | [Phase 2](#phases) | now |
+| 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
+| 3 | The inspector | [Phase 8](#phases) | now |
+| 4 | The app without the engine's app object: panes, global keys, shortcuts in menus | [Phase 9](#phases) | now |
+| 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
+| 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
+| 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
+| 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
+| 9 | Direct panes on the screen, in guests and measured on a quiet Mac | Phases [2 to 7](#phases) | after 1 to 5 |
+| 10 | Direct panes become the default | [Phase 9](#phases) | after 1 to 9 |
+| 11 | The engine and everything that only it needed go | [Phase 9](#phases) | after 10 |
+| 12 | Line-by-line read and the second, independent audit | [Final audits](#final-audits) | after 11 |
+| 13 | Design round, finished pages and new screenshots | [Final audits](#final-audits), [Public surfaces](#public-surfaces-and-documentation) | after 11 |
+| 14 | Signed build, release gate, guest runs, measurements and update rehearsals | [The build that ships](#the-build-that-ships) | after 12 and 13 |
+| 15 | The hands-on session, then the release | [Order](#order), [Publication](#publication) | after 14 |
+
+Outside these slices, the release waits for a signed `libghostty-vt` release with the fix of upstream issue 15464.
+Slices 7 and 14 repeat the comparison and both pane runs on that release.
+
 #### Order
 
-1. **Phase 2.** Check the last write during redraw.
-   Verify the direct developer split and measure it beside an engine pane.
-   Keep the engine as the default.
-2. **Parallel work.** Phases 3, 4 and 6 can start before the phase 2 measurements. Phase 5 needs the key bindings from phase 4 and a passed phase 3 decision.
-3. **The release.** Run the automated checks on the signed build before the hands-on session.
-   After the session, verify all six update rehearsals and every other signed and hands-on result before asking the operator to publish.
+Slices 1 to 8 run at the same time.
+Land reviewed commits in batches, and run the full gates once for each batch.
+Keep the engine as the default until slice 10.
+Run the automated checks on the signed build before the hands-on session.
+After the session, verify all six update rehearsals against the final appcast digest, and every other signed and hands-on result, before asking the operator to publish.
 
 Prepare one checklist for the operator to use in one session with the final signed build.
-Include moving a pane between two displays, the two checks by hand, the guest session and a review of the finished pages.
-Steps 12 and 13 of the guest session cover `ur-click` and `ur-next`.
-No phase waits for that session.
+Include:
 
-On hold until phase 9 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the final speed measurement and the screenshots.
-The phase 2 and 3 comparisons still run before the phase 3 decision.
+- a pane moved between two displays, one of them on another graphics chip;
+- the two checks by hand, the guest session and a review of the finished pages;
+- the inspector, blur, search, a pane without vsync, two saved sessions side by side, a real input method and VoiceOver.
+
+Steps 12 and 13 of the guest session cover `ur-click` and `ur-next`.
+No slice before 15 waits for that session.
+
+On hold until slice 11 closes, because the new backend makes each of them stale: the signed build, its guest runs, the sitting, the final design walks, the final speed measurement and the screenshots.
 An item marked `signed` needs the signed build, and one marked `operator` waits for a person.
 For each item, trace the changed contracts to their source commits, tests and raw evidence, and repeat the affected runs after any input change.
 A missing result, an empty suite or an unexplained skip keeps the item open.
 Use the signed verify copy and the [native test rules](09-quality.md#native-test-suite) for anything on the screen.
-Run automated screen checks only while the operator is away and the screen is free.
-Retry the isolated split automatically after at least five idle minutes on an unlocked, active console.
-Require a clear screen and no competing screen or build job.
-Leave system prompts to the operator and check again before retrying.
-Assess the second Mac with its attached display first.
-Require two independent displays and verify both backing scales before comparing scale changes.
-Check screen recording and input access without prompting or changing preferences.
-Verify the capture command on a separate test window before using that Mac for a visual comparison.
-Two screens at the same scale cover the move between displays only.
-If capture or scale coverage is missing on the second Mac, assess the first Mac for that check.
-Keep scale changes open until one host can demonstrate both scales.
+Run automated screen checks only on an unlocked, active console after at least five idle minutes, with no competing screen or build job.
+Leave system prompts to the operator, and check screen recording and input access without prompting or changing preferences.
+For a check of display scale, use one host with two independent displays and verify both backing scales first; the second Mac comes first, then this Mac.
+Verify the capture command on a separate test window before using a Mac for a visual comparison.
 Run the three terminal comparisons on one quiet Mac with no guest or build running.
 
 #### Rules of the phases
@@ -91,7 +113,7 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
   Record both revisions, the failing checks and the evidence for each comparison.
   New failures, missing results and unrelated failures block the checkpoint.
   All gates must pass before release.
-- The current engine passes the native lanes at the end of each phase until phase 9, so the app on that engine stays a real fallback.
+- The current engine passes the native lanes until slice 10, so the app on that engine stays a real fallback until then.
 - Freeze the engine pin during the work, and move the library only on purpose.
 - Repeat [the comparison](16-rebuild.md#run-the-comparison), [both pane runs](16-rebuild.md#check-the-vt-pane) and [the Debug startup checks](16-rebuild.md#check-vt-at-debug-startup) after a change of the library, the pane or their runners.
   Verify linkage and the isolated probe separately from startup in the signed verification copy.
@@ -102,209 +124,103 @@ This work makes YEN worse if a feature of Ghostty disappears without an answer f
 - When upstream releases a renderer library, stop and compare it before writing more renderer code.
 - A security fix that cannot wait ships as `1.313.x` from `main`.
 
-#### Audit findings
-
-The backend written up to `f0c3e6a2` was read line by line, one area per reviewer, and most findings have a failing test.
-This work makes YEN worse if a fix repairs code that the plan deletes, or if a finding is closed without its test.
-Fix one area in one branch, let a reviewer who did not write it read the change, and remove a line here when its fix is on `rebuild`.
-
-**Input: keys, mouse, selection, search**
-
-- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-21: the pane's own key code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys and split characters.
-  Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
-- [ ] Run the window, tab, split and app actions of a direct pane from a key or a menu: the pane performs its own actions and hands these to the app.
-
-**Host app**
-
-- [ ] HO-1 to HO-5: put the direct pane behind the app's own view and `YEN.Surface`, and delete the developer route.
-  This closes split moves, focus from the palette and from notifications, and dead menu commands.
-- [ ] HO-6, HO-7: accept new direct panes after a failed update install, and keep each state once.
-
-**Renderer**
-
-- [ ] RE-1, RE-9 (high): keep the last frame on screen during a resize and on return from a hidden tab, and keep the presenter and its glyphs.
-- [ ] RE-2 (high): a visible Kitty image must not freeze the pane.
-- [ ] RE-3, RE-8: the main thread must not wait for the parser after a frame, and drawing must not need the main thread.
-- [ ] RE-4, RE-10, RE-11: draw a faint full block solid on a set background, redraw when a hold expires, and place the layer on whole pixels.
-- [ ] RE-7: cache shaped runs and reuse the frame buffer before the speed comparison.
-- [ ] RE-12: move the point drawing that only tests use out of the shipping module.
-- [ ] Draw what the engine draws and this renderer lacks: composed text, cursor blink and colors, configured selection and search colors, `bold-color`, `minimum-contrast`, `faint-opacity`, padding color and balance, opacity, blur, background image, Display P3 and linear blending.
-
-**Text**
-
-- [ ] TX-0: keep the offscreen comparison with the engine's own shaper, and its sprite sheets, as tests.
-  It needs no screen: 1,078 of 1,484 renderings are equal, 322 differ only in a faint edge row that the engine crops, and 21 texts really differ.
-- [ ] TX-1, TX-2 (high): accept a font without the monospace trait or with a zero line thickness.
-- [ ] TX-3 (high): draw synthetic bold and italic when a family has no such face.
-- [ ] TX-13 (high): decide color for each glyph, because a font with a color table draws all its text white.
-- [ ] TX-10 (high): draw block elements, Braille, Powerline, branch and legacy symbols as cell-filling sprites.
-- [ ] TX-4, TX-5, TX-14, TX-15: shape runs as the engine does, across background changes, with many-to-one ligatures and text outside ASCII, and split `fi`, `fl` and `st`.
-- [ ] TX-6, TX-7, TX-8, TX-9: fit one-cell emoji, draw U+FFFD for a missing character, hide the Kitty placeholder, and never stop a frame for one large cell.
-- [ ] TX-11: use the engine's fallback order and size adjustment.
-- [ ] TX-12: a configured font that is not installed must not open a macOS download question or block a thread.
-
-**Configuration**
-
-- [ ] CF-2, CF-3, CF-4: report the wrong lines of a theme file and any setting with bad bytes, and keep files that cannot be opened out of the settings errors.
-- [ ] CF-5: repair a theme name in single quotes, which the engine does not accept.
-- [ ] CF-6, CF-7: support a relative `YEN_CONFIG_PATH`, command-line settings, `config-default-files` and the first-run template, and give the theme folders from one place.
-- [ ] CF-8: keep one token list and remove the paths that only tests use.
-- [ ] CF-1: the current engine can hang or stop at launch when a file or a theme starts with `keybind = chain=...`.
-  The new reader loads these files, and `ConfigurationBoundsTests` locks that, so 2.000 fixes it.
-  The operator decided: no `1.313.x` fix and no upstream report.
-  This line closes when the app itself loads the new reader.
-
-**Processes**
-
-- [ ] PR-1 (high): decode the folder a shell reports, and ignore one that belongs to another computer.
-- [ ] PR-2 (high): pass the temporary image folder at launch, because file, temporary-file and shared-memory images are off without it.
-- [ ] PR-3 (TE-1): repeat the hangup until a young child exits; one hangup can be lost, and the close then waits 2 seconds and kills the child.
-- [ ] PR-4 (TE-2): keep the last output when a live child closes its terminal while the parser is busy, with bounded memory.
-  The engine loses it too when it starts the program directly, so a documented limit is acceptable if no small design works.
-- [ ] PR-5, PR-6: erase a whole UTF-8 character in a plain line, and use the engine's image storage limit.
-- [ ] PR-7, PR-8, PR-9, PR-11: start when the folder cannot be entered, do not copy the rest of a paste after each write, tell programs about the clipboard when writes ask, and keep the data of three events.
-- [ ] PR-10: draw translucent images with the correct brightness.
-
-**Tests and gates**
-
-- [ ] TE-3: record a stack when the sanitizer's descriptor child hangs; it hung once in about 60 runs.
-- [ ] TE-4, TE-5: tests 120 and 695 must not read the variables of the terminal they run in.
-- [ ] TE-6: run the Bun suite without other heavy work; ten more tests failed only under load.
-- [ ] TE-7, TE-8: do not test prose with regular expressions, and share one font fixture.
-- [ ] Run both native modes at once with a receipt check that fails on a missing or changed record, and run the comparison only when its inputs change.
-
 #### Phases
 
-- [ ] **1. The seam.** The current engine implements the product surface interface.
-  One check is left, in the signed verify copy: a pane moved between 2 displays.
-  Moving a pane between connected displays and unplugging a display are separate checks.
-  It belongs to the [hands-on session](#order) and holds no phase.
-- [ ] **2. One fast pane.** A developer switch opens a pane on the new backend beside engine panes, drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Offscreen, the [last write](16-rebuild.md#terminal-backend): add this case to `ExitTailTests`.
+The audit of the backend at `f0c3e6a2` is closed: each finding has a reviewed fix with its test, or its own line below.
+Fix one area in one branch, and let a reviewer who did not write it read the change.
+
+- [ ] **2. One fast pane.** A pane on the new backend is drawn with Metal, a glyph atlas, dirty rows and a render thread.
+  - [ ] Slice 1: keep a pane's terminal until the compression of its history returns; a pane that closed earlier could end the app.
+  - [ ] Slice 1: open the terminal and start the child off the main thread, because a stalled `openpty` stops every window.
+  - [ ] Slice 1: a search with millions of matches must not hold the main thread, and marks must show on matches found after a scroll.
+  - [ ] Slice 1: closing a tab must not bring a window behind to the front.
+  - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
+  - [ ] Slice 2: move `CoreGraphicsDrawer`, which only tests use, out of the shipping module.
+  - [ ] Slice 8, offscreen, the [last write](16-rebuild.md#terminal-backend): add this case to `ExitTailTests`.
     Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
-  - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.
-    Compare the bar cursor in columns zero and one, with and without left padding.
+  - [ ] Slice 8, offscreen, pixels: compare a partial redraw with a full frame in the pinned font after a grid resize, with the bar cursor in columns zero and one, with and without left padding.
     Compare the grid edge and the padding beside it over a faint underline and a wide character.
-  - [ ] Offscreen, state: narrow and widen a live pane on the primary and the alternate screen, and compare the text with the library's own reflow.
-    Retry one surface while another pane waits for a shell reply, then check the first cursor.
+  - [ ] Slice 8, offscreen, state: narrow and widen a live pane on the primary and the alternate screen, and compare the text with the library's own reflow.
     Hold Command, change the display scale and require one release.
-  - [ ] Offscreen, in the app's native suites: a pending launch waits for attachment and a whole cell, then opens one shell.
+  - [ ] Slice 8, in the app's native suites: a pending launch waits for attachment and a whole cell, then opens one shell.
     Close or quit during that wait, then confirm Undo cannot start the canceled shell.
     Check quit and restart while Undo still holds a running direct pane.
     Check that a remount keeps the existing child after the sessions setting changes.
-  - [ ] On a quiet host, measure ordering, writer stalls, CPU, memory and cleanup of the last write, and the cost of copying and dispatching small PTY reads under load.
-    If `ENXIO` recurs, record the launch stage and check the open PTYs before retrying.
-  - [ ] On the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
-    1. Startup uses the engine and opens no extra shell.
-    2. A direct pane beside a live engine pane shows its first frame.
-       Each pane receives only its own input across clicks, sheets and window changes, and a closed view does not take focus back.
+  - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
+    1. Startup opens no extra shell, and the first frame shows.
+    2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
     3. The real display link starts after idle, stops after a clean tick, and starts again on return from a hidden tab, at both display scales.
     4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
     5. A collapsed split returns with its last frame during synchronized output.
-  - [ ] Validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
+  - [ ] Slice 9: validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
     Use a fresh trial ID for each paired target and observer.
     Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
     Keep the original untagged records separate from the new comparison.
-  - [ ] Compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
+  - [ ] Slice 9: compare key to screen, scroll throughput, idle CPU and memory for stock Ghostty, an engine pane and the direct pane in one session on a quiet Mac.
+    In the same session measure the last write, and the cost of copying and dispatching small PTY reads under load.
 
   Controls for the comparison: one added frame of delay measures slower, and a pane that redraws every row costs more.
   Stop: after 2 different designs a number is still worse than stock Ghostty and the ranges do not overlap.
-- [ ] **3. Correct text.** A direct pane draws the text of stock Ghostty: runs and ligatures, fallback, emoji and wide cells, box drawing, decorations, font features and variations, and display scale.
-  Compare the underline cursor with stock Ghostty on small grids where the line falls below the cell.
-  Check partial redraws when a selection crosses the stroke and when the cursor disappears.
-  Compare dots at 20 and 20.5 points with the bundled font at 1×, where both cell widths are 12 pixels.
-  Complete font fallback.
-  Verify double, curly, dotted and dashed underlines in the running pane, including wide cells, the cursor and ink outside the cell.
-  Repaint the row below a wave, then erase it and check for stray pixels at both scales.
-  Compare overlines with a block cursor on a wide character and check steady text under SGR 5.
-  Check faint text, underlines that extend into the next row and emoji under a block cursor.
-  Wire the matched regular, bold, italic and bold italic faces into the direct host at launch and reload.
-  Toggle `font-style-bold=false` and the italic and bold italic equivalents on existing text.
-  Check that a rejected face leaves the visible grid and shell size unchanged.
-  Compare weight, slant and optical size with stock Ghostty.
-  Compare all 128 box characters with stock Ghostty in the running pane at both display scales.
-  Check diagonal endpoints, clipped corner joins, thick strokes in narrow cells and font fallback for large corners.
-  Check fallback beyond the initial CoreText runs when no run font covers the whole emoji.
-  Compare presentation selectors and zero-width joiners in the running pane.
-  Check layered emoji next to text with cursor and selection overlap.
-  Change the background between a character and its presentation selector and compare both cells at both scales.
-  Move the block cursor onto and off the second cell and compare the partial redraw with a full frame.
-  Switch to inverse video before a presentation selector and check selection across both cells.
-  Drag across styled, inverse and wide characters, then clear the selection and check the restored colors.
-  In the signed pane, reload one selection color during synchronized output and check the highlight after release.
-  Compare vertical offsets, mixed direction and fallback across multiple faces.
-  Compare cluster widths, fallback glyphs and neighboring ink at 1× and 2× in the running pane.
-  Resolve each configured family and style to an installed face and verify fallback order after reload.
-  Check font size and synthetic styles in a running pane.
-  Use the parsed lists from the user's file, because the engine's getter gives no list-type key.
-  Proof: `scripts/rebuild/129-render-compare.ts` cell by cell, with a recorded reason for each difference that stays, and the measurement of phase 2 again.
-  Stop: renderer and fonts pass about 9,700 lines, the size of the largest reference, while a slice still fails, or performance falls below the phase 2 bar.
-- [ ] **Decide after phase 3 by the measurements.**
-  Continue through phase 9 without a stop when the text matches stock Ghostty, apart from recorded differences, and each speed range overlaps the range of stock Ghostty or beats it.
+- [ ] **3. Correct text.** The offscreen reference compares 803 texts with the engine's own font code; all match except 4 outline triangles, which differ by one antialiasing sample.
+  - [ ] Slice 9: run `scripts/rebuild/129-render-compare.ts` cell by cell against stock Ghostty at both display scales, with a recorded reason for each difference that stays.
+    Include ink outside the cell, selection across styled, inverse and wide cells, a block cursor on emoji, mixed direction, and text under SGR 5.
+  - [ ] Slice 9: change font size, styles, families and a selection color in a running pane, also during synchronized output, and check the grid, the shell size and the restored colors.
+- [ ] **Decide after slice 9 by the measurements.**
+  Continue without a stop when the text matches stock Ghostty, apart from recorded differences, and each speed range overlaps the range of stock Ghostty or beats it.
   Report the numbers to the operator in both cases.
   Stop: after 2 different designs a number is still worse; the operator then chooses between more work and the current engine.
-  Keeping the engine requires revising the release decision and ship criteria.
-  In that case, fix the working directory leak in the engine's `newSurfaceOptions` and repeat the split, tab and window leak checks.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
-  Connect the host to the [configuration reader and binding tables](16-rebuild.md#terminal-backend) at launch and on full reload.
-  Verify root selection, includes, settings edits and source diagnostics through the app.
-  Check startup and Reset All Settings when a user directory or unreadable file hides the bundled `YEN` theme.
-  Change the permissions after opening Settings and check the saved config as well as the selected tile.
-  Confirm that startup still repairs a user theme missing its `.yen` suffix.
-  Use the packaged YEN themes in both appearances and report theme, include and reader errors through the host.
-  Send the resolved palette to the live pane after launch and reload.
-  Remove palette entries during synchronized output and check the visible colors and OSC replies after release and reset.
-  Read and apply `faint-opacity` and font metric adjustments, including their limits and resets.
-  Compare legacy inversion flags and later overrides with the engine across both appearances.
-  Verify cell-relative cursor and selection colors, font features and all four variation lists in the running pane.
-  Reload a fixed cursor as a cell-relative cursor with OSC 12 active, then reset it with OSC 112 and compare the replies with the engine pane.
-  Verify that the host sends the original event to each lookup and applies modifier remaps once per key.
-  Exercise pending sequences and one-shot tables through the live pane, including misses, cancellation and reload.
-  Verify displayed shortcuts and action availability in the live pane.
-  Connect the live action handler to synchronous dispatch and check table changes, reloads and nested keys.
-  Compare byte order when a nested key flushes a prefix and when an earlier action ends the sequence.
-  Close other tabs with a key sequence, then check queued bytes in the surviving pane after a second binding and after cancellation.
-  Try an invalid nested key with and without an ignore binding and verify a single queue decision.
-  Compare key releases, failed actions and prefix delivery with the engine.
-  Give each of the 214 keys and 89 actions one answer: works, or does not exist on macOS.
-  The operator approved no opt-out here, so each one that works in Ghostty on a Mac also works in YEN.
-  Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor: the current engine keeps their keys out of the menu, so there they do nothing.
-  Proof: both readers load the same files and agree on values and errors, for every bundled theme, include, repeat and generated bad file.
-  Control: one changed default fails the comparison.
-  Stop if a setting written by Settings or a default binding has no working implementation.
+  Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`; only the inspector action is open.
+  - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
+    This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
+  - [ ] Slice 8: 45 settings and 40 actions have a test only for the arrival of their value; add one for what the app then does.
+  - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
+  - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
+  Control: one changed default fails the comparison of both readers.
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
-  Compare a blocked 256 KiB bracketed paste followed by typing in both running panes, and require every byte in order.
-  Commit a composition longer than 128 UTF-8 bytes in a running pane, then type one more key.
-  Compare the full byte stream in both panes, including the mode that reports associated text.
-  Proof: the same bytes reach the PTY for one key matrix, the accessibility text and ranges are equal, and a person checks VoiceOver and the candidate window.
+  - [ ] Slice 5: delete the key and input method code of the pane's own drawing view, because the app's view takes all input.
+  - [ ] Slice 8: the same bytes reach the PTY for one key matrix on other layouts, and the accessibility text and ranges are equal.
+  - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both running panes.
   Control: `macos-option-as-alt` reversed changes the bytes.
   Stop if a library defect blocks a common layout or input method.
 - [ ] **6. Processes and sessions.** YEN's PTY code starts shells, sets up shell integration and wraps panes in `zmx`, which builds from the same signed release as the app.
-  The real fish, Elvish and Nushell loaders are open: this Mac has none of these shells, so stand-ins proved only their arguments and environment.
-  With a real session daemon, check a helper saved before an update, a missing helper, and a quoted shell command with and without an account.
-  These checks need more than this Mac without its screen:
+  With a real session daemon, check a helper saved before a later `2.x` update, a missing helper, and a quoted shell command with and without an account.
+  Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
+  These checks of slice 9 need more than this Mac without its screen:
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
   - A guest account: the whole login path with the username, hushlogin, logical directory and literal arguments, and the inherited variables of a launch from Xcode, the desktop and a shell against the [host environment rules](16-rebuild.md#terminal-backend).
   - The second Mac, in [signed acceptance](#acceptance-matrix) over the existing trusted connection: stall only one test session's link, then check the output made while detached, a fresh reply from the same process and the restored remote pane.
   - A person: the signed Hosts checks, which a disconnect from the command line leaves open.
-  Proof: the session rows on direct panes, the same first prompt as an engine pane in a current Bash and fish, and `DirectSessionTests` still green.
-  Stop: a session is lost at quit or update, or a session of the previous `zmx` cannot be attached.
+  Stop: a session of `2.000` is lost at quit or at a later update.
 - [ ] **7. Product features.** Windows, tabs, splits, Quick Terminal, search, links, clipboard questions, notifications, AppleScript, Shortcuts, restore and quit work with direct panes.
-  Each of the 63 engine events becomes one typed event that both backends send.
-  Proof: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
+  Proof of slice 9: native suites, guest automation and workspace rows on direct panes, with no skip that lacks a reason.
   Stop: a clipboard question freezes the window.
-- [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders, the terminal inspector, the kept `+actions` of the executable and crash records work without the engine.
-  Target the engine's 320 MB image limit per screen only if it passes the memory and cleanup checks.
-  Compare it with the library's 10 MB limit in one pane and across several panes.
-  Keep the lower limit during evaluation and bring any regression to the operator before switching.
-  Check a 3072 × 3072 RGB image at the larger limit, including the last output on exit.
-  Verify memory after the last frame using the image is released.
-  Custom shaders and the inspector stay in `2.000` by the operator's decision, so YEN builds both.
-  Proof: captures of image pages and shader pages against stock Ghostty, the inspector opened and closed for the focused pane, and memory that returns after images are cleared.
-  Stop if a retained feature still requires an engine import.
-- [ ] **9. Switch and remove.** Direct panes become the default with the engine behind a developer switch, and then the engine goes: `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend and the interface with one implementation.
-  Delete the engine when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
+- [ ] **8. Images, effects and actions.** Kitty images, background image, opacity and blur, custom shaders and the `+actions` work without the engine in developer builds.
+  - [ ] Slice 2: memory returns after the last frame that uses a picture, and a 1 MB picture costs no more time than before that change.
+    Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
+  - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
+  - [ ] Slice 3: finish the inspector: reading stops while the window is hidden and starts again, then the Surface, Keyboard and Terminal IO panels.
+    Keys stay in memory only, at most 50, never during a password prompt or secure input, and closing the panel clears them.
+  - [ ] Slice 9: compare image and shader pages with stock Ghostty.
+- [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
+  Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
+  Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
+  YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
+  - [ ] Slice 4: `YEN.App`, the pane view and the pane factory work without the engine's app handle and callbacks.
+  - [ ] Slice 4: one key table of the app answers `global:` keys and keys that no pane takes, and a reverse lookup gives menus, palette and tabs their shortcuts.
+  - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
+  - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
+  - [ ] Slice 6: take the 1,243 themes from the pinned archive, the shell scripts from the signed release, and `terminfo` from YEN's own source.
+    Keep the completions and the editor syntax files as tracked files.
+  - [ ] Slice 6: remove the translations and the empty `man` folder; the operator named the translations.
+    Correct the notice lists for each library that leaves the app.
+  - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
+  - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
+  - [ ] Slice 7: `/update-yen` updates the pin of the signed release and audits its additions.
+  - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
+  - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
+    Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
   This phase and the work after it do not wait for the fix of upstream issue 15464, but the release does: `2.000` ships only when a signed release holds the fix and a stream of that issue passes in the comparison and in both pane runs.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
   Control: `YENKit` back in the link step fails the check.
@@ -332,8 +248,12 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] `signed` Repeat `12` on the installed release after its walkthrough.
 - [ ] Repeat all four leak checks in group 6a on the matching Debug build.
   Require no growth in leaked bytes between rounds 10 and 50 even if no named classes remain.
-- [ ] Before phase 2 ends: verify coverage and failing controls across the 9 families for the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
-- [ ] Before direct panes become the default: the 16 families for fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts, and the 40 planned rewrites due at this stage.
+- [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
+  The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
+  Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
+- [ ] Before direct panes become the default: coverage and a failing control in each of these 25 families, and the 40 planned rewrites due at this stage.
+  - 9 for the pane: the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
+  - 16 for the product: fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
 - [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
   Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
@@ -372,6 +292,7 @@ Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
 - [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
 - [ ] `signed` Do each run that a row waits for, and record it; [what a person saw](16-rebuild.md#what-a-person-saw) has its own record.
   Renew the config guest record with `scripts/rebuild/98-guest-config.ts` and rerun `tests/240-guest-config.test.ts`.
+  In the same run, make a crash folder that cannot be read, that a closed parent hides or that is a link fail instead of counting as 0 in `guest-sessions.ts`, `guest-auto.ts` and `reports()` of `guest-run.ts` in `scripts/rebuild/lib/`; the change voids the 3 `au-shell` records, so renew them then.
   For malformed UTF-8 in `font-family`, require validation to name the setting and exit 1.
   Require successful configuration display, an open pane and unchanged user bytes.
   For scripted quit, verify the second tab stays selected before closing the split, after closing it and on return.
@@ -413,8 +334,7 @@ No speed claim is made before the measurement. [Decisions](00-foundation.md#deci
 - [ ] `signed` Confirm in the running app each update state, the question of Restart to Update (also with Settings in front, a minimized window and another Space), one capsule in a window with native tabs, a quiet failed check, the palette's update row, and that a quit after Download installs the update.
   Close a pane, quit within 30 s and relaunch with window restoration on: the closed pane must not return.
 - [ ] `operator` **One sitting at the guest's screen**, from [the checklist](16-rebuild.md#one-sitting-at-the-guests-screen): Setup Assistant, the privacy prompts, a second account, the Keychain decoy, a terminal link click, sleep and wake, Dictation with a real voice, and opening Hosts once.
-- [ ] `signed` After the hands-on session, verify all 6 rehearsals against the final appcast digest.
-  Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
+- [ ] `signed` Rehearse Steps P1 and P2 of [publish mode](../.agents/skills/update-yen/references/zip-publish.md) in a copy of the main checkout.
   Recheck every human judgment and command receipt against the final image using [the recording procedure](16-rebuild.md#what-a-person-saw).
 
 #### Public surfaces and documentation

@@ -148,7 +148,7 @@
 @@ -191 +200 @@
 -                ghostty_surface_binding_action(surface, cString, UInt(len - 1))
 +                yen_surface_binding_action(surface, cString, UInt(len - 1))
-@@ -195,0 +205,240 @@
+@@ -195,0 +205,244 @@
 +
 +extension YEN.Surface {
 +    func sendKeyEvent(_ event: YEN.Input.KeyEvent) { send(YEN.Input.RawKey(event)) }
@@ -212,7 +212,11 @@
 +
 +    func apply(_ config: YEN.Config) {
 +        guard let value = config.config else { return }
++        #if DEBUG && YEN_VT_DEBUG
++        owner?.applying(config) { yen_surface_update_config(surface, value) }
++        #else
 +        yen_surface_update_config(surface, value)
++        #endif
 +    }
 +
 +    func splitConfiguration() -> YEN.SurfaceConfiguration {

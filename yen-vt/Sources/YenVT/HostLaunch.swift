@@ -49,9 +49,10 @@ public struct HostLaunch: Sendable {
                                      cursorBlink: settings.cursorBlink)
             .withTerminalEnvironment(resourcesDirectory: bundle?.directory, terminalProgramVersion: version)
         pane.vsync = settings.values.windowVsync
-        pane.clipboardWritable = settings.clipboardWrite != .deny
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
+        pane.graphemeClustering = settings.values.graphemeWidthMethod == .unicode
+        pane.program = ProgramSettings(settings.values)
         (pane.launch, pane.sessionRecord) = try LaunchSpec.hosted(
             command: configuredCommand(settings.values, isFirst: isFirst) ?? .shell(shell), resources: bundle,
             integration: settings.values.shellIntegration, features: settings.values.shellFeatures,

@@ -19,9 +19,6 @@ public struct HostSettings: Sendable {
         var waitAfterCommand = false
         var windowResizeAllowed = false
         var notifications = true
-        /// What a program may do with the clipboard (src/config/Config.zig clipboard-read, clipboard-write).
-        var clipboardRead = ClipboardAccess.ask
-        var clipboardWrite = ClipboardAccess.allow
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
@@ -73,7 +70,7 @@ public struct HostSettings: Sendable {
 
     /// The configuration of this process. `resources` is the bundle's `Resources` folder.
     @MainActor
-    public static func load(fallbacks: FallbackFonts?, resources: String?, bundleIdentifier: String?,
+    public static func load(fallbacks: FallbackFonts, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
         let account = FileManager.default.homeDirectoryForCurrentUser.path
@@ -86,7 +83,7 @@ public struct HostSettings: Sendable {
         // src/config/theme.zig Location.dir
         let themes = ConfigurationTheme.Paths(user: (xdg.isEmpty ? home + "/.config" : xdg) + "/yen/themes",
                                               bundled: resources.map { $0 + "/yen/themes" }, home: home)
-        return load(roots, themes: themes, fallbacks: fallbacks ?? .none, host: .current(environment: environment, channel: channel))
+        return load(roots, themes: themes, fallbacks: fallbacks, host: .current(environment: environment, channel: channel))
     }
 
     /// The settings that the app itself reads.
@@ -124,8 +121,6 @@ extension HostSettings.Resolved {
         abnormalExit = .milliseconds(values.abnormalCommandExitRuntime)
         windowResizeAllowed = values.vtWindowResizeAllowed
         notifications = values.desktopNotifications
-        clipboardRead = values.clipboardRead
-        clipboardWrite = values.clipboardWrite
         bindings = ConfigurationBindings(file)
         input = InputSettings(values)
         self.values = values

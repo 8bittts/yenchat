@@ -238,12 +238,11 @@
 @@ -510 +510 @@
 -                Self.applyCascade(to: window, hasFixedPos: hasFixedPos)
 +                Self.applyCascade(to: window, from: parent, hasFixedPos: hasFixedPos)
-@@ -540,3 +540,3 @@
+@@ -540 +540 @@
 -                    withTarget: ghostty,
--                    expiresAfter: target.undoExpiration
--                ) { ghostty in
 +                    withTarget: yen,
-+                    expiresAfter: target.undoExpiration
+@@ -542 +542 @@
+-                ) { ghostty in
 +                ) { yen in
 @@ -544 +544 @@
 -                        ghostty,
@@ -268,6 +267,9 @@
 @@ -652 +652 @@
 -    private func syncAppearance(_ surfaceConfig: Ghostty.SurfaceView.DerivedConfig) {
 +    private func syncAppearance(_ surfaceConfig: YEN.SurfaceView.DerivedConfig) {
+@@ -661 +661 @@
+-            window.titlebarFont = NSFont(name: titleFontName, size: NSFont.systemFontSize)
++            window.titlebarFont = NSFont.installed(titleFontName, size: NSFont.systemFontSize)
 @@ -668 +668 @@
 -        terminalViewContainer?.ghosttyConfigDidChange(ghostty.config, preferredBackgroundColor: window.preferredBackgroundColor)
 +        terminalViewContainer?.yenConfigDidChange(yen.config, preferredBackgroundColor: window.preferredBackgroundColor)

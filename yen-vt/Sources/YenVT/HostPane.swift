@@ -21,7 +21,7 @@ public final class HostPane {
 
     let launch: HostLaunch
     var settings: HostSettings
-    var scheme: ColorScheme
+    public internal(set) var scheme: ColorScheme
     private(set) var pane: Pane?
     private(set) var content: PaneView?
     private var session: PaneLifetime?
@@ -30,6 +30,8 @@ public final class HostPane {
     private(set) var scale: Int
     private var focused = true
     var reports = HostReports()
+    /// What the app was last told to show (src/apprt/embedded.zig getTitle).
+    var shownTitle = ""
     var commandStarted: ContinuousClock.Instant?
     var passwordPrompt = false
     private(set) var sessionTerminal: SessionTerminal?

@@ -9,6 +9,7 @@ import {
 	mkdtempSync,
 	openSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -17,6 +18,9 @@ import { comparisonHolds } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
 
 const GATES = [
+	"tracked",
+	"lists",
+	"skips",
 	"check",
 	"build",
 	"test",
@@ -28,6 +32,26 @@ const GATES = [
 	"tsan",
 	"pair",
 ] as const;
+/** The tests of the committed lists, which a landing often leaves out of date. */
+export const LISTS = [
+	"tests/45-overlay-patching.test.ts",
+	"tests/139-swift-suite-allowlist.test.ts",
+	"tests/194-rebuild-entry-points.test.ts",
+	"tests/212-rebuild-tracked-host.test.ts",
+	"tests/567-baseline-of-2000.test.ts",
+	"tests/735-vt-pane.test.ts",
+];
+/** Loads every test file and runs only the tests that this Mac would skip, as failures. */
+export const SKIP_CHECK = [
+	"bun",
+	"test",
+	"--parallel=8",
+	"--pass-with-no-tests",
+	"--preload",
+	join(import.meta.dir, "lib/skip-check.ts"),
+	"--test-name-pattern",
+	"would skip: ",
+];
 export type Gate = (typeof GATES)[number];
 export type Run = { code: number | null; seconds: number };
 type Verdict = Partial<Run> & {
@@ -65,6 +89,16 @@ export function cleanEnvironment(env: Record<string, string | undefined>) {
 				!/^(?:_?YEN_|CLAUDECODE$|CLAUDE_CODE_ENTRYPOINT$|AI_AGENT$)/.test(name),
 		),
 	);
+}
+
+/**
+ * Give every gate one new temporary folder, because each Bun start reads the user's own
+ * folder in full. Its short name leaves room for a session socket's 103 bytes.
+ */
+export function ownFolder() {
+	const folder = mkdtempSync("/private/tmp/yg-");
+	process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
+	process.env.TMPDIR = folder;
 }
 
 function receipt(log: string, pattern: RegExp) {
@@ -192,6 +226,18 @@ const judges: Record<
 	Exclude<Gate, "test">,
 	(log: string, files: Files) => string
 > = {
+	tracked: (log) =>
+		receipt(log, /^RAN\|tracked-host\|check files=[1-9]\d* .*\bfindings=0$/m),
+	lists: (log) => allPass(log, LISTS.length),
+	skips: (log, files) => {
+		const skips = results(log).rows.map(
+			({ file, name }) => `${file}: ${name.replace("would skip: ", "")}`,
+		);
+		assert(!skips.length, `These tests skip on this Mac:\n${skips.join("\n")}`);
+		const looked = log.match(/^Looked for skips in /gm)?.length;
+		assert.equal(looked, files.test.length, "test files that were read");
+		return `Read ${looked} test files, none skips a test`;
+	},
 	check: (log) => {
 		receipt(log, /^\$ tsc --noEmit --incremental false$/m);
 		return receipt(log, /^Checked [1-9]\d* files/m);
@@ -251,8 +297,9 @@ export function summarize(
 		try {
 			assert(run, "did not run");
 			const log = readFileSync(join(dir, `${gate}.log`), "utf8");
+			const receipt = judge(gate, log);
 			assert.equal(run.code, gate === "test" ? 1 : 0, "exit status");
-			return { ...run, sha256: sha256(log), receipt: judge(gate, log) };
+			return { ...run, sha256: sha256(log), receipt };
 		} catch (error) {
 			return {
 				...run,
@@ -278,6 +325,14 @@ export function committed(root: string) {
 	const changes = git(["status", "--porcelain"], root);
 	assert.equal(changes, "", `Commit these files first:\n${changes}`);
 	return git(["rev-parse", "HEAD"], root);
+}
+
+export function isStillAt(root: string, commit: string) {
+	try {
+		return committed(root) === commit;
+	} catch {
+		return false;
+	}
 }
 
 function start(dir: string, cmd: string[], name: string) {
@@ -347,6 +402,7 @@ async function main() {
 	git(["check-ignore", "--quiet", join(resolve(parent), "gates-check")]);
 	const dir = mkdtempSync(join(resolve(parent), "gates-"));
 	console.log("Logs", dir);
+	ownFolder();
 	const { scripts } = JSON.parse(
 		readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
 	) as { scripts: Record<string, string> };
@@ -393,6 +449,14 @@ async function main() {
 			);
 	};
 	if (
+		(await run(
+			"tracked",
+			"bun",
+			"scripts/rebuild/53-tracked-host.ts",
+			"--check",
+		)) &&
+		(await run("lists", "bun", "test", ...LISTS.map((file) => `./${file}`))) &&
+		(await run("skips", ...SKIP_CHECK)) &&
 		(await run("check", "bun", "run", "check")) &&
 		(await run("build", "bun", "run", "build"))
 	) {
@@ -420,9 +484,7 @@ async function main() {
 			);
 	}
 	const summary = summarize(dir, runs, files, retries);
-	const unchanged =
-		git(["status", "--porcelain"]) === "" &&
-		git(["rev-parse", "HEAD"]) === commit;
+	const unchanged = isStillAt(REPO_ROOT, commit);
 	const accepted = summary.accepted && unchanged;
 	writeFileSync(
 		join(dir, "summary.json"),

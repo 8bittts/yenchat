@@ -80,6 +80,30 @@ const FONT_PROOFS = [
 
 const PANE_PROOFS = [
 	effect(
+		"HostProgramSettingsTests.aFamilyTakesTheWidthOfItsMethod",
+		"grapheme-width-method",
+	),
+	effect(
+		"HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed",
+		"scrollback-compression",
+	),
+	effect(
+		"HostProgramSettingsTests.aLargeClipboardWriteFails",
+		"clipboard-write-limit-bytes",
+	),
+	effect(
+		"HostProgramSettingsTests.aTitleIsReportedOnlyWhenAllowed",
+		"title-report",
+	),
+	effect(
+		"HostProgramSettingsTests.colorRepliesTakeTheConfiguredForm",
+		"osc-color-report-format",
+	),
+	effect(
+		"HostProgramSettingsTests.checksumsFollowTheirSettings",
+		"vt-xt-checksum-report vt-xt-checksum-extension",
+	),
+	effect(
 		"HostSettingsTests.eachAppearanceUsesItsOwnThemeUnderTheSameUserSettings HostSettingsTests.anAppearanceChangeUsesTheOtherThemeAndTellsTheProgram",
 		"theme",
 	),
@@ -386,6 +410,7 @@ const APP_PROOFS = [
 export const KEY_PROOFS = [...FONT_PROOFS, ...PANE_PROOFS, ...APP_PROOFS];
 
 export const ACTION_PROOFS = [
+	effect("CrashActionTests.theNamedThreadEndsTheApp", "crash"),
 	effect("HostKeyTests.anIgnoredKeyIsNeitherSentNorUsed", "ignore"),
 	effect(
 		"BindingTableTests.outerBindingLeaderReplacementAndUnbindRespectSiblings",

@@ -263,6 +263,67 @@ struct ThemePreviewTests {
         #expect(try terminal.end() == 0)
     }
 
+    /// The file keeps its place and mode, as list_themes.zig:220 opens it to write. A link can lead to the configuration.
+    @Test(arguments: ["read only", "private", "new", "folder", "configuration", "hard link"])
+    func vtThemePreviewWritesInPlace(_ place: String) throws {
+        let support = "Library/Application Support/com.yenchat.yen"
+        let home = try CLIHome(["res/themes/one": "background = #102030\n", "\(support)/config.yen": "title = x\n"])
+        defer { home.remove() }
+        let folder = "\(home.path)/\(support)", file = "\(folder)/auto/theme.yen"
+        mkdir("\(folder)/auto", 0o755)
+        func old(_ mode: mode_t) throws {
+            try Data("theme = a longer old name\n".utf8).write(to: URL(filePath: file))
+            chmod(file, mode)
+        }
+        switch place {
+        case "read only": try old(0o444)
+        case "private": try old(0o600)
+        case "new": symlink("\(home.path)/kept.yen", file)
+        case "folder": mkdir(file, 0o755)
+        case "configuration": symlink("../config.yen", file)
+        default: link("\(folder)/config.yen", file)
+        }
+        func info() -> [UInt64] {
+            var info = stat()
+            lstat(file, &info)
+            return [UInt64(info.st_mode), info.st_ino]
+        }
+        let before = info()
+        let terminal = try PreviewTerminal(columns: 120, rows: 40)
+        terminal.start(home, ["+list-themes"], ["YEN_RESOURCES_DIR": "$HOME/res"])
+        _ = try terminal.frame()
+        for key in ["\r", "w"] {
+            terminal.type(key)
+            _ = try terminal.frame()
+        }
+        let shown = try PreviewTerminal.state(terminal.screen).lines.joined()
+        let writes = ["private", "new"].contains(place)
+        #expect(shown.contains("color: rgb(255, 0, 0)") == !writes, "\(shown)")
+        #expect(info() == before)
+        #expect(home.text("\(support)/config.yen") == "title = x\n")
+        #expect(home.text("kept.yen") == (place == "new" ? "theme = one\n" : nil))
+        if place == "private" { #expect(home.text("\(support)/auto/theme.yen") == "theme = one\n") }
+        if place == "read only" { #expect(home.text("\(support)/auto/theme.yen") == "theme = a longer old name\n") }
+        if ["configuration", "hard link"].contains(place) { #expect(shown.contains("your configuration")) }
+        terminal.type("q")
+        #expect(try terminal.end() == 0)
+    }
+
+    /// kqueue refuses /dev/tty, and a test has no such terminal. A closed input ends in the same place.
+    @Test func vtThemePreviewSaysWhyItCannotReadKeys() throws {
+        let home = try CLIHome()
+        defer { home.remove() }
+        let file = "\(home.path)/err"
+        var system = CLISystem(arguments: [], environment: [:], version: "2.0.0", host: ConfigurationValuesTests.host,
+                               support: home.path, resources: nil)
+        system.input = -1
+        system.error = open(file, O_CREAT | O_WRONLY, 0o600)
+        defer { close(system.error) }
+        let preview = ThemePreview(themes: [], filter: .all) { ThemeFile($0, system) }
+        #expect(system.show(preview) == 1)
+        #expect(home.text("err") == "The preview cannot read keys from this input: Bad file descriptor\n")
+    }
+
     @Test func vtTerminalKeysAreRead() {
         func read(_ text: String) -> [CLIEvent] {
             var keys = CLIKeys()
