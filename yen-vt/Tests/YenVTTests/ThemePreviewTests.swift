@@ -309,7 +309,23 @@ struct ThemePreviewTests {
         #expect(try terminal.end() == 0)
     }
 
-    /// kqueue refuses /dev/tty, and a test has no such terminal. A closed input ends in the same place.
+    /// kqueue refuses /dev/tty, so the preview reads the terminal behind it. A child process can have its own one.
+    @Test func vtThemePreviewReadsKeysFromTheControllingTerminal() async {
+        await #expect(processExitsWith: .success) {
+            let home = try CLIHome(["res/themes/one": "background = #102030\n"])
+            defer { home.remove() }
+            let terminal = try PreviewTerminal(columns: 80, rows: 24)
+            // The end of the test closes the terminal of this session.
+            signal(SIGHUP, SIG_IGN)
+            let input = try terminal.control(), settings = terminal.settings
+            terminal.start(home, ["+list-themes"], ["YEN_RESOURCES_DIR": "$HOME/res"], input: input)
+            _ = try terminal.frame()
+            terminal.type("q")
+            try #require(try terminal.end() == 0)
+            try #require(terminal.settings == settings)
+        }
+    }
+
     @Test func vtThemePreviewSaysWhyItCannotReadKeys() throws {
         let home = try CLIHome()
         defer { home.remove() }
@@ -413,13 +429,21 @@ final class PreviewTerminal: @unchecked Sendable {
 
     func start(
         _ home: CLIHome, _ arguments: [String], _ environment: [String: String], output: PreviewTerminal? = nil,
-        toFile: Bool = false
+        toFile: Bool = false, input: Int32? = nil
     ) {
-        let (input, display) = (terminal, output?.terminal ?? terminal)
+        let (input, display) = (input ?? terminal, output?.terminal ?? terminal)
         Thread.detachNewThread { [self] in
             status = home.run(arguments, environment, input: input, output: toFile ? nil : display).status
             ended.signal()
         }
+    }
+
+    /// Makes this the controlling terminal of a new session, and opens it as /dev/tty.
+    func control() throws -> Int32 {
+        try #require(setsid() > 0 && ioctl(terminal, UInt(TIOCSCTTY), 0) == 0)
+        let device = open("/dev/tty", O_RDWR)
+        try #require(device >= 0)
+        return device
     }
 
     func type(_ keys: String) { CLISystem.write(Array(keys.utf8), to: master) }
