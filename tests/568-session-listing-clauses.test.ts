@@ -32,7 +32,7 @@ import {
 // that the app writes, so the listing helper runs them as it runs a real one.
 
 // Each listing starts several processes, which passes 5 s beside other work.
-setDefaultTimeout(60_000);
+setDefaultTimeout(20_000);
 
 const id = (n: number) => `${String(n).repeat(8)}-2222-3333-4444-555555555555`;
 
@@ -84,7 +84,7 @@ function sessions(...args: string[]) {
 	const r = spawnSync(yen, ["sessions", ...args], {
 		encoding: "utf8",
 		env: sessionEnvironment(dir, { YEN_SESSIONS_DIR: dir }),
-		timeout: 50_000,
+		timeout: 15_000,
 	});
 	return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }

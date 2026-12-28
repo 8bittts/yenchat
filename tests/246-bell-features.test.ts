@@ -202,7 +202,7 @@ print("end")
 	);
 	expect(built.status, built.stderr).toBe(0);
 	// A blocked read would hold the program, so a time limit ends it.
-	const ran = spawnSync(binary, paths, { encoding: "utf8", timeout: 120_000 });
+	const ran = spawnSync(binary, paths, { encoding: "utf8", timeout: 60_000 });
 	expect(ran.status, `${ran.stdout}${ran.stderr}`).toBe(0);
 	return ran.stdout.trim().split("\n");
 }
@@ -277,4 +277,4 @@ test("each bell feature makes its own sound at once, and a sound file that is mi
 		if (writer !== undefined) closeSync(writer);
 		rmSync(root, { force: true, recursive: true });
 	}
-}, 300_000);
+}, 180_000);

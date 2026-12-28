@@ -48,7 +48,7 @@ import { installShellIntegration } from "./fixtures/engine-shell";
 // row (ruling Q3) and the pane-hook row (ruling Q4).
 
 // The feeder and ssh cases start zsh in a terminal, which is slow on a busy Mac.
-setDefaultTimeout(240_000);
+setDefaultTimeout(60_000);
 
 const temps: string[] = [];
 afterAll(() => {
@@ -329,7 +329,7 @@ describe("the line feeder in an interactive zsh", () => {
 					TERM: "xterm",
 					PATH: "/usr/bin:/bin",
 				},
-				timeout: 110_000,
+				timeout: 15_000,
 			},
 		);
 		expect(r.status).toBe(0);

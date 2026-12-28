@@ -46,12 +46,12 @@ test("the capture runs only in a guest clone: without --guest it refuses and tou
 	const r = spawnSync(
 		"bun",
 		[join(root, "scripts/rebuild/04-capture-runtime.ts"), "--work", work],
-		{ encoding: "utf8", timeout: 60000 },
+		{ encoding: "utf8", timeout: 20000 },
 	);
 	expect(r.status).toBe(1);
 	expect(r.stderr).toContain("a capture runs only in a guest clone");
 	expect(readdirSync(work)).toEqual([]);
-}, 90000);
+}, 30000);
 
 describe("the probe shell's 2 waits for the harness", () => {
 	/**
@@ -82,7 +82,7 @@ describe("the probe shell's 2 waits for the harness", () => {
 					PATH: "/usr/bin:/bin",
 				},
 				encoding: "utf8",
-				timeout: 60000,
+				timeout: 10000,
 			},
 		);
 		expect(r.stderr).toBe("");

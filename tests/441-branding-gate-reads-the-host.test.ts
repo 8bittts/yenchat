@@ -15,7 +15,7 @@ import {
 	runBranding,
 } from "./fixtures/branding-tree";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(60_000);
 
 // The app that ships is built from `yen-app/`, which reads
 // `yen-app/inherited/` and `yen-terminal/overlays/macos/`. Gate 04 must read

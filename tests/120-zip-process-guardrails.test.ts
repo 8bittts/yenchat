@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 import { outerEnvironment } from "./fixtures/outer-environment";
 
 // Each case starts many shells; a loaded Mac needs more than 5 seconds.
-setDefaultTimeout(120_000);
+setDefaultTimeout(60_000);
 
 const repoRoot = join(import.meta.dir, "..");
 const SKILL = ".agents/skills/update-yen";
