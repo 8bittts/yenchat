@@ -1,0 +1,6 @@
+if 'YEN_SHELL_INTEGRATION_XDG_DIR' in $env {
+  if 'XDG_DATA_DIRS' in $env {
+    $env.XDG_DATA_DIRS = ($env.XDG_DATA_DIRS | str replace $"($env.YEN_SHELL_INTEGRATION_XDG_DIR):" "")
+  }
+  hide-env YEN_SHELL_INTEGRATION_XDG_DIR
+}

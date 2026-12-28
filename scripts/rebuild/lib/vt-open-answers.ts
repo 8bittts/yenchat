@@ -30,18 +30,7 @@ export const OPEN_KEYS: Open[] = [
 	{
 		owner: "b-sessions",
 		need: "Take the value into the shell preparation of a pane.",
-		names: ["shell-integration", "shell-integration-features"],
-	},
-	{
-		owner: "a-keys",
-		need: "Apply the `output` part; `keystroke` only needs the value.",
-		names: ["scroll-to-bottom"],
-		partly: true,
-	},
-	{
-		owner: "a-keys",
-		need: "No pane code does this yet.",
-		names: ["clipboard-codepoint-map", "vt-kam-allowed"],
+		names: ["shell-integration-features"],
 	},
 	{
 		owner: "a-config",
@@ -64,7 +53,7 @@ export const OPEN_KEYS: Open[] = [
 		],
 	},
 	{
-		owner: "a-render",
+		owner: "b-values",
 		need: "Paint with the typed value.",
 		names: ["window-vsync"],
 	},
@@ -77,12 +66,6 @@ export const OPEN_KEYS: Open[] = [
 			...["background-image-repeat", "custom-shader"],
 			"custom-shader-animation",
 		],
-	},
-	{
-		owner: "b-surface",
-		need: "Call WindowBlur.set where EngineBoundary asks the engine for the blur.",
-		names: ["background-blur"],
-		partly: true,
 	},
 	{
 		owner: "a-process",
@@ -106,17 +89,6 @@ export const OPEN_KEYS: Open[] = [
 ];
 
 export const OPEN_ACTIONS: Open[] = [
-	{
-		owner: "a-render",
-		need: "Call the pane's search from HostPane+Actions.",
-		names: ["search", "navigate_search"],
-	},
-	{
-		owner: "a-render",
-		need: "Answer what the end of the search answers, not always false.",
-		names: ["end_search"],
-		partly: true,
-	},
 	{
 		owner: "b-zmx",
 		need: "Build the inspector of a direct pane: DirectEvents refuses it.",

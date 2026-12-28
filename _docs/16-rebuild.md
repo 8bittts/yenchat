@@ -121,10 +121,13 @@ Include both old and new extents when a stroke moves or disappears.
 Replay overlapping ink inside each changed band, even when only the neighboring background changed.
 [Box strokes](../yen-vt/Sources/YenVT/BoxStrokes.swift) cover horizontal and vertical lines, half lines, dashes and junctions with light, heavy or double strokes.
 The sprite can extend into the padded canvas when a stroke is wider than the cell.
-[Rounded corners and diagonals](../yen-vt/Sources/YenVT/BoxSamples.swift) use four samples per pixel on each axis.
-The sampler rounds the directed edges on a padded canvas before cropping the ink.
+[Sprites](../yen-vt/Sources/YenVT/Sprite.swift) cover every other character that Ghostty draws itself: rounded corners, diagonals, block elements, Braille, corner triangles, Powerline separators, branch symbols and the legacy computing symbols.
+They use four samples per pixel on each axis and round the directed edges on a padded canvas before cropping the ink.
 Mirroring an already rounded mask can change the coverage at the ends of a diagonal.
-Rounded corners use the font when either cell dimension exceeds 128 pixels or the stroke is thicker than the smaller dimension.
+A sprite falls back to the font only when the stroke is thicker than the smaller cell dimension.
+The [sheet tests](../yen-vt/Tests/YenVTTests/SpriteSheetTests.swift) compare each sprite with Ghostty’s own sheets, pixel by pixel, at four cell sizes.
+All are equal except U+25F8 at two sizes, where three samples lie exactly on an edge and the engine’s rounding noise decides them.
+`yen-vt/Tests/Sprites` holds copies of those sheets with their license; copy them again when Ghostty changes `src/font/sprite/testdata`.
 A wide color emoji with one run, one glyph and usable `sbix` bounds fits within two cells.
 For a wide emoji with mixed color runs, check whether any run font covers the whole cluster.
 Draw a replacement when none does.
@@ -187,6 +190,9 @@ An action must answer no when the app did nothing, because a `performable:` key 
 The engine adapter copies text and selection metadata before it releases each engine buffer.
 A program's clipboard request reaches the app as an event: the pane refuses it inside the library's callback, keeps that refusal unsent, and answers the program when the app or the person decides.
 Other replies can therefore reach the program before the clipboard's, and a question cannot offer to remember its answer.
+The library writes color replies with 16 bits only, so the pane rewrites them for `osc-color-report-format`.
+A title request reaches the app side as an event, because the reply holds the title that the app shows.
+The library never compresses history on its own: 250 ms after the last change the pane compresses it in small steps on the terminal queue, unless `scrollback-compression` is off.
 Inspector access still depends on the current engine.
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
@@ -287,7 +293,6 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
-| No value tells which mouse tracking mode was set last | A program that sets 2 modes and resets only the newer one still gets mouse reports |
 | No value tells what a shell wants from a click at its prompt | YEN reads the option from the prompt mark in the output |
 | Reflow with very many links hits `unreachable` ([issue 15464](https://github.com/ghostty-org/ghostty/issues/15464)) | A condition for the release |
 
@@ -517,17 +522,21 @@ Only the physical Num Lock key selects that key code.
 Compare each encoded sequence and the complete PTY transcript, including keys silent in one protocol.
 An identity check must read both the child environment and the capability reply when the configured name differs from the default.
 
-[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) is opt-in for a resolved local executable with literal arguments.
+[Shell setup](../yen-vt/Sources/YenVT/ShellPreparation.swift) takes a resolved local executable with literal arguments, or a configured command through `hosted`.
+A `direct:` command keeps its words literal and runs without a shell, until shell setup adds arguments to it.
+`hosted` works in the engine's order: bundle paths, shell setup, the app's overrides, the [session](../yen-vt/Sources/YenVT/SessionPreparation.swift), then login.
+It keeps the words it does not change as they were typed, because the engine joins them again without their quotes.
 Pass a vetted environment, a nonzero surface ID, the program version and only verified bundle components.
 Before child overrides, the host must match the embedded engine's launch cleanup.
 With `__XCODE_BUILT_PRODUCTS_DIR_PATHS` present, remove that marker, `__XPC_DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `LD_LIBRARY_PATH`, `SECURITYSESSIONID` and `XPC_SERVICE_NAME`.
 Drop the app's `LANGUAGE` setting only for a desktop launch.
-Use the same account home for Bash history and the child.
+Use the same account home for Bash history and the child, unlike the engine, which reads the app's `HOME`.
 Drop an inherited `YEN_MAC_LAUNCH_SOURCE` before applying explicit child overrides so nested launches can determine their own origin.
-Discard the inherited session name and helper together.
+Discard the inherited session name and helper together, because they name the session of the pane that started the app.
 Pass the selected pane's name and optional saved helper only through host overrides.
-A new name alone must use the bundled helper.
+A new name alone must use the bundled helper, and a saved helper counts only at an absolute path that exists.
 Before login, the wrapper must consume `ZMX_SESSION`, `YEN_PERSISTENT_SESSION_ZMX` and `YEN_PERSISTENT_SESSION`, even for a plain shell.
+For a pane in a session, ask the terminal that `<ZMX_DIR>/<name>.tty` names whether a program reads a password, because `zmx` keeps the pane's own terminal raw.
 Prepare the inner command once, before adding a login or session wrapper.
 Start local launch without login, prepare the child, then call [preparingLocalSession](../yen-vt/Sources/YenVT/SessionPreparation.swift) once, even without persistence or a local account.
 It removes the session settings, attaches the session and applies login.
@@ -566,6 +575,7 @@ The loader receives the startup flags and the file selected by the last `--rcfil
 An explicit POSIX mode or a command option cancels the rewrite.
 For zsh, save any prior `ZDOTDIR`.
 For fish, Elvish and Nushell, prepend the shared integration directory to `XDG_DATA_DIRS`.
+The loader takes that whole entry out again and keeps the others in their order.
 Nushell also imports the module at startup, except in command and language server modes.
 Pass each argument literally, including empty strings.
 Apply explicit settings after those defaults and set `PWD` from the selected working directory.
@@ -640,6 +650,8 @@ Keep parallel calls inside the tests, including 32 independent font pages, overl
 The sanitizer runs `ProcessTests` in a fresh process before the other suites.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
 The second process reuses the sanitized build and runs the exact complement.
+A `fork` can deadlock inside the sanitizer while another thread uses Objective-C.
+The runner takes a sample each minute, and when the sample shows this deadlock it stops the group and runs it again, at most twice.
 Require each process to exit successfully and match its test list and total.
 Keep both raw outputs in order in `swift.log`.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
@@ -670,9 +682,35 @@ bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEAS
 
 The Bun suite runs alone, because some of its tests have short limits.
 The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Commit first: the batch refuses a checkout with other files, because it proves a commit.
 Change no file until the batch ends, and keep 40 GiB free.
 It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+When the only other failures are tests that hit their time limit, it runs those files once more, alone and one after another.
+It accepts them only if every other test of the file passes alone, and the summary lists both times.
 Remove those names when a signed build renews the records.
+
+#### Check the pane's text
+
+`TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
+`yen-vt/Tests/Reference/text-cases.json` holds the texts, fonts, sizes and settings.
+`text-reference.deflate` beside it holds the engine's place and mask for each glyph.
+The fixture needs no mirror, so it stays when the mirror goes.
+After a change to the cases or the engine pin, write it again; `--check` compares a new run with the saved one:
+
+```sh
+bun scripts/rebuild/136-text-reference.ts .security-audit/<ignored folder> --write
+```
+
+The script builds the engine's font code in a clone of the mirror and gives each font a name that no Mac has.
+Fallback text uses the fonts of macOS, so a failed fallback test names the macOS build that drew the fixture.
+The comparison covers the shape and place of each glyph, and not its color or the Metal output.
+
+The size and place of each icon come from the engine's Nerd Font table.
+After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
+
+One difference is accepted: more ink outside the engine's glyph box.
+CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
+The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
 
 #### Check VT at Debug startup
 
@@ -696,6 +734,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 ```
 
 `DirectSurfaceTests` checks a direct pane behind the app's own view, factory and delegate.
+`DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 Run it without launching the app or using the screen:
 
 ```sh

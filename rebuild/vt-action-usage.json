@@ -95,10 +95,10 @@
 		]
 	},
 	"search": {
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Call the pane's search from HostPane+Actions."
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
 	},
 	"search_selection": {
 		"answer": "works",
@@ -107,10 +107,10 @@
 		]
 	},
 	"navigate_search": {
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Call the pane's search from HostPane+Actions."
+		"answer": "works",
+		"by": [
+			"HostPane+Actions.swift changesState"
+		]
 	},
 	"start_search": {
 		"answer": "works",
@@ -119,12 +119,10 @@
 		]
 	},
 	"end_search": {
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostPane+Actions.swift changesState"
-		],
-		"owner": "a-render",
-		"need": "Answer what the end of the search answers, not always false."
+		]
 	},
 	"clear_screen": {
 		"answer": "works",

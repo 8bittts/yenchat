@@ -72,6 +72,22 @@ struct PanePointerTests {
         #expect(bytes == hex("\(esc)[<0;3;2M\(esc)[<0;3;2m"))
     }
 
+    // Resetting any tracking mode ends the tracking, whatever other modes stay set (termio/stream_handler.zig setMode).
+    @Test(arguments: [("1000h 1002h 1002l", false), ("1002h 1000h 1002l", false), ("1000h 1003h 1003l 1002h", true)])
+    func theLastChangeOfATrackingModeCounts(_ modes: String, _ tracks: Bool) throws {
+        let pane = try pane()
+        defer { pane.close(grace: 0) }
+        pane.writeOutput(modes.split(separator: " ").map { "\(esc)[?\($0)" }.joined())
+        try drag(pane, from: 0.1, to: 4.9)
+        try checkSelection(pane, tracks ? nil : "alpha")
+    }
+
+    // The same rule holds for the format: a reset goes back to the first one.
+    @Test func theLastChangeOfAFormatCounts() throws {
+        let bytes = try reports("\(esc)[?9h\(esc)[?1006h\(esc)[?1015h\(esc)[?1015l") { try click($0, 2.5, 1.5) }
+        #expect(bytes == hex("\(esc)[M #\""))
+    }
+
     @Test func aDragInsideOneCellReportsOnce() throws {
         let bytes = try reports("\(esc)[?1002h\(esc)[?1006h") { pane in
             try move(pane, 2.5, 1.5)

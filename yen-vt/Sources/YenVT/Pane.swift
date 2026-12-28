@@ -38,6 +38,8 @@ public struct PaneConfiguration: Sendable {
     public var graphemeClustering: Bool
     /// The reference's `cursor-style-blink`; nil is unset, which blinks.
     public var cursorBlink: Bool?
+    /// The file that names the terminal of a pane's session; nil without a session.
+    var sessionRecord: String?
     var cursorStyle = ConfigurationValues.CursorStyle.block
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
@@ -192,6 +194,7 @@ public final class Pane: @unchecked Sendable {
                 exitedSignal.signal()
             })
         writer.process = process
+        renderer.newRows = { [weak self] in try self?.followNewRows() }
         renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
         process.startReading()
     }
@@ -298,9 +301,24 @@ public final class Pane: @unchecked Sendable {
                 return .needsConfirmation
             }
             // The library writes a paste itself, past `write`.
-            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: allowUnsafe)
+            let trusted = allowUnsafe || !input.settings.protectsPaste
+            if !trusted, !input.settings.trustsBracketedPaste, try mode(2004), !Self.isSafe(text) { return .needsConfirmation }
+            let outcome = readOnly ? .pasted : try input.paste(text, allowUnsafe: trusted)
             if outcome == .pasted { try followOutput() }
             return outcome
+        }
+    }
+
+    private static func isSafe(_ text: String) -> Bool {
+        Array(text.utf8).withUnsafeBytes { ghostty_paste_is_safe($0.bindMemory(to: CChar.self).baseAddress, $0.count) }
+    }
+
+    /// Whether the program wants the types of a clipboard instead of its text (mode 5522).
+    func takesPasteEvents() throws -> Bool { try mode(5522) }
+
+    func pasteEvent(_ types: [String], from location: GhosttyClipboardLocation) throws {
+        try core.perform { _ in
+            if !readOnly { try input.pasteEvent(types, from: location) }
         }
     }
 
@@ -317,6 +335,20 @@ public final class Pane: @unchecked Sendable {
         guard try core.selection() != nil else { return }
         try core.setSelection(nil)
         display.request()
+    }
+
+    /// Whether the program turned the keyboard off (KAM) and may.
+    func keyboardLocked() throws -> Bool {
+        try core.perform { _ in try input.settings.allowsKeyboardLock && mode(2, ansi: true) }
+    }
+
+    /// Show the last row when it is not the one of the last frame (renderer/generic.zig updateFrame).
+    private func followNewRows() throws {
+        guard input.settings.scrollsToBottomOnOutput else { return }
+        let last = try core.gridRef(x: 0, y: UInt32(core.geometry.rows) - 1, tag: GHOSTTY_POINT_TAG_ACTIVE)
+        guard last.node != lastRow?.node || last.y != lastRow?.y else { return }
+        lastRow = last
+        try core.scrollViewport(GhosttyTerminalScrollViewport(tag: GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM, value: .init()))
     }
 
     /// Show the newest rows again after input.
@@ -353,7 +385,7 @@ public final class Pane: @unchecked Sendable {
     /// The system double-click interval, which the view passes in.
     public var repeatClickInterval: TimeInterval {
         get { core.perform { _ in TimeInterval(input.settings.clickIntervalNs) / 1_000_000_000 } }
-        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(max(0, newValue) * 1_000_000_000) } }
+        set { core.perform { _ in input.settings.clickIntervalNs = UInt64(saturating: newValue * 1_000_000_000) } }
     }
 
     public var optionAsAlt: OptionAsAlt {
@@ -527,6 +559,7 @@ public final class Pane: @unchecked Sendable {
     private(set) var markedText: String?
     private var heldKey = HeldKey()
     var pointer = PanePointer()
+    private var lastRow: GhosttyGridRef?
     private var _readOnly = false
 
     var readOnly: Bool {

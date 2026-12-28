@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
+	appendFileSync,
 	closeSync,
 	cpSync,
 	mkdirSync,
@@ -10,6 +12,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { sha256 } from "../lib/rebuild-data";
 import { preparePane } from "./132-vt-replay";
 import { REPO_ROOT } from "./lib/host";
@@ -191,6 +194,74 @@ function copyPackage(
 	return { expected, processes };
 }
 
+function descendants(pid: number): number[] {
+	const { stdout } = spawnSync("/usr/bin/pgrep", ["-P", `${pid}`], {
+		encoding: "utf8",
+	});
+	const children = stdout.split("\n").filter(Boolean).map(Number);
+	return children.flatMap((child) => [child, ...descendants(child)]);
+}
+
+/** The fork waits for an Objective-C lock while another thread waits for the sanitizer. */
+function deadlocked(pid: number) {
+	const { stdout } = spawnSync(
+		"/usr/bin/sample",
+		[`${pid}`, "1", "100", "-mayDie"],
+		{ encoding: "utf8" },
+	);
+	return (
+		/ _objc_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stdout) &&
+		stdout.includes(" __tsan::SlotLock(")
+	);
+}
+
+/** Run a command into a new log. Return its exit status, or name the sanitizer's deadlock. */
+export async function watched(
+	cmd: string[],
+	log: string,
+	options: {
+		look: number;
+		limit: number;
+		cwd?: string;
+		env?: NodeJS.ProcessEnv;
+	},
+) {
+	const { look, limit, cwd, env } = options;
+	const [program = "", ...args] = cmd;
+	const fd = openSync(log, "wx");
+	const child = spawn(program, args, { cwd, env, stdio: ["ignore", fd, fd] });
+	closeSync(fd);
+	const exit = once(child, "exit");
+	const end = Date.now() + limit;
+	for (;;) {
+		const wait = Math.min(look, Math.max(0, end - Date.now()));
+		const ended = await Promise.race([
+			exit,
+			sleep(wait, undefined, { ref: false }),
+		]);
+		if (ended) return ended[0] as number | null;
+		assert(child.pid);
+		const tree = [child.pid, ...descendants(child.pid)];
+		const deadlock = tree.some(deadlocked);
+		if (!deadlock && Date.now() < end) continue;
+		spawnSync("/bin/kill", ["-KILL", ...tree.map(String)]);
+		await exit;
+		if (deadlock) return "deadlock";
+		throw new Error(`No end after ${limit} ms, see ${log}`);
+	}
+}
+
+/** Only a run without findings may start again after the sanitizer's deadlock. */
+export function verifyDeadlock(path: string, log: string, attempt: number) {
+	assert(attempt < 3, `The sanitizer deadlocked again, see ${path}`);
+	assert.doesNotMatch(
+		log,
+		/WARNING: ThreadSanitizer|recorded an issue/,
+		`Findings before the deadlock, see ${path}`,
+	);
+	console.log(`Sanitizer deadlock in fork, runs again, see ${path}`);
+}
+
 function stagePaneFont(scratch: string) {
 	const reference = JSON.parse(
 		readFileSync(join(REPO_ROOT, "rebuild/reference.json"), "utf8"),
@@ -213,7 +284,7 @@ function stagePaneFont(scratch: string) {
 	return target;
 }
 
-function run(root: string, mode: Mode) {
+async function run(root: string, mode: Mode) {
 	const dir = (name: string) => {
 		const path = join(root, name);
 		mkdirSync(path);
@@ -243,10 +314,11 @@ function run(root: string, mode: Mode) {
 		"--no-parallel",
 		...(mode === "tsan" ? ["--sanitize=thread"] : []),
 	];
-	// The sanitizer can stall in Objective-C fork preparation when a LaunchServices
-	// thread needs the same sanitizer locks. Keep PTY stress in its own process.
+	// The sanitizer can stall in Objective-C fork preparation when another thread
+	// needs the same sanitizer locks. Keep PTY stress in its own process, and run a
+	// group again when a sample proves that stall.
 	const children = "YenVTTests\\.ProcessTests/";
-	function swift(group: "all" | "children" | "others" | "control") {
+	async function swift(group: "all" | "children" | "others" | "control") {
 		const control = group === "control";
 		const flags = {
 			all: [],
@@ -255,35 +327,40 @@ function run(root: string, mode: Mode) {
 			control: ["--skip-build", "--filter", controlsByMode[mode]],
 		};
 		const path = join(root, control ? "control.log" : "swift.log");
-		const fd = openSync(path, group === "others" ? "a" : "wx");
-		try {
-			const result = spawnSync("/usr/bin/swift", [...args, ...flags[group]], {
-				cwd: root,
-				stdio: ["ignore", fd, fd],
-				timeout: control ? 60000 : 600000,
-				env: control
-					? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
-					: env,
-			});
-			if (result.error) throw result.error;
-			if (!control)
-				assert.equal(
-					result.status,
-					0,
-					`Swift ${mode} ${group} failed, see ${path}`,
-				);
-			return { status: result.status, log: readFileSync(path, "utf8") };
-		} finally {
-			closeSync(fd);
+		for (let attempt = 1; ; attempt++) {
+			const part = join(root, `${group}-${attempt}.log`);
+			const status = await watched(
+				["/usr/bin/swift", ...args, ...flags[group]],
+				part,
+				{
+					cwd: root,
+					look: 60000,
+					limit: control ? 60000 : 600000,
+					env: control
+						? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
+						: env,
+				},
+			);
+			const log = readFileSync(part, "utf8");
+			if (status === "deadlock") {
+				verifyDeadlock(part, log, attempt);
+				continue;
+			}
+			assert(
+				control || status === 0,
+				`Swift ${mode} ${group} failed, see ${part}`,
+			);
+			appendFileSync(path, log);
+			return { status, log: readFileSync(path, "utf8") };
 		}
 	}
-	const isolated = mode === "tsan" ? swift("children").log : undefined;
-	const suite = swift(isolated === undefined ? "all" : "others");
+	const isolated = mode === "tsan" ? (await swift("children")).log : undefined;
+	const suite = await swift(isolated === undefined ? "all" : "others");
 	assert(
 		suite.log.includes(`Test ${controlsByMode[mode]}() skipped.`),
 		"Missing control in swift.log",
 	);
-	const control = swift("control");
+	const control = await swift("control");
 	verifyControl(mode, control.status, control.log);
 	verifyInput(font, fontDigest);
 	console.log("Verified isolated control", controlsByMode[mode]);
@@ -383,7 +460,7 @@ async function testPane(input: string, parent: string, mode: Mode) {
 		framework,
 	} = await prepareDebug(input, parent, "native");
 	const pkg = join(root, "yen-vt");
-	const { suite, control, isolated } = run(root, mode);
+	const { suite, control, isolated } = await run(root, mode);
 	if (mode === "tsan") {
 		assert(isolated && suite.startsWith(isolated));
 		verifySuite(suite.slice(isolated.length), expected, {

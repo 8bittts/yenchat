@@ -6,8 +6,8 @@ public protocol HostPaneDelegate: AnyObject {
     func paneSent(_ event: HostEvent)
     func panePerform(_ action: HostAction) -> Bool
     func paneAsks(_ question: HostQuestion)
-    /// What the standard clipboard holds of these types, and the names of all its types when `list` is true.
-    func paneReads(mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String])
+    /// What a clipboard holds of these types, and the names of all its types when `list` is true.
+    func paneReads(_ clipboard: HostClipboard, mimes: [String], list: Bool) -> (contents: [ClipboardContent], available: [String])
 }
 
 /// The only type of this module that the app drives. The app's view keeps focus, keys, input methods,
@@ -32,8 +32,9 @@ public final class HostPane {
     var reports = HostReports()
     var commandStarted: ContinuousClock.Instant?
     var passwordPrompt = false
+    private(set) var sessionTerminal: SessionTerminal?
     private var passwordWatch: Task<Void, Never>?
-    private var ended = false
+    private(set) var ended = false
     /// Points the person chose, and points inherited at the start until the next reload.
     var chosenSize, launchSize: CGFloat?
     private var layoutObserver: (any NSObjectProtocol)?
@@ -141,14 +142,15 @@ public final class HostPane {
         deadline?.cancel()
         self.session = session
         self.pane = pane
+        sessionTerminal = configuration.sessionRecord.map(SessionTerminal.init(record:))
         pane.inputSettings = settings.resolved(scheme).input
         let content = PaneView(pane: pane, initial: layout)
         // The app's view owns input, so the drawing view must never take focus.
         content.invalidateInput()
         content.paint = settings.resolved(scheme).paint
         content.onError = { [weak self] error in self?.delegate?.paneSent(.failed(String(describing: error))) }
-        content.onCell = { [weak self] in self?.delegate?.paneSent(.cellSize(width: $0, height: $1)) }
         content.onHealth = { [weak self] healthy in self?.delegate?.paneSent(.rendererHealthy(healthy)) }
+        content.onCell = { [weak self] in self?.delegate?.paneSent(.cellSize(width: $0, height: $1)) }
         self.content = content
         view.frame.size = layout.size
         view.addSubview(content)
@@ -161,9 +163,10 @@ public final class HostPane {
 
     /// No event tells that a program stopped the echo, so the engine also asks every 200 ms while the pane
     /// has focus (src/termio/Exec.zig termiosTimer).
-    private func watchPasswordPrompt() {
+    func watchPasswordPrompt() {
         passwordWatch?.cancel()
-        guard focused, pane != nil, !ended else { return }
+        sessionTerminal?.close()
+        guard focused, pane != nil, !processExited, !ended else { return }
         passwordWatch = Task { [weak self] in
             while !Task.isCancelled {
                 self?.checkPasswordPrompt()
@@ -183,7 +186,7 @@ public final class HostPane {
         guard !ended else { return }
         guard let session else { return end() }
         ended = true
-        passwordWatch?.cancel()
+        watchPasswordPrompt()
         content?.removeFromSuperview()
         content = nil
         session.requestClose()

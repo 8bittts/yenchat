@@ -27,7 +27,7 @@ struct SettingsFixture {
             home: Array(root.path.utf8), accountShell: Array("/bin/zsh".utf8), accountHome: Array(root.path.utf8),
             shell: nil, startedFromCommandLine: false, clickInterval: 500, channel: .stable)
         return HostSettings.load(roots, themes: .init(user: root.path + "/themes", bundled: nil, home: root.path),
-                                 font: try font ?? HostFixture.settings().dark.face.data, host: host)
+                                 font: try font ?? HostFixture.settings().dark.face.data, fallbacks: nil, host: host)
     }
 }
 
@@ -153,7 +153,14 @@ struct HostSettingsTests {
             selection-word-chars = ;,
             clipboard-trim-trailing-spaces = false
             copy-on-select = clipboard
-            scroll-to-bottom = no-keystroke
+            scroll-to-bottom = no-keystroke,output
+            vt-kam-allowed = true
+            clipboard-codepoint-map = U+2500-U+2502=U+002D
+            clipboard-codepoint-map = U+2503=pipe
+            clipboard-paste-protection = false
+            clipboard-paste-bracketed-safe = false
+            clipboard-read = deny
+            clipboard-write = ask
             click-repeat-interval = 250
             mouse-reporting = false
             mouse-shift-capture = true
@@ -176,6 +183,11 @@ struct HostSettingsTests {
         expected.trimsCopiedSpaces = false
         expected.copyOnSelect = .clipboard
         expected.scrollsToBottomOnKeystroke = false
+        expected.scrollsToBottomOnOutput = true
+        expected.allowsKeyboardLock = true
+        expected.copiedCodepoints = [.init(range: 0x2500...0x2502, text: "-"), .init(range: 0x2503...0x2503, text: "pipe")]
+        expected.protectsPaste = false
+        expected.trustsBracketedPaste = false
         expected.clickIntervalNs = 250_000_000
         expected.reportsMouse = false
         // Surface.zig mouseShiftCapture: a program can still refuse `true` and ask for `false`.
@@ -191,6 +203,7 @@ struct HostSettingsTests {
         expected.linkPreviews = .hyperlinks
         #expect(settings.input == expected)
         #expect(!settings.notifications && settings.windowResizeAllowed)
+        #expect(settings.clipboardRead == .deny && settings.clipboardWrite == .ask)
     }
 
     @Test func unsetPointerSettingsAreTheEngineDefaults() throws {
@@ -370,13 +383,13 @@ struct HostSettingsTests {
 
     @Test func settingsWithoutAFileEqualAnEmptyFile() throws {
         let font = try HostFixture.settings().dark.face.data
-        let plain = HostSettings(font: font).dark, empty = try SettingsFixture().load("").dark
+        let plain = HostSettings(font: font, fallbacks: .none).dark, empty = try SettingsFixture().load("").dark
         #expect(plain.scrollback == empty.scrollback)
         for layout in ["com.apple.keylayout.US", "com.apple.keylayout.German"] {
             #expect(plain.option.resolved(layoutID: layout) == empty.option.resolved(layoutID: layout))
         }
         #expect(plain.input == empty.input && plain.face.points == empty.face.points)
-        #expect(HostSettings(font: font, points: 20).light.face.points == 20)
+        #expect(HostSettings(font: font, points: 20, fallbacks: .none).light.face.points == 20)
     }
 
     @Test func aConfiguredTitleHidesTheTitlesOfPrograms() async throws {

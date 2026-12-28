@@ -59,6 +59,14 @@
 			"Contents/Resources/zsh/site-functions/_yen"
 		]
 	},
+	"fonts": {
+		"dirs": ["Contents/Resources/fonts"],
+		"files": [
+			"Contents/Resources/fonts/JetBrainsMono-Italic[wght].ttf",
+			"Contents/Resources/fonts/JetBrainsMono[wght].ttf",
+			"Contents/Resources/fonts/SymbolsNerdFont-Regular.ttf"
+		]
+	},
 	"icons": {
 		"dirs": [],
 		"files": [

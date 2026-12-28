@@ -227,10 +227,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-keys",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"font-thicken": {
 		"use": [
@@ -762,12 +762,10 @@
 			"Surface.zig",
 			"renderer/generic.zig"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"HostSettings.swift init"
-		],
-		"owner": "a-keys",
-		"need": "Apply the `output` part; `keystroke` only needs the value."
+		]
 	},
 	"mouse-shift-capture": {
 		"use": [
@@ -843,12 +841,10 @@
 			"renderer/generic.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
 			"WindowBlur.swift set"
-		],
-		"owner": "b-surface",
-		"need": "Call WindowBlur.set where EngineBoundary asks the engine for the blur."
+		]
 	},
 	"unfocused-split-opacity": {
 		"use": [
@@ -1326,7 +1322,7 @@
 		],
 		"answer": "open",
 		"by": [],
-		"owner": "a-render",
+		"owner": "b-values",
 		"need": "Paint with the typed value."
 	},
 	"window-inherit-working-directory": {
@@ -1686,7 +1682,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostPane+Input.swift paste"
+			"HostPane+Input.swift paste",
+			"HostSettings.swift init"
 		]
 	},
 	"clipboard-paste-bracketed-safe": {
@@ -1698,7 +1695,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostPane+Input.swift paste"
+			"HostPane+Input.swift paste",
+			"HostSettings.swift init"
 		]
 	},
 	"title-report": {
@@ -1963,10 +1961,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "b-sessions",
-		"need": "Take the value into the shell preparation of a pane."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		]
 	},
 	"shell-integration-features": {
 		"use": [
@@ -2014,10 +2012,10 @@
 		"read": [
 			"Surface.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-keys",
-		"need": "No pane code does this yet."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		]
 	},
 	"vt-window-resize-allowed": {
 		"use": [

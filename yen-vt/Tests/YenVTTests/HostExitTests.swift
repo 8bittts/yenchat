@@ -119,6 +119,21 @@ struct HostExitTests {
         #expect(pane.kittyTempDirectory == folder)
     }
 
+    /// src/termio/Exec.zig puts env_override last, so a pane's own variables replace the terminal's.
+    @Test func aPanesOwnVariablesWin() async throws {
+        let names = ["TERM", "TERM_PROGRAM", "COLORTERM", "TERM_PROGRAM_VERSION", "YEN_RESOURCES_DIR", "TERMINFO",
+                     "VTE_VERSION", "OWN"]
+        let host = try HostFixture(names.map { "echo \($0)=$\($0)" }.joined(separator: "; ")) {
+            $0.resources = Fixture.home
+            $0.overrides = Dictionary(uniqueKeysWithValues: names.map { ($0, "own") })
+        }
+        defer { host.pane.close() }
+        host.pane.start()
+        #expect(await host.until { host.closed == [true] })
+        let lines = host.pane.text(visibleOnly: false).split(separator: "\n").map(String.init)
+        #expect(lines.filter { line in names.contains { line.hasPrefix($0 + "=") } } == names.map { $0 + "=own" })
+    }
+
     /// apprt/embedded.zig defaultTermioEnv.
     @Test func xcodeVariablesStayOutOfAPane() throws {
         let own = ["__XPC_DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",

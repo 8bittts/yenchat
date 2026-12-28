@@ -157,6 +157,6 @@ struct DisabledFaceTests {
         try #require(file.errors.isEmpty)
         let settings = PhysicalPaneSettings(configuration: file, italic: Data())
         let face = try settings.measure(data: mono(), points: 16, scale: 2)
-        #expect(try face.styled(.italic) == face.font)
+        #expect(try face.styled(.italic).font == face.font)
     }
 }

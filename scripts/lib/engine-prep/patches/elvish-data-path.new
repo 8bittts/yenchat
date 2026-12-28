@@ -1,0 +1,5 @@
+  if (and (has-env YEN_SHELL_INTEGRATION_XDG_DIR) (has-env XDG_DATA_DIRS)) {
+    var dirs = [(str:split ':' $E:XDG_DATA_DIRS)]
+    set-env XDG_DATA_DIRS (str:join ':' [(each {|dir| if (not-eq $dir $E:YEN_SHELL_INTEGRATION_XDG_DIR) { put $dir } } $dirs)])
+    unset-env YEN_SHELL_INTEGRATION_XDG_DIR
+  }

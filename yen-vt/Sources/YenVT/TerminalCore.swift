@@ -292,7 +292,7 @@ final class TerminalCore: @unchecked Sendable {
     /// (guide-selection: Copying it out). The formatter borrows the terminal,
     /// so it lives and dies inside this queue call.
     func text(selection: GhosttySelection? = nil, unwrap: Bool = false, trim: Bool = true,
-              emit: GhosttyFormatterFormat = GHOSTTY_FORMATTER_FORMAT_PLAIN) throws -> String {
+              emit: GhosttyFormatterFormat = GHOSTTY_FORMATTER_FORMAT_PLAIN, extras: GhosttyFormatterExtras = 0) throws -> String {
         try perform { t in
             var formatter: GhosttyFormatter?
             try vt(ghostty_formatter_terminal_new(nil, &formatter, t), "formatter_terminal_new")
@@ -301,7 +301,7 @@ final class TerminalCore: @unchecked Sendable {
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EMIT, &emit), "formatter_set(EMIT)")
             var trim = trim
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &trim), "formatter_set(TRIM)")
-            var extras: GhosttyFormatterExtras = 0
+            var extras = extras
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_EXTRAS, &extras), "formatter_set(EXTRAS)")
             var unwrapValue = unwrap
             try vt(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrapValue),

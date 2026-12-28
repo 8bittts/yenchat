@@ -3,9 +3,13 @@ import GhosttyVt
 
 extension HostPane {
     func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
+        if case .clipboard(let request) = event { return answer(request) }
+        if case .childExited = event, !ended {
+            watchPasswordPrompt()
+            checkPasswordPrompt()
+        }
         // A configured title hides every other one (src/Surface.zig handleMessage).
         let titled = settings.resolved(scheme).values.title != nil
-        if case .clipboard(let request) = event { return answer(request) }
         for event in reported(event, started: started) {
             if titled, case .title = event { continue }
             delegate?.paneSent(event)
@@ -68,14 +72,14 @@ extension HostPane {
         let settings = settings.resolved(scheme), padding = settings.padding
         guard settings.windowResizeAllowed, let cell = pane?.geometry else { return nil }
         func points(_ cells: UInt32, least: UInt32, _ pixels: UInt32, _ padding: CGFloat) -> UInt32 {
-            cells == 0 ? 0 : UInt32((CGFloat(max(cells, least) * pixels) / CGFloat(scale) + padding).rounded(.up))
+            cells == 0 ? 0 : UInt32(saturating: (CGFloat(max(cells, least) * pixels) / CGFloat(scale) + padding).rounded(.up))
         }
         return .resizeWindow(width: points(columns, least: 40, cell.cellWidth, padding.left + padding.right),
                              height: points(rows, least: 10, cell.cellHeight, padding.top + padding.bottom))
     }
 
     func checkPasswordPrompt() {
-        let reads = pane?.readsPassword == true
+        let reads = !processExited && (sessionTerminal?.readsPassword() ?? pane?.readsPassword == true)
         guard reads != passwordPrompt else { return }
         passwordPrompt = reads
         delegate?.paneSent(.secureInput(reads))

@@ -33,10 +33,11 @@
 #                  behind and still reading, so a slow reader makes the program
 #                  wait as on a plain terminal; a leader that takes no byte for
 #                  1 s stops holding when another client reads, and for 30 s
-#                  also when it is alone; a client that falls behind is redrawn
-#                  from the visible screen; a session that ends still delivers
-#                  its queued output and redraws. The queues of `zmx run` and
-#                  `zmx tail` clients stay unbounded: they are not terminals,
+#                  also when it is alone, and up to 4 MiB of what it misses
+#                  waits for it; a client that falls behind, or a leader past
+#                  that, is redrawn from the visible screen; a session that
+#                  ends still delivers its queued output and redraws. The
+#                  queues of `zmx run` and `zmx tail` clients stay unbounded: they are not terminals,
 #                  so a redraw cannot replace what they skip, and YEN calls
 #                  zmx only with attach, kill and ls
 #
@@ -316,6 +317,10 @@ const yen_leader_grace_ms: i64 = 1000;
 // remote client that went away (a closed lid) cannot stop a job for hours. A
 // slow or napping reader still takes bytes and never gets here.
 const yen_leader_stall_ms: i64 = 30_000;
+// YEN: a leader that no longer holds the pty still keeps this much of the
+// output it missed, so a pane that a busy Mac stalls for some seconds loses no
+// line. Past this it is redrawn from the visible screen.
+const yen_leader_backlog: usize = 4 * 1024 * 1024;
 ' 1 >&2
     patch_anchor "$source_dir/src/loop.zig" \
         '    const detach_key_disabled = util.isDetachKeyDisabled();
@@ -404,10 +409,12 @@ const yen_leader_stall_ms: i64 = 30_000;
             .fd = server_sock_fd,' \
         '        // YEN: a client counts as reading while it is under the mark or
         // was last written to (yen_ok_ms). A client that skipped output gets
-        // the screen once its queue is empty.
+        // the screen once its queue is empty, and an empty queue that grew
+        // past the mark gives its memory back.
         const yen_now = std.Io.Timestamp.now(io, .awake).toMilliseconds();
         for (daemon.clients.items) |c| {
             if (c.write_buf.items.len < yen_output_high_water) c.yen_ok_ms = yen_now;
+            if (c.write_buf.items.len == 0 and c.write_buf.capacity > 2 * yen_output_high_water) Daemon.yenGiveBack(gpa, &c.write_buf);
             if (c.yen_redraw and c.write_buf.items.len == 0) {
                 c.yen_redraw = false;
                 terminal.yen_visible_only = true;
@@ -454,12 +461,10 @@ const yen_leader_stall_ms: i64 = 30_000;
                         if (!client.wants_output) continue;
                         // YEN: an attached client that falls yen_output_high_water
                         // behind skips output and is redrawn from the session
-                        // screen once its queue is empty, unless it is the leader
-                        // and holds the pty.
-                        if (client.is_terminal and (client.yen_redraw or
-                            (client.write_buf.items.len >= yen_output_high_water and
-                                !(daemon.leader_client_fd == client.socket_fd and daemon.yenLeaderHolds(yen_now)))))
-                        {
+                        // screen once its queue is empty. The leader skips only
+                        // past yen_leader_backlog.
+                        const yen_limit = if (daemon.leader_client_fd == client.socket_fd) yen_leader_backlog else yen_output_high_water;
+                        if (client.is_terminal and (client.yen_redraw or client.write_buf.items.len >= yen_limit)) {
                             client.yen_redraw = true;
                             continue;
                         }
@@ -502,7 +507,7 @@ const yen_leader_stall_ms: i64 = 30_000;
     /// YEN: a leader that is behind holds the pty while it still reads. Once
     /// it has taken no byte for yen_leader_grace_ms and another terminal
     /// client is under the mark, or for yen_leader_stall_ms in any case, it
-    /// stops holding and is redrawn when it reads again.
+    /// stops holding, and the output it misses waits up to yen_leader_backlog.
     fn yenLeaderHolds(self: *const Daemon, now: i64) bool {
         if (!self.yenLeaderBehind()) return false;
         const l = self.yenLeader().?;
@@ -513,6 +518,17 @@ const yen_leader_stall_ms: i64 = 30_000;
             if (c != l and c.is_terminal and c.write_buf.items.len < yen_output_high_water) return false;
         }
         return true;
+    }
+
+    /// YEN: malloc on macOS keeps a freed block of this size resident for reuse, so
+    /// tell the kernel first that the pages hold nothing.
+    fn yenGiveBack(gpa: std.mem.Allocator, queue: *std.ArrayList(u8)) void {
+        const kept = queue.allocatedSlice();
+        const page = std.heap.page_size_min;
+        const start = std.mem.alignForward(usize, @intFromPtr(kept.ptr), page);
+        const end = std.mem.alignBackward(usize, @intFromPtr(kept.ptr) + kept.len, page);
+        if (end > start) std.posix.madvise(@ptrFromInt(start), end - start, std.posix.MADV.FREE_REUSABLE) catch {};
+        queue.clearAndFree(gpa);
     }
 
     /// YEN: true while a client queue still holds output, or a client still

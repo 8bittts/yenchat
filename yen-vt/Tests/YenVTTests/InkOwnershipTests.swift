@@ -28,7 +28,7 @@ struct InkOwnershipTests {
                 if text == "🙂\u{301}" {
                     try #require(cell.text.utf8.elementsEqual(text.utf8))
                     try #require(width == 2 && line.cells[5].wide == 2)
-                    let replacement = try page.tile("\u{fffd}", flags: cell.flags)
+                    let replacement = try page.replacement(symbol: true)
                     let tile = try page.tile(text, flags: cell.flags, wide: true)
                     let ref = try #require(page.pending.first { $0.tile == replacement })
                     let actual = try #require(page.pending.first { $0.tile == tile })
@@ -65,43 +65,32 @@ struct InkOwnershipTests {
     @Test func combiningMarksMatchCoreTextAcrossCellEdges() throws {
         for f in try InkFixture.cases() {
             let page = try f.page()
-            let clusters = ["e\u{301}", "é", "a\u{301}\u{301}\u{301}", "A\u{302}\u{308}\u{301}\u{327}",
-                            "x\u{20dd}", "i\u{323}\u{323}\u{323}"]
+            // A mark that the face lacks is in the engine's own drawing, "x\u{20dd}X" of the plain group.
+            let clusters = ["e\u{301}", "é", "a\u{301}\u{301}\u{301}", "A\u{302}\u{308}\u{301}\u{327}", "i\u{323}\u{323}\u{323}"]
             for text in clusters {
                 let frame = try project(text, f)
                 let cell = frame.lines[2].cells[4]
                 try #require(cell.text.utf8.elementsEqual(text.utf8))
-                let tile = try page.tile(text, flags: cell.flags)
-                let upload = try #require(page.pending.first { $0.tile == tile })
                 let w = 5 * f.w, h = 5 * f.h
-                var actual = [UInt8](repeating: 0, count: w * h)
-                for y in 0..<tile.height {
-                    for x in 0..<tile.width {
-                        let px = x + tile.dx + 2 * f.w, py = y + tile.dy + 2 * f.h
-                        if (0..<w).contains(px) && (0..<h).contains(py) {
-                            actual[py * w + px] = upload.pixels[y * tile.width + x]
+                let actual = try page.glyphs(text, flags: cell.flags).map { tile in
+                    let upload = try #require(page.pending.first {
+                        !$0.tile.intrinsicColor && $0.tile.x == tile.x && $0.tile.y == tile.y
+                    })
+                    var mask = [UInt8](repeating: 0, count: w * h)
+                    for y in 0..<tile.height {
+                        for x in 0..<tile.width {
+                            let px = x + tile.dx + 2 * f.w, py = y + tile.dy + 2 * f.h
+                            if (0..<w).contains(px) && (0..<h).contains(py) {
+                                mask[py * w + px] = upload.pixels[y * tile.width + x]
+                            }
                         }
                     }
+                    return mask
                 }
-                var expected = [UInt8](repeating: 0, count: w * h)
-                try expected.withUnsafeMutableBytes { raw in
-                    let space = try #require(CGColorSpace(name: CGColorSpace.linearGray))
-                    let ctx = try #require(CGContext(data: raw.baseAddress, width: w, height: h,
-                        bitsPerComponent: 8, bytesPerRow: w, space: space, bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
-                    ctx.setShouldSmoothFonts(false)
-                    ctx.setAllowsFontSubpixelPositioning(true)
-                    ctx.setShouldSubpixelPositionFonts(true)
-                    ctx.setAllowsFontSubpixelQuantization(false)
-                    ctx.setShouldSubpixelQuantizeFonts(false)
-                    ctx.setFillColor(gray: 1, alpha: 1)
-                    ctx.textPosition = CGPoint(x: CGFloat(2 * f.w) + f.inset, y: CGFloat(2 * f.h + f.bottom))
-                    let attrs = [NSAttributedString.Key(kCTFontAttributeName as String): f.font.font]
-                    let ct = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs))
-                    CTLineDraw(ct, ctx)
-                }
-                try #require(expected.contains { $0 != 0 })
-                let diff = zip(actual, expected).filter { $0 != $1 }.count
-                #expect(diff == 0)
+                let origin = CGPoint(x: CGFloat(2 * f.w) + f.inset, y: CGFloat(2 * f.h + f.bottom))
+                let expected = try ShapedLayers.masks(text, font: f.font.font, at: origin, width: w, height: h)
+                try #require(expected.allSatisfy { $0.contains { $0 != 0 } })
+                #expect(actual == expected, "\(text) at \(f.points) \(f.scale)")
             }
         }
     }
@@ -112,9 +101,8 @@ struct InkOwnershipTests {
             let text = "a\u{301}\u{301}\u{301}"
             let frame = try project(text, f)
             let full = try page.layout(frame, previous: nil)
-            let tile = try page.tile(text, flags: 0)
-            let upload = try #require(page.pending.first { $0.tile == tile })
-            try #require(tile.dy < 0 && upload.pixels.prefix(-tile.dy * tile.width).contains { $0 > 0 })
+            let tiles = try page.glyphs(text, flags: 0), above = tiles.filter { $0.dy < 0 }
+            try #require(!above.isEmpty)
             func selecting(_ row: Int) -> FrameModel {
                 var lines = frame.lines
                 lines[row].selection = 4...4
@@ -123,16 +111,18 @@ struct InkOwnershipTests {
                     lines: lines, cursor: frame.cursor, images: [], dirty: "partial", rowsRebuilt: 0,
                     rowsReused: frame.rows, held: false)
             }
-            let above = try page.layout(selecting(1), previous: full)
-            #expect(above.rows == [1])
-            let parts = above.batches().filter { $0.color.w == 0 }
-            try #require(parts.count == 1)
-            #expect(parts[0].origin == SIMD2<Int32>(Int32(tile.x), Int32(tile.y)))
-            #expect(parts[0].rect.w == -tile.dy)
+            let replay = try page.layout(selecting(1), previous: full)
+            #expect(replay.rows == [1])
+            let parts = replay.batches().filter { $0.color.w == 0 }
+            #expect(parts.map(\.origin) == above.map { SIMD2(Int32($0.x), Int32($0.y)) })
+            #expect(parts.map(\.rect.w) == above.map { Int32(min(-$0.dy, $0.height)) })
             let selected = try page.layout(selecting(2), previous: full)
             #expect(selected.rows.contains(1) && selected.rows.contains(2))
-            #expect(selected.batches().contains { $0.origin.x == tile.x && $0.origin.y == tile.y &&
-                $0.color == SIMD4<UInt8>(frame.background.r, frame.background.g, frame.background.b, 0) })
+            let batches = selected.batches()
+            #expect(tiles.allSatisfy { tile in
+                batches.contains { $0.origin.x == tile.x && $0.origin.y == tile.y &&
+                    $0.color == SIMD4<UInt8>(frame.background.r, frame.background.g, frame.background.b, 0) }
+            })
         }
     }
 }
