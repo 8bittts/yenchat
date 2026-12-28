@@ -170,7 +170,7 @@ private func roundTrip() async {
     requireCheck(live.size(404, 204) != "none", "first layout starts the child")
     await live.shows("READY")
     requireCheck(masters().count == 1 && !live.pane!.processExited, "one live PTY")
-    requireCheck(live.events.contains(.title("named")), "title event")
+    await waitFor("title event") { live.events.contains(.title("named")) }
     let grid = live.size(604, 304).split(separator: "x").map(String.init)
     live.pane!.setFocused(false)
     live.pane!.paste("unsafe\n")
