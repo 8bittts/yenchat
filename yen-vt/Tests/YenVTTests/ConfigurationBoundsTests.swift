@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -15,14 +16,45 @@ struct ConfigurationBoundsTests {
     private func bounded<Value: Sendable>(
         _ location: SourceLocation = #_sourceLocation, _ body: @escaping @Sendable () -> Value
     ) throws -> Value {
+        let value = Self.read(cpu: 60, clock: 300, body)
+        return try #require(value, "The reader did not end", sourceLocation: location)
+    }
+
+    /// Nil when the reader does not end within a limit, in seconds.
+    private static func read<Value: Sendable>(
+        cpu: Double, clock: Double, _ body: @escaping @Sendable () -> Value
+    ) -> Value? {
         let box = Box<Value>()
         let ended = DispatchSemaphore(value: 0)
         Thread.detachNewThread {
             box.value = body()
             ended.signal()
         }
-        try #require(ended.wait(timeout: .now() + 60) == .success, "The reader did not end", sourceLocation: location)
-        return try #require(box.value, sourceLocation: location)
+        return ended.wait(timeout: .now() + cpu) == .success ? box.value : nil
+    }
+
+    // MARK: The alarm
+
+    @Test func vtAlarmStopsAReaderThatWorksWithoutEnd() {
+        let stop = Mutex(false), start = ContinuousClock.now
+        let ended = Self.read(cpu: 0.5, clock: 60) { while !stop.withLock({ $0 }) {}; return true }
+        #expect(ended == nil)
+        #expect(ContinuousClock.now - start < .seconds(60))
+        stop.withLock { $0 = true }
+    }
+
+    @Test func vtAlarmStopsAReaderThatWaitsWithoutEnd() {
+        let never = DispatchSemaphore(value: 0), start = ContinuousClock.now
+        let ended = Self.read(cpu: 60, clock: 0.5) { never.wait(); return true }
+        #expect(ended == nil)
+        #expect(ContinuousClock.now - start < .seconds(60))
+        never.signal()
+    }
+
+    /// On a busy Mac the reader waits for a processor most of the time.
+    @Test func vtAlarmDoesNotCountTheTimeWithoutAProcessor() {
+        let ended = Self.read(cpu: 0.5, clock: 60) { Thread.sleep(forTimeInterval: 1.5); return true }
+        #expect(ended == true)
     }
 
     private func withHome(_ files: [String: String] = [:], _ body: (String) throws -> Void) throws {
