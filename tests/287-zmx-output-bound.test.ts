@@ -31,6 +31,7 @@ type Mode =
 	| "leader-full"
 	| "leader-change"
 	| "leaders-many"
+	| "record"
 	| "leader-gone"
 	| "three"
 	| "kill"
@@ -104,6 +105,10 @@ describe("zmx output queues", () => {
 
 	test("bound the output kept for 6 clients that led in turn and stopped, then bring each up to date", () => {
 		expectPass("leaders-many");
+	}, 180_000);
+
+	test("remove the terminal's record when its session ends", () => {
+		expectPass("record");
 	}, 180_000);
 
 	test("let the program and a second client go on when the leader never reads again", () => {

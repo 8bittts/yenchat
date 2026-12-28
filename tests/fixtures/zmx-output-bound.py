@@ -23,6 +23,8 @@ leader-change the leader stops, and the second client types while the leader is
 leaders-many LEADERS clients type in turn and then stop, each behind by more than
              4 MiB: the first keeps its lines, the daemon stays bounded, and
              each ends on the session's state when it reads again.
+record       the terminal's record is there while a session runs and goes with it,
+             after its program ends and after a kill, also when the name is reused.
 leader-gone  the leader never reads again: the program and the second client
              go on to the end.
 three        the leader and the second client read slowly, a third never does:
@@ -394,6 +396,24 @@ def finish(readers):
 
 
 def run():
+    if case == "record":
+        record = os.path.join(sock, name + ".tty")
+        for end in ("exit", "kill", "exit"):
+            c = Client(["/bin/sh", "-c", "read x"])
+            pump([c], 20.0, until=lambda: os.path.exists(record) and os.path.getsize(record) > 0)
+            pump([c], 0.5, watch={"daemon": find_daemon()})
+            if not os.path.exists(record):
+                fail.append(f"no record while the session runs ({end})")
+            if end == "exit":
+                os.write(c.fd, b"\r")
+            else:
+                subprocess.run([zmx, "kill", name], env=env, capture_output=True, timeout=30)
+            pump([c], 20.0, until=lambda: not c.open and not os.path.exists(os.path.join(sock, name)))
+            if os.path.exists(os.path.join(sock, name)):
+                fail.append(f"the session did not end ({end})")
+            if os.path.exists(record):
+                fail.append(f"the record outlived its session ({end})")
+        return
     if case == "kill":
         c1 = Client(["/usr/bin/perl", "-e", FLOOD + "sleep 120;"])
         d = find_daemon()
