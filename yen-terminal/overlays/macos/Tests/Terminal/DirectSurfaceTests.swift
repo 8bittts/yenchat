@@ -308,7 +308,8 @@ struct DirectSurfaceTests {
         let count, line: Int
         let visible, range: NSRange
         let part: String?
-        let font: NSFont?
+        /// The attributes in `NSAccessibilityFontTextAttribute`: each engine makes its own font object from the bundled file.
+        let font: [String?]
 
         init(_ view: YEN.SurfaceView) {
             text = view.accessibilityValue() as? String
@@ -317,7 +318,8 @@ struct DirectSurfaceTests {
             line = view.accessibilityLine(for: count)
             let place = NSRange(location: 20, length: 40)
             part = view.accessibilityString(for: place)
-            font = view.accessibilityAttributedString(for: place)?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+            let named = view.accessibilityAttributedString(for: place)?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+            font = [named?.fontName, named?.familyName, named?.displayName, named?.pointSize.description]
             selected = view.accessibilitySelectedText()
             range = view.accessibilitySelectedTextRange()
         }
@@ -347,6 +349,7 @@ struct DirectSurfaceTests {
         }
         #expect(spoken[0] == spoken[1])
         #expect(spoken[0][0].text?.contains("row 1  \n") == true && spoken[0][0].text?.contains("漢字 e\u{301} 😀") == true)
+        #expect(spoken[0][0].font == ["JetBrainsMono-Regular", "JetBrains Mono", "JetBrains Mono Regular", "13.0"])
         #expect(spoken[0][0].selected == nil && spoken[0][1].selected?.hasSuffix("last") == true)
     }
 
