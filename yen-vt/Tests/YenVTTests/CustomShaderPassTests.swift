@@ -244,24 +244,6 @@ struct CustomShaderPassTests {
         #expect(failures.withLock { $0.count } == 1)
     }
 
-    /// Stands in for Metal's compiler: the first set of shaders waits for `open`, or for 3 seconds.
-    private final class SlowCompiler: Sendable {
-        private let gate = DispatchSemaphore(value: 0)
-        private let runs = Mutex((started: 0, ended: 0))
-
-        var ended: Int { runs.withLock { $0.ended } }
-        func open() { gate.signal() }
-
-        var compile: PaneEffects.Compile {
-            { [self] shaders, format, device in
-                let first = runs.withLock { runs in runs.started += 1; return runs.started == 1 }
-                if first { _ = gate.wait(timeout: .now() + 3) }
-                defer { runs.withLock { $0.ended += 1 } }
-                return try PaneEffects.pipelines(shaders, format, on: device)
-            }
-        }
-    }
-
     private func until(_ condition: () throws -> Bool) async rethrows -> Bool {
         let end = ContinuousClock.now + .seconds(10)
         while try !condition() {
@@ -322,6 +304,24 @@ struct CustomShaderPassTests {
         #expect(!effects.animates(focused: true) && !effects.animates(focused: false))
         effects.setShaders([], animation: .always)
         #expect(!effects.animates(focused: true))
+    }
+}
+
+/// Stands in for Metal's compiler: the first set of shaders waits for `open`, or for 10 seconds.
+final class SlowCompiler: Sendable {
+    private let gate = DispatchSemaphore(value: 0)
+    private let runs = Mutex((started: 0, ended: 0))
+
+    var ended: Int { runs.withLock { $0.ended } }
+    func open() { gate.signal() }
+
+    var compile: PaneEffects.Compile {
+        { [self] shaders, format, device in
+            let first = runs.withLock { runs in runs.started += 1; return runs.started == 1 }
+            if first { _ = gate.wait(timeout: .now() + 10) }
+            defer { runs.withLock { $0.ended += 1 } }
+            return try PaneEffects.pipelines(shaders, format, on: device)
+        }
     }
 }
 

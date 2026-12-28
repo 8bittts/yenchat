@@ -51,10 +51,11 @@ struct CustomShaderSurfaceTests {
         return try await CustomShaders.load([.init(path: Array(path.utf8), optional: false)])
     }
 
-    private func open(scale: Int) throws -> (Pane, PaneView, Screen) {
+    private func open(scale: Int, compiler: @escaping PaneEffects.Compile = PaneEffects.pipelines) throws -> (Pane, PaneView, Screen) {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
         let view = try physicalTestView(pane, scale: scale)
         view.onError = { Issue.record("Display error: \($0)") }
+        view.shaderCompiler = compiler
         let screen = Screen()
         try view.showSurface(device: #require(MTLCreateSystemDefaultDevice()), scale: scale) { _ in { screen.take } }
         return (pane, view, screen)
@@ -206,28 +207,29 @@ struct CustomShaderSurfaceTests {
         #expect(screen.isHeld && Array(screen.pixels().prefix(4)) == [255, 0, 0, 255])
     }
 
-    /// Metal needs about half a second for this sum, and the number makes it new to Metal's cache.
-    @Test func aShaderAppearsWithoutAnotherRequestWhenMetalIsDone() async throws {
-        let (pane, view, screen) = try open(scale: 1)
+    @Test func outputAppearsWhileMetalCompilesAndThenTheShader() async throws {
+        let compiler = SlowCompiler()
+        let (pane, view, screen) = try open(scale: 1, compiler: compiler.compile)
         defer { pane.close(grace: 0) }
         try await settle(view, screen, after: 0)
         try await write("\u{1b}[?25l", to: pane, view, screen)
-        let plain = screen.pixels()
-        let sum = Array(repeating: "iTime * \(Float.random(in: 1..<2))", count: 40_000).joined(separator: "+")
-        let slow = try await shader("c = vec4(1.0, 0.0, min(0.0, \(sum)), 1.0);")
-        let start = screen.count
-        view.setShaders(slow, animation: .always)
+        let empty = screen.pixels(), start = screen.count
+        view.setShaders(try await shader("c = vec4(1.0, 0.0, 0.0, 1.0);"), animation: .always)
         try await ticks(view, screen, until: start + 1)
-        #expect(screen.pixels() == plain)
-        let end = ContinuousClock.now + .seconds(30)
-        var waited = screen.count
-        while screen.pixels() == plain && ContinuousClock.now < end {
-            waited = screen.count
-            try await ticks(view, screen, until: waited + 1, within: .milliseconds(50))
-        }
-        #expect(Array(screen.pixels().prefix(4)) == [255, 0, 0, 255])
+        #expect(screen.pixels() == empty)
+        pane.writeOutput("Output")
+        pane.display.request()
+        try await ticks(view, screen, until: start + 2)
+        let written = screen.pixels()
+        #expect(written != empty && Array(written.prefix(4)) == Array(empty.prefix(4)))
         // An animation starts with the shader, not with the wait for it.
-        #expect(waited - start <= 3)
+        try await ticks(view, screen, until: .max, within: .milliseconds(200))
+        #expect(screen.count == start + 2 && compiler.ended == 0)
+
+        // Nothing else asks for this frame.
+        compiler.open()
+        try await ticks(view, screen, until: start + 5)
+        #expect(Array(screen.pixels().prefix(4)) == [255, 0, 0, 255] && screen.count >= start + 5)
     }
 
     @Test func aResizeGivesTheShaderTheNewSize() async throws {
