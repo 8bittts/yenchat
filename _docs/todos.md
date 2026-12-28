@@ -170,14 +170,6 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 - [ ] PR-7, PR-8, PR-9, PR-11: start when the folder cannot be entered, do not copy the rest of a paste after each write, tell programs about the clipboard when writes ask, and keep the data of three events.
 - [ ] PR-10: draw translucent images with the correct brightness.
 
-**Tests and gates**
-
-- [ ] TE-3: record a stack when the sanitizer's descriptor child hangs; it hung once in about 60 runs.
-- [ ] TE-4, TE-5: tests 120 and 695 must not read the variables of the terminal they run in.
-- [ ] TE-6: run the Bun suite without other heavy work; ten more tests failed only under load.
-- [ ] TE-7, TE-8: do not test prose with regular expressions, and share one font fixture.
-- [ ] Run both native modes at once with a receipt check that fails on a missing or changed record, and run the comparison only when its inputs change.
-
 #### Phases
 
 - [ ] **1. The seam.** The current engine implements the product surface interface.
