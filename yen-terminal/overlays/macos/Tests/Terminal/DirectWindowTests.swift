@@ -327,7 +327,7 @@ struct DirectWindowTests: DirectAppTests {
         #expect(try act(.setPaneTitle("pane words"), in: pane))
         #expect(await until { window.title == "pane words" }, "\(window.title)")
         #expect(try act(.copyTitle, in: pane))
-        #expect(NSPasteboard.general.string(forType: .string) == "pane words")
+        #expect(YEN.DirectSurface.board(.standard).string(forType: .string) == "pane words")
         #expect(try act(.setTabTitle("tab words"), in: pane))
         #expect(await until { window.title == "tab words" })
         #expect(try act(.setTabTitle(""), in: pane))

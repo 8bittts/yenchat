@@ -277,14 +277,14 @@ struct DirectSurfaceTests {
         #expect(Set(listed.available).isSuperset(of: ["text/plain", "image/png"]))
     }
 
-    /// Names only: both hold what the person copied.
+    /// The test tool gives the process its own clipboards, because every app shares the real ones.
     @Test func eachClipboardIsItsOwnPasteboard() {
-        #expect(YEN.DirectSurface.board(.standard).name == NSPasteboard.general.name)
+        let own = "vt-app-tests.\(getpid())."
+        #expect(YEN.DirectSurface.board(.standard).name.rawValue == own + "general")
         #expect(YEN.DirectSurface.board(.selection).name == NSPasteboard.yenSelection.name)
-        // These tests write to them, and every app shares the ones with these names.
-        #expect(NSPasteboard.general.name != .general)
-        #expect(NSPasteboard.find.name != .find)
-        #expect(NSPasteboard.yenSelection.name != .init("com.yenchat.yen.selection"))
+        #expect(NSPasteboard.yenSelection.name.rawValue == own + "com.yenchat.yen.selection")
+        let find = NSPasteboard.Name.find
+        #expect(NSPasteboard(name: find).name.rawValue == own + find.rawValue)
     }
 
     /// src/App.zig performAllAction, and src/apprt/embedded.zig newSurfaceOptions for the size a new pane takes.
