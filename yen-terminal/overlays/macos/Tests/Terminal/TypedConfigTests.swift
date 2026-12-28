@@ -3,6 +3,7 @@ import AppKit
 import SwiftUI
 import Testing
 import YenVT
+import YENKit
 @testable import YEN
 
 /// The typed settings beside the engine's answers for the same file.
@@ -262,6 +263,34 @@ struct TypedConfigTests {
         let large = try load("font-size = big\n" + String(repeating: "# a comment that fills the file\n", count: 140_000))
         #expect(large.errors.count == 1 && large.allErrors.count == 2)
         #expect(large.allErrors.last?.hasSuffix("the rest of it is not read") == true)
+    }
+
+    /// The engine reads the lines again for the dark theme and then loses their places (Config.zig changeConditionalState).
+    /// Its text of an error also ends at a NUL byte.
+    @Test(arguments: [("theme = light:PATH,dark:PATH-missing\nfont-size = big\n", 2), ("font-size = a\u{0}b\n", 1),
+                      ("theme = light:PATH,dark:PATH-missing\nfont-size = a\u{0}b\n", 2)])
+    func theErrorWindowShowsAnErrorOnce(_ text: String, count: Int) throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let environment = ProcessInfo.processInfo.environment
+        let path = try #require(environment["YEN_CONFIG_PATH"])
+        // Only the test tool's own file may be written.
+        try #require(path.hasPrefix(try #require(environment["CFFIXED_USER_HOME"]) + "/"))
+        let theme = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("once-theme-test").path
+        try Data("background = #ffffff\n".utf8).write(to: URL(fileURLWithPath: theme))
+        let appearance = NSApp.appearance
+        defer {
+            unlink(theme)
+            NSApp.appearance = appearance
+            try? Data().write(to: URL(fileURLWithPath: path))
+            app.reloadConfig()
+        }
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        yen_app_set_color_scheme(try #require(app.app), YEN_COLOR_SCHEME_DARK)
+        try Data(text.replacing("PATH", with: theme).utf8).write(to: URL(fileURLWithPath: path))
+        app.reloadConfig()
+        try #require(app.config.scheme == .dark && app.config.errors.count == count)
+        try #require(app.config.settings.errors(.dark) != app.config.errors)
+        #expect(app.config.allErrors == app.config.errors)
     }
 }
 #endif
