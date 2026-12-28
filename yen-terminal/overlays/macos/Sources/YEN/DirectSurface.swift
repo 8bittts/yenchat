@@ -21,15 +21,7 @@ extension YEN {
             for pane in live.allObjects { pane.apply(config) }
         }
 
-        /// The Debug library ships its font beside it.
-        static let font: Data = {
-            guard let image = class_getImageName(HostPane.self) else { return Data() }
-            let file = URL(fileURLWithPath: String(cString: image)).deletingLastPathComponent()
-                .appendingPathComponent("JetBrainsMono-Regular.ttf")
-            return (try? Data(contentsOf: file)) ?? Data()
-        }()
-
-        /// Nil when the app lacks one of the fonts that it carries for missing characters.
+        /// `nil` when the bundle lacks one of them. The pane then does not open.
         static let fallbacks = try? FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
             YEN.logger.error("The app lacks the font \(name, privacy: .public)")
             throw YEN.Error.apiFailed
@@ -40,7 +32,7 @@ extension YEN {
         private var scale: Int
 
         init(_ config: SurfaceConfiguration, in view: SurfaceView) throws {
-            guard !Self.font.isEmpty, Self.fallbacks != nil, let app = (NSApp.delegate as? AppDelegate)?.yen else {
+            guard Self.fallbacks != nil, let app = (NSApp.delegate as? AppDelegate)?.yen else {
                 throw YEN.Error.apiFailed
             }
             scale = NSScreen.main.map { Int($0.backingScaleFactor) } ?? 1

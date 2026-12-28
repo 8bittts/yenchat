@@ -64,8 +64,9 @@ extension HostPane {
     }
 
     func sendConfiguredTitle() {
-        guard let title = settings.resolved(scheme).values.title else { return }
-        delegate?.paneSent(.title(title.string))
+        guard let title = settings.resolved(scheme).values.title?.string else { return }
+        shownTitle = title
+        delegate?.paneSent(.title(title))
     }
 }
 
@@ -78,6 +79,7 @@ private extension Pane {
             core.atGround { [weak core] in core?.write(Array("\u{1B}[0 q".utf8)) }
             try core.applyTheme(settings.theme)
             try core.applyImageStorageLimit(UInt64(settings.values.imageStorageLimit))
+            try effects.apply(ProgramSettings(settings.values), to: core)
             effects.colorScheme = scheme
             effects.enquiryReply = ReplyBytes(settings.values.enquiryResponse.string)
             // A program that asked for reports learns that its colors can have changed.

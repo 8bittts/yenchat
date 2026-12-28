@@ -110,8 +110,7 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 
 **Input: keys, mouse, selection, search**
 
-- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-21: the pane's own key code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys and split characters.
-  Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
+- [ ] Delete the key and input method code of the pane's own drawing view, because the app's view takes all input of a direct pane.
 - [ ] Run the window, tab, split and app actions of a direct pane from a key or a menu: the pane performs its own actions and hands these to the app.
 
 **Host app**
@@ -156,13 +155,6 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 
 **Processes**
 
-- [ ] PR-1 (high): decode the folder a shell reports, and ignore one that belongs to another computer.
-- [ ] PR-2 (high): pass the temporary image folder at launch, because file, temporary-file and shared-memory images are off without it.
-- [ ] PR-3 (TE-1): repeat the hangup until a young child exits; one hangup can be lost, and the close then waits 2 seconds and kills the child.
-- [ ] PR-4 (TE-2): keep the last output when a live child closes its terminal while the parser is busy, with bounded memory.
-  The engine loses it too when it starts the program directly, so a documented limit is acceptable if no small design works.
-- [ ] PR-5, PR-6: erase a whole UTF-8 character in a plain line, and use the engine's image storage limit.
-- [ ] PR-7, PR-8, PR-9, PR-11: start when the folder cannot be entered, do not copy the rest of a paste after each write, tell programs about the clipboard when writes ask, and keep the data of three events.
 - [ ] PR-10: draw translucent images with the correct brightness.
 
 **Tests and gates**
@@ -372,6 +364,7 @@ Run `bun scripts/rebuild/124-row-waits.ts --release` before publication.
 - [ ] `operator` Do the 2 checks by hand on this Mac: a headset that goes away while you dictate, and a second display that you unplug.
 - [ ] `signed` Do each run that a row waits for, and record it; [what a person saw](16-rebuild.md#what-a-person-saw) has its own record.
   Renew the config guest record with `scripts/rebuild/98-guest-config.ts` and rerun `tests/240-guest-config.test.ts`.
+  In the same run, make a crash folder that exists but cannot be read fail instead of counting as 0 in `scripts/rebuild/lib/guest-sessions.ts` and `scripts/rebuild/lib/guest-auto.ts`; the change voids the 3 `au-shell` records, so renew them then.
   For malformed UTF-8 in `font-family`, require validation to name the setting and exit 1.
   Require successful configuration display, an open pane and unchanged user bytes.
   For scripted quit, verify the second tab stays selected before closing the split, after closing it and on return.

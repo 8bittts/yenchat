@@ -19,7 +19,9 @@ struct FaceListTests {
 
     @Test func laterFamiliesComeBeforeTheFontsOfYen() throws {
         // No Mac has the first family. It must neither stop the search nor offer a download.
-        let chosen = PhysicalFont.Styles(families: ["YenNoSuchFamily", "Arial Unicode MS"], fallbacks: TextReference.fallbacks)
+        let own = try InstalledFace(font: PhysicalFont.load(TextReference.font("JetBrainsMono-Regular.ttf"), size: 12))
+        let families = ["YenNoSuchFamily", "Arial Unicode MS"].compactMap { FontQuery(family: $0).fonts().first.map(InstalledFace.init) }
+        let chosen = PhysicalFont.Styles(chosen: [.regular: [own] + families], fallbacks: TextReference.fallbacks)
         let plain = PhysicalFont.Styles(fallbacks: TextReference.fallbacks)
         for style in 0..<4 {
             #expect(try family(face(0x2665, style: style, chosen)) == "Arial Unicode MS", "style \(style)")

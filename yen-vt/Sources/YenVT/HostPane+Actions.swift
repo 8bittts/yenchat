@@ -87,7 +87,9 @@ extension HostPane {
             guard parts.count == 2, let direction = Self.directions[String(parts[0])],
                   let amount = BindingActionParameter.number(parts[1], as: UInt16.self) else { return nil }
             return .resizeSplit(direction, amount)
-        case "set_surface_title": return .setPaneTitle(value)
+        case "set_surface_title":
+            shownTitle = value
+            return .setPaneTitle(value)
         case "set_tab_title": return .setTabTitle(value)
         case "inspector": return .inspector(value == "show" ? .show : value == "hide" ? .hide : .toggle)
         default: return nil
@@ -260,6 +262,12 @@ extension HostPane {
     private func changesState(_ action: Action, _ pane: Pane) throws -> Bool? {
         switch action.name {
         case "reset": pane.reset()
+        case "crash":
+            switch action.text {
+            case "io": pane.core.queue.async { fatalError("crash request, crashing intentionally") }
+            case "render": return pane.display.crash()
+            default: fatalError("crash binding action, crashing intentionally")
+            }
         case "clear_screen": return try pane.clearScreen()
         case "toggle_readonly":
             pane.readOnly.toggle()

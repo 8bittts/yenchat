@@ -42,19 +42,10 @@ final class FaceList {
 
     init(_ grid: PhysicalFont) throws {
         self.grid = grid
-        func traits(_ style: Int) -> (bold: Bool, italic: Bool) { (style & 1 != 0, style & 2 != 0) }
-        let own = try PhysicalFont.roles.enumerated().map { style, role in
-            let (bold, italic) = traits(style)
-            let others = grid.styles.families.compactMap { FontQuery(family: $0, bold: bold, italic: italic).fonts().first }
-            return try (grid.member(role).map { [TextFace(font: $0)] } ?? []) + others.map { font in
-                let sized = CTFontCreateCopyWithAttributes(font, CTFontGetSize(grid.font), nil, nil)
-                let varied = PhysicalFont.applying(grid.styles.variations[role], to: sized)
-                return TextFace(font: grid.settings?.applying(to: varied) ?? varied)
-            }
-        }
-        entries = grid.completed(own).map { $0.map { Entry($0, fallback: false) } }
+        entries = try grid.faces().map { $0.map { Entry($0, fallback: false) } }
+        if entries[0].isEmpty { add(grid.font) }
         for style in 0..<4 {
-            let (bold, italic) = traits(style)
+            let (bold, italic) = (style & 1 != 0, style & 2 != 0)
             add(grid.styles.fallbacks.text(bold: bold, italic: italic).map(grid.matching), to: style)
         }
         add(grid.styles.fallbacks.symbols().map(sized))

@@ -110,8 +110,7 @@ final class GlyphPresenter: Sendable {
             }
             let mode = try raster(scale, current?.raster)
             try mode.validate(frame)
-            let width = frame.cols * frame.cellWidth * mode.scale
-            let height = frame.rows * frame.cellHeight * mode.scale
+            let (width, height) = frame.pixels(mode.scale)
             let reuseAtlas = current?.raster == mode
             let sameSize = current?.target.width == width && current?.target.height == height
             if !reuseAtlas || !sameSize {

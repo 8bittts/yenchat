@@ -4,6 +4,8 @@
 // (guide-rendering: Row identity).
 
 import Dispatch
+import Metal
+import Synchronization
 
 public struct RGB: Sendable, Equatable, Hashable {
     public let r: UInt8
@@ -96,8 +98,8 @@ public struct CellModel: Sendable, Equatable {
         }
         let colors = switch mark {
         case .selection: frame.selectionColors
-        case .match: frame.searchColors.match
-        case .selectedMatch: frame.searchColors.selected
+        case .match: frame.paint.search.match
+        case .selectedMatch: frame.paint.search.selected
         }
         return (
             colors.foreground?.resolve(ink: pair.0, paper: pair.1) ?? frame.background,
@@ -142,6 +144,8 @@ public struct RowModel: Sendable, Equatable {
     /// Inclusive selected columns of this row, if any.
     public var selection: ClosedRange<Int>?
     var highlights: [SearchHighlight] = []
+    /// Whether shell integration marked the row as a prompt.
+    var prompt = false
 
     /// The selection wins over a match, and the selected match over the others (renderer/generic.zig rebuildRow).
     func mark(_ column: Int) -> CellMark? {
@@ -169,11 +173,58 @@ public struct CursorModel: Sendable, Equatable {
     public let blinking: Bool
 }
 
-/// Decoded RGBA pixels of one image generation, top-left origin.
-public struct ImagePixels: Sendable {
+/// Straight RGBA pixels of one image generation, top-left origin. The first drawing on a GPU moves them
+/// into a texture, which every frame and presenter then shares.
+public final class ImagePixels: Sendable {
+    private enum Store: @unchecked Sendable {
+        case bytes([UInt8])
+        case texture(any MTLTexture)
+    }
+
     public let width: Int
     public let height: Int
-    public let rgba: [UInt8]
+    private let store: Mutex<Store>
+
+    init(width: Int, height: Int, rgba: [UInt8]) {
+        self.width = width
+        self.height = height
+        store = Mutex(.bytes(rgba))
+    }
+
+    public var rgba: [UInt8] { store.withLock { bytes(of: $0) } }
+
+    /// What the process holds next to the library's image and the texture.
+    var heldBytes: Int {
+        store.withLock { if case .bytes(let bytes) = $0 { bytes.count } else { 0 } }
+    }
+
+    // The texture decodes sRGB, so a stretched image mixes light (renderer/Metal.zig imageTextureOptions).
+    func texture(on device: any MTLDevice) throws -> any MTLTexture {
+        try store.withLock { store in
+            if case .texture(let texture) = store, texture.device === device { return texture }
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: width,
+                                                                     height: height, mipmapped: false)
+            descriptor.storageMode = .shared
+            descriptor.usage = .shaderRead
+            guard let texture = device.makeTexture(descriptor: descriptor) else {
+                throw VTError.host("Cannot stage an image")
+            }
+            texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                            withBytes: bytes(of: store), bytesPerRow: 4 * width)
+            store = .texture(texture)
+            return texture
+        }
+    }
+
+    private func bytes(of store: Store) -> [UInt8] {
+        switch store {
+        case .bytes(let bytes): return bytes
+        case .texture(let texture):
+            var bytes = [UInt8](repeating: 0, count: 4 * width * height)
+            texture.getBytes(&bytes, bytesPerRow: 4 * width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            return bytes
+        }
+    }
 }
 
 public struct ImagePlacementModel: Sendable, Equatable {
@@ -188,6 +239,15 @@ public struct ImagePlacementModel: Sendable, Equatable {
     public let sourceWidth: UInt32
     public let sourceHeight: UInt32
     public let z: Int32
+    /// GhosttyImageLayer: 0 below the cell colors, 1 below the text, 2 above it.
+    var layer: UInt32 = 2
+    /// Pixels from the corner of the first cell.
+    var offsetX: UInt32 = 0
+    var offsetY: UInt32 = 0
+}
+
+struct Margins: Sendable, Equatable {
+    var left = 0, top = 0, right = 0, bottom = 0
 }
 
 public struct FrameModel: Sendable {
@@ -198,7 +258,9 @@ public struct FrameModel: Sendable {
     public let background: RGB
     public let foreground: RGB
     public let cursorColor: RGB?
-    var searchColors = SearchColors()
+    var paint = PaintSettings()
+    /// Pixels between the grid and the edges of the pane.
+    var margins = Margins()
     public var selectionColors = SelectionColors()
     public var cursorColors = CursorColors()
     public var lines: [RowModel]
@@ -226,10 +288,9 @@ public struct FrameModel: Sendable {
 }
 
 extension FrameModel {
-    /// Whether the colors of the row's selection and matches are those of another frame.
-    func marks(_ line: RowModel, like other: FrameModel) -> Bool {
-        (line.selection == nil || selectionColors == other.selectionColors)
-            && (line.highlights.isEmpty || searchColors == other.searchColors)
+    /// The size of a frame's picture, with its margins.
+    func pixels(_ scale: Int) -> (width: Int, height: Int) {
+        (margins.left + cols * cellWidth * scale + margins.right, margins.top + rows * cellHeight * scale + margins.bottom)
     }
 
     var cursorBlinks: Bool { focused && cursor?.visible == true && cursor?.blinking == true }
@@ -242,7 +303,7 @@ extension FrameModel {
         guard !redrawAll, let previous, dirty != "full",
               cols == previous.cols, rows == previous.rows,
               cellWidth == previous.cellWidth, cellHeight == previous.cellHeight,
-              foreground == previous.foreground, background == previous.background,
+              paint == previous.paint, margins == previous.margins, foreground == previous.foreground, background == previous.background,
               images == previous.images, lines.count == previous.lines.count
         else { return Array(lines.indices) }
 
@@ -254,7 +315,7 @@ extension FrameModel {
             if overlayChanged && (cursor?.y == y || previous.cursor?.y == y) { return true }
             let current = lines[y]
             let old = previous.lines[y]
-            if !marks(current, like: previous) { return true }
+            if current.selection != nil && selectionColors != previous.selectionColors { return true }
             return current.revision != old.revision || current.id != old.id || current.selection != old.selection
                 || current.highlights != old.highlights
         }

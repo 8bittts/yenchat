@@ -7,9 +7,8 @@ import Testing
 
 struct DescriptorTests {
     @Test func concurrentLaunchesReleaseMastersAndPipes() async throws {
-        if let runtime = (0..<_dyld_image_count()).compactMap({ _dyld_get_image_name($0) })
-            .map({ String(cString: $0) }).first(where: { $0.hasSuffix("/libclang_rt.tsan_osx_dynamic.dylib") }) {
-            try Self.sanitizedChild(runtime)
+        if TestChild.sanitizer != nil {
+            try Self.sanitizedChild()
         } else {
             await #expect(processExitsWith: .success) { try DescriptorTests.checkDescriptors() }
         }
@@ -44,8 +43,7 @@ struct DescriptorTests {
         return watch
     }
 
-    // Swift Testing's exit helper loses the sanitizer preload before the test bundle loads.
-    private static func sanitizedChild(_ runtime: String) throws {
+    private static func sanitizedChild() throws {
         let marker = "YEN_VT_DESCRIPTOR_CHILD"
         let receipt = "Verified sanitized PTY descriptors"
         if ProcessInfo.processInfo.environment[marker] == "1" {
@@ -56,17 +54,7 @@ struct DescriptorTests {
             print(receipt)
             return
         }
-        let args = CommandLine.arguments
-        let index = try #require(args.firstIndex(of: "--test-bundle-path"))
-        let bundle = try #require(args.dropFirst(index + 1).first)
-        let child = Process()
-        child.executableURL = URL(fileURLWithPath: args[0])
-        child.arguments = ["--test-bundle-path", bundle, "--no-parallel", "--filter", "DescriptorTests/concurrentLaunches",
-                           bundle, "--testing-library", "swift-testing"]
-        var env = ProcessInfo.processInfo.environment
-        env[marker] = "1"
-        env["DYLD_INSERT_LIBRARIES"] = runtime
-        child.environment = env
+        let child = try TestChild.process("DescriptorTests/concurrentLaunches", [marker: "1"])
         let output = Pipe()
         child.standardOutput = output
         child.standardError = output

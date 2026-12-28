@@ -56,9 +56,10 @@ Further failures leave the pane idle until the next request.
 The [presenter](../yen-vt/Sources/YenVT/GlyphPresenter.swift) discards the atlas and backing texture if encoding or submission fails.
 
 The isolated [pane view](../yen-vt/Sources/YenVT/PaneView.swift) connects the worker to a display link and a Metal layer.
-It creates a fresh [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) for each visible grid size and display scale.
-Hiding the pane, covering the window or shrinking the view to zero stops the worker and detaches the layer.
-Keep the last complete layer until its replacement has a presenter and a destination.
+One [surface](../yen-vt/Sources/YenVT/PaneSurface.swift) serves a visible pane, and a resize only fits its layer again.
+Hiding the pane or covering the window stops the worker and frees the glyphs, and the layer keeps its last frame.
+A view too small for one cell removes the layer.
+The layer keeps its last frame until the next one is complete, also after a new font or size.
 A transient setup error gets one retry even on a quiet pane, including after an explicit resize.
 The child reports the fitted cell and pixel dimensions before and after an explicit resize.
 Hiding the pane cancels that retry.
@@ -189,7 +190,8 @@ An action must answer no when the app did nothing, because a `performable:` key 
 [`DirectEvents.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectEvents.swift) turns those into the properties and notifications that `Ghostty.App.swift` sets for the engine.
 The engine adapter copies text and selection metadata before it releases each engine buffer.
 A program's clipboard request reaches the app as an event: the pane refuses it inside the library's callback, keeps that refusal unsent, and answers the program when the app or the person decides.
-Other replies can therefore reach the program before the clipboard's, and a question cannot offer to remember its answer.
+Other replies can therefore reach the program before the clipboard's.
+The engine answers clipboard requests late in the same way.
 The library writes color replies with 16 bits only, so the pane rewrites them for `osc-color-report-format`.
 A title request reaches the app side as an event, because the reply holds the title that the app shows.
 The library never compresses history on its own: 250 ms after the last change the pane compresses it in small steps on the terminal queue, unless `scrollback-compression` is off.
@@ -289,7 +291,7 @@ Keep `zmx` in ReleaseSafe while its release lacks the fix of upstream issue 1546
 
 | Gap | Effect on YEN |
 |-----|---------------|
-| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The pane answers later in its own write, so nothing waits, but a session grant for OSC 5522 is not available |
+| A clipboard question must be answered before its callback returns ([PR 15540](https://github.com/ghostty-org/ghostty/pull/15540)) | The pane answers later in its own write, so nothing waits. The library records a remembered answer only in the callback, so `ClipboardPasswords` reads the password from the output and keeps the answers itself |
 | Links are only OSC 8 links | YEN finds plain web addresses itself |
 | Kitty drag and drop is ignored ([PR 15396](https://github.com/ghostty-org/ghostty/pull/15396)) | Lost until a release has it |
 | A program's cursor blink cannot be ignored ([issue 15452](https://github.com/ghostty-org/ghostty/issues/15452)) | A small difference in `cursor-style-blink` |
@@ -707,9 +709,25 @@ The comparison covers the shape and place of each glyph, and not its color or th
 The size and place of each icon come from the engine's Nerd Font table.
 After an engine update, run `bun scripts/rebuild/140-nerd-font-table.ts`; it fails when `IconRules.swift` is stale, and `--write` writes it again.
 
-One difference is accepted: more ink outside the engine's glyph box.
-CoreText can draw antialiased pixels outside the outline's box, mostly at 1x, and the engine cuts them off at that box.
-The pane keeps them because they are part of the glyph, and every pixel inside the box must still be equal.
+A glyph's ink ends at the engine's box: the whole pixels around the outline, with one more on each side for `font-thicken`.
+CoreText can draw antialiased pixels outside that box at 1x, and the engine cuts them off.
+The pane does the same, although they are part of the glyph, because the engine is the reference and an accepted difference could hide a later defect (decided under the delegated rebuild rulings).
+The outline triangles have their own test, which allows one antialiasing sample of 16 for each pixel.
+
+#### Run the gates of a landing
+
+[The batch](../scripts/rebuild/137-gate-batch.ts) runs every gate of a checkout and puts each log in one new folder.
+Pass the `compare-verified.json` of an earlier batch to run the comparison only when one of its inputs changed.
+
+```sh
+bun --no-env-file scripts/rebuild/137-gate-batch.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
+```
+
+The Bun suite runs alone, because some of its tests have short limits.
+The two pane modes, React Doctor, the policy tests, the live checks and the comparison run together after it.
+Change no file until the batch ends, and keep 40 GiB free.
+It accepts only the failures that `KNOWN_FAILURES` names, and it refuses a batch in which one of them passes.
+Remove those names when a signed build renews the records.
 
 #### Check VT at Debug startup
 

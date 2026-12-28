@@ -15,6 +15,8 @@ public struct CLISystem {
     var support: String
     /// The folder with the themes and the shell integration.
     var resources: String?
+    /// The folder with the fonts of `FallbackFonts`.
+    var fonts = Bundle.main.resourceURL?.appending(path: "fonts")
     var input = STDIN_FILENO
     var output = STDOUT_FILENO
     var error = STDERR_FILENO

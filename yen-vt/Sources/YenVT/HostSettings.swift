@@ -19,9 +19,6 @@ public struct HostSettings: Sendable {
         var waitAfterCommand = false
         var windowResizeAllowed = false
         var notifications = true
-        /// What a program may do with the clipboard (src/config/Config.zig clipboard-read, clipboard-write).
-        var clipboardRead = ClipboardAccess.ask
-        var clipboardWrite = ClipboardAccess.allow
         /// A command that ends within this time shows its message and waits for a key.
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
@@ -48,14 +45,14 @@ public struct HostSettings: Sendable {
         var values = ConfigurationValues()
         // A file's settings get the system's double-click time here.
         values.clickRepeatInterval = 500
-        var resolved = Resolved(ConfigurationFile(), values: values, font: font, fallbacks: fallbacks)
-        resolved.face.points = points
+        var resolved = Resolved(ConfigurationFile(), values: values, fallbacks: fallbacks)
+        (resolved.face.data, resolved.face.points) = (font, points)
+        resolved.face.settings.styles.chosen = nil
         self.init(light: resolved, dark: resolved)
     }
 
     /// Read the files once and resolve them for both appearances.
-    /// Font names are not resolved yet, so every pane uses `font`.
-    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, font: Data, fallbacks: FallbackFonts?,
+    static func load(_ roots: ConfigurationRoots, themes: ConfigurationTheme.Paths, fallbacks: FallbackFonts,
                      host: ConfigurationValues.Host) -> HostSettings {
         let files = roots.read()
         func resolved(_ appearance: ConfigurationTheme.Appearance) -> Resolved {
@@ -66,14 +63,14 @@ public struct HostSettings: Sendable {
             }
             let differ = theme.reference.map { name($0.light) != name($0.dark) } ?? false
             return Resolved(theme.file, values: ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host).values,
-                            font: font, fallbacks: fallbacks ?? .none)
+                            fallbacks: fallbacks)
         }
         return HostSettings(light: resolved(.light), dark: resolved(.dark))
     }
 
     /// The configuration of this process. `resources` is the bundle's `Resources` folder.
     @MainActor
-    public static func load(font: Data, fallbacks: FallbackFonts?, resources: String?, bundleIdentifier: String?,
+    public static func load(fallbacks: FallbackFonts, resources: String?, bundleIdentifier: String?,
                             environment: [String: String] = ProcessInfo.processInfo.environment,
                             channel: ConfigurationValues.ReleaseChannel = .stable) -> HostSettings {
         let account = FileManager.default.homeDirectoryForCurrentUser.path
@@ -86,8 +83,7 @@ public struct HostSettings: Sendable {
         // src/config/theme.zig Location.dir
         let themes = ConfigurationTheme.Paths(user: (xdg.isEmpty ? home + "/.config" : xdg) + "/yen/themes",
                                               bundled: resources.map { $0 + "/yen/themes" }, home: home)
-        return load(roots, themes: themes, font: font, fallbacks: fallbacks,
-                    host: .current(environment: environment, channel: channel))
+        return load(roots, themes: themes, fallbacks: fallbacks, host: .current(environment: environment, channel: channel))
     }
 
     /// The settings that the app itself reads.
@@ -99,12 +95,17 @@ public struct HostSettings: Sendable {
     func resolved(_ scheme: ColorScheme) -> Resolved { scheme == .dark ? dark : light }
 }
 
-private extension HostSettings.Resolved {
-    init(_ file: ConfigurationFile, values: ConfigurationValues, font: Data, fallbacks: FallbackFonts) {
+extension HostSettings.Resolved {
+    init(_ file: ConfigurationFile, values: ConfigurationValues, fallbacks: FallbackFonts) {
+        var settings = PhysicalPaneSettings(configuration: file, values: values), chosen = file.fonts.installed(file.fontVariations)
+        // A damaged bundle has no font of its own.
+        if fallbacks.data == nil, chosen[.regular]?.isEmpty != false,
+           let system = CTFontCreateUIFontForLanguage(.userFixedPitch, 12, nil) { chosen[.regular] = [.init(font: system)] }
+        settings.styles.chosen = chosen
+        settings.styles.fallbacks = fallbacks
         // src/Surface.zig updateConfig limits the size.
-        self.init(face: .init(data: font, points: CGFloat(min(255, max(1, values.fontSize))),
-                              settings: PhysicalPaneSettings(configuration: file)))
-        face.settings.styles.fallbacks = fallbacks
+        self.init(face: .init(data: fallbacks.data ?? Data(), points: CGFloat(min(255, max(1, values.fontSize))),
+                              settings: settings))
         var theme = file.colors.paneTheme
         if values.paletteGenerate { theme.generation = values.paletteHarmonious ? .harmonious : .darkToLight }
         self.theme = theme
@@ -120,8 +121,6 @@ private extension HostSettings.Resolved {
         abnormalExit = .milliseconds(values.abnormalCommandExitRuntime)
         windowResizeAllowed = values.vtWindowResizeAllowed
         notifications = values.desktopNotifications
-        clipboardRead = values.clipboardRead
-        clipboardWrite = values.clipboardWrite
         bindings = ConfigurationBindings(file)
         input = InputSettings(values)
         self.values = values

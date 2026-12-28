@@ -81,6 +81,8 @@ public final class PaneView: NSView {
         wantsLayer = true
         // The view is flipped, so the bottom of the layer's coordinates is its visible top.
         screenLayer.contentsGravity = .bottomLeft
+        screenLayer.isOpaque = false
+        screenLayer.colorspace = paint.colorSpace
         pane.repeatClickInterval = NSEvent.doubleClickInterval
     }
 
@@ -89,6 +91,15 @@ public final class PaneView: NSView {
 
     public override var acceptsFirstResponder: Bool { !inputInvalidated }
     public override var isFlipped: Bool { true }
+
+    var paint: PaintSettings {
+        get { pane.core.perform { _ in pane.core.paint } }
+        set {
+            pane.core.perform { _ in pane.core.paint = newValue }
+            screenLayer.colorspace = newValue.colorSpace
+            pane.display.request()
+        }
+    }
 
     /// The offscreen reference and input method tests use the bitmap drawer.
     @discardableResult
@@ -527,6 +538,7 @@ public final class PaneView: NSView {
         stopWaiting()
         guard physical == nil || projection != nil else { return collapseSurface() }
         let moved = surface?.projection?.layerFrame != projection?.layerFrame
+            || surface?.projection?.canvas != projection?.canvas
             || surface?.projection?.scale != projection?.scale || newFace
         guard let geometry = PaneSurface.replacement(for: surface?.geometry, in: pane, moved: moved) else {
             // A hold can begin between committing the fit and replacing the layer.
@@ -534,7 +546,7 @@ public final class PaneView: NSView {
             return
         }
         if let projection, projection.grid != geometry { return }
-        if let surface, surface.device === display.device {
+        if let surface, surface.device === display.device, !newFace {
             try surface.install(geometry, projection: projection, screen: display)
         } else {
             surface?.stop()

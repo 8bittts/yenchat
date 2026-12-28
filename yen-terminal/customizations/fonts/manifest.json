@@ -20,6 +20,13 @@
 			"version": "3.4.0",
 			"source": "https://deps.files.ghostty.org/NerdFontsSymbolsOnly-3.4.0.tar.gz",
 			"sha256": "71db104aa66567d0efe0b98758f9dfc1895573a453fe85fb53d1c38544a55106"
+		},
+		{
+			"file": "tests/JetBrainsMono-Regular.ttf",
+			"name": "JetBrains Mono",
+			"version": "2.304",
+			"source": "https://deps.files.ghostty.org/JetBrainsMono-2.304.tar.gz",
+			"sha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
 		}
 	]
 }

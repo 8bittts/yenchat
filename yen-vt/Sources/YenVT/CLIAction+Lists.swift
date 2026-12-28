@@ -5,7 +5,7 @@ extension CLIAction {
     static func listFonts(
         _ arguments: CLIArguments, _ system: CLISystem
     ) throws(CLIArguments.Failure) -> Int32 {
-        var request = FontDiscovery()
+        var request = FontQuery()
         try arguments.parse([
             "family": .text { request.family = $0 }, "style": .text { request.style = $0 },
             "bold": .flag { request.bold = $0 }, "italic": .flag { request.italic = $0 }

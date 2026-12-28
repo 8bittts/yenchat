@@ -154,11 +154,11 @@ final class GlyphPage {
         var result = [Int: [PlacedGlyph]]()
         for (start, run) in RunSplitter(row: row, cursor: split, faces: list).runs() {
             for unit in run.units { result[start + unit.cell] = [] }
-            for shaped in shaped.glyphs(run, shape: list.shape) {
-                let column = start + shaped.cell
+            for glyph in shaped.glyphs(run, shape: list.shape) {
+                let column = start + glyph.cell
                 let constraint = GlyphConstraint.of(row.cells[column].text.unicodeScalars.first?.value ?? 0)
-                result[column, default: []].append(PlacedGlyph(face: run.face, glyph: shaped.glyph, constraint: constraint,
-                    cells: CellSymbols.width(column, in: row.cells), x: shaped.x, y: shaped.y))
+                result[column, default: []].append(PlacedGlyph(face: run.face, glyph: glyph.glyph, constraint: constraint,
+                    cells: CellSymbols.width(column, in: row.cells), x: glyph.x, y: glyph.y))
             }
         }
         return result
@@ -210,8 +210,9 @@ final class GlyphPage {
         if bitmap { box = Self.wholePixels(box, in: physical) }
         // Below the baseline is up here, because a tile counts from the top of its cell.
         let flipped = CGRect(x: box.minX, y: CGFloat(physical.height) - box.maxY, width: box.width, height: box.height)
-        // The mask of an outline keeps one pixel around the engine's box for the antialiasing fringe.
-        let frame = crop(colored ? flipped.integral : flipped.integral.insetBy(dx: -1, dy: -1))
+        // Font smoothing can add one pixel to each edge.
+        let edge: CGFloat = physical.styles.thicken == nil || bitmap ? 0 : -1
+        let frame = crop(flipped.integral.insetBy(dx: edge, dy: edge))
         return try store(key, bitmap: frame, colored: colored) { context in
             context.translateBy(x: box.minX - frame.minX, y: frame.maxY - flipped.maxY)
             context.scaleBy(x: box.width / ink.width, y: box.height / ink.height)

@@ -64,6 +64,9 @@ struct InkFixture {
             ctx.setShouldSubpixelQuantizeFonts(false)
             ctx.setFillColor(gray: 1, alpha: 1)
             var pen = CGPoint(x: inset + (arrow ? CGFloat(w) : 0), y: CGFloat(bottom))
+            // The engine's font/face/coretext.zig draws into the whole pixels of the outline's box.
+            let outline = CTFontGetBoundingRectsForGlyphs(ct, .horizontal, &id, nil, 1)
+            ctx.clip(to: outline.offsetBy(dx: pen.x, dy: pen.y).integral)
             CTFontDrawGlyphs(ct, &id, &pen, 1, ctx)
         }
         try #require(pixels.contains { $0 != 0 })
@@ -106,7 +109,7 @@ struct PhysicalInkTests {
     @Test func decorationsPreservePaintOrder() throws {
         for f in try InkFixture.cases() {
             let q = try f.page().layout(f.frame(decorated: true), previous: nil).batches()
-            try #require(q.map { $0.color.w } == [2,0,0,0,2,0,2,2,2,2])
+            try #require(q.map { $0.color.w } == [GlyphQuad.backdrop,0,0,0,2,0,2,2,2,2])
             for (a, b, x) in [(4,6,0), (7,8,f.w)] {
                 #expect(q[a].rect == SIMD4<Int32>(Int32(x), Int32(f.h + f.underline), Int32(f.w), Int32(f.scale)))
                 #expect(q[a].color == .init(255, 0, 0, 2))
