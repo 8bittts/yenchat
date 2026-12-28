@@ -51,7 +51,12 @@ extension HostPane {
         if let pane {
             attempt { try pane.apply(resolved, scheme: scheme) }
         }
-        content?.paint = resolved.paint
+        if let content {
+            // The files load on their own, so the picture stays until `applyEffects` has the next one.
+            var paint = resolved.paint
+            paint.picture = content.paint.picture
+            content.paint = paint
+        }
         applyInput(resolved)
         applyEffects()
         sendConfiguredTitle()
