@@ -21,8 +21,9 @@ leader-full  the leader takes nothing until a flood far over the 4 MiB kept
 leader-change the leader stops, and the second client types while the leader is
              behind; the first client still gets every line.
 leaders-many LEADERS clients type in turn and then stop, each behind by more than
-             4 MiB: the first keeps its lines, the daemon stays bounded, and
-             each ends on the session's state when it reads again.
+             4 MiB: the present leader and the one before it keep their lines,
+             the older ones give way, the daemon stays bounded, and each ends
+             on the session's state when it reads again.
 record       the terminal's record is there while a session runs and goes with it,
              after its program ends and after a kill, also when the name is reused.
 leader-gone  the leader never reads again: the program and the second client
@@ -508,11 +509,16 @@ def run():
         full = footprint_mib(d)
         want = finish(group)
         after = footprint_mib(d)
-        nums = c1.numbers()
-        kept = next((i for i, n in enumerate(nums) if n != i), len(nums))
-        print(f"first_leader_kept_lines={kept} daemon_mib_full={full} after={after}")
-        if kept < KEPT_LINES:
-            fail.append(f"the first leader has only the first {kept} lines without a gap")
+        kept = []  # of the block that each one asked for, the lines before the first gap
+        for n, c in enumerate(group[:LEADERS]):
+            mine = [x for x in c.numbers() if x >= n * BLOCK]
+            kept.append(next((i for i, x in enumerate(mine) if x != n * BLOCK + i), len(mine)))
+        print(f"kept_lines={kept} daemon_mib_full={full} after={after}")
+        for n, lines in enumerate(kept):
+            if n >= LEADERS - 2 and lines < KEPT_LINES:
+                fail.append(f"leader {n + 1} of {LEADERS} kept only {lines} lines")
+            if n < LEADERS - 2 and lines >= KEPT_LINES:
+                fail.append(f"leader {n + 1} of {LEADERS} did not give way")
         # What stays after the queues are empty is the session's own scrollback.
         if full - after > MANY_MIB:
             fail.append(f"the daemon held {full - after} MiB for {LEADERS} clients that led")
