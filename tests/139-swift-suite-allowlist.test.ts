@@ -41,7 +41,7 @@ const TEST_FOLDERS = {
 const smokeScript = join(repoRoot, "scripts/native/01-macos-smoke.sh");
 const componentScript = join(repoRoot, "scripts/03-verify-components.sh");
 // The smoke lane builds without YEN_VT_DEBUG, so there this suite holds no test.
-const DIRECT_FLAG = "#if DEBUG && YEN_VT_DEBUG\n";
+const DIRECT_FLAG = "#if YEN_VT_DEBUG\n";
 
 /** Suite names declared with Swift Testing `struct X {` carrying @Test, or XCTest classes. */
 function declaredSuites(): Set<string> {

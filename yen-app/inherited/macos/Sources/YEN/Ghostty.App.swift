@@ -27,7 +27,7 @@ extension YEN {
         /// configuration (i.e. font size) from the previously focused window. This would override this.
         @Published private(set) var config: Config
 
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         /// The files of a reload, until the engine reports the change.
         private var reloading: Config?
         #endif
@@ -45,7 +45,7 @@ extension YEN {
 
         /// True if we need to confirm before quitting.
         var needsConfirmQuit: Bool {
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             if MainActor.assumeIsolated({ DirectSurface.needsConfirmQuit }) { return true }
             #endif
             guard let app = app else { return false }
@@ -165,7 +165,7 @@ extension YEN {
                 return
             }
 
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             applying(newConfig) { yen_app_update_config(app, newConfig.config!) }
             #else
             yen_app_update_config(app, newConfig.config!)
@@ -173,7 +173,7 @@ extension YEN {
             /// applied config will be updated in ``Self.configChange(_:target:v:)``
         }
 
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         /// The engine answers an update before it returns, with a config that has no files of its own.
         func applying(_ config: Config, _ update: () -> Void) {
             let outer = reloading
@@ -2275,7 +2275,7 @@ extension YEN {
                     YEN.logger.warning("failed to reload configuration")
                     return
                 }
-                #if DEBUG && YEN_VT_DEBUG
+                #if YEN_VT_DEBUG
                 yen.applying(config) { yen_surface_update_config(surface, value) }
                 #else
                 yen_surface_update_config(surface, value)
@@ -2296,7 +2296,7 @@ extension YEN {
                 // this but since we async send the config out below we have to own the lifetime.
                 // A future improvement might be to add reference counting to config or
                 // something so apprt's do not have to do this.
-                #if DEBUG && YEN_VT_DEBUG
+                #if YEN_VT_DEBUG
                 guard let data = yen_app_userdata(app) else { return }
                 let owner = Unmanaged<App>.fromOpaque(data).takeUnretainedValue()
                 let config = Config(
@@ -2323,7 +2323,7 @@ extension YEN {
                     guard let app_ud = yen_app_userdata(app) else { return }
                     let yen = Unmanaged<App>.fromOpaque(app_ud).takeUnretainedValue()
                     yen.config = config
-                    #if DEBUG && YEN_VT_DEBUG
+                    #if YEN_VT_DEBUG
                     MainActor.assumeIsolated { DirectSurface.applyEverywhere(config) }
                     #endif
 

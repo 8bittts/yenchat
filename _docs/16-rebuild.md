@@ -185,7 +185,7 @@ The pane tests need a Metal device to read back new and previously uploaded tile
 One view, `YEN.SurfaceView`, serves both engines and keeps focus, keys, input methods, menus and accessibility.
 It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, through `surfaceModel`.
 `YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
-[`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [Debug build with the direct library](#check-vt-at-debug-startup).
+[`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [build with the direct library](#check-vt-at-debug-startup).
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
@@ -839,8 +839,12 @@ The tool gives its process clipboards of its own, so a test names one through `Y
 Each test tool has a unique bundle identifier under `com.yenchat.vt-app-tests` and its own preferences.
 The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
 
+`--direct-panes` makes direct panes and YEN's own configuration reader the default, and `YENDirectPanes` set to `false` then selects the engine.
+With it, `54` also builds `ReleaseLocal`, for measurements and checks that need a Release app; `135` runs its tests in that mode.
+The option stays off until every check passes on direct panes, and no other build has them.
+
 Do not use this build for candidate evidence.
-The private Debug library contains upstream type names and ABI metadata.
+The private library contains upstream type names and ABI metadata.
 The existing fingerprint gate rejects it in `Contents/Frameworks`.
 Keep the library outside the shipping bundle and check the single-engine package with the unchanged gate.
 

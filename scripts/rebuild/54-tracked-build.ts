@@ -6,8 +6,13 @@
 //          [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
-//          [--trace-tools <folder>] [--vt-release <signed release folder>]
+//          [--trace-tools <folder>] [--vt-release <signed release folder>
+//          [--direct-panes]]
 //          [--without-engine]
+//
+// --vt-release links the direct pane beside the engine. --direct-panes makes
+// direct panes and YEN's own configuration reader the default there, and the
+// preference YENDirectPanes=NO then selects the engine. No other build has them.
 //
 // The build's PATH holds a wrapper for each host tool the candidate's trace
 // pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
@@ -570,11 +575,14 @@ async function main() {
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
 	const link = release
-		? (
-				await (
-					await import("./133-vt-pane")
-				).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
-			).link
+		? {
+				...(
+					await (
+						await import("./133-vt-pane")
+					).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
+				).link,
+				isDefault: process.argv.includes("--direct-panes"),
+			}
 		: undefined;
 	if (without) writeStaticProject(work, model);
 	const library = without ? await staticLibrary(work) : undefined;
@@ -589,7 +597,7 @@ async function main() {
 	if (receipt.findings.length > 0) process.exit(1);
 	if (link)
 		verifyDebugHost(
-			join(work, "dd/Build/Products/Debug/YEN.app/Contents/MacOS/yen"),
+			join(work, `dd/Build/Products/${config}/YEN.app/Contents/MacOS/yen`),
 			link,
 		);
 	if (library) checkStaticApp(work, config);

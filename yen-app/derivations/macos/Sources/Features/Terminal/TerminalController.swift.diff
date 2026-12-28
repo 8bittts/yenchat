@@ -341,7 +341,7 @@
 +                        target.window?.makeKeyAndOrderFront(nil)
 +                    }
 @@ -880,0 +896,5 @@
-+                    #if DEBUG && YEN_VT_DEBUG
++                    #if YEN_VT_DEBUG
 +                    for view in controller.surfaceTree {
 +                        (view.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
 +                    }
@@ -437,7 +437,7 @@
 -                    Ghostty.moveFocus(to: focusedSurface, from: nil)
 +                    YEN.moveFocus(to: focusedSurface, from: nil)
 @@ -1096,0 +1136,3 @@
-+        #if DEBUG && YEN_VT_DEBUG
++        #if YEN_VT_DEBUG
 +        let surfaceTree = YEN.DirectSurface.restorable(self.surfaceTree, closingWindow: true)
 +        #endif
 @@ -1099,0 +1142 @@

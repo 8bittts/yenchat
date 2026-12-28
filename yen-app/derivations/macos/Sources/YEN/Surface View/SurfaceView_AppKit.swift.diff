@@ -61,7 +61,7 @@
 -        var scrollbar: Ghostty.Action.Scrollbar?
 +        var scrollbar: YEN.Action.Scrollbar?
 @@ -228,0 +216,5 @@
-+        #if DEBUG && YEN_VT_DEBUG
++        #if YEN_VT_DEBUG
 +        // A direct pane releases its held keys on blur. AppKit sends the physical key-up to the new responder.
 +        private var directKeysDown: Set<UInt16> = []
 +        #endif
@@ -179,7 +179,7 @@
 -            guard let surface = self.surface else { return }
 +            guard let surfaceModel else { return }
 @@ -454,0 +417,3 @@
-+                #if DEBUG && YEN_VT_DEBUG
++                #if YEN_VT_DEBUG
 +                directKeysDown.removeAll()
 +                #endif
 @@ -457,2 +422 @@
@@ -293,7 +293,7 @@
 +                SwiftUI.Notification.Name.YENConfigChangeKey
 +            ] as? YEN.Config else { return }
 @@ -788,0 +744,3 @@
-+                #if DEBUG && YEN_VT_DEBUG
++                #if YEN_VT_DEBUG
 +                self.derivedConfig = (self.surfaceModel as? YEN.DirectSurface)?.derive(config) ?? DerivedConfig(config)
 +                #else
 @@ -789,0 +748 @@
@@ -441,7 +441,7 @@
 -            guard let surface = self.surface else {
 +            guard let surfaceModel else {
 @@ -1126,0 +1078,3 @@
-+            #if DEBUG && YEN_VT_DEBUG
++            #if YEN_VT_DEBUG
 +            if surfaceModel is YEN.DirectSurface { directKeysDown.insert(event.keyCode) }
 +            #endif
 @@ -1129 +1083 @@
@@ -478,7 +478,7 @@
 +                    text: translationEvent.yenCharacters,
 @@ -1294 +1243,4 @@
 -            _ = keyAction(GHOSTTY_ACTION_RELEASE, event: event)
-+            #if DEBUG && YEN_VT_DEBUG
++            #if YEN_VT_DEBUG
 +            if surfaceModel is YEN.DirectSurface, directKeysDown.remove(event.keyCode) == nil { return }
 +            #endif
 +            _ = keyAction(.release, event: event)
