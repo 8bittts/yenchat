@@ -304,6 +304,8 @@ async function run(root: string, mode: Mode) {
 	// needs the same sanitizer locks. Keep PTY stress in its own process, and run a
 	// group again when a sample proves that stall.
 	const children = "YenVTTests\\.ProcessTests/";
+	// Only the sanitizer runs the group "others", and it needs about 3 times as long.
+	const minutes = { all: 10, children: 10, others: 30, control: 1 };
 	async function swift(group: "all" | "children" | "others" | "control") {
 		const control = group === "control";
 		const flags = {
@@ -321,7 +323,7 @@ async function run(root: string, mode: Mode) {
 				{
 					cwd: root,
 					look: 60000,
-					limit: control ? 60000 : 600000,
+					limit: minutes[group] * 60000,
 					env: control
 						? { ...env, [`YEN_VT_${mode.toUpperCase()}_NEGATIVE`]: "1" }
 						: env,
