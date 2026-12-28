@@ -352,10 +352,16 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"ColorBlendingTests.linearBlendingMixesLight",
+			"ColorBlendingTests.correctedLinearTextLooksLikeNativeText"
+		]
 	},
 	"adjust-cell-width": {
 		"use": [
@@ -821,10 +827,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite"
+		]
 	},
 	"palette": {
 		"use": [
@@ -898,10 +909,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.cursorTakesItsOpacityWhileFocused"
+		]
 	},
 	"cursor-style": {
 		"use": [
@@ -1067,12 +1083,16 @@
 			"renderer/generic.zig",
 			"yen-app/inherited/macos/Sources/YEN/Ghostty.Config.swift"
 		],
-		"answer": "open",
+		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"WindowBlur.swift set"
 		],
-		"owner": "a-render",
-		"need": "Paint with the typed value; only the blur reads it."
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"BackgroundOpacityTests.onlyTheDefaultBackgroundIsTranslucent"
+		]
 	},
 	"background-opacity-cells": {
 		"use": [
@@ -1081,10 +1101,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"BackgroundOpacityTests.chosenColorsCanBeTranslucentToo"
+		]
 	},
 	"background-blur": {
 		"use": [
@@ -1098,6 +1123,7 @@
 		],
 		"answer": "works",
 		"by": [
+			"HostSettings.swift init",
 			"WindowBlur.swift set"
 		],
 		"shows": "effect",
@@ -1179,10 +1205,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
+		]
 	},
 	"search-background": {
 		"use": [
@@ -1191,10 +1222,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
+		]
 	},
 	"search-selected-foreground": {
 		"use": [
@@ -1203,10 +1239,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
+		]
 	},
 	"search-selected-background": {
 		"use": [
@@ -1215,10 +1256,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
+		]
 	},
 	"command": {
 		"use": [
@@ -1695,10 +1741,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PanePaddingTests.extendedPaddingHasTheColorOfTheNearestCell"
+		]
 	},
 	"window-vsync": {
 		"use": [
@@ -1849,10 +1900,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"ColorBlendingTests.configuredColorsAreDisplayP3Values"
+		]
 	},
 	"window-height": {
 		"use": [
@@ -3203,10 +3259,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.boldColorReplacesDefaultTextAndBrightensThePalette"
+		]
 	},
 	"faint-opacity": {
 		"use": [
@@ -3215,10 +3276,15 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostSettings.swift init"
+		],
+		"shows": "effect",
+		"tests": [
+			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
+			"PaintSettingsTests.faintTextHasTheConfiguredOpacity"
+		]
 	},
 	"term": {
 		"use": [

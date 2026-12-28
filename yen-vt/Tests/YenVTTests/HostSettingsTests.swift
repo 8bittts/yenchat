@@ -68,6 +68,31 @@ struct HostSettingsTests {
         }
     }
 
+    /// The words and order of the engine in the app (TypedConfigTests) and in `+validate-config` (CLIAnswersTests).
+    @Test func thePersonLearnsWhatIsWrongInTheFiles() throws {
+        let files = try SettingsFixture()
+        let path = files.root.path
+        try files.write("themes/Day", "background = #ffffff\n")
+        let settings = try files.load("""
+            theme = light:Day,dark:Nig\u{e9}t
+            font-size = big
+            nothing = 1
+            config-file = missing
+            """)
+        let bad = ["font-size: invalid value \"big\"", "nothing: unknown field"]
+        let include = "error opening config-file \(path)/missing: error.FileNotFound"
+        #expect(settings.errors(.light) == bad + [include])
+        let theme = "theme \"Nig\u{e9}t\" not found, tried path \"\(path)/themes/Nig\u{e9}t\""
+        #expect(settings.errors(.dark) == ["\(path)/config.yen:2:" + bad[0], "\(path)/config.yen:3:" + bad[1], include, theme])
+        #expect(try files.load("font-size = 14\n").errors(.light).isEmpty)
+    }
+
+    /// Only YEN ends the reading at 4 MB, so only YEN can tell it.
+    @Test func thePersonLearnsThatAFileIsTooLarge() throws {
+        let errors = try SettingsFixture().load(String(repeating: "# a comment that fills the file\n", count: 140_000)).errors(.light)
+        #expect(errors.count == 1 && errors.first?.hasSuffix("the rest of it is not read") == true)
+    }
+
     @Test func theSameThemeThroughTheHomeFolderIsNotAPair() throws {
         let files = try SettingsFixture()
         try files.write("themes/One", "background = #222222\n")

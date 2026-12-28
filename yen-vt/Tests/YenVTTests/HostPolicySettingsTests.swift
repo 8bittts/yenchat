@@ -154,4 +154,50 @@ struct HostPolicySettingsTests {
             #expect(host.pane.configuredSize == nil)
         }
     }
+
+    /// A pane paints with the values of its file, at the start and after each reload.
+    /// What each value paints is proved in the renderer's own suites.
+    @Test func aPanePaintsWithTheConfiguredValuesAndWithEachReload() async throws {
+        let host = try HostFixture("printf READY; exec /bin/sleep 60", settings: files.load("""
+            search-foreground = cell-background
+            search-background = #102030
+            search-selected-foreground = #405060
+            search-selected-background = cell-foreground
+            bold-color = #708090
+            faint-opacity = 0.25
+            minimum-contrast = 3
+            cursor-opacity = 0.75
+            window-padding-color = extend-always
+            background-opacity = 0.5
+            background-opacity-cells = true
+            window-colorspace = display-p3
+            alpha-blending = linear-corrected
+            """))
+        defer { host.pane.close() }
+        let pane = try #require(host.pane.start())
+        func color(_ red: UInt8, _ green: UInt8, _ blue: UInt8) -> RGBColor { RGBColor(red: red, green: green, blue: blue) }
+        let wanted = PaintSettings(
+            bold: .color(color(0x70, 0x80, 0x90)), faintOpacity: 0.25, minimumContrast: 3, cursorOpacity: 0.75,
+            search: SearchColors(
+                match: SelectionColors(foreground: .cellBackground, background: .rgb(color(0x10, 0x20, 0x30))),
+                selected: SelectionColors(foreground: .rgb(color(0x40, 0x50, 0x60)), background: .cellForeground)),
+            padding: .extendAlways, backgroundOpacity: 0.5, translucentCells: true, displayP3: true, blending: .corrected)
+        #expect(try pane.capture().paint == wanted)
+
+        try host.pane.apply(files.load("bold-color = bright\nwindow-padding-color = extend\nalpha-blending = linear"))
+        #expect(try pane.capture().paint == PaintSettings(bold: .bright, padding: .extend, blending: .linear))
+        try host.pane.apply(files.load(""))
+        #expect(try pane.capture().paint == PaintSettings())
+    }
+
+    /// The app's glass view paints the background, so the pane leaves it clear (renderer/generic.zig updateFrame).
+    @Test(arguments: [("macos-glass-regular", 0), ("macos-glass-clear", 0), ("true", 128), ("20", 128), ("false", 128)] as [(String, UInt8)])
+    func onlyAGlassStyleLeavesTheBackgroundToTheApp(blur: String, alpha: UInt8) async throws {
+        let text = "background-opacity = 0.5\nbackground-blur = \(blur)"
+        let host = try HostFixture("printf READY; exec /bin/sleep 60", settings: files.load(text))
+        defer { host.pane.close() }
+        let paint = try #require(host.pane.start()).capture().paint
+        #expect(paint.backgroundAlpha == alpha)
+        #expect(paint.backgroundOpacity == 0.5)
+    }
 }

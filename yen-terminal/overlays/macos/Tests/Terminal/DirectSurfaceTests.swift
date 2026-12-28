@@ -169,6 +169,35 @@ struct DirectSurfaceTests {
             .first?[Notification.Name.ReadonlyKey] as? Bool == true)
     }
 
+    /// The search field sends its text and its buttons as actions, and shows what the pane reports.
+    @Test func theSearchFieldFindsTextInAPane() async throws {
+        let pane = try Pane(#"/bin/sh -c 'printf "cat 1\ncat 2\ncat 3 READY"; exec sleep 60'"#), view = pane.view
+        #expect(await pane.shows("READY"))
+        let surface = try #require(pane.surface)
+        #expect(!view.navigateSearchToNext())
+        // With no text, the field only reads the shared find pasteboard. A test must not write that one.
+        #expect(surface.perform(action: "start_search"))
+        let field = try #require(view.searchState)
+        field.setNeedle("cat")
+        #expect(await pane.until { field.total == 3 })
+        #expect(field.selected == nil)
+        #expect(view.navigateSearchToNext())
+        #expect(await pane.until { field.selected == 0 })
+        #expect(view.navigateSearchToPrevious())
+        #expect(await pane.until { field.selected == 2 })
+        field.setNeedle("cat 2")
+        #expect(await pane.until { field.total == 1 && field.selected == nil })
+        // Escape and the close button end the search through the field.
+        view.endSearch()
+        #expect(view.searchState == nil && !view.navigateSearchToNext())
+        // The key binding closes the field.
+        #expect(surface.perform(action: "start_search"))
+        view.searchState?.setNeedle("cat")
+        #expect(await pane.until { view.searchState?.total == 3 })
+        #expect(surface.perform(action: "end_search"))
+        #expect(view.searchState == nil && !surface.perform(action: "end_search"))
+    }
+
     @Test func actionsAnswerWhetherTheAppDidThem() throws {
         let pane = try Pane("/bin/sleep 60"), view = pane.view
         let surface = try #require(pane.surface)

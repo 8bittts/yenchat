@@ -23,8 +23,10 @@ public struct HostSettings: Sendable {
         var abnormalExit = Duration.milliseconds(250)
         var bindings = ConfigurationBindings(ConfigurationFile())
         var input = InputSettings()
+        var paint = PaintSettings()
         /// Every other setting.
         var values = ConfigurationValues()
+        var errors: [String] = []
 
         /// With no setting, the current keyboard layout decides.
         @MainActor var optionAsAlt: OptionAsAlt {
@@ -63,8 +65,12 @@ public struct HostSettings: Sendable {
                 name.starts(with: "~/".utf8) ? host.home + name.dropFirst() : name
             }
             let differ = theme.reference.map { name($0.light) != name($0.dark) } ?? false
-            return Resolved(theme.file, values: ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host).values,
-                            fallbacks: fallbacks)
+            let resolution = ConfigurationValues.resolve(theme.file, themesDiffer: differ, host: host)
+            var settings = Resolved(theme.file, values: resolution.values, fallbacks: fallbacks)
+            settings.errors = CLIConfiguration(files, theme, resolution).errors.map {
+                String(decoding: Shown.bytes($0), as: UTF8.self)
+            }
+            return settings
         }
         return HostSettings(light: resolved(.light), dark: resolved(.dark))
     }
@@ -86,6 +92,9 @@ public struct HostSettings: Sendable {
                                               bundled: resources.map { $0 + "/yen/themes" }, home: home)
         return load(roots, themes: themes, fallbacks: fallbacks, host: .current(environment: environment, channel: channel))
     }
+
+    /// What is wrong in the files, in the engine's words and order.
+    public func errors(_ scheme: ColorScheme) -> [String] { resolved(scheme).errors }
 
     /// The settings that the app itself reads.
     public func values(_ scheme: ColorScheme) -> ConfigurationValues { resolved(scheme).values }
@@ -124,7 +133,51 @@ extension HostSettings.Resolved {
         notifications = values.desktopNotifications
         bindings = ConfigurationBindings(file)
         input = InputSettings(values)
+        paint = PaintSettings(values)
         self.values = values
+    }
+}
+
+private extension PaintSettings {
+    init(_ values: ConfigurationValues) {
+        self.init(bold: values.boldColor.map(Bold.init), faintOpacity: values.faintOpacity,
+                  minimumContrast: values.minimumContrast, cursorOpacity: values.cursorOpacity,
+                  search: SearchColors(
+                    match: .init(foreground: values.searchForeground, background: values.searchBackground),
+                    selected: .init(foreground: values.searchSelectedForeground, background: values.searchSelectedBackground)),
+                  padding: Padding(values.windowPaddingColor), backgroundOpacity: values.backgroundOpacity,
+                  glass: values.backgroundBlur == .glassRegular || values.backgroundBlur == .glassClear,
+                  translucentCells: values.backgroundOpacityCells, displayP3: values.windowColorspace == .displayP3,
+                  blending: Blending(values.alphaBlending))
+    }
+}
+
+private extension PaintSettings.Bold {
+    init(_ value: ConfigurationValues.BoldColor) {
+        self = switch value {
+        case .color(let color): .color(color)
+        case .bright: .bright
+        }
+    }
+}
+
+private extension PaintSettings.Padding {
+    init(_ value: ConfigurationValues.WindowPaddingColor) {
+        self = switch value {
+        case .background: .background
+        case .extend: .extend
+        case .extendAlways: .extendAlways
+        }
+    }
+}
+
+private extension PaintSettings.Blending {
+    init(_ value: ConfigurationValues.AlphaBlending) {
+        self = switch value {
+        case .native: .native
+        case .linear: .linear
+        case .linearCorrected: .corrected
+        }
     }
 }
 

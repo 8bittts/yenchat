@@ -34,6 +34,14 @@ struct CLIConfiguration {
         )
     }
 
+    /// What the app loaded. Its engine resolves the theme once.
+    init(_ files: ConfigurationTraversal, _ theme: ConfigurationTheme.Resolution, _ resolution: ConfigurationValues.Resolution) {
+        self.files = files
+        self.theme = theme
+        self.resolution = resolution
+        isDefault = false
+    }
+
     /// Reads 1 file with the default values around it. No include and no theme of the file opens.
     init(alone file: ConfigurationFile, path: String, _ system: CLISystem) {
         files = ConfigurationTraversal(paths: [], home: nil, resolve: { _, _ in .failure(.missing) },
@@ -150,8 +158,7 @@ extension CLIConfiguration {
     }
 
     private func themeErrors(_ error: ConfigurationTheme.Diagnostic) -> [String] {
-        guard let reference = theme.reference else { return [] }
-        let name = Shown.latin(reference.light)
+        let name = Shown.latin(error.subject)
         let isPath = name.hasPrefix("/") || name.hasPrefix("~/")
         switch error.issue {
         case .invalidPath:

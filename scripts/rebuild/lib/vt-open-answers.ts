@@ -23,25 +23,7 @@ export const NOT_ON_MACOS: Record<string, string> = {
 	toggle_window_decorations: "The Mac app has no case for it.",
 };
 
-export const OPEN_KEYS: Open[] = [
-	{
-		owner: "a-render",
-		need: "Paint with the typed value.",
-		names: [
-			...["cursor-opacity", "faint-opacity", "bold-color", "alpha-blending"],
-			...["minimum-contrast", "background-opacity-cells"],
-			...["window-padding-color", "window-colorspace"],
-			...["search-foreground", "search-background"],
-			...["search-selected-foreground", "search-selected-background"],
-		],
-	},
-	{
-		owner: "a-render",
-		need: "Paint with the typed value; only the blur reads it.",
-		names: ["background-opacity"],
-		partly: true,
-	},
-];
+export const OPEN_KEYS: Open[] = [];
 
 export const OPEN_ACTIONS: Open[] = [
 	{

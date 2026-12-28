@@ -22,6 +22,7 @@ final class LiveSearch: @unchecked Sendable {
         var running = false
         var active = false
         var report: @Sendable (SearchProgress) -> Void = { _ in }
+        var shown = SearchProgress()
     }
 
     private let core: TerminalCore
@@ -33,8 +34,6 @@ final class LiveSearch: @unchecked Sendable {
     private var handle: GhosttySearch?
     // Owned by the terminal queue.
     private(set) var rowLookups = 0
-    // Owned by `queue`.
-    private var shown = SearchProgress()
 
     init(core: TerminalCore, redraw: @escaping @Sendable () -> Void) {
         self.core = core
@@ -65,6 +64,8 @@ final class LiveSearch: @unchecked Sendable {
     }
 
     var isActive: Bool { mailbox.withLock { $0.active } }
+    /// The newest count, which can be ahead of the last report that the app has handled.
+    var progress: SearchProgress { mailbox.withLock { $0.shown } }
 
     /// The matches to mark on each viewport row. Call it on the terminal queue with the rows it belongs to.
     func highlights() -> [Int: [SearchHighlight]] {
@@ -152,9 +153,12 @@ final class LiveSearch: @unchecked Sendable {
     }
 
     private func report(_ progress: SearchProgress) {
-        guard progress != shown else { return }
-        shown = progress
-        mailbox.withLock { $0.report }(progress)
+        let report = mailbox.withLock { box in
+            defer { box.shown = progress }
+            return box.shown == progress ? nil : box.report
+        }
+        guard let report else { return }
+        report(progress)
         redraw()
     }
 

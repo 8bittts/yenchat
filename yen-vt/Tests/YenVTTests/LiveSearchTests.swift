@@ -1,4 +1,5 @@
 import Foundation
+import GhosttyVt
 import Synchronization
 import Testing
 @testable import YenVT
@@ -91,6 +92,63 @@ struct LiveSearchTests {
                                     1: [SearchHighlight(columns: 0...0, selected: false)]])
     }
 
+    /// src/terminal/search/terminal.zig feed: each screen has its own matches, and the primary ones come back.
+    @Test func theOtherScreenHasItsOwnMatches() throws {
+        let pane = try pane("cat\r\ncat")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane) && pane.find.select(next: false))
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 2, selected: 1) })
+        pane.writeOutput("\u{1b}[?1049h\u{1b}[Hcat cat cat")
+        #expect(try marks(pane)[0]?.count == 3)
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 3, selected: nil) })
+        pane.writeOutput("\u{1b}[?1049l")
+        #expect(try marks(pane).keys.sorted() == [0, 1])
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 2, selected: 1) })
+    }
+
+    /// src/terminal/search/screen.zig resetIfDimensionsChanged: another size starts the search again.
+    @Test func aResizeSearchesTheNewRowsAgain() throws {
+        let pane = try pane(String(repeating: "x", count: 18) + "cat\r\ncat")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane) && pane.find.select(next: true))
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 2, selected: 0) })
+        var wider = pane.geometry
+        wider.cols = 30
+        try pane.fitDisplay(wider)
+        #expect(try marks(pane) == [0: [SearchHighlight(columns: 18...20, selected: false)],
+                                    1: [SearchHighlight(columns: 0...2, selected: false)]])
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 2, selected: nil) })
+    }
+
+    /// The person reads the chosen match while the program writes: the rows stay, and the index counts on.
+    @Test func outputDoesNotMoveTheChosenMatch() throws {
+        let pane = try pane("cat old\r\n" + String(repeating: "x\r\n", count: 30) + "cat new")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane) && pane.find.select(next: false))
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 2, selected: 1) })
+        #expect(try pane.capture().lines[0].highlights.first == SearchHighlight(columns: 0...2, selected: true))
+        pane.writeOutput("\r\ncat newer\r\n\r\n\r\n\r\n")
+        let frame = try pane.capture()
+        #expect(frame.text.first == "cat old")
+        #expect(frame.lines[0].highlights.first == SearchHighlight(columns: 0...2, selected: true))
+        #expect(waitUntil(5) { bar.last == SearchProgress(total: 3, selected: 2) })
+    }
+
+    /// src/terminal/search/terminal.zig select: a match in view does not move the rows.
+    @Test func aMatchInViewDoesNotScroll() throws {
+        let pane = try pane(String(repeating: "x\r\n", count: 30) + "cat\r\nend")
+        defer { pane.close() }
+        try pane.scroll(by: -1)
+        let before = try pane.capture().text
+        let bar = Bar()
+        #expect(before.contains("cat") && bar.find("cat", in: pane) && pane.find.select(next: true))
+        #expect(waitUntil(5) { bar.last?.selected == 0 })
+        #expect(try pane.capture().text == before)
+    }
+
     @Test func anEmptyNeedleEndsTheSearch() throws {
         let pane = try pane("cat")
         defer { pane.close() }
@@ -142,5 +200,91 @@ struct HostSearchTests {
         #expect(host.pane.search(""))
         #expect(await host.until { host.recorder.events.suffix(2) == [.searchTotal(nil), .searchSelected(nil)] })
         #expect(!host.pane.selectMatch(next: true))
+    }
+
+    private let cat = "\u{1B}[H\u{1B}[2Jcat 1\r\ncat 2\r\ncat 3"
+
+    private func totals(_ host: HostFixture) -> [Int?] {
+        host.recorder.events.compactMap { if case .searchTotal(let total) = $0 { .some(total) } else { nil } }
+    }
+
+    private func selected(_ host: HostFixture) -> Int? {
+        host.recorder.events.lazy.reversed().compactMap { event -> Int?? in
+            if case .searchSelected(let index) = event { .some(index) } else { nil }
+        }.first ?? nil
+    }
+
+    /// src/Surface.zig performBindingAction: what each action answers, and what the app hears.
+    @Test func eachSearchActionAnswersAsTheEngine() async throws {
+        let (host, pane) = try HostFixture.quiet(cat)
+        defer { host.pane.close() }
+        func perform(_ action: String) -> Bool { host.pane.perform(action: action) }
+        #expect(!perform("search:") && !perform("navigate_search:next") && !perform("navigate_search:previous"))
+        #expect(!host.recorder.events.contains(.searchEnded))
+        #expect(!perform("end_search"))
+        // The app hears of the end all the same, so that a stale search field goes away.
+        #expect(host.recorder.events.contains(.searchEnded))
+        #expect(!perform("search_selection"))
+        #expect(perform("start_search") && host.recorder.events.contains(.searchStarted(needle: "")))
+        // Only the first text starts a search.
+        #expect(!perform("navigate_search:next") && totals(host).isEmpty)
+
+        try pane.core.perform { _ in
+            try pane.core.setSelection(GhosttySelection(start: pane.core.gridRef(x: 0, y: 1),
+                                                        end: pane.core.gridRef(x: 4, y: 1), rectangle: false))
+        }
+        #expect(perform("search_selection") && host.recorder.events.contains(.searchStarted(needle: "cat 2")))
+        #expect(perform("search:cat") && perform("navigate_search:next") && perform("navigate_search:previous"))
+        #expect(await host.until { totals(host).last == 3 && selected(host) == 2 })
+        #expect(perform("search:"))
+        #expect(await host.until { host.recorder.events.suffix(2) == [.searchTotal(nil), .searchSelected(nil)] })
+        #expect(!perform("search:") && !perform("navigate_search:next"))
+        #expect(perform("search:cat"))
+        #expect(await host.until { totals(host).last == 3 })
+        #expect(perform("end_search") && !perform("end_search"))
+        #expect(await host.until { host.recorder.events.suffix(2) == [.searchTotal(nil), .searchSelected(nil)] })
+    }
+
+    /// src/terminal/search/screen.zig selectNext and selectPrev: 0 is the newest match, and both ends wrap.
+    @Test(arguments: [("next", [0, 1, 2, 0]), ("previous", [2, 1, 0, 2])])
+    func bothDirectionsWrapAtTheLastMatch(_ direction: String, _ order: [Int]) async throws {
+        let (host, _) = try HostFixture.quiet(cat)
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "search:cat"))
+        #expect(await host.until { totals(host).last == 3 })
+        #expect(selected(host) == nil)
+        for index in order {
+            #expect(host.pane.perform(action: "navigate_search:" + direction))
+            #expect(await host.until { selected(host) == index }, "\(index)")
+        }
+    }
+
+    /// src/terminal/search/Thread.zig changeNeedle: the same text in other letters keeps the chosen match.
+    @Test func onlyAnotherTextForgetsTheChosenMatch() async throws {
+        let (host, _) = try HostFixture.quiet(cat)
+        defer { host.pane.close() }
+        #expect(host.pane.perform(action: "search:cat") && host.pane.perform(action: "navigate_search:next"))
+        #expect(await host.until { selected(host) == 0 })
+        #expect(host.pane.perform(action: "search:CAT") && host.pane.perform(action: "navigate_search:next"))
+        #expect(await host.until { selected(host) == 1 })
+        #expect(host.pane.perform(action: "search:cat 3"))
+        #expect(await host.until { totals(host).last == 1 && selected(host) == nil })
+    }
+
+    /// Thousands of steps of a long scan must not queue behind a busy main thread.
+    @Test func aBusyAppHearsOnlyTheNewestCount() async throws {
+        let (host, pane) = try HostFixture.quiet("")
+        defer { host.pane.close() }
+        for _ in 0..<20 { pane.writeOutput(String(repeating: "cat\r\n", count: 1000)) }
+        let kept = try pane.scrollbackRows() + 1
+        #expect(host.pane.perform(action: "search:cat"))
+        let end = ContinuousClock.now + .seconds(20)
+        while pane.find.progress.total.map({ $0 < 20_000 }) ?? true {
+            try #require(ContinuousClock.now < end, "\(pane.find.progress) of \(kept) rows")
+            usleep(2000)
+        }
+        #expect(totals(host).isEmpty)
+        #expect(await host.until { totals(host).last == 20_000 })
+        #expect(totals(host).count == 1)
     }
 }

@@ -24,6 +24,8 @@ const arrival = (tests: string, names: string): Proof => ({
 const PANE_VALUE = "HostSettingsTests.aPaneGetsEverySettingItUses";
 const INPUT_VALUE =
 	"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting";
+const PAINT_VALUE =
+	"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload";
 const APP_VALUE = "TypedConfigTests.changedSettingsAreTheEngineValues";
 
 const FONT_PROOFS = [
@@ -289,6 +291,46 @@ const PANE_PROOFS = [
 	effect(
 		"HostEffectsTests.theShadersReachThePaneInTheirOrder CustomShaderPassTests.animationFollowsTheSettingAndTheFocus",
 		"custom-shader-animation",
+	),
+	effect(
+		`${PAINT_VALUE} ColorBlendingTests.linearBlendingMixesLight ColorBlendingTests.correctedLinearTextLooksLikeNativeText`,
+		"alpha-blending",
+	),
+	effect(
+		`${PAINT_VALUE} PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite`,
+		"minimum-contrast",
+	),
+	effect(
+		`${PAINT_VALUE} PaintSettingsTests.cursorTakesItsOpacityWhileFocused`,
+		"cursor-opacity",
+	),
+	effect(
+		`${PAINT_VALUE} BackgroundOpacityTests.onlyTheDefaultBackgroundIsTranslucent`,
+		"background-opacity",
+	),
+	effect(
+		`${PAINT_VALUE} BackgroundOpacityTests.chosenColorsCanBeTranslucentToo`,
+		"background-opacity-cells",
+	),
+	effect(
+		`${PAINT_VALUE} PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles`,
+		"search-foreground search-background search-selected-foreground search-selected-background",
+	),
+	effect(
+		`${PAINT_VALUE} PanePaddingTests.extendedPaddingHasTheColorOfTheNearestCell`,
+		"window-padding-color",
+	),
+	effect(
+		`${PAINT_VALUE} ColorBlendingTests.configuredColorsAreDisplayP3Values`,
+		"window-colorspace",
+	),
+	effect(
+		`${PAINT_VALUE} PaintSettingsTests.boldColorReplacesDefaultTextAndBrightensThePalette`,
+		"bold-color",
+	),
+	effect(
+		`${PAINT_VALUE} PaintSettingsTests.faintTextHasTheConfiguredOpacity`,
+		"faint-opacity",
 	),
 ];
 

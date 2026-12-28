@@ -51,6 +51,7 @@ extension HostPane {
         if let pane {
             attempt { try pane.apply(resolved, scheme: scheme) }
         }
+        content?.paint = resolved.paint
         applyInput(resolved)
         applyEffects()
         sendConfiguredTitle()
