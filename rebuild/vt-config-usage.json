@@ -1707,10 +1707,14 @@
 		"read": [
 			"renderer/generic.zig"
 		],
-		"answer": "open",
-		"by": [],
-		"owner": "a-render",
-		"need": "Paint with the typed value."
+		"answer": "works",
+		"by": [
+			"HostLaunch.swift configuration"
+		],
+		"shows": "effect",
+		"tests": [
+			"PaneSurfaceTests.onlyAPaneWithVsyncWaitsForTheDisplay"
+		]
 	},
 	"window-inherit-working-directory": {
 		"use": [

@@ -31,7 +31,7 @@ export const OPEN_KEYS: Open[] = [
 			...["cursor-opacity", "faint-opacity", "bold-color", "alpha-blending"],
 			...["minimum-contrast", "background-opacity-cells"],
 			...["window-padding-color", "window-colorspace"],
-			...["window-vsync", "search-foreground", "search-background"],
+			...["search-foreground", "search-background"],
 			...["search-selected-foreground", "search-selected-background"],
 		],
 	},

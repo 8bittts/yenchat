@@ -48,6 +48,7 @@ public struct HostLaunch: Sendable {
                                      kittyTempDirectory: temporaryFolder, theme: settings.theme,
                                      cursorBlink: settings.cursorBlink)
             .withTerminalEnvironment(resourcesDirectory: bundle?.directory, terminalProgramVersion: version)
+        pane.vsync = settings.values.windowVsync
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
         pane.graphemeClustering = settings.values.graphemeWidthMethod == .unicode

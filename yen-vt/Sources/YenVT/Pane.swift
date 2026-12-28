@@ -45,6 +45,8 @@ public struct PaneConfiguration: Sendable {
     var imageStorageLimit: UInt64?
     public var label: String
     var program = ProgramSettings()
+    /// Draw at the refreshes of the display. Without it a frame follows each change at once and can tear.
+    var vsync = true
 
     public init(launch: LaunchSpec, cols: UInt16 = 80, rows: UInt16 = 24, font: FontSpec = .systemMonospaced,
                 scrollback: ScrollbackLimits = .reference, identity: Identity, optionAsAlt: OptionAsAlt = .none,
@@ -114,6 +116,7 @@ public final class Pane: @unchecked Sendable {
     private let sink: EventSink
     var imagePixelCopies: Int { renderer.imagePixelCopies }
     let display = PaneDisplay()
+    let vsync: Bool
     let blink = CursorBlink()
     let find: LiveSearch
     private let finalScreen = Atomic<Bool>(false)
@@ -151,6 +154,7 @@ public final class Pane: @unchecked Sendable {
         try core.applyTheme(c.theme)
         try core.applyCursorStyle(c.cursorStyle)
         try core.applyImageStorageLimit(c.imageStorageLimit)
+        vsync = c.vsync
         renderer = try RenderPipeline(core: core, holdTimeout: c.renderHoldTimeout, sink: sink, probe: testSwitches.probe,
                                       endUpdateOnTerminalQueue: testSwitches.endUpdateOnTerminalQueue)
         find = LiveSearch(core: core, redraw: display.request)

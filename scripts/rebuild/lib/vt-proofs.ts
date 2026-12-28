@@ -294,6 +294,10 @@ const PANE_PROOFS = [
 
 const APP_PROOFS = [
 	effect(
+		"PaneSurfaceTests.onlyAPaneWithVsyncWaitsForTheDisplay",
+		"window-vsync",
+	),
+	effect(
 		"WindowBlurTests.windowBlurCallsTheWindowServerAsTheEngine",
 		"background-blur",
 	),
