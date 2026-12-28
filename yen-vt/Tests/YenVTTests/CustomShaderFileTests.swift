@@ -59,10 +59,30 @@ struct CustomShaderFileTests {
         #expect(await failure([try file("over", full + " ")])?.hasSuffix("/over: larger than 4 MiB") == true)
     }
 
-    /// Ghostty compiles on a thread with a 16 MiB stack, so a deep expression must not end the app.
+    /// The compiler recurses once per term. A sum of 30,000 terms overflows the 16 MiB stack that Ghostty gives it.
     @Test func aDeepExpressionCompiles() async throws {
-        let sum = Array(repeating: "iTime", count: 3000).joined(separator: "+")
+        let sum = Array(repeating: "iTime", count: 100_000).joined(separator: "+")
         #expect(try await CustomShaders.load([try file("deep", fill(sum))]).count == 1)
+    }
+
+    /// A shader comes from a stranger, so no file may end the app. Each of these is smaller than 4 MiB.
+    private enum Flood: String, CaseIterable {
+        case sum, condition
+
+        var text: (before: String, value: String) {
+            switch self {
+            case .sum: ("", String(repeating: "iTime+", count: 600_000) + "iTime")
+            case .condition: ("#if " + String(repeating: "!", count: 2_000_000) + "1\n#endif", "1.0")
+            }
+        }
+    }
+
+    @Test(arguments: Flood.allCases)
+    private func aFileWithTooManyTokensIsRefused(_ flood: Flood) async throws {
+        let (before, value) = flood.text
+        let error = try #require(await failure([try file(flood.rawValue, before + "\n" + fill(value))]))
+        #expect(error.contains("/\(flood.rawValue): ERROR: 0:"), "\(error)")
+        #expect(error.contains("more than 262144 tokens after macro expansion"), "\(error)")
     }
 
     @Test func everyDocumentedUniformIsDeclared() async throws {
