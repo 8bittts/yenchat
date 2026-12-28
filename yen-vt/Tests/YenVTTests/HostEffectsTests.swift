@@ -1,5 +1,7 @@
 import AppKit
 import Foundation
+import Metal
+import Synchronization
 import Testing
 @testable import YenVT
 
@@ -117,6 +119,27 @@ struct HostEffectsTests {
         let view = try #require(host.pane.content)
         #expect(await host.until { view.effects.shaders.count == 1 && view.paint.picture != nil })
         #expect(failures(host).isEmpty)
+    }
+
+    /// renderer/generic.zig draw_interval_ms: without the display's refreshes a shader moves at most each 8 ms.
+    @Test func aShaderWithoutVsyncKeepsThePaceOfTheEngine() async throws {
+        let host = try HostFixture("sleep 60", settings: settings {
+            $0.customShader = shaders(try store(shader))
+            $0.customShaderAnimation = .always
+            $0.windowVsync = false
+            $0.cursorStyleBlink = false
+        })
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: CGSize(width: 400, height: 200), scale: 2)
+        host.pane.start()
+        let view = try #require(host.pane.content), drawn = Mutex(0)
+        try view.showSurface(device: #require(MTLCreateSystemDefaultDevice()), scale: 2) { _ in
+            { { _, _ in drawn.withLock { $0 += 1 } } }
+        }
+        try #require(await host.until { view.effects.shaders.count == 1 })
+        let start = ContinuousClock.now, before = drawn.withLock { $0 }
+        #expect(await host.until { drawn.withLock { $0 } >= before + 50 })
+        #expect(ContinuousClock.now - start >= .milliseconds(8 * 45))
     }
 
     /// The panes of one load share the texture, and a late file of an old load changes nothing.
