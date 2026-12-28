@@ -156,6 +156,18 @@ struct HostPolicySettingsTests {
     }
 
     /// Each setting changes only the text of its own style, and a reload without it draws the first picture again.
+    /// src/config/Config.zig: "Changing this value at runtime will only affect new terminals."
+    @Test func onlyANewPaneTakesTheSyncWithTheDisplay() throws {
+        for (line, on) in [("", true), ("window-vsync = false", false)] {
+            let host = try HostFixture("exec /bin/sleep 60", settings: files.load(line))
+            defer { host.pane.close() }
+            host.pane.start()
+            #expect(host.pane.content?.vsync == on)
+            try host.pane.apply(files.load("window-vsync = \(!on)"))
+            #expect(host.pane.content?.vsync == on)
+        }
+    }
+
     /// What each value paints is proved in the renderer's own suites.
     @Test func aPanePaintsWithTheConfiguredValuesAndWithEachReload() async throws {
         let host = try HostFixture("printf READY; exec /bin/sleep 60", settings: files.load("""

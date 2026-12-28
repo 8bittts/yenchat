@@ -92,6 +92,9 @@ public final class PaneView: NSView {
     public override var acceptsFirstResponder: Bool { !inputInvalidated }
     public override var isFlipped: Bool { true }
 
+    /// `window-vsync`. A surface takes it when it starts to draw.
+    var vsync = true
+
     var paint: PaintSettings {
         get { pane.core.perform { _ in pane.core.paint } }
         set {

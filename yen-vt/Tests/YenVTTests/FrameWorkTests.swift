@@ -4,6 +4,11 @@ import Synchronization
 import Testing
 @testable import YenVT
 
+/// A display whose refresh never reaches the pane.
+private final class StillDisplay: NSObject {
+    @objc func refresh() {}
+}
+
 @MainActor
 struct FrameWorkTests {
     // Ghostty draws from its own thread (renderer/Thread.zig), so a busy app does not stop the output.
@@ -64,6 +69,32 @@ struct FrameWorkTests {
         #expect(surface.reports == 1)
         let cursor = try #require(try pane.capture().cursor)
         #expect(cursor.x == 3 && view.lastCursor.map { [$0.x, $0.y] } == [cursor.x, cursor.y])
+    }
+
+    // Without vsync the engine makes no display link and draws at once (renderer/generic.zig syncDisplayLink).
+    @Test(arguments: [true, false])
+    func onlyVsyncWaitsForTheDisplay(_ vsync: Bool) async throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"))
+        defer { pane.close() }
+        let view = try physicalTestView(pane, scale: 1)
+        view.vsync = vsync
+        let drawn = Mutex(0), links = Mutex(0)
+        let screen = try #require(NSScreen.main), still = StillDisplay()
+        try view.showSurface(device: device, scale: 1, link: {
+            links.withLock { $0 += 1 }
+            _ = ($0, $1)
+            return screen.displayLink(target: still, selector: #selector(StillDisplay.refresh))
+        }) { _ in { { _, _ in drawn.withLock { $0 += 1 } } } }
+        for _ in 0..<400 where drawn.withLock({ $0 }) < 5 {
+            pane.writeOutput("x")
+            pane.display.request()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(links.withLock { $0 } == (vsync ? 1 : 0))
+        #expect(vsync ? drawn.withLock { $0 } == 1 : drawn.withLock { $0 } >= 5, "\(drawn.withLock { $0 }) frames")
+        let layer = try #require(view.layer?.sublayers?.first as? CAMetalLayer)
+        #expect(layer.displaySyncEnabled == vsync)
     }
 
     // font/shaper/Cache.zig keeps shaped runs, so text that comes again is not shaped again.
