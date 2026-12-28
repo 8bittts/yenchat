@@ -32,9 +32,11 @@ struct ReferenceInputTests {
         return String(decoding: try keys.flatMap { try pane.send(key: $0) }, as: UTF8.self)
     }
 
+    /// A pane whose terminal does not echo the input: an echo would move the text under test.
     private func quiet(_ text: String) throws -> Pane {
-        let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 40, rows: 6)
-        pane.writeOutput(text)
+        let pane = try Fixture.pane(Fixture.command("stty -echo; printf READY; exec sleep 10"), cols: 40, rows: 6)
+        try #require(waitUntil { try pane.capture().text[0] == "READY" })
+        pane.writeOutput("\(esc)[H\(esc)[2J\(esc)[3J" + text)
         return pane
     }
 
