@@ -97,6 +97,25 @@ struct CLIAnswersTests {
         }
     }
 
+    @Test func crashReportsShowNoControlBytesAndNameAFolderThatDoesNotOpen() throws {
+        let support = ["YEN_CLI_SUPPORT_ACTIONS": "1"], own = ".local/state/yen/crash"
+        let system = "Library/Logs/DiagnosticReports"
+        let home = try CLIHome(["\(own)/a\u{1b}[2Jb.yencrash": "x", "\(system)/yen-1.ips": "x"])
+        defer { home.remove() }
+        #expect(try home.run(["+crash-report"], support, columns: 80).out.contains("a[2Jb.yencrash ("))
+        #expect(home.run(["+crash-report"], support).out.contains("a\u{1b}[2Jb.yencrash ("))
+        // The first folder does not open, and the parent of the second one does not.
+        for (closed, folder) in [(system, system), (".local/state/yen", own)] {
+            chmod("\(home.path)/\(closed)", 0)
+            let found = try home.run(["+crash-report"], support, columns: 80)
+            chmod("\(home.path)/\(closed)", 0o755)
+            #expect(found.status == 1)
+            #expect(found.err.hasPrefix("Unable to read $HOME/\(folder): "), "\(found.err)")
+            #expect(found.out.contains(folder == own ? "yen-1.ips (" : "b.yencrash ("))
+            #expect(!found.out.contains("No crash reports!"))
+        }
+    }
+
     /// The engine pages a long text and names an empty crash folder only on a terminal.
     @Test func vtCLIActionsKnowATerminal() throws {
         let home = try CLIHome(["pager": "#!/bin/sh\ncat > \"$HOME/paged\"\necho shown\n"])

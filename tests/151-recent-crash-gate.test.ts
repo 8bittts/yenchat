@@ -5,6 +5,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,8 +44,11 @@ function ipsReport(name: string, uuid: string): string {
 	return `{"app_name":"${name}","slice_uuid":"${uuid}","bug_type":"309","name":"${name}"}\n{\n  "procName" : "${name}"\n}\n`;
 }
 
+// The engine's reporter writes a sentry envelope: a header, then each item as a
+// line with its length and its bytes. The event names the loaded images.
 function envelope(executable: string): string {
-	return `{"event_id":"x","level":"fatal","release":"1.0.231","debug_meta":{"images":[{"type":"macho","code_file":"${executable}","image_addr":"0x1"}]}}\n\u0000MDMP`;
+	const event = `{"event_id":"x","level":"fatal","release":"1.0.231","debug_meta":{"images":[{"type":"macho","code_file":"${executable}","image_addr":"0x1"}]}}`;
+	return `{"event_id":"x"}\n{"type":"event","length":${event.length}}\n${event}\n{"type":"attachment","length":5}\n\u0000MDMP`;
 }
 
 function run(
@@ -179,6 +183,77 @@ describe("recent crash gate", () => {
 		const { code, out } = run(box);
 		expect(out).toContain("ERROR: cannot read the report");
 		expect(code).toBe(1);
+	});
+
+	test.each(["yen", "yen/state"])(
+		"fails when the closed folder %s hides the crash folder",
+		(closed) => {
+			const box = sandbox();
+			const hidden = join(box.root, "yen/state/crash");
+			mkdirSync(hidden, { recursive: true });
+			chmodSync(join(box.root, closed), 0o000);
+			const { code, out } = run(box, ["--allow"], { YEN_CRASH_DIR: hidden });
+			chmodSync(join(box.root, closed), 0o700);
+			expect(out).toContain(`ERROR: cannot read the reports in ${hidden}`);
+			expect(code).toBe(1);
+		},
+	);
+
+	test("passes without a crash folder", () => {
+		const box = sandbox();
+		const { code, out } = run(box, [], {
+			YEN_CRASH_DIR: join(box.root, "yen/state/crash"),
+		});
+		expect(out).toContain("Scanned 0 .ips and 0 .yencrash file(s)");
+		expect(code).toBe(0);
+	});
+
+	test("reads the crash folders through a link", () => {
+		const box = sandbox();
+		writeFileSync(
+			join(box.crash, "e.yencrash"),
+			envelope("/Applications/YEN.app/Contents/MacOS/yen"),
+		);
+		writeFileSync(join(box.diag, "yen-2026-10-22-050419.ips"), "{}");
+		symlinkSync(box.crash, join(box.root, "crash-link"));
+		symlinkSync(box.diag, join(box.root, "diag-link"));
+		const { code, out } = run(box, [], {
+			YEN_CRASH_DIR: join(box.root, "crash-link"),
+			YEN_DIAGNOSTIC_REPORTS_DIR: join(box.root, "diag-link"),
+		});
+		expect(out).toContain("New YEN crash reports found (2)");
+		expect(code).toBe(1);
+	});
+
+	test("fails when the crash folder is a link to nothing", () => {
+		const box = sandbox();
+		const link = join(box.root, "crash-link");
+		symlinkSync(join(box.root, "gone"), link);
+		const { code, out } = run(box, ["--allow"], { YEN_CRASH_DIR: link });
+		expect(out).toContain(`ERROR: cannot read the reports in ${link}`);
+		expect(code).toBe(1);
+	});
+
+	// A cut report can lack the line that names the app, so it proves nothing.
+	test.each([0, 10, 40, 120])(
+		"fails on a .yencrash that ends after %i bytes",
+		(size) => {
+			const box = sandbox();
+			writeFileSync(
+				join(box.crash, "f.yencrash"),
+				envelope("/tmp/Debug/YEN.app/Contents/MacOS/yen").slice(0, size),
+			);
+			const { code, out } = run(box, ["--allow"]);
+			expect(out).toContain("ERROR: the report is not complete");
+			expect(code).toBe(1);
+		},
+	);
+
+	test("a triaged .yencrash that is cut no longer blocks", () => {
+		const box = sandbox();
+		writeFileSync(join(box.crash, "g.yencrash"), "");
+		run(box, ["--triage", "g.yencrash"]);
+		expect(run(box).code).toBe(0);
 	});
 
 	test("fails closed when it cannot read the installed zmx UUID", () => {

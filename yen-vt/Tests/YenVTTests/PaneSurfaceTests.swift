@@ -129,7 +129,7 @@ struct PaneSurfaceTests {
     }
 
     // One command writes this texture. Only its completion handler reads it.
-    private struct Rendered: @unchecked Sendable {
+    struct Rendered: @unchecked Sendable {
         let texture: any MTLTexture
 
         func rgba() -> [UInt8] {

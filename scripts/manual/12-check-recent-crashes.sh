@@ -8,7 +8,7 @@
 # engine, macOS reports each crash. A `.yencrash` counts only when its main
 # executable is the installed /Applications/YEN.app; test hosts and Debug builds
 # write the same directory and are not shipped binaries. A folder or a report that
-# cannot be read fails the check, also with --allow.
+# cannot be read, or a cut `.yencrash`, fails the check, also with --allow.
 #
 # zmx session daemons crash as zmx*.ips: the installed app's bin/zmx and the
 # byte copies of it each session runs (<session dir>/bin/zmx-<digest>). Their
@@ -154,7 +154,7 @@ is_shipped_zmx_report() {
 
 # The recent reports in folder $1 with the name pattern $2.
 list_reports() {
-    if ! { [ -r "$1" ] && [ -x "$1" ] && find "$1" -maxdepth 1 -type f -name "$2" -mtime "-${DAYS}"; }; then
+    if ! { [ -r "$1" ] && [ -x "$1" ] && find -H "$1" -maxdepth 1 -type f -name "$2" -mtime "-${DAYS}"; }; then
         echo "ERROR: cannot read the reports in $1" >&2
         return 1
     fi
@@ -167,9 +167,27 @@ require_readable() {
     fi
 }
 
+# A folder that cannot be searched hides whether the crash folder is in it.
+is_absent() {
+    local above="$1"
+    while [ ! -e "$above" ]; do
+        [ ! -L "$above" ] || return 1
+        above="$(dirname "$above")"
+    done
+    [ "$above" != "$1" ] && [ -d "$above" ] && [ -x "$above" ]
+}
+
+# The event is the first item of the report and names the app. Its line before states its length.
+has_whole_event() {
+    LC_ALL=C awk '
+        NR == 2 && /"type":"event"/ && match($0, /"length":[0-9]+/) { size = substr($0, RSTART + 9, RLENGTH - 9) }
+        NR == 3 { whole = size > 0 && length($0) == size; exit }
+        END { exit !whole }' "$1"
+}
+
 IPS_REPORTS="$(list_reports "$DIAG_DIR" "*.ips")" || exit 1
 YENCRASH_REPORTS=""
-if [ -e "$CRASH_DIR" ]; then
+if ! is_absent "$CRASH_DIR"; then
     YENCRASH_REPORTS="$(list_reports "$CRASH_DIR" "*.yencrash")" || exit 1
 fi
 
@@ -215,8 +233,12 @@ while IFS= read -r report; do
     [ -n "$report" ] || continue
     YENCRASH_SCANNED=$((YENCRASH_SCANNED + 1))
     require_readable "$report"
-    if LC_ALL=C grep -aFq "$SHIPPED_EXECUTABLE" "$report"; then
+    if LC_ALL=C grep -aFq "$SHIPPED_EXECUTABLE" "$report" || is_triaged "$(basename "$report")"; then
         record_report "$report"
+    elif ! has_whole_event "$report"; then
+        echo "ERROR: the report is not complete: $report"
+        echo "  Look at it, then mark it with --triage."
+        exit 1
     fi
 done <<< "$YENCRASH_REPORTS"
 
