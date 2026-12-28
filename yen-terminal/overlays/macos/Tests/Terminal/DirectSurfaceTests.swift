@@ -279,6 +279,46 @@ struct DirectSurfaceTests {
         #expect(surface.contents(visibleOnly: false).contains("type=write:status=EIO:id=w1"))
     }
 
+    @Test(arguments: [true, false])
+    func aProgramWritesTwoFormatsTogether(rejectSecond: Bool) async throws {
+        let plain = Data("yen".utf8), rich = Data("<b>yen</b>".utf8)
+        func packet(_ body: String) -> String { #"\033]5522;type=\#(body)\033\\"# }
+        func format(_ mime: String, _ bytes: Data) -> String {
+            packet("wdata:mime=\(Data(mime.utf8).base64EncodedString());\(bytes.base64EncodedString())")
+        }
+        let request = packet("write:id=w2") + format("text/plain", plain)
+            + format("text/html", rich) + packet("wdata")
+        let pane = try Pane(zsh(#"stty raw -echo; printf READY; read -rk1 c; printf '\#(request)'; exec cat -vu"#))
+        let surface = try #require(pane.surface)
+        try #require(await pane.shows("READY"))
+        let board = YEN.DirectSurface.board(.standard)
+        try #require(board.name.rawValue == "vt-app-tests.\(getpid()).general")
+        board.clearContents()
+        try #require(board.setString("before", forType: .string))
+        let before = board.changeCount
+        let original = surface.setPasteboardData
+        var calls: [NSPasteboard.PasteboardType] = []
+        surface.setPasteboardData = { item, data, type in
+            calls.append(type)
+            if rejectSecond && calls.count == 2 { return false }
+            return original(item, data, type)
+        }
+        surface.sendText("x")
+        try #require(await pane.shows("id=w2"))
+        let reply = surface.contents(visibleOnly: false)
+        #expect(calls.count == 2 && Set(calls) == [.string, .html])
+        if rejectSecond {
+            #expect(reply.contains("type=write:status=EIO:id=w2"))
+            #expect(board.changeCount == before)
+            #expect(board.string(forType: .string) == "before")
+            #expect(board.data(forType: .html) == nil)
+        } else {
+            #expect(reply.contains("type=write:status=DONE:id=w2"))
+            #expect(board.data(forType: .string) == plain)
+            #expect(board.data(forType: .html) == rich)
+        }
+    }
+
     /// Only the types a program names are loaded, and only a listing names the others.
     @Test func aProgramReadsTheTypesItNames() throws {
         let board = NSPasteboard.withUniqueName()

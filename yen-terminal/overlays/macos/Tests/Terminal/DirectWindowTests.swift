@@ -424,6 +424,36 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { [first, second, third].allSatisfy { $0.window?.isVisible != true } })
     }
 
+    @Test func aBroadcastSkipsAClosedSplitUntilUndo() async throws {
+        try configure("command = /bin/cat")
+        let controller = try await open()
+        defer { close(controller) }
+        let left = try #require(controller.focusedSurface)
+        let right = try await split(controller)
+        let first = try #require(left.surfaceModel as? YEN.DirectSurface)
+        let second = try #require(right.surfaceModel as? YEN.DirectSurface)
+        try #require(await until { first.foregroundPID != nil && second.foregroundPID != nil })
+        func both(_ text: String) -> Bool {
+            [first, second].allSatisfy { $0.contents(visibleOnly: false).contains(text) }
+        }
+        try #require(first.panePerform(.everyPane(#"text:TOGETHER\r"#)))
+        try #require(await until { both("TOGETHER") })
+        try #require(try act(.toggleSplitZoom, in: right))
+        try #require(await until { left.window == nil })
+        try #require(second.panePerform(.everyPane(#"text:ZOOMED\r"#)))
+        try #require(try act(.toggleSplitZoom, in: right))
+        try #require(await until { left.window != nil && both("ZOOMED") })
+        try #require(try act(.closePane, in: right))
+        try #require(await until { controller.surfaceTree.count == 1 && right.window == nil && controller.focusedSurface === left })
+        try #require(first.panePerform(.everyPane(#"text:ALONE\r"#)))
+        try #require(await until { first.contents(visibleOnly: false).contains("ALONE") })
+        try #require(try act(.undo, in: left))
+        try #require(await until { controller.surfaceTree.contains { $0 === right } && right.window != nil })
+        try #require(first.panePerform(.everyPane(#"text:RESTORED\r"#)))
+        try #require(await until { both("RESTORED") })
+        #expect(!second.contents(visibleOnly: false).contains("ALONE"))
+    }
+
     @Test(arguments: [("", true), ("undo-timeout = 50ms", false)])
     func aClosedPaneComesBackUntilItsTimeIsOver(_ setting: String, _ inTime: Bool) async throws {
         try configure(setting)
