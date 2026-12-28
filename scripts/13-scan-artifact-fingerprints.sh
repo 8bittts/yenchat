@@ -514,22 +514,24 @@ scan_dmg() {
     DMG_MOUNT_PATH=""
 }
 
-is_allowlisted() {
-    local finding="$1"
-    local allow_rule
+# Split the findings by all rules at once. When grep refuses a rule, no finding is allowed.
+filter_findings() {
+    local rules="" status=0
 
-    [ -f "$ALLOWLIST_PATH" ] || return 1
-
-    while IFS= read -r allow_rule || [ -n "$allow_rule" ]; do
-        case "$allow_rule" in
-            ""|\#*) continue ;;
-        esac
-        if printf '%s\n' "$finding" | grep -Eq "$allow_rule"; then
-            return 0
+    if [ -f "$ALLOWLIST_PATH" ]; then
+        rules="$(sed -e '/^#/d' -e '/^$/d' "$ALLOWLIST_PATH")"
+    fi
+    if [ -n "$rules" ]; then
+        grep -aE -e "$rules" "$FINDINGS_FILE" > "$ALLOWED_FILE" || status=$?
+        if [ "$status" -le 1 ]; then
+            status=0
+            grep -avE -e "$rules" "$FINDINGS_FILE" > "$FILTERED_FILE" || status=$?
+            [ "$status" -gt 1 ] || return 0
         fi
-    done < "$ALLOWLIST_PATH"
-
-    return 1
+        echo "ERROR: The allowlist $ALLOWLIST_PATH has a rule that grep refuses" >&2
+        : > "$ALLOWED_FILE"
+    fi
+    cat "$FINDINGS_FILE" > "$FILTERED_FILE"
 }
 
 if [ -n "$APP_PATH" ]; then
@@ -541,14 +543,7 @@ fi
 
 sort -u "$FINDINGS_FILE" -o "$FINDINGS_FILE"
 
-while IFS= read -r finding || [ -n "$finding" ]; do
-    [ -n "$finding" ] || continue
-    if is_allowlisted "$finding"; then
-        printf '%s\n' "$finding" >> "$ALLOWED_FILE"
-    else
-        printf '%s\n' "$finding" >> "$FILTERED_FILE"
-    fi
-done < "$FINDINGS_FILE"
+filter_findings
 
 TOTAL_FINDINGS=$(wc -l < "$FINDINGS_FILE" | tr -d ' ')
 ALLOWED_FINDINGS=$(wc -l < "$ALLOWED_FILE" | tr -d ' ')

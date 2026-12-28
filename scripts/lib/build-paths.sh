@@ -44,11 +44,11 @@ count_in_file() {
     local count status=0
     count=$(
         set +e
-        LC_ALL=C grep -a -o "$1" -e "$2" -- "$3" 2>/dev/null | wc -l | tr -d ' '
+        LC_ALL=C grep -a -o "$1" -e "$2" -- "$3" 2>/dev/null | wc -l
         exit "${PIPESTATUS[0]}"
     ) || status=$?
     [ "$status" -le 1 ] || return 1
-    echo "$count"
+    echo $((count))
 }
 
 # symbol_strings <file> <out>: writes every string of the symbol table, one per
