@@ -10,32 +10,54 @@ struct HostFontReloadTests {
     /// Keeps the last picture that the pane's own surface drew.
     private final class Shots: Sendable {
         struct Shot: Equatable { var width = 0, pixels: [UInt8] = [] }
-        private let state = Mutex((begun: 0, count: 0, shown: 0, last: Shot()))
-        private enum Hold { case none, next, active }
-        private let hold = Mutex(Hold.none)
+        private let state = Mutex((scheduled: 0, count: 0, shown: 0, last: Shot()))
+        enum Stage: CaseIterable { case encoding, scheduling }
+        private struct Hold {
+            var next: Stage?
+            var event: (any MTLSharedEvent)?
+            var active = false
+        }
+        private let hold = Mutex(Hold())
         private let released = DispatchSemaphore(value: 0)
         var count: Int { state.withLock { $0.count } }
         var last: Shot { state.withLock { $0.last } }
 
         /// Stops the next frame before it reaches the screen. `begin` must ask for that frame.
-        @MainActor func hold(_ begin: () -> Void) async throws {
-            hold.withLock { $0 = .next }
+        @MainActor func hold(at stage: Stage, _ begin: () -> Void) async throws {
+            hold.withLock { $0.next = stage }
             begin()
-            while hold.withLock({ $0 != .active }) { try await Task.sleep(for: .milliseconds(5)) }
+            while hold.withLock({ !$0.active }) { try await Task.sleep(for: .milliseconds(5)) }
         }
-        func release() { released.signal() }
+
+        func release() {
+            hold.withLock { $0.event }?.signaledValue = 1
+            released.signal()
+        }
+
+        /// Metal does not schedule a frame that waits for an event.
+        private func wait(_ commands: any MTLCommandBuffer) {
+            let stage = hold.withLock { hold in
+                guard let stage = hold.next else { return Stage?.none }
+                (hold.next, hold.active) = (nil, true)
+                if stage == .scheduling, let event = commands.device.makeSharedEvent() {
+                    hold.event = event
+                    commands.encodeWaitForEvent(event, value: 1)
+                }
+                return stage
+            }
+            if stage == .encoding { released.wait() }
+        }
 
         func encode(_ output: MetalDrawable, _ source: any MTLTexture, _ commands: any MTLCommandBuffer) throws {
-            let holds = hold.withLock { hold in
-                guard hold == .next else { return false }
-                hold = .active
-                return true
-            }
-            if holds { released.wait() }
-            // The GPU can finish the frames of 2 surfaces in another order than the screen gets them.
-            let place = state.withLock { state in
-                state.begun += 1
-                return state.begun
+            wait(commands)
+            // `present` gives the drawable to the screen at this moment, which can differ from the order of encoding.
+            let place = Mutex(0)
+            commands.addScheduledHandler { [self] _ in
+                let next = state.withLock { state in
+                    state.scheduled += 1
+                    return state.scheduled
+                }
+                place.withLock { $0 = next }
             }
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: source.width,
                                                                       height: source.height, mipmapped: false)
@@ -46,6 +68,7 @@ struct HostFontReloadTests {
             commands.addCompletedHandler { [self] buffer in
                 guard buffer.status == .completed else { return }
                 let shot = Shot(width: result.texture.width, pixels: result.rgba())
+                let place = place.withLock { $0 }
                 state.withLock { state in
                     if place > state.shown { (state.shown, state.last) = (place, shot) }
                     state.count += 1
@@ -138,7 +161,8 @@ struct HostFontReloadTests {
     }
 
     /// A new font has a surface of its own, so a frame of the old one can still be on its way.
-    @Test func aLateFrameOfTheOldFontStaysUnderTheNewOne() async throws {
+    @Test(arguments: Shots.Stage.allCases)
+    private func aLateFrameOfTheOldFontStaysUnderTheNewOne(_ stage: Shots.Stage) async throws {
         let files = try SettingsFixture()
         let host = try HostFixture("printf DONE; exec sleep 60", settings: files.load("cursor-style-blink = false"))
         defer { host.pane.close() }
@@ -148,7 +172,8 @@ struct HostFontReloadTests {
         try await settle(view) { try? show(view, shots) }
         let old = shots.last
 
-        try await shots.hold {
+        defer { shots.release() }
+        try await shots.hold(at: stage) {
             pane.display.request()
             view.displayTick()
         }
