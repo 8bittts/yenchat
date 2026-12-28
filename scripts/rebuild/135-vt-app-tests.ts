@@ -31,6 +31,8 @@ export const SUITES = [
 	"Tests/Terminal/DirectWindowTests.swift",
 	"Tests/Terminal/TypedConfigTests.swift",
 ].map((path) => join(OVERLAYS, path));
+/** What the suites share. */
+export const HELPERS = join(OVERLAYS, "Tests/Terminal/DirectAppTests.swift");
 const FEATURES = [
 	"DisableOutwardActorInference",
 	"GlobalActorIsolatedTypesUsability",
@@ -176,6 +178,7 @@ function build(root: string, link: { includes: string[]; library: string }) {
 			"Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing",
 		),
 		...SUITES,
+		HELPERS,
 		join(root, "main.swift"),
 		"objc.o",
 		join(root, "engine/macos-arm64/libyen-internal.a"),

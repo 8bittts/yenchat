@@ -1312,9 +1312,9 @@
 		"by": [
 			"DirectEvents.swift commandFinished"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aFinishedCommandNotifiesAsItsSettingsSay"
 		]
 	},
 	"notify-on-command-finish-action": {
@@ -1330,9 +1330,9 @@
 		"by": [
 			"DirectEvents.swift commandFinished"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aFinishedCommandNotifiesAsItsSettingsSay"
 		]
 	},
 	"notify-on-command-finish-after": {
@@ -1348,9 +1348,9 @@
 		"by": [
 			"DirectEvents.swift commandFinished"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aFinishedCommandNotifiesAsItsSettingsSay"
 		]
 	},
 	"env": {
@@ -1486,9 +1486,9 @@
 			"SurfaceView_AppKit.swift init",
 			"SettingsController.swift managedConfigSettings"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theScrollBarFollowsItsSetting"
 		]
 	},
 	"link": {
@@ -1568,9 +1568,9 @@
 		"by": [
 			"TerminalController.swift init"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aWindowOpensAtTheSizeOfTheScreenWhenMaximized"
 		]
 	},
 	"fullscreen": {
@@ -1586,9 +1586,9 @@
 		"by": [
 			"TerminalController.swift goFullscreen"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aWindowOpensInFullScreen"
 		]
 	},
 	"title": {
@@ -1845,9 +1845,9 @@
 			"Ghostty.App.swift newTab",
 			"DirectEvents.swift tabs"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aWindowWithoutDecorationHasNoTitleBarAndNoTabs"
 		]
 	},
 	"window-title-font-family": {
@@ -1990,9 +1990,9 @@
 			"AppDelegate.swift yenConfigDidChange",
 			"TerminalRestorable.swift restoreWindow"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.windowsAreSavedAsTheirSettingSays"
 		]
 	},
 	"window-step-resize": {
@@ -2006,9 +2006,9 @@
 		"by": [
 			"BaseTerminalController.swift cellSizeDidChange"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.shadowIconAndStepsFollowTheirSettings"
 		]
 	},
 	"window-new-tab-position": {
@@ -2085,9 +2085,9 @@
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theDragHandleFollowsItsSetting"
 		]
 	},
 	"resize-overlay": {
@@ -2101,9 +2101,9 @@
 		"by": [
 			"SurfaceView.swift"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theSizeShowsWhereAndAsLongAsItsSettingsSay"
 		]
 	},
 	"resize-overlay-position": {
@@ -2117,9 +2117,9 @@
 		"by": [
 			"SurfaceView.swift"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theSizeShowsWhereAndAsLongAsItsSettingsSay"
 		]
 	},
 	"resize-overlay-duration": {
@@ -2133,9 +2133,9 @@
 		"by": [
 			"SurfaceView.swift"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theSizeShowsWhereAndAsLongAsItsSettingsSay"
 		]
 	},
 	"focus-follows-mouse": {
@@ -2412,9 +2412,9 @@
 		"by": [
 			"AppDelegate.swift applicationShouldTerminateAfterLastWindowClosed"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theAppStartsAndEndsAsItsSettingsSay"
 		]
 	},
 	"quit-after-last-window-closed-delay": {
@@ -2438,9 +2438,9 @@
 		"by": [
 			"AppDelegate.swift launchInitialTerminalWindowIfNeeded"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theAppStartsAndEndsAsItsSettingsSay"
 		]
 	},
 	"undo-timeout": {
@@ -2454,9 +2454,9 @@
 		"by": [
 			"BaseTerminalController.swift undoExpiration"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver"
 		]
 	},
 	"quick-terminal-position": {
@@ -2470,9 +2470,10 @@
 		"by": [
 			"AppDelegate.swift makeQuickController"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay",
+			"DirectWindowTests.eachQuickTerminalPositionIsAtItsEdge"
 		]
 	},
 	"quick-terminal-size": {
@@ -2539,9 +2540,9 @@
 			"QuickTerminalController.swift animateWindowIn",
 			"SlidingUtilityPanel.swift currentAnimationDuration"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay"
 		]
 	},
 	"quick-terminal-autohide": {
@@ -2555,9 +2556,9 @@
 		"by": [
 			"QuickTerminalController.swift windowDidResignKey"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay"
 		]
 	},
 	"quick-terminal-space-behavior": {
@@ -2571,9 +2572,9 @@
 		"by": [
 			"QuickTerminalController.swift windowDidResignKey"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay"
 		]
 	},
 	"quick-terminal-keyboard-interactivity": {
@@ -2765,9 +2766,10 @@
 			"SurfaceView.swift",
 			"AppDelegate.swift yenBellDidRing"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theBellShowsInTheTitleAndAtTheBorder",
+			"DirectWindowTests.theBellPlaysItsSoundAtItsVolume"
 		]
 	},
 	"bell-audio-path": {
@@ -2782,9 +2784,9 @@
 			"AppDelegate.swift yenBellDidRing",
 			"ManagedConfigDocument.swift pathKeys"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theBellPlaysItsSoundAtItsVolume"
 		]
 	},
 	"bell-audio-volume": {
@@ -2798,9 +2800,9 @@
 		"by": [
 			"AppDelegate.swift yenBellDidRing"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theBellPlaysItsSoundAtItsVolume"
 		]
 	},
 	"app-notifications": {
@@ -2826,9 +2828,9 @@
 		"by": [
 			"DirectEvents.swift panePerform"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theFullscreenActionTakesTheConfiguredKind"
 		]
 	},
 	"macos-window-buttons": {
@@ -2844,9 +2846,9 @@
 			"TerminalWindow.swift awakeFromNib",
 			"TitlebarTabsTahoeTerminalWindow.swift setupTabBar"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theTitleBarHasItsStyleAndButtons"
 		]
 	},
 	"macos-titlebar-style": {
@@ -2863,9 +2865,9 @@
 			"TransparentTitlebarTerminalWindow.swift syncTitlebarBackground",
 			"TerminalView.swift windowBorderChromeMode"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theTitleBarHasItsStyleAndButtons"
 		]
 	},
 	"macos-titlebar-proxy-icon": {
@@ -2879,9 +2881,9 @@
 		"by": [
 			"BaseTerminalController.swift pwdDidChange"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.shadowIconAndStepsFollowTheirSettings"
 		]
 	},
 	"macos-dock-drop-behavior": {
@@ -2895,9 +2897,9 @@
 		"by": [
 			"AppDelegate.swift application"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aFolderDroppedOnTheDockOpensAsItsSettingSays"
 		]
 	},
 	"macos-option-as-alt": {
@@ -2929,9 +2931,9 @@
 			"TerminalWindow.swift syncAppearance",
 			"SurfaceView_AppKit.swift init"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.shadowIconAndStepsFollowTheirSettings"
 		]
 	},
 	"macos-hidden": {
@@ -2945,9 +2947,9 @@
 		"by": [
 			"AppDelegate.swift yenConfigDidChange"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theDockIconFollowsItsSetting"
 		]
 	},
 	"macos-auto-secure-input": {
@@ -2994,9 +2996,9 @@
 		"by": [
 			"AppDelegate+AppleScript.swift isAppleScriptEnabled"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.scriptsRunOnlyWhenAllowed"
 		]
 	},
 	"macos-icon": {
@@ -3248,9 +3250,9 @@
 			"Ghostty.App.swift progressReport",
 			"DirectEvents.swift progress"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.progressIsABarAtTheTop"
 		]
 	},
 	"bold-color": {
@@ -3341,9 +3343,9 @@
 		"by": [
 			"AppDelegate.swift yenConfigDidChange"
 		],
-		"shows": "arrival",
+		"shows": "effect",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.updateChecksFollowTheirSetting"
 		]
 	},
 	"auto-update-channel": {

@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { runTests, SUITES } from "../scripts/rebuild/135-vt-app-tests";
+import { HELPERS, runTests, SUITES } from "../scripts/rebuild/135-vt-app-tests";
 import {
 	HOST_PROJECT,
 	LANES,
@@ -112,7 +112,7 @@ describe("Swift suite allowlist drift", () => {
 		}
 	});
 
-	test("the direct pane runner runs every suite that only its flag compiles", () => {
+	test("the direct pane runner takes every file that only its flag compiles", () => {
 		const direct = Object.keys(TEST_FOLDERS).flatMap((folder) =>
 			(
 				readdirSync(join(repoRoot, folder), { recursive: true }) as string[]
@@ -125,9 +125,10 @@ describe("Swift suite allowlist drift", () => {
 			),
 		);
 		expect(direct.length).toBeGreaterThan(0);
-		expect(SUITES.map((path) => path.split("/Tests/")[1]).sort()).toEqual(
-			direct.sort(),
-		);
+		expect(
+			[...SUITES, HELPERS].map((path) => path.split("/Tests/")[1]).sort(),
+		).toEqual(direct.sort());
+		expect(readFileSync(HELPERS, "utf8")).not.toMatch(/@Test\b/);
 	});
 });
 
