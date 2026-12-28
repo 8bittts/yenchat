@@ -31,6 +31,29 @@ struct FaceListTests {
         #expect(try CTFontGetSize(face(0x2665, chosen)) == 26)
     }
 
+    // `indexForCell` in font/shaper/run.zig looks up a mark only when the face of the first character lacks one.
+    @Test(arguments: ["1\u{FE0F}\u{20E3}", "\u{1F937}\u{200D}\u{2642}\u{FE0F}", "\u{1F469}\u{200D}\u{2695}\u{FE0F}"])
+    func aFaceThatHoldsAWholeClusterAddsNoOther(cluster: String) throws {
+        let grid = try PhysicalFont(data: TextReference.font("JetBrainsMono-Regular.ttf"), points: 13, scale: 2,
+                                    settings: nil, styles: .init(fallbacks: TextReference.fallbacks))
+        let used = try FaceList(grid), fresh = try FaceList(grid)
+        let cells = [CellModel(text: cluster, foreground: nil, background: nil, flags: 0, wide: 1),
+                     CellModel(text: "", foreground: nil, background: nil, flags: 0, wide: 2)]
+        let row = RowModel(id: [1], revision: 1, cells: cells, selection: nil)
+        let runs = RunSplitter(row: row, cursor: nil, faces: used).runs()
+        guard case .face(let style, let position) = try #require(runs.first).run.face else {
+            throw VTError.host("A sprite has no face")
+        }
+        #expect(family(used.face(style, position).font) == "Apple Color Emoji")
+        // The next face that a character adds has the same place as in an unused list. The character is not in Menlo.
+        let next = try #require(fresh.index(0x6C34, style: 0, presentation: nil))
+        #expect(used.index(0x6C34, style: 0, presentation: nil) == next)
+        guard case .face(let arrowStyle, let arrow) = try #require(used.index(0x21B3, style: 0, presentation: nil)) else {
+            throw VTError.host("A sprite has no face")
+        }
+        #expect(family(used.face(arrowStyle, arrow).font) == "Menlo")
+    }
+
     @Test func theHostHearsOfEachMissingFont() throws {
         var missing = [String]()
         _ = FallbackFonts(TextReference.shipped) { missing.append($0) }
