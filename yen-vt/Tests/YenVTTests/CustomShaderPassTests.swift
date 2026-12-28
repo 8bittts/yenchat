@@ -227,6 +227,75 @@ struct CustomShaderPassTests {
         #expect(failures.withLock { $0.count } == 1)
     }
 
+    /// Stands in for Metal's compiler: the first set of shaders waits for `open`, or for 3 seconds.
+    private final class SlowCompiler: Sendable {
+        private let gate = DispatchSemaphore(value: 0)
+        private let runs = Mutex((started: 0, ended: 0))
+
+        var ended: Int { runs.withLock { $0.ended } }
+        func open() { gate.signal() }
+
+        var compile: PaneEffects.Compile {
+            { [self] shaders, format, device in
+                let first = runs.withLock { runs in runs.started += 1; return runs.started == 1 }
+                if first { _ = gate.wait(timeout: .now() + 3) }
+                defer { runs.withLock { $0.ended += 1 } }
+                return try PaneEffects.pipelines(shaders, format, on: device)
+            }
+        }
+    }
+
+    private func until(_ condition: () throws -> Bool) async rethrows -> Bool {
+        let end = ContinuousClock.now + .seconds(10)
+        while try !condition() {
+            guard ContinuousClock.now < end else { return false }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return true
+    }
+
+    private func slow(_ compiler: SlowCompiler) -> PaneEffects {
+        PaneEffects(compile: compiler.compile) { Issue.record("Shader failed: \($0)") }
+    }
+
+    @Test func theTerminalShowsWhileMetalCompiles() async throws {
+        let compiler = SlowCompiler(), effects = slow(compiler)
+        effects.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
+        for _ in 0..<3 { #expect(try draw(effects, frame()) == terminal()) }
+        #expect(compiler.ended == 0)
+        compiler.open()
+        #expect(try await until { try draw(effects, frame()) == Array(repeating: [255, 255, 255, 255], count: 64 * 40) })
+        #expect(compiler.ended == 1)
+    }
+
+    @Test func aLateResultOfAnOldSettingIsDropped() async throws {
+        let compiler = SlowCompiler(), effects = slow(compiler)
+        let black = Array(repeating: [0, 0, 0, 255] as [UInt8], count: 64 * 40)
+        effects.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
+        #expect(try draw(effects, frame()) == terminal())
+        effects.setShaders(try await self.effects("c = vec4(0.0, 0.0, 0.0, 1.0);").shaders, animation: .true)
+        #expect(try await until { try draw(effects, frame()) == black })
+        #expect(compiler.ended == 1)
+        compiler.open()
+        #expect(await until { compiler.ended == 2 })
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(try draw(effects, frame()) == black)
+        effects.setShaders([], animation: .true)
+        #expect(try draw(effects, frame()) == terminal())
+    }
+
+    @Test func aClosedPaneDoesNotWaitForTheCompiler() async throws {
+        let compiler = SlowCompiler()
+        var effects: PaneEffects? = slow(compiler)
+        weak var closed = effects
+        effects?.setShaders(try await self.effects("c = vec4(1.0);").shaders, animation: .true)
+        #expect(try draw(try #require(effects), frame()) == terminal())
+        effects = nil
+        #expect(closed == nil && compiler.ended == 0)
+        compiler.open()
+        #expect(await until { compiler.ended == 1 })
+    }
+
     @Test func animationFollowsTheSettingAndTheFocus() async throws {
         let effects = try await effects("c = vec4(1.0);")
         #expect(effects.animates(focused: true) && !effects.animates(focused: false))

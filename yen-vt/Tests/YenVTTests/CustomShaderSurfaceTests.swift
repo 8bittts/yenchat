@@ -205,6 +205,29 @@ struct CustomShaderSurfaceTests {
         #expect(screen.isHeld && Array(screen.pixels().prefix(4)) == [255, 0, 0, 255])
     }
 
+    /// Metal needs about half a second for this sum, and the number makes it new to Metal's cache.
+    @Test func aShaderAppearsWithoutAnotherRequestWhenMetalIsDone() async throws {
+        let (pane, view, screen) = try open(scale: 1)
+        defer { pane.close(grace: 0) }
+        try await settle(view, screen, after: 0)
+        let plain = screen.pixels()
+        let sum = Array(repeating: "iTime * \(Float.random(in: 1..<2))", count: 40_000).joined(separator: "+")
+        let slow = try await shader("c = vec4(1.0, 0.0, min(0.0, \(sum)), 1.0);")
+        let start = screen.count
+        view.setShaders(slow, animation: .always)
+        try await ticks(view, screen, until: start + 1)
+        #expect(screen.pixels() == plain)
+        let end = ContinuousClock.now + .seconds(30)
+        var waited = screen.count
+        while screen.pixels() == plain && ContinuousClock.now < end {
+            waited = screen.count
+            try await ticks(view, screen, until: waited + 1, within: .milliseconds(50))
+        }
+        #expect(Array(screen.pixels().prefix(4)) == [255, 0, 0, 255])
+        // An animation starts with the shader, not with the wait for it.
+        #expect(waited - start <= 3)
+    }
+
     @Test func aResizeGivesTheShaderTheNewSize() async throws {
         let (pane, view, screen) = try open(scale: 1)
         defer { pane.close(grace: 0) }
