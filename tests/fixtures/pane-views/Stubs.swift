@@ -123,10 +123,14 @@ final class AgentWorkingDirectoryState: ObservableObject { @Published var report
     func label(forWorkingDirectory: String?) -> String? { nil }
     func watch(workingDirectory: String?) async {}
 }
-enum RemotePanes { @MainActor static func paneProcessEnded(_ surface: YEN.SurfaceView) {} }
+enum RemotePanes {
+    @MainActor static func paneProcessEnded(_ surface: YEN.SurfaceView) {}
+    static func arguments(of pid: pid_t) -> [String] { [] }
+}
 enum PaneSessionRecords { static func isLive(_ id: UUID) -> Bool { false } }
 enum PersistentSessions {
     static func socketDirectory() -> String { "" }
+    static func sessionName(for id: UUID) -> String { id.uuidString }
     static func ttyRecordPath(for id: UUID, socketDirectory: String) -> String { "" }
 }
 enum SettingsSpacing {
