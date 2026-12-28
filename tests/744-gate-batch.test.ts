@@ -237,6 +237,7 @@ test("a gate sees no variable of the terminal or the agent that starts it", () =
 	expect(
 		cleanEnvironment({
 			...kept,
+			TMPDIR: "/var/folders/x/T/",
 			YEN_PROJECT_ENV_FILES: "1",
 			_YEN_X: "1",
 			YEN_ALLOW_MISSING_VENDOR_TREE: "1",
@@ -244,7 +245,42 @@ test("a gate sees no variable of the terminal or the agent that starts it", () =
 			CLAUDE_CODE_ENTRYPOINT: "cli",
 			AI_AGENT: "x",
 		}),
-	).toEqual(kept);
+	).toEqual({ ...kept, TMPDIR: "/var/folders/x/T/" });
+});
+
+describe("the temporary folder of a batch", () => {
+	const batch = join(import.meta.dir, "../scripts/rebuild/137-gate-batch.ts");
+	const use = (end: string) => {
+		const { stdout, status } = spawnSync(
+			"bun",
+			[
+				"-e",
+				`const { cleanEnvironment, ownFolder } = await import(${JSON.stringify(batch)});
+				ownFolder();
+				const { stdout } = Bun.spawnSync(["/bin/sh", "-c", 'echo made > "$TMPDIR/file"; echo "$TMPDIR"; ls "$TMPDIR"'], { env: cleanEnvironment(process.env) });
+				process.stdout.write(stdout);
+				${end}`,
+			],
+			{ encoding: "utf8" },
+		);
+		const [folder = "", ...content] = stdout.trim().split("\n");
+		return { folder, content, status };
+	};
+
+	test.each([
+		["ends", "", 0],
+		["is refused", "process.exit(1)", 1],
+		["breaks", 'throw new Error("broken")', 1],
+	])(
+		"is small, serves each gate and goes when the batch %s",
+		(_, end, code) => {
+			const { folder, content, status } = use(end);
+			expect(status).toBe(code);
+			expect(folder).toMatch(/^\/private\/tmp\/yg-\w{6}$/);
+			expect(content).toEqual(["file"]);
+			expect(existsSync(folder)).toBe(false);
+		},
+	);
 });
 
 describe("a test that hits its limit while the suite runs", () => {
