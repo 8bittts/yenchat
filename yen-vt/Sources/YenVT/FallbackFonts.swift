@@ -4,7 +4,7 @@ import Foundation
 /// The fonts that YEN carries, so that text and icons look the same on every Mac.
 /// The order and the weights are `collection` in the engine's font/SharedGridSet.zig.
 public final class FallbackFonts: Sendable {
-    public static let none = FallbackFonts(nil) { _ in }
+    static let none = FallbackFonts(nil) { _ in }
     static let regular = "JetBrainsMono[wght].ttf", italic = "JetBrainsMono-Italic[wght].ttf"
     static let symbols = "SymbolsNerdFont-Regular.ttf"
 

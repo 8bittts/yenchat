@@ -45,6 +45,7 @@ public struct HostLaunch: Sendable {
                                      identity: .yen(version: version), optionAsAlt: settings.optionAsAlt,
                                      colorScheme: scheme, kittyTempDirectory: temporaryFolder, theme: settings.theme,
                                      cursorBlink: settings.cursorBlink)
+        pane.clipboardWritable = settings.clipboardWrite != .deny
         pane.cursorStyle = settings.values.cursorStyle
         pane.imageStorageLimit = UInt64(settings.values.imageStorageLimit)
         return pane.withTerminalEnvironment(resourcesDirectory: resources.map { $0 + "/yen" },

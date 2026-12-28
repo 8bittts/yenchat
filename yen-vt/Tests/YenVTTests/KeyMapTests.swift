@@ -130,6 +130,8 @@ struct KeyMapTests {
         let input = KeyMap.input(try event(0x30, .shift, "\u{19}"))
         #expect(input.text.isEmpty)
         #expect(input.mods == UInt16(GHOSTTY_MODS_SHIFT))
+        // NSEvent+Extension.swift: every modifier but Control and Command counts as used for the text.
+        #expect(input.consumedMods == UInt16(GHOSTTY_MODS_SHIFT))
         #expect(try pane.send(key: input) == [0x1B, 0x5B, 0x5A])
     }
 

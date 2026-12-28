@@ -36,6 +36,9 @@ final class FrameStore<Backing>: Sendable {
     }
 }
 
+/// The GPU did not finish a frame that it accepted.
+struct DrawFailure: Error { let reason: (any Error)? }
+
 final class GlyphPresenter: Sendable {
     private struct Backing {
         let raster: GlyphRaster
@@ -135,7 +138,7 @@ final class GlyphPresenter: Sendable {
         commands.addCompletedHandler { [store] buffer in
             let success = buffer.status == .completed
             guard store.finish(ticket, success: success) else { return }
-            complete(success ? nil : (buffer.error ?? VTError.host("Metal draw failed")))
+            complete(success ? nil : DrawFailure(reason: buffer.error))
         }
         commands.commit()
     }

@@ -1,3 +1,11 @@
+extension FixedWidthInteger {
+    /// Toward zero, limited to the range of the type, and 0 for a value that is not a number.
+    /// A setting, a script and a program can all send a number that `init(_:)` ends the process for.
+    init(saturating value: Double) {
+        self = value.isNaN ? 0 : Self(exactly: value.rounded(.towardZero)) ?? (value < 0 ? .min : .max)
+    }
+}
+
 enum BindingActionParameter: Sendable {
     case choice([String], hasDefault: Bool = false)
     case unsigned, signed, lines, float, resize, write

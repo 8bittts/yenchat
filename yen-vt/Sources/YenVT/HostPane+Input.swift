@@ -24,6 +24,7 @@ extension HostPane {
         }
         var used = false
         attempt {
+            if try pane.keyboardLocked() { return used = true }
             try followKey(input, pane)
             used = try !pane.send(key: input).isEmpty
         }
@@ -102,10 +103,12 @@ extension HostPane {
     /// Take the bindings and input settings of a loaded configuration.
     func applyInput(_ settings: HostSettings.Resolved) {
         keys.queued = []
+        if keys.sequence.deactivateAllTables() { delegate?.paneSent(.keyTable(.deactivateAll)) }
         keys.sequence.reload(settings.bindings)
         hideFinishedSequence()
         pane?.optionAsAlt = settings.optionAsAlt
         pane?.inputSettings = settings.input
+        pane?.clipboardWritable = settings.clipboardWrite != .deny
         if !settings.input.hidesPointerWhileTyping { showPointer() }
     }
 
@@ -115,6 +118,16 @@ extension HostPane {
     public func send(text: String) {
         guard !text.isEmpty, let pane = start(), !processExited else { return }
         attempt { _ = try pane.paste(text, allowUnsafe: true) }
+    }
+
+    /// Paste a clipboard, or only name its types to a program that asked for that (src/Surface.zig startClipboardRequest).
+    /// Answers whether the app or the pane could start it.
+    func paste(from clipboard: HostClipboard, _ pane: Pane) throws -> Bool {
+        guard try pane.takesPasteEvents() else { return delegate?.panePerform(.paste(clipboard)) == true }
+        guard let types = delegate?.paneReads(clipboard, mimes: [], list: true).available else { return false }
+        try pane.pasteEvent(types, from: clipboard == .standard ? GHOSTTY_CLIPBOARD_LOCATION_STANDARD
+            : GHOSTTY_CLIPBOARD_LOCATION_SELECTION)
+        return true
     }
 
     /// From the clipboard or a drop: unsafe text asks first.

@@ -1,0 +1,180 @@
+import Foundation
+import Testing
+@testable import YenVT
+
+private let plain = Data("text/plain".utf8).base64EncodedString()
+private let both = Data(". text/plain image/png text/html".utf8).base64EncodedString()
+private let write = #"\033]5522;type=write:id=w1\033\\\033]5522;type=wdata:mime="# + plain
+    + #";eWVu\033\\\033]5522;type=wdata\033\\"#
+
+/// Requests of programs through OSC 52 and OSC 5522. The answers follow src/Surface.zig clipboardWrite,
+/// startClipboardRequest, completeClipboardRequest and denyClipboardRequest.
+@MainActor
+struct HostClipboardTests {
+    /// A program that sends `query` and shows every byte it gets back, with ^[ for escape.
+    private func asking(_ query: String, clipboard: [ClipboardContent] = [],
+                        _ change: (inout HostSettings.Resolved) -> Void = { _ in }) throws -> HostFixture {
+        let host = try HostFixture("stty raw -echo; printf '\(query)'; exec cat -vu", settings: HostFixture.settings(change))
+        host.recorder.clipboard = clipboard
+        _ = host.pane.resize(to: CGSize(width: 1604, height: 344), scale: 2)
+        host.pane.start()
+        return host
+    }
+
+    private func shows(_ text: String, _ host: HostFixture) async -> Bool {
+        await host.until { host.pane.text(visibleOnly: true).contains(text) }
+    }
+
+    /// The reply to a later query proves that nothing came before it.
+    private func onlyAnswer(_ host: HostFixture) async -> Bool {
+        guard await shows("^[[0n", host) else { return false }
+        let text = host.pane.text(visibleOnly: true)
+        return !text.contains("52;") && host.recorder.questions.isEmpty
+    }
+
+    private let yen = ClipboardContent(mime: "text/plain", data: Array("yen".utf8))
+    private let image = ClipboardContent(mime: "image/png", data: [0, 1, 254, 255])
+
+    // Phase 7 stops if a question holds the window or the terminal.
+    @Test func aQuestionHoldsNeitherTheWindowNorTheTerminal() async throws {
+        let host = try asking(#"\033]52;c;?\033\\"#, clipboard: [yen])
+        defer { host.pane.close() }
+        #expect(await host.until { host.recorder.questions.count == 1 })
+        let question = try #require(host.recorder.questions.first)
+        #expect(question.kind == .clipboardRead && question.text == "yen")
+        try #require(host.pane.pane).core.write(Array("STILL HERE".utf8))
+        #expect(await shows("STILL HERE", host))
+        #expect(!host.pane.text(visibleOnly: true).contains("]52"))
+        question.answer(allow: true)
+        #expect(await shows(#"^[]52;c;eWVu^[\"#, host))
+    }
+
+    @Test(arguments: [(#"\033]52;c;?\033\\"#, #"^[]52;c;^[\"#),
+                      (#"\033]5522;type=read:id=a1;"# + plain + #"\033\\"#, #"^[]5522;type=read:status=EPERM:id=a1^[\"#)])
+    func aRefusedReadAnswersWithoutContents(_ query: String, _ reply: String) async throws {
+        let host = try asking(query, clipboard: [yen])
+        defer { host.pane.close() }
+        #expect(await host.until { host.recorder.questions.count == 1 })
+        host.recorder.questions.first?.answer(allow: false)
+        #expect(await shows(reply, host))
+        #expect(!host.pane.text(visibleOnly: true).contains("eWVu"))
+    }
+
+    @Test func anAllowedReadServesTypesAndTheirList() async throws {
+        let host = try asking(#"\033]5522;type=read:id=a1;"# + both + #"\007"#, clipboard: [yen, image]) {
+            $0.clipboardRead = .allow
+        }
+        defer { host.pane.close() }
+        func packet(_ rest: String) -> String { "^[]5522;type=read:status=\(rest)^G" }
+        let png = Data("image/png".utf8).base64EncodedString()
+        let list = Data("text/plain image/png\n".utf8).base64EncodedString()
+        let served = packet("OK:id=a1") + packet("DATA:id=a1:mime=Lg==;\(list)")
+            + packet("DATA:id=a1:mime=\(plain);eWVu") + packet("DATA:id=a1:mime=\(png);AAH+/w==") + packet("DONE:id=a1")
+        #expect(await shows(served, host))
+        #expect(host.recorder.questions.isEmpty)
+    }
+
+    // Every text name asks for the one text representation (src/terminal/clipboard.zig isTextMime).
+    @Test func aTextAliasReadsPlainText() async throws {
+        let alias = Data("UTF8_STRING".utf8).base64EncodedString()
+        let host = try asking(#"\033]5522;type=read;"# + alias + #"\033\\"#, clipboard: [yen]) { $0.clipboardRead = .allow }
+        defer { host.pane.close() }
+        #expect(await shows("status=DATA:mime=\(alias);eWVu", host))
+    }
+
+    // Ghostty.App.swift readClipboard: one representation is loaded once, however often a program names it.
+    @Test func aRepeatedTypeIsReadOnce() async throws {
+        let names = Data("image/png UTF8_STRING image/png TEXT".utf8).base64EncodedString()
+        let host = try asking(#"\033]5522;type=read;"# + names + #"\033\\"#, clipboard: [yen, image]) { $0.clipboardRead = .allow }
+        defer { host.pane.close() }
+        #expect(await shows("type=read:status=DONE", host))
+        #expect(host.recorder.mimesRead == [["image/png", "text/plain"]])
+    }
+
+    // A list of types tells no contents, and an empty clipboard has none, so neither asks.
+    @Test(arguments: [("Lg==", "DATA:mime=Lg==;" + Data("text/plain\n".utf8).base64EncodedString()), (plain, #"OK^[\^[]5522;type=read:status=DONE"#)])
+    func aReadThatDisclosesNothingDoesNotAsk(_ types: String, _ reply: String) async throws {
+        let host = try asking(#"\033]5522;type=read;"# + types + #"\033\\"#, clipboard: types == "Lg==" ? [yen] : [])
+        defer { host.pane.close() }
+        #expect(await shows("type=read:status=DONE", host))
+        #expect(host.pane.text(visibleOnly: true).contains(reply))
+        #expect(host.recorder.questions.isEmpty)
+    }
+
+    @Test func aDeniedOrEmptyReadIsSilent() async throws {
+        for access in [ClipboardAccess.deny, .ask] {
+            let host = try asking(#"\033]52;c;?\033\\\033[5n"#, clipboard: access == .deny ? [yen] : []) {
+                $0.clipboardRead = access
+            }
+            defer { host.pane.close() }
+            #expect(await onlyAnswer(host))
+        }
+    }
+
+    // macOS has no primary clipboard. OSC 52 always reads the standard one.
+    @Test func thePrimaryClipboardIsUnsupported() async throws {
+        let host = try asking(#"\033]5522;type=read:loc=primary;"# + plain + #"\033\\\033]52;p;?\033\\"#, clipboard: [yen]) {
+            $0.clipboardRead = .allow
+        }
+        defer { host.pane.close() }
+        #expect(await shows(#"^[]5522;type=read:status=ENOSYS^[\^[]52;p;eWVu^[\"#, host))
+    }
+
+    // MARK: Writes
+
+    @Test(arguments: [(#"\033]52;c;eWVu\007"#, HostClipboard.standard, ""), (#"\033]52;s;eWVu\007"#, .selection, ""),
+                      (write, .standard, #"^[]5522;type=write:status=DONE:id=w1^[\"#)])
+    func anAllowedWriteReachesTheClipboard(_ query: String, _ place: HostClipboard, _ reply: String) async throws {
+        let host = try asking(query + #"\033[5n"#)
+        defer { host.pane.close() }
+        #expect(await host.until { host.recorder.actions == [.copy([yen], place)] })
+        #expect(await shows("^[[0n", host))
+        if reply.isEmpty {
+            #expect(!host.pane.text(visibleOnly: true).contains("52;"))
+        } else {
+            #expect(await shows(reply, host))
+        }
+        #expect(host.recorder.questions.isEmpty)
+    }
+
+    @Test func anEmptyWriteClearsTheClipboard() async throws {
+        let host = try asking(#"\033]52;c;\007"#)
+        defer { host.pane.close() }
+        #expect(await host.until { host.recorder.actions == [.copy([.init(mime: "text/plain", data: [])], .standard)] })
+    }
+
+    @Test(arguments: [true, false])
+    func aWriteWaitsForThePerson(allow: Bool) async throws {
+        let host = try asking(write) { $0.clipboardWrite = .ask }
+        defer { host.pane.close() }
+        #expect(await host.until { host.recorder.questions.count == 1 })
+        let question = try #require(host.recorder.questions.first)
+        #expect(question.kind == .clipboardWrite && question.text == "yen")
+        #expect(host.recorder.actions.isEmpty)
+        question.answer(allow: allow)
+        #expect(await shows("type=write:status=\(allow ? "DONE" : "EPERM"):id=w1", host))
+        #expect(host.recorder.actions == (allow ? [.copy([yen], .standard)] : []))
+    }
+
+    @Test func aDeniedWriteChangesNothing() async throws {
+        let host = try asking(#"\033]52;c;eWVu\007"# + write) { $0.clipboardWrite = .deny }
+        defer { host.pane.close() }
+        #expect(await shows("type=write:status=EPERM:id=w1", host))
+        #expect(host.recorder.actions.isEmpty && host.recorder.questions.isEmpty)
+    }
+
+    @Test func aFailedWriteIsNotReportedAsDone() async throws {
+        let host = try asking(write)
+        defer { host.pane.close() }
+        host.recorder.performs = false
+        #expect(await shows("type=write:status=EIO:id=w1", host))
+    }
+
+    // src/termio/stream_handler.zig deviceAttributes: a program that sees no feature 52 never asks.
+    @Test(arguments: [(ClipboardAccess.allow, ";52"), (.ask, ";52"), (.deny, "")])
+    func deviceAttributesReportWriteAccess(_ access: ClipboardAccess, _ feature: String) async throws {
+        let host = try asking(#"\033[c"#) { $0.clipboardWrite = access }
+        defer { host.pane.close() }
+        #expect(await shows("^[[?62;22\(feature)c", host))
+    }
+}

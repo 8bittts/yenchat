@@ -110,16 +110,9 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
 
 **Input: keys, mouse, selection, search**
 
-- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-12, KE-15, KE-21: the pane's own key and mouse code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys, Shift clicks and split characters.
+- [ ] KE-1, KE-2 (critical), KE-3, KE-8, KE-9, KE-21: the pane's own key code loses composed text, drops held keys during composition, and misses Option as Alt, key equivalents, modifier keys and split characters.
   Delete that code. The app's existing pane view handles these cases for both engines, and each one needs a test through that view with a direct pane.
-- [ ] KE-4, KE-5, KE-19: typing, a paste and a composition must clear the selection or return to the bottom, as their settings say.
-- [ ] KE-6: Option text must stay plain text in the Kitty keyboard protocol, with one rule for consumed modifiers.
-- [ ] KE-7: focus loss must release the held key and its modifiers.
-- [ ] KE-10, KE-11, KE-13, KE-14: report a drag once for each cell, clear the selection on a reported click, report a click in the padding, and support mouse mode 9.
-  The library cannot tell which tracking mode was set last; record that gap.
-- [ ] KE-16, KE-17, KE-18: scroll during a drag past the edge, select a rectangle with Option, and select command output with Command and three clicks.
-- [ ] KE-20, KE-22: show a search match across a soft wrap, search away from the caller's thread, and accept an empty paste.
-- [ ] Run all pane actions from a key or a menu: the parser accepts all 88 public actions and nothing performs them yet.
+- [ ] Run the window, tab, split and app actions of a direct pane from a key or a menu: the pane performs its own actions and hands these to the app.
 
 **Host app**
 
@@ -191,10 +184,6 @@ Fix one area in one branch, let a reviewer who did not write it read the change,
     Read for the first time after the child exits.
     Draw 48 placements of one 512 × 512 RGB image while the child prints 65,536 bytes and `DONE` and exits.
     Require all 65,540 bytes, the final text and prompt teardown with no extra open descriptors.
-  - [ ] Check a live child that closes its last terminal descriptor before exiting.
-    Preserve all 66,304 bytes when the child closes its terminal while still alive.
-    Keep live read-ahead off while it can move the loss to the second boundary.
-    Keep the 64 KiB parser cap and use only the existing read buffer.
   - [ ] Offscreen, pixels: compare a partial redraw with a full frame in the pinned font at both scales, after a grid resize and after a scale change.
     Compare the bar cursor in columns zero and one, with and without left padding.
     Compare the grid edge and the padding beside it over a faint underline and a wide character.

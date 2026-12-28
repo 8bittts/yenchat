@@ -29,7 +29,7 @@ extension YEN {
             return (try? Data(contentsOf: file)) ?? Data()
         }()
 
-        /// `nil` when the bundle lacks one of them. The pane then does not open.
+        /// Nil when the app lacks one of the fonts that it carries for missing characters.
         static let fallbacks = try? FallbackFonts(Bundle.main.resourceURL?.appendingPathComponent("fonts")) { name in
             YEN.logger.error("The app lacks the font \(name, privacy: .public)")
             throw YEN.Error.apiFailed
