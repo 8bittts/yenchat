@@ -189,4 +189,15 @@ struct HostPolicySettingsTests {
         try host.pane.apply(files.load(""))
         #expect(try pane.capture().paint == PaintSettings())
     }
+
+    /// The app's glass view paints the background, so the pane leaves it clear (renderer/generic.zig updateFrame).
+    @Test(arguments: [("macos-glass-regular", 0), ("macos-glass-clear", 0), ("true", 128), ("20", 128), ("false", 128)] as [(String, UInt8)])
+    func onlyAGlassStyleLeavesTheBackgroundToTheApp(blur: String, alpha: UInt8) async throws {
+        let text = "background-opacity = 0.5\nbackground-blur = \(blur)"
+        let host = try HostFixture("printf READY; exec /bin/sleep 60", settings: files.load(text))
+        defer { host.pane.close() }
+        let paint = try #require(host.pane.start()).capture().paint
+        #expect(paint.backgroundAlpha == alpha)
+        #expect(paint.backgroundOpacity == 0.5)
+    }
 }
