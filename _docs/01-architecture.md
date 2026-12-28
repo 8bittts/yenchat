@@ -109,7 +109,8 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   `scripts/48-vendor-zmx.sh` bounds each zmx output queue at 256 KiB, and while the client that typed last (the leader) is that far behind and still reading, the program's writes wait.
   A leader that takes no byte for 1 s while another attached client reads, or for 30 s when it is alone (a remote Mac with its lid closed), stops holding, and the program runs on.
   Up to 4 MiB of what that leader misses waits for it, so a pane that a busy Mac stalls loses no line; the memory goes back once the pane has read it.
-  A client that led when it fell behind keeps the 4 MiB until it has caught up, also when another client types; all such clients together keep 8 MiB, and each always has the 256 KiB.
+  A client that led when it fell behind keeps its 4 MiB until it has caught up, also when another client types.
+  The present leader always has its own 4 MiB, and all former leaders share 4 MiB more: past that, the one that has read nothing for the longest time drops its waiting output and is redrawn when it reads again.
   Another client that falls behind, or a leader past its limit, skips output, and when it reads again it gets the visible screen with its modes reset, not the scrollback it missed.
   4 MiB is about 50,000 lines of 80 characters, and past them the leader misses every line until it reads again; `tests/287-zmx-output-bound.test.ts` covers each case.
 - Each session records the copy of the app that shows it.
