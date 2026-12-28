@@ -138,6 +138,10 @@ export function verifySuite(
 			new Set(expected).size === expected.length,
 		"Incomplete pane test inventory",
 	);
+	assert(
+		log.includes("Metal API Validation Enabled"),
+		"Metal did not check the draws",
+	);
 	if (!isolated) return verifyResults(log, expected, controls);
 	const separate = new Set(isolated.expected);
 	assert(separate.has("shortChildrenReportExitAndDrainOutput"));
@@ -309,6 +313,7 @@ async function run(root: string, mode: Mode) {
 		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
 		CLANG_MODULE_CACHE_PATH: dir("cache"),
 		LIBDISPATCH_STRICT: "1",
+		MTL_DEBUG_LAYER: "1",
 		YEN_VT_SCRATCH: dir("tests"),
 		YEN_VT_EVIDENCE: dir("evidence"),
 	};
