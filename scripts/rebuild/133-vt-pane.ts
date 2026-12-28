@@ -69,7 +69,10 @@ export function verifyControl(mode: Mode, status: number | null, log: string) {
 	);
 }
 
-/** The regular tests of a Swift source. An attribute it cannot read is refused, not skipped. */
+/**
+ * The regular tests of a Swift source. An attribute it cannot read is refused, not skipped.
+ * A test with a condition stays expected, so a run that skips it fails.
+ */
 export function paneTestNames(source: string) {
 	const names = Array.from(
 		source.matchAll(
@@ -86,7 +89,7 @@ export function paneTestNames(source: string) {
 		if (controls.includes(name)) return [];
 		assert.match(
 			attribute,
-			/@Test(?:\(arguments:|\s)/,
+			/@Test(?:\(arguments:|\(\.enabled\(if:|\s)/,
 			`Unknown trait: ${name}`,
 		);
 		return [name];
