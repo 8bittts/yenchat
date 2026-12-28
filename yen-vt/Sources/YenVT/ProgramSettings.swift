@@ -90,7 +90,9 @@ final class HistoryCompression {
     private func schedule(_ milliseconds: Int) {
         scheduled = true
         core.queue.asyncAfter(deadline: .now() + .milliseconds(milliseconds)) { [weak core] in
-            core?.compression.step()
+            guard let core else { return }
+            // A pane that closes meanwhile would free the terminal in the middle of the step.
+            withExtendedLifetime(core) { core.compression.step() }
         }
     }
 
