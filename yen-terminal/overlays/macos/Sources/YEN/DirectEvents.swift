@@ -294,9 +294,7 @@ extension YEN.DirectSurface: HostPaneDelegate {
     }
 
     private func focusWindow(next: Bool) -> Bool {
-        guard let app = app?.app else { return false }
-        return YEN.App.gotoWindow(app, target: yen_target_s(),
-                                  direction: next ? YEN_GOTO_WINDOW_NEXT : YEN_GOTO_WINDOW_PREVIOUS)
+        YEN.App.gotoWindow(direction: next ? YEN_GOTO_WINDOW_NEXT : YEN_GOTO_WINDOW_PREVIOUS)
     }
 
     /// Work that needs no pane, for a key in one or for a key that no pane took.

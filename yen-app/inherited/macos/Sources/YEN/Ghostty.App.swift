@@ -522,7 +522,7 @@ extension YEN {
                 return gotoSplit(app, target: target, direction: action.action.goto_split)
 
             case YEN_ACTION_GOTO_WINDOW:
-                return gotoWindow(app, target: target, direction: action.action.goto_window)
+                return gotoWindow(direction: action.action.goto_window)
 
             case YEN_ACTION_RESIZE_SPLIT:
                 return resizeSplit(app, target: target, resize: action.action.resize_split)
@@ -1289,11 +1289,7 @@ extension YEN {
                 }
         }
 
-        static func gotoWindow(
-            _ app: yen_app_t,
-            target: yen_target_s,
-            direction: yen_action_goto_window_e
-        ) -> Bool {
+        static func gotoWindow(direction: yen_action_goto_window_e) -> Bool {
             // Collect candidate windows: visible terminal windows that are either
             // standalone or the currently selected tab in their tab group. This
             // treats each native tab group as a single "window" for navigation
