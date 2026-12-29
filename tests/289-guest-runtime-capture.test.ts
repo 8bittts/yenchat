@@ -97,7 +97,7 @@ function runProbe(beforeGo?: (out: string, pid: number) => void): {
 			shell: readFileSync(join(fixture.out, "shell.txt"), "utf8"),
 		};
 	} finally {
-		child.kill();
+		child.kill("SIGKILL");
 		rmSync(fixture.home, { recursive: true, force: true });
 		rmSync(bin, { recursive: true, force: true });
 	}
