@@ -244,7 +244,7 @@ The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 2
 - The scan stops after the page on which it passes 50,000 matches, unless that page is the oldest one.
   From 98 pages of scrollback, about 40 MB, it stops sooner: after the page on which matches times pages pass 4.89 million.
   The find bar then shows no total, and `?` in its place once a match is chosen.
-- 50,000 matches take 21 MB, 421 bytes for each, and closing the search frees all of it.
+- 50,000 matches take 21 MB, 421 bytes for each, and closing the search gives all of it back to the heap of the app.
   A page can hold 46,000 matches of one letter, so the last page of a scan can add up to 20 MB.
 - A finished scan starts again from the newest row, and then stops, when output takes it over 50,000 matches.
   A scan that already holds more starts again after 10,000 more matches, and every scan does once new matches and pages add another 4.89 million looks.
