@@ -56,9 +56,9 @@ The host build keeps its DerivedData in its own work folder (`YEN_HOST_WORK` in 
 `finalize-build.sh` sources seven ordered phases from `scripts/lib/finalize-build-phases/`, retaining signing, notarization, upload, and appcast checks.
 With `--publish` it sources only the publish, services and upload phases.
 Its staging cleanup preserves failure and interrupt status while releasing the workflow lock.
-`bundle-yen-resources.sh` sources six ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi, shell integration, and locale verification.
+`bundle-yen-resources.sh` sources five ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi and shell integration.
 Missing bundling phases fail before sourcing, including after theme cleanup installs its exit trap.
-Locale verification requires at least one compiled catalog and reports the number checked.
+`--without-engine` builds the app on the released `libghostty-vt` and reads no engine tree ([Build without the engine](16-rebuild.md#build-without-the-engine)).
 `--local` keeps caches and never ships; `--build-only` cleans but skips packaging.
 Xcode signs both builds ad hoc, so the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`) launches, which is why `05-detect-failures.sh` needs a full Developer ID build.
 `--skip-vendor` skips only `14-vendor.sh --check`; the vendor-audit doc check still runs before and after the build.

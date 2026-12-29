@@ -241,7 +241,11 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 6: pin the host tools again with `86 --trace-tools` before the next candidate.
     The app's resources need `minisign`, which the pinned list lacks, and nothing needs `msgunfmt` any more.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
-  - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
+  - [ ] Slice 7: remove each `import YENKit` from the app with slices 4 and 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
+    The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.
+    `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
+  - [ ] Slice 7: give the candidate receipt of `86 --without-engine` the released library in place of the engine facts, and let `87`, `88` and `08` judge it.
+    Pass gates `03`, `04`, `05` and `13` on an app of that build.
   - [ ] Slice 7: move the `libghostty-vt` pin in a full vendor run with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
     Verify the zmx input ID, replay and both pane runs on the new pin.
     Keep issue 15464 open until a signed release includes its fix.

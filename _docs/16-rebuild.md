@@ -942,7 +942,7 @@ This comparison exercises the app library independently of the zmx build.
 ```bash
 bun scripts/rebuild/53-tracked-host.ts --write [--ghostty-repo <blobless clone>]
 bun scripts/rebuild/53-tracked-host.ts --check
-bun scripts/rebuild/54-tracked-build.ts --work <folder outside the checkout> [--config Debug|ReleaseLocal] [--action build|build-for-testing] [--clean]
+bun scripts/rebuild/54-tracked-build.ts --work <folder outside the checkout> [--config Debug|ReleaseLocal] [--action build|build-for-testing] [--clean] [--without-engine]
 ```
 
 `--write` needs the clone only for a blob that no committed copy and derivation can give back, as after a pin change.
@@ -1005,6 +1005,21 @@ Each check regenerates the resources in a temporary directory so a new archive c
 If the installed files differ, it replaces only `yen` and `terminfo` after all staged files match the manifest.
 A reviewed pin change must account for the input and output digests in `share.json`, shell patches and third-party notices.
 The generator never rewrites those pins.
+
+### Build without the engine
+
+`54 --without-engine` builds the app with the engine tree absent.
+`build-release.sh --without-engine` and `86 --without-engine` pass that option through `yen_build_host` and prepare, build and admit no engine.
+
+- `scripts/rebuild/lib/vt-static.ts` builds YenVT from `yen-vt/Sources`, and links it with the released `libghostty-vt.a` and the shader translator as static libraries.
+  It takes the release from the pinned digests of `yen-vt/vt-inputs.json`, so a changed archive stops the build.
+- Xcode refuses a project that names an absent framework, so `54` writes a copy of the project without `YENKit.xcframework` into its work folder.
+- After the build, `54` reads the app's executable and fails unless the released library is the only engine in it, the app imports no private engine function, and each library outside the system is Sparkle.
+- `bun scripts/rebuild/144-vt-static.ts` links and runs a small program the same way without the app.
+  Its control adds one `YENKit` function, which the check must refuse.
+- `86 --without-engine` writes no receipt, because `87` and `88` judge a receipt by its engine.
+
+The app does not compile this way until no source of it imports `YENKit`.
 
 ### Bundle
 
