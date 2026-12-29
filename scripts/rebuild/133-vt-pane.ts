@@ -274,14 +274,13 @@ function descendants(pid: number): number[] {
 }
 
 /**
- * The fork waits for the lock of Objective-C or of the random numbers while another
- * thread waits for the sanitizer.
+ * The fork waits for a lock of the system, such as the one of Objective-C, the random
+ * numbers or the locale, while another thread waits for the sanitizer.
  */
 export function forkDeadlock(stacks: string) {
 	return (
-		/ (?:_objc|ccrng_process)_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(
-			stacks,
-		) && stacks.includes(" __tsan::SlotLock(")
+		/ \w+_atfork_prepare .*\n.* wrap_os_unfair_lock_lock/.test(stacks) &&
+		stacks.includes(" __tsan::SlotLock(")
 	);
 }
 
