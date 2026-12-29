@@ -2,7 +2,7 @@
 # Written by scripts/rebuild/34-inherited-manifest.ts; change a line with its --set and --drop.
 # Fields: upstream path, git blob at the revision, the file YEN keeps for it (engine: the engine build uses it).
 # revision=9564c9eda70cfff47542c78a53f4cfaeff635c49
-# scope=macos/ include/ghostty.h include/module.modulemap images/Ghostty.icon/ po/ src/extra/ src/renderer/shaders/ src/shell-integration/ src/terminfo/
+# scope=macos/ include/ghostty.h include/module.modulemap images/Ghostty.icon/ src/extra/ src/renderer/shaders/ src/shell-integration/ src/terminfo/
 images/Ghostty.icon/Assets/Ghostty.png	49795c006c646e8a580759f1790d838912ffa932	yen-app/inherited/images/YEN.icon/Assets/Ghostty.png
 images/Ghostty.icon/Assets/Inner Bevel 6px.png	678193779e122f6efb009a72e42ef335335317ab	yen-app/inherited/images/YEN.icon/Assets/Inner Bevel 6px.png
 images/Ghostty.icon/Assets/Screen Effects.png	0af7d33388b919891158609e35e4c54a1c915229	yen-app/inherited/images/YEN.icon/Assets/Screen Effects.png
@@ -205,40 +205,6 @@ macos/Tests/Splits/TerminalSplitDropZoneTests.swift	5c956fcc8d62f56de162e251505e
 macos/Tests/Terminal/TerminalViewContainerTests.swift	90373e9dbf122a84b899d25ac2e6423feb5605d5	yen-terminal/overlays/macos/Tests/Terminal/TerminalViewContainerTests.swift
 macos/Tests/URLTests.swift	f3f0ec1519a7126e52c335bf4bcc3100905033e1	yen-app/inherited/macos/Tests/URLTests.swift
 macos/Tests/Update/UpdateStateTests.swift	dfb21ef2461f512e691d2c34e03558fd03238b95	yen-terminal/overlays/macos/Tests/Update/UpdateStateTests.swift
-po/be.po	718de36979efb349950c6f4c88797f2b0a54c8d2	engine
-po/bg.po	867600c7dfc53d4490f6cca1cbeb0176cffb13cc	engine
-po/ca.po	eb511a92b538222668a88ab2b4907a888c5f7cb6	engine
-po/da.po	dd97ac5f42d623d039007b9781f9b1b022e89251	engine
-po/de.po	835a7fcbc0416bbf92607104002909efe1393a25	engine
-po/es_AR.po	6813ec004d6faba131f477f991aea8f9f83d698c	engine
-po/es_BO.po	f8258b786eea1917dc86bd4865fb2b9050d6e1ae	engine
-po/es_ES.po	308564a795ee10c0077b18329e926af87ae1623b	engine
-po/eu.po	2cdaeaacc8b65c7fd7368b27f946ff769203bf7a	engine
-po/fr.po	fbf9162e2128beae20aece9e7ad701e7addf82dc	engine
-po/ga.po	ec5376e01172cbaaac667e243c0761b86f781b2b	engine
-po/he.po	0f5d822bbaf7f7d123d876184cf0b4f56f9f07c7	engine
-po/hr.po	af25fbdcbf4fc78913eef339aa04ebf9dd4ef78a	engine
-po/hu.po	85449559b55f714d0de15c1b530c0694291d750b	engine
-po/id.po	76487c4c8c711d08d65cdbe3ce27178e8be26529	engine
-po/it.po	20c2d05ec6095cf4d34b137c3cd9e5f141aaff88	engine
-po/ja.po	1b90ca6bb5eb016f5895b1d3c54096199fc78c7c	engine
-po/kk.po	0706be757a10e1c1408c82df44929ebd34c652e0	engine
-po/ko_KR.po	d68085c61d81f9d1f5ea1fca17644d95ae0d366b	engine
-po/lt.po	177159038842fa931a1370e1f2a1a6875544a6c5	engine
-po/lv.po	ec2823408e13d993f493a83198ade2161d087481	engine
-po/mk.po	d8ee95077377057b1fa38c4cbb8b25170d546294	engine
-po/nb.po	76ef260a0172f32a57925945b2668a4bd6d7ef19	engine
-po/nl.po	d5095d8c17ac235a3adce7f832320af12311250e	engine
-po/pl.po	9a62c430883b336f591cba4486dbeeb4a1e78af7	engine
-po/pt_BR.po	201048f7b3724ff5c681d450115805d6909050c0	engine
-po/ru.po	4452def9553423405bd24d6efe8a979e5b3d6b2d	engine
-po/sr.po	1185f6c7202a6c1c7df77981c6bf27ae7d031fd5	engine
-po/sr@latin.po	4b153130e774ededfadad09faf0a09c718930090	engine
-po/tr.po	3cec5a8ff6b160c4f263f0bf4a3f2f7f07d17327	engine
-po/uk.po	a4a682a90cce5234ddb6fcc8d900a71779fc33b6	engine
-po/vi.po	64466e61c75b0a4aa184e4ef270227203dfa9b1f	engine
-po/zh_CN.po	b0406f1e2275e21cf6a4ebadc7680d19bf2282a9	engine
-po/zh_TW.po	31344ed8a3b76763b6a5006a5057f6ac74cf7613	engine
 src/extra/bash.zig	a89d7678c92a23c5b97de3023b0f9625ef7f2ac7	engine
 src/extra/fish.zig	64a37a63a80aeb683393a8bd89495f0dfeba1752	engine
 src/extra/sublime.zig	be1498f8503ba1f713ef98fc257af9e8e9796eab	engine

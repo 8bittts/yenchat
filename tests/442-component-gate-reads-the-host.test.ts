@@ -39,7 +39,7 @@ beforeAll(() => {
 		"scripts/rebuild/lib/tracked-bundle.sh",
 		"yen-app/YEN.xcodeproj",
 		"yen-app/engine.json",
-		"yen-app/engine-share.json",
+		"yen-app/share.json",
 		"yen-app/inherited/macos/YEN-Info.plist",
 		"yen-app/inherited/macos/YEN.entitlements",
 		"yen-cli",
@@ -64,6 +64,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 function check(
 	first: string,
 	next: string,
+	env: Record<string, string> = {},
 ): { status: number | null; fails: string[]; out: string } {
 	const from = gate.indexOf(`# ${first}`);
 	const to = gate.indexOf(`# ${next}`, from);
@@ -91,6 +92,7 @@ function check(
 				NODE_ENV: "test",
 				HOME: root,
 				PATH: `${join(root, "bin")}:/usr/bin:/bin`,
+				...env,
 			},
 		},
 	);
@@ -126,9 +128,42 @@ describe("terminal prerequisites", () => {
 		for (const [path, issue] of [
 			["yen-app/YEN.xcodeproj/project.pbxproj", "YEN.xcodeproj is missing"],
 			["yen-app/engine.json", "yen-app/engine.json is missing"],
-			["yen-app/engine-share.json", "yen-app/engine-share.json is missing"],
+			["yen-app/share.json", "yen-app/share.json is missing"],
 		] as const)
 			expect(without(path, terminal).fails.join("\n")).toContain(issue);
+	});
+});
+
+describe("an absent engine tree", () => {
+	const SKIP = "SKIP|generated-tree|";
+	const acknowledged = { YEN_ALLOW_MISSING_VENDOR_TREE: "1" };
+
+	test("fails the prerequisites, unless the run acknowledges it, which the gate prints", () => {
+		const at = (env?: Record<string, string>) =>
+			without("yen-terminal/ghostty", () => check("Check 4:", "Check 5:", env));
+		expect(at().fails).toEqual(["ISSUE: ghostty/build.zig not found"]);
+		expect(at().out).not.toContain(SKIP);
+		const known = at(acknowledged);
+		expect([known.status, known.fails]).toEqual([0, []]);
+		expect(known.out).toContain(`${SKIP}engine-source|`);
+	});
+
+	test("leaves the tests' own skips in the gate's output", () => {
+		writeFileSync(
+			join(root, "bin/bun"),
+			`#!/bin/bash\necho '${SKIP}one check|a path'\necho ' 7 pass'\n`,
+		);
+		chmodSync(join(root, "bin/bun"), 0o755);
+		const suites = [...gate.matchAll(/tests\/[\w-]+\.test\.ts/g)].map(
+			([path]) => join(root, path),
+		);
+		expect(suites.length).toBeGreaterThan(10);
+		mkdirSync(join(root, "tests"), { recursive: true });
+		for (const suite of suites) writeFileSync(suite, "");
+		const r = check("Check 10:", "Check 11:");
+		expect(r.out).toContain(`${SKIP}one check|a path\n`);
+		expect(r.out).toContain("RAN|regression-tests|");
+		expect(r.out).toContain("pass=7");
 	});
 });
 

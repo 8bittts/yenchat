@@ -132,6 +132,13 @@ export const CANDIDATE_DEVIATIONS = [
 	"zmx is not built: the host bundles the pinned vendored zmx, as the release does.",
 ];
 
+/** The deviations of a root without the engine. */
+export const LIBRARY_DEVIATIONS = [
+	"54-tracked-build.ts runs with --disk-margin-gib 3 instead of its 6 GiB default; its watchdog still stops the build at the 10 GiB floor.",
+	"The release record and the Sparkle key are not provided: the host reads public/stable/version.json from the fetched commit and signs ad hoc, and the vendored tools and the pinned downloads are the only inputs besides the commit.",
+	"zmx is not built: the host bundles the pinned vendored zmx, as the release does.",
+];
+
 /** One bundle path: its type, and the size and digest of a file or the target of a link. */
 export interface BundleEntry {
 	path: string;

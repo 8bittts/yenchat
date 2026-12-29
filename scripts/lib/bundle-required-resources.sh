@@ -1,8 +1,7 @@
 #!/bin/bash
-# Required resource paths of YEN.app: terminfo entries, compiled nibs, the
-# engine's completions, editor syntax files and man folder, icons, PkgInfo,
-# the AppleScript dictionary, CLI resources, fonts, locale catalogs, the bundled tools
-# and Sparkle.
+# Required resource paths of YEN.app: terminfo entries, compiled nibs,
+# completions, editor syntax files, icons, PkgInfo, the AppleScript
+# dictionary, CLI resources, fonts, the bundled tools and Sparkle.
 # A release that lost one of them would still build and sign, then break TERM
 # in every pane or a window at launch.
 #

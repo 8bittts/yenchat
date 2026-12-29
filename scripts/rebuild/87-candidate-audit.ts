@@ -8,6 +8,8 @@
 // declared toolchain; every linked library macOS's own or in the bundle; no
 // output older than its inputs; no compiled source outside the host's plan;
 // and every engine header copy a byte copy of the engine's `include/` file.
+// In a root without the engine, the files and the link of the released library
+// must be the pinned release's.
 // A vendored binary's UUIDs are judged against the root's input copy, whose
 // digest must be the pin of the commit the root built (`lib/build-maps.ts`
 // vendoredCopies). Which files the bundle holds is judged by the release's
@@ -17,20 +19,18 @@
 //   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> [--other <root>]
 //     [--scratch-only]
 //   bun scripts/rebuild/87-candidate-audit.ts --root <root-c> --other <root> --controls --vt-header <file>
+//     (a root without the engine takes no --vt-header)
 // Prints RAN|candidate-audit|... findings=0, or FAIL|candidate-audit|... reasons=<r,...> and exit 1.
 
 import { spawnSync } from "node:child_process";
 import {
-	copyFileSync,
 	existsSync,
 	mkdirSync,
 	readFileSync,
 	realpathSync,
 	renameSync,
 	rmSync,
-	statSync,
 	symlinkSync,
-	utimesSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -77,6 +77,12 @@ import {
 	candidateHeaderFindings,
 	compiledSwiftAll,
 	debugMapFacts,
+	engineHeaderControl,
+	type HeaderControl,
+	libraryAuditFindings,
+	linkedLibrary,
+	releasedHeaderControl,
+	releasedPin,
 	sourceListFindings,
 } from "./lib/candidate-root-audit";
 import {
@@ -87,7 +93,10 @@ import {
 } from "./lib/candidate-root-build";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, argValues, mustRun, REPO_ROOT } from "./lib/host";
+import { shaderLibrary, shaderSlice } from "./lib/shader-library";
 import { expectedSwift, trackedSources } from "./lib/tracked-host";
+import { STATIC_DIR } from "./lib/vt-pin";
+import { staticLink } from "./lib/vt-static";
 
 const ENGINE_TREE = "src/yen-terminal/ghostty";
 const RESOLVED =
@@ -193,6 +202,7 @@ function checksOf(
 	const vendored = vendoredCopies(machos, rootPins(root).vendored, (path) =>
 		vendoredCopy(root, path),
 	);
+	const library = releasedPin(root);
 	const compiled = compiledSwiftAll(root, files);
 	return {
 		machos,
@@ -203,6 +213,7 @@ function checksOf(
 			...symlinkFindings(root, links),
 			...foreignHeaderFindings(root, files, ENGINE_TREE),
 			...candidateHeaderFindings(root, files, ENGINE_TREE),
+			...(library ? libraryAuditFindings(root, description, library) : []),
 			...searchPathFindings(root, description, files, {
 				read: scope.declared,
 				userCache: scope.userCache,
@@ -270,7 +281,9 @@ function runAudit(root: string, scope: Scope): Audit {
 			scanned: abs.scanned,
 			dependency_map: dependencyMap(root),
 			vendored_copies: vendored.accepted,
-			engine_archive: engineArchive(root, description),
+			engine_archive: releasedPin(root)
+				? linkedLibrary(root, description)
+				: engineArchive(root, description),
 		},
 	};
 }
@@ -278,15 +291,20 @@ function runAudit(root: string, scope: Scope): Audit {
 /** The dependency map: Zig packages, Swift pins, vendored digests and the engine pin. */
 function dependencyMap(root: string): Row {
 	const pins = rootPins(root);
+	const library = releasedPin(root);
 	return {
-		engine: commitEnginePin(REPO_ROOT, pins.commit),
+		...(library
+			? { library: library.macos }
+			: {
+					engine: commitEnginePin(REPO_ROOT, pins.commit),
+					zig_packages_engine: zigPackages(join(root, ENGINE_TREE)),
+				}),
 		swift_packages: swiftPins(join(root, RESOLVED)),
 		// What the root shipped, proven against its commit's pins.
 		vendored: rootVendoredMap(
 			pins.vendored,
 			digestTree(join(root, "src", VENDOR_DIR)),
 		),
-		zig_packages_engine: zigPackages(join(root, ENGINE_TREE)),
 	};
 }
 
@@ -383,31 +401,18 @@ function fileControls(
 	results: ControlResult[],
 	root: string,
 	audit: () => string[],
-	vtHeader: string,
+	header: HeaderControl,
 ): void {
-	const header = join(root, PRODUCTS, "include/yen.h");
-	const keep = join(root, "tmp", "yen.h.keep");
-	const time = statSync(header).mtime;
 	control(
 		results,
 		{
 			name: "header-from-other-build",
-			change:
-				"the engine header the host compiles against is replaced by the libghostty-vt header of the release source",
+			change: header.change,
 			expected: "foreign-header",
 		},
 		audit,
-		() => {
-			copyFileSync(header, keep);
-			copyFileSync(vtHeader, header);
-			// The engine header's own time, so only its content differs (not stale-product).
-			utimesSync(header, time, time);
-		},
-		() => {
-			copyFileSync(keep, header);
-			utimesSync(header, time, time);
-			rmSync(keep);
-		},
+		header.apply,
+		header.undo,
 	);
 	const link = join(root, PRODUCTS, "checkout-link");
 	control(
@@ -443,6 +448,25 @@ export function withClone(dir: string, keep: string, steps: () => void): void {
 	}
 }
 
+/** The arguments with which the root's own build ran. */
+export function hostArgs(root: string, work: string): string[] {
+	const pin = releasedPin(root);
+	const src = join(root, "src");
+	if (pin) {
+		const shader = join(
+			src,
+			"yen-vt/YenShader.xcframework",
+			shaderSlice,
+			shaderLibrary,
+		);
+		const link = staticLink(join(work, STATIC_DIR), pin.version, shader);
+		return xcodebuildArgs(work, "ReleaseLocal", "build", undefined, link);
+	}
+	const args = xcodebuildArgs(work, "ReleaseLocal", "build");
+	args[args.indexOf("-project") + 1] = join(src, "yen-app/YEN.xcodeproj");
+	return args;
+}
+
 /**
  * An incremental host build with HEADER_SEARCH_PATHS in another root.
  * Xcode keeps the setting in build.db and rewrites the dependency-scan files,
@@ -457,8 +481,7 @@ function settingControl(
 ): void {
 	const work = join(root, HOST_WORK);
 	const outside = dirname(root);
-	const args = xcodebuildArgs(work, "ReleaseLocal", "build");
-	args[args.indexOf("-project") + 1] = join(root, "src/yen-app/YEN.xcodeproj");
+	const args = hostArgs(root, work);
 	args.splice(
 		args.length - 1,
 		0,
@@ -488,12 +511,19 @@ function settingControl(
 	);
 }
 
-function controlsMode(root: string, others: string[]): void {
-	const vtHeader = argValue("--vt-header");
-	if (!vtHeader || !existsSync(vtHeader))
+function vtHeader(): string {
+	const header = argValue("--vt-header");
+	if (!header || !existsSync(header))
 		throw new Error("--vt-header <the libghostty-vt header> is required");
+	return header;
+}
+
+function controlsMode(root: string, others: string[]): void {
 	const other = others[0];
 	if (!other) throw new Error("--other is required");
+	const header = releasedPin(root)
+		? releasedHeaderControl(root)
+		: engineHeaderControl(root, PRODUCTS, vtHeader());
 	const audit = () => auditReasons(root, others);
 	const baseline = audit();
 	if (baseline.length > 0)
@@ -502,7 +532,7 @@ function controlsMode(root: string, others: string[]): void {
 		);
 	mkdirSync(join(root, "tmp"), { recursive: true });
 	const results: ControlResult[] = [];
-	fileControls(results, root, audit, vtHeader);
+	fileControls(results, root, audit, header);
 	try {
 		withClone(
 			join(root, HOST_WORK, "dd"),

@@ -50,14 +50,6 @@ describe("the bundle view", () => {
 		expect(view.filter((v) => v.at !== v.from)).toEqual([]);
 	});
 
-	test("takes only the engine's share folder from the mirror", () => {
-		expect(
-			view
-				.map((v) => v.from)
-				.filter((p) => p.startsWith("yen-terminal/ghostty")),
-		).toEqual(["yen-terminal/ghostty/zig-out/share"]);
-	});
-
 	test("every script in the view reads no scripts/lib file outside it", () => {
 		const at = view.map((v) => v.at);
 		const scripts = at
@@ -69,6 +61,19 @@ describe("the bundle view", () => {
 				.replace(/^\s*#.*$/gm, "")
 				.matchAll(/scripts\/lib\/([A-Za-z0-9_-]+\.[a-z]+)/g))
 				expect(at, script).toContain(`scripts/lib/${m[1]}`);
+	});
+
+	test("the pane's sources and pins are inputs of the app build", () => {
+		const inputs = hostInputPaths(root);
+		for (const path of [
+			"yen-vt/Sources",
+			"yen-vt/Shader",
+			"yen-vt/vt-inputs.json",
+			"yen-vt/shader-inputs.json",
+		]) {
+			expect(existsSync(join(root, path)), path).toBe(true);
+			expect(inputs).toContain(path);
+		}
 	});
 
 	test("no engine preparation file is an input of the app build", () => {

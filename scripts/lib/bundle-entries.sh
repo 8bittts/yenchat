@@ -56,10 +56,11 @@ verify_bundle_entries() {
 # verify_bundle_modes <app>
 # The signature covers no file mode, access list or extended attribute. Fails on
 # an entry that is not a file, a folder or a link, on a set-user-id or
-# set-group-id file, on a path that group or others can write, on an access
-# list, and on every attribute except the mark that macOS itself puts on files.
+# set-group-id file, on a path that group or others can write or cannot read, on
+# an access list, and on every attribute except the mark that macOS itself puts
+# on files.
 verify_bundle_modes() {
-    local app="${1%/}" others files writable marked attributes unmarked line errors=0
+    local app="${1%/}" others files wrong marked attributes unmarked line errors=0
     local mark="com.apple.provenance"
 
     if ! others=$(/usr/bin/find "$app" ! -type f ! -type d ! -type l) ||
@@ -76,7 +77,8 @@ verify_bundle_modes() {
     fi
     # An attribute name can hold ": ", so one line of xattr cannot prove the
     # mark. Each marked path accounts for one line, and every other line fails.
-    if ! writable=$(/usr/bin/find "$app" \( ! -type l -perm +6022 \) -o -acl) ||
+    if ! wrong=$(/usr/bin/find "$app" \( ! -type l -perm +6022 \) -o -acl \
+            -o \( -type f ! -perm -444 \) -o \( -type d ! -perm -555 \)) ||
         ! marked=$(set -o pipefail; export LC_ALL=C
             /usr/bin/find "$app" -xattrname "$mark" | sed "s/\$/: $mark/" | sort) ||
         ! attributes=$(set -o pipefail; export LC_ALL=C
@@ -89,7 +91,7 @@ verify_bundle_modes() {
         [ -n "$line" ] || continue
         echo "ERROR: mode or access list: ${line#"$app"/}"
         errors=$((errors + 1))
-    done <<< "$writable"
+    done <<< "$wrong"
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         echo "ERROR: extended attribute: ${line#"$app"/}"

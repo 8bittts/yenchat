@@ -1,5 +1,5 @@
 #!/bin/bash
-# Writes custom-shader.png and custom-shader.json, which CustomShaderPassTests compares, with the code of Ghostty itself:
+# Writes custom-shader.png, custom-shader.json and shader-offscreen.json, which CustomShaderPassTests compares, with the code of Ghostty itself:
 #   engine-shaders.sh <ghostty> <empty work folder>
 # It needs the Zig version that Ghostty pins. The Ghostty folder is only read.
 set -euo pipefail
@@ -27,5 +27,6 @@ for tool in ("metal", "metallib"):
     text = text.replace(command, r'"/bin/sh", "-c", ": > \"$0\""')
 open(path, "w").write(text.replace("    const run_ir =", "    _ = sdk;\n    const run_ir =", 1))
 PATCH
-zig build test -Dtest-filter="yen shader reference"
+zig build test -Dtest-filter="yen shader"
+cp yen-out/shader-offscreen.json "$here/"
 swift "$here/engine-shaders.swift" yen-out "$here"

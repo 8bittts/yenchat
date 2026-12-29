@@ -1,6 +1,6 @@
 import SwiftUI
 import YENKit
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import YenVT
 #endif
 
@@ -42,12 +42,12 @@ extension YEN {
 
         convenience init(at path: String? = nil, finalize: Bool = true) {
             self.init(config: Self.loadConfig(at: path, finalize: finalize))
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             settings = Self.typedSettings(at: path)
             #endif
         }
 
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         /// The files of the last load, and the appearance this value answers for.
         private(set) var settings = HostSettings(font: Data(), fallbacks: .none)
         private(set) var scheme = YenVT.ColorScheme.light

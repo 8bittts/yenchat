@@ -86,6 +86,7 @@ import {
 	codeDifferences,
 } from "../scripts/rebuild/lib/engine-code";
 import { mustRun } from "../scripts/rebuild/lib/host";
+import type { LibraryRecord } from "../scripts/rebuild/lib/released-library";
 import {
 	scannerHomeFindings,
 	scannerHomePattern,
@@ -94,8 +95,10 @@ import {
 	ASSET_SYMBOLS,
 	type EngineDecl,
 } from "../scripts/rebuild/lib/tracked-host";
+import { vtPin } from "../scripts/rebuild/lib/vt-pin";
 
 const ROOT = join(import.meta.dir, "..");
+const VT = vtPin();
 const sha256Of = (path: string) =>
 	createHash("sha256").update(readFileSync(path)).digest("hex");
 const temps: string[] = [];
@@ -225,7 +228,6 @@ describe("engine admission", () => {
 
 describe("54 engine gate", () => {
 	const declared = (name: string) => [`digest:${name}`];
-	const SHARE = "yen-app/engine-share.json";
 	const ENGINE = "yen-app/engine.json";
 
 	test("without the flag every file is held to its digest and the admission is never read", () => {
@@ -236,23 +238,17 @@ describe("54 engine gate", () => {
 		});
 		expect(read).toBe(0);
 		expect(gate).toEqual({
-			findings: [`digest:${ENGINE}`, `digest:${SHARE}`],
+			findings: [`digest:${ENGINE}`],
 			library: null,
 		});
 	});
 
-	test("with the flag the library is admitted by structure and the share files stay held to their digest", () => {
-		const seen: string[] = [];
-		const gate = engineGate(
-			true,
-			(name) => {
-				seen.push(name);
-				return name === SHARE ? ["share differs"] : ["never asked"];
-			},
-			() => ({ library: "structure", findings: [] }),
-		);
-		expect(seen).toEqual([SHARE]);
-		expect(gate).toEqual({ findings: ["share differs"], library: "structure" });
+	test("with the flag the library is admitted by structure and no digest is read", () => {
+		const gate = engineGate(true, declared, () => ({
+			library: "structure",
+			findings: [],
+		}));
+		expect(gate).toEqual({ findings: [], library: "structure" });
 	});
 
 	test("with the flag a refused admission refuses the build", () => {
@@ -837,7 +833,10 @@ describe("record judge", () => {
 		members: 277,
 		members_only_one_side: 0,
 	};
-	const record = (): CandidateRecord => ({
+	type EngineReceipt = CandidateRecord & {
+		engine: NonNullable<CandidateRecord["engine"]>;
+	};
+	const record = (): EngineReceipt => ({
 		commit: COMMIT,
 		host_inputs: { ...inputs },
 		vendored_pins_sha256: vendoredPinsSha256(PINS),
@@ -883,6 +882,7 @@ describe("record judge", () => {
 		controls: controls(),
 		current: { ...inputs },
 		decl: DECL,
+		vt: VT,
 		pins: PINS,
 	});
 	type Input = ReturnType<typeof input>;
@@ -893,6 +893,55 @@ describe("record judge", () => {
 		edit?.(i);
 		return recordFindings(i as Parameters<typeof recordFindings>[0]);
 	}
+	/** The findings on a receipt of an app without the engine. */
+	function released(edit: (library: LibraryRecord) => unknown = () => 0) {
+		const library: LibraryRecord = {
+			version: VT.version,
+			archive: VT.macos.library,
+			engines: ["release-static"],
+			findings: [],
+		};
+		edit(library);
+		return after((i) => Object.assign(i.record, { engine: null, library }));
+	}
+	const ALONE = "the app does not hold the released library alone:";
+
+	test("a receipt without the engine passes with the pinned library as the app's only engine", () => {
+		expect(released()).toEqual([]);
+		for (const edit of [
+			(l: LibraryRecord) => (l.version = "1.0.0"),
+			(l: LibraryRecord) => (l.archive = "0".repeat(64)),
+		])
+			expect(released(edit)).toEqual([
+				"the app links another release of the library than this tree pins",
+			]);
+		expect(released((l) => (l.engines = []))).toEqual([`${ALONE} no engine`]);
+		expect(released((l) => l.engines.push("prepared-module"))).toEqual([
+			`${ALONE} release-static, prepared-module`,
+		]);
+		expect(released((l) => l.findings.push("changed Headers/vt.h"))).toEqual([
+			"the library was refused: changed Headers/vt.h",
+		]);
+	});
+
+	test("a receipt names exactly one of the engine and the library", () => {
+		expect(after((i) => Object.assign(i.record, { engine: null }))).toEqual([
+			"the receipt names no terminal engine",
+		]);
+		expect(
+			after((i) =>
+				Object.assign(i.record, {
+					library: {
+						version: VT.version,
+						archive: VT.macos.library,
+						engines: ["release-static"],
+						findings: [],
+					},
+				}),
+			),
+		).toEqual(["the receipt names both the engine and the released library"]);
+	});
+
 	/** The recorded comparison of the two libraries. */
 	const compared = (i: Input) =>
 		i.record.engine.library_difference as {

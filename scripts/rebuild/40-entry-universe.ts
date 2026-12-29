@@ -45,9 +45,9 @@ const CLI_ENTRY = "yen-cli/bin/yen";
 const CLI_COMMANDS = "yen-cli/commands/core";
 const SHELL_DIR = "yen-terminal/customizations/shell-integration";
 /**
- * The engine's zsh and bash files at the pin, which the bundle ships under
- * YEN's names; `tests/434-engine-shell-integration-files.test.ts` holds them
- * to the digests of `yen-app/engine-share.json`.
+ * The zsh and bash files of the terminal library as the bundle ships them;
+ * `tests/434-shell-integration-files.test.ts` holds them to the digests of
+ * `yen-app/share.json`.
  */
 const ENGINE_SHELL_DIR = "tests/fixtures/engine-shell-integration";
 /** A third-party library the engine's bash file loads; it states no YEN item. */
@@ -345,11 +345,7 @@ function extractShell(tree: SourceTree): Row[] {
 		.filter((path) => path !== ENGINE_SHELL_LIBRARY);
 	if (engine.length === 0) throw new Error("no engine shell file found");
 	for (const path of [...tree.list(SHELL_DIR), ...engine]) {
-		// The bundle's names, as `engine_shell_branded` writes them.
-		const text = tree
-			.read(path)
-			.replace(/GHOSTTY|Ghostty/g, "YEN")
-			.replace(/ghostty/g, "yen");
+		const text = tree.read(path);
 		for (const [kind, name] of shellItems(text)) {
 			bag.add(`ESH-${kind}.${idKey(name)}`, { kind, name }, path);
 		}

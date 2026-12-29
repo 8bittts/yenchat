@@ -141,12 +141,14 @@ extension HostPane {
         let data = action.parameter ?? []
         switch action.name {
         case "csi", "esc":
+            stopOutputIfSecret()
             let bytes = Array((action.name == "csi" ? "\u{1b}[" : "\u{1b}").utf8) + data
             // The engine's buffer holds 128 bytes.
             guard bytes.count <= 128 else { return false }
             try pane.sendDirectly(bytes)
         case "text":
             guard let bytes = Self.unescaped(data) else { return true }
+            stopOutputIfSecret()
             try pane.sendDirectly(bytes)
         case "copy_url_to_clipboard":
             guard let link = try pane.shownLink() else { return false }

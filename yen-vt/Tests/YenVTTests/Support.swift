@@ -77,7 +77,7 @@ enum Fixture {
     static func quietShell(_ body: String, cols: UInt16 = 80, rows: UInt16 = 24) throws -> Pane {
         let pane = try pane(command("stty -echo; while read -r line; do \(body); done"), cols: cols, rows: rows,
                             startup: StartupSettings(cursorBlink: false))
-        try #require(waitUntil { pane.readsPassword }, "The shell did not turn echo off")
+        try #require(waitUntil { pane.readsPassword == true }, "The shell did not turn echo off")
         pane.writeOutput("READY")
         return pane
     }
