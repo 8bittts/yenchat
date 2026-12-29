@@ -33,7 +33,8 @@
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --without-engine [--commit <sha>] [--trace-tools]
 //     Build in <work>/root-c with no engine archive, mirror or engine library
 //     (54 --without-engine). It writes root.json in the root and no receipt,
-//     because 87 and 88 judge a receipt by its engine.
+//     because 87 and 88 judge a receipt by its engine. With --trace-tools it
+//     writes host-tools-trace.json in the root and leaves the candidate pin.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
 //     Pack the built app with its digest, commit and host inputs, and its dSYMs
 //     in a second archive, which finalize-build.sh --app needs. The app archive
@@ -50,7 +51,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
 import { unregisterUnder } from "./lib/app-registration";
 import {
@@ -670,13 +671,22 @@ function prepare(): { layout: RootLayout; canonical: string } {
 	return { layout, canonical };
 }
 
-/** Write the host tools of a trace build into `repo` and return the file. */
+/**
+ * Write the host tools of a trace build and return the file. A trace without
+ * the engine stays in the root: the pins serve the engine build too, whose
+ * tools such a trace never sees.
+ */
 export function keepTrace(
 	repo: string,
-	_root: string,
-	_withoutEngine: boolean,
+	root: string,
+	withoutEngine: boolean,
 	record: string,
 ): string {
+	if (withoutEngine) {
+		const own = join(root, basename(CANDIDATE_HOST_TOOLS));
+		writeFileSync(own, record);
+		return own;
+	}
 	writeOrCheck(repo, [[CANDIDATE_HOST_TOOLS, record]], false);
 	return CANDIDATE_HOST_TOOLS;
 }
