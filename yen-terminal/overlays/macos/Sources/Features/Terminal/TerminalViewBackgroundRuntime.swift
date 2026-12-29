@@ -70,7 +70,7 @@ extension TerminalView {
         case .ignore:
             return
         case .syncWindow:
-            // Ghostty posts this config before replacing yen.config.
+            // A build that reads the engine's settings posts this config before it replaces yen.config.
             syncWholeWindowBackgroundRuntime(sourceConfig: config)
         case .reapplyOverride:
             guard let changedSurface else { return }

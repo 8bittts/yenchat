@@ -214,6 +214,10 @@ extension YEN {
 
         /// Tell everything that shows the app's settings about new ones.
         private func configDidChange(_ config: Config) {
+            #if YEN_TYPED_CONFIG
+            // What hears of the change reads this too, such as the tap for `global:` keys.
+            self.config = config
+            #endif
             NotificationCenter.default.post(
                 name: .yenConfigDidChange,
                 object: nil,
@@ -222,10 +226,12 @@ extension YEN {
                 ]
             )
 
+            #if !YEN_TYPED_CONFIG
             // We also REPLACE our app-level config when this happens. This lets
             // all the various things that depend on this but are still theme specific
             // such as split border color work.
             self.config = config
+            #endif
             #if YEN_VT_DEBUG
             MainActor.assumeIsolated { DirectSurface.applyEverywhere(config) }
             #endif
