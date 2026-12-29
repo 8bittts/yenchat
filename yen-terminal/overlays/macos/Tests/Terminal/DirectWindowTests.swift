@@ -1,6 +1,7 @@
 #if YEN_VT_DEBUG
 import AppKit
 import Sparkle
+import SwiftUI
 import Testing
 import YENKit
 import YenVT
@@ -1020,6 +1021,71 @@ struct DirectWindowTests: DirectAppTests {
         defer { close(all[0]) }
         #expect(await until { all.map { ($0.window as? TerminalWindow)?.keyEquivalent } == ["⌘1", "⌃J", "⌘3"] },
                 "\(all.map { ($0.window as? TerminalWindow)?.keyEquivalent ?? "" })")
+    }
+
+    /// A key that no menu can show takes no place beside the other keys of the sequence.
+    @Test func theKeysOfASequenceShowAsAMenuShowsThem() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface)
+        let shift = UInt16(1), control = UInt16(2), option = UInt16(4), command = UInt16(8)
+        let grave = try #require(KeyboardLayout.character(for: 0x32, modifiers: []))
+        let keys: [(HostTrigger, KeyboardShortcut?)] = [
+            (.unicode(0x4A, mods: command), .init("j", modifiers: .command)),
+            (.physical(keyCode: 0x60, mods: command), nil), (.physical(keyCode: 0x53, mods: command), nil),
+            (.physical(keyCode: 0x7E, mods: shift | command), .init(.upArrow, modifiers: [.shift, .command])),
+            (.physical(keyCode: .max, mods: 0), nil), (.unicode(0xD800, mods: 0), nil), (.catchAll(mods: command), nil),
+            (.physical(keyCode: 0x24, mods: 0), .init(.return, modifiers: [])),
+            (.physical(keyCode: 0x32, mods: control | option), .init(KeyEquivalent(grave), modifiers: [.control, .option])),
+        ]
+        for (trigger, _) in keys { try sent(.keySequence(trigger), to: pane) }
+        #expect(await until { pane.keySequence == keys.compactMap(\.1) }, "\(pane.keySequence)")
+        try sent(.keySequence(nil), to: pane)
+        #expect(await until { pane.keySequence.isEmpty })
+    }
+
+    /// The flags of an event name a modifier for both sides, and only the device bits tell which side is down.
+    @Test func eachSideOfAModifierIsPressedAndReleased() async throws {
+        try configure(#"command = /bin/sh -c 'stty raw -echo; printf "\033[>11uREADY"; exec cat -v'"#)
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        #expect(await until { surface.contents(visibleOnly: true).contains("READY") })
+        func change(_ code: UInt16, _ flags: NSEvent.ModifierFlags, _ sides: Int32...) throws {
+            let sides = sides.reduce(0) { $0 | UInt($1) }
+            pane.flagsChanged(with: try #require(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: .init(rawValue: flags.rawValue | sides), timestamp: 0,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)))
+        }
+        // Kitty protocol: 57441 to 57444 are the left keys and 57447 to 57450 the right ones.
+        let keys: [(flag: NSEvent.ModifierFlags, left: UInt16, leftBit: Int32, right: UInt16, rightBit: Int32, number: Int, mods: Int)] = [
+            (.shift, 0x38, NX_DEVICELSHIFTKEYMASK, 0x3C, NX_DEVICERSHIFTKEYMASK, 57441, 2),
+            (.control, 0x3B, NX_DEVICELCTLKEYMASK, 0x3E, NX_DEVICERCTLKEYMASK, 57442, 5),
+            (.option, 0x3A, NX_DEVICELALTKEYMASK, 0x3D, NX_DEVICERALTKEYMASK, 57443, 3),
+            (.command, 0x37, NX_DEVICELCMDKEYMASK, 0x36, NX_DEVICERCMDKEYMASK, 57444, 9),
+        ]
+        var expected = ""
+        for key in keys {
+            try change(key.right, key.flag, key.rightBit)
+            try change(key.left, key.flag, key.leftBit, key.rightBit)
+            try change(key.right, key.flag, key.leftBit)
+            try change(key.left, [])
+            expected += "^[[\(key.number + 6);\(key.mods)u^[[\(key.number);\(key.mods)u"
+            expected += "^[[\(key.number + 6);\(key.mods):3u^[[\(key.number);1:3u"
+        }
+        try change(0x39, .capsLock)
+        try change(0x39, [])
+        // No modifier has this key code.
+        try change(0x3F, .function)
+        expected += "^[[57358;65u^[[57358;1:3u"
+        // `login` writes above the mark.
+        func shown() -> String {
+            surface.contents(visibleOnly: false).components(separatedBy: "READY").last?.filter { !$0.isWhitespace } ?? ""
+        }
+        #expect(await until { shown().count >= expected.count })
+        #expect(shown() == expected)
     }
 
     // MARK: Bell, notifications and progress
