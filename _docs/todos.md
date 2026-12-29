@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 12 slices, and this table is the only count of it.
+The work left is these 11 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Check the local branches for partial work on slices 2 through 8 before starting another fix.
