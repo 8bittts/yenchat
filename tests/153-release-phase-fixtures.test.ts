@@ -322,7 +322,7 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 				shell(
 					root,
 					`set -eo pipefail; REPO_ROOT="$PWD"; YEN_HOST_WORK="$PWD/work"; LOCAL_BUILD=false; WITHOUT_ENGINE=${without}
-upstream_tarball_url() { :; }; cd yen-terminal
+upstream_tarball_url() { :; }; source scripts/lib/version-utils.sh; cd yen-terminal
 source "$1/02-prepare.sh"; source "$1/03-overlays.sh"; echo NEXT_PHASE`,
 					[phaseRoot],
 				);

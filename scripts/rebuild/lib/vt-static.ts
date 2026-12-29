@@ -1,0 +1,173 @@
+// The direct pane as static libraries: YenVT, the signed libghostty-vt release
+// and the shader translator, linked into an app that holds no other engine.
+// Nothing here reads the engine tree.
+import assert from "node:assert/strict";
+import {
+	cpSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { signedRelease } from "../../49-vendor-vt";
+import { shaderLibraryReady } from "../141-shader-library";
+import { mustRun, REPO_ROOT } from "./host";
+import { classify, type FileFacts, type Surfaces } from "./linked-engines";
+import { assertCopy, headerDigest, verifyInput } from "./vt-inputs";
+
+const PIN = join(REPO_ROOT, "yen-vt/vt-inputs.json");
+const TARGET = ["-target", "arm64-apple-macosx27.0"];
+const SHA256SUMS = "SHA256SUMS";
+
+export interface StaticLink {
+	version: string;
+	includes: string[];
+	archives: string[];
+}
+
+interface Pin {
+	version: string;
+	publicKey: string;
+	signed: Record<string, { sha256: string; signature: string }>;
+	macos: { library: string; headers: string };
+}
+
+/** The macOS slice of the pinned release, from `VT_RELEASE` or the vendor cache. */
+function releaseSlice(pin: Pin, work: string): string {
+	const zip = `ghostty-vt-${pin.version}.xcframework.zip`;
+	const from =
+		process.env.VT_RELEASE ||
+		signedRelease(pin.version, pin.publicKey, [zip, `${zip}.minisig`]);
+	const copy = join(work, "release");
+	mkdirSync(copy);
+	for (const name of [SHA256SUMS, zip]) {
+		const want = pin.signed[name];
+		assert(want, `No pin for ${name}`);
+		for (const [file, digest] of [
+			[name, want.sha256],
+			[`${name}.minisig`, want.signature],
+		] as const) {
+			cpSync(join(from, file), join(copy, file));
+			verifyInput(join(copy, file), digest);
+		}
+	}
+	mustRun("/usr/bin/unzip", ["-q", join(copy, zip), "-d", copy]);
+	const slice = join(copy, "ghostty-vt.xcframework/macos-arm64_x86_64");
+	assertCopy(slice);
+	verifyInput(join(slice, "libghostty-vt.a"), pin.macos.library);
+	assert.equal(headerDigest(join(slice, "Headers")), pin.macos.headers);
+	return slice;
+}
+
+/** Build libYenVT.a in the empty folder `work` and name what an app links and includes. */
+export async function buildStatic(work: string): Promise<StaticLink> {
+	mkdirSync(work);
+	const pin = JSON.parse(readFileSync(PIN, "utf8")) as Pin;
+	const slice = releaseSlice(pin, work);
+	const shader = await shaderLibraryReady();
+	const sources = join(work, "Sources");
+	cpSync(join(REPO_ROOT, "yen-vt/Sources"), sources, { recursive: true });
+	assertCopy(sources);
+	const pane = join(sources, "YenVT");
+	writeFileSync(
+		join(pane, "VTRelease.generated.swift"),
+		`enum VTRelease { static let version = "${pin.version}" }\n`,
+		{ flag: "wx" },
+	);
+	const headers = join(sources, "YenVTPTY/include");
+	writeFileSync(
+		join(headers, "module.modulemap"),
+		'module YenVTPTY { header "yen_vt_pty.h" export * }\n',
+		{ flag: "wx" },
+	);
+	const object = join(work, "pty.o");
+	mustRun("/usr/bin/clang", [
+		...TARGET,
+		"-O2",
+		"-g",
+		`-ffile-prefix-map=${work}=.`,
+		"-I",
+		headers,
+		"-c",
+		join(sources, "YenVTPTY/yen_vt_pty.c"),
+		"-o",
+		object,
+	]);
+	const modules = join(work, "modules");
+	mkdirSync(modules);
+	const includes = [
+		modules,
+		headers,
+		join(slice, "Headers"),
+		join(dirname(shader), "Headers"),
+	];
+	const library = join(work, "libYenVT.a");
+	const files = readdirSync(pane)
+		.filter((name) => name.endsWith(".swift"))
+		.sort()
+		.map((name) => join(pane, name));
+	mustRun("/usr/bin/swiftc", [
+		...TARGET,
+		...["-swift-version", "6", "-O", "-whole-module-optimization", "-g"],
+		...["-parse-as-library", "-emit-library", "-static"],
+		...["-emit-module", "-emit-module-path"],
+		join(modules, "YenVT.swiftmodule"),
+		"-no-serialize-debugging-options",
+		...["-module-name", "YenVT"],
+		...["-file-prefix-map", `${work}=.`],
+		...["-module-cache-path", join(work, "module-cache")],
+		...includes.flatMap((path) => ["-I", path]),
+		...files,
+		object,
+		"-o",
+		library,
+	]);
+	return {
+		version: pin.version,
+		includes,
+		archives: [library, join(slice, "libghostty-vt.a"), shader],
+	};
+}
+
+/** The settings that link the app with the static libraries and without YENKit. */
+export function staticSettings(link: StaticLink): string[] {
+	for (const path of [...link.archives, ...link.includes])
+		assert.match(path, /^\/[a-zA-Z0-9_./ -]+$/);
+	const quoted = (paths: string[], flag = "") =>
+		paths.map((path) => `${flag}"${path}"`).join(" ");
+	return [
+		"ENABLE_DEBUG_DYLIB=NO",
+		"EXCLUDED_SOURCE_FILE_NAMES=$(inherited) YENKit.xcframework",
+		`OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG ${quoted(link.includes, "-I ")}`,
+		`OTHER_LDFLAGS=$(inherited) ${quoted(link.archives)} -lc++`,
+	];
+}
+
+/** Why an executable does not hold the released library as its only engine; `own` names the frameworks its bundle ships. */
+export function staticFindings(
+	facts: FileFacts,
+	surfaces: Surfaces,
+	own: string[] = [],
+): string[] {
+	assert(
+		surfaces.embedder.size > 0 && surfaces.released.size > 0,
+		"No engine names to compare",
+	);
+	const { families, private_imports } = classify(facts, surfaces);
+	const engines = families.filter((family) => family !== "release-static");
+	return [
+		...(families.includes("release-static")
+			? []
+			: ["the released library is not linked in"]),
+		...engines.map((family) => `another engine is linked: ${family}`),
+		...private_imports.map((name) => `private engine import: ${name}`),
+		...facts.dylibs
+			.filter(
+				(path) =>
+					!/^\/(?:usr\/lib|System\/Library)\//.test(path) &&
+					!own.includes(path),
+			)
+			.map((path) => `library outside the system: ${path}`),
+	];
+}

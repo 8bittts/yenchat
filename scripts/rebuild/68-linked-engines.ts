@@ -76,7 +76,7 @@ const uuidOf = (path: string): string =>
 	arm64UUID(mustRun("dwarfdump", ["--uuid", "--arch=arm64", path]));
 
 /** The facts of one Mach-O file, read from its arm64 slice; `named` is the same file with its names. */
-function factsOf(
+export function factsOf(
 	path: string,
 	rel: string,
 	role: Role,

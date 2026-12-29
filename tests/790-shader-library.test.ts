@@ -136,9 +136,11 @@ test("a checkout builds a missing or old shader library by itself", async () => 
 				root,
 				digest,
 			);
-		expect(await Promise.all([slow(), slow(), slow()])).toEqual(
-			Array(3).fill(library),
-		);
+		expect(await Promise.all([slow(), slow(), slow()])).toEqual([
+			library,
+			library,
+			library,
+		]);
 		expect(builds, "builds of three callers at once").toBe(1);
 	} finally {
 		rmSync(root, { recursive: true });

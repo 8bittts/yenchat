@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
 import {
-	closeSync,
-	constants,
 	cpSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
-	openSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
@@ -18,6 +15,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { sha256 } from "../../lib/rebuild-data";
 
+import { withFolderLock } from "./folder-lock";
 import { mustRun, REPO_ROOT } from "./host";
 import {
 	type EngineDecl,
@@ -260,18 +258,7 @@ function makeShare(root: string, decl: Share, themes: Buffer) {
 export async function provideShare(root = REPO_ROOT): Promise<string> {
 	const dir = join(root, SHARE);
 	assert(lstatSync(dir).isDirectory(), "Expected a resource directory");
-	// lockf shares the open directory description with this process. Closing it releases the lock even after a crash.
-	const fd = openSync(
-		dir,
-		constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
-	);
-	try {
-		const status = await Bun.spawn(["/usr/bin/lockf", "-s", "-t", "120", "0"], {
-			stdin: fd,
-			stdout: "ignore",
-			stderr: "inherit",
-		}).exited;
-		assert.equal(status, 0, "Could not lock the resource directory");
+	return withFolderLock(dir, 120, async () => {
 		const decl = declaration(root);
 		const { archive, sha256: pin } = decl.themes;
 		assert(
@@ -287,7 +274,5 @@ export async function provideShare(root = REPO_ROOT): Promise<string> {
 		checkLayout(dir, decl);
 		makeShare(root, decl, themes);
 		return dir;
-	} finally {
-		closeSync(fd);
-	}
+	});
 }

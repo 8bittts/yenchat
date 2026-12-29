@@ -7,6 +7,7 @@
 //          [--action build|build-for-testing] [--clean]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
 //          [--trace-tools <folder>] [--vt-release <signed release folder>]
+//          [--without-engine]
 //
 // The build's PATH holds a wrapper for each host tool the candidate's trace
 // pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
@@ -18,6 +19,10 @@
 // (86-candidate-root.ts): the engine library may differ from yen-app/engine.json
 // when it holds the declared library's archive members and symbols
 // (lib/candidate-root.ts); every other artifact file must still be equal.
+//
+// --without-engine reads no file of the engine tree. It links YenVT, the pinned
+// libghostty-vt release and the shader translator into the app as static
+// libraries (lib/vt-static.ts), and fails when the app holds another engine.
 //
 // --disk-margin-gib lowers the space a build needs above the shared floor
 // before it starts (6 GiB by default, at least 2); the watchdog still stops
@@ -41,6 +46,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { catalogTargets, loadPlan } from "./53-tracked-host";
+import { factsOf, surfaces } from "./68-linked-engines";
 import { unregisterUnder } from "./lib/app-registration";
 import { provideShare } from "./lib/app-share";
 import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
@@ -76,6 +82,12 @@ import {
 	vtRequest,
 	vtSettings,
 } from "./lib/vt-debug";
+import {
+	buildStatic,
+	type StaticLink,
+	staticFindings,
+	staticSettings,
+} from "./lib/vt-static";
 
 export const SWIFT_TARGETS = ["YEN", "YENTests"];
 
@@ -162,6 +174,7 @@ export function xcodebuildArgs(
 	config: string,
 	action: string,
 	link?: DebugLink,
+	library: string[] = [],
 ): string[] {
 	return [
 		"-project",
@@ -185,6 +198,7 @@ export function xcodebuildArgs(
 		"COMPILER_INDEX_STORE_ENABLE=NO",
 		`YEN_HISTORY_DECODER=${join(work, "yen-zstd")}`,
 		...vtSettings(config, action, link),
+		...library,
 		action,
 	];
 }
@@ -313,7 +327,18 @@ export function projectProblem(
 		: `${PBXPROJ} is stale; run 53-tracked-host.ts --write before the build`;
 }
 
-function preflight(model: ProjectModel): void {
+/** Whether to build the app without the engine tree; an option of the engine beside it is refused. */
+export function withoutEngine(args: string[]): boolean {
+	if (!args.includes("--without-engine")) return false;
+	for (const option of ["--admit-rebuilt-engine", "--vt-release"])
+		if (args.includes(option))
+			throw new Error(`--without-engine takes no ${option}`);
+	if (args[args.indexOf("--action") + 1] !== "build")
+		throw new Error("--without-engine needs --action build");
+	return true;
+}
+
+function checkEngine(): void {
 	if (
 		!requireGeneratedPath(
 			join(REPO_ROOT, REF_TREE),
@@ -338,6 +363,10 @@ function preflight(model: ProjectModel): void {
 		console.log(`RAN|tracked-build|engine library=${gate.library}`);
 	if (gate.findings.length > 0)
 		throw new Error(`engine artifact refused: ${gate.findings.join("; ")}`);
+}
+
+function preflight(model: ProjectModel, engine: boolean): void {
+	if (engine) checkEngine();
 	const stale = projectProblem(
 		readFileSync(join(REPO_ROOT, PBXPROJ), "utf8"),
 		model,
@@ -351,6 +380,7 @@ function buildOne(
 	config: string,
 	action: string,
 	link?: DebugLink,
+	library?: StaticLink,
 ): Receipt {
 	const free = diskFreeKb(work);
 	if (free < DISK_FLOOR_KB + buildMarginKb(argValue("--disk-margin-gib")))
@@ -368,7 +398,13 @@ function buildOne(
 			"watchdog",
 			String(DISK_FLOOR_KB),
 			"/usr/bin/xcodebuild",
-			...xcodebuildArgs(work, config, action, link),
+			...xcodebuildArgs(
+				work,
+				config,
+				action,
+				link,
+				library && staticSettings(library),
+			),
 		],
 		{
 			cwd: work,
@@ -471,7 +507,33 @@ function stampWork(
 	);
 }
 
+/** Build the static libraries of a build without the engine, in the work folder. */
+async function staticLibrary(work: string): Promise<StaticLink> {
+	const dir = join(work, "vt");
+	rmSync(dir, { recursive: true, force: true });
+	const library = await buildStatic(dir);
+	console.log(`RAN|tracked-build|static library version=${library.version}`);
+	return library;
+}
+
+/** Refuse a built app that holds another engine than the released library. */
+function checkStaticApp(work: string, config: string): void {
+	const main = join(
+		work,
+		`dd/Build/Products/${config}/YEN.app/Contents/MacOS/yen`,
+	);
+	const findings = staticFindings(
+		factsOf(main, "yen", "app-main"),
+		surfaces(),
+		["@rpath/Sparkle.framework/Versions/B/Sparkle"],
+	);
+	if (findings.length > 0)
+		throw new Error(`static link refused: ${findings.join("; ")}`);
+	console.log("RAN|tracked-build|engine=release-static findings=0");
+}
+
 async function main() {
+	const without = withoutEngine(process.argv);
 	const release = vtRequest(process.argv.slice(2));
 	const requested = argValue("--work");
 	if (requested && !inRepository(requested))
@@ -484,7 +546,7 @@ async function main() {
 	const action = argValue("--action") ?? TEST_ACTION;
 	const trace = traceFolder();
 	const { model } = loadPlan(REPO_ROOT);
-	preflight(model);
+	preflight(model, !without);
 	await provideShare();
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
@@ -496,9 +558,10 @@ async function main() {
 				).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
 			).link
 		: undefined;
+	const library = without ? await staticLibrary(work) : undefined;
 	let receipt: Receipt;
 	try {
-		receipt = buildOne(work, model, config, action, link);
+		receipt = buildOne(work, model, config, action, link, library);
 		printReceipt(receipt, config, action);
 	} finally {
 		const apps = unregisterUnder(work);
@@ -510,6 +573,7 @@ async function main() {
 			join(work, "dd/Build/Products/Debug/YEN.app/Contents/MacOS/yen"),
 			link,
 		);
+	if (library) checkStaticApp(work, config);
 	stampWork(
 		stamp,
 		inputs,

@@ -1,11 +1,17 @@
 #!/bin/bash
 # Sourced by build-release.sh; shares its working directory, state, and traps.
 
-echo "[5/9] Preparing the engine (prepare-engine.sh)..."
+if [ "$WITHOUT_ENGINE" = true ]; then
+    echo "[5/9] No engine to prepare..."
+else
+    echo "[5/9] Preparing the engine (prepare-engine.sh)..."
+fi
 
 # prepare-engine.sh prints one line for each patch. Show its tally, warnings and
 # errors only; a failure or YEN_VERBOSE_OVERLAYS=1 shows every line.
-if [ "${YEN_VERBOSE_OVERLAYS:-0}" = "1" ]; then
+if [ "$WITHOUT_ENGINE" = true ]; then
+    :
+elif [ "${YEN_VERBOSE_OVERLAYS:-0}" = "1" ]; then
     bash prepare-engine.sh || {
         echo "ERROR: prepare-engine.sh failed"
         exit 1

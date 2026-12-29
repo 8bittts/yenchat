@@ -16,7 +16,7 @@
 # finalize-build.sh signs the app, creates the release package (DMG + checksum +
 # appcast), and uploads the DMG artifacts to the version's GitHub Release.
 #
-# Usage: ./customizations/build-release.sh [--build-only] [--local] [--skip-vendor]
+# Usage: ./customizations/build-release.sh [--build-only] [--local] [--skip-vendor] [--without-engine]
 
 set -e
 set -o pipefail
@@ -24,6 +24,7 @@ set -o pipefail
 BUILD_ONLY=false
 LOCAL_BUILD=false
 SKIP_VENDOR=false
+WITHOUT_ENGINE=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -37,13 +38,17 @@ for arg in "$@"; do
         --skip-vendor)
             SKIP_VENDOR=true
             ;;
+        --without-engine)
+            WITHOUT_ENGINE=true
+            ;;
         --help|-h)
-            echo "Usage: ./customizations/build-release.sh [--build-only] [--local] [--skip-vendor]"
+            echo "Usage: ./customizations/build-release.sh [--build-only] [--local] [--skip-vendor] [--without-engine]"
             echo ""
             echo "Options:"
             echo "  --build-only, --no-package   Build only (skip packaging/Developer ID signing/notarization/upload)"
             echo "  --local                      Incremental local build (skip cache wipes + packaging)"
             echo "  --skip-vendor                Skip vendor gate (use when caller already validated)"
+            echo "  --without-engine             Link the released libghostty-vt and read no engine tree"
             exit 0
             ;;
         *)

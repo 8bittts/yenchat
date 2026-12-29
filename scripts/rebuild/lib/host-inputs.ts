@@ -42,7 +42,8 @@ interface Model {
 
 /**
  * The tracked paths a host build reads: the host folder, the overlays, the
- * bundle phase script and each source of the bundle driver's view. The
+ * bundle phase script, each source of the bundle driver's view, and the
+ * sources and pins of the direct pane. The
  * view's `.git` link is not a tracked file, and `yen-app/engine.json` and
  * `yen-app/share.json` declare the engine artifact and the made resources by digest.
  */
@@ -60,6 +61,11 @@ export function hostInputPaths(root: string): string[] {
 			BUNDLE_PHASE,
 			"scripts/lib/yen-zstd.zig",
 			"scripts/rebuild/lib/history-decoder.ts",
+			"scripts/rebuild/lib/vt-static.ts",
+			"yen-vt/Shader",
+			"yen-vt/Sources",
+			"yen-vt/shader-inputs.json",
+			"yen-vt/vt-inputs.json",
 			...view,
 		]),
 	].sort();

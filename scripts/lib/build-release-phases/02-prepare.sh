@@ -49,14 +49,14 @@ if ! echo "$VERSION_SEMVER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     exit 1
 fi
 
-if [ ! -d "ghostty" ]; then
+if [ "$WITHOUT_ENGINE" = true ]; then
+    echo "  Building without the engine: no mirror needed"
+elif [ ! -d "ghostty" ]; then
     echo "  ERROR: ghostty/ directory not found"
     echo "  Run: $REPO_ROOT/scripts/10-update-ghostty.sh main"
     echo "  (or fetch a specific commit: $(upstream_tarball_url '<commit>'))"
     exit 1
-fi
-
-if [ ! -f "ghostty/build.zig" ]; then
+elif [ ! -f "ghostty/build.zig" ]; then
     echo "  ERROR: ghostty/build.zig not found - directory may be incomplete"
     exit 1
 fi
