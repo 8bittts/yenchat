@@ -17,6 +17,7 @@ import {
 	paneLimiters,
 	SMOKE,
 	sameWork,
+	skippedFrames,
 	writeInput,
 } from "../scripts/rebuild/lib/pane-cases";
 
@@ -92,6 +93,28 @@ describe("a cost", () => {
 		const cases = caseArguments("/in", FULL).map((args) => args.join(" "));
 		expect(cases).toContain("scroll /in/history 500");
 		expect(cases).toContain("paint mixed 8");
+		// Rows of one repeated character hit every shortcut of a layout.
+		expect(cases).toContain("paint words 8");
+	});
+});
+
+describe("a side that skips frames", () => {
+	const frames = (...all: number[]) =>
+		all.map((n, i) =>
+			run(i, { "update-one-frames": n, "update-one-minstr": 1 }),
+		);
+	test("is named, because it looks cheaper for that reason alone", () => {
+		expect(skippedFrames(frames(1, 0.98, 0.52, 1))).toEqual([
+			"update-one-frames 0.52 is below one frame for each event",
+		]);
+	});
+	test("is not a side that draws more than it was asked, or a first round", () => {
+		expect(skippedFrames(frames(0.1, 1, 1.44, 0.97))).toEqual([]);
+	});
+	test("cannot hide behind an absent count", () => {
+		expect(() => skippedFrames([run(1, { "update-one-minstr": 1 })])).toThrow(
+			"no frame count",
+		);
 	});
 });
 
