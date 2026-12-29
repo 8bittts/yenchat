@@ -212,6 +212,28 @@ describe("the host build", () => {
 		expect(readFileSync(pins, "utf8")).toBe("whole\n");
 	});
 
+	test("a direct test build makes the app's resources first, and stops without them", () => {
+		for (const status of [0, 1]) {
+			const dir = checkout("", status);
+			const calls = join(dir, "calls");
+			for (const tool of ["bun", "xcodebuild"])
+				put(
+					join(dir, "bin", tool),
+					`#!/bin/bash\necho "${tool} $(basename "$1")" >> "${calls}"\n${tool === "bun" ? `case "$1" in *143-app-share.ts) exit ${status};; esac` : ""}\n`,
+					0o755,
+				);
+			const r = bash(
+				dir,
+				'REPO_ROOT="$1"; source "$REPO_ROOT/scripts/lib/host-app.sh"; yen_build_for_testing -quiet',
+			);
+			expect(r.status, r.stderr).toBe(status);
+			const ran = readFileSync(calls, "utf8").trim().split("\n");
+			expect(ran.indexOf("bun 143-app-share.ts")).toBeGreaterThan(-1);
+			expect(ran.includes("xcodebuild -quiet")).toBe(status === 0);
+			if (status === 0) expect(ran.at(-1)).toBe("xcodebuild -quiet");
+		}
+	});
+
 	test("stops before xcodebuild without an input it checks the engine with", () => {
 		for (const gone of [
 			"yen-app/engine.json",
