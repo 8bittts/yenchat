@@ -1024,7 +1024,14 @@ The generator never rewrites those pins.
   The check must refuse its 3 controls: a `YENKit` function, an engine whose functions are hidden, and that engine without their names.
 - `build-release.sh --without-engine` sets the [opt-out of an absent tree](#generated-tree-predicates), so gates `03` and `04` print a `SKIP|generated-tree|` line for their checks of the engine tree and run their other checks.
   `finalize-build.sh` refuses that opt-out, so no release comes from such a build.
-- `86 --without-engine` writes no receipt, because `87` and `88` judge a receipt by its engine.
+- `54` compiles that app with `YEN_WITHOUT_ENGINE` too, and stamps its work folder as a scratch build, so `127`, the native lanes and the person copy refuse it.
+- `86 --without-engine` writes the candidate's receipt with the released library in place of the engine: its version, the archive's digest and the engine families in the app.
+  `88` passes it only for the release that `yen-vt/vt-inputs.json` pins, as the only engine.
+- `87` reads from the root's record which of the two it audits.
+  Without the engine it compares each unpacked file with the pinned archive, requires that library in the app's link and refuses an engine tree, and `--controls` needs no `--vt-header`.
+- `08` then stages the pinned release in the engine's place, and its 4 engine controls change that release.
+  Its `notice-pins` gate still fails there, because the component notice names the engine's libraries.
+- `86 --without-engine --trace-tools` writes its trace into the root and leaves the pinned host tools.
 
 The app does not compile this way until no source of it imports `YENKit`.
 
