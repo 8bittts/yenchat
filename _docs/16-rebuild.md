@@ -833,7 +833,8 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 `DirectWindowTests` covers window and controller behavior.
 `TypedConfigTests` compares the Swift settings with the engine's values.
-Run these four suites without launching the app or using the screen:
+Run these four suites without launching the app or using the screen.
+Each suite runs in its own process, because an engine pane of one suite makes the engine's app object for all others:
 
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
