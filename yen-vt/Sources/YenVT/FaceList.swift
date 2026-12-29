@@ -16,11 +16,14 @@ final class FaceList {
         /// The user did not choose this face, so its color must be the one that the character asks for.
         let fallback: Bool
         let colors: ColorGlyphs
+        /// What the shaper gives CoreText with each text of the face.
+        let attributes: CFDictionary
 
         init(_ face: TextFace, fallback: Bool) {
             self.face = face
             self.fallback = fallback
             colors = ColorGlyphs(face.font)
+            attributes = [kCTFontAttributeName: face.font] as CFDictionary
         }
 
         func covers(_ scalar: UInt32, _ wanted: Presentation?) -> Bool {
@@ -42,6 +45,7 @@ final class FaceList {
 
     private let grid: PhysicalFont
     private var entries: [[Entry]]
+    private let options = TextShaper.options
     /// The style that draws each style. A disabled one has the regular faces.
     private let styles: [Int]
     private var known: [Query: Index?] = [:]
@@ -75,7 +79,7 @@ final class FaceList {
         guard case .face(let style, let position) = run.face else {
             return run.units.map { ShapedGlyph(cell: $0.cell, glyph: $0.scalar, x: 0, y: 0) }
         }
-        return TextShaper.shape(run, font: face(style, position).font)
+        return TextShaper.shape(run, attributes: entries[style][position].attributes, options: options)
     }
 
     /// The user's font features also apply to a face that the user did not name.

@@ -188,19 +188,24 @@ struct RunSplitter {
 }
 
 enum TextShaper {
+    /// The terminal has already put the text in its cells, so every character keeps the order of the cells.
+    static var options: CFDictionary { [kCTTypesetterOptionForcedEmbeddingLevel: 0] as CFDictionary }
+
     /// Places glyphs as shape in the engine's font/shaper/coretext.zig.
-    static func shape(_ run: TextRun, font: CTFont) -> [ShapedGlyph] {
+    static func shape(_ run: TextRun, attributes: CFDictionary, options: CFDictionary) -> [ShapedGlyph] {
         var units = [UInt16](), owners = [TextRun.Unit?]()
+        units.reserveCapacity(run.units.count)
+        owners.reserveCapacity(run.units.count)
         for unit in run.units {
-            let code = Array(String(Unicode.Scalar(unit.scalar) ?? " ").utf16)
-            units += code
-            owners += [unit] + [TextRun.Unit?](repeating: nil, count: code.count - 1)
+            var owner: TextRun.Unit? = unit
+            for code in UTF16.encode(Unicode.Scalar(unit.scalar) ?? " ")! {
+                units.append(code)
+                owners.append(owner)
+                owner = nil
+            }
         }
-        // The terminal has already put the text in its cells, so every character keeps the order of the cells.
-        let text = NSAttributedString(string: String(decoding: units, as: UTF16.self),
-                                      attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
-        let options = [kCTTypesetterOptionForcedEmbeddingLevel: 0] as CFDictionary
-        guard let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(text, options) else { return [] }
+        guard let text = CFAttributedStringCreate(nil, CFStringCreateWithCharacters(nil, units, units.count), attributes),
+              let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(text, options) else { return [] }
         let line = CTTypesetterCreateLine(typesetter, CFRange())
         var cells = Cells(owners: owners), reordered = false
         for run in CTLineGetGlyphRuns(line) as! [CTRun] {
