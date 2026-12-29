@@ -13,6 +13,7 @@ import {
 
 import {
 	appendFileSync,
+	chmodSync,
 	cpSync,
 	existsSync,
 	mkdirSync,
@@ -21,6 +22,7 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
+	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -279,6 +281,34 @@ describe("the maker", () => {
 			"share",
 			"share.json",
 		]);
+	}, 120_000);
+
+	test("gives each file and folder one mode under any umask, and repairs a wrong one", async () => {
+		const modes = () => {
+			const found = new Set<string>();
+			for (const entry of readdirSync(made(), {
+				recursive: true,
+				withFileTypes: true,
+			}))
+				found.add(
+					`${entry.isDirectory() ? "folder" : "file"} ${(statSync(join(entry.parentPath, entry.name)).mode & 0o7777).toString(8)}`,
+				);
+			return [...found].sort();
+		};
+		const plain = ["file 644", "folder 755"];
+		rmSync(join(made(), "yen"), { recursive: true });
+		const before = process.umask(0o077);
+		try {
+			await provideShare(root);
+		} finally {
+			process.umask(before);
+		}
+		expect(modes()).toEqual(plain);
+		chmodSync(join(made(), "yen/themes/Nord"), 0o600);
+		chmodSync(join(made(), "zsh/site-functions/_yen"), 0o755);
+		chmodSync(join(made(), "terminfo"), 0o700);
+		await provideShare(root);
+		expect(modes()).toEqual(plain);
 	}, 120_000);
 
 	test("overlapping callers in one process agree on the same files", async () => {
