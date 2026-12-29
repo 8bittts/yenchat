@@ -8,6 +8,7 @@ extension YEN {
     static func initialize(count: Int, arguments: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Bool {
         #if YEN_VT_DEBUG
         Config.commandLine = (1..<max(1, count)).compactMap { arguments[$0].map { Array(Data(bytes: $0, count: strlen($0))) } }
+        ProcessStart.keepFileLimit()
         #endif
         return yen_init(UInt(count), arguments) == YEN_SUCCESS
     }

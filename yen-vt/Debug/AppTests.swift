@@ -67,7 +67,7 @@ if CommandLine.arguments.dropFirst().first == "--read-config" {
     print(String(decoding: answers, as: UTF8.self))
     exit(0)
 }
-precondition(yen_init(1, CommandLine.unsafeArgv) == 0, "yen_init failed")
+precondition(YEN.initialize(count: 1, arguments: CommandLine.unsafeArgv), "yen_init failed")
 NSApplication.shared.setActivationPolicy(.prohibited)
 MainActor.assumeIsolated { keepOffTheScreen() }
 let delegate = AppDelegate()

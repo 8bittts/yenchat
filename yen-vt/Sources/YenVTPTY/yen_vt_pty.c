@@ -9,6 +9,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <sys/ioctl.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
@@ -18,6 +19,14 @@
 // buffer, so two panes starting at once could open each other's slave.
 // Spawns are serialized; the child never touches the lock.
 static pthread_mutex_t spawn_lock = PTHREAD_MUTEX_INITIALIZER;
+
+// The file limit that a child gets. An app raises its own for its many panes.
+static struct rlimit file_limit;
+static int has_file_limit;
+
+void yen_vt_pty_keep_file_limit(void) {
+  has_file_limit = getrlimit(RLIMIT_NOFILE, &file_limit) == 0;
+}
 
 pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        unsigned short width_px, unsigned short height_px,
@@ -108,6 +117,7 @@ pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned 
       tcsetattr(STDIN_FILENO, TCSANOW, &tty);
     }
     if (cwd != NULL) (void)chdir(cwd);
+    if (has_file_limit) (void)setrlimit(RLIMIT_NOFILE, &file_limit);
     posix_spawn(NULL, path, &actions, &attrs, argv, envp);
     _exit(127);
   }
