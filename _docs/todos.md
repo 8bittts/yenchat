@@ -148,17 +148,13 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
   - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
   - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
-  - [ ] Slice 8: close a group of tabs or quit while a split still waits for layout.
-    Verify that Undo and Redo cannot launch the canceled command or leave an empty split.
-    Check quit and restart while Undo still holds a running direct pane.
-    Move a pending split between windows and confirm it starts once.
-    Remount after changing the sessions setting and confirm the original child stays alive.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
     1. Startup opens no extra shell, and the first frame shows.
     2. Each pane receives only its own input across clicks, sheets, split moves, the palette, notifications and window changes, and a closed view does not take focus back.
     3. The real display link starts after idle, stops after a clean tick, and starts again on return from a hidden tab, at both display scales.
     4. The input method's own window sits at the cursor with combining marks and a wide character at the right edge, also after a display change.
     5. A collapsed split returns with its last frame during synchronized output.
+    6. The inspector of a direct pane shows its Surface, Keyboard and Terminal IO panels, and keeps nothing at a password prompt.
   - [ ] Slice 9: validate [the key-to-screen tool](09-quality.md#key-to-screen) with a one-frame delay.
     Use a fresh trial ID for each paired target and observer.
     Confirm the observer rejects an old, shifted or duplicate marker in the running pane.
@@ -181,8 +177,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
     Compare the path that Open Config opens with the engine's.
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
-  - [ ] Slice 8: `window-position-x`, `window-position-y`, `quick-terminal-screen`, `macos-auto-secure-input`, `macos-secure-input-indication` and `toggle_secure_input` have no test for what the app then does.
-    Keep both position settings at `arrival` until a configured window proves the actual location.
   - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
   - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
@@ -192,7 +186,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
   - [ ] Slice 9: hold Command+Up in a running pane, change focus and release the keys in both orders.
     Require exactly one Up release in the original pane and none in the other.
-  - [ ] Slice 8: the candidate window has the same width at the right edge in both engines.
   - [ ] Slice 9: use VoiceOver to read selected text after scrollback in both running panes.
     Include repeated words, a flag, a combining accent, a rectangular selection and output that changes during the read.
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both running panes.
@@ -202,9 +195,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
   In that check, see whether the sweep of unused sessions ends a session of `1.313`, because YEN must end no program itself.
   - [ ] Slice 9: verify actual shell loaders keep disabled features off when the parent sets `YEN_SHELL_FEATURES=path,title`.
-  - [ ] Slice 8: verify [session startup input](16-rebuild.md#terminal-backend) on the integrated branch with the bundled helper and a saved helper from an earlier build.
-    Require one delivery per new shell and none on reattach, including simultaneous starts, replacement, cancellation and missing input files.
-    Check that a failed attach reports the error and a retry can join the winner without replaying input.
 
   These checks of slice 9 need more than this Mac without its screen:
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
@@ -220,8 +210,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Check a 3072 × 3072 RGB image, several panes, and the last output on exit under the 320 MB limit.
     Keep a new allocator only if a quiet Mac shows a gain over the library's own.
   - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
-  - [ ] Slice 8: scroll the cursor out of view and send `CSI ? 25 l` and a cursor style change.
-    Compare shader visibility and style with the engine before scrolling back.
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
@@ -256,11 +244,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
 This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
 
-- [ ] Reconcile the test inventory with the current tree before switching backends.
-  Include new Bun files, native suites, acceptance rows, scripts and manual checks.
-  Classify each as unchanged, adapted, rewritten or retired with the engine.
-  Preserve each behavior and its negative control until its requirement changes.
-  Repeat all release evidence on the final build.
+- [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
   Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
   Verify that test with both `umask 022` and `umask 077` before recording its new digest.
 - [ ] Repeat affected [reference checks](16-rebuild.md#terminal-backend) when comparison inputs change.
@@ -280,14 +264,27 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
   Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
-- [ ] Before direct panes become the default: coverage and a failing control in each of these 25 families, and the 40 planned rewrites due at this stage.
-  - 9 for the pane: the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
-  - 16 for the product: fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts.
+- [ ] Before direct panes become the default, 5 of the 25 test families due then still lack a part:
+  - the library pin: one terminal library in a Release build, with its version;
+  - frame comparison and images: the app's page beside stock Ghostty (`129`);
+  - key bindings: the keys that no pane takes;
+  - speed and memory: every number against stock Ghostty.
+- [ ] Before direct panes become the default, finish the planned rewrites with a gap: `ConfigTests`, `KeyboardShortcutTranslationTests`, the inspector's window, the 15 shortcuts of the app's own menu commands and the 3 palette rows.
+- [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only 4 suites on them.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
 - [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
   Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
-  Supply the verified JetBrains Mono test font independently of the engine cache before removing the mirror.
+  This list comes from the imports and paths of each file, and from a run of all Bun tests in a copy without the prepared engine and the files that only serve it.
+  - Retire with the engine preparation: tests `152`, `200`, `475`, `692` and `739`, scripts `10-update-ghostty.sh`, `136`, `138` and `139`, and the app's `KeyEventSynthesizeTests`, because the pane package has its own.
+  - Rewrite tests `45`, `163`, `267`, `457` and `713`, which read its patches, and `738` and `742`, which compile code from the engine's surface class.
+  - Adapt these tests, which fail without it: `119`, `123`, `127`, `139`, `145`, `171`, `190`, `192`, `194`, `212`, `245`, `246-bundled-themes`, `250`, `255`, `430`, `434`, `441`, `442`, `466`, `467`, `500`, `517`, `520`, `545`, `567`, `586`, `640`, `649`, `727`, `749`, `755`, `761`, `790` and `792`.
+    `755` and `761` compare with scripts `138` and `139`, so keep the recorded answers as their reference.
+  - Remove its paths from these tests, which pass without it: `153`, `211`, `231`, `282`, `384`, `386`, `443`, `469`, `476`, `478`, `479`, `641`, `702`, `740` and `794`.
+  - Adapt the scripts that name it: `03`, `04`, `05`, `42`, `gen-third-party-notices.ts`, `manual/26` and `native/01`, and in `scripts/rebuild` `08`, `20`, `86`, `87`, `100`, `132`, `133` (its coexist check links the engine), `135` (its test tool links the engine) and `140`.
+  - Give `RemoteHostsPaletteContractTests`, `TerminalPresentationSettingsTests`, `WindowBorderRenderingPolicyTests` and `TerminalViewContainerTests` types of YEN, because each uses a type of the engine's wrapper files.
+  - Give `TypedConfigTests`, `DirectSessionTests`, `DirectSurfaceTests` and `DirectWindowTests` recorded answers of the engine in place of a live engine pane or reader, because each compares with one.
+  - Remove the engine's types from `CommandEntityIdentityTests`, `IntentPermissionTests`, `SurfaceView_SearchStateTests`, `TerminalChromeAppearanceTests` and the helper `TemporaryConfig`, on which `AppMenuShortcutControllerTests`, `ConfigTests`, `SettingsPaneTests` and `TerminalCommandPalettePresentationTests` also depend.
 
 Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
 For 23 of the 27 families the current app or its printed list is the reference.

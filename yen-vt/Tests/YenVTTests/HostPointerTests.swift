@@ -83,17 +83,6 @@ struct HostPointerTests {
         #expect(!host.pane.mouseCaptured)
     }
 
-    @Test func aFinishedSelectionIsCopied() throws {
-        let (host, pane) = try quiet("alpha bravo")
-        defer { host.pane.close() }
-        try click(host, 1.5, 0.5)
-        #expect(host.recorder.actions.isEmpty)
-        try click(host, 7.5, 0.5, times: 2)
-        #expect(try pane.selectionText() == "bravo")
-        let clipboards = host.recorder.actions.compactMap { if case .copy(_, let clipboard) = $0 { clipboard } else { nil } }
-        #expect(clipboards == [.standard, .selection])
-    }
-
     @Test func theMiddleButtonPastesFromItsClipboard() throws {
         let cases: [(InputSettings.MiddleClick?, [HostAction])] = [
             (nil, [.paste(.selection)]), (.clipboard, [.paste(.standard)]), (.ignore, []),
@@ -105,6 +94,36 @@ struct HostPointerTests {
             #expect(!host.pane.press(.middle, down: false, mods: 0))
             #expect(host.recorder.actions == actions)
         }
+    }
+
+    /// Surface.zig mouseButtonCallback copies when the left button goes up, and not at each step of a drag.
+    @Test func aFinishedSelectionIsCopied() throws {
+        let cases: [(InputSettings.CopyOnSelect, Set<HostClipboard>)] = [
+            (.none, []), (.primary, [.selection]), (.clipboard, [.standard]), (.both, [.standard, .selection]),
+        ]
+        for (setting, clipboards) in cases { try copiesAFinishedSelection(setting, clipboards) }
+    }
+
+    private func copiesAFinishedSelection(_ setting: InputSettings.CopyOnSelect, _ clipboards: Set<HostClipboard>) throws {
+        let (host, _) = try quiet("alpha bravo") { $0.copyOnSelect = setting }
+        defer { host.pane.close() }
+        func copied() -> [HostClipboard: String] {
+            defer { host.recorder.actions = [] }
+            return Dictionary(uniqueKeysWithValues: host.recorder.actions.compactMap {
+                if case .copy(let contents, let place) = $0 { (place, String(decoding: contents[0].data, as: UTF8.self)) } else { nil }
+            })
+        }
+        func expected(_ text: String) -> [HostClipboard: String] { Dictionary(uniqueKeysWithValues: clipboards.map { ($0, text) }) }
+        try click(host, 1.5, 0.5)
+        #expect(copied().isEmpty)
+        try move(host, 0.2, 0.5)
+        #expect(!host.pane.press(.left, down: true, mods: 0))
+        try move(host, 4.8, 0.5)
+        #expect(copied().isEmpty)
+        #expect(!host.pane.press(.left, down: false, mods: 0))
+        #expect(copied() == expected("alpha"))
+        try click(host, 7.5, 0.5, times: 2)
+        #expect(copied() == expected("bravo"))
     }
 
     @Test func theRightButtonLeavesTheMenuToTheAppUnlessSetOtherwise() throws {

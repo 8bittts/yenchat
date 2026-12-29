@@ -1,24 +1,16 @@
 /**
  * The tests behind each `works` row of the 2 tables.
- * `effect`: the tests together lead from the setting or action to what a person or a program sees.
- * `arrival`: they only show that the app gets the engine's value or the pane's request. The app's own work has no test.
+ * They together lead from the setting or action to what a person or a program sees, not only to its arrival in the app.
  */
 export interface Proof {
-	shows: "effect" | "arrival";
 	/** `File.function`, without the extension of the Swift test file. */
 	tests: string[];
 	names: string[];
 }
 
 const effect = (tests: string, names: string): Proof => ({
-	shows: "effect",
 	tests: tests.split(" "),
 	names: names.split(" "),
-});
-
-const arrival = (tests: string, names: string): Proof => ({
-	...effect(tests, names),
-	shows: "arrival",
 });
 
 const PANE_VALUE = "HostSettingsTests.aPaneGetsEverySettingItUses";
@@ -26,7 +18,6 @@ const INPUT_VALUE =
 	"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting";
 const PAINT_VALUE =
 	"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload";
-const APP_VALUE = "TypedConfigTests.changedSettingsAreTheEngineValues";
 const WINDOW_REQUEST =
 	"HostKeyTests.eachWindowActionReachesTheAppAndReturnsItsAnswer";
 const APP_REQUEST = "HostKeyTests.appAndCloseActionsAlwaysCountAsPerformed";
@@ -358,7 +349,10 @@ const APP_PROOFS = [
 		"ConfigTests.theQuickTerminalTakesItsConfiguredPartOfTheDisplay",
 		"quick-terminal-size",
 	),
-	arrival(APP_VALUE, "window-position-x window-position-y"),
+	effect(
+		"DirectWindowTests.aWindowOpensAtItsConfiguredPlace NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay",
+		"window-position-x window-position-y",
+	),
 	effect(
 		"DirectWindowTests.anUnfocusedPaneIsVeiled",
 		"unfocused-split-opacity unfocused-split-fill",
@@ -452,9 +446,17 @@ const APP_PROOFS = [
 	effect("DirectWindowTests.scriptsRunOnlyWhenAllowed", "macos-applescript"),
 	effect("DirectWindowTests.progressIsABarAtTheTop", "progress-style"),
 	effect("DirectWindowTests.updateChecksFollowTheirSetting", "auto-update"),
-	arrival(
-		APP_VALUE,
-		"quick-terminal-screen macos-auto-secure-input macos-secure-input-indication",
+	effect(
+		"DirectWindowTests.theQuickTerminalOpensOnTheDisplayOfItsSetting",
+		"quick-terminal-screen",
+	),
+	effect(
+		"HostEventTests.aPasswordPromptReportsItsStartAndEnd DirectWindowTests.aPasswordPromptSecuresTheKeysWhenItsSettingSaysSo",
+		"macos-auto-secure-input",
+	),
+	effect(
+		"DirectWindowTests.aShieldShowsSecureInputWhenItsSettingSaysSo",
+		"macos-secure-input-indication",
 	),
 ];
 
@@ -598,7 +600,10 @@ export const ACTION_PROOFS = [
 		`${WINDOW_REQUEST} DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver`,
 		"undo redo",
 	),
-	arrival(WINDOW_REQUEST, "toggle_secure_input"),
+	effect(
+		`${WINDOW_REQUEST} DirectWindowTests.theSecureInputActionTurnsItOnAndOff`,
+		"toggle_secure_input",
+	),
 	effect(
 		`${APP_REQUEST} DirectWindowTests.windowActionsOpenSelectAndCloseWindows`,
 		"new_window close_all_windows",

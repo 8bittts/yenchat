@@ -62,7 +62,7 @@ struct DirectSurfaceTests {
         }
 
         func shows(_ text: String) async -> Bool {
-            await until { self.surface?.contents(visibleOnly: false).contains(text) == true }
+            await until { self.view.surfaceModel?.contents(visibleOnly: false).contains(text) == true }
         }
 
         func until(within limit: Duration = .seconds(20), _ condition: () -> Bool) async -> Bool {
@@ -612,9 +612,9 @@ struct DirectSurfaceTests {
     }
 
     /// A pane whose program is ready, takes raw keys and shows each byte in hex.
-    private func hexPane(_ modes: String = "") async throws -> Pane {
+    private func hexPane(_ modes: String = "", direct: Bool = true) async throws -> Pane {
         let script = #"stty raw -echo; printf "\#(modes)=\e]2;ready\a"; while read -rk1 c; do printf "%02x" "'$c"; done"#
-        let pane = try Pane(zsh(script))
+        let pane = try Pane(zsh(script), direct: direct)
         #expect(await pane.until { pane.view.title == "ready" })
         // The view takes text only while the app handles an event. Reading the queue would launch the app.
         let event = try #require(NSEvent.otherEvent(
@@ -630,10 +630,10 @@ struct DirectSurfaceTests {
         func hex(_ text: String) -> String { text.utf8.map { String(format: "%02x", $0) }.joined() }
         // `login` writes above the mark.
         func screen() -> String {
-            let text = pane.surface?.contents(visibleOnly: false) ?? ""
+            let text = pane.view.surfaceModel?.contents(visibleOnly: false) ?? ""
             return text.components(separatedBy: "=").last?.filter { !$0.isWhitespace } ?? ""
         }
-        pane.surface?.sendText("!")
+        pane.view.surfaceModel?.sendText("!")
         #expect(await pane.until { screen().hasSuffix("21") }, sourceLocation: place)
         #expect(screen() == hex(text + "!"), sourceLocation: place)
     }
@@ -954,6 +954,125 @@ struct DirectSurfaceTests {
             question.complete(remember: remembered)
         }
         #expect(answers == [[true, true], [true, false]])
+    }
+
+    // MARK: Both engines give the same answers
+
+    /// The input method's window sits at the cursor, also with marked text and at the right edge.
+    @Test func theCandidateWindowHasTheSamePlaceOnBothEngines() async throws {
+        var answers: [[NSRect]] = []
+        for direct in [false, true] {
+            let pane = try Pane(#"/bin/sh -c 'printf "ab日本"; read x; stty size | { read r c; printf "\033[2;${c}H"; }; printf "\033]2;edge\a"; sleep 60'"#,
+                                direct: direct), view = pane.view
+            #expect(await pane.shows("ab日本"))
+            var found: [NSRect] = []
+            func ask() {
+                for range in [NSRange(), NSRange(location: 0, length: 1), NSRange(location: 1, length: 0)] {
+                    found.append(view.firstRect(forCharacterRange: range, actualRange: nil))
+                }
+            }
+            let cell = view.cellSize.width
+            ask()
+            for text in ["´", "かな", "e\u{301}", ""] {
+                view.mark(text)
+                ask()
+            }
+            #expect(cell > 0 && found[0].minX - view.window!.convertToScreen(view.convert(view.bounds, to: nil)).minX > 5 * cell)
+            #expect(view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
+            #expect(await pane.until { view.title == "edge" })
+            view.mark("かな")
+            ask()
+            view.mark("")
+            ask()
+            answers.append(found)
+        }
+        #expect(answers[1] == answers[0])
+    }
+
+    /// What the input method does at each key, and what the program then has.
+    struct Composition {
+        let keys: [(marks: String, commits: String)]
+        let received: String
+    }
+
+    /// A dead key marks its accent. The next key replaces it, Escape and Backspace drop it, and a second accent
+    /// types the first. Japanese and Chinese convert the marked text before they commit it; Korean commits a finished
+    /// syllable with the key that starts the next one.
+    @Test(arguments: [
+        Composition(keys: [("´", ""), ("", "é")], received: "é"), Composition(keys: [("´", ""), ("", "´´")], received: "´´"),
+        Composition(keys: [("´", ""), ("´", "´"), ("", "é")], received: "´é"), Composition(keys: [("´", ""), ("", "")], received: ""),
+        Composition(keys: [("´", ""), ("", ""), ("", "e")], received: "e"),
+        Composition(keys: [("に", ""), ("にほ", ""), ("日本", ""), ("", "日本")], received: "日本"),
+        Composition(keys: [("ㅎ", ""), ("하", ""), ("한", ""), ("ㄱ", "한"), ("", "그")], received: "한그"),
+        Composition(keys: [("zhong wen", ""), ("中文", ""), ("", "中文")], received: "中文")
+    ], [false, true])
+    func aCompositionTypesOnlyItsResult(_ sample: Composition, _ direct: Bool) async throws {
+        let pane = try await hexPane(direct: direct), view = pane.view
+        for (index, key) in sample.keys.enumerated() {
+            view.inputMethod = { [unowned view] _ in
+                if !key.commits.isEmpty { view.commit(key.commits as NSString) }
+                if key.marks.isEmpty { view.unmarkText() } else { view.mark(key.marks) }
+            }
+            let cancels = key.marks.isEmpty && key.commits.isEmpty
+            view.keyDown(with: index == 0 ? try view.key(0x27, "", plain: "'")
+                : cancels ? try view.key(0x35, "\u{1B}") : try view.key(0x0E, "e"))
+            #expect(view.hasMarkedText() == !key.marks.isEmpty)
+        }
+        await expect(pane, received: sample.received)
+    }
+
+    /// Dictation and the character viewer insert text without a key, also while an input method has marked text.
+    @Test(arguments: [false, true]) func textWithoutAKeyReplacesTheMarkedText(_ direct: Bool) async throws {
+        let pane = try await hexPane(direct: direct)
+        pane.view.mark("か")
+        pane.view.commit("spoken words 😀")
+        #expect(!pane.view.hasMarkedText())
+        await expect(pane, received: "spoken words 😀")
+    }
+
+    /// The panes that hold secure input, and whether each has the focus.
+    private var secured: [ObjectIdentifier: Bool]? {
+        Mirror(reflecting: SecureInput.shared).descendant("scoped") as? [ObjectIdentifier: Bool]
+    }
+
+    @Test(arguments: [false, true]) func aPasswordPromptHoldsSecureInputWhileItsPaneHasTheFocus(_ direct: Bool) async throws {
+        var pane: Pane? = try Pane(zsh("stty -echo; print READY; read secret; stty echo; print DONE; stty -echo; read secret"),
+                                   direct: direct)
+        let id = ObjectIdentifier(try #require(pane?.view))
+        #expect(await pane?.shows("READY") == true)
+        pane?.view.focusDidChange(true)
+        #expect(await pane?.until { secured?[id] == true } == true)
+        pane?.view.focusDidChange(false)
+        #expect(secured?[id] == false)
+        pane?.view.focusDidChange(true)
+        #expect(secured?[id] == true)
+        #expect(pane?.view.surfaceModel?.send(YEN.Input.RawKey(committed: "\r", action: .press)) == true)
+        #expect(await pane?.shows("DONE") == true)
+        // The second prompt is open when its pane goes.
+        #expect(await pane?.until { secured?[id] == true } == true)
+        pane?.view.removeFromSuperview()
+        pane = nil
+        let end = ContinuousClock.now + .seconds(20)
+        while secured?[id] != nil, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(secured != nil && secured?[id] == nil)
+    }
+
+    /// The rows that stay above the screen for a configured limit in bytes or rows.
+    @Test(arguments: ["= 0", "= 1", "= 200000", "= 1000000", "-lines = 300"])
+    func aLimitKeepsTheSameHistoryOnBothEngines(_ limit: String) async throws {
+        try load("scrollback-limit\(limit)\n")
+        defer { try? load("") }
+        var kept: [String] = []
+        for direct in [false, true] {
+            let pane = try Pane(#"/bin/sh -c 'i=0; while [ $i -lt 20000 ]; do i=$((i+1)); echo "line $i"; done; printf END; sleep 60'"#,
+                                direct: direct)
+            #expect(await pane.shows("END"))
+            kept.append(try #require(pane.view.surfaceModel?.contents(visibleOnly: false)))
+        }
+        // The rows themselves would fill the log.
+        let same = kept[1] == kept[0]
+        #expect(same, "rows \(kept.map { $0.split(separator: "\n").count })")
+        #expect(kept[0].hasSuffix("line 20000\nEND"))
     }
 }
 #endif

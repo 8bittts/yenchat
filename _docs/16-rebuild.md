@@ -343,7 +343,7 @@ An answer is `works` with the file and symbol that applies it and the tests that
 Phase 4 ends when no answer is `open`.
 After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and, for finished work, name its tests in `scripts/rebuild/lib/vt-proofs.ts`; then run `bun scripts/rebuild/lib/vt-config-usage.ts`.
 `tests/755` fails when a `works` has no code or no test, or an `open` already has code.
-The field `shows` says what the tests prove: `effect` leads to what a person or a program sees, and `arrival` only shows that the value or the request reaches the app.
+The tests of a row lead to what a person or a program sees; a test that only shows the value or the request arriving in the app is not enough.
 
 **Known differences of the configuration reader.**
 
@@ -801,6 +801,42 @@ Use the declared release gates to verify a clean candidate.
 Run the whole Bun suite on the final commit of a landing: some tests read every Swift test and document, so a selection of test files misses them.
 Use `refs/heads/rebuild` in a range, because `rebuild` also names a folder.
 
+#### Test families of a direct pane
+
+These 25 families must be covered before direct panes become the default.
+Each control is a test that fails when its comparison is wrong, or a break of the code that made the named test fail.
+A family is open while one part of its tests is missing.
+The numbers are those of the 27 families; 22 (actions of the executable) and 25 (crash records) are due before the signed build.
+[`796`](../tests/796-test-families.test.ts) keeps the names true.
+
+| Family | Tests | Control |
+| --- | --- | --- |
+| 1 Terminal streams | `733`, `PaneStreamTests.randomOutputLeavesTheStateOfTheLibrary`, `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` | Library 1.0.2 crashes in `733`; `734` refuses a changed input; a reader that loses the last byte of a large read fails `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` |
+| 2 Frames against Ghostty | Open: the app's page beside stock Ghostty (script 129). `TextReferenceTests.plainTextMatchesTheEngine`, `RenderReferenceTests.ligatureCrossesABackgroundChange`, `CustomShaderPassTests.timeAndCursorShadersMatchTheEngine` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
+| 3 Fonts | `TextReferenceTests.fallbackTextMatchesTheEngine`, `TextReferenceTests.emojiMatchTheEngine`, `TextReferenceTests.wideLigaturesMatchTheEngine`, `TextReferenceTests.spritesMatchTheEngine`, `770` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
+| 4 Colors, padding and background | `ColorBlendingTests.contrastMeasuresTheConfiguredColorSpace`, `BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine`, `BackgroundOpacityTests.onlyTheDefaultBackgroundIsTranslucent`, `PanePaddingTests.extendedPaddingHasTheColorOfTheNearestCell`, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` | Without the minimum contrast, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` fails |
+| 5 Keys on other layouts | `KeyMatrixTests.eachLayoutSendsTheBytesOfTheEngine`, `DirectSurfaceTests.optionAsAltReachesTheInputMethodAsAPlainKey` | `KeyMatrixTests.theReversedOptionSettingChangesTheBytes`, `KeyTests.negativeControlSkippedReapplyLosesOptionAsAlt` |
+| 6 Input methods | `DirectSurfaceTests.aCompositionTypesOnlyItsResult` (dead keys, Japanese, Korean, Chinese), `DirectSurfaceTests.textWithoutAKeyReplacesTheMarkedText`, `DirectSurfaceTests.aHeldBackspaceEditsTheMarkedTextOnly`, `DirectSurfaceTests.theCandidateWindowHasTheSamePlaceOnBothEngines` | When a key that commits and marks text loses its commit, `DirectSurfaceTests.aCompositionTypesOnlyItsResult` fails |
+| 7 Mouse, focus and paste | `HostPointerTests.theWheelFollowsItsMultipliers`, `PanePointerTests.aDragHeldAboveTheTopScrollsAndExtendsUntilTheRelease`, `HostPaneTests.aProgramHearsBothFocusChanges`, `HostPasteTests.unsafeTextAsksAsTheSettingsSay` | Without the force press, `HostPointerTests.aForcePressSelectsTheWordAndEndsTheDrag` fails |
+| 8 Selection and copy | `HostWordTests.aWordCrossesASoftWrap`, `PanePointerTests.optionDragSelectsARectangle`, `HostPointerTests.aFinishedSelectionIsCopied`, `HostPointerTests.theRightButtonLeavesTheMenuToTheAppUnlessSetOtherwise` | When a release copies nothing, `HostPointerTests.aFinishedSelectionIsCopied` fails |
+| 9 Search | `LiveSearchTests.aMillionMatchesAreCountedAndMarkedWhileOutputGoesOn`, `HostSearchTests.eachSearchActionAnswersAsTheEngine`, `DirectSurfaceTests.theSearchFieldFindsTextInAPane` | `ExecutorTests.negativeControlSearchTickOnTheQueueIsCaught` |
+| 10 Links | `LinkPatternTests.aLinkIsFoundInItsText`, `HostLinkTests.aLinkIsShownWhileCommandIsDownOverIt`, `HostLinkTests.aClickOpensTheLinkUnlessThePointerMoved` | `LinkPatternTests.otherTextHasNoLink`; when a release does not ask about a drag, `HostLinkTests.aClickOpensTheLinkUnlessThePointerMoved` fails |
+| 11 Accessibility text | `DirectSurfaceTests.voiceOverReadsTheSameInBothEngines`, `DirectSurfaceTests.accessibilityCountsUTF16Units` | With lines counted in characters, `DirectSurfaceTests.accessibilityCountsUTF16Units` fails |
+| 12 Life of a program | `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 and 100 panes), `SessionPreparationTests.injectedBashEntersLoginAfterEitherWrapperAndPreservesArguments`, `ExitTailTests.realPaneKeepsTheLastWriteWhileTheParserIsBlocked` | When terminals with a descriptor above 90 stay open, the case of 100 panes of `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` fails |
+| 13 Resize and reflow | `733`, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary`, `ResizeConsistencyTests.overlappingResizesAgreeWithChildAndSizeReport`, `HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding` | Library 1.0.2 crashes in `733`; when a pane stops at 8 columns, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary` fails |
+| 14 Scrollback | `DirectSurfaceTests.aLimitKeepsTheSameHistoryOnBothEngines`, `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 panes of 5,000 rows), `HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed` | `ScrollbackTests.negativeControlDefaultLimitKeepsLittle` |
+| 15 Images | Open: the images on the app's page beside stock Ghostty (script 129). `ImageStorageTests.imageStorageMatchesTheEngine`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | None yet |
+| 16 Clipboard | `HostClipboardTests.anAllowedReadServesTypesAndTheirList`, `HostClipboardTests.aWriteWaitsForThePerson`, `HostClipboardTests.aDeniedWriteChangesNothing`, `HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard` | `ClipboardTests.negativeControlClipboardWaitingForTheHostIsCaught` |
+| 17 Query replies | `HostProgramSettingsTests.aFreshPaneAnswersEachQueryAsTheReferenceRelease`, `HostSessionReplyTests.aProgramGetsEachReplyOnce` (with and without a session) | `IdentityTests.negativeControlLibraryDefaultsDiffer`; when only a pane in a session names another version, the session case of `HostSessionReplyTests.aProgramGetsEachReplyOnce` fails |
+| 18 Synchronized output | `RenderHoldTests.holdKeepsThePreviousFrame`, `RenderHoldTests.holdTimesOut`, `RenderWorkerTests.heldFrameWakesAtDeadline` | `RenderHoldTests.negativeControlNoCallbackShowsHalfFrame` |
+| 19 Threads and teardown | `ThreadingTests.concurrentUseFromManyThreads`, `TeardownTests.forceClosingAFloodingPaneThenDroppingIt`, `DirectSurfaceTests.releasingTheViewEndsItsChild` | `ThreadingTests.negativeControlBypassingTheQueueRaces`, `TeardownTests.negativeControlClosingAMonitoredDescriptorTraps` |
+| 20 Configuration | `ConfigurationValuesTests.vtConfigurationValuesAgreeWithTheEngine`, `TypedConfigTests.changedSettingsAreTheEngineValues`, `755` | `ConfigurationValuesTests.vtConfigurationComparisonFindsOneChangedDefault` |
+| 21 Key bindings | Open: the keys that no pane takes. `HostKeyTests.theDefaultBindingsWork`, `HostKeyTests.aBrokenSequenceSendsItsLeadersThenTheKey`, `HostKeyTests.aKeyTableAppliesUntilItIsLeft`, `755` | None yet |
+| 23 Shell start | `HostShellTests.zshLoadsTheBundledIntegration`, `HostShellTests.theConfiguredFeaturesReachTheShell`, `DirectSessionTests.theShellGetsTheSameArgumentsAndEnvironment` | Without YEN's zsh start folder, `HostShellTests.zshLoadsTheBundledIntegration` fails |
+| 24 Password prompts | `HostEventTests.aPasswordPromptReportsItsStartAndEnd`, `HostSessionPasswordTests.theSessionsTerminalAnswersForThePane`, `DirectSurfaceTests.aPasswordPromptHoldsSecureInputWhileItsPaneHasTheFocus` | `HostSessionPasswordTests.withoutTheRecordNoPromptIsSeen` |
+| 26 Library pin | Open: one terminal library in a Release build, with its version. `LibraryTests.linkedLibraryIsThePinnedRelease`, `734`, `780` | `734` changes the library and a header |
+| 27 Speed and memory | Open: every number against stock Ghostty. `CacheTests.unchangedRowsAreNotShapedAgain`, `737`, `748` | `CacheTests.negativeControlUncachedDrawerShapesEveryRow`, `748` |
+
 #### Check the pane's text
 
 `TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
@@ -899,6 +935,7 @@ The behavior differs from Ghostty in these cases:
 - A compiler message counts lines from the start of the user's file, without Ghostty's prefix.
 - An animation pauses while a program holds synchronized output.
 - `iCurrentCursor` of a bar cursor in the first column starts at x 0, not left of the grid.
+- A shader sees a change of the cursor's visibility in the next frame, and while the cursor is above or below the screen also a change of its style. Ghostty shows both only after a row on the screen changes. `iPreviousCursorStyle` can therefore differ until the style next changes on the screen.
 - Without `window-colorspace = display-p3`, the values of a shader and of a background image are sRGB; Ghostty shows them as Display P3, which is more saturated on such a screen.
 
 A reload reads a shader or a picture again only when its name changed, as in Ghostty.
@@ -1583,6 +1620,11 @@ An update keeps these properties of a daemon that an earlier release started:
 - The replay is VT text on the pane's PTY, and its unwrapped rows wrap again at the pane's width.
 - The app reads the session's tty path from `<ZMX_DIR>/<name>.tty`.
 - When the recorded copy is gone, the bundled zmx has the wire tags of the old daemon.
+- A helper of `1.313` or earlier leaves the `.tty` record of a session that ended. The pinned helper removes its own, and the app's sweep removes the others (`PersistentSessionReaper.staleSessionRecords`).
+
+[`HostSessionInputTests`](../yen-vt/Tests/YenVTTests/HostSessionTests.swift) requires that the pinned helper removes the record, so with an earlier helper each of its tests fails at that one check.
+A copy of the tests without the check passed with a `1.313` daemon that the bundled client joins.
+With the `1.313` helper alone it also passed, except that a client that loses the race for a new session can say `Unexpected` there and not `AddressInUse`; its retry joins the session.
 
 ```bash
 bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app> [--built <YEN.app>]

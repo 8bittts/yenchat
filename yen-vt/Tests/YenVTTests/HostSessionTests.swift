@@ -381,6 +381,66 @@ struct HostSessionInputTests {
     }
 }
 
+/// The session's helper answers queries itself only while no terminal is attached, and passes them on otherwise.
+@MainActor
+struct HostSessionReplyTests {
+    @Test(arguments: [false, true]) func aProgramGetsEachReplyOnce(inSession: Bool) async throws {
+        let zmx = try TestHelper.path(), folder = try TestHelper.folder(), name = "replies"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let queries = ReferenceReplies.all.map(\.query).filter { $0 != "\u{1b}[5n" }.joined()
+        let host = try HostFixture("""
+        until [ "$(stty size)" = "\(ReferenceReplies.rows) \(ReferenceReplies.columns)" ]; do /bin/sleep 0.05; done
+        stty raw -echo; printf '%s' '\u{1b}[H\u{1b}[2J\(queries)\u{1b}[5n'; exec /bin/cat -vu
+        """, settings: HostFixture.settings { $0.theme = ReferenceReplies.theme }) {
+            $0.command = #"/bin/bash --noprofile --norc -c "$SCRIPT""#
+            if inSession {
+                $0.overrides = ["YEN_PERSISTENT_SESSION": name, "YEN_PERSISTENT_SESSION_ZMX": zmx, "ZMX_DIR": folder]
+            }
+        }
+        _ = host.pane.resize(to: CGSize(width: 1604, height: 344), scale: 2)
+        host.pane.start()
+        try #require(host.pane.pane).resize(cols: ReferenceReplies.columns, rows: ReferenceReplies.rows)
+        func text() -> String { host.pane.text(visibleOnly: true).filter { !$0.isWhitespace } }
+        #expect(await host.until(.seconds(30)) { text().hasSuffix("^[[0n") }, "\(text())")
+        #expect((access(folder + "/" + name, F_OK) == 0) == inSession)
+        // A second answer to any query would arrive after the first.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(text() == ReferenceReplies.all.map(\.reply).joined() + "^[[0n")
+        if inSession { try TestHelper.end(name, in: folder) }
+        host.pane.close()
+        #expect(await host.until(.seconds(20)) { host.closed == [true] && access(folder + "/" + name, F_OK) != 0 })
+    }
+}
+
+/// The bundled session helper, and a folder for its sockets.
+@MainActor
+private enum TestHelper {
+    static func path() throws -> String {
+        let binary = try #require(ProcessInfo.processInfo.environment["YEN_VT_TEST_ZMX"])
+        try #require(binary.hasPrefix("/") && access(binary, X_OK) == 0)
+        return binary
+    }
+
+    static func folder() throws -> String {
+        // A Darwin socket path holds 103 bytes. The native runner's scratch path can be longer.
+        let parent = Fixture.scratch.deletingLastPathComponent().deletingLastPathComponent().path
+        let base = parent.utf8.count <= 85 ? parent : "/tmp"
+        var template = Array((base + "/zXXXXXX").utf8CString)
+        return String(cString: try #require(mkdtemp(&template)))
+    }
+
+    static func end(_ name: String, in folder: String) throws {
+        let kill = Process()
+        kill.executableURL = URL(fileURLWithPath: try path())
+        kill.arguments = ["kill", name]
+        kill.environment = ["ZMX_DIR": folder, "HOME": folder, "PATH": "/usr/bin:/bin"]
+        kill.standardOutput = FileHandle.nullDevice
+        try kill.run()
+        kill.waitUntilExit()
+        #expect(kill.terminationStatus == 0)
+    }
+}
+
 @MainActor
 private final class GatedSession {
     private let zmx: String
@@ -400,14 +460,8 @@ private final class GatedSession {
     }
 
     init() throws {
-        let binary = try #require(ProcessInfo.processInfo.environment["YEN_VT_TEST_ZMX"])
-        try #require(binary.hasPrefix("/") && access(binary, X_OK) == 0)
-        zmx = binary
-        // A Darwin socket path holds 103 bytes. The native runner's scratch path can be longer.
-        let parent = Fixture.scratch.deletingLastPathComponent().deletingLastPathComponent().path
-        let base = parent.utf8.count <= 85 ? parent : "/tmp"
-        var template = Array((base + "/zXXXXXX").utf8CString)
-        folder = String(cString: try #require(mkdtemp(&template)))
+        zmx = try TestHelper.path()
+        folder = try TestHelper.folder()
     }
 
     func prepare() throws {
