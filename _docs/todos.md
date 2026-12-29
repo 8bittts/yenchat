@@ -151,9 +151,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
     Check both pane modes and Debug startup after integration.
     Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
-  - [ ] Slice 8: close a group of tabs or quit while a split still waits for layout.
-    Verify that Undo and Redo cannot launch the canceled command or leave an empty split.
-    Check quit and restart while Undo still holds a running direct pane.
     Move a pending split between windows and confirm it starts once.
     Remount after changing the sessions setting and confirm the original child stays alive.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
@@ -184,8 +181,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
     Compare the path that Open Config opens with the engine's.
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
-  - [ ] Slice 8: `window-position-x`, `window-position-y`, `quick-terminal-screen`, `macos-auto-secure-input`, `macos-secure-input-indication` and `toggle_secure_input` have no test for what the app then does.
-    Keep both position settings at `arrival` until a configured window proves the actual location.
   - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
   - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
@@ -195,7 +190,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 - [ ] **5. Input and accessibility.** Keyboard layouts, dead keys, input methods, mouse, selection, paste and VoiceOver work in a direct pane as in an engine pane.
   - [ ] Slice 9: hold Command+Up in a running pane, change focus and release the keys in both orders.
     Require exactly one Up release in the original pane and none in the other.
-  - [ ] Slice 8: the candidate window has the same width at the right edge in both engines.
   - [ ] Slice 9: use VoiceOver to read selected text after scrollback in both running panes.
     Include repeated words, a flag, a combining accent, a rectangular selection and output that changes during the read.
   - [ ] Slice 9: repeat the blocked 256 KiB paste and the long composition in both running panes.
@@ -205,9 +199,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
   In that check, see whether the sweep of unused sessions ends a session of `1.313`, because YEN must end no program itself.
   - [ ] Slice 9: verify actual shell loaders keep disabled features off when the parent sets `YEN_SHELL_FEATURES=path,title`.
-  - [ ] Slice 8: verify [session startup input](16-rebuild.md#terminal-backend) on the integrated branch with the bundled helper and a saved helper from an earlier build.
-    Require one delivery per new shell and none on reattach, including simultaneous starts, replacement, cancellation and missing input files.
-    Check that a failed attach reports the error and a retry can join the winner without replaying input.
 
   These checks of slice 9 need more than this Mac without its screen:
   - A guest with a current Bash, fish, Elvish and Nushell: the real loaders start as in an engine pane, with readable and search-only folders, and leave `XDG_DATA_DIRS` right.
@@ -261,11 +252,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
 
 This work makes YEN worse if a test is rewritten to pass on the new backend, because then it no longer compares anything.
 
-- [ ] Reconcile the test inventory with the current tree before switching backends.
-  Include new Bun files, native suites, acceptance rows, scripts and manual checks.
-  Classify each as unchanged, adapted, rewritten or retired with the engine.
-  Preserve each behavior and its negative control until its requirement changes.
-  Repeat all release evidence on the final build.
+- [ ] Preserve each behavior and its negative control until its requirement changes, and repeat all release evidence on the final build.
   Set the shared parent modes explicitly in the [crash folder test](../tests/605-private-state-folders.test.ts) when refreshing the signed offline matrix.
   Verify that test with both `umask 022` and `umask 077` before recording its new digest.
 - [ ] Repeat affected [reference checks](16-rebuild.md#terminal-backend) when comparison inputs change.
@@ -284,14 +271,20 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
   The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
   Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
-- [ ] Before direct panes become the default: coverage and a failing control in each of these 25 families, and the 40 planned rewrites due at this stage.
-  - 9 for the pane: the library pin, conformance streams, PTY life, resize and reflow, keys on other layouts, query replies, threads and teardown, a plain-page frame comparison, and speed and memory.
-  - 16 for the product: fonts, colors, input methods, mouse and paste, selection, search, links, accessibility, scrollback, images, clipboard, synchronized output, configuration, key bindings, shell start and password prompts.
+- [ ] Before direct panes become the default, 5 of the 25 test families due then still lack a part:
+  - the library pin: one terminal library in a Release build, with its version;
+  - frame comparison and images: the app's page beside stock Ghostty (`129`);
+  - key bindings: the keys that no pane takes;
+  - speed and memory: every number against stock Ghostty.
+- [ ] Before direct panes become the default, finish the planned rewrites with a gap: `ConfigTests`, `KeyboardShortcutTranslationTests`, the inspector's window, the 15 shortcuts of the app's own menu commands and the 3 palette rows.
+- [ ] Before direct panes become the default, run the native suites that open live panes on direct panes too; `135` runs only 4 suites on them.
 - [ ] Before the signed build: the 2 families for the executable's actions and crash records, and the 8 remaining planned rewrites.
 - [ ] Before direct panes become the default, verify that person checks can find and read the accessible pane and that guest runs have `+show-config` and `+validate-config`.
   Adapt `08`, `53`, `54`, `68`, `86`, `87` and `88` to verify the pinned release while retaining checks for the engine until removal.
 - [ ] At engine removal, require only the public release in `linked-engines` and eliminate mirror dependencies from `04`.
-  Supply the verified JetBrains Mono test font independently of the engine cache before removing the mirror.
+  Retire tests `152`, `200`, `475` and `692` with the engine preparation, and rewrite `45`, `163`, `267`, `457` and `713`, which read its patches.
+  Of the 48 Bun files to adapt, 39 still read the engine tree or its records.
+  `CommandEntityIdentityTests`, `IntentPermissionTests`, `SurfaceView_SearchStateTests` and `TerminalChromeAppearanceTests` still name engine types.
 
 Write each new check first, run it on the current app, break the behavior once to see it fail, and only then write YEN's code.
 For 23 of the 27 families the current app or its printed list is the reference.

@@ -30,6 +30,11 @@ extension DirectAppTests {
 
     func keep(_ controller: NSWindowController) { retained.append(controller) }
 
+    /// The windows of the tests before are closed, but `retained` holds them and their panes.
+    func dropPanes(except controller: NSWindowController? = nil) {
+        for case let old as TerminalController in retained where old !== controller { old.surfaceTree = .init() }
+    }
+
     /// The panes that `body` makes run on YEN's own engine.
     func directly<Result>(_ body: () throws -> Result) rethrows -> Result {
         UserDefaults.yen.set(true, forKey: YEN.DirectSurface.settingKey)

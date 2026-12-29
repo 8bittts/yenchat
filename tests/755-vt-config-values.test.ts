@@ -55,13 +55,14 @@ test("the table of readers covers every setting and matches the sources", () => 
 });
 
 test.each(["window-position-x", "window-position-y"])(
-	"window position evidence for %s stops at the configured value",
+	"window position evidence for %s names a window that opened there",
 	(key) => {
 		const table: Record<string, Usage> = JSON.parse(read(USAGE_FILE));
 		expect(table[key]).toMatchObject({
-			shows: "arrival",
 			by: ["TerminalController.swift showWindow"],
-			tests: ["TypedConfigTests.changedSettingsAreTheEngineValues"],
+			tests: expect.arrayContaining([
+				"DirectWindowTests.aWindowOpensAtItsConfiguredPlace",
+			]),
 		});
 	},
 );
@@ -84,11 +85,10 @@ test("an answer needs code, and work that is done leaves the open list", () => {
 
 test("work that is done names a test that exists", () => {
 	const proof = (test: string): Proof[] => [
-		{ shows: "effect", tests: [test], names: ["title"] },
+		{ tests: [test], names: ["title"] },
 	];
 	const real = "HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms";
 	expect(proven("title", "works", proof(real))).toEqual({
-		shows: "effect",
 		tests: [real],
 	});
 	expect(() => proven("title", "works", [])).toThrow("No test proves title");

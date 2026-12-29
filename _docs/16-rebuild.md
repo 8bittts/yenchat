@@ -320,7 +320,7 @@ An answer is `works` with the file and symbol that applies it and the tests that
 Phase 4 ends when no answer is `open`.
 After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and, for finished work, name its tests in `scripts/rebuild/lib/vt-proofs.ts`; then run `bun scripts/rebuild/lib/vt-config-usage.ts`.
 `tests/755` fails when a `works` has no code or no test, or an `open` already has code.
-The field `shows` says what the tests prove: `effect` leads to what a person or a program sees, and `arrival` only shows that the value or the request reaches the app.
+The tests of a row lead to what a person or a program sees; a test that only shows the value or the request arriving in the app is not enough.
 
 **Known differences of the configuration reader.**
 
