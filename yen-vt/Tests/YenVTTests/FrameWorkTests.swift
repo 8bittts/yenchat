@@ -51,6 +51,21 @@ struct FrameWorkTests {
         #expect(shaped.shapings == first + 1)
     }
 
+    // Two faces of a family give the same letter the same number, so a tile belongs to a number and a face.
+    @Test func aGlyphNumberBelongsToItsFace() throws {
+        let f = try #require(try InkFixture.cases().first), hidden = "\u{1b}[?25l"
+        func drawn(_ texts: [String]) throws -> [UInt8] {
+            let screen = try PhysicalDoubleUnderlineTests.Screen(f.font)
+            return try texts.map { try screen.readback(hidden + "\r" + $0 + "\u{1b}[0m").rgba }.last!
+        }
+        let regular = "abc", bold = "\u{1b}[1mabc", italic = "\u{1b}[3mabc"
+        #expect(try drawn([regular]) != drawn([bold]))
+        #expect(try drawn([regular]) != drawn([italic]))
+        #expect(try drawn([regular, bold]) == drawn([bold]))
+        #expect(try drawn([bold, italic]) == drawn([italic]))
+        #expect(try drawn([italic, bold, regular]) == drawn([regular]))
+    }
+
     // datastruct/cache_table.zig: a full bucket drops the run that was not used for the longest time.
     @Test func aRunThatShowsInEveryFrameStaysShaped() {
         let runs = ShapedRuns(), prompt = TextRun(face: .sprite, units: [.init(scalar: 0x24, cell: 0)])
