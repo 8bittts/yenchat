@@ -130,7 +130,7 @@ export async function buildStatic(work: string): Promise<StaticLink> {
 	};
 }
 
-/** The settings that link the app with the static libraries and without YENKit. */
+/** The settings that link the app with the static libraries. */
 export function staticSettings(link: StaticLink): string[] {
 	for (const path of [...link.archives, ...link.includes])
 		assert.match(path, /^\/[a-zA-Z0-9_./ -]+$/);
@@ -138,7 +138,6 @@ export function staticSettings(link: StaticLink): string[] {
 		paths.map((path) => `${flag}"${path}"`).join(" ");
 	return [
 		"ENABLE_DEBUG_DYLIB=NO",
-		"EXCLUDED_SOURCE_FILE_NAMES=$(inherited) YENKit.xcframework",
 		`OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG ${quoted(link.includes, "-I ")}`,
 		`OTHER_LDFLAGS=$(inherited) ${quoted(link.archives)} -lc++`,
 	];

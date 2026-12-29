@@ -35,6 +35,7 @@
 // LaunchServices database.
 
 import {
+	cpSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
@@ -69,6 +70,7 @@ import {
 	engineFindings,
 	expectedSwift,
 	groupOf,
+	HOST_DIR,
 	PBXPROJ,
 	REF_TREE,
 	trackedSources,
@@ -89,6 +91,7 @@ import {
 	staticSettings,
 } from "./lib/vt-static";
 
+const PROJECT = dirname(PBXPROJ);
 export const SWIFT_TARGETS = ["YEN", "YENTests"];
 
 /** Space a build needs above the shared floor before it starts. */
@@ -174,11 +177,11 @@ export function xcodebuildArgs(
 	config: string,
 	action: string,
 	link?: DebugLink,
-	library: string[] = [],
+	library?: StaticLink,
 ): string[] {
 	return [
 		"-project",
-		join(REPO_ROOT, "yen-app/YEN.xcodeproj"),
+		library ? join(work, "YEN.xcodeproj") : join(REPO_ROOT, PROJECT),
 		"-scheme",
 		"YEN",
 		"-configuration",
@@ -198,7 +201,7 @@ export function xcodebuildArgs(
 		"COMPILER_INDEX_STORE_ENABLE=NO",
 		`YEN_HISTORY_DECODER=${join(work, "yen-zstd")}`,
 		...vtSettings(config, action, link),
-		...library,
+		...(library ? staticSettings(library) : []),
 		action,
 	];
 }
@@ -398,13 +401,7 @@ function buildOne(
 			"watchdog",
 			String(DISK_FLOOR_KB),
 			"/usr/bin/xcodebuild",
-			...xcodebuildArgs(
-				work,
-				config,
-				action,
-				link,
-				library && staticSettings(library),
-			),
+			...xcodebuildArgs(work, config, action, link, library),
 		],
 		{
 			cwd: work,
@@ -507,6 +504,27 @@ function stampWork(
 	);
 }
 
+/** Write the project of a build without the engine in the work folder. */
+export function writeStaticProject(work: string, model: ProjectModel): string {
+	const project = join(work, "YEN.xcodeproj");
+	rmSync(project, { recursive: true, force: true });
+	cpSync(join(REPO_ROOT, PROJECT), project, { recursive: true });
+	writeFileSync(
+		join(project, "project.pbxproj"),
+		renderProject(model, join(REPO_ROOT, HOST_DIR)),
+	);
+	// Xcode resolves a scheme's container from projectDirPath, which is not the folder of this copy.
+	const scheme = join(project, "xcshareddata/xcschemes/YEN.xcscheme");
+	writeFileSync(
+		scheme,
+		readFileSync(scheme, "utf8").replaceAll(
+			"container:YEN.xcodeproj",
+			`container:${project}`,
+		),
+	);
+	return project;
+}
+
 /** Build the static libraries of a build without the engine, in the work folder. */
 async function staticLibrary(work: string): Promise<StaticLink> {
 	const dir = join(work, "vt");
@@ -558,6 +576,7 @@ async function main() {
 				).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
 			).link
 		: undefined;
+	if (without) writeStaticProject(work, model);
 	const library = without ? await staticLibrary(work) : undefined;
 	let receipt: Receipt;
 	try {
