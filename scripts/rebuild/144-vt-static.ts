@@ -16,10 +16,15 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { factsOf, surfaces } from "./68-linked-engines";
+import { surfaces } from "./68-linked-engines";
 import { mustRun, REPO_ROOT } from "./lib/host";
 import { ENGINE_MARKERS } from "./lib/linked-engines";
-import { buildStatic, type StaticLink, staticFindings } from "./lib/vt-static";
+import {
+	buildStatic,
+	type StaticLink,
+	staticFacts,
+	staticFindings,
+} from "./lib/vt-static";
 
 const TARGET = ["-target", "arm64-apple-macosx27.0"];
 
@@ -46,7 +51,7 @@ function linkProbe(
 }
 
 const judge = (path: string, name: string) =>
-	staticFindings(factsOf(path, name, "app-main"), surfaces());
+	staticFindings(staticFacts(path, name), surfaces());
 
 async function main() {
 	assert.equal(process.argv.length, 2, "Expected no arguments");
@@ -93,7 +98,7 @@ __attribute__((used)) static const char *const strings[] = {${[...ENGINE_MARKERS
 		assert.deepEqual(judge(hidden, "hidden"), [INTERNAL, PREPARED]);
 		mustRun("/usr/bin/strip", ["-x", hidden]);
 		assert.deepEqual(judge(hidden, "hidden"), [PREPARED]);
-		const functions = factsOf(program, "probe", "app-main").symbols.defined;
+		const functions = staticFacts(program, "probe").symbols.defined;
 		console.log(
 			`RAN|vt-static|version=${link.version} released_functions=${[...surfaces().released].filter((name) => functions.has(name)).length} findings=0 controls=3`,
 		);

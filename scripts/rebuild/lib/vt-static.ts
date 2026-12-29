@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { signedRelease } from "../../49-vendor-vt";
+import { factsOf } from "../68-linked-engines";
 import { shaderLibraryReady } from "../141-shader-library";
 import { mustRun, REPO_ROOT } from "./host";
 import { classify, type FileFacts, type Surfaces } from "./linked-engines";
@@ -143,6 +144,10 @@ export function staticSettings(link: StaticLink): string[] {
 		`OTHER_LDFLAGS=$(inherited) ${quoted(link.archives)} -lc++`,
 	];
 }
+
+/** The facts of an app without the engine, whose hidden functions count. */
+export const staticFacts = (path: string, name: string): FileFacts =>
+	factsOf(path, name, "app-main", path, true);
 
 /** Why an executable does not hold the released library as its only engine; `own` names the frameworks its bundle ships. */
 export function staticFindings(

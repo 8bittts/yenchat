@@ -52,7 +52,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { catalogTargets, loadPlan } from "./53-tracked-host";
-import { factsOf, surfaces } from "./68-linked-engines";
+import { surfaces } from "./68-linked-engines";
 import { unregisterUnder } from "./lib/app-registration";
 import { provideShare } from "./lib/app-share";
 import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
@@ -92,6 +92,7 @@ import {
 import {
 	buildStatic,
 	type StaticLink,
+	staticFacts,
 	staticFindings,
 	staticSettings,
 } from "./lib/vt-static";
@@ -545,11 +546,9 @@ function checkStaticApp(work: string, config: string): void {
 		work,
 		`dd/Build/Products/${config}/YEN.app/Contents/MacOS/yen`,
 	);
-	const findings = staticFindings(
-		factsOf(main, "yen", "app-main"),
-		surfaces(),
-		["@rpath/Sparkle.framework/Versions/B/Sparkle"],
-	);
+	const findings = staticFindings(staticFacts(main, "yen"), surfaces(), [
+		"@rpath/Sparkle.framework/Versions/B/Sparkle",
+	]);
 	if (findings.length > 0)
 		throw new Error(`static link refused: ${findings.join("; ")}`);
 	console.log("RAN|tracked-build|engine=release-static findings=0");
