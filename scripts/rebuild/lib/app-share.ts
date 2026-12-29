@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+	chmodSync,
 	cpSync,
 	existsSync,
 	lstatSync,
@@ -198,6 +199,16 @@ function checkLayout(dir: string, decl: Share) {
 	}
 }
 
+/** Xcode copies the modes into the app, so they must not follow the caller's umask or checkout. */
+function setModes(dir: string) {
+	chmodSync(dir, 0o755);
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) setModes(path);
+		else chmodSync(path, 0o644);
+	}
+}
+
 function install(root: string, work: string, out: string, decl: Share) {
 	const moved: string[] = [];
 	const installed: string[] = [];
@@ -250,6 +261,7 @@ function makeShare(root: string, decl: Share, themes: Buffer) {
 		);
 		checkLayout(join(root, SHARE), decl);
 		if (engineFindings(root, decl).length > 0) install(root, work, out, decl);
+		setModes(join(root, SHARE));
 	} finally {
 		rmSync(work, { recursive: true, force: true });
 	}
