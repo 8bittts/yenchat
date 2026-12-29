@@ -670,6 +670,17 @@ function prepare(): { layout: RootLayout; canonical: string } {
 	return { layout, canonical };
 }
 
+/** Write the host tools of a trace build into `repo` and return the file. */
+export function keepTrace(
+	repo: string,
+	_root: string,
+	_withoutEngine: boolean,
+	record: string,
+): string {
+	writeOrCheck(repo, [[CANDIDATE_HOST_TOOLS, record]], false);
+	return CANDIDATE_HOST_TOOLS;
+}
+
 function buildMode(): void {
 	const inputs = argValue("--inputs") ?? null;
 	const withoutEngine = process.argv.includes("--without-engine");
@@ -758,13 +769,14 @@ function buildMode(): void {
 	if (failures.length > 0) throw new Error(failures.join("; "));
 	// A trace build pins the host tools; the receipt comes from a build that uses them.
 	if (trace) {
-		writeOrCheck(
+		const out = keepTrace(
 			REPO_ROOT,
-			[[CANDIDATE_HOST_TOOLS, canonicalJson(traceRecord(ctx.layout))]],
-			false,
+			layout.root,
+			withoutEngine,
+			canonicalJson(traceRecord(layout)),
 		);
 		console.log(
-			`RAN|candidate-root|trace commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${field} isolation_failures=0 out=${CANDIDATE_HOST_TOOLS}`,
+			`RAN|candidate-root|trace commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${field} isolation_failures=0 out=${out}`,
 		);
 		return;
 	}

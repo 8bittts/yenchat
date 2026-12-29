@@ -20,9 +20,11 @@ import {
 	buildDeclaredEngine,
 	hostOptions,
 	hostScript,
+	keepTrace,
 	stampLine,
 } from "../scripts/rebuild/86-candidate-root";
 import {
+	CANDIDATE_HOST_TOOLS,
 	HOST_BUNDLE,
 	HOST_WORK,
 } from "../scripts/rebuild/lib/candidate-root-build";
@@ -193,6 +195,21 @@ describe("the host build", () => {
 					stampLine(hostOptions(without, traced)).test(line(other)),
 					`${scratch} on ${other}`,
 				).toBe(scratch === other);
+	});
+
+	test("a trace without the engine leaves the pinned host tools, which the engine build needs too", () => {
+		const repo = mkdtempSync(join(tmpdir(), "yen-trace-"));
+		dirs.push(repo);
+		const clean = join(repo, "root");
+		mkdirSync(clean);
+		const pins = join(repo, CANDIDATE_HOST_TOOLS);
+		put(pins, "with msgfmt\n");
+		const own = keepTrace(repo, clean, true, "without msgfmt\n");
+		expect(readFileSync(pins, "utf8")).toBe("with msgfmt\n");
+		expect(own).toBe(join(clean, "host-tools-trace.json"));
+		expect(readFileSync(own, "utf8")).toBe("without msgfmt\n");
+		expect(keepTrace(repo, clean, false, "whole\n")).toBe(CANDIDATE_HOST_TOOLS);
+		expect(readFileSync(pins, "utf8")).toBe("whole\n");
 	});
 
 	test("stops before xcodebuild without an input it checks the engine with", () => {
