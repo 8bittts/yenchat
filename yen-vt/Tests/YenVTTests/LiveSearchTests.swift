@@ -258,7 +258,7 @@ struct LiveSearchTests {
 
     /// The engine counts every match. A check of all matches costs their number times the number of pages
     /// (src/terminal/search/screen.zig pruneHistory), so few pages are no reason to stop.
-    @Test(arguments: [1260, 1500, 1800, 1900, 12_000]) func aCommonLetterHasATotalInAShortScrollback(lines: Int) throws {
+    @Test(arguments: [1260, 1500, 1800, 1900, 6000]) func aCommonLetterHasATotalInAShortScrollback(lines: Int) throws {
         let pane = try logPane(lines)
         defer { pane.close() }
         let bar = Bar()
@@ -281,13 +281,30 @@ struct LiveSearchTests {
         }
     }
 
-    /// The library keeps every match in memory, and a page can have one in each cell.
+    /// The library keeps every match in memory, so a scan counts at most 50,000.
     @Test func fewPagesDoNotHoldMatchesWithoutEnd() throws {
-        let pane = try pane("", rows: 24)
+        for (rows, total) in [(50_000, 50_000), (50_001, nil)] {
+            let pane = try pane("", rows: 24)
+            defer { pane.close() }
+            // The plain rows are older, so the scan does not end on the page of the last match.
+            pane.writeOutput(String(repeating: "x\r\n", count: 3000) + String(repeating: "cat\r\n", count: rows))
+            let bar = Bar()
+            #expect(bar.find("cat", in: pane))
+            #expect(try rests(pane) && pane.find.progress.total == total, "\(rows): \(pane.find.progress)")
+        }
+    }
+
+    /// Output takes a finished scan over the same number.
+    @Test func outputEndsAFinishedScanAtTheSameNumber() throws {
+        let pane = try pane(String(repeating: "x\r\n", count: 3000) + "cat\r\n", rows: 24)
         defer { pane.close() }
-        for _ in 0..<20 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
         let bar = Bar()
-        #expect(bar.find("a", in: pane))
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        for _ in 0..<49 { pane.writeOutput(String(repeating: "cat\r\n", count: 1000)) }
+        #expect(waitUntil(20) { bar.last?.total == 49_001 })
+        pane.writeOutput(String(repeating: "cat\r\n", count: 1000))
+        #expect(waitUntil(20) { bar.last?.total == nil })
         #expect(try rests(pane) && pane.find.progress.total == nil)
     }
 
@@ -296,10 +313,10 @@ struct LiveSearchTests {
         let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 80, rows: 24)
         defer { pane.close() }
         try pane.core.applyScrollback(ScrollbackLimits(maxBytes: 200_000_000, maxLines: nil))
-        pane.writeOutput(String(repeating: String(repeating: "e ", count: 30) + "\r\n", count: 2000))
+        pane.writeOutput(String(repeating: String(repeating: "e ", count: 30) + "\r\n", count: 1500))
         let bar = Bar()
         #expect(bar.find("e", in: pane) && pane.find.select(next: true))
-        #expect(waitUntil(10) { bar.last == SearchProgress(total: 60_000, selected: 0) })
+        #expect(waitUntil(10) { bar.last == SearchProgress(total: 45_000, selected: 0) })
         for _ in 0..<200 { pane.writeOutput(String(repeating: "x\r\n", count: 1000)) }
         #expect(waitUntil(20) { bar.last?.total == nil })
         #expect(try rests(pane) && pane.find.progress.total == nil)
