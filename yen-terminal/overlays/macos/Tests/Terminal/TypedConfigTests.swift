@@ -241,6 +241,27 @@ struct TypedConfigTests {
         #expect(dark.splitDividerColor != light.splitDividerColor)
     }
 
+    /// `chain=` on the first line can hang the engine or end it, so an app with YEN's own reader must start without the engine's.
+    @Test func onlyAnEnginePaneMakesTheEngineReadTheFiles() throws {
+        let path = NSTemporaryDirectory() + "typed-\(UUID().uuidString).yen"
+        defer { unlink(path) }
+        try Data("keybind = chain=new_tab\ntitle = first\nfont-size = big\n".utf8).write(to: URL(fileURLWithPath: path))
+        #if YEN_TYPED_CONFIG
+        let config = YEN.Config(at: path)
+        #expect(config.loaded && config.title == "first")
+        #expect(config.errors == config.settings.errors(.light) && config.errors.count == 1)
+        // The engine reads the file when a pane asks for its copy, so it has the text of that time.
+        try Data("title = second\n".utf8).write(to: URL(fileURLWithPath: path))
+        let copy = try #require(config.config)
+        var title: UnsafePointer<Int8>?
+        #expect(yen_config_get(copy, &title, "title", 5))
+        #expect(try String(cString: #require(title)) == "second")
+        #expect(config.title == "first" && config.config == copy)
+        #else
+        #expect(Typed(path).title == "first")
+        #endif
+    }
+
     /// Each value of the settings differs from its default, so a getter of the wrong key shows.
     private static let changed = """
         abnormal-command-exit-runtime = 41
@@ -359,7 +380,10 @@ struct TypedConfigTests {
             #expect(config.allErrors == config.errors && config.errors.isEmpty == text.isEmpty)
         }
         let large = try load("font-size = big\n" + String(repeating: "# a comment that fills the file\n", count: 140_000))
-        #expect(large.errors.count == 1 && large.allErrors.count == 2)
+        #if !YEN_TYPED_CONFIG
+        #expect(large.errors.count == 1)
+        #endif
+        #expect(large.allErrors.count == 2)
         #expect(large.allErrors.last?.hasSuffix("the rest of it is not read") == true)
     }
 
@@ -389,7 +413,9 @@ struct TypedConfigTests {
         try Data(text.replacing("PATH", with: theme).utf8).write(to: URL(fileURLWithPath: path))
         app.reloadConfig()
         try #require(app.config.scheme == .dark && app.config.errors.count == count)
+        #if !YEN_TYPED_CONFIG
         try #require(app.config.settings.errors(.dark) != app.config.errors)
+        #endif
         #expect(app.config.allErrors == app.config.errors)
     }
 
