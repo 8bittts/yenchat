@@ -226,23 +226,26 @@ The engine runs the same check under its terminal lock every 24 ms for as long a
 
 The limits below are a difference from the engine, which counts every match and wraps to the oldest one.
 The operator approved the missing total and the wrap of previous.
-Measured with a release build at 200 MB of scrollback (489 pages of 80 columns), as medians of 5 runs:
+A finished scan holds the terminal for the number of matches times the number of pages, so the first limit is that product and not a number of matches.
+Its value is the work of 10,000 matches in the 489 pages of 200 MB: 4.89 million looks at a page.
+The check alone, measured on the library's release build with grids of 80 columns, as medians of 5 runs and without the search of the newest page that each feed also makes:
 
-| Matches held by a finished scan | 1 feed, instructions | 1 feed, cycles |
-| ------------------------------- | -------------------- | -------------- |
-| 10,000                          | 22 million           | 95 million     |
-| 25,000                          | 53 million           | 227 million    |
-| 50,000                          | 100 million          | 447 million    |
+| Pages | Matches | Matches × pages | Check, instructions | Check, cycles |
+| ----- | ------- | --------------- | ------------------- | ------------- |
+| 2     | 83,266  | 0.2 million     | 1.8 million         | 1.8 million   |
+| 19    | 244,486 | 4.6 million     | 17 million          | 18 million    |
+| 98    | 48,900  | 4.8 million     | 13 million          | 8 million     |
+| 489   | 10,000  | 4.9 million     | 18 million          | 86 million    |
 
-A scan of 11 million matches took 17 billion instructions for 1 feed.
-The walk through the pages takes 4 cycles for each instruction, so it mostly waits for memory.
+At 489 pages the walk mostly waits for memory, so it takes 5 cycles for each instruction.
 The goal is a hold under 4 ms, half a frame at 120 Hz, which is less than 20 million cycles.
-None of the 3 limits reaches it at 200 MB, so the scan uses the lowest one.
-A smaller scrollback has fewer pages and a shorter hold.
+The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 25,000 matches took 227 million cycles and 50,000 took 447 million for a whole feed.
 
-- The scan stops after the page on which it passes 10,000 matches, unless that page is the oldest one.
+- The scan stops after the page on which matches times pages pass 4.89 million, unless that page is the oldest one.
   The find bar then shows no total, and `?` in its place once a match is chosen.
-- A scan that gains 10,000 more matches from output starts again from the newest row.
+- It also stops after 200,000 matches, because the library keeps about 340 bytes for each: 68 MB, or up to 100 MB with the last page and the growth below.
+  Only a scrollback of less than 25 pages reaches this limit first, with more than 14 matches in each row of 80 columns.
+- A scan at rest starts again from the newest row after 50,000 more matches, or once new matches and pages add another 4.89 million looks.
 - The chosen match does not depend on the scan: the pane tracks its cells, and next and previous look for the nearest match page by page from there.
   A match that the scan does not hold has no number, so the find bar shows none.
 - Next goes on to matches older than the scan holds.
