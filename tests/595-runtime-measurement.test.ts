@@ -74,6 +74,7 @@ import {
 	variantsFor,
 	ZSHRC,
 } from "../scripts/rebuild/lib/runtime-workload";
+import { expectGone } from "./fixtures/sessions-remote-harness";
 
 const scratch = mkdtempSync(join(tmpdir(), "yen-595-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -142,6 +143,11 @@ function pane(
 	return state;
 }
 
+/** End a shell of these tests, whatever it runs by now. */
+async function end(shell: Bun.Subprocess): Promise<void> {
+	shell.kill();
+}
+
 async function appears(path: string, ms = 20_000): Promise<void> {
 	const end = Date.now() + ms;
 	while (!existsSync(path)) {
@@ -160,7 +166,7 @@ describe("the print a scroll rate comes from", () => {
 		await appears(join(slow.out, "prompt"));
 		writeFileSync(join(slow.out, "go-scroll"), "");
 		await appears(join(slow.out, "done"));
-		slow.proc.kill();
+		await end(slow.proc);
 		const bytes = LINES.length * 2;
 		expect(slow.readAtQuery).toBeGreaterThanOrEqual(bytes);
 		const rate = scrollRate(
@@ -178,14 +184,14 @@ describe("the print a scroll rate comes from", () => {
 		await appears(join(missing.out, "prompt"));
 		writeFileSync(join(missing.out, "go-scroll"), "");
 		await appears(join(missing.out, "done"));
-		missing.proc.kill();
+		await end(missing.proc);
 		const file = join(scratch, "short.txt");
 		writeFileSync(file, "x\n");
 		const silent = pane(file, { answers: false });
 		await appears(join(silent.out, "prompt"));
 		writeFileSync(join(silent.out, "go-scroll"), "");
 		await appears(join(silent.out, "done"));
-		silent.proc.kill();
+		await end(silent.proc);
 		for (const p of [missing, silent])
 			expect(() =>
 				scrollRate(readFileSync(join(p.out, "scroll.txt"), "utf8"), 2, 2),
@@ -224,8 +230,16 @@ describe("the shells of a pane", () => {
 		const later = pane(file, { out: first.out });
 		await appears(join(first.out, `pane-${later.proc.pid}`));
 		expect(stampMs(join(first.out, "prompt"))).toBe(at);
-		first.proc.kill();
-		later.proc.kill();
+		await end(first.proc);
+		await end(later.proc);
+	}, 60_000);
+
+	test("a shell that a test ends is gone, though an interactive zsh ignores SIGTERM", async () => {
+		const p = pane(join(scratch, "ended.txt"));
+		await appears(join(p.out, "prompt"));
+		// It waits for go-scroll, so it has not become a sleep yet.
+		await end(p.proc);
+		await expectGone(p.proc.pid);
 	}, 60_000);
 
 	test("the grid is the one the print ran in, not the one of the first prompt", async () => {
@@ -237,7 +251,7 @@ describe("the shells of a pane", () => {
 		p.proc.terminal?.resize(120, 36);
 		writeFileSync(join(p.out, "go-scroll"), "");
 		await appears(join(p.out, "done"));
-		p.proc.kill();
+		await end(p.proc);
 		expect(keyValues(readFileSync(join(p.out, "shell.txt"), "utf8"))).toEqual({
 			columns: "120",
 			lines: "36",
@@ -256,8 +270,7 @@ describe("the shells of a pane", () => {
 			terminal: { cols: 120, rows: 36 },
 		});
 		await appears(join(out, "prompt"));
-		proc.kill();
-		await proc.exited;
+		await end(proc);
 		expect(existsSync(join(out, "operator-file-read"))).toBe(false);
 		expect(existsSync(join(home, ".bash_history"))).toBe(false);
 	}, 30_000);
