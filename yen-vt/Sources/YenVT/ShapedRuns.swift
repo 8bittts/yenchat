@@ -18,25 +18,33 @@ final class ShapedRun {
 
 /// Shaped runs of one list of faces, so text that shows again is not shaped again (font/shaper/Cache.zig).
 final class ShapedRuns {
-    /// The engine's cache holds 256 buckets of 8 runs.
-    private static let limit = 2048
-    private var runs: [TextRun: ShapedRun] = [:]
+    private typealias Entry = (hash: Int, run: TextRun, shaped: ShapedRun)
+    /// As the engine's cache: 256 buckets of 8 runs, each with the run that showed last at its end.
+    private var buckets = [[Entry]](repeating: [], count: 256)
     private(set) var shapings = 0
 
     init() {}
 
     /// The same runs for another page, without the tiles of this one.
     init(_ other: ShapedRuns) {
-        runs = other.runs.mapValues { ShapedRun($0.glyphs) }
+        buckets = other.buckets.map { $0.map { ($0.hash, $0.run, ShapedRun($0.shaped.glyphs)) } }
         shapings = other.shapings
     }
 
     func shaped(_ run: TextRun, shape: (TextRun) -> [ShapedGlyph]) -> ShapedRun {
-        if let known = runs[run] { return known }
-        if runs.count == Self.limit { runs.removeAll(keepingCapacity: true) }
+        let hash = run.hashValue, bucket = hash & 255
+        if let place = buckets[bucket].lastIndex(where: { $0.hash == hash && $0.run == run }) {
+            let known = buckets[bucket][place]
+            if place + 1 < buckets[bucket].count {
+                buckets[bucket].remove(at: place)
+                buckets[bucket].append(known)
+            }
+            return known.shaped
+        }
         shapings += 1
         let fresh = ShapedRun(shape(run))
-        runs[run] = fresh
+        if buckets[bucket].count == 8 { buckets[bucket].removeFirst() }
+        buckets[bucket].append((hash, run, fresh))
         return fresh
     }
 }
