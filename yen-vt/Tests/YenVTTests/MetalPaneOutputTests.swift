@@ -6,7 +6,7 @@ import Testing
 struct MetalPaneOutputTests {
     private let frame = FrameModel(cols: 1, rows: 1, cellWidth: 9, cellHeight: 18,
         background: RGB(12, 33, 49), foreground: RGB(220, 200, 190), cursorColor: nil,
-        lines: [RowModel(id: [1], revision: 1, cells: [
+        lines: [RowModel(id: 1, revision: 1, cells: [
             CellModel(text: "W", foreground: nil, background: nil, flags: 0, wide: 0)
         ])], cursor: nil, images: [], dirty: "clean", rowsRebuilt: 0, rowsReused: 1, held: false)
 

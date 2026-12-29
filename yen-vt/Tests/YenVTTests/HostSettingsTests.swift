@@ -542,7 +542,7 @@ struct HostSettingsTests {
         var frame = FrameModel(
             cols: 2, rows: 1, cellWidth: 8, cellHeight: 16, background: Self.rgb(0x0b0b0b),
             foreground: Self.rgb(0x0f0f0f), cursorColor: nil,
-            lines: [RowModel(id: [1], revision: 1, cells: [cell, inverse], selection: nil)],
+            lines: [RowModel(id: 1, revision: 1, cells: [cell, inverse], selection: nil)],
             cursor: CursorModel(x: 1, y: 0, visible: true, style: GHOSTTY_CURSOR_STYLE_BLOCK.rawValue, blinking: false),
             images: [], dirty: "full", rowsRebuilt: 1, rowsReused: 0, held: false)
         let font = try PhysicalFont(data: HostFixture.settings().dark.face.data, points: 13, scale: 1).font

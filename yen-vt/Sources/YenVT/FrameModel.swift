@@ -180,7 +180,7 @@ struct SearchColors: Sendable, Equatable {
 
 public struct RowModel: Sendable, Equatable {
     /// GhosttyRenderStateRowId, stable while the row moves.
-    public let id: [UInt64]
+    public let id: UInt128
     /// Changes each time the row is rebuilt from the render state, so a
     /// cache keyed on id and revision follows the row's dirty flag.
     public let revision: UInt64
@@ -204,6 +204,21 @@ public struct RowModel: Sendable, Equatable {
         for cell in cells where cell.wide != 2 { s += cell.text.isEmpty ? " " : cell.text }
         while s.hasSuffix(" ") { s.removeLast() }
         return s
+    }
+}
+
+/// Finds the rows of one frame in another. Rows mostly keep their order, so the search starts after the last row found.
+struct RowFinder {
+    private let rows: [RowModel]
+    private var next = 0
+
+    init(_ rows: [RowModel]) { self.rows = rows }
+
+    mutating func index(of id: UInt128) -> Int? {
+        guard let index = rows[next...].firstIndex(where: { $0.id == id }) ?? rows[..<next].firstIndex(where: { $0.id == id })
+        else { return nil }
+        next = index + 1
+        return index
     }
 }
 

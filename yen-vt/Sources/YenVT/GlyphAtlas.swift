@@ -213,7 +213,7 @@ final class GlyphPage {
             CellModel(text: text, foreground: nil, background: nil, flags: flags & 3, wide: wide)
         }
         let cells = wide ? [cell(text, 1), cell("", 2)] : [cell(text, 0)]
-        let alone = substitutions(RowModel(id: [], revision: 0, cells: cells, selection: nil), cursor: nil)
+        let alone = substitutions(RowModel(id: 0, revision: 0, cells: cells, selection: nil), cursor: nil)
         return try (alone[0] ?? []).map(tile)
     }
 

@@ -39,7 +39,7 @@ struct FaceListTests {
         let used = try FaceList(grid), fresh = try FaceList(grid)
         let cells = [CellModel(text: cluster, foreground: nil, background: nil, flags: 0, wide: 1),
                      CellModel(text: "", foreground: nil, background: nil, flags: 0, wide: 2)]
-        let row = RowModel(id: [1], revision: 1, cells: cells, selection: nil)
+        let row = RowModel(id: 1, revision: 1, cells: cells, selection: nil)
         let runs = RunSplitter(row: row, cursor: nil, faces: used).runs()
         guard case .face(let style, let position) = try #require(runs.first).run.face else {
             throw VTError.host("A sprite has no face")

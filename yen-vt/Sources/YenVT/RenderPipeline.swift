@@ -40,7 +40,7 @@ final class RenderPipeline: @unchecked Sendable {
     private var held = false
     private var nextPicture: DispatchTime?
     private var holdStarted = DispatchTime.now()
-    private var rowCache: [[UInt64]: RowModel] = [:]
+    private var rowCache: [RowModel] = []
     private var rowBold: PaintSettings.Bold?
     private var expiredHolds = 0
     /// Columns of the link under the pointer in each row.
@@ -278,38 +278,37 @@ final class RenderPipeline: @unchecked Sendable {
         var iterator: GhosttyRenderStateRowIterator? = rowIterator
         try get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iterator, "render_state_get(ROW_ITERATOR)")
         var lines: [RowModel] = []
+        lines.reserveCapacity(rowCache.count)
         var rebuilt = 0
         var reused = 0
-        var next: [[UInt64]: RowModel] = [:]
+        var cache = RowFinder(rowCache)
         while ghostty_render_state_row_iterator_next(rowIterator) {
             var rid = GhosttyRenderStateRowId()
             var rowDirty = false
             try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_ID, &rid), "row_get(ID)")
             try vt(ghostty_render_state_row_get(rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY, &rowDirty),
                    "row_get(DIRTY)")
-            let key = [rid.bits.0, rid.bits.1]
+            let id = UInt128(rid.bits.0) << 64 | UInt128(rid.bits.1)
             let selection = try readRowSelection()
-            if !rowDirty && !full, var cached = rowCache[key] {
-                cached.selection = selection
-                lines.append(cached)
-                next[key] = cached
+            if !rowDirty && !full, let index = cache.index(of: id) {
+                lines.append(rowCache[index])
+                if selection != rowCache[index].selection { lines[lines.count - 1].selection = selection }
                 reused += 1
                 continue
             }
             let revision = rowRevisions.wrappingAdd(1, ordering: .relaxed).newValue
-            var row = RowModel(id: key, revision: revision, cells: try readCells(ink), selection: selection)
+            var row = RowModel(id: id, revision: revision, cells: try readCells(ink), selection: selection)
             row.prompt = try readPrompt()
             lines.append(row)
-            next[key] = row
             rebuilt += 1
         }
         // Ids that no longer appear are dropped (guide-rendering: Row identity).
-        rowCache = next
+        rowCache = lines
         return (lines, rebuilt, reused)
     }
 
     private struct LinkRow: Hashable {
-        var id: [UInt64], revision: UInt64, columns: [Int]
+        var id: UInt128, revision: UInt64, columns: [Int]
     }
 
     /// Underline the link, or underline it twice where its text already has a line (renderer/generic.zig).

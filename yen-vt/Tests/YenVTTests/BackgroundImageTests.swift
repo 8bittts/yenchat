@@ -144,7 +144,7 @@ struct BackgroundImageTests {
             }
             frame = FrameModel(cols: 3, rows: 1, cellWidth: font.width, cellHeight: font.height, background: paper,
                                foreground: RGB(40, 50, 60), cursorColor: nil,
-                               lines: [RowModel(id: [1], revision: 1, cells: cells)], cursor: nil, images: [],
+                               lines: [RowModel(id: 1, revision: 1, cells: cells)], cursor: nil, images: [],
                                dirty: "full", rowsRebuilt: 0, rowsReused: 0, held: false)
             let spare = (x: 64 - 3 * font.width, y: 40 - font.height)
             try #require(spare.x > 8 && spare.y > 8)
@@ -229,9 +229,9 @@ struct BackgroundImageTests {
         var canvas = try Canvas()
         canvas.frame.paint.picture = .init(image: image)
         let cells = canvas.frame.lines[0].cells
-        canvas.frame.lines[0] = RowModel(id: [1], revision: 1, cells: [cells[1], cells[1], cells[2]])
+        canvas.frame.lines[0] = RowModel(id: 1, revision: 1, cells: [cells[1], cells[1], cells[2]])
         _ = try canvas.draw()
-        canvas.frame.lines[0] = RowModel(id: [1], revision: 2, cells: cells)
+        canvas.frame.lines[0] = RowModel(id: 1, revision: 2, cells: cells)
         compare(try canvas.draw(), canvas, sheet, 0, 4)
         canvas.frame.paint.picture = nil
         #expect(Array(try canvas.draw()[0..<4]) == [10, 20, 30, 255])

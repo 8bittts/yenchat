@@ -20,7 +20,7 @@ struct CustomShaderPassTests {
     }
 
     private func frame(cursor: CursorModel? = nil, focused: Bool = true, dirty: String = "full") -> FrameModel {
-        let row = RowModel(id: [1], revision: 1, cells: (0..<7).map { _ in
+        let row = RowModel(id: 1, revision: 1, cells: (0..<7).map { _ in
             CellModel(text: "", foreground: nil, background: nil, flags: 0, wide: 0)
         })
         var frame = FrameModel(cols: 7, rows: 2, cellWidth: 8, cellHeight: 16, background: RGB(10, 20, 30),

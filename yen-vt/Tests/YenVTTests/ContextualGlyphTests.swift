@@ -17,7 +17,7 @@ struct ContextualGlyphTests {
         }
         cells[3].wide = 1
         cells[4].wide = 2
-        let line = RowModel(id: [1], revision: 1, cells: cells, selection: nil)
+        let line = RowModel(id: 1, revision: 1, cells: cells, selection: nil)
         func substitutions(_ face: CTFont, cursor: Int? = nil) -> [Int: CGGlyph] {
             GlyphRun.substitutions(line, cursor: cursor) { text, _ in GlyphRun.shape(text, font: face) }
         }

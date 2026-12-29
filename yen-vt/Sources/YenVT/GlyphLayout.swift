@@ -224,30 +224,31 @@ struct GlyphLayout {
         let canReuse =
             old?.cellWidth == frame.cellWidth && old?.cellHeight == frame.cellHeight
             && old?.paint == frame.paint && old?.foreground == frame.foreground && old?.background == frame.background && old?.cols == frame.cols
-        var positions = [[UInt64]: Int]()
-        if canReuse, let old {
-            for (index, line) in old.lines.enumerated() { positions[line.id] = index }
+        // A look into `prior` for each row would copy its frame each time.
+        let oldLines = canReuse ? old?.lines ?? [] : [], oldRows = prior?.layout ?? [], oldComposed = prior?.composed?.row
+        let oldSplit = old?.cursor.flatMap { cursor in
+            old.flatMap { $0.lines.indices.contains(cursor.y) ? GlyphRun.split($0, row: cursor.y) : nil }.map { (cursor.y, $0) }
         }
+        let sameColors = old?.selectionColors == frame.selectionColors, full = frame.dirty == "full"
+        var positions = RowFinder(oldLines)
         cursor = CursorPaint(frame, scale: CGFloat(page.scale), font: page.regularFont,
                              physical: page.physical)
         let composed = ComposedText(frame)
         self.composed = composed
         var shaped = 0
         var built = [Row]()
+        built.reserveCapacity(frame.lines.count)
         var patterns = prior?.patterns
         var curl = prior?.curl
         for (row, line) in frame.lines.enumerated() {
             // The viewport cursor breaks runs even when terminal visibility or blinking hides its paint.
             let split = GlyphRun.split(frame, row: row)
-            if let prior, let index = positions[line.id], composed?.row != row, prior.composed?.row != index,
-               split == GlyphRun.split(prior.frame, row: index) {
-                let before = prior.frame.lines[index]
-                let samePaint = line.selection == nil || prior.frame.selectionColors == frame.selectionColors
-                if samePaint, before.selection == line.selection,
-                   before.highlights == line.highlights, Self.sameCells(before, line, full: frame.dirty == "full") {
-                    built.append(prior.layout[index])
-                    continue
-                }
+            if let index = positions.index(of: line.id), composed?.row != row, oldComposed != index,
+               split == (oldSplit?.0 == index ? oldSplit?.1 : nil), sameColors || line.selection == nil,
+               oldLines[index].selection == line.selection, oldLines[index].highlights == line.highlights,
+               Self.sameCells(oldLines[index], line, full: full) {
+                built.append(oldRows[index])
+                continue
             }
             shaped += 1
             built.append(try Self.shape(frame, row, page, cursor: split, composed: composed?.row == row ? composed : nil,
@@ -257,10 +258,11 @@ struct GlyphLayout {
         self.curl = curl
         shapedRows = shaped
         layout = built
+        let oldCursor = prior?.cursor
         rows = frame.rowsToDraw(after: old) { [cursor] _, row in
             let now = built[row].damage(at: row, height: h, cursor: cursor)
-            guard let prior else { return now }
-            let then = prior.layout[row].damage(at: row, height: h, cursor: prior.cursor)
+            guard oldRows.indices.contains(row) else { return now }
+            let then = oldRows[row].damage(at: row, height: h, cursor: oldCursor)
             return min(now.lowerBound, then.lowerBound)...max(now.upperBound, then.upperBound)
         }
     }
