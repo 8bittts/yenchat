@@ -49,15 +49,14 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 14 slices, and this table is the only count of it.
+The work left is these 13 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
-Check the local branches for partial work on slices 1 through 8 before starting another fix.
+Check the local branches for partial work on slices 2 through 8 before starting another fix.
 Close a line only after review, verification and integration on `rebuild`.
 
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
-| 1 | Pane safety: no crash or stall when a pane opens, closes or searches | [Phase 2](#phases) | now |
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
 | 4 | The app without the engine's app object: panes, global keys, shortcuts in menus | [Phase 9](#phases) | now |
 | 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
@@ -77,7 +76,7 @@ Slices 7 and 14 repeat the comparison and both pane runs on that release.
 
 #### Order
 
-Slices 1 to 8 run at the same time.
+Slices 2 to 8 run at the same time.
 Land reviewed commits in batches, and run the full gates once for each batch.
 Keep the engine as the default until slice 10.
 Run the automated checks on the signed build before the hands-on session.
