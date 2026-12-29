@@ -10,6 +10,8 @@ two-pause    as two, but the leader has taken nothing for a while when the
              second client attaches, and for PAUSE s after that.
 leader-pause a short session: the leader takes nothing for PAUSE s while the
              second client gets the rest; then the leader gets every line too.
+             With SECOND=late the second client's process is stopped for
+             LATE s first, as a Mac without processor time for it does.
 lag          a short session that fits the scrollback: the second client reads
              LAG_LIVE lines, stops while the rest come, then reads again. It
              is redrawn, gets no line twice, and ends on the session's state.
@@ -67,6 +69,7 @@ LINES = 400_000
 LAG_LIVE, LAG_LINES = 3_000, 9_500  # the whole lag session fits the 10,000-line scrollback
 ALT_LINES = 150_000
 HOLD = 6.0
+LATE = 2.0
 PAUSE = 4.0  # longer than the 1 s after which a stopped leader no longer holds the program
 KEPT_LINES = 38_000  # 4 MiB of these lines, less what the messages around them take
 KEPT_MIB = 4
@@ -527,6 +530,10 @@ def run():
             deadline = time.monotonic() + PAUSE
             client = monitor.submit(paused_peak, c1.pid, deadline)
             daemon = monitor.submit(paused_peak, d, deadline)
+            if os.environ.get("SECOND") == "late":
+                os.kill(c2.pid, signal.SIGSTOP)
+                time.sleep(LATE)
+                os.kill(c2.pid, signal.SIGCONT)
             pump([c2], PAUSE)
             if c2.numbers()[-1:] != [TOTAL - 1]:
                 fail.append(f"second client was at line {c2.numbers()[-1:]} after the leader's pause")
