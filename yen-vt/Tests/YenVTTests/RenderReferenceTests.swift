@@ -19,7 +19,7 @@ struct RenderReferenceTests {
     private final class Sink: Sendable {
         let frames = Mutex<[Shown]>([])
 
-        func destination(_ device: any MTLDevice) -> PaneScreen.Destination {
+        func destination(_ device: any MTLDevice) -> FrameClosures {
             { [self] layer in
                 let drawable = try MetalDrawable(device: device, layer: layer)
                 return { { source, commands in try self.encode(drawable, source, commands) } }

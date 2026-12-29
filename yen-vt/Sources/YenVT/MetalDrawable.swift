@@ -2,12 +2,7 @@ import Metal
 import QuartzCore
 import Synchronization
 
-extension MetalPaneOutput {
-    typealias Destination = (any MTLTexture, any MTLCommandBuffer) throws -> Void
-}
-
 final class MetalDrawable: Sendable {
-    typealias Destination = MetalPaneOutput.Destination
     typealias Surface = (width: Int, height: Int, format: MTLPixelFormat)
 
     // Only nextDrawable crosses queues. The host configures the layer on the main actor.
@@ -46,10 +41,10 @@ final class MetalDrawable: Sendable {
         return try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
-    func acquire() -> Destination? {
+    func acquire() -> FrameDestination? {
         guard let drawable = drawables.next() else { return nil }
-        return { [self] source, commands in
-            try encode(source: source, destination: drawable.texture, commands: commands)
+        return FrameDestination(screen: drawable.texture) { [self] frame, commands in
+            if let frame { try encode(source: frame, destination: drawable.texture, commands: commands) }
             commands.present(drawable)
         }
     }

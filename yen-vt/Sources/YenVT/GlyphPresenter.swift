@@ -104,7 +104,7 @@ final class GlyphPresenter: Sendable {
     }
 
     func submit(_ frame: FrameModel, scale: Int, effects: PaneEffects? = nil,
-                output: (any MTLTexture, any MTLCommandBuffer) throws -> Void,
+                output: FrameDestination,
                 complete: @escaping RenderWorker.Completion) throws {
         guard let commands = queue.makeCommandBuffer() else { throw VTError.host("Missing Metal command buffer") }
         let ticket = try store.encode { current in
@@ -138,7 +138,7 @@ final class GlyphPresenter: Sendable {
             let shown = try effects?.draw(frame, cursor: backing.previous?.layout.cursor, cells: backing.target,
                                           targets: &backing.shaderTargets, commands: commands,
                                           now: DispatchTime.now().uptimeNanoseconds)
-            try output(shown ?? backing.target, commands)
+            try output.show(shown ?? backing.target, commands)
             current = backing
         }
         commands.addCompletedHandler { [store] buffer in
