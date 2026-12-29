@@ -11,6 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sha256 } from "../scripts/lib/rebuild-data";
+import {
+	libraryAuditFindings,
+	linkedLibrary,
+	releasedHeaderControl,
+} from "../scripts/rebuild/lib/candidate-root-audit";
 import { mustRun } from "../scripts/rebuild/lib/host";
 import {
 	libraryFindings,
@@ -144,3 +149,72 @@ describe.skipIf(process.platform !== "darwin")(
 		});
 	},
 );
+
+describe("the audit of a root without the engine", () => {
+	const WORK = "host/vt/release";
+	const DESCRIPTION = "host/dd/x.xcbuilddata";
+	const audit = () => libraryAuditFindings(dir, DESCRIPTION, pin);
+	const linked = (...archives: string[]) =>
+		put(
+			join(dir, DESCRIPTION, "manifest.json"),
+			JSON.stringify({
+				commands: {
+					link: {
+						args: [
+							...["clang", ...archives, "-lc++"],
+							...["-o", "/r/YEN.app/Contents/MacOS/yen"],
+						],
+					},
+				},
+			}),
+		);
+	const at = (path: string) => join(dir, WORK, SLICE, path);
+	beforeEach(() => {
+		mkdirSync(join(dir, "host/vt"), { recursive: true });
+		cpSync(release, join(dir, WORK), { recursive: true });
+		put(join(dir, "host/vt/libYenVT.a"), "panes\n");
+		linked(join(dir, "host/vt/libYenVT.a"), at("libghostty-vt.a"));
+	});
+
+	test("passes when the app links the pinned archive and compiles against its headers", () => {
+		expect(audit()).toEqual([]);
+		expect(linkedLibrary(dir, DESCRIPTION)).toEqual({
+			path: `${WORK}/${SLICE}/libghostty-vt.a`,
+			sha256: pin.macos.library,
+		});
+	});
+
+	test("the header control fails for its reason alone and is undone", () => {
+		const control = releasedHeaderControl(dir);
+		control.apply();
+		expect(audit()).toEqual([
+			{
+				reason: "foreign-header",
+				where: `${WORK}/${SLICE}/Headers/ghostty/vt.h`,
+				detail: "changed: not the file of the pinned release",
+			},
+		]);
+		control.undo();
+		expect(audit()).toEqual([]);
+	});
+
+	test("fails on another library, a link without it and an engine tree", () => {
+		appendFileSync(at("libghostty-vt.a"), "x");
+		mkdirSync(join(dir, "src/yen-terminal/ghostty"), { recursive: true });
+		expect(audit().map((f) => [f.reason, f.where])).toEqual([
+			["foreign-library", `${WORK}/${SLICE}/libghostty-vt.a`],
+			["foreign-library", `${WORK}/${SLICE}/libghostty-vt.a`],
+			["foreign-library", "src/yen-terminal/ghostty"],
+		]);
+		cpSync(join(release, SLICE), join(dir, WORK, SLICE), { recursive: true });
+		rmSync(join(dir, "src"), { recursive: true });
+		linked(join(dir, "host/vt/libYenVT.a"));
+		expect(audit()).toEqual([
+			{
+				reason: "foreign-library",
+				where: "host/dd/Build/Products/ReleaseLocal/YEN.app/Contents/MacOS/yen",
+				detail: "the link names no released library",
+			},
+		]);
+	});
+});
