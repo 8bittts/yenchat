@@ -1,9 +1,18 @@
 #if DEBUG && YEN_VT_DEBUG
 import AppKit
+import SwiftUI
 import Testing
 import YENKit
 import YenVT
 @testable import YEN
+
+/// The tests put no window on the screen, so a test says when it can be seen.
+private final class CoveredWindow: NSWindow {
+    var isSeen = false {
+        didSet { NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self) }
+    }
+    override var occlusionState: NSWindow.OcclusionState { isSeen ? .visible : [] }
+}
 
 /// Panes on YEN's own engine behind the app's own view, in windows that never reach the screen.
 @MainActor
@@ -33,8 +42,8 @@ struct DirectSurfaceTests {
     @MainActor
     private final class Pane {
         let view: TypingView
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: .titled,
-                              backing: .buffered, defer: true)
+        let window = CoveredWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400), styleMask: .titled,
+                                   backing: .buffered, defer: true)
         var surface: YEN.DirectSurface? { view.surfaceModel as? YEN.DirectSurface }
 
         init(_ command: String, direct: Bool = true) throws {
@@ -56,8 +65,8 @@ struct DirectSurfaceTests {
             await until { self.surface?.contents(visibleOnly: false).contains(text) == true }
         }
 
-        func until(_ condition: () -> Bool) async -> Bool {
-            let end = ContinuousClock.now + .seconds(20)
+        func until(within limit: Duration = .seconds(20), _ condition: () -> Bool) async -> Bool {
+            let end = ContinuousClock.now + limit
             while !condition() {
                 guard ContinuousClock.now < end else { return false }
                 try? await Task.sleep(for: .milliseconds(20))
@@ -758,6 +767,110 @@ struct DirectSurfaceTests {
         #expect(pane.surface?.contents(visibleOnly: false).contains("two") == false)
         question.complete()
         #expect(await pane.shows("two"))
+    }
+
+    @Test func theInspectorActionShowsAndHidesIt() async throws {
+        let pane = try Pane("/bin/cat")
+        defer { pane.surface?.host.close() }
+        let surface = try #require(pane.surface)
+        surface.send(.toggleInspector)
+        #expect(pane.view.inspectorVisible)
+        #expect(surface.perform(action: "inspector:show") && pane.view.inspectorVisible)
+        #expect(surface.perform(action: "inspector:hide") && !pane.view.inspectorVisible)
+        #expect(surface.perform(action: "inspector:toggle") && pane.view.inspectorVisible)
+    }
+
+    /// Each row speaks its label and its value, so VoiceOver finds what the view shows.
+    @Test(arguments: [
+        (YEN.DirectInspectorView.Panel.terminal, "Event Mode", "button"), (.terminal, "?2004", "bracketed_paste, on"),
+        (.screen, "Position (x, y)", "(5, 0)"), (.cell, "Codepoint", "U+0052 R"), (.pages, "Viewport", "active"),
+        (.surface, "Click State", "none"),
+    ]) func eachInspectorPanelShowsItsValues(panel: YEN.DirectInspectorView.Panel, label: String, value: String) async throws {
+        let pane = try Pane(#"/bin/sh -c "printf '\\033[H\\033[2J\\033[3J\\033[?1002;2004hREADY'; sleep 60""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        try await inspecting(pane, panel) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains("\(label), \(value)") }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test func theInspectorReadsOnceInACoveredWindowAndGoesOnWhenItIsSeen() async throws {
+        let pane = try Pane(#"/bin/sh -c "stty raw -echo; printf '\\033[H\\033[2J\\033[3JREADY'; exec cat -v""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        try await inspecting(pane, .screen) { inspector in
+            @MainActor func at(_ column: Int) -> Bool { spoken(in: inspector).contains("Position (x, y), (\(column), 0)") }
+            #expect(await pane.until { at(5) }, "\(spoken(in: inspector))")
+            host.send(text: "a")
+            #expect(await pane.shows("READYa"))
+            #expect(await !pane.until(within: .milliseconds(600)) { at(6) })
+            pane.window.isSeen = true
+            #expect(await pane.until { at(6) }, "\(spoken(in: inspector))")
+            pane.window.isSeen = false
+            try await Task.sleep(for: .milliseconds(300))
+            host.send(text: "b")
+            #expect(await pane.shows("READYab"))
+            #expect(await !pane.until(within: .milliseconds(600)) { at(7) })
+            // The pane moves to another window and has none for a moment.
+            pane.view.removeFromSuperview()
+            try await Task.sleep(for: .milliseconds(300))
+            let other = CoveredWindow(contentRect: pane.window.frame, styleMask: .titled, backing: .buffered, defer: true)
+            other.isReleasedWhenClosed = false
+            other.isSeen = true
+            other.contentView?.addSubview(pane.view)
+            #expect(await pane.until { at(7) }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test func theKeyboardPanelShowsEachKeyAndKeepsNoneAfterwards() async throws {
+        let pane = try Pane("/bin/sh -c \"stty raw -echo; printf READY; exec cat -v\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordKeys(true) { false }
+        for text in ["a", "a"] { _ = host.send(HostKey(keyCode: 0, action: .press, text: text, unshifted: 0x61)) }
+        let key = "Press: key_a, UTF-8: U+61  PTY: a"
+        try await inspecting(pane, .keyboard) { inspector in
+            #expect(await pane.until { spoken(in: inspector).filter { $0 == key }.count == 2 }, "\(spoken(in: inspector))")
+        }
+        #expect(await pane.until { host.recordedKeys.isEmpty }, "A closed panel keeps no keys")
+    }
+
+    @Test func theKeyboardPanelSaysThatAPasswordPausesIt() async throws {
+        let pane = try Pane("/bin/sh -c \"stty -echo; echo READY; read -r line\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        try await inspecting(pane, .keyboard) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording is paused") } },
+                    "\(spoken(in: inspector))")
+        }
+    }
+
+    private func inspecting(_ pane: Pane, _ panel: YEN.DirectInspectorView.Panel,
+                            _ body: (NSView) async throws -> Void) async throws {
+        let host = try #require(pane.surface?.host)
+        let inspector = NSHostingView(rootView: YEN.DirectInspectorView(pane: host, panel: panel))
+        inspector.frame = NSRect(x: 0, y: 0, width: 600, height: 3000)
+        pane.window.contentView?.addSubview(inspector)
+        // SwiftUI builds the tree only for an accessibility client.
+        let client = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
+        NSApp.accessibilitySetValue(true, forAttribute: client)
+        defer { NSApp.accessibilitySetValue(false, forAttribute: client) }
+        try await body(inspector)
+        inspector.removeFromSuperview()
+    }
+
+    /// SwiftUI's elements answer the accessibility selectors without the protocol.
+    private func spoken(in element: Any) -> [String] {
+        (element as? NSView)?.layoutSubtreeIfNeeded()
+        func ask(_ selector: Selector) -> Any? {
+            guard let element = element as? NSObject, element.responds(to: selector) else { return nil }
+            return element.perform(selector)?.takeUnretainedValue()
+        }
+        let own = ask(#selector(NSAccessibilityProtocol.accessibilityValue)) as? String
+        let children = ask(#selector(NSAccessibilityProtocol.accessibilityChildren)) as? [Any] ?? []
+        return [own].compactMap(\.self) + children.flatMap(spoken)
     }
 
     @Test func aClipboardQuestionShowsAPictureAndCanBeRemembered() throws {

@@ -121,6 +121,19 @@ struct HostSessionPasswordTests {
         }
     }
 
+    /// Without the record nobody can say what the program inside the session reads.
+    @Test func theInspectorKeepsAKeyOnlyWhenTheSessionsTerminalAnswers() async throws {
+        for record in [false, true] {
+            try await prompts(record: record) { host, terminal, _ in
+                terminal.echo(true)
+                host.pane.recordKeys(true) { false }
+                #expect(host.pane.keyRecordingIsPaused != record)
+                _ = host.pane.send(.letter("a"))
+                #expect(host.pane.recordedKeys.count == (record ? 1 : 0))
+            }
+        }
+    }
+
     @Test func theQuestionEndsWithTheSession() async throws {
         try await prompts(record: true) { host, terminal, _ in
             terminal.echo(false)
