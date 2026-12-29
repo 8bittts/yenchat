@@ -83,8 +83,8 @@ final class PaneChild: @unchecked Sendable {
     }
 
     /// The child, once a start that may already have one ends. Nil also when that takes longer than `limit`.
-    func settled(within limit: TimeInterval = .infinity) -> PTYProcess? {
-        let end = Date(timeIntervalSinceNow: min(limit, 1e9))
+    func settled(within limit: TimeInterval? = nil) -> PTYProcess? {
+        let end = limit.map(Date.init(timeIntervalSinceNow:)) ?? .distantFuture
         return changed.withLock {
             while running == nil, stage != .over, changed.wait(until: end) {}
             return running

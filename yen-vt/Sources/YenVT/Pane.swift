@@ -448,11 +448,6 @@ public final class Pane: @unchecked Sendable {
         set { core.perform { _ in input.optionAsAlt = newValue } }
     }
 
-    /// Wait until every byte queued for the child has been written.
-    public func flushInput() {
-        child.settled()?.drainWrites()
-    }
-
     // MARK: Selection (input.selection-read)
 
     public func selectionText() throws -> String? {

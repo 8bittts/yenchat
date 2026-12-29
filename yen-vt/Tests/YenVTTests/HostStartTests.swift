@@ -278,15 +278,20 @@ struct HostStartTests {
         #expect(ends.withLock { $0.count } == 1)
     }
 
-    /// Half of the panes close while they start.
+    /// All panes fork at the same moment, and half of them close then. The panes load their fonts before that,
+    /// because the thread sanitizer can stall when a fork meets a font load.
     @Test func manyPanesStartAndCloseAtOnce() async throws {
         let hosts = try (0..<24).map { try HostFixture($0 % 3 == 0 ? "true" : "printf READY; sleep 60") }
-        for (n, host) in hosts.enumerated() {
+        let starts = hosts.map { _ in SlowStart(.reading) }
+        for (host, slow) in zip(hosts, starts) {
+            slow.hold(host)
             host.pane.start()
-            if n % 2 == 0 { host.pane.close() }
         }
+        for (host, slow) in zip(hosts, starts) { try #require(await host.until(.seconds(40)) { slow.isWaiting }) }
         let panes = hosts.compactMap { $0.pane.pane }
         #expect(panes.count == 24)
+        for slow in starts { slow.finish() }
+        for (n, host) in hosts.enumerated() where n % 2 == 0 { host.pane.close() }
         for (n, host) in hosts.enumerated() where n % 2 == 1 && n % 3 != 0 {
             #expect(await host.until(.seconds(40)) { host.pane.text(visibleOnly: false).contains("READY") })
         }
