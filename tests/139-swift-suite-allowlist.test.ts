@@ -235,7 +235,7 @@ describe("the direct pane runner", () => {
 		// The first one waits for a second, so a run of one at a time shows as 1.
 		const before = [
 			`echo start >> "${events}"`,
-			`plutil -extract CFBundleIdentifier raw "$0/../../Info.plist" >> "${seen}/ids"`,
+			`plutil -extract CFBundleIdentifier raw "$(dirname "$0")/../Info.plist" >> "${seen}/ids"`,
 			`echo "$HOME" >> "${seen}/homes"`,
 			`echo "$YEN_USER_DEFAULTS_SUITE" >> "${seen}/preferences"`,
 			`echo "$YEN_CONFIG_PATH" >> "${seen}/configs"`,

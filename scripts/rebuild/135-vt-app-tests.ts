@@ -10,7 +10,7 @@
 // (default `tools/sparkle`).
 
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
@@ -146,7 +146,6 @@ function build(root: string, link: { includes: string[]; library: string }) {
 	const contents = join(root, "AppTests.app/Contents");
 	const binary = join(contents, "MacOS/tests");
 	mkdirSync(join(contents, "MacOS"), { recursive: true });
-	writeFileSync(join(contents, "Info.plist"), appTestPlist());
 	installResources(contents);
 	installWindows(contents);
 	const flags = toolFlags(root, link.includes, sparkle);
@@ -213,14 +212,31 @@ function appTestSignatures(source: string) {
 	});
 }
 
+type Suite = { name: string; tests: string[] };
+
+/** Each suite with the tests that the filter selects. */
+function selectSuites(filter?: string): Suite[] {
+	const pattern = filter ? new RegExp(filter) : undefined;
+	const suites = SUITES.map((file) => {
+		const name = basename(file, ".swift");
+		const tests = appTestSignatures(readFileSync(file, "utf8")).filter(
+			(test) => !pattern || pattern.test(`AppTests.${name}/${test}`),
+		);
+		assert(filter || tests.length, `${name} has no test`);
+		return { name, tests };
+	}).filter((suite) => suite.tests.length > 0);
+	assert(suites.length, `No app test matches ${filter}`);
+	return suites;
+}
+
 /** A tool can exit with 0 after skipping a test or before printing its final summary. */
-function verifyAppTests(log: string, filter?: string) {
+function verifyAppTests(log: string, suite: Suite) {
 	const lines = log.trimEnd().split(/\r?\n/);
 	const total =
-		/^✔ Test run with ([1-9]\d*) tests? in ([1-9]\d*) suites? passed after \d+(?:\.\d+)? seconds?\.$/.exec(
+		/^✔ Test run with ([1-9]\d*) tests? in 1 suite passed after \d+(?:\.\d+)? seconds?\.$/.exec(
 			lines.pop() ?? "",
 		);
-	assert(total, "The app tests did not finish");
+	assert(total, `The app tests of ${suite.name} did not finish`);
 	const results = lines.join("\n");
 	assert.doesNotMatch(
 		results,
@@ -242,37 +258,37 @@ function verifyAppTests(log: string, filter?: string) {
 		(match) => match[1],
 	);
 	assert.equal(tests.length, Number(total[1]), "Incomplete app tests");
-	assert.equal(suites.length, Number(total[2]), "Missing app suite");
-	const pattern = filter ? new RegExp(filter) : undefined;
-	const selected = SUITES.map((file) => {
-		const name = basename(file, ".swift");
-		const signatures = appTestSignatures(readFileSync(file, "utf8")).filter(
-			(test) => !pattern || pattern.test(`AppTests.${name}/${test}`),
-		);
-		return { name, tests: signatures };
-	}).filter((suite) => suite.tests.length > 0);
-	assert.deepEqual(
-		tests.sort(),
-		selected.flatMap((suite) => suite.tests).sort(),
-		"Unexpected app tests",
-	);
-	assert.deepEqual(
-		suites.sort(),
-		selected.map((suite) => suite.name).sort(),
-		"Unexpected app suites",
-	);
+	assert.deepEqual(tests.sort(), suite.tests.sort(), "Unexpected app tests");
+	assert.deepEqual(suites, [suite.name], "Unexpected app suites");
 }
 
-export function runTests(root: string, binary: string, filter?: string) {
-	const home = join(root, "app-home");
-	mkdirSync(home);
+/**
+ * Runs one suite in its own process, because an engine pane of another suite makes the engine's app object.
+ * It is an app of its own too, because macOS keeps the standard preferences by bundle identifier.
+ */
+async function runSuite(
+	root: string,
+	binary: string,
+	suite: Suite,
+	isFiltered: boolean,
+) {
+	const app = join(root, `${suite.name}.app`);
+	execFileSync("/bin/cp", ["-Rc", resolve(binary, "../../.."), app]);
+	writeFileSync(join(app, "Contents/Info.plist"), appTestPlist());
+	const tool = join(app, "Contents/MacOS", basename(binary));
+	const home = join(root, "app-home", suite.name);
+	mkdirSync(home, { recursive: true });
 	const config = join(home, "config.yen");
 	writeFileSync(config, "");
-	// Every suite writes this one configuration file.
-	const args = ["--no-parallel", ...(filter ? ["--filter", filter] : [])];
-	const result = spawnSync(binary, args, {
+	const names = suite.tests.map((test) => test.replace(/[()]/g, "\\$&"));
+	// The whole suite runs without a filter, so that a test which this script does not know fails.
+	const only = isFiltered ? `(?:${names.join("|")})` : "";
+	const filter = `^AppTests\\.${suite.name}/${only}`;
+	// Every test writes this one configuration file.
+	const run = Bun.spawn([tool, "--no-parallel", "--filter", filter], {
 		cwd: root,
-		encoding: "utf8",
+		stdout: "pipe",
+		stderr: "pipe",
 		timeout: 300000,
 		env: {
 			NODE_ENV: "test",
@@ -288,11 +304,34 @@ export function runTests(root: string, binary: string, filter?: string) {
 			XCTestBundlePath: "none",
 		},
 	});
-	const log = `${result.stdout}${result.stderr}`;
+	const [out, errors, status] = await Promise.all([
+		new Response(run.stdout).text(),
+		new Response(run.stderr).text(),
+		run.exited,
+	]);
+	return { suite, status, log: `${out}${errors}` };
+}
+
+export async function runTests(root: string, binary: string, filter?: string) {
+	const suites = selectSuites(filter);
+	const results: Awaited<ReturnType<typeof runSuite>>[] = [];
+	const work = async () => {
+		for (let suite = suites.shift(); suite; suite = suites.shift()) {
+			const result = await runSuite(root, binary, suite, Boolean(filter));
+			console.log(result.log.trimEnd());
+			results.push(result);
+		}
+	};
+	await Promise.all([work(), work()]);
+	const log = results.map((result) => result.log).join("");
 	writeFileSync(join(root, "app-tests.log"), log);
-	console.log(log.trimEnd());
-	assert.equal(result.status, 0, `App tests failed, see ${root}/app-tests.log`);
-	verifyAppTests(log, filter);
+	const failed = results.filter((result) => result.status !== 0);
+	assert.deepEqual(
+		failed.map((result) => result.suite.name),
+		[],
+		`App tests failed, see ${root}/app-tests.log`,
+	);
+	for (const result of results) verifyAppTests(result.log, result.suite);
 	return log;
 }
 
@@ -308,7 +347,7 @@ if (import.meta.main) {
 		readFileSync(join(REPO_ROOT, "yen-vt/Debug/AppTests.swift")),
 	);
 	try {
-		runTests(root, build(root, link), filter);
+		await runTests(root, build(root, link), filter);
 	} finally {
 		unregisterUnder(root);
 	}

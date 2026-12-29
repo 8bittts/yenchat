@@ -863,7 +863,8 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 `DirectWindowTests` covers window and controller behavior.
 `TypedConfigTests` compares the Swift settings with the engine's values.
-Run these four suites without launching the app or using the screen:
+Run these four suites without launching the app or using the screen.
+Each suite runs in its own process, because an engine pane of one suite makes the engine's app object for all others:
 
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
@@ -872,7 +873,8 @@ bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .securit
 The runner compares each passing test and suite with the selected source inventory and the final totals.
 A skipped test, duplicate, missing result or incomplete summary fails the run.
 The tool gives its process clipboards of its own, so a test names one through `YEN.DirectSurface.board` and never through `NSPasteboard.general`.
-Each test tool has a unique bundle identifier under `com.yenchat.vt-app-tests` and its own preferences.
+Two suites run at a time, each with a limit of 300 s.
+Each process has a unique bundle identifier under `com.yenchat.vt-app-tests`, its own home and its own preferences.
 The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
 
 Do not use this build for candidate evidence.
