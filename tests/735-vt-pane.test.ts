@@ -549,6 +549,9 @@ describe("a command that the runner watches", () => {
 			limit: 60000,
 		});
 		expect(end).toBe("deadlock");
+		// What it saw stays, so that a person can check the verdict.
+		const stall = readFileSync(join(folder, "log.stall.txt"), "utf8");
+		expect(forkDeadlock(stall)).toBe(true);
 		// A group that runs beside it goes on to its own end.
 		expect(await beside).toBe(0);
 		expect(await gone()).toBe(true);
@@ -559,6 +562,7 @@ describe("a command that the runner watches", () => {
 		const cmd = ["/bin/sh", "-c", `echo started; /usr/bin/tail -f ${log}; :`];
 		await expect(watched(cmd, log, limits)).rejects.toThrow(log);
 		expect(readFileSync(log, "utf8")).toStartWith("started\n");
+		expect(readFileSync(`${log}.stall.txt`, "utf8")).toContain("Call graph:");
 		expect(await gone()).toBe(true);
 	}, 30000);
 
