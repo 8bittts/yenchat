@@ -1,8 +1,9 @@
 {
 	"calls": {
+		"curl": 4,
 		"git": 8,
-		"msgfmt": 68,
-		"msgunfmt": 34,
+		"minisign": 1,
+		"msgfmt": 34,
 		"node": 1,
 		"python3": 4
 	},
@@ -19,22 +20,28 @@
 	],
 	"tools": [
 		{
+			"name": "curl",
+			"path": "/usr/bin/curl",
+			"sha256": "c5c263da4fa539e697eba393af613dd1ec2690a482c651155b583147f2b19e75",
+			"version": "curl 8.14.1 (x86_64-apple-darwin26.0) libcurl/8.14.1 LibreSSL/3.3.6 (SecureTransport) zlib/1.2.12 nghttp2/1.69.0"
+		},
+		{
 			"name": "git",
 			"path": "/usr/bin/git",
 			"sha256": "0c2d1a7dffa9727e074befbde948a8bf517dbbf877c1b4f5ff8c068fe5c0914e",
 			"version": "git version 2.54.0 (Apple Git-157)"
 		},
 		{
+			"name": "minisign",
+			"path": "/opt/homebrew/Cellar/minisign/2.0.1/bin/minisign",
+			"sha256": "bc7e62f5ec48cb688ef623c80e94edce6fe46dc78a9de94590b5a3b9a593f5e4",
+			"version": "Usage:"
+		},
+		{
 			"name": "msgfmt",
 			"path": "/opt/homebrew/Cellar/gettext/1.0/bin/msgfmt",
 			"sha256": "f7d14d684c193497c08a3dcf6c89ef6d80a9cdf95d1e1e89dcdf0b10af9f2f37",
 			"version": "msgfmt (GNU gettext-tools) 1.0"
-		},
-		{
-			"name": "msgunfmt",
-			"path": "/opt/homebrew/Cellar/gettext/1.0/bin/msgunfmt",
-			"sha256": "03c3ca2f799aca02b56adce816b48199dca3ef5947e23618e9dfe0fcd5b5b6b7",
-			"version": "msgunfmt (GNU gettext-tools) 1.0"
 		},
 		{
 			"name": "node",

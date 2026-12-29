@@ -38,7 +38,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	canonicalJson,
 	machinePrivacyContext,
@@ -52,12 +52,17 @@ import {
 	checkFindings,
 	controlFindings,
 	type GatesRecord,
+	namedArchive,
 	RECORD_PATH,
 	ROWS_PATH,
 	rowsText,
 	sourceDigests,
 } from "./lib/candidate-gates";
-import { CONTROLS, type Control } from "./lib/candidate-gates-controls";
+import {
+	CONTROLS,
+	type Control,
+	controlsOf,
+} from "./lib/candidate-gates-controls";
 import {
 	clone,
 	namedControls,
@@ -79,6 +84,9 @@ import { diskFreeKb } from "./lib/disk-guard";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
+import { SHARE_FILE } from "./lib/tracked-host";
+import { LIBRARY_INPUT, vtPin } from "./lib/vt-pin";
+import { releaseSlice } from "./lib/vt-static";
 
 /** Lower than the 16 GiB floor of the native builds: this run unpacks and clones one bundle and builds nothing. */
 const DISK_FLOOR_KB = 12 * 1024 * 1024;
@@ -92,12 +100,18 @@ function linkAllBut(from: string, to: string, left: string): void {
 		if (name !== left) symlinkSync(join(from, name), join(to, name));
 }
 
-/** The inputs the input gates read, at their repository paths under `dir`. */
-export function stageInputs(dir: string): void {
-	for (const file of [...BASELINES, SWIFT_PINS])
+/** The inputs the input gates read, at their repository paths under `dir`; `library` puts the released library in the engine's place. */
+export function stageInputs(dir: string, library = false): void {
+	for (const file of [...BASELINES, SWIFT_PINS, SHARE_FILE])
 		clone(join(REPO_ROOT, file), join(dir, file));
 	const custom = "yen-terminal/customizations";
 	clone(join(REPO_ROOT, custom), join(dir, custom));
+	if (library) {
+		const work = dirname(join(dir, LIBRARY_INPUT));
+		mkdirSync(work, { recursive: true });
+		releaseSlice(vtPin(), work);
+		return;
+	}
 	linkAllBut(join(REPO_ROOT, ENGINE), join(dir, ENGINE), "macos");
 	linkAllBut(
 		join(REPO_ROOT, ENGINE, "macos"),
@@ -176,7 +190,8 @@ function openStage(work: string, tar: string): Opened {
 		bundle: join(work, "pristine-app/YEN.app"),
 		inputs: join(work, "pristine-inputs"),
 	};
-	stageInputs(pristine.inputs);
+	const library = archive.library !== undefined;
+	stageInputs(pristine.inputs, library);
 	const ctx: GateContext = {
 		root: REPO_ROOT,
 		scratch,
@@ -184,6 +199,7 @@ function openStage(work: string, tar: string): Opened {
 		built: join(scratch, "as-built/YEN.app"),
 		inputs: join(scratch, "inputs"),
 		allowlist: join(REPO_ROOT, "scripts/lib/fingerprint-allowlist.txt"),
+		library,
 	};
 	clone(unpacked, ctx.built);
 	clone(unpacked, ctx.app);
@@ -218,15 +234,17 @@ async function observe(work: string, tar: string): Promise<GatesRecord> {
 		...runGates(ctx, "inputs"),
 		...runGates(asBuilt, "signature"),
 	};
-	const controls = await runInLanes(CONTROLS, stage, work, startLane);
+	const controls = await runInLanes(
+		controlsOf(ctx.library === true),
+		stage,
+		work,
+		startLane,
+	);
 	if (canonicalJson(sourceDigests(REPO_ROOT)) !== canonicalJson(sources))
 		throw new Error("a gate or its input changed during the run");
 	return {
 		evidence: "executed",
-		archive: {
-			sha256: archive.sha256,
-			manifest_sha256: archive.manifest_sha256,
-		},
+		archive: namedArchive(archive),
 		host_inputs: archive.host_inputs,
 		sources,
 		strip,
@@ -320,7 +338,13 @@ async function main(): Promise<void> {
 	else if (!has("--control")) await recordMode();
 	else if (has("--run") || has("--check"))
 		throw new Error("--control goes with neither --run nor --check");
-	else await controlMode(namedControls(argValue("--control") ?? ""));
+	else
+		await controlMode(
+			namedControls(
+				argValue("--control") ?? "",
+				candidateArchive(REPO_ROOT).library !== undefined,
+			),
+		);
 }
 
 if (import.meta.main) {

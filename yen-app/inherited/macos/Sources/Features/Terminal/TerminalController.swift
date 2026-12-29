@@ -1447,12 +1447,10 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     /// terminal in the window, since otherwise it would resize other terminals
     /// (including other tabs, which share the window frame).
     func resizeWindow(_ surfaceView: YEN.SurfaceView, to size: NSSize) -> Bool {
-        #if !YEN_WITHOUT_ENGINE
-        guard !surfaceView.inspectorVisible else { return false }
-        #endif
         guard let window,
               let screen = window.screen ?? NSScreen.main,
               case .leaf(let view) = surfaceTree.root, view == surfaceView,
+              !surfaceView.inspectorVisible,
               (window.tabGroup?.windows.count ?? 1) == 1,
               !window.yenIsEffectivelyFullscreen,
               !(fullscreenStyle?.isFullscreen ?? false) else { return false }

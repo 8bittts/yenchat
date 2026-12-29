@@ -1,6 +1,7 @@
 #if YEN_VT_DEBUG
 import AppKit
 import Sparkle
+import SwiftUI
 import Testing
 import YENKit
 import YenVT
@@ -90,6 +91,24 @@ struct DirectWindowTests: DirectAppTests {
         }
         #expect(await until { left.window != nil && right.window != nil && place(left).width < whole * 0.55 })
         #expect(await until { controller.focusedSurface === left && left.window?.firstResponder === left })
+    }
+
+    /// Through the app's own window, where `InspectableSurface` picks the inspector of the pane's engine.
+    @Test func theInspectorActionShowsThePanelsOfADirectPane() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface), content = try #require(controller.window?.contentView)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface), height = place(pane).height
+        await asAccessibilityClient {
+            #expect(!spoken(in: content).contains { $0.hasPrefix("Event Mode, ") })
+            #expect(surface.perform(action: "inspector:show"))
+            #expect(await until { spoken(in: content).contains("Event Mode, none") }, "\(spoken(in: content))")
+            #expect(!views(content).contains { $0 is YEN.InspectorView })
+            #expect(place(pane).height < height * 0.6)
+            #expect(surface.perform(action: "inspector:hide"))
+            #expect(await until { !spoken(in: content).contains { $0.hasPrefix("Event Mode, ") } && place(pane).height == height })
+        }
     }
 
     @Test func anUnfocusedPaneIsVeiled() async throws {
@@ -212,6 +231,46 @@ struct DirectWindowTests: DirectAppTests {
         #expect(window.firstResponder is NSText)
         #expect(try press(f, shifted, window, menu) == "menu")
         #expect(pane.searchState == nil)
+    }
+
+    /// A file can name the same key by its place on the keyboard, and a pane takes that binding first.
+    @Test(arguments: [
+        ("super+key_g=new_tab", 0x05, .maskCommand, ["menuNewTab"]),
+        ("super+key_g=text:hello", 0x05, .maskCommand, []),
+        ("super+shift+key_g=text:hello", 0x05, [.maskCommand, .maskShift], []),
+        ("super+shift+key_f=text:hello", 0x03, [.maskCommand, .maskShift], []),
+        ("super+key_g=text:hel\nkeybind = chain=text:lo", 0x05, .maskCommand, []),
+    ] as [(String, CGKeyCode, CGEventFlags, [String])])
+    func aKeyOfAnotherActionIsNotTheKeyOfAFindItem(_ line: String, _ code: CGKeyCode, _ mods: CGEventFlags, _ expected: [String]) async throws {
+        final class Target: NSObject {
+            var ran: [String] = []
+            @objc func run(_ item: NSMenuItem) { ran.append(item.title) }
+        }
+        let delegate = try #require(NSApp.delegate as? AppDelegate), menu = NSMenu(), target = Target()
+        let outlets = ["menuNewTab", "menuFindNext", "menuFindPrevious", "menuHideFindBar"]
+        for outlet in outlets {
+            let item = menu.addItem(withTitle: outlet, action: #selector(Target.run), keyEquivalent: "")
+            item.target = target
+            delegate.setValue(item, forKey: outlet)
+        }
+        defer { outlets.forEach { delegate.setValue(nil, forKey: $0) } }
+        try configure("command = /bin/sh -c 'stty raw -echo; printf READY; exec cat -v'\nkeybind = \(line)")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        #expect(await until { surface.contents(visibleOnly: true).contains("READY") })
+        #expect(await until { menu.items.contains { !$0.keyEquivalent.isEmpty } })
+        pane.focusDidChange(true)
+        #expect(try press(code, mods, window, menu) == "pane")
+        #expect(target.ran == expected)
+        if expected.isEmpty { #expect(await until { surface.contents(visibleOnly: true).contains("READYhello") }) }
+
+        // The search field leaves the key to the menu.
+        pane.focusDidChange(false)
+        target.ran = []
+        #expect(try press(code, mods, window, menu) == (expected.isEmpty ? nil : "menu"))
+        #expect(target.ran == expected)
     }
 
     // MARK: Tabs
@@ -475,6 +534,10 @@ struct DirectWindowTests: DirectAppTests {
         let ask: @convention(block) (NSWindow, AnyObject?) -> Void = { window, _ in asked.append(window) }
         let restore = [try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey),
                        try replace(NSWindow.self, #selector(NSWindow.makeKeyAndOrderFront(_:)), ask)]
+        #if YEN_DIRECT_PANES
+        // An engine pane of an earlier test would hide a call that needs the engine.
+        try #require(app.app == nil)
+        #endif
         for next in [true, false] { #expect(try act(.focusWindow(next: next), in: first.focusedSurface)) }
         restore.forEach { $0() }
         #expect(asked == [second.window, second.window])
@@ -509,12 +572,17 @@ struct DirectWindowTests: DirectAppTests {
         return try body()
     }
 
-    private func insert(_ command: String, in controller: TerminalController) throws -> YEN.SurfaceView {
+    private func insert(_ command: String, in controller: TerminalController, direct: Bool = true) throws -> YEN.SurfaceView {
         let anchor = try #require(controller.focusedSurface), factory = try #require(app.paneFactory)
         var config = YEN.SurfaceConfiguration()
         config.command = command
         let make = { controller.insertSplit(at: anchor, direction: .right) { factory.make(config) } }
-        return try #require(directly(make))
+        return try #require(direct ? directly(make) : make())
+    }
+
+    /// A pane that gets no layout starts by itself 1 s after it was made (`HostPane.startDeadline`).
+    private func passStartDeadline(since made: ContinuousClock.Instant) async throws {
+        try await Task.sleep(until: made + .milliseconds(1200), clock: .continuous)
     }
 
     @Test(arguments: [true, false])
@@ -586,6 +654,110 @@ struct DirectWindowTests: DirectAppTests {
         close(controller)
         try await Task.sleep(for: .milliseconds(1500))
         #expect(starts(file).isEmpty && surface.ttyName == nil)
+    }
+
+    /// The split of one tab waits for its first layout while something closes all tabs from its neighbor, or the others.
+    @Test(arguments: [HostAction.closeWindow, .closeAllWindows, .closeTab(.other)])
+    func aGroupClosedBeforeLayoutCannotLaunchItsSplit(_ action: HostAction) async throws {
+        try configure()
+        // Closing all windows would record the closed ones for Undo as well.
+        dropPanes()
+        let first = try await open(), second = try await tab(first), file = newFile()
+        defer { close(first) }
+        let manager = try #require(first.undoManager)
+        var known = TerminalController.all
+        try #require(await until { manager.groupingLevel == 0 })
+        let pane = try step(manager) { try insert(counted(in: file), in: second) }, made = ContinuousClock.now
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(surface.ttyName == nil && pane.window == nil)
+        #expect(try step(manager) { try act(action, in: first.focusedSurface) })
+        let left = action == .closeTab(.other) ? 1 : 0
+        #expect(await until { [first, second].filter { $0.window?.isVisible == true }.count == left })
+
+        // Undo, Redo and Undo again: the tabs come back, each with the one pane that ran.
+        for turn in 0..<2 {
+            try #require(manager.canUndo)
+            manager.undo()
+            let back = TerminalController.all.filter { new in !known.contains { $0 === new } && !new.surfaceTree.isEmpty }
+            back.forEach(keep)
+            known += back
+            #expect(back.count == 2 - left && back.allSatisfy { $0.surfaceTree.count == 1 && !$0.surfaceTree.contains(pane) })
+            #expect(await until { back.allSatisfy { $0.window?.tabGroup?.windows.count == 2 && $0.focusedSurface?.window != nil } })
+            #expect(back.allSatisfy { $0.focusedSurface?.processExited == false })
+            guard turn == 0 else {
+                defer { back.forEach { $0.window?.close() } }
+                try await passStartDeadline(since: made)
+                #expect(starts(file).isEmpty && surface.ttyName == nil)
+                break
+            }
+            try #require(manager.canRedo)
+            manager.redo()
+            #expect(await until { back.allSatisfy { $0.window?.isVisible != true } })
+        }
+    }
+
+    /// The app can still turn its run loop between the notification of a quit and its end.
+    @Test func aQuitBeforeLayoutCannotLaunchTheSplit() async throws {
+        try configure()
+        let controller = try await open(), file = newFile()
+        defer { close(controller) }
+        let manager = try #require(controller.undoManager), delegate = try #require(NSApp.delegate as? AppDelegate)
+        try #require(await until { manager.groupingLevel == 0 })
+        let pane = try step(manager) { try insert(counted(in: file), in: controller) }, made = ContinuousClock.now
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(surface.ttyName == nil && pane.window == nil)
+        delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+        try await passStartDeadline(since: made)
+        #expect(starts(file).isEmpty && surface.ttyName == nil)
+        manager.undo()
+        manager.redo()
+        // A pane that is laid out again would start at once.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(starts(file).isEmpty && surface.ttyName == nil)
+        #expect(controller.surfaceTree.count == 1)
+    }
+
+    /// Its neighbor stays in the first window, so that window does not close.
+    @Test func aSplitMovedBeforeLayoutStartsOnce() async throws {
+        try configure()
+        let source = try await open(), destination = try await open(), file = newFile()
+        defer { close(destination); close(source) }
+        let pane = try insert(counted(in: file), in: source), made = ContinuousClock.now
+        let anchor = try #require(destination.focusedSurface)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        try #require(surface.ttyName == nil && pane.window == nil)
+        destination.performSplitAction(.drop(.init(payload: pane, destination: anchor, zone: .right)))
+        #expect(await until { pane.window === destination.window && starts(file).count == 1 })
+        try await passStartDeadline(since: made)
+        #expect(starts(file).count == 1 && !pane.processExited)
+        #expect(source.window?.isVisible == true && source.surfaceTree.count == 1 && destination.surfaceTree.count == 2)
+    }
+
+    /// A pane that only Undo still holds asks nothing at a quit or a restart. Its program ends with it.
+    @Test(arguments: [false, true]) func quitWhileUndoHoldsAPane(_ direct: Bool) async throws {
+        try configure("command = /usr/bin/true\nwait-after-command = true\nconfirm-close-surface = true")
+        let controller = try await open(), file = newFile()
+        defer { close(controller) }
+        let manager = try #require(controller.undoManager), delegate = try #require(NSApp.delegate as? AppDelegate)
+        #expect(await until { controller.focusedSurface?.processExited == true && manager.groupingLevel == 0 })
+        dropPanes(except: controller)
+        try #require(await until { !app.needsConfirmQuit })
+        weak var closed: YEN.SurfaceView?
+        try await {
+            let pane = try step(manager) { try insert(counted(in: file), in: controller, direct: direct) }
+            #expect(await until { starts(file).count == 1 && pane.needsConfirmQuit })
+            step(manager) { controller.closeSurface(pane, withConfirmation: false) }
+            closed = pane
+        }()
+        #expect(await until { closed?.window == nil })
+        let program = try #require(starts(file).first.flatMap { Int32($0) })
+        #expect(app.needsConfirmQuit && closed != nil && kill(program, 0) == 0)
+        var asked = false, restarted = false
+        #expect(delegate.terminate { _ in asked = true } == .terminateNow)
+        delegate.confirmRestart { restarted = true }
+        #expect(restarted && !asked)
+        manager.removeAllActions()
+        #expect(await until { closed == nil && kill(program, 0) != 0 && !app.needsConfirmQuit })
     }
 
     /// Its view leaves the window and comes back, and new panes would now run in a session.
@@ -673,6 +845,22 @@ struct DirectWindowTests: DirectAppTests {
         defer { close(controller) }
         let window = try #require(controller.window), screen = try #require(window.screen ?? NSScreen.main)
         #expect(await until { window.frame == screen.visibleFrame }, "\(window.frame) of \(screen.visibleFrame)")
+    }
+
+    /// Config.zig window-position-x: both must be set, and they count from the top left of the visible area.
+    @Test(arguments: [(70, 40), (110, 25)]) func aWindowOpensAtItsConfiguredPlace(_ x: Int, _ y: Int) async throws {
+        let size = "window-width = 60\nwindow-height = 12\nwindow-position-x = \(x)\n"
+        func corner(_ lines: String) async throws -> (x: CGFloat, y: CGFloat) {
+            try configure(size + lines)
+            let controller = try await open()
+            defer { close(controller) }
+            let window = try #require(controller.window), area = try #require(window.screen ?? NSScreen.main).visibleFrame
+            // The first layout sets the size and starts the pane, and the top left corner stays.
+            #expect(await until { (controller.focusedSurface?.surfaceModel as? YEN.DirectSurface)?.ttyName != nil })
+            return (window.frame.minX - area.minX, area.maxY - window.frame.maxY)
+        }
+        #expect(try await corner("window-position-y = \(y)") == (CGFloat(x), CGFloat(y)))
+        #expect(try await corner("").x != CGFloat(x))
     }
 
     @Test func theFrameActionsZoomAndResetTheWindow() async throws {
@@ -775,6 +963,8 @@ struct DirectWindowTests: DirectAppTests {
         let window = try #require(controller.window)
         #expect(!window.styleMask.contains(.titled))
         #expect(try act(.newTab, in: controller.focusedSurface))
+        // A refused tab and one that is still on its way look the same at first.
+        try await Task.sleep(for: .milliseconds(500))
         #expect((window.tabGroup?.windows.count ?? 1) == 1)
     }
 
@@ -909,6 +1099,41 @@ struct DirectWindowTests: DirectAppTests {
         #expect(await until { !window.isVisible })
     }
 
+    /// Config.zig quick-terminal-screen. A Mac with one display tells the 3 values apart by what each needs:
+    /// `main` the main display, `mouse` the pointer on a display or else the main one, and the last one the list of displays.
+    @Test(arguments: [("main", [false, true, false]), ("mouse", [true, true, false]), ("macos-menu-bar", [true, false, true])])
+    func theQuickTerminalOpensOnTheDisplayOfItsSetting(_ value: String, _ expected: [Bool]) async throws {
+        try configure("quick-terminal-screen = \(value)\nquick-terminal-position = center\nquick-terminal-animation-duration = 0")
+        let controller = try await open()
+        defer { close(controller) }
+        let quickly = try #require(NSApp.delegate as? AppDelegate).quickController
+        let screens = NSScreen.screens, main = try #require(NSScreen.main), far = NSPoint(x: -99_999, y: -99_999)
+        let onMain = NSPoint(x: main.frame.midX, y: main.frame.midY)
+        let displayClass: AnyClass = try #require(object_getClass(NSScreen.self)), eventClass: AnyClass = try #require(object_getClass(NSEvent.self))
+        // Only the choice of the display sees them; AppKit asks for its displays at the same time.
+        func choosing() -> Bool { Thread.callStackSymbols.contains { $0.contains("QuickTerminalScreen") } }
+        var opened: [Bool] = []
+        for (hasMain, hasList, pointer) in [(false, true, onMain), (true, false, onMain), (false, true, far)] {
+            let restore = try [
+                replace(displayClass, #selector(getter: NSScreen.screens),
+                        { _ in choosing() && !hasList ? [] : screens } as @convention(block) (AnyObject) -> [NSScreen]),
+                replace(displayClass, #selector(getter: NSScreen.main),
+                        { _ in choosing() && !hasMain ? nil : main } as @convention(block) (AnyObject) -> NSScreen?),
+                replace(eventClass, #selector(getter: NSEvent.mouseLocation),
+                        { _ in pointer } as @convention(block) (AnyObject) -> NSPoint),
+            ]
+            let answered = try act(.toggleQuickTerminal, in: controller.focusedSurface)
+            restore.forEach { $0() }
+            #expect(answered)
+            opened.append(quickly.visible)
+            guard quickly.visible else { continue }
+            #expect(await until { quickly.window?.isVisible == true && quickly.window?.level == .floating })
+            quickly.animateOut()
+            #expect(await until { quickly.window?.isVisible == false })
+        }
+        #expect(opened == expected)
+    }
+
     @Test func eachQuickTerminalPositionIsAtItsEdge() throws {
         let screen = try #require(NSScreen.main), area = screen.visibleFrame
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
@@ -933,16 +1158,6 @@ struct DirectWindowTests: DirectAppTests {
         try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: 0,
                                       context: nil, characters: character, charactersIgnoringModifiers: character,
                                       isARepeat: false, keyCode: code))
-    }
-
-    /// The app is active for its keys only, because AppKit would otherwise make windows its main window.
-    private func active(_ body: () async throws -> Void) async throws {
-        let isActive: @convention(block) (NSApplication) -> Bool = { _ in
-            Thread.callStackSymbols.prefix(4).contains { $0.contains("handleKeyPress") }
-        }
-        let restore = try replace(NSApplication.self, #selector(getter: NSApplication.isActive), isActive)
-        defer { restore() }
-        try await body()
     }
 
     /// Config.zig keybind: `global:` works from every app, any other key only in this one.
@@ -988,6 +1203,36 @@ struct DirectWindowTests: DirectAppTests {
         #expect(!delegate.configHasGlobalKeybinds)
     }
 
+    /// The delegate reads this when it hears of a new configuration, to put its tap for these keys on or off.
+    @Test func aGlobalKeyCountsAsSoonAsTheAppHearsOfIt() throws {
+        try configure()
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        nonisolated(unsafe) var heard: [Bool] = []
+        let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) { note in
+            guard note.object == nil else { return }
+            MainActor.assumeIsolated { heard.append(delegate.configHasGlobalKeybinds) }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        try configure("keybind = global:ctrl+shift+f5=new_window")
+        #expect(!heard.isEmpty && heard.allSatisfy { $0 })
+        heard = []
+        try configure()
+        #expect(!heard.isEmpty && !heard.contains(true))
+    }
+
+    /// A pane that runs a menu item for its key must not find an item whose key another binding can perform.
+    @Test func aPaneFindsNoMenuItemByAPerformableKey() throws {
+        try configure("keybind = super+j=new_window")
+        let menu = NSMenu(), shortcuts = AppMenuShortcutController()
+        let new = menu.addItem(withTitle: "New Window", action: #selector(NSText.selectAll(_:)), keyEquivalent: "")
+        let next = menu.addItem(withTitle: "Find Next", action: #selector(NSText.selectAll(_:)), keyEquivalent: "")
+        menu.autoenablesItems = false
+        shortcuts.sync(config: app.config, items: ["new_window": new, "navigate_search:next": next], settingsItem: nil)
+        #expect(new.keyEquivalent == "j" && next.keyEquivalent == "g")
+        #expect(shortcuts.matchedYENMenuItem(for: try press("j", 0x26, .command)) === new)
+        #expect(shortcuts.matchedYENMenuItem(for: try press("g", 0x05, .command)) == nil)
+    }
+
     /// A key that the file took from an action must not run it from the menu.
     @Test(arguments: [
         ("super+j=new_window", true), ("super+J=new_window\nkeybind = super+j=unbind", false),
@@ -1020,6 +1265,145 @@ struct DirectWindowTests: DirectAppTests {
         defer { close(all[0]) }
         #expect(await until { all.map { ($0.window as? TerminalWindow)?.keyEquivalent } == ["⌘1", "⌃J", "⌘3"] },
                 "\(all.map { ($0.window as? TerminalWindow)?.keyEquivalent ?? "" })")
+    }
+
+    /// A key that no menu can show takes no place beside the other keys of the sequence.
+    @Test func theKeysOfASequenceShowAsAMenuShowsThem() async throws {
+        try configure()
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface)
+        let shift = UInt16(1), control = UInt16(2), option = UInt16(4), command = UInt16(8)
+        let grave = try #require(KeyboardLayout.character(for: 0x32, modifiers: []))
+        let keys: [(HostTrigger, KeyboardShortcut?)] = [
+            (.unicode(0x4A, mods: command), .init("j", modifiers: .command)),
+            (.physical(keyCode: 0x60, mods: command), nil), (.physical(keyCode: 0x53, mods: command), nil),
+            (.physical(keyCode: 0x7E, mods: shift | command), .init(.upArrow, modifiers: [.shift, .command])),
+            (.physical(keyCode: .max, mods: 0), nil), (.unicode(0xD800, mods: 0), nil), (.catchAll(mods: command), nil),
+            (.physical(keyCode: 0x24, mods: 0), .init(.return, modifiers: [])),
+            (.physical(keyCode: 0x32, mods: control | option), .init(KeyEquivalent(grave), modifiers: [.control, .option])),
+        ]
+        for (trigger, _) in keys { try sent(.keySequence(trigger), to: pane) }
+        #expect(await until { pane.keySequence == keys.compactMap(\.1) }, "\(pane.keySequence)")
+        try sent(.keySequence(nil), to: pane)
+        #expect(await until { pane.keySequence.isEmpty })
+    }
+
+    /// The flags of an event name a modifier for both sides, and only the device bits tell which side is down.
+    @Test func eachSideOfAModifierIsPressedAndReleased() async throws {
+        try configure(#"command = /bin/sh -c 'stty raw -echo; printf "\033[>11uREADY"; exec cat -v'"#)
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface)
+        let surface = try #require(pane.surfaceModel as? YEN.DirectSurface)
+        #expect(await until { surface.contents(visibleOnly: true).contains("READY") })
+        func change(_ code: UInt16, _ flags: NSEvent.ModifierFlags, _ sides: Int32...) throws {
+            let sides = sides.reduce(0) { $0 | UInt($1) }
+            pane.flagsChanged(with: try #require(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: .init(rawValue: flags.rawValue | sides), timestamp: 0,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)))
+        }
+        // Kitty protocol: 57441 to 57444 are the left keys and 57447 to 57450 the right ones.
+        let keys: [(flag: NSEvent.ModifierFlags, left: UInt16, leftBit: Int32, right: UInt16, rightBit: Int32, number: Int, mods: Int)] = [
+            (.shift, 0x38, NX_DEVICELSHIFTKEYMASK, 0x3C, NX_DEVICERSHIFTKEYMASK, 57441, 2),
+            (.control, 0x3B, NX_DEVICELCTLKEYMASK, 0x3E, NX_DEVICERCTLKEYMASK, 57442, 5),
+            (.option, 0x3A, NX_DEVICELALTKEYMASK, 0x3D, NX_DEVICERALTKEYMASK, 57443, 3),
+            (.command, 0x37, NX_DEVICELCMDKEYMASK, 0x36, NX_DEVICERCMDKEYMASK, 57444, 9),
+        ]
+        var expected = ""
+        for key in keys {
+            try change(key.right, key.flag, key.rightBit)
+            try change(key.left, key.flag, key.leftBit, key.rightBit)
+            try change(key.right, key.flag, key.leftBit)
+            try change(key.left, [])
+            expected += "^[[\(key.number + 6);\(key.mods)u^[[\(key.number);\(key.mods)u"
+            expected += "^[[\(key.number + 6);\(key.mods):3u^[[\(key.number);1:3u"
+        }
+        try change(0x39, .capsLock)
+        try change(0x39, [])
+        // No modifier has this key code.
+        try change(0x3F, .function)
+        expected += "^[[57358;65u^[[57358;1:3u"
+        // `login` writes above the mark.
+        func shown() -> String {
+            surface.contents(visibleOnly: false).components(separatedBy: "READY").last?.filter { !$0.isWhitespace } ?? ""
+        }
+        #expect(await until { shown().count >= expected.count })
+        #expect(shown() == expected)
+    }
+
+    // MARK: Secure input
+
+    /// The app is active, and the window has the keys, as when a person works in it.
+    /// AppKit must not hear of the first, or it makes windows its main window. The tool answers for the system's secure input.
+    private func active(_ controller: TerminalController? = nil, _ body: () async throws -> Void) async throws {
+        let isActive: @convention(block) (NSApplication) -> Bool = { _ in
+            Thread.callStackSymbols.prefix(4).contains { $0.contains("SecureInput") || $0.contains("handleKeyPress") }
+        }
+        let isKey: @convention(block) (NSWindow) -> Bool = { [weak window = controller?.window] in $0 === window }
+        let restore = [try replace(NSApplication.self, #selector(getter: NSApplication.isActive), isActive),
+                       try replace(NSWindow.self, #selector(getter: NSWindow.isKeyWindow), isKey)]
+        defer { restore.forEach { $0() } }
+        controller?.syncFocusToSurfaceTree()
+        try await body()
+    }
+
+    @Test(arguments: [true, false]) func aPasswordPromptSecuresTheKeysWhenItsSettingSaysSo(_ on: Bool) async throws {
+        try configure("macos-auto-secure-input = \(on)")
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface)
+        try await active(controller) {
+            try sent(.secureInput(true), to: pane)
+            #expect(SecureInput.shared.enabled == on)
+            try sent(.secureInput(false), to: pane)
+            #expect(!SecureInput.shared.enabled)
+        }
+    }
+
+    @Test(arguments: [true, false]) func theSecureInputActionTurnsItOnAndOff(_ on: Bool) async throws {
+        try configure("macos-auto-secure-input = \(on)")
+        let controller = try await open()
+        defer { close(controller) }
+        let pane = try #require(controller.focusedSurface), other = try await split(controller)
+        try await active(controller) {
+            try act(.toggleSecureInput, in: other)
+            #expect(SecureInput.shared.enabled == on)
+            // Only the pane with the keys keeps them secure.
+            try act(.focusSplit(.previous), in: other)
+            #expect(await until { !SecureInput.shared.enabled })
+            try act(.focusSplit(.next), in: pane)
+            #expect(await until { SecureInput.shared.enabled == on })
+            try act(.toggleSecureInput, in: other)
+            #expect(!SecureInput.shared.enabled)
+        }
+    }
+
+    @Test(arguments: [true, false]) func aShieldShowsSecureInputWhenItsSettingSaysSo(_ on: Bool) async throws {
+        try configure("macos-secure-input-indication = \(on)")
+        let controller = try await open()
+        defer { close(controller) }
+        let window = try #require(controller.window), pane = try #require(controller.focusedSurface)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        // The middle of the 25 point picture, which has 5 points of its own around it and 10 to the edges.
+        func shield() -> Bool {
+            let frame = place(pane)
+            return (20...35).contains { inset in
+                (try? color(controller, at: NSPoint(x: frame.maxX - CGFloat(inset), y: frame.maxY - CGFloat(inset))).alphaComponent)
+                    .map { $0 > 0.5 } == true
+            }
+        }
+        #expect(!shield())
+        try await active(controller) {
+            try act(.toggleSecureInput, in: pane)
+            if on { #expect(await until { shield() }) }
+            else {
+                try await Task.sleep(for: .milliseconds(400))
+                #expect(SecureInput.shared.enabled && !shield())
+            }
+            try act(.toggleSecureInput, in: pane)
+            #expect(await until { !shield() })
+        }
     }
 
     // MARK: Bell, notifications and progress

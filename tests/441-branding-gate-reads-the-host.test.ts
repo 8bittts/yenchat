@@ -140,6 +140,51 @@ test("the gate fails when the host source folders are absent", () => {
 	expect(run.status).not.toBe(0);
 });
 
+test("without the engine, the gate still reads the host, and only when the run acknowledges the absent tree", () => {
+	const known = { YEN_ALLOW_MISSING_VENDOR_TREE: "1" };
+	const skip = "SKIP|generated-tree|the engine's branding|";
+	const engine = declaredPaths(root).filter((p) =>
+		p.path.startsWith("ghostty/"),
+	);
+	expect(engine.length).toBeGreaterThan(20);
+	expect(runBranding(root, known).out).not.toContain(skip);
+
+	// A tree that lost one file is no absent tree.
+	const config = join(terminal, "ghostty/src/config/Config.zig");
+	renameSync(config, `${config}.away`);
+	const partial = runBranding(root, known);
+	renameSync(`${config}.away`, config);
+	expect(partial.out).toContain("removed): ghostty/src/config/Config.zig\n");
+	expect(partial.status).not.toBe(0);
+
+	const tree = join(terminal, "ghostty");
+	const swift = resolve(terminal, SHARED, "App/AppDelegate.swift");
+	const text = readFileSync(swift, "utf8");
+	renameSync(tree, join(root, "engine.away"));
+	try {
+		const refused = runBranding(root);
+		expect(refused.status).not.toBe(0);
+		for (const { path } of engine)
+			expect(refused.out).toContain(`(moved or removed): ${path}\n`);
+
+		const run = runBranding(root, known);
+		expect(run.out).toContain(skip);
+		expect(run.out).toMatch(
+			/^RAN\|upstream-path-manifest\|resolved=(\d+)\/\1$/m,
+		);
+		expect(run.out).toMatch(/^RAN\|guarded-subjects\|present=(\d+)\/\1$/m);
+		expect(run.status, run.out).toBe(0);
+
+		writeFileSync(swift, `${text}// https://yen.org/x\n`);
+		const fault = runBranding(root, known);
+		expect(fault.out).toContain("Found 1 incorrect URLs (yen.org)");
+		expect(fault.status).not.toBe(0);
+	} finally {
+		writeFileSync(swift, text);
+		renameSync(join(root, "engine.away"), tree);
+	}
+});
+
 test("the gate names each changed string and each retired file of the host", () => {
 	const faults: Fault[] = [
 		// One ghost in each source folder: the gate must count both.

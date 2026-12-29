@@ -119,7 +119,11 @@ function verifySignature(key: string, file: string, name: string) {
 }
 
 /** Downloads these files of a release, and accepts them by its signed list. */
-function signedRelease(version: string, key: string, names: string[]): string {
+export function signedRelease(
+	version: string,
+	key: string,
+	names: string[],
+): string {
 	const dir = join(CACHE, `vt-${version}`);
 	mkdirSync(dir, { recursive: true });
 	for (const name of [SUMS, `${SUMS}.minisig`, ...names]) {

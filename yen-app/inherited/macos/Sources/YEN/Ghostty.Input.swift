@@ -1,89 +1,74 @@
 import AppIntents
 import Cocoa
 import SwiftUI
-import YENKit
 
 extension YEN {
     struct Input {}
 
     // MARK: Keyboard Shortcuts
 
-    /// Return the key equivalent for the given trigger.
+    /// The menu key of a physical key.
     ///
-    /// Returns nil if the trigger doesn't have an equivalent KeyboardShortcut. This is possible
-    /// because YEN input triggers are a superset of what can be represented by a macOS
-    /// KeyboardShortcut. For example, macOS doesn't have any way to represent function keys
-    /// (F1, F2, ...) with a KeyboardShortcut. This doesn't represent a practical issue because input
-    /// handling for YEN is handled at a lower level (usually). This function should generally only
-    /// be used for things like NSMenu that only support keyboard shortcuts anyways.
-    @MainActor static func keyboardShortcut(for trigger: yen_input_trigger_s) -> KeyboardShortcut? {
-        let modifierFlags = Self.eventModifierFlags(mods: trigger.mods)
+    /// Returns nil for a key that a macOS KeyboardShortcut can't represent, such as a function key
+    /// (F1, F2, ...). This doesn't represent a practical issue because input handling for YEN is
+    /// handled at a lower level (usually). This function should generally only be used for things
+    /// like NSMenu that only support keyboard shortcuts anyways.
+    @MainActor static func keyboardShortcut(for physical: Input.Key, mods: Input.Mods) -> KeyboardShortcut? {
         let key: KeyEquivalent
-        switch trigger.tag {
-        case YEN_TRIGGER_PHYSICAL:
-            let physical = trigger.key.physical
-            if let equivalent = Self.keyToEquivalent[physical] {
-                key = equivalent
-            } else {
-                guard
-                    Self.writingSystemKeyRange.contains(physical.rawValue),
-                    let inputKey = Input.Key(cKey: physical),
-                    let keyCode = inputKey.keyCode,
-                    // Command can select a distinct layout table. Other modifiers remain
-                    // separate in the menu's modifier mask and must not affect this character.
-                    let character = KeyboardLayout.character(
-                        for: keyCode,
-                        modifiers: modifierFlags.intersection(.command))
-                else { return nil }
-
-                // Printable physical keys must be translated through the current layout.
-                key = KeyEquivalent(character)
-            }
-
-        case YEN_TRIGGER_UNICODE:
+        if let equivalent = Self.keyToEquivalent[physical] {
+            key = equivalent
+        } else {
             guard
-                let scalar = UnicodeScalar(trigger.key.unicode),
-                let normalized = Character(scalar).lowercased().first
+                Self.writingSystemKeys.contains(physical),
+                let keyCode = physical.keyCode,
+                // Command can select a distinct layout table. Other modifiers remain
+                // separate in the menu's modifier mask and must not affect this character.
+                let character = KeyboardLayout.character(
+                    for: keyCode,
+                    modifiers: mods.nsFlags.intersection(.command))
             else { return nil }
-            key = KeyEquivalent(normalized)
 
-        case YEN_TRIGGER_CATCH_ALL:
-            // catch_all matches any key, so it can't be represented as a KeyboardShortcut
-            return nil
-
-        default:
-            return nil
+            // Printable physical keys must be translated through the current layout.
+            key = KeyEquivalent(character)
         }
+        return KeyboardShortcut(key, modifiers: EventModifiers(nsFlags: mods.nsFlags))
+    }
 
-        return KeyboardShortcut(
-            key,
-            modifiers: EventModifiers(nsFlags: modifierFlags))
+    /// The menu key of a character, which a menu always holds in lower case.
+    @MainActor static func keyboardShortcut(for scalar: UnicodeScalar, mods: Input.Mods) -> KeyboardShortcut? {
+        guard let normalized = Character(scalar).lowercased().first else { return nil }
+        return KeyboardShortcut(KeyEquivalent(normalized), modifiers: EventModifiers(nsFlags: mods.nsFlags))
     }
 
     /// A map from the YEN key enum to the keyEquivalent string for shortcuts. Note that
     /// not all yen key enum values are represented here because not all of them can be
     /// mapped to a KeyEquivalent.
-    static let keyToEquivalent: [yen_input_key_e: KeyEquivalent] = [
+    static let keyToEquivalent: [Input.Key: KeyEquivalent] = [
         // Function keys
-        YEN_KEY_ARROW_UP: .upArrow,
-        YEN_KEY_ARROW_DOWN: .downArrow,
-        YEN_KEY_ARROW_LEFT: .leftArrow,
-        YEN_KEY_ARROW_RIGHT: .rightArrow,
-        YEN_KEY_HOME: .home,
-        YEN_KEY_END: .end,
-        YEN_KEY_DELETE: .deleteForward,
-        YEN_KEY_PAGE_UP: .pageUp,
-        YEN_KEY_PAGE_DOWN: .pageDown,
-        YEN_KEY_ESCAPE: .escape,
-        YEN_KEY_ENTER: .return,
-        YEN_KEY_TAB: .tab,
-        YEN_KEY_BACKSPACE: .delete,
-        YEN_KEY_SPACE: .space,
+        .arrowUp: .upArrow,
+        .arrowDown: .downArrow,
+        .arrowLeft: .leftArrow,
+        .arrowRight: .rightArrow,
+        .home: .home,
+        .end: .end,
+        .delete: .deleteForward,
+        .pageUp: .pageUp,
+        .pageDown: .pageDown,
+        .escape: .escape,
+        .enter: .return,
+        .tab: .tab,
+        .backspace: .delete,
+        .space: .space,
     ]
 
-    /// The contiguous W3C "Writing System Keys" § 3.1.1 key range.
-    private static let writingSystemKeyRange =
-        YEN_KEY_BACKQUOTE.rawValue...YEN_KEY_SLASH.rawValue
+    /// The W3C "Writing System Keys" § 3.1.1.
+    private static let writingSystemKeys: Set<Input.Key> = [
+        .backquote, .backslash, .bracketLeft, .bracketRight, .comma,
+        .digit0, .digit1, .digit2, .digit3, .digit4, .digit5, .digit6, .digit7, .digit8, .digit9,
+        .equal, .intlBackslash, .intlRo, .intlYen,
+        .a, .b, .c, .d, .e, .f, .g, .h, .i, .j, .k, .l, .m, .n, .o, .p, .q, .r, .s, .t, .u, .v, .w, .x, .y, .z,
+        .minus, .period, .quote, .semicolon, .slash,
+    ]
 }
 
 // MARK: YEN.Input.BindingFlags

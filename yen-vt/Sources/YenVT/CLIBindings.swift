@@ -94,7 +94,7 @@ private extension BindingMap {
 }
 
 extension BindingTrigger {
-    private static let keyNames = Dictionary(uniqueKeysWithValues: physicalKeys.map { ($1.rawValue, $0) })
+    static let keyNames = Dictionary(uniqueKeysWithValues: physicalKeys.map { ($1.rawValue, $0) })
 
     /// The engine's spelling: its order of the modifiers and its own name of the key.
     func name(_ spelling: String) -> String {

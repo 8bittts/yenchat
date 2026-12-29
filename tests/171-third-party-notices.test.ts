@@ -20,6 +20,8 @@ import {
 	resourceNoticeIssues,
 	thirdPartyResourceFiles,
 } from "../scripts/lib/third-party-components";
+import { provideShare } from "../scripts/rebuild/lib/app-share";
+import { requireGeneratedPath } from "../scripts/rebuild/lib/generated-tree";
 import { addOwnExecutables } from "./fixtures/own-executables";
 
 // Each case starts shells or tools, which are slow on a busy Mac.
@@ -130,11 +132,20 @@ describe("third-party notices in the repository", () => {
 // The engine compiles libraries and fonts into YEN.app that have no vendor baseline, and
 // YEN ships Sparkle. Their licenses live in one generated notice; regenerate it with
 // `bun scripts/gen-third-party-notices.ts` when these tests fail after a vendor update.
+/** Whether the engine tree, whose dependencies the notice must name, is there. */
+const engineTree = (check: string) =>
+	requireGeneratedPath(
+		join(repoRoot, "yen-terminal/ghostty/build.zig.zon"),
+		check,
+		"run scripts/10-update-ghostty.sh",
+	);
+
 describe("engine and framework components", () => {
 	const manifest = readManifest(repoRoot);
 	const bundledKeys = manifest.bundled.map((component) => component.key);
 
 	test("every engine dependency is shipped with a notice, covered by one, or excluded", () => {
+		if (!engineTree("the engine's notice list")) return;
 		const listed = new Set([
 			...bundledKeys,
 			...Object.keys(manifest.coveredBy),
@@ -161,6 +172,7 @@ describe("engine and framework components", () => {
 	});
 
 	test("the notice carries every shipped component at its current pin", () => {
+		if (!engineTree("the notice's engine pins")) return;
 		const text = readFileSync(join(repoRoot, NOTICE_PATH), "utf8");
 		const stale = manifest.bundled.filter(
 			(component) =>
@@ -178,11 +190,12 @@ describe("engine and framework components", () => {
 	});
 
 	// tests/211-third-party-resource-files.test.ts proves how the scan finds these files.
-	test("every third-party file in the engine's resource tree has a license, pinned to its digest", () => {
+	test("every third-party file in the app's resources has a license, pinned to its digest", async () => {
+		await provideShare();
 		const found = thirdPartyResourceFiles(repoRoot);
 		// Floor against a scan that reads nothing: bash-preexec.sh names its own project.
 		expect(found.map((file) => file.path)).toContain(
-			"src/shell-integration/bash/bash-preexec.sh",
+			"yen/shell-integration/bash/bash-preexec.sh",
 		);
 		expect(resourceNoticeIssues(repoRoot, manifest)).toEqual([]);
 
@@ -336,14 +349,6 @@ describe("third-party notices and the fingerprint gate", () => {
 	function appWithNotices(root: string): string {
 		const appPath = join(root, "YEN.app");
 		addOwnExecutables(appPath, "launcher fixture");
-		// The scan fails an app bundle with no locale catalog, as YEN.app has one.
-		write(
-			join(
-				appPath,
-				"Contents/Resources/locale/de/LC_MESSAGES/com.yenchat.yen.mo",
-			),
-			"Project-Id-Version: YEN\n",
-		);
 		cpSync(noticesDir, join(appPath, "Contents/Resources/Notices"), {
 			recursive: true,
 		});

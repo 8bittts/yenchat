@@ -28,6 +28,7 @@ export const REASONS = [
 	"stale-product",
 	"stale-source",
 	"foreign-header",
+	"foreign-library",
 	"unresolved-relative-path",
 	"unclassified-path-flag",
 	"zig-input",

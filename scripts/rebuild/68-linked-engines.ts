@@ -75,19 +75,23 @@ export function arm64UUID(output: string): string {
 const uuidOf = (path: string): string =>
 	arm64UUID(mustRun("dwarfdump", ["--uuid", "--arch=arm64", path]));
 
-/** The facts of one Mach-O file, read from its arm64 slice; `named` is the same file with its names. */
-function factsOf(
+/** The facts of one Mach-O file, read from its arm64 slice; `named` is the same file with its names, and `hidden` reads its private functions too. */
+export function factsOf(
 	path: string,
 	rel: string,
 	role: Role,
 	named = path,
+	hidden = false,
 ): FileFacts {
 	if (named !== path && uuidOf(named) !== uuidOf(path))
 		throw new Error(`${rel}: the app as built is of another build`);
 	return {
 		path: rel,
 		role,
-		symbols: parseNm(mustRun("nm", ["-g", "-arch", "arm64", named])),
+		symbols: parseNm(
+			mustRun("nm", [...(hidden ? [] : ["-g"]), "-arch", "arm64", named]),
+			hidden,
+		),
 		dylibs: parseOtoolL(mustRun("otool", ["-arch", "arm64", "-L", path])),
 		markers: markersIn(new Uint8Array(readFileSync(path))),
 	};

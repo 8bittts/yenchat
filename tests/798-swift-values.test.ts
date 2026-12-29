@@ -67,25 +67,12 @@ describe("the values that a pane and the app share", () => {
 		`${INHERITED}/GhosttyPackage.swift`,
 		`${INHERITED}/NSEvent+Extension.swift`,
 		`${INHERITED}/Surface View/SurfaceView.swift`,
+		`${OVERLAY}/DirectEvents.swift`,
 		`${OVERLAY}/DirectSurface.swift`,
 		`${OVERLAY}/RawKey.swift`,
 		`${OVERLAY}/TypedConfig.swift`,
 	])("%s names no type of the engine", (path) => {
 		expect(engineNames(path)).toEqual([]);
-	});
-
-	// The shortcut of a key sequence, the modifier keys and the app handle still have the engine's types.
-	test.each([
-		[
-			`${OVERLAY}/DirectEvents.swift`,
-			/^(YENKit|yen_input_(trigger_s|mods_e)|YEN_TRIGGER_\w+|YEN_KEY_UNIDENTIFIED)$/,
-		],
-		[
-			`${INHERITED}/Surface View/SurfaceView_AppKit.swift`,
-			/^(YENKit|yen_app_t|YEN_MODS_\w+)$/,
-		],
-	])("%s names no other type of the engine", (path, left) => {
-		expect(engineNames(path).filter((name) => !left.test(name))).toEqual([]);
 	});
 
 	// The compiler proves the rest: `54 --without-engine` has no YENKit to import.
@@ -100,12 +87,7 @@ describe("the values that a pane and the app share", () => {
 				),
 			)
 			.filter((path) => engineNames(path, WITHOUT_ENGINE).length > 0);
-		// The keys of the app still have the engine's types here.
-		expect(left.sort()).toEqual([
-			`${INHERITED}/Ghostty.Input.swift`,
-			`${INHERITED}/Surface View/SurfaceView_AppKit.swift`,
-			`${OVERLAY}/DirectEvents.swift`,
-		]);
+		expect(left).toEqual([]);
 	});
 
 	test("the conditions choose the lines that the compiler reads", () => {

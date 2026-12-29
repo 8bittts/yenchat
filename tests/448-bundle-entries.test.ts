@@ -155,16 +155,26 @@ describe("verify_bundle_modes", () => {
 			["set-group-id", 0o2755],
 			["group-writable", 0o664],
 			["world-writable", 0o646],
+			["owner-only", 0o600],
+			["not-for-others", 0o640],
 		];
 		for (const [name, mode] of wrong) put(root, `${CORE}/${name}`, mode);
 		chmodSync(join(root, CORE), 0o777);
 		chmodSync(root, 0o777);
+		const closed = "Contents/Resources/closed";
+		mkdirSync(join(root, closed));
+		chmodSync(join(root, closed), 0o744);
 		const r = modes(root);
-		const named = [root, CORE, ...wrong.map(([name]) => `${CORE}/${name}`)];
+		const named = [
+			root,
+			CORE,
+			closed,
+			...wrong.map(([name]) => `${CORE}/${name}`),
+		];
 		expect(r.out.trimEnd().split("\n").sort()).toEqual(
 			[
 				...named.map((path) => `ERROR: mode or access list: ${path}`),
-				"ERROR: 6 bundle mode checks failed",
+				"ERROR: 9 bundle mode checks failed",
 			].sort(),
 		);
 		expect(r.status).toBe(1);

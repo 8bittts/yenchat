@@ -1,30 +1,81 @@
 --- a/macos/Sources/Ghostty/Ghostty.Input.swift
 +++ b/macos/Sources/YEN/Ghostty.Input.swift
-@@ -4 +4 @@
+@@ -4 +3,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -6 +6 @@
+@@ -6 +5 @@
 -extension Ghostty {
 +extension YEN {
-@@ -14 +14 @@
+@@ -11 +10 @@
+-    /// Return the key equivalent for the given trigger.
++    /// The menu key of a physical key.
+@@ -13,8 +12,5 @@
+-    /// Returns nil if the trigger doesn't have an equivalent KeyboardShortcut. This is possible
 -    /// because Ghostty input triggers are a superset of what can be represented by a macOS
-+    /// because YEN input triggers are a superset of what can be represented by a macOS
-@@ -17 +17 @@
+-    /// KeyboardShortcut. For example, macOS doesn't have any way to represent function keys
+-    /// (F1, F2, ...) with a KeyboardShortcut. This doesn't represent a practical issue because input
 -    /// handling for Ghostty is handled at a lower level (usually). This function should generally only
-+    /// handling for YEN is handled at a lower level (usually). This function should generally only
-@@ -19 +19 @@
+-    /// be used for things like NSMenu that only support keyboard shortcuts anyways.
 -    @MainActor static func keyboardShortcut(for trigger: ghostty_input_trigger_s) -> KeyboardShortcut? {
-+    @MainActor static func keyboardShortcut(for trigger: yen_input_trigger_s) -> KeyboardShortcut? {
-@@ -23 +23 @@
+-        let modifierFlags = Self.eventModifierFlags(mods: trigger.mods)
++    /// Returns nil for a key that a macOS KeyboardShortcut can't represent, such as a function key
++    /// (F1, F2, ...). This doesn't represent a practical issue because input handling for YEN is
++    /// handled at a lower level (usually). This function should generally only be used for things
++    /// like NSMenu that only support keyboard shortcuts anyways.
++    @MainActor static func keyboardShortcut(for physical: Input.Key, mods: Input.Mods) -> KeyboardShortcut? {
+@@ -22,22 +18,3 @@
+-        switch trigger.tag {
 -        case GHOSTTY_TRIGGER_PHYSICAL:
-+        case YEN_TRIGGER_PHYSICAL:
-@@ -43 +43 @@
+-            let physical = trigger.key.physical
+-            if let equivalent = Self.keyToEquivalent[physical] {
+-                key = equivalent
+-            } else {
+-                guard
+-                    Self.writingSystemKeyRange.contains(physical.rawValue),
+-                    let inputKey = Input.Key(cKey: physical),
+-                    let keyCode = inputKey.keyCode,
+-                    // Command can select a distinct layout table. Other modifiers remain
+-                    // separate in the menu's modifier mask and must not affect this character.
+-                    let character = KeyboardLayout.character(
+-                        for: keyCode,
+-                        modifiers: modifierFlags.intersection(.command))
+-                else { return nil }
+-
+-                // Printable physical keys must be translated through the current layout.
+-                key = KeyEquivalent(character)
+-            }
+-
 -        case GHOSTTY_TRIGGER_UNICODE:
-+        case YEN_TRIGGER_UNICODE:
-@@ -50 +50 @@
++        if let equivalent = Self.keyToEquivalent[physical] {
++            key = equivalent
++        } else {
+@@ -45,2 +22,7 @@
+-                let scalar = UnicodeScalar(trigger.key.unicode),
+-                let normalized = Character(scalar).lowercased().first
++                Self.writingSystemKeys.contains(physical),
++                let keyCode = physical.keyCode,
++                // Command can select a distinct layout table. Other modifiers remain
++                // separate in the menu's modifier mask and must not affect this character.
++                let character = KeyboardLayout.character(
++                    for: keyCode,
++                    modifiers: mods.nsFlags.intersection(.command))
+@@ -48 +29,0 @@
+-            key = KeyEquivalent(normalized)
+@@ -50,6 +31,2 @@
 -        case GHOSTTY_TRIGGER_CATCH_ALL:
-+        case YEN_TRIGGER_CATCH_ALL:
-@@ -63,35 +63,2 @@
+-            // catch_all matches any key, so it can't be represented as a KeyboardShortcut
+-            return nil
+-
+-        default:
+-            return nil
++            // Printable physical keys must be translated through the current layout.
++            key = KeyEquivalent(character)
+@@ -57,4 +34 @@
+-
+-        return KeyboardShortcut(
+-            key,
+-            modifiers: EventModifiers(nsFlags: modifierFlags))
++        return KeyboardShortcut(key, modifiers: EventModifiers(nsFlags: mods.nsFlags))
+@@ -63,10 +37,4 @@
 -    // MARK: Mods
 -
 -    /// Returns the event modifier flags set for the Ghostty mods enum.
@@ -35,8 +86,11 @@
 -        if mods.rawValue & GHOSTTY_MODS_ALT.rawValue != 0 { flags.insert(.option) }
 -        if mods.rawValue & GHOSTTY_MODS_SUPER.rawValue != 0 { flags.insert(.command) }
 -        return flags
--    }
--
++    /// The menu key of a character, which a menu always holds in lower case.
++    @MainActor static func keyboardShortcut(for scalar: UnicodeScalar, mods: Input.Mods) -> KeyboardShortcut? {
++        guard let normalized = Character(scalar).lowercased().first else { return nil }
++        return KeyboardShortcut(KeyEquivalent(normalized), modifiers: EventModifiers(nsFlags: mods.nsFlags))
+@@ -75,23 +43,2 @@
 -    /// Translate event modifier flags to a ghostty mods enum.
 -    static func ghosttyMods(_ flags: NSEvent.ModifierFlags) -> ghostty_input_mods_e {
 -        var mods: UInt32 = GHOSTTY_MODS_NONE.rawValue
@@ -62,10 +116,10 @@
 -    /// not all ghostty key enum values are represented here because not all of them can be
 +    /// A map from the YEN key enum to the keyEquivalent string for shortcuts. Note that
 +    /// not all yen key enum values are represented here because not all of them can be
-@@ -99 +66 @@
+@@ -99 +46 @@
 -    static let keyToEquivalent: [ghostty_input_key_e: KeyEquivalent] = [
-+    static let keyToEquivalent: [yen_input_key_e: KeyEquivalent] = [
-@@ -101,14 +68,14 @@
++    static let keyToEquivalent: [Input.Key: KeyEquivalent] = [
+@@ -101,14 +48,14 @@
 -        GHOSTTY_KEY_ARROW_UP: .upArrow,
 -        GHOSTTY_KEY_ARROW_DOWN: .downArrow,
 -        GHOSTTY_KEY_ARROW_LEFT: .leftArrow,
@@ -80,31 +134,40 @@
 -        GHOSTTY_KEY_TAB: .tab,
 -        GHOSTTY_KEY_BACKSPACE: .delete,
 -        GHOSTTY_KEY_SPACE: .space,
-+        YEN_KEY_ARROW_UP: .upArrow,
-+        YEN_KEY_ARROW_DOWN: .downArrow,
-+        YEN_KEY_ARROW_LEFT: .leftArrow,
-+        YEN_KEY_ARROW_RIGHT: .rightArrow,
-+        YEN_KEY_HOME: .home,
-+        YEN_KEY_END: .end,
-+        YEN_KEY_DELETE: .deleteForward,
-+        YEN_KEY_PAGE_UP: .pageUp,
-+        YEN_KEY_PAGE_DOWN: .pageDown,
-+        YEN_KEY_ESCAPE: .escape,
-+        YEN_KEY_ENTER: .return,
-+        YEN_KEY_TAB: .tab,
-+        YEN_KEY_BACKSPACE: .delete,
-+        YEN_KEY_SPACE: .space,
-@@ -119 +86 @@
++        .arrowUp: .upArrow,
++        .arrowDown: .downArrow,
++        .arrowLeft: .leftArrow,
++        .arrowRight: .rightArrow,
++        .home: .home,
++        .end: .end,
++        .delete: .deleteForward,
++        .pageUp: .pageUp,
++        .pageDown: .pageDown,
++        .escape: .escape,
++        .enter: .return,
++        .tab: .tab,
++        .backspace: .delete,
++        .space: .space,
+@@ -117,3 +64,8 @@
+-    /// The contiguous W3C "Writing System Keys" § 3.1.1 key range.
+-    private static let writingSystemKeyRange =
 -        GHOSTTY_KEY_BACKQUOTE.rawValue...GHOSTTY_KEY_SLASH.rawValue
-+        YEN_KEY_BACKQUOTE.rawValue...YEN_KEY_SLASH.rawValue
-@@ -122 +89 @@
++    /// The W3C "Writing System Keys" § 3.1.1.
++    private static let writingSystemKeys: Set<Input.Key> = [
++        .backquote, .backslash, .bracketLeft, .bracketRight, .comma,
++        .digit0, .digit1, .digit2, .digit3, .digit4, .digit5, .digit6, .digit7, .digit8, .digit9,
++        .equal, .intlBackslash, .intlRo, .intlYen,
++        .a, .b, .c, .d, .e, .f, .g, .h, .i, .j, .k, .l, .m, .n, .o, .p, .q, .r, .s, .t, .u, .v, .w, .x, .y, .z,
++        .minus, .period, .quote, .semicolon, .slash,
++    ]
+@@ -122 +74 @@
 -// MARK: Ghostty.Input.BindingFlags
 +// MARK: YEN.Input.BindingFlags
-@@ -124,2 +91 @@
+@@ -124,2 +76 @@
 -extension Ghostty.Input {
 -    /// `ghostty_binding_flags_e`
 +extension YEN.Input {
-@@ -129,4 +95,4 @@
+@@ -129,4 +80,4 @@
 -        static let consumed = BindingFlags(rawValue: GHOSTTY_BINDING_FLAGS_CONSUMED.rawValue)
 -        static let all = BindingFlags(rawValue: GHOSTTY_BINDING_FLAGS_ALL.rawValue)
 -        static let global = BindingFlags(rawValue: GHOSTTY_BINDING_FLAGS_GLOBAL.rawValue)
@@ -113,7 +176,7 @@
 +        static let all = BindingFlags(rawValue: 1 << 1)
 +        static let global = BindingFlags(rawValue: 1 << 2)
 +        static let performable = BindingFlags(rawValue: 1 << 3)
-@@ -137,8 +102,0 @@
+@@ -137,8 +87,0 @@
 -
 -        init(cFlags: ghostty_binding_flags_e) {
 -            self.rawValue = cFlags.rawValue
@@ -122,14 +185,14 @@
 -        var cFlags: ghostty_binding_flags_e {
 -            ghostty_binding_flags_e(rawValue)
 -        }
-@@ -148 +106 @@
+@@ -148 +91 @@
 -// MARK: Ghostty.Input.KeyEvent
 +// MARK: YEN.Input.KeyEvent
-@@ -150,2 +108 @@
+@@ -150,2 +93 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_key_s`
 +extension YEN.Input {
-@@ -178,62 +134,0 @@
+@@ -178,62 +119,0 @@
 -
 -        init?(cValue: ghostty_input_key_s) {
 -            // Convert action
@@ -192,10 +255,10 @@
 -                return execute(keyEvent)
 -            }
 -        }
-@@ -243 +138 @@
+@@ -243 +123 @@
 -extension Ghostty.Input.KeyEvent {
 +extension YEN.Input.KeyEvent {
-@@ -259,4 +154,4 @@
+@@ -259,4 +139,4 @@
 -        synthesizing key: Ghostty.Input.Key,
 -        action: Ghostty.Input.Action,
 -        mods: Ghostty.Input.Mods,
@@ -204,23 +267,23 @@
 +        action: YEN.Input.Action,
 +        mods: YEN.Input.Mods,
 +        translationMods: YEN.Input.Mods
-@@ -267 +162 @@
+@@ -267 +147 @@
 -        // matching `NSEvent.ghosttyCharacters`.
 +        // matching `NSEvent.yenCharacters`.
-@@ -284 +179 @@
+@@ -284 +164 @@
 -        // reported as no codepoint (0) so that Ghostty encodes such keys from
 +        // reported as no codepoint (0) so that YEN encodes such keys from
-@@ -296 +191 @@
+@@ -296 +176 @@
 -            // Same as `NSEvent.ghosttyKeyEvent`
 +            // Same as `RawKey`
-@@ -303 +198 @@
+@@ -303 +183 @@
 -// MARK: Ghostty.Input.Action
 +// MARK: YEN.Input.Action
-@@ -305,2 +200 @@
+@@ -305,2 +185 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_action_e`
 +extension YEN.Input {
-@@ -311,8 +204,0 @@
+@@ -311,8 +189,0 @@
 -
 -        var cAction: ghostty_input_action_e {
 -            switch self {
@@ -229,20 +292,19 @@
 -            case .repeat: GHOSTTY_ACTION_REPEAT
 -            }
 -        }
-@@ -322 +208 @@
+@@ -322 +193 @@
 -extension Ghostty.Input.Action: AppEnum {
 +extension YEN.Input.Action: AppEnum {
-@@ -325 +211 @@
+@@ -325 +196 @@
 -    static var caseDisplayRepresentations: [Ghostty.Input.Action: DisplayRepresentation] = [
 +    static var caseDisplayRepresentations: [YEN.Input.Action: DisplayRepresentation] = [
-@@ -332 +218 @@
+@@ -332 +203 @@
 -// MARK: Ghostty.Input.MouseEvent
 +// MARK: YEN.Input.MouseEvent
-@@ -334 +220 @@
+@@ -334 +205 @@
 -extension Ghostty.Input {
 +extension YEN.Input {
-@@ -349,30 +234,0 @@
--        }
+@@ -350,30 +220,0 @@
 -
 -        /// Creates a MouseEvent from C enum values.
 -        ///
@@ -272,14 +334,15 @@
 -
 -            // Convert modifiers
 -            self.mods = Mods(cMods: mods)
-@@ -417 +273 @@
+-        }
+@@ -417 +258 @@
 -// MARK: Ghostty.Input.MouseState
 +// MARK: YEN.Input.MouseState
-@@ -419,2 +275 @@
+@@ -419,2 +260 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_mouse_state_e`
 +extension YEN.Input {
-@@ -424,7 +278,0 @@
+@@ -424,7 +263,0 @@
 -
 -        var cMouseState: ghostty_input_mouse_state_e {
 -            switch self {
@@ -287,20 +350,20 @@
 -            case .press: GHOSTTY_MOUSE_PRESS
 -            }
 -        }
-@@ -434 +282 @@
+@@ -434 +267 @@
 -extension Ghostty.Input.MouseState: AppEnum {
 +extension YEN.Input.MouseState: AppEnum {
-@@ -437 +285 @@
+@@ -437 +270 @@
 -    static var caseDisplayRepresentations: [Ghostty.Input.MouseState: DisplayRepresentation] = [
 +    static var caseDisplayRepresentations: [YEN.Input.MouseState: DisplayRepresentation] = [
-@@ -443 +291 @@
+@@ -443 +276 @@
 -// MARK: Ghostty.Input.MouseButton
 +// MARK: YEN.Input.MouseButton
-@@ -445,2 +293 @@
+@@ -445,2 +278 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_mouse_button_e`
 +extension YEN.Input {
-@@ -461,17 +307,0 @@
+@@ -461,17 +292,0 @@
 -        var cMouseButton: ghostty_input_mouse_button_e {
 -            switch self {
 -            case .unknown: GHOSTTY_MOUSE_UNKNOWN
@@ -318,37 +381,37 @@
 -            }
 -        }
 -
-@@ -499 +329 @@
+@@ -499 +314 @@
 -extension Ghostty.Input.MouseButton: AppEnum {
 +extension YEN.Input.MouseButton: AppEnum {
-@@ -502 +332 @@
+@@ -502 +317 @@
 -    static var caseDisplayRepresentations: [Ghostty.Input.MouseButton: DisplayRepresentation] = [
 +    static var caseDisplayRepresentations: [YEN.Input.MouseButton: DisplayRepresentation] = [
-@@ -509 +339 @@
+@@ -509 +324 @@
 -    static var allCases: [Ghostty.Input.MouseButton] = [
 +    static var allCases: [YEN.Input.MouseButton] = [
-@@ -516 +346 @@
+@@ -516 +331 @@
 -// MARK: Ghostty.Input.ScrollMods
 +// MARK: YEN.Input.ScrollMods
-@@ -518,2 +348,2 @@
+@@ -518,2 +333,2 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_scroll_mods_t` - Scroll event modifiers
 +extension YEN.Input {
 +    /// Scroll event modifiers
-@@ -549,4 +378,0 @@
+@@ -549,4 +363,0 @@
 -
 -        var cScrollMods: ghostty_input_scroll_mods_t {
 -            rawValue
 -        }
-@@ -556 +382 @@
+@@ -556 +367 @@
 -// MARK: Ghostty.Input.Momentum
 +// MARK: YEN.Input.Momentum
-@@ -558,2 +384,2 @@
+@@ -558,2 +369,2 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_mouse_momentum_e` - Momentum phase for scroll events
 +extension YEN.Input {
 +    /// Momentum phase for scroll events
-@@ -568,12 +393,0 @@
+@@ -568,12 +378,0 @@
 -
 -        var cMomentum: ghostty_input_mouse_momentum_e {
 -            switch self {
@@ -361,23 +424,23 @@
 -            case .mayBegin: GHOSTTY_MOUSE_MOMENTUM_MAY_BEGIN
 -            }
 -        }
-@@ -583 +397 @@
+@@ -583 +382 @@
 -extension Ghostty.Input.Momentum: AppEnum {
 +extension YEN.Input.Momentum: AppEnum {
-@@ -586 +400 @@
+@@ -586 +385 @@
 -    static var caseDisplayRepresentations: [Ghostty.Input.Momentum: DisplayRepresentation] = [
 +    static var caseDisplayRepresentations: [YEN.Input.Momentum: DisplayRepresentation] = [
-@@ -599 +413 @@
+@@ -599 +398 @@
 -extension Ghostty.Input.Momentum {
 +extension YEN.Input.Momentum {
-@@ -614 +428 @@
+@@ -614 +413 @@
 -// MARK: Ghostty.Input.Mods
 +// MARK: YEN.Input.Mods
-@@ -616,2 +430 @@
+@@ -616,2 +415 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_mods_e`
 +extension YEN.Input {
-@@ -621,10 +434,10 @@
+@@ -621,10 +419,10 @@
 -        static let none = Mods(rawValue: GHOSTTY_MODS_NONE.rawValue)
 -        static let shift = Mods(rawValue: GHOSTTY_MODS_SHIFT.rawValue)
 -        static let ctrl = Mods(rawValue: GHOSTTY_MODS_CTRL.rawValue)
@@ -398,15 +461,19 @@
 +        static let ctrlRight = Mods(rawValue: 1 << 7)
 +        static let altRight = Mods(rawValue: 1 << 8)
 +        static let superRight = Mods(rawValue: 1 << 9)
-@@ -632,4 +444,0 @@
+@@ -632,4 +429,0 @@
 -        var cMods: ghostty_input_mods_e {
 -            ghostty_input_mods_e(rawValue)
 -        }
 -
-@@ -640,3 +449,7 @@
+@@ -638,4 +431,0 @@
+-        }
+-
 -        init(cMods: ghostty_input_mods_e) {
 -            self.rawValue = cMods.rawValue
--        }
+@@ -644,2 +434,15 @@
+-        init(nsFlags: NSEvent.ModifierFlags) {
+-            self.init(cMods: Ghostty.ghosttyMods(nsFlags))
 +        init(nsFlags flags: NSEvent.ModifierFlags) {
 +            self = []
 +            if flags.contains(.shift) { insert(.shift) }
@@ -414,9 +481,7 @@
 +            if flags.contains(.option) { insert(.alt) }
 +            if flags.contains(.command) { insert(.super) }
 +            if flags.contains(.capsLock) { insert(.caps) }
-@@ -644,2 +457,7 @@
--        init(nsFlags: NSEvent.ModifierFlags) {
--            self.init(cMods: Ghostty.ghosttyMods(nsFlags))
++
 +            // Handle sided input. We can't tell that both are pressed in the
 +            // YEN structure but that's okay -- we don't use that information.
 +            let rawFlags = flags.rawValue
@@ -424,7 +489,7 @@
 +            if rawFlags & UInt(NX_DEVICERCTLKEYMASK) != 0 { insert(.ctrlRight) }
 +            if rawFlags & UInt(NX_DEVICERALTKEYMASK) != 0 { insert(.altRight) }
 +            if rawFlags & UInt(NX_DEVICERCMDKEYMASK) != 0 { insert(.superRight) }
-@@ -649 +467,6 @@
+@@ -649 +452,6 @@
 -            Ghostty.eventModifierFlags(mods: cMods)
 +            var flags = NSEvent.ModifierFlags(rawValue: 0)
 +            if contains(.shift) { flags.insert(.shift) }
@@ -432,22 +497,20 @@
 +            if contains(.alt) { flags.insert(.option) }
 +            if contains(.super) { flags.insert(.command) }
 +            return flags
-@@ -654 +477 @@
+@@ -654 +462 @@
 -// MARK: Ghostty.Input.Key
 +// MARK: YEN.Input.Key
-@@ -656,2 +479 @@
+@@ -656,2 +464 @@
 -extension Ghostty.Input {
 -    /// `ghostty_input_key_e`
 +extension YEN.Input {
-@@ -850,5 +671,0 @@
+@@ -850,5 +656,0 @@
 -        init?(cKey: ghostty_input_key_e) {
 -            guard let key = Key.allCases.first(where: { $0.cKey == cKey }) else { return nil }
 -            self = key
 -        }
 -
-@@ -859,195 +675,0 @@
--        }
--
+@@ -861,195 +662,0 @@
 -        var cKey: ghostty_input_key_e {
 -            switch self {
 -            // Writing System Keys
@@ -641,12 +704,14 @@
 -            case .cut: GHOSTTY_KEY_CUT
 -            case .paste: GHOSTTY_KEY_PASTE
 -            }
-@@ -1254 +876 @@
+-        }
+-
+@@ -1254 +861 @@
 -extension Ghostty.Input.Key: AppEnum {
 +extension YEN.Input.Key: AppEnum {
-@@ -1258 +880 @@
+@@ -1258 +865 @@
 -    static var allCases: [Ghostty.Input.Key] {
 +    static var allCases: [YEN.Input.Key] {
-@@ -1304 +926 @@
+@@ -1304 +911 @@
 -    static var caseDisplayRepresentations: [Ghostty.Input.Key: DisplayRepresentation] = [
 +    static var caseDisplayRepresentations: [YEN.Input.Key: DisplayRepresentation] = [

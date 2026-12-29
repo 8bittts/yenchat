@@ -24,7 +24,9 @@ import {
 import { admitEngine, ENGINE_STRUCTURE } from "./candidate-root";
 import { CANDIDATE_RECORD } from "./candidate-root-build";
 import { REPO_ROOT, toolchainBin } from "./host";
-import { ENGINE_FILE } from "./tracked-host";
+import { libraryFindings } from "./released-library";
+import { ENGINE_FILE, SHARE_FILE } from "./tracked-host";
+import { LIBRARY_INPUT, VT_PIN, vtPin } from "./vt-pin";
 
 const DETECT = "scripts/05-detect-failures.sh";
 const NOTICE_TEST = "tests/171-third-party-notices.test.ts";
@@ -43,6 +45,8 @@ export interface GateContext {
 	inputs: string;
 	/** The allowlist the fingerprint scan reads. */
 	allowlist: string;
+	/** True for a candidate without the engine, whose inputs hold the released library in its place. */
+	library?: boolean;
 }
 
 export interface GateRun {
@@ -339,9 +343,17 @@ function vendoredInputs(ctx: GateContext): GateRun {
  * judged by its members and symbols, and every other file by its bytes. A
  * changed code byte that keeps both passes here: `86-candidate-root.ts` builds
  * the shipped app from source and compares the code of the library it rebuilds.
+ * A candidate without the engine links the released library, which every file
+ * of the pinned archive proves by its bytes.
  */
 const engineArtifact = (ctx: GateContext): GateRun =>
-	found(admitEngine(ctx.root, ctx.inputs).findings);
+	found(
+		ctx.library
+			? libraryFindings(join(ctx.inputs, LIBRARY_INPUT), vtPin(ctx.root)).map(
+					(f) => `library: ${f.detail} ${f.path}`,
+				)
+			: admitEngine(ctx.root, ctx.inputs).findings,
+	);
 
 // ------------------------------------------------------------------- gates
 
@@ -545,6 +557,7 @@ export const GATES: Gate[] = [
 		reads: [
 			`${LIB}/third-party-components.ts`,
 			"yen-terminal/customizations/third-party-components.json",
+			SHARE_FILE,
 			SWIFT_PINS,
 		],
 		run: noticePins,
@@ -562,7 +575,12 @@ export const GATES: Gate[] = [
 		subject: "inputs",
 		file: "scripts/rebuild/lib/candidate-root.ts",
 		unit: "admitEngine",
-		reads: [ENGINE_FILE, ENGINE_STRUCTURE],
+		reads: [
+			ENGINE_FILE,
+			ENGINE_STRUCTURE,
+			VT_PIN,
+			"scripts/rebuild/lib/released-library.ts",
+		],
 		run: engineArtifact,
 	},
 	{

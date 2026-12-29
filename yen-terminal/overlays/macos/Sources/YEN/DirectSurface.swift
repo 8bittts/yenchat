@@ -58,6 +58,10 @@ extension YEN {
                 guard standalone || current.contains(view.id) else { continue }
                 _ = pane.perform(action: action)
             }
+            // `YENDirectPanes` can still put a pane on the engine.
+            for pane in controllers.flatMap({ $0.surfaceTree.compactMap(\.surfaceModel) }) where !(pane is DirectSurface) {
+                _ = pane.perform(action: action)
+            }
         }
 
         static func applyEverywhere(_ config: YEN.Config) {

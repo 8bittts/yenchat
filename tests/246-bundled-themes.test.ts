@@ -7,6 +7,7 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmSync,
 	writeFileSync,
@@ -14,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { normalizeThemeContent } from "../scripts/theme-contrast.js";
-import engineShare from "../yen-app/engine-share.json";
+import share from "../yen-app/share.json";
 
 // `theme = <name>` works for every theme Ghostty bundles at the engine pin,
 // while Settings and the public counts keep the curated set.
@@ -25,11 +26,11 @@ const settings = join(
 	"yen-terminal/overlays/macos/Sources/Features/Settings",
 );
 
-/** The names Ghostty bundles, from the engine artifact both pipelines read. */
-const UPSTREAM = engineShare.files
+/** The names Ghostty bundles, as yen-app/share holds them. */
+const UPSTREAM = share.files
 	.map((file) => /^yen\/themes\/(.+)$/.exec(file.path)?.[1])
 	.filter((name): name is string => name !== undefined);
-/** The one name a bundle path must not carry, and the name it ships under. */
+/** The one name a bundle path must not carry, which a user's config may hold, and the name it ships under. */
 const ENGINE_THEME = "Ghostty Default Style Dark";
 const SHIPPED_ENGINE_THEME = "YEN Default Style Dark";
 
@@ -44,9 +45,6 @@ const CURATED = readFileSync(
 	.filter((line) => line && !line.startsWith("#"));
 const CUSTOM = readdirSync(join(customizations, "themes"));
 
-/** The decomposed form of a name: the one an HFS+ image and macOS tar write. */
-const shippedName = (name: string) =>
-	(name === ENGINE_THEME ? SHIPPED_ENGINE_THEME : name).normalize("NFD");
 /** A theme whose text color fails YEN's contrast floor, so a normalized copy differs from it. */
 const themeText = (name: string) =>
 	`# ${name}\nbackground = #202020\nforeground = #303030\ncursor-color = #303030\ncursor-text = #202020\nselection-background = #222222\nselection-foreground = #232323\n`;
@@ -60,12 +58,19 @@ interface Fixture {
 }
 
 function createFixture(names: string[]): Fixture {
-	const root = mkdtempSync(join(tmpdir(), "yen-bundled-themes-"));
+	// The contrast script runs only under its real path.
+	const root = realpathSync(mkdtempSync(join(tmpdir(), "yen-bundled-themes-")));
 	const fixture = fixtureAt(root);
-	const icons = join(root, "yen-terminal/customizations/icons");
-	for (const dir of [fixture.upstream, icons, fixture.resources])
+	for (const dir of [
+		fixture.upstream,
+		fixture.resources,
+		join(root, "scripts"),
+	])
 		mkdirSync(dir, { recursive: true });
-	writeFileSync(join(icons, "Yen.icns"), "icon");
+	copyFileSync(
+		join(repoRoot, "scripts/theme-contrast.js"),
+		join(root, "scripts/theme-contrast.js"),
+	);
 	for (const name of names) {
 		writeFileSync(join(fixture.upstream, name), themeText(name));
 	}
@@ -73,7 +78,7 @@ function createFixture(names: string[]): Fixture {
 }
 
 function fixtureAt(root: string): Fixture {
-	const upstream = join(root, "yen-terminal/ghostty/zig-out/share/yen/themes");
+	const upstream = join(root, "yen-app/share/yen/themes");
 	const resources = join(root, "YEN.app/Contents/Resources");
 	const run = (command: string, args: string[]) => {
 		const result = spawnSync(command, args, {
@@ -97,7 +102,7 @@ function fixtureAt(root: string): Fixture {
 		bundle: () =>
 			run("/bin/bash", [
 				"-c",
-				'set -e; PROJECT_ROOT="$1"; CUSTOMIZATIONS_DIR="$1/yen-terminal/customizations"; YEN_TERMINAL_DIR="$2/yen-terminal"; APP_PATH="$2/YEN.app"; source "$1/scripts/lib/bundle-resource-phases/01-themes.sh"; echo phase-complete',
+				'set -e; PROJECT_ROOT="$2"; CUSTOMIZATIONS_DIR="$1/yen-terminal/customizations"; APP_PATH="$2/YEN.app"; source "$1/scripts/lib/bundle-resource-phases/01-themes.sh"; echo phase-complete',
 				"bundle",
 				repoRoot,
 				root,
@@ -127,8 +132,8 @@ describe("the bundled themes", () => {
 
 	test("hold every theme Ghostty bundles and YEN's own, and nothing else", () => {
 		expect(UPSTREAM.length).toBeGreaterThan(1000);
-		expect(UPSTREAM).toContain(ENGINE_THEME);
-		const expected = new Set([...UPSTREAM.map(shippedName), ...CUSTOM]);
+		expect(UPSTREAM).toContain(SHIPPED_ENGINE_THEME);
+		const expected = new Set([...UPSTREAM, ...CUSTOM]);
 
 		expect(readdirSync(themes()).sort()).toEqual([...expected].sort());
 	});
@@ -137,10 +142,9 @@ describe("the bundled themes", () => {
 		const others = UPSTREAM.filter((name) => !CURATED.includes(name));
 		expect(others.length).toBeGreaterThan(1000);
 		for (const name of others) {
-			expect(
-				readFileSync(join(themes(), shippedName(name)), "utf8"),
-				name,
-			).toBe(themeText(name));
+			expect(readFileSync(join(themes(), name), "utf8"), name).toBe(
+				themeText(name),
+			);
 		}
 	});
 
@@ -166,7 +170,9 @@ describe("the bundled themes", () => {
 	});
 
 	test("keep the app's signature in an archive, which decomposes their names", () => {
-		const accented = UPSTREAM.filter((n) => n !== n.normalize("NFD"));
+		const accented = UPSTREAM.map((n) => n.normalize("NFC")).filter(
+			(n) => !UPSTREAM.includes(n),
+		);
 		expect(accented.length).toBeGreaterThan(5);
 		const app = join(full.root, "YEN.app");
 		const out = join(full.root, "unpacked");
@@ -199,7 +205,9 @@ describe("the bundled themes", () => {
 		expect(said).toEqual(["0", "0", "0", "0"]);
 		// The name opens as a person types it.
 		for (const name of accented)
-			expect(readFileSync(join(themes(), name), "utf8")).toBe(themeText(name));
+			expect(readFileSync(join(themes(), name), "utf8")).toBe(
+				themeText(name.normalize("NFD")),
+			);
 	});
 
 	test("pass the release gate, which counts both sources", () => {
@@ -213,7 +221,7 @@ describe("the bundled themes", () => {
 });
 
 describe("the bundling phase", () => {
-	test("fails when the engine's theme folder is missing or lacks a curated theme", () => {
+	test("fails when the upstream theme folder is missing or lacks a curated theme", () => {
 		const fixture = createFixture(UPSTREAM.slice(0, 5));
 		try {
 			const few = fixture.bundle();
@@ -233,10 +241,10 @@ describe("the bundling phase", () => {
 describe("the release gate for bundled themes", () => {
 	const names = [
 		...CURATED.filter((name) => !CUSTOM.includes(name)),
-		ENGINE_THEME,
+		SHIPPED_ENGINE_THEME,
 		"Witches' Brew",
 		"Zenburn",
-		ACCENTED,
+		ACCENTED.normalize("NFD"),
 	];
 
 	let small: Fixture;
