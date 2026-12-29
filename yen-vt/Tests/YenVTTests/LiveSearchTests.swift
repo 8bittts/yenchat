@@ -248,6 +248,75 @@ struct LiveSearchTests {
         }
     }
 
+    private func logPane(_ lines: Int) throws -> Pane {
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 80, rows: 24)
+        pane.writeOutput((0..<lines).map { "\($0) ".padding(toLength: 6, withPad: " ", startingAt: 0) + "e e e e e e e e\r\n" }.joined())
+        return pane
+    }
+
+    /// The engine counts every match. A check of all matches costs their number times the number of pages
+    /// (src/terminal/search/screen.zig pruneHistory), so few pages are no reason to stop.
+    @Test(arguments: [1260, 1500, 1800, 1900, 12_000]) func aCommonLetterHasATotalInAShortScrollback(lines: Int) throws {
+        let pane = try logPane(lines)
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("e", in: pane))
+        #expect(waitUntil(20) { bar.last?.total == lines * 8 }, "\(String(describing: bar.last))")
+        #expect(try rests(pane) && pane.find.progress.total == lines * 8)
+    }
+
+    /// The same matches with and without 200 MB of older rows.
+    @Test func manyPagesLowerTheLimit() throws {
+        for (older, total) in [(0, 20_000), (300_000, nil)] {
+            let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 80, rows: 24)
+            defer { pane.close() }
+            try pane.core.applyScrollback(ScrollbackLimits(maxBytes: 200_000_000, maxLines: nil))
+            for _ in 0..<(older / 1000) { pane.writeOutput(String(repeating: "x\r\n", count: 1000)) }
+            for _ in 0..<20 { pane.writeOutput(String(repeating: "cat\r\n", count: 1000)) }
+            let bar = Bar()
+            #expect(bar.find("cat", in: pane))
+            #expect(try rests(pane) && pane.find.progress.total == total, "\(older): \(pane.find.progress)")
+        }
+    }
+
+    /// Output that adds more than 10,000 matches, and a step from the middle of the scrollback after it.
+    @Test func aCommonLetterKeepsItsChosenMatchOverOutput() throws {
+        let pane = try logPane(500)
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("e", in: pane))
+        for _ in 0..<200 { #expect(pane.find.select(next: true)) }
+        #expect(waitUntil(10) { bar.last == SearchProgress(total: 4000, selected: 199) })
+        for _ in 0..<15 {
+            pane.writeOutput(String(repeating: "e e e e e e e e\r\n", count: 100))
+            usleep(50_000)
+        }
+        #expect(waitUntil(10) { bar.last == SearchProgress(total: 16_000, selected: 12_199) }, "\(String(describing: bar.last))")
+        #expect(pane.find.select(next: true))
+        #expect(waitUntil(10) { bar.last?.selected == 12_200 })
+        #expect(pane.find.select(next: false) && pane.find.select(next: false))
+        #expect(waitUntil(10) { bar.last?.selected == 12_198 })
+    }
+
+    /// The scan starts again while a step and a new text wait. The step is for the old text.
+    @Test(arguments: [true, false]) func aStepDoesNotChooseAMatchOfTheNextText(next: Bool) throws {
+        let pane = try pane("cat\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        pane.core.perform { _ in
+            // More than any limit lets a finished scan gain. The scan waits for the terminal while the person types.
+            for _ in 0..<60 { pane.writeOutput(String(repeating: "cat cat cat cat dog\r\n", count: 1000)) }
+            usleep(500_000)
+            #expect(pane.find.select(next: next))
+            #expect(bar.find("dog", in: pane))
+        }
+        #expect(try rests(pane))
+        #expect(pane.find.progress.selected == nil)
+        #expect(try !marks(pane).values.joined().contains(where: \.selected))
+    }
+
     /// The scan passes its limit on the last page that it reads, so it has seen every match.
     @Test func aScanThatEndsOnThePageOfTheLimitHasATotal() throws {
         let pane = try pane("", rows: 24)
