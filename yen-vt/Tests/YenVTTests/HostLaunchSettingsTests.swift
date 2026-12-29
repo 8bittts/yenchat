@@ -99,6 +99,33 @@ struct HostLaunchSettingsTests {
         try await expectNoStart(input, because: "input")
     }
 
+    /// A folder on a dead network volume never answers, so only the start queue may look at it. What the child
+    /// gets therefore depends on the folder at that moment, not on the folder when the app asked for the pane.
+    @Test(arguments: [true, false], [true, false])
+    func theStartLooksAtTheFolder(fromApp: Bool, appears: Bool) async throws {
+        let folder = files.root.appendingPathComponent(UUID().uuidString)
+        if !appears { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let host = try host("command = /bin/sh -c 'echo \"[$PWD]\"'\n"
+            + (fromApp ? "working-directory = \(Fixture.home)\n" : "working-directory = \(folder.path)\n")) {
+            if fromApp { $0.workingDirectory = folder.path }
+        }
+        let slow = SlowStart(.reading)
+        defer { slow.finish(); host.pane.close() }
+        slow.hold(host)
+        host.pane.start()
+        try #require(await host.until { slow.isWaiting })
+        if appears {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } else {
+            try FileManager.default.removeItem(at: folder)
+        }
+        slow.finish()
+        #expect(await host.until { host.closed == [true] })
+        let text = host.pane.text(visibleOnly: false).filter { !$0.isNewline }
+        #expect(text.contains(folder.lastPathComponent) == appears, "\(text)")
+        if fromApp, !appears { #expect(text.contains("[\(Fixture.home)]")) }
+    }
+
     @Test func equivalentVariableNamesReportALaunchError() throws {
         let pane = try host("env = \u{e9}=first\nenv = e\u{301}=second\n") {
             $0.overrides = ["\u{e9}": "app"]
