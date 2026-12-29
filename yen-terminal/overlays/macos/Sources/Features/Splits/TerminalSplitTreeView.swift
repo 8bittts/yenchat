@@ -299,8 +299,14 @@ private struct TerminalSplitLeaf: View {
                 if showSplitLabel {
                     SplitPaneLabelView(surfaceView: surfaceView, dragEnabled: yen.config.dragHandle != .never)
                 }
-                YEN.InspectableSurface(surfaceView: surfaceView, isSplit: isSplit)
-                    .environment(\.paneHeaderVisible, showSplitLabel)
+                Group {
+                    #if YEN_WITHOUT_ENGINE
+                    YEN.SurfaceWrapper(surfaceView: surfaceView, isSplit: isSplit)
+                    #else
+                    YEN.InspectableSurface(surfaceView: surfaceView, isSplit: isSplit)
+                    #endif
+                }
+                .environment(\.paneHeaderVisible, showSplitLabel)
             }
             .padding(clearance)
             .clipShape(shape)

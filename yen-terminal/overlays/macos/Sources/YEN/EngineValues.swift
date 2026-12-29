@@ -1,3 +1,4 @@
+#if !YEN_WITHOUT_ENGINE
 import AppKit
 import SwiftUI
 import YENKit
@@ -598,3 +599,83 @@ extension YEN.Input.Key {
         }
     }
 }
+
+extension TabDestination {
+    init?(_ tab: yen_action_goto_tab_e) {
+        switch tab {
+        case YEN_GOTO_TAB_PREVIOUS: self = .previous
+        case YEN_GOTO_TAB_NEXT: self = .next
+        case YEN_GOTO_TAB_LAST: self = .last
+        default:
+            guard tab.rawValue > 0 else { return nil }
+            self = .number(Int(tab.rawValue))
+        }
+    }
+}
+
+extension TerminalCommand.Direction {
+    init?(native: yen_action_split_direction_e) {
+        switch native {
+        case YEN_SPLIT_DIRECTION_LEFT: self = .left
+        case YEN_SPLIT_DIRECTION_RIGHT: self = .right
+        case YEN_SPLIT_DIRECTION_UP: self = .up
+        case YEN_SPLIT_DIRECTION_DOWN: self = .down
+        default: return nil
+        }
+    }
+}
+
+extension QuickTerminalSize {
+    init(from cStruct: yen_config_quick_terminal_size_s) {
+        self.primary = Size(from: cStruct.primary)
+        self.secondary = Size(from: cStruct.secondary)
+    }
+}
+
+extension QuickTerminalSize.Size {
+    init?(from cStruct: yen_quick_terminal_size_s) {
+        switch cStruct.tag {
+        case YEN_QUICK_TERMINAL_SIZE_NONE:
+            return nil
+        case YEN_QUICK_TERMINAL_SIZE_PERCENTAGE:
+            self = .percentage(cStruct.value.percentage)
+        case YEN_QUICK_TERMINAL_SIZE_PIXELS:
+            self = .pixels(cStruct.value.pixels)
+        default:
+            assertionFailure()
+            return nil
+        }
+    }
+}
+
+extension NSColor {
+    /// Create a color from a YEN color.
+    convenience init(yen: yen_config_color_s) {
+        let red = Double(yen.r) / 255
+        let green = Double(yen.g) / 255
+        let blue = Double(yen.b) / 255
+        self.init(red: red, green: green, blue: blue, alpha: 1)
+    }
+}
+
+extension NSPasteboard {
+    /// The pasteboard for the YEN enum type. Returns nil for locations
+    /// macOS can't serve; callers report those as unsupported.
+    static func yen(_ clipboard: yen_clipboard_e) -> NSPasteboard? {
+        switch clipboard {
+        case YEN_CLIPBOARD_STANDARD:
+            return Self.general
+
+        case YEN_CLIPBOARD_SELECTION:
+            return Self.yenSelection
+
+        case YEN_CLIPBOARD_PRIMARY:
+            // macOS has no primary selection.
+            return nil
+
+        default:
+            return nil
+        }
+    }
+}
+#endif

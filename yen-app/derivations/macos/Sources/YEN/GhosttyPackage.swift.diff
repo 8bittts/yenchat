@@ -306,30 +306,31 @@
 -    static let FrameKey = "com.mitchellh.ghostty.frame"
 +    static let didReceiveInitialWindowFrame = Notification.Name("com.yenchat.yen.didReceiveInitialWindowFrame")
 +    static let FrameKey = "com.yenchat.yen.frame"
-@@ -370 +231 @@
+@@ -369,6 +229,0 @@
+-    /// Notification to render the inspector for a surface
 -    static let inspectorNeedsDisplay = Notification.Name("com.mitchellh.ghostty.inspectorNeedsDisplay")
-+    static let inspectorNeedsDisplay = Notification.Name("com.yenchat.yen.inspectorNeedsDisplay")
-@@ -373 +234 @@
+-
+-    /// Notification to show/hide the inspector
 -    static let didControlInspector = Notification.Name("com.mitchellh.ghostty.didControlInspector")
-+    static let didControlInspector = Notification.Name("com.yenchat.yen.didControlInspector")
-@@ -376 +237 @@
+-
+@@ -376 +231 @@
 -    static let didResizeSplit = Notification.Name("com.mitchellh.ghostty.didResizeSplit")
 +    static let didResizeSplit = Notification.Name("com.yenchat.yen.didResizeSplit")
-@@ -381 +242 @@
+@@ -381 +236 @@
 -    static let didEqualizeSplits = Notification.Name("com.mitchellh.ghostty.didEqualizeSplits")
 +    static let didEqualizeSplits = Notification.Name("com.yenchat.yen.didEqualizeSplits")
-@@ -384 +245 @@
+@@ -384 +239 @@
 -    static let didUpdateRendererHealth = Notification.Name("com.mitchellh.ghostty.didUpdateRendererHealth")
 +    static let didUpdateRendererHealth = Notification.Name("com.yenchat.yen.didUpdateRendererHealth")
-@@ -387,2 +248,2 @@
+@@ -387,2 +242,2 @@
 -    static let didContinueKeySequence = Notification.Name("com.mitchellh.ghostty.didContinueKeySequence")
 -    static let didEndKeySequence = Notification.Name("com.mitchellh.ghostty.didEndKeySequence")
 +    static let didContinueKeySequence = Notification.Name("com.yenchat.yen.didContinueKeySequence")
 +    static let didEndKeySequence = Notification.Name("com.yenchat.yen.didEndKeySequence")
-@@ -392 +253 @@
+@@ -392 +247 @@
 -    static let didChangeKeyTable = Notification.Name("com.mitchellh.ghostty.didChangeKeyTable")
 +    static let didChangeKeyTable = Notification.Name("com.yenchat.yen.didChangeKeyTable")
-@@ -395,3 +255,0 @@
+@@ -395,3 +249,0 @@
 -
 -// Make the input enum hashable.
 -extension ghostty_input_key_e: @retroactive Hashable {}

@@ -227,12 +227,6 @@ extension YEN.Notification {
     static let didReceiveInitialWindowFrame = Notification.Name("com.yenchat.yen.didReceiveInitialWindowFrame")
     static let FrameKey = "com.yenchat.yen.frame"
 
-    /// Notification to render the inspector for a surface
-    static let inspectorNeedsDisplay = Notification.Name("com.yenchat.yen.inspectorNeedsDisplay")
-
-    /// Notification to show/hide the inspector
-    static let didControlInspector = Notification.Name("com.yenchat.yen.didControlInspector")
-
     /// Notification sent to the active split view to resize the split.
     static let didResizeSplit = Notification.Name("com.yenchat.yen.didResizeSplit")
     static let ResizeSplitDirectionKey = didResizeSplit.rawValue + ".direction"

@@ -1,3 +1,4 @@
+#if !YEN_WITHOUT_ENGINE
 import YENKit
 
 extension FullscreenMode {
@@ -21,3 +22,4 @@ extension FullscreenMode {
         }
     }
 }
+#endif

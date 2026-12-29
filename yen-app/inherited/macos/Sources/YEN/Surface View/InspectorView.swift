@@ -1,3 +1,4 @@
+#if !YEN_WITHOUT_ENGINE
 import Foundation
 import MetalKit
 import SwiftUI
@@ -438,3 +439,12 @@ extension YEN {
         }
     }
 }
+
+extension YEN.Notification {
+    /// Notification to render the inspector for a surface
+    static let inspectorNeedsDisplay = Foundation.Notification.Name("com.yenchat.yen.inspectorNeedsDisplay")
+
+    /// Notification to show/hide the inspector
+    static let didControlInspector = Foundation.Notification.Name("com.yenchat.yen.didControlInspector")
+}
+#endif

@@ -222,6 +222,11 @@ The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product s
 The keys of the app come from the same bindings as the keys of a pane.
 [`HostSettings+Keys.swift`](../yen-vt/Sources/YenVT/HostSettings+Keys.swift) gives a menu, the palette and a tab the key of their action, and gives the app the work of a key that no pane takes.
 A build with `--direct-panes` uses both through [`AppKeys.swift`](../yen-terminal/overlays/macos/Sources/YEN/AppKeys.swift); every other build asks the engine.
+The condition `YEN_WITHOUT_ENGINE` compiles the app without the engine, and it always comes with the three conditions of `--direct-panes`.
+It leaves out whole files with the code that goes with the engine: [`EngineCallbacks.swift`](../yen-terminal/overlays/macos/Sources/YEN/EngineCallbacks.swift), `EngineSurface.swift`, `EngineValues.swift`, `Ghostty.Inspector.swift`, `InspectorView.swift` and `FullscreenMode+Extension.swift`.
+`tests/798` reads each app source as that build does and refuses a name of the engine.
+[`ProcessStart.swift`](../yen-vt/Sources/YenVT/ProcessStart.swift) then sets the file limit, the language and the ignored `SIGPIPE` of the process, as the engine does at its start.
+Each program in a pane still gets the file limit that the app had before.
 Only a Debug build can load both libraries.
 Each release candidate links one.
 

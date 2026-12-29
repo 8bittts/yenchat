@@ -6,6 +6,7 @@ extension YEN {
     /// A pane on YEN's own engine. The app's view stays the only view that takes input.
     @MainActor
     final class DirectSurface {
+        #if !YEN_WITHOUT_ENGINE
         static let settingKey = "YENDirectPanes"
         static var isEnabled: Bool {
             #if YEN_DIRECT_PANES
@@ -14,6 +15,7 @@ extension YEN {
             UserDefaults.yen.bool(forKey: settingKey)
             #endif
         }
+        #endif
 
         private static let live = NSHashTable<DirectSurface>.weakObjects()
         static var needsConfirmQuit: Bool { live.allObjects.contains { $0.needsConfirmQuit } }

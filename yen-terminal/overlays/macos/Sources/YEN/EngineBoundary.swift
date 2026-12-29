@@ -1,5 +1,7 @@
 import AppKit
+#if !YEN_WITHOUT_ENGINE
 import YENKit
+#endif
 #if YEN_VT_DEBUG
 import YenVT
 #endif
@@ -8,9 +10,16 @@ extension YEN {
     static func initialize(count: Int, arguments: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Bool {
         #if YEN_VT_DEBUG
         Config.commandLine = (1..<max(1, count)).compactMap { arguments[$0].map { Array(Data(bytes: $0, count: strlen($0))) } }
+        #endif
+        #if YEN_WITHOUT_ENGINE
+        ProcessStart.run()
+        return true
+        #else
+        #if YEN_VT_DEBUG
         ProcessStart.keepFileLimit()
         #endif
         return yen_init(UInt(count), arguments) == YEN_SUCCESS
+        #endif
     }
 
     /// The exit status of a `+action` that YEN answers itself, or nil when the engine must look at the arguments.
@@ -27,7 +36,9 @@ extension YEN {
     }
 
     static func runCLIAction() {
+        #if !YEN_WITHOUT_ENGINE
         yen_cli_try_action()
+        #endif
     }
 
     static var usesRuntimeChecks: Bool {
@@ -48,17 +59,25 @@ extension YEN {
 
         /// Start the pane that a view shows. Nil when it could not start.
         @MainActor func open(_ config: SurfaceConfiguration, in view: SurfaceView) -> (any Surface)? {
+            #if YEN_WITHOUT_ENGINE
+            return openDirect(config, in: view)
+            #else
             #if YEN_VT_DEBUG
-            if DirectSurface.isEnabled {
-                do { return try DirectSurface(config, in: view) } catch {
-                    logger.error("A direct pane could not be made: \(error, privacy: .public)")
-                    return nil
-                }
-            }
+            if DirectSurface.isEnabled { return openDirect(config, in: view) }
             #endif
             guard let app = app.startEngine() else { return nil }
             return config.withCValue(view: view) { yen_surface_new(app, &$0) }.map(EngineSurface.init(cSurface:))
+            #endif
         }
+
+        #if YEN_VT_DEBUG
+        @MainActor private func openDirect(_ config: SurfaceConfiguration, in view: SurfaceView) -> (any Surface)? {
+            do { return try DirectSurface(config, in: view) } catch {
+                logger.error("A direct pane could not be made: \(error, privacy: .public)")
+                return nil
+            }
+        }
+        #endif
     }
 }
 
@@ -84,15 +103,15 @@ extension YEN.App {
     #endif
 
     func setDarkMode(_ dark: Bool) {
-        #if YEN_DIRECT_PANES
-        guard let app else {
-            if dark != (config.scheme == .dark) { reloadConfig(soft: true) }
+        #if !YEN_WITHOUT_ENGINE
+        if let app {
+            yen_app_set_color_scheme(app, dark ? YEN_COLOR_SCHEME_DARK : YEN_COLOR_SCHEME_LIGHT)
             return
         }
-        #else
-        guard let app else { return }
         #endif
-        yen_app_set_color_scheme(app, dark ? YEN_COLOR_SCHEME_DARK : YEN_COLOR_SCHEME_LIGHT)
+        #if YEN_DIRECT_PANES
+        if dark != (config.scheme == .dark) { reloadConfig(soft: true) }
+        #endif
     }
 
     @MainActor func blurBackground(of window: NSWindow) {
@@ -108,17 +127,6 @@ extension YEN.App {
 enum TabDestination {
     case previous, next, last, number(Int)
 
-    init?(_ tab: yen_action_goto_tab_e) {
-        switch tab {
-        case YEN_GOTO_TAB_PREVIOUS: self = .previous
-        case YEN_GOTO_TAB_NEXT: self = .next
-        case YEN_GOTO_TAB_LAST: self = .last
-        default:
-            guard tab.rawValue > 0 else { return nil }
-            self = .number(Int(tab.rawValue))
-        }
-    }
-
     func index(count: Int, selected: Int?) -> Int? {
         guard count > 0 else { return nil }
         if case .number(let value) = self { return value > 0 ? min(value, count) - 1 : nil }
@@ -128,18 +136,6 @@ enum TabDestination {
         case .next: return selected == count - 1 ? 0 : selected + 1
         case .last: return count - 1
         case .number: return nil
-        }
-    }
-}
-
-extension TerminalCommand.Direction {
-    init?(native: yen_action_split_direction_e) {
-        switch native {
-        case YEN_SPLIT_DIRECTION_LEFT: self = .left
-        case YEN_SPLIT_DIRECTION_RIGHT: self = .right
-        case YEN_SPLIT_DIRECTION_UP: self = .up
-        case YEN_SPLIT_DIRECTION_DOWN: self = .down
-        default: return nil
         }
     }
 }
@@ -156,58 +152,4 @@ extension YEN.Config {
         return Double(v)
     }
     #endif
-}
-
-extension QuickTerminalSize {
-    init(from cStruct: yen_config_quick_terminal_size_s) {
-        self.primary = Size(from: cStruct.primary)
-        self.secondary = Size(from: cStruct.secondary)
-    }
-}
-
-extension QuickTerminalSize.Size {
-    init?(from cStruct: yen_quick_terminal_size_s) {
-        switch cStruct.tag {
-        case YEN_QUICK_TERMINAL_SIZE_NONE:
-            return nil
-        case YEN_QUICK_TERMINAL_SIZE_PERCENTAGE:
-            self = .percentage(cStruct.value.percentage)
-        case YEN_QUICK_TERMINAL_SIZE_PIXELS:
-            self = .pixels(cStruct.value.pixels)
-        default:
-            assertionFailure()
-            return nil
-        }
-    }
-}
-
-extension NSColor {
-    /// Create a color from a YEN color.
-    convenience init(yen: yen_config_color_s) {
-        let red = Double(yen.r) / 255
-        let green = Double(yen.g) / 255
-        let blue = Double(yen.b) / 255
-        self.init(red: red, green: green, blue: blue, alpha: 1)
-    }
-}
-
-extension NSPasteboard {
-    /// The pasteboard for the YEN enum type. Returns nil for locations
-    /// macOS can't serve; callers report those as unsupported.
-    static func yen(_ clipboard: yen_clipboard_e) -> NSPasteboard? {
-        switch clipboard {
-        case YEN_CLIPBOARD_STANDARD:
-            return Self.general
-
-        case YEN_CLIPBOARD_SELECTION:
-            return Self.yenSelection
-
-        case YEN_CLIPBOARD_PRIMARY:
-            // macOS has no primary selection.
-            return nil
-
-        default:
-            return nil
-        }
-    }
 }

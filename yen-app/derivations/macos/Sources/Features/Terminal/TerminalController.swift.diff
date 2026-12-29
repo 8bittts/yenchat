@@ -514,18 +514,23 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.newTab(surface: surface)
 +        focusedSurface?.surfaceModel?.send(.newTab)
-@@ -1433 +1449 @@
+@@ -1433 +1449,4 @@
 -    func resizeWindow(_ surfaceView: Ghostty.SurfaceView, to size: NSSize) -> Bool {
 +    func resizeWindow(_ surfaceView: YEN.SurfaceView, to size: NSSize) -> Bool {
-@@ -1438,0 +1455 @@
++        #if !YEN_WITHOUT_ENGINE
++        guard !surfaceView.inspectorVisible else { return false }
++        #endif
+@@ -1437 +1455,0 @@
+-              !surfaceView.inspectorVisible,
+@@ -1438,0 +1457 @@
 +              !window.yenIsEffectivelyFullscreen,
-@@ -1520,3 +1537,2 @@
+@@ -1520,3 +1539,2 @@
 -    @IBAction func toggleGhosttyFullScreen(_ sender: Any?) {
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.toggleFullscreen(surface: surface)
 +    @IBAction func toggleYENFullScreen(_ sender: Any?) {
 +        focusedSurface?.surfaceModel?.send(.toggleFullscreen)
-@@ -1526,26 +1542 @@
+@@ -1526,26 +1544 @@
 -        guard let surface = focusedSurface?.surface else { return }
 -        ghostty.toggleTerminalInspector(surface: surface)
 -    }
@@ -553,7 +558,7 @@
 -            .sink { [weak self, weak focusedSurface] _ in self?.syncAppearanceOnPropertyChange(focusedSurface) }
 -            .store(in: &surfaceAppearanceCancellables)
 +        focusedSurface?.surfaceModel?.send(.toggleInspector)
-@@ -1554,10 +1544,0 @@
+@@ -1554,10 +1546,0 @@
 -    private func syncAppearanceOnPropertyChange(_ surface: Ghostty.SurfaceView?) {
 -        guard let surface else { return }
 -        DispatchQueue.main.async { [weak self, weak surface] in
@@ -564,13 +569,13 @@
 -        }
 -    }
 -
-@@ -1567 +1548 @@
+@@ -1567 +1550 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1572 +1553 @@
+@@ -1572 +1555 @@
 -        guard let action = notification.userInfo?[Notification.Name.GhosttyMoveTabKey] as? Ghostty.Action.MoveTab else { return }
 +        guard let action = notification.userInfo?[Notification.Name.YENMoveTabKey] as? YEN.Action.MoveTab else { return }
-@@ -1603,15 +1584,8 @@
+@@ -1603,15 +1586,8 @@
 -        if #available(macOS 26, *) {
 -            if window is TitlebarTabsTahoeTerminalWindow {
 -                // Move the tabs we pass over to the other side of our tab
@@ -594,7 +599,7 @@
 +                for passed in tabbedWindows[finalIndex..<selectedIndex].reversed() {
 +                    tabGroup.removeWindow(passed)
 +                    selectedWindow.addTabbedWindowSafely(passed, ordered: .above)
-@@ -1619,2 +1593,5 @@
+@@ -1619,2 +1595,5 @@
 -
 -                return
 +            } else {
@@ -602,13 +607,13 @@
 +                    tabGroup.removeWindow(passed)
 +                    selectedWindow.addTabbedWindowSafely(passed, ordered: .below)
 +                }
-@@ -1621,0 +1599,2 @@
+@@ -1621,0 +1601,2 @@
 +
 +            return
-@@ -1639 +1618 @@
+@@ -1639 +1620 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1643,7 +1622,2 @@
+@@ -1643,7 +1624,2 @@
 -        // Get the tab index from the notification
 -        guard let tabEnumAny = notification.userInfo?[Ghostty.Notification.GotoTabKey] else { return }
 -        guard let tabEnum = tabEnumAny as? ghostty_action_goto_tab_e else { return }
@@ -618,7 +623,7 @@
 -        guard let tabGroup = windowController.window?.tabGroup else { return }
 +        guard let destination = notification.userInfo?[YEN.Notification.GotoTabKey] as? TabDestination,
 +              let tabGroup = window.windowController?.window?.tabGroup else { return }
-@@ -1651,35 +1625,2 @@
+@@ -1651,35 +1627,2 @@
 -
 -        // This will be the index we want to actual go to
 -        let finalIndex: Int
@@ -656,22 +661,22 @@
 -        guard finalIndex >= 0 else { return }
 +        let selected = tabGroup.selectedWindow.flatMap { tabbedWindows.firstIndex(of: $0) }
 +        guard let finalIndex = destination.index(count: tabbedWindows.count, selected: selected) else { return }
-@@ -1691 +1632 @@
+@@ -1691 +1634 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1697 +1638 @@
+@@ -1697 +1640 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1703 +1644 @@
+@@ -1703 +1646 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1709 +1650 @@
+@@ -1709 +1652 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1715 +1656 @@
+@@ -1715 +1658 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 +        guard let target = notification.object as? YEN.SurfaceView else { return }
-@@ -1721,14 +1662 @@
+@@ -1721,14 +1664 @@
 -        guard let target = notification.object as? Ghostty.SurfaceView else { return }
 -        guard target == self.focusedSurface else { return }
 -
@@ -687,14 +692,14 @@
 -
 -        toggleFullscreen(mode: fullscreenMode)
 +        handleToggleFullscreenNotification(notification)
-@@ -1739,2 +1667,2 @@
+@@ -1739,2 +1669,2 @@
 -        let macosWindowButtons: Ghostty.MacOSWindowButtons
 -        let macosTitlebarStyle: Ghostty.Config.MacOSTitlebarStyle
 +        let macosWindowButtons: YEN.MacOSWindowButtons
 +        let macosTitlebarStyle: YEN.Config.MacOSTitlebarStyle
-@@ -1754 +1682 @@
+@@ -1754 +1684 @@
 -        init(_ config: Ghostty.Config) {
 +        init(_ config: YEN.Config) {
-@@ -1779 +1707 @@
+@@ -1779 +1709 @@
 -            if window.styleMask.contains(.fullScreen) {
 +            if window.yenIsEffectivelyFullscreen {

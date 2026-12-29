@@ -1842,8 +1842,8 @@
 		"by": [
 			"TerminalController.swift windowNibName",
 			"TerminalWindow.swift awakeFromNib",
-			"Ghostty.App.swift newTab",
-			"DirectEvents.swift tabs"
+			"DirectEvents.swift tabs",
+			"EngineCallbacks.swift newTab"
 		],
 		"shows": "effect",
 		"tests": [
@@ -2959,8 +2959,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"Ghostty.App.swift toggleSecureInput",
-			"DirectEvents.swift interaction"
+			"DirectEvents.swift interaction",
+			"EngineCallbacks.swift toggleSecureInput"
 		],
 		"shows": "arrival",
 		"tests": [
@@ -3245,8 +3245,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"Ghostty.App.swift progressReport",
-			"DirectEvents.swift progress"
+			"DirectEvents.swift progress",
+			"EngineCallbacks.swift progressReport"
 		],
 		"shows": "effect",
 		"tests": [

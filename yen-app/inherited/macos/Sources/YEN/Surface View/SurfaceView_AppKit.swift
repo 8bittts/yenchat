@@ -3,7 +3,9 @@ import Combine
 import SwiftUI
 import CoreText
 import UserNotifications
+#if !YEN_WITHOUT_ENGINE
 import YENKit
+#endif
 
 extension YEN {
     /// The NSView implementation for a terminal surface.
@@ -151,6 +153,7 @@ extension YEN {
             return surfaceModel?.processExited ?? true
         }
 
+        #if !YEN_WITHOUT_ENGINE
         // Returns the inspector instance for this surface, or nil if the
         // surface has been closed or no inspector is active.
         var inspector: YEN.Inspector? {
@@ -166,8 +169,10 @@ extension YEN {
             }
         }
 
-        private var pane: (any YEN.Surface)?
         private var engineSurface: YEN.EngineSurface? { pane as? YEN.EngineSurface }
+        #endif
+
+        private var pane: (any YEN.Surface)?
 
         override var surfaceModel: (any YEN.Surface)? { pane }
 
