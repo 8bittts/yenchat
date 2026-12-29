@@ -210,6 +210,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Sessions of `1.313` need not attach, but the app must start and open a pane while one still runs.
   In that check, see whether the sweep of unused sessions ends a session of `1.313`, because YEN must end no program itself.
   - [ ] Slice 9: verify actual shell loaders keep disabled features off when the parent sets `YEN_SHELL_FEATURES=path,title`.
+  - [ ] Slice 8: keep the second client reading while the [session test](../tests/fixtures/zmx-output-bound.py) samples memory during a leader pause.
+    Delay the first sample and require all 9,500 lines once in order on both clients, with no redraw.
+    Check both terminal states and reject missing readings or a peak of 32 MiB or more.
   - [ ] Slice 8: verify [session startup input](16-rebuild.md#terminal-backend) on the integrated branch with the bundled helper and a saved helper from an earlier build.
     Require one delivery per new shell and none on reattach, including simultaneous starts, replacement, cancellation and missing input files.
     Check that a failed attach reports the error and a retry can join the winner without replaying input.

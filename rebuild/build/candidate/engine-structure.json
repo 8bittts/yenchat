@@ -4,8 +4,8 @@
 	"library": {
 		"members": 278,
 		"members_sha256": "29b7ab8cd8bde21ff4edde1217ff7f3b51a0bbcd40b3ef0620cab61367eff15e",
-		"sha256": "83c2eace621de739c08381951bdd3d172dbbc4723920c83bbc31b64aa68f9cf8",
-		"size": 151154384,
+		"sha256": "2989b2d0e0c0c5007fb36d185705f3cbef5e9709d73296a02ef523365203863e",
+		"size": 151156216,
 		"symbols": 71783,
 		"symbols_sha256": "d59c22b20862e524e8edb7cf9ffdc484e3592537aa25521a60480867e689660c"
 	}

@@ -216,5 +216,12 @@
 		"edits": {
 			"nushell-data-path": 1
 		}
+	},
+	"config-quoted-end": {
+		"target": "src/cli/args.zig",
+		"reason": "An escaped quote cannot close a field value. Reject it before decoding so malformed settings return diagnostics.",
+		"edits": {
+			"config-quoted-end": 1
+		}
 	}
 }

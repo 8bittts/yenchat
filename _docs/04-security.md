@@ -83,6 +83,7 @@ This table and the next list only the changes with a condition to watch; the pla
 | Patch | Anchor | Risk | Retire or watch condition |
 |-------|--------|------|---------------------------|
 | `YEN_BIN_DIR` | `bin_dir` setup in `Exec.zig` | MEDIUM | Upstream refactors CLI path setup |
+| Quoted field values | `parseAutoStruct` in `cli/args.zig` | HIGH | Retire when the upstream reader rejects an unclosed value after a colon in a quoted key and preserves the first closing quote. Check both behaviors with [the configuration tests](../tests/755-vt-config-values.test.ts). |
 | Cursor style reload | `changeConfig()` in `stream_handler.zig` appends `terminal.setCursorStyle(.default)` | LOW | Keep permanently; upstream moved this guard three times |
 | Runtime padding reload | `self.config = derived;` in `Surface.updateConfig()` | MEDIUM | Uses enum `WindowPaddingBalance` (`!= .false`) and 2-arg `balancePadding` |
 | Selection repaint on release | copy-on-select release block in `Surface.mouseButtonCallback()` | MEDIUM | Retire if upstream adds an equivalent render wakeup |

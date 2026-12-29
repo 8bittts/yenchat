@@ -1,0 +1,2 @@
+                // Decode a double-quoted string as a Zig string literal.
+                const parsed = try std.zig.string_literal.parseWrite(&buf.writer, value);

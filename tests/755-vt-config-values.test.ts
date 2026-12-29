@@ -135,6 +135,22 @@ test("the recorded answers are still the engine's", async () => {
 	expect(read(ANSWERS_FILE) === (await fixedAnswers())).toBe(true);
 });
 
+test("a quoted palette title stops at its first closing quote", async () => {
+	const oracle = new Oracle();
+	try {
+		await oracle.prepare();
+		const result = await oracle.ask({
+			in: 'command-palette-entry = title:"a"b\\",action:new_tab',
+		});
+		expect(result).toEqual({
+			out: { "command-palette-entry+": ['title:"a",action:"new_tab"'] },
+			err: [],
+		});
+	} finally {
+		oracle.close();
+	}
+});
+
 test("the files that start with a chain are the generator's", () => {
 	expect(read(CHAINS_FILE) === chainedFiles()).toBe(true);
 	expect(JSON.parse(read(CHAINS_FILE))).toHaveLength(60);
