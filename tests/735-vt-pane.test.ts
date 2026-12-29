@@ -493,34 +493,41 @@ describe("a command that the runner watches", () => {
 		return true;
 	};
 
-	test("is stopped and named when the sanitizer deadlocks in a fork", async () => {
-		const program = join(folder, "deadlock");
-		const source = join(import.meta.dir, "fixtures/fork-deadlock.c");
-		const built = spawnSync(
-			"/usr/bin/xcrun",
-			["clang", "-fsanitize=thread", source, "-lobjc", "-framework"].concat(
-				"Foundation",
-				"-o",
-				program,
-			),
-			{ encoding: "utf8" },
-		);
-		expect(built.stderr).toBe("");
-		// The test process is a grandchild of the runner, as under swift test.
-		const cmd = ["/bin/sh", "-c", `${program}; exit 0`];
-		const beside = watched(["/bin/sleep", "8"], join(folder, "beside"), {
-			look: 500,
-			limit: 60000,
-		});
-		const end = await watched(cmd, join(folder, "log"), {
-			look: 1000,
-			limit: 60000,
-		});
-		expect(end).toBe("deadlock");
-		// A group that runs beside it goes on to its own end.
-		expect(await beside).toBe(0);
-		expect(await gone()).toBe(true);
-	}, 60000);
+	test.each([
+		["the Objective-C runtime", ""],
+		["the C library's locale", " text"],
+	])(
+		"is stopped and named when the sanitizer deadlocks in a fork that waits for %s",
+		async (_, argument) => {
+			const program = join(folder, "deadlock");
+			const source = join(import.meta.dir, "fixtures/fork-deadlock.c");
+			const built = spawnSync(
+				"/usr/bin/xcrun",
+				["clang", "-fsanitize=thread", source, "-lobjc", "-framework"].concat(
+					"Foundation",
+					"-o",
+					program,
+				),
+				{ encoding: "utf8" },
+			);
+			expect(built.stderr).toBe("");
+			// The test process is a grandchild of the runner, as under swift test.
+			const cmd = ["/bin/sh", "-c", `${program}${argument}; exit 0`];
+			const beside = watched(["/bin/sleep", "8"], join(folder, "beside"), {
+				look: 500,
+				limit: 60000,
+			});
+			const end = await watched(cmd, join(folder, "log"), {
+				look: 1000,
+				limit: 60000,
+			});
+			expect(end).toBe("deadlock");
+			// A group that runs beside it goes on to its own end.
+			expect(await beside).toBe(0);
+			expect(await gone()).toBe(true);
+		},
+		60000,
+	);
 
 	test("fails at its limit, and leaves no process, when it only waits", async () => {
 		const log = join(folder, "log");
