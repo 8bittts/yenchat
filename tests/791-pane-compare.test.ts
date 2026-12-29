@@ -59,20 +59,48 @@ describe("a case's answer", () => {
 });
 
 test("two sides with another grid or another history are not compared", () => {
-	const side = { grid: "124x37", history: 46676 };
+	const side = { grid: "124x37", history: 46676, events: 500 };
 	expect(() => sameWork("scroll", side, { ...side })).not.toThrow();
 	expect(() => sameWork("scroll", side, { ...side, grid: "125x37" })).toThrow(
 		"125x37",
 	);
 	expect(() => sameWork("scroll", side, { ...side, history: 4 })).toThrow("4");
+	expect(() => sameWork("scroll", side, { ...side, events: 499 })).toThrow(
+		"499",
+	);
+});
+
+describe("a cost", () => {
+	const cost = { name: "scroll-event", cpuMs: 480, minstr: 6000 };
+	const of = (frames: number, events = 500) =>
+		caseResult(0, answer({ values: {}, cost, frames, events })).values;
+	test("is per event that the pane was given, whatever frames it drew", () => {
+		expect(of(500)).toEqual({
+			"scroll-event-cpu-ms": 0.96,
+			"scroll-event-minstr": 12,
+			"scroll-event-frames": 1,
+		});
+		// The engine also draws refreshes without a change.
+		expect(of(720)["scroll-event-cpu-ms"]).toBe(0.96);
+		expect(of(720)["scroll-event-minstr"]).toBe(12);
+		expect(of(720)["scroll-event-frames"]).toBe(1.44);
+	});
+	test("is refused without an event", () => {
+		expect(() => of(500, 0)).toThrow("not a number");
+	});
+	test("is asked for by both a scroll and a paint case", () => {
+		const cases = caseArguments("/in", FULL).map((args) => args.join(" "));
+		expect(cases).toContain("scroll /in/history 500");
+		expect(cases).toContain("paint mixed 8");
+	});
 });
 
 describe("the controls", () => {
 	const good = {
 		"key-to-frame-ms": 2,
 		"key-to-frame-delayed-ms": 19,
-		"update-cpu-one-ms": 1,
-		"update-cpu-all-ms": 3,
+		"update-one-minstr": 1,
+		"update-all-minstr": 3,
 	};
 	test("hold when every slower run is above every faster one", () => {
 		expect(failedControls([run(0, {}), run(1, good), run(2, good)])).toEqual(
@@ -84,23 +112,20 @@ describe("the controls", () => {
 		expect(failedControls([run(1, good), run(2, late)])).toHaveLength(1);
 		const early = { ...good, "key-to-frame-delayed-ms": 1 };
 		expect(failedControls([run(1, good), run(2, early)])).toHaveLength(1);
-		const { "update-cpu-all-ms": _, ...missing } = good;
+		const { "update-all-minstr": _, ...missing } = good;
 		expect(failedControls([run(1, missing)])).toHaveLength(1);
 		expect(() => failedControls([run(0, good)])).toThrow("no reported run");
 	});
 });
 
 test("only throughput and frame rate are better when higher", () => {
-	const higher = [
-		"output-plain-mib-per-s",
-		"screen-clock-per-s",
-		"scroll-frames-per-s",
-	];
+	const higher = ["output-plain-mib-per-s", "screen-clock-per-s"];
 	const lower = [
 		"idle-cpu-ms-per-s-1-hidden",
 		"idle-wakeups-per-s-20-visible",
 		"key-to-frame-ms",
 		"memory-full-pane-mib",
+		"scroll-event-minstr",
 	];
 	expect(higher.filter(higherIsBetter)).toEqual(higher);
 	expect(lower.filter(higherIsBetter)).toEqual([]);
@@ -112,12 +137,14 @@ test("counters, footprints and the clock name why they have no limiter", () => {
 			"idle-wakeups-per-s-1-hidden": 1,
 			"memory-empty-pane-mib": 2,
 			"screen-clock-per-s": 120,
+			"scroll-event-minstr": 4,
 		}),
 	]);
 	expect(Object.keys(limiters).sort()).toEqual([
 		"idle-wakeups-per-s-1-hidden",
 		"memory-empty-pane-mib",
 		"screen-clock-per-s",
+		"scroll-event-minstr",
 	]);
 });
 
