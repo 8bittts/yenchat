@@ -48,12 +48,16 @@ extension YEN.Config: YEN.TypedConfig {
 extension YEN.Config {
     /// The engine's errors, and those that only YEN's own reader has, such as a file above its limit.
     var allErrors: [String] {
+        #if YEN_TYPED_CONFIG
+        return errors
+        #else
         let known = errors
         return known + settings.errors(scheme).filter { error in
             // The engine's text ends at a NUL byte, and has no `file:line:` when it read the lines again for a theme.
             let text = error.prefix { $0 != "\0" }
             return !known.contains { text == $0 || text.hasSuffix(":" + $0) }
         }
+        #endif
     }
 
     /// The words that the engine got after the name of the program. Each load reads them again, as the engine does.

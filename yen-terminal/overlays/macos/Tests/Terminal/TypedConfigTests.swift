@@ -257,6 +257,8 @@ struct TypedConfigTests {
         #expect(yen_config_get(copy, &title, "title", 5))
         #expect(try String(cString: #require(title)) == "second")
         #expect(config.title == "first" && config.config == copy)
+        let dark = YEN.Config(config, scheme: .dark)
+        #expect(dark.loaded && dark.scheme == .dark && dark.title == "first" && dark.errors == config.errors)
         #else
         #expect(Typed(path).title == "first")
         #endif
@@ -416,7 +418,7 @@ struct TypedConfigTests {
         #if !YEN_TYPED_CONFIG
         try #require(app.config.settings.errors(.dark) != app.config.errors)
         #endif
-        #expect(app.config.allErrors == app.config.errors)
+        #expect(app.config.allErrors == app.config.errors && app.config.allErrors.count == count)
     }
 
     /// A build with `--direct-panes` changes only what a missing preference means.

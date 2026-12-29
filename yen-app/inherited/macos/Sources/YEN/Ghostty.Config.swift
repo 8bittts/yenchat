@@ -85,6 +85,16 @@ extension YEN {
         }
         #endif
 
+        #if YEN_TYPED_CONFIG
+        /// The same files for another appearance.
+        convenience init(_ config: Config, scheme: YenVT.ColorScheme) {
+            self.init(config: nil)
+            files = config.files
+            settings = config.settings
+            self.scheme = scheme
+        }
+        #endif
+
         convenience init(clone config: yen_config_t) {
             self.init(config: yen_config_clone(config))
         }
