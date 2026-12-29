@@ -95,6 +95,7 @@ The build script prints 9 numbered steps, `[1/9]` to `[9/9]`:
 
 Timing receipt: `build-release.sh` ends with one `TIMING|build-release|01-preflight=<n>s ... 06-package=<n>s total=<n>s` line, also when a phase fails.
 Inside step 9, `finalize-build.sh` prints `TIMING|finalize-build|...` for its seven phases, and the notarization line carries the seconds from submission to a valid staple.
+When Apple refuses the DMG, the script prints the notarization log and stops; report the files and reasons it names. [Refused notarization](../../../../_docs/05-infrastructure.md#signing-and-notarization)
 Quote these lines for the Step 12 Build Time; they are the only durations a release log holds.
 
 Milestone notifications: `scripts/lib/zip-notify.sh` posts macOS notifications (via the `com.yenchat.yen.buildNotification` DistributedNotification that YEN.app forwards to Notification Center) at major sections only — Build started (step 7), App verified (after step 8), Notarized, Release complete, and Release FAILED on packaging abort. Best-effort and never fail the build; silently dropped if YEN.app is not running. Disable with `YEN_ZIP_NOTIFY=off`. Per-command completion notifications remain owned by `.claude/hooks/notify-complete.sh`.

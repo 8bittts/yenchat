@@ -167,6 +167,8 @@ It also asserts `REPO_ROOT` is the repo root before packaging.
 It runs `scripts/01-verify-release-target.sh`, which fails when `gh` is missing, the release repository is unreachable or not public, or the session cannot push to it.
 `finalize-build.sh` repeats the notarization check as a backstop.
 
+**Refused notarization.** When Apple does not return `Accepted`, `04-dmg.sh` prints the output of `xcrun notarytool log <submission id>`, which names each file and reason, and exits 1 before it staples or uploads (guard: `tests/153-release-phase-fixtures.test.ts`).
+
 **Entitlements.** `YEN.entitlements` (Release), `YENDebug.entitlements` and `YENReleaseLocal.entitlements` carry `com.apple.security.device.audio-input`, `com.apple.security.personal-information.speech-recognition`, `com.apple.security.personal-information.photos-library` and `com.apple.security.automation.apple-events`.
 The hardened runtime denies a protected resource without its entitlement and shows no prompt, so Shuffle from Photos needs the Photos entry.
 The Debug and ReleaseLocal files also carry `com.apple.security.cs.disable-library-validation`; the Release file does not.
