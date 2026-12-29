@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -17,6 +18,8 @@ import {
 	xcodebuildArgs,
 } from "../scripts/rebuild/54-tracked-build";
 import { surfaces } from "../scripts/rebuild/68-linked-engines";
+import { memoryRun } from "../scripts/rebuild/127-window-checks";
+import { builtInputs } from "../scripts/rebuild/lib/built-inputs";
 import { mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
 import { stampFile } from "../scripts/rebuild/lib/host-inputs";
 import {
@@ -218,6 +221,24 @@ describe.skipIf(process.platform !== "darwin")("a run of 54", () => {
 		expect(await trackedBuild(steps)).toBe(true);
 		expect(steps.ran).toEqual(["resources", "library", "app"]);
 		expect(existsSync(stamp())).toBe(true);
+	});
+
+	test("stamps no build of the tracked project, so 127 and a native lane refuse the folder", async () => {
+		await trackedBuild(parts(OWN));
+		expect(JSON.parse(readFileSync(stamp(), "utf8")).scratch).toBe(
+			"--without-engine",
+		);
+		expect(() => builtInputs(work, "ReleaseLocal")).toThrow(
+			"the last build was a scratch build (--without-engine)",
+		);
+		cpSync(stamp(), join(work, stampFile("Debug")));
+		writeFileSync(
+			join(work, "27.log"),
+			`Executable: ${work}/dd/Build/Products/Debug/YEN.app/Contents/MacOS/yen\n`,
+		);
+		expect(() => memoryRun(work, work)).toThrow(
+			"--debug-work holds a scratch build",
+		);
 	});
 
 	test("builds no app without its resources", async () => {

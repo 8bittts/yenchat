@@ -20,6 +20,7 @@ import {
 	buildDeclaredEngine,
 	hostOptions,
 	hostScript,
+	stampLine,
 } from "../scripts/rebuild/86-candidate-root";
 import {
 	HOST_BUNDLE,
@@ -175,6 +176,23 @@ describe("the host build", () => {
 			expect(existsSync(join(dir, "zig-called"))).toBe(false);
 			expect(existsSync(join(dir, "yen-terminal/ghostty"))).toBe(false);
 		}
+	});
+
+	test("the candidate waits for the stamp of the build that it asked for", () => {
+		const line = (scratch: string) =>
+			`RAN|tracked-build|stamped host inputs files=12 scratch=${scratch}\n`;
+		const kinds = [
+			[false, null, "none"],
+			[false, "/t", "--trace-tools"],
+			[true, null, "--without-engine"],
+			[true, "/t", "--without-engine --trace-tools"],
+		] as const;
+		for (const [without, traced, scratch] of kinds)
+			for (const [, , other] of kinds)
+				expect(
+					stampLine(hostOptions(without, traced)).test(line(other)),
+					`${scratch} on ${other}`,
+				).toBe(scratch === other);
 	});
 
 	test("stops before xcodebuild without an input it checks the engine with", () => {
