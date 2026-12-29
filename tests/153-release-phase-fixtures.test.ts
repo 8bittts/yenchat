@@ -298,6 +298,32 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			}
 		}));
 
+	test("only --without-engine acknowledges an absent engine tree to the gates", () =>
+		fixture((root) => {
+			installOrchestrator(root);
+			const phase = join(
+				root,
+				"scripts/lib/build-release-phases/01-preflight.sh",
+			);
+			write(
+				phase,
+				`${readFileSync(phase, "utf8")}
+echo "without=$WITHOUT_ENGINE known=$(/usr/bin/printenv YEN_ALLOW_MISSING_VENDOR_TREE)"
+`,
+			);
+			for (const [option, line] of [
+				["", "without=false known=\n"],
+				["--without-engine", "without=true known=1\n"],
+			]) {
+				const r = shell(
+					root,
+					`unset YEN_ALLOW_MISSING_VENDOR_TREE; bash yen-terminal/customizations/build-release.sh --local ${option}`,
+				);
+				expect(r.status, r.stderr).toBe(0);
+				expect(r.stdout).toContain(line as string);
+			}
+		}));
+
 	test("only a build without the engine goes on when the mirror is absent, and it prepares none", () =>
 		fixture((root) => {
 			for (const name of [
