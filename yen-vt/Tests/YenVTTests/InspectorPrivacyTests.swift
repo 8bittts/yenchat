@@ -109,6 +109,23 @@ struct InspectorPrivacyTests {
         #expect(host.pane.recordedOutput.isEmpty)
     }
 
+    /// A program can ask for the clipboard, which can hold a password, and print it later.
+    @Test func aClipboardThatIsReadInSecretStopsTheOutput() async throws {
+        let secure = Secure(), host = try await recording(Self.echo, secure: secure)
+        defer { host.pane.close() }
+        host.recorder.clipboard = [ClipboardContent(mime: "text/plain", data: Array("yen".utf8))]
+        secure.isOn = true
+        host.pane.pane?.writeOutput("\u{1b}]52;c;?\u{1b}\\")
+        #expect(await host.until { host.recorder.questions.count == 1 })
+        #expect(host.pane.outputRecording == .secret)
+        try #require(host.recorder.questions.first).answer(allow: true)
+        secure.isOn = false
+        #expect(host.pane.outputRecording == .stopped)
+        // The program prints the reply, which is itself a request to write the clipboard.
+        #expect(await host.until { host.recorder.questions.count == 2 })
+        #expect(host.pane.recordedOutput.isEmpty)
+    }
+
     /// Secure input begins between the press and the release of a key, and ends before the program prints.
     @Test func secureInputBetweenPressAndReleaseHidesWhatFollows() async throws {
         let secure = Secure()
@@ -161,6 +178,7 @@ struct InspectorPrivacyTests {
         defer { host.pane.close() }
         secure.isOn = true
         _ = host.pane.send(HostKey(keyCode: 0, action: .press, text: "", unshifted: 0x61, composing: true))
+        _ = host.pane.send(HostKey(keyCode: 0, action: .release, unshifted: 0x61))
         secure.isOn = false
         _ = host.pane.send(HostKey(keyCode: 0x24, action: .press, text: "é", unshifted: 13))
         #expect(host.pane.recordedKeys.isEmpty)
