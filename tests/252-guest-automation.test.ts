@@ -59,6 +59,7 @@ import {
 import { RUN_DIR } from "../scripts/rebuild/lib/guest-run";
 import { SE_DIR } from "../scripts/rebuild/lib/guest-sessions";
 import { simulatedRun } from "./fixtures/automation-sim";
+import { ownPs } from "./fixtures/own-ps";
 import { pidIn } from "./fixtures/pid";
 import { copyPins, putPins } from "./fixtures/signed-copy";
 
@@ -1379,8 +1380,9 @@ esac\n`,
 		);
 		// The app's stand-in is the parent of the job's shell.
 		const below = `exec -a "${exe}" /bin/bash -c '/bin/sh "${ask}"; :'`;
-		expect(run(["/bin/bash", "-c", below]).out).toBe("alive\n");
-		expect(run(["/bin/sh", ask]).out).toBe("gone\n");
+		const own = ["/usr/bin/env", `PATH=${ownPs(dir)}:/usr/bin:/bin`];
+		expect(run([...own, "/bin/bash", "-c", below]).out).toBe("alive\n");
+		expect(run([...own, "/bin/sh", ask]).out).toBe("gone\n");
 		for (const family of ["shell", "script"] as const)
 			for (const [path, text] of Object.entries(filesOf(family)))
 				if (path.includes("/job/")) expect(text).not.toContain("pgrep -x");
