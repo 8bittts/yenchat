@@ -862,6 +862,101 @@ struct DirectWindowTests: DirectAppTests {
         }
     }
 
+    // MARK: Keys of the app
+
+    private func press(_ character: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: 0,
+                                      context: nil, characters: character, charactersIgnoringModifiers: character,
+                                      isARepeat: false, keyCode: code))
+    }
+
+    /// The app is active for its keys only, because AppKit would otherwise make windows its main window.
+    private func active(_ body: () async throws -> Void) async throws {
+        let isActive: @convention(block) (NSApplication) -> Bool = { _ in
+            Thread.callStackSymbols.prefix(4).contains { $0.contains("handleKeyPress") }
+        }
+        let restore = try replace(NSApplication.self, #selector(getter: NSApplication.isActive), isActive)
+        defer { restore() }
+        try await body()
+    }
+
+    /// Config.zig keybind: `global:` works from every app, any other key only in this one.
+    @Test func keysThatNoPaneTakesRunTheWorkOfTheApp() async throws {
+        try configure("keybind = global:ctrl+shift+f5=new_window\nkeybind = super+k=new_window\nkeybind = chain=reset")
+        let delegate = try #require(NSApp.delegate as? AppDelegate)
+        #expect(delegate.configHasGlobalKeybinds)
+        func opened(_ event: NSEvent, bindingsOnly: Bool = false) async -> Bool {
+            let before = NSApp.windows.filter { $0.isVisible && $0 is TerminalWindow }
+            guard app.handleKeyPress(event, bindingsOnly: bindingsOnly) else { return false }
+            var new: NSWindow?
+            let came = await until {
+                new = NSApp.windows.first { $0.isVisible && $0 is TerminalWindow && !before.contains($0) }
+                return new != nil
+            }
+            (new?.windowController as? TerminalController).map { keep($0); close($0) }
+            return came
+        }
+        let global = try press("\u{F708}", 0x60, [.control, .shift, .function]), new = try press("n", 0x2D, .command)
+        UserDefaults.yen.set(true, forKey: YEN.DirectSurface.settingKey)
+        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+        #expect(await opened(global))
+        #expect(!(await opened(new)))
+        try await active {
+            #if !YEN_TYPED_CONFIG
+            yen_app_set_focus(app.app!, true)
+            defer { yen_app_set_focus(app.app!, false) }
+            #endif
+            #expect(await opened(new, bindingsOnly: true))
+            #expect(await opened(global))
+            // A chain with work for a pane, a key of a pane and a key without a binding.
+            for (character, code) in [("k", UInt16(0x28)), ("a", 0x00), ("y", 0x10)] {
+                let event = try press(character, code, .command)
+                #expect(!app.handleKeyPress(event, bindingsOnly: true), "\(character)")
+            }
+            let undo = try press("z", 0x06, .command)
+            var undone = false
+            delegate.undoManager.registerUndo(withTarget: delegate) { _ in undone = true }
+            #expect(await until { delegate.undoManager.groupingLevel == 0 })
+            #expect(app.handleKeyPress(undo, bindingsOnly: true) && undone)
+        }
+        try configure()
+        #expect(!delegate.configHasGlobalKeybinds)
+    }
+
+    /// A key that the file took from an action must not run it from the menu.
+    @Test(arguments: [
+        ("super+j=new_window", true), ("super+J=new_window\nkeybind = super+j=unbind", false),
+        ("super+j=new_window\nkeybind = performable:super+j=scroll_to_selection", false),
+    ])
+    func aMenuRunsOnlyTheKeyThatItsActionStillHas(_ lines: String, _ has: Bool) throws {
+        final class Target: NSObject {
+            var ran: [String] = []
+            @objc func run(_ item: NSMenuItem) { ran.append(item.title) }
+        }
+        #if YEN_TYPED_CONFIG
+        let runs = has
+        #else
+        // The engine leaves both keys in the menu.
+        let runs = true
+        #endif
+        try configure("keybind = \(lines)")
+        let target = Target(), menu = NSMenu(), item = menu.addItem(withTitle: "new_window", action: #selector(Target.run), keyEquivalent: "")
+        item.target = target
+        let shortcuts = AppMenuShortcutController(), event = try press("j", 0x26, .command)
+        shortcuts.sync(config: app.config, items: ["new_window": item], settingsItem: nil)
+        #expect((shortcuts.matchedYENMenuItem(for: event) != nil) == runs)
+        _ = menu.performKeyEquivalent(with: event)
+        #expect(target.ran == (runs ? ["new_window"] : []))
+    }
+
+    @Test func eachTabShowsTheKeyThatSelectsIt() async throws {
+        try configure("keybind = ctrl+j=goto_tab:2\nkeybind = performable:ctrl+k=goto_tab:1")
+        let all = try await tabs(3)
+        defer { close(all[0]) }
+        #expect(await until { all.map { ($0.window as? TerminalWindow)?.keyEquivalent } == ["⌘1", "⌃J", "⌘3"] },
+                "\(all.map { ($0.window as? TerminalWindow)?.keyEquivalent ?? "" })")
+    }
+
     // MARK: Bell, notifications and progress
 
     @Test(arguments: [true, false]) func theBellShowsInTheTitleAndAtTheBorder(_ on: Bool) async throws {

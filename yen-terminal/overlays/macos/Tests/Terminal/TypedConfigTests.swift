@@ -225,6 +225,60 @@ struct TypedConfigTests {
         #expect(same.map(\.name) == [])
     }
 
+    /// The 2 known cases in which the engine leaves a menu a key that no longer runs its action.
+    private static func staleKey(_ key: KeyboardShortcut, _ lines: [String]) -> String? {
+        let spellings: [KeyboardShortcut: [String]] = [
+            .init("a", modifiers: .command): ["super+a", "super+A"], .init("b", modifiers: .command): ["super+b"],
+            .init("1", modifiers: .command): ["super+1", "super+digit_1"], .init("ä", modifiers: .control): ["ctrl+ä"],
+            .init(.return, modifiers: .shift): ["shift+enter"], .init(.home, modifiers: .command): ["super+home"],
+        ]
+        let names = spellings[key] ?? []
+        func used(_ name: String, _ flag: String = "") -> Bool {
+            lines.contains { $0.contains(" \(flag)\(name)=") || $0.contains(" \(flag)\(name)>") || $0.contains(":\(name)=") && flag.isEmpty }
+        }
+        if names.contains(where: { used($0, "performable:") }) { return "performable" }
+        return names.first == "super+a" && names.allSatisfy({ used($0) }) ? "two cases" : nil
+    }
+
+    /// Menus, the palette and tabs ask for the key of an action. The order of the lines decides it, so many orders run.
+    @Test func eachActionHasTheKeyThatTheEngineGivesAMenu() throws {
+        let actions = ["new_window", "new_tab", "goto_tab:1", "new_split:auto", "last_tab"]
+        let keys = ["super+a", "super+A", "super+b", "super+1", "super+digit_1", "ctrl+ä", "shift+enter", "super+home",
+                    "super+a>super+b", "super+a>b", "table/super+b", "catch_all"]
+        let flags = ["", "", "", "performable:", "global:", "unconsumed:"]
+        var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
+        func pick<Value>(_ values: [Value]) -> Value {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return values[Int(seed >> 33) % values.count]
+        }
+        let path = NSTemporaryDirectory() + "keys-\(UUID().uuidString).yen"
+        defer { unlink(path) }
+        var found = 0, stale: Set<String> = []
+        for round in 0..<120 {
+            let lines = (round % 3 == 0 ? [] : ["keybind = clear"]) + (0..<(round / 4)).map { _ in
+                if pick([true, false, false, false, false]) { return "keybind = chain=\(pick(actions))" }
+                return "keybind = \(pick(flags))\(pick(keys))=\(pick(actions + ["new_split", "unbind", "unbind"]))"
+            }
+            try Data(lines.joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: path))
+            let config = YEN.Config(at: path)
+            try #require(config.loaded)
+            for action in actions + ["no_action"] {
+                let expected = config.keyboardShortcut(for: action)
+                let actual = config.settings.shortcut(for: action, .light).flatMap { YEN.keyboardShortcut(for: $0.engine) }
+                if expected != nil { found += 1 }
+                if actual == nil, let expected, let reason = Self.staleKey(expected, lines) {
+                    stale.insert(reason)
+                    continue
+                }
+                #expect(actual == expected, "\(action) after\n\(lines.joined(separator: "\n"))")
+            }
+        }
+        #expect(found > 150)
+        #if !YEN_TYPED_CONFIG
+        #expect(stale == ["two cases", "performable"])
+        #endif
+    }
+
     @Test(arguments: [
         "background-blur = macos-glass-regular", "background-blur = macos-glass-clear", "background-blur = true",
         "background = #f0f0f0", "background = #000000\nunfocused-split-fill =", "unfocused-split-opacity = 0",
