@@ -77,6 +77,28 @@ struct CellStyle {
     let flags: UInt16
 }
 
+/// The characters of a cell, read once for a row.
+struct CellText: Sendable, Equatable {
+    /// The first character, or 0 in a blank cell.
+    let scalar: UInt32
+    /// Whether more characters follow the first.
+    let isCluster: Bool
+    /// Whether the cell shows no character. A space with a mark is not blank.
+    var isBlank: Bool { scalar == 0 || scalar == 0x20 && !isCluster }
+
+    init(scalar: UInt32) { (self.scalar, isCluster) = (scalar, false) }
+
+    init(_ text: String) {
+        if text.utf8.count == 1 {
+            (scalar, isCluster) = (UInt32(text.utf8[text.startIndex]), false)
+        } else {
+            var scalars = text.unicodeScalars.makeIterator()
+            scalar = scalars.next()?.value ?? 0
+            isCluster = scalars.next() != nil
+        }
+    }
+}
+
 public struct CellModel: Sendable, Equatable {
     public var text: String { didSet { content = CellText(text) } }
     /// What the layout asks of `text`, read once.
