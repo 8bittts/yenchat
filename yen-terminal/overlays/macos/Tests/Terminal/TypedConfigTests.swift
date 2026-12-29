@@ -125,9 +125,9 @@ struct TypedConfigTests {
         }
     }
 
-    private enum Found: CaseIterable { case nothing, empty, text, brokenLink }
+    private enum Found: CaseIterable { case nothing, empty, text, brokenLink, closed, folder }
 
-    /// Each of the 4 default files is missing, empty, with text, or a link without its target.
+    /// Each of the 4 default files is missing, empty, with text, a link without its target, closed to the user, or a folder.
     @Test func openConfigNamesTheFileOfTheEngine() throws {
         #expect(YEN.Config.fileToOpen(at: "/tmp/named.yen") == "/tmp/named.yen")
         let files = FileManager.default, environment = ProcessInfo.processInfo.environment
@@ -145,6 +145,8 @@ struct TypedConfigTests {
                 switch found {
                 case .brokenLink: try files.createSymbolicLink(atPath: path, withDestinationPath: home + "/nowhere")
                 case .text: try Data("title = mine\n".utf8).write(to: URL(fileURLWithPath: path))
+                case .closed: try #require(files.createFile(atPath: path, contents: Data("title = mine\n".utf8), attributes: [.posixPermissions: 0]))
+                case .folder: try files.createDirectory(atPath: path, withIntermediateDirectories: false)
                 default: try Data().write(to: URL(fileURLWithPath: path))
                 }
             }
@@ -155,14 +157,20 @@ struct TypedConfigTests {
         var named = environment
         named["YEN_CONFIG_PATH"] = nil
         var opened: Set<String> = []
-        for index in 0..<256 {
-            let found = [64, 16, 4, 1].map { Found.allCases[index / $0 % 4] }
+        let kinds = Found.allCases
+        for index in 0..<(kinds.count * kinds.count * kinds.count * kinds.count) {
+            var rest = index
+            let found = (0..<4).map { _ in
+                defer { rest /= kinds.count }
+                return kinds[rest % kinds.count]
+            }
             let engine = try answer(own, found) { YEN.AllocatedString(yen_config_open_path()).string }
             let typed = try answer(release, found) { HostSettings.fileToOpen(bundleIdentifier: release, environment: named) }
             #expect(typed == engine, "\(found)")
             opened.insert(engine[0])
         }
-        #expect(opened.count == 4)
+        // One of the 4 files, or none when the engine cannot read one that comes first.
+        #expect(opened.count == 5 && opened.contains(""))
     }
 
     /// What both readers answer after the engine took the words of a command line, which it takes once in a process.
@@ -242,7 +250,7 @@ struct TypedConfigTests {
     }
 
     /// `chain=` on the first line can hang the engine or end it, so an app with YEN's own reader must start and reload without it.
-    @Test func onlyAnEnginePaneMakesTheEngineReadTheFiles() throws {
+    @Test func onlyAnEnginePaneOfADirectBuildMakesTheEngineReadTheFiles() throws {
         let path = NSTemporaryDirectory() + "typed-\(UUID().uuidString).yen"
         defer { unlink(path) }
         func write(_ title: String, chain: Bool = true) throws {
@@ -429,7 +437,7 @@ struct TypedConfigTests {
         "bell-audio-path = relative.aiff", "bell-features = false", "bell-features = true", "title =",
         "quick-terminal-size = 300px", "quick-terminal-screen = mouse", "macos-custom-icon =",
         "undo-timeout = 100d", "command-palette-entry =", "window-theme = ghostty", "window-decoration = client",
-        "macos-titlebar-style =", "maximize", "auto-update = off", "window-position-x = 99999",
+        "macos-icon-screen-color = red\nmacos-icon-screen-color = false", "macos-titlebar-style =", "maximize", "auto-update = off", "window-position-x = 99999",
     ])
     func edgesAreTheEngineValues(_ line: String) throws {
         #expect(try differences(line) == [])

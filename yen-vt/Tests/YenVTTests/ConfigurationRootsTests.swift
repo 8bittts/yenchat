@@ -163,6 +163,23 @@ struct ConfigurationRootsTests {
         }
     }
 
+    // src/config/edit.zig configPath: a file that cannot be read stops the search, but only before one with text.
+    @Test func vtRootsOpenNothingAfterAFileThatTheUserCannotRead() throws {
+        try withHome { home in
+            let support = home + "/Library/Application Support/\(release)/", xdg = home + "/.config/yen/"
+            let selection = roots(home)
+            try write("title=mine", to: support + "config")
+            try write("title=mine", to: xdg + "config.yen")
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: support + "config")
+            #expect(selection.fileToOpen() == "")
+            try write("title=mine", to: support + "config.yen")
+            #expect(selection.fileToOpen() == support + "config.yen")
+            try FileManager.default.removeItem(atPath: support + "config.yen")
+            try FileManager.default.createDirectory(atPath: support + "config.yen/more", withIntermediateDirectories: true)
+            #expect(selection.fileToOpen() == support + "config.yen")
+        }
+    }
+
     @Test func vtRootsOpenALinkWhoseTargetIsMissing() throws {
         try withHome { home in
             let support = home + "/Library/Application Support/\(release)"
