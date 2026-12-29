@@ -16,7 +16,7 @@ public protocol HostPaneDelegate: AnyObject {
 public final class HostPane {
     public let view: NSView = HostPaneView()
     public weak var delegate: (any HostPaneDelegate)?
-    /// Only the app's first pane runs `initial-command`.
+    /// Only the app's first pane runs `initial-command`, also when its child then does not start (src/Surface.zig init).
     static var isFirst = true
 
     let launch: HostLaunch
@@ -103,7 +103,7 @@ public final class HostPane {
             let resolved = settings.resolved(scheme)
             guard let layout = try layout(area, resolved) ?? layout(paddedCell(area, resolved), resolved) else { return nil }
             let configuration = try launch.configuration(resolved, scheme: scheme, isFirst: Self.isFirst)
-            try open(configuration, layout: layout, prepare: prepare(configuration, resolved), isFirst: Self.isFirst)
+            try open(configuration, layout: layout, prepare: prepare(configuration, resolved))
             Self.isFirst = false
             view.frame.size = area
         } catch {
@@ -146,7 +146,7 @@ public final class HostPane {
     }
 
     private func open(_ configuration: PaneConfiguration, layout: PhysicalPaneLayout,
-                      prepare: @escaping PaneStart.Prepare, isFirst: Bool) throws {
+                      prepare: @escaping PaneStart.Prepare) throws {
         let observe: @Sendable (PaneEvent) -> Void = { [weak self] event in
             MainActor.assumeIsolated { self?.received(event) }
         }
@@ -156,7 +156,6 @@ public final class HostPane {
         }
         let unstarted: @Sendable ((any Error)?) -> Void = { [weak self] error in
             MainActor.assumeIsolated {
-                if isFirst { Self.isFirst = true }
                 if let self { self.endUnstarted(error) } else { closed(true) }
             }
         }
