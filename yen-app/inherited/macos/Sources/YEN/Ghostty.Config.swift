@@ -7,6 +7,26 @@ import YenVT
 extension YEN {
     /// Maps to a `yen_config_t` and the various operations on that.
     class Config: ObservableObject {
+        #if YEN_TYPED_CONFIG
+        /// The files that the settings came from.
+        private var files: (path: String?, finalize: Bool)?
+        /// What the engine read, or gave to a callback.
+        private var engineCopy: yen_config_t? {
+            didSet { yen_config_free(oldValue) }
+        }
+
+        /// The engine can hang on a file that YEN's own reader accepts, so it reads the files only for an engine pane.
+        private(set) var config: yen_config_t? {
+            get {
+                if engineCopy == nil, let files { engineCopy = Self.loadConfig(at: files.path, finalize: files.finalize) }
+                return engineCopy
+            }
+            set { engineCopy = newValue }
+        }
+
+        var loaded: Bool { files != nil || engineCopy != nil }
+        var errors: [String] { settings.errors(scheme) }
+        #else
         // The underlying C pointer to the YEN config structure. This
         // should never be accessed directly. Any operations on this should
         // be called from the functions on this or another class.
@@ -35,13 +55,19 @@ extension YEN {
 
             return diags
         }
+        #endif
 
         init(config: yen_config_t?) {
             self.config = config
         }
 
         convenience init(at path: String? = nil, finalize: Bool = true) {
+            #if YEN_TYPED_CONFIG
+            self.init(config: nil)
+            files = (path, finalize)
+            #else
             self.init(config: Self.loadConfig(at: path, finalize: finalize))
+            #endif
             #if YEN_VT_DEBUG
             settings = Self.typedSettings(at: path)
             #endif
@@ -69,7 +95,11 @@ extension YEN {
 
         deinit {
             // Swift skips property observers during deinitialization.
+            #if YEN_TYPED_CONFIG
+            yen_config_free(engineCopy)
+            #else
             yen_config_free(config)
+            #endif
         }
 
         /// Initializes a new configuration and loads all the values.
