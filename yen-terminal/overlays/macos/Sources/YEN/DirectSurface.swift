@@ -58,7 +58,7 @@ extension YEN {
                 _ = pane.perform(action: action)
             }
             // `YENDirectPanes` can still put a pane on the engine.
-            for case let pane as EngineSurface in controllers.flatMap({ $0.surfaceTree.map(\.surfaceModel) }) {
+            for pane in controllers.flatMap({ $0.surfaceTree.compactMap(\.surfaceModel) }) where !(pane is DirectSurface) {
                 _ = pane.perform(action: action)
             }
         }
