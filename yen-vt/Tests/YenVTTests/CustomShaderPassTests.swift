@@ -320,6 +320,24 @@ struct CustomShaderPassTests {
         #expect(failures.withLock { $0 }.isEmpty)
     }
 
+    @Test func aReplacedSettingThatStillWaitsIsNotCompiled() async throws {
+        let queue = DispatchQueue(label: "shader-queue"), compiled = Mutex<[[String]]>([])
+        let effects = PaneEffects(compile: { shaders, format, device in
+            compiled.withLock { $0.append(shaders) }
+            return try PaneEffects.pipelines(shaders, format, on: device)
+        }, compileQueue: queue) { Issue.record("Shader failed: \($0)") }
+        queue.suspend()
+        var last = [String]()
+        for shade in ["0.0", "0.5", "1.0"] {
+            last = try await self.effects("c = vec4(\(shade));").shaders
+            effects.setShaders(last, animation: .true)
+            #expect(try drawOnce(effects, frame()) == terminal())
+        }
+        queue.resume()
+        #expect(effects.finishCompiling())
+        #expect(compiled.withLock { $0 } == [last])
+    }
+
     @Test func aLateResultOfAnOldSettingIsDropped() async throws {
         let compiler = SlowCompiler(), effects = slow(compiler)
         let black = Array(repeating: [0, 0, 0, 255] as [UInt8], count: 64 * 40)
