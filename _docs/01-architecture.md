@@ -113,6 +113,9 @@ It is on by default only in the release app (`com.yenchat.yen`), so the Debug bu
   The present leader always has its own 4 MiB, and all former leaders share 4 MiB more: past that, the one that has read nothing for the longest time drops its waiting output and is redrawn when it reads again.
   Another client that falls behind, or a leader past its limit, skips output, and when it reads again it gets the visible screen with its modes reset, not the scrollback it missed.
   4 MiB is about 50,000 lines of 80 characters, and past them the leader misses every line until it reads again; `tests/287-zmx-output-bound.test.ts` covers each case.
+  When the leader pauses, the test reads the second client independently of memory sampling.
+  Both clients must receive all 9,500 lines once in order without a redraw.
+  A missing measurement or a peak of 32 MiB or more for either the leader or the daemon fails this check.
 - Each session records the copy of the app that shows it.
   `PersistentSessions.prepare` writes the bundle identifier, the bundle path and the process identifier to `<ZMX_DIR>/<UUID>.owner`, and a restored or reopened pane rewrites the record.
 - After a crash, a session survives but macOS may have saved no window to restore.

@@ -48,6 +48,7 @@ Footprints (compressed pages included) of the stopped client and the daemon
 must stay under LIMIT_MIB. The last line is PASS or FAIL with the reasons;
 exit 2 means the probe could not run. Stops only what it started.
 """
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import os
 import pty
@@ -158,9 +159,18 @@ class Client:
         return len(held) - len(set(held))
 
 
-def footprint_mib(pid):
-    out = subprocess.run(["footprint", "-f", "bytes", "-p", str(pid)], capture_output=True, text=True).stdout
-    m = re.search(r"Footprint: (\d+) B", out)
+def read_footprint(pid, start_before):
+    with subprocess.Popen(["footprint", "-f", "bytes", "-p", str(pid)], stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True) as proc:
+        if start_before is not None and time.monotonic() >= start_before:
+            proc.kill()
+            return -1
+        try:
+            out, _ = proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            return -1
+    m = re.search(r"Footprint: (\d+) B", out) if proc.returncode == 0 else None
     return int(m.group(1)) // 1048576 if m else -1
 
 
@@ -169,17 +179,40 @@ def ps_rows():
     return [line.split(None, 3) for line in out.splitlines()]
 
 
-def find_daemon():
+def footprint_mib(pid, start_before=None):
+    value = read_footprint(pid, start_before)
+    if value <= 0:
+        print("NO-FOOTPRINT for process", pid)
+        sys.exit(2)
+    return value
+
+
+def find_daemon(retired=()):
     # The daemon forks from the first client and leads its own session (stat
     # has "s"); its parent is that client, or launchd once the client is gone.
     mine = {c.pid for c in clients}
     for _ in range(40):
         for p in ps_rows():
-            if len(p) == 4 and name in p[3] and int(p[0]) not in mine and "s" in p[2] and (p[1] == "1" or int(p[1]) in mine):
+            if len(p) != 4 or name not in p[3] or "s" not in p[2] or p[2].startswith("Z"):
+                continue
+            if int(p[0]) in mine or int(p[0]) in retired:
+                continue
+            if p[1] == "1" or int(p[1]) in mine:
                 return int(p[0])
         time.sleep(0.1)
     print("NO-DAEMON")
     sys.exit(2)
+
+
+def paused_peak(pid, deadline):
+    highest = 0
+    while True:
+        final = time.monotonic() >= deadline
+        value = footprint_mib(pid, start_before=deadline if highest == 0 else None)
+        highest = max(highest, value)
+        if final:
+            return highest
+        time.sleep(max(0, min(1, deadline - time.monotonic())))
 
 
 def pump(readers, secs, until=lambda: False, watch=None, nap=0.0):
@@ -189,8 +222,8 @@ def pump(readers, secs, until=lambda: False, watch=None, nap=0.0):
         for k, pid in (watch or {}).items():
             peak[k] = max(peak.get(k, 0), footprint_mib(pid))
 
-    t = last = time.time()
-    while time.time() - t < secs and not until():
+    t = last = time.monotonic()
+    while time.monotonic() - t < secs and not until():
         live = [c.fd for c in readers if c.open]
         if live:
             select.select(live, [], [], 0.1)
@@ -199,9 +232,9 @@ def pump(readers, secs, until=lambda: False, watch=None, nap=0.0):
         for c in readers:
             c.read()
         time.sleep(nap)
-        if time.time() - last >= 1.0:
+        if time.monotonic() - last >= 1.0:
             sample()
-            last = time.time()
+            last = time.monotonic()
     sample()  # at least once, also when the readers finish within a second
 
 
@@ -399,10 +432,13 @@ def finish(readers):
 def run():
     if case == "record":
         record = os.path.join(sock, name + ".tty")
+        # A previous daemon can still be exiting after it unlinks the socket.
+        retired = set()
         for end in ("exit", "kill", "exit"):
             c = Client(["/bin/sh", "-c", "read x"])
             pump([c], 20.0, until=lambda: os.path.exists(record) and os.path.getsize(record) > 0)
-            pump([c], 0.5, watch={"daemon": find_daemon()})
+            daemon = find_daemon(retired)
+            pump([c], 0.5, watch={"daemon": daemon})
             if not os.path.exists(record):
                 fail.append(f"no record while the session runs ({end})")
             if end == "exit":
@@ -414,6 +450,7 @@ def run():
                 fail.append(f"the session did not end ({end})")
             if os.path.exists(record):
                 fail.append(f"the record outlived its session ({end})")
+            retired.add(daemon)
         return
     if case == "kill":
         c1 = Client(["/usr/bin/perl", "-e", FLOOD + "sleep 120;"])
@@ -439,6 +476,7 @@ def run():
         if c1.fd is None and (c_gone is None or c_gone > KILL_LIMIT_S):
             fail.append(f"client took {c_gone} s after kill with its pane closed")
         return
+    started = time.monotonic()
     c1 = Client(["/usr/bin/perl", "-e", PROGRAM.get(case, FLOOD + "sleep 120;")])
     if case in ("stopped", "stall"):
         d = find_daemon()
@@ -451,17 +489,20 @@ def run():
         # stall: the program waits while the client may still come back ...
         pump([], 5.0, watch=watch)
         early = last_session_line()
+        early_time = time.monotonic() - started
         pump([], 15.0, watch=watch)
         later = last_session_line()
+        later_time = time.monotonic() - started
         if early != later or later >= TOTAL - 1:
-            fail.append(f"program did not wait for the stopped client: line {early} at 5 s, {later} at 20 s")
+            fail.append(f"program did not wait for the stopped client: line {early} at {early_time:.2f} s, {later} at {later_time:.2f} s from launch")
         # ... and runs on once it has taken nothing for the stall limit.
-        t = time.time()
-        while last_session_line() < TOTAL - 1 and time.time() - t < STALL_LIMIT_S:
+        t = time.monotonic()
+        while last_session_line() < TOTAL - 1 and time.monotonic() - t < STALL_LIMIT_S:
             pump([], 1.0, watch=watch)
-        print(f"program ran on after {20 + time.time() - t:.1f} s (held at line {later})")
+        print(f"observed line {early} at {early_time:.2f} s and {later} at {later_time:.2f} s, "
+              f"checked completion at {time.monotonic() - started:.2f} s from launch")
         if last_session_line() < TOTAL - 1:
-            fail.append(f"program never ran on within {STALL_LIMIT_S + 20:.0f} s")
+            fail.append(f"program never ran on within {STALL_LIMIT_S:.0f} s of the second check")
         quiet([c1])
         redrawn_once("client", c1)
         same_state("client", c1, session_state())
@@ -481,12 +522,21 @@ def run():
         return
     if case == "leader-pause":
         pump([c1, c2], READ_LIMIT, until=lambda: c1.has(b"L%d y" % (LAG_LIVE - 1)))
-        pump([c2], PAUSE, watch={"client": c1.pid, "daemon": d})
-        if c2.numbers()[-1:] != [TOTAL - 1]:
-            fail.append(f"second client was at line {c2.numbers()[-1:]} after the leader's pause")
+        # Waiting for footprint on the reader can make the second client fall behind and redraw.
+        with ThreadPoolExecutor(max_workers=2) as monitor:
+            deadline = time.monotonic() + PAUSE
+            client = monitor.submit(paused_peak, c1.pid, deadline)
+            daemon = monitor.submit(paused_peak, d, deadline)
+            pump([c2], PAUSE)
+            if c2.numbers()[-1:] != [TOTAL - 1]:
+                fail.append(f"second client was at line {c2.numbers()[-1:]} after the leader's pause")
+            peak["client"] = client.result()
+            peak["daemon"] = daemon.result()
         want = finish([c1, c2])
         for label, c in (("leader", c1), ("second client", c2)):
             complete(label, c)
+            if b"\x18" in c.got:
+                fail.append(f"{label} redrew while the second client was reading")
             same_state(label, c, want)
         return
     if case == "leader-change":
