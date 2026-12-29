@@ -48,10 +48,10 @@ final class LiveSearch: @unchecked Sendable {
         /// Each feed of a finished scan looks for the page of every match in the page list while it holds
         /// the terminal (src/terminal/search/screen.zig pruneHistory): 10,000 matches in 489 pages.
         var checks = 4_890_000
-        /// The library keeps about 340 bytes for each match, and few pages can hold a million.
-        var matches = 200_000
-        /// How many more a scan at rest may gain.
-        var growth = 50_000
+        /// The library keeps about 420 bytes for each match.
+        var matches = 50_000
+        /// How many more a scan at rest may gain once it holds that many.
+        var growth = 10_000
     }
 
     private static let pause = Duration.milliseconds(100)
@@ -334,7 +334,7 @@ final class LiveSearch: @unchecked Sendable {
     /// Whether output has added too many matches or pages since the scan came to rest.
     private func hasGrown(_ total: Int) -> Bool {
         guard !alternate, let rest else { return false }
-        return total > rest.matches + limits.growth || total * pages > rest.checks + limits.checks
+        return total > max(limits.matches, rest.matches + limits.growth) || total * pages > rest.checks + limits.checks
     }
 
     private func status() throws -> GhosttySearchStatus {
