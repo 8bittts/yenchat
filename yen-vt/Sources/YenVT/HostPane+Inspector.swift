@@ -26,15 +26,53 @@ extension HostPane {
     /// Asks now, because the watch for secure input is late and rests without focus. No answer also pauses:
     /// the outer terminal of a session cannot tell what the program inside it reads.
     public var keyRecordingIsPaused: Bool {
-        guard let keyLog else { return false }
+        keyLog.map { isSecret($0.isSecure) } ?? false
+    }
+
+    private func isSecret(_ isSecure: () -> Bool) -> Bool {
         let reads = sessionTerminal.map { $0.readsPassword() } ?? pane?.readsPassword
-        return keyLog.isSecure() || processExited || reads != false
+        return isSecure() || processExited || reads != false
     }
 
     public func clearRecordedKeys() { keyLog?.keys = [] }
 
     /// The oldest first.
     public var recordedKeys: [InspectorKey] { keyLog?.keys ?? [] }
+
+    /// Keep what the program sends to this pane, in memory only. Off drops it.
+    public func recordOutput(_ on: Bool, text: Bool = false,
+                             isSecure: @escaping @MainActor () -> Bool = { IsSecureEventInputEnabled() }) {
+        guard on, !ended else { pane?.output.turnOff(); return }
+        attempt { try pane?.recordOutput(text: text, isSecure: isSecure) }
+    }
+
+    /// The oldest first.
+    public var recordedOutput: [InspectorEvent] { pane?.output.events ?? [] }
+
+    public var outputRecording: InspectorRecording {
+        guard let output = pane?.output, let isSecure = output.isSecure else { return .on }
+        return switch output.pause {
+        case .secret: .stopped
+        case .person: .paused
+        case nil: isSecret(isSecure) ? .secret : .on
+        }
+    }
+
+    public func pauseOutput() { pane?.output.stop(.person) }
+
+    public func resumeOutput() {
+        guard let output = pane?.output, let isSecure = output.isSecure, !isSecret(isSecure) else { return }
+        output.resume()
+    }
+
+    public func clearRecordedOutput() { pane?.output.clear() }
+
+    /// Asked before the person's input goes to the program. A program can print that input at any later time, so only
+    /// the person can start the recording again.
+    func stopOutputIfSecret() {
+        guard let output = pane?.output, let isSecure = output.isSecure, isSecret(isSecure) else { return }
+        output.stop(.secret)
+    }
 
     private func inspection<T: Sendable>(_ read: @escaping @Sendable (Pane) throws -> T?) async -> T? {
         guard !ended, let pane else { return nil }

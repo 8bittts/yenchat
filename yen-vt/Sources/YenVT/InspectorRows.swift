@@ -189,6 +189,15 @@ extension InspectorSurface {
     private func point(_ place: Place?) -> String { place.map { "(\($0.x)px, \($0.y)px)" } ?? "none" }
 }
 
+extension InspectorEvent {
+    /// The newest first, as the engine shows them.
+    public static func sections(_ events: [InspectorEvent]) -> [InspectorSection] {
+        events.isEmpty ? [] : [.init(title: "Events", rows: events.reversed().map {
+            .init(label: "\($0.number)  \($0.kind.rawValue)", value: $0.text, number: $0.number)
+        })]
+    }
+}
+
 extension InspectorKey {
     /// The newest first. Not a member of Array, because the app's library exports only names of this module.
     public static func sections(_ keys: [InspectorKey]) -> [InspectorSection] {

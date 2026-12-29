@@ -199,6 +199,7 @@ public final class HostPane {
     private func end() {
         ended = true
         keyLog = nil
+        pane?.output.turnOff()
         deadline?.cancel()
         closed(true)
     }
@@ -212,6 +213,7 @@ public final class HostPane {
         content?.removeFromSuperview()
         content = nil
         keyLog = nil
+        pane?.output.turnOff()
         session.requestClose()
     }
 

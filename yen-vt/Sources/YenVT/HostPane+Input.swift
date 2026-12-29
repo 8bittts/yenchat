@@ -25,6 +25,7 @@ extension HostPane {
     /// Run the key's binding or send the key. Answers whether the pane used it.
     public func send(_ key: HostKey) -> Bool {
         guard let pane = start() else { return false }
+        stopOutputIfSecret()
         let input = keys.sequence.remapped(key.input)
         guard keyLog != nil, !keyRecordingIsPaused else {
             keyLog?.skip(input)
@@ -162,6 +163,7 @@ extension HostPane {
     /// Typed by a program on the person's behalf: never a question.
     public func send(text: String) {
         guard !text.isEmpty, let pane = start(), !processExited else { return }
+        stopOutputIfSecret()
         attempt { _ = try pane.paste(text, allowUnsafe: true) }
     }
 
@@ -169,6 +171,7 @@ extension HostPane {
     /// Answers whether the app or the pane could start it.
     func paste(from clipboard: HostClipboard, _ pane: Pane) throws -> Bool {
         guard try pane.takesPasteEvents() else { return delegate?.panePerform(.paste(clipboard)) == true }
+        stopOutputIfSecret()
         guard let types = delegate?.paneReads(clipboard, mimes: [], list: true).available else { return false }
         try pane.pasteEvent(types, from: clipboard == .standard ? GHOSTTY_CLIPBOARD_LOCATION_STANDARD
             : GHOSTTY_CLIPBOARD_LOCATION_SELECTION)
@@ -178,6 +181,7 @@ extension HostPane {
     /// From the clipboard or a drop: unsafe text asks first.
     public func paste(_ text: String) {
         guard !text.isEmpty, let pane = start(), !processExited else { return }
+        stopOutputIfSecret()
         attempt {
             let values = settings.resolved(scheme).values
             guard try pane.paste(text, allowUnsafe: !values.clipboardPasteProtection,

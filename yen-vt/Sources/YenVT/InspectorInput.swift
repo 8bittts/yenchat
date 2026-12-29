@@ -50,13 +50,22 @@ struct InspectorKeyLog {
     /// An action can send another key before its own key is done.
     private var open: [InspectorKey?] = []
     private var count = 0
+    /// A later key brings the text of a composition that began in secret.
+    private var hidesComposition = false
 
     init(isSecure: @escaping () -> Bool) { self.isSecure = isSecure }
 
     /// A key that is not to be kept. Whatever it does later belongs to it, also when an earlier press of it is here.
-    mutating func skip(_ input: KeyInput) { held.remove(input.key.rawValue) }
+    mutating func skip(_ input: KeyInput) {
+        held.remove(input.key.rawValue)
+        hidesComposition = input.composing
+    }
 
     mutating func begin(_ input: KeyInput) {
+        if hidesComposition {
+            hidesComposition = input.composing || input.action == .release
+            return open.append(nil)
+        }
         switch input.action {
         case .press: held.insert(input.key.rawValue)
         case .release: guard held.remove(input.key.rawValue) != nil else { return open.append(nil) }
