@@ -636,13 +636,18 @@ describe("the record of a release run", () => {
 			file,
 			root,
 			telemetry,
-			record(skill: string, daysAgo: number, results: Record<string, boolean>) {
+			record(
+				skill: string,
+				daysAgo: number,
+				results: Record<string, boolean>,
+				run_id?: string,
+			) {
 				mkdirSync(telemetry, { recursive: true });
 				writeFileSync(
 					file(skill, daysAgo),
 					Object.entries(results)
 						.map(([id, pass]) =>
-							JSON.stringify({ check_id: id, desc: "a check", pass }),
+							JSON.stringify({ run_id, check_id: id, desc: "a check", pass }),
 						)
 						.join("\n"),
 				);
@@ -667,6 +672,29 @@ describe("the record of a release run", () => {
 		expect(s.run(["summary", "yen-vendor"])).toMatchObject(FAIL);
 	});
 
+	test("the vendor summary requires status and theme review even when all vendors are current", () => {
+		for (const [first, second] of [
+			["VC-01", "VC-02"],
+			["VC-02", "VC-01"],
+		] as const) {
+			const s = sandbox();
+			expect(
+				s.run(["check", "yen-vendor", first, "first", "true"]).status,
+			).toBe(0);
+			const incomplete = s.run(["summary", "yen-vendor"]);
+			expect(incomplete).toMatchObject(FAIL);
+			expect(incomplete.out).toContain(second);
+			expect(
+				s.run(["check", "yen-vendor", second, "second", "true"]).status,
+			).toBe(0);
+			expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
+			expect(
+				s.run(["check", "yen-vendor", "VC-02", "recheck", "false"]).status,
+			).toBe(1);
+			expect(s.run(["summary", "yen-vendor"])).toMatchObject(FAIL);
+		}
+	});
+
 	test("takes the checks of each phase, in lines that a reader can parse", () => {
 		const s = sandbox();
 		const desc = 'regex \\. and \\[deploy\\] with a "quote"';
@@ -679,6 +707,10 @@ describe("the record of a release run", () => {
 			expect(
 				JSON.parse(readFileSync(s.file(skill), "utf8").trim()),
 			).toMatchObject({ check_id: id, desc, pass: true });
+			if (skill === "yen-vendor")
+				expect(s.run(["check", skill, "VC-02", "themes", "true"]).status).toBe(
+					0,
+				);
 			expect(s.run(["summary", skill])).toMatchObject(PASS);
 		}
 	});
@@ -693,6 +725,7 @@ describe("the record of a release run", () => {
 			["yen-deps", "DP1", "true"],
 			["yen-vendor", "VC-01", ""],
 			["yen-vendor", "VC-02", "   "],
+			["yen-vendor", "VC-02\nVA-01", "true"],
 		] as const) {
 			const r = s.run(["check", skill, id, "a check", command]);
 			expect(r.out).toContain(`'${id}'`);
@@ -707,9 +740,10 @@ describe("the record of a release run", () => {
 		s.run(["check", "yen-vendor", "VA-02", "an earlier run", "true"]);
 		s.run(["begin", "yen-vendor"]);
 		s.run(["check", "yen-vendor", "VC-01", "this run", "true"]);
+		s.run(["check", "yen-vendor", "VC-02", "theme review", "true"]);
 		const r = s.run(["summary", "yen-vendor"]);
 		expect(r).toMatchObject(PASS);
-		expect(r.out).toContain("Total checks (latest result per check ID): 1\n");
+		expect(r.out).toContain("Total checks (latest result per check ID): 2\n");
 		expect(r.out).toContain("(1 check(s) from earlier runs today excluded)");
 		s.run(["check", "yen-vendor", "VU-01", "a failure", "false"]);
 		const failed = s.run(["summary", "yen-vendor"]);
@@ -717,15 +751,99 @@ describe("the record of a release run", () => {
 		expect(failed.out).toContain("[FAIL] VU-01: a failure");
 	});
 
+	test("a lost vendor run ID cannot combine two runs", () => {
+		const s = sandbox();
+		const path = join(s.telemetry, "yen-vendor-eval-run.id");
+		s.run(["check", "yen-vendor", "VC-01", "status", "true"]);
+		s.run(["begin", "yen-vendor"]);
+		s.run(["check", "yen-vendor", "VC-02", "themes", "true"]);
+		rmSync(path);
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(FAIL);
+	});
+	test("a vendor update requires a second check of the resulting inventory", () => {
+		const s = sandbox();
+		for (const id of ["VC-01", "VC-02", "VU-01"])
+			s.run(["check", "yen-vendor", id, "passing", "true"]);
+		const before = s.run(["summary", "yen-vendor"]);
+		expect(before).toMatchObject(FAIL);
+		expect(before.out).toContain("VK-04");
+		s.run(["check", "yen-vendor", "VK-04", "final theme check", "true"]);
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
+	});
+	test("an update after the inventory check needs another inventory check", () => {
+		const s = sandbox();
+		const check = (id: string) =>
+			s.run(["check", "yen-vendor", id, "passing", "true"]);
+		for (const id of ["VC-01", "VC-02", "VU-01", "VK-04"]) check(id);
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
+		check("VU-01");
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(FAIL);
+		check("VK-04");
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
+	});
+	test("yesterday's vendor update still needs today's inventory check", () => {
+		const s = sandbox();
+		s.run(["begin", "yen-vendor"]);
+		const id = readFileSync(
+			join(s.telemetry, "yen-vendor-eval-run.id"),
+			"utf8",
+		);
+		s.record("yen-vendor", 1, { "VU-01": true, "VK-04": true }, id);
+		for (const check of ["VC-01", "VC-02"])
+			expect(
+				s.run(["check", "yen-vendor", check, "current", "true"]).status,
+			).toBe(0);
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(FAIL);
+		s.run(["check", "yen-vendor", "VK-04", "inventory", "true"]);
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
+	});
+	test("a check cannot move to a vendor run that began while it was running", () => {
+		const s = sandbox();
+		s.run(["begin", "yen-vendor"]);
+		const start = `bash "${join(s.root, SKILL, "scripts/eval-phase.sh")}" begin yen-vendor`;
+		const interrupted = s.run([
+			"check",
+			"yen-vendor",
+			"VC-01",
+			"status",
+			start,
+		]);
+		s.run(["check", "yen-vendor", "VC-02", "themes", "true"]);
+		expect(s.run(["summary", "yen-vendor"])).toMatchObject(FAIL);
+		expect(interrupted.status).not.toBe(0);
+	});
 	test("keeps a failure from before midnight until its check passes, and no pass", () => {
 		const s = sandbox();
-		s.record("yen-vendor", 1, { "VA-04": false, "VC-01": true });
-		s.record("yen-vendor", 0, { "VA-01": true });
+		s.run(["begin", "yen-vendor"]);
+		const id = readFileSync(
+			join(s.telemetry, "yen-vendor-eval-run.id"),
+			"utf8",
+		);
+		s.record("yen-vendor", 1, { "VA-04": false, "VC-01": true }, id);
+		s.record("yen-vendor", 0, { "VA-01": true }, id);
 		const open = s.run(["summary", "yen-vendor"]);
 		expect(open).toMatchObject(FAIL);
 		expect(open.out).toContain("[FAIL] VA-04");
 		expect(open.out).toContain("Passed (latest): 1\n");
-		s.record("yen-vendor", 0, { "VA-01": true, "VA-04": true });
+		s.record(
+			"yen-vendor",
+			0,
+			{ "VA-01": true, "VA-04": true, "VC-02": true, "VK-04": true },
+			id,
+		);
+		expect(s.run(["summary", "yen-vendor"]).out).toContain("VC-01");
+		s.record(
+			"yen-vendor",
+			0,
+			{
+				"VA-01": true,
+				"VA-04": true,
+				"VC-01": true,
+				"VC-02": true,
+				"VK-04": true,
+			},
+			id,
+		);
 		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
 	});
 
@@ -734,6 +852,7 @@ describe("the record of a release run", () => {
 		s.record("yen-vendor", 1, { "VA-04": false });
 		s.run(["begin", "yen-vendor"]);
 		s.run(["check", "yen-vendor", "VC-01", "this run", "true"]);
+		s.run(["check", "yen-vendor", "VC-02", "theme review", "true"]);
 		expect(s.run(["summary", "yen-vendor"])).toMatchObject(PASS);
 	});
 
