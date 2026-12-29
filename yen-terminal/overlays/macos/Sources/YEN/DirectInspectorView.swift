@@ -7,7 +7,7 @@ extension YEN {
     struct DirectInspectorView: View {
         enum Panel: String, CaseIterable {
             case terminal = "Terminal", screen = "Screen", cell = "Cell", pages = "Pages"
-            case surface = "Surface", keyboard = "Keyboard"
+            case surface = "Surface", keyboard = "Keyboard", output = "Terminal IO"
 
             /// The memory totals visit every page.
             var interval: Duration { self == .pages ? .seconds(1) : .milliseconds(100) }
@@ -17,13 +17,15 @@ extension YEN {
             var panel: Panel
             var region = InspectorRegion.active
             var x = 0, y = 0
+            var showsText = false
         }
 
         let pane: HostPane
         @State private var request: Request
         @State private var sections: [InspectorSection] = []
         @State private var palette: [YenVT.RGB] = []
-        @State private var isPaused = false
+        @State private var keysArePaused = false
+        @State private var output = InspectorRecording.on
 
         init(pane: HostPane, panel: Panel = .terminal) {
             self.pane = pane
@@ -35,11 +37,11 @@ extension YEN {
                 Picker("Panel", selection: $request.panel) {
                     ForEach(Panel.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
-                .pickerStyle(.segmented)
                 .labelsHidden()
                 .padding(YENDesignTokens.contentInset)
                 if request.panel == .cell { place }
-                if request.panel == .keyboard { recording }
+                if request.panel == .keyboard { keyRecording }
+                if request.panel == .output { outputRecording }
                 if sections.isEmpty {
                     Text(emptyText)
                         .font(YENTypography.body)
@@ -53,20 +55,24 @@ extension YEN {
             .focusable()
             .focusEffectDisabled()
             .task(id: request) { await refresh() }
-            .onDisappear { pane.recordKeys(false) }
+            .onDisappear {
+                pane.recordKeys(false)
+                pane.recordOutput(false)
+            }
         }
 
         private var emptyText: String {
             switch request.panel {
             case .cell: "There is no cell at this place."
             case .keyboard: "No recorded keys. Press a key with the terminal focused to record it."
+            case .output: "Waiting for output of the program."
             default: "The terminal does not run."
             }
         }
 
-        private var recording: some View {
+        private var keyRecording: some View {
             HStack {
-                Text(isPaused ? "Recording is paused while a program reads a password or secure input is on."
+                Text(keysArePaused ? "Recording is paused while a program reads a password or secure input is on."
                     : "A password can show here when the program reads each key itself or runs on another computer.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,6 +83,37 @@ extension YEN {
             }
             .font(YENTypography.body)
             .padding(.horizontal, YENDesignTokens.contentInset)
+        }
+
+        private var outputRecording: some View {
+            VStack(alignment: .leading) {
+                Text(outputNote).foregroundStyle(.secondary)
+                HStack {
+                    Toggle("Text", isOn: $request.showsText)
+                        .help("Also record each character that the program prints from now on")
+                    Spacer()
+                    if output == .stopped || output == .paused {
+                        Button("Resume") { pane.resumeOutput() }
+                    } else {
+                        Button("Pause") { pane.pauseOutput() }
+                    }
+                    Button("Clear") {
+                        pane.clearRecordedOutput()
+                        sections = []
+                    }
+                }
+            }
+            .font(YENTypography.body)
+            .padding(.horizontal, YENDesignTokens.contentInset)
+        }
+
+        private var outputNote: String {
+            switch output {
+            case .on: "A password can show here when the program prints it or runs on another computer."
+            case .secret: "Recording is paused while a program reads a password or secure input is on."
+            case .stopped: "Recording stopped, because you typed during a password prompt or secure input. The program can still print that text."
+            case .paused: "Recording is paused."
+            }
         }
 
         private var place: some View {
@@ -122,13 +159,15 @@ extension YEN {
         /// Reads at once, then again whenever the window can be seen. The window can change or be away for a moment.
         private func refresh() async {
             pane.recordKeys(request.panel == .keyboard)
+            if request.panel != .output { pane.recordOutput(false) }
             var isFirst = true
             while !Task.isCancelled {
                 if isFirst || pane.view.window?.occlusionState.contains(.visible) == true {
                     let paused = request.panel == .keyboard && pane.keyRecordingIsPaused
                     let (read, colors) = await read()
                     guard !Task.isCancelled else { return }
-                    if paused != isPaused { isPaused = paused }
+                    if paused != keysArePaused { keysArePaused = paused }
+                    if output != pane.outputRecording { output = pane.outputRecording }
                     if read != sections { sections = read }
                     if colors != palette { palette = colors }
                     isFirst = false
@@ -147,6 +186,10 @@ extension YEN {
             case .pages: return (await pane.inspectPages()?.sections ?? [], [])
             case .surface: return (await pane.inspectSurface()?.sections ?? [], [])
             case .keyboard: return (InspectorKey.sections(pane.recordedKeys), [])
+            case .output:
+                // The pane can start after the panel opens.
+                pane.recordOutput(true, text: request.showsText)
+                return (InspectorEvent.sections(pane.recordedOutput), [])
             }
         }
     }
