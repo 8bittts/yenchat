@@ -271,19 +271,28 @@ echo ""
 # Notarize DMG (required for Gatekeeper/Sparkle updates)
 echo "  Notarizing DMG..."
 NOTARIZE_STARTED=$(date +%s)
-if NOTARIZE_DMG_OUTPUT=$(xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARIZATION_PROFILE" --keychain "$NOTARIZATION_KEYCHAIN" --wait 2>&1); then
-    :
-else
-    NOTARIZE_DMG_STATUS=$?
-    echo "  ERROR: DMG notarization failed (exit code $NOTARIZE_DMG_STATUS)"
-    echo "$NOTARIZE_DMG_OUTPUT"
-    exit 1
-fi
+NOTARIZE_DMG_STATUS=0
+NOTARIZE_DMG_OUTPUT=$(xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARIZATION_PROFILE" --keychain "$NOTARIZATION_KEYCHAIN" --wait 2>&1) || NOTARIZE_DMG_STATUS=$?
 
-# Verify notarization was actually accepted (notarytool can exit 0 with Invalid status)
-if ! grep -q "status: Accepted" <<< "$NOTARIZE_DMG_OUTPUT"; then
-    echo "  ERROR: DMG notarization did not return 'Accepted' status"
+# notarytool can exit 0 with an Invalid status
+if [ "$NOTARIZE_DMG_STATUS" -ne 0 ] || ! grep -q "status: Accepted" <<< "$NOTARIZE_DMG_OUTPUT"; then
+    if [ "$NOTARIZE_DMG_STATUS" -ne 0 ]; then
+        echo "  ERROR: DMG notarization failed (exit code $NOTARIZE_DMG_STATUS)"
+    else
+        echo "  ERROR: DMG notarization did not return 'Accepted' status"
+    fi
     echo "$NOTARIZE_DMG_OUTPUT"
+    # Only Apple's log names the file and the reason
+    NOTARIZE_DMG_ID=$(awk '$1 == "id:" { print $2; exit }' <<< "$NOTARIZE_DMG_OUTPUT")
+    if [ -z "$NOTARIZE_DMG_ID" ]; then
+        echo "  Apple returned no submission id, so there is no notarization log"
+    else
+        echo "  Notarization log for $NOTARIZE_DMG_ID:"
+        if ! xcrun notarytool log "$NOTARIZE_DMG_ID" --keychain-profile "$NOTARIZATION_PROFILE" --keychain "$NOTARIZATION_KEYCHAIN" 2>&1; then
+            echo "  ERROR: the log could not be read; try again with:"
+            echo "    xcrun notarytool log $NOTARIZE_DMG_ID --keychain-profile \"$NOTARIZATION_PROFILE\" --keychain \"$NOTARIZATION_KEYCHAIN\""
+        fi
+    fi
     exit 1
 fi
 
