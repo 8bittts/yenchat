@@ -144,7 +144,7 @@ extension TerminalCommand.Direction {
 }
 
 extension YEN.Config {
-    var canApply: Bool { loaded && config != nil }
+    var canApply: Bool { loaded }
 
     #if !YEN_TYPED_CONFIG
     var backgroundImageOpacity: Double {
