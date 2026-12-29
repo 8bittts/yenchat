@@ -38,8 +38,8 @@ struct DirectSurfaceTests {
         var surface: YEN.DirectSurface? { view.surfaceModel as? YEN.DirectSurface }
 
         init(_ command: String, direct: Bool = true) throws {
-            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
-            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            YEN.DirectSurface.choose(direct)
+            defer { YEN.DirectSurface.choose(nil) }
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             var config = YEN.SurfaceConfiguration()
             config.command = command
@@ -690,8 +690,8 @@ struct DirectSurfaceTests {
         #expect(heard.count == 2 && heard.last! === app.config && green() == 16)
 
         func pane(direct: Bool) -> YEN.SurfaceView? {
-            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
-            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            YEN.DirectSurface.choose(direct)
+            defer { YEN.DirectSurface.choose(nil) }
             var config = YEN.SurfaceConfiguration()
             config.command = "/bin/sleep 60"
             return app.paneFactory?.make(config)

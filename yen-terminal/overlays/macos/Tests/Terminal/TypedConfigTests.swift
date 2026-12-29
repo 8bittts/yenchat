@@ -500,14 +500,11 @@ struct TypedConfigTests {
 
     /// A build with `--direct-panes` changes only what a missing preference means.
     @Test func thePreferenceSelectsTheEngineOfANewPane() {
-        let key = YEN.DirectSurface.settingKey
-        let before = UserDefaults.yen.object(forKey: key)
-        defer { UserDefaults.yen.set(before, forKey: key) }
         for direct in [true, false] {
-            UserDefaults.yen.set(direct, forKey: key)
+            YEN.DirectSurface.choose(direct)
             #expect(YEN.DirectSurface.isEnabled == direct)
         }
-        UserDefaults.yen.removeObject(forKey: key)
+        YEN.DirectSurface.choose(nil)
         #if YEN_DIRECT_PANES
         #expect(YEN.DirectSurface.isEnabled)
         #else

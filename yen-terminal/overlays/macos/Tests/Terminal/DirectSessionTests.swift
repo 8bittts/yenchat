@@ -83,8 +83,8 @@ struct DirectSessionTests {
         init(_ command: String, direct: Bool, environment: [String: String]) throws {
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             // Before the view, so that both of its panes run on the same engine, as in the app.
-            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
-            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            YEN.DirectSurface.choose(direct)
+            defer { YEN.DirectSurface.choose(nil) }
             var idle = YEN.SurfaceConfiguration()
             idle.command = "/bin/sleep 600"
             view = YEN.SurfaceView(app, baseConfig: idle)
