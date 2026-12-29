@@ -47,6 +47,7 @@ final class LiveSearch: @unchecked Sendable {
     private var handle: GhosttySearch?
     // Owned by the terminal queue.
     private(set) var rowLookups = 0
+    private(set) var feeds = 0
 
     init(core: TerminalCore, redraw: @escaping @Sendable () -> Void) {
         self.core = core
@@ -151,7 +152,7 @@ final class LiveSearch: @unchecked Sendable {
                                 "search_select")
                 }
             }
-        case .catchUp: return try core.perform { _ in try locked { try vt(ghostty_search_feed($0), "search_feed") } }
+        case .catchUp: return try feed()
         }
         redraw()
     }
@@ -161,7 +162,7 @@ final class LiveSearch: @unchecked Sendable {
         var status = GHOSTTY_SEARCH_STATUS_RUNNING
         try locked { try vt(ghostty_search_tick($0, &status), "search_tick") }
         if status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED {
-            try core.perform { _ in try locked { try vt(ghostty_search_feed($0), "search_feed") } }
+            try feed()
         }
         let (progress, chosen) = try locked { handle in
             var total = 0, selected = 0
@@ -175,6 +176,13 @@ final class LiveSearch: @unchecked Sendable {
         }
         report(progress, chosen: chosen)
         return status != GHOSTTY_SEARCH_STATUS_COMPLETE
+    }
+
+    private func feed() throws {
+        try core.perform { _ in
+            feeds += 1
+            try locked { try vt(ghostty_search_feed($0), "search_feed") }
+        }
     }
 
     private func report(_ progress: SearchProgress, chosen: Cells? = nil) {

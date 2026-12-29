@@ -174,6 +174,79 @@ struct LiveSearchTests {
         #expect(with < without * 3)
     }
 
+    /// The library checks every match that it holds in each feed of a finished scan, against every page
+    /// (src/terminal/search/screen.zig pruneHistory), so the scan stops while that check is still short.
+    @Test func aScanOfTooManyMatchesStopsWithoutATotal() throws {
+        let pane = try pane("", rows: 24)
+        defer { pane.close() }
+        for _ in 0..<12 { pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000)) }
+        #expect(try pane.scrollbackRows() > 11_000)
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(10) { bar.shown.withLock { $0.count > 1 } && bar.last?.total == nil })
+        #expect(try marks(pane).count == 23)
+        // Both directions still work on the newest matches.
+        #expect(pane.find.select(next: true))
+        #expect(waitUntil(10) { bar.last == SearchProgress(total: nil, selected: 0) })
+        #expect(pane.find.select(next: false))
+        #expect(waitUntil(10) { bar.last?.selected ?? 0 > 0 })
+        let oldest = try #require(bar.last?.selected)
+        // The last page can add as many matches as it has cells.
+        #expect(oldest >= 50_000 && oldest < 150_000)
+    }
+
+    /// Output adds matches to a finished scan too, so the scan starts again when it holds too many.
+    @Test func aFinishedScanDoesNotCollectMatchesWithoutEnd() throws {
+        let pane = try pane("cat\r\n", rows: 24)
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        for _ in 0..<12 {
+            pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000))
+            usleep(150_000)
+        }
+        #expect(waitUntil(10) { bar.last?.total == nil })
+        #expect(pane.find.select(next: false))
+        #expect(waitUntil(10) { bar.last?.selected ?? 0 > 0 })
+        #expect(try #require(bar.last?.selected) < 150_000)
+    }
+
+    /// src/terminal/search/Thread.zig startTimer: the engine reads the terminal again whether or not it draws.
+    @Test func aPaneThatDrawsNoFrameStillCounts() throws {
+        let pane = try pane("cat\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        pane.writeOutput("cat\r\n")
+        #expect(waitUntil(5) { bar.last?.total == 2 })
+    }
+
+    @Test func aFrameWithoutAChangeDoesNotReadTheScrollbackAgain() throws {
+        let pane = try pane("cat\r\n")
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("cat", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        _ = try pane.capture()
+        usleep(400_000)
+        let before = pane.core.perform { _ in pane.find.feeds }
+        #expect(before > 0)
+        for _ in 0..<20 {
+            _ = try pane.capture()
+            usleep(20_000)
+        }
+        usleep(400_000)
+        #expect(pane.core.perform { _ in pane.find.feeds } == before)
+        // A change of the rows without output counts.
+        var size = pane.geometry
+        size.cols = 2
+        try pane.fitDisplay(size)
+        _ = try pane.capture()
+        #expect(waitUntil(5) { pane.core.perform { _ in pane.find.feeds } > before })
+    }
+
     /// src/terminal/search/terminal.zig select: a match in view does not move the rows.
     @Test func aMatchInViewDoesNotScroll() throws {
         let pane = try pane(String(repeating: "x\r\n", count: 30) + "cat\r\nend")
