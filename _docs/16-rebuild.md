@@ -1600,7 +1600,8 @@ An update keeps these properties of a daemon that an earlier release started:
 - A helper of `1.313` or earlier leaves the `.tty` record of a session that ended. The pinned helper removes its own, and the app's sweep removes the others (`PersistentSessionReaper.staleSessionRecords`).
 
 [`HostSessionInputTests`](../yen-vt/Tests/YenVTTests/HostSessionTests.swift) requires that the pinned helper removes the record, so with an earlier helper each of its tests fails at that one check.
-A copy of the tests without the check passed with the `1.313` helper alone, and with a `1.313` daemon that the bundled client joins.
+A copy of the tests without the check passed with a `1.313` daemon that the bundled client joins.
+With the `1.313` helper alone it also passed, except that a client that loses the race for a new session can say `Unexpected` there and not `AddressInUse`; its retry joins the session.
 
 ```bash
 bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app> [--built <YEN.app>]
