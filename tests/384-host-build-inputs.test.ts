@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
 	buildDeclaredEngine,
+	hostOptions,
 	hostScript,
 } from "../scripts/rebuild/86-candidate-root";
 import {
@@ -93,10 +94,7 @@ function buildHost(dir: string, option = "--clean") {
 
 /** The host step of the candidate build (86), as 86 writes it. */
 const buildCandidate = (dir: string) =>
-	bash(
-		dir,
-		hostScript(dir, join(dir, "work"), ["--clean", "--disk-margin-gib", "3"]),
-	);
+	bash(dir, hostScript(dir, join(dir, "work"), hostOptions(false, null)));
 
 /** The build phase of build-release.sh. */
 function buildRelease(dir: string, withoutEngine = false) {
@@ -166,15 +164,14 @@ describe("the host build", () => {
 			(dir: string) => buildHost(dir, "--without-engine --clean"),
 			(dir: string) => buildRelease(dir, true),
 			(dir: string) =>
-				bash(
-					dir,
-					hostScript(dir, join(dir, "work"), ["--without-engine", "--clean"]),
-				),
+				bash(dir, hostScript(dir, join(dir, "work"), hostOptions(true, null))),
 		]) {
 			const dir = checkout(RECEIPTS);
 			const r = build(dir);
 			expect(r.status, r.stderr).toBe(0);
-			expect(called(dir, "bun")).toBe(own.replaceAll("DIR", dir));
+			expect(called(dir, "bun").replace(" --disk-margin-gib 3", "")).toBe(
+				own.replaceAll("DIR", dir),
+			);
 			expect(existsSync(join(dir, "zig-called"))).toBe(false);
 			expect(existsSync(join(dir, "yen-terminal/ghostty"))).toBe(false);
 		}

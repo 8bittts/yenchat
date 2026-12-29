@@ -191,6 +191,16 @@ describe("the engine archive of a root", () => {
 			expect(judged(commit, given).findings).toEqual([
 				`input engine.tar.gz has digest ${sha256(`${given} engine`)}, the commit pins ${sha256(`${wanted} engine`)}`,
 			]);
+
+		// A build without the engine takes no archive, and still checks the vendored tools.
+		expect(inputFindings(commitPins(repo, after), null, vendor)).toEqual({
+			provided: 1,
+			findings: [],
+		});
+		put(join(vendor, "zmx/zmx"), "another zmx");
+		expect(
+			inputFindings(commitPins(repo, after), null, vendor).findings,
+		).toHaveLength(1);
 	});
 });
 
