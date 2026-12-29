@@ -145,7 +145,8 @@ function pane(
 
 /** End a shell of these tests, whatever it runs by now. */
 async function end(shell: Bun.Subprocess): Promise<void> {
-	shell.kill();
+	shell.kill("SIGKILL");
+	await shell.exited;
 }
 
 async function appears(path: string, ms = 20_000): Promise<void> {
