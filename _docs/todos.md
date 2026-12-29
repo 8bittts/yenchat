@@ -145,9 +145,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 1: a search with millions of matches must not hold the main thread, and marks must show on matches found after a scroll.
     One feed of a finished scan can hold the terminal for seconds with 200 MB of scrollback: measure it, compare it with the engine and write the limit down.
   - [ ] Slice 2: draw mixed text that changes in every frame with no more instructions than the engine (63.6 million for an update against 56.5), and one changed row (2.0 against 1.4). A full frame of plain rows costs 4.9 against 5.7.
-  - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
-    Check both pane modes and Debug startup after integration.
-    Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
+  - [ ] Slice 2: start a Debug app once with direct panes, now that the bitmap reference is only in the tests.
   - [ ] Slice 8: close a group of tabs or quit while a split still waits for layout.
     Verify that Undo and Redo cannot launch the canceled command or leave an empty split.
     Check quit and restart while Undo still holds a running direct pane.
