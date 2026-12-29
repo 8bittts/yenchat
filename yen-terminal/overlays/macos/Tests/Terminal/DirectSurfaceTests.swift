@@ -864,6 +864,48 @@ struct DirectSurfaceTests {
             #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording is paused") } }, "\(spoken(in: inspector))")
             host.send(text: "secret\r")
             #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Recording stopped") } }, "\(spoken(in: inspector))")
+            #expect(await pane.until { host.canResumeOutput && !spoken(in: inspector).contains { $0.contains("You can resume when") } })
+        }
+    }
+
+    @Test func theTerminalIOPanelSaysWhenResumeWorks() async throws {
+        let pane = try Pane("/bin/sh -c \"stty -echo; echo READY; exec sleep 60\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        pane.window.isSeen = true
+        try await inspecting(pane, .output) { inspector in
+            host.send(text: "secret\r")
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("You can resume when") } }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test(arguments: [YEN.DirectInspectorView.Panel.keyboard, .output])
+    func aRecordingPanelSaysThatTheProgramHasEnded(panel: YEN.DirectInspectorView.Panel) async throws {
+        let pane = try Pane("/bin/sh -c \"echo READY\"")
+        defer { pane.surface?.host.close() }
+        #expect(await pane.until { pane.surface?.host.processExited == true })
+        try await inspecting(pane, panel) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("The program has ended") } }, "\(spoken(in: inspector))")
+        }
+    }
+
+    @Test func theTerminalIOPanelKeepsNothingWhileItsWindowIsCovered() async throws {
+        let pane = try Pane(#"/bin/sh -c "stty raw -echo; printf READY; exec cat""#)
+        defer { pane.surface?.host.close() }
+        #expect(await pane.shows("READY"))
+        let host = try #require(pane.surface?.host)
+        host.recordOutput(true) { false }
+        try await inspecting(pane, .output) { inspector in
+            #expect(await pane.until { spoken(in: inspector).contains { $0.contains("Waiting for output") } }, "\(spoken(in: inspector))")
+            host.send(text: "a\u{7}")
+            #expect(await pane.shows("READYa"))
+            pane.window.isSeen = true
+            try await Task.sleep(for: .milliseconds(300))
+            host.send(text: "b\r")
+            #expect(await pane.until { !host.recordedOutput.isEmpty })
+            #expect(host.recordedOutput.map(\.text) == ["CR (0xD)"])
         }
     }
 
@@ -895,24 +937,8 @@ struct DirectSurfaceTests {
         let inspector = NSHostingView(rootView: YEN.DirectInspectorView(pane: host, panel: panel))
         inspector.frame = NSRect(x: 0, y: 0, width: 600, height: 3000)
         pane.window.contentView?.addSubview(inspector)
-        // SwiftUI builds the tree only for an accessibility client.
-        let client = NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")
-        NSApp.accessibilitySetValue(true, forAttribute: client)
-        defer { NSApp.accessibilitySetValue(false, forAttribute: client) }
-        try await body(inspector)
+        try await asAccessibilityClient { try await body(inspector) }
         inspector.removeFromSuperview()
-    }
-
-    /// SwiftUI's elements answer the accessibility selectors without the protocol.
-    private func spoken(in element: Any) -> [String] {
-        (element as? NSView)?.layoutSubtreeIfNeeded()
-        func ask(_ selector: Selector) -> Any? {
-            guard let element = element as? NSObject, element.responds(to: selector) else { return nil }
-            return element.perform(selector)?.takeUnretainedValue()
-        }
-        let own = ask(#selector(NSAccessibilityProtocol.accessibilityValue)) as? String
-        let children = ask(#selector(NSAccessibilityProtocol.accessibilityChildren)) as? [Any] ?? []
-        return [own].compactMap(\.self) + children.flatMap(spoken)
     }
 
     @Test func aClipboardQuestionShowsAPictureAndCanBeRemembered() throws {
