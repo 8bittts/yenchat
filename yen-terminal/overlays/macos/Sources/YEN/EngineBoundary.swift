@@ -30,12 +30,8 @@ extension YEN {
     }
 
     static var usesRuntimeChecks: Bool {
-        #if YEN_VT_DEBUG
-        #if DEBUG
-        return true
-        #else
+        #if YEN_DIRECT_PANES
         return false
-        #endif
         #else
         let mode = yen_info().build_mode
         return mode == YEN_BUILD_MODE_DEBUG || mode == YEN_BUILD_MODE_RELEASE_SAFE
