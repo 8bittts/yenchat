@@ -265,6 +265,21 @@ struct LiveSearchTests {
         #expect(try #require(bar.last?.selected) < 70_000)
     }
 
+    /// The scan starts again when it sees this output, and the person's step comes at the same moment.
+    @Test(arguments: [true, false]) func aStepIsNotLostWhenTheScanStartsAgain(next: Bool) throws {
+        let pane = try pane("cat\r\n", rows: 24)
+        defer { pane.close() }
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        #expect(waitUntil(5) { bar.last?.total == 1 })
+        pane.writeOutput(String(repeating: String(repeating: "a", count: 19) + "\r\n", count: 1000))
+        #expect(pane.find.select(next: next))
+        #expect(try rests(pane))
+        let chosen = try #require(pane.find.progress.selected)
+        #expect(next ? chosen == 0 : chosen > 0)
+        #expect(try marks(pane).values.joined().contains(where: \.selected))
+    }
+
     /// src/terminal/search/Thread.zig startTimer: the engine reads the terminal again whether or not it draws.
     @Test func aPaneThatDrawsNoFrameStillCounts() throws {
         let pane = try pane("cat\r\n")
