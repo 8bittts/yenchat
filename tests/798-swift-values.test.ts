@@ -8,6 +8,11 @@ const OVERLAY = "yen-terminal/overlays/macos/Sources/YEN";
 const OWN =
 	/^YEN_(VT_DEBUG|TYPED_CONFIG|DIRECT_PANES|WITHOUT_ENGINE|CONFIG_PATH|MAC_LAUNCH_SOURCE|SURFACE_ID)$/;
 
+const ENGINE_TYPES = /\b(?:YENKit|yen_[a-z]\w*|YEN_[A-Z]\w*)\b/g;
+/** With the app's own code around the engine, which goes with it. */
+const ENGINE_CODE =
+	/\b(?:YENKit|EngineSurface|EngineCallbacks|yen_[a-z]\w*|YEN_[A-Z]\w*)\b/g;
+
 /** The conditions of `54 --without-engine`. */
 const WITHOUT_ENGINE = new Set([
 	"YEN_VT_DEBUG",
@@ -49,7 +54,7 @@ function engineNames(path: string, conditions?: Set<string>) {
 	const code = (conditions ? compiled(source, conditions) : source)
 		.replace(/^\s*\/\/.*$/gm, "")
 		.replace(/"[^"\n]*"/g, "");
-	const names = code.match(/\b(?:YENKit|yen_[a-z]\w*|YEN_[A-Z]\w*)\b/g) ?? [];
+	const names = code.match(conditions ? ENGINE_CODE : ENGINE_TYPES) ?? [];
 	return [...new Set(names)].filter((name) => !OWN.test(name)).sort();
 }
 
