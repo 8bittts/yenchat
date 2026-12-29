@@ -49,6 +49,38 @@ struct HeldTerminalTests {
         try #require(waitUntil { !stall.process.descriptorIsOpen })
     }
 
+    /// An ending session leader revokes every terminal that has the number of its own one (xnu bsd/kern/kern_exit.c
+    /// proc_exit, bsd/vfs/vfs_subr.c vn_revoke). The next pane gets the number as soon as nothing has the old one open.
+    @Test func aClosedPaneKeepsItsTerminalNumberUntilTheChildIsGone() throws {
+        let side = Mutex<Int32>(-1)
+        let stall = try StalledTerminal(
+            bytes: 48_000, script: "trap '' HUP; /bin/cat input; : > written; exec /bin/sleep 30",
+            openChildSide: { master in
+                let fd = yen_vt_pty_open_child_side(master)
+                side.withLock { $0 = fd }
+                return fd
+            })
+        defer { stall.finish() }
+        let closed = DispatchSemaphore(value: 0)
+        try stall.whileStalled {
+            try stall.waitUntilWritten()
+            try #require(waitUntil { side.withLock { $0 } >= 0 })
+            DispatchQueue.global().async {
+                stall.process.terminate(grace: 3)
+                closed.signal()
+            }
+            usleep(200_000)
+        }
+        let fd = side.withLock { $0 }
+        try #require(waitUntil(2) { !stall.process.descriptorIsOpen })
+        usleep(200_000)
+        #expect(isatty(fd) == 1)
+        #expect(stall.process.exit == nil)
+        try #require(closed.wait(timeout: .now() + 20) == .success)
+        #expect(stall.process.exit?.signal == SIGKILL)
+        #expect(waitUntil { fcntl(fd, F_GETFD) == -1 })
+    }
+
     @Test func foregroundGroupAndTerminalNameStay() throws {
         let stall = try StalledTerminal(
             bytes: 48_000,
