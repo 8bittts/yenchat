@@ -99,20 +99,21 @@ const buildCandidate = (dir: string) =>
 	);
 
 /** The build phase of build-release.sh. */
-function buildRelease(dir: string) {
+function buildRelease(dir: string, withoutEngine = false) {
 	const intents = "yen-terminal/overlays/macos/Sources/Features/App Intents";
 	for (const name of ["KeybindIntent", "GetTerminalDetailsIntent"])
 		put(
 			join(dir, intents, `${name}.swift`),
 			readFileSync(join(root, intents, `${name}.swift`), "utf8"),
 		);
-	mkdirSync(join(dir, "yen-terminal/ghostty"), { recursive: true });
+	if (!withoutEngine)
+		mkdirSync(join(dir, "yen-terminal/ghostty"), { recursive: true });
 	mkdirSync(join(dir, "yen-terminal/customizations"), { recursive: true });
 	return bash(
 		dir,
 		`set -eo pipefail
 REPO_ROOT="$1" YEN_HOST_WORK="$1/work" SCRIPT_DIR="$1/yen-terminal/customizations"
-LOCAL_BUILD=false VERSION=2.000 VERSION_SEMVER=2.0.0
+LOCAL_BUILD=false WITHOUT_ENGINE=${withoutEngine} VERSION=2.000 VERSION_SEMVER=2.0.0
 source "$1/scripts/lib/host-app.sh"
 zip_notify() { :; }
 setup_zig_sdk_workaround() { :; }
@@ -154,6 +155,29 @@ describe("the host build", () => {
 			"build -Doptimize=ReleaseFast -Dstrip=true -Dxcframework-target=native -Dversion-string=2.0.0 -Demit-macos-app=false",
 		);
 		expect(called(dir, "bun")).toBe(command(dir));
+	});
+
+	test("without the engine, builds no engine, admits none and needs no engine tree", () => {
+		const own = command("DIR").replace(
+			"--admit-rebuilt-engine",
+			"--without-engine",
+		);
+		for (const build of [
+			(dir: string) => buildHost(dir, "--without-engine --clean"),
+			(dir: string) => buildRelease(dir, true),
+			(dir: string) =>
+				bash(
+					dir,
+					hostScript(dir, join(dir, "work"), ["--without-engine", "--clean"]),
+				),
+		]) {
+			const dir = checkout(RECEIPTS);
+			const r = build(dir);
+			expect(r.status, r.stderr).toBe(0);
+			expect(called(dir, "bun")).toBe(own.replaceAll("DIR", dir));
+			expect(existsSync(join(dir, "zig-called"))).toBe(false);
+			expect(existsSync(join(dir, "yen-terminal/ghostty"))).toBe(false);
+		}
 	});
 
 	test("stops before xcodebuild without an input it checks the engine with", () => {

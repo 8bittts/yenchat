@@ -63,6 +63,19 @@ describe("the bundle view", () => {
 				expect(at, script).toContain(`scripts/lib/${m[1]}`);
 	});
 
+	test("the pane's sources and pins are inputs of the app build", () => {
+		const inputs = hostInputPaths(root);
+		for (const path of [
+			"yen-vt/Sources",
+			"yen-vt/Shader",
+			"yen-vt/vt-inputs.json",
+			"yen-vt/shader-inputs.json",
+		]) {
+			expect(existsSync(join(root, path)), path).toBe(true);
+			expect(inputs).toContain(path);
+		}
+	});
+
 	test("no engine preparation file is an input of the app build", () => {
 		const inputs = hostInputPaths(root);
 		expect(inputs.length).toBeGreaterThan(0);

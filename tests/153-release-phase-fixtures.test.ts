@@ -298,6 +298,44 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 			}
 		}));
 
+	test("only a build without the engine goes on when the mirror is absent, and it prepares none", () =>
+		fixture((root) => {
+			for (const name of [
+				"build-cleanup.sh",
+				"host-app.sh",
+				"version-utils.sh",
+			])
+				copy(root, `scripts/lib/${name}`);
+			for (const rel of [
+				"yen-app/YEN.xcodeproj/project.pbxproj",
+				"yen-app/engine.json",
+				"yen-app/share.json",
+			])
+				write(join(root, rel), "x\n");
+			write(
+				join(root, "public/stable/version.json"),
+				'{ "version": "2.000" }\n',
+			);
+			write(join(root, "scripts/02-sync-versions.sh"), ":\n");
+			write(join(root, "yen-terminal/prepare-engine.sh"), "echo PREPARED\n");
+			const run = (without: boolean) =>
+				shell(
+					root,
+					`set -eo pipefail; REPO_ROOT="$PWD"; YEN_HOST_WORK="$PWD/work"; LOCAL_BUILD=false; WITHOUT_ENGINE=${without}
+upstream_tarball_url() { :; }; cd yen-terminal
+source "$1/02-prepare.sh"; source "$1/03-overlays.sh"; echo NEXT_PHASE`,
+					[phaseRoot],
+				);
+			const refused = run(false);
+			expect(refused.stdout).toContain("ERROR: ghostty/ directory not found");
+			expect(refused.status).toBe(1);
+			const built = run(true);
+			expect(built.status, built.stderr).toBe(0);
+			expect(built.stdout).toContain("NEXT_PHASE");
+			expect(built.stdout).not.toContain("PREPARED");
+			expect(existsSync(join(root, "yen-terminal/ghostty"))).toBe(false);
+		}));
+
 	/** Run the build phase of a real build-release.sh whose host build exits with this status. */
 	function buildWithHost(
 		root: string,
