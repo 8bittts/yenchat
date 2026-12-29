@@ -21,6 +21,8 @@ if [ "$LOCAL_BUILD" = true ]; then
     # Keep build caches for speed, but always rebuild app bundle payload fresh so
     # stale _CodeSignature metadata and removed resource paths cannot linger.
     remove_dir_robust "$YEN_HOST_APP"
+elif [ "$WITHOUT_ENGINE" = true ]; then
+    echo "[3/9] No engine artifacts to clean..."
 else
     echo "[3/9] Cleaning artifacts..."
 
@@ -49,16 +51,19 @@ if ! echo "$VERSION_SEMVER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     exit 1
 fi
 
-if [ ! -d "ghostty" ]; then
-    echo "  ERROR: ghostty/ directory not found"
-    echo "  Run: $REPO_ROOT/scripts/10-update-ghostty.sh main"
-    echo "  (or fetch a specific commit: $(upstream_tarball_url '<commit>'))"
-    exit 1
-fi
-
-if [ ! -f "ghostty/build.zig" ]; then
-    echo "  ERROR: ghostty/build.zig not found - directory may be incomplete"
-    exit 1
+if [ "$WITHOUT_ENGINE" = true ]; then
+    echo "  Building without the engine: no mirror needed"
+else
+    if [ ! -d "ghostty" ]; then
+        echo "  ERROR: ghostty/ directory not found"
+        echo "  Run: $REPO_ROOT/scripts/10-update-ghostty.sh main"
+        echo "  (or fetch a specific commit: $(upstream_tarball_url '<commit>'))"
+        exit 1
+    fi
+    if [ ! -f "ghostty/build.zig" ]; then
+        echo "  ERROR: ghostty/build.zig not found - directory may be incomplete"
+        exit 1
+    fi
 fi
 
 yen_require_host_inputs || exit 1

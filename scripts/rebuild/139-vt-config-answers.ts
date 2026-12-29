@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { ENGINE_DIR } from "../lib/third-party-components";
+import { provideShare } from "./lib/app-share";
 import { REPO_ROOT } from "./lib/host";
 import { fixedCases, fuzzCases } from "./lib/vt-config-cases";
 import { Oracle } from "./lib/vt-config-oracle";
@@ -28,8 +28,8 @@ export async function fixedAnswers() {
 	}
 }
 
-function bundledThemes() {
-	const folder = join(REPO_ROOT, ENGINE_DIR, "zig-out/share/yen/themes");
+async function bundledThemes() {
+	const folder = join(await provideShare(), "yen/themes");
 	const themes = Object.fromEntries(
 		readdirSync(folder).map((name, i) => [
 			`bundled-${i}`,
@@ -48,7 +48,7 @@ async function liveAnswers(
 ) {
 	const oracle = new Oracle();
 	try {
-		const themes = bundledThemes();
+		const themes = await bundledThemes();
 		const themed = Object.keys(themes).map((name) => ({
 			in: `theme = $HOME/.themes/${name}`,
 		}));

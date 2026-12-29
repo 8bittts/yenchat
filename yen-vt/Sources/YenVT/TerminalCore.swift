@@ -172,11 +172,13 @@ final class TerminalCore: @unchecked Sendable {
     }
 
     func applyScrollback(_ limits: ScrollbackLimits) throws {
+        /// Only SIZE_MAX removes a limit.
+        func size(_ limit: Int?) -> UInt { limit.flatMap { $0 == .max ? nil : UInt(bitPattern: $0) } ?? .max }
         try perform { t in
-            var bytes = limits.maxBytes
+            var bytes = size(limits.maxBytes)
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes),
                    "terminal_set(SCROLLBACK_MAX_BYTES)")
-            var lines = limits.maxLines ?? Int.max
+            var lines = size(limits.maxLines)
             try vt(ghostty_terminal_set(t, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines),
                    "terminal_set(SCROLLBACK_MAX_LINES)")
         }

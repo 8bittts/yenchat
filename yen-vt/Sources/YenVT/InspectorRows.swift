@@ -1,10 +1,14 @@
 // The inspector's text, with the labels of src/inspector/widgets.
 import Foundation
+import GhosttyVt
 
 public struct InspectorSection: Sendable, Equatable {
-    public struct Row: Sendable, Equatable {
+    public struct Row: Sendable, Equatable, Identifiable {
         public let label: String, value: String
         public var color: RGB?
+        /// Where labels can repeat.
+        var number: Int?
+        public var id: String { number.map(String.init) ?? label }
     }
 
     public let title: String
@@ -149,5 +153,77 @@ extension InspectorPages {
                 row("Images", bytes(memory.images)),
             ]),
         ]
+    }
+}
+
+extension InspectorSurface {
+    public var sections: [InspectorSection] {
+        let names: [UInt32: String] = [GHOSTTY_MOUSE_BUTTON_LEFT.rawValue: "L", GHOSTTY_MOUSE_BUTTON_MIDDLE.rawValue: "M",
+                                       GHOSTTY_MOUSE_BUTTON_RIGHT.rawValue: "R"]
+        return [
+            .init(title: "Dimensions", rows: [
+                row("Screen Size", "\(width)px × \(height)px"),
+                row("Grid Size", "\(columns)c × \(rows)r"),
+                row("Cell Size", "\(cellWidth)px × \(cellHeight)px"),
+                row("Window Padding", "T=\(top) B=\(bottom) L=\(left) R=\(right) px"),
+            ]),
+            .init(title: "Font", rows: [
+                row("Size (Points)", String(format: "%.2f pt", points)),
+                row("Size (Pixels)", String(format: "%.2f px", pixels)),
+            ]),
+            .init(title: "Mouse", rows: [
+                row("Hover Grid", grid(hover)),
+                row("Hover Point", point(hover)),
+                row("Click State", pressed.isEmpty ? "none" : pressed.map { names[$0] ?? "{\($0)}" }.joined(separator: " ")),
+                row("Click Grid", grid(click)),
+                row("Click Point", point(click)),
+            ]),
+        ]
+    }
+
+    private func grid(_ place: Place?) -> String {
+        guard let place else { return "none" }
+        return place.cell.map { "row=\($0.row), col=\($0.column)" } ?? "in the history"
+    }
+
+    private func point(_ place: Place?) -> String { place.map { "(\($0.x)px, \($0.y)px)" } ?? "none" }
+}
+
+extension InspectorEvent {
+    /// The newest first, as the engine shows them.
+    public static func sections(_ events: [InspectorEvent]) -> [InspectorSection] {
+        events.isEmpty ? [] : [.init(title: "Events", rows: events.reversed().map {
+            .init(label: "\($0.number)  \($0.kind.rawValue)", value: $0.text, number: $0.number)
+        })]
+    }
+}
+
+extension InspectorKey {
+    /// The newest first. Not a member of Array, because the app's library exports only names of this module.
+    public static func sections(_ keys: [InspectorKey]) -> [InspectorSection] {
+        keys.isEmpty ? [] : [.init(title: "Keys", rows: keys.reversed().map(\.row))]
+    }
+
+    fileprivate var row: InspectorSection.Row {
+        let kind = switch action {
+        case .press: "Press"
+        case .release: "Release"
+        case .repeatPress: "Repeat"
+        }
+        let name = (mods + [key ?? (text.isEmpty ? "unidentified" : text)]).joined(separator: "+")
+        let characters = text.unicodeScalars.map { String(format: "U+%X", $0.value) }.joined(separator: " ")
+        var parts = ["UTF-8: \(characters.isEmpty ? "(empty)" : characters)", "PTY: \(sent.isEmpty ? "(no data)" : encoding)"]
+        if !binding.isEmpty { parts.append("Binding: \(binding.joined(separator: ", "))") }
+        return .init(label: "\(kind): \(name)\(composing ? " (composing)" : "")", value: parts.joined(separator: "  "), number: number)
+    }
+
+    private var encoding: String {
+        sent.map { byte in
+            switch byte {
+            case 0x1b: "ESC "
+            case 0x21...0x7e: String(UnicodeScalar(byte))
+            default: String(format: "0x%X ", Int(byte))
+            }
+        }.joined().trimmingCharacters(in: .whitespaces)
     }
 }

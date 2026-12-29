@@ -116,6 +116,7 @@ public final class Pane: @unchecked Sendable {
     let display = PaneDisplay()
     let vsync: Bool
     let blink = CursorBlink()
+    let output = InspectorOutputLog()
     let find: LiveSearch
     private let finalScreen = Atomic<Bool>(false)
     private let ended = DispatchSemaphore(value: 0)
@@ -182,7 +183,10 @@ public final class Pane: @unchecked Sendable {
         process = try PTYProcess(
             spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
             sessionInput: c.sessionInput, onFailure: { sink.send(.failed($0)) },
-            onOutput: { [display, blink] bytes in
+            onOutput: { [display, blink, output] bytes in
+                do {
+                    try output.feed(bytes) { (try? core.flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true }
+                } catch { sink.send(.failed(String(describing: error))) }
                 core.write(bytes)
                 blink.restart()
                 display.request()
@@ -234,7 +238,15 @@ public final class Pane: @unchecked Sendable {
     public var exitStatus: ProcessExit? { process.exit }
     public var bytesRead: Int { process.totalBytesRead }
     public var foregroundProcessGroup: pid_t { process.foregroundProcessGroup }
-    var readsPassword: Bool { process.readsPassword }
+    var readsPassword: Bool? { process.readsPassword }
+
+    /// The queue that parses the output asks for a password prompt, so it gets its own terminal of the session.
+    func recordOutput(text: Bool, isSecure: @escaping @MainActor () -> Bool) {
+        nonisolated(unsafe) let session = configuration.sessionRecord.map(SessionTerminal.init(record:))
+        output.turnOn(text: text, readsPassword: { [weak process] in
+            session.map { $0.readsPassword() } ?? process?.readsPassword
+        }, isSecure: isSecure)
+    }
 
     /// Wait until the exit status is available and its event is queued. Output can still be in flight.
     public func waitForExit(timeout: TimeInterval) -> Bool {

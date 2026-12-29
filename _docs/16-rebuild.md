@@ -8,7 +8,7 @@ The release path is in [05-infrastructure.md](05-infrastructure.md), the open wo
 
 The tracked host is the app's Xcode project as tracked files, and every release and candidate is built from it.
 `scripts/lib/host-app.sh` names the project and the built app, and holds the engine and host build steps that the release and the candidate root share.
-The host takes only the engine library, its header and `zig-out/share` from the mirror that `yen-terminal/prepare-engine.sh` prepares.
+The host takes only the engine library and its header from the mirror that `yen-terminal/prepare-engine.sh` prepares.
 
 ### Terminal backend
 
@@ -212,7 +212,30 @@ The library writes color replies with 16 bits only, so the pane rewrites them fo
 A title request reaches the app side as an event, because the reply holds the title that the app shows.
 The library never compresses history on its own: 250 ms after the last change the pane compresses it in small steps on the terminal queue, unless `scrollback-compression` is off.
 A step holds the terminal until it returns, because the pane can close while the step runs.
-Inspector access still depends on the current engine.
+The inspector reads a direct pane through [`HostPane+Inspector.swift`](../yen-vt/Sources/YenVT/HostPane+Inspector.swift), and the app shows it in [`DirectInspectorView.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectInspectorView.swift).
+A covered window gets one reading, and the readings go on when the window can be seen.
+Terminal IO keeps no output of that time.
+The `inspector` key action shows it beside the pane, with the panels Terminal, Screen, Cell, Pages, Surface, Keyboard and Terminal IO.
+Keyboard lists the last 50 keys and the bytes each one sent, and Terminal IO lists the last 100 things that the terminal read from the program.
+
+- Both lists stay in memory, and the inspector writes no file.
+  Another panel, a closed inspector and a closed pane clear them.
+  A pane that is opened, closed or moved in the same tab builds the views again, so the inspector goes back to Terminal and both lists are lost.
+- Neither list takes anything while a program reads a password with the echo off, while secure input is on, or while the terminal cannot say.
+- After typing, pasting or a clipboard read in such a moment, Terminal IO stays off until the person presses Resume, because the program can print that text later.
+- Terminal IO leaves printed text out until the person turns on Text, and it names a control string, such as a title or a clipboard write, without its content.
+- Text that is typed before a program turns the echo off is kept, also when the program then takes it as the start of a password.
+- YEN also cannot recognize a password when the program reads each key itself, as every pane of `tmux` does, when it runs on another computer, when another window types into the same session, or when the text was typed before the panel opened.
+  The notes in the panels name typing before the prompt, a program that reads each key or prints the text, and another computer.
+
+The library reports no plain sequence, so [`InspectorOutput.swift`](../yen-vt/Sources/YenVT/InspectorOutput.swift) gives each one its name, and a second terminal of the library finds where it ends.
+That terminal gets no payload of an OSC, APC, SOS or PM string, because it would keep an image or a clipboard text again.
+Only the main thread can ask whether secure input is on, so an event stays out of the list until that thread has answered.
+Differences from the engine's inspector: no export to a file, no filter except text, no cursor position beside an event, no marks of the renderer, and no separate row for the end of a control string.
+The numbers of its rows also differ: YEN does not count an event that it does not keep, because the gap would tell the length of a password shown as stars, and Clear does not start them at 1 again.
+While a recording is paused or its window is covered, the output is not read a second time.
+Reading starts again between two sequences, so the rest of an unseen one never shows as text.
+
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 `DirectSurface.binding(for:)` asks the host about a binding before dispatch.
@@ -325,7 +348,7 @@ An answer is `works` with the file and symbol that applies it and the tests that
 Phase 4 ends when no answer is `open`.
 After a change in who applies one, edit `scripts/rebuild/lib/vt-open-answers.ts` and, for finished work, name its tests in `scripts/rebuild/lib/vt-proofs.ts`; then run `bun scripts/rebuild/lib/vt-config-usage.ts`.
 `tests/755` fails when a `works` has no code or no test, or an `open` already has code.
-The field `shows` says what the tests prove: `effect` leads to what a person or a program sees, and `arrival` only shows that the value or the request reaches the app.
+The tests of a row lead to what a person or a program sees; a test that only shows the value or the request arriving in the app is not enough.
 
 **Known differences of the configuration reader.**
 
@@ -785,6 +808,42 @@ Use the declared release gates to verify a clean candidate.
 Run the whole Bun suite on the final commit of a landing: some tests read every Swift test and document, so a selection of test files misses them.
 Use `refs/heads/rebuild` in a range, because `rebuild` also names a folder.
 
+#### Test families of a direct pane
+
+These 25 families must be covered before direct panes become the default.
+Each control is a test that fails when its comparison is wrong, or a break of the code that made the named test fail.
+A family is open while one part of its tests is missing.
+The numbers are those of the 27 families; 22 (actions of the executable) and 25 (crash records) are due before the signed build.
+[`796`](../tests/796-test-families.test.ts) keeps the names true.
+
+| Family | Tests | Control |
+| --- | --- | --- |
+| 1 Terminal streams | `733`, `PaneStreamTests.randomOutputLeavesTheStateOfTheLibrary`, `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` | Library 1.0.2 crashes in `733`; `734` refuses a changed input; a reader that loses the last byte of a large read fails `PaneStreamTests.aProgramLeavesTheStateOfTheLibrary` |
+| 2 Frames against Ghostty | Open: the app's page beside stock Ghostty (script 129). `TextReferenceTests.plainTextMatchesTheEngine`, `RenderReferenceTests.ligatureCrossesABackgroundChange`, `CustomShaderPassTests.timeAndCursorShadersMatchTheEngine` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
+| 3 Fonts | `TextReferenceTests.fallbackTextMatchesTheEngine`, `TextReferenceTests.emojiMatchTheEngine`, `TextReferenceTests.wideLigaturesMatchTheEngine`, `TextReferenceTests.spritesMatchTheEngine`, `770` | `TextReferenceTests.comparisonFindsOneChangedPixel` |
+| 4 Colors, padding and background | `ColorBlendingTests.contrastMeasuresTheConfiguredColorSpace`, `BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine`, `BackgroundOpacityTests.onlyTheDefaultBackgroundIsTranslucent`, `PanePaddingTests.extendedPaddingHasTheColorOfTheNearestCell`, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` | Without the minimum contrast, `PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite` fails |
+| 5 Keys on other layouts | `KeyMatrixTests.eachLayoutSendsTheBytesOfTheEngine`, `DirectSurfaceTests.optionAsAltReachesTheInputMethodAsAPlainKey` | `KeyMatrixTests.theReversedOptionSettingChangesTheBytes`, `KeyTests.negativeControlSkippedReapplyLosesOptionAsAlt` |
+| 6 Input methods | `DirectSurfaceTests.aCompositionTypesOnlyItsResult` (dead keys, Japanese, Korean, Chinese), `DirectSurfaceTests.textWithoutAKeyReplacesTheMarkedText`, `DirectSurfaceTests.aHeldBackspaceEditsTheMarkedTextOnly`, `DirectSurfaceTests.theCandidateWindowHasTheSamePlaceOnBothEngines` | When a key that commits and marks text loses its commit, `DirectSurfaceTests.aCompositionTypesOnlyItsResult` fails |
+| 7 Mouse, focus and paste | `HostPointerTests.theWheelFollowsItsMultipliers`, `PanePointerTests.aDragHeldAboveTheTopScrollsAndExtendsUntilTheRelease`, `HostPaneTests.aProgramHearsBothFocusChanges`, `HostPasteTests.unsafeTextAsksAsTheSettingsSay` | Without the force press, `HostPointerTests.aForcePressSelectsTheWordAndEndsTheDrag` fails |
+| 8 Selection and copy | `HostWordTests.aWordCrossesASoftWrap`, `PanePointerTests.optionDragSelectsARectangle`, `HostPointerTests.aFinishedSelectionIsCopied`, `HostPointerTests.theRightButtonLeavesTheMenuToTheAppUnlessSetOtherwise` | When a release copies nothing, `HostPointerTests.aFinishedSelectionIsCopied` fails |
+| 9 Search | `LiveSearchTests.aMillionMatchesAreCountedAndMarkedWhileOutputGoesOn`, `HostSearchTests.eachSearchActionAnswersAsTheEngine`, `DirectSurfaceTests.theSearchFieldFindsTextInAPane` | `ExecutorTests.negativeControlSearchTickOnTheQueueIsCaught` |
+| 10 Links | `LinkPatternTests.aLinkIsFoundInItsText`, `HostLinkTests.aLinkIsShownWhileCommandIsDownOverIt`, `HostLinkTests.aClickOpensTheLinkUnlessThePointerMoved` | `LinkPatternTests.otherTextHasNoLink`; when a release does not ask about a drag, `HostLinkTests.aClickOpensTheLinkUnlessThePointerMoved` fails |
+| 11 Accessibility text | `DirectSurfaceTests.voiceOverReadsTheSameInBothEngines`, `DirectSurfaceTests.accessibilityCountsUTF16Units` | With lines counted in characters, `DirectSurfaceTests.accessibilityCountsUTF16Units` fails |
+| 12 Life of a program | `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 and 100 panes), `SessionPreparationTests.injectedBashEntersLoginAfterEitherWrapperAndPreservesArguments`, `ExitTailTests.realPaneKeepsTheLastWriteWhileTheParserIsBlocked` | When terminals with a descriptor above 90 stay open, the case of 100 panes of `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` fails |
+| 13 Resize and reflow | `733`, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary`, `ResizeConsistencyTests.overlappingResizesAgreeWithChildAndSizeReport`, `HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding` | Library 1.0.2 crashes in `733`; when a pane stops at 8 columns, `ResizeConsistencyTests.aLivePaneReflowsAsTheLibrary` fails |
+| 14 Scrollback | `DirectSurfaceTests.aLimitKeepsTheSameHistoryOnBothEngines`, `ManyPanesTests.panesKeepTheirTerminalsAndHistoriesApart` (40 panes of 5,000 rows), `HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed` | `ScrollbackTests.negativeControlDefaultLimitKeepsLittle` |
+| 15 Images | Open: the images on the app's page beside stock Ghostty (script 129). `ImageStorageTests.imageStorageMatchesTheEngine`, `PaneImageTests.imageThatScrolledPartlyAwayKeepsItsPlace` | None yet |
+| 16 Clipboard | `HostClipboardTests.anAllowedReadServesTypesAndTheirList`, `HostClipboardTests.aWriteWaitsForThePerson`, `HostClipboardTests.aDeniedWriteChangesNothing`, `HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard` | `ClipboardTests.negativeControlClipboardWaitingForTheHostIsCaught` |
+| 17 Query replies | `HostProgramSettingsTests.aFreshPaneAnswersEachQueryAsTheReferenceRelease`, `HostSessionReplyTests.aProgramGetsEachReplyOnce` (with and without a session) | `IdentityTests.negativeControlLibraryDefaultsDiffer`; when only a pane in a session names another version, the session case of `HostSessionReplyTests.aProgramGetsEachReplyOnce` fails |
+| 18 Synchronized output | `RenderHoldTests.holdKeepsThePreviousFrame`, `RenderHoldTests.holdTimesOut`, `RenderWorkerTests.heldFrameWakesAtDeadline` | `RenderHoldTests.negativeControlNoCallbackShowsHalfFrame` |
+| 19 Threads and teardown | `ThreadingTests.concurrentUseFromManyThreads`, `TeardownTests.forceClosingAFloodingPaneThenDroppingIt`, `DirectSurfaceTests.releasingTheViewEndsItsChild` | `ThreadingTests.negativeControlBypassingTheQueueRaces`, `TeardownTests.negativeControlClosingAMonitoredDescriptorTraps` |
+| 20 Configuration | `ConfigurationValuesTests.vtConfigurationValuesAgreeWithTheEngine`, `TypedConfigTests.changedSettingsAreTheEngineValues`, `755` | `ConfigurationValuesTests.vtConfigurationComparisonFindsOneChangedDefault` |
+| 21 Key bindings | Open: the keys that no pane takes. `HostKeyTests.theDefaultBindingsWork`, `HostKeyTests.aBrokenSequenceSendsItsLeadersThenTheKey`, `HostKeyTests.aKeyTableAppliesUntilItIsLeft`, `755` | None yet |
+| 23 Shell start | `HostShellTests.zshLoadsTheBundledIntegration`, `HostShellTests.theConfiguredFeaturesReachTheShell`, `DirectSessionTests.theShellGetsTheSameArgumentsAndEnvironment` | Without YEN's zsh start folder, `HostShellTests.zshLoadsTheBundledIntegration` fails |
+| 24 Password prompts | `HostEventTests.aPasswordPromptReportsItsStartAndEnd`, `HostSessionPasswordTests.theSessionsTerminalAnswersForThePane`, `DirectSurfaceTests.aPasswordPromptHoldsSecureInputWhileItsPaneHasTheFocus` | `HostSessionPasswordTests.withoutTheRecordNoPromptIsSeen` |
+| 26 Library pin | Open: one terminal library in a Release build, with its version. `LibraryTests.linkedLibraryIsThePinnedRelease`, `734`, `780` | `734` changes the library and a header |
+| 27 Speed and memory | Open: every number against stock Ghostty. `CacheTests.unchangedRowsAreNotShapedAgain`, `737`, `748` | `CacheTests.negativeControlUncachedDrawerShapesEveryRow`, `748` |
+
 #### Check the pane's text
 
 `TextReferenceTests` compares the pane's text with the engine's, pixel by pixel, without a screen, an app or the engine.
@@ -834,8 +893,7 @@ defaults write <bundle identifier of the build> YENDirectPanes -bool true
 `DirectSessionTests` compares the shell and the session of a direct pane with those of an engine pane.
 `DirectWindowTests` covers window and controller behavior.
 `TypedConfigTests` compares the Swift settings with the engine's values.
-Run these four suites without launching the app or using the screen.
-Each suite runs in its own process, because an engine pane of one suite makes the engine's app object for all others:
+Run these four suites without launching the app or using the screen:
 
 ```sh
 bun scripts/rebuild/135-vt-app-tests.ts "${VT_RELEASE:?set VT_RELEASE}" .security-audit/vt-replay
@@ -888,6 +946,7 @@ The behavior differs from Ghostty in these cases:
 - A compiler message counts lines from the start of the user's file, without Ghostty's prefix.
 - An animation pauses while a program holds synchronized output.
 - `iCurrentCursor` of a bar cursor in the first column starts at x 0, not left of the grid.
+- A shader sees a change of the cursor's visibility in the next frame, and while the cursor is above or below the screen also a change of its style. Ghostty shows both only after a row on the screen changes. `iPreviousCursorStyle` can therefore differ until the style next changes on the screen.
 - Without `window-colorspace = display-p3`, the values of a shader and of a background image are sRGB; Ghostty shows them as Display P3, which is more saturated on such a screen.
 
 A reload reads a shader or a picture again only when its name changed, as in Ghostty.
@@ -939,7 +998,8 @@ This comparison exercises the app library independently of the zmx build.
 | `yen-app/inherited/` | A copy of each upstream file the app compiles or bundles, and the composed resource folders | Hand; `53 --write` writes only the composed entries |
 | `yen-app/derivations/<path>.diff` | The diff from the pinned upstream file to each copy that YEN changed | `53 --write` |
 | `rebuild/host/inherited-files.tsv` | Each upstream file the host took, with its blob at the pin and the file YEN keeps for it | `34` |
-| `yen-app/engine.json`, `yen-app/engine-share.json` | The size and SHA-256 of each file of the engine artifact and of the engine's resources | `53 --write` |
+| `yen-app/engine.json` | The size and SHA-256 of each file of the engine artifact | `53 --write` |
+| `yen-app/share.json` | The pinned sources of the app's resources, and the size and SHA-256 of each file of `yen-app/share` | Hand, reviewed |
 
 ### Edit the host
 
@@ -953,7 +1013,7 @@ This comparison exercises the app library independently of the zmx build.
 ```bash
 bun scripts/rebuild/53-tracked-host.ts --write [--ghostty-repo <blobless clone>]
 bun scripts/rebuild/53-tracked-host.ts --check
-bun scripts/rebuild/54-tracked-build.ts --work <folder outside the checkout> [--config Debug|ReleaseLocal] [--action build|build-for-testing] [--clean]
+bun scripts/rebuild/54-tracked-build.ts --work <folder outside the checkout> [--config Debug|ReleaseLocal] [--action build|build-for-testing] [--clean] [--without-engine]
 ```
 
 `--write` needs the clone only for a blob that no committed copy and derivation can give back, as after a pin change.
@@ -977,8 +1037,8 @@ Each file of the app has one authoritative path:
 
 ### Engine
 
-The project links `yen-terminal/ghostty/macos/YENKit.xcframework` in place and copies the folders of `zig-out/share` as resources.
-`54` compares every file of both with its declaration before it starts `xcodebuild`, and fails on a missing, extra or different file.
+The project links `yen-terminal/ghostty/macos/YENKit.xcframework` in place.
+`54` compares every file of it with its declaration before it starts `xcodebuild`, and fails on a missing, extra or different file.
 
 Two builds of one engine source do not give the same library bytes, because the library holds the paths it was built at.
 A rebuilt library is therefore admitted by its content: it must hold the archive members and symbols that `rebuild/build/candidate/engine-structure.json` records.
@@ -1002,13 +1062,15 @@ Xcode still records the built app in the user's LaunchServices database, so `54`
 
 ### Direct pane resources
 
-Run `bun scripts/rebuild/143-app-share.ts` to prepare or check `yen-app/share` independently of the engine build.
-The current Xcode project still bundles the resources described under [Engine](#engine).
+The project copies the folders of `yen-app/share` into the app of both backends, and nothing of it comes from the engine tree.
+`54` makes and checks the folder before each build; `bun scripts/rebuild/143-app-share.ts` does the same alone.
+YEN ships no translation and no `man` folder, and gate `05` refuses either, a second theme folder and a shell file that is not one of the seven.
 Git holds the completions and editor files.
 The generator uses the archive in `yen-app/share.json` for 1,243 themes, the signed VT source for seven shell files and `CLITerminfo.swift` for both terminfo entries.
 It reads `YEN_VENDOR_CACHE` or `~/.cache/yen-vendor` and fetches missing archives.
+The fetch of the theme archive stops with an error when the whole archive is not there in 60 seconds.
 Set `VT_RELEASE` to a complete local release folder to disable downloads for the VT inputs.
-The VT verifier requires `minisign`.
+The VT verifier requires `minisign`, which a candidate root finds only because `rebuild/build/candidate/host-tools-trace.json` pins it.
 
 Concurrent generators lock the shared directory before checking the inputs and files.
 Each check regenerates the resources in a temporary directory so a new archive cannot reuse old output.
@@ -1016,13 +1078,38 @@ If the installed files differ, it replaces only `yen` and `terminfo` after all s
 A reviewed pin change must account for the input and output digests in `share.json`, shell patches and third-party notices.
 The generator never rewrites those pins.
 
+### Build without the engine
+
+`54 --without-engine` builds the app with the engine tree absent.
+`build-release.sh --without-engine` and `86 --without-engine` pass that option through `yen_build_host` and prepare, build and admit no engine.
+
+- `scripts/rebuild/lib/vt-static.ts` builds YenVT from `yen-vt/Sources`, and links it with the released `libghostty-vt.a` and the shader translator as static libraries.
+  It takes the release from the pinned digests of `yen-vt/vt-inputs.json`, so a changed archive stops the build.
+- Xcode refuses a project that names an absent framework, so `54` writes a copy of the project without `YENKit.xcframework` into its work folder.
+- Direct panes and YEN's own configuration reader are the default there, as with `--direct-panes`, because no engine stands behind them.
+- After the build, `54` reads the app's executable and fails unless the released library is the only engine in it, where a hidden engine function or the prepared engine's name for itself (`libyen`) counts as a second one, the app imports no private engine function, and each library outside the system is Sparkle.
+- `bun scripts/rebuild/144-vt-static.ts` links and runs a small program the same way without the app.
+  The check must refuse its 3 controls: a `YENKit` function, an engine whose functions are hidden, and that engine without their names.
+- `build-release.sh --without-engine` sets the [opt-out of an absent tree](#generated-tree-predicates), so gates `03` and `04` print a `SKIP|generated-tree|` line for their checks of the engine tree and run their other checks.
+  `finalize-build.sh` refuses that opt-out, so no release comes from such a build.
+- `54` compiles that app with `YEN_WITHOUT_ENGINE` too, and stamps its work folder as a scratch build, so `127`, the native lanes and the person copy refuse it.
+- `86 --without-engine` writes the candidate's receipt with the released library in place of the engine: its version, the archive's digest and the engine families in the app.
+  `88` passes it only for the release that `yen-vt/vt-inputs.json` pins, as the only engine.
+- `87` reads from the root's record which of the two it audits.
+  Without the engine it compares each unpacked file with the pinned archive, requires that library in the app's link and refuses an engine tree, and `--controls` needs no `--vt-header`.
+- `08` then stages the pinned release in the engine's place, and its 4 engine controls change that release.
+  Its `notice-pins` gate still fails there, because the component notice names the engine's libraries.
+- `86 --without-engine --trace-tools` writes its trace into the root and leaves the pinned host tools.
+
+The app does not compile this way until no source of it imports `YENKit`.
+
 ### Bundle
 
 The ReleaseLocal build makes the whole app bundle.
-Xcode compiles the sources and catalogs, embeds Sparkle and copies the engine resources.
-One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, the locales, the shell integration, the themes and the notices, and writes the version and commit into `Info.plist`.
+Xcode compiles the sources and catalogs, embeds Sparkle and copies the folders of `yen-app/share`.
+One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, YEN's shell additions, the themes and the notices, and writes the version and commit into `Info.plist`.
 
-- Both direct native test builds use `yen_build_for_testing` to prepare the same decoder in a private scratch directory.
+- Both direct native test builds use `yen_build_for_testing`, which makes `yen-app/share` and prepares the same decoder in a private scratch directory.
 - Xcode grants the bundle phase read access to `$(YEN_HISTORY_DECODER)` as a separate declared input.
   The phase checks the copied bytes before writing its receipt.
 - The phase gives the driver a view folder with one link per path it reads (`bundle.scripts[].view` in `rebuild/tracked/project-model.json`), and a read of any other path fails the build.
@@ -1078,7 +1165,7 @@ The candidate is the build that the guest runs judge before a release.
 - The inputs folder holds exactly `engine.tar.gz`, whose digest the commit's `yen-terminal/.ghostty-baseline` pins.
 - Each vendored tool must have the digest of the commit's `yen-terminal/.<tool>-baseline`.
 - `CANDIDATE_TOOLCHAIN` in `scripts/rebuild/lib/candidate-root-build.ts` pins Zig, Xcode and the SDK, and any other version builds nothing.
-- `rebuild/build/candidate/host-tools-trace.json` pins `git`, `msgfmt`, `msgunfmt`, `node` and `python3` by path, digest and version.
+- `rebuild/build/candidate/host-tools-trace.json` pins `curl`, `git`, `minisign`, `msgfmt`, `node` and `python3` by path, digest and version.
   A tool that moved to another path still counts when its digest and version are equal; after any other change, write the file again with `--trace-tools`.
 - `--pack` writes the app and its dSYMs as 2 archives and the record `pack.json`.
   A rebuild does not give the same bytes, so keep the archives outside temporary storage.
@@ -1572,6 +1659,11 @@ An update keeps these properties of a daemon that an earlier release started:
 - The replay is VT text on the pane's PTY, and its unwrapped rows wrap again at the pane's width.
 - The app reads the session's tty path from `<ZMX_DIR>/<name>.tty`.
 - When the recorded copy is gone, the bundled zmx has the wire tags of the old daemon.
+- A helper of `1.313` or earlier leaves the `.tty` record of a session that ended. The pinned helper removes its own, and the app's sweep removes the others (`PersistentSessionReaper.staleSessionRecords`).
+
+[`HostSessionInputTests`](../yen-vt/Tests/YenVTTests/HostSessionTests.swift) requires that the pinned helper removes the record, so with an earlier helper each of its tests fails at that one check.
+A copy of the tests without the check passed with a `1.313` daemon that the bundled client joins.
+With the `1.313` helper alone it also passed, except that a client that loses the race for a new session can say `Unexpected` there and not `AddressInUse`; its retry joins the session.
 
 ```bash
 bun scripts/rebuild/68-linked-engines.ts --bundle <YEN.app> [--built <YEN.app>]

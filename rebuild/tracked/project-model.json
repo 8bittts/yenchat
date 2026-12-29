@@ -5,7 +5,7 @@
 				"build_file": "FC9ABA9C2D0F53F80020D4C8",
 				"file_ref": "FC9ABA9B2D0F538D0020D4C8",
 				"name": "bash-completion",
-				"path": "../yen-terminal/ghostty/zig-out/share/bash-completion",
+				"path": "share/bash-completion",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -21,7 +21,7 @@
 				"build_file": "29C15B1D2CDC3B2900520DD4",
 				"file_ref": "29C15B1C2CDC3B2000520DD4",
 				"name": "bat",
-				"path": "../yen-terminal/ghostty/zig-out/share/bat",
+				"path": "share/bat",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -29,7 +29,7 @@
 				"build_file": "A586167C2B7703CC009BDB1D",
 				"file_ref": "A586167B2B7703CC009BDB1D",
 				"name": "fish",
-				"path": "../yen-terminal/ghostty/zig-out/share/fish",
+				"path": "share/fish",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -45,23 +45,7 @@
 				"build_file": "55154BE02B33911F001622DC",
 				"file_ref": "55154BDF2B33911F001622DC",
 				"name": "yen",
-				"path": "../yen-terminal/ghostty/zig-out/share/yen",
-				"target": "YEN",
-				"type": "folder"
-			},
-			{
-				"build_file": "A546F1142D7B68D7003B11A0",
-				"file_ref": "A546F1132D7B68D7003B11A0",
-				"name": "locale",
-				"path": "../yen-terminal/ghostty/zig-out/share/locale",
-				"target": "YEN",
-				"type": "folder"
-			},
-			{
-				"build_file": "A5985CE62C33060F00C57AD3",
-				"file_ref": "A5985CE52C33060F00C57AD3",
-				"name": "man",
-				"path": "../yen-terminal/ghostty/zig-out/share/man",
+				"path": "share/yen",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -69,7 +53,7 @@
 				"build_file": "9351BE8E3D22937F003B3499",
 				"file_ref": "9351BE8E2D22937F003B3499",
 				"name": "nvim",
-				"path": "../yen-terminal/ghostty/zig-out/share/nvim",
+				"path": "share/nvim",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -77,7 +61,7 @@
 				"build_file": "A5A1F8852A489D6800D1E8BC",
 				"file_ref": "A5A1F8842A489D6800D1E8BC",
 				"name": "terminfo",
-				"path": "../yen-terminal/ghostty/zig-out/share/terminfo",
+				"path": "share/terminfo",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -85,7 +69,7 @@
 				"build_file": "552964E62B34A9B400030505",
 				"file_ref": "552964E52B34A9B400030505",
 				"name": "vim",
-				"path": "../yen-terminal/ghostty/zig-out/share/vim",
+				"path": "share/vim",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -93,7 +77,7 @@
 				"build_file": "FC5218FA2D10FFCE004C93E0",
 				"file_ref": "FC5218F92D10FFC7004C93E0",
 				"name": "zsh",
-				"path": "../yen-terminal/ghostty/zig-out/share/zsh",
+				"path": "share/zsh",
 				"target": "YEN",
 				"type": "folder"
 			},
@@ -112,7 +96,6 @@
 				"edits": [
 					"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/YEN.icns",
-					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/locale",
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yen"
 				],
 				"name": "Bundle YEN resources",
@@ -126,7 +109,7 @@
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/lib",
 					"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/yazi-config"
 				],
-				"reason": "The reference runs yen-terminal/customizations/bundle-yen-resources.sh on the built app after xcodebuild; the host runs the same driver as the last phase before signing, through a view of declared inputs. It edits Info.plist, YEN.icns and the locale and yen folders in place, which other tasks of the target write, so it declares them as inputs to run after those tasks and runs every build, because Xcode refuses a second producer of one output.",
+				"reason": "The reference runs yen-terminal/customizations/bundle-yen-resources.sh on the built app after xcodebuild; the host runs the same driver as the last phase before signing, through a view of declared inputs. It edits Info.plist, YEN.icns and the yen folder in place, which other tasks of the target write, so it declares them as inputs to run after those tasks and runs every build, because Xcode refuses a second producer of one output.",
 				"target": "YEN",
 				"view": [
 					{
@@ -166,24 +149,12 @@
 						"from": "scripts/theme-contrast.js"
 					},
 					{
+						"at": "yen-app/share",
+						"from": "yen-app/share"
+					},
+					{
 						"at": "yen-cli",
 						"from": "yen-cli"
-					},
-					{
-						"at": "yen-terminal/customizations",
-						"from": "yen-terminal/customizations"
-					},
-					{
-						"at": "yen-terminal/ghostty/zig-out/share",
-						"from": "yen-terminal/ghostty/zig-out/share"
-					},
-					{
-						"at": "yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m",
-						"from": "yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m"
-					},
-					{
-						"at": "yen-thumbcommon",
-						"from": "yen-thumbcommon"
 					},
 					{
 						"at": "yen-pdfthumb/build.sh",
@@ -200,6 +171,18 @@
 					{
 						"at": "yen-svgthumb/main.swift",
 						"from": "yen-svgthumb/main.swift"
+					},
+					{
+						"at": "yen-terminal/customizations",
+						"from": "yen-terminal/customizations"
+					},
+					{
+						"at": "yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m",
+						"from": "yen-terminal/overlays/macos/Sources/App/YENMinimumSystemVersion.m"
+					},
+					{
+						"at": "yen-thumbcommon",
+						"from": "yen-thumbcommon"
 					},
 					{
 						"at": "yen-vidthumb/build.sh",

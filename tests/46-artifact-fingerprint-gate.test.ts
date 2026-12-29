@@ -47,7 +47,7 @@ function scan(args: string[], jobs = 6, env: Record<string, string> = {}) {
 	};
 }
 
-/** A YEN.app with its executables and one catalog, and `files` on top. */
+/** A YEN.app with its executables and two text files, and `files` on top. */
 function makeApp(
 	name: string,
 	files: Record<string, string>,
@@ -57,8 +57,6 @@ function makeApp(
 	addOwnExecutables(app, appText);
 	const all = {
 		"Contents/Info.plist": "<plist/>",
-		"Contents/Resources/locale/de/LC_MESSAGES/com.yenchat.yen.mo":
-			"Project-Id-Version: YEN",
 		"Contents/Resources/yen/shell-integration/bash/yen.bash": "# bash",
 		...files,
 	};
@@ -163,7 +161,7 @@ describe("artifact fingerprint scanner", () => {
 		);
 		const r = scan(["--app", app]);
 		expect(r.findings).toEqual([]);
-		expect(r.out).toContain("remaining=0 scanned=6 mode=enforce");
+		expect(r.out).toContain("remaining=0 scanned=5 mode=enforce");
 		expect(r.status).toBe(0);
 	});
 
@@ -173,8 +171,7 @@ describe("artifact fingerprint scanner", () => {
 			"residue",
 			{
 				"Contents/Resources/bin/yen": `#!/bin/bash\necho com.mitchellh.ghostty\n`,
-				"Contents/Resources/locale/en/LC_MESSAGES/com.yenchat.yen.mo":
-					"About Ghostty",
+				"Contents/Resources/lib/init.sh": "# About Ghostty",
 				"Contents/Resources/yen/shell-integration/bash/ghostty.bash": "# bash",
 				"Contents/Resources/yen/themes/GHOSTTY Dark": "# theme",
 				"Contents/_CodeSignature/CodeResources": "<key>ghostty.bash</key>",
@@ -200,9 +197,9 @@ describe("artifact fingerprint scanner", () => {
 			"binary:release_local Contents/MacOS/yen",
 			"binary:zig_global_cache Contents/MacOS/yen",
 			"codesig:ghostty _CodeSignature/CodeResources",
-			"locale:ghostty Contents/Resources/locale/en/LC_MESSAGES/com.yenchat.yen.mo",
 			"path:ghostty Contents/Resources/yen/shell-integration/bash/ghostty.bash",
 			"path:ghostty Contents/Resources/yen/themes/GHOSTTY Dark",
+			"text:ghostty Contents/Resources/lib/init.sh",
 		]);
 
 		const none = join(scratch, "no-allowlist.txt");
@@ -279,12 +276,12 @@ describe("artifact fingerprint scanner", () => {
 		expect(skipped.status).toBe(0);
 	});
 
-	test("a catalog that cannot be read fails the scan", () => {
-		const path = "Contents/Resources/locale/zz/LC_MESSAGES/messages.mo";
-		const app = makeApp("unreadable", { [path]: "GETTEXT" });
+	test("a file that cannot be read fails the scan", () => {
+		const path = "Contents/Resources/lib/init.sh";
+		const app = makeApp("unreadable", { [path]: "# YEN" });
 		chmodSync(join(app, path), 0o000);
 		const r = scan(["--app", app]);
-		expect(r.findings).toEqual([`locale:scan_error ${path}`]);
+		expect(r.findings).toEqual(["text:scan_error app"]);
 		expect(r.status).toBe(2);
 	});
 

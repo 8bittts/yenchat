@@ -3,7 +3,7 @@
 
 Usage: verify-bundled-themes.py <bundled themes> <upstream themes> <YEN themes> <bundled curated manifest>
 
-The bundle holds every theme the engine build installs, so `theme = <name>`
+The bundle holds every theme of yen-app/share, so `theme = <name>`
 works for each name Ghostty bundles, and YEN's own themes
 (scripts/lib/bundle-resource-phases/01-themes.sh). Only the curated copies may
 differ from the upstream file, because the phase raises their contrast.
@@ -20,20 +20,12 @@ import re
 import sys
 import unicodedata
 
-# A bundle path must not carry the upstream name; 01-themes.sh renames this file.
-SHIPPED_AS = {"Ghostty Default Style Dark": "YEN Default Style Dark"}
-
-
 # The two forms every theme line has. The contrast step rewrites the curated
 # copies, and a line it breaks would leave the theme without that color.
 COLOR_LINE = re.compile(
     r"(?:(?:background|foreground|cursor-color|cursor-text|selection-background|selection-foreground)\s*=\s*"
     r"|palette\s*=\s*(?:\d|1[0-5])=)#[0-9a-fA-F]{6}"
 )
-
-
-def shipped_name(name):
-    return unicodedata.normalize("NFD", SHIPPED_AS.get(name, name))
 
 
 def theme_names(folder):
@@ -48,7 +40,7 @@ def read_bytes(folder, name):
 def curated_names(manifest):
     with open(manifest, encoding="utf-8") as lines:
         entries = [line.strip() for line in lines]
-    return {shipped_name(entry) for entry in entries if entry and not entry.startswith("#")}
+    return {unicodedata.normalize("NFD", entry) for entry in entries if entry and not entry.startswith("#")}
 
 
 def line_errors(name, data):
@@ -63,15 +55,15 @@ def line_errors(name, data):
 
 def theme_errors(bundle, upstream, custom, curated):
     bundled = theme_names(bundle)
-    sources = {shipped_name(name): name for name in theme_names(upstream)}
-    own = {shipped_name(name) for name in theme_names(custom)}
+    sources = theme_names(upstream)
+    own = theme_names(custom)
     if not sources:
         yield "no upstream theme to check"
     if not own:
         yield "no YEN theme to check"
     if not curated:
         yield "no curated theme to check"
-    known = own | set(sources)
+    known = own | sources
     for name in sorted(curated - known):
         yield f"curated theme from no known source: {name}"
     for name in sorted(bundled - known):
@@ -82,7 +74,7 @@ def theme_errors(bundle, upstream, custom, curated):
         data = read_bytes(bundle, name)
         if not data:
             yield f"theme is empty: {name}"
-        elif name not in curated and name not in own and data != read_bytes(upstream, sources[name]):
+        elif name not in curated and name not in own and data != read_bytes(upstream, name):
             yield f"theme differs from its upstream file: {name}"
         else:
             yield from line_errors(name, data)

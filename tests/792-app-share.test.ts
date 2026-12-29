@@ -13,6 +13,7 @@ import {
 
 import {
 	appendFileSync,
+	chmodSync,
 	cpSync,
 	existsSync,
 	mkdirSync,
@@ -21,6 +22,7 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
+	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -28,13 +30,13 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import { sha256 } from "../scripts/lib/rebuild-data";
+import { provideShare } from "../scripts/rebuild/lib/app-share";
+import { mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
 import {
-	provideShare,
+	engineFindings,
 	SHARE,
 	SHARE_FILE,
-} from "../scripts/rebuild/lib/app-share";
-import { mustRun, REPO_ROOT } from "../scripts/rebuild/lib/host";
-import { engineFindings } from "../scripts/rebuild/lib/tracked-host";
+} from "../scripts/rebuild/lib/tracked-host";
 import share from "../yen-app/share.json";
 
 const patches = "scripts/lib/engine-prep/patches";
@@ -281,6 +283,34 @@ describe("the maker", () => {
 		]);
 	}, 120_000);
 
+	test("gives each file and folder one mode under any umask, and repairs a wrong one", async () => {
+		const modes = () => {
+			const found = new Set<string>();
+			for (const entry of readdirSync(made(), {
+				recursive: true,
+				withFileTypes: true,
+			}))
+				found.add(
+					`${entry.isDirectory() ? "folder" : "file"} ${(statSync(join(entry.parentPath, entry.name)).mode & 0o7777).toString(8)}`,
+				);
+			return [...found].sort();
+		};
+		const plain = ["file 644", "folder 755"];
+		rmSync(join(made(), "yen"), { recursive: true });
+		const before = process.umask(0o077);
+		try {
+			await provideShare(root);
+		} finally {
+			process.umask(before);
+		}
+		expect(modes()).toEqual(plain);
+		chmodSync(join(made(), "yen/themes/Nord"), 0o600);
+		chmodSync(join(made(), "zsh/site-functions/_yen"), 0o755);
+		chmodSync(join(made(), "terminfo"), 0o700);
+		await provideShare(root);
+		expect(modes()).toEqual(plain);
+	}, 120_000);
+
 	test("overlapping callers in one process agree on the same files", async () => {
 		rmSync(join(made(), "yen/themes/Nord"));
 		expect(
@@ -482,6 +512,37 @@ describe("the maker", () => {
 			server.stop(true);
 		}
 	}, 120_000);
+
+	test("stops a theme fetch that stalls, before or in the answer, and keeps the made files", async () => {
+		const server = Bun.serve({
+			hostname: "127.0.0.1",
+			port: 0,
+			idleTimeout: 0,
+			fetch: ({ url }) =>
+				url.endsWith("silent.tgz")
+					? new Promise<Response>(() => undefined)
+					: new Response(
+							new ReadableStream({
+								start: (stream) => stream.enqueue(new Uint8Array(10)),
+							}),
+						),
+		});
+		try {
+			for (const name of ["silent.tgz", "partial.tgz"]) {
+				const archive = `${server.url}${name}`;
+				writeFileSync(
+					join(root, SHARE_FILE),
+					JSON.stringify({ ...share, themes: { ...share.themes, archive } }),
+				);
+				await expect(provideShare(root, 0.5)).rejects.toThrow(
+					`${archive} gave no whole archive in 0.5 seconds`,
+				);
+				expect(engineFindings(root, share)).toEqual([]);
+			}
+		} finally {
+			server.stop(true);
+		}
+	}, 10_000);
 
 	test("refuses an archive that is not the pinned one, also from the cache", async () => {
 		const list = join(root, SHARE_FILE);

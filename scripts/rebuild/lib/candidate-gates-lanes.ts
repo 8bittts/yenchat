@@ -22,8 +22,8 @@ import {
 import { dirname, join } from "node:path";
 import { type ControlRun, reasonDifferences } from "./candidate-gates";
 import {
-	CONTROLS,
 	type Control,
+	controlsOf,
 	unstrippedFingerprints,
 } from "./candidate-gates-controls";
 import { type GateContext, runGates } from "./candidate-gates-run";
@@ -56,9 +56,10 @@ export function clone(from: string, to: string): void {
 }
 
 /** The controls a comma-separated list names; an empty list or an unknown name throws. */
-export function namedControls(list: string): Control[] {
+export function namedControls(list: string, library = false): Control[] {
+	const controls = controlsOf(library);
 	return list.split(",").map((id) => {
-		const control = CONTROLS.find((c) => c.id === id);
+		const control = controls.find((c) => c.id === id);
 		if (!control) throw new Error(`no control is named "${id}"`);
 		return control;
 	});
@@ -124,7 +125,7 @@ export function runLane(folder: string): void {
 		if (bundleDigest(dir) !== given.digest[subject])
 			throw new Error(`the lane's copy of the ${subject} is not the run's`);
 	}
-	const runs = namedControls(controls.join(",")).map((c) =>
+	const runs = namedControls(controls.join(","), ctx.library).map((c) =>
 		runControl(c, { ...given, ctx }),
 	);
 	writeFileSync(join(folder, RUNS), JSON.stringify(runs));

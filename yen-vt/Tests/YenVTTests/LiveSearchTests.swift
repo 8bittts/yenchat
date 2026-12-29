@@ -57,6 +57,24 @@ struct LiveSearchTests {
         #expect(try pane.capture().text.contains("cat 2"))
     }
 
+    /// Each cell of a full history matches. Output goes on meanwhile, and the oldest rows still get their marks.
+    @Test func aMillionMatchesAreCountedAndMarkedWhileOutputGoesOn() throws {
+        let row = String(repeating: "a", count: 200)
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 200, rows: 5)
+        defer { pane.close() }
+        pane.writeOutput((0..<5200).map { _ in row }.joined(separator: "\r\n") + "\r\n")
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        for line in 1...50 { pane.writeOutput("b\(line) a\r\n") }
+        let expected = try pane.screenText().count { $0 == "a" }
+        try #require(expected > 1_000_000)
+        #expect(waitUntil(30) { bar.last?.total == expected })
+        try pane.scrollToTop()
+        #expect(waitUntil(5) { (try? marks(pane).mapValues { Set($0.map(\.columns)).count }) == [0: 200, 1: 200, 2: 200, 3: 200, 4: 200] })
+        #expect(bar.find("b17", in: pane))
+        #expect(waitUntil(30) { bar.last == SearchProgress(total: 1, selected: nil) })
+    }
+
     // Each lookup walks the page list on the terminal queue.
     @Test func matchesOfOneRowShareItsLookup() throws {
         let pane = try pane(String(repeating: "a", count: 90))

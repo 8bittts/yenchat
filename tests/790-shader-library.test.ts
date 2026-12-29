@@ -124,6 +124,24 @@ test("a checkout builds a missing or old shader library by itself", async () => 
 		expect(builds).toBe(2);
 		writeFileSync(library, "old");
 		await expect(provide("wrong")).rejects.toThrow(/changed/);
+		writeFileSync(library, "old");
+		builds = 0;
+		const slow = () =>
+			provideShaderFramework(
+				async () => {
+					builds++;
+					await Bun.sleep(200);
+					writeFileSync(library, "abc");
+				},
+				root,
+				digest,
+			);
+		expect(await Promise.all([slow(), slow(), slow()])).toEqual([
+			library,
+			library,
+			library,
+		]);
+		expect(builds, "builds of three callers at once").toBe(1);
 	} finally {
 		rmSync(root, { recursive: true });
 	}

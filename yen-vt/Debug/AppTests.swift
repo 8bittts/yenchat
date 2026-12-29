@@ -58,6 +58,10 @@ private func keepOffTheScreen() {
     replace(NSWindow.self, "toggleFullScreen:") { _ in ignore }
 }
 
+// Secure input belongs to the whole session of the person, so these two stand in for Carbon's.
+@_cdecl("EnableSecureEventInput") func enableSecureEventInput() -> Int32 { 0 }
+@_cdecl("DisableSecureEventInput") func disableSecureEventInput() -> Int32 { 0 }
+
 // Runs the app's direct pane tests with the app's own delegate and without launching the app:
 // no window can be seen and the process never activates.
 setvbuf(stdout, nil, _IOLBF, 0)

@@ -138,14 +138,13 @@ describe("Swift suite allowlist drift", () => {
 });
 
 describe("the direct pane runner", () => {
-	const passed = (tests: number) =>
-		`✔ Test run with ${tests} tests in 1 suite passed after 1.0 seconds.`;
-	/** What the tool prints for each suite, by name. */
-	const complete = Object.fromEntries(
-		SUITES.map((file) => {
-			const source = readFileSync(file, "utf8");
-			const name = file.split("/").at(-1)?.replace(".swift", "");
-			const tests = Array.from(
+	const passed = (tests: number, suites = SUITES.length) =>
+		`✔ Test run with ${tests} tests in ${suites} suites passed after 1.0 seconds.`;
+	const suites = SUITES.map((file) => {
+		const source = readFileSync(file, "utf8");
+		const name = file.split("/").at(-1)?.replace(".swift", "");
+		return [
+			...Array.from(
 				source.matchAll(/@Test\b[\s\S]*?func (\w+)\(([^)]*)\)/g),
 				([attribute, test, params = ""]) => {
 					const labels = Array.from(
@@ -157,29 +156,26 @@ describe("the direct pane runner", () => {
 						: "";
 					return `✔ Test ${test}(${labels})${cases} passed after 0.01 seconds.`;
 				},
-			);
-			const suite = `✔ Suite ${name} passed after 0.1 seconds.`;
-			return [name, [...tests, suite, passed(tests.length)]];
-		}),
-	) as Record<string, string[]>;
+			),
+			`✔ Suite ${name} passed after 0.1 seconds.`,
+		];
+	});
+	const results = suites.flat();
+	const all = results.length - suites.length;
+	const summary = passed(all);
 	const filtered = [
 		"✔ Test theFirstPromptIsTheSame(_:) with 2 test cases passed after 5.061 seconds.",
 		"✔ Suite DirectSessionTests passed after 71.909 seconds.",
 		"✔ Test run with 1 test in 1 suite passed after 71.910 seconds.",
 	].join("\n");
 
-	/** The runner with a stand-in tool that prints `last`, or the log of the suite it must run, and ends with 0. */
-	function run(last: string | Record<string, string[]>, filter?: string) {
+	/** The runner with a stand-in tool that prints `last` and ends with 0. */
+	function run(last: string, filter?: string) {
 		const root = mkdtempSync(join(tmpdir(), "app-tests-"));
 		const tool = join(root, "tool");
-		for (const name of Object.keys(complete)) {
-			const log = typeof last === "string" ? last : last[name]?.join("\n");
-			writeFileSync(join(root, name), `${log}\n`);
-		}
-		// The third argument is the pattern of one suite.
 		writeFileSync(
 			tool,
-			`#!/bin/sh\necho "◇ Test run started."\nname=\${3#*AppTests??}\ncat "${root}/\${name%%/*}"\n`,
+			`#!/bin/sh\necho "◇ Test run started."\necho "${last}"\n`,
 		);
 		chmodSync(tool, 0o755);
 		try {
@@ -194,22 +190,7 @@ describe("the direct pane runner", () => {
 			expect(() => run("✔ Test one() passed", filter)).toThrow();
 			expect(() => run(passed(0), filter)).toThrow();
 		}
-		expect(() => run(complete, "NoSuchTest")).toThrow("No app test matches");
-	});
-
-	test("each suite runs in its own process and must finish there", () => {
-		const names = Object.keys(complete);
-		expect(names).toHaveLength(SUITES.length);
-		for (const name of names) {
-			const lines = complete[name] ?? [];
-			const others = names.filter((other) => other !== name);
-			expect(() => run({ ...complete, [name]: lines.slice(0, -1) })).toThrow(
-				name,
-			);
-			expect(() =>
-				run({ ...complete, [name]: complete[others[0] ?? ""] ?? [] }),
-			).toThrow();
-		}
+		expect(() => run(passed(all - 1))).toThrow();
 	});
 
 	test("two tools have distinct preference domains", () => {
@@ -228,8 +209,7 @@ describe("the direct pane runner", () => {
 		expect(() => run(filtered, "DirectSessionTests")).toThrow();
 	});
 	test("a complete run passes", () => {
-		const runs = run(complete).match(/^✔ Test run with/gm);
-		expect(runs).toHaveLength(SUITES.length);
+		expect(run([...results, summary].join("\n"))).toContain("Test run with");
 		expect(run(filtered, "theFirstPromptIsTheSame")).toContain("Test run with");
 	});
 
@@ -254,42 +234,33 @@ describe("the direct pane runner", () => {
 		expect(() => run(paired.replace("direct:", "_:"), name)).toThrow();
 	});
 
-	/** A complete run in which one suite prints `lines`. */
-	const withSession = (lines: string[]) => ({
-		...complete,
-		DirectSessionTests: lines,
-	});
-	const session = complete.DirectSessionTests ?? [];
-
 	test("the full run needs both session attachment orders", () => {
 		const both =
 			"bothKindsOfPaneAttachOneSession(directFirst:) with 2 test cases";
-		expect(session.join("\n")).toContain(both);
-		const one = session.map((line) =>
-			line.replace(both, both.replace("2 test cases", "1 test case")),
-		);
-		expect(() => run(withSession(one))).toThrow();
+		const log = [...results, summary].join("\n");
+		expect(log).toContain(both);
+		expect(() =>
+			run(log.replace(both, both.replace("2 test cases", "1 test case"))),
+		).toThrow();
 	});
 
 	test("the total cannot hide a skip, missing test, duplicate or missing suite", () => {
-		const results = session.slice(0, -1);
-		const summary = session.slice(-1);
 		for (const lines of [
 			["✘ Test releasingTheViewEndsItsChild() skipped."],
 			[...results, "✘ Test releasingTheViewEndsItsChild() skipped."],
 			[],
 			results.slice(1),
-			[...results.slice(1, 2), ...results.slice(1)],
+			[results[1], ...results.slice(1)],
 			results.slice(0, -1),
-			[...results, ...summary],
+			[...results, summary],
 		]) {
-			expect(() => run(withSession([...lines, ...summary]))).toThrow();
+			expect(() => run([...lines, summary].join("\n"))).toThrow();
 		}
 	});
 
 	test("a filtered run still needs individual passes and one final summary", () => {
 		for (const log of [
-			passed(1),
+			passed(1, 1),
 			filtered.replace("1 test in", "2 tests in"),
 			filtered.replace("1 suite", "2 suites"),
 			filtered.replace("2 test cases", "0 test cases"),
@@ -341,7 +312,7 @@ describe("the native slice of a release", () => {
 		mkdirSync(bin);
 		writeFileSync(
 			join(bin, "bun"),
-			'#!/bin/bash\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
+			'#!/bin/bash\ncase "$1" in *143-app-share.ts) exit 0 ;; esac\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
 			{ mode: 0o755 },
 		);
 		writeFileSync(
