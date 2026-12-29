@@ -426,7 +426,7 @@ describe("two finished runs in their folders", () => {
 
 const ptySource = join(import.meta.dir, "../yen-vt/Sources/YenVTPTY");
 
-function checkChild(...files: string[]) {
+function checkChild(files: string[], timeout = 10000) {
 	const dir = mkdtempSync(join(tmpdir(), "yen-pty-"));
 	try {
 		const program = join(dir, "probe");
@@ -447,7 +447,7 @@ function checkChild(...files: string[]) {
 		expect(build.status, build.stderr).toBe(0);
 		const result = spawnSync(program, [], {
 			encoding: "utf8",
-			timeout: 10000,
+			timeout,
 		});
 		expect(result.status, result.stdout + result.stderr).toBe(0);
 		return result.stdout;
@@ -456,22 +456,46 @@ function checkChild(...files: string[]) {
 	}
 }
 
-test.skipIf(process.platform !== "darwin")(
-	"PTY child keeps its terminal and inherits no files after a limit change",
-	() => {
-		const result = checkChild(
+// The sanitizer build forks in its own way, so the same child is checked in both.
+test.skipIf(process.platform !== "darwin").each([
+	["", []],
+	[" (sanitizer)", ["-fsanitize=thread"]],
+])(
+	"PTY child keeps its terminal and inherits no files after a limit change%s",
+	(_, flags) => {
+		const result = checkChild([
+			...flags,
 			join(ptySource, "yen_vt_pty.c"),
 			join(import.meta.dir, "735-vt-pty.c"),
-		);
+		]);
 		expect(result).toContain("PTY child status 0");
 	},
 	30000,
 );
 
 test.skipIf(process.platform !== "darwin")(
+	"PTY start in a sanitizer build does not wait for the locks of other libraries",
+	() => {
+		const result = checkChild(
+			[
+				"-fsanitize=thread",
+				join(ptySource, "yen_vt_pty.c"),
+				join(import.meta.dir, "735-vt-pty-fork.c"),
+				"-lobjc",
+				"-framework",
+				"Foundation",
+			],
+			60000,
+		);
+		expect(result).toContain("started 50 of 50 on a terminal");
+	},
+	90000,
+);
+
+test.skipIf(process.platform !== "darwin")(
 	"PTY setup failure closes the master and reaps the waiting child",
 	() => {
-		const result = checkChild(join(import.meta.dir, "735-vt-pty-failure.c"));
+		const result = checkChild([join(import.meta.dir, "735-vt-pty-failure.c")]);
 		expect(result.match(/closed 1, reaped 1/g)).toHaveLength(2);
 	},
 	30000,
@@ -480,7 +504,7 @@ test.skipIf(process.platform !== "darwin")(
 test.skipIf(process.platform !== "darwin")(
 	"PTY start leaves a terminal that is not its own before grantpt can hang",
 	() => {
-		const result = checkChild(join(import.meta.dir, "735-vt-pty-node.c"));
+		const result = checkChild([join(import.meta.dir, "735-vt-pty-node.c")]);
 		expect(result.match(/started 1,/g)).toHaveLength(6);
 		expect(result.match(/granted bad 0,/g)).toHaveLength(9);
 		expect(result.match(/private 1,/g)).toHaveLength(6);
