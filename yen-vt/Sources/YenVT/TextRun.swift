@@ -69,16 +69,16 @@ struct RunSplitter {
     static let placeholder: UInt32 = 0x10EEEE
     private static let space: UInt32 = 0x20
 
-    func runs() -> [(start: Int, run: TextRun)] {
+    func forEach(_ body: (_ start: Int, _ run: TextRun) -> Void) {
         let cells = row.cells, ascii = faces.ascii
         let end = (cells.lastIndex { $0.content.scalar != 0 }).map { $0 + 1 } ?? 0
         // The columns where the selection changes.
         let edges = row.selection.map { ($0.lowerBound, $0.upperBound + 1) } ?? (-1, -1)
-        var result = [(start: Int, run: TextRun)](), units = [TextRun.Unit]()
+        var units = [TextRun.Unit]()
         units.reserveCapacity(end)
         var start = 0, open: FaceList.Index?, prior = CellText(""), isPlain = true
         func close() {
-            if let face = open { result.append((start, TextRun(face: face, units: Array(units), isPlain: isPlain))) }
+            if let face = open { body(start, TextRun(face: face, units: Array(units), isPlain: isPlain)) }
             open = nil
         }
         func enter(_ face: FaceList.Index, _ column: Int) {
@@ -115,7 +115,6 @@ struct RunSplitter {
             }
         }
         close()
-        return result
     }
 
     private func breaks(_ prior: CellText, _ text: CellText, at column: Int, start: Int) -> Bool {

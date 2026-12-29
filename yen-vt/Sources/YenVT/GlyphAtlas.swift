@@ -195,9 +195,7 @@ final class GlyphPage {
         }
         let splitter = RunSplitter(row: row, cursor: physical.styles.breaksAtCursor ? cursor : nil, faces: list)
         var result = RowGlyphs(cells: row.cells)
-        let runs = splitter.runs()
-        result.runs.reserveCapacity(runs.count)
-        for (start, run) in runs {
+        splitter.forEach { start, run in
             result.runs.append((start, run.face, shaped.shaped(run, shape: list.shape)))
         }
         return result
