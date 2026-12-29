@@ -175,8 +175,9 @@ struct HostStartTests {
         #expect(!HostPane.isFirst)
         slow.finish()
         #expect(await host.until { host.closed == [true] })
-        // The next pane is then the first one, and `initial-command` belongs to that one.
-        #expect(HostPane.isFirst)
+        // src/Surface.zig init clears `app.first` before the child starts, and no later error sets it again.
+        // Another pane can already be open, so a pane after that must not run `initial-command`.
+        #expect(!HostPane.isFirst)
         #expect(failures(host).count == 1 && failures(host)[0].contains("no terminal"))
         #expect(host.pane.pane == nil && host.pane.view.subviews.isEmpty && !host.pane.hasStarted)
         host.pane.close()
