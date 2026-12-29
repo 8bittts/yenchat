@@ -1,16 +1,6 @@
-// The prototype draws one CTLine per cell. Keep the renderer replaceable.
 import CoreGraphics
 import CoreText
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
-
-public protocol FrameDrawing: Sendable {
-    /// Draw `frame` into `context`, whose origin is the bottom-left corner of
-    /// a bitmap `frame.cols * cellWidth` by `frame.rows * cellHeight` points
-    /// at `scale`.
-    func draw(_ frame: FrameModel, images: [UInt64: ImagePixels], into context: CGContext, scale: CGFloat)
-}
 
 public struct FontSpec: Sendable, Equatable {
     var features: PaneFontFeatures?
@@ -88,50 +78,4 @@ enum GlyphRaster: Equatable {
             throw VTError.host("Physical frame and font metrics differ")
         }
     }
-}
-
-/// An offscreen RGBA bitmap a frame is drawn into: no window, no screen.
-public struct Bitmap: Sendable {
-    public let width: Int
-    public let height: Int
-    public let rgba: [UInt8]
-
-    /// The color of one pixel, top-left origin.
-    public func pixel(x: Int, y: Int) -> RGB {
-        let i = (y * width + x) * 4
-        return RGB(rgba[i], rgba[i + 1], rgba[i + 2])
-    }
-
-    public func image() -> CGImage? {
-        guard let provider = CGDataProvider(data: Data(rgba) as CFData) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
-    }
-
-    public func writePNG(to url: URL) throws {
-        guard let image = image(),
-              let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-            throw VTError.host("cannot create a PNG at \(url.lastPathComponent)")
-        }
-        CGImageDestinationAddImage(dest, image, nil)
-        guard CGImageDestinationFinalize(dest) else { throw VTError.host("PNG write failed") }
-    }
-}
-
-func render(_ frame: FrameModel, images: [UInt64: ImagePixels], drawer: FrameDrawing, scale: CGFloat) throws -> Bitmap {
-    let width = Int(CGFloat(frame.cols * frame.cellWidth) * scale)
-    let height = Int(CGFloat(frame.rows * frame.cellHeight) * scale)
-    guard width > 0, height > 0 else { throw VTError.host("empty frame") }
-    var pixels = [UInt8](repeating: 0, count: width * height * 4)
-    try pixels.withUnsafeMutableBytes { raw in
-        guard let ctx = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                                  bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            throw VTError.host("cannot create a bitmap context")
-        }
-        drawer.draw(frame, images: images, into: ctx, scale: scale)
-    }
-    return Bitmap(width: width, height: height, rgba: pixels)
 }

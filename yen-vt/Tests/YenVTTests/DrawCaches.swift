@@ -11,6 +11,7 @@
 import CoreGraphics
 import CoreText
 import Foundation
+@testable import YenVT
 
 /// What the drawer shaped and uploaded, counted for the tests.
 struct DrawStats: Sendable, Equatable {

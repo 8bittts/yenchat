@@ -114,7 +114,8 @@ test("only the symbols of the YenVT module may escape the dylib", () => {
 		"-Xlinker",
 		"_$s5YenVT*",
 	]);
-	vt.verifyVTExports(`${pane}\n${event}\n`);
+	const library = `${pane}\n${event}\n`;
+	vt.verifyVTExports(library, library);
 	for (const invalid of [
 		[],
 		[event],
@@ -123,14 +124,28 @@ test("only the symbols of the YenVT module may escape the dylib", () => {
 		// A longer module name has another length prefix.
 		[pane, "_$s8YenVTPTY3fooyyF"],
 	])
-		expect(() => vt.verifyVTExports(invalid.join("\n"))).toThrow();
+		expect(() =>
+			vt.verifyVTExports(invalid.join("\n"), invalid.join("\n")),
+		).toThrow();
 });
 
-test("the offscreen reference drawer stays out of the VT library exports", () => {
-	const reference = "_$s5YenVT18CoreGraphicsDrawerVMa";
-	expect(() => vt.verifyVTExports([pane, event, reference].join("\n"))).toThrow(
-		"reference drawer",
-	);
+test("the VT library excludes public and internal reference drawing code", () => {
+	const library = [pane, event].join("\n");
+	for (const symbol of [
+		"_$s5YenVT18CoreGraphicsDrawerVMa",
+		"_$s5YenVT10DrawCachesCMa",
+		"_$s5YenVT6BitmapVMa",
+		"_$s5YenVT12FrameDrawingMp",
+	]) {
+		const mixed = [library, symbol].join("\n");
+		for (const visible of [library, mixed]) {
+			expect(() => vt.verifyVTExports(visible, mixed)).toThrow(
+				"reference drawing",
+			);
+		}
+	}
+	expect(() => vt.verifyVTExports(library, "")).toThrow();
+	expect(() => vt.verifyVTExports(library, pane)).toThrow();
 });
 
 test("the host binds the pane strongly to the verified dylib", () => {

@@ -71,7 +71,9 @@ The [output adapter](../yen-vt/Sources/YenVT/MetalPaneOutput.swift) limits drawa
 A replacement can proceed past one stalled wait.
 Only the current surface can accept a new draw.
 The [final pass](../yen-vt/Sources/YenVT/MetalDrawable.swift) copies the RGBA backing texture to the layer's BGRA drawable at native resolution.
-The bitmap drawer is the offscreen reference for point cells.
+The [bitmap drawer](../yen-vt/Tests/YenVTTests/CoreGraphicsDrawer.swift) and its caches belong to the test target.
+They provide the offscreen reference for point cells.
+The live Metal presenter reads the pane’s synchronized font settings directly.
 Check physical cells against known font metrics, glyph masks and Metal readback.
 Compare Metal readback at both scales and verify the visible pane separately in the signed verification copy.
 
@@ -674,6 +676,8 @@ bun scripts/rebuild/133-vt-pane.ts "${VT_RELEASE:?set VT_RELEASE}" .security-aud
 The two static archives define the same sanitizer handlers.
 Keep VT in a separate dynamic library with an explicit export list.
 The Debug library exports only the symbols of the `YenVT` module, so no library symbol can meet one of YENKit.
+The [link check](../scripts/rebuild/lib/vt-coexist.ts) also inspects internal definitions for the test renderer, its caches and its bitmap.
+Hiding a reference type from the export list still fails that check.
 The app imports the module that the same build emits.
 The [test host](../yen-vt/Debug/Host.swift) links both engines, reads the YENKit version and drives `HostPane` as the app does.
 At startup it checks carriage return, overwrite and readback on an 80 by 24 VT terminal without opening a PTY or starting a child.

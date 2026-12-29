@@ -88,21 +88,18 @@ struct PaneTestSwitches: Sendable {
 
 public final class Pane: @unchecked Sendable {
     public let configuration: PaneConfiguration
-    private let customDrawer: FrameDrawing?
-    private let fontDrawer: Mutex<CoreGraphicsDrawer>
-    public var drawer: FrameDrawing { customDrawer ?? fontDrawer.withLock { $0 } }
-    var currentFont: FontSpec { fontDrawer.withLock { $0.font } }
+    private let font: Mutex<FontSpec>
+    var currentFont: FontSpec { font.withLock { $0 } }
 
     /// Replace the complete feature list. An empty list restores the launch font.
     public func applyFontFeatures(_ setting: FontFeatureSetting) throws(FontFeatureError) {
         var next = configuration.font
         if let features = try PaneFontFeatures(setting) {
-            guard customDrawer == nil else { throw .customDrawer }
             next.features = features
         }
-        let changed = fontDrawer.withLock { current in
-            guard current.font != next else { return false }
-            current = CoreGraphicsDrawer(font: next)
+        let changed = font.withLock { current in
+            guard current != next else { return false }
+            current = next
             return true
         }
         if changed { display.request() }
@@ -126,13 +123,13 @@ public final class Pane: @unchecked Sendable {
 
     /// surface.create: start the child and the terminal.
     public convenience init(configuration c: PaneConfiguration, clipboard: PaneClipboard = DenyingClipboard(),
-                            sink: EventSink, drawer: FrameDrawing? = nil) throws {
-        try self.init(configuration: c, clipboard: clipboard, sink: sink, drawer: drawer,
+                            sink: EventSink) throws {
+        try self.init(configuration: c, clipboard: clipboard, sink: sink,
                       testSwitches: PaneTestSwitches())
     }
 
     init(configuration c: PaneConfiguration, clipboard: PaneClipboard? = DenyingClipboard(), sink: EventSink,
-         drawer: FrameDrawing? = nil, testSwitches: PaneTestSwitches) throws {
+         testSwitches: PaneTestSwitches) throws {
         guard !c.identity.terminfoName.isEmpty, !c.identity.terminfoName.utf8.contains(0) else {
             throw VTError.host("The terminal name cannot be empty or contain a null byte")
         }
@@ -140,8 +137,7 @@ public final class Pane: @unchecked Sendable {
         configuration = c
         switches = testSwitches
         self.sink = sink
-        customDrawer = drawer
-        fontDrawer = Mutex(CoreGraphicsDrawer(font: c.font))
+        font = Mutex(c.font)
         let geometry: Geometry
         if let cell = c.initialCellPixels {
             geometry = Geometry(cols: c.cols, rows: c.rows, cellWidth: cell.width, cellHeight: cell.height)
@@ -555,11 +551,6 @@ public final class Pane: @unchecked Sendable {
 
     public var renderHoldActive: Bool { renderer.isHeld }
     public var renderHoldTimeouts: Int { renderer.holdTimeouts }
-
-    /// Draw a frame offscreen into a bitmap. No window is involved.
-    public func draw(_ frame: FrameModel, scale: CGFloat = 1) throws -> Bitmap {
-        try render(frame, images: frame.imagePixels, drawer: drawer, scale: scale)
-    }
 }
 
 /// Lets the write_pty callback reach a pty created after the callbacks.

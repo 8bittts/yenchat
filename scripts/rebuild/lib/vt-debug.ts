@@ -94,7 +94,7 @@ export function vtExportFlags() {
 	return ["-Xlinker", "-exported_symbol", "-Xlinker", `${moduleSymbol}*`];
 }
 
-export function verifyVTExports(text: string) {
+export function verifyVTExports(text: string, definitions: string) {
 	const names = lines(text);
 	assert(
 		names.some((name) => name.startsWith(hostPane)),
@@ -105,6 +105,23 @@ export function verifyVTExports(text: string) {
 		[],
 		"Unexpected VT dylib exports",
 	);
+	const defined = new Set(lines(definitions));
+	assert(
+		names.every((name) => defined.has(name)),
+		"Incomplete VT library definitions",
+	);
+	const reference = [
+		"CoreGraphicsDrawer",
+		"DrawCaches",
+		"Bitmap",
+		"FrameDrawing",
+	].map((type) => `${moduleSymbol}${type.length}${type}`);
+	for (const name of defined) {
+		assert(
+			!reference.some((prefix) => name.startsWith(prefix)),
+			"The VT library includes test reference drawing code",
+		);
+	}
 }
 
 export function verifyVTBindings(library: string, evidence: HostEvidence) {

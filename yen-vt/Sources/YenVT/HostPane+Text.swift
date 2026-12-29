@@ -212,3 +212,13 @@ extension TerminalCore {
         }
     }
 }
+
+/// Cells a marked-text character covers: two for East Asian wide and emoji
+/// ranges, else one. The terminal decides widths for real output; marked
+/// text never reaches it, so the drawer estimates.
+func cellWidth(of character: Character) -> Int {
+    let wide: [ClosedRange<UInt32>] = [0x1100...0x115F, 0x2E80...0xA4CF, 0xAC00...0xD7A3, 0xF900...0xFAFF,
+                                        0xFE30...0xFE4F, 0xFF00...0xFF60, 0xFFE0...0xFFE6, 0x1F300...0x1FAFF,
+                                        0x20000...0x3FFFD]
+    return character.unicodeScalars.contains { s in wide.contains { $0.contains(s.value) } } ? 2 : 1
+}

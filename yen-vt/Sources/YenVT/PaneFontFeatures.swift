@@ -3,7 +3,6 @@ import Foundation
 
 /// Indices refer to parsed user features, excluding the shaper defaults.
 public enum FontFeatureError: Error, Equatable {
-    case customDrawer
     case invalidTag(index: Int)
     case valueOutOfRange(index: Int, value: UInt32)
 }

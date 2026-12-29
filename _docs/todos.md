@@ -148,7 +148,9 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
   - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
-  - [ ] Slice 2: move `CoreGraphicsDrawer`, which only tests use, out of the shipping module.
+  - [ ] Slice 2: integrate the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane) on `rebuild`.
+    Check both pane modes and Debug startup after integration.
+    Keep the reference drawer and its caches out of the compiled library, including its internal symbols.
   - [ ] Slice 8: close a group of tabs or quit while a split still waits for layout.
     Verify that Undo and Redo cannot launch the canceled command or leave an empty split.
     Check quit and restart while Undo still holds a running direct pane.

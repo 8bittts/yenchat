@@ -102,27 +102,32 @@ extension GlyphPresenterTests {
     @Test func repeatedSettingsReuseTheDrawerAndKeepFallback() throws {
         let pane = try featurePane()
         defer { pane.close() }
-        let original = try #require(pane.drawer as? CoreGraphicsDrawer)
+        let reference = ReferenceRenderer(pane)
+        let original = reference.drawer
         let frame = try pane.capture()
-        let start = try pane.draw(frame)
+        let start = try reference.draw(frame)
         try pane.applyFontFeatures(features("theme=Nord"))
-        #expect((pane.drawer as? CoreGraphicsDrawer)?.caches === original.caches)
+        #expect(reference.drawer.caches === original.caches)
         try pane.applyFontFeatures(features("font-feature=-calt"))
-        let off = try #require(pane.drawer as? CoreGraphicsDrawer)
+        #expect(pane.currentFont != original.font)
+        let off = reference.drawer
         #expect(off.caches !== original.caches)
         #expect(GlyphRun.shape("->", font: off.font.font(bold: false, italic: false)).isEmpty)
-        #expect(try pane.draw(frame).rgba.elementsEqual(start.rgba))
+        #expect(try reference.draw(frame).rgba.elementsEqual(start.rgba))
         try pane.applyFontFeatures(features("font-feature=+calt,-calt"))
-        #expect((pane.drawer as? CoreGraphicsDrawer)?.caches === off.caches)
+        #expect(pane.currentFont == off.font)
+        #expect(reference.drawer.caches === off.caches)
         try pane.applyFontFeatures(features("font-feature=-calt,+calt"))
-        let enabled = try #require(pane.drawer as? CoreGraphicsDrawer)
+        #expect(pane.currentFont != off.font)
+        let enabled = reference.drawer
         #expect(GlyphRun.shape("->", font: enabled.font.font(bold: false, italic: false)) == [1742, 881])
     }
 
     @Test func invalidFeaturesFailAtomicallyBeforeReachingCoreText() throws {
         let pane = try featurePane()
         defer { pane.close() }
-        let original = try #require(pane.drawer as? CoreGraphicsDrawer)
+        let reference = ReferenceRenderer(pane)
+        let original = reference.drawer
         #expect(features("font-feature=abcé").resolved(includingDefaults: false).isEmpty)
         for bad in ["éé", "abé", "a\0bc", "a\tbc", "xy\u{7f}z"] {
             #expect(throws: FontFeatureError.invalidTag(index: 1)) {
@@ -134,7 +139,8 @@ extension GlyphPresenterTests {
                 try pane.applyFontFeatures(features("font-feature=cv01=\(n)"))
             }
         }
-        #expect((pane.drawer as? CoreGraphicsDrawer)?.caches === original.caches)
+        #expect(pane.currentFont == original.font)
+        #expect(reference.drawer.caches === original.caches)
     }
 
     @Test func featureChangeWakesIdlePane() throws {
@@ -144,8 +150,7 @@ extension GlyphPresenterTests {
         let masks = Mutex<[[UInt8]]>([])
         let worker = RenderWorker(pane: pane, requestDisplay: { wake.signal() },
             failed: { error in Issue.record("Redraw failed \(error)") }) { frame, complete in
-            let drawer = try #require(pane.drawer as? CoreGraphicsDrawer)
-            let page = try GlyphPage(font: drawer.font, scale: 2)
+            let page = try GlyphPage(font: pane.currentFont, scale: 2)
             _ = try page.layout(frame, previous: nil)
             let pixels = page.pending.filter { !$0.tile.intrinsicColor }.flatMap(\.pixels)
             #expect(pixels.contains { $0 != 0 })
@@ -173,19 +178,25 @@ extension GlyphPresenterTests {
     @Test func featureDefaultsAndCustomDrawer() throws {
         let base = try featurePane()
         defer { base.close() }
-        let custom = try Pane(configuration: base.configuration, sink: EventRecorder().sink, drawer: base.drawer)
-        defer { custom.close() }
+        let reference = ReferenceRenderer(base)
+        let original = reference.drawer
+        let custom = ReferenceRenderer(base, drawer: original)
         try custom.applyFontFeatures(features("theme=Nord"))
-        #expect(throws: FontFeatureError.customDrawer) {
+        #expect(throws: ReferenceRenderer.Failure.customDrawer) {
             try custom.applyFontFeatures(features("font-feature=-calt"))
         }
+        #expect(base.currentFont == base.configuration.font)
         try base.applyFontFeatures(features("font-feature=-liga,-calt"))
-        let disabled = try #require(base.drawer as? CoreGraphicsDrawer)
+        let disabled = reference.drawer
+        #expect(base.currentFont != original.font)
+        #expect(custom.drawer.font == original.font)
+        #expect(custom.drawer.caches === original.caches)
         try base.applyFontFeatures(features("font-feature=-calt"))
-        let standard = try #require(base.drawer as? CoreGraphicsDrawer)
+        let standard = reference.drawer
         #expect(disabled.font != standard.font)
         try base.applyFontFeatures(features("font-feature=+liga,-calt"))
-        #expect((base.drawer as? CoreGraphicsDrawer)?.caches === standard.caches)
+        #expect(base.currentFont == standard.font)
+        #expect(reference.drawer.caches === standard.caches)
     }
 
     @Test func orderedCoreTextFeatures() throws {

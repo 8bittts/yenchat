@@ -8,10 +8,6 @@ import Testing
 
 private let esc = "\u{1b}"
 
-private func drawer(_ pane: Pane) throws -> CoreGraphicsDrawer {
-    try #require(pane.drawer as? CoreGraphicsDrawer)
-}
-
 private func rgbaSquare(_ c: RGB, side: Int) -> String {
     Data((0..<(side * side)).flatMap { _ in [c.r, c.g, c.b, 255] }).base64EncodedString()
 }
@@ -22,15 +18,16 @@ struct CacheTests {
     @Test func unchangedRowsAreNotShapedAgain() throws {
         let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6)
         defer { pane.close() }
-        let caches = try drawer(pane).caches
+        let reference = ReferenceRenderer(pane)
+        let caches = reference.drawer.caches
         pane.writeOutput("one\r\ntwo\r\nthree")
-        _ = try pane.draw(try pane.capture())
+        _ = try reference.draw(try pane.capture())
         #expect(caches.stats.shapedRows == 6)
-        _ = try pane.draw(try pane.capture())
+        _ = try reference.draw(try pane.capture())
         #expect(caches.stats.shapedRows == 6)
         #expect(caches.stats.reusedRows == 6)
         pane.writeOutput("\r\nfour")
-        _ = try pane.draw(try pane.capture())
+        _ = try reference.draw(try pane.capture())
         let shaped = caches.stats.shapedRows - 6
         #expect(shaped >= 1 && shaped < 6)
     }
@@ -40,23 +37,24 @@ struct CacheTests {
     @Test func cachedDrawingEqualsAFreshDrawing() throws {
         let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 4)
         defer { pane.close() }
+        let reference = ReferenceRenderer(pane)
         let fresh = { (frame: FrameModel) throws -> [UInt8] in
             try render(frame, images: [:], drawer: CoreGraphicsDrawer(font: .systemMonospaced, caching: false),
                        scale: 1).rgba
         }
         pane.writeOutput("\(esc)[1mbold\(esc)[0m aaaa")
         let first = try pane.capture()
-        #expect(try pane.draw(first).rgba == fresh(first))
+        #expect(try reference.draw(first).rgba == fresh(first))
         pane.writeOutput("\r\(esc)[3mital\(esc)[0m bbbb")
         let second = try pane.capture()
         #expect(second.lines[0].id == first.lines[0].id)
         #expect(second.lines[0].revision != first.lines[0].revision)
-        #expect(try pane.draw(second).rgba == fresh(second))
+        #expect(try reference.draw(second).rgba == fresh(second))
         try pane.selectionGesture(.press, x: 1, y: 1, timeNs: 1)
         try pane.selectionGesture(.drag, x: Double(second.cellWidth * 6), y: 1, timeNs: 2)
         let selected = try pane.capture()
         #expect(selected.lines[0].selection != nil)
-        #expect(try pane.draw(selected).rgba == fresh(selected))
+        #expect(try reference.draw(selected).rgba == fresh(selected))
     }
 
     // Negative control: a drawer without the cache shapes every row again,
@@ -81,7 +79,7 @@ struct CacheTests {
         func pane() throws -> Pane {
             let config = PaneConfiguration(launch: Fixture.command("sleep 10"), cols: 20, rows: 6,
                                            identity: Fixture.identity, label: "test")
-            return try Pane(configuration: config, sink: EventRecorder().sink, drawer: shared,
+            return try Pane(configuration: config, sink: EventRecorder().sink,
                             testSwitches: PaneTestSwitches())
         }
         let red = try pane()
@@ -96,9 +94,13 @@ struct CacheTests {
         let blueGeneration = try #require(blueFrame.images.first?.generation)
         #expect(redGeneration != blueGeneration)
         #expect(Set(redFrame.lines.map(\.revision)).isDisjoint(with: blueFrame.lines.map(\.revision)))
-        #expect(try red.draw(redFrame).pixel(x: 2, y: 2) == RGB(255, 0, 0))
-        #expect(try blue.draw(blueFrame).pixel(x: 2, y: 2) == RGB(0, 0, 255))
-        #expect(try red.draw(redFrame).pixel(x: 2, y: 2) == RGB(255, 0, 0))
+        let first = ReferenceRenderer(red, drawer: shared)
+        let second = ReferenceRenderer(blue, drawer: shared)
+        #expect(try first.draw(redFrame).pixel(x: 2, y: 2) == RGB(255, 0, 0))
+        #expect(try second.draw(blueFrame).pixel(x: 2, y: 2) == RGB(0, 0, 255))
+        #expect(try first.draw(redFrame).pixel(x: 2, y: 2) == RGB(255, 0, 0))
+        #expect(first.drawer.caches === shared.caches)
+        #expect(second.drawer.caches === shared.caches)
     }
 
     // An unchanged image is neither copied out of the terminal nor made into
@@ -106,12 +108,13 @@ struct CacheTests {
     @Test func unchangedImageIsNotCopiedAgain() throws {
         let pane = try Fixture.pane(Fixture.command("sleep 10"), cols: 20, rows: 6)
         defer { pane.close() }
-        let caches = try drawer(pane).caches
+        let reference = ReferenceRenderer(pane)
+        let caches = reference.drawer.caches
         pane.writeOutput("\(esc)_Ga=T,f=32,s=8,v=8,i=5;\(rgbaSquare(RGB(255, 0, 0), side: 8))\(esc)\\")
         let first = try pane.capture()
-        #expect(try pane.draw(first).pixel(x: 2, y: 2) == RGB(255, 0, 0))
+        #expect(try reference.draw(first).pixel(x: 2, y: 2) == RGB(255, 0, 0))
         let again = try pane.capture()
-        #expect(try pane.draw(again).pixel(x: 2, y: 2) == RGB(255, 0, 0))
+        #expect(try reference.draw(again).pixel(x: 2, y: 2) == RGB(255, 0, 0))
         #expect(again.images.first?.generation == first.images.first?.generation)
         #expect(pane.imagePixelCopies == 1)
         #expect(caches.stats.texturesMade == 1)
@@ -119,7 +122,7 @@ struct CacheTests {
         pane.writeOutput("\(esc)[H\(esc)_Ga=T,f=32,s=8,v=8,i=5;\(rgbaSquare(RGB(0, 0, 255), side: 8))\(esc)\\")
         let replaced = try pane.capture()
         #expect(replaced.images.first?.generation != first.images.first?.generation)
-        #expect(try pane.draw(replaced).pixel(x: 2, y: 2) == RGB(0, 0, 255))
+        #expect(try reference.draw(replaced).pixel(x: 2, y: 2) == RGB(0, 0, 255))
         #expect(pane.imagePixelCopies == 2)
         #expect(caches.stats.texturesMade == 2)
     }

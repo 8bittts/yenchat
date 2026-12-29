@@ -135,13 +135,13 @@ export function coexist(
 	// The module exposes no C type, but Swift still loads the C modules it was built with.
 	const includes = [modules, headers, join(vt, "Headers"), shaderHeaders];
 	const link = { includes, library, digest: sha256(readFileSync(library)) };
-	verifyVTExports(
-		execFileSync("/usr/bin/nm", ["-gjU", library], {
+	const symbols = (flags: string) =>
+		execFileSync("/usr/bin/nm", [flags, library], {
 			...options,
 			encoding: "utf8",
 			maxBuffer: 32 * 1024 * 1024,
-		}),
-	);
+		});
+	verifyVTExports(symbols("-gjU"), symbols("-jU"));
 	const frameworks = [
 		"AppKit",
 		"Metal",
