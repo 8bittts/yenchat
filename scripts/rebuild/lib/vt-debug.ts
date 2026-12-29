@@ -14,15 +14,37 @@ export const paneFont = join(
 export const fontDigest =
 	"a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f";
 
-export type DebugLink = { includes: string[]; library: string };
+export type DebugLink = {
+	includes: string[];
+	library: string;
+	/** Direct panes are the default, and the engine is the developer's choice. */
+	isDefault?: boolean;
+};
+const directOption = "--direct-panes";
+const directConfigs = ["Debug", "ReleaseLocal"];
+const DIRECT = ["YEN_DIRECT_PANES", "YEN_TYPED_CONFIG"];
 const marker = ".vt-debug-only";
+
+function verifyBuild(config = "", action = "", isDefault = false) {
+	assert(
+		action === "build" &&
+			(config === "Debug" || (isDefault && directConfigs.includes(config))),
+		"VT requires --action build and --config Debug, or ReleaseLocal with direct panes as the default",
+	);
+}
 
 export function vtRequest(args: string[]) {
 	assert(
 		!args.some((arg) => arg.startsWith("--vt-release=")),
 		"Use --vt-release <directory>",
 	);
-	if (!args.includes("--vt-release")) return;
+	const isDefault = args.includes(directOption);
+	if (!args.includes("--vt-release")) {
+		assert(!isDefault, `${directOption} requires --vt-release`);
+		return;
+	}
+	const at = args.indexOf(directOption);
+	const pairs = isDefault ? args.toSpliced(at, 1) : args;
 	const allowed = new Set([
 		"--config",
 		"--action",
@@ -31,9 +53,9 @@ export function vtRequest(args: string[]) {
 		"--disk-margin-gib",
 	]);
 	const options = new Map<string, string>();
-	for (let i = 0; i < args.length; i += 2) {
-		const key = args[i];
-		const value = args[i + 1];
+	for (let i = 0; i < pairs.length; i += 2) {
+		const key = pairs[i];
+		const value = pairs[i + 1];
 		assert(
 			key && allowed.has(key) && !options.has(key),
 			"Unknown or duplicate VT build option",
@@ -41,10 +63,7 @@ export function vtRequest(args: string[]) {
 		assert(value && !value.startsWith("-"), "Missing VT build option value");
 		options.set(key, value);
 	}
-	assert(
-		options.get("--config") === "Debug" && options.get("--action") === "build",
-		"VT requires explicit --config Debug --action build",
-	);
+	verifyBuild(options.get("--config"), options.get("--action"), isDefault);
 	const release = options.get("--vt-release");
 	assert(release, "--vt-release requires one release directory");
 	return release;
@@ -58,17 +77,20 @@ export function isolateVTWork(work: string, enabled: boolean) {
 	} else assert(!existsSync(path), "VT work cannot supply a normal build");
 }
 
+export function vtConditions(isDefault = false) {
+	return ["YEN_VT_DEBUG", ...(isDefault ? DIRECT : [])]
+		.map((name) => `-D ${name}`)
+		.join(" ");
+}
+
 export function vtSettings(config: string, action: string, link?: DebugLink) {
 	if (!link) return [];
-	assert(
-		config === "Debug" && action === "build",
-		"VT requires a Debug app build",
-	);
+	verifyBuild(config, action, link.isDefault);
 	for (const path of [link.library, ...link.includes])
 		assert.match(path, /^\/[a-zA-Z0-9_./ -]+$/);
 	return [
 		"ENABLE_DEBUG_DYLIB=NO",
-		`OTHER_SWIFT_FLAGS=$(inherited) -D YEN_VT_DEBUG ${link.includes.map((path) => `-I "${path}"`).join(" ")}`,
+		`OTHER_SWIFT_FLAGS=$(inherited) ${vtConditions(link.isDefault)} ${link.includes.map((path) => `-I "${path}"`).join(" ")}`,
 		`OTHER_LDFLAGS=$(inherited) "${link.library}"`,
 	];
 }

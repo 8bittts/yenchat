@@ -220,21 +220,25 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     A menu item loses its key when the user's file takes that key from its action.
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
   - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
-  - [ ] Slice 6: switch the app target, build inputs, bundle checks and acceptance records together to [the direct pane resources](16-rebuild.md#direct-pane-resources).
-    Verify concurrent app builds in a fresh checkout without the engine.
-    Keep all seven shell files, the Nushell export check and the ban on extra theme folders.
-  - [ ] Slice 6: remove translations and the empty `man` folder from the shipped bundle and correct the notices for each library that leaves.
-    Verify that the app starts in English on a Mac set to another language.
+  - [ ] Slice 6: verify that the app starts in English on a Mac set to another language.
   - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
-  - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
+  - [ ] Slice 7: remove each `import YENKit` from the app with slices 4 and 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
+    The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.
+    `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
+  - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.
+    The receipt, the audit and the gates judge the released library in tests only, because no such app exists yet.
+    The `notice-pins` gate of `08` stays red on it until slice 11; `03` and `04` pass with the engine tree absent.
   - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
     Verify the zmx input ID, the replay and both pane runs on the same pin.
-  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal, and get the operator's answer to the listed changes.
+  - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal.
+    The operator decided to keep the current themes for `2.000`, for `ghostty-themes-release-20261221-150527-81b7607.tgz` with 81 themes added, 3 changed and none removed.
+    `--keep` records an answer for one vendor run and outside git, so record this one again without a question while the archive and those counts are the same, and ask only about a new list.
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
-    Take the engine's libraries out of the notice lists, and make the vendor phase of `/update-yen` work without the mirror.
+    Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.
+    Take `msgfmt` out of `validate-environment.sh` and out of the pinned host tools, because only the engine build runs it.
   This phase and the work after it do not wait for the fix of upstream issue 15464, but the release does: `2.000` ships only when a signed release holds the fix and a stream of that issue passes in the comparison and in both pane runs.
   Proof: the app builds with the mirror absent, the linked library reports its header's version, and size, launch, memory and speed stand against the last build with the engine.
   Control: `YENKit` back in the link step fails the check.

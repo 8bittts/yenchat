@@ -98,10 +98,6 @@ test "$1" = fetch && test -s "${"${!#}"}" && echo ${pin}
 		files: records,
 	});
 	put("yen-app/share.json", manifest);
-	put(
-		"yen-app/engine-share.json",
-		manifest.replace("YEN Default Style Dark", "Ghostty Default Style Dark"),
-	);
 	const pack = () =>
 		mustRun("/usr/bin/tar", ["-czf", "upstream.tgz", "ghostty"], {
 			cwd: root,
@@ -176,8 +172,9 @@ test("an unchanged archive needs a fresh list but no decision", () => {
 	const result = call();
 	expect(result.text).toContain("changes=0");
 	expect(call("--check").status).toBe(0);
-	put("yen-app/engine-share.json", '{"files":[]}');
-	expect(call("--check").status).not.toBe(0);
+	const listed = JSON.parse(readFileSync(file("yen-app/share.json"), "utf8"));
+	put("yen-app/share.json", JSON.stringify({ ...listed, files: [] }));
+	expect(call("--check").text).toContain("Expected bundled themes");
 	expect(existsSync(file("yen-app/share/yen"))).toBe(false);
 }, 15000);
 test("ambiguous pins, missing signed commits and failed verification leave no usable receipt", () => {

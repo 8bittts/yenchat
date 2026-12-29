@@ -2,8 +2,8 @@
 #
 # Prepare the engine mirror (yen-terminal/ghostty) for YEN.
 #
-# The app takes 3 things from the mirror: the engine library, its header and
-# zig-out/share. So this script changes engine sources only. It leaves the
+# The app takes 2 things from the mirror: the engine library and its header.
+# So this script changes engine sources only. It leaves the
 # mirror's macos/ and images/ folders as upstream ships them: the app's sources
 # are tracked in yen-app/ and yen-terminal/overlays/macos/.
 #

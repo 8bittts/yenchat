@@ -14,16 +14,15 @@ export const IN_ENGINE = "engine";
 /**
  * Upstream paths the tracked host can inherit. `macos/` is the app project;
  * the two headers are what the app compiles against; the rest are sources of
- * resources the bundle ships (locales, shell integration, terminfo, shell
- * completions and editor syntax, shaders). Engine source outside these paths
- * reaches the host only through the pinned engine artifact.
+ * resources the bundle ships (shell integration, terminfo, shell completions
+ * and editor syntax, shaders). Engine source outside these paths reaches the
+ * host only through the pinned engine artifact.
  */
 export const HOST_SCOPE = [
 	"macos/",
 	"include/ghostty.h",
 	"include/module.modulemap",
 	"images/Ghostty.icon/",
-	"po/",
 	"src/extra/",
 	"src/renderer/shaders/",
 	"src/shell-integration/",

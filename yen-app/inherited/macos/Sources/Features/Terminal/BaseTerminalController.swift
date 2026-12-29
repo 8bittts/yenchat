@@ -537,7 +537,7 @@ class BaseTerminalController: NSWindowController,
     ///
     /// This does no confirmation and assumes confirmation is already done.
     private func removeSurfaceNode(_ node: SplitTree<YEN.SurfaceView>.Node) {
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         guard surfaceTree.contains(node) else { return }
         for view in node.leaves() {
             (view.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
@@ -572,7 +572,7 @@ class BaseTerminalController: NSWindowController,
         creatingPane: Bool = false
     ) {
         // Setup our new split tree
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         let oldTree = YEN.DirectSurface.restorable(surfaceTree)
         surfaceTree = YEN.DirectSurface.restorable(newTree)
         #else
@@ -581,7 +581,7 @@ class BaseTerminalController: NSWindowController,
         #endif
         if let newView {
             DispatchQueue.main.async { [weak self] in
-                #if DEBUG && YEN_VT_DEBUG
+                #if YEN_VT_DEBUG
                 guard self?.surfaceTree.contains(newView) == true else { return }
                 #endif
                 YEN.moveFocus(to: newView, from: oldView)
@@ -589,7 +589,7 @@ class BaseTerminalController: NSWindowController,
         }
 
         // Setup our undo
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         if oldTree.root == surfaceTree.root && oldTree.zoomed == surfaceTree.zoomed { return }
         #endif
         guard let undoManager else { return }
@@ -601,7 +601,7 @@ class BaseTerminalController: NSWindowController,
             withTarget: self,
             expiresAfter: undoExpiration
         ) { target in
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             if creatingPane, let newView, target.surfaceTree.contains(newView) {
                 (newView.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
             }
@@ -611,7 +611,7 @@ class BaseTerminalController: NSWindowController,
             #endif
             if let oldView {
                 DispatchQueue.main.async {
-                    #if DEBUG && YEN_VT_DEBUG
+                    #if YEN_VT_DEBUG
                     guard target.surfaceTree.contains(oldView) else { return }
                     #endif
                     YEN.moveFocus(to: oldView, from: target.focusedSurface)
@@ -1078,7 +1078,7 @@ class BaseTerminalController: NSWindowController,
             undoManager?.endUndoGrouping()
         }
 
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         // Removing the last pane closes the source window before the destination takes ownership.
         let moving = source.surfaceModel as? YEN.DirectSurface
         moving?.movingBetweenWindows = true
@@ -1276,7 +1276,7 @@ class BaseTerminalController: NSWindowController,
         guard let window else { return }
 
         for surfaceView in surfaceTree {
-            #if DEBUG && YEN_VT_DEBUG
+            #if YEN_VT_DEBUG
             (surfaceView.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
             #endif
             cancelPendingClipboardConfirmation(for: surfaceView)

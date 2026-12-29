@@ -11,13 +11,12 @@ chmod 644 "$APP_PATH/Contents/Resources/YEN.icns"
 # resources path resolution (resourcesdir.zig resolves to Resources/yen/)
 echo "  Bundling themes..."
 rm -rf "$APP_PATH/Contents/Resources/yen/themes"
-rm -rf "$APP_PATH/Contents/Resources/yen/themes-full"
 mkdir -p "$APP_PATH/Contents/Resources/yen/themes"
 
-# Build output source + custom source. Every upstream theme ships, so
+# Upstream source + custom source. Every upstream theme ships, so
 # `theme = <name>` works for each name Ghostty bundles; the curated manifest
 # controls which themes Settings shows and which copies get the contrast floor.
-BUNDLED_THEMES_DIR="$YEN_TERMINAL_DIR/ghostty/zig-out/share/yen/themes"
+BUNDLED_THEMES_DIR="$PROJECT_ROOT/yen-app/share/yen/themes"
 CUSTOM_THEMES_DIR="$CUSTOMIZATIONS_DIR/themes"
 CURATED_THEME_MANIFEST="$CUSTOMIZATIONS_DIR/theme-curated-manifest.txt"
 THEME_CONTRAST_SCRIPT="$PROJECT_ROOT/scripts/theme-contrast.js"
@@ -148,55 +147,21 @@ fi
 cp -R "$BUNDLED_THEMES_DIR/." "$APP_PATH/Contents/Resources/yen/themes/"
 normalize_theme_copy_manifest "$CURATED_THEME_COPY_PLAN_FILE"
 
-# Rename upstream default theme to YEN branding so the shipped bundle
-# does not leak Ghostty lineage in file paths / code-signature entries.
-# ThemeConfigRepair points a config that holds the upstream name at this file.
-LEGACY_THEME_PATH="$APP_PATH/Contents/Resources/yen/themes/Ghostty Default Style Dark"
-RENAMED_THEME_PATH="$APP_PATH/Contents/Resources/yen/themes/YEN Default Style Dark"
-if [ -f "$LEGACY_THEME_PATH" ]; then
-    mv -f "$LEGACY_THEME_PATH" "$RENAMED_THEME_PATH"
-fi
-
-# The release image is HFS+, which stores an accented name decomposed, and so
-# does macOS tar. The signature seals the name's bytes, so a composed name makes
-# the copied app invalid. APFS opens a theme by either spelling.
-if ! python3 - "$APP_PATH/Contents/Resources/yen/themes" <<'PYEOF'; then
-import os
-import sys
-import unicodedata
-
-folder = sys.argv[1]
-moved = os.path.join(folder, ".renaming")
-for name in os.listdir(folder):
-    shipped = unicodedata.normalize("NFD", name)
-    if shipped != name:
-        os.rename(os.path.join(folder, name), moved)
-        os.rename(moved, os.path.join(folder, shipped))
-PYEOF
-    echo "ERROR: accented theme names could not be decomposed"
-    exit 1
-fi
-
 find "$APP_PATH/Contents/Resources/yen/themes" -type f -exec chmod 644 {} +
 BUNDLED_THEME_COUNT=$(find "$APP_PATH/Contents/Resources/yen/themes" -type f | wc -l | tr -d ' ')
 echo "    Bundled $BUNDLED_THEME_COUNT themes, $THEME_COUNT of them curated ($CURATED_BUNDLED_COUNT bundled + $CURATED_CUSTOM_COUNT custom)"
 cp -f "$CURATED_THEME_MANIFEST" "$APP_PATH/Contents/Resources/yen/theme-curated-manifest.txt"
 chmod 644 "$APP_PATH/Contents/Resources/yen/theme-curated-manifest.txt"
 
-# Skins are retired in favor of themes. Remove any legacy bundled skin payload.
-rm -rf "$APP_PATH/Contents/Resources/yen/skins"
-
-# Verify themes landed at the correct path (must match Zig runtime resolution)
 if [ ! -f "$APP_PATH/Contents/Resources/yen/themes/YEN" ]; then
     echo "ERROR: YEN theme not found at Resources/yen/themes/YEN"
-    echo "Themes must be at Resources/yen/themes/ to match Zig runtime path resolution"
     exit 1
 fi
-# Guard against the old wrong path (Resources/themes/ without yen/ prefix)
-if [ -d "$APP_PATH/Contents/Resources/themes" ]; then
-    echo "ERROR: Found themes at wrong path Resources/themes/"
-    echo "Themes must be at Resources/yen/themes/ (not Resources/themes/)"
-    exit 1
-fi
+for extra_themes in themes yen/themes-full; do
+    if [ -e "$APP_PATH/Contents/Resources/$extra_themes" ]; then
+        echo "ERROR: Found a second theme folder at Resources/$extra_themes/; themes ship only at Resources/yen/themes/"
+        exit 1
+    fi
+done
 
 : # Keep optional final checks from becoming a failed source command.

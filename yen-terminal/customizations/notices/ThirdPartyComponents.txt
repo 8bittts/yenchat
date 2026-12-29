@@ -4853,6 +4853,7 @@ iTerm2 Color Schemes (bundled color themes)
 License: MIT
 Project: https://github.com/mbadolato/iTerm2-Color-Schemes
 Archive: https://deps.files.ghostty.org/ghostty-themes-release-20261204-190047-9ad0646.tgz
+SHA-256: db51c8d59415c0f132eb8681c94714d56ae1aef09b88c0163f0ab05f04257b90
 
 MIT License
 

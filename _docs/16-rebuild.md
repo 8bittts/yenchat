@@ -8,7 +8,7 @@ The release path is in [05-infrastructure.md](05-infrastructure.md), the open wo
 
 The tracked host is the app's Xcode project as tracked files, and every release and candidate is built from it.
 `scripts/lib/host-app.sh` names the project and the built app, and holds the engine and host build steps that the release and the candidate root share.
-The host takes only the engine library, its header and `zig-out/share` from the mirror that `yen-terminal/prepare-engine.sh` prepares.
+The host takes only the engine library and its header from the mirror that `yen-terminal/prepare-engine.sh` prepares.
 
 ### Terminal backend
 
@@ -185,7 +185,7 @@ The pane tests need a Metal device to read back new and previously uploaded tile
 One view, `YEN.SurfaceView`, serves both engines and keeps focus, keys, input methods, menus and accessibility.
 It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, through `surfaceModel`.
 `YEN.EngineSurface` implements that protocol on the current engine and owns the native surface handle.
-[`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [Debug build with the direct library](#check-vt-at-debug-startup).
+[`YEN.DirectSurface`](../yen-terminal/overlays/macos/Sources/YEN/DirectSurface.swift) implements it on `YenVT`, and exists only in a [build with the direct library](#check-vt-at-debug-startup).
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
@@ -898,8 +898,12 @@ The tool gives its process clipboards of its own, so a test names one through `Y
 Each test tool has a unique bundle identifier under `com.yenchat.vt-app-tests` and its own preferences.
 The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
 
+`--direct-panes` makes direct panes and YEN's own configuration reader the default, and `YENDirectPanes` set to `false` then selects the engine.
+With it, `54` also builds `ReleaseLocal`, for measurements and checks that need a Release app; `135` runs its tests in that mode.
+The option stays off until every check passes on direct panes, and no other build has them.
+
 Do not use this build for candidate evidence.
-The private Debug library contains upstream type names and ABI metadata.
+The private library contains upstream type names and ABI metadata.
 The existing fingerprint gate rejects it in `Contents/Frameworks`.
 Keep the library outside the shipping bundle and check the single-engine package with the unchanged gate.
 
@@ -987,7 +991,8 @@ This comparison exercises the app library independently of the zmx build.
 | `yen-app/inherited/` | A copy of each upstream file the app compiles or bundles, and the composed resource folders | Hand; `53 --write` writes only the composed entries |
 | `yen-app/derivations/<path>.diff` | The diff from the pinned upstream file to each copy that YEN changed | `53 --write` |
 | `rebuild/host/inherited-files.tsv` | Each upstream file the host took, with its blob at the pin and the file YEN keeps for it | `34` |
-| `yen-app/engine.json`, `yen-app/engine-share.json` | The size and SHA-256 of each file of the engine artifact and of the engine's resources | `53 --write` |
+| `yen-app/engine.json` | The size and SHA-256 of each file of the engine artifact | `53 --write` |
+| `yen-app/share.json` | The pinned sources of the app's resources, and the size and SHA-256 of each file of `yen-app/share` | Hand, reviewed |
 
 ### Edit the host
 
@@ -1001,7 +1006,7 @@ This comparison exercises the app library independently of the zmx build.
 ```bash
 bun scripts/rebuild/53-tracked-host.ts --write [--ghostty-repo <blobless clone>]
 bun scripts/rebuild/53-tracked-host.ts --check
-bun scripts/rebuild/54-tracked-build.ts --work <folder outside the checkout> [--config Debug|ReleaseLocal] [--action build|build-for-testing] [--clean]
+bun scripts/rebuild/54-tracked-build.ts --work <folder outside the checkout> [--config Debug|ReleaseLocal] [--action build|build-for-testing] [--clean] [--without-engine]
 ```
 
 `--write` needs the clone only for a blob that no committed copy and derivation can give back, as after a pin change.
@@ -1025,8 +1030,8 @@ Each file of the app has one authoritative path:
 
 ### Engine
 
-The project links `yen-terminal/ghostty/macos/YENKit.xcframework` in place and copies the folders of `zig-out/share` as resources.
-`54` compares every file of both with its declaration before it starts `xcodebuild`, and fails on a missing, extra or different file.
+The project links `yen-terminal/ghostty/macos/YENKit.xcframework` in place.
+`54` compares every file of it with its declaration before it starts `xcodebuild`, and fails on a missing, extra or different file.
 
 Two builds of one engine source do not give the same library bytes, because the library holds the paths it was built at.
 A rebuilt library is therefore admitted by its content: it must hold the archive members and symbols that `rebuild/build/candidate/engine-structure.json` records.
@@ -1050,13 +1055,15 @@ Xcode still records the built app in the user's LaunchServices database, so `54`
 
 ### Direct pane resources
 
-Run `bun scripts/rebuild/143-app-share.ts` to prepare or check `yen-app/share` independently of the engine build.
-The current Xcode project still bundles the resources described under [Engine](#engine).
+The project copies the folders of `yen-app/share` into the app of both backends, and nothing of it comes from the engine tree.
+`54` makes and checks the folder before each build; `bun scripts/rebuild/143-app-share.ts` does the same alone.
+YEN ships no translation and no `man` folder, and gate `05` refuses either, a second theme folder and a shell file that is not one of the seven.
 Git holds the completions and editor files.
 The generator uses the archive in `yen-app/share.json` for 1,243 themes, the signed VT source for seven shell files and `CLITerminfo.swift` for both terminfo entries.
 It reads `YEN_VENDOR_CACHE` or `~/.cache/yen-vendor` and fetches missing archives.
+The fetch of the theme archive stops with an error when the whole archive is not there in 60 seconds.
 Set `VT_RELEASE` to a complete local release folder to disable downloads for the VT inputs.
-The VT verifier requires `minisign`.
+The VT verifier requires `minisign`, which a candidate root finds only because `rebuild/build/candidate/host-tools-trace.json` pins it.
 
 Concurrent generators lock the shared directory before checking the inputs and files.
 Each check regenerates the resources in a temporary directory so a new archive cannot reuse old output.
@@ -1064,13 +1071,38 @@ If the installed files differ, it replaces only `yen` and `terminfo` after all s
 A reviewed pin change must account for the input and output digests in `share.json`, shell patches and third-party notices.
 The generator never rewrites those pins.
 
+### Build without the engine
+
+`54 --without-engine` builds the app with the engine tree absent.
+`build-release.sh --without-engine` and `86 --without-engine` pass that option through `yen_build_host` and prepare, build and admit no engine.
+
+- `scripts/rebuild/lib/vt-static.ts` builds YenVT from `yen-vt/Sources`, and links it with the released `libghostty-vt.a` and the shader translator as static libraries.
+  It takes the release from the pinned digests of `yen-vt/vt-inputs.json`, so a changed archive stops the build.
+- Xcode refuses a project that names an absent framework, so `54` writes a copy of the project without `YENKit.xcframework` into its work folder.
+- Direct panes and YEN's own configuration reader are the default there, as with `--direct-panes`, because no engine stands behind them.
+- After the build, `54` reads the app's executable and fails unless the released library is the only engine in it, where a hidden engine function or the prepared engine's name for itself (`libyen`) counts as a second one, the app imports no private engine function, and each library outside the system is Sparkle.
+- `bun scripts/rebuild/144-vt-static.ts` links and runs a small program the same way without the app.
+  The check must refuse its 3 controls: a `YENKit` function, an engine whose functions are hidden, and that engine without their names.
+- `build-release.sh --without-engine` sets the [opt-out of an absent tree](#generated-tree-predicates), so gates `03` and `04` print a `SKIP|generated-tree|` line for their checks of the engine tree and run their other checks.
+  `finalize-build.sh` refuses that opt-out, so no release comes from such a build.
+- `54` compiles that app with `YEN_WITHOUT_ENGINE` too, and stamps its work folder as a scratch build, so `127`, the native lanes and the person copy refuse it.
+- `86 --without-engine` writes the candidate's receipt with the released library in place of the engine: its version, the archive's digest and the engine families in the app.
+  `88` passes it only for the release that `yen-vt/vt-inputs.json` pins, as the only engine.
+- `87` reads from the root's record which of the two it audits.
+  Without the engine it compares each unpacked file with the pinned archive, requires that library in the app's link and refuses an engine tree, and `--controls` needs no `--vt-header`.
+- `08` then stages the pinned release in the engine's place, and its 4 engine controls change that release.
+  Its `notice-pins` gate still fails there, because the component notice names the engine's libraries.
+- `86 --without-engine --trace-tools` writes its trace into the root and leaves the pinned host tools.
+
+The app does not compile this way until no source of it imports `YENKit`.
+
 ### Bundle
 
 The ReleaseLocal build makes the whole app bundle.
-Xcode compiles the sources and catalogs, embeds Sparkle and copies the engine resources.
-One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, the locales, the shell integration, the themes and the notices, and writes the version and commit into `Info.plist`.
+Xcode compiles the sources and catalogs, embeds Sparkle and copies the folders of `yen-app/share`.
+One script phase, `scripts/rebuild/lib/tracked-bundle.sh`, then runs the bundle driver `yen-terminal/customizations/bundle-yen-resources.sh`, which adds the CLI, the bundled tools, YEN's shell additions, the themes and the notices, and writes the version and commit into `Info.plist`.
 
-- Both direct native test builds use `yen_build_for_testing` to prepare the same decoder in a private scratch directory.
+- Both direct native test builds use `yen_build_for_testing`, which makes `yen-app/share` and prepares the same decoder in a private scratch directory.
 - Xcode grants the bundle phase read access to `$(YEN_HISTORY_DECODER)` as a separate declared input.
   The phase checks the copied bytes before writing its receipt.
 - The phase gives the driver a view folder with one link per path it reads (`bundle.scripts[].view` in `rebuild/tracked/project-model.json`), and a read of any other path fails the build.
@@ -1126,7 +1158,7 @@ The candidate is the build that the guest runs judge before a release.
 - The inputs folder holds exactly `engine.tar.gz`, whose digest the commit's `yen-terminal/.ghostty-baseline` pins.
 - Each vendored tool must have the digest of the commit's `yen-terminal/.<tool>-baseline`.
 - `CANDIDATE_TOOLCHAIN` in `scripts/rebuild/lib/candidate-root-build.ts` pins Zig, Xcode and the SDK, and any other version builds nothing.
-- `rebuild/build/candidate/host-tools-trace.json` pins `git`, `msgfmt`, `msgunfmt`, `node` and `python3` by path, digest and version.
+- `rebuild/build/candidate/host-tools-trace.json` pins `curl`, `git`, `minisign`, `msgfmt`, `node` and `python3` by path, digest and version.
   A tool that moved to another path still counts when its digest and version are equal; after any other change, write the file again with `--trace-tools`.
 - `--pack` writes the app and its dSYMs as 2 archives and the record `pack.json`.
   A rebuild does not give the same bytes, so keep the archives outside temporary storage.

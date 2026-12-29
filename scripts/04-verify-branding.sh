@@ -31,9 +31,23 @@ add_issue() {
 # while the summary still printed a full green count.
 SUBJECTS_TOTAL=0
 SUBJECTS_PRESENT=0
+ENGINE_SUBJECTS=0
+
+# The one opt-out of a generated tree (scripts/rebuild/lib/generated-tree.ts):
+# the whole engine is absent and the run says that it knows. A tree that lost
+# one file still fails.
+ENGINE_ABSENT=false
+if [ ! -e ghostty ] && [ "${YEN_ALLOW_MISSING_VENDOR_TREE:-}" = 1 ]; then
+    ENGINE_ABSENT=true
+    echo "SKIP|generated-tree|the engine's branding|yen-terminal/ghostty is absent and YEN_ALLOW_MISSING_VENDOR_TREE=1: these checks did not run"
+fi
 
 subject_present() {
     local kind="$1" path="$2"
+    if [ "$ENGINE_ABSENT" = true ] && [ "${path#ghostty/}" != "$path" ]; then
+        ENGINE_SUBJECTS=$((ENGINE_SUBJECTS + 1))
+        return 1
+    fi
     SUBJECTS_TOTAL=$((SUBJECTS_TOTAL + 1))
     case "$kind" in
         f) [ -f "$path" ] || return 1 ;;
@@ -49,7 +63,12 @@ subject_present() {
 # unresolved path as an issue, so the existing exit-code path handles it and
 # the operator sees every casualty at once rather than one per run.
 # See scripts/lib/ghostty-paths.sh.
+MANIFEST_TOTAL="${#GHOSTTY_REQUIRED_PATHS[@]}"
 MISSING_UPSTREAM_PATHS="$(ghostty_paths_verify . || true)"
+if [ "$ENGINE_ABSENT" = true ]; then
+    MANIFEST_TOTAL=$(printf '%s\n' "${GHOSTTY_REQUIRED_PATHS[@]}" | grep -cv '^[fd]|ghostty/' || true)
+    MISSING_UPSTREAM_PATHS=$(printf '%s\n' "$MISSING_UPSTREAM_PATHS" | grep -v '^ghostty/' || true)
+fi
 if [ -n "$MISSING_UPSTREAM_PATHS" ]; then
     while IFS= read -r missing_upstream_path; do
         [ -n "$missing_upstream_path" ] || continue
@@ -123,8 +142,10 @@ if subject_present f "../yen-app/inherited/images/YEN.icon/Assets/YEN.png"; then
 fi
 
 # Check 8: Wrong URLs
-if [ -d "$INHERITED_SOURCES" ] && [ -d "$OVERLAY_SOURCES" ] && [ -d "ghostty/src" ]; then
-    WRONG_URLS=$(grep -r "https://yen\.org" --include="*.swift" --include="*.zig" "$INHERITED_SOURCES/" "$OVERLAY_SOURCES/" ghostty/src/ 2>/dev/null | grep -v "deps\.files\.yen\.org" | wc -l | tr -d ' ')
+URL_SOURCES=("$INHERITED_SOURCES" "$OVERLAY_SOURCES")
+[ "$ENGINE_ABSENT" = true ] || URL_SOURCES+=("ghostty/src")
+if [ -d "$INHERITED_SOURCES" ] && [ -d "$OVERLAY_SOURCES" ] && [ -d "${URL_SOURCES[${#URL_SOURCES[@]}-1]}" ]; then
+    WRONG_URLS=$(grep -r "https://yen\.org" --include="*.swift" --include="*.zig" "${URL_SOURCES[@]}" 2>/dev/null | grep -v "deps\.files\.yen\.org" | wc -l | tr -d ' ')
     [ -n "$WRONG_URLS" ] && [ "$WRONG_URLS" -gt 0 ] && add_issue "Found $WRONG_URLS incorrect URLs (yen.org)"
 fi
 
@@ -677,14 +698,13 @@ else
 fi
 
 # Summary
-MANIFEST_TOTAL="${#GHOSTTY_REQUIRED_PATHS[@]}"
 MANIFEST_MISSING=$(printf '%s\n' "$MISSING_UPSTREAM_PATHS" | grep -c . || true)
 [ -n "$MANIFEST_MISSING" ] || MANIFEST_MISSING=0
 gate_unit_ran upstream-path-manifest "resolved=$((MANIFEST_TOTAL - MANIFEST_MISSING))/$MANIFEST_TOTAL"
 
 # Floor. A collapsed subject set is a broken gate, not a clean tree: the bodies
 # never ran, so "0 issues" means "nothing was examined".
-MIN_SUBJECTS_PRESENT=50
+MIN_SUBJECTS_PRESENT=$((50 - ENGINE_SUBJECTS))
 if [ "$SUBJECTS_PRESENT" -lt "$MIN_SUBJECTS_PRESENT" ]; then
     add_issue "Branding subject set collapsed: only $SUBJECTS_PRESENT of $SUBJECTS_TOTAL guarded paths resolved (expected >= $MIN_SUBJECTS_PRESENT) — the check bodies did not run"
 fi

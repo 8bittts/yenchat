@@ -6,18 +6,29 @@
 //          [--config Debug|ReleaseLocal]
 //          [--action build|build-for-testing] [--clean]
 //          [--admit-rebuilt-engine] [--disk-margin-gib <n>]
-//          [--trace-tools <folder>] [--vt-release <signed release folder>]
+//          [--trace-tools <folder>] [--vt-release <signed release folder>
+//          [--direct-panes]]
+//          [--without-engine]
+//
+// --vt-release links the direct pane beside the engine. --direct-panes makes
+// direct panes and YEN's own configuration reader the default there, and the
+// preference YENDirectPanes=NO then selects the engine. No other build has them.
 //
 // The build's PATH holds a wrapper for each host tool the candidate's trace
 // pinned (lib/candidate-root-build.ts, candidateHostTools), and fails when one
 // lost its digest or path. --trace-tools puts the given folder of trace
 // wrappers there instead, for 86-candidate-root.ts --trace-tools: the stamp
-// of such a build names it a scratch build.
+// of such a build, and of one with --vt-release or --without-engine, names it a
+// scratch build.
 //
 // --admit-rebuilt-engine is for a clean root that builds its own engine
 // (86-candidate-root.ts): the engine library may differ from yen-app/engine.json
 // when it holds the declared library's archive members and symbols
 // (lib/candidate-root.ts); every other artifact file must still be equal.
+//
+// --without-engine reads no file of the engine tree. It links YenVT, the pinned
+// libghostty-vt release and the shader translator into the app as static
+// libraries (lib/vt-static.ts), and fails when the app holds another engine.
 //
 // --disk-margin-gib lowers the space a build needs above the shared floor
 // before it starts (6 GiB by default, at least 2); the watchdog still stops
@@ -30,6 +41,7 @@
 // LaunchServices database.
 
 import {
+	cpSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
@@ -41,7 +53,9 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { canonicalJson } from "../lib/rebuild-data";
 import { catalogTargets, loadPlan } from "./53-tracked-host";
+import { surfaces } from "./68-linked-engines";
 import { unregisterUnder } from "./lib/app-registration";
+import { provideShare } from "./lib/app-share";
 import { HOMEBREW_BIN, writeToolsFolder } from "./lib/build-root";
 import { type Admission, admitEngine } from "./lib/candidate-root";
 import { candidateHostTools, movedHostTools } from "./lib/candidate-root-build";
@@ -52,17 +66,18 @@ import { argValue, REPO_ROOT, run } from "./lib/host";
 import {
 	type HostInputs,
 	hostInputs,
+	scratchOption,
 	stampFile,
 	TEST_ACTION,
 	type WorkStamp,
 } from "./lib/host-inputs";
 import {
 	ENGINE_FILE,
-	ENGINE_SHARE_FILE,
 	type EngineDecl,
 	engineFindings,
 	expectedSwift,
 	groupOf,
+	HOST_DIR,
 	PBXPROJ,
 	REF_TREE,
 	trackedSources,
@@ -76,7 +91,15 @@ import {
 	vtRequest,
 	vtSettings,
 } from "./lib/vt-debug";
+import { STATIC_DIR } from "./lib/vt-pin";
+import {
+	buildStatic,
+	type StaticLink,
+	staticApp,
+	staticSettings,
+} from "./lib/vt-static";
 
+const PROJECT = dirname(PBXPROJ);
 export const SWIFT_TARGETS = ["YEN", "YENTests"];
 
 /** Space a build needs above the shared floor before it starts. */
@@ -148,13 +171,10 @@ export function toolsFolder(
 	return dir;
 }
 
-/** The `--trace-tools` folder, when given. */
-function traceFolder(): string | undefined {
+function checkTraceFolder(): void {
 	const trace = argValue("--trace-tools");
-	if (!trace) return undefined;
-	if (!existsSync(trace))
+	if (trace && !existsSync(trace))
 		throw new Error(`--trace-tools: ${trace} does not exist`);
-	return trace;
 }
 
 export function xcodebuildArgs(
@@ -162,10 +182,11 @@ export function xcodebuildArgs(
 	config: string,
 	action: string,
 	link?: DebugLink,
+	library?: StaticLink,
 ): string[] {
 	return [
 		"-project",
-		join(REPO_ROOT, "yen-app/YEN.xcodeproj"),
+		library ? join(work, "YEN.xcodeproj") : join(REPO_ROOT, PROJECT),
 		"-scheme",
 		"YEN",
 		"-configuration",
@@ -185,6 +206,7 @@ export function xcodebuildArgs(
 		"COMPILER_INDEX_STORE_ENABLE=NO",
 		`YEN_HISTORY_DECODER=${join(work, "yen-zstd")}`,
 		...vtSettings(config, action, link),
+		...(library ? staticSettings(library) : []),
 		action,
 	];
 }
@@ -289,7 +311,7 @@ function marker(log: string): string | null {
  * The engine preflight's findings. Without the flag every file of the engine
  * artifact must carry its declared size and SHA-256, and the admission is
  * never read. With it the library may instead hold the declared members and
- * symbols. The share files are compared by digest either way.
+ * symbols.
  */
 export function engineGate(
 	admit: boolean,
@@ -298,10 +320,7 @@ export function engineGate(
 ): { findings: string[]; library: Admission["library"] | null } {
 	const admitted = admit ? admission() : null;
 	return {
-		findings: [
-			...(admitted ? admitted.findings : declared(ENGINE_FILE)),
-			...declared(ENGINE_SHARE_FILE),
-		],
+		findings: admitted ? admitted.findings : declared(ENGINE_FILE),
 		library: admitted ? admitted.library : null,
 	};
 }
@@ -316,7 +335,18 @@ export function projectProblem(
 		: `${PBXPROJ} is stale; run 53-tracked-host.ts --write before the build`;
 }
 
-function preflight(model: ProjectModel): void {
+/** Whether to build the app without the engine tree; an option of the engine beside it is refused. */
+export function withoutEngine(args: string[]): boolean {
+	if (!args.includes("--without-engine")) return false;
+	for (const option of ["--admit-rebuilt-engine", "--vt-release"])
+		if (args.includes(option))
+			throw new Error(`--without-engine takes no ${option}`);
+	if (args[args.indexOf("--action") + 1] !== "build")
+		throw new Error("--without-engine needs --action build");
+	return true;
+}
+
+function checkEngine(): void {
 	if (
 		!requireGeneratedPath(
 			join(REPO_ROOT, REF_TREE),
@@ -341,6 +371,10 @@ function preflight(model: ProjectModel): void {
 		console.log(`RAN|tracked-build|engine library=${gate.library}`);
 	if (gate.findings.length > 0)
 		throw new Error(`engine artifact refused: ${gate.findings.join("; ")}`);
+}
+
+function preflight(model: ProjectModel, engine: boolean): void {
+	if (engine) checkEngine();
 	const stale = projectProblem(
 		readFileSync(join(REPO_ROOT, PBXPROJ), "utf8"),
 		model,
@@ -354,6 +388,7 @@ function buildOne(
 	config: string,
 	action: string,
 	link?: DebugLink,
+	library?: StaticLink,
 ): Receipt {
 	const free = diskFreeKb(work);
 	if (free < DISK_FLOOR_KB + buildMarginKb(argValue("--disk-margin-gib")))
@@ -371,7 +406,7 @@ function buildOne(
 			"watchdog",
 			String(DISK_FLOOR_KB),
 			"/usr/bin/xcodebuild",
-			...xcodebuildArgs(work, config, action, link),
+			...xcodebuildArgs(work, config, action, link, library),
 		],
 		{
 			cwd: work,
@@ -474,7 +509,51 @@ function stampWork(
 	);
 }
 
-async function main() {
+/** Write the project of a build without the engine in the work folder. */
+export function writeStaticProject(work: string, model: ProjectModel): string {
+	const project = join(work, "YEN.xcodeproj");
+	rmSync(project, { recursive: true, force: true });
+	cpSync(join(REPO_ROOT, PROJECT), project, { recursive: true });
+	writeFileSync(
+		join(project, "project.pbxproj"),
+		renderProject(model, join(REPO_ROOT, HOST_DIR)),
+	);
+	// Xcode resolves a scheme's container from projectDirPath, which is not the folder of this copy.
+	const scheme = join(project, "xcshareddata/xcschemes/YEN.xcscheme");
+	writeFileSync(
+		scheme,
+		readFileSync(scheme, "utf8").replaceAll(
+			"container:YEN.xcodeproj",
+			`container:${project}`,
+		),
+	);
+	return project;
+}
+
+/** Build the static libraries of a build without the engine, in the work folder. */
+async function staticLibrary(work: string): Promise<StaticLink> {
+	const dir = join(work, STATIC_DIR);
+	rmSync(dir, { recursive: true, force: true });
+	const library = await buildStatic(dir);
+	console.log(`RAN|tracked-build|static library version=${library.version}`);
+	return library;
+}
+
+/** Refuse a built app that holds another engine than the released library. */
+function checkStaticApp(work: string, config: string): void {
+	const app = join(work, `dd/Build/Products/${config}/YEN.app`);
+	const { findings } = staticApp(app, surfaces());
+	if (findings.length > 0)
+		throw new Error(`static link refused: ${findings.join("; ")}`);
+	console.log("RAN|tracked-build|engine=release-static findings=0");
+}
+
+/** The long parts of a build, which a test replaces. */
+const PARTS = { provideShare, staticLibrary, buildOne, unregisterUnder };
+
+/** Build what the command line asks for and stamp its work folder; false when the build has a finding. */
+export async function trackedBuild(parts = PARTS): Promise<boolean> {
+	const without = withoutEngine(process.argv);
 	const release = vtRequest(process.argv.slice(2));
 	const requested = argValue("--work");
 	if (requested && !inRepository(requested))
@@ -485,39 +564,42 @@ async function main() {
 	);
 	const config = argValue("--config") ?? "Debug";
 	const action = argValue("--action") ?? TEST_ACTION;
-	const trace = traceFolder();
+	checkTraceFolder();
 	const { model } = loadPlan(REPO_ROOT);
-	preflight(model);
+	preflight(model, !without);
+	await parts.provideShare();
 	const stamp = join(work, stampFile(config));
 	rmSync(stamp, { force: true });
 	const inputs = hostInputs(REPO_ROOT);
 	const link = release
-		? (
-				await (
-					await import("./133-vt-pane")
-				).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
-			).link
+		? {
+				...(
+					await (
+						await import("./133-vt-pane")
+					).prepareDebug(release, join(REPO_ROOT, ".security-audit/vt-replay"))
+				).link,
+				isDefault: process.argv.includes("--direct-panes"),
+			}
 		: undefined;
+	if (without) writeStaticProject(work, model);
+	const library = without ? await parts.staticLibrary(work) : undefined;
 	let receipt: Receipt;
 	try {
-		receipt = buildOne(work, model, config, action, link);
+		receipt = parts.buildOne(work, model, config, action, link, library);
 		printReceipt(receipt, config, action);
 	} finally {
-		const apps = unregisterUnder(work);
+		const apps = parts.unregisterUnder(work);
 		console.log(`RAN|tracked-build|unregistered bundles=${apps.length}`);
 	}
-	if (receipt.findings.length > 0) process.exit(1);
+	if (receipt.findings.length > 0) return false;
 	if (link)
 		verifyDebugHost(
-			join(work, "dd/Build/Products/Debug/YEN.app/Contents/MacOS/yen"),
+			join(work, `dd/Build/Products/${config}/YEN.app/Contents/MacOS/yen`),
 			link,
 		);
-	stampWork(
-		stamp,
-		inputs,
-		action,
-		link ? "--vt-release" : trace ? "--trace-tools" : null,
-	);
+	if (library) checkStaticApp(work, config);
+	stampWork(stamp, inputs, action, scratchOption(process.argv));
+	return true;
 }
 
-if (import.meta.main) await main();
+if (import.meta.main && !(await trackedBuild())) process.exit(1);

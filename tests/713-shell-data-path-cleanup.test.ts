@@ -1,14 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { payload, readPlan } from "./fixtures/engine-prep-tree";
+import { provideShare } from "../scripts/rebuild/lib/app-share";
 
 // YEN puts its loader folder in XDG_DATA_DIRS so that Elvish and Nushell find the
-// loader, and the loader takes it out again. The engine's loaders delete the text
+// loader, and the loader takes it out again. The library's loaders delete the text
 // "<folder>:" wherever it occurs first, which misses the folder in last place and
 // cuts the end off another entry that ends with the same path.
+
+const payload = (edit: string, side: "old" | "new") =>
+	readFileSync(
+		join(import.meta.dir, `../scripts/lib/engine-prep/patches/${edit}.${side}`),
+		"utf8",
+	);
 
 const DIR = "/App/yen/shell-integration";
 const CASES = [
@@ -21,7 +27,7 @@ const CASES = [
 const SHELLS = [
 	{
 		edit: "elvish-data-path",
-		target: "src/shell-integration/elvish/lib/ghostty-integration.elv",
+		file: "elvish/lib/yen-integration.elv",
 		shell: "elvish",
 		args: ["-norc"],
 		script: (code: string) =>
@@ -30,7 +36,7 @@ const SHELLS = [
 	},
 	{
 		edit: "nushell-data-path",
-		target: "src/shell-integration/nushell/vendor/autoload/ghostty.nu",
+		file: "nushell/vendor/autoload/yen.nu",
 		shell: "nu",
 		args: ["--no-config-file"],
 		script: (code: string) =>
@@ -40,10 +46,14 @@ const SHELLS = [
 ];
 
 describe("the loader folder leaves XDG_DATA_DIRS as one whole entry", () => {
-	for (const { edit, target, shell, args, script, gone } of SHELLS) {
-		test(`the plan patches the ${shell} loader`, () => {
-			expect(readPlan()[edit]).toMatchObject({ target, edits: { [edit]: 1 } });
-			expect(payload(edit, "old")).toContain(`YEN_SHELL_INTEGRATION_XDG_DIR`);
+	for (const { edit, file, shell, args, script, gone } of SHELLS) {
+		test(`the ${shell} loader of the app holds the edit`, async () => {
+			const loader = readFileSync(
+				join(await provideShare(), "yen/shell-integration", file),
+				"utf8",
+			);
+			expect(loader).toContain(payload(edit, "new"));
+			expect(loader).not.toContain(payload(edit, "old"));
 			expect(payload(edit, "new")).not.toMatch(/replace/);
 		});
 

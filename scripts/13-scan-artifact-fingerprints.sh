@@ -7,7 +7,6 @@
 # - upstream Ghostty repo URLs (pattern from scripts/lib/upstream.sh)
 # - build path leakage (.zig-global-cache)
 # - ReleaseLocal build markers
-# - locale catalog string branding residues (.mo payloads)
 # - in YEN's own executables, also in their symbol tables: a home folder or
 #   build root path and each token above (scripts/lib/build-paths.sh)
 # - each token above in every other file of the app, except where
@@ -184,7 +183,7 @@ OTHER_SCANS_FILE="$(mktemp "${TMPDIR:-/tmp}/yen-fingerprint-read.XXXXXX")"
 DMG_MOUNT_PATH=""
 FINGERPRINT_WORKER_DIR=""
 
-# Concurrency for the per-binary / per-locale strings scans. The strings work is
+# Concurrency for the per-binary strings scans. The strings work is
 # CPU-bound and embarrassingly parallel; findings are sort -u'd before allowlisting
 # so worker scheduling cannot change the result set. Override via env for tests.
 FINGERPRINT_SCAN_JOBS="${YEN_FINGERPRINT_SCAN_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
@@ -279,7 +278,7 @@ scan_codesign_tokens() {
 # gate) — partial coverage can never masquerade as complete. An unreadable file
 # emits a synthetic scan_error finding so a payload is never silently dropped.
 # Mach-O filtering is done by the caller, so every file handed here IS scanned.
-#   $1 file  $2 rel  $3 scope  $4 category_prefix (binary|locale)  $5 out
+#   $1 file  $2 rel  $3 scope  $4 category_prefix (binary)  $5 out
 scan_one_file_strings() {
     local file="$1" rel="$2" scope="$3" category_prefix="$4" out="$5"
     local work="${out}.partial"
@@ -396,29 +395,6 @@ scan_binary_tokens() {
     rm -f "$payload_list"
 }
 
-scan_locale_tokens() {
-    local app_root="$1"
-    local scope="$2"
-    local locale_root locale_count
-    locale_root="$app_root/Contents/Resources/locale"
-    # Both callers pass a YEN.app (the --app target and the DMG payload), and
-    # YEN.app ships its gettext catalogs here, so an absent folder or zero
-    # catalogs is a shrunken scan, not a clean one.
-    if [ ! -d "$locale_root" ]; then
-        add_finding "locale:missing" "$scope:Contents/Resources/locale" "no locale folder to scan"
-        return 0
-    fi
-    locale_count=$(find "$locale_root" -type f -name '*.mo' | wc -l | tr -d ' ')
-    if [ "$locale_count" -eq 0 ]; then
-        add_finding "locale:missing" "$scope:Contents/Resources/locale" "no .mo catalog to scan"
-        return 0
-    fi
-    SCANNED_PAYLOADS=$((SCANNED_PAYLOADS + locale_count))
-    find "$locale_root" -type f -name '*.mo' -print0 >> "$OTHER_SCANS_FILE"
-    parallel_strings_scan "$app_root" "$scope" "locale" \
-        < <(find "$locale_root" -type f -name "*.mo" -print0)
-}
-
 # `strings -a` reads the sections of a Mach-O file and not its symbol table,
 # where a debug map keeps the build machine's paths. Read both for the files
 # YEN links itself. A finding names the file and a count, never the path.
@@ -484,7 +460,6 @@ scan_app() {
     fi
     scan_binary_tokens "$app_root" "$scope"
     scan_own_executables "$app_root" "$scope"
-    scan_locale_tokens "$app_root" "$scope"
     scan_text_tokens "$app_root" "$scope"
 }
 

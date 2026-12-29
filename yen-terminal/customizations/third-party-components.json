@@ -202,7 +202,7 @@
 			"license": "MIT",
 			"home": "https://github.com/mbadolato/iTerm2-Color-Schemes",
 			"source": {
-				"zon": "build.zig.zon",
+				"share": "themes",
 				"licenseUrl": "https://raw.githubusercontent.com/mbadolato/iTerm2-Color-Schemes/9ad0646b877dbc8162360d2d2be45feba568262e/LICENSE"
 			},
 			"files": []
@@ -214,7 +214,7 @@
 			"home": "https://github.com/rcaloras/bash-preexec",
 			"note": "The engine's copy of bash-preexec.sh is release 0.7.0 with one change: the call to __bp_adjust_histcontrol is commented out, with a comment that says why. The file itself states no license; the project's LICENSE.md at that release is below.",
 			"source": {
-				"resource": "src/shell-integration/bash/bash-preexec.sh",
+				"resource": "yen/shell-integration/bash/bash-preexec.sh",
 				"sha256": "539ce1317850120403b85b3835c0bf92ee9b36b886101066c0ef643ac910db48",
 				"version": "0.7.0 (d866eeefdb8dfce075cbd4e37dc73c4deb4b0bd2)",
 				"licenseUrl": "https://raw.githubusercontent.com/rcaloras/bash-preexec/d866eeefdb8dfce075cbd4e37dc73c4deb4b0bd2/LICENSE.md"

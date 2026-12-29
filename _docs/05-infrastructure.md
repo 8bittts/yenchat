@@ -27,7 +27,7 @@ Libghostty and bundled vendor tools can target earlier systems.
 | Xcode | Release on stable Xcode 27.x, which links the macOS 27 SDK. Gates reject beta and RC selections by install path and the `xcodebuild -version` line, never by a trailing letter in `ProductBuildVersion` (GM builds such as `27A266a` end in one). `YEN_ALLOW_PRERELEASE_XCODE=1` is for experiments only |
 | Sparkle runtime | Upstream pins the SPM package exactly; `scripts/lib/sparkle-runtime-floor.sh` asserts it stays at or above `SPARKLE_RUNTIME_FLOOR` at vendor time and in the branding gate. Raise the floor and `tests/123` together |
 | Sparkle CLI tools | `sign_update`, `generate_appcast`, `BinaryDelta`, `generate_keys` live in `tools/sparkle/`. Refresh on any security release after checking the release-asset SHA-256. `tools/sparkle/VERSION` names the SHA-256 of each tool, and a release stops before it runs a tool that is missing or another one (`scripts/lib/sparkle-tools.sh`) |
-| gettext | `msgfmt` and `msgunfmt` rebrand locale catalogs during bundling |
+| gettext | `msgfmt` compiles the catalogs that the engine build still makes; YEN ships no translation |
 
 XcodeBuildMCP (needs Node; it bundles its own AXe, so no Homebrew `axe` is needed) is optional for deeper native automation; `scripts/native/01-macos-smoke.sh` stays the default build entry point.
 
@@ -56,9 +56,9 @@ The host build keeps its DerivedData in its own work folder (`YEN_HOST_WORK` in 
 `finalize-build.sh` sources seven ordered phases from `scripts/lib/finalize-build-phases/`, retaining signing, notarization, upload, and appcast checks.
 With `--publish` it sources only the publish, services and upload phases.
 Its staging cleanup preserves failure and interrupt status while releasing the workflow lock.
-`bundle-yen-resources.sh` sources six ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi, shell integration, and locale verification.
+`bundle-yen-resources.sh` sources five ordered phases from `scripts/lib/bundle-resource-phases/` for themes, CLI resources, binaries, Yazi and shell integration.
 Missing bundling phases fail before sourcing, including after theme cleanup installs its exit trap.
-Locale verification requires at least one compiled catalog and reports the number checked.
+`--without-engine` builds the app on the released `libghostty-vt` and reads no engine tree ([Build without the engine](16-rebuild.md#build-without-the-engine)).
 `--local` keeps caches and never ships; `--build-only` cleans but skips packaging.
 Xcode signs both builds ad hoc, so the host app (`YEN_HOST_APP` in `scripts/lib/host-app.sh`) launches, which is why `05-detect-failures.sh` needs a full Developer ID build.
 `--skip-vendor` skips only `14-vendor.sh --check`; the vendor-audit doc check still runs before and after the build.
@@ -71,7 +71,8 @@ The build stops on a concurrency or App Intents warning in the app's build log, 
 A fresh git worktree has no `yen-terminal/ghostty/`, because it is gitignored and regenerated.
 To run `xcodebuild` there without a Zig build, copy the canonical mirror in as real files: `yen-terminal/ghostty/` without `.zig-cache` and `.yen-zig-global-cache`.
 Copy with `cp -cRp`, an APFS clone that uses no extra disk space, and never link the tree: through a symlink `prepare-engine.sh` writes the worktree's engine changes into the canonical mirror, and the clean step of a release build removes the canonical `zig-out` and `YENKit.xcframework`.
-The host links `macos/YENKit.xcframework` from it and copies `zig-out/share`, and the build stops when either is missing or differs from its declaration ([Engine](16-rebuild.md#engine)).
+The host links `macos/YENKit.xcframework` from it, and the build stops when that is missing or differs from its declaration ([Engine](16-rebuild.md#engine)).
+The app's resources need no mirror: `54` makes them in `yen-app/share` from their pinned sources ([Direct pane resources](16-rebuild.md#direct-pane-resources)).
 The unit suite also needs the mirror's `src/config/Config.zig` and the vendored `zmx` (`tests/164`, `tests/165`).
 Copy those prerequisites into a fresh worktree before starting the suite.
 
@@ -83,7 +84,7 @@ The host build signs ad hoc; Developer ID signing, notarization, the DMG, the Sp
 ## Engine Preparation and Overlay Rules
 
 `yen-terminal/prepare-engine.sh` changes the engine sources of a fresh mirror in one script: it brands them, renames the branded files, copies `yen-terminal/overlays/build.zig` and `yen-terminal/overlays/src/` over them, and applies `scripts/lib/engine-prep/patch-plan.json`.
-It leaves the mirror's `macos/` and `images/` folders as upstream ships them, because the app takes only the engine library, its header and `zig-out/share` from the mirror.
+It leaves the mirror's `macos/` and `images/` folders as upstream ships them, because the app takes only the engine library and its header from the mirror.
 Each step fails when upstream moved what it changes, and a second run leaves a prepared mirror as it is (`tests/475-engine-preparation.test.ts`).
 `scripts/lib/engine-prep/brand-urls.sed` corrects the hosts that branding made up, and `patch-plan.py` checks every patch before it writes a file.
 These files are the inputs of the app's engine alone: `zmx` builds from the [signed library release](04-security.md#high-priority-watch-items).

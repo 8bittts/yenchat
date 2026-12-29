@@ -224,15 +224,15 @@ describe("the manual scripts", () => {
 		});
 	});
 
-	test("the theme catalog sync needs one of the two theme folders", () => {
+	test("the theme catalog sync needs the made theme folder", () => {
 		const file = "scripts/manual/26-sync-theme-catalog.sh";
 		const all = readFileSync(join(root, file), "utf8").split("\n");
 		const at = all.findIndex((l) => l.includes('! -d "$BUNDLED_THEMES_DIR"'));
 		const end = all.findIndex((l, i) => i > at && l === "fi");
-		const block = `BUNDLED_THEMES_DIR="$1/a"\nBUNDLED_THEMES_DIR_FALLBACK="$1/b"\n${all.slice(at, end + 1).join("\n")}\necho passed`;
+		const block = `BUNDLED_THEMES_DIR="$1/a"\n${all.slice(at, end + 1).join("\n")}\necho passed`;
 		const dir = tmp();
 		expect(bash(block, dir, [dir]).status).toBe(1);
-		mkdirSync(join(dir, "b"));
+		mkdirSync(join(dir, "a"));
 		expect(bash(block, dir, [dir]).output).toBe("passed\n");
 	});
 

@@ -75,7 +75,6 @@ function must(cmd: string, args: string[]): void {
 function textApp(): string {
 	const app = join(tempDir(), "YEN.app");
 	addOwnExecutables(app);
-	put(join(app, RES, "locale/de/LC_MESSAGES/com.yenchat.yen.mo"), "YEN");
 	put(join(app, RES, "lib/init.sh"), "#!/bin/bash\n# YEN\n");
 	return app;
 }

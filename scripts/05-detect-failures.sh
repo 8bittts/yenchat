@@ -813,8 +813,8 @@ NESTED_IDS
         [ -n "$BUNDLE_ARCH_RECEIPT" ] || fail "Bundle Mach-O architecture check passed but printed no counts"
     fi
     # Every resource class the app needs at launch: terminfo, nibs, the
-    # engine's share files, icons, PkgInfo, YEN.sdef, CLI resources and
-    # locale catalogs (scripts/lib/bundle-required-resources.txt).
+    # share files, icons, PkgInfo, YEN.sdef and CLI resources
+    # (scripts/lib/bundle-required-resources.txt).
     if ! REQUIRED_RESOURCES_OUT=$(verify_bundle_required_resources "$BUILT_APP" 2>&1); then
         fail "Required bundle resource check failed"
         while IFS= read -r required_line; do
@@ -846,11 +846,10 @@ NESTED_IDS
         BUNDLE_MODES_RECEIPT=$(sed -n 's/^Verified bundle modes: \([0-9][0-9]*\) files\.$/bundle_modes=\1/p' <<< "$BUNDLE_MODES_OUT")
         [ -n "$BUNDLE_MODES_RECEIPT" ] || fail "Bundle mode check passed but printed no count"
     fi
-    # Shell integration: zsh and bash are the engine build's scripts for this
-    # brand, byte for byte, beside YEN's addenda; fish, elvish and nushell are
-    # the engine's under YEN names.
-    if SHELL_INTEGRATION_OUT=$(shell_integration_issues "$REPO_ROOT/yen-terminal/ghostty/zig-out/share/yen/shell-integration" "$RESOURCES/yen/shell-integration"); then
-        SHELL_INTEGRATION_RECEIPT=$(printf '%s\n' "$SHELL_INTEGRATION_OUT" | sed -n 's/^Verified \([0-9][0-9]*\) engine shell files$/shell_engine_files=\1/p')
+    # Shell integration: the scripts of yen-app/share, byte for byte, beside
+    # YEN's addenda for zsh and bash.
+    if SHELL_INTEGRATION_OUT=$(shell_integration_issues "$REPO_ROOT/yen-app/share/yen/shell-integration" "$RESOURCES/yen/shell-integration"); then
+        SHELL_INTEGRATION_RECEIPT=$(printf '%s\n' "$SHELL_INTEGRATION_OUT" | sed -n 's/^Verified \([0-9][0-9]*\) shell files$/shell_files=\1/p')
         [ -n "$SHELL_INTEGRATION_RECEIPT" ] || fail "Shell integration check passed but printed no count"
     else
         while IFS= read -r shell_issue; do
@@ -858,45 +857,22 @@ NESTED_IDS
         done <<< "$SHELL_INTEGRATION_OUT"
         [ -n "$SHELL_INTEGRATION_OUT" ] || fail "Shell integration check failed and printed no reason"
     fi
-    SHELL_FISH="$RESOURCES/yen/shell-integration/fish/vendor_conf.d/yen-shell-integration.fish"
-    SHELL_ELVISH="$RESOURCES/yen/shell-integration/elvish/lib/yen-integration.elv"
-    SHELL_NUSHELL="$RESOURCES/yen/shell-integration/nushell/vendor/autoload/yen.nu"
-
-    LEGACY_SHELL_FISH="$RESOURCES/yen/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish"
-    LEGACY_SHELL_ELVISH="$RESOURCES/yen/shell-integration/elvish/lib/ghostty-integration.elv"
-    LEGACY_SHELL_NUSHELL="$RESOURCES/yen/shell-integration/nushell/vendor/autoload/ghostty.nu"
-    LEGACY_THEME_DEFAULT="$RESOURCES/yen/themes/Ghostty Default Style Dark"
-    CURATED_THEME_MANIFEST="$RESOURCES/yen/theme-curated-manifest.txt"
-
-    # File existence
-    [ ! -f "$SHELL_FISH" ] && fail "fish yen-shell-integration.fish not found"
-    [ ! -f "$SHELL_ELVISH" ] && fail "elvish yen-integration.elv not found"
-    [ ! -f "$SHELL_NUSHELL" ] && fail "nushell yen.nu not found"
-
-    # Legacy Ghostty filename residues should never ship.
-    [ -e "$LEGACY_SHELL_FISH" ] && fail "legacy fish ghostty-shell-integration.fish still bundled"
-    [ -e "$LEGACY_SHELL_ELVISH" ] && fail "legacy elvish ghostty-integration.elv still bundled"
-    [ -e "$LEGACY_SHELL_NUSHELL" ] && fail "legacy nushell ghostty.nu still bundled"
-    [ -e "$LEGACY_THEME_DEFAULT" ] && fail "legacy Ghostty Default Style Dark theme still bundled"
-
-    if [ -f "$SHELL_NUSHELL" ]; then
-        grep -q "export module yen" "$SHELL_NUSHELL" || fail "nushell integration missing yen module export"
-    fi
-
+    grep -q "export module yen" "$RESOURCES/yen/shell-integration/nushell/vendor/autoload/yen.nu" 2>/dev/null ||
+        fail "nushell integration missing yen module export"
     # 2.000 removed the bundled tools; a command file for one must not ship.
     for removed_cmd in bios btop monitor resources fastfetch fetch fast yengit lazygit gitlazy gityen; do
         [ -e "$RESOURCES/commands/core/$removed_cmd" ] && fail "Removed CLI command still bundled: commands/core/$removed_cmd"
     done
     [ -e "$RESOURCES/lib/macos-version.sh" ] && fail "Build-only lib/macos-version.sh still bundled"
 
-    # Themes at correct path (Resources/yen/themes/, not Resources/themes/)
     if [ ! -d "$RESOURCES/yen/themes" ]; then
         fail "Themes directory missing at Resources/yen/themes/"
     else
         # Every upstream theme and every YEN theme ships, and nothing else; only a
         # curated copy may differ from the upstream file.
-        UPSTREAM_THEMES="$REPO_ROOT/yen-terminal/ghostty/zig-out/share/yen/themes"
+        UPSTREAM_THEMES="$REPO_ROOT/yen-app/share/yen/themes"
         YEN_THEMES="$REPO_ROOT/yen-terminal/customizations/themes"
+        CURATED_THEME_MANIFEST="$RESOURCES/yen/theme-curated-manifest.txt"
         if ! THEME_CHECK=$(python3 "$REPO_ROOT/scripts/lib/verify-bundled-themes.py" "$RESOURCES/yen/themes" "$UPSTREAM_THEMES" "$YEN_THEMES" "$CURATED_THEME_MANIFEST" 2>&1); then
             fail "Bundled themes do not match their sources: $THEME_CHECK"
         fi
@@ -924,9 +900,8 @@ NESTED_IDS
         [ ! -f "$RESOURCES/yen/themes/Retro Terminal" ] && fail "Retro Terminal theme not found at Resources/yen/themes/Retro Terminal"
         [ ! -f "$RESOURCES/yen/themes/CutePretzel" ] && fail "CutePretzel theme not found at Resources/yen/themes/CutePretzel"
     fi
-    # Guard: old wrong path must not exist
-    [ -d "$RESOURCES/themes" ] && fail "Themes at wrong path Resources/themes/ (should be Resources/yen/themes/)"
-    [ -d "$RESOURCES/yen/themes-full" ] && fail "Retired full theme catalog still bundled at Resources/yen/themes-full/"
+    [ -e "$RESOURCES/themes" ] && fail "Themes at wrong path Resources/themes/ (should be Resources/yen/themes/)"
+    [ -e "$RESOURCES/yen/themes-full" ] && fail "Second theme folder bundled at Resources/yen/themes-full/"
 
     # CLI init commands work
     INIT_ZSH=$("$RESOURCES/bin/yen" init zsh 2>&1 || echo "")
@@ -1060,7 +1035,7 @@ if [ -d "$BUILT_APP" ]; then
 fi
 
 # ============================================================================
-gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_engine_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${DMG_LAYOUT_RECEIPT:-dmg_layout=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
+gate_unit_ran build-artifacts "app=$(basename "$BUILT_APP") bundled_bins=$(command ls "$BUILT_APP/Contents/Resources/bin" 2>/dev/null | grep -c . || true) ${REQUIRED_RESOURCES_RECEIPT:-required_resources=unchecked} ${BUNDLE_ENTRIES_RECEIPT:-bundle_entries=unchecked} ${BUNDLE_MODES_RECEIPT:-bundle_modes=unchecked} ${SHELL_INTEGRATION_RECEIPT:-shell_files=unchecked} ${SCRIPT_TOOLS_RECEIPT:-script_tools=unchecked} ${DMG_LAYOUT_RECEIPT:-dmg_layout=unchecked} ${SPARKLE_RECEIPT:-sparkle_files=unchecked} ${BUNDLE_ARCH_RECEIPT:-macho=unchecked}"
 
 # Check 2: Security
 # ============================================================================

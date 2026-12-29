@@ -35,6 +35,7 @@ import {
 	type RuntimeCapture,
 	withGuestMark,
 } from "../scripts/rebuild/lib/runtime-capture-judges";
+import { expectGone } from "./fixtures/sessions-remote-harness";
 
 const FAKE_YEN = `#!/bin/sh
 printf 'TERM_PROGRAM=%s %s\\n' "$TERM_PROGRAM" "$*" >> "$P1_YEN_LOG"
@@ -60,7 +61,7 @@ function waitForFile(path: string, ms: number): boolean {
 }
 
 /** Run the fixture's zsh probe against a fake yen; return what the fake saw. */
-function runProbe(beforeGo?: (out: string) => void): {
+function runProbe(beforeGo?: (out: string, pid: number) => void): {
 	calls: string[];
 	shell: string;
 } {
@@ -88,7 +89,7 @@ function runProbe(beforeGo?: (out: string) => void): {
 		stderr: "ignore",
 	});
 	try {
-		beforeGo?.(fixture.out);
+		beforeGo?.(fixture.out, child.pid);
 		writeFileSync(join(fixture.out, "probe-go"), "probe\n");
 		expect(waitForFile(join(fixture.out, "done"), 30000)).toBe(true);
 		return {
@@ -96,7 +97,7 @@ function runProbe(beforeGo?: (out: string) => void): {
 			shell: readFileSync(join(fixture.out, "shell.txt"), "utf8"),
 		};
 	} finally {
-		child.kill();
+		child.kill("SIGKILL");
 		rmSync(fixture.home, { recursive: true, force: true });
 		rmSync(bin, { recursive: true, force: true });
 	}
@@ -127,6 +128,20 @@ describe("guest fixture", () => {
 		expect(parseRelayAnswer(answer)).toEqual({ status: 0, stdout: "7" });
 	}, 120000);
 });
+
+test("a probe that stops early leaves no shell, though an interactive zsh ignores SIGTERM", async () => {
+	let shell = 0;
+	expect(() =>
+		runProbe((out, pid) => {
+			shell = pid;
+			writeFileSync(join(out, RELAY_REQUEST), "return 7\n");
+			// The answer shows that the shell waits in the probe.
+			expect(waitForFile(join(out, RELAY_ANSWER), 20000)).toBe(true);
+			throw new Error("stopped before the go");
+		}),
+	).toThrow("stopped before the go");
+	await expectGone(shell);
+}, 60000);
 
 describe("guest capture helpers", () => {
 	test("the guest capture block says guest and stays provisional while a run problem stands", () => {

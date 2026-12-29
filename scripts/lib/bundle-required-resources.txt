@@ -24,19 +24,18 @@ interface-nibs  file Contents/Resources/TerminalHiddenTitlebar.nib
 interface-nibs  file Contents/Resources/TerminalTabsTitlebarTahoe.nib
 interface-nibs  file Contents/Resources/TerminalTransparentTitlebar.nib
 
-engine-share    file Contents/Resources/bash-completion/completions/yen.bash
-engine-share    file Contents/Resources/zsh/site-functions/_yen
-engine-share    file Contents/Resources/fish/vendor_completions.d/yen.fish
-engine-share    file Contents/Resources/bat/syntaxes/yen.sublime-syntax
-engine-share    file Contents/Resources/vim/vimfiles/compiler/yen.vim
-engine-share    file Contents/Resources/vim/vimfiles/ftdetect/yen.vim
-engine-share    file Contents/Resources/vim/vimfiles/ftplugin/yen.vim
-engine-share    file Contents/Resources/vim/vimfiles/syntax/yen.vim
-engine-share    file Contents/Resources/nvim/site/compiler/yen.vim
-engine-share    file Contents/Resources/nvim/site/ftdetect/yen.vim
-engine-share    file Contents/Resources/nvim/site/ftplugin/yen.vim
-engine-share    file Contents/Resources/nvim/site/syntax/yen.vim
-engine-share    dir  Contents/Resources/man 1
+share           file Contents/Resources/bash-completion/completions/yen.bash
+share           file Contents/Resources/zsh/site-functions/_yen
+share           file Contents/Resources/fish/vendor_completions.d/yen.fish
+share           file Contents/Resources/bat/syntaxes/yen.sublime-syntax
+share           file Contents/Resources/vim/vimfiles/compiler/yen.vim
+share           file Contents/Resources/vim/vimfiles/ftdetect/yen.vim
+share           file Contents/Resources/vim/vimfiles/ftplugin/yen.vim
+share           file Contents/Resources/vim/vimfiles/syntax/yen.vim
+share           file Contents/Resources/nvim/site/compiler/yen.vim
+share           file Contents/Resources/nvim/site/ftdetect/yen.vim
+share           file Contents/Resources/nvim/site/ftplugin/yen.vim
+share           file Contents/Resources/nvim/site/syntax/yen.vim
 
 icons           file Contents/Resources/Assets.car
 icons           file Contents/Resources/YEN.icns
@@ -55,8 +54,6 @@ cli-resources   dir  Contents/Resources/lib 6
 fonts           file Contents/Resources/fonts/JetBrainsMono-Italic[wght].ttf
 fonts           file Contents/Resources/fonts/JetBrainsMono[wght].ttf
 fonts           file Contents/Resources/fonts/SymbolsNerdFont-Regular.ttf
-
-locales         dir  Contents/Resources/locale 34
 
 bundled-tools   file Contents/Resources/bin/yazi
 bundled-tools   file Contents/Resources/bin/yen-zstd
