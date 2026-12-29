@@ -1,35 +1,34 @@
 --- a/macos/Sources/Ghostty/Ghostty.ClipboardConfirmationRequest.swift
 +++ b/macos/Sources/YEN/Ghostty.ClipboardConfirmationRequest.swift
-@@ -3 +3 @@
+@@ -3 +2,0 @@
 -import GhosttyKit
-+import YENKit
-@@ -5 +5 @@
+@@ -5 +4 @@
 -extension Ghostty {
 +extension YEN {
-@@ -48 +48 @@
+@@ -47,17 +45,0 @@
+-
 -        static func from(request: ghostty_clipboard_request_e) -> ClipboardRequest? {
-+        static func from(request: yen_clipboard_request_e) -> ClipboardRequest? {
-@@ -50 +50 @@
+-            switch request {
 -            case GHOSTTY_CLIPBOARD_REQUEST_PASTE:
-+            case YEN_CLIPBOARD_REQUEST_PASTE:
-@@ -52 +52 @@
+-                return .paste
 -            case GHOSTTY_CLIPBOARD_REQUEST_OSC_52_READ:
-+            case YEN_CLIPBOARD_REQUEST_OSC_52_READ:
-@@ -54 +54 @@
+-                return .osc_52_read
 -            case GHOSTTY_CLIPBOARD_REQUEST_OSC_52_WRITE:
-+            case YEN_CLIPBOARD_REQUEST_OSC_52_WRITE:
-@@ -56 +56 @@
+-                return .osc_52_write
 -            case GHOSTTY_CLIPBOARD_REQUEST_KITTY_READ:
-+            case YEN_CLIPBOARD_REQUEST_KITTY_READ:
-@@ -58 +58 @@
+-                return .kitty_read
 -            case GHOSTTY_CLIPBOARD_REQUEST_KITTY_WRITE:
-+            case YEN_CLIPBOARD_REQUEST_KITTY_WRITE:
-@@ -66 +66 @@
+-                return .kitty_write
+-            default:
+-                return nil
+-            }
+-        }
+@@ -66 +48 @@
 -    /// A one-shot clipboard confirmation originating from libghostty.
 +    /// A one-shot clipboard confirmation originating from libyen.
-@@ -70 +70 @@
+@@ -70 +52 @@
 -    /// libghostty state cannot leak when no UI is available to handle the
 +    /// libyen state cannot leak when no UI is available to handle the
-@@ -72 +72 @@
+@@ -72 +54 @@
 -    /// occurs from inside the libghostty callback that created the request.
 +    /// occurs from inside the libyen callback that created the request.

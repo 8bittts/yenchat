@@ -189,6 +189,7 @@ It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, th
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
 `YEN.App` holds the settings and the readiness, and the view and the factory take it in place of the engine's app handle.
 A build with `--direct-panes` starts, reloads and follows the system's appearance without that handle, and `YEN.App.startEngine` makes it for the first engine pane.
+Only that pane makes the engine read the user's files, so a file that hangs the engine does not stop the launch.
 Every other build makes it at the start.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
@@ -237,12 +238,18 @@ While a recording is paused or its window is covered, the output is not read a s
 Reading starts again between two sequences, so the rest of an unseen one never shows as text.
 
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
+Put each conversion between an app value and an engine type in `EngineValues.swift`; a direct pane uses only the app's values (`tests/798`).
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 `DirectSurface.binding(for:)` asks the host about a binding before dispatch.
 [`HostPane+Input.swift`](../yen-vt/Sources/YenVT/HostPane+Input.swift) resolves pane key sequences and sends unconsumed input to the program.
 The keys of the app come from the same bindings as the keys of a pane.
 [`HostSettings+Keys.swift`](../yen-vt/Sources/YenVT/HostSettings+Keys.swift) gives a menu, the palette and a tab the key of their action, and gives the app the work of a key that no pane takes.
 A build with `--direct-panes` uses both through [`AppKeys.swift`](../yen-terminal/overlays/macos/Sources/YEN/AppKeys.swift); every other build asks the engine.
+The condition `YEN_WITHOUT_ENGINE` compiles the app without the engine, and it always comes with the three conditions of `--direct-panes`.
+It leaves out whole files with the code that goes with the engine: [`EngineCallbacks.swift`](../yen-terminal/overlays/macos/Sources/YEN/EngineCallbacks.swift), `EngineSurface.swift`, `EngineTrigger.swift`, `EngineValues.swift`, `Ghostty.Inspector.swift` and `FullscreenMode+Extension.swift`.
+`tests/798` reads each app source as that build does and refuses a name of the engine.
+[`ProcessStart.swift`](../yen-vt/Sources/YenVT/ProcessStart.swift) then sets the file limit, the language and the ignored `SIGPIPE` of the process, as the engine does at its start.
+Each program in a pane still gets the file limit that the app had before.
 Only a Debug build can load both libraries.
 Each release candidate links one.
 
@@ -1166,8 +1173,6 @@ The generator never rewrites those pins.
 - `08` then stages the pinned release in the engine's place, and its 4 engine controls change that release.
   Its `notice-pins` gate still fails there, because the component notice names the engine's libraries.
 - `86 --without-engine --trace-tools` writes its trace into the root and leaves the pinned host tools.
-
-The app does not compile this way until no source of it imports `YENKit`.
 
 ### Bundle
 

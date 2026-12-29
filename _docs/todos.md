@@ -58,7 +58,6 @@ Close a line only after review, verification and integration on `rebuild`.
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
-| 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
 | 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
 | 8 | Test inventory, rewrites and missing tests | [Tests](#tests-of-the-new-backend) | now |
@@ -167,10 +166,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Stop: after 2 different designs a number is still worse; the operator then chooses between more work and the current engine.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
   Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`.
-  - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
-    Compare the path that Open Config opens with the engine's.
-    This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
-  - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
@@ -207,12 +202,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
-  - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
   - [ ] Slice 6: verify that the app starts in English on a Mac set to another language.
-  - [ ] Slice 7: remove each `import YENKit` from the app with slice 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
-    The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.
-    `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
+  - [ ] Slice 7: start the app that `54 --without-engine` builds, with the engine tree absent ([Build without the engine](16-rebuild.md#build-without-the-engine)).
   - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.
     The receipt, the audit and the gates judge the released library in tests only, because no such app exists yet.
     The `notice-pins` gate of `08` stays red on it until slice 11; `03` and `04` pass with the engine tree absent.
@@ -222,6 +213,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The operator's answer for `2.000` is under [The build that ships](#the-build-that-ships).
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
+    Start that build on a configuration file and on a theme that begin with `keybind = chain=new_tab`: until the switch, the engine reads them in the default build, and the launch can hang or stop.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.
     Take the engine's libraries out of the notice lists and the component notice, whose pins `tests/171` and the `notice-pins` gate of `08` read from the engine's `build.zig.zon`, and make the vendor phase of `/update-yen` work without the mirror.

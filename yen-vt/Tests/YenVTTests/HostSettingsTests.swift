@@ -132,7 +132,7 @@ struct HostSettingsTests {
             let system = CLISystem(arguments: [], environment: environment, version: "2",
                                    host: .current(environment: environment, channel: .stable), support: home, resources: home + "/yen")
             let cli = CLIConfiguration(roots.read(), system, isDefault: false)
-            let settings = HostSettings.load(fallbacks: TextReference.fallbacks, resources: home,
+            let settings = HostSettings.load(arguments: [], fallbacks: TextReference.fallbacks, resources: home,
                                              bundleIdentifier: nil, environment: environment)
             let color = Self.color(replacement.isEmpty ? 0x333333 : 0x222222)
             #expect(cli.theme.file.colors.background == color)

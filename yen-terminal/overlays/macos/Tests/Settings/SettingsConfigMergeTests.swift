@@ -316,7 +316,9 @@ struct SettingsConfigMergeTests {
     }
 
     /// The panel shows whole seconds, and replaces the spelling only when the user changes them.
-    @Test(arguments: [("0", 0), ("500ms", 1), ("1m30s", 90), ("1w", 604_800), ("9999999s", 999_999)])
+    /// A whole number in Swift holds no more than 9,223,372,036,854,775,807 seconds.
+    @Test(arguments: [("0", 0), ("500ms", 1), ("1m30s", 90), ("1w", 604_800), ("9999999s", 999_999),
+                      ("9223372036854775808s", 999_999), ("99999999999999999999y", 999_999)])
     func aCommandFinishDelayShowsInSeconds(value: String, seconds: Int) throws {
         try withSettingsConfigFile("notify-on-command-finish-after = \(value)") { _ in
             #expect(controller.notifyOnCommandFinishAfterSeconds == seconds)

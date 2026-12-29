@@ -48,8 +48,8 @@ extension YEN.Config: YEN.TypedConfig {
 extension YEN.Config {
     /// The engine's errors, and those that only YEN's own reader has, such as a file above its limit.
     var allErrors: [String] {
-        #if YEN_DIRECT_PANES
-        return settings.errors(scheme)
+        #if YEN_TYPED_CONFIG
+        return errors
         #else
         let known = errors
         return known + settings.errors(scheme).filter { error in
@@ -70,13 +70,25 @@ extension YEN.Config {
         return settings.triggers(besides: action, scheme).contains { $0.shortcut == shortcut } ? nil : shortcut
     }
 
-    static func typedSettings(at path: String?) -> HostSettings {
+    /// The words that the engine got after the name of the program. Each load reads them again, as the engine does.
+    nonisolated(unsafe) static var commandLine: [[UInt8]] = []
+
+    static func fileToOpen(at path: String?) -> String {
+        HostSettings.fileToOpen(bundleIdentifier: Bundle.main.bundleIdentifier, environment: environment(at: path))
+    }
+
+    private static func environment(at path: String?) -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
         if let path { environment["YEN_CONFIG_PATH"] = path }
+        return environment
+    }
+
+    static func typedSettings(at path: String?) -> HostSettings {
         // The app loads its configuration on the main thread.
         return MainActor.assumeIsolated {
-            HostSettings.load(fallbacks: YEN.DirectSurface.fallbacks ?? .none,
-                              resources: Bundle.main.resourcePath, bundleIdentifier: Bundle.main.bundleIdentifier, environment: environment)
+            HostSettings.load(arguments: isRunningInXcode() ? [] : commandLine, fallbacks: YEN.DirectSurface.fallbacks ?? .none,
+                              resources: Bundle.main.resourcePath, bundleIdentifier: Bundle.main.bundleIdentifier,
+                              environment: environment(at: path))
         }
     }
 }
@@ -204,7 +216,7 @@ extension YEN.TypedConfig {
     }
     var macosIconFrame: YEN.MacOSIconFrame { word(typed.macosIconFrame, .aluminum) }
     var macosIconGhostColor: NSColor? { typed.macosIconGhostColor.map(NSColor.init) }
-    var macosIconScreenColor: [NSColor]? { typed.macosIconScreenColor?.colors.map(NSColor.init) }
+    var macosIconScreenColor: [NSColor]? { typed.macosIconScreenColor.flatMap { $0.colors.isEmpty ? nil : $0.colors.map(NSColor.init) } }
     var commandPaletteEntries: [YEN.Command] { typed.commandPaletteEntry.items.map(YEN.Command.init) }
 }
 

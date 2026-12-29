@@ -3,6 +3,9 @@
 
 #include <sys/types.h>
 
+// Give each later child the file limit that this process has now.
+void yen_vt_pty_keep_file_limit(void);
+
 // Start `path` on a new pseudo-terminal of the given size, in `cwd` when it is
 // not NULL and can be entered, with exactly `envp` as its environment and a new session whose
 // controlling terminal is the pty. Returns the child pid, or a negative errno,
