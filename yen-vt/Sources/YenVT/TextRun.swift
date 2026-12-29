@@ -31,11 +31,11 @@ struct TextRun: Equatable {
 }
 
 struct ShapedGlyph: Equatable {
-    let cell: Int
+    let cell: Int32
     /// A glyph of the run's face, or the character itself in a sprite run.
     let glyph: UInt32
     /// Whole pixels right of and above the cell's own origin.
-    let x, y: Int
+    let x, y: Int32
 }
 
 /// Splits a row as RunIterator in the engine's font/shaper/run.zig.
@@ -247,7 +247,7 @@ enum TextShaper {
                     cell = owner
                     origin = width
                 }
-                glyphs.append(ShapedGlyph(cell: cell, glyph: UInt32(ids[i]), x: pixels(positions[i].x - origin),
+                glyphs.append(ShapedGlyph(cell: Int32(cell), glyph: UInt32(ids[i]), x: pixels(positions[i].x - origin),
                                           y: pixels(positions[i].y)))
                 width += advances[i].width
                 furthest = max(furthest, owner)
@@ -255,7 +255,7 @@ enum TextShaper {
         }
 
         /// A broken font can place a glyph further away than a coordinate can say.
-        private func pixels(_ offset: CGFloat) -> Int { Int(min(max(offset.rounded(), -65536), 65536)) }
+        private func pixels(_ offset: CGFloat) -> Int32 { Int32(min(max(offset.rounded(), -65536), 65536)) }
 
         private func startsCell(_ index: Int, _ owner: Int) -> Bool {
             owners[..<index].last { $0 != Self.trail }.map { $0 != owner } ?? true

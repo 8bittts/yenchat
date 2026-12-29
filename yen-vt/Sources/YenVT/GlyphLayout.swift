@@ -46,6 +46,13 @@ struct GlyphQuad {
         return min(ink.lowerBound, rect.y < 0 ? Int((rect.y - height + 1) / height) : 0)...max(ink.upperBound, Int((bottom - 1) / height))
     }
 
+    func moved(right: Int32, up: Int32) -> GlyphQuad {
+        var quad = self
+        quad.rect.x += right
+        quad.rect.y -= up
+        return quad
+    }
+
     func placed(at offset: Int) -> GlyphQuad {
         var quad = self
         quad.rect.y += Int32(offset)
@@ -149,19 +156,14 @@ struct GlyphLayout {
             put(quad, at: column, drawn: drawn)
         }
 
-        /// Text without a decoration, on the pane's own background.
-        mutating func text(_ text: ShapedRun.Text, at start: Int, width: Int, color: RGB) {
-            ink = min(ink.lowerBound, text.ink.lowerBound)...max(ink.upperBound, text.ink.upperBound)
-            let color = SIMD4(color.r, color.g, color.b, 0)
-            glyphs.append(addingCapacity: text.glyphs.count) { rest in
-                for (cell, glyph) in text.glyphs {
-                    var quad = glyph
-                    quad.rect.x += Int32((start + cell) * width)
-                    quad.color |= color
-                    if !quad.isIntrinsic { (quad.opacity, quad.paper) = (opacity, paper) }
-                    rest.append((start + cell, quad))
-                }
+        /// The plain run that the reader found, without a decoration and on the pane's own background.
+        mutating func plain(_ tiles: GlyphPage.TileReader, width: Int, height: Int, color: RGB) throws {
+            let color = SIMD4(color.r, color.g, color.b, 0), opacity = opacity, paper = paper
+            let reached = try tiles.readPlain(width: width, height: Int32(height), into: &glyphs) { quad in
+                quad.color |= color
+                if !quad.isIntrinsic { (quad.opacity, quad.paper) = (opacity, paper) }
             }
+            ink = min(ink.lowerBound, reached.lowerBound)...max(ink.upperBound, reached.upperBound)
         }
 
         mutating func compose(_ composed: ComposedText, in frame: FrameModel, page: GlyphPage) throws {
@@ -307,10 +309,10 @@ struct GlyphLayout {
             result.paper = paper
             result.opacity = flags & StyleBit.faint != 0 ? faint : 255
             // All cells of a run have one ink, so a plain one needs no look at each cell.
-            if !looksAtEach, flags & ~quick == 0, let text = try tiles.text(startingAt: col, height: Int32(h)),
-               cells[col..<col + text.cells].allSatisfy({ $0.background == nil }) {
-                result.text(text, at: col, width: w, color: fg)
-                next = col + text.cells
+            let plain = !looksAtEach && flags & ~quick == 0 ? tiles.plainCells(from: col) : 0
+            if plain > 0, cells[col..<col + plain].allSatisfy({ $0.background == nil }) {
+                try result.plain(tiles, width: w, height: h, color: fg)
+                next = col + plain
                 continue
             }
             if mark != nil || cells[col].background != nil || flags & StyleBit.inverse != 0 {

@@ -4,21 +4,21 @@ final class ShapedRun {
         /// What the tile depends on beside the glyph: the character of its cell and the cells that it may cover.
         let scalar: UInt32
         let cells: Int32
-        /// Where it goes in the cell, without its color.
-        let quad: GlyphQuad
+        /// Its place in the page, or below 0 before the first use.
+        let place: Int32
     }
 
-    /// The ink of a plain run, in cells counted from its start.
+    /// The ink of a plain run.
     struct Text {
-        let cells: Int
-        var glyphs = [(cell: Int, quad: GlyphQuad)]()
+        /// The place of each glyph's tile in the page, or below 0 in a blank cell.
+        var places = [Int32]()
         /// The rows that the ink reaches, counted from its own.
         var ink = 0...0
     }
 
     let glyphs: [ShapedGlyph]
-    /// Empty until the first tile, and in a plain run that shows only its `text`.
-    var tiles = [Tile?]()
+    /// Empty until the first tile. A plain run that shows only its `text` needs none.
+    var tiles = [Tile]()
     /// Nil until the first use of a plain run, and for any other run.
     var text: Text?
     /// The cells of a plain run, or 0.

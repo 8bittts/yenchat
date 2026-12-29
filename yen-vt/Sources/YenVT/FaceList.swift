@@ -77,7 +77,7 @@ final class FaceList {
 
     func shape(_ run: TextRun) -> [ShapedGlyph] {
         guard case .face(let style, let position) = run.face else {
-            return run.units.map { ShapedGlyph(cell: $0.cell, glyph: $0.scalar, x: 0, y: 0) }
+            return run.units.map { ShapedGlyph(cell: Int32($0.cell), glyph: $0.scalar, x: 0, y: 0) }
         }
         return TextShaper.shape(run, attributes: entries[style][position].attributes, options: options)
     }
