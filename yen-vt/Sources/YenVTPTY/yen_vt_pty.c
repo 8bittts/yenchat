@@ -20,10 +20,13 @@
 // gets a node, and grantpt on it never returns (tty_dev.c _devfs_setattr). So take only a terminal
 // with a new node, which is root's with mode 0620, and hold a bad one until the next has its number.
 static int open_master(char name[128]) {
+  // xnu bsd/sys/errno.h EREDRIVEOPEN, which reaches a start that loses a number to another one.
+  const int open_again = -6;
   int bad = -1;
   for (int attempt = 0; attempt < 16; attempt++) {
     int fd = open("/dev/ptmx", O_RDWR | O_NOCTTY | O_CLOEXEC);
     int error = errno;
+    if (fd < 0 && error == open_again) continue;
     if (bad >= 0) close(bad);
     if (fd < 0) {
       errno = error;
@@ -35,7 +38,7 @@ static int open_master(char name[128]) {
       return fd;
     bad = fd;
   }
-  close(bad);
+  if (bad >= 0) close(bad);
   errno = EAGAIN;
   return -1;
 }

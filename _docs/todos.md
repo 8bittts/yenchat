@@ -138,10 +138,6 @@ For each suspected app issue, reproduce it first in the signed verification copy
 Fix one area in one branch, and let a reviewer who did not write it read the change.
 
 - [ ] **2. One fast pane.** A pane on the new backend is drawn with Metal, a glyph atlas, dirty rows and a render thread.
-  - [ ] Slice 1: open the terminal and start the child off the main thread, because a stalled `openpty` stops every window.
-    A tested change waits on a branch for a failing test of each error path, a repeated attack by a second reader and both pane runs.
-    Include file reads for `input = path:` before the child starts.
-    Keep the nonblocking rejection of named pipes and cancel a pending regular file read on close.
   - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
     The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.

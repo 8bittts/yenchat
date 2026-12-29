@@ -640,6 +640,7 @@ Pass trusted shell syntax as a shell command and literal arguments as a direct c
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
 The direct pane [opens its terminal itself](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c), because `forkpty` can hang for ever: the kernel can give a new terminal the number of one whose `/dev` node is not removed yet, and `grantpt` never returns for a terminal without a node.
 A start uses only a terminal with a new node and tries the next one otherwise.
+Two starts at the same moment can want the same number, and the kernel then answers the loser with its internal errno -6 (`EREDRIVEOPEN`), so that start opens again.
 The app's pane starts its child on a queue of its own, as the engine does, so a slow start holds neither the app nor another pane.
 That queue also reads the files of the `input` setting, which must be regular files, so a named pipe is refused without waiting for a writer.
 Input and size changes before the child exists reach it when it arrives.
