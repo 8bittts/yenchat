@@ -165,9 +165,11 @@ final class LiveSearch: @unchecked Sendable {
         case .needle(let text):
             try start(text)
         case .select(let next):
-            _ = try core.perform { _ in
-                alternate = try core.onAlternateScreen()
-                return try vtValue(next ? ghostty_search_select_next(handle) : ghostty_search_select_prev(handle), "search_select")
+            try choose(next: next)
+            if try hasGrown(total()) {
+                try startAgain()
+                while try advance() {}
+                try choose(next: next)
             }
         case .catchUp:
             return try core.perform { _ in
@@ -176,6 +178,13 @@ final class LiveSearch: @unchecked Sendable {
             }
         }
         redraw()
+    }
+
+    private func choose(next: Bool) throws {
+        _ = try core.perform { _ in
+            alternate = try core.onAlternateScreen()
+            return try vtValue(next ? ghostty_search_select_next(handle) : ghostty_search_select_prev(handle), "search_select")
+        }
     }
 
     private func start(_ needle: String) throws {
@@ -212,7 +221,7 @@ final class LiveSearch: @unchecked Sendable {
             try vt(ghostty_search_tick(handle, &status), "search_tick")
         }
         let total = try total()
-        if let rest, total > rest + Self.limit {
+        if hasGrown(total) {
             try startAgain()
             return true
         }
@@ -233,6 +242,9 @@ final class LiveSearch: @unchecked Sendable {
         }
         mailbox.withLock { $0.pause = max(Self.pause, time * 10) }
     }
+
+    /// Whether output has added too many matches since the scan came to rest.
+    private func hasGrown(_ total: Int) -> Bool { !alternate && rest.map { total > $0 + Self.limit } == true }
 
     private func total() throws -> Int {
         var total = 0
