@@ -209,7 +209,24 @@ The library writes color replies with 16 bits only, so the pane rewrites them fo
 A title request reaches the app side as an event, because the reply holds the title that the app shows.
 The library never compresses history on its own: 250 ms after the last change the pane compresses it in small steps on the terminal queue, unless `scrollback-compression` is off.
 A step holds the terminal until it returns, because the pane can close while the step runs.
-Inspector access still depends on the current engine.
+The inspector reads a direct pane through [`HostPane+Inspector.swift`](../yen-vt/Sources/YenVT/HostPane+Inspector.swift), and the app shows it in [`DirectInspectorView.swift`](../yen-terminal/overlays/macos/Sources/YEN/DirectInspectorView.swift).
+A covered window gets one reading, and the readings go on when the window can be seen.
+The `inspector` key action shows it beside the pane, with the panels Terminal, Screen, Cell, Pages, Surface, Keyboard and Terminal IO.
+Keyboard lists the last 50 keys and the bytes each one sent, and Terminal IO lists the last 100 things that the terminal read from the program.
+
+- Both lists stay in memory, and the inspector writes no file.
+  Another panel, a closed inspector and a closed pane clear them.
+- Neither list takes anything while a program reads a password with the echo off, while secure input is on, or while the terminal cannot say.
+- After typing or pasting in such a moment, Terminal IO stays off until the person presses Resume, because the program can print that text later.
+- Terminal IO leaves printed text out until the person turns on Text, and it names a control string, such as a title or a clipboard write, without its content.
+- YEN cannot recognize a password when the program reads each key itself, when it runs on another computer, or when the text was typed before the panel opened.
+  The notes in both panels name the first two cases or their effect.
+
+The library reports no plain sequence, so [`InspectorOutput.swift`](../yen-vt/Sources/YenVT/InspectorOutput.swift) gives each one its name, and a second terminal of the library finds where it ends.
+That terminal gets no payload of an OSC, APC, SOS or PM string, because it would keep an image or a clipboard text again.
+Only the main thread can ask whether secure input is on, so an event stays out of the list until that thread has answered.
+Differences from the engine's inspector: no export to a file, no filter except text, no cursor position beside an event, no marks of the renderer, and no separate row for the end of a control string.
+
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 `DirectSurface.binding(for:)` asks the host about a binding before dispatch.

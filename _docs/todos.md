@@ -49,7 +49,7 @@ A signed-build, release-gate or guest record counts only when it names the app t
 
 #### Slices
 
-The work left is these 15 slices, and this table is the only count of it.
+The work left is these 14 slices, and this table is the only count of it.
 Remove a slice when its last line below is done.
 Landing numbers identify batches of commits, separate from these slice numbers.
 Check the local branches for partial work on slices 1 through 8 before starting another fix.
@@ -59,7 +59,6 @@ Close a line only after review, verification and integration on `rebuild`.
 |---|-------|-------|-----------|
 | 1 | Pane safety: no crash or stall when a pane opens, closes or searches | [Phase 2](#phases) | now |
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
-| 3 | The inspector | [Phase 8](#phases) | now |
 | 4 | The app without the engine's app object: panes, global keys, shortcuts in menus | [Phase 9](#phases) | now |
 | 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
 | 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
@@ -180,7 +179,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Report the numbers to the operator in both cases.
   Stop: after 2 different designs a number is still worse; the operator then chooses between more work and the current engine.
 - [ ] **4. Configuration and key bindings.** YEN reads the user's file, resolves themes, reports errors, reloads, and decides which action a key starts.
-  Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`; only the inspector action is open.
+  Every one of the 214 settings and 89 actions has an answer in `rebuild/vt-config-usage.json` and `rebuild/vt-action-usage.json`.
   - [ ] Slice 5: the app itself loads the new reader, with the settings of the command line, the first configuration file and the path that Open Config opens.
     Compare the path that Open Config opens with the engine's.
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
@@ -225,8 +224,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 2: many slow shader compiles in a row must not keep growing memory, and a hidden pane must not refuse a shader late.
   - [ ] Slice 8: scroll the cursor out of view and send `CSI ? 25 l` and a cursor style change.
     Compare shader visibility and style with the engine before scrolling back.
-  - [ ] Slice 3: finish the inspector: reading stops while the window is hidden and starts again, then the Surface, Keyboard and Terminal IO panels.
-    Keys stay in memory only, at most 50, never during a password prompt or secure input, and closing the panel clears them.
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
