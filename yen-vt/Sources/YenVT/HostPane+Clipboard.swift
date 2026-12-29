@@ -25,6 +25,7 @@ extension HostPane {
         }
         let serve = { [weak self] in
             guard let self else { return }
+            stopOutputIfSecret()
             attempt { reply(try request.reply(serving: contents, available: available)) }
         }
         if contents.isEmpty {

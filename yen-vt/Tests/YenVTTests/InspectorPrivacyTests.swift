@@ -122,7 +122,7 @@ struct InspectorPrivacyTests {
         secure.isOn = false
         #expect(host.pane.outputRecording == .stopped)
         // The program prints the reply, which is itself a request to write the clipboard.
-        #expect(await host.until { host.recorder.questions.count == 2 })
+        #expect(await host.until { host.recorder.actions.contains { if case .copy = $0 { true } else { false } } })
         #expect(host.pane.recordedOutput.isEmpty)
     }
 

@@ -58,7 +58,7 @@ struct InspectorKeyLog {
     /// A key that is not to be kept. Whatever it does later belongs to it, also when an earlier press of it is here.
     mutating func skip(_ input: KeyInput) {
         held.remove(input.key.rawValue)
-        hidesComposition = input.composing
+        if input.action != .release { hidesComposition = input.composing }
     }
 
     mutating func begin(_ input: KeyInput) {

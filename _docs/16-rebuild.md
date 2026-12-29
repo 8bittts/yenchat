@@ -217,7 +217,7 @@ Keyboard lists the last 50 keys and the bytes each one sent, and Terminal IO lis
 - Both lists stay in memory, and the inspector writes no file.
   Another panel, a closed inspector and a closed pane clear them.
 - Neither list takes anything while a program reads a password with the echo off, while secure input is on, or while the terminal cannot say.
-- After typing or pasting in such a moment, Terminal IO stays off until the person presses Resume, because the program can print that text later.
+- After typing, pasting or a clipboard read in such a moment, Terminal IO stays off until the person presses Resume, because the program can print that text later.
 - Terminal IO leaves printed text out until the person turns on Text, and it names a control string, such as a title or a clipboard write, without its content.
 - YEN cannot recognize a password when the program reads each key itself, when it runs on another computer, or when the text was typed before the panel opened.
   The notes in both panels name the first two cases or their effect.
