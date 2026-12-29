@@ -227,7 +227,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
   - [ ] Slice 5: the shortcut that a key sequence or a menu shows (`HostTrigger`) and `flagsChanged` of the pane view use Swift values instead of the engine's triggers and modifiers.
-    Then remove the exceptions in `tests/798-swift-values.test.ts`; `EngineValues.swift` goes with the engine.
+    Then the key files compile with `YEN_WITHOUT_ENGINE`: remove the exceptions in `tests/798-swift-values.test.ts` and build once with `54 --without-engine`.
   - [ ] Slice 6: switch the app target, build inputs, bundle checks and acceptance records together to [the direct pane resources](16-rebuild.md#direct-pane-resources).
     Verify concurrent app builds in a fresh checkout without the engine.
     Keep all seven shell files, the Nushell export check and the ban on extra theme folders.
