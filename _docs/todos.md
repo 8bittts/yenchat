@@ -245,7 +245,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.
     `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
   - [ ] Slice 7: give the candidate receipt of `86 --without-engine` the released library in place of the engine facts, and let `87`, `88` and `08` judge it.
-    Pass gates `03`, `04`, `05` and `13` on an app of that build.
+    Pass the checks after the build and gates `05` and `13` on an app of that build; `03` and `04` pass with the engine tree absent.
   - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
     Verify the zmx input ID, the replay and both pane runs on the same pin.
   - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal, and get the operator's answer to the listed changes.
