@@ -2,6 +2,7 @@ import AppKit
 import Testing
 @testable import YEN
 import YENKit
+import YenVT
 
 /// Keeps the person's screen and clipboard as they are while the app's own windows run: each window
 /// stays fully transparent, no call can activate the app, change its Dock icon or start full screen,
@@ -65,7 +66,38 @@ private func keepOffTheScreen() {
 // Runs the app's direct pane tests with the app's own delegate and without launching the app:
 // no window can be seen and the process never activates.
 setvbuf(stdout, nil, _IOLBF, 0)
-precondition(yen_init(1, CommandLine.unsafeArgv) == 0, "yen_init failed")
+if CommandLine.arguments.dropFirst().first == "--read-config" {
+    precondition(YEN.initialize(count: Int(CommandLine.argc) - 1, arguments: CommandLine.unsafeArgv + 1), "yen_init failed")
+    let answers = try MainActor.assumeIsolated { try JSONEncoder().encode(TypedConfigTests.answers()) }
+    print(String(decoding: answers, as: UTF8.self))
+    exit(0)
+}
+if CommandLine.arguments.dropFirst().first == "--pane-choice" {
+    print(MainActor.assumeIsolated { YEN.DirectSurface.isEnabled } ? "direct" : "engine")
+    exit(0)
+}
+// The file limit of an app from the Finder; a shell can have the highest one already.
+var limit = rlimit()
+getrlimit(RLIMIT_NOFILE, &limit)
+limit.rlim_cur = 256
+setrlimit(RLIMIT_NOFILE, &limit)
+if CommandLine.arguments.dropFirst().first == "--start-process" {
+    if CommandLine.arguments[2] == "engine" {
+        precondition(yen_init(1, CommandLine.unsafeArgv) == 0, "yen_init failed")
+    } else {
+        ProcessStart.run()
+    }
+    getrlimit(RLIMIT_NOFILE, &limit)
+    // The system gives a process no more than this, whatever its own limit says.
+    var most: Int32 = 0, size = MemoryLayout<Int32>.size
+    sysctlbyname("kern.maxfilesperproc", &most, &size, nil, 0)
+    let pipe = signal(SIGPIPE, SIG_DFL)
+    let ignored = unsafeBitCast(pipe, to: Int.self) == unsafeBitCast(SIG_IGN, to: Int.self)
+    print("LANG=\(getenv("LANG").map { String(cString: $0) } ?? "none") locale=\(String(cString: setlocale(LC_ALL, nil)))",
+          "files=\(min(limit.rlim_cur, rlim_t(most))) SIGPIPE=\(ignored ? "ignored" : "default")")
+    exit(0)
+}
+precondition(YEN.initialize(count: 1, arguments: CommandLine.unsafeArgv), "yen_init failed")
 NSApplication.shared.setActivationPolicy(.prohibited)
 MainActor.assumeIsolated { keepOffTheScreen() }
 let delegate = AppDelegate()

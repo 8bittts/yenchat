@@ -94,8 +94,10 @@ struct HostExitTests {
     @Test func theAppStartsTheAccountShellAndAnotherTerminalItsOwn() throws {
         let account = getpwuid(getuid()).pointee
         func pane(_ environment: [String: String]) throws -> LaunchSpec {
-            try HostLaunch(inherited: environment, resources: nil, version: "2.0.0", scale: 2)
-                .configuration(HostFixture.settings().dark, scheme: .dark).launch
+            let launch = HostLaunch(inherited: environment, resources: nil, version: "2.0.0", scale: 2)
+            let settings = try HostFixture.settings().dark
+            return try launch.configuration(settings, scheme: .dark).launch
+                .starting(in: launch.folder(settings.values, home: HostLaunch.accountHome))
         }
         let app = try pane(["SHELL": "/bin/other", "TERM_PROGRAM": "other", "LANGUAGE": "xx",
                             "YEN_MAC_LAUNCH_SOURCE": "app"])

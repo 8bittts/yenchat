@@ -1,3 +1,4 @@
+#if !YEN_WITHOUT_ENGINE
 import YENKit
 import Metal
 
@@ -100,3 +101,4 @@ extension YEN {
         }
     }
 }
+#endif

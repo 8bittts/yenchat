@@ -16,6 +16,12 @@ struct HostReports {
         return [.title(titled || folder.utf8.count >= 256 ? text : folder)]
     }
 
+    /// The engine knows this folder too, but only a report gives a title (src/termio/Exec.zig initTerminal).
+    mutating func start(in folder: String) -> [HostEvent] {
+        self.folder = folder
+        return [.workingDirectory(folder)]
+    }
+
     /// A pane without a title shows its folder (src/termio/stream_handler.zig reportPwd).
     mutating func folder(_ report: String) -> [HostEvent] {
         guard !report.isEmpty else {

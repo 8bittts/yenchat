@@ -1542,7 +1542,7 @@ ${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "@objc private func win
 ${declaration(`${surfaceView}/SurfaceView_AppKit.swift`, "@objc private func didChangeScreenParameters(").replace("@objc private ", "").replace("SwiftUI.Notification", "Notification")}
 }`,
 	"extension NSScreen { var backingScaleFactor: CGFloat { 2 } }",
-	`func scale() -> Double { ${read(`${surfaceView}/SurfaceView.swift`).match(/config\.scale_factor = (.*)/)?.[1]} }`,
+	`func scale() -> Double { ${read(`${overlay}/YEN/EngineValues.swift`).match(/config\.scale_factor = (.*)/)?.[1]} }`,
 ]);
 
 panes.test(

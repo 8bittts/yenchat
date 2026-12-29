@@ -1,8 +1,5 @@
 import os
 import SwiftUI
-import YENKit
-
-// MARK: C Extensions
 
 extension YEN {
     // The user notification category identifier
@@ -10,26 +7,6 @@ extension YEN {
 
     // The user notification "Show" action
     static let userNotificationActionShow = "com.yenchat.yen.userNotification.Show"
-}
-
-// MARK: Build Info
-
-extension YEN {
-    struct Info {
-        var mode: yen_build_mode_e
-        var version: String
-    }
-
-    static var info: Info {
-        let raw = yen_info()
-        let version = NSString(
-            bytes: raw.version,
-            length: Int(raw.version_len),
-            encoding: NSUTF8StringEncoding
-        ) ?? "unknown"
-
-        return Info(mode: raw.build_mode, version: String(version))
-    }
 }
 
 // MARK: General Helpers
@@ -55,157 +32,48 @@ extension YEN {
     }
 }
 
-// MARK: Swift Types for C Types
+// MARK: Values of Actions
 
 extension YEN {
-    class AllocatedString {
-        private let cString: yen_string_s
-
-        init(_ c: yen_string_s) {
-            self.cString = c
-        }
-
-        var string: String {
-            guard let ptr = cString.ptr else { return "" }
-            let data = Data(bytes: ptr, count: Int(cString.len))
-            return String(data: data, encoding: .utf8) ?? ""
-        }
-
-        deinit {
-            yen_string_free(cString)
-        }
+    /// What a new pane opens in.
+    enum SurfaceContext {
+        case window, tab, split
     }
-}
 
-extension YEN {
+    /// The pointer shapes that the app can show, by their names in OSC 22.
+    enum CursorShape: String {
+        case `default`, text, grab, grabbing, pointer, crosshair
+        case resizeLeft = "w-resize"
+        case resizeRight = "e-resize"
+        case resizeUp = "n-resize"
+        case resizeDown = "s-resize"
+        case resizeUpDown = "ns-resize"
+        case resizeLeftRight = "ew-resize"
+        case verticalText = "vertical-text"
+        case contextMenu = "context-menu"
+        case notAllowed = "not-allowed"
+    }
+
     enum SetFloatWIndow {
         case on
         case off
         case toggle
-
-        static func from(_ c: yen_action_float_window_e) -> Self? {
-            switch c {
-            case YEN_FLOAT_WINDOW_ON:
-                return .on
-
-            case YEN_FLOAT_WINDOW_OFF:
-                return .off
-
-            case YEN_FLOAT_WINDOW_TOGGLE:
-                return .toggle
-
-            default:
-                return nil
-            }
-        }
     }
 
     enum SetSecureInput {
         case on
         case off
         case toggle
-
-        static func from(_ c: yen_action_secure_input_e) -> Self? {
-            switch c {
-            case YEN_SECURE_INPUT_ON:
-                return .on
-
-            case YEN_SECURE_INPUT_OFF:
-                return .off
-
-            case YEN_SECURE_INPUT_TOGGLE:
-                return .toggle
-
-            default:
-                return nil
-            }
-        }
     }
 
     /// An enum that is used for the directions that a split focus event can change.
     enum SplitFocusDirection {
         case previous, next, up, down, left, right
-
-        /// Initialize from a YEN API enum.
-        static func from(direction: yen_action_goto_split_e) -> Self? {
-            switch direction {
-            case YEN_GOTO_SPLIT_PREVIOUS:
-                return .previous
-
-            case YEN_GOTO_SPLIT_NEXT:
-                return .next
-
-            case YEN_GOTO_SPLIT_UP:
-                return .up
-
-            case YEN_GOTO_SPLIT_DOWN:
-                return .down
-
-            case YEN_GOTO_SPLIT_LEFT:
-                return .left
-
-            case YEN_GOTO_SPLIT_RIGHT:
-                return .right
-
-            default:
-                return nil
-            }
-        }
-
-        func toNative() -> yen_action_goto_split_e {
-            switch self {
-            case .previous:
-                return YEN_GOTO_SPLIT_PREVIOUS
-
-            case .next:
-                return YEN_GOTO_SPLIT_NEXT
-
-            case .up:
-                return YEN_GOTO_SPLIT_UP
-
-            case .down:
-                return YEN_GOTO_SPLIT_DOWN
-
-            case .left:
-                return YEN_GOTO_SPLIT_LEFT
-
-            case .right:
-                return YEN_GOTO_SPLIT_RIGHT
-            }
-        }
     }
 
     /// Enum used for resizing splits. This is the direction the split divider will move.
     enum SplitResizeDirection {
         case up, down, left, right
-
-        static func from(direction: yen_action_resize_split_direction_e) -> Self? {
-            switch direction {
-            case YEN_RESIZE_SPLIT_UP:
-                return .up
-            case YEN_RESIZE_SPLIT_DOWN:
-                return .down
-            case YEN_RESIZE_SPLIT_LEFT:
-                return .left
-            case YEN_RESIZE_SPLIT_RIGHT:
-                return .right
-            default:
-                return nil
-            }
-        }
-
-        func toNative() -> yen_action_resize_split_direction_e {
-            switch self {
-            case .up:
-                return YEN_RESIZE_SPLIT_UP
-            case .down:
-                return YEN_RESIZE_SPLIT_DOWN
-            case .left:
-                return YEN_RESIZE_SPLIT_LEFT
-            case .right:
-                return YEN_RESIZE_SPLIT_RIGHT
-            }
-        }
     }
 }
 
@@ -245,13 +113,6 @@ extension YEN {
 
         /// The data as text, if it is valid UTF-8.
         var string: String? { String(data: data, encoding: .utf8) }
-
-        static func from(content: yen_clipboard_content_s) -> ClipboardContent {
-            ClipboardContent(
-                mime: String(cString: content.mime),
-                data: Data(bytes: content.data, count: content.len)
-            )
-        }
     }
 
     /// Enum for the macos-window-buttons config option
@@ -366,12 +227,6 @@ extension YEN.Notification {
     static let didReceiveInitialWindowFrame = Notification.Name("com.yenchat.yen.didReceiveInitialWindowFrame")
     static let FrameKey = "com.yenchat.yen.frame"
 
-    /// Notification to render the inspector for a surface
-    static let inspectorNeedsDisplay = Notification.Name("com.yenchat.yen.inspectorNeedsDisplay")
-
-    /// Notification to show/hide the inspector
-    static let didControlInspector = Notification.Name("com.yenchat.yen.didControlInspector")
-
     /// Notification sent to the active split view to resize the split.
     static let didResizeSplit = Notification.Name("com.yenchat.yen.didResizeSplit")
     static let ResizeSplitDirectionKey = didResizeSplit.rawValue + ".direction"
@@ -392,6 +247,3 @@ extension YEN.Notification {
     static let didChangeKeyTable = Notification.Name("com.yenchat.yen.didChangeKeyTable")
     static let KeyTableKey = didChangeKeyTable.rawValue + ".action"
 }
-
-// Make the input enum hashable.
-extension yen_input_key_e: @retroactive Hashable {}

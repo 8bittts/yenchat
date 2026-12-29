@@ -1,5 +1,7 @@
 import SwiftUI
+#if !YEN_WITHOUT_ENGINE
 import YENKit
+#endif
 #if YEN_VT_DEBUG
 import YenVT
 #endif
@@ -7,6 +9,27 @@ import YenVT
 extension YEN {
     /// Maps to a `yen_config_t` and the various operations on that.
     class Config: ObservableObject {
+        #if YEN_WITHOUT_ENGINE
+        let loaded = true
+        #elseif YEN_TYPED_CONFIG
+        /// How the engine reads the files that the settings came from.
+        private var load: (() -> yen_config_t?)?
+        /// What the engine read, or gave to a callback.
+        private var engineCopy: yen_config_t? {
+            didSet { yen_config_free(oldValue) }
+        }
+
+        /// The engine can hang on a file that YEN's own reader accepts, so it reads the files only for an engine pane.
+        private(set) var config: yen_config_t? {
+            get {
+                if engineCopy == nil, let load { engineCopy = load() }
+                return engineCopy
+            }
+            set { engineCopy = newValue }
+        }
+
+        var loaded: Bool { load != nil || engineCopy != nil }
+        #else
         // The underlying C pointer to the YEN config structure. This
         // should never be accessed directly. Any operations on this should
         // be called from the functions on this or another class.
@@ -35,15 +58,22 @@ extension YEN {
 
             return diags
         }
+        #endif
 
-        init(config: yen_config_t?) {
-            self.config = config
-        }
+        #if YEN_TYPED_CONFIG
+        var errors: [String] { settings.errors(scheme) }
+        #endif
 
-        convenience init(at path: String? = nil, finalize: Bool = true) {
-            self.init(config: Self.loadConfig(at: path, finalize: finalize))
+        init(at path: String? = nil) {
+            #if !YEN_WITHOUT_ENGINE
+            #if YEN_TYPED_CONFIG
+            load = { Config.loadConfig(at: path) }
+            #else
+            config = Config.loadConfig(at: path)
+            #endif
+            #endif
             #if YEN_VT_DEBUG
-            settings = Self.typedSettings(at: path)
+            settings = Config.typedSettings(at: path)
             #endif
         }
 
@@ -51,7 +81,25 @@ extension YEN {
         /// The files of the last load, and the appearance this value answers for.
         private(set) var settings = HostSettings(font: Data(), fallbacks: .none)
         private(set) var scheme = YenVT.ColorScheme.light
+        #endif
 
+        #if YEN_TYPED_CONFIG
+        /// The same files for another appearance.
+        init(_ config: Config, scheme: YenVT.ColorScheme) {
+            #if !YEN_WITHOUT_ENGINE
+            load = config.load
+            #endif
+            settings = config.settings
+            self.scheme = scheme
+        }
+        #endif
+
+        #if !YEN_WITHOUT_ENGINE
+        init(config: yen_config_t?) {
+            self.config = config
+        }
+
+        #if YEN_VT_DEBUG
         convenience init(clone config: yen_config_t, settings: HostSettings, scheme: YenVT.ColorScheme) {
             self.init(clone: config)
             self.settings = settings
@@ -63,20 +111,18 @@ extension YEN {
             self.init(config: yen_config_clone(config))
         }
 
-        func clone(config: yen_config_t) {
-            self.config = config
-        }
-
         deinit {
             // Swift skips property observers during deinitialization.
+            #if YEN_TYPED_CONFIG
+            yen_config_free(engineCopy)
+            #else
             yen_config_free(config)
+            #endif
         }
 
         /// Initializes a new configuration and loads all the values.
-        /// - Parameters:
-        ///   - path: An optional preferred config file path. Pass `nil` to load the default configuration files.
-        ///   - finalize: Whether to finalize the configuration to populate default values.
-        static func loadConfig(at path: String?, finalize: Bool) -> yen_config_t? {
+        /// - Parameter path: An optional preferred config file path. Pass `nil` to load the default configuration files.
+        static func loadConfig(at path: String?) -> yen_config_t? {
             // Initialize the global configuration.
             guard let cfg = yen_config_new() else {
                 logger.critical("yen_config_new failed")
@@ -102,10 +148,8 @@ extension YEN {
             // have to do this synchronously. When we support config updating we can do
             // this async and update later.
 
-            if finalize {
-                // Finalize will make our defaults available.
-                yen_config_finalize(cfg)
-            }
+            // Finalize will make our defaults available.
+            yen_config_finalize(cfg)
             // Log any configuration errors. These will be automatically shown in a
             // pop-up window too.
             let diagsCount = yen_config_diagnostics_count(cfg)
@@ -122,6 +166,7 @@ extension YEN {
 
             return cfg
         }
+        #endif
 
         #if !YEN_TYPED_CONFIG
         // MARK: - Keybindings

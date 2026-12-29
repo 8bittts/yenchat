@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import YENKit
 
 extension YEN {
     /// The type of a clipboard request.
@@ -42,23 +41,6 @@ extension YEN {
                 An application is attempting to write to the clipboard.
                 The content to write is shown below.
                 """
-            }
-        }
-
-        static func from(request: yen_clipboard_request_e) -> ClipboardRequest? {
-            switch request {
-            case YEN_CLIPBOARD_REQUEST_PASTE:
-                return .paste
-            case YEN_CLIPBOARD_REQUEST_OSC_52_READ:
-                return .osc_52_read
-            case YEN_CLIPBOARD_REQUEST_OSC_52_WRITE:
-                return .osc_52_write
-            case YEN_CLIPBOARD_REQUEST_KITTY_READ:
-                return .kitty_read
-            case YEN_CLIPBOARD_REQUEST_KITTY_WRITE:
-                return .kitty_write
-            default:
-                return nil
             }
         }
     }

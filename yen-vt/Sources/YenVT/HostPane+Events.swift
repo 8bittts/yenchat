@@ -2,7 +2,7 @@ import CoreGraphics
 import GhosttyVt
 
 extension HostPane {
-    func received(_ event: PaneEvent, started: ContinuousClock.Instant) {
+    func received(_ event: PaneEvent) {
         if case .clipboard(let request) = event { return answer(request) }
         if case .childExited = event, !ended {
             watchPasswordPrompt()
@@ -11,7 +11,7 @@ extension HostPane {
         if event == .titleReport { pane?.write(Array("\u{1b}]l\(shownTitle)\u{1b}\\".utf8)) }
         // A configured title hides every other one (src/Surface.zig handleMessage).
         let titled = settings.resolved(scheme).values.title != nil
-        for event in reported(event, started: started) {
+        for event in reported(event) {
             if case .title(let title) = event {
                 if titled { continue }
                 shownTitle = title
@@ -28,18 +28,19 @@ extension HostPane {
             && !settings.waitAfterCommand && !launch.waitAfterCommand && launch.command == nil
     }
 
-    private func reported(_ event: PaneEvent, started: ContinuousClock.Instant) -> [HostEvent] {
+    private func reported(_ event: PaneEvent) -> [HostEvent] {
         switch event {
         case .bell: return reports.bell()
         case .title(let title): return reports.title(title)
         case .workingDirectory(let report): return reports.folder(report)
+        case .startFolder(let path): return reports.start(in: path)
         case .notification(let title, let body):
             return settings.resolved(scheme).notifications ? HostReports.notification(title: title, body: body) : []
-        default: return translated(event, started: started).map { [$0] } ?? []
+        default: return translated(event).map { [$0] } ?? []
         }
     }
 
-    private func translated(_ event: PaneEvent, started: ContinuousClock.Instant) -> HostEvent? {
+    private func translated(_ event: PaneEvent) -> HostEvent? {
         switch event {
         case .progress(let state, let percent): return .progress(state: state, percent: percent)
         case .semanticPrompt(let kind, let code): return commandEvent(kind, code)
@@ -51,10 +52,10 @@ extension HostPane {
         case .failed(let reason): return .failed(reason)
         case .colorChanged(let role, let color): return .colorChanged(role, color)
         case .childExited(let exit):
-            let runtime = (ContinuousClock.now - started) / .milliseconds(1)
+            let runtime = pane?.childStarted.map { (ContinuousClock.now - $0) / .milliseconds(1) } ?? 0
             return .childExited(exit, milliseconds: UInt64(max(0, runtime)))
-        case .bell, .title, .workingDirectory, .notification, .reset, .unknownSequence, .renderHold, .renderHoldTimedOut,
-             .clipboardWritten, .clipboardRead, .clipboard, .titleReport, .outputEnded: return nil
+        case .bell, .title, .workingDirectory, .startFolder, .notification, .reset, .unknownSequence, .renderHold,
+             .renderHoldTimedOut, .clipboardWritten, .clipboardRead, .clipboard, .titleReport, .outputEnded: return nil
         }
     }
 

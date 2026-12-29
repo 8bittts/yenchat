@@ -51,8 +51,8 @@ struct DirectSurfaceTests: DirectAppTests {
         var surface: YEN.DirectSurface? { view.surfaceModel as? YEN.DirectSurface }
 
         init(_ command: String, direct: Bool = true) throws {
-            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
-            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            YEN.DirectSurface.choose(direct)
+            defer { YEN.DirectSurface.choose(nil) }
             let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
             var config = YEN.SurfaceConfiguration()
             config.command = command
@@ -81,15 +81,8 @@ struct DirectSurfaceTests: DirectAppTests {
 
     /// The app's configuration holds only `line` while `body` runs.
     private func withSetting(_ line: String, _ body: () throws -> Void) throws {
-        let config = try #require((NSApp.delegate as? AppDelegate)?.yen.config)
-        let loaded = try #require(config.config), before = try #require(yen_config_clone(loaded))
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).yen")
-        try Data("\(line)\n".utf8).write(to: file)
-        config.clone(config: try #require(YEN.Config.loadConfig(at: file.path, finalize: true)))
-        defer {
-            config.clone(config: before)
-            try? FileManager.default.removeItem(at: file)
-        }
+        defer { try? load("") }
+        try load(line + "\n")
         try body()
     }
 
@@ -237,16 +230,68 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(await pane.until { !app.needsConfirmQuit })
     }
 
+    /// include/yen.h: the engine's panes and the library read these numbers from the app's own values.
+    @Test func theAppsValuesHaveTheNumbersOfTheEngine() throws {
+        typealias Mods = YEN.Input.Mods
+        let mods: [(Mods, yen_input_mods_e)] = [
+            (.none, YEN_MODS_NONE), (.shift, YEN_MODS_SHIFT), (.ctrl, YEN_MODS_CTRL), (.alt, YEN_MODS_ALT),
+            (.super, YEN_MODS_SUPER), (.caps, YEN_MODS_CAPS), (.shiftRight, YEN_MODS_SHIFT_RIGHT),
+            (.ctrlRight, YEN_MODS_CTRL_RIGHT), (.altRight, YEN_MODS_ALT_RIGHT), (.superRight, YEN_MODS_SUPER_RIGHT),
+        ]
+        for (value, engine) in mods { #expect(value.rawValue == engine.rawValue) }
+        let flags: [(YEN.Input.BindingFlags, yen_binding_flags_e)] = [
+            (.consumed, YEN_BINDING_FLAGS_CONSUMED), (.all, YEN_BINDING_FLAGS_ALL),
+            (.global, YEN_BINDING_FLAGS_GLOBAL), (.performable, YEN_BINDING_FLAGS_PERFORMABLE),
+        ]
+        for (value, engine) in flags { #expect(value.rawValue == engine.rawValue) }
+        let buttons: [YEN.Input.MouseButton] = [.unknown, .four, .five, .six, .seven, .eight, .nine, .ten, .eleven]
+        for button in buttons { #expect(button.host == .other(button.cMouseButton.rawValue)) }
+
+        // Control and command never make text, and the character is the one without modifiers.
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.control, .option, .capsLock], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "\u{1}", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0))
+        let key = YEN.Input.RawKey(event, action: .press)
+        #expect(key.keyCode == 0 && key.mods == [.ctrl, .alt, .caps] && key.consumedMods == [.alt, .caps])
+        #expect(key.unshiftedCodepoint == event.characters(byApplyingModifiers: [])?.unicodeScalars.first?.value)
+        #expect(key.unshiftedCodepoint != 0 && key.unshiftedCodepoint != 1)
+    }
+
+    /// The numbers of OSC 9;4, and the names of OSC 22 that the app can show.
+    @Test func progressAndPointerShapesReachTheView() throws {
+        let pane = try Pane("/bin/sleep 60"), view = pane.view
+        let surface = try #require(pane.surface)
+        let states: [(Int32, YEN.Action.ProgressReport.State)] = [(1, .set), (2, .error), (3, .indeterminate), (4, .pause)]
+        for (number, state) in states {
+            surface.paneSent(.progress(state: number, percent: 40))
+            #expect(view.progressReport?.state == state && view.progressReport?.progress == 40)
+        }
+        surface.paneSent(.progress(state: 3, percent: -1))
+        #expect(view.progressReport?.state == .indeterminate && view.progressReport?.progress == nil)
+        let shapes: [(String, CursorStyle)] = [
+            ("pointer", .link), ("w-resize", .resizeLeft), ("e-resize", .resizeRight), ("n-resize", .resizeUp),
+            ("s-resize", .resizeDown), ("ns-resize", .resizeUpDown), ("ew-resize", .resizeLeftRight),
+            ("text", .horizontalText), ("vertical-text", .verticalText), ("context-menu", .contextMenu),
+        ]
+        for (name, style) in shapes {
+            surface.paneSent(.mouseShape(name))
+            #expect("\(view.pointerStyle)" == "\(style)", "\(name)")
+        }
+        // The app cannot show this one, so the pointer stays.
+        surface.paneSent(.mouseShape("zoom-in"))
+        #expect("\(view.pointerStyle)" == "\(CursorStyle.contextMenu)")
+    }
+
     /// src/apprt/surface.zig shouldInheritWorkingDirectory
     @Test(arguments: [
-        ("window", YEN_SURFACE_CONTEXT_WINDOW), ("tab", YEN_SURFACE_CONTEXT_TAB), ("split", YEN_SURFACE_CONTEXT_SPLIT),
+        ("window", YEN.SurfaceContext.window), ("tab", .tab), ("split", .split),
     ])
-    func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: yen_surface_context_e) throws {
+    func aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo(_ name: String, _ context: YEN.SurfaceContext) throws {
         let pane = try Pane("/bin/sleep 60")
         pane.view.pwd = "/tmp"
         #expect(pane.surface?.inherited(context).workingDirectory == "/tmp")
         try withSetting("\(name)-inherit-working-directory = false") {
-            for other in [YEN_SURFACE_CONTEXT_WINDOW, YEN_SURFACE_CONTEXT_TAB, YEN_SURFACE_CONTEXT_SPLIT] {
+            for other in [YEN.SurfaceContext.window, .tab, .split] {
                 #expect(pane.surface?.inherited(other).workingDirectory == (other == context ? nil : "/tmp"))
             }
         }
@@ -386,6 +431,43 @@ struct DirectSurfaceTests: DirectAppTests {
         let before = try #require(pane.splitConfiguration().fontSize)
         #expect(YEN.DirectSurface.application(.everyPane("increase_font_size:2")))
         #expect(await until { pane.splitConfiguration().fontSize == before + 2 })
+    }
+
+    /// Binding.zig Set.reverse: a binding by the key's place is another trigger than Command-N of the defaults, so the menu
+    /// keeps that key, and a pane of either engine runs the item before its own binding.
+    @Test(arguments: [true, false]) func aMenuKeyComesBeforeABindingOfItsPlace(direct: Bool) async throws {
+        final class Target: NSObject {
+            var ran = 0
+            @objc func run(_ item: NSMenuItem) { ran += 1 }
+        }
+        let delegate = try #require(NSApp.delegate as? AppDelegate), menu = NSMenu(), target = Target()
+        let item = menu.addItem(withTitle: "New Window", action: #selector(Target.run), keyEquivalent: "")
+        item.target = target
+        delegate.setValue(item, forKey: "menuNewWindow")
+        defer { delegate.setValue(nil, forKey: "menuNewWindow") }
+        let file = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
+        try configure("keybind = super+key_n=text:hello\nkeybind = super+key_j=text:hello")
+        defer {
+            try? Data().write(to: URL(fileURLWithPath: file))
+            app.reloadConfig()
+        }
+        delegate.perform(Selector(("yenConfigDidChange:")), with: Notification(
+            name: .yenConfigDidChange, userInfo: [Notification.Name.YENConfigChangeKey: app.config]))
+        #expect(await until { item.keyEquivalent == "n" })
+
+        let pane = try Pane(zsh("stty raw -echo; printf READY; exec cat -v"), direct: direct)
+        #expect((pane.view.surfaceModel is YEN.DirectSurface) == direct)
+        func shown() -> String { pane.view.surfaceModel?.contents(visibleOnly: false).components(separatedBy: "READY").last ?? "" }
+        #expect(await pane.until { pane.view.surfaceModel?.contents(visibleOnly: false).contains("READY") == true })
+        pane.view.focusDidChange(true)
+        for (code, expected) in [(CGKeyCode(0x2D), 1), (0x26, 1)] {
+            let key = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+            key.flags = .maskCommand
+            #expect(pane.view.performKeyEquivalent(with: try #require(NSEvent(cgEvent: key))))
+            #expect(target.ran == expected)
+        }
+        #expect(await pane.until { shown().contains("hello") })
+        #expect(shown().trimmingCharacters(in: .whitespacesAndNewlines) == "hello")
     }
 
     /// What VoiceOver reads from a pane: the text, its lines and ranges, and the selection.
@@ -617,7 +699,7 @@ struct DirectSurfaceTests: DirectAppTests {
         try load("font-size = 15\n")
         let pane = try Pane("/bin/sleep 60", direct: direct)
         let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
-        try Data("font-size = 18\n".utf8).write(to: URL(fileURLWithPath: path))
+        try Data("font-size = 18\nbackground-opacity = 0.5\n".utf8).write(to: URL(fileURLWithPath: path))
         nonisolated(unsafe) var sizes: [Double] = []
         let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
             let config = $0.userInfo?[Notification.Name.YENConfigChangeKey] as? YEN.Config
@@ -629,6 +711,40 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(await pane.until { sizes.count >= 2 })
         #expect(sizes.allSatisfy { $0 == 18 })
         #expect(app.config.settings.values(.light).fontSize == 18)
+        // The typed switch changes where these two come from.
+        #expect(app.config.backgroundOpacity == 0.5)
+        #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.5 })
+    }
+
+    /// What hears of new settings can ask for newer ones. The app and its panes then keep the newest.
+    @Test func aReloadDuringAReloadKeepsTheNewestSettings() async throws {
+        let app = try #require((NSApp.delegate as? AppDelegate)?.yen)
+        let path = try #require(ProcessInfo.processInfo.environment["YEN_CONFIG_PATH"])
+        defer { try? load("") }
+        try load("background-opacity = 0.9\n")
+        let pane = try Pane("/bin/sleep 60")
+        nonisolated(unsafe) var newer: String? = "background-opacity = 0.3\n"
+        let token = NotificationCenter.default.addObserver(forName: .yenConfigDidChange, object: nil, queue: nil) {
+            guard $0.object == nil, let text = newer else { return }
+            newer = nil
+            MainActor.assumeIsolated {
+                try? Data(text.utf8).write(to: URL(fileURLWithPath: path))
+                app.reloadConfig()
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        try load("background-opacity = 0.2\n")
+        #expect(newer == nil)
+        #if YEN_TYPED_CONFIG
+        #expect(app.config.backgroundOpacity == 0.3)
+        #expect(await pane.until { pane.view.derivedConfig.backgroundOpacity == 0.3 })
+        // An older value that arrives later would show by now.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pane.view.derivedConfig.backgroundOpacity == 0.3)
+        #else
+        // The engine's build stores the settings after everything has heard of them, until the engine goes.
+        #expect(app.config.backgroundOpacity == 0.2)
+        #endif
     }
 
     /// An engine pane frees itself later, and its app object must then still exist, as in the app.
@@ -671,8 +787,8 @@ struct DirectSurfaceTests: DirectAppTests {
         #expect(heard.count == 2 && heard.last! === app.config && green() == 16)
 
         func pane(direct: Bool) -> YEN.SurfaceView? {
-            UserDefaults.yen.set(direct, forKey: YEN.DirectSurface.settingKey)
-            defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+            YEN.DirectSurface.choose(direct)
+            defer { YEN.DirectSurface.choose(nil) }
             var config = YEN.SurfaceConfiguration()
             config.command = "/bin/sleep 60"
             return app.paneFactory?.make(config)

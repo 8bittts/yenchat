@@ -1177,8 +1177,8 @@ struct DirectWindowTests: DirectAppTests {
             return came
         }
         let global = try press("\u{F708}", 0x60, [.control, .shift, .function]), new = try press("n", 0x2D, .command)
-        UserDefaults.yen.set(true, forKey: YEN.DirectSurface.settingKey)
-        defer { UserDefaults.yen.removeObject(forKey: YEN.DirectSurface.settingKey) }
+        YEN.DirectSurface.choose(true)
+        defer { YEN.DirectSurface.choose(nil) }
         #expect(await opened(global))
         #expect(!(await opened(new)))
         try await active {

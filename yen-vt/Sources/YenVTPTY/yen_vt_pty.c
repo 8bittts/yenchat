@@ -1,23 +1,101 @@
 // The pseudo-terminal belongs to the host: the library has no pty
-// (guide-effects). Prepare the spawn actions before forkpty, while
+// (guide-effects). Prepare the spawn actions before the fork, while
 // allocation and locks are safe.
 #include "yen_vt_pty.h"
 
 #include <errno.h>
 #include <fcntl.h>
-#include <pthread.h>
 #include <signal.h>
 #include <spawn.h>
+#include <stdlib.h>
 #include <sys/ioctl.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
 #include <util.h>
 
-// forkpty finds the slave name through ptsname(), which keeps it in one static
-// buffer, so two panes starting at once could open each other's slave.
-// Spawns are serialized; the child never touches the lock.
-static pthread_mutex_t spawn_lock = PTHREAD_MUTEX_INITIALIZER;
+// The kernel frees the number of a closed terminal before it removes the node in /dev
+// (xnu bsd/kern/tty_ptmx.c ptmx_free_ioctl). A terminal that takes the number in between never
+// gets a node, and grantpt on it never returns (tty_dev.c _devfs_setattr). So take only a terminal
+// with a new node, which is root's with mode 0620, and hold a bad one until the next has its number.
+static int open_master(char name[128]) {
+  // xnu bsd/sys/errno.h EREDRIVEOPEN, which reaches a start that loses a number to another one.
+  const int open_again = -6;
+  int bad = -1;
+  for (int attempt = 0; attempt < 16; attempt++) {
+    int fd = open("/dev/ptmx", O_RDWR | O_NOCTTY | O_CLOEXEC);
+    int error = errno;
+    if (fd < 0 && error == open_again) continue;
+    if (bad >= 0) close(bad);
+    if (fd < 0) {
+      errno = error;
+      return -1;
+    }
+    struct stat node;
+    if (ioctl(fd, TIOCPTYGNAME, name) == 0 && stat(name, &node) == 0 && node.st_uid == 0 &&
+        (node.st_mode & ALLPERMS) == 0620)
+      return fd;
+    bad = fd;
+  }
+  if (bad >= 0) close(bad);
+  errno = EAGAIN;
+  return -1;
+}
+
+// openpty without its static name buffer, so starts need no lock between them.
+static int open_pair(int *child_side, struct winsize *ws) {
+  char name[128];
+  int fd = open_master(name);
+  if (fd < 0) return -1;
+  if (grantpt(fd) == 0 && unlockpt(fd) == 0 &&
+      (*child_side = open(name, O_RDWR | O_NOCTTY | O_CLOEXEC)) >= 0) {
+    (void)ioctl(*child_side, TIOCSWINSZ, ws);
+    return fd;
+  }
+  int error = errno;
+  close(fd);
+  errno = error;
+  return -1;
+}
+
+#if __has_feature(thread_sanitizer)
+// fork() first stops the sanitizer, then waits for the locks of libSystem and Objective-C.
+// A thread that holds one of those locks waits for the sanitizer, so neither goes on.
+// This fork stops only the sanitizer. That is enough here: before exec the child makes
+// system calls only and needs none of those locks.
+pid_t __fork(void);
+void _mach_fork_child(void);
+void _pthread_atfork_prepare_handlers(void);
+void _pthread_atfork_parent_handlers(void);
+void _pthread_atfork_child_handlers(void);
+
+static pid_t fork_child(void) {
+  _pthread_atfork_prepare_handlers();
+  pid_t child = __fork();
+  int fork_errno = errno;
+  if (child == 0) {
+    // With no other thread, the sanitizer starts one of its own in the child.
+    _mach_fork_child();
+    _pthread_atfork_child_handlers();
+  } else {
+    _pthread_atfork_parent_handlers();
+  }
+  errno = fork_errno;
+  return child;
+}
+#else
+static pid_t fork_child(void) { return fork(); }
+#endif
+
+// The file limit that a child gets. An app raises its own for its many panes.
+static struct rlimit file_limit;
+static int has_file_limit;
+
+void yen_vt_pty_keep_file_limit(void) {
+  has_file_limit = getrlimit(RLIMIT_NOFILE, &file_limit) == 0;
+}
 
 pid_t yen_vt_pty_spawn(int *master_fd, unsigned short cols, unsigned short rows,
                        unsigned short width_px, unsigned short height_px,
@@ -35,7 +113,7 @@ pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned 
   struct winsize ws = {
       .ws_row = rows, .ws_col = cols, .ws_xpixel = width_px, .ws_ypixel = height_px};
   // An open descriptor can exceed the current file limit. Let the kernel
-  // close everything except the three streams forkpty attaches to the tty.
+  // close everything except the three streams login_tty attaches to the tty.
   posix_spawnattr_t attrs;
   posix_spawn_file_actions_t actions;
   int error = posix_spawnattr_init(&attrs);
@@ -54,29 +132,23 @@ pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned 
     return -error;
   }
 
-  int fd = -1;
-  pthread_mutex_lock(&spawn_lock);
-  pid_t child = forkpty(&fd, NULL, NULL, &ws);
+  int child_side = -1;
+  int fd = open_pair(&child_side, &ws);
+  pid_t child = fd < 0 ? -1 : fork_child();
   int spawn_errno = errno;
-  int master_error = 0;
-  if (child > 0) {
-    // Close-on-exec before the lock is released, so no later spawn leaks it.
-    int fdflags = fcntl(fd, F_GETFD);
-    if (fdflags < 0 || fcntl(fd, F_SETFD, fdflags | FD_CLOEXEC) < 0) {
-      master_error = errno;
-      close(fd);
-    }
-  }
   if (child != 0) {
-    pthread_mutex_unlock(&spawn_lock);
+    if (child_side >= 0) close(child_side);
     posix_spawn_file_actions_destroy(&actions);
     posix_spawnattr_destroy(&attrs);
   }
   if (child < 0) {
+    if (fd >= 0) close(fd);
     if (stage) *stage = YEN_VT_PTY_STAGE_FORKPTY;
     return -spawn_errno;
   }
   if (child == 0) {
+    close(fd);
+    if (login_tty(child_side) != 0) _exit(126);
     // The caller is a dispatch thread, whose blocked signals and ignored
     // dispositions a child would inherit across execve: a shell that cannot
     // receive SIGTERM or SIGINT. Reset both to the defaults.
@@ -108,15 +180,15 @@ pid_t yen_vt_pty_spawn_with_stage(int *master_fd, unsigned short cols, unsigned 
       tcsetattr(STDIN_FILENO, TCSANOW, &tty);
     }
     if (cwd != NULL) (void)chdir(cwd);
+    if (has_file_limit) (void)setrlimit(RLIMIT_NOFILE, &file_limit);
     posix_spawn(NULL, path, &actions, &attrs, argv, envp);
     _exit(127);
   }
-  if (!master_error) {
-    int flags = fcntl(fd, F_GETFL);
-    if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
-      master_error = errno;
-      close(fd);
-    }
+  int master_error = 0;
+  int flags = fcntl(fd, F_GETFL);
+  if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+    master_error = errno;
+    close(fd);
   }
   if (master_error) {
     // The caller gets no pid on error and may still hold the launch pipe open.

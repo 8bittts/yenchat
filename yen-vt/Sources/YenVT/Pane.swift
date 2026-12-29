@@ -40,7 +40,6 @@ public struct PaneConfiguration: Sendable {
     public var cursorBlink: Bool?
     /// The file that names the terminal of a pane's session; nil without a session.
     var sessionRecord: String?
-    var sessionInput: SessionInput?
     var cursorStyle = ConfigurationValues.CursorStyle.block
     /// Bytes of Kitty images; nil keeps the library's limit.
     var imageStorageLimit: UInt64?
@@ -84,6 +83,8 @@ struct PaneTestSwitches: Sendable {
     var probe: ExecutorProbe?
     var endUpdateOnTerminalQueue = false
     var searchTickOnTerminalQueue = false
+    /// Run on the start queue: before the start reads anything, and just before it opens the terminal.
+    var beforeStart, beforeSpawn: (@Sendable () throws -> Void)?
 }
 
 public final class Pane: @unchecked Sendable {
@@ -110,7 +111,7 @@ public final class Pane: @unchecked Sendable {
     let renderer: RenderPipeline
     let input: InputEncoder
     let switches: PaneTestSwitches
-    private var process: PTYProcess!
+    private let child = PaneChild()
     private let sink: EventSink
     var imagePixelCopies: Int { renderer.imagePixelCopies }
     let display = PaneDisplay()
@@ -129,8 +130,11 @@ public final class Pane: @unchecked Sendable {
                       testSwitches: PaneTestSwitches())
     }
 
+    /// With `started` the child starts on a queue of its own, which then calls `started` with the error, if any.
+    /// `prepare` runs there too, and the child reads its input before anything the person types.
     init(configuration c: PaneConfiguration, clipboard: PaneClipboard? = DenyingClipboard(), sink: EventSink,
-         testSwitches: PaneTestSwitches) throws {
+         prepare: PaneStart.Prepare? = nil, testSwitches: PaneTestSwitches,
+         started: (@Sendable ((any Error)?) -> Void)? = nil) throws {
         guard !c.identity.terminfoName.isEmpty, !c.identity.terminfoName.utf8.contains(0) else {
             throw VTError.host("The terminal name cannot be empty or contain a null byte")
         }
@@ -159,17 +163,18 @@ public final class Pane: @unchecked Sendable {
         renderer.search = find
         input = try InputEncoder(core: core, optionAsAlt: c.optionAsAlt)
         input.reapplyOptionAsAlt = testSwitches.reapplyOptionAsAlt
-        // The pty does not exist yet, so the write callback reaches it through
-        // a box filled in below, before the reader starts.
-        let writer = PTYWriterBox()
-        effects = EffectContext(sink: sink, writePTY: { writer.write($0) }, clipboard: clipboard, identity: c.identity,
+        // Weak, because the child's callbacks keep the terminal, which keeps the effects.
+        effects = EffectContext(sink: sink, writePTY: { [weak child] in child?.write($0) }, clipboard: clipboard, identity: c.identity,
                                 colorScheme: c.colorScheme, geometry: geometry, enquiry: c.enquiryResponse)
         try effects.apply(c.program, to: core)
         effects.renderer = renderer
         effects.prompts = core.prompts
         effects.passwords = core.passwords
         core.selectionChanged = { sink.send(.selectionChanged) }
-        core.written = { [effects] in effects.settle() }
+        core.written = { [effects, weak find] in
+            effects.settle()
+            find?.changed()
+        }
         var effectSwitches = EffectSwitches()
         effectSwitches.renderHold = testSwitches.registerRenderHold
         try core.perform { t in
@@ -177,37 +182,77 @@ public final class Pane: @unchecked Sendable {
             core.own(callbackContext: effects)
             try configureImages(t, tempDirectory: c.kittyTempDirectory)
         }
-        let core = core
-        let endedSignal = ended
-        let exitedSignal = exited
-        process = try PTYProcess(
-            spec: c.launch, geometry: geometry, label: c.label, term: c.identity.terminfoName,
-            sessionInput: c.sessionInput, onFailure: { sink.send(.failed($0)) },
-            onOutput: { [display, blink, output] bytes in
-                do {
-                    try output.feed(bytes) { (try? core.flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true }
-                } catch { sink.send(.failed(String(describing: error))) }
-                core.write(bytes)
-                blink.restart()
-                display.request()
-            },
-            onEnd: {
-                sink.send(.outputEnded)
-                endedSignal.signal()
-            },
-            onExit: { status in
-                sink.send(.childExited(status))
-                exitedSignal.signal()
-            })
-        writer.process = process
         renderer.newRows = { [weak self] in try self?.followNewRows() }
         renderer.linkColumns = { [weak self] in try self?.linkColumns() ?? [:] }
-        process.startReading()
+        try c.launch.validate(term: c.identity.terminfoName)
+        let start = childStart(prepare ?? { [launch = c.launch] _ in PaneStart(launch: launch) })
+        guard let started else {
+            try start()
+            return
+        }
+        DispatchQueue(label: "yen-vt.pty.start.\(c.label)", qos: .userInitiated).async {
+            do {
+                try start()
+                started(nil)
+            } catch { started(error) }
+        }
+    }
+
+    /// Holds no pane, so a pane can go while its child starts.
+    private func childStart(_ prepare: @escaping PaneStart.Prepare) -> @Sendable () throws -> Void {
+        let label = configuration.label, term = configuration.identity.terminfoName, record = configuration.sessionRecord
+        return { [core, sink, child, display, blink, output, ended, exited, switches] in
+            do {
+                try switches.beforeStart?()
+                let start = try prepare { child.isCancelled }
+                let session = record.flatMap { start.input.isEmpty ? nil : SessionInput(record: $0, bytes: start.input) }
+                if let folder = start.launch.workingDirectory {
+                    try core.setWorkingDirectory(folder)
+                    sink.send(.startFolder(folder))
+                }
+                try child.beginSpawn()
+                try switches.beforeSpawn?()
+                let geometry = core.perform { _ in core.geometry }
+                let process = try PTYProcess(
+                    spec: start.launch, geometry: geometry, label: label, term: term, sessionInput: session,
+                    mayLaunch: { child.mayLaunch() }, onFailure: { sink.send(.failed($0)) },
+                    onOutput: { bytes in
+                        do {
+                            try output.feed(bytes) { (try? core.flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true }
+                        } catch { sink.send(.failed(String(describing: error))) }
+                        core.write(bytes)
+                        blink.restart()
+                        display.request()
+                    },
+                    onEnd: {
+                        sink.send(.outputEnded)
+                        ended.signal()
+                    },
+                    onExit: { [weak child] status in
+                        // Whoever hears of the exit can ask the pane for its status.
+                        _ = child?.settled()
+                        sink.send(.childExited(status))
+                        exited.signal()
+                    })
+                core.perform { _ in
+                    if core.geometry != geometry {
+                        do { try process.resize(core.geometry) } catch { sink.send(.failed(String(describing: error))) }
+                    }
+                    child.arrive(process, input: session == nil ? start.input : [])
+                }
+                process.startReading()
+                if child.isCancelled { process.terminate(grace: 0.5) }
+            } catch {
+                child.fail()
+                throw error
+            }
+        }
     }
 
     deinit {
         pointer.autoscroll?.cancel()
-        process?.terminate(grace: 0.5)
+        child.cancel()
+        child.process?.terminate(grace: 0.5)
     }
 
     private func configureImages(_ t: GhosttyTerminal, tempDirectory: String?) throws {
@@ -234,17 +279,23 @@ public final class Pane: @unchecked Sendable {
 
     // MARK: Process (events.process, process.query, surface.free)
 
-    public var childPID: pid_t { process.pid }
-    public var exitStatus: ProcessExit? { process.exit }
-    public var bytesRead: Int { process.totalBytesRead }
-    public var foregroundProcessGroup: pid_t { process.foregroundProcessGroup }
-    var readsPassword: Bool? { process.readsPassword }
+    /// 0 before the child exists.
+    public var childPID: pid_t { child.process?.pid ?? 0 }
+    /// Whether the program runs or ran. Until then a close cancels it.
+    var hasLaunched: Bool { child.hasLaunched }
+    var endedWithoutChild: Bool { child.isOver }
+    var childStarted: ContinuousClock.Instant? { child.process?.started }
+    public var exitStatus: ProcessExit? { child.process?.exit }
+    public var bytesRead: Int { child.process?.totalBytesRead ?? 0 }
+    public var foregroundProcessGroup: pid_t { child.process?.foregroundProcessGroup ?? -1 }
+    /// Nil also without a child.
+    var readsPassword: Bool? { child.process?.readsPassword }
 
     /// The queue that parses the output asks for a password prompt, so it gets its own terminal of the session.
     func recordOutput(text: Bool, isSecure: @escaping @MainActor () -> Bool) {
         nonisolated(unsafe) let session = configuration.sessionRecord.map(SessionTerminal.init(record:))
-        output.turnOn(text: text, readsPassword: { [weak process] in
-            session.map { $0.readsPassword() } ?? process?.readsPassword
+        output.turnOn(text: text, readsPassword: { [weak child] in
+            session.map { $0.readsPassword() } ?? child?.process?.readsPassword
         }, isSecure: isSecure)
     }
 
@@ -263,13 +314,18 @@ public final class Pane: @unchecked Sendable {
     }
 
     public func signal(_ sig: Int32) throws {
-        try process.signal(sig)
+        try child.process?.signal(sig)
     }
 
-    /// surface.free: hang up, then kill the recorded pid if it lingers.
+    /// Keep a program that does not run yet from running. This never waits.
+    func cancelStart() { child.cancel() }
+
+    /// surface.free: hang up, then kill the recorded pid if it lingers. A start that has no child yet is cancelled.
+    /// A start that hangs in the kernel holds this for at most `grace`, and its child ends when it arrives.
     @discardableResult
     public func close(grace: TimeInterval = 2) -> ProcessExit? {
-        process.terminate(grace: grace)
+        child.cancel()
+        return child.settled(within: grace)?.terminate(grace: grace)
     }
 
     // MARK: Input (input.key, input.text, input.mouse, input.focus)
@@ -299,13 +355,13 @@ public final class Pane: @unchecked Sendable {
         core.perform { _ in
             guard !readOnly else { return }
             for key in keys { heldKey.track(key) }
-            process.write(bytes)
+            child.write(bytes)
         }
     }
 
     /// Bytes from the terminal itself.
     func reply(_ bytes: [UInt8]) {
-        process.write(bytes)
+        child.write(bytes)
     }
 
     /// Text that does not come from a key event goes through paste.
@@ -394,7 +450,7 @@ public final class Pane: @unchecked Sendable {
         if gained { blink.restart() }
         display.request()
         let bytes = try input.encodeFocus(gained)
-        process.write(bytes)
+        child.write(bytes)
         return bytes
     }
 
@@ -407,11 +463,6 @@ public final class Pane: @unchecked Sendable {
     public var optionAsAlt: OptionAsAlt {
         get { core.perform { _ in input.optionAsAlt } }
         set { core.perform { _ in input.optionAsAlt = newValue } }
-    }
-
-    /// Wait until every byte queued for the child has been written.
-    public func flushInput() {
-        process.drainWrites()
     }
 
     // MARK: Selection (input.selection-read)
@@ -467,11 +518,11 @@ public final class Pane: @unchecked Sendable {
             try Self.validateWinsize(g)
             if g != previous { g.revision &+= 1 }
             // Reversing terminal reflow cannot restore lost cells or a render hold.
-            if resizePTY { try process.resize(g, injectedError: switches.resizeError?(g)) }
+            if resizePTY { try child.process?.resize(g, injectedError: switches.resizeError?(g)) }
             do {
                 try switches.resizeTerminal(core, g)
             } catch {
-                if resizePTY { try process.resize(previous) }
+                if resizePTY { try child.process?.resize(previous) }
                 throw error
             }
             effects.geometry = g
@@ -563,18 +614,4 @@ public final class Pane: @unchecked Sendable {
 
     public var renderHoldActive: Bool { renderer.isHeld }
     public var renderHoldTimeouts: Int { renderer.holdTimeouts }
-}
-
-/// Lets the write_pty callback reach a pty created after the callbacks.
-private final class PTYWriterBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private weak var _process: PTYProcess?
-    var process: PTYProcess? {
-        get { lock.lock(); defer { lock.unlock() }; return _process }
-        set { lock.lock(); _process = newValue; lock.unlock() }
-    }
-
-    func write(_ bytes: [UInt8]) {
-        process?.write(bytes)
-    }
 }

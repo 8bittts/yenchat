@@ -137,6 +137,27 @@ struct HostLinkTests {
         #expect(hovers(host) == [])
     }
 
+    /// src/termio/Exec.zig initTerminal: the terminal has the folder of the start before a shell reports one.
+    @Test func aRelativePathOpensInTheFolderOfTheStart() async throws {
+        let folder = Fixture.scratch.appendingPathComponent("start \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try Data().write(to: folder.appendingPathComponent("sub/a.txt"))
+        let host = try HostFixture("printf '\\033[H\\033[2J./sub/a.txt\\r\\nREADY'; exec sleep 60") {
+            $0.workingDirectory = folder.path
+        }
+        defer { host.pane.close() }
+        _ = host.pane.resize(to: CGSize(width: 804, height: 204), scale: 2)
+        let pane = try #require(host.pane.start())
+        #expect(await host.until { host.pane.text(visibleOnly: true).contains("READY") })
+        // A new tab or split takes the folder that the app knows. The engine gives it no title.
+        #expect(host.recorder.events.filter { if case .workingDirectory = $0 { true } else { false } } == [.workingDirectory(folder.path)])
+        #expect(!host.recorder.events.contains(.title(folder.path)))
+        #expect(try pane.core.inspect().workingDirectory == folder.path)
+        try move(host, 3, 0)
+        _ = click(host)
+        #expect(hovers(host).last == .openURL(folder.path + "/sub/a.txt", .unknown))
+    }
+
     @Test func aRelativePathOpensInTheProgramsFolder() async throws {
         let folder = Fixture.scratch.appendingPathComponent("link \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("sub"), withIntermediateDirectories: true)

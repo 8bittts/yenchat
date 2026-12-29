@@ -17,31 +17,6 @@ final class MockTerminalViewContainer: TerminalViewContainer {
     }
 }
 
-final class MockConfig: YEN.Config {
-    internal init(backgroundBlur: YEN.Config.BackgroundBlur, backgroundColor: Color, backgroundOpacity: Double) {
-        self._backgroundBlur = backgroundBlur
-        self._backgroundColor = backgroundColor
-        self._backgroundOpacity = backgroundOpacity
-        super.init(config: nil)
-    }
-
-    var _backgroundBlur: YEN.Config.BackgroundBlur
-    var _backgroundColor: Color
-    var _backgroundOpacity: Double
-
-    override var backgroundBlur: YEN.Config.BackgroundBlur {
-        _backgroundBlur
-    }
-
-    override var backgroundColor: Color {
-        _backgroundColor
-    }
-
-    override var backgroundOpacity: Double {
-        _backgroundOpacity
-    }
-}
-
 @MainActor
 struct TerminalViewContainerTests {
     @Test func windowEventsComeOnlyFromTheContainersWindow() {
@@ -135,12 +110,12 @@ struct TerminalViewContainerTests {
     }
 
     /// A later attach shows as a flicker when a new tab opens.
-    @Test func aGlassWindowHasItsGlassAtOnce() {
+    @Test func aGlassWindowHasItsGlassAtOnce() throws {
         let view = MockTerminalViewContainer {
             EmptyView()
         }
 
-        let config = MockConfig(backgroundBlur: .macosGlassRegular, backgroundColor: .clear, backgroundOpacity: 1)
+        let config = try TemporaryConfig("background-blur = macos-glass-regular")
         view.yenConfigDidChange(config, preferredBackgroundColor: nil)
 
         #expect(view.glassEffectView != nil)

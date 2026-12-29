@@ -165,7 +165,13 @@ function appliedBy(
 	// The engine turns `link-url` into a link while it loads.
 	const drawn = use.includes("pane") || key === "link-url";
 	if (!drawn || key === "fullscreen") return app;
-	const direct = app.filter((place) => DIRECT.test(place.split(" ")[0] ?? ""));
+	const settings = new RegExp(
+		`${names.join("|")}|\\bsettings\\.${camel(key)}\\b`,
+	);
+	const direct = places(
+		swift.app.filter((file) => DIRECT.test(file.name)),
+		settings,
+	);
 	return [...places(swift.pane, paneRead(key)), ...direct];
 }
 

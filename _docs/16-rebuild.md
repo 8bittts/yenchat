@@ -189,6 +189,7 @@ It asks `YEN.PaneFactory` for its pane and talks to it only as `YEN.Surface`, th
 There the factory reads the `YENDirectPanes` setting for each new or restored pane; every other build has one engine and no setting.
 `YEN.App` holds the settings and the readiness, and the view and the factory take it in place of the engine's app handle.
 A build with `--direct-panes` starts, reloads and follows the system's appearance without that handle, and `YEN.App.startEngine` makes it for the first engine pane.
+Only that pane makes the engine read the user's files, so a file that hangs the engine does not stop the launch.
 Every other build makes it at the start.
 The app uses [`HostPane`](../yen-vt/Sources/YenVT/HostPane.swift) to control a direct pane.
 Its view only draws.
@@ -237,14 +238,73 @@ While a recording is paused or its window is covered, the output is not read a s
 Reading starts again between two sequences, so the rest of an unseen one never shows as text.
 
 Keep YENKit and `YenVT` imports, native calls and C types under `Sources/YEN/`, and out of `Surface View/`.
+Put each conversion between an app value and an engine type in `EngineValues.swift`; a direct pane uses only the app's values (`tests/798`).
 The SwiftSyntax check in `tests/740-engine-imports.test.ts` scans both product source folders, including inactive conditional branches.
 `DirectSurface.binding(for:)` asks the host about a binding before dispatch.
 [`HostPane+Input.swift`](../yen-vt/Sources/YenVT/HostPane+Input.swift) resolves pane key sequences and sends unconsumed input to the program.
 The keys of the app come from the same bindings as the keys of a pane.
 [`HostSettings+Keys.swift`](../yen-vt/Sources/YenVT/HostSettings+Keys.swift) gives a menu, the palette and a tab the key of their action, and gives the app the work of a key that no pane takes.
 A build with `--direct-panes` uses both through [`AppKeys.swift`](../yen-terminal/overlays/macos/Sources/YEN/AppKeys.swift); every other build asks the engine.
+The condition `YEN_WITHOUT_ENGINE` compiles the app without the engine, and it always comes with the three conditions of `--direct-panes`.
+It leaves out whole files with the code that goes with the engine: [`EngineCallbacks.swift`](../yen-terminal/overlays/macos/Sources/YEN/EngineCallbacks.swift), `EngineSurface.swift`, `EngineTrigger.swift`, `EngineValues.swift`, `Ghostty.Inspector.swift` and `FullscreenMode+Extension.swift`.
+`tests/798` reads each app source as that build does and refuses a name of the engine.
+[`ProcessStart.swift`](../yen-vt/Sources/YenVT/ProcessStart.swift) then sets the file limit, the language and the ignored `SIGPIPE` of the process, as the engine does at its start.
+Each program in a pane still gets the file limit that the app had before.
 Only a Debug build can load both libraries.
 Each release candidate links one.
+
+**Find bar.**
+The [scan](../yen-vt/Sources/YenVT/LiveSearch.swift) of the find bar runs on a queue of its own and reads the terminal page by page, newest first.
+The library keeps every match, and each feed of a finished scan looks up each match in the page list while it holds the terminal (`pruneHistory` in `src/terminal/search/screen.zig`).
+The cost is therefore the number of matches times the number of pages.
+The engine runs the same check under its terminal lock every 24 ms for as long as a search is open (`REFRESH_INTERVAL` in `src/terminal/search/Thread.zig`), so it has the same hold and no limit.
+
+The limits below are a difference from the engine, which counts every match and wraps to the oldest one.
+The operator approved a total of at most 50,000 matches, and not a missing total in a usual search.
+A finished scan holds the terminal for the number of matches times the number of pages, so a large scrollback has a second limit on that product, which stays below 50,000 matches.
+Its value is the work of 10,000 matches in the 489 pages of 200 MB: 4.89 million looks at a page.
+The check alone, measured on the library's release build with grids of 80 columns, as medians of 5 runs and without the search of the newest page that each feed also makes:
+
+| Pages | Matches | Matches × pages | Check, instructions | Check, cycles |
+| ----- | ------- | --------------- | ------------------- | ------------- |
+| 2     | 83,266  | 0.2 million     | 1.8 million         | 1.8 million   |
+| 19    | 244,486 | 4.6 million     | 17 million          | 18 million    |
+| 98    | 48,900  | 4.8 million     | 13 million          | 8 million     |
+| 489   | 10,000  | 4.9 million     | 18 million          | 86 million    |
+
+At 489 pages the walk mostly waits for memory, so it takes 5 cycles for each instruction.
+The goal is a hold under 4 ms, half a frame at 120 Hz, which is less than 20 million cycles.
+The check meets it in the runs up to 98 pages, 40 MB, and not at 200 MB, where 25,000 matches took 227 million cycles and 50,000 took 447 million for a whole feed.
+
+- The scan stops after the page on which it passes 50,000 matches, unless that page is the oldest one.
+  From 98 pages of scrollback, about 40 MB, it stops sooner: after the page on which matches times pages pass 4.89 million.
+  The find bar then shows no total, and `?` in its place once a match is chosen.
+- The scan keeps 421 bytes for each match, so 50,000 matches take 21 MB.
+  It stops after a page and not inside it, and a page can hold 46,000 matches of one letter, so it can keep up to 40 MB.
+- The search of the rows in view keeps its own matches for as long as the find bar is open: those of the newest page and those of each page in view.
+  That is 4 MB for a letter that stands 8 times in each row, and 36 MB when every cell matches.
+  A view across the border of 2 such pages adds another 19 MB.
+- Measured on 10,000 rows of 79 matching cells, the scan held 88,000 matches in 38 MB, and 74 MB with the first frame.
+  Closing the find bar gives all of it back to the heap of the app.
+- A finished scan starts again from the newest row, and then stops, when output takes it over 50,000 matches.
+  A scan that already holds more starts again after 10,000 more matches, and every scan does once new matches and pages add another 4.89 million looks.
+- The chosen match does not depend on the scan: the pane tracks its cells, and next and previous look for the nearest match page by page from there.
+  A match that the scan does not hold has no number, so the find bar shows none.
+- Next goes on to matches older than the scan holds.
+  Previous on the newest match wraps to the oldest match of a stopped scan, not to the oldest in the scrollback.
+- A resize forgets the chosen match, as in the engine (`resetIfDimensionsChanged` in `src/terminal/search/screen.zig`).
+- Output and changed pages feed the scan after 100 ms at the earliest, and after 10 times the length of the last feed if that is longer.
+- Each frame looks for the matches in view by itself, so the marks are complete whatever the scan has found.
+  The library searches the newest page and the pages in view again for each frame, so a text without a match costs too.
+
+One captured frame of a still pane, in instructions of a debug build, with lines of 43 columns that each hold `fox` once and `o` 4 times:
+
+| Grid     | No search   | No match    | `fox`       | `o`          |
+| -------- | ----------- | ----------- | ----------- | ------------ |
+| 80 × 24  | 0.7 million | 3.7 million | 6.1 million | 10.9 million |
+| 200 × 60 | 1.1 million | 4.6 million | 7.4 million | 12.7 million |
+
+An exact count above the limit is possible without the library's list, by copying the text in parts with its formatter and counting outside the terminal's lock, but no test proves yet that such a count stays right while output arrives and old pages go.
 
 **Key bindings.**
 The [lookup](../yen-vt/Sources/YenVT/BindingTrigger.swift) selects one entry from a single table.
@@ -370,7 +430,7 @@ The tests of a row lead to what a person or a program sees; a test that only sho
 | `w` in the theme preview writes nothing when `auto/theme.yen` is a link to the person's configuration, and says so (delegated decision) | It replaces the configuration with 1 theme line | A theme must not destroy the person's settings |
 | The CLI explains built-in URL matching and `link-url = false` | Its help suggests configuring custom `link` rules | Both parsers reject nonempty custom rules |
 | `+ssh` forwards every argument after `--` or from the first SSH argument | A remote flag can select a local action | The remote command owns its arguments |
-| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action; it then shows no key, also when its action has a second one | The menu keeps the key and still runs the old action | A key must run only what the file says |
+| A menu loses a key that the file removes in another case, or gives to a `performable:` binding of another action; it then shows no key, also when its action has a second one | The menu keeps the key and still runs the old action | In these two cases the file takes the key from the action. A menu still runs its key when the file binds that key by its place, such as `super+key_n=text:hello`, as in the engine |
 | Find Next, Find Previous and Hide Find Bar show their `performable:` keys and answer them while the search field has the cursor, unless the file gives such a key to another action | A menu shows no `performable:` key | No pane takes the key there |
 | `+crash-report` removes control characters from names on a terminal, and fails when it cannot read a folder | It prints them, and says that no report exists | A name can come from anywhere, and an unread folder is no answer |
 
@@ -652,16 +712,24 @@ Apply explicit settings after those defaults and set `PWD` from the selected wor
 
 Pass trusted shell syntax as a shell command and literal arguments as a direct command to [local launch](../yen-vt/Sources/YenVT/ShellLaunch.swift).
 The [process](../yen-vt/Sources/YenVT/PTYProcess.swift) rejects null bytes, invalid environment names and incomplete argument or environment allocations before spawning.
-The direct pane creates a controlling terminal with `forkpty`.
-The child waits for the master reader to register before starting the requested executable.
+The direct pane [opens its terminal itself](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c), because `forkpty` can hang for ever: the kernel can give a new terminal the number of one whose `/dev` node is not removed yet, and `grantpt` never returns for a terminal without a node.
+A start uses only a terminal with a new node and tries the next one otherwise.
+Two starts at the same moment can want the same number, and the kernel then answers the loser with its internal errno -6 (`EREDRIVEOPEN`), so that start opens again.
+The app's pane starts its child on a queue of its own, as the engine does, so a slow start holds neither the app nor another pane.
+That queue also checks the working folder, because a dead network volume may never answer, and a folder that is gone does not stop the pane.
+It reads the files of the `input` setting, which must be regular files, so a named pipe is refused without waiting for a writer.
+Input and size changes before the child exists reach it when it arrives.
+A close cancels a start that has no child yet: it stops a file read at its next part and waits for nothing.
+Once the start opens the terminal, the kernel can already hold a child, so a close waits up to 2 seconds for it on a worker queue and then reports a close without a status.
+A child that arrives after its pane is gone ends at once.
+The child waits for the master reader to register, and it asks whether its pane is still there, before starting the requested executable.
 It replaces itself with `POSIX_SPAWN_SETEXEC` and passes only standard input, output and error through `POSIX_SPAWN_CLOEXEC_DEFAULT`.
 An open descriptor can exceed the current file limit, so a loop up to that limit cannot guarantee isolation.
 Registration and cancellation share one pipe writer.
 Only the first callback sends a decision and closes the pipe.
-The parent sets close-on-exec before releasing the spawn lock.
-If it cannot read or set the descriptor flags, it closes the master while it still holds the lock.
+Both sides open with close-on-exec, so starts need no lock between them.
 If setup fails after the fork, the parent closes the master and reaps the child before returning the error.
-Launch errors identify preparation, `forkpty` or master setup and preserve the original error number.
+Launch errors identify preparation, the terminal and fork (`forkpty`) or master setup and preserve the original error number.
 The descriptor test holds one child at this point while it cancels another pane and starts six more processes.
 It checks the waiting child's output and exit status, then compares open PTYs and pipes with the original set.
 While a shell stays open and the parser keeps up, the master must be the only extra PTY or pipe descriptor.
@@ -715,7 +783,7 @@ Use `link` for the startup check alone.
 Before either native suite, the host opens isolated test panes and checks input, resize, focus, titles, final output, a forced close and teardown.
 A direct pane starts when it has a window and space for one whole cell.
 A restored background tab may get no layout, so a pending launch falls back to the last size or the engine's starting size after 1 second.
-Closing a split or window before launch cancels the command even if Undo retains the view.
+Closing a split or window before its program runs cancels the command even if Undo retains the view.
 Undo and Redo omit canceled panes.
 Moving a split or hiding it behind a zoomed neighbor keeps the launch and any running child.
 The native host checks the first PTY size in cells and pixels, the cell-size reply, the child PID and the frame after resize.
@@ -740,8 +808,11 @@ Within a group, schedule one test at a time so synchronous CoreText lookups cann
 Keep parallel calls inside the tests, including 32 independent font pages, overlapping resizes and PTY teardown.
 `ProcessTests` is a group of its own.
 This separates rapid shell launches from the event threads that earlier AppKit tests can leave running.
-A `fork` can deadlock inside the sanitizer while another thread uses Objective-C.
-The runner takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
+Under the sanitizer a plain `fork` can wait for ever: it stops the sanitizer, then waits for a lock of the system, such as the one of Objective-C or the locale, whose owner waits for the sanitizer.
+So a sanitizer build of the [direct pane](../yen-vt/Sources/YenVTPTY/yen_vt_pty.c) stops only the sanitizer before the kernel's fork, and its child makes only system calls before it starts the program.
+The strict build and the app use the plain `fork`.
+The runner still takes a sample of each group each minute, and when the sample shows this deadlock it stops that group and runs it again, at most twice.
+The stacks of a group that it stops stay beside the log of the group, as `<log>.stall.txt`.
 Require each process to exit successfully and match its total, and require each test exactly once over all groups.
 `swift.log` holds the raw output of the groups in their order, and `build.log` the build.
 The regular suite skips exactly two tests that deliberately misuse a descriptor or race on the effect counters.
@@ -906,6 +977,8 @@ Each test tool has a unique bundle identifier under `com.yenchat.vt-app-tests` a
 The engine scrolls on another thread after its action returns, so wait for the scroll before you compare the two engines.
 
 `--direct-panes` makes direct panes and YEN's own configuration reader the default, and `YENDirectPanes` set to `false` then selects the engine.
+When that setting changes while windows are open, both kinds of pane can be open together.
+An `all:` key pressed in a pane on the engine then does not reach the direct panes; this ends when the engine goes.
 With it, `54` also builds `ReleaseLocal`, for measurements and checks that need a Release app; `135` runs its tests in that mode.
 The option stays off until every check passes on direct panes, and no other build has them.
 
@@ -1100,8 +1173,6 @@ The generator never rewrites those pins.
 - `08` then stages the pinned release in the engine's place, and its 4 engine controls change that release.
   Its `notice-pins` gate still fails there, because the component notice names the engine's libraries.
 - `86 --without-engine --trace-tools` writes its trace into the root and leaves the pinned host tools.
-
-The app does not compile this way until no source of it imports `YENKit`.
 
 ### Bundle
 

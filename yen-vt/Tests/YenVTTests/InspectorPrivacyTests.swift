@@ -56,6 +56,25 @@ struct InspectorPrivacyTests {
         #expect(host.pane.recordedOutput.count == 100)
     }
 
+    /// The panel can open while the child is still on its way. Without a child nobody knows whether it reads a secret.
+    @Test func outputIsKeptFromTheStartOfALateChild() async throws {
+        let slow = SlowStart(.spawning)
+        let host = try HostFixture(Self.echo)
+        defer { slow.finish(); host.pane.close() }
+        slow.hold(host)
+        host.pane.start()
+        try #require(await host.until { slow.isWaiting })
+        host.pane.recordKeys(true) { false }
+        host.pane.recordOutput(true, text: true) { false }
+        #expect(host.pane.keyRecording == .secret && host.pane.outputRecording != .on)
+        slow.finish()
+        #expect(await shows("READY", host))
+        #expect(host.pane.keyRecording == .on)
+        host.pane.resumeOutput()
+        type("ab", host)
+        #expect(await host.until { text(host).hasSuffix("ab") }, "\(text(host)) \(host.pane.outputRecording)")
+    }
+
     /// The program prints the password after it has turned the echo on again.
     @Test func aPasswordThatTheProgramPrintsLaterIsNotKept() async throws {
         let host = try await recording(#"stty -echo; printf READY; read -r x; stty echo; echo "got:$x:DONE"; exec cat -u"#)
