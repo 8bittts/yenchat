@@ -98,6 +98,7 @@ private final class OutputWindow: @unchecked Sendable {
     private let descriptor: Descriptor
     /// The descriptor stays open until everything in it has left.
     private let users: DispatchGroup
+    private let childIsGone: DispatchGroup
     private weak var process: PTYProcess?
     private let consume: @Sendable (UnsafeRawBufferPointer) -> Void
     private let openChildSide: @Sendable (Int32) -> Int32
@@ -111,7 +112,7 @@ private final class OutputWindow: @unchecked Sendable {
     private var checksExit = false
 
     init(source: DispatchSourceRead, reader: DispatchQueue, parser: DispatchQueue,
-         descriptor: Descriptor, users: DispatchGroup, process: PTYProcess,
+         descriptor: Descriptor, users: DispatchGroup, childIsGone: DispatchGroup, process: PTYProcess,
          openChildSide: @escaping @Sendable (Int32) -> Int32, onFailure: @escaping @Sendable (String) -> Void,
          consume: @escaping @Sendable (UnsafeRawBufferPointer) -> Void) {
         self.parser = parser
@@ -119,6 +120,7 @@ private final class OutputWindow: @unchecked Sendable {
         self.reader = reader
         self.descriptor = descriptor
         self.users = users
+        self.childIsGone = childIsGone
         self.process = process
         self.openChildSide = openChildSide
         self.onFailure = onFailure
@@ -188,10 +190,16 @@ private final class OutputWindow: @unchecked Sendable {
 
     /// Without ours the output can end. Closing the last one waits for unread
     /// output, so it must not hold up the reader.
+    /// After a close, ours keeps the terminal's number from the next pane. An ending session leader waits for unread
+    /// output and then takes away every terminal with that number (xnu bsd/kern/kern_exit.c, vfs_subr.c vn_revoke).
     func releaseChildSide() {
         guard let held = childSide else { return }
         childSide = nil
-        DispatchQueue.global().async { held.close() }
+        if source.isCancelled {
+            childIsGone.notify(queue: .global()) { held.close() }
+        } else {
+            DispatchQueue.global().async { held.close() }
+        }
     }
 
     // An exiting child waits for its terminal to drain, so its status would wait
@@ -270,6 +278,7 @@ final class PTYProcess: @unchecked Sendable {
     /// empty: closed earlier, a handler that is still running could use a
     /// number the kernel has given to another pane (dispatch_source_create(3)).
     private let sources = DispatchGroup()
+    private let childIsGone = DispatchGroup()
     private let onOutput: @Sendable (UnsafeRawBufferPointer) -> Void
     private let onEnd: @Sendable () -> Void
     private let openChildSide: @Sendable (Int32) -> Int32
@@ -349,6 +358,7 @@ final class PTYProcess: @unchecked Sendable {
         self.openChildSide = openChildSide
         self.onFailure = onFailure
         let exitQueue = DispatchQueue(label: "yen-vt.pty.exit")
+        childIsGone.enter()
         exitSource = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: exitQueue)
         // The reader must be registered independently of the host wiring the reply path.
         delivery.suspend()
@@ -375,6 +385,7 @@ final class PTYProcess: @unchecked Sendable {
     deinit {
         exitSource.cancel()
         releaseChildSide()
+        if exit == nil { childIsGone.leave() }
         if !delivering { delivery.resume() }
         // A pane always terminates first; this covers a process dropped
         // without it. Nothing else can reach the sources by now.
@@ -421,7 +432,7 @@ final class PTYProcess: @unchecked Sendable {
             writer.signal(start: self?.isClosed == false && mayLaunch())
         }
         let window = OutputWindow(source: source, reader: readQueue, parser: delivery,
-                                  descriptor: descriptor, users: sources, process: self,
+                                  descriptor: descriptor, users: sources, childIsGone: childIsGone, process: self,
                                   openChildSide: openChildSide, onFailure: onFailure, consume: onOutput)
         source.setEventHandler { window.readAvailable() }
         sources.enter()
@@ -639,6 +650,7 @@ final class PTYProcess: @unchecked Sendable {
         exitStatus = result
         lock.unlock()
         reapLock.unlock()
+        childIsGone.leave()
         exitSource.cancel()
         onExit(result)
         return result

@@ -730,6 +730,8 @@ The parser queue holds up to 64 KiB including its active chunk, and an exiting c
 Output that arrives while the parser works waits and goes over as one batch.
 Darwin discards unread PTY output 0.6 seconds after the last child-side descriptor closes.
 Once the queue is half full the pane opens one child-side descriptor of its own, so the kernel keeps the tail until it is read.
+A closed pane keeps that descriptor until its child is reaped, and with it the terminal's number.
+An ending session leader waits for unread output and then takes away every terminal with its number, so a pane that got the number too early lost its terminal.
 It closes that descriptor when nothing is left to read, because the output cannot end before then.
 Darwin also keeps an exiting child from being reaped until its terminal drains.
 A full queue therefore checks every 50 ms for an exiting child and reads its tail, so the exit is reported while the parser still stalls.

@@ -252,9 +252,6 @@ This work makes YEN worse if a test is rewritten to pass on the new backend, bec
 - [ ] When the signed records are renewed, remove the batch failure list and its digests and require a clean suite.
   Start from the guest script and fixture fixes saved with the private test build of `dbcfee647`, which cover tests 208, 253, 605, 643 and 724.
   Renew the inputs for `13-scan-artifact-fingerprints.sh`, `bundle-required-resources.sh` and `151-recent-crash-gate.test.ts` along with the candidate.
-- [ ] Find why a session test's program once ended with 31: its terminal was gone before it read.
-  The program now ends with 40 plus 1, 2 or 4 for a lost input, output or error stream, so the next failure names the stream.
-  Excluded by test: a reused terminal number, a failed close, a child without a terminal, and another part of the app closing a pane's descriptor.
 - [ ] Before direct panes become the default, 5 of the 25 test families due then still lack a part:
   - the library pin: one terminal library in a Release build, with its version;
   - frame comparison and images: the app's page beside stock Ghostty (`129`);
