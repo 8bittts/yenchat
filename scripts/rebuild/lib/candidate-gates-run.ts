@@ -24,7 +24,7 @@ import {
 import { admitEngine, ENGINE_STRUCTURE } from "./candidate-root";
 import { CANDIDATE_RECORD } from "./candidate-root-build";
 import { REPO_ROOT, toolchainBin } from "./host";
-import { ENGINE_FILE } from "./tracked-host";
+import { ENGINE_FILE, SHARE_FILE } from "./tracked-host";
 
 const DETECT = "scripts/05-detect-failures.sh";
 const NOTICE_TEST = "tests/171-third-party-notices.test.ts";
@@ -545,6 +545,7 @@ export const GATES: Gate[] = [
 		reads: [
 			`${LIB}/third-party-components.ts`,
 			"yen-terminal/customizations/third-party-components.json",
+			SHARE_FILE,
 			SWIFT_PINS,
 		],
 		run: noticePins,

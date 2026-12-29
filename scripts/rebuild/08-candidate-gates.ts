@@ -79,6 +79,7 @@ import { diskFreeKb } from "./lib/disk-guard";
 import { writeOrCheck } from "./lib/exit-data";
 import { argValue, checkWorkDir, REPO_ROOT } from "./lib/host";
 import { hostInputs } from "./lib/host-inputs";
+import { SHARE_FILE } from "./lib/tracked-host";
 
 /** Lower than the 16 GiB floor of the native builds: this run unpacks and clones one bundle and builds nothing. */
 const DISK_FLOOR_KB = 12 * 1024 * 1024;
@@ -94,7 +95,7 @@ function linkAllBut(from: string, to: string, left: string): void {
 
 /** The inputs the input gates read, at their repository paths under `dir`. */
 export function stageInputs(dir: string): void {
-	for (const file of [...BASELINES, SWIFT_PINS])
+	for (const file of [...BASELINES, SWIFT_PINS, SHARE_FILE])
 		clone(join(REPO_ROOT, file), join(dir, file));
 	const custom = "yen-terminal/customizations";
 	clone(join(REPO_ROOT, custom), join(dir, custom));
