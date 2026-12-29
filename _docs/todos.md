@@ -140,6 +140,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
     The version on a branch costs 1.9 times the engine's instructions: test its cache of text runs, then reduce the layout and the capture.
   - [ ] Slice 2: find what keeps 65 to 115 MB after a pane has drawn, and give it back.
+  - [ ] Slice 2: keep less than 36 MB for the [search of the rows in view](16-rebuild.md#terminal-backend) when every cell matches, without a second read of the newest page in each frame.
   - [ ] Slice 2: measure scrolling in the pane comparison per scroll event, because the engine also draws frames without a change.
   - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
   - [ ] Slice 9, on the screen, in one pass of the [signed verify copy](16-rebuild.md#check-vt-at-debug-startup) with sessions off:
