@@ -246,7 +246,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 7: link YenVT, `libghostty-vt` and the shader translator into the app, and build, admit, bundle and gate a release with the engine tree absent.
   - [ ] Slice 7: `/update-yen` updates the pin of the signed release and audits its additions.
     It refuses an unknown release tag, compares its 2 receipts, prints each changed definition and names a missing `minisign`.
-  - [ ] Slice 7: each full `/update-yen` run lists new, removed and changed Ghostty themes and asks the operator; it takes none without an answer.
+  - [ ] Slice 7: integrate the [theme review](02-design-system.md#upstream-theme-review) on `rebuild` and verify both vendor routes in a full rehearsal.
+    Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
     Run the whole Bun suite with the engine folder absent, and search the tree for what only it needed.

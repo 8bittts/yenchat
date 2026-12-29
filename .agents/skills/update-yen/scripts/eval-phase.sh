@@ -136,7 +136,7 @@ case "$action" in
         # Reject a malformed ID here rather than letting it be written and then
         # silently dropped by the summary's filter. A check that vanishes from
         # the summary is indistinguishable from one that was never run.
-        if ! printf '%s' "$check_id" | grep -Eq "$CHECK_ID_PATTERN"; then
+        if ! [[ "$check_id" =~ $CHECK_ID_PATTERN ]]; then
             echo "ERROR: check_id '${check_id}' does not match the ${skill} contract ${CHECK_ID_PATTERN}" >&2
             echo "  A non-conforming ID would be written but excluded from the summary count." >&2
             exit 2
@@ -148,6 +148,14 @@ case "$action" in
                 heartbeat_seconds=20
                 ;;
         esac
+
+        # Auto-open a run when the caller did not, so `check` never blocks; the
+        # id still separates this run from earlier ones in the same file.
+        run_id="$(current_run_id)"
+        if [ -z "$run_id" ]; then
+            run_id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+            printf '%s' "$run_id" > "$RUN_ID_FILE"
+        fi
 
         echo "[RUN] ${check_id}: ${description}"
         cmd_log="${TELEMETRY_DIR}/${skill}-${check_id}-$$.log"
@@ -197,12 +205,10 @@ case "$action" in
         desc_escaped="$(json_escape "$description")"
         cmd_escaped="$(json_escape "$command_to_run")"
 
-        # Auto-open a run when the caller did not, so `check` never blocks; the
-        # id still separates this run from earlier ones in the same file.
-        run_id="$(current_run_id)"
-        if [ -z "$run_id" ]; then
-            run_id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
-            printf '%s' "$run_id" > "$RUN_ID_FILE"
+        if [ "$skill" = yen-vendor ] && [ "$(current_run_id)" != "$run_id" ]; then
+            echo "Vendor run changed during $check_id. Repeat it in the current run." >&2
+            rm -f "$cmd_log"
+            exit 1
         fi
         echo "{\"ts\":\"${TIMESTAMP}\",\"run_id\":\"${run_id}\",\"check_id\":\"${check_id}\",\"desc\":\"${desc_escaped}\",\"pass\":${pass},\"exit_code\":${cmd_exit},\"cmd\":\"${cmd_escaped}\"}" >> "$EVAL_FILE"
 
@@ -254,6 +260,9 @@ case "$action" in
                     desc = substr($0, RSTART + 8, RLENGTH - 9)
                 }
 
+                if (want_run != "" && cid ~ /^(VU|VA)-/ && ("VK-04" in last_pass) && last_pass["VK-04"] == "true") {
+                    delete last_pass["VK-04"]
+                }
                 last_pass[cid] = pass
                 last_desc[cid] = desc
             }
@@ -266,6 +275,12 @@ case "$action" in
         }
 
         ACTIVE_RUN_ID="$(current_run_id)"
+        if [ "$skill" = yen-vendor ] && ! [[ "$ACTIVE_RUN_ID" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9]+$ ]]; then
+            echo "Missing vendor run ID. Start the vendor phase again."
+            rm -f "$SUMMARY_TMP" "$CARRY_TMP"
+            echo "Result: FAIL"
+            exit 1
+        fi
         latest_per_id "$EVAL_FILE" "$ACTIVE_RUN_ID" > "$SUMMARY_TMP"
 
         # Say plainly how many of today's checks belong to earlier runs and are
@@ -284,10 +299,11 @@ case "$action" in
         # never carried: importing yesterday's greens would let a run that
         # verified almost nothing today report a full, healthy total -- the
         # same false green this gate exists to prevent, one day displaced.
+        previous_checks=""
         if [ -n "$PREV_EVAL_FILE" ] && [ -f "$PREV_EVAL_FILE" ]; then
-            latest_per_id "$PREV_EVAL_FILE" "$ACTIVE_RUN_ID" \
-                | awk -F '\t' 'NR==FNR { seen[$1]=1; next } $2=="false" && !($1 in seen)' \
-                    "$SUMMARY_TMP" - > "$CARRY_TMP"
+            previous_checks="$(latest_per_id "$PREV_EVAL_FILE" "$ACTIVE_RUN_ID")"
+            awk -F '\t' 'FILENAME != "-" { seen[$1]=1; next } $2=="false" && !($1 in seen)' \
+                "$SUMMARY_TMP" - <<< "$previous_checks" > "$CARRY_TMP"
         fi
 
         carried="$(wc -l < "$CARRY_TMP" | tr -d ' ')"
@@ -321,6 +337,21 @@ case "$action" in
             rm -f "$SUMMARY_TMP" "$CARRY_TMP"
             echo "Result: FAIL"
             exit 1
+        fi
+
+        if [ "$skill" = yen-vendor ] && [ "$failed" -eq 0 ]; then
+            required_checks=(VC-01 VC-02)
+            if grep -Eq '^V[UAK]-' "$SUMMARY_TMP" - <<< "$previous_checks"; then
+                required_checks+=(VK-04)
+            fi
+            for required in "${required_checks[@]}"; do
+                if ! awk -F '\t' -v id="$required" '$1==id && $2=="true" { found=1 } END { exit !found }' "$SUMMARY_TMP"; then
+                    echo "Missing vendor check: $required"
+                    rm -f "$SUMMARY_TMP" "$CARRY_TMP"
+                    echo "Result: FAIL"
+                    exit 1
+                fi
+            done
         fi
 
         if [ "$failed" -gt 0 ]; then

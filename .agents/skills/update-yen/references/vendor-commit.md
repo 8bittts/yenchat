@@ -27,6 +27,10 @@ Require these lines: `RAN|candidate-engine-build|version=<n> library=<digest>`, 
 The library holds the version of `public/stable/version.json` as code.
 Release Step 5 builds it again after the version bump and admits it by its archive members and symbols, so the bump alone needs no new record.
 
+Run VK-04 before staging to repeat [VC-02](vendor-check.md#eval-checks) against the resulting inventories with `python3 -I .agents/skills/update-yen/scripts/theme-review.py --check`.
+Record the result through the same vendor eval.
+Stop if the vendor update moved a theme pin or the comparison changed.
+
 ## Stage Explicitly
 
 Stage what changed, by name. Baselines are the run's output; overlays, the pair manifest, and any repair edits are its source of truth and must land in the same commit, or a later `git checkout --` silently reverts the port.
@@ -86,3 +90,4 @@ After the commit checks, run `bash $HOME/Documents/yenchat/.agents/skills/update
 | VK-01 | No untracked baselines | `[ "$(git -C $HOME/Documents/yenchat ls-files --others --exclude-standard -- 'yen-terminal/.*-baseline' \| wc -l \| tr -d ' ')" -eq 0 ]` |
 | VK-02 | Tracked tree clean | `[ "$(git -C $HOME/Documents/yenchat status --porcelain \| /usr/bin/grep -v '^??' \| wc -l \| tr -d ' ')" -eq 0 ]` |
 | VK-03 | Pushed | `[ "$(git -C $HOME/Documents/yenchat ls-remote origin refs/heads/main \| cut -f1)" = "$(git -C $HOME/Documents/yenchat rev-parse HEAD)" ]` |
+| VK-04 | Before staging, require the resulting pins and inventories to match the reviewed themes | `cd "$HOME/Documents/yenchat" && python3 -I .agents/skills/update-yen/scripts/theme-review.py --check` |

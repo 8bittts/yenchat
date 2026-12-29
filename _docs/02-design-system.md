@@ -99,6 +99,20 @@ An unresolvable theme name is rewritten to `YEN`.
 The `YEN` theme keeps `cursor-color` and `selection-background` at `#ff5100` with `cursor-text` and `selection-foreground` at `#1e2029`, which keeps the brand accent readable at WCAG AA in full-screen TUIs.
 The clean-checkout contrast test covers every tracked custom theme, and the bundler validates the curated catalog; the other upstream themes keep their own colors.
 
+## Upstream theme review
+
+Every full `/update-yen` run compares the theme files in `yen-app/share.json` with the collection named by the newest verified Ghostty commit on `main`.
+The [V1 workflow](../.agents/skills/update-yen/references/vendor-check.md#theme-review) checks the archive against the Zig package hash and compares SHA-256 for each theme by normalized name.
+The review distinguishes picker entries from upstream names that YEN overrides.
+The current engine inventory must agree with the direct inventory, including the renamed default theme.
+A decision covers only the listed comparison in the current run.
+The review never updates a theme or a pin.
+For an approved upstream collection change, update the archive and SHA-256 in `yen-app/share.json` and review every resulting theme digest.
+While the app uses the engine, its dependency URL and Zig package hash must also select this collection.
+Follow the [engine recording procedure](../.agents/skills/update-yen/references/vendor-commit.md#record-the-engine) and check the upstream license and archive in the generated notices.
+Run the [direct resource check](16-rebuild.md#direct-pane-resources), verify the bundle and refresh the catalog before repeating V1.
+The rebuild keeps the engine pin frozen until the approved change can satisfy both inventories.
+
 ## Maintaining
 
 1. Edit `customizations/themes/`, then the manifest (stay within 16–24, keep the pinned three) and the tags file.

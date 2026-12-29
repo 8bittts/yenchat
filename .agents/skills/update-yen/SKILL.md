@@ -22,6 +22,7 @@ Publish mode reads this skill in the checkout of the release branch until Step P
 
 **Process:**
 - 6-layer audit for Ghostty; layers 3-6 for binary and source-built vendors, with an audit log handed to `verify-audit-layers.sh`
+- Every full run compares Ghostty themes and requires VC-01 and VC-02 before leaving V1, including when all vendors are current.
 - Every full run reads the changes of the [community project list](../../../_docs/04-security.md#community-terminal-projects) at V1 and puts its ideas in the final summary (`references/vendor-check.md`)
 - Layer 4 reads both upstream projects, the Ghostty compare range and every `libghostty-vt` release since the last one reviewed, gives each upstream addition one disposition, and asks the operator to adopt or opt out of each one YEN lacks, hides or changes; its finding carries the `baseline:` receipt, and `verify-audit-layers.sh` fails without it (`_docs/04-security.md` → Ghostty Feature Baseline)
 - Layer 4 also runs the tracked-host checks against the new pin: `scripts/rebuild/35-inherited-bump.ts` needs a disposition for every changed, renamed, removed or new inherited upstream file, and `scripts/rebuild/36-upstream-surface.ts` needs one for every added config key, keybind action, action tag, CLI action and exported function; the run asks the operator about each addition, and `verify-audit-layers.sh` fails without both `RAN|` receipts (`_docs/16-rebuild.md` → Upstream tracking for the tracked host)
@@ -76,7 +77,7 @@ The plain command never publishes a rehearsed build: it updates, builds and sign
 | release | 8-12 | `references/zip-release.md` | `scripts/gen-release-notes.ts`, `bun run check:full` + react-doctor (RL-04), git commit/push (`finalize-build.sh` runs earlier: Step 5 makes the release files, and Step 6b publishes them) |
 
 Load only the reference file for the current phase. Do not preload all references.
-Step D2 decides the deps phase: nothing outdated skips Steps D3 to D6 and goes to Step V1. Step V1 decides the vendor phase: exit 0 (all current) skips Steps V2 to V4 and goes straight to Step 0. Recovery patterns live in `references/vendor-troubleshooting.md`, and audit conflict resolution in `references/vendor-audit-decision-matrix.md`; Yazi title recovery follows the `ind-app-title` subscriber, not the retired static key.
+Step D2 decides the deps phase: nothing outdated skips Steps D3 to D6 and goes to Step V1. After both V1 checks and the community review, exit 0 (all current) skips Steps V2 to V4 and requires the vendor summary to pass before Step 0. Recovery patterns live in `references/vendor-troubleshooting.md`, and audit conflict resolution in `references/vendor-audit-decision-matrix.md`; Yazi title recovery follows the `ind-app-title` subscriber, not the retired static key.
 Step 5 compiles the app for arm64 only, the one architecture macOS 27 runs on; a Swift isolation error surfaces there.
 
 **Release notes are a required part of the release commit, not optional docs.** Step 2 writes the version's factual line in `RELEASE_COPY`, which the signed feed carries, and Step 8 creates or refreshes the current Monday-start `RELEASE_WEEK_COPY` story, one theme for the week; do not concatenate every build into a feature inventory. `references/zip-release.md` Step 8 owns how to write it.
