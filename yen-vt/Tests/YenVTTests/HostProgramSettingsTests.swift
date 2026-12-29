@@ -3,6 +3,32 @@ import GhosttyVt
 import Testing
 @testable import YenVT
 
+/// The replies of YEN 1.313 in a fresh pane of 96 by 37 cells, as its app gave them in an isolated guest. The record is in
+/// the history: `rebuild/guest/probes/ar-replies-off.json` and `scripts/rebuild/lib/app-replies.ts` before commit af810f812.
+/// `LaunchEnvironmentTests` asks for the name of the bundled terminal.
+enum ReferenceReplies {
+    static let columns: UInt16 = 96, rows: UInt16 = 37
+    static let theme = PaneTheme(foreground: .init(red: 0xff, green: 0xff, blue: 0xff),
+                                 background: .init(red: 0x26, green: 0x2b, blue: 0x36),
+                                 cursor: .init(red: 0xff, green: 0x51, blue: 0),
+                                 palette: [1: .init(red: 0xe0, green: 0x6c, blue: 0x75)])
+    private static let esc = "\u{1b}", st = "\u{1b}\\"
+    /// Without white space. The status query has no reply here, because the readers end at its answer.
+    static let all: [(query: String, reply: String)] = [
+        ("\(esc)[>q", "^[P>|yen2.0.0^[\\"), // The version is the app's own.
+        ("\(esc)[c", "^[[?62;22;52c"), ("\(esc)[>c", "^[[>1;10;0c"), ("\(esc)[5n", ""),
+        ("\(esc)[6n", "^[[1;1R"), ("\(esc)[?6n", "^[[?1;1;1R"),
+        ("\(esc)[?2026$p", "^[[?2026;2$y"), ("\(esc)[?2004$p", "^[[?2004;2$y"), ("\(esc)[?1004$p", "^[[?1004;2$y"),
+        ("\(esc)[?1$p", "^[[?1;2$y"), ("\(esc)[?1049$p", "^[[?1049;2$y"), ("\(esc)[?2027$p", "^[[?2027;1$y"),
+        ("\(esc)[?2031$p", "^[[?2031;2$y"), ("\(esc)[?u", "^[[?0u"),
+        ("\(esc)P+q636f6c6f7273\(st)", "^[P1+r636F6C6F7273=323536^[\\"),
+        ("\(esc)P$qm\(st)", "^[P1$r0m^[\\"), ("\(esc)P$qr\(st)", "^[P1$r1;37r^[\\"), ("\(esc)P$q q\(st)", "^[P1$r1q^[\\"),
+        ("\(esc)]10;?\(st)", "^[]10;rgb:ffff/ffff/ffff^[\\"), ("\(esc)]11;?\(st)", "^[]11;rgb:2626/2b2b/3636^[\\"),
+        ("\(esc)]12;?\(st)", "^[]12;rgb:ffff/5151/0000^[\\"), ("\(esc)]4;1;?\(st)", "^[]4;1;rgb:e0e0/6c6c/7575^[\\"),
+        ("\(esc)_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\(st)", "^[_Gi=31;OK^[\\"), ("\(esc)[18t", "^[[8;37;96t"),
+    ]
+}
+
 /// Settings that decide what a program gets back, and how the pane stores its history.
 @MainActor
 struct HostProgramSettingsTests {
@@ -26,35 +52,14 @@ struct HostProgramSettingsTests {
         return try #require(text().components(separatedBy: "^[[0n").first)
     }
 
-    /// The replies of YEN 1.313 in a fresh pane of 96 by 37 cells, as its app gave them in an isolated guest.
-    /// `LaunchEnvironmentTests` asks for the name of the bundled terminal.
     @Test func aFreshPaneAnswersEachQueryAsTheReferenceRelease() async throws {
-        let host = try HostFixture.asking("READY") {
-            $0.theme = PaneTheme(foreground: .init(red: 0xff, green: 0xff, blue: 0xff),
-                                 background: .init(red: 0x26, green: 0x2b, blue: 0x36),
-                                 cursor: .init(red: 0xff, green: 0x51, blue: 0),
-                                 palette: [1: .init(red: 0xe0, green: 0x6c, blue: 0x75)])
-        }
+        let host = try HostFixture.asking("READY") { $0.theme = ReferenceReplies.theme }
         defer { host.pane.close() }
         host.pane.start()
         try #require(await host.until { host.pane.text(visibleOnly: true).contains("READY") })
         let pane = try #require(host.pane.pane)
-        try pane.resize(cols: 96, rows: 37)
-        let answers: [(query: String, reply: String)] = [
-            ("\(esc)[>q", "^[P>|yen2.0.0^[\\"), // The version is the app's own; `reply` leaves out white space.
-            ("\(esc)[c", "^[[?62;22;52c"), ("\(esc)[>c", "^[[>1;10;0c"),
-            ("\(esc)[5n", ""), // `reply` ends at this answer.
-            ("\(esc)[6n", "^[[1;1R"), ("\(esc)[?6n", "^[[?1;1;1R"),
-            ("\(esc)[?2026$p", "^[[?2026;2$y"), ("\(esc)[?2004$p", "^[[?2004;2$y"), ("\(esc)[?1004$p", "^[[?1004;2$y"),
-            ("\(esc)[?1$p", "^[[?1;2$y"), ("\(esc)[?1049$p", "^[[?1049;2$y"), ("\(esc)[?2027$p", "^[[?2027;1$y"),
-            ("\(esc)[?2031$p", "^[[?2031;2$y"), ("\(esc)[?u", "^[[?0u"),
-            ("\(esc)P+q636f6c6f7273\(st)", "^[P1+r636F6C6F7273=323536^[\\"),
-            ("\(esc)P$qm\(st)", "^[P1$r0m^[\\"), ("\(esc)P$qr\(st)", "^[P1$r1;37r^[\\"), ("\(esc)P$q q\(st)", "^[P1$r1q^[\\"),
-            ("\(esc)]10;?\(st)", "^[]10;rgb:ffff/ffff/ffff^[\\"), ("\(esc)]11;?\(st)", "^[]11;rgb:2626/2b2b/3636^[\\"),
-            ("\(esc)]12;?\(st)", "^[]12;rgb:ffff/5151/0000^[\\"), ("\(esc)]4;1;?\(st)", "^[]4;1;rgb:e0e0/6c6c/7575^[\\"),
-            ("\(esc)_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\(st)", "^[_Gi=31;OK^[\\"), ("\(esc)[18t", "^[[8;37;96t"),
-        ]
-        for (query, expected) in answers {
+        try pane.resize(cols: ReferenceReplies.columns, rows: ReferenceReplies.rows)
+        for (query, expected) in ReferenceReplies.all {
             #expect(try await reply(host, to: query) == expected, "\(query.replacing(esc, with: "ESC "))")
         }
         for (dark, expected) in [(false, "^[[?997;2n"), (true, "^[[?997;1n")] {
