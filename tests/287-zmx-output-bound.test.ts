@@ -52,6 +52,7 @@ function runProbe(
 	mode: Mode,
 	pane: "open" | "closed" = "open",
 	sample: Sample = "normal",
+	second: "ready" | "late" = "ready",
 ): string {
 	// A short absolute directory: a Unix socket path caps at 104 bytes.
 	const socketDir = mkdtempSync("/tmp/yzb-");
@@ -61,6 +62,7 @@ function runProbe(
 			HOME: socketDir,
 			PANE: pane,
 			PATH: process.env.PATH,
+			SECOND: second,
 		};
 		if (mode === "record") {
 			writeFileSync(
@@ -113,6 +115,7 @@ function expectProbe(
 	mode: Mode,
 	pane: "open" | "closed" = "open",
 	sample: Sample = "normal",
+	second: "ready" | "late" = "ready",
 ): void {
 	if (
 		!requireGeneratedPath(
@@ -122,7 +125,7 @@ function expectProbe(
 		)
 	)
 		return;
-	const out = runProbe(mode, pane, sample);
+	const out = runProbe(mode, pane, sample, second);
 	if (sample === "missing") {
 		expect(out).toContain("NO-FOOTPRINT");
 		return;
@@ -145,6 +148,10 @@ describe("zmx output queues", () => {
 
 	test("give a leader that paused while a second client read every line it missed", () => {
 		expectProbe("leader-pause");
+	}, 180_000);
+
+	test("give both every line when the second client gets no processor time for 2 s", () => {
+		expectProbe("leader-pause", "open", "normal", "late");
 	}, 180_000);
 
 	test("keep the second reader active during a slow memory sample", () => {

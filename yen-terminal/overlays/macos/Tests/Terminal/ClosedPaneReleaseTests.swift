@@ -13,15 +13,14 @@ struct ClosedPaneReleaseTests {
     /// One window with 3 panes side by side, focused on the first.
     private func threePanes() throws -> (controller: TerminalController, panes: [YEN.SurfaceView]) {
         let app = try #require(NSApp.delegate as? AppDelegate)
-        let engine = try #require(app.yen.app)
         var config = YEN.SurfaceConfiguration()
         config.command = "/bin/sleep 600"
         let controller = TerminalController(app.yen, withBaseConfig: config)
         Self.retainedControllers.append(controller)
 
         let first = try #require(controller.surfaceTree.first)
-        let second = YEN.SurfaceView(engine, baseConfig: config)
-        let third = YEN.SurfaceView(engine, baseConfig: config)
+        let second = YEN.SurfaceView(app.yen, baseConfig: config)
+        let third = YEN.SurfaceView(app.yen, baseConfig: config)
         controller.surfaceTree = try controller.surfaceTree
             .inserting(view: second, at: first, direction: .right)
             .inserting(view: third, at: second, direction: .right)

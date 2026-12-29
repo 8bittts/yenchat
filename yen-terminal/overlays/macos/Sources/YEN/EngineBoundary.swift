@@ -31,7 +31,7 @@ extension YEN {
     }
 
     struct PaneFactory {
-        let app: yen_app_t
+        let app: App
 
         @MainActor func make(_ config: SurfaceConfiguration?, uuid: UUID? = nil) -> SurfaceView {
             SurfaceView(app, baseConfig: config, uuid: uuid)
@@ -47,14 +47,16 @@ extension YEN {
                 }
             }
             #endif
+            guard let app = app.startEngine() else { return nil }
             return config.withCValue(view: view) { yen_surface_new(app, &$0) }.map(EngineSurface.init(cSurface:))
         }
     }
 }
 
 extension YEN.App {
-    var paneFactory: YEN.PaneFactory? { app.map { YEN.PaneFactory(app: $0) } }
+    var paneFactory: YEN.PaneFactory? { readiness == .ready ? YEN.PaneFactory(app: self) : nil }
 
+    #if !YEN_TYPED_CONFIG
     var hasGlobalKeybinds: Bool {
         guard let app else { return false }
         return yen_app_has_global_keybinds(app)
@@ -70,9 +72,17 @@ extension YEN.App {
             return yen_config_key_is_binding(config, key) && yen_app_key(app, key)
         }
     }
+    #endif
 
     func setDarkMode(_ dark: Bool) {
+        #if YEN_DIRECT_PANES
+        guard let app else {
+            if dark != (config.scheme == .dark) { reloadConfig(soft: true) }
+            return
+        }
+        #else
         guard let app else { return }
+        #endif
         yen_app_set_color_scheme(app, dark ? YEN_COLOR_SCHEME_DARK : YEN_COLOR_SCHEME_LIGHT)
     }
 

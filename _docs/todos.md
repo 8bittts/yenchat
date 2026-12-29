@@ -58,7 +58,6 @@ Close a line only after review, verification and integration on `rebuild`.
 | # | Slice | Lines | Can start |
 |---|-------|-------|-----------|
 | 2 | Cost of a frame, a picture and a shader | [Phase 2](#phases), [Phase 8](#phases) | now |
-| 4 | The app without the engine's app object: panes, global keys, shortcuts in menus | [Phase 9](#phases) | now |
 | 5 | Swift values in place of the engine's C types, and settings read by YEN alone | [Phase 4](#phases), [Phase 9](#phases) | now |
 | 6 | Themes, shell scripts, `terminfo` and completions from pinned sources | [Phase 9](#phases) | now |
 | 7 | A release build, its gates and `/update-yen` without the engine tree | [Phase 9](#phases) | now |
@@ -172,7 +171,6 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Compare the path that Open Config opens with the engine's.
     This also closes the hang at launch when a file starts with `keybind = chain=...`; the operator decided on no `1.313.x` fix and no upstream report.
   - [ ] Slice 5: a duration above the largest whole number must not end the app in Settings (`ManagedConfigSetting.swift`).
-  - [ ] Slice 8: Find Next, Find Previous and Hide Find Bar also work while the search field has the cursor.
   - [ ] Slice 9: repeat a real system appearance change in a direct window with mode 2031 enabled.
     Require one `CSI ? 997` report even when the app reapplies its settings.
   - [ ] Slice 9: in a running pane, check palette removal, a cell-relative cursor with OSC 12 and 112, pending key sequences across a reload, and startup when a user directory hides the bundled `YEN` theme.
@@ -209,14 +207,10 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
   Nothing old stays: no fallback, no build switch between engines, and no script, test or document that only the engine or an earlier version needed.
   YEN deletes no file of a user, and the MIT notice and the notices of derived code stay.
-  - [ ] Slice 4: `YEN.App`, the pane view and the pane factory work without the engine's app handle and callbacks.
-  - [ ] Slice 4: one key table of the app answers `global:` keys and keys that no pane takes, and a reverse lookup gives menus, palette and tabs their shortcuts.
-    A menu item loses its key when the user's file takes that key from its action.
   - [ ] Slice 5: direct panes, events, keys, buttons, cursor shapes and build information use Swift values, and the C conversions go.
   - [ ] Slice 5: `+crash-report` lists only the system's reports, and the reader of the older crash format goes.
   - [ ] Slice 6: verify that the app starts in English on a Mac set to another language.
-  - [ ] Slice 7: direct panes compile in a Release build, behind a build setting that is off until slice 10.
-  - [ ] Slice 7: remove each `import YENKit` from the app with slices 4 and 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
+  - [ ] Slice 7: remove each `import YENKit` from the app with slice 5, then build, bundle and start the app with `54 --without-engine` while the engine tree is absent.
     The project, the libraries, the release phases and the link check are ready ([Build without the engine](16-rebuild.md#build-without-the-engine)); the compiler stops at the first import.
     `git grep -lE "^(@testable )?import YENKit" '*.swift'` lists what is left.
   - [ ] Slice 7: run `86 --without-engine`, `87` with its controls, `88` and `08` on an app of that build, and pass gates `05` and `13` on it.

@@ -216,14 +216,30 @@ function appTestSignatures(source: string) {
 	});
 }
 
+type Suite = { name: string; tests: string[] };
+
+/** Each suite with the tests that the filter selects. */
+function selectSuites(filter?: string): Suite[] {
+	const pattern = filter ? new RegExp(filter) : undefined;
+	const suites = SUITES.map((file) => {
+		const name = basename(file, ".swift");
+		const tests = appTestSignatures(readFileSync(file, "utf8")).filter(
+			(test) => !pattern || pattern.test(`AppTests.${name}/${test}`),
+		);
+		return { name, tests };
+	}).filter((suite) => suite.tests.length > 0);
+	assert(suites.length, `No app test matches ${filter}`);
+	return suites;
+}
+
 /** A tool can exit with 0 after skipping a test or before printing its final summary. */
-function verifyAppTests(log: string, filter?: string) {
+function verifyAppTests(log: string, suite: Suite) {
 	const lines = log.trimEnd().split(/\r?\n/);
 	const total =
-		/^✔ Test run with ([1-9]\d*) tests? in ([1-9]\d*) suites? passed after \d+(?:\.\d+)? seconds?\.$/.exec(
+		/^✔ Test run with ([1-9]\d*) tests? in 1 suite passed after \d+(?:\.\d+)? seconds?\.$/.exec(
 			lines.pop() ?? "",
 		);
-	assert(total, "The app tests did not finish");
+	assert(total, `The app tests of ${suite.name} did not finish`);
 	const results = lines.join("\n");
 	assert.doesNotMatch(
 		results,
@@ -245,35 +261,27 @@ function verifyAppTests(log: string, filter?: string) {
 		(match) => match[1],
 	);
 	assert.equal(tests.length, Number(total[1]), "Incomplete app tests");
-	assert.equal(suites.length, Number(total[2]), "Missing app suite");
-	const pattern = filter ? new RegExp(filter) : undefined;
-	const selected = SUITES.map((file) => {
-		const name = basename(file, ".swift");
-		const signatures = appTestSignatures(readFileSync(file, "utf8")).filter(
-			(test) => !pattern || pattern.test(`AppTests.${name}/${test}`),
-		);
-		return { name, tests: signatures };
-	}).filter((suite) => suite.tests.length > 0);
-	assert.deepEqual(
-		tests.sort(),
-		selected.flatMap((suite) => suite.tests).sort(),
-		"Unexpected app tests",
-	);
-	assert.deepEqual(
-		suites.sort(),
-		selected.map((suite) => suite.name).sort(),
-		"Unexpected app suites",
-	);
+	assert.deepEqual(tests.sort(), suite.tests.sort(), "Unexpected app tests");
+	assert.deepEqual(suites, [suite.name], "Unexpected app suites");
 }
 
-export function runTests(root: string, binary: string, filter?: string) {
-	const home = join(root, "app-home");
-	mkdirSync(home);
+/** Runs one suite in its own process, because an engine pane of another suite makes the engine's app object. */
+function runSuite(
+	root: string,
+	binary: string,
+	suite: Suite,
+	isFiltered: boolean,
+) {
+	const home = join(root, "app-home", suite.name);
+	mkdirSync(home, { recursive: true });
 	const config = join(home, "config.yen");
 	writeFileSync(config, "");
-	// Every suite writes this one configuration file.
-	const args = ["--no-parallel", ...(filter ? ["--filter", filter] : [])];
-	const result = spawnSync(binary, args, {
+	const names = suite.tests.map((test) => test.replace(/[()]/g, "\\$&"));
+	// The whole suite runs without a filter, so that a test which this script does not know fails.
+	const only = isFiltered ? `(?:${names.join("|")})` : "";
+	const filter = `^AppTests\\.${suite.name}/${only}`;
+	// Every test writes this one configuration file.
+	const result = spawnSync(binary, ["--no-parallel", "--filter", filter], {
 		cwd: root,
 		encoding: "utf8",
 		timeout: 300000,
@@ -291,11 +299,28 @@ export function runTests(root: string, binary: string, filter?: string) {
 			XCTestBundlePath: "none",
 		},
 	});
-	const log = `${result.stdout}${result.stderr}`;
+	return {
+		suite,
+		status: result.status,
+		log: `${result.stdout}${result.stderr}`,
+	};
+}
+
+export function runTests(root: string, binary: string, filter?: string) {
+	const results = selectSuites(filter).map((suite) => {
+		const result = runSuite(root, binary, suite, Boolean(filter));
+		console.log(result.log.trimEnd());
+		return result;
+	});
+	const log = results.map((result) => result.log).join("");
 	writeFileSync(join(root, "app-tests.log"), log);
-	console.log(log.trimEnd());
-	assert.equal(result.status, 0, `App tests failed, see ${root}/app-tests.log`);
-	verifyAppTests(log, filter);
+	const failed = results.filter((result) => result.status !== 0);
+	assert.deepEqual(
+		failed.map((result) => result.suite.name),
+		[],
+		`App tests failed, see ${root}/app-tests.log`,
+	);
+	for (const result of results) verifyAppTests(result.log, result.suite);
 	return log;
 }
 

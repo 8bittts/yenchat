@@ -61,8 +61,7 @@ enum RemoteContractFixtures {
     ) throws -> (controller: TerminalController, local: YEN.SurfaceView, remote: YEN.SurfaceView) {
         let controller = try controller(config)
         let local = try #require(controller.surfaceTree.first)
-        let engine = try #require(controller.yen.app)
-        let remote = withCLI(liveCLI) { YEN.SurfaceView(engine, baseConfig: markedConfig()) }
+        let remote = withCLI(liveCLI) { YEN.SurfaceView(controller.yen, baseConfig: markedConfig()) }
         controller.surfaceTree = try controller.surfaceTree.inserting(view: remote, at: local, direction: .right)
         return (controller, local, remote)
     }
