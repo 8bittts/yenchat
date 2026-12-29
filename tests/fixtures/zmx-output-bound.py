@@ -10,6 +10,8 @@ two-pause    as two, but the leader has taken nothing for a while when the
              second client attaches, and for PAUSE s after that.
 leader-pause a short session: the leader takes nothing for PAUSE s while the
              second client gets the rest; then the leader gets every line too.
+             The program writes each part once the second client has read the
+             one before, so no lack of processor time makes that client lag.
              With SECOND=late the second client's process is stopped for
              LATE s first, as a Mac without processor time for it does.
 lag          a short session that fits the scrollback: the second client reads
@@ -70,6 +72,8 @@ LAG_LIVE, LAG_LINES = 3_000, 9_500  # the whole lag session fits the 10,000-line
 ALT_LINES = 150_000
 HOLD = 6.0
 LATE = 2.0
+PART = 1_000  # lines the program writes at once in leader-pause: 0.1 MiB, under the 0.25 MiB at which a client is redrawn
+PAUSE_LIMIT_S = 25.0  # a leader that wrongly held the program would do so for 30 s
 PAUSE = 4.0  # longer than the 1 s after which a stopped leader no longer holds the program
 KEPT_LINES = 38_000  # 4 MiB of these lines, less what the messages around them take
 KEPT_MIB = 4
@@ -102,7 +106,10 @@ ALT = (
     + 'print "END\\n"; $| = 1; '
     + (f'select(undef, undef, undef, 0.2) until -e "{trigger}"; print "{LEAVE}BACK\\n"; ' if case == "modes-alt" else "")
 )
-PROGRAM = {"lag": SHORT + "sleep 120;", "leader-pause": SHORT + "sleep 120;", "end": SHORT + "exit 0;", "modes": ALT + "sleep 120;", "modes-alt": ALT + "sleep 120;"}
+PARTS = WAIT + '$| = 1; print "READY\n"; ' + "".join(
+    f'select(undef, undef, undef, 0.02) until -e "{sock}/part{first}"; $| = 0; '
+    f"print {LINE} for {first}..{min(first + PART, LAG_LINES) - 1}; $| = 1; " for first in range(0, LAG_LINES, PART))
+PROGRAM = {"lag": SHORT + "sleep 120;", "leader-pause": PARTS + "sleep 120;", "end": SHORT + "exit 0;", "modes": ALT + "sleep 120;", "modes-alt": ALT + "sleep 120;"}
 SLOW_LINES = 25_000
 LEADERS, BLOCK = 6, 60_000  # a block is 6 MiB
 MANY_MIB = 14  # 8 MiB for all leaders together, 256 KiB for each client, and room to grow
@@ -239,6 +246,20 @@ def pump(readers, secs, until=lambda: False, watch=None, nap=0.0):
             sample()
             last = time.monotonic()
     sample()  # at least once, also when the readers finish within a second
+
+
+def write_part(first):
+    open(f"{sock}/part{first}", "w").close()
+
+
+def write_parts(first, end, readers, limit):
+    """Have the program write these lines, each part once the last of the
+    readers has read the part before."""
+    deadline = time.monotonic() + limit
+    for part in range(first, end, PART):
+        write_part(part)
+        last = b"L%d y" % (min(part + PART, end) - 1)
+        pump(readers, deadline - time.monotonic(), until=lambda: readers[-1].has(last))
 
 
 def quiet(readers, secs=1.5):
@@ -510,7 +531,11 @@ def run():
         redrawn_once("client", c1)
         same_state("client", c1, session_state())
         return
-    pump([c1], 0.5)  # the first client becomes the leader
+    # The first client becomes the leader.
+    if case == "leader-pause":
+        pump([c1], READ_LIMIT, until=lambda: c1.has(b"READY"))
+    else:
+        pump([c1], 0.5)
     if case == "two-pause":
         pump([c1], READ_LIMIT, until=lambda: b"L50000 y" in c1.got)
         pump([], 0.5)  # the leader is behind before the second client attaches
@@ -524,21 +549,26 @@ def run():
         complete("leader", c1)
         return
     if case == "leader-pause":
-        pump([c1, c2], READ_LIMIT, until=lambda: c1.has(b"L%d y" % (LAG_LIVE - 1)))
+        pump([c1, c2], READ_LIMIT, until=lambda: c2.has(b"READY"))
+        write_parts(0, LAG_LIVE, [c1, c2], READ_LIMIT)
+        pump([c1], READ_LIMIT, until=lambda: c1.has(b"L%d y" % (LAG_LIVE - 1)))
         # Waiting for footprint on the reader can make the second client fall behind and redraw.
         with ThreadPoolExecutor(max_workers=2) as monitor:
-            deadline = time.monotonic() + PAUSE
-            client = monitor.submit(paused_peak, c1.pid, deadline)
-            daemon = monitor.submit(paused_peak, d, deadline)
+            paused = time.monotonic()
+            client = monitor.submit(paused_peak, c1.pid, paused + PAUSE)
+            daemon = monitor.submit(paused_peak, d, paused + PAUSE)
             if os.environ.get("SECOND") == "late":
                 os.kill(c2.pid, signal.SIGSTOP)
+                write_part(LAG_LIVE)
                 time.sleep(LATE)
                 os.kill(c2.pid, signal.SIGCONT)
-            pump([c2], PAUSE)
+            write_parts(LAG_LIVE, TOTAL, [c2], PAUSE_LIMIT_S)
             if c2.numbers()[-1:] != [TOTAL - 1]:
                 fail.append(f"second client was at line {c2.numbers()[-1:]} after the leader's pause")
+            pump([c2], paused + PAUSE - time.monotonic())
             peak["client"] = client.result()
             peak["daemon"] = daemon.result()
+        pump([c2], 0, watch={"client": c1.pid, "daemon": d})  # the leader's lines now all wait
         want = finish([c1, c2])
         for label, c in (("leader", c1), ("second client", c2)):
             complete(label, c)
