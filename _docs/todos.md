@@ -143,8 +143,12 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
     Keep the nonblocking rejection of named pipes and cancel a pending regular file read on close.
   - [ ] Slice 1: a search with millions of matches must not hold the main thread, and marks must show on matches found after a scroll.
     One feed of a finished scan can hold the terminal for seconds with 200 MB of scrollback: measure it, compare it with the engine and write the limit down.
+  - [ ] Slice 2: lay out a full frame of changed rows with no more CPU than the engine, and change no expected value.
+    A screen of ordinary words, each row new, costs 30.7 million instructions for an update against 30.0 in the engine (`update-words` in `142-pane-compare.ts`).
+    25.4 of them are CoreText on runs that no cache knows, which the engine pays too; the rest is spread over many small steps, and the display link and Metal layer of the next item are part of it.
+    Rows of one repeated character cost 4.0 against 5.6.
   - [ ] Decide if a pane asks for a display refresh only when it wants another frame within one refresh.
-    One changed row 120 times a second costs 1.64 million instructions for each update against 1.34 in the engine; at 25 updates a second both cost 2.8.
+    One changed row 120 times a second costs 1.55 million instructions for each update against 1.37 in the engine; at 25 updates a second both cost 2.8.
     The rest is the display link, which the engine does not start here, and the pane's Metal layer.
     A trial of the change took about 0.1 million off, and it changes the pacing rule of [16-rebuild.md](16-rebuild.md) and the three tests that state it.
   - [ ] Slice 2: check Debug startup with the [test-only bitmap reference](16-rebuild.md#check-the-vt-pane), which both pane modes pass on `rebuild`.
@@ -211,6 +215,8 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 9: keep `PageAllocator` for the terminal only if a quiet Mac shows a gain over the library's own allocator.
     It costs up to 9% more instructions for each picture and gives the memory of deleted pictures back; picture bytes in Swift need its pages in both cases.
     `caffeinate -di .security-audit/fleet-1229/reports/slice-2-allocator/run.sh <checkout> 5`
+  - [ ] Find what keeps 155 to 200 MB in the process after a shader of 40,000 terms, or accept it as a limit.
+    A normal shader leaves about 24 MB, and more shaders add nothing (`manyShadersInARowDoNotKeepMemory`).
   - [ ] Slice 9: compare image and shader pages with stock Ghostty.
 - [ ] **9. Switch and remove.** Direct panes become the default, and then the engine goes.
   Delete it when every gate, native suite and guest run of the phases passes on direct panes; no period of daily use comes first.
