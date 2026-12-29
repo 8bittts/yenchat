@@ -231,8 +231,7 @@ Fix one area in one branch, and let a reviewer who did not write it read the cha
   - [ ] Slice 7: rehearse a full vendor update with the [signed library audit](../.agents/skills/update-yen/references/vendor-audit.md#the-library-vt-layers-3-6).
     Verify the zmx input ID, the replay and both pane runs on the same pin.
   - [ ] Slice 7: verify the [theme review](02-design-system.md#upstream-theme-review) on both vendor routes in the same rehearsal.
-    The operator decided to keep the current themes for `2.000`, for `ghostty-themes-release-20261221-150527-81b7607.tgz` with 81 themes added, 3 changed and none removed.
-    `--keep` records an answer for one vendor run and outside git, so record this one again without a question while the archive and those counts are the same, and ask only about a new list.
+    The operator's answer for `2.000` is under [The build that ships](#the-build-that-ships).
     Keep the question about every changed collection and the check of the direct pin when the engine inventory goes.
   - [ ] Slice 10: turn direct panes on for every build, and pass every gate, native suite and guest run on them.
   - [ ] Slice 11: delete `YENKit`, the mirror, the patches, the branding step, the Zig overlays, the engine backend, the interface with one implementation, the switches and the comparison runners whose records are final.
@@ -341,6 +340,8 @@ This work makes YEN worse if the signed build comes from another path than the t
 - [ ] `signed` Build and notarize the final candidate after the native lanes and both design walks pass.
   Run the release gate and verify that every negative control fails as expected.
   Replace the earlier candidate records and renew the guest evidence for this image.
+  In its vendor run, the operator's answer to the theme review for `2.000` is "keep", for the 84 changes of `ghostty-themes-release-20261221-150527-81b7607.tgz` (3 changed, 81 added, none removed).
+  When the review lists the same archive and changes, the run records that answer itself with `--keep`, because each record is tied to one run; ask the operator only when the list differs.
   Require [all three runtime captures](16-rebuild.md#captures) and their rows to pass `102 --check` and `13-runtime-capture-rows.ts --check` on the final candidate.
 
 From the new build until it is published, change no host input; `hostInputPaths` in `scripts/rebuild/lib/host-inputs.ts` lists them.

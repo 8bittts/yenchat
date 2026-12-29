@@ -549,7 +549,7 @@ function checkStaticApp(work: string, config: string): void {
 }
 
 /** The long parts of a build, which a test replaces. */
-const PARTS = { provideShare, staticLibrary, buildOne, unregisterUnder };
+export const PARTS = { provideShare, staticLibrary, buildOne, unregisterUnder };
 
 /** Build what the command line asks for and stamp its work folder; false when the build has a finding. */
 export async function trackedBuild(parts = PARTS): Promise<boolean> {
