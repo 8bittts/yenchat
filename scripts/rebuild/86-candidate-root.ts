@@ -30,6 +30,11 @@
 //     The same build with logging wrappers where Homebrew stood;
 //     writes the candidate pin rebuild/build/candidate/host-tools-trace.json,
 //     not the receipt. The commit must hold this 54, which takes the wrappers.
+//   bun scripts/rebuild/86-candidate-root.ts --work <dir> --without-engine [--commit <sha>] [--trace-tools]
+//     Build in <work>/root-c with no engine archive, mirror or engine library
+//     (54 --without-engine). The receipt names the released library in place of
+//     the engine. With --trace-tools it writes host-tools-trace.json in the
+//     root and leaves the candidate pin.
 //   bun scripts/rebuild/86-candidate-root.ts --work <dir> --pack <keep dir>
 //     Pack the built app with its digest, commit and host inputs, and its dSYMs
 //     in a second archive, which finalize-build.sh --app needs. The app archive
@@ -46,8 +51,9 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { canonicalJson, sha256 } from "../lib/rebuild-data";
+import { surfaces } from "./68-linked-engines";
 import { unregisterUnder } from "./lib/app-registration";
 import {
 	archiveFindings,
@@ -98,12 +104,16 @@ import {
 	checkCandidateToolchain,
 	HOST_BUNDLE,
 	HOST_WORK,
+	LIBRARY_DEVIATIONS,
 	movedHostTools,
 	packTar,
 	pathCounts,
 	sectionDifferences,
 } from "./lib/candidate-root-build";
-import { differenceFindings } from "./lib/candidate-root-check";
+import {
+	type CandidateRecord,
+	differenceFindings,
+} from "./lib/candidate-root-check";
 import {
 	isolationFailures,
 	isolationRows,
@@ -121,19 +131,17 @@ import { argValue, checkWorkDir, mustRun, REPO_ROOT } from "./lib/host";
 import {
 	hostInputs,
 	packagedFindings,
+	scratchOption,
 	stampFile,
 	VERSION_FILE,
 	type WorkStamp,
 } from "./lib/host-inputs";
 import { traceLog, traceRecord, traceSelfTest } from "./lib/host-tools-trace";
+import { type LibraryRecord, libraryRecord } from "./lib/released-library";
 import { scannerHomeFindings, scannerHomePattern } from "./lib/scanner-home";
-import {
-	ENGINE_FILE,
-	ENGINE_SHARE_FILE,
-	type EngineDecl,
-	engineFindings,
-	engineOnDisk,
-} from "./lib/tracked-host";
+import { ENGINE_FILE, type EngineDecl, engineOnDisk } from "./lib/tracked-host";
+import { RELEASE_DIR, vtPin } from "./lib/vt-pin";
+import { staticApp } from "./lib/vt-static";
 
 const NAME = "c";
 const VENDOR_DIR = "yen-terminal/customizations/vendor";
@@ -150,7 +158,8 @@ interface CommitPins {
 interface Ctx extends CommitPins {
 	layout: RootLayout;
 	env: NodeJS.ProcessEnv;
-	inputs: string;
+	/** The folder of the engine archive, or null in a build without the engine. */
+	inputs: string | null;
 	commit: string;
 	steps: StepRecord[];
 	/** The host tools the build runs, at the paths it runs them from; empty in a trace build. */
@@ -348,15 +357,15 @@ export function commitPins(repo: string, commit: string): CommitPins {
 /** Why the engine archive in `inputs` and the tools in `vendor` are not exactly what a commit pins. */
 export function inputFindings(
 	want: CommitPins,
-	inputs: string,
+	inputs: string | null,
 	vendor: string,
 ): { provided: number; findings: string[] } {
-	const archives = digestTree(inputs);
+	const archives = inputs === null ? [] : digestTree(inputs);
 	const vendored = digestTree(vendor);
 	return {
 		provided: archives.length + vendored.length,
 		findings: [
-			...archiveFindings(want.engine, archives),
+			...(inputs === null ? [] : archiveFindings(want.engine, archives)),
 			...vendoredPinFindings(want.pins, vendored),
 		],
 	};
@@ -382,19 +391,14 @@ function placeInputs(ctx: Ctx): void {
 	});
 }
 
-function generateMirror(ctx: Ctx): void {
+function generateMirror(ctx: Ctx, inputs: string): void {
 	const script = join(ctx.layout.root, "mirror-steps.sh");
 	writeFileSync(script, NEUTRALIZE);
 	step(
 		ctx,
 		"mirror",
 		"/bin/bash",
-		[
-			script,
-			ctx.layout.src,
-			join(ctx.inputs, ENGINE_ARCHIVE),
-			ctx.engine.commit,
-		],
+		[script, ctx.layout.src, join(inputs, ENGINE_ARCHIVE), ctx.engine.commit],
 		{ cwd: ctx.layout.src, marker: /^MIRROR_READY$/m },
 	);
 	const dirty = mustRun("git", [
@@ -425,6 +429,28 @@ yen_build_engine "$VERSION_SEMVER"
 teardown_zig_sdk_workaround
 echo ENGINE_READY
 `;
+}
+
+/** The host step's options in a root, with the tools folder of a trace build. */
+export function hostOptions(
+	withoutEngine: boolean,
+	tracedTools: string | null,
+): string[] {
+	return [
+		...(withoutEngine ? ["--without-engine"] : []),
+		"--clean",
+		"--disk-margin-gib",
+		"3",
+		...(tracedTools === null ? [] : ["--trace-tools", tracedTools]),
+	];
+}
+
+/** The line with which `54` stamps a build with these options. */
+export function stampLine(options: string[]): RegExp {
+	return new RegExp(
+		`^RAN\\|tracked-build\\|stamped host inputs files=\\d+ scratch=${scratchOption(options) ?? "none"}$`,
+		"m",
+	);
 }
 
 /** The host build script: the release's own host step (`yen_build_host`) on the root's tree and work folder. */
@@ -469,12 +495,6 @@ function buildEngine(ctx: Ctx): void {
 function engineFacts(ctx: Ctx): Record<string, unknown> {
 	const src = ctx.layout.src;
 	const admission = admitEngine(src);
-	const share = engineFindings(
-		src,
-		JSON.parse(
-			readFileSync(join(src, ENGINE_SHARE_FILE), "utf8"),
-		) as EngineDecl,
-	);
 	const disk = engineOnDisk(src);
 	const declared = JSON.parse(
 		readFileSync(join(src, ENGINE_FILE), "utf8"),
@@ -489,9 +509,8 @@ function engineFacts(ctx: Ctx): Record<string, unknown> {
 		admission,
 		files: disk.files,
 		files_differing: differ,
-		share_findings: share,
 	};
-	const refused = [...admission.findings, ...share];
+	const refused = [...admission.findings];
 	if (differ.includes(ENGINE_LIBRARY)) {
 		facts.library_difference = libraryDifference(ctx, declared);
 		refused.push(...differenceFindings(facts.library_difference));
@@ -528,20 +547,17 @@ function libraryDifference(
 
 function buildHost(ctx: Ctx): void {
 	const script = join(ctx.layout.root, "host-steps.sh");
+	const options = hostOptions(
+		ctx.inputs === null,
+		ctx.trace ? ctx.layout.tools : null,
+	);
 	writeFileSync(
 		script,
-		hostScript(ctx.layout.src, join(ctx.layout.root, HOST_WORK), [
-			"--clean",
-			"--disk-margin-gib",
-			"3",
-			...(ctx.trace ? ["--trace-tools", ctx.layout.tools] : []),
-		]),
+		hostScript(ctx.layout.src, join(ctx.layout.root, HOST_WORK), options),
 	);
 	step(ctx, "host-build", "/bin/bash", [script], {
 		cwd: ctx.layout.src,
-		marker: ctx.trace
-			? /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=--trace-tools$/m
-			: /^RAN\|tracked-build\|stamped host inputs files=\d+ scratch=none$/m,
+		marker: stampLine(options),
 	});
 }
 
@@ -568,17 +584,33 @@ function hostInputFacts(ctx: Ctx): WorkStamp {
 	return stamp;
 }
 
+/** The released library in the app of a build without the engine; a finding stops the build. */
+function libraryFacts(ctx: Ctx): LibraryRecord {
+	const facts = libraryRecord(
+		staticApp(join(ctx.layout.root, HOST_BUNDLE), surfaces()),
+		join(ctx.layout.root, HOST_WORK, RELEASE_DIR),
+		vtPin(ctx.layout.src),
+	);
+	if (facts.findings.length > 0)
+		throw new Error(`library refused: ${facts.findings.join("; ")}`);
+	return facts;
+}
+
 function rootSteps(ctx: Ctx): Record<string, unknown> {
 	hostTools(ctx);
 	fetchSource(ctx);
 	requireSameInputs(ctx);
 	placeInputs(ctx);
-	generateMirror(ctx);
-	buildEngine(ctx);
-	const engine = engineFacts(ctx);
+	let engine: Record<string, unknown> | null = null;
+	if (ctx.inputs !== null) {
+		generateMirror(ctx, ctx.inputs);
+		buildEngine(ctx);
+		engine = engineFacts(ctx);
+	}
 	buildHost(ctx);
 	const stamp = hostInputFacts(ctx);
 	const bundle = join(ctx.layout.root, HOST_BUNDLE);
+	const library = ctx.inputs === null ? { library: libraryFacts(ctx) } : {};
 	const manifest = bundleManifest(bundle);
 	const findings = hostToolFindings(ctx.tools, fileDigest);
 	if (!ctx.trace && ctx.tools.length === 0)
@@ -597,6 +629,7 @@ function rootSteps(ctx: Ctx): Record<string, unknown> {
 		},
 		bundle_manifest: manifest,
 		engine,
+		...library,
 		host_inputs: { files: stamp.files, sha256: stamp.sha256 },
 	};
 }
@@ -660,9 +693,42 @@ function prepare(): { layout: RootLayout; canonical: string } {
 	return { layout, canonical };
 }
 
+/**
+ * Write the host tools of a trace build and return the file. A trace without
+ * the engine stays in the root: the pins serve the engine build too, whose
+ * tools such a trace never sees.
+ */
+export function keepTrace(
+	repo: string,
+	root: string,
+	withoutEngine: boolean,
+	record: string,
+): string {
+	if (withoutEngine) {
+		const own = join(root, basename(CANDIDATE_HOST_TOOLS));
+		writeFileSync(own, record);
+		return own;
+	}
+	writeOrCheck(repo, [[CANDIDATE_HOST_TOOLS, record]], false);
+	return CANDIDATE_HOST_TOOLS;
+}
+
+/** The receipt line's word for the terminal engine in the app. */
+function terminalField(value: Record<string, unknown>): string {
+	const { engine, library } = value as Pick<
+		CandidateRecord,
+		"engine" | "library"
+	>;
+	return library
+		? `library=${library.version}`
+		: `engine_library=${engine?.admission.library}`;
+}
+
 function buildMode(): void {
-	const inputs = argValue("--inputs");
-	if (!inputs) throw new Error("--inputs is required");
+	const inputs = argValue("--inputs") ?? null;
+	const withoutEngine = process.argv.includes("--without-engine");
+	if ((inputs === null) !== withoutEngine)
+		throw new Error("give either --inputs or --without-engine");
 	const commit = mustRun("git", [
 		"rev-parse",
 		"--verify",
@@ -674,12 +740,14 @@ function buildMode(): void {
 		mustRun("git", ["-C", REPO_ROOT, "show", `${commit}:${VERSION_FILE}`]),
 	);
 	if (packaged.length > 0) throw new Error(packaged.join("; "));
-	const missing = declaredLibraryFindings(
-		REPO_ROOT,
-		JSON.parse(
-			readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
-		) as EngineDecl,
-	);
+	const missing = withoutEngine
+		? []
+		: declaredLibraryFindings(
+				REPO_ROOT,
+				JSON.parse(
+					readFileSync(join(REPO_ROOT, ENGINE_FILE), "utf8"),
+				) as EngineDecl,
+			);
 	if (missing.length > 0) throw new Error(missing.join("; "));
 	const trace = process.argv.includes("--trace-tools");
 	const { layout, canonical } = prepare();
@@ -690,7 +758,7 @@ function buildMode(): void {
 		...wanted,
 		layout,
 		env,
-		inputs: realpathSync(inputs),
+		inputs: inputs === null ? null : realpathSync(inputs),
 		commit,
 		steps: [],
 		tools: [],
@@ -718,9 +786,9 @@ function buildMode(): void {
 	const record = {
 		...value,
 		commit,
-		engine_pin: wanted.engine,
+		...(withoutEngine ? {} : { engine_pin: wanted.engine }),
 		vendored_pins_sha256: vendoredPinsSha256(wanted.pins),
-		deviations: CANDIDATE_DEVIATIONS,
+		deviations: withoutEngine ? LIBRARY_DEVIATIONS : CANDIDATE_DEVIATIONS,
 		disk: { root_kb: rootKb, steps: ctx.disk },
 		env_names: [...ENV_NAMES],
 		evidence: "executed",
@@ -744,19 +812,20 @@ function buildMode(): void {
 	if (failures.length > 0) throw new Error(failures.join("; "));
 	// A trace build pins the host tools; the receipt comes from a build that uses them.
 	if (trace) {
-		writeOrCheck(
+		const out = keepTrace(
 			REPO_ROOT,
-			[[CANDIDATE_HOST_TOOLS, canonicalJson(traceRecord(ctx.layout))]],
-			false,
+			layout.root,
+			withoutEngine,
+			canonicalJson(traceRecord(layout)),
 		);
 		console.log(
-			`RAN|candidate-root|trace commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${field} isolation_failures=0 out=${CANDIDATE_HOST_TOOLS}`,
+			`RAN|candidate-root|trace commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${field} isolation_failures=0 out=${out}`,
 		);
 		return;
 	}
 	writeOrCheck(REPO_ROOT, [[CANDIDATE_RECORD, canonicalJson(record)]], false);
 	console.log(
-		`RAN|candidate-root|commit=${commit.slice(0, 12)} steps=${ctx.steps.length} engine_library=${(value.engine as { admission: { library: string } }).admission.library} bundle_files=${(value.bundle as { files: number }).files} host_inputs=${(value.host_inputs as { sha256: string }).sha256} root_kb=${rootKb} ${field} isolation_failures=0`,
+		`RAN|candidate-root|commit=${commit.slice(0, 12)} steps=${ctx.steps.length} ${terminalField(value)} bundle_files=${(value.bundle as { files: number }).files} host_inputs=${(value.host_inputs as { sha256: string }).sha256} root_kb=${rootKb} ${field} isolation_failures=0`,
 	);
 }
 

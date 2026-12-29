@@ -80,8 +80,8 @@ struct PhysicalViewGeometry: Equatable, Sendable {
     /// The part of the view that the pane paints, on whole pixels.
     private(set) var canvas: CGRect
     let drawableSize: CGSize
-    /// Unused right and bottom space in points, including fractional pixels.
-    let padding: CGSize
+    /// The space inside the insets that no cell fills, in points, including fractional pixels.
+    private(set) var padding: CGSize
 
     init(content: CGRect, font: PhysicalFont, scale: Int) throws {
         guard let fit = try Self(fitting: content, font: font, scale: scale) else {
@@ -162,6 +162,9 @@ struct PhysicalViewGeometry: Equatable, Sendable {
         }
         let left = half(bounds.width, drawableSize.width)
         var top = half(bounds.height, drawableSize.height)
+        // Both sides get the same whole pixels, so less than 2 stay free.
+        padding = CGSize(width: bounds.width - (drawableSize.width + 2 * left) / scale,
+                         height: bounds.height - (drawableSize.height + 2 * top) / scale)
         if capped {
             let sides = (insets.left * scale).rounded(.down) + (insets.right * scale).rounded(.down)
             top = min(top, ((sides + CGFloat(grid.cellWidth)) / 2).rounded(.down))

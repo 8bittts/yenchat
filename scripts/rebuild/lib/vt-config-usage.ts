@@ -40,8 +40,7 @@ export interface Usage {
 	/** Who does the rest, and what. */
 	owner?: string;
 	need?: string;
-	/** What the tests of a row that works show; vt-proofs.ts explains both words. */
-	shows?: Proof["shows"];
+	/** What vt-proofs.ts names for a row that works. */
 	tests?: string[];
 }
 
@@ -232,7 +231,7 @@ export function proven(name: string, answer: Answer, proofs: Proof[]) {
 	assert(proof, `No test proves ${name}: add it to vt-proofs.ts`);
 	assert(!another, `${name} has 2 proofs`);
 	for (const test of proof.tests) assert(isTest(test), `${test} is not a test`);
-	return { shows: proof.shows, tests: proof.tests };
+	return { tests: proof.tests };
 }
 
 /** Where the engine and the host read each key, by a search of their sources. */

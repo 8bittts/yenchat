@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	chmodSync,
-	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -297,6 +296,81 @@ echo "left=$(ls -d "$TMPDIR"/yen-zig-* | wc -l | tr -d ' ')"
 				expect(existsSync(join(root, own)), result.stderr).toBe(false);
 				expect(existsSync(join(root, "zig-cache/h/entry"))).toBe(true);
 			}
+		}));
+
+	test("only --without-engine acknowledges an absent engine tree to the gates, and puts no Zig cache in it", () =>
+		fixture((root) => {
+			installOrchestrator(root);
+			const phase = join(
+				root,
+				"scripts/lib/build-release-phases/01-preflight.sh",
+			);
+			write(
+				phase,
+				`${readFileSync(phase, "utf8")}
+echo "without=$WITHOUT_ENGINE known=$(/usr/bin/printenv YEN_ALLOW_MISSING_VENDOR_TREE)"
+echo "cache=$(/usr/bin/printenv ZIG_GLOBAL_CACHE_DIR | sed "s|$PWD/||")"
+`,
+			);
+			// The Zig cache of an engine build lies in the engine tree.
+			for (const [option, line] of [
+				["", "without=false known=\ncache=ghostty/.yen-zig-global-cache\n"],
+				["--without-engine", "without=true known=1\ncache=\n"],
+			]) {
+				const r = shell(
+					root,
+					`unset YEN_ALLOW_MISSING_VENDOR_TREE ZIG_GLOBAL_CACHE_DIR; bash yen-terminal/customizations/build-release.sh --local ${option}`,
+				);
+				expect(r.status, r.stderr).toBe(0);
+				expect(r.stdout).toContain(line as string);
+			}
+		}));
+
+	test("only a build without the engine goes on when the mirror is absent, and it prepares none", () =>
+		fixture((root) => {
+			for (const name of [
+				"build-cleanup.sh",
+				"host-app.sh",
+				"version-utils.sh",
+			])
+				copy(root, `scripts/lib/${name}`);
+			for (const rel of [
+				"yen-app/YEN.xcodeproj/project.pbxproj",
+				"yen-app/engine.json",
+				"yen-app/share.json",
+			])
+				write(join(root, rel), "x\n");
+			write(
+				join(root, "public/stable/version.json"),
+				'{ "version": "2.000" }\n',
+			);
+			write(join(root, "scripts/02-sync-versions.sh"), ":\n");
+			write(join(root, "yen-terminal/prepare-engine.sh"), "echo PREPARED\n");
+			const run = (without: boolean) =>
+				shell(
+					root,
+					`set -eo pipefail; REPO_ROOT="$PWD"; YEN_HOST_WORK="$PWD/work"; LOCAL_BUILD=false; WITHOUT_ENGINE=${without}
+upstream_tarball_url() { :; }; source scripts/lib/version-utils.sh; cd yen-terminal
+source "$1/02-prepare.sh"; source "$1/03-overlays.sh"; echo NEXT_PHASE`,
+					[phaseRoot],
+				);
+			const refused = run(false);
+			expect(refused.stdout).toContain("ERROR: ghostty/ directory not found");
+			expect(refused.status).toBe(1);
+			const built = run(true);
+			expect(built.status, built.stderr).toBe(0);
+			expect(built.stdout).toContain("NEXT_PHASE");
+			expect(built.stdout).not.toContain("PREPARED");
+			expect(existsSync(join(root, "yen-terminal/ghostty"))).toBe(false);
+
+			// An engine that stands beside it stays as its own build left it.
+			const library = join(
+				root,
+				"yen-terminal/ghostty/macos/YENKit.xcframework/library.a",
+			);
+			write(library, "engine");
+			expect(run(true).status).toBe(0);
+			expect(existsSync(library)).toBe(true);
 		}));
 
 	/** Run the build phase of a real build-release.sh whose host build exits with this status. */
@@ -735,6 +809,105 @@ upload_github_release_asset_retry "delta (fixture)" files/${file} v1.000 && echo
 		join(finalizeRoot, "02-services.sh"),
 		join(repoRoot, "scripts/lib/release-files.sh"),
 	];
+	const SUBMISSION = "2efe2717-52ef-43a5-96dc-0797e4ca1041";
+	const notarize = (
+		root: string,
+		submit: { status: number; output: string },
+		log: { status: number; output: string },
+	) => {
+		const source = readFileSync(join(finalizeRoot, "04-dmg.sh"), "utf8");
+		const start = source.indexOf("NOTARIZE_STARTED=");
+		const end = source.indexOf("# Staple ticket to DMG");
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		write(join(root, "submit.out"), submit.output);
+		write(join(root, "log.out"), log.output);
+		write(join(root, "calls"), "");
+		const result = shell(
+			root,
+			`
+set -euo pipefail
+ROOT="$1"
+DMG_PATH=fixture.dmg NOTARIZATION_PROFILE=profile NOTARIZATION_KEYCHAIN=keychain
+xcrun() {
+ echo "$*" >> "$ROOT/calls"
+ case "$2" in
+  submit) cat "$ROOT/submit.out"; return ${submit.status} ;;
+  log) cat "$ROOT/log.out"; return ${log.status} ;;
+ esac
+ return 64
+}
+${source.slice(start, end)}
+echo REACHED_STAPLE
+`,
+			[root],
+		);
+		return {
+			...result,
+			calls: readFileSync(join(root, "calls"), "utf8").trim().split("\n"),
+		};
+	};
+	const verdict = (status: string) =>
+		`Submission ID received\n  id: ${SUBMISSION}\nProcessing complete\n  id: ${SUBMISSION}\n  status: ${status}\n`;
+	const APPLE_LOG =
+		'{ "issues": [{ "message": "The binary is not signed." }] }';
+	const logCall = `notarytool log ${SUBMISSION} --keychain-profile profile --keychain keychain`;
+
+	test.each([
+		["Invalid with exit 0", 0, "Invalid"],
+		["Rejected with exit 0", 0, "Rejected"],
+		["a failed submit command", 69, "In Progress"],
+	] as const)(
+		"a refused notarization prints Apple's log before it exits: %s",
+		(_, status, word) =>
+			fixture((root) => {
+				const r = notarize(
+					root,
+					{ status, output: verdict(word) },
+					{ status: 0, output: APPLE_LOG },
+				);
+				expect(r.status).toBe(1);
+				expect(r.stdout).toContain(`status: ${word}`);
+				expect(r.stdout).toContain(APPLE_LOG);
+				expect(r.stdout).not.toContain("REACHED_STAPLE");
+				expect(r.calls.slice(1)).toEqual([logCall]);
+			}),
+	);
+	test("a notarization log that cannot be read still fails and names the command", () =>
+		fixture((root) => {
+			const r = notarize(
+				root,
+				{ status: 0, output: verdict("Invalid") },
+				{ status: 69, output: "log is not available yet" },
+			);
+			expect(r.status).toBe(1);
+			expect(r.stdout).toContain("log is not available yet");
+			expect(r.stdout).toContain(`xcrun notarytool log ${SUBMISSION}`);
+			expect(r.stdout).not.toContain("REACHED_STAPLE");
+		}));
+	test("a submission without an id fails and asks Apple for no log", () =>
+		fixture((root) => {
+			const r = notarize(
+				root,
+				{ status: 1, output: "Error: No network route" },
+				{ status: 0, output: APPLE_LOG },
+			);
+			expect(r.status).toBe(1);
+			expect(r.stdout).toContain("No network route");
+			expect(r.stdout).toContain("no submission id");
+			expect(r.calls.length).toBe(1);
+		}));
+	test("an accepted notarization goes on and asks for no log", () =>
+		fixture((root) => {
+			const r = notarize(
+				root,
+				{ status: 0, output: verdict("Accepted") },
+				{ status: 0, output: APPLE_LOG },
+			);
+			expect(r.status, r.stderr).toBe(0);
+			expect(r.stdout).toContain("REACHED_STAPLE");
+			expect(r.calls.length).toBe(1);
+		}));
 	test("release asset upload retries a transient network error", () =>
 		fixture((root) => {
 			write(join(root, "calls"), "0");
@@ -885,7 +1058,6 @@ const bundlePhases = [
 	"03-binaries.sh",
 	"04-yazi.sh",
 	"05-shell-integration.sh",
-	"06-locales.sh",
 ];
 function installBundleOrchestrator(root: string) {
 	copy(root, "yen-terminal/customizations/bundle-yen-resources.sh");
@@ -1032,7 +1204,7 @@ describe("resource bundling phases", () => {
 		}));
 });
 
-test("shell resource phase allows absent optional upstream integrations", () =>
+test("the shell resource phase writes the version and the addenda", () =>
 	fixture((root) => {
 		const custom = "yen-terminal/customizations/";
 		for (const file of [
@@ -1041,12 +1213,6 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 		])
 			copy(root, custom + file);
 		copy(root, "scripts/lib/shell-integration-files.sh");
-		// The engine build's zsh and bash files, without fish, elvish or nushell.
-		cpSync(
-			join(repoRoot, "tests/fixtures/engine-shell-integration"),
-			join(root, "yen-terminal/ghostty/zig-out/share/yen/shell-integration"),
-			{ recursive: true },
-		);
 		copy(root, "yen-cli/lib/macos-version.sh");
 		copy(root, "scripts/lib/json-utils.py");
 		write(join(root, "version.json"), '{"minOS":"13.0"}\n');
@@ -1082,59 +1248,4 @@ test("shell resource phase allows absent optional upstream integrations", () =>
 				),
 			),
 		).toBe(true);
-	}));
-
-test("locale verification rejects an empty catalog set", () =>
-	fixture((root) => {
-		for (const path of ["locale", "yen/themes", "yen/shell-integration"])
-			mkdirSync(join(root, "YEN.app/Contents/Resources", path), {
-				recursive: true,
-			});
-		const result = shell(root, 'set -e; APP_PATH="$1/YEN.app"; source "$2"', [
-			root,
-			join(repoRoot, "scripts/lib/bundle-resource-phases/06-locales.sh"),
-		]);
-		expect(result.status).toBe(1);
-		expect(result.stdout).toContain(
-			"ERROR: no locale catalogs found for resource verification",
-		);
-	}));
-
-test("locale phase rebrands and verifies a real compiled catalog", () =>
-	fixture((root) => {
-		for (const name of ["yen-locale-in.XXXXXX.po", "yen-locale-out.XXXXXX.po"])
-			write(join(root, name), "other run");
-		for (const path of [
-			"locale/en/LC_MESSAGES",
-			"yen/themes",
-			"yen/shell-integration",
-		])
-			mkdirSync(join(root, "YEN.app/Contents/Resources", path), {
-				recursive: true,
-			});
-		write(
-			join(root, "catalog.po"),
-			'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n"Language: en\\n"\n\nmsgid "Ghostty window"\nmsgstr "Ghostty window"\n',
-		);
-		const catalog = join(
-			root,
-			"YEN.app/Contents/Resources/locale/en/LC_MESSAGES/com.yenchat.yen.mo",
-		);
-		const compile = spawnSync(
-			"msgfmt",
-			["-o", catalog, join(root, "catalog.po")],
-			{ encoding: "utf8" },
-		);
-		expect(compile.status, compile.stderr).toBe(0);
-		const result = shell(root, 'set -e; APP_PATH="$1/YEN.app"; source "$2"', [
-			root,
-			join(repoRoot, "scripts/lib/bundle-resource-phases/06-locales.sh"),
-		]);
-		expect(result.status, result.stdout + result.stderr).toBe(0);
-		expect(result.stdout).toContain("Verified 1 locale catalogs");
-		const decoded = spawnSync("msgunfmt", [catalog], { encoding: "utf8" });
-		expect(decoded.status).toBe(0);
-		expect(decoded.stdout).toContain('msgstr "YEN window"');
-		for (const name of ["yen-locale-in.XXXXXX.po", "yen-locale-out.XXXXXX.po"])
-			expect(readFileSync(join(root, name), "utf8")).toBe("other run");
 	}));

@@ -10,13 +10,14 @@
 YEN_HOST_PROJECT="$REPO_ROOT/yen-app/YEN.xcodeproj"
 YEN_HOST_ENTITLEMENTS="$REPO_ROOT/yen-app/inherited/macos/YEN.entitlements"
 YEN_HOST_INFO_PLIST="$REPO_ROOT/yen-app/inherited/macos/YEN-Info.plist"
-YEN_HOST_ENGINE_DECLARATIONS=("yen-app/engine.json" "yen-app/engine-share.json")
+YEN_HOST_ENGINE_DECLARATIONS=("yen-app/engine.json" "yen-app/share.json")
 YEN_HOST_WORK="${YEN_HOST_WORK:-$HOME/Library/Developer/YEN/host-build/$(printf '%s\n' "$REPO_ROOT" | cksum | awk '{print $1}')}"
 YEN_HOST_PRODUCTS="$YEN_HOST_WORK/dd/Build/Products/ReleaseLocal"
 YEN_HOST_APP="$YEN_HOST_PRODUCTS/YEN.app"
 
 yen_build_for_testing() (
     local work
+    bun "$REPO_ROOT/scripts/rebuild/143-app-share.ts" || exit 1
     work=$(mktemp -d "${TMPDIR:-/tmp}/yen-test-decoder.XXXXXX") || exit 1
     trap '/bin/rm -rf "$work"' EXIT
     work=$(cd "$work" && pwd -P) || exit 1
@@ -124,15 +125,20 @@ run_app_intents_log_gate() {
     evaluate_gate_findings "App Intents build diagnostics" "$findings"
 }
 
-# yen_build_host <work> [--incremental] [54-tracked-build.ts options]: build the
-# host, ReleaseLocal, on the engine built in this tree, set YEN_HOST_BUILD_LOG
-# to the xcodebuild log, and stop on a warning that the 2 log gates name. Only a
-# build that never ships passes --incremental. The engine is admitted by its
-# archive members and symbols, because a library built at another path has other
-# bytes.
+# yen_build_host <work> [--without-engine] [--incremental] [54-tracked-build.ts
+# options]: build the host, ReleaseLocal, on the engine built in this tree, set
+# YEN_HOST_BUILD_LOG to the xcodebuild log, and stop on a warning that the 2 log
+# gates name. Only a build that never ships passes --incremental. The engine is
+# admitted by its archive members and symbols, because a library built at another
+# path has other bytes. --without-engine links the released library instead and
+# reads no engine tree.
 yen_build_host() {
-    local work="$1" out status=0 incremental=false
+    local work="$1" out status=0 incremental=false engine=--admit-rebuilt-engine
     shift
+    if [ "${1:-}" = --without-engine ]; then
+        engine=--without-engine
+        shift
+    fi
     if [ "${1:-}" = --incremental ]; then
         incremental=true
         shift
@@ -141,7 +147,7 @@ yen_build_host() {
     yen_require_host_inputs || return 1
     mkdir -p "$work" || return 1
     out="$work/tracked-build.out"
-    bun "$REPO_ROOT/scripts/rebuild/54-tracked-build.ts" --work "$work" --config ReleaseLocal --action build --admit-rebuilt-engine "$@" 2>&1 | tee "$out" || status=$?
+    bun "$REPO_ROOT/scripts/rebuild/54-tracked-build.ts" --work "$work" --config ReleaseLocal --action build "$engine" "$@" 2>&1 | tee "$out" || status=$?
     if [ "$status" -ne 0 ]; then
         echo "ERROR: the host build failed (54-tracked-build.ts exited $status)" >&2
         return 1

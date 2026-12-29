@@ -1,7 +1,7 @@
 // Write and check the tracked host (`_docs/16-rebuild.md` → Tracked host).
 // The inherited copies under yen-app/inherited/ are the source; this script
 // writes their derivation diffs, the composed-folder links, the rendered
-// project and, when the engine artifact exists, the engine declarations.
+// project and, when the engine artifact exists, the engine declaration.
 //
 // Usage: bun scripts/rebuild/53-tracked-host.ts --write [--ghostty-repo <blobless upstream clone>]
 //        bun scripts/rebuild/53-tracked-host.ts --write --to <revision> --ghostty-repo <clone>
@@ -50,10 +50,7 @@ import {
 	DERIVATIONS_DIR,
 	derivationPath,
 	ENGINE_FILE,
-	ENGINE_SHARE,
-	ENGINE_SHARE_FILE,
 	type EngineDecl,
-	engineFindings,
 	engineOnDisk,
 	type HostFile,
 	hostPlan,
@@ -62,6 +59,8 @@ import {
 	MODEL_FILE,
 	PBXPROJ,
 	REF_TREE,
+	SHARE,
+	SHARE_FILE,
 	VIEW_SOURCES,
 } from "./lib/tracked-host";
 import { type ProjectModel, renderProject } from "./lib/tracked-project";
@@ -88,19 +87,14 @@ export function catalogTargets(model: ProjectModel): string[] {
 		.map((r) => r.target);
 }
 
-/** Text outputs `--write` produces and `--check` compares; the engine declarations only when the generated tree exists, which `engine` is then read from. */
+/** Text outputs `--write` produces and `--check` compares; the engine declaration only when the generated tree exists, which `engine` is then read from. */
 function renderedOutputs(
-	root: string,
 	loaded: Loaded,
 	engine: EngineDecl | null,
 ): [string, string][] {
 	const out: [string, string][] = [[PBXPROJ, renderProject(loaded.model)]];
 	if (engine) {
 		out.push([ENGINE_FILE, canonicalJson(engine)]);
-		out.push([
-			ENGINE_SHARE_FILE,
-			canonicalJson(engineOnDisk(root, ENGINE_SHARE)),
-		]);
 	}
 	return out;
 }
@@ -237,7 +231,7 @@ export function writeHost(root: string, upstream: string | null): void {
 	for (const f of links) writeLink(root, f);
 	const tree = existsSync(join(root, REF_TREE)) ? join(root, REF_TREE) : null;
 	const engine = tree ? engineOnDisk(root) : null;
-	for (const [path, text] of renderedOutputs(root, loaded, engine))
+	for (const [path, text] of renderedOutputs(loaded, engine))
 		writeChecked(path, text, root);
 	console.log(
 		`RAN|tracked-host|write files=${loaded.plan.length} derivations=${texts.length} removed=${stale.length} links=${links.length} engine=${tree ? "written" : "absent"}`,
@@ -248,18 +242,17 @@ function underTree(path: string): boolean {
 	return path.startsWith(`${REF_TREE}/`);
 }
 
-/** The authority of a resource or view path under the generated tree: the engine share folder, or nothing. */
-function shareFindings(root: string, label: string, path: string): string[] {
-	if (path !== ENGINE_SHARE && !path.startsWith(`${ENGINE_SHARE}/`))
-		return [
-			`${label}: ${path} reads the generated tree outside the engine artifact`,
-		];
-	const decl = readDeclaration(root, ENGINE_SHARE_FILE);
-	const rel = path.slice(ENGINE_SHARE.length + 1);
+/** Findings for a resource or view path; its digests declare what a checkout may not have made yet. */
+function sourceFindings(root: string, label: string, path: string): string[] {
+	if (underTree(path)) return [`${label}: ${path} reads the generated tree`];
+	if (path !== SHARE && !path.startsWith(`${SHARE}/`))
+		return existsSync(join(root, path)) ? [] : [`${label}: ${path} is missing`];
+	const decl = readDeclaration(root, SHARE_FILE);
+	const rel = path.slice(SHARE.length + 1);
 	return rel === "" ||
 		decl.files.some((f) => f.path === rel || f.path.startsWith(`${rel}/`))
 		? []
-		: [`${label}: ${path} is not in ${ENGINE_SHARE_FILE}`];
+		: [`${label}: ${path} is not in ${SHARE_FILE}`];
 }
 
 /** A resource path relative to yen-app/ as a repository path. */
@@ -275,10 +268,9 @@ function resourceFindings(root: string, model: ProjectModel): string[] {
 	for (const r of model.bundle.resources) {
 		const p = resourceRepoPath(r.path);
 		const label = `${MODEL_FILE}: resource ${r.name}`;
-		if (underTree(p)) out.push(...shareFindings(root, label, p));
-		else if (p.startsWith(`${INHERITED_DIR}/`) && !composed.has(p))
+		if (p.startsWith(`${INHERITED_DIR}/`) && !composed.has(p))
 			out.push(`${label}: ${p} is not a composed folder`);
-		else if (!existsSync(join(root, p))) out.push(`${label}: ${p} is missing`);
+		else out.push(...sourceFindings(root, label, p));
 	}
 	return out;
 }
@@ -294,9 +286,7 @@ function viewEntryFindings(
 		x.startsWith("/") || x.split("/").includes("..");
 	if (leaves(v.at) || leaves(v.from))
 		out.push(`${label}: leaves the repository`);
-	if (underTree(v.from)) out.push(...shareFindings(root, label, v.from));
-	else if (!existsSync(join(root, v.from)))
-		out.push(`${label}: ${v.from} is missing`);
+	out.push(...sourceFindings(root, label, v.from));
 	if (underTree(v.at) && v.at !== v.from && sources.get(v.at) !== v.from)
 		out.push(
 			`${label}: names ${v.from}, not the file the reference step copies there`,
@@ -371,17 +361,13 @@ export function checkFindings(
 	});
 	findings.push(...staleDerivations(root, loaded.plan));
 	const engine = tree ? engineExceptLibrary(root) : null;
-	for (const [path, text] of renderedOutputs(root, loaded, engine)) {
+	for (const [path, text] of renderedOutputs(loaded, engine)) {
 		const p = join(root, path);
 		if (!existsSync(p) || readFileSync(p, "utf8") !== text)
 			findings.push(`${path}: stale`);
 	}
 	findings.push(...bundleModelFindings(root, loaded));
-	if (tree)
-		findings.push(
-			...admitEngine(root).findings,
-			...engineFindings(root, readDeclaration(root, ENGINE_SHARE_FILE)),
-		);
+	if (tree) findings.push(...admitEngine(root).findings);
 	return { findings, loaded };
 }
 

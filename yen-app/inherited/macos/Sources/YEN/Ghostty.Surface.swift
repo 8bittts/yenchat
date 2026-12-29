@@ -267,7 +267,7 @@ extension YEN.EngineSurface: YEN.Surface {
 
     func apply(_ config: YEN.Config) {
         guard let value = config.config else { return }
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         owner?.applying(config) { yen_surface_update_config(surface, value) }
         #else
         yen_surface_update_config(surface, value)

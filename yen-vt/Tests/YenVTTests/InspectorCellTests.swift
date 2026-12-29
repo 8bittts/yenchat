@@ -123,6 +123,15 @@ struct InspectorCellTests {
         #expect(try core.inspectPages().totalRows == 4)
     }
 
+    /// The library knows no limit only as SIZE_MAX (terminal.h, SCROLLBACK_MAX_BYTES and SCROLLBACK_MAX_LINES).
+    @Test func pagesShowThatThereIsNoLimit() throws {
+        let core = try core()
+        try core.applyScrollback(ScrollbackLimits(maxBytes: .max, maxLines: nil))
+        let pages = try core.inspectPages()
+        #expect(pages.limitBytes == nil && pages.limitLines == nil)
+        #expect(pages.sections.flatMap(\.rows).filter { $0.label.contains("Limit") }.map(\.value) == ["none", "none"])
+    }
+
     @Test func compressedHistoryIsCountedApart() throws {
         let core = try core(cols: 80, rows: 24)
         core.write(Array(String(repeating: String(repeating: "x", count: 70) + "\r\n", count: 6000).utf8))

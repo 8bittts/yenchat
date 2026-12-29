@@ -12,7 +12,9 @@ export interface ComponentSource {
 	local?: string;
 	spm?: string;
 	licenseUrl?: string;
-	/** A third-party file in the engine's resource tree, by its path from the engine root. */
+	/** A key of yen-app/share.json that pins the archive of files that ship as they are. */
+	share?: "themes";
+	/** A third-party file of the app's resources, by its path in yen-app/share. */
 	resource?: string;
 	/** The SHA-256 of that file, so a changed file needs its notice checked again. */
 	sha256?: string;
@@ -115,6 +117,16 @@ export function zonArchiveUrl(
 	return url;
 }
 
+/** The archive of app resources that yen-app/share.json pins under this key. */
+function shareArchive(repoRoot: string, key: "themes") {
+	const pin = JSON.parse(
+		readFileSync(join(repoRoot, `${SHARE_DIR}.json`), "utf8"),
+	)[key] as { archive?: string; sha256?: string } | undefined;
+	if (!pin?.archive || !pin.sha256)
+		throw new Error(`${SHARE_DIR}.json pins no archive for ${key}`);
+	return { archive: pin.archive, sha256: pin.sha256 };
+}
+
 /** The revision and version a Swift package is pinned to in the Package.resolved at a repository path. */
 export function spmPin(
 	repoRoot: string,
@@ -147,6 +159,10 @@ export function provenanceLines(
 			`Archive: ${zonArchiveUrl(repoRoot, source.zon, component.key)}`,
 		);
 	}
+	if (source.share) {
+		const pin = shareArchive(repoRoot, source.share);
+		lines.push(`Archive: ${pin.archive}`, `SHA-256: ${pin.sha256}`);
+	}
 	if (source.spm) {
 		const pin = spmPin(repoRoot, source.spm, component.key);
 		lines.push(`Version: ${pin.version} (${pin.revision})`);
@@ -154,7 +170,7 @@ export function provenanceLines(
 	if (source.resource) {
 		if (source.version) lines.push(`Version: ${source.version}`);
 		lines.push(
-			`File: ${bundlePathOf(repoRoot, source.resource)}`,
+			`File: ${bundlePathOf(source.resource)}`,
 			`SHA-256: ${source.sha256 ?? "not pinned"}`,
 		);
 	}
@@ -162,14 +178,14 @@ export function provenanceLines(
 }
 
 /**
- * Third-party files in the engine's resource tree.
- *
- * The engine build copies some source folders into share/ unchanged, and the bundle ships
- * share/<x> as Contents/Resources/<x>. A file there whose header names another project or
- * author than the engine's is third-party code, and when the header states no license the
+ * Third-party files in the app's resources (yen-app/share), which the bundle ships as
+ * Contents/Resources/<path>. A file there whose header names another project or author
+ * than the engine's is third-party code, and when the header states no license the
  * notice must come from ThirdPartyComponents.txt, pinned to the file's digest.
  */
-export const ENGINE_RESOURCE_BUILD = "src/build/YENResources.zig";
+export const SHARE_DIR = "yen-app/share";
+/** The themes have one notice for the archive they come from. */
+const THEMES = "yen/themes/";
 const HEADER_LINES = 30;
 const ENGINE_PROJECTS = new Set([
 	"ghostty-org/ghostty",
@@ -186,16 +202,8 @@ const AUTHOR_PHRASE = /\b(?:authors?|copyright|forked from|based on)\b/gi;
 const LICENSE_STATEMENT =
 	/SPDX-License-Identifier|Permission is hereby granted|General Public License|Licensed under|Apache License|MIT License|BSD License/i;
 
-export interface ResourceRoot {
-	/** The folder the build copies, from the engine root. */
-	source: string;
-	/** Where the bundle ships it. */
-	bundle: string;
-	excludeExtensions: string[];
-}
-
 export interface ResourceFile {
-	/** The file, from the engine root. */
+	/** The file, from yen-app/share. */
 	path: string;
 	bundlePath: string;
 	sha256: string;
@@ -205,47 +213,7 @@ export interface ResourceFile {
 	statesLicense: boolean;
 }
 
-function quotedStrings(text: string): string[] {
-	return [...text.matchAll(/"([^"]*)"/g)].map((match) => match[1] ?? "");
-}
-
-/** The folders the engine build installs unchanged into share/, read from its build file. */
-export function engineResourceRoots(repoRoot: string): ResourceRoot[] {
-	const text = readFileSync(
-		join(repoRoot, ENGINE_DIR, ENGINE_RESOURCE_BUILD),
-		"utf8",
-	);
-	const roots: ResourceRoot[] = [];
-	for (const block of text.matchAll(
-		/addInstallDirectory\(\.\{([\s\S]*?)\}\);/g,
-	)) {
-		const body = block[1] ?? "";
-		const source = /\.source_dir\s*=\s*b\.path\("([^"]+)"\)/.exec(body)?.[1];
-		const share = /\.install_dir\s*=\s*\.\{\s*\.custom\s*=\s*"share"\s*\}/.test(
-			body,
-		);
-		const subdir = /\.install_subdir\s*=\s*([^\n]+)/.exec(body)?.[1];
-		if (!(source && share && subdir)) continue;
-		const exclude = /\.exclude_extensions\s*=\s*([^\n]+)/.exec(body)?.[1];
-		roots.push({
-			source,
-			bundle: ["Contents/Resources", ...quotedStrings(subdir)].join("/"),
-			excludeExtensions: exclude ? quotedStrings(exclude) : [],
-		});
-	}
-	return roots;
-}
-
-/** The bundle path of a file in one of the engine's resource folders. */
-export function bundlePathOf(repoRoot: string, resource: string): string {
-	const root = engineResourceRoots(repoRoot).find((entry) =>
-		resource.startsWith(`${entry.source}/`),
-	);
-	if (!root) {
-		throw new Error(`${resource} is in no folder the engine build installs`);
-	}
-	return `${root.bundle}${resource.slice(root.source.length)}`;
-}
+const bundlePathOf = (resource: string) => `Contents/Resources/${resource}`;
 
 /** Every file below a folder, by its path from there; a missing folder throws. */
 function filesUnder(folder: string, prefix = ""): string[] {
@@ -298,25 +266,23 @@ export function sha256Of(path: string): string {
 	return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-/** Every file in the engine's resource folders whose header names a third party. */
+/** Every file of the app's resources whose header names a third party. */
 export function thirdPartyResourceFiles(repoRoot: string): ResourceFile[] {
+	const dir = join(repoRoot, SHARE_DIR);
 	const found: ResourceFile[] = [];
-	for (const root of engineResourceRoots(repoRoot)) {
-		const dir = join(repoRoot, ENGINE_DIR, root.source);
-		for (const file of filesUnder(dir)) {
-			if (root.excludeExtensions.some((ext) => file.endsWith(ext))) continue;
-			const text = readFileSync(join(dir, file), "utf8");
-			const attribution = foreignAttribution(text);
-			if (attribution.length === 0) continue;
-			const header = text.split("\n").slice(0, HEADER_LINES).join("\n");
-			found.push({
-				path: `${root.source}/${file}`,
-				bundlePath: `${root.bundle}/${file}`,
-				sha256: sha256Of(join(dir, file)),
-				attribution,
-				statesLicense: LICENSE_STATEMENT.test(header),
-			});
-		}
+	for (const path of filesUnder(dir)) {
+		if (path.startsWith(THEMES)) continue;
+		const text = readFileSync(join(dir, path), "utf8");
+		const attribution = foreignAttribution(text);
+		if (attribution.length === 0) continue;
+		const header = text.split("\n").slice(0, HEADER_LINES).join("\n");
+		found.push({
+			path,
+			bundlePath: bundlePathOf(path),
+			sha256: sha256Of(join(dir, path)),
+			attribution,
+			statesLicense: LICENSE_STATEMENT.test(header),
+		});
 	}
 	return found;
 }
@@ -327,12 +293,12 @@ function pinnedResourceIssues(
 ): string[] {
 	const { resource, sha256 } = component.source;
 	if (!resource) return [];
-	const path = join(repoRoot, ENGINE_DIR, resource);
+	const path = join(repoRoot, SHARE_DIR, resource);
 	let actual: string;
 	try {
 		actual = sha256Of(path);
 	} catch {
-		return [`${component.key}: ${resource} is missing from the engine tree`];
+		return [`${component.key}: ${resource} is missing from ${SHARE_DIR}`];
 	}
 	if (!sha256) return [`${component.key}: ${resource} has no pinned SHA-256`];
 	if (actual !== sha256) {
@@ -345,19 +311,13 @@ function pinnedResourceIssues(
 
 /**
  * Issues with the notices of third-party resource files: a file that states no license
- * and has no notice entry, an entry whose file is gone or changed, and no resource
- * folder at all (the check fails closed rather than scan nothing).
+ * and has no notice entry, and an entry whose file is gone or changed. A missing
+ * resource folder throws, rather than scan nothing.
  */
 export function resourceNoticeIssues(
 	repoRoot: string,
 	manifest: ComponentManifest = readManifest(repoRoot),
 ): string[] {
-	const roots = engineResourceRoots(repoRoot);
-	if (roots.length === 0) {
-		return [
-			`${ENGINE_RESOURCE_BUILD} installs no source folder into share/; the resource notice check scanned nothing`,
-		];
-	}
 	const pinned = new Map(
 		manifest.bundled
 			.filter((component) => component.source.resource)

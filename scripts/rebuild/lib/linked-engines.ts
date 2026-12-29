@@ -46,8 +46,8 @@ export interface Symbols {
 	undefined: Set<string>;
 }
 
-/** `nm -g` output: external symbols, leading underscore removed. */
-export function parseNm(text: string): Symbols {
+/** `nm` output: external symbols, and with `hidden` also the private definitions; leading underscore removed. */
+export function parseNm(text: string, hidden = false): Symbols {
 	const defined = new Set<string>();
 	const undef = new Set<string>();
 	for (const line of text.split("\n")) {
@@ -55,7 +55,8 @@ export function parseNm(text: string): Symbols {
 		if (!m) continue;
 		const name = (m[2] as string).replace(/^_/, "");
 		if (m[1] === "U") undef.add(name);
-		else if (m[1] === (m[1] as string).toUpperCase()) defined.add(name);
+		else if (hidden || m[1] === (m[1] as string).toUpperCase())
+			defined.add(name);
 	}
 	return { defined, undefined: undef };
 }
@@ -140,6 +141,12 @@ export function classify(f: FileFacts, s: Surfaces): Classified {
 		f.markers.includes(RELEASE_NAME) && !f.markers.includes(PREPARED_NAME);
 	if (staticCopy && !ownsStatic)
 		families.push(released ? "zig-module" : "prepared-module");
+	// The released library names itself libghostty and never holds this name.
+	else if (
+		families.includes("release-static") &&
+		f.markers.includes(PREPARED_NAME)
+	)
+		families.push("prepared-module");
 	const privateImports = [...f.symbols.undefined]
 		.filter((n) => ENGINE_PREFIXES.some((p) => p.test(n)) && !s.released.has(n))
 		.sort();

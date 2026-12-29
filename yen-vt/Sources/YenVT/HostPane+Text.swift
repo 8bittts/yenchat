@@ -90,10 +90,10 @@ extension HostPane {
         let scale = CGFloat(view.scale)
         let cell = CGSize(width: CGFloat(view.grid.cellWidth), height: CGFloat(view.grid.cellHeight))
         let marked = (text ?? "").reduce(0) { $0 + cellWidth(of: $1) }
-        let free = Int(view.grid.cols) - Int(cursor.x) - 1
+        let free = CGFloat(Int(view.grid.cols) - Int(cursor.x) - 1) * cell.width + (view.padding.width * scale).rounded(.down)
         return CGRect(x: view.layerFrame.minX + (CGFloat(cursor.x) + 0.5) * cell.width / scale,
                       y: view.layerFrame.minY + CGFloat(cursor.y + 1) * cell.height / scale,
-                      width: CGFloat(min(marked, free)) * cell.width, height: cell.height / scale)
+                      width: min(CGFloat(marked) * cell.width, free), height: cell.height / scale)
     }
 
     private func read<T>(_ body: (TerminalCore) throws -> T?) -> T? {

@@ -41,7 +41,7 @@ To run `05-detect-failures.sh` alone on these files, give it the same `--app` an
 3. **Critical Files** — key metadata and runtime files exist and are non-empty.
 4. **Consistency** — download links match version metadata, and `scripts/release/check-feed.ts` accepts the feed, `version.json`, both signatures and every file of the folder as an installed YEN reads them.
 5. **Artifact Credential/URL Scan** — release metadata and built artifacts are scanned for credential-like material and unexpected public URL domains. Mode: `YEN_ARTIFACT_URL_SCAN_GATE_MODE=off|report|enforce` (`enforce` default).
-6. **Artifact Fingerprint Gate** — built app and release DMG payload are scanned for lineage/provenance residues across paths, code-signature metadata, Mach-O strings, the bundled shell CLI (`Contents/Resources/bin/yen`), and locale catalogs. Mode: `YEN_FINGERPRINT_GATE_MODE=off|report|enforce` (`enforce` default).
+6. **Artifact Fingerprint Gate** — built app and release DMG payload are scanned for lineage/provenance residues across paths, code-signature metadata, Mach-O strings, and the bundled shell CLI (`Contents/Resources/bin/yen`). Mode: `YEN_FINGERPRINT_GATE_MODE=off|report|enforce` (`enforce` default).
 7. **Git State** — unstaged/staged summary, informational only. It reports a skip on a clean worktree, because the receipt framework fails any unit recording RAN with a bare zero quantity.
 
 

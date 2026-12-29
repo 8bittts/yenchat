@@ -68,6 +68,30 @@ struct LiveSearchTests {
         #expect(try pane.capture().text.contains("cat 2"))
     }
 
+    /// Each cell of a full history matches. Output goes on meanwhile, and the oldest rows still get their marks.
+    /// The pane counts at most 50,000, and the scan itself is right without that limit.
+    @Test(arguments: [true, false]) func aMillionMatchesAreCountedAndMarkedWhileOutputGoesOn(limited: Bool) throws {
+        let row = String(repeating: "a", count: 200)
+        let pane = try Fixture.pane(Fixture.command("exec /bin/sleep 60"), cols: 200, rows: 5)
+        defer { pane.close() }
+        if !limited { pane.find.limits = LiveSearch.Limits(checks: 1_000_000_000, matches: 10_000_000, growth: 10_000_000) }
+        pane.writeOutput((0..<5200).map { _ in row }.joined(separator: "\r\n") + "\r\n")
+        let bar = Bar()
+        #expect(bar.find("a", in: pane))
+        for line in 1...50 { pane.writeOutput("b\(line) a\r\n") }
+        let expected = try pane.screenText().count { $0 == "a" }
+        try #require(expected > 1_000_000)
+        if limited {
+            #expect(try rests(pane) && pane.find.progress.total == nil)
+        } else {
+            #expect(waitUntil(30) { bar.last?.total == expected })
+        }
+        try pane.scrollToTop()
+        #expect(waitUntil(5) { (try? marks(pane).mapValues { Set($0.map(\.columns)).count }) == [0: 200, 1: 200, 2: 200, 3: 200, 4: 200] })
+        #expect(bar.find("b17", in: pane))
+        #expect(waitUntil(30) { bar.last == SearchProgress(total: 1, selected: nil) })
+    }
+
     // Each lookup walks the page list on the terminal queue.
     @Test func matchesOfOneRowShareItsLookup() throws {
         let pane = try pane(String(repeating: "a", count: 90))

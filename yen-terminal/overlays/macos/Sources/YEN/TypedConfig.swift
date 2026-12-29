@@ -1,4 +1,4 @@
-#if DEBUG && YEN_VT_DEBUG
+#if YEN_VT_DEBUG
 import SwiftUI
 import YenVT
 

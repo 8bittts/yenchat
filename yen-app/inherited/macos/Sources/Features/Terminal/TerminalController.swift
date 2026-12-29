@@ -893,7 +893,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
                 // process them on later ticks so we can't just disable undo registration.
                 if let controller = window.windowController as? TerminalController {
                     controller.cancelPendingInitialPresentation()
-                    #if DEBUG && YEN_VT_DEBUG
+                    #if YEN_VT_DEBUG
                     for view in controller.surfaceTree {
                         (view.surfaceModel as? YEN.DirectSurface)?.cancelPendingLaunch()
                     }
@@ -1133,7 +1133,7 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
     /// The current undo state for this controller
     var undoState: UndoState? {
         guard let window else { return nil }
-        #if DEBUG && YEN_VT_DEBUG
+        #if YEN_VT_DEBUG
         let surfaceTree = YEN.DirectSurface.restorable(self.surfaceTree, closingWindow: true)
         #endif
         guard !surfaceTree.isEmpty else { return nil }

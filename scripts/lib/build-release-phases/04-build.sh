@@ -1,7 +1,11 @@
 #!/bin/bash
 # Sourced by build-release.sh; shares its working directory, state, and traps.
 
-echo "[6/9] Building the engine library..."
+if [ "$WITHOUT_ENGINE" = true ]; then
+    echo "[6/9] No engine library to build..."
+else
+    echo "[6/9] Building the engine library..."
+fi
 zip_notify "Build started" "Compiling YEN.app v$VERSION"
 
 # Progress indicator: one line every 30 seconds, and a final line with the build time.
@@ -124,20 +128,25 @@ run_zig_build_with_retry() {
 }
 
 # Run zig build with retry for transient Zig cache rename/FileNotFound flakes.
-cd ghostty
-if ! run_zig_build_with_retry; then
+if [ "$WITHOUT_ENGINE" != true ]; then
+    cd ghostty
+    if ! run_zig_build_with_retry; then
+        cd "$SCRIPT_DIR/.."
+        exit 1
+    fi
     cd "$SCRIPT_DIR/.."
-    exit 1
 fi
-cd "$SCRIPT_DIR/.."
 
 echo ""
 echo "[7/9] Building YEN.app (yen-app/YEN.xcodeproj, ReleaseLocal)..."
-HOST_BUILD_OPTION=--clean
+HOST_BUILD_OPTIONS=(--clean)
 if [ "$LOCAL_BUILD" = true ]; then
-    HOST_BUILD_OPTION=--incremental
+    HOST_BUILD_OPTIONS=(--incremental)
 fi
-if ! yen_build_host "$YEN_HOST_WORK" "$HOST_BUILD_OPTION"; then
+if [ "$WITHOUT_ENGINE" = true ]; then
+    HOST_BUILD_OPTIONS=(--without-engine "${HOST_BUILD_OPTIONS[@]}")
+fi
+if ! yen_build_host "$YEN_HOST_WORK" "${HOST_BUILD_OPTIONS[@]}"; then
     exit 1
 fi
 

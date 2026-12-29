@@ -130,7 +130,7 @@ for tool_path in \
     "_docs/04-security.md" \
     "yen-app/YEN.xcodeproj/project.pbxproj" \
     "yen-app/engine.json" \
-    "yen-app/engine-share.json" \
+    "yen-app/share.json" \
     "scripts/lib/host-app.sh" \
     "scripts/rebuild/35-inherited-bump.ts" \
     "scripts/rebuild/36-upstream-surface.ts"

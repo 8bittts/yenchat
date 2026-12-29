@@ -65,8 +65,6 @@ import {
 	derivationPath,
 	ENGINE_ARTIFACT,
 	ENGINE_FILE,
-	ENGINE_SHARE,
-	ENGINE_SHARE_FILE,
 	type EngineDecl,
 	engineFindings,
 	engineOnDisk,
@@ -202,16 +200,7 @@ describe.skipIf(process.platform !== "darwin")(
 			put(dir, `${ENGINE_ARTIFACT}/Info.plist`, "x\n");
 			declared = build("/build/a", "yen_init");
 			writeFileSync(library, declared);
-			const share = JSON.parse(
-				readFileSync(join(root, ENGINE_SHARE_FILE), "utf8"),
-			) as EngineDecl;
-			for (const f of share.files) put(dir, `${ENGINE_SHARE}/${f.path}`, "x\n");
 			put(dir, ENGINE_FILE, canonicalJson(engineOnDisk(dir)));
-			put(
-				dir,
-				ENGINE_SHARE_FILE,
-				canonicalJson(engineOnDisk(dir, ENGINE_SHARE)),
-			);
 			put(
 				dir,
 				ENGINE_STRUCTURE,
@@ -459,16 +448,15 @@ describe("bundle file controls", () => {
 			{ at: "x", from: "no/such/file" },
 		);
 		script.edits.push("$(SRCROOT)/Info.plist");
-		(model.bundle.resources[0] as { path: string }).path =
-			"../yen-terminal/ghostty/zig-out/share/none";
+		(model.bundle.resources[0] as { path: string }).path = "share/none";
 		const out = bundleModelFindings(root, { ...loaded, model });
 		const M = "rebuild/tracked/project-model.json";
 		expect(out).toEqual([
-			`${M}: resource bash-completion: yen-terminal/ghostty/zig-out/share/none is not in yen-app/engine-share.json`,
+			`${M}: resource bash-completion: yen-app/share/none is not in yen-app/share.json`,
 			`${M}: Bundle YEN resources view x: leaves the repository`,
 			`${M}: Bundle YEN resources view x: ../outside is missing`,
 			`${M}: Bundle YEN resources view yen-terminal/ghostty/macos/YEN.sdef: names public/stable/version.json, not the file the reference step copies there`,
-			`${M}: Bundle YEN resources view y: yen-terminal/ghostty/macos/Sources reads the generated tree outside the engine artifact`,
+			`${M}: Bundle YEN resources view y: yen-terminal/ghostty/macos/Sources reads the generated tree`,
 			`${M}: Bundle YEN resources view x: listed twice`,
 			`${M}: Bundle YEN resources view x: no/such/file is missing`,
 			`${M}: Bundle YEN resources edits $(SRCROOT)/Info.plist, which is not a product of the target`,

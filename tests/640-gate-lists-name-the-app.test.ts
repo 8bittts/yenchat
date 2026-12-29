@@ -33,7 +33,7 @@ const pins = Object.keys(
 		.files,
 );
 const share = json<{ files: { path: string }[] }>(
-	"yen-app/engine-share.json",
+	"yen-app/share.json",
 ).files.map((file) => file.path);
 const project = json<{ bundle: { resources: { name: string }[] } }>(
 	"rebuild/tracked/project-model.json",

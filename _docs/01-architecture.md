@@ -20,7 +20,8 @@ Each component builds and ships independently; never mix concerns between them.
 Hard boundaries:
 
 - Never edit `yen-terminal/ghostty/`; change it through the Zig overlays or the plan that `yen-terminal/prepare-engine.sh` applies.
-- The app takes three things from the mirror: the engine library, its header and `zig-out/share`.
+- The app takes two things from the mirror: the engine library and its header.
+  Its resources are `yen-app/share`, made from pinned sources ([Direct pane resources](16-rebuild.md#direct-pane-resources)).
   Its sources are `yen-app/` and `yen-terminal/overlays/macos/`, so nothing may read the mirror's `macos/` or `images/` folder as YEN's app.
 - Never put CLI behavior in upstream source, and never bundle web code into the desktop app.
 - The bundled shell CLI at `Contents/Resources/bin/yen` stays inside the release artifact fingerprint scan even though it is not Mach-O.

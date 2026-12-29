@@ -25,11 +25,4 @@ export const NOT_ON_MACOS: Record<string, string> = {
 
 export const OPEN_KEYS: Open[] = [];
 
-export const OPEN_ACTIONS: Open[] = [
-	{
-		owner: "b-zmx",
-		need: "Build the inspector of a direct pane: DirectEvents refuses it.",
-		names: ["inspector"],
-		partly: true,
-	},
-];
+export const OPEN_ACTIONS: Open[] = [];

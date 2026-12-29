@@ -276,19 +276,6 @@ ${slice(
 		expect(r.status).toBe(0);
 	});
 
-	test("a locale catalog that names Ghostty before a long rest is refused", () => {
-		put("YEN.app/Contents/Resources/locale/de/com.yenchat.yen.mo", "");
-		put("bin/strings", `#!/bin/bash\necho 'Ghostty'\n${FILLER}\n`, 0o755);
-		const check = slice(
-			"bundle-resource-phases/06-locales.sh",
-			"# Fail closed if locale catalogs still contain",
-			"# Fail closed if Ghostty-branded filenames",
-		);
-		const r = run(["/bin/bash", "-c", `APP_PATH=YEN.app\n${check}`]);
-		expect(r.out).toContain("Ghostty branding residue detected");
-		expect(r.status).toBe(1);
-	});
-
 	test("the mounted device is read from a long hdiutil answer", () => {
 		const check = slice(
 			"finalize-build-phases/04-dmg.sh",

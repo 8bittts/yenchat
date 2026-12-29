@@ -117,6 +117,7 @@ public final class Pane: @unchecked Sendable {
     let display = PaneDisplay()
     let vsync: Bool
     let blink = CursorBlink()
+    let output = InspectorOutputLog()
     let find: LiveSearch
     private let finalScreen = Atomic<Bool>(false)
     private let ended = DispatchSemaphore(value: 0)
@@ -200,7 +201,7 @@ public final class Pane: @unchecked Sendable {
     /// Holds no pane, so a pane can go while its child starts.
     private func childStart(_ prepare: @escaping PaneStart.Prepare) -> @Sendable () throws -> Void {
         let label = configuration.label, term = configuration.identity.terminfoName, record = configuration.sessionRecord
-        return { [core, sink, child, display, blink, ended, exited, switches] in
+        return { [core, sink, child, display, blink, output, ended, exited, switches] in
             do {
                 try switches.beforeStart?()
                 let start = try prepare { child.isCancelled }
@@ -216,6 +217,9 @@ public final class Pane: @unchecked Sendable {
                     spec: start.launch, geometry: geometry, label: label, term: term, sessionInput: session,
                     mayLaunch: { child.mayLaunch() }, onFailure: { sink.send(.failed($0)) },
                     onOutput: { bytes in
+                        do {
+                            try output.feed(bytes) { (try? core.flag(GHOSTTY_TERMINAL_DATA_VT_GROUND)) == true }
+                        } catch { sink.send(.failed(String(describing: error))) }
                         core.write(bytes)
                         blink.restart()
                         display.request()
@@ -284,7 +288,16 @@ public final class Pane: @unchecked Sendable {
     public var exitStatus: ProcessExit? { child.process?.exit }
     public var bytesRead: Int { child.process?.totalBytesRead ?? 0 }
     public var foregroundProcessGroup: pid_t { child.process?.foregroundProcessGroup ?? -1 }
-    var readsPassword: Bool { child.process?.readsPassword ?? false }
+    /// Nil also without a child.
+    var readsPassword: Bool? { child.process?.readsPassword }
+
+    /// The queue that parses the output asks for a password prompt, so it gets its own terminal of the session.
+    func recordOutput(text: Bool, isSecure: @escaping @MainActor () -> Bool) {
+        nonisolated(unsafe) let session = configuration.sessionRecord.map(SessionTerminal.init(record:))
+        output.turnOn(text: text, readsPassword: { [weak child] in
+            session.map { $0.readsPassword() } ?? child?.process?.readsPassword
+        }, isSecure: isSecure)
+    }
 
     /// Wait until the exit status is available and its event is queued. Output can still be in flight.
     public func waitForExit(timeout: TimeInterval) -> Bool {

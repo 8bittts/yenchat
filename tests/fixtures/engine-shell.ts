@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "../..");
 
-/** The shared shell-integration file list and checks of the bundle phase and the release gate. */
+/** The addenda and checks that the bundle phase and the release gate share. */
 export const SHELL_FILES_LIB = join(
 	ROOT,
 	"scripts/lib/shell-integration-files.sh",
@@ -15,10 +16,7 @@ export const SHELL_ADDENDA = join(
 	"yen-terminal/customizations/shell-integration",
 );
 
-/**
- * The engine's zsh and bash files at the pin, byte for byte as the engine
- * build emits them; `yen-app/engine-share.json` declares their digests.
- */
+/** The zsh and bash files of `yen-app/share`, whose digests `yen-app/share.json` holds. */
 export const ENGINE_SHELL_FIXTURE = join(
 	import.meta.dir,
 	"engine-shell-integration",
@@ -36,19 +34,15 @@ export function withShellLib(script: string, args: string[] = []) {
 	);
 }
 
-/**
- * Writes the shell integration a bundle ships, from the pinned engine files
- * and the repository's addenda, into `dest` (the bundle's
- * `Resources/yen/shell-integration`).
- */
+/** Writes the shell integration a bundle ships into `dest` (`Resources/yen/shell-integration`). */
 export function installShellIntegration(dest: string): void {
-	const r = withShellLib('install_shell_integration "$1" "$2" "$3"', [
-		ENGINE_SHELL_FIXTURE,
+	cpSync(ENGINE_SHELL_FIXTURE, dest, { recursive: true });
+	const r = withShellLib('install_shell_addenda "$1" "$2"', [
 		SHELL_ADDENDA,
 		dest,
 	]);
 	if (r.status !== 0)
-		throw new Error(`install_shell_integration failed: ${r.stdout}${r.stderr}`);
+		throw new Error(`install_shell_addenda failed: ${r.stdout}${r.stderr}`);
 }
 
 const ESC = "\x1b";

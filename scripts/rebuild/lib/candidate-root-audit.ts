@@ -4,13 +4,26 @@
 // executable.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	appendFileSync,
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	utimesSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import type { AuditFinding } from "./build-audit";
 import { insideRoot, relativeToRoot } from "./build-audit";
+import { engineArchive } from "./build-maps";
 import { CANDIDATE_DIR } from "./candidate-root";
-import { pathCounts } from "./candidate-root-build";
-import { ASSET_SYMBOLS } from "./tracked-host";
+import { HOST_BUNDLE, HOST_WORK, pathCounts } from "./candidate-root-build";
+import type { CandidateRecord } from "./candidate-root-check";
+import { libraryFindings } from "./released-library";
+import { ASSET_SYMBOLS, REF_TREE } from "./tracked-host";
+import { RELEASE_DIR, releaseZip, SLICE, type VTPin, vtPin } from "./vt-pin";
 
 export const CANDIDATE_AUDIT = `${CANDIDATE_DIR}/audit.json`;
 export const CANDIDATE_CONTROLS = `${CANDIDATE_DIR}/controls.json`;
@@ -136,3 +149,112 @@ export function debugMapFacts(
 		root_strings: pathCounts(exe, { root }).root ?? 0,
 	};
 }
+
+/** The released library's pins in the source of a root without the engine; null in a root that built one. */
+export function releasedPin(root: string): VTPin | null {
+	const { engine, library } = JSON.parse(
+		readFileSync(join(root, "root.json"), "utf8"),
+	) as Partial<Pick<CandidateRecord, "engine" | "library">>;
+	if (!engine === !library)
+		throw new Error(
+			"the root's record must name either its engine or the released library",
+		);
+	return library ? vtPin(join(root, "src")) : null;
+}
+
+/** The released library that the app of a root without the engine links. */
+export const linkedLibrary = (root: string, description: string) =>
+	engineArchive(root, description, /\/libghostty-vt\.a$/);
+
+/**
+ * A root without the engine: each file of the released library as the pinned
+ * archive holds it, the app's link of that library, and no engine tree.
+ */
+export function libraryAuditFindings(
+	root: string,
+	description: string,
+	pin: VTPin,
+): AuditFinding[] {
+	const release = join(HOST_WORK, RELEASE_DIR);
+	const linked = linkedLibrary(root, description);
+	const foreign = (where: string, detail: string): AuditFinding => ({
+		reason: "foreign-library",
+		where,
+		detail,
+	});
+	return [
+		...libraryFindings(join(root, release), pin).map(
+			({ path, detail }): AuditFinding => ({
+				reason: path.startsWith("Headers/")
+					? "foreign-header"
+					: "foreign-library",
+				where: join(release, path === releaseZip(pin) ? "" : SLICE, path),
+				detail: `${detail}: not the file of the pinned release`,
+			}),
+		),
+		...(linked
+			? linked.sha256 === pin.macos.library
+				? []
+				: [foreign(linked.path, "the app links another library than the pin")]
+			: [
+					foreign(
+						`${HOST_BUNDLE}/Contents/MacOS/yen`,
+						"the link names no released library",
+					),
+				]),
+		...(existsSync(join(root, "src", REF_TREE))
+			? [foreign(`src/${REF_TREE}`, "the root holds an engine tree")]
+			: []),
+	];
+}
+
+export interface HeaderControl {
+	change: string;
+	apply: () => void;
+	undo: () => void;
+}
+
+/** Put other bytes in a header that the app compiled against, with the header's own time, so only its content differs. */
+function headerControl(
+	root: string,
+	header: string,
+	change: string,
+	replace: (header: string) => void,
+): HeaderControl {
+	const keep = join(root, "tmp/header.keep");
+	const { mtime } = statSync(header);
+	return {
+		change,
+		apply() {
+			mkdirSync(dirname(keep), { recursive: true });
+			copyFileSync(header, keep);
+			replace(header);
+			utimesSync(header, mtime, mtime);
+		},
+		undo() {
+			copyFileSync(keep, header);
+			utimesSync(header, mtime, mtime);
+			rmSync(keep);
+		},
+	};
+}
+
+export const engineHeaderControl = (
+	root: string,
+	products: string,
+	vtHeader: string,
+): HeaderControl =>
+	headerControl(
+		root,
+		join(root, products, "include/yen.h"),
+		"the engine header the host compiles against is replaced by the libghostty-vt header of the release source",
+		(header) => copyFileSync(vtHeader, header),
+	);
+
+export const releasedHeaderControl = (root: string): HeaderControl =>
+	headerControl(
+		root,
+		join(root, HOST_WORK, RELEASE_DIR, SLICE, "Headers/ghostty/vt.h"),
+		"a line is added to the released header that the app compiles against",
+		(header) => appendFileSync(header, "\n"),
+	);

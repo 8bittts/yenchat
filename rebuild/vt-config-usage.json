@@ -21,7 +21,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachStyleComesFromTheUsersFamily"
 		]
@@ -38,7 +37,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.oneStyleCanHaveItsOwnFamily"
 		]
@@ -55,7 +53,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.oneStyleCanHaveItsOwnFamily"
 		]
@@ -72,7 +69,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.oneStyleCanHaveItsOwnFamily"
 		]
@@ -89,7 +85,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
@@ -107,7 +102,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
@@ -125,7 +119,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
@@ -143,7 +136,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.aStyleNameChoosesTheFace"
 		]
@@ -159,7 +151,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.aMissingStyleIsMadeFromTheRegularFace"
 		]
@@ -175,7 +166,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.aFeatureAppliesToTheUsersText"
 		]
@@ -191,7 +181,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding"
 		]
@@ -208,7 +197,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
@@ -225,7 +213,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
@@ -242,7 +229,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
@@ -259,7 +245,6 @@
 			"HostSettings.swift init",
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.axisValuesApplyToTheUsersFamily"
 		]
@@ -275,7 +260,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.theUserChoosesAFamilyForSomeCharacters"
 		]
@@ -291,7 +275,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostActionTests.aCopyReplacesItsCodepointsInEachFormat"
@@ -308,7 +291,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.thickTextHasTheStrengthOfTheUser"
 		]
@@ -324,7 +306,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.thickTextHasTheStrengthOfTheUser"
 		]
@@ -340,7 +321,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.theCursorCutsALigature"
 		]
@@ -356,7 +336,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"ColorBlendingTests.linearBlendingMixesLight",
@@ -374,7 +353,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.anAdjustedCellChangesTheGrid"
 		]
@@ -390,7 +368,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.anAdjustedCellChangesTheGrid"
 		]
@@ -406,7 +383,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -422,7 +398,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -438,7 +413,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -454,7 +428,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -470,7 +443,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -486,7 +458,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -502,7 +473,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -518,7 +488,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.theCursorHasTheSizeOfTheUser"
 		]
@@ -534,7 +503,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.theCursorHasTheSizeOfTheUser"
 		]
@@ -550,7 +518,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -566,7 +533,6 @@
 		"by": [
 			"PhysicalViewGeometry.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostFontSettingsTests.eachAdjustedLineMovesOnlyItself"
 		]
@@ -582,7 +548,6 @@
 		"by": [
 			"HostLaunch.swift configuration"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostProgramSettingsTests.aFamilyTakesTheWidthOfItsMethod"
 		]
@@ -607,7 +572,6 @@
 		"by": [
 			"ConfigurationTheme.swift observe"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.eachAppearanceUsesItsOwnThemeUnderTheSameUserSettings",
 			"HostSettingsTests.anAppearanceChangeUsesTheOtherThemeAndTellsTheProgram"
@@ -627,7 +591,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
@@ -644,7 +607,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
@@ -660,7 +622,6 @@
 		"by": [
 			"HostPane+Effects.swift applyEffects"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostEffectsTests.theImageAndItsSettingsReachThePane",
 			"BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine"
@@ -679,7 +640,6 @@
 		"by": [
 			"HostPane+Effects.swift showEffects"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostEffectsTests.theImageAndItsSettingsReachThePane",
 			"BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine"
@@ -696,7 +656,6 @@
 		"by": [
 			"HostPane+Effects.swift showEffects"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostEffectsTests.theImageAndItsSettingsReachThePane",
 			"BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine"
@@ -713,7 +672,6 @@
 		"by": [
 			"HostPane+Effects.swift showEffects"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostEffectsTests.theImageAndItsSettingsReachThePane",
 			"BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine"
@@ -730,7 +688,6 @@
 		"by": [
 			"HostPane+Effects.swift showEffects"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostEffectsTests.theImageAndItsSettingsReachThePane",
 			"BackgroundImageTests.fitPositionRepeatAndOpacityMatchTheEngine"
@@ -747,7 +704,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostSettingsTests.selectionAndCursorColorsFollowTheirRoles"
@@ -764,7 +720,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostSettingsTests.selectionAndCursorColorsFollowTheirRoles"
@@ -781,7 +736,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.typingKeepsTheSelectionWhenSet"
 		]
@@ -797,7 +751,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostActionTests.aCopyFollowsItsSettings"
@@ -814,7 +767,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"PanePointerTests.theWordCharactersAreASetting"
@@ -831,7 +783,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.textBelowTheMinimumContrastBecomesBlackOrWhite"
@@ -848,7 +799,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
@@ -864,7 +814,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aGeneratedPaletteKeepsOnlyTheConfiguredColors"
 		]
@@ -880,7 +829,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aHarmoniousPaletteOfALightThemeStartsAtTheBackground"
 		]
@@ -897,7 +845,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
@@ -913,7 +860,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.cursorTakesItsOpacityWhileFocused"
@@ -931,7 +877,6 @@
 			"HostLaunch.swift configuration",
 			"HostPane+Settings.swift apply"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
@@ -948,7 +893,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadChangesTheColorsAndCursorOfALivePane"
 		]
@@ -964,7 +908,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostSettingsTests.selectionAndCursorColorsFollowTheirRoles"
@@ -981,7 +924,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"PromptClickTests.otherClicksSendNothing"
@@ -998,7 +940,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostPointerTests.typingHidesThePointerWhenSet"
@@ -1016,7 +957,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostActionTests.newRowsAreShownOnlyWithTheirSetting"
@@ -1033,7 +973,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
 			"PanePointerTests.shiftReachesTheProgramAsTheSettingAndTheProgramAgree"
@@ -1050,7 +989,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aReloadChangesTheKeysAndThePointerOfALivePane",
 			"PanePointerTests.aProgramGetsNothingWhenReportingIsOff"
@@ -1067,7 +1005,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostPointerTests.theWheelFollowsItsMultipliers"
@@ -1088,7 +1025,6 @@
 			"HostSettings.swift init",
 			"WindowBlur.swift set"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"BackgroundOpacityTests.onlyTheDefaultBackgroundIsTranslucent"
@@ -1105,7 +1041,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"BackgroundOpacityTests.chosenColorsCanBeTranslucentToo"
@@ -1126,7 +1061,6 @@
 			"HostSettings.swift init",
 			"WindowBlur.swift set"
 		],
-		"shows": "effect",
 		"tests": [
 			"WindowBlurTests.windowBlurCallsTheWindowServerAsTheEngine"
 		]
@@ -1143,7 +1077,6 @@
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.anUnfocusedPaneIsVeiled"
 		]
@@ -1160,7 +1093,6 @@
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.anUnfocusedPaneIsVeiled"
 		]
@@ -1177,7 +1109,6 @@
 			"InspectorView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theLineBetweenPanesHasItsColor"
 		]
@@ -1193,7 +1124,6 @@
 		"by": [
 			"BaseTerminalController.swift yenDidFocusSplit"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aZoomedPaneFillsTheWindow"
 		]
@@ -1209,7 +1139,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
@@ -1226,7 +1155,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
@@ -1243,7 +1171,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
@@ -1260,7 +1187,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.matchesTakeConfiguredColorsAndCellRoles"
@@ -1278,7 +1204,6 @@
 		"by": [
 			"HostLaunch.swift configuredCommand"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
@@ -1294,7 +1219,6 @@
 		"by": [
 			"HostLaunch.swift configuredCommand"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostLaunchSettingsTests.theInitialCommandRunsInTheFirstPaneOnly"
 		]
@@ -1312,7 +1236,6 @@
 		"by": [
 			"DirectEvents.swift commandFinished"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aFinishedCommandNotifiesAsItsSettingsSay"
 		]
@@ -1330,7 +1253,6 @@
 		"by": [
 			"DirectEvents.swift commandFinished"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aFinishedCommandNotifiesAsItsSettingsSay"
 		]
@@ -1348,7 +1270,6 @@
 		"by": [
 			"DirectEvents.swift commandFinished"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aFinishedCommandNotifiesAsItsSettingsSay"
 		]
@@ -1365,7 +1286,6 @@
 		"by": [
 			"HostLaunch.swift configuredOverrides"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
@@ -1380,9 +1300,8 @@
 		],
 		"answer": "works",
 		"by": [
-			"HostLaunch.swift input"
+			"HostLaunch.swift readsFiles"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
@@ -1399,7 +1318,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostExitTests.waitAfterCommandKeepsAShellThatEnded"
@@ -1419,7 +1337,6 @@
 			"HostSettings.swift limit",
 			"DirectEvents.swift childExited"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostExitTests.aShellThatEndsAtOnceStaysUntilAKeyThatTypes"
@@ -1436,7 +1353,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.theHistoryEndsAtItsLimit"
 		]
@@ -1452,7 +1368,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.theHistoryEndsAtItsLimit"
 		]
@@ -1468,7 +1383,6 @@
 		"by": [
 			"ProgramSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostProgramSettingsTests.anIdlePaneCompressesItsHistoryWhenAllowed"
 		]
@@ -1486,7 +1400,6 @@
 			"SurfaceView_AppKit.swift init",
 			"SettingsController.swift managedConfigSettings"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theScrollBarFollowsItsSetting"
 		]
@@ -1503,7 +1416,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostLinkTests.aLinkIsShownWhileCommandIsDownOverIt"
 		]
@@ -1517,7 +1429,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostLinkTests.theSettingsTurnLinksAndTheirPreviewsOff"
@@ -1534,7 +1445,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostLinkTests.theSettingsTurnLinksAndTheirPreviewsOff"
@@ -1551,7 +1461,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostLinkTests.theSettingsTurnLinksAndTheirPreviewsOff"
@@ -1568,7 +1477,6 @@
 		"by": [
 			"TerminalController.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aWindowOpensAtTheSizeOfTheScreenWhenMaximized"
 		]
@@ -1586,7 +1494,6 @@
 		"by": [
 			"TerminalController.swift goFullscreen"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aWindowOpensInFullScreen"
 		]
@@ -1605,7 +1512,6 @@
 			"HostPane+Events.swift received",
 			"HostPane+Settings.swift sendConfiguredTitle"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aConfiguredTitleHidesTheTitlesOfPrograms"
 		]
@@ -1643,7 +1549,6 @@
 		"by": [
 			"HostLaunch.swift configuredFolder"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
@@ -1661,7 +1566,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostKeyTests.aBoundKeyRunsItsActionAndTheProgramGetsNeitherItsPressNorItsRelease"
 		]
@@ -1677,7 +1581,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostKeyTests.aRemappedModifierIsUsedForTheBindingAndForTheProgram"
 		]
@@ -1693,7 +1596,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding"
@@ -1710,7 +1612,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostSettingsTests.aReloadFitsTheGridToANewFontSizeAndPadding"
@@ -1728,7 +1629,6 @@
 			"HostPane+Settings.swift applyFont",
 			"HostPane.swift layout"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostSettingsTests.extraSpaceIsBalancedAsConfigured"
@@ -1745,7 +1645,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PanePaddingTests.extendedPaddingHasTheColorOfTheNearestCell"
@@ -1762,7 +1661,6 @@
 		"by": [
 			"HostLaunch.swift configuration"
 		],
-		"shows": "effect",
 		"tests": [
 			"PaneSurfaceTests.onlyAPaneWithVsyncWaitsForTheDisplay"
 		]
@@ -1778,7 +1676,6 @@
 		"by": [
 			"DirectSurface.swift inheritsWorkingDirectory"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectSurfaceTests.aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo"
 		]
@@ -1794,7 +1691,6 @@
 		"by": [
 			"DirectSurface.swift inheritsWorkingDirectory"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectSurfaceTests.aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo"
 		]
@@ -1810,7 +1706,6 @@
 		"by": [
 			"DirectSurface.swift inheritsWorkingDirectory"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectSurfaceTests.aNewPaneTakesTheFolderOnlyWhenItsSettingSaysSo"
 		]
@@ -1826,7 +1721,6 @@
 		"by": [
 			"DirectSurface.swift inherited"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectSurfaceTests.workForEveryPaneReachesEachAndANewPaneTakesTheFontSize"
 		]
@@ -1845,7 +1739,6 @@
 			"Ghostty.App.swift newTab",
 			"DirectEvents.swift tabs"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aWindowWithoutDecorationHasNoTitleBarAndNoTabs"
 		]
@@ -1862,7 +1755,6 @@
 			"TerminalController.swift syncAppearance",
 			"SurfaceView_AppKit.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theTitleTakesItsFont"
 		]
@@ -1888,7 +1780,6 @@
 		"by": [
 			"NSAppearance+Extension.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theWindowTakesItsTheme",
 			"DirectWindowTests.aTitleBarInTheBackgroundColorTakesItsTheme"
@@ -1905,7 +1796,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"ColorBlendingTests.configuredColorsAreDisplayP3Values"
@@ -1922,7 +1812,6 @@
 		"by": [
 			"HostPane+Settings.swift configuredSize"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aWindowOpensWithTheConfiguredGrid"
 		]
@@ -1938,7 +1827,6 @@
 		"by": [
 			"HostPane+Settings.swift configuredSize"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aWindowOpensWithTheConfiguredGrid"
 		]
@@ -1954,9 +1842,9 @@
 		"by": [
 			"TerminalController.swift showWindow"
 		],
-		"shows": "arrival",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aWindowOpensAtItsConfiguredPlace",
+			"NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay"
 		]
 	},
 	"window-position-y": {
@@ -1970,9 +1858,9 @@
 		"by": [
 			"TerminalController.swift showWindow"
 		],
-		"shows": "arrival",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aWindowOpensAtItsConfiguredPlace",
+			"NSScreenTests.aWindowPositionCountsFromTheTopLeftOfItsDisplay"
 		]
 	},
 	"window-save-state": {
@@ -1988,7 +1876,6 @@
 			"AppDelegate.swift yenConfigDidChange",
 			"TerminalRestorable.swift restoreWindow"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.windowsAreSavedAsTheirSettingSays"
 		]
@@ -2004,7 +1891,6 @@
 		"by": [
 			"BaseTerminalController.swift cellSizeDidChange"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.shadowIconAndStepsFollowTheirSettings"
 		]
@@ -2020,7 +1906,6 @@
 		"by": [
 			"TerminalController.swift newTab"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aNewTabOpensWhereItsSettingSays"
 		]
@@ -2036,7 +1921,6 @@
 		"by": [
 			"TerminalController.swift selectTabBeforeClosing"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aClosedTabGivesTheKeysToItsNeighbor"
 		]
@@ -2083,7 +1967,6 @@
 			"SurfaceView.swift",
 			"TerminalSplitTreeView.swift body"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theDragHandleFollowsItsSetting"
 		]
@@ -2099,7 +1982,6 @@
 		"by": [
 			"SurfaceView.swift"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theSizeShowsWhereAndAsLongAsItsSettingsSay"
 		]
@@ -2115,7 +1997,6 @@
 		"by": [
 			"SurfaceView.swift"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theSizeShowsWhereAndAsLongAsItsSettingsSay"
 		]
@@ -2131,7 +2012,6 @@
 		"by": [
 			"SurfaceView.swift"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theSizeShowsWhereAndAsLongAsItsSettingsSay"
 		]
@@ -2147,7 +2027,6 @@
 		"by": [
 			"BaseTerminalController.swift focusFollowsMouse"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.thePointerTakesTheKeysWhenItsSettingSaysSo"
 		]
@@ -2163,7 +2042,6 @@
 		"by": [
 			"HostPane+Clipboard.swift read"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard"
 		]
@@ -2181,7 +2059,6 @@
 			"HostPane+Clipboard.swift write",
 			"ProgramSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDoWithTheClipboard"
 		]
@@ -2197,7 +2074,6 @@
 		"by": [
 			"ProgramSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostProgramSettingsTests.aLargeClipboardWriteFails"
 		]
@@ -2213,7 +2089,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostActionTests.aCopyFollowsItsSettings"
@@ -2231,7 +2106,6 @@
 			"HostPane+Input.swift paste",
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPasteAsksOnlyWhenConfigured"
 		]
@@ -2248,7 +2122,6 @@
 			"HostPane+Input.swift paste",
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPasteAsksOnlyWhenConfigured"
 		]
@@ -2264,7 +2137,6 @@
 		"by": [
 			"ProgramSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostProgramSettingsTests.aTitleIsReportedOnlyWhenAllowed"
 		]
@@ -2281,7 +2153,6 @@
 			"HostLaunch.swift configuration",
 			"HostPane+Settings.swift apply"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.withoutImageStorageAProgramGetsNoAnswerAboutImages"
 		]
@@ -2297,7 +2168,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
 			"HostActionTests.copyOnSelectFollowsItsSetting"
@@ -2314,7 +2184,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
 			"HostPointerTests.theRightButtonLeavesTheMenuToTheAppUnlessSetOtherwise"
@@ -2331,7 +2200,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.everyChoiceOfAPointerSettingReachesThePane",
 			"HostPointerTests.theMiddleButtonPastesFromItsClipboard"
@@ -2348,7 +2216,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"PanePointerTests.theClickIntervalIsASetting"
@@ -2364,7 +2231,6 @@
 			"ConfigurationTheme.swift failure",
 			"ConfigurationTraversal.swift observe"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.eachAppearanceUsesItsOwnThemeUnderTheSameUserSettings"
 		]
@@ -2378,7 +2244,6 @@
 		"by": [
 			"ConfigurationArguments.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"ConfigurationRootsTests.vtArgumentsCanLeaveOutTheDefaultFiles"
 		]
@@ -2394,7 +2259,6 @@
 		"by": [
 			"HostPane+Text.swift needsConfirmQuit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.closingAsksAsConfigured"
 		]
@@ -2410,7 +2274,6 @@
 		"by": [
 			"AppDelegate.swift applicationShouldTerminateAfterLastWindowClosed"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theAppStartsAndEndsAsItsSettingsSay"
 		]
@@ -2436,7 +2299,6 @@
 		"by": [
 			"AppDelegate.swift launchInitialTerminalWindowIfNeeded"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theAppStartsAndEndsAsItsSettingsSay"
 		]
@@ -2452,7 +2314,6 @@
 		"by": [
 			"BaseTerminalController.swift undoExpiration"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aClosedPaneComesBackUntilItsTimeIsOver"
 		]
@@ -2468,7 +2329,6 @@
 		"by": [
 			"AppDelegate.swift makeQuickController"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay",
 			"DirectWindowTests.eachQuickTerminalPositionIsAtItsEdge"
@@ -2485,7 +2345,6 @@
 		"by": [
 			"QuickTerminalController.swift windowDidLoad"
 		],
-		"shows": "effect",
 		"tests": [
 			"ConfigTests.theQuickTerminalTakesItsConfiguredPartOfTheDisplay"
 		]
@@ -2521,9 +2380,8 @@
 		"by": [
 			"QuickTerminalController.swift animateIn"
 		],
-		"shows": "arrival",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.theQuickTerminalOpensOnTheDisplayOfItsSetting"
 		]
 	},
 	"quick-terminal-animation-duration": {
@@ -2538,7 +2396,6 @@
 			"QuickTerminalController.swift animateWindowIn",
 			"SlidingUtilityPanel.swift currentAnimationDuration"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay"
 		]
@@ -2554,7 +2411,6 @@
 		"by": [
 			"QuickTerminalController.swift windowDidResignKey"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay"
 		]
@@ -2570,7 +2426,6 @@
 		"by": [
 			"QuickTerminalController.swift windowDidResignKey"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theQuickTerminalOpensWhereAndHowItsSettingsSay"
 		]
@@ -2596,7 +2451,6 @@
 		"by": [
 			"HostLaunch.swift configuration"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostShellTests.theConfiguredModeReplacesTheDetection"
 		]
@@ -2612,7 +2466,6 @@
 		"by": [
 			"HostLaunch.swift configuration"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostShellTests.theConfiguredFeaturesReachTheShell"
 		]
@@ -2631,7 +2484,6 @@
 			"TerminalCommandPalette.swift customCommands",
 			"ManagedConfigDocument.swift repeatableKeys"
 		],
-		"shows": "effect",
 		"tests": [
 			"TerminalCommandPalettePresentationTests.aRowTheUserAddsForTheSameActionStays"
 		]
@@ -2647,7 +2499,6 @@
 		"by": [
 			"ProgramSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostProgramSettingsTests.colorRepliesTakeTheConfiguredForm"
 		]
@@ -2663,7 +2514,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEveryPointerSelectionAndLinkSetting",
 			"HostKeyTests.aProgramLocksTheKeyboardOnlyWhenAllowed"
@@ -2680,7 +2530,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDo"
 		]
@@ -2696,7 +2545,6 @@
 		"by": [
 			"ProgramSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostProgramSettingsTests.checksumsFollowTheirSettings"
 		]
@@ -2712,7 +2560,6 @@
 		"by": [
 			"ProgramSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostProgramSettingsTests.checksumsFollowTheirSettings"
 		]
@@ -2728,7 +2575,6 @@
 		"by": [
 			"HostPane+Effects.swift applyEffects"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostEffectsTests.theShadersReachThePaneInTheirOrder",
 			"CustomShaderPassTests.eachShaderReadsTheOneBeforeIt"
@@ -2745,7 +2591,6 @@
 		"by": [
 			"HostPane+Effects.swift applyEffects"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostEffectsTests.theShadersReachThePaneInTheirOrder",
 			"CustomShaderPassTests.animationFollowsTheSettingAndTheFocus"
@@ -2764,7 +2609,6 @@
 			"SurfaceView.swift",
 			"AppDelegate.swift yenBellDidRing"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theBellShowsInTheTitleAndAtTheBorder",
 			"DirectWindowTests.theBellPlaysItsSoundAtItsVolume"
@@ -2782,7 +2626,6 @@
 			"AppDelegate.swift yenBellDidRing",
 			"ManagedConfigDocument.swift pathKeys"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theBellPlaysItsSoundAtItsVolume"
 		]
@@ -2798,7 +2641,6 @@
 		"by": [
 			"AppDelegate.swift yenBellDidRing"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theBellPlaysItsSoundAtItsVolume"
 		]
@@ -2826,7 +2668,6 @@
 		"by": [
 			"DirectEvents.swift panePerform"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theFullscreenActionTakesTheConfiguredKind"
 		]
@@ -2844,7 +2685,6 @@
 			"TerminalWindow.swift awakeFromNib",
 			"TitlebarTabsTahoeTerminalWindow.swift setupTabBar"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theTitleBarHasItsStyleAndButtons"
 		]
@@ -2863,7 +2703,6 @@
 			"TransparentTitlebarTerminalWindow.swift syncTitlebarBackground",
 			"TerminalView.swift windowBorderChromeMode"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theTitleBarHasItsStyleAndButtons"
 		]
@@ -2879,7 +2718,6 @@
 		"by": [
 			"BaseTerminalController.swift pwdDidChange"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.shadowIconAndStepsFollowTheirSettings"
 		]
@@ -2895,7 +2733,6 @@
 		"by": [
 			"AppDelegate.swift application"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.aFolderDroppedOnTheDockOpensAsItsSettingSays"
 		]
@@ -2911,7 +2748,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostSettingsTests.aPaneGetsEverySettingItUses",
 			"HostKeyTests.optionAsAltTakesOptionFromTheLayoutOnItsSideOnly"
@@ -2929,7 +2765,6 @@
 			"TerminalWindow.swift syncAppearance",
 			"SurfaceView_AppKit.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.shadowIconAndStepsFollowTheirSettings"
 		]
@@ -2945,7 +2780,6 @@
 		"by": [
 			"AppDelegate.swift yenConfigDidChange"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.theDockIconFollowsItsSetting"
 		]
@@ -2962,9 +2796,9 @@
 			"Ghostty.App.swift toggleSecureInput",
 			"DirectEvents.swift interaction"
 		],
-		"shows": "arrival",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"HostEventTests.aPasswordPromptReportsItsStartAndEnd",
+			"DirectWindowTests.aPasswordPromptSecuresTheKeysWhenItsSettingSaysSo"
 		]
 	},
 	"macos-secure-input-indication": {
@@ -2978,9 +2812,8 @@
 		"by": [
 			"SurfaceView.swift"
 		],
-		"shows": "arrival",
 		"tests": [
-			"TypedConfigTests.changedSettingsAreTheEngineValues"
+			"DirectWindowTests.aShieldShowsSecureInputWhenItsSettingSaysSo"
 		]
 	},
 	"macos-applescript": {
@@ -2994,7 +2827,6 @@
 		"by": [
 			"AppDelegate+AppleScript.swift isAppleScriptEnabled"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.scriptsRunOnlyWhenAllowed"
 		]
@@ -3060,7 +2892,6 @@
 		"by": [
 			"IntentPermission.swift resolveMacOSShortcutsConfig"
 		],
-		"shows": "effect",
 		"tests": [
 			"IntentPermissionTests.deniedShortcutsLearnNothingFromAQuery"
 		]
@@ -3231,7 +3062,6 @@
 		"by": [
 			"HostSettings.swift limit"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aReloadChangesWhatAProgramMayDo"
 		]
@@ -3248,7 +3078,6 @@
 			"Ghostty.App.swift progressReport",
 			"DirectEvents.swift progress"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.progressIsABarAtTheTop"
 		]
@@ -3264,7 +3093,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.boldColorReplacesDefaultTextAndBrightensThePalette"
@@ -3281,7 +3109,6 @@
 		"by": [
 			"HostSettings.swift init"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aPanePaintsWithTheConfiguredValuesAndWithEachReload",
 			"PaintSettingsTests.faintTextHasTheConfiguredOpacity"
@@ -3298,7 +3125,6 @@
 		"by": [
 			"HostLaunch.swift configuration"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostLaunchSettingsTests.aNewPaneStartsAsConfigured"
 		]
@@ -3315,7 +3141,6 @@
 			"HostLaunch.swift configuration",
 			"HostPane+Settings.swift apply"
 		],
-		"shows": "effect",
 		"tests": [
 			"HostPolicySettingsTests.aReloadChangesTheAnswerToAnEnquiry"
 		]
@@ -3341,7 +3166,6 @@
 		"by": [
 			"AppDelegate.swift yenConfigDidChange"
 		],
-		"shows": "effect",
 		"tests": [
 			"DirectWindowTests.updateChecksFollowTheirSetting"
 		]

@@ -1,15 +1,7 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"ignoreDependencies": ["tailwindcss"],
-	"ignoreBinaries": [
-		"infisical",
-		"lua",
-		"clang",
-		"openssl",
-		"zig",
-		"msgfmt",
-		"msgunfmt"
-	],
+	"ignoreBinaries": ["infisical", "lua", "clang", "openssl", "zig"],
 	"ignoreExportsUsedInFile": true,
 	"entry": [
 		"app/**/*.tsx",

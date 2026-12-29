@@ -82,8 +82,7 @@ for bundle_phase in \
     02-cli-resources.sh \
     03-binaries.sh \
     04-yazi.sh \
-    05-shell-integration.sh \
-    06-locales.sh
+    05-shell-integration.sh
 do
     bundle_phase_path="$PROJECT_ROOT/scripts/lib/bundle-resource-phases/$bundle_phase"
     require_bundle_source "$bundle_phase_path"

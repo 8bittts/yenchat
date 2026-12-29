@@ -3,7 +3,7 @@
 @@ -2 +2,4 @@
 -import GhosttyKit
 +import YENKit
-+#if DEBUG && YEN_VT_DEBUG
++#if YEN_VT_DEBUG
 +import YenVT
 +#endif
 @@ -4,2 +7,2 @@
@@ -30,13 +30,13 @@
 -        init(config: ghostty_config_t?) {
 +        init(config: yen_config_t?) {
 @@ -41,0 +45,3 @@
-+            #if DEBUG && YEN_VT_DEBUG
++            #if YEN_VT_DEBUG
 +            settings = Self.typedSettings(at: path)
 +            #endif
 @@ -44,2 +50,9 @@
 -        convenience init(clone config: ghostty_config_t) {
 -            self.init(config: ghostty_config_clone(config))
-+        #if DEBUG && YEN_VT_DEBUG
++        #if YEN_VT_DEBUG
 +        /// The files of the last load, and the appearance this value answers for.
 +        private(set) var settings = HostSettings(font: Data(), fallbacks: .none)
 +        private(set) var scheme = YenVT.ColorScheme.light

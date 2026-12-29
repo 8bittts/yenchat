@@ -64,7 +64,7 @@ describe("the test host's config", () => {
 			);
 			put(
 				"bin/bun",
-				'#!/bin/bash\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
+				'#!/bin/bash\ncase "$1" in *143-app-share.ts) exit 0 ;; esac\nprintf fixture > "$2/yen-zstd" && chmod +x "$2/yen-zstd"\n',
 			);
 			put(
 				"bin/xcodebuild",
